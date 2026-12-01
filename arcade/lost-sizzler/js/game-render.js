@@ -1513,7 +1513,9 @@ function drawDungeonWallTorchR208(s,h,now,animateFx,severe){
   if(!fit)return false;
   try{ctx.drawImage(frame,fit.x,fit.y,fit.w,fit.h);return true}catch(_){return false}
 }
-function drawWallLights(){
+function drawWallLights(){return drawDungeonWallLightsR208()}
+// Stable canonical owner: later V135 and V141 atlas wrappers must delegate here.
+function drawDungeonWallLightsR208(){
   const quality=dungeonRenderQuality(),richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion(),severe=quality==="severe",now=performance.now();
   for(const l of world.wallLights||[]){
     if(!tileInRenderView(l.x,l.y,4))continue;

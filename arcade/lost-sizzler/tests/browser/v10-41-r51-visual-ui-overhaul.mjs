@@ -228,6 +228,7 @@ try{
   // The baseline workflow temporarily substitutes the R207 renderer.
   if(await page.evaluate(()=>typeof drawDungeonLandmarkR208==="function"&&typeof drawDungeonWallTorchR208==="function")){
     await page.waitForFunction(()=>lostSizzlerPixelAssets.premiumLandmarksR208?.complete&&lostSizzlerPixelAssets.premiumLandmarksR208.naturalWidth===336&&lostSizzlerPixelAssets.torchSconceFrames.every(a=>a?.complete&&a.naturalWidth>0));
+    await page.waitForFunction(()=>window.CCGLostSizzlerEnvironmentAtlasFix?.state?.installed===true&&window.__CCG_LOST_SIZZLER_QUALITY_V135__===true);
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.waitForFunction(()=>dungeonReducedMotion());
     const focused=await page.evaluate(()=>{
