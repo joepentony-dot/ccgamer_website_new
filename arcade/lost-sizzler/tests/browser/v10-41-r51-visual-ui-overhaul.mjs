@@ -232,7 +232,7 @@ try{
     await page.waitForFunction(()=>dungeonReducedMotion());
     const focused=await page.evaluate(()=>{
       const state=()=>JSON.stringify({floor:run.floor,player:[p1.x,p1.y,p1.health],score:typeof score==="number"?score:null,gold:run.gold,map:world.map,decor:world.decor,lights:world.wallLights});
-      const before=state(),quality=dungeonRenderPerformance.quality,originalLights=world.wallLights;
+      const before=state(),quality=dungeonRenderPerformance.quality,originalLights=world.wallLights,originalCam=cam,originalView=view,originalFocus=focus;
       const originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage"),art=lostSizzlerPixelAssets.premiumLandmarksR208,frames=lostSizzlerPixelAssets.torchSconceFrames;
       const calls=[],types=["obelisk","statue","pedestal","reactor","coil","arch","shield","pool"],landmarks=[],torchFrames=[];
       const ordinary=world.rooms.findIndex(room=>room&&!room.sanctuary&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.grandHall);
@@ -240,7 +240,9 @@ try{
       const room=world.rooms[ordinary];let tile=null;
       for(let y=room.y;y<room.y+room.h&&!tile;y++)for(let x=room.x;x<room.x+room.w;x++)if(W.roomAt(world,x,y)===ordinary){tile={x,y};break}
       if(!tile)throw Error("R208 needs a real ordinary room coordinate");
-      renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+      // The preceding cache fixture switches worlds; an interpolated camera can
+      // still be following the previous room. Preserve it and position this
+      // fixture deterministically before exercising the real visibility guards.
       const backup=ctx.getImageData(0,0,canvas.width,canvas.height),w=8*C.tile,h=3*C.tile;
       if(canvas.width<w||canvas.height<h)throw Error("R208 focused canvas too small");
       ctx.save();
@@ -259,15 +261,19 @@ try{
           torchFrames.push({result,frame:calls.at(-1)?.frame});
         }
         const sheet=document.createElement("canvas");sheet.width=w;sheet.height=h;sheet.getContext("2d").putImageData(ctx.getImageData(0,0,w,h),0,0);
-        const x=Math.round(p1.x),y=Math.round(p1.y);world.wallLights=[{x,y,radius:5}];
+        const x=Math.round(p1.x),y=Math.round(p1.y);
+        focus=p1;view={x:0,y:0,w:canvas.width,h:canvas.height};cam=cameraClampFor(x,y,view);
+        world.wallLights=[{x,y,radius:5,roomId:W.roomAt(world,x,y)}];
+        const inView=tileInRenderView(x,y,4),near=md(focus,world.wallLights[0])<=12;
+        if(!inView||!near)throw Error('R208 wall-light fixture outside its real camera/visibility guards: '+JSON.stringify({x,y,cam,view,inView,near}));
         const phase=tileHash(x,y,0)%4;
         const n=calls.length;drawWallLights();drawWallLights();const reduced=calls.slice(n).filter(c=>c.kind==="torch").map(c=>c.frame);
         dungeonRenderPerformance.quality="severe";const severeStart=calls.length;drawWallLights();
         const severeAssetDraws=calls.slice(severeStart).filter(c=>c.kind==="torch").length;
         const severeLandmark=drawDungeonLandmarkR208({type:"pool",...tile},{x:0,y:0});
-        return{landmarks,torchFrames,reduced,phase,severeAssetDraws,severeLandmark,reducedMotion:dungeonReducedMotion(),sheet:sheet.toDataURL("image/png"),before};
+        return{landmarks,torchFrames,reduced,phase,inView,near,severeAssetDraws,severeLandmark,reducedMotion:dungeonReducedMotion(),sheet:sheet.toDataURL("image/png"),before};
       }finally{
-        world.wallLights=originalLights;dungeonRenderPerformance.quality=quality;
+        world.wallLights=originalLights;dungeonRenderPerformance.quality=quality;cam=originalCam;view=originalView;focus=originalFocus;
         if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
         ctx.restore();ctx.putImageData(backup,0,0);
         if(state()!==before)throw Error("R208 visual fixture altered gameplay state");
@@ -278,7 +284,7 @@ try{
     for(const [i,row] of focused.landmarks.entries()){assert.equal(row.result,true,row.type);assert.equal(row.cell,i);assert.ok(row.changed>20,row.type+" must paint actual non-background pixels")}
     assert.deepEqual(focused.torchFrames.map(row=>row.result),[true,true,true,true]);
     assert.deepEqual(focused.torchFrames.map(row=>row.frame),[0,1,2,3]);
-    assert.equal(focused.reducedMotion,true);assert.deepEqual(focused.reduced,[focused.phase,focused.phase],"actual wall-light owner must use a stable licensed frame in reduced motion");
+    assert.equal(focused.inView,true);assert.equal(focused.near,true);assert.equal(focused.reducedMotion,true);assert.deepEqual(focused.reduced,[focused.phase,focused.phase],"actual wall-light owner must use a stable licensed frame in reduced motion");
     assert.equal(focused.severeAssetDraws,0);assert.equal(focused.severeLandmark,false);
     if(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR){
       const dir=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);fs.mkdirSync(dir,{recursive:true});
