@@ -10,7 +10,7 @@ const lostSizzlerPixelAssets=(()=>{
     image.src=`${packageRoot}${path}?v=${encodeURIComponent(cache)}`;
     return image
   };
-  let deepFloorAtlas=null;
+  let deepFloorAtlas=null,landmarkAtlas=null;
   return{
     // Keep established V10.34/V10.35 requests explicit so existing release
     // contracts and preload/cache ownership remain authoritative fallbacks.
@@ -71,6 +71,7 @@ const lostSizzlerPixelAssets=(()=>{
     premiumThresholdMasonry:make("assets/pixel/visual-overhaul/r202/threshold-masonry.svg"),
     premiumBiomeFloorsR205:make("assets/pixel/visual-overhaul/r205/ironforge-keep-vault-catacomb-floors.svg"),
     get premiumBiomeFloorsR207(){return deepFloorAtlas||(deepFloorAtlas=make("assets/pixel/visual-overhaul/r207/deep-campaign-floors.svg"))},
+    get premiumLandmarksR208(){return landmarkAtlas||(landmarkAtlas=make("assets/pixel/visual-overhaul/r208/dungeon-landmarks.svg"))},
     premiumThresholdFlagstones:make("assets/pixel/visual-overhaul/r201/threshold-flagstones.svg"),
     floorTiles:[
       make(selected("floorTile1","assets/pixel/visual-overhaul/0x72/floor-1.png")),
@@ -1502,7 +1503,19 @@ function drawPlayer(p,kind="p1"){
   if(p.torchMs>0){const tx=cx-d.y*12-d.x*5,ty=cy+d.x*12-d.y*5;ctx.fillStyle="#76512a";ctx.fillRect(tx-1,ty-1,3,10);ctx.fillStyle=P.orange;ctx.fillRect(tx-4,ty-9,8,8);ctx.fillStyle=P.gold;ctx.fillRect(tx-2,ty-11,4,8)}
   if(hurt){ctx.fillStyle=P.cyan;ctx.fillRect(cx-12,cy-19,4,3);ctx.fillRect(cx+8,cy-18,4,3)}ctx.restore();if(kind==="remote")label(p.name,{x:s.x,y:s.y-2},col);drawTransientHealth(p,s,col);drawPlayerResources(p,s,col,kind)
 }
-function drawWallLights(){
+// R208: reuse the existing licensed, owner-selectable R118 torch frames.
+function drawDungeonWallTorchR208(s,h,now,animateFx,severe){
+  if(severe)return false;
+  const frames=lostSizzlerPixelAssets.torchSconceFrames;
+  if(!frames||frames.length!==4||!frames.every(image=>image?.complete&&image.naturalWidth>0&&image.naturalHeight>0))return false;
+  const phase=(h>>>0)%4,frame=frames[animateFx?(Math.floor(Math.max(0,now)/120)+phase)%4:phase];
+  const size=C.tile,fit=dungeonAssetFitRect(frame,s.x+size*.24,s.y-size*.20,size*.52,size*.88,true);
+  if(!fit)return false;
+  try{ctx.drawImage(frame,fit.x,fit.y,fit.w,fit.h);return true}catch(_){return false}
+}
+function drawWallLights(){return drawDungeonWallLightsR208()}
+// Stable canonical owner: later V135 and V141 atlas wrappers must delegate here.
+function drawDungeonWallLightsR208(){
   const quality=dungeonRenderQuality(),richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion(),severe=quality==="severe",now=performance.now();
   for(const l of world.wallLights||[]){
     if(!tileInRenderView(l.x,l.y,4))continue;
@@ -1513,6 +1526,7 @@ function drawWallLights(){
     // Both are fixed pixels so reduced-motion players retain the same detail.
     ctx.fillStyle="rgba(18,10,14,.33)";ctx.fillRect(cx-11,s.y+5,22,17);
     ctx.fillStyle="rgba(146,79,42,.24)";ctx.fillRect(cx-8,s.y+7,16,3);
+    if(!drawDungeonWallTorchR208(s,tileHash(l.x,l.y,0),now,animateFx,severe)){
     ctx.fillStyle="#241712";ctx.fillRect(cx-7,s.y+13,14,4);ctx.fillRect(cx-3,s.y+10,6,17);
     ctx.fillStyle="#8b6031";ctx.fillRect(cx-5,s.y+14,10,2);ctx.fillRect(cx-2,s.y+11,4,14);
     ctx.fillStyle="#d2a35a";ctx.fillRect(cx-1,s.y+12,2,10);
@@ -1520,6 +1534,8 @@ function drawWallLights(){
     ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx,s.y+12);ctx.quadraticCurveTo(cx-f,s.y+3,cx,s.y-8);ctx.quadraticCurveTo(cx+f,s.y+3,cx,s.y+12);ctx.fill();
     ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-3,s.y+10);ctx.quadraticCurveTo(cx-2,s.y+3,cx,s.y-4);ctx.quadraticCurveTo(cx+3,s.y+3,cx+3,s.y+10);ctx.fill();
     ctx.fillStyle=P.gold;ctx.fillRect(cx-1,s.y+1,2,6);
+    }
+    ctx.shadowBlur=0;
     if(animateFx)for(let n=0;n<3;n++){const a=phase*.34+n*1.8,r=7+n*2;ctx.globalAlpha=.3+n*.12;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx+Math.sin(a)*r,s.y-4-((n*5+now/70)%18),2,2)}
     ctx.restore();
   }
@@ -1553,6 +1569,16 @@ function drawDungeonPremiumFurniture(d,q,h){
   try{ctx.drawImage(art,cell*42,0,42,42,Math.round(q.x),Math.round(q.y),C.tile,C.tile);return true}
   catch(_){return false}
 }
+// R208: render existing world landmarks, never add or move a collision object.
+const dungeonLandmarkCellsR208=Object.freeze({obelisk:0,statue:1,pedestal:2,reactor:3,coil:4,arch:5,shield:6,pool:7});
+function drawDungeonLandmarkR208(d,q){
+  if(dungeonRenderSevere()||!Object.hasOwn(dungeonLandmarkCellsR208,d.type))return false;
+  const room=world.rooms?.[W.roomAt(world,d.x,d.y)];
+  if(room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumLandmarksR208;
+  if(!art?.complete||art.naturalWidth!==336||art.naturalHeight!==42)return false;
+  try{ctx.drawImage(art,dungeonLandmarkCellsR208[d.type]*42,0,42,42,Math.round(q.x),Math.round(q.y),C.tile,C.tile);return true}catch(_){return false}
+}
 function drawFurniture(){
   for(const d of world.decor||[]){
     if(d.destroyed||d.blocking&&!d.structural&&!(host.blockingDecor||[]).some(b=>b.id===d.id))continue;if(!tileInRenderView(d.x,d.y,2)||!visibleTo(focus,d.x,d.y))continue;const q=ws(d.x,d.y),th=W.themeAt(world,d.x,d.y),dark="#241c2c",wood="#6f482b",woodHi="#a66a37",metal="#65707a",glow=th.accent,h=tileHash(d.x,d.y,d.variant||0),pulse=dungeonReducedMotion()?.82:.65+.35*Math.sin(performance.now()/240+(h%19));ctx.save();ctx.globalAlpha=.98;ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.34)";ctx.beginPath();ctx.ellipse(q.x+C.tile/2,q.y+C.tile-4,d.blocking?17:13,4,0,0,Math.PI*2);ctx.fill();
@@ -1562,7 +1588,7 @@ function drawFurniture(){
       :["terminal","console"].includes(d.type)?lostSizzlerPixelAssets.propConsole
       :d.type==="pillar"?lostSizzlerPixelAssets.propPillar:null;
     const fireplaceFrames=lostSizzlerPixelAssets.fireplaceFrames||[],torchSconceFrames=lostSizzlerPixelAssets.torchSconceFrames||[];
-    const premiumFurniture=drawDungeonPremiumFurniture(d,q,h);
+    const premiumFurniture=drawDungeonPremiumFurniture(d,q,h)||drawDungeonLandmarkR208(d,q);
     if(premiumFurniture){/* Authored silhouette already includes material detail. */}
     else if(propArt?.complete&&propArt.naturalWidth){
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor="rgba(0,0,0,.52)";ctx.shadowBlur=5;
@@ -1574,11 +1600,11 @@ function drawFurniture(){
       }
       const fit=dungeonAssetFitRect(propArt,q.x+1,q.y+1,C.tile-2,C.tile-2,true);if(fit)ctx.drawImage(propArt,fit.x,fit.y,fit.w,fit.h);ctx.restore();
     }else if(d.type==="fireplace"&&fireplaceFrames.length===5&&fireplaceFrames.every(image=>image?.complete&&image.naturalWidth>0)){
-      const frame=fireplaceFrames[Math.floor(performance.now()/115+(h%5))%fireplaceFrames.length];
+      const frame=fireplaceFrames[dungeonReducedMotion()||dungeonRenderQuality()!=="rich"?(h>>>0)%5:Math.floor(performance.now()/115+(h%5))%fireplaceFrames.length];
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor=P.orange;ctx.shadowBlur=18;
       ctx.drawImage(frame,Math.round(q.x),Math.round(q.y),C.tile,C.tile);ctx.restore();
     }else if(d.type==="fireplace"){
-      const now=performance.now(),flicker=Math.sin(now/67+d.x)*2,cx=q.x+C.tile/2;ctx.fillStyle="#2a2423";ctx.fillRect(q.x+2,q.y+3,C.tile-4,C.tile-4);ctx.fillStyle="#7f614b";ctx.fillRect(q.x+3,q.y+3,C.tile-6,6);ctx.fillRect(q.x+3,q.y+3,6,C.tile-6);ctx.fillRect(q.x+C.tile-9,q.y+3,6,C.tile-6);ctx.fillStyle="#0b0808";ctx.fillRect(q.x+9,q.y+12,C.tile-18,C.tile-12);ctx.fillStyle="#5c341d";ctx.fillRect(q.x+9,q.y+C.tile-10,C.tile-18,5);ctx.shadowColor=P.orange;ctx.shadowBlur=22;ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx-10,q.y+C.tile-9);ctx.quadraticCurveTo(cx-12+flicker,q.y+13,cx-3,q.y+8);ctx.quadraticCurveTo(cx+2,q.y+16,cx+9,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-6,q.y+C.tile-9);ctx.quadraticCurveTo(cx-4-flicker,q.y+16,cx+1,q.y+12);ctx.quadraticCurveTo(cx+7,q.y+18,cx+6,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.gold;ctx.fillRect(cx-2,q.y+18,4,10);for(let n=0;n<5;n++){ctx.globalAlpha=.35+n*.1;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx-9+n*4+Math.sin(now/90+n)*3,q.y+10-((now/35+n*7)%18),2,2)}ctx.globalAlpha=1;ctx.shadowBlur=0
+      const animateFire=dungeonRenderQuality()==="rich"&&!dungeonReducedMotion(),now=animateFire?performance.now():0,flicker=animateFire?Math.sin(now/67+d.x)*2:0,cx=q.x+C.tile/2;ctx.fillStyle="#2a2423";ctx.fillRect(q.x+2,q.y+3,C.tile-4,C.tile-4);ctx.fillStyle="#7f614b";ctx.fillRect(q.x+3,q.y+3,C.tile-6,6);ctx.fillRect(q.x+3,q.y+3,6,C.tile-6);ctx.fillRect(q.x+C.tile-9,q.y+3,6,C.tile-6);ctx.fillStyle="#0b0808";ctx.fillRect(q.x+9,q.y+12,C.tile-18,C.tile-12);ctx.fillStyle="#5c341d";ctx.fillRect(q.x+9,q.y+C.tile-10,C.tile-18,5);ctx.shadowColor=P.orange;ctx.shadowBlur=22;ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx-10,q.y+C.tile-9);ctx.quadraticCurveTo(cx-12+flicker,q.y+13,cx-3,q.y+8);ctx.quadraticCurveTo(cx+2,q.y+16,cx+9,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-6,q.y+C.tile-9);ctx.quadraticCurveTo(cx-4-flicker,q.y+16,cx+1,q.y+12);ctx.quadraticCurveTo(cx+7,q.y+18,cx+6,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.gold;ctx.fillRect(cx-2,q.y+18,4,10);if(animateFire)for(let n=0;n<5;n++){ctx.globalAlpha=.35+n*.1;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx-9+n*4+Math.sin(now/90+n)*3,q.y+10-((now/35+n*7)%18),2,2)}ctx.globalAlpha=1;ctx.shadowBlur=0
     }else if(["shelf","bookcase","tapeStack","slotRack","rack"].includes(d.type)){
       // Tall furniture gets a full silhouette with shelves and side depth so it
       // reads as a solid collision object rather than flat wall decoration.
@@ -1608,7 +1634,7 @@ function drawFurniture(){
     }else if(d.type==="pillar"){
       ctx.fillStyle="#8d7a71";ctx.fillRect(q.x+10,q.y+4,C.tile-20,C.tile-8);ctx.fillStyle="#c2ada0";ctx.fillRect(q.x+8,q.y+4,C.tile-16,5);ctx.fillRect(q.x+7,q.y+C.tile-9,C.tile-14,5);ctx.fillStyle="#b48b32";ctx.fillRect(q.x+9,q.y+10,3,C.tile-20);ctx.fillRect(q.x+C.tile-12,q.y+10,3,C.tile-20)
     }else if(d.type==="candleSconce"&&torchSconceFrames.length===4&&torchSconceFrames.every(image=>image?.complete&&image.naturalWidth>0)){
-      const frame=torchSconceFrames[dungeonReducedMotion()?(h%torchSconceFrames.length):Math.floor(performance.now()/120+(h%4))%torchSconceFrames.length];
+      const frame=torchSconceFrames[dungeonReducedMotion()||dungeonRenderQuality()!=="rich"?((h>>>0)%torchSconceFrames.length):Math.floor(performance.now()/120+(h%4))%torchSconceFrames.length];
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor=P.orange;ctx.shadowBlur=10;
       const fit=dungeonAssetFitRect(frame,q.x+4,q.y+2,C.tile-8,C.tile-4);if(fit)ctx.drawImage(frame,fit.x,fit.y,fit.w,fit.h);ctx.restore();
     }else if(d.type==="candleSconce"){
