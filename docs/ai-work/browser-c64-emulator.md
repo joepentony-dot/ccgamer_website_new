@@ -1,3 +1,8 @@
+## 1 December 2026 — iPhone SID V4 current-main reconciliation (PR #3216)
+
+- Prior exact head `b9150288f62175849a110b3a7d16dde65c656d3f` returned 23/23 successful PR workflows, including Browser C64 Qualification 46074317668 and Site Safety 46074317564. Cloudflare commit preview succeeded 27 November; production merge and physical iPhone audio are not verified. Codex review failed to execute due usage limit (28 November); no independent approval or inline review threads returned. No Codex/Work request or bypass.
+- Current main `6d476a431bffd4c3396a9475a357e791c9a9fbfd` advanced three commits, touching only `data/latest-youtube-videos.json`. Reconcile on the existing branch by preserving the entire prior candidate tree except the current-main feed blob `76839a233edf7aec43768478114b567f25da566a` and these two factual continuation notes. Require fresh exact-head CI, normal review/release gates and production asset verification before returning the exclusive website slot to parked Dungeon #3215. No new PR, schedule, gameplay, catalogue, intro, backend or security changes. Arena website remains parked; isolated backend work permitted.
+
 ## 27 November 2026 — iPhone SID V4 repair, exclusive website slot (PR #3216)
 
 - Owner formally parked Dungeon R206 #3215 at ae7adb187bd531a5d49b6f602b3e978a15f44020; GitHub comment 7225644452. Resume it after qualified emulator merge/deploy/live verification. Independent HelioHost work permitted; Arena website read-only. No new schedules or Codex/Work.
