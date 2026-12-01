@@ -19,6 +19,21 @@
       "doorsAndTorches": "assets/pixel/environment-atlas-v10-35.png"
     },
     "visualOverhaul": {
+      "r208LandmarkAtlas": {
+        "asset": "assets/pixel/visual-overhaul/r208/dungeon-landmarks.svg",
+        "creator": "CCG project original programmatically authored pixel silhouettes",
+        "provenance": "New original geometry, not recovered historical archives; existing R118 CC0 torch frames reused unchanged.",
+        "dimensionsPx": [
+          336,
+          42
+        ],
+        "cells": [
+          8,
+          1
+        ],
+        "tilePx": 42,
+        "scope": "Existing obelisk, statue, pedestal, reactor, coil, arch, shield and pool decor. Protected rooms and severe path retained. Wall lights reuse existing owner-selected R118 torch frames; lighting radius and visibility unchanged."
+      },
       "r207DeepCampaignFloorAtlas": {
         "asset": "assets/pixel/visual-overhaul/r207/deep-campaign-floors.svg",
         "creator": "CCG project original programmatically authored pixel geometry",
