@@ -29,11 +29,32 @@ assert.match(render,/next="severe"/,"renderer must enter severe recovery mode af
 assert.match(render,/function drawTilePerformance\(x,y\)/,"severe mode must use the lightweight static-tile path");
 assert.match(render,/severe\?drawTilePerformance:drawTile/,"severe mode must preserve normal rich tiles outside the fallback path");
 assert.match(render,/drawExit\(\);drawWallLights\(\);drawHazards\(\)/,"physical wall torches must remain rendered at every quality tier");
-for(const name of ["drawWallLights","drawDynamicLighting"]){
+// R208 preserves the public wall-light entry point and routes both older
+// atlas wrappers to the same quality-aware canonical renderer.
+const wallOwner="drawDungeonWallLightsR208";
+assert.match(render,/function drawWallLights\(\)\{return drawDungeonWallLightsR208\(\)\}/,"public wall-light entry must delegate to the canonical owner");
+for(const [file,wrapper,fallback] of [
+  ["js/v10-35-quality.js","drawWallLightsV135AtlasOnly","overlayAtlasTorches"],
+  ["js/v10-41-environment-transparency-hotfix.js","drawWallLightsV141TransparentEnvironment","drawTorchesFresh"]
+]){
+  const source=read(file),start=source.indexOf("function "+wrapper+"(){"),end=source.indexOf("};",start);
+  assert.ok(start>=0&&end>start,wrapper+" must remain installed");
+  const body=source.slice(start,end+1);
+  const instantiate=new Function(wallOwner,fallback,"return ("+body+")");
+  let canonicalCalls=0,fallbackCalls=0;
+  const delegated=instantiate(()=>{canonicalCalls++;return "canonical"},()=>fallbackCalls++);
+  assert.equal(delegated(),"canonical");assert.equal(canonicalCalls,1);assert.equal(fallbackCalls,0,wrapper+" must not double-draw legacy art");
+  instantiate(undefined,()=>fallbackCalls++)();
+  assert.equal(canonicalCalls,1);assert.equal(fallbackCalls,1,wrapper+" must retain compatibility for earlier renderers");
+}
+for(const name of [wallOwner,"drawDynamicLighting"]){
   const start=render.indexOf(`function ${name}()`),end=render.indexOf("\nfunction ",start+1);
-  assert.ok(start>=0,`${name} must retain its canonical renderer owner`);
+  assert.ok(start>=0&&end>start,`${name} must retain its canonical renderer owner`);
   assert.match(render.slice(start,end),/dungeonRenderQuality\(\)/,`${name} must consume the hysteretic quality owner`);
 }
+const wallStart=render.indexOf("function "+wallOwner+"()"),wallEnd=render.indexOf("\nfunction ",wallStart+1),wallSource=render.slice(wallStart,wallEnd);
+assert.match(wallSource,/richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion\(\),severe=quality==="severe"/,"wall-light owner must retain independent motion and quality guards");
+assert.match(wallSource,/if\(!drawDungeonWallTorchR208\(s,tileHash\(l.x,l.y,0\),now,animateFx,severe\)\)\{/,"wall-light owner must retain the procedural fallback");
 // Executable all-tier lighting/motion behaviour lives in the existing R69
 // contract; retain the R70 ownership guard without freezing declaration order.
 assert.match(render,/if\(!severe\)drawFog\(\);else drawDynamicLighting\(\)/,"severe mode must keep essential torch lighting instead of dropping the lighting pass entirely");
