@@ -19,6 +19,21 @@
       "doorsAndTorches": "assets/pixel/environment-atlas-v10-35.png"
     },
     "visualOverhaul": {
+      "r207DeepCampaignFloorAtlas": {
+        "asset": "assets/pixel/visual-overhaul/r207/deep-campaign-floors.svg",
+        "creator": "CCG project original programmatically authored pixel geometry",
+        "provenance": "New original material designs, not recovered R206–R241 artwork; no imported assets.",
+        "dimensionsPx": [
+          168,
+          420
+        ],
+        "cells": [
+          4,
+          10
+        ],
+        "tilePx": 42,
+        "scope": "Ordinary Floors 6–15, four variants per floor; lazy image, one cached raster, no wall, objective, collision, protected-room or severe-path changes."
+      },
       "r205BiomeFloorAtlas": {
         "asset": "assets/pixel/visual-overhaul/r205/ironforge-keep-vault-catacomb-floors.svg",
         "creator": "CCG project original programmatically authored pixel art",
