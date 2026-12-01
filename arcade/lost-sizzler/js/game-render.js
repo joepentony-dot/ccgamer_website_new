@@ -10,6 +10,7 @@ const lostSizzlerPixelAssets=(()=>{
     image.src=`${packageRoot}${path}?v=${encodeURIComponent(cache)}`;
     return image
   };
+  let deepFloorAtlas=null;
   return{
     // Keep established V10.34/V10.35 requests explicit so existing release
     // contracts and preload/cache ownership remain authoritative fallbacks.
@@ -69,6 +70,7 @@ const lostSizzlerPixelAssets=(()=>{
     premiumThresholdFurniture:make("assets/pixel/visual-overhaul/r204/threshold-furniture.svg"),
     premiumThresholdMasonry:make("assets/pixel/visual-overhaul/r202/threshold-masonry.svg"),
     premiumBiomeFloorsR205:make("assets/pixel/visual-overhaul/r205/ironforge-keep-vault-catacomb-floors.svg"),
+    get premiumBiomeFloorsR207(){return deepFloorAtlas||(deepFloorAtlas=make("assets/pixel/visual-overhaul/r207/deep-campaign-floors.svg"))},
     premiumThresholdFlagstones:make("assets/pixel/visual-overhaul/r201/threshold-flagstones.svg"),
     floorTiles:[
       make(selected("floorTile1","assets/pixel/visual-overhaul/0x72/floor-1.png")),
@@ -579,6 +581,32 @@ function drawDungeonBiomeFloorR205(s,h,room){
     return true
   }catch(_){return false}finally{ctx.globalAlpha=alpha}
 }
+// R207: later campaign material atlas, lazy request and one bounded raster.
+let r207BiomeRasterSource=null,r207BiomeRaster=null;
+function rasterDungeonBiomeFloorR207(art){
+  if(r207BiomeRasterSource===art)return r207BiomeRaster;
+  if(r207BiomeRaster){r207BiomeRaster.width=0;r207BiomeRaster.height=0}
+  r207BiomeRasterSource=art;r207BiomeRaster=null;
+  try{
+    const atlas=document.createElement("canvas");atlas.width=168;atlas.height=420;
+    const g=atlas.getContext("2d");if(!g)return null;
+    g.imageSmoothingEnabled=false;g.drawImage(art,0,0,168,420);r207BiomeRaster=atlas;
+  }catch(_){return null}
+  return r207BiomeRaster
+}
+function drawDungeonBiomeFloorR207(s,h,room){
+  const floor=Number(run?.floor||1);
+  if(!Number.isInteger(floor)||floor<6||floor>15||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumBiomeFloorsR207;
+  if(!art?.complete||art.naturalWidth!==168||art.naturalHeight!==420)return false;
+  const atlas=rasterDungeonBiomeFloorR207(art);if(!atlas)return false;
+  const alpha=ctx.globalAlpha;
+  try{
+    ctx.globalAlpha=.9;
+    ctx.drawImage(atlas,((h>>>0)%4)*42,(floor-6)*42,42,42,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
+    return true
+  }catch(_){return false}finally{ctx.globalAlpha=alpha}
+}
 function drawTile(x,y){
   const s=ws(x,y),th=W.themeAt(world,x,y),wall=world.map[y][x]!==0,roomId=W.roomAt(world,x,y),room=world.rooms[roomId],variant=room?.variant||0;
   if(wall){
@@ -613,7 +641,7 @@ function drawTile(x,y){
   }
   const h=tileHash(x,y,variant+roomId),theme=room?.theme||"WARP_GALLERY";ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
-  const premiumBiomeFloor=drawDungeonBiomeFloorR205(s,h,room);
+  const premiumBiomeFloor=drawDungeonBiomeFloorR205(s,h,room)||drawDungeonBiomeFloorR207(s,h,room);
   if(!drawDungeonPremiumFlagstone(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16&&!premiumBiomeFloor){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
   applyFloorTilePalette(s,false);
   // Layered flagstone fallback; R205 has its seams and grain baked in.
