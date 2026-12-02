@@ -220,6 +220,17 @@
     "url": "/games/developers/five-ways-software/"
   },
   {
+    "name": "FTL Games",
+    "slug": "ftl-games",
+    "count": 1,
+    "c64Count": 0,
+    "amigaCount": 1,
+    "firstYear": 1988,
+    "lastYear": 1988,
+    "indexable": true,
+    "url": "/games/developers/ftl-games/"
+  },
+  {
     "name": "Gremlin Graphics",
     "slug": "gremlin-graphics",
     "count": 1,

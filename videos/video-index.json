@@ -1,13 +1,26 @@
 {
   "version": 1,
   "counts": {
-    "total": 712,
-    "gameVideos": 667,
+    "total": 713,
+    "gameVideos": 668,
     "retroVideos": 45,
     "c64GameVideos": 563,
-    "amigaGameVideos": 104
+    "amigaGameVideos": 105
   },
   "items": [
+    {
+      "id": "c9exmfUeiiM",
+      "kind": "game",
+      "filter": "c64",
+      "badge": "C64 Game",
+      "title": "Super Trolley C64 – The Jim’ll Fix It Game That Went Horribly Wrong",
+      "description": "Super Trolley (1988) is a Commodore 64 supermarket simulation developed by Icon Design and published by Mastertronic, inspired by Andrew Collett's wish on BBC's Jim'll Fix It. Price goods,…",
+      "url": "/games/super-trolley/",
+      "thumbnail": "https://i.ytimg.com/vi/c9exmfUeiiM/mqdefault.jpg",
+      "platform": "Commodore 64",
+      "year": 1988,
+      "publisher": "Mastertronic"
+    },
     {
       "id": "T-WeyFyllec",
       "kind": "game",
@@ -9026,19 +9039,6 @@
       "publisher": "Psygnosis"
     },
     {
-      "id": "9DViytCyeyE",
-      "kind": "game",
-      "filter": "c64",
-      "badge": "C64 Game",
-      "title": "Super Trolley – The C64 Supermarket Game Born from a Jim’ll Fix It Wish",
-      "description": "Super Trolley is a 1988 Commodore 64 arcade game from Mastertronic that focuses on maze navigation, timing-based movement, and avoiding increasingly complex hazards.",
-      "url": "/games/super-trolley/",
-      "thumbnail": "https://i.ytimg.com/vi/9DViytCyeyE/mqdefault.jpg",
-      "platform": "Commodore 64",
-      "year": 1988,
-      "publisher": "Mastertronic"
-    },
-    {
       "id": "6Dne1NUo_ac",
       "kind": "game",
       "filter": "amiga",
@@ -9308,6 +9308,19 @@
       "year": "",
       "publisher": "",
       "collectionLabel": "Amiga Demo Music"
+    },
+    {
+      "id": "FJZ9srp91vQ",
+      "kind": "game",
+      "filter": "amiga",
+      "badge": "Amiga Game",
+      "title": "Dungeon Master",
+      "description": "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players s…",
+      "url": "/games/dungeon-master/",
+      "thumbnail": "https://i.ytimg.com/vi/FJZ9srp91vQ/mqdefault.jpg",
+      "platform": "Amiga",
+      "year": 1988,
+      "publisher": "FTL Games, Mirrorsoft"
     }
   ]
 }
