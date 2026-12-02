@@ -7164,6 +7164,54 @@
   },
   {
     "system": "AMIGA",
+    "id": "dungeon_master",
+    "slug": "dungeon-master",
+    "title": "Dungeon Master",
+    "sorttitle": "Dungeon Master",
+    "year": 1988,
+    "genres": [
+      "role-playing"
+    ],
+    "collections": [
+      "top-picks"
+    ],
+    "videoid": "FJZ9srp91vQ",
+    "thumbnail": "resources/images/thumbnails/all/dungeon-master.webp",
+    "pdf": "https://drive.google.com/file/d/1GKA7UfrZqS2ykETkaorMV7IvGrZFkdpG/view?usp=drive_link",
+    "disk": [],
+    "download_status": "",
+    "lemon": [],
+    "zzap": [],
+    "description": "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players select four champions from 24 available adventurers before exploring 14 dungeon levels filled with monsters, hidden passages, teleporters and intricate puzzles.\n\nFeaturing real-time combat, rune-based spellcasting, character progression, potion brewing and atmospheric stereo sound effects, Dungeon Master revolutionised the dungeon-crawling RPG genre. Players must manage food, water, light and equipment whilst developing their champions' abilities and attempting to defeat Lord Chaos.\n\nAwarded a Zzap!64 Gold Medal and an outstanding 98% overall rating in April 1989, Dungeon Master influenced numerous subsequent role-playing games, including Eye of the Beholder, Black Crypt and Legend of Grimrock. It remains a landmark title in Commodore Amiga gaming history.",
+    "ccg_rating": 9,
+    "ccg_rating_reason": "A hugely atmospheric and influential RPG that sparked my lifelong love of dungeon crawlers. Superb puzzles, real-time combat and incredible depth, although some of the later levels can be frustrating to navigate.",
+    "credits": {
+      "publisher": [
+        "FTL Games",
+        "Mirrorsoft"
+      ],
+      "producer": "Wayne Holder",
+      "coder": [
+        "Doug Bell",
+        "Dennis Walker",
+        "Mike Newton",
+        "Philip J. Mercurio"
+      ],
+      "graphics": [
+        "Andrew Jaros"
+      ],
+      "musician": [],
+      "re_releaser": [
+        "Psygnosis"
+      ],
+      "developer": "FTL Games"
+    },
+    "developer": "FTL Games",
+    "_ccg_enforced": false,
+    "_ccg_migrated": false
+  },
+  {
+    "system": "AMIGA",
     "id": "dynablaster",
     "slug": "dynablaster",
     "title": "Dynablaster",
