@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml } from '../admin/js/content-publisher-live-verification.mjs';
+import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision } from '../admin/js/content-publisher-live-verification.mjs';
 
 const url = 'https://www.cheekycommodoregamer.co.uk/games/gloom/';
-const published = `<!doctype html><html lang="en"><head>
+const published = `<!doctype html><html lang="en" data-ccg-page="single-game"><head>
   <link rel="canonical" href="${url}">
   <meta property="og:url" content="${url}">
+  <meta name="robots" content="index,follow">
   <title>Gloom (1995) – Amiga</title>
-</head><body><h1>Gloom</h1></body></html>`;
+</head><body><h1 id="gameHeroTitle">Gloom</h1></body></html>`;
 
 test('Gloom canonical fixture is recognised as deployed and refreshable', () => {
   assert.equal(publishedGamePageMatches(published, 'gloom'), true,
@@ -23,7 +24,7 @@ test('an unrelated 200 response or redirected home shell never counts as a publi
 });
 
 test('canonical parser accepts attribute ordering without accepting the wrong URL', () => {
-  const reordered = '<HTML><html><link href="'+url+'" rel="canonical"><meta content="'+url+'" property="og:url"></html>';
+  const reordered = '<HTML data-ccg-page="single-game"><link href="'+url+'" rel="canonical"><meta content="'+url+'" property="og:url"><meta content="index,follow" name="robots"><h1 id="gameHeroTitle">Gloom</h1></HTML>';
   assert.equal(publishedGamePageMatches(reordered,'gloom'),true);
   assert.equal(publishedGamePageMatches(reordered.replaceAll('/games/gloom/','/games/gloom-deluxe/'),'gloom'),false);
 });
@@ -73,8 +74,8 @@ test('existing-game recovery requires current-main ancestry and exact deployed b
 });
 
 test('deployed first-paint 3D box prefill is reversible without weakening exact page comparison', () => {
-  const repositoryHtml = published.replace('<h1>Gloom</h1>',
-    '<section class="game-hero"><div class="game-hero__box3d" hidden><img class="game-hero__box3d-img" alt=""></div></section><h1>Gloom</h1>');
+  const repositoryHtml = published.replace('<h1 id="gameHeroTitle">Gloom</h1>',
+    '<section class="game-hero"><div class="game-hero__box3d" hidden><img class="game-hero__box3d-img" alt=""></div></section><h1 id="gameHeroTitle">Gloom</h1>');
   const deployedHtml = repositoryHtml
     .replace('<section class="game-hero">',
       '<section class="game-hero game-hero--has-box3d" data-ccg-box3d-prefilled="true">')
@@ -103,4 +104,63 @@ test('deployed first-paint 3D box prefill is reversible without weakening exact 
   assert.equal(savedRevisionMatchesLive({
     ...verified, liveHtml: deployedHtml, slug: 'heimdall'
   }), false);
+});
+
+
+test('canonical game HTML rejects refresh stubs, noindex, empty titles and duplicate metadata', () => {
+  for (const html of [
+    published.replace('</head>', '<meta http-equiv="refresh" content="0; url=/games/game.html?slug=gloom"></head>'),
+    published.replace('index,follow', 'noindex,follow'),
+    published.replace('data-ccg-page="single-game"', 'data-ccg-page="home"'),
+    published.replace('>Gloom</h1>', '></h1>'),
+    published.replace('</head>', '<link rel="canonical" href="/wrong/"></head>')
+  ]) assert.equal(publishedGamePageMatches(html, 'gloom'), false);
+});
+
+function response(html = published, options = {}) {
+  return { ok: true, redirected: false, url, text: async () => html, ...options };
+}
+
+test('canonical HTTP verification rejects successful redirects and fallback URLs', async () => {
+  const fetcher = async (requested, options) => {
+    assert.equal(new URL(requested).pathname, '/games/gloom/');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+    return response();
+  };
+  assert.equal(await fetchCanonicalGameHtml('gloom', { fetcher }), published);
+  for (const invalid of [
+    response(published, { redirected: true }),
+    response(published, { url: 'https://www.cheekycommodoregamer.co.uk/games/game.html?slug=gloom' }),
+    response(published, { url: 'https://example.org/games/gloom/' }),
+    response('<html><title>Home</title></html>'),
+    response(published, { ok: false })
+  ]) assert.equal(await fetchCanonicalGameHtml('gloom', { fetcher: async () => invalid }), null);
+  assert.equal(await fetchCanonicalGameHtml('gloom', { fetcher: async () => { throw Error('redirect loop'); } }), null);
+});
+
+test('new and edited publications require direct canonical content and pinned revision parity', async () => {
+  const sourceSha = 'a'.repeat(40), mainSha = 'b'.repeat(40), pageSha = 'c'.repeat(40);
+  const records = {
+    '/git/ref/heads/main': { object: { sha: mainSha } },
+    ['/contents/games/gloom/index.html?ref=' + mainSha]: { content: published },
+    ['/compare/' + sourceSha + '...' + mainSha]: { status: 'ahead', behind_by: 0 },
+    ['/commits?sha=' + mainSha + '&path=games%2Fgloom%2Findex.html&per_page=1']: [{ sha: pageSha }],
+    ['/compare/' + sourceSha + '...' + pageSha]: { status: 'ahead', behind_by: 0, ahead_by: 1 }
+  };
+  const request = async path => {
+    assert.ok(Object.hasOwn(records, path), 'unexpected GitHub request: ' + path);
+    return records[path];
+  };
+  const fixture = { slug: 'gloom', sourceSha, request, decodeRepositoryHtml: value => value,
+    fetcher: async () => response() };
+  assert.equal(await verifyPublishedGameRevision(fixture), true);
+  assert.equal(await verifyPublishedGameRevision({ ...fixture, fetcher: async () => response(published.replace('>Gloom</h1>', '>Stale Gloom</h1>')) }), false);
+  assert.equal(await verifyPublishedGameRevision({ ...fixture, fetcher: async () => response(published, { redirected: true }) }), false);
+  records['/compare/' + sourceSha + '...' + pageSha] = { status: 'identical', behind_by: 0, ahead_by: 0 };
+  assert.equal(await verifyPublishedGameRevision(fixture), false);
+  assert.equal(await verifyPublishedGameRevision({ ...fixture, sourceSha: '' }), false);
+  assert.equal(savedRevisionMatchesLive({ liveHtml: '', repositoryHtml: '',
+    comparison: { status: 'ahead', behind_by: 0 },
+    pageCommitComparison: { status: 'ahead', behind_by: 0, ahead_by: 1 } }), false);
 });
