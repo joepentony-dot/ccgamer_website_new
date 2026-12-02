@@ -1,4 +1,4 @@
-import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_OWNER = 'joepentony-dot';
 const DEFAULT_REPO = 'ccgamer_website_new';

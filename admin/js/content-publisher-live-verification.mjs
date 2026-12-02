@@ -77,16 +77,99 @@ export async function verifyPublishedGameRevision({
   const pageCommitComparison = await request(`/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
   const repositoryHtml = decodeRepositoryHtml(page.content);
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
-  return savedRevisionMatchesLive({ liveHtml, repositoryHtml, comparison, pageCommitComparison, slug });
+  let sourceGame;
+  if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=')) {
+    const catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
+    if (!catalogue?.content) return false;
+    try {
+      const games = JSON.parse(decodeRepositoryHtml(catalogue.content));
+      if (!Array.isArray(games)) return false;
+      const matches = games.filter(game => game?.slug === slug);
+      if (matches.length !== 1) return false;
+      sourceGame = matches[0];
+    } catch {
+      return false;
+    }
+  }
+  return savedRevisionMatchesLive({ liveHtml, repositoryHtml, comparison, pageCommitComparison, slug, sourceGame });
+}
+
+function normaliseCreditValue(value) {
+  if (!value) return '';
+  if (Array.isArray(value)) {
+    const cleaned = value.map(item => String(item || '').trim()).filter(Boolean);
+    return cleaned.length ? cleaned.join(', ') : '';
+  }
+  return String(value || '').trim();
+}
+function normaliseCreditTokens(value) {
+  if (!value) return [];
+  return (Array.isArray(value) ? value : [value])
+    .map(item => String(item || '').trim())
+    .filter(Boolean)
+    .map(item => item.replace(/\s+/g, ' ').toLowerCase());
+}
+function tokensMatch(source, target) {
+  if (!source.length || !target.length || source.length !== target.length) return false;
+  const sourceSet = new Set(source);
+  const targetSet = new Set(target);
+  return sourceSet.size === targetSet.size &&
+    Array.from(sourceSet).every(token => targetSet.has(token));
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+export function creditsMarkup(game) {
+  if (!game) return '';
+  const credits = (game.credits && typeof game.credits === 'object') ? game.credits : null;
+  const publisherTokens = normaliseCreditTokens(credits?.publisher);
+  const developerTokens = normaliseCreditTokens(credits?.developer ?? game.developer);
+  const entries = [
+    ['Publisher', publisherTokens.length ? normaliseCreditValue(credits?.publisher) : ''],
+    ['Developer', developerTokens.length && !tokensMatch(publisherTokens, developerTokens)
+      ? normaliseCreditValue(credits?.developer ?? game.developer) : ''],
+    ['Producer', normaliseCreditValue(credits?.producer)],
+    ['Programmer', normaliseCreditValue(credits?.coder)],
+    ['Graphics', normaliseCreditValue(credits?.graphics)],
+    ['Music', normaliseCreditValue(credits?.musician)],
+    ['Re-release', normaliseCreditValue(credits?.re_releaser)]
+  ].filter(([, value]) => value);
+  if (!entries.length) return '';
+  return [
+    '<section class="ccg-behind-pixels-inline" data-ccg-credits-prefilled="true">',
+    '    <h2 class="ccg-behind-pixels-inline__title">Game Credits</h2>',
+    '    <dl class="ccg-behind-pixels-inline__list">',
+    ...entries.map(([label, value]) =>
+      '        <div class="ccg-behind-pixels-inline__item"><dt>' + escapeHtml(label) +
+      '</dt><dd>' + escapeHtml(value) + '</dd></div>'),
+    '    </dl>',
+    '</section>'
+  ].join('\n');
 }
 
 // Deployment performs a narrowly scoped, deterministic first-paint rewrite
-// for a game's 3D box. Reverse only those three known substitutions before
+// for a game's 3D box and verified credits. Reverse only those known changes before
 // comparing the deployed HTML to the committed revision. Do not strip arbitrary
 // HTML or ignore changes to editorial content, ratings or navigation.
-export function normaliseDeployedGameHtml(liveHtml, slug) {
+export function normaliseDeployedGameHtml(liveHtml, slug, sourceGame) {
   let html = String(liveHtml || '');
-  if (!html.includes('data-ccg-box3d-prefilled="true"')) return html;
+  const hasCredits = html.includes('data-ccg-credits-prefilled=');
+  if (!html.includes('data-ccg-box3d-prefilled="true"')) return hasCredits ? null : html;
+  // Only reverse the exact source-owned credits at their exact staging location.
+  // Never discard an arbitrary section or accept edited credit values.
+  if (sourceGame && sourceGame.slug !== slug) return null;
+  const credits = creditsMarkup(sourceGame);
+  if (hasCredits || credits) {
+    if (!credits) return null;
+    const actions = /<div class="game-hero__actions ccg-share"[^>]*>[\s\S]*?<\/div>/g;
+    const matches = [...html.matchAll(actions)];
+    if (matches.length !== 1 || html.split('data-ccg-credits-prefilled=').length !== 2) return null;
+    const staged = matches[0][0] + '\n\n                    ' + credits;
+    if (html.split(staged).length !== 2) return null;
+    html = html.replace(staged, () => matches[0][0]);
+  }
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || ''))) return null;
 
   const stagedHero = '<section class="game-hero game-hero--has-box3d" data-ccg-box3d-prefilled="true">';
@@ -113,7 +196,8 @@ export function savedRevisionMatchesLive({
   repositoryHtml = '',
   comparison = null,
   pageCommitComparison = null,
-  slug = ''
+  slug = '',
+  sourceGame
 } = {}) {
   const status = String(comparison?.status || '').toLowerCase();
   const behindBy = Number(comparison?.behind_by);
@@ -128,5 +212,5 @@ export function savedRevisionMatchesLive({
   const pageRebuiltAfterSource = pageStatus === 'ahead' && pageBehind === 0 && pageAhead >= 1;
   return sourceIsInMain && pageRebuiltAfterSource && Boolean(liveHtml) && Boolean(repositoryHtml) &&
     (String(liveHtml) === String(repositoryHtml) ||
-      normaliseDeployedGameHtml(liveHtml, slug) === String(repositoryHtml));
+      normaliseDeployedGameHtml(liveHtml, slug, sourceGame) === String(repositoryHtml));
 }

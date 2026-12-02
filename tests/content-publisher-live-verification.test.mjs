@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision } from '../admin/js/content-publisher-live-verification.mjs';
 
 const url = 'https://www.cheekycommodoregamer.co.uk/games/gloom/';
@@ -163,4 +167,52 @@ test('new and edited publications require direct canonical content and pinned re
   assert.equal(savedRevisionMatchesLive({ liveHtml: '', repositoryHtml: '',
     comparison: { status: 'ahead', behind_by: 0 },
     pageCommitComparison: { status: 'ahead', behind_by: 0, ahead_by: 1 } }), false);
+});
+
+
+test('actual Pages staging output for 720 Degrees verifies against pinned catalogue credits', async () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ccg-publisher-stage-'));
+  try {
+    const slug = '720-degrees';
+    const catalogue = fs.readFileSync(path.join(root, 'games/games.json'), 'utf8');
+    const sourceGame = JSON.parse(catalogue).find(game => game.slug === slug);
+    assert.ok(sourceGame?.credits?.publisher);
+    const repositoryHtml = fs.readFileSync(path.join(root, 'games', slug, 'index.html'), 'utf8');
+    const gameDir = path.join(temp, 'games', slug);
+    const boxDir = path.join(temp, 'resources/images/games/boxes-3d');
+    fs.mkdirSync(gameDir, { recursive: true });
+    fs.mkdirSync(boxDir, { recursive: true });
+    fs.writeFileSync(path.join(temp, 'games/games.json'), catalogue);
+    fs.writeFileSync(path.join(gameDir, 'index.html'), repositoryHtml);
+    // Staging only checks file presence, not image bytes; no external network needed.
+    fs.writeFileSync(path.join(boxDir, slug + '.webp'), '');
+    execFileSync(process.execPath, [path.join(root, 'scripts/prefill-canonical-game-boxes.mjs'), '--root', temp]);
+    const liveHtml = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+    assert.match(liveHtml, /data-ccg-credits-prefilled="true"/);
+    const comparison = { status: 'ahead', behind_by: 0, ahead_by: 1 };
+    const verified = { slug, sourceGame, repositoryHtml, comparison, pageCommitComparison: comparison };
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml }), true);
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml, sourceGame: undefined }), false);
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: liveHtml.replace(/<dd>[^<]*<\/dd>/, '<dd>Unverified publisher</dd>') }), false);
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: liveHtml.replace('Game Credits</h2>', 'Incorrect Credits</h2>') }), false);
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: liveHtml.replace(/\n\n                    <section class="ccg-behind-pixels-inline" data-ccg-credits-prefilled="true">[\s\S]*?<\/section>/, '') }), false);
+    const sourceSha = 'a'.repeat(40), mainSha = 'b'.repeat(40), pageSha = 'c'.repeat(40);
+    const records = {
+      '/git/ref/heads/main': { object: { sha: mainSha } },
+      ['/contents/games/' + slug + '/index.html?ref=' + mainSha]: { content: repositoryHtml },
+      ['/contents/games/games.json?ref=' + mainSha]: { content: catalogue },
+      ['/compare/' + sourceSha + '...' + mainSha]: comparison,
+      ['/commits?sha=' + mainSha + '&path=' + encodeURIComponent('games/' + slug + '/index.html') + '&per_page=1']: [{ sha: pageSha }],
+      ['/compare/' + sourceSha + '...' + pageSha]: comparison
+    };
+    const options = { slug, sourceSha, decodeRepositoryHtml: value => value,
+      request: async key => { assert.ok(Object.hasOwn(records, key), key); return records[key]; },
+      fetcher: async () => ({ ok: true, redirected: false, url: 'https://www.cheekycommodoregamer.co.uk/games/' + slug + '/', text: async () => liveHtml }) };
+    assert.equal(await verifyPublishedGameRevision(options), true);
+    records['/contents/games/games.json?ref=' + mainSha] = { content: '[]' };
+    assert.equal(await verifyPublishedGameRevision(options), false);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 });
