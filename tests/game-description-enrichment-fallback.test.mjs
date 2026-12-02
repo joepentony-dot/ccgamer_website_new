@@ -73,7 +73,7 @@ test('Dungeon Master retains the antagonist name in source and YouTube enrichmen
   const game = games.find(entry => entry.slug === 'dungeon-master');
   assert.ok(game, 'Dungeon Master must exist');
   const fallback = selectDescription(game, null, null);
-  assert.match(fallback.description, /\\bLord Chaos\\b/);
+  assert.match(fallback.description, /\bLord Chaos\b/);
   assert.doesNotMatch(fallback.description, /Lord mayhem/i);
   const { normalizeText } = require('../scripts/build-game-description-enrichments.js');
   assert.equal(normalizeText('Defeat Lord Chaos. The Chaos Engine remains intact.'), 'Defeat Lord Chaos. The Chaos Engine remains intact.');
