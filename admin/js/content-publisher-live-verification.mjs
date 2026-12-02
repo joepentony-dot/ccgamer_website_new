@@ -5,8 +5,6 @@ export function publishedGamePageMatches(html, slug, siteOrigin = 'https://www.c
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(safeSlug)) return false;
   const expected = `${siteOrigin}/games/${safeSlug}/`;
   const markup = String(html || '');
-  if (!markup.includes('<html')) return false;
-
   const attributes = (tag) => {
     const result = {};
     for (const match of tag.matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
@@ -14,16 +12,73 @@ export function publishedGamePageMatches(html, slug, siteOrigin = 'https://www.c
     }
     return result;
   };
-  const canonical = [...markup.matchAll(/<link\b[^>]*>/gi)]
-    .map((match) => attributes(match[0]))
-    .some((attrs) => attrs.rel?.toLowerCase() === 'canonical' && attrs.href === expected);
-  const social = [...markup.matchAll(/<meta\b[^>]*>/gi)]
-    .map((match) => attributes(match[0]))
-    .some((attrs) => attrs.property?.toLowerCase() === 'og:url' && attrs.content === expected);
-  return canonical && social;
+  const htmlTag = markup.match(/<html\b[^>]*>/i);
+  if (!htmlTag || attributes(htmlTag[0])['data-ccg-page'] !== 'single-game') return false;
+  const links = [...markup.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
+  const metas = [...markup.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
+  if (metas.some(attrs => attrs['http-equiv']?.toLowerCase() === 'refresh')) return false;
+  const robots = metas.filter(attrs => attrs.name?.toLowerCase() === 'robots');
+  if (robots.length !== 1 || !robots[0].content?.toLowerCase().split(/[\s,]+/).includes('index') ||
+      /(?:^|[\s,])noindex(?:$|[\s,])/i.test(robots[0].content || '')) return false;
+  const canonical = links.filter(attrs => attrs.rel?.toLowerCase() === 'canonical');
+  const social = metas.filter(attrs => attrs.property?.toLowerCase() === 'og:url');
+  const headings = [...markup.matchAll(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/gi)]
+    .filter(match => attributes(match[1]).id === 'gameHeroTitle');
+  return canonical.length === 1 && canonical[0].href === expected &&
+    social.length === 1 && social[0].content === expected &&
+    headings.length === 1 && Boolean(headings[0][2].replace(/<[^>]*>/g, '').trim());
 }
 
+// A direct canonical request must not traverse even a successful redirect.
+// The HTML contract and saved revision checks are also necessary: a fallback
+// or a stale page may return HTTP 200 at the requested address.
+export async function fetchCanonicalGameHtml(slug, {
+  siteOrigin = 'https://www.cheekycommodoregamer.co.uk', fetcher = fetch
+} = {}) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || ''))) return null;
+  const expected = new URL(`${siteOrigin}/games/${slug}/`);
+  const url = new URL(expected);
+  url.searchParams.set('publisher_check', String(Date.now()));
+  try {
+    const response = await fetcher(url.href, { cache: 'no-store', redirect: 'error' });
+    if (!response.ok || response.redirected || !response.url) return null;
+    const final = new URL(response.url);
+    if (final.origin !== expected.origin || final.pathname !== expected.pathname) return null;
+    const html = await response.text();
+    return publishedGamePageMatches(html, slug, siteOrigin) ? html : null;
+  } catch {
+    return null;
+  }
+}
 
+function decodeGitHubHtml(value) {
+  return new TextDecoder().decode(Uint8Array.from(atob(String(value).replace(/\s/g, '')), ch => ch.charCodeAt(0)));
+}
+
+// Shared owner for initial publication, existing-game updates and recovery.
+// No successful HTTP request alone can mark a saved source revision live.
+export async function verifyPublishedGameRevision({
+  slug, sourceSha, request, fetcher = fetch, decodeRepositoryHtml = decodeGitHubHtml,
+  siteOrigin = 'https://www.cheekycommodoregamer.co.uk'
+} = {}) {
+  if (!/^[a-f0-9]{40}$/i.test(String(sourceSha || '')) || typeof request !== 'function') return false;
+  const liveHtml = await fetchCanonicalGameHtml(slug, { siteOrigin, fetcher });
+  if (!liveHtml) return false;
+  const mainRef = await request('/git/ref/heads/main');
+  const mainSha = mainRef?.object?.sha;
+  if (!/^[a-f0-9]{40}$/i.test(String(mainSha || ''))) return false;
+  const path = `games/${slug}/index.html`;
+  const [page, comparison, history] = await Promise.all([
+    request(`/contents/${path}?ref=${encodeURIComponent(mainSha)}`),
+    request(`/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(mainSha)}`),
+    request(`/commits?sha=${encodeURIComponent(mainSha)}&path=${encodeURIComponent(path)}&per_page=1`)
+  ]);
+  if (!page?.content || !Array.isArray(history) || !/^[a-f0-9]{40}$/i.test(String(history[0]?.sha || ''))) return false;
+  const pageCommitComparison = await request(`/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
+  const repositoryHtml = decodeRepositoryHtml(page.content);
+  if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
+  return savedRevisionMatchesLive({ liveHtml, repositoryHtml, comparison, pageCommitComparison, slug });
+}
 
 // Deployment performs a narrowly scoped, deterministic first-paint rewrite
 // for a game's 3D box. Reverse only those three known substitutions before
@@ -71,6 +126,7 @@ export function savedRevisionMatchesLive({
   const pageBehind = Number(pageCommitComparison?.behind_by);
   const pageAhead = Number(pageCommitComparison?.ahead_by);
   const pageRebuiltAfterSource = pageStatus === 'ahead' && pageBehind === 0 && pageAhead >= 1;
-  return sourceIsInMain && pageRebuiltAfterSource &&
-    normaliseDeployedGameHtml(liveHtml, slug) === String(repositoryHtml);
+  return sourceIsInMain && pageRebuiltAfterSource && Boolean(liveHtml) && Boolean(repositoryHtml) &&
+    (String(liveHtml) === String(repositoryHtml) ||
+      normaliseDeployedGameHtml(liveHtml, slug) === String(repositoryHtml));
 }
