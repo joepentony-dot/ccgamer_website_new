@@ -23,6 +23,23 @@ const slugInput = document.querySelector('[data-game-field="slug"]');
 const publishButton = document.querySelector('[data-publish-game]');
 const gameForm = document.querySelector('[data-game-form]');
 const boxFileInput = document.querySelector('[data-game-box3d-file]');
+const activeOptimisations = new Set();
+let savedControlState = null;
+let boxOptimisationFailed = false;
+
+function isEditingExistingGame() {
+  return document.querySelector('[data-game-edit-mode]')?.value === 'edit';
+}
+
+// Document capture runs before the existing-game form submit interceptor.
+document.addEventListener('submit', (event) => {
+  if (event.target !== gameForm) return;
+  if (activeOptimisations.size || (boxOptimisationFailed && boxFileInput?.files?.length)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (activeOptimisations.size) setStatus('Wait for artwork optimisation to finish.', 'working');
+  }
+}, { capture: true });
 
 if (fileInput && pathInput && publishButton) {
   const status = document.createElement('small');
@@ -38,7 +55,7 @@ if (fileInput && pathInput && publishButton) {
   gameForm?.addEventListener('submit', () => {
     const selected = fileInput.files?.[0] || null;
     const current = String(pathInput.value || '').trim();
-    if (selected?.type === 'image/webp' && (!current || /\.webp$/i.test(current))) {
+    if (selected?.type === 'image/webp' && (!isEditingExistingGame() || !current || /\.webp$/i.test(current))) {
       updateThumbnailPathToWebp(selected.name);
     }
   }, { capture: true });
@@ -55,21 +72,28 @@ if (boxFileInput && publishButton) {
 
 async function optimiseBox3dSelectedImage(status) {
   const original = boxFileInput?.files?.[0] || null;
-  if (!original) return;
+  boxOptimisationFailed = false;
+  if (!original) {
+    status.textContent = 'No optional 3D box selected.';
+    return;
+  }
   if (!ALLOWED_TYPES.has(original.type)) {
+    boxOptimisationFailed = true;
     status.textContent = '3D box must be PNG, JPEG or WebP.';
     return;
   }
+  setBusy('box', true);
+  status.textContent = 'Optimising 3D box locally…';
   let source = null;
   try {
     source = await decodeImage(original);
     const width = Number(source.width || source.naturalWidth || 0);
     const height = Number(source.height || source.naturalHeight || 0);
     if (!width || !height) throw new Error('Image dimensions could not be read.');
-    const scale = Math.min(1, BOX3D_MAX_WIDTH / width, BOX3D_MAX_HEIGHT / height);
-    let output = await encodeWebp(source, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), PRIMARY_QUALITY);
-    if (output.size > BOX3D_HARD_BYTES) output = await encodeWebp(source, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), 0.78);
-    if (output.size > BOX3D_HARD_BYTES) throw new Error(`optimised image is ${formatBytes(output.size)}, above the ${formatBytes(BOX3D_HARD_BYTES)} limit.`);
+    const { blob: output } = await encodeWithinBudget(source, width, height, {
+      maxWidth: BOX3D_MAX_WIDTH, maxHeight: BOX3D_MAX_HEIGHT,
+      targetBytes: BOX3D_HARD_BYTES, hardBytes: BOX3D_HARD_BYTES
+    });
     const slug = String(slugInput?.value || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
     if (!slug) throw new Error('Enter the game slug before selecting a 3D box.');
     const file = new File([output], `${slug}.webp`, { type: 'image/webp', lastModified: Date.now() });
@@ -78,9 +102,11 @@ async function optimiseBox3dSelectedImage(status) {
     boxFileInput.files = transfer.files;
     status.textContent = `3D box ready: ${BOX3D_PREFIX}${slug}.webp · ${formatBytes(file.size)}.`;
   } catch (error) {
-    status.textContent = `3D box optimisation stopped safely: ${error.message || error}`;
+    boxOptimisationFailed = true;
+    status.textContent = `3D box optimisation stopped safely: ${error.message || error}. Select a replacement or clear the optional file before publishing.`;
   } finally {
     closeDecodedImage(source);
+    setBusy('box', false);
   }
 }
 
@@ -99,7 +125,7 @@ async function optimiseSelectedImage() {
 
   const requestedExtension = imageExtension(pathInput.value);
   const selectedExtension = imageExtensionFromMime(original.type);
-  if (requestedExtension && requestedExtension !== 'webp') {
+  if (isEditingExistingGame() && requestedExtension && requestedExtension !== 'webp') {
     if (!extensionsMatch(requestedExtension, selectedExtension)) {
       setStatus(`Thumbnail path ends in .${requestedExtension}, but the selected file is ${selectedExtension ? `.${selectedExtension}` : original.type}. Keep the path and file format the same.`, 'error');
       clearSelectedFile();
@@ -119,7 +145,7 @@ async function optimiseSelectedImage() {
     return;
   }
 
-  setBusy(true);
+  setBusy('thumbnail', true);
   setStatus(`Optimising ${formatBytes(original.size)} locally…`, 'working');
 
   let source = null;
@@ -129,27 +155,12 @@ async function optimiseSelectedImage() {
     const sourceHeight = Number(source.height || source.naturalHeight || 0);
     if (!sourceWidth || !sourceHeight) throw new Error('Image dimensions could not be read.');
 
-    const firstScale = Math.min(1, MAX_WIDTH / sourceWidth, MAX_HEIGHT / sourceHeight);
-    const firstWidth = Math.max(1, Math.round(sourceWidth * firstScale));
-    const firstHeight = Math.max(1, Math.round(sourceHeight * firstScale));
-    let output = await encodeWebp(source, firstWidth, firstHeight, PRIMARY_QUALITY);
-    let outputWidth = firstWidth;
-    let outputHeight = firstHeight;
-
-    if (output.size > TARGET_BYTES) {
-      output = await encodeWebp(source, firstWidth, firstHeight, SECONDARY_QUALITY);
-    }
-
-    if (output.size > HARD_BYTES) {
-      const extraScale = Math.min(1, 1024 / sourceWidth, 768 / sourceHeight);
-      outputWidth = Math.max(1, Math.round(sourceWidth * extraScale));
-      outputHeight = Math.max(1, Math.round(sourceHeight * extraScale));
-      output = await encodeWebp(source, outputWidth, outputHeight, FINAL_QUALITY);
-    }
-
-    if (output.size > HARD_BYTES) {
-      throw new Error(`optimised thumbnail is ${formatBytes(output.size)}, above the ${formatBytes(HARD_BYTES)} Lighthouse hard limit.`);
-    }
+    const { blob: output, width: outputWidth, height: outputHeight } = await encodeWithinBudget(
+      source, sourceWidth, sourceHeight, {
+        maxWidth: MAX_WIDTH, maxHeight: MAX_HEIGHT,
+        targetBytes: TARGET_BYTES, hardBytes: HARD_BYTES
+      }
+    );
 
     const alreadyWebp = original.type === 'image/webp';
     const noResize = outputWidth === sourceWidth && outputHeight === sourceHeight;
@@ -175,8 +186,33 @@ async function optimiseSelectedImage() {
     clearSelectedFile();
   } finally {
     closeDecodedImage(source);
-    setBusy(false);
+    setBusy('thumbnail', false);
   }
+}
+
+// Start with the largest allowed image. Try descending quality levels before
+// reducing dimensions; retain the highest-quality hard-limit fallback.
+async function encodeWithinBudget(source, sourceWidth, sourceHeight, {
+  maxWidth, maxHeight, targetBytes, hardBytes
+}) {
+  if (!(sourceWidth > 0 && sourceHeight > 0)) throw new Error('Image dimensions could not be read.');
+  let scale = Math.min(1, maxWidth / sourceWidth, maxHeight / sourceHeight);
+  const qualities = [PRIMARY_QUALITY, SECONDARY_QUALITY, FINAL_QUALITY, 0.72, 0.64, 0.55];
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    let fallback = null;
+    for (const quality of qualities) {
+      const blob = await encodeWebp(source, width, height, quality);
+      const result = { blob, width, height };
+      if (blob.size <= targetBytes) return result;
+      if (!fallback && blob.size <= hardBytes) fallback = result;
+    }
+    if (fallback) return fallback;
+    if (width === 1 && height === 1) break;
+    scale *= 0.8;
+  }
+  throw new Error(`Cannot encode artwork within the ${formatBytes(hardBytes)} hard limit.`);
 }
 
 async function decodeImage(file) {
@@ -239,9 +275,10 @@ function clearSelectedFile() {
 
 function updateThumbnailPathToWebp(fileName = '') {
   const current = String(pathInput.value || '').trim();
-  if (current && !/\.webp$/i.test(current)) return;
+  const editing = isEditingExistingGame();
+  if (editing && current && !/\.webp$/i.test(current)) return;
 
-  if (current) {
+  if (editing && current) {
     pathInput.value = replaceExtension(current, 'webp');
   } else {
     const slug = String(slugInput?.value || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -279,11 +316,25 @@ function replaceExtension(value, extension) {
   return `${text}.${extension}`;
 }
 
-function setBusy(busy) {
-  publishButton.disabled = busy;
-  fileInput.disabled = busy;
-  pathInput.readOnly = busy;
-  document.body.dataset.thumbnailOptimising = busy ? 'true' : 'false';
+function setBusy(kind, busy) {
+  if (busy && !activeOptimisations.size) {
+    savedControlState = {
+      publish: publishButton?.disabled,
+      thumbnail: fileInput?.disabled,
+      box: boxFileInput?.disabled,
+      path: pathInput?.readOnly
+    };
+  }
+  if (busy) activeOptimisations.add(kind);
+  else activeOptimisations.delete(kind);
+  const running = activeOptimisations.size > 0;
+  if (publishButton) publishButton.disabled = running || Boolean(savedControlState?.publish);
+  if (fileInput) fileInput.disabled = running || Boolean(savedControlState?.thumbnail);
+  if (boxFileInput) boxFileInput.disabled = running || Boolean(savedControlState?.box);
+  if (pathInput) pathInput.readOnly = running || Boolean(savedControlState?.path);
+  document.body.dataset.thumbnailOptimising = activeOptimisations.has('thumbnail') ? 'true' : 'false';
+  document.body.dataset.box3dOptimising = activeOptimisations.has('box') ? 'true' : 'false';
+  if (!running) savedControlState = null;
 }
 
 function setStatus(message, state) {
