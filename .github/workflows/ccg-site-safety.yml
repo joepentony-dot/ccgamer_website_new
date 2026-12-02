@@ -199,7 +199,7 @@ jobs:
           if [[ "$CCG_EVENT" == pull_request && -n "$CCG_BASE" ]]; then
             git fetch --no-tags --depth=1 origin "$CCG_BASE"
             changed=$(git diff --name-only "$CCG_BASE" HEAD)
-            if [[ -n "$changed" ]] && ! grep -Ev '^(games/games\.json|resources/images/thumbnails/all/[^/]+\.webp|resources/images/games/boxes-3d/[^/]+\.webp|data/magazine-review-records/supplements/[^/]+\.json|\.github/workflows/ccg-site-safety\.yml)$' <<< "$changed"; then
+            if [[ -n "$changed" ]] && ! grep -Ev '^(games/games\.json|resources/images/thumbnails/all/[^/]+\.webp|resources/images/games/boxes-3d/[^/]+\.webp|data/magazine-review-records/supplements/[^/]+\.json|tests/zzap64-matcher-regression\.test\.mjs|\.github/workflows/ccg-site-safety\.yml)$' <<< "$changed"; then
               ARCHIVE_AUDIT_ROOT="$RUNNER_TEMP/ccg-source-archive-audit"
               mkdir -p "$ARCHIVE_AUDIT_ROOT"
               git archive HEAD | tar -x -C "$ARCHIVE_AUDIT_ROOT"
