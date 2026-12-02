@@ -72,3 +72,31 @@ test("singleton copy works for Amiga and escapes untrusted game titles", () => {
   assert.ok(html.includes('href="/games/test-title/"'));
   assert.ok(html.includes('name="robots" content="index,follow"'));
 });
+
+
+test("new game sitemap membership is source-backed and rejects invalid routes", () => {
+  const { validateGameSitemapMembership } = require("../scripts/validate-year-platform-discovery.js");
+  const url = slug => site + "/games/" + slug + "/";
+  const page = slug => '<html data-ccg-page="single-game"><link rel="canonical" href="' + url(slug) +
+    '"><meta name="robots" content="index,follow"><h1 id="gameHeroTitle">' + slug + '</h1></html>';
+  const source = [{ slug: "old-game" }, { slug: "new-game" }];
+  const baseline = [url("old-game")];
+  const valid = [url("old-game"), url("new-game")];
+  const problems = [];
+  assert.deepEqual([...validateGameSitemapMembership(source, valid, baseline, problems, page)], [url("new-game")]);
+  assert.deepEqual(problems, []);
+  const invalidCases = [
+    { urls: [...valid, url("unknown-game")], reader: page, error: /Unknown game sitemap URL/ },
+    { urls: [...valid, url("new-game")], reader: page, error: /Duplicate game sitemap URL/ },
+    { urls: baseline, reader: page, error: /Catalogue game must appear exactly once/ },
+    { urls: valid, reader: () => "", error: /requires a materialized/ },
+    { urls: valid, reader: slug => page(slug).replace("index,follow", "noindex,follow"), error: /requires a materialized/ },
+    { urls: valid, reader: () => page("wrong-game"), error: /requires a materialized/ },
+    { urls: valid, reader: slug => page(slug).replace("</html>", '<meta http-equiv="refresh" content="0; url=/games/game.html"></html>'), error: /requires a materialized/ }
+  ];
+  for (const item of invalidCases) {
+    const errors = [];
+    validateGameSitemapMembership(source, item.urls, baseline, errors, item.reader);
+    assert.match(errors.join("\n"), item.error);
+  }
+});
