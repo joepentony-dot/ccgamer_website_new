@@ -362,10 +362,66 @@ function validateBaselineRegistry(current, baseline, problems, sitemapPageLocs) 
     return verifiedNewUrls;
 }
 
-function validateBaselineSitemap(currentXml, baselineXml, label, problems, authoritativeArchiveUrls = new Set()) {
+// Admit a new game route only from the authoritative source catalogue and
+// only once its actual generated page satisfies the canonical contract.
+// Baseline removals remain governed independently by the existing guard.
+function validateGameSitemapMembership(games, currentLocs, baselineLocs, problems, readPage) {
+    const expected = new Map();
+    const verifiedNew = new Set();
+    for (const game of games) {
+        const slug = String(game?.slug || "");
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+            problems.push("Invalid catalogue slug for game sitemap: " + slug);
+            continue;
+        }
+        const url = SITE_ORIGIN + "/games/" + slug + "/";
+        if (expected.has(url)) problems.push("Duplicate catalogue game route: " + url);
+        expected.set(url, slug);
+    }
+    const counts = new Map();
+    for (const url of currentLocs) counts.set(url, (counts.get(url) || 0) + 1);
+    for (const [url, count] of counts) {
+        if (!expected.has(url)) problems.push("Unknown game sitemap URL: " + url);
+        if (count !== 1) problems.push("Duplicate game sitemap URL: " + url);
+    }
+    const baseline = new Set(baselineLocs);
+    for (const [url, slug] of expected) {
+        if (counts.get(url) !== 1) {
+            problems.push("Catalogue game must appear exactly once in the sitemap: " + url);
+            continue;
+        }
+        if (baseline.has(url)) continue;
+        const html = String(readPage(slug) || "");
+        const canonicals = extractCanonicalUrls(html);
+        const robots = extractRobotsDirectives(html);
+        const root = html.match(/<html\b[^>]*>/i)?.[0] || "";
+        const headings = [...html.matchAll(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi)]
+            .filter(match => getAttribute(match[0].match(/<h1\b[^>]*>/i)[0], "id") === "gameHeroTitle");
+        const refresh = [...html.matchAll(/<meta\b[^>]*>/gi)]
+            .some(match => getAttribute(match[0], "http-equiv").toLowerCase() === "refresh");
+        if (canonicals.length !== 1 || canonicals[0] !== url ||
+            robots.length !== 1 || !/^index,follow(?:,|$)/i.test(robots[0]) ||
+            /(?:^|[\s,])noindex(?:$|[\s,])/i.test(robots[0]) ||
+            getAttribute(root, "data-ccg-page") !== "single-game" ||
+            headings.length !== 1 || !headings[0][0].replace(/<[^>]*>/g, "").trim() || refresh) {
+            problems.push("New game sitemap URL requires a materialized, indexable canonical game page: " + url);
+            continue;
+        }
+        verifiedNew.add(url);
+    }
+    return verifiedNew;
+}
+
+function validateBaselineSitemap(currentXml, baselineXml, label, problems, authoritativeArchiveUrls = new Set(), sourceGames = []) {
     const currentLocs = extractLocs(currentXml);
     const baselineLocs = extractLocs(baselineXml);
     const reviewedAdditions = REVIEWED_FOREIGN_SITEMAP_ADDITIONS.get(label) || new Set();
+    const verifiedGameAdditions = label === "sitemap-games.xml"
+        ? validateGameSitemapMembership(sourceGames, currentLocs, baselineLocs, problems, slug => {
+            const filePath = path.join(repoRoot, "games", slug, "index.html");
+            return fs.existsSync(filePath) ? readRequired(filePath) : "";
+        })
+        : new Set();
     // A newly indexable canonical year is a source-owned addition, not an
     // unreviewed foreign URL. All other baseline and noncanonical guards stay.
     const newlyIndexableOwned = label === "sitemap-pages.xml"
@@ -409,7 +465,7 @@ function validateBaselineSitemap(currentXml, baselineXml, label, problems, autho
         !reviewedRemovals.has(url)
     ));
     const comparableCurrent = currentLocs.filter((url) => (
-        url !== PHASE5B_EXCLUDED_SITEMAP_URL && !reviewedAdditions.has(url) && !newlyIndexableOwned.has(url)
+        url !== PHASE5B_EXCLUDED_SITEMAP_URL && !reviewedAdditions.has(url) && !newlyIndexableOwned.has(url) && !verifiedGameAdditions.has(url)
     ));
 
     const missingLocs = expectedLocs.filter((url) => !comparableCurrent.includes(url));
@@ -721,7 +777,7 @@ function main() {
     ].forEach(([option, currentXml, label]) => {
         const baselinePath = optionPath(option);
         if (baselinePath) validateBaselineSitemap(currentXml, readRequired(baselinePath), label, problems,
-            new Set([...expectedUrls, ...verifiedNewArchiveUrls]));
+            new Set([...expectedUrls, ...verifiedNewArchiveUrls]), sourceGames);
     });
 
     if (!fs.existsSync(phase4cReportPath)) problems.push("Phase 4C report is missing");
@@ -753,4 +809,7 @@ function main() {
     console.log(JSON.stringify(summary, null, 2));
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { validateGameSitemapMembership };
+
