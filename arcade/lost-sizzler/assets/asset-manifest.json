@@ -19,6 +19,21 @@
       "doorsAndTorches": "assets/pixel/environment-atlas-v10-35.png"
     },
     "visualOverhaul": {
+      "r209BiomeMasonryAtlas": {
+        "asset": "assets/pixel/visual-overhaul/r209/campaign-masonry.svg",
+        "creator": "CCG project original programmatically authored masonry art",
+        "provenance": "New original campaign-specific wall geometry; not recovered historical art; no imported assets.",
+        "dimensionsPx": [
+          252,
+          588
+        ],
+        "cells": [
+          6,
+          14
+        ],
+        "tilePx": 42,
+        "scope": "Ordinary Floors 2–15, four intact and two damaged variants per floor, lazy request and one raster, retain all existing world/room/secret-wall/relief/theme hardware owners and severe fallback."
+      },
       "r208LandmarkAtlas": {
         "asset": "assets/pixel/visual-overhaul/r208/dungeon-landmarks.svg",
         "creator": "CCG project original programmatically authored pixel silhouettes",

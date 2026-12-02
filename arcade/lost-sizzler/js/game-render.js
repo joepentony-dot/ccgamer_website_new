@@ -10,7 +10,7 @@ const lostSizzlerPixelAssets=(()=>{
     image.src=`${packageRoot}${path}?v=${encodeURIComponent(cache)}`;
     return image
   };
-  let deepFloorAtlas=null,landmarkAtlas=null;
+  let deepFloorAtlas=null,landmarkAtlas=null,deepMasonryAtlas=null;
   return{
     // Keep established V10.34/V10.35 requests explicit so existing release
     // contracts and preload/cache ownership remain authoritative fallbacks.
@@ -72,6 +72,7 @@ const lostSizzlerPixelAssets=(()=>{
     premiumBiomeFloorsR205:make("assets/pixel/visual-overhaul/r205/ironforge-keep-vault-catacomb-floors.svg"),
     get premiumBiomeFloorsR207(){return deepFloorAtlas||(deepFloorAtlas=make("assets/pixel/visual-overhaul/r207/deep-campaign-floors.svg"))},
     get premiumLandmarksR208(){return landmarkAtlas||(landmarkAtlas=make("assets/pixel/visual-overhaul/r208/dungeon-landmarks.svg"))},
+    get premiumBiomeMasonryR209(){return deepMasonryAtlas||(deepMasonryAtlas=make("assets/pixel/visual-overhaul/r209/campaign-masonry.svg"))},
     premiumThresholdFlagstones:make("assets/pixel/visual-overhaul/r201/threshold-flagstones.svg"),
     floorTiles:[
       make(selected("floorTile1","assets/pixel/visual-overhaul/0x72/floor-1.png")),
@@ -608,12 +609,38 @@ function drawDungeonBiomeFloorR207(s,h,room){
     return true
   }catch(_){return false}finally{ctx.globalAlpha=alpha}
 }
+// R209: campaign-specific wall faces, separate from collision and relief ownership.
+let r209MasonryRasterSource=null,r209MasonryRaster=null;
+function rasterDungeonBiomeMasonryR209(art){
+  if(r209MasonryRasterSource===art)return r209MasonryRaster;
+  if(r209MasonryRaster){r209MasonryRaster.width=0;r209MasonryRaster.height=0}
+  r209MasonryRasterSource=art;r209MasonryRaster=null;
+  try{
+    const atlas=document.createElement("canvas");atlas.width=252;atlas.height=588;
+    const g=atlas.getContext("2d");if(!g)return null;
+    g.imageSmoothingEnabled=false;g.drawImage(art,0,0,252,588);r209MasonryRaster=atlas;
+  }catch(_){return null}
+  return r209MasonryRaster
+}
+function drawDungeonBiomeMasonryR209(s,h,room){
+  const floor=Number(run?.floor||1);
+  if(!Number.isInteger(floor)||floor<2||floor>15||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumBiomeMasonryR209;
+  if(!art?.complete||art.naturalWidth!==252||art.naturalHeight!==588)return false;
+  const atlas=rasterDungeonBiomeMasonryR209(art);if(!atlas)return false;
+  const hash=h>>>0,cell=hash%31===0?5:hash%23===0?4:hash%4,alpha=ctx.globalAlpha;
+  try{
+    ctx.globalAlpha=.88;
+    ctx.drawImage(atlas,cell*42,(floor-2)*42,42,42,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
+    return true
+  }catch(_){return false}finally{ctx.globalAlpha=alpha}
+}
 function drawTile(x,y){
   const s=ws(x,y),th=W.themeAt(world,x,y),wall=world.map[y][x]!==0,roomId=W.roomAt(world,x,y),room=world.rooms[roomId],variant=room?.variant||0;
   if(wall){
     const h=tileHash(x,y,variant),course=(y+h%2)%2,theme=room?.theme||"WARP_GALLERY";ctx.fillStyle="#08060b";ctx.fillRect(s.x,s.y,C.tile,C.tile);ctx.fillStyle=th.wall;ctx.fillRect(s.x+1,s.y+1,C.tile-2,C.tile-2);
     const wallArt=h%31===0?lostSizzlerPixelAssets.wallTiles?.hole2:h%23===0?lostSizzlerPixelAssets.wallTiles?.hole1:lostSizzlerPixelAssets.wallTiles?.mid;
-    const premiumMasonry=drawDungeonPremiumMasonry(s,h,room);
+    const premiumMasonry=drawDungeonPremiumMasonry(s,h,room)||drawDungeonBiomeMasonryR209(s,h,room);
     if(!premiumMasonry&&wallArt?.complete&&wallArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.72;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
     applyFloorTilePalette(s,true);
     if(!premiumMasonry){
