@@ -1,5 +1,6 @@
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -1296,13 +1297,13 @@ async function monitorPublish(config, job) {
     }
 
     await sleep(8000);
-    const live = await waitForLiveUrl(job.liveUrl);
+    const live = enrichment.complete && await waitForLiveUrl(job.liveUrl, job, config);
     if (live) {
       setPipelineStep('live', 'ok', 'Live');
       writeLog(`Live page confirmed: ${job.liveUrl}`);
     } else {
-      setPipelineStep('live', 'running', 'Deploy pending');
-      writeLog(`Publishing workflows passed, but the live URL has not updated yet: ${job.liveUrl}`);
+      setPipelineStep('live', 'running', enrichment.complete ? 'Deploy pending' : 'Enrichment pending');
+      writeLog(`Publication is not verified: ${job.liveUrl}. The source is saved; do not submit it again.`);
     }
 
     await refreshLiveData();
@@ -1418,12 +1419,17 @@ async function waitForWorkflow(config, workflowFile, sourceSha) {
   throw new Error(`${workflowFile} was not confirmed within ${Math.round(WORKFLOW_POLL_TIMEOUT_MS / 60000)} minutes.`);
 }
 
-async function waitForLiveUrl(url) {
+async function waitForLiveUrl(url, job = null, config = null) {
   const attempts = 6;
   for (let index = 0; index < attempts; index += 1) {
     try {
-      const response = await fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store' });
-      if (response.ok) return true;
+      if (job?.type === 'game') {
+        if (config && await verifyPublishedGameRevision({ slug: job.slug, sourceSha: job.sourceSha,
+          request: endpoint => githubRequest(config, endpoint), siteOrigin: SITE_ORIGIN })) return true;
+      } else {
+        const response = await fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store' });
+        if (response.ok) return true;
+      }
     } catch (_error) {
       // Retry below.
     }
