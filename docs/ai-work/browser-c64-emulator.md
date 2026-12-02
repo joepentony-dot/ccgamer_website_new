@@ -1,3 +1,9 @@
+## 2 December 2026 — Emulator Maintenance V2 integration
+
+- Master Control transferred the exclusive website slot in #3216 comment 7352919805 and cleared the Publisher production gate in comment 7353171845. Publisher merge `8575a055571b4e8000e9cdffcda8137b893d0a91` passed Pages run 46930808023. Publisher #3230 and Dungeon remain parked.
+- Ran the original V2 package against all six pinned main files and reproduced every candidate blob. Fullscreen SID resync, BFCache restore, mobile fullscreen grid, Dropzone SCORE visibility and safe asynchronous EXIT ship together with public-code cache v289. SID transport, Arena admission, saves and catalogue sources stay on their established paths.
+- Four JavaScript syntax checks, 18 focused Node checks and ten generated EXIT-handler cases passed locally. The existing Chromium suite tests actual fullscreen, SCORE and EXIT touch, Dropzone breakpoint recovery, desktop fullscreen and real BFCache history traversal. Run the full exact-head suite and independent review before merge. Physical device acceptance and production verification are pending.
+
 ## 1 December 2026 — iPhone SID V4 current-main reconciliation (PR #3216)
 
 - Prior exact head `b9150288f62175849a110b3a7d16dde65c656d3f` returned 23/23 successful PR workflows, including Browser C64 Qualification 46074317668 and Site Safety 46074317564. Cloudflare commit preview succeeded 27 November; production merge and physical iPhone audio are not verified. Codex review failed to execute due usage limit (28 November); no independent approval or inline review threads returned. No Codex/Work request or bypass.

@@ -2304,7 +2304,7 @@ body.ccg-c64-lab-body.is-rom-setup-open { overflow: hidden; }
   }
   .ccg-c64-console.is-mobile-playing .ccg-c64-touch-options,
   .ccg-c64-console.is-mobile-playing:fullscreen .ccg-c64-touch-options {
-    display: flex;
+    display: grid;
     position: static;
     order: 3;
     grid-column: auto;

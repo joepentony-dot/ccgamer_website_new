@@ -170,7 +170,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261127_arena_unified_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261202_emulator_maintenance_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -413,15 +413,35 @@ function enterMobilePlayMode(name = "") {
   setMobilePlaying(true, name);
 }
 
-function exitMobilePlayMode() {
-  setMobilePlaying(false);
-  if (document.fullscreenElement && document.exitFullscreen) {
-    void document.exitFullscreen().catch(() => {});
-  }
-  // EXIT GAME stops the current game, but leaves downloaded catalogue, firmware
-  // and saved vault slots intact for the next LOAD.
-  if (running) powerOff();
-  window.scrollTo?.({ top: 0, behavior: "instant" });
+let mobileExitPending = false;
+async function exitMobilePlayMode() {
+  if (mobileExitPending) return;
+  mobileExitPending = true;
+  const exitingMachine = machine;
+  try {
+    if (document.fullscreenElement) {
+      try {
+        if (typeof document.exitFullscreen !== "function") throw new Error("Fullscreen exit unavailable");
+        await document.exitFullscreen();
+        if (document.fullscreenElement) throw new Error("Fullscreen exit incomplete");
+      } catch (error) {
+        if (machine === exitingMachine && mobilePlayActive && mobileExitButton) {
+          mobileExitButton.textContent = "RETRY EXIT";
+          mobileExitButton.setAttribute("aria-label", "Fullscreen exit failed. Retry exit game");
+        }
+        console.warn("[ccg-c64] Mobile fullscreen exit incomplete:", error);
+        return;
+      }
+    }
+    if (machine !== exitingMachine) return;
+    if (mobileExitButton) {
+      mobileExitButton.textContent = "← EXIT GAME";
+      mobileExitButton.setAttribute("aria-label", "Exit game and return to game library");
+    }
+    setMobilePlaying(false);
+    if (running) powerOff();
+    window.scrollTo?.({ top: 0, behavior: "instant" });
+  } finally { mobileExitPending = false; }
 }
 
 mobileExitButton?.addEventListener("click", exitMobilePlayMode);
@@ -2967,7 +2987,7 @@ document.addEventListener("fullscreenchange", () => {
   if (!running || paused) return;
   lastFrameTime = 0;
   frameAccumulator = 0;
-  sidNode?.port.postMessage({ type: "resync" });
+  sidAudio.resync();
 });
 
 loadDiskButton?.addEventListener("click", () => diskInput?.click());
@@ -3857,5 +3877,13 @@ hostedFirmwareReadyPromise = bootWithHostedFirmware();
 window.addEventListener("pagehide", () => {
   clearArenaPreview();
   releaseAllInput();
+  setAudioPaused(true);
   stopFrameLoop();
+});
+
+window.addEventListener("pageshow", event => {
+  if (!event.persisted || !running || !machine || frameHandle) return;
+  setAudioPaused(paused || warpLoadActive);
+  if (!document.hidden) sidAudio.resume();
+  frameHandle = requestAnimationFrame(frameLoop);
 });
