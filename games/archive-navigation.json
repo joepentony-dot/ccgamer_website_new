@@ -1,5 +1,5 @@
 {
-  "gameCount": 667,
+  "gameCount": 668,
   "yearHub": "/games/years/",
   "platformHub": "/games/platforms/",
   "years": [
@@ -53,9 +53,9 @@
     },
     {
       "year": 1988,
-      "count": 51,
+      "count": 52,
       "c64Count": 47,
-      "amigaCount": 4,
+      "amigaCount": 5,
       "indexable": true,
       "url": "/games/years/1988/"
     },
@@ -137,7 +137,7 @@
     {
       "key": "amiga",
       "name": "Amiga",
-      "count": 104,
+      "count": 105,
       "firstYear": 1987,
       "lastYear": 1995,
       "yearCount": 9,

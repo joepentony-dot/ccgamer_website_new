@@ -61,6 +61,72 @@ try {
               classes, selector: node.tagName.toLowerCase() + (node.id ? '#' + node.id : classes.length ? '.' + classes.join('.') : '') };
           };
           const rectangle = (box) => box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
+          // Read-only attribution: sample at most once per animation frame on
+          // relevant mutations, resize notifications and lifecycle events.
+          // No writes to the page, no full-tree snapshots or text/account data.
+          const targets = {
+            header: '[data-ccg-header],header',
+            inner: '.ccg-header-inner',
+            nav: '#ccg-primary-nav,.ccg-nav',
+            more: '.ccg-nav__more',
+            identity: '#ccgModeIdentityBar,.ccg-mode-identity',
+            main: 'main',
+            bezel: '.ccg-c64-screen-bezel',
+            controls: '.ccg-c64-panel--controls',
+            vault: '.ccg-c64-panel--vault',
+          };
+          const timeline = window.__ccgDesktopTimeline = [];
+          let raf = 0, previous = '', reasons = new Set(), stopped = false;
+          const observed = new Set();
+          const capture = () => {
+            raf = 0;
+            if (stopped || timeline.length >= 160) { stopped = true; return; }
+            const boxes = {};
+            for (const [key, selector] of Object.entries(targets)) {
+              const node = document.querySelector(selector);
+              if (!node) { boxes[key] = null; continue; }
+              const r = node.getBoundingClientRect();
+              boxes[key] = [r.x,r.y,r.width,r.height].map(n=>Math.round(n*100)/100);
+              if (!observed.has(node)) { observed.add(node); resize?.observe(node); }
+            }
+            const state = {
+              mode: document.documentElement?.getAttribute('data-mode') || null,
+              rootClasses: [...(document.documentElement?.classList || [])].filter(v=>/mode|amiga|c64/i.test(v)),
+              bodyClasses: [...(document.body?.classList || [])].filter(v=>/mode|amiga|c64/i.test(v)),
+              fonts: document.fonts?.status || null,
+              navClasses: [...(document.querySelector(targets.nav)?.classList || [])],
+              boxes,
+            };
+            const signature = JSON.stringify(state);
+            const events = [...reasons]; reasons.clear();
+            if (signature !== previous || events.some(v=>v !== 'mutation' && v !== 'resize')) {
+              timeline.push({ time: performance.now(), events, ...state });
+              previous = signature;
+            }
+          };
+          const schedule = reason => {
+            if (stopped) return;
+            reasons.add(reason);
+            if (!raf) raf = requestAnimationFrame(capture);
+          };
+          const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(()=>schedule('resize')) : null;
+          const mutation = new MutationObserver(records => {
+            const relevant = records.some(record => {
+              const node = record.target;
+              if (node === document.documentElement || node === document.body) return true;
+              if (node.nodeType !== 1) return false;
+              return !!node.closest('[data-ccg-header],header,#ccgModeIdentityBar,.ccg-mode-identity,.ccg-c64-screen-bezel,.ccg-c64-panel--controls,.ccg-c64-panel--vault');
+            });
+            if (relevant) schedule('mutation');
+          });
+          mutation.observe(document, {subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','data-mode','data-ccg-mode','aria-expanded']});
+          for (const type of ['DOMContentLoaded','ccg:navigation-ready','ccg:navigation-fitted','ccg:mode-changed']) {
+            document.addEventListener(type,()=>schedule(type),{passive:true});
+          }
+          window.addEventListener('load',()=>schedule('load'),{once:true,passive:true});
+          document.fonts?.ready?.then(()=>schedule('fonts-ready')).catch(()=>{});
+          schedule('init');
+          setTimeout(()=>{stopped=true;mutation.disconnect();resize?.disconnect();if(raf)cancelAnimationFrame(raf)},15000);
           window.__ccgDesktopShifts = [];
           window.__ccgDesktopObserverError = null;
           try {
@@ -107,6 +173,7 @@ try {
             const bootstrapReloadDetected = route.path === '/emulator/c64/' &&
               pass === 'cold' && navigationCount > 1;
             const evidence = await page.evaluate(() => ({
+              timeline: window.__ccgDesktopTimeline || [],
               shifts: window.__ccgDesktopShifts || [],
               observerError: window.__ccgDesktopObserverError,
               fonts: document.fonts?.status || 'unavailable',
@@ -137,6 +204,7 @@ try {
               cls_largest_session_window: cls,
               lifetime_shift_sum: relevant.reduce((sum, entry) => sum + entry.value, 0),
               largest_shifts: highest, all_shifts: relevant,
+              layout_timeline: evidence.timeline,
               elapsed_ms: Date.now() - start,
               fonts: evidence.fonts, main: evidence.main, header: evidence.header,
               stylesheets: evidence.stylesheets, request_failures: [...failedRequests],
@@ -146,6 +214,7 @@ try {
               route: route.path, viewport: viewportLabel, mode, pass,
               measurement: bootstrapReloadDetected ? 'cold-post-bootstrap' : pass,
               cls, largest_shifts: highest.slice(0, 3),
+              layout_timeline: evidence.timeline.slice(0, 40),
             }));
           } catch (error) {
             rows.push({ url: origin + route.path, label: route.label, mode, pass, viewport: viewportLabel,
@@ -167,7 +236,7 @@ const payload = {
   generated_at: new Date().toISOString(),
   commit_sha: process.env.CCG_CHECKED_OUT_SHA || null,
   workflow_event_sha: process.env.GITHUB_SHA || null,
-  methodology: 'Live canonical routes, real Chromium at three desktop viewport sizes, 6s after load, fresh context then warm repeat, saved C64/Amiga modes. CLS is the largest 1s-gap/5s session window. Lab only; not Search Console field data.',
+  methodology: 'Live canonical routes, real Chromium at three desktop viewport sizes, 6s after load, fresh context then warm repeat, saved C64/Amiga modes. CLS is the largest 1s-gap/5s session window. Includes bounded timestamped geometry and lifecycle events for attribution; instrumentation may alter timings. Lab only; not Search Console field data.',
   routes, viewports, rows,
 };
 fs.writeFileSync(output, JSON.stringify(payload, null, 2) + '\n');

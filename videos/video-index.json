@@ -1,13 +1,80 @@
 {
   "version": 1,
   "counts": {
-    "total": 710,
-    "gameVideos": 667,
-    "retroVideos": 43,
+    "total": 713,
+    "gameVideos": 668,
+    "retroVideos": 45,
     "c64GameVideos": 563,
-    "amigaGameVideos": 104
+    "amigaGameVideos": 105
   },
   "items": [
+    {
+      "id": "c9exmfUeiiM",
+      "kind": "game",
+      "filter": "c64",
+      "badge": "C64 Game",
+      "title": "Super Trolley C64 – The Jim’ll Fix It Game That Went Horribly Wrong",
+      "description": "Super Trolley (1988) is a Commodore 64 supermarket simulation developed by Icon Design and published by Mastertronic, inspired by Andrew Collett's wish on BBC's Jim'll Fix It. Price goods,…",
+      "url": "/games/super-trolley/",
+      "thumbnail": "https://i.ytimg.com/vi/c9exmfUeiiM/mqdefault.jpg",
+      "platform": "Commodore 64",
+      "year": 1988,
+      "publisher": "Mastertronic"
+    },
+    {
+      "id": "T-WeyFyllec",
+      "kind": "game",
+      "filter": "c64",
+      "badge": "C64 Game",
+      "title": "Who Dares Wins II (C64) – How Commando Forced a Sequel",
+      "description": "Who Dares Wins II is a 1985 Commodore 64 arcade action game from Alligata Software featuring military-themed missions focused on precision movement, shooting, and tactical timing. You contr…",
+      "url": "/games/who-dares-wins-2/",
+      "thumbnail": "https://i.ytimg.com/vi/T-WeyFyllec/mqdefault.jpg",
+      "platform": "Commodore 64",
+      "year": 1985,
+      "publisher": "Alligata Software"
+    },
+    {
+      "id": "icwCrzfKxhk",
+      "kind": "retro",
+      "filter": "retro-specials",
+      "badge": "Retro Special",
+      "title": "50 Commodore 64 SID Tunes from Zzap!64 (1985–1991)",
+      "description": "Fifty classic C64 SID music selections from Zzap!64's reviews, 1985–1991, with introductions, composers and chapter links.",
+      "url": "/retro-specials/50-commodore-64-sid-tunes-zzap64/",
+      "thumbnail": "https://i.ytimg.com/vi/icwCrzfKxhk/mqdefault.jpg",
+      "platform": "",
+      "year": "",
+      "publisher": "",
+      "collectionLabel": "Retro Specials"
+    },
+    {
+      "id": "GMH3zjOMvWI",
+      "kind": "retro",
+      "filter": "retro-specials",
+      "badge": "Retro Special",
+      "title": "10 Gruesome Sounds – Can YOU Identify Them? | Friday the 13th C64",
+      "description": "Friday the 13th on the Commodore 64 had a forgotten 1986 cassette sound-effects competition. Can you identify all ten horror noises?",
+      "url": "/retro-specials/friday-the-13th-commodore-64-horror-quiz/",
+      "thumbnail": "https://i.ytimg.com/vi/GMH3zjOMvWI/mqdefault.jpg",
+      "platform": "",
+      "year": "",
+      "publisher": "",
+      "collectionLabel": "Retro Specials"
+    },
+    {
+      "id": "eciifDta8Kk",
+      "kind": "game",
+      "filter": "amiga",
+      "badge": "Amiga Game",
+      "title": "Gloom (1995) – Was This the Amiga's Answer to DOOM?",
+      "description": "Released in 1995 by Black Magic Software and published by Guildhall Leisure, Gloom is a fast-paced first-person shooter developed for the Commodore Amiga. Programmed by Mark Sibly, the game…",
+      "url": "/games/gloom/",
+      "thumbnail": "https://i.ytimg.com/vi/eciifDta8Kk/mqdefault.jpg",
+      "platform": "Amiga",
+      "year": 1995,
+      "publisher": "Guildhall"
+    },
     {
       "id": "ygPOtslHRfk",
       "kind": "retro",
@@ -5008,7 +5075,7 @@
       "kind": "game",
       "filter": "c64",
       "badge": "C64 Game",
-      "title": "Commando – The C64 Arcade Conversion with an Unforgettable SID Tune",
+      "title": "Commando (C64) – They Cut a Level for Rob Hubbard's Music!",
       "description": "Commando is a classic Commodore 64 vertically scrolling shooter where you battle through enemy-infested jungle environments using grenades and rapid-fire weapons. Known for its relentless a…",
       "url": "/games/commando/",
       "thumbnail": "https://i.ytimg.com/vi/fkyfZgzwim4/mqdefault.jpg",
@@ -8972,19 +9039,6 @@
       "publisher": "Psygnosis"
     },
     {
-      "id": "9DViytCyeyE",
-      "kind": "game",
-      "filter": "c64",
-      "badge": "C64 Game",
-      "title": "Super Trolley – The C64 Supermarket Game Born from a Jim’ll Fix It Wish",
-      "description": "Super Trolley is a 1988 Commodore 64 arcade game from Mastertronic that focuses on maze navigation, timing-based movement, and avoiding increasingly complex hazards.",
-      "url": "/games/super-trolley/",
-      "thumbnail": "https://i.ytimg.com/vi/9DViytCyeyE/mqdefault.jpg",
-      "platform": "Commodore 64",
-      "year": 1988,
-      "publisher": "Mastertronic"
-    },
-    {
       "id": "6Dne1NUo_ac",
       "kind": "game",
       "filter": "amiga",
@@ -9035,19 +9089,6 @@
       "platform": "Amiga",
       "year": 1993,
       "publisher": "Electronic Arts"
-    },
-    {
-      "id": "WzutKEyMEyY",
-      "kind": "game",
-      "filter": "c64",
-      "badge": "C64 Game",
-      "title": "Who Dares Wins II – The C64 Sequel Born After Legal Action Over Commando",
-      "description": "Who Dares Wins II is a 1985 Commodore 64 arcade action game from Alligata Software featuring military-themed missions focused on precision movement, shooting, and tactical timing.",
-      "url": "/games/who-dares-wins-2/",
-      "thumbnail": "https://i.ytimg.com/vi/WzutKEyMEyY/mqdefault.jpg",
-      "platform": "Commodore 64",
-      "year": 1985,
-      "publisher": "Alligata Software"
     },
     {
       "id": "EiqucxYbh_Q",
@@ -9269,17 +9310,17 @@
       "collectionLabel": "Amiga Demo Music"
     },
     {
-      "id": "eciifDta8Kk",
+      "id": "FJZ9srp91vQ",
       "kind": "game",
       "filter": "amiga",
       "badge": "Amiga Game",
-      "title": "Gloom",
-      "description": "Released in 1995 by Black Magic Software and published by Guildhall Leisure, Gloom is a fast-paced first-person shooter developed for the Commodore Amiga. Programmed by Mark Sibly, the game…",
-      "url": "/games/gloom/",
-      "thumbnail": "https://i.ytimg.com/vi/eciifDta8Kk/mqdefault.jpg",
+      "title": "Dungeon Master",
+      "description": "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players s…",
+      "url": "/games/dungeon-master/",
+      "thumbnail": "https://i.ytimg.com/vi/FJZ9srp91vQ/mqdefault.jpg",
       "platform": "Amiga",
-      "year": 1995,
-      "publisher": "Guildhall"
+      "year": 1988,
+      "publisher": "FTL Games, Mirrorsoft"
     }
   ]
 }

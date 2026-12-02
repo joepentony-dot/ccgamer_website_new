@@ -38,7 +38,13 @@ assert(from !== -1 && to > from, "Eight-way joystick source section must exist")
 
 const listeners = new Map();
 const visual = new Map();
+const modeListeners = new Map();
+const preferences = new Map();
+const modeButton = { textContent: "", setAttribute() {}, addEventListener(type, fn) { modeListeners.set(type, fn); } };
 const touchPad = {
+  dataset: {},
+  style: { setProperty() {} },
+  releasePointerCapture() {},
   querySelectorAll() {
     return masks.map(mask => ({
       dataset: { joyMask: String(mask) },
@@ -49,9 +55,9 @@ const touchPad = {
       setAttribute() {},
     }));
   },
-  addEventListener(type, fn) {
+  addEventListener(type, fn, options) {
     const callbacks = listeners.get(type) || [];
-    callbacks.push(fn);
+    callbacks.push({ fn, options });
     listeners.set(type, callbacks);
   },
   getBoundingClientRect() {
@@ -63,7 +69,8 @@ const holds = new Map();
 const fireButton = {};
 let syncs = 0;
 const context = vm.createContext({
-  document: { querySelector: selector => selector === ".ccg-c64-touch-dpad" ? touchPad : null },
+  document: { querySelector: selector => selector === ".ccg-c64-touch-dpad" ? touchPad : selector === "[data-touch-pad-mode]" ? modeButton : null },
+  localStorage: { getItem: key => preferences.get(key), setItem: (key, value) => preferences.set(key, value) },
   touchHeldButtons: holds,
   syncTouchJoystick() { syncs++; },
   inputStatus: { textContent: "" },
@@ -79,17 +86,34 @@ for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
   assert.equal(actual, expected[row][col], "Incorrect C64 direction mask at cell " + row + "," + col);
 }
 assert.equal(context.getMaskAt(-1, -1), 0, "Outside control must be neutral");
-function event(type, x, y, pointerId = 11) {
+function event(type, x, y, pointerId = 11, touches = undefined) {
+  let prevented = 0;
   const evt = { pointerId, pointerType: "touch", clientX: x, clientY: y,
-    preventDefault() {} };
-  for (const callback of listeners.get(type) || []) callback(evt);
+    touches: touches ?? [{ identifier: pointerId, clientX: x, clientY: y }],
+    preventDefault() { prevented++; } };
+  for (const callback of listeners.get(type) || []) callback.fn(evt);
+  return prevented;
 }
 function expectMask(mask) {
   assert.equal(holds.get(touchPad)?.mask || 0, mask);
   for (const [direction, active] of visual) assert.equal(active, direction === mask);
 }
 
-// Single-thumb diagonal directions and dragging without lifting.
+// A non-passive touchstart is scoped to the D-pad and cancels only a
+// single-finger touch, which prevents Android long-press haptic affordances
+// without taking ownership of multi-touch or unrelated page interactions.
+assert.equal(listeners.get("touchstart")?.length, 1,
+  "D-pad must install one touchstart guard");
+assert.equal(listeners.get("touchstart")[0].options?.passive, false,
+  "D-pad touchstart guard must be explicitly non-passive");
+assert.equal(event("touchstart", 70, 90), 1,
+  "Single-finger D-pad touchstart must be cancelled");
+assert.equal(event("touchstart", 70, 90, 11, [
+  { identifier: 11, clientX: 70, clientY: 90 },
+  { identifier: 12, clientX: 270, clientY: 90 },
+]), 0, "Multi-touch must remain browser-owned");
+
+ // Single-thumb diagonal directions and dragging without lifting.
 event("pointerdown", 70, 90);
 expectMask(5);
 assert(visual.get(5), "Active diagonal must illuminate");
@@ -123,10 +147,34 @@ expectMask(0);
 event("pointerdown", 70, 190);
 expectMask(4);
 event("pointermove", 500, 500);
-expectMask(0);
+expectMask(10);
+event("pointermove", -100, 190);
+expectMask(4);
 event("pointermove", 270, 290);
 expectMask(10);
 context.resetPad();
 assert([...visual.values()].every(active => !active), "Reset must clear all pressed styling");
 assert(syncs >= 10, "Touch input must synchronise with the actual joystick pipeline");
+// A new gesture cannot start outside; captured motion can continue there.
+event("pointerdown", -100, 190);
+expectMask(0);
+event("pointermove", 270, 190);
+expectMask(0);
+modeListeners.get("click")();
+assert.equal(touchPad.dataset.mode, "stick");
+assert.equal(preferences.get("ccg.emulator.c64.touchPadMode"), "stick");
+event("pointerdown", 170, 190);
+expectMask(0);
+for (const [x,y,mask] of [[270,190,8],[270,290,10],[170,290,2],[70,290,6],[70,190,4],[70,90,5],[170,90,1],[270,90,9],[700,190,8]]) {
+  event("pointermove", x, y);
+  expectMask(mask);
+}
+holds.set(fireButton, { mask: 16, pointerId: 12 });
+modeListeners.get("click")();
+expectMask(0);
+assert.equal(holds.get(fireButton).mask, 16);
+assert.equal(touchPad.dataset.mode, "dpad");
+event("pointermove", 270, 190);
+expectMask(0);
+holds.delete(fireButton);
 console.log("Eight-way mobile joystick regression tests passed.");

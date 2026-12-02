@@ -102,7 +102,9 @@
       if(secrets.length){try{host.doors=secrets;previousDoors.apply(this,arguments)}finally{host.doors=all}}
       drawDoorsFresh();
     };
-    window.drawWallLights=function drawWallLightsV141TransparentEnvironment(){drawTorchesFresh()};
+    // R208 has an independent transparent sprite/procedural fallback owner. Do not
+    // draw the old atlas underneath it, and retain the old path for earlier builds.
+    window.drawWallLights=function drawWallLightsV141TransparentEnvironment(){if(typeof drawDungeonWallLightsR208==="function")return drawDungeonWallLightsR208();drawTorchesFresh()};
     state.installed=true;
     document.body.dataset.environmentAtlasFix="true";
     return true;

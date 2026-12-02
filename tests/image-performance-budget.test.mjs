@@ -17,7 +17,9 @@ test('Content Publisher loads the isolated thumbnail optimiser', () => {
 test('thumbnail optimisation is local, downward-only and WebP based', () => {
   assert.match(optimizer, /MAX_WIDTH = 1280/);
   assert.match(optimizer, /MAX_HEIGHT = 960/);
-  assert.match(optimizer, /Math\.min\(1, MAX_WIDTH \/ sourceWidth, MAX_HEIGHT \/ sourceHeight\)/);
+  assert.match(optimizer, /maxWidth: MAX_WIDTH, maxHeight: MAX_HEIGHT/);
+  assert.match(optimizer, /Math\.min\(1, maxWidth \/ sourceWidth, maxHeight \/ sourceHeight\)/);
+  assert.match(optimizer, /scale \*= 0\.8/);
   assert.match(optimizer, /canvas\.toBlob\(resolve, 'image\/webp'/);
   assert.match(optimizer, /new DataTransfer\(\)/);
   assert.match(optimizer, /new File\(\[finalBlob\]/);
@@ -25,8 +27,12 @@ test('thumbnail optimisation is local, downward-only and WebP based', () => {
 });
 
 test('publisher is disabled while a thumbnail is being transformed', () => {
-  assert.match(optimizer, /publishButton\.disabled = busy/);
-  assert.match(optimizer, /fileInput\.disabled = busy/);
+  assert.match(optimizer, /activeOptimisations\.size > 0/);
+  assert.match(optimizer, /publishButton\.disabled = running \|\|/);
+  assert.match(optimizer, /fileInput\.disabled = running \|\|/);
+  assert.match(optimizer, /boxFileInput\.disabled = running \|\|/);
+  assert.match(optimizer, /setBusy\('thumbnail', true\)/);
+  assert.match(optimizer, /setBusy\('box', true\)/);
   assert.match(optimizer, /data-thumbnail-optimization-status/);
 });
 

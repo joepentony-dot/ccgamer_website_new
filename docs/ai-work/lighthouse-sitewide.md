@@ -1,3 +1,8 @@
+## 2 December 2026 — desktop CLS diagnostic reconciliation and trigger attribution (DRAFT)
+
+- Master Control resumed existing #3079 after R210 automated qualification and parking. Fresh main f66a95a073a38ee6c30bece8f28f2e17546689ca; preserved all current production files, schedules and later continuation entries. Reconcile five diagnostic tooling paths; add bounded requestAnimationFrame/ResizeObserver and mutation/lifecycle event geometry timeline for shared header, navigation, identity strip, main and emulator bezel/control panels. Capture only geometry, mode classes and fonts status; no account text or public page edits. Timestamped results correlated against largest-session-window shifts; correlation is not causal proof. Historic 54-case run 43578862905, max CLS 0.12341815, retained at PR comment 7359174950. Script instrumentation syntax checked in isolated V8; real Chrome rerun required. Prior independent review only covers old head, not this reconciliation. No production repair yet, no field-validation claim, no schedule change.
+
+<!-- Preserved original #3079 historical notes; prior parking and CI status below are historical. -->
 ## 13 November 2026 — desktop CLS at additional viewport sizes (DRAFT)
 
 - Phase 8A run [43266495596](https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/43266495596) at `e3fa99d909fdc47996859737a61c77ca26e67d6c` captured 18 successful 1440×900 lab cases on the five live route families. The largest CLS was 0.07796 (Emulation guide, saved Amiga mode, cold). The 0.89 grouped Search Console field result was not reproduced.
@@ -11,6 +16,27 @@
 - Candidate branch `fix/desktop-cls-evidence-20261112` adds a read-only live Chromium desktop (1440x900) five-route, C64/Amiga where applicable, cold/warm measurement with attributed DOM rectangles, screenshots and raw artifacts to the existing Phase 8A workflow. It also corrects Phase 8A's mobile browser CLS calculation from lifetime sum to the Core Web Vitals largest 1s-gap/5s session window, with focused unit tests.
 - This is diagnostic instrumentation only: no public HTML/CSS/JS, publisher, admin, catalogue, game, emulator, Supabase, cache or deployment change. No claim of a measured before/after result until exact-head GitHub execution publishes artifacts.
 - Require current-head CI, inspect actual shift elements for repeatability, then isolate one source-backed repair and test representative desktop/mobile nonregression. No merge of this diagnostic or subsequent website fix without normal review and safeguards. PR #3069 is a separate parked draft.
+
+
+## 17 November 2026 — Pages PR #3094 action-context security fix (BRANCH ONLY)
+
+- Codex P1 on `e42e275` identified a real context error: ordinary shell `run:` steps do not receive the runner's internal `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_RESULTS_URL` required by `DefaultArtifactClient.listArtifacts()`. The internal probe now runs under the official `actions/github-script@v7` JavaScript action context, after an isolated Bash step pins and installs `@actions/artifact@2.3.2` in runner temp with install scripts disabled. The JS action fails closed if the internal credentials are absent and calls the exact `listArtifacts()` service used by `deploy-pages@v4` without logging tokens. No custom secret injection, no REST metadata fallback. Removed the ineffective shell-mode CLI entrypoint and updated the source regression to require JS action context. Retain strict attempt-unique naming, bounded retries and existing public build checks. Review, CI, fresh Pages deployment and live validation remain pending.
+
+## 17 November 2026 — Pages artifact Twirp admission correction (PR #3094, branch only)
+
+- Exact-head Codex review of the initial Pages artifact candidate found a real P2 issue: a REST API read can see uploaded artifact metadata before the internal Twirp ArtifactService used by `actions/deploy-pages@v4`. The prior REST-based visibility check cannot guarantee deploy sees the artifact. On the SAME PR, replace REST polling with a pinned official `@actions/artifact@2.3.2` `DefaultArtifactClient.listArtifacts()` internal service probe, installed with scripts disabled in ephemeral runner storage and not added to the published site. Keep unique `github-pages-${{ github.run_attempt }}` naming for upload/deploy, and fail closed on zero after bounded retries, service errors or duplicate current-attempt artifacts.
+- New disposable source-only tests exercise missing-then-visible metadata, stale prior-attempt artifact filtering, duplicates, invalid identity and bounded timeouts; Site Safety executes them. This is still a source candidate: need new exact-head CI, refreshed independent review, guarded merge, new Pages deployment (not another retry of 44181038487) and verified live pages.
+
+## 17 November 2026 — GitHub Pages artifact retry isolation (candidate, NOT LIVE)
+
+- Crossfire source PR #3089 merged at `7146b1a72e1c538cbc7039b010babc96f2de0aa0`, but the post-merge GitHub Pages run [44181038487](https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/44181038487) FAILED at `actions/deploy-pages@v4`, not during source build: attempt 1 uploaded a 508,500,513-byte `github-pages` artifact (ID 14372077671) and the immediate deploy API returned 0 visible artifacts. The single failed-job retry uploaded another 508,513,303-byte `github-pages` artifact (ID 14372308039); attempt 2 then found 2 same-named artifacts in that workflow run and refused an ambiguous deployment. Both artifacts are confirmed present in GitHub's read-only API. Do NOT retry the same failed run again.
+- Targeted source candidate sets matching `github-pages-${{ github.run_attempt }}` names for uploader and deploy action, polls GitHub metadata for exactly one current-run/current-attempt unexpired artifact with a bounded 18x5-second wait, and fails closed on zero after timeout or multiple matches. The old SEO/first-paint/GoatCounter/size/served-page release checks are unchanged. Requires exact-head CI, independent review, guarded merge, a NEW push-triggered Pages run and real live acceptance; source-only candidate is not proof that Pages or the custom domain has deployed.
+
+## 17 November 2026 — first-paint game-hero credits candidate (BRANCH ONLY)
+
+- Existing Crossfire website PR #3089 staging release gate 44092236128 failed at `/games/ace-of-aces/`, Amiga 768px warm CLS 0.105490848 (0.10 ceiling). The largest shift, 0.082387, displaced the cover/3D box row down about 252px. The live release-staging pipeline **already** applied its separate 3D box-art prefill to 652 canonical pages, so asynchronous 3D box discovery alone does not explain this recorded shift.
+- Shared `js/load-single-game.js` calls `renderCreditsPanel(game)` after loading `games.json`; at 768px the existing hero CSS places the box-art row beneath hero content. Rendering the previously absent credits expands that first row and can move both artworks. Existing staging box-art prefill now adds the exact same source-backed credits markup to eligible pages before paint, without editing individual generated game pages or changing CSS/intro/JS/mobile behaviour. Source credit tokens, suppression of duplicate publisher/developer, escaping and `--check` idempotence are covered by a new isolated release test.
+- Candidate is **NOT RELEASE QUALIFIED**: require new real staged Chrome cold/warm C64 and Amiga 768px, full CLS matrices and exact-head CI, independent review and a guarded merge. No threshold was relaxed, and no live or backend change is claimed.
 
 ## 3 November 2026 — isolate and revert the 15-page loading-hint regression (BRANCH ONLY)
 
@@ -133,7 +159,7 @@ The user-supplied Lighthouse reports from **25 September 2026** for the public H
 
 The complete site-wide Lighthouse matrix is intentionally the broad diagnostic sweep rather than a blanket score gate for every unrelated pull request. Syntax, URL inventory breadth and execution failures remain tooling defects.
 
-Known regression classes are now enforced separately by the permanent `CCG Lighthouse Performance Protocol` source/publishing guard. Public-site development must pass that contract even when the full multi-page matrix is not run pre-merge. The complete public-site sweep runs automatically after relevant shared changes reach `main`, and remains available by manual dispatch plus the weekly schedule. It is split into deterministic mobile and desktop shards with bounded parallelism.
+Known regression classes are now enforced separately by the permanent `CCG Lighthouse Performance Protocol` source/publishing guard. Public-site development must pass that contract even when the full multi-page matrix is not run pre-merge. The complete public-site sweep runs automatically after relevant shared changes reach `main`, and remains available by manual dispatch plus the hourly schedule at minute 20 UTC. It is split into deterministic mobile and desktop shards with bounded parallelism.
 
 ## Safety
 

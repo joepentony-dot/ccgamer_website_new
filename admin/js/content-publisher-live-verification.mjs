@@ -5,8 +5,6 @@ export function publishedGamePageMatches(html, slug, siteOrigin = 'https://www.c
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(safeSlug)) return false;
   const expected = `${siteOrigin}/games/${safeSlug}/`;
   const markup = String(html || '');
-  if (!markup.includes('<html')) return false;
-
   const attributes = (tag) => {
     const result = {};
     for (const match of tag.matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
@@ -14,24 +12,164 @@ export function publishedGamePageMatches(html, slug, siteOrigin = 'https://www.c
     }
     return result;
   };
-  const canonical = [...markup.matchAll(/<link\b[^>]*>/gi)]
-    .map((match) => attributes(match[0]))
-    .some((attrs) => attrs.rel?.toLowerCase() === 'canonical' && attrs.href === expected);
-  const social = [...markup.matchAll(/<meta\b[^>]*>/gi)]
-    .map((match) => attributes(match[0]))
-    .some((attrs) => attrs.property?.toLowerCase() === 'og:url' && attrs.content === expected);
-  return canonical && social;
+  const htmlTag = markup.match(/<html\b[^>]*>/i);
+  if (!htmlTag || attributes(htmlTag[0])['data-ccg-page'] !== 'single-game') return false;
+  const links = [...markup.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
+  const metas = [...markup.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
+  if (metas.some(attrs => attrs['http-equiv']?.toLowerCase() === 'refresh')) return false;
+  const robots = metas.filter(attrs => attrs.name?.toLowerCase() === 'robots');
+  if (robots.length !== 1 || !robots[0].content?.toLowerCase().split(/[\s,]+/).includes('index') ||
+      /(?:^|[\s,])noindex(?:$|[\s,])/i.test(robots[0].content || '')) return false;
+  const canonical = links.filter(attrs => attrs.rel?.toLowerCase() === 'canonical');
+  const social = metas.filter(attrs => attrs.property?.toLowerCase() === 'og:url');
+  const headings = [...markup.matchAll(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/gi)]
+    .filter(match => attributes(match[1]).id === 'gameHeroTitle');
+  return canonical.length === 1 && canonical[0].href === expected &&
+    social.length === 1 && social[0].content === expected &&
+    headings.length === 1 && Boolean(headings[0][2].replace(/<[^>]*>/g, '').trim());
 }
 
+// A direct canonical request must not traverse even a successful redirect.
+// The HTML contract and saved revision checks are also necessary: a fallback
+// or a stale page may return HTTP 200 at the requested address.
+export async function fetchCanonicalGameHtml(slug, {
+  siteOrigin = 'https://www.cheekycommodoregamer.co.uk', fetcher = fetch
+} = {}) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || ''))) return null;
+  const expected = new URL(`${siteOrigin}/games/${slug}/`);
+  const url = new URL(expected);
+  url.searchParams.set('publisher_check', String(Date.now()));
+  try {
+    const response = await fetcher(url.href, { cache: 'no-store', redirect: 'error' });
+    if (!response.ok || response.redirected || !response.url) return null;
+    const final = new URL(response.url);
+    if (final.origin !== expected.origin || final.pathname !== expected.pathname) return null;
+    const html = await response.text();
+    return publishedGamePageMatches(html, slug, siteOrigin) ? html : null;
+  } catch {
+    return null;
+  }
+}
 
+function decodeGitHubHtml(value) {
+  return new TextDecoder().decode(Uint8Array.from(atob(String(value).replace(/\s/g, '')), ch => ch.charCodeAt(0)));
+}
+
+// Shared owner for initial publication, existing-game updates and recovery.
+// No successful HTTP request alone can mark a saved source revision live.
+export async function verifyPublishedGameRevision({
+  slug, sourceSha, request, fetcher = fetch, decodeRepositoryHtml = decodeGitHubHtml,
+  siteOrigin = 'https://www.cheekycommodoregamer.co.uk'
+} = {}) {
+  if (!/^[a-f0-9]{40}$/i.test(String(sourceSha || '')) || typeof request !== 'function') return false;
+  const liveHtml = await fetchCanonicalGameHtml(slug, { siteOrigin, fetcher });
+  if (!liveHtml) return false;
+  const mainRef = await request('/git/ref/heads/main');
+  const mainSha = mainRef?.object?.sha;
+  if (!/^[a-f0-9]{40}$/i.test(String(mainSha || ''))) return false;
+  const path = `games/${slug}/index.html`;
+  const [page, comparison, history] = await Promise.all([
+    request(`/contents/${path}?ref=${encodeURIComponent(mainSha)}`),
+    request(`/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(mainSha)}`),
+    request(`/commits?sha=${encodeURIComponent(mainSha)}&path=${encodeURIComponent(path)}&per_page=1`)
+  ]);
+  if (!page?.content || !Array.isArray(history) || !/^[a-f0-9]{40}$/i.test(String(history[0]?.sha || ''))) return false;
+  const pageCommitComparison = await request(`/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
+  const repositoryHtml = decodeRepositoryHtml(page.content);
+  if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
+  let sourceGame;
+  if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=')) {
+    const catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
+    if (!catalogue?.content) return false;
+    try {
+      const games = JSON.parse(decodeRepositoryHtml(catalogue.content));
+      if (!Array.isArray(games)) return false;
+      const matches = games.filter(game => game?.slug === slug);
+      if (matches.length !== 1) return false;
+      sourceGame = matches[0];
+    } catch {
+      return false;
+    }
+  }
+  return savedRevisionMatchesLive({ liveHtml, repositoryHtml, comparison, pageCommitComparison, slug, sourceGame });
+}
+
+function normaliseCreditValue(value) {
+  if (!value) return '';
+  if (Array.isArray(value)) {
+    const cleaned = value.map(item => String(item || '').trim()).filter(Boolean);
+    return cleaned.length ? cleaned.join(', ') : '';
+  }
+  return String(value || '').trim();
+}
+function normaliseCreditTokens(value) {
+  if (!value) return [];
+  return (Array.isArray(value) ? value : [value])
+    .map(item => String(item || '').trim())
+    .filter(Boolean)
+    .map(item => item.replace(/\s+/g, ' ').toLowerCase());
+}
+function tokensMatch(source, target) {
+  if (!source.length || !target.length || source.length !== target.length) return false;
+  const sourceSet = new Set(source);
+  const targetSet = new Set(target);
+  return sourceSet.size === targetSet.size &&
+    Array.from(sourceSet).every(token => targetSet.has(token));
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+export function creditsMarkup(game) {
+  if (!game) return '';
+  const credits = (game.credits && typeof game.credits === 'object') ? game.credits : null;
+  const publisherTokens = normaliseCreditTokens(credits?.publisher);
+  const developerTokens = normaliseCreditTokens(credits?.developer ?? game.developer);
+  const entries = [
+    ['Publisher', publisherTokens.length ? normaliseCreditValue(credits?.publisher) : ''],
+    ['Developer', developerTokens.length && !tokensMatch(publisherTokens, developerTokens)
+      ? normaliseCreditValue(credits?.developer ?? game.developer) : ''],
+    ['Producer', normaliseCreditValue(credits?.producer)],
+    ['Programmer', normaliseCreditValue(credits?.coder)],
+    ['Graphics', normaliseCreditValue(credits?.graphics)],
+    ['Music', normaliseCreditValue(credits?.musician)],
+    ['Re-release', normaliseCreditValue(credits?.re_releaser)]
+  ].filter(([, value]) => value);
+  if (!entries.length) return '';
+  return [
+    '<section class="ccg-behind-pixels-inline" data-ccg-credits-prefilled="true">',
+    '    <h2 class="ccg-behind-pixels-inline__title">Game Credits</h2>',
+    '    <dl class="ccg-behind-pixels-inline__list">',
+    ...entries.map(([label, value]) =>
+      '        <div class="ccg-behind-pixels-inline__item"><dt>' + escapeHtml(label) +
+      '</dt><dd>' + escapeHtml(value) + '</dd></div>'),
+    '    </dl>',
+    '</section>'
+  ].join('\n');
+}
 
 // Deployment performs a narrowly scoped, deterministic first-paint rewrite
-// for a game's 3D box. Reverse only those three known substitutions before
+// for a game's 3D box and verified credits. Reverse only those known changes before
 // comparing the deployed HTML to the committed revision. Do not strip arbitrary
 // HTML or ignore changes to editorial content, ratings or navigation.
-export function normaliseDeployedGameHtml(liveHtml, slug) {
+export function normaliseDeployedGameHtml(liveHtml, slug, sourceGame) {
   let html = String(liveHtml || '');
-  if (!html.includes('data-ccg-box3d-prefilled="true"')) return html;
+  const hasCredits = html.includes('data-ccg-credits-prefilled=');
+  if (!html.includes('data-ccg-box3d-prefilled="true"')) return hasCredits ? null : html;
+  // Only reverse the exact source-owned credits at their exact staging location.
+  // Never discard an arbitrary section or accept edited credit values.
+  if (sourceGame && sourceGame.slug !== slug) return null;
+  const credits = creditsMarkup(sourceGame);
+  if (hasCredits || credits) {
+    if (!credits) return null;
+    const actions = /<div class="game-hero__actions ccg-share"[^>]*>[\s\S]*?<\/div>/g;
+    const matches = [...html.matchAll(actions)];
+    if (matches.length !== 1 || html.split('data-ccg-credits-prefilled=').length !== 2) return null;
+    const staged = matches[0][0] + '\n\n                    ' + credits;
+    if (html.split(staged).length !== 2) return null;
+    html = html.replace(staged, () => matches[0][0]);
+  }
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || ''))) return null;
 
   const stagedHero = '<section class="game-hero game-hero--has-box3d" data-ccg-box3d-prefilled="true">';
@@ -58,7 +196,8 @@ export function savedRevisionMatchesLive({
   repositoryHtml = '',
   comparison = null,
   pageCommitComparison = null,
-  slug = ''
+  slug = '',
+  sourceGame
 } = {}) {
   const status = String(comparison?.status || '').toLowerCase();
   const behindBy = Number(comparison?.behind_by);
@@ -71,6 +210,7 @@ export function savedRevisionMatchesLive({
   const pageBehind = Number(pageCommitComparison?.behind_by);
   const pageAhead = Number(pageCommitComparison?.ahead_by);
   const pageRebuiltAfterSource = pageStatus === 'ahead' && pageBehind === 0 && pageAhead >= 1;
-  return sourceIsInMain && pageRebuiltAfterSource &&
-    normaliseDeployedGameHtml(liveHtml, slug) === String(repositoryHtml);
+  return sourceIsInMain && pageRebuiltAfterSource && Boolean(liveHtml) && Boolean(repositoryHtml) &&
+    (String(liveHtml) === String(repositoryHtml) ||
+      normaliseDeployedGameHtml(liveHtml, slug, sourceGame) === String(repositoryHtml));
 }

@@ -1,0 +1,309 @@
+@import url("/js/ccg-c64/arena/view/arena-board.css");
+/* Opt-in Crossfire arena pilot. No global emulator styles are replaced. */
+.ccg-arena-preview[data-ccg-arena-preview="crossfire"][hidden] {
+  display: none !important;
+}
+.ccg-arena-preview{
+  box-sizing:border-box; width:100%; min-width:0;
+  background:linear-gradient(135deg,#0a1532,#030914);
+  color:#d9ecff;border:1px solid #3673a8;border-radius:10px;
+  margin:12px auto;padding:clamp(10px,2vw,18px);
+  box-shadow:inset 0 0 18px #0b346d,0 0 18px rgba(17,114,232,.22);
+}
+.ccg-arena-preview__intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ccg-arena-preview__intro h2{margin:0;font-size:clamp(13px,1.45vw,20px);letter-spacing:.06em;color:#ffb24f}
+.ccg-arena-preview__intro p{margin:0;font-size:clamp(10px,.83vw,13px);color:#a4c1e6}
+.ccg-arena-preview__start{
+  margin:10px 0 0;padding:9px 12px;text-align:center;
+  font:700 clamp(13px,1.25vw,19px)/1.35 Arial,sans-serif;
+  letter-spacing:.13em;color:#63bdff;
+  border:1px solid #205987;border-radius:6px;
+  background:linear-gradient(90deg,#061527,#0b2c4c,#061527);
+  text-shadow:0 0 8px rgba(34,161,255,.55);
+}
+.ccg-arena-preview__modes{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0}
+.ccg-arena-preview__modes button,
+.ccg-arena-preview__modes a[data-ccg-sierra-member-signin]{
+  background:#102a59;border:1px solid #2c85cb;color:#c4ebff;
+  border-radius:5px;padding:9px 12px;font:700 12px Arial,sans-serif;cursor:pointer;
+  min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;
+  justify-content:center;text-decoration:none}
+.ccg-arena-preview__modes button[aria-pressed=true]{background:#154b88;border-color:#63bdff;box-shadow:0 0 9px #137bd2}
+.ccg-arena-preview__submission{margin:0 0 8px;padding:8px 10px;border:1px solid #27548c;border-radius:5px;background:#081a3b;color:#c4ebff;font:700 12px/1.4 Arial,sans-serif;overflow-wrap:anywhere}
+.ccg-arena-preview__display{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,33%);gap:12px;min-height:260px}
+.ccg-arena-preview__board{min-height:260px;min-width:0}
+.ccg-arena-preview__run{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;
+ border:1px solid #27548c;border-radius:6px;text-align:center;padding:12px;
+ background:linear-gradient(170deg,#081a3b,#020611)}
+.ccg-arena-preview__run strong{font:700 clamp(22px,3vw,44px)/1.15 monospace;color:#4ecbff;text-shadow:0 0 7px #078fff}
+.ccg-arena-preview__run p{font-size:11px;line-height:1.4;color:#adcce5}
+.ccg-arena-preview .ccg-arena-board{box-sizing:border-box}
+@media(max-width:760px){
+ .ccg-arena-preview__display{display:flex;flex-direction:column}
+ .ccg-arena-preview__board{height:330px}
+ .ccg-arena-preview__run{min-height:100px}
+}
+@media(prefers-reduced-motion:reduce){.ccg-arena-preview *{transition:none!important;animation:none!important}}
+
+/* The original artwork has a transparent opening. Fit the live canvas inside
+   it without moving the canvas, drop target, or fullscreen element. */
+/* Exclude landscape phones before immersive mobile mode exists too. */
+@media (min-width: 761px) and (pointer: fine), (min-width: 761px) and (pointer: none), (min-width: 761px) and (min-height: 501px) {
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen)
+    .ccg-c64-screen-stage[data-ccg-arena-frame="crossfire"]:not(:fullscreen) {
+    aspect-ratio: 1672 / 941;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    grid-template: 19% 66% 15% / 1fr;
+    background: #02050b url("/resources/images/high-score-arena/crossfire-original-frame.webp") center / 100% 100% no-repeat;
+  }
+
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen)
+    .ccg-c64-screen-stage[data-ccg-arena-frame="crossfire"]:not(:fullscreen) > .ccg-c64-screen-bezel {
+    grid-row: 2;
+    width: 49%;
+    max-width: 49%;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    aspect-ratio: 4 / 3;
+    box-shadow: none;
+    transition: none;
+  }
+}
+
+/* Keep Sierra's score panel and controls in separate rows. The stage
+   takes the remaining height and the panel scrolls independently. */
+@media (pointer: coarse) {
+  /* The immersive playbar is the navigation while Sierra is running. */
+  .ccg-c64-lab-body.is-mobile-playing:has(.ccg-c64-console > .ccg-arena-preview)
+    > :is(.ccg-c64-topbar, .ccg-c64-site-nav) {
+    display: none;
+  }
+
+  .ccg-c64-console.is-mobile-playing
+    .ccg-c64-screen-stage[data-ccg-arena-frame="crossfire"] {
+    container-type: size;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    background: #02050b url("/resources/images/high-score-arena/crossfire-original-frame.webp") center / 100% 100% no-repeat;
+    border-color: #3673a8;
+    box-shadow: 0 0 12px rgba(17,114,232,.28);
+  }
+
+  .ccg-c64-console.is-mobile-playing
+    .ccg-c64-screen-stage[data-ccg-arena-frame="crossfire"] > .ccg-c64-screen-bezel {
+    /* The shared emulator writes an inline width for the native PAL ratio. */
+    width: min(100cqw, calc(100cqh * 4 / 3)) !important;
+    height: min(100cqh, calc(100cqw * 3 / 4));
+    aspect-ratio: 4 / 3;
+    border: 0;
+    transition: none;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview {
+    order: 2;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview:not(.is-mobile-open)
+    :is(.ccg-arena-preview__intro, .ccg-arena-preview__start,
+        .ccg-arena-preview__modes, .ccg-arena-preview__board) {
+    display: none;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview .ccg-arena-preview__display {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview:not(.is-mobile-open) .ccg-arena-preview__run {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 3px 8px;
+    text-align: left;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview:not(.is-mobile-open) .ccg-arena-preview__run strong {
+    font-size: 20px;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview:not(.is-mobile-open) .ccg-arena-preview__run p {
+    margin: 0;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview.is-mobile-open {
+    max-height: min(36dvh, 320px);
+    padding: 8px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview.is-mobile-open .ccg-arena-preview__board {
+    height: 220px;
+    min-height: 220px;
+  }
+
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview.is-mobile-open .ccg-arena-preview__run {
+    min-height: 76px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-arena-preview) {
+    display: grid;
+    grid-template: "playbar playbar" auto "actions actions" auto
+      "game arena" minmax(0, 1fr) "touch touch" auto "options options" auto
+      / minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  /* The mobile deck already provides WARP and the virtual keyboard. */
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-arena-preview) > .ccg-c64-play-help { display: none; }
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-arena-preview) > .ccg-c64-mobile-playbar { grid-area: playbar; }
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-arena-preview) > .ccg-c64-mobile-game-actions { grid-area: actions; }
+  .ccg-c64-console.is-mobile-playing > .ccg-c64-screen-stage[data-ccg-arena-frame="crossfire"] {
+    grid-area: game;
+    height: 100%;
+  }
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-arena-preview) > .ccg-c64-touch-controls { grid-area: touch; }
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-arena-preview) > .ccg-c64-touch-options { grid-area: options; }
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview {
+    grid-area: arena;
+    min-height: 0;
+    overflow: auto;
+  }
+  .ccg-c64-console.is-mobile-playing > .ccg-arena-preview.is-mobile-open { max-height: 100%; }
+}
+
+.ccg-c64-mobile-arena-toggle[hidden] { display:none; }
+.ccg-c64-mobile-arena-toggle {
+  background:#102a59;
+  border:1px solid #63bdff;
+  color:#d9ecff;
+  border-radius:5px;
+  padding:6px 9px;
+  font:700 11px Arial,sans-serif;
+  cursor:pointer;
+  min-height:32px;
+}
+
+/* Phone-only Arena: unframed PAL gameplay until SCORE is tapped.
+   Keep desktop and larger tablet compositions unchanged. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .ccg-c64-console.is-mobile-playing .ccg-c64-screen-stage[data-ccg-arena-frame="crossfire"] {
+    background-image: none !important;
+    background-color: #02050b !important;
+  }
+
+  /* No compact score strip or side panel during gameplay. */
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"] {
+    display: none;
+  }
+
+  /* SCORE opens an accessible, independently scrolling leaderboard panel. */
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    inset: calc(50px + env(safe-area-inset-top))
+      max(0.4rem, env(safe-area-inset-right))
+      max(0.4rem, env(safe-area-inset-bottom))
+      max(0.4rem, env(safe-area-inset-left));
+    z-index: 55;
+    width: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: 8px;
+    gap: 6px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open
+    :is(.ccg-arena-preview__intro, .ccg-arena-preview__start,
+        .ccg-arena-preview__run) {
+    display: none;
+  }
+
+  /* Scoring runs expose their local score, server status and sign-in.
+     Guests retain the existing leaderboard-only phone view. */
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"][data-ccg-arena-online="requested"].is-mobile-open
+    .ccg-arena-preview__run {
+    display: flex;
+    order: -1;
+    flex: 0 0 auto;
+    min-height: 0;
+    padding: 6px;
+  }
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open
+    .ccg-arena-preview__submission {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open
+    .ccg-arena-preview__modes {
+    display: flex;
+    flex: 0 0 auto;
+    padding: 0;
+  }
+
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open
+    .ccg-arena-preview__display {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open
+    .ccg-arena-preview__board {
+    display: block;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 235px;
+  }
+
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open
+    .ccg-arena-board-name {
+    font-size: clamp(11px, 3vw, 14px);
+  }
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"].is-mobile-open
+    .ccg-arena-digits {
+    height: clamp(20px, 5dvh, 34px);
+  }
+}
+
+/* A phone in landscape is not a two-column game/scoreboard layout. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .ccg-c64-console.is-mobile-playing:has(>
+    .ccg-arena-preview[data-ccg-arena-preview="crossfire"]) {
+    display: flex;
+    flex-direction: column;
+    grid-template: none;
+  }
+  .ccg-c64-console.is-mobile-playing >
+    .ccg-c64-screen-stage[data-ccg-arena-frame="crossfire"] {
+    grid-area: auto;
+    height: auto;
+  }
+}

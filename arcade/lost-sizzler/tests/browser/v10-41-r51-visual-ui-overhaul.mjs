@@ -222,6 +222,79 @@ try{
   assert.equal(stoneCacheWork.pixelBytes,stoneCacheWork.phases.find(row=>row.label==="warm-new-world").pixelBytes);
   console.log("R127 real Canvas cache work (CPU submission, not GPU timing): "+JSON.stringify(stoneCacheWork));
 
+  // R208: the general campaign captures do not guarantee every landmark and
+  // wall-light sprite is on screen. Exercise the actual renderer and decoded
+  // assets in a focused real-Canvas fixture, then restore the original scene.
+  // The baseline workflow temporarily substitutes the R207 renderer.
+  if(await page.evaluate(()=>typeof drawDungeonLandmarkR208==="function"&&typeof drawDungeonWallTorchR208==="function")){
+    await page.waitForFunction(()=>lostSizzlerPixelAssets.premiumLandmarksR208?.complete&&lostSizzlerPixelAssets.premiumLandmarksR208.naturalWidth===336&&lostSizzlerPixelAssets.torchSconceFrames.every(a=>a?.complete&&a.naturalWidth>0));
+    await page.waitForFunction(()=>window.CCGLostSizzlerEnvironmentAtlasFix?.state?.installed===true&&window.__CCG_LOST_SIZZLER_QUALITY_V135__===true);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.waitForFunction(()=>dungeonReducedMotion());
+    const focused=await page.evaluate(()=>{
+      const state=()=>JSON.stringify({floor:run.floor,player:[p1.x,p1.y,p1.health],score:typeof score==="number"?score:null,gold:run.gold,map:world.map,decor:world.decor,lights:world.wallLights});
+      const before=state(),quality=dungeonRenderPerformance.quality,originalLights=world.wallLights,originalCam=cam,originalView=view,originalFocus=focus;
+      const originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage"),art=lostSizzlerPixelAssets.premiumLandmarksR208,frames=lostSizzlerPixelAssets.torchSconceFrames;
+      const calls=[],types=["obelisk","statue","pedestal","reactor","coil","arch","shield","pool"],landmarks=[],torchFrames=[];
+      const ordinary=world.rooms.findIndex(room=>room&&!room.sanctuary&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.grandHall);
+      if(ordinary<0)throw Error("R208 needs an ordinary generated room");
+      const room=world.rooms[ordinary];let tile=null;
+      for(let y=room.y;y<room.y+room.h&&!tile;y++)for(let x=room.x;x<room.x+room.w;x++)if(W.roomAt(world,x,y)===ordinary){tile={x,y};break}
+      if(!tile)throw Error("R208 needs a real ordinary room coordinate");
+      // The preceding cache fixture switches worlds; an interpolated camera can
+      // still be following the previous room. Preserve it and position this
+      // fixture deterministically before exercising the real visibility guards.
+      const backup=ctx.getImageData(0,0,canvas.width,canvas.height),w=8*C.tile,h=3*C.tile;
+      if(canvas.width<w||canvas.height<h)throw Error("R208 focused canvas too small");
+      ctx.save();
+      try{
+        ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
+        dungeonRenderPerformance.quality="rich";ctx.fillStyle="#161820";ctx.fillRect(0,0,w,h);
+        ctx.drawImage=function(image,...args){if(image===art)calls.push({kind:"landmark",cell:args[0]/42});else if(frames.includes(image))calls.push({kind:"torch",frame:frames.indexOf(image)});return originalDraw.call(this,image,...args)};
+        for(const [i,type] of types.entries()){
+          const result=drawDungeonLandmarkR208({type,...tile},{x:i*C.tile,y:0});
+          const pixel=ctx.getImageData(i*C.tile,0,C.tile,C.tile).data;
+          let changed=0;for(let j=0;j<pixel.length;j+=4)if(pixel[j]!==22||pixel[j+1]!==24||pixel[j+2]!==32)changed++;
+          landmarks.push({type,result,changed,cell:calls.at(-1)?.cell});
+        }
+        for(let i=0;i<4;i++){
+          const result=drawDungeonWallTorchR208({x:i*C.tile,y:C.tile*1.25},0,i*120,true,false);
+          torchFrames.push({result,frame:calls.at(-1)?.frame});
+        }
+        const sheet=document.createElement("canvas");sheet.width=w;sheet.height=h;sheet.getContext("2d").putImageData(ctx.getImageData(0,0,w,h),0,0);
+        const x=Math.round(p1.x),y=Math.round(p1.y);
+        focus=p1;view={x:0,y:0,w:canvas.width,h:canvas.height};cam=cameraClampFor(x,y,view);
+        world.wallLights=[{x,y,radius:5,roomId:W.roomAt(world,x,y)}];
+        const inView=tileInRenderView(x,y,4),near=md(focus,world.wallLights[0])<=12;
+        if(!inView||!near)throw Error('R208 wall-light fixture outside its real camera/visibility guards: '+JSON.stringify({x,y,cam,view,inView,near}));
+        const phase=tileHash(x,y,0)%4;
+        const n=calls.length;drawWallLights();drawWallLights();const reduced=calls.slice(n).filter(c=>c.kind==="torch").map(c=>c.frame);
+        dungeonRenderPerformance.quality="severe";const severeStart=calls.length;drawWallLights();
+        const severeAssetDraws=calls.slice(severeStart).filter(c=>c.kind==="torch").length;
+        const severeLandmark=drawDungeonLandmarkR208({type:"pool",...tile},{x:0,y:0});
+        return{landmarks,torchFrames,reduced,phase,inView,near,severeAssetDraws,severeLandmark,reducedMotion:dungeonReducedMotion(),sheet:sheet.toDataURL("image/png"),before};
+      }finally{
+        world.wallLights=originalLights;dungeonRenderPerformance.quality=quality;cam=originalCam;view=originalView;focus=originalFocus;
+        if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+        ctx.restore();ctx.putImageData(backup,0,0);
+        if(state()!==before)throw Error("R208 visual fixture altered gameplay state");
+      }
+    });
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    assert.equal(focused.landmarks.length,8);
+    for(const [i,row] of focused.landmarks.entries()){assert.equal(row.result,true,row.type);assert.equal(row.cell,i);assert.ok(row.changed>20,row.type+" must paint actual non-background pixels")}
+    assert.deepEqual(focused.torchFrames.map(row=>row.result),[true,true,true,true]);
+    assert.deepEqual(focused.torchFrames.map(row=>row.frame),[0,1,2,3]);
+    assert.equal(focused.inView,true);assert.equal(focused.near,true);assert.equal(focused.reducedMotion,true);assert.deepEqual(focused.reduced,[focused.phase,focused.phase],"actual wall-light owner must use a stable licensed frame in reduced motion");
+    assert.equal(focused.severeAssetDraws,0);assert.equal(focused.severeLandmark,false);
+    if(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR){
+      const dir=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);fs.mkdirSync(dir,{recursive:true});
+      fs.writeFileSync(path.join(dir,"r208-focused-landmarks-torches.png"),Buffer.from(focused.sheet.split(",")[1],"base64"));
+      const {sheet,before,...metrics}=focused;fs.writeFileSync(path.join(dir,"r208-focused-landmarks-torches.json"),JSON.stringify(metrics,null,2));
+    }
+    console.log("R208 actual decoded Canvas landmark pixels, wall-light owner, animation frames, reduced motion and severe fallback PASS");
+  }
+
   // Optional evidence capture for the approved premium-dungeon visual programme.
   // Run locally with CCG_DUNGEON_VISUAL_BASELINE_DIR=/path/to/output.
   // CI continues checking normal visual behaviour without extra build minutes or
@@ -272,13 +345,31 @@ try{
           const stoneBuilds=dungeonRenderPerformance.stoneReliefRasterBuilds||0;
           renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
           const warmCacheMisses=(dungeonRenderPerformance.stoneReliefRasterBuilds||0)-stoneBuilds;
+          const adaptiveQuality=String(dungeonRenderQuality());
+          // Compare fixed-rich synchronous Canvas submissions separately
+          // from adaptive RAF intervals. No change to production quality.
+          const controlled=[];
+          const priorQuality=dungeonRenderPerformance.quality;
+          try{
+            dungeonRenderPerformance.quality="rich";
+            const viewport={x:0,y:0,w:canvas.width,h:canvas.height};
+            renderView(p1,viewport);renderView(p1,viewport);
+            for(let n=0;n<7;n++){
+              const started=performance.now();
+              renderView(p1,viewport);
+              controlled.push(performance.now()-started);
+            }
+          }finally{dungeonRenderPerformance.quality=priorQuality}
+          const ordered=controlled.slice().sort((a,b)=>a-b);
+          const controlledRichSubmissionMs={quality:"rich",count:ordered.length,
+            median:Number(ordered[3].toFixed(3)),max:Number(ordered.at(-1).toFixed(3))};
           const values=[...frames].sort((a,b)=>a-b);
           const percentile=ratio=>Number(values[Math.min(values.length-1,Math.floor((values.length-1)*ratio))].toFixed(2));
           return{
             floor:selectedFloor,seed:String(seed),
             viewport:{width:innerWidth,height:innerHeight},
             canvas:{width:canvas.width,height:canvas.height},
-            quality:String(typeof dungeonRenderQuality==="function"?dungeonRenderQuality():"unavailable"),
+            quality:adaptiveQuality,controlledRichSubmissionMs,
             prefersReducedMotion:matchMedia("(prefers-reduced-motion: reduce)").matches,
             renderMotionReduced:Boolean(window.CCGLostSizzlerV142R70RenderPerformance?.reducedMotion?.()),
             stonework:{cacheEntries:dungeonStoneReliefCache.size,pixelBytes:dungeonStoneReliefBytes,byteBudget:DUNGEON_STONE_PIXEL_BUDGET,entryLimit:DUNGEON_STONE_ATLAS_LIMIT,warmCacheMisses,pilot:selectedFloor===1},
@@ -349,7 +440,7 @@ try{
       await mobileContext.close();
     }
     fs.writeFileSync(path.join(output,"frame-baseline.json"),JSON.stringify({
-      source:"Existing Canvas engine, controlled fixed run seed; RAF intervals only, not draw/GPU timing",
+      source:"Existing Canvas engine, controlled fixed run seed; adaptive RAF intervals and fixed-rich synchronous Canvas submission, not GPU timing",
       sourceHead:process.env.GITHUB_SHA||"local-working-copy",
       cacheWork:stoneCacheWork,
       cases:samples

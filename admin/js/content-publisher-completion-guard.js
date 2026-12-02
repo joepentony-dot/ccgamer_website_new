@@ -17,7 +17,10 @@ function installCanonicalThumbnailGuard() {
     const slug = slugify(slugInput?.value || titleInput?.value || '');
     if (!slug) return;
     const file = thumbnailFileInput.files[0];
-    const extension = imageExtensionFromMime(file.type) || imageExtension(file.name) || 'webp';
+    const editing = document.querySelector('[data-game-edit-mode]')?.value === 'edit';
+    const extension = editing
+      ? (imageExtensionFromMime(file.type) || imageExtension(file.name) || 'webp')
+      : 'webp';
     const expected = `${THUMBNAIL_PREFIX}${slug}.${extension === 'jpeg' ? 'jpg' : extension}`;
     if (thumbnailPathInput.value !== expected) {
       thumbnailPathInput.value = expected;
