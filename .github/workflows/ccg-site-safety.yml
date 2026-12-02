@@ -187,7 +187,149 @@ jobs:
         run: node tests/ccg-retro-assistant.test.cjs
 
       - name: Run archive directory system regression guard
-        run: node --test tests/archive-directory-system.test.mjs tests/retro-video-thumbnail-dimensions.test.js
+        shell: bash
+        env:
+          CCG_EVENT: ${{ github.event_name }}
+          CCG_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Source-stage PRs intentionally precede the authoritative generated-output PR.
+          # Validate their generated developer archive in a disposable workspace.
+          # Generated-output PRs, pushes and explicit qualification runs still test
+          # the checked-in archive directly; no generated-output guard is relaxed.
+          if [[ "$CCG_EVENT" == pull_request && -n "$CCG_BASE" ]]; then
+            git fetch --no-tags --depth=1 origin "$CCG_BASE"
+            changed=$(git diff --name-only "$CCG_BASE" HEAD)
+            if [[ -n "$changed" ]] && ! grep -Ev '^(games/games\.json|resources/images/thumbnails/all/[^/]+\.webp|resources/images/games/boxes-3d/[^/]+\.webp|data/magazine-review-records/supplements/[^/]+\.json|\.github/workflows/ccg-site-safety\.yml)
+
+      - name: Verify fuzzy C64 and Amiga website searches
+        run: node --test tests/ccg-website-fuzzy-search.test.mjs
+
+      - name: Run smart emulation hub regression guard
+        run: node --test tests/emulation-smart-hub.test.mjs
+
+      - name: Verify first-class C64 browser emulator play option
+        run: node --test tests/emulation-browser-play-spotlight.test.mjs
+
+      - name: Run deployment and production identity regression guard
+        run: node --test tests/deployment-current-main-contract.mjs
+
+      - name: Verify unique Pages artifact and fail-closed publication gate
+        run: node --test tests/pages-artifact-deploy-contract.test.mjs tests/pages-artifact-service-probe.test.mjs
+
+      - name: Run home discovery dashboard regression guard
+        run: node --test tests/home-discovery-dashboard.test.mjs
+
+      - name: Run game box-dialog runtime extraction guard
+        run: node tests/ccg-game-box-dialog-runtime.mjs
+
+      - name: Run read-only site safety audit
+        run: python scripts/audit-site-safety.py
+
+      - name: Run responsive layout contract audit
+        run: node scripts/audit-responsive-layout.js
+
+      - name: Run rendered responsive browser audit
+        run: node scripts/audit-responsive-browser.js
+
+      - name: Run real desktop and mobile single-game Explore scroll regression
+        run: |
+          python -m pip install playwright==1.55.0
+          python tests/browser/single-game-presentation-polish.py
+
+      - name: Verify Ask CCG in real desktop and mobile Chromium
+        run: python tests/browser/ccg-retro-assistant-smoke.py
+
+      - name: Run physical scroll reachability audit
+        run: node scripts/audit-scroll-reachability.js
+
+      - name: Run legacy game route audit
+        shell: bash
+        run: |
+          ROUTE_AUDIT_ROOT="$RUNNER_TEMP/ccg-route-audit"
+          rm -rf "$ROUTE_AUDIT_ROOT"
+          cp -a . "$ROUTE_AUDIT_ROOT"
+          cd "$ROUTE_AUDIT_ROOT"
+          node scripts/migrate-ruff-n-tumble-thumbnail.js
+          node scripts/build-games.js
+          node scripts/prepare-seo-game-routes.js --output-root .
+          node scripts/generate-sitemaps.js
+          node scripts/audit-legacy-game-routes.js
+
+      - name: Run music navigation audit
+        run: node scripts/audit-music-navigation.js
+
+      - name: Run Zzap award data audit
+        run: node scripts/audit-zzap64-awards.js
+
+      - name: Preserve all Zzap matcher results and fuzzy score boundaries
+        run: node --test tests/zzap64-matcher-regression.test.mjs
+
+      - name: Run Zzap progressive loading audit
+        run: node scripts/audit-zzap64-performance.js
+
+      - name: Run game badge audit
+        run: node scripts/audit-game-badges.js
+
+      - name: Run collections index audit
+        run: node scripts/audit-collections-index.js
+
+      - name: Run Member Hub audit
+        run: node scripts/audit-member-hub.js
+
+      - name: Run Member Community audit
+        run: node scripts/audit-member-community.js
+
+      - name: Run Member Safety and Loyalty audit
+        run: node scripts/audit-member-safety-loyalty.js
+
+      - name: Run Admin Master Data Gate audit
+        run: node scripts/audit-admin-master-data-gate.js
+
+      - name: Run Admin Runtime Bootstrap audit
+        run: node scripts/audit-admin-runtime-bootstrap.js
+
+      - name: Run Member Custom Collections audit
+        run: node scripts/audit-member-custom-collections.js
+
+      - name: Run Phase 7B Member Hub audit
+        run: node scripts/audit-member-hub-phase7b.js
+
+      - name: Run Phase 7C Supabase compatibility audit
+        run: node scripts/audit-member-hub-phase7c.js
+
+      - name: Run Member Achievements audit
+        run: node scripts/audit-member-achievements.js
+
+      - name: Run Member Public Profile Preview audit
+        run: node scripts/audit-member-public-profile-preview.js
+
+      - name: Run Member Submissions Admin audit
+        run: node scripts/audit-member-submissions-admin.js
+
+      - name: Run Member Collection Insights audit
+        run: node scripts/audit-member-collection-insights.js
+
+      - name: Run Member Hub Health audit
+        run: node scripts/audit-member-hub-health.js
+
+      - name: Confirm audits made no repository changes
+        run: |
+          rm -rf scripts/__pycache__
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+ <<< "$changed"; then
+              ARCHIVE_AUDIT_ROOT="$RUNNER_TEMP/ccg-source-archive-audit"
+              mkdir -p "$ARCHIVE_AUDIT_ROOT"
+              git archive HEAD | tar -x -C "$ARCHIVE_AUDIT_ROOT"
+              (
+                cd "$ARCHIVE_AUDIT_ROOT"
+                node scripts/generate-developer-pages.js
+                node --test tests/archive-directory-system.test.mjs tests/retro-video-thumbnail-dimensions.test.js
+              )
+              exit 0
+            fi
+          fi
+          node --test tests/archive-directory-system.test.mjs tests/retro-video-thumbnail-dimensions.test.js
 
       - name: Verify fuzzy C64 and Amiga website searches
         run: node --test tests/ccg-website-fuzzy-search.test.mjs
