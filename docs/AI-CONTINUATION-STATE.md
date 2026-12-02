@@ -1,3 +1,9 @@
+## 2 December 2026 — Emulator Maintenance V2 integration
+
+- Master Control transferred the exclusive website slot in #3216 comment 7352919805 and cleared the Publisher production gate in comment 7353171845. Publisher merge `8575a055571b4e8000e9cdffcda8137b893d0a91` passed Pages run 46930808023. Publisher #3230 and Dungeon remain parked.
+- Ran the original V2 package against all six pinned main files and reproduced every candidate blob. Fullscreen SID resync, BFCache restore, mobile fullscreen grid, Dropzone SCORE visibility and safe asynchronous EXIT ship together with public-code cache v289. SID transport, Arena admission, saves and catalogue sources stay on their established paths.
+- Four JavaScript syntax checks, 18 focused Node checks and ten generated EXIT-handler cases passed locally. The existing Chromium suite tests actual fullscreen, SCORE and EXIT touch, Dropzone breakpoint recovery, desktop fullscreen and real BFCache history traversal. Run the full exact-head suite and independent review before merge. Physical device acceptance and production verification are pending.
+
 ## 2 December 2026 — R209 campaign masonry candidate reconciled onto deployed R208
 
 - R208 #3226 merged 1 Dec 19:04:52 GMT at e4aeba715b66e18791552f61ea608b93441cb2a8, tree 9c3d0a78763c28c0558b71f40e45cb0c4d8f3f8b identical to qualified head 6987f5d02e2c783c223dd67d14ed2b5061046c0c. All 13 PR and nine returned main workflows succeeded. Pages 46722197747, full 46722197705, production smoke 46722197861 explicitly confirms V10.42 r208 / 20261201r208 and closed Round 2 member gate, navigation 46722642130, itch preview 46722198031 passed; commercial hold. Site-wide Lighthouse matrix 46749257460 workflow succeeded, no individual score claim.
