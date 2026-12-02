@@ -182,7 +182,17 @@ function sourceMatchesGame(game, html, expectedHost) {
 }
 
 function uniqueCandidateMatch(matches) {
-  return Array.isArray(matches) && matches.length === 1 ? matches[0] : null;
+  if (!Array.isArray(matches)) return null;
+  const unique = new Map();
+  for (const match of matches) {
+    const canonical = normalizeLemonGameUrl(match?.canonical);
+    if (!canonical) return null;
+    const existing = unique.get(canonical);
+    if (!existing || (existing.source !== "live" && match.source === "live")) {
+      unique.set(canonical, match);
+    }
+  }
+  return unique.size === 1 ? unique.values().next().value : null;
 }
 
 function cacheDestination(html, fallbackUrl) {
@@ -224,7 +234,7 @@ async function discoverGame(game) {
   const match = uniqueCandidateMatch(matches);
   if (!match) {
     if (matches.length > 1) {
-      console.log(`Rejected inferred Lemon source for ${game.title}: ${matches.length} valid candidates matched, so the source is ambiguous.`);
+      console.log(`Rejected inferred Lemon source for ${game.title}: ${matches.length} valid candidate responses did not resolve to one canonical game, so the source is ambiguous.`);
     }
     return { status: "unmatched", url: "" };
   }
