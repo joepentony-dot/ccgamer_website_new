@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "games": {
+    "amiga:dungeon-master": [
+      {
+        "magazine": "Zzap!",
+        "issue": "48",
+        "date": "April 1989",
+        "page": 60,
+        "reviewer": "Gordon Houghton, Kati Hamza & Maff Evans",
+        "score": "98%",
+        "scorePercent": 98,
+        "url": "https://www.amigareviews.leveluphost.com/dungeonm.htm",
+        "language": "English",
+        "scanStatus": "missing",
+        "era": "contemporary"
+      }
+    ]
+  }
+}

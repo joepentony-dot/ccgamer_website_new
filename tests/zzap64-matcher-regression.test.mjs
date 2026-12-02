@@ -24,8 +24,17 @@ test('all 286 actual award lookups preserve the independently compared 80 matche
     ? { title: raw[1], system: raw[4] || 'C64' }
     : { ...raw, title: raw.title || raw.game, system: raw.system || raw.platform || 'C64' });
   const browserResults = normalized.map(entry => matcher.findGame(entry, index)?.slug || null);
-  assert.equal(browserResults.filter(Boolean).length, 138);
-  assert.equal(createHash('sha256').update(JSON.stringify(browserResults)).digest('hex'),
+  // Dungeon Master (Amiga, April 1989 Gold Medal, 98%) was added
+  // after the independently compared baseline. Preserve every other result.
+  const dungeonAward = entries.findIndex(raw => Array.isArray(raw) &&
+    raw[0] === 'April' && raw[1] === 'Dungeon Master' &&
+    raw[2] === 'Gold Medal' && raw[3] === 98 && raw[4] === 'Amiga');
+  assert.ok(dungeonAward >= 0, 'verified Dungeon Master award exists');
+  assert.equal(browserResults[dungeonAward], 'dungeon-master');
+  assert.equal(browserResults.filter(Boolean).length, 139);
+  const baselineResults = browserResults.map((slug, index) =>
+    index === dungeonAward ? null : slug);
+  assert.equal(createHash('sha256').update(JSON.stringify(baselineResults)).digest('hex'),
     'ad0e47c9562e223edb1ccec5f701172a398f851fac3f45d6ca41c7acdaf9cf8e');
   console.log(`Actual catalogue index + 286 lookups: ${(performance.now() - start).toFixed(1)}ms`);
 });
