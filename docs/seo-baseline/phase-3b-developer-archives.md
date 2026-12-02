@@ -4,9 +4,9 @@
 
 | Check | Count |
 |---|---:|
-| Game records scanned | **667** |
-| Static developer routes | **48** |
-| Indexable credited routes | **48** |
+| Game records scanned | **668** |
+| Static developer routes | **49** |
+| Indexable credited routes | **49** |
 | No-credit noindex routes | **0** |
 | Developer hub pages | **1** |
 

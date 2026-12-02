@@ -888,6 +888,18 @@
     "url": "/games/publishers/first-star-software/"
   },
   {
+    "name": "FTL Games",
+    "slug": "ftl-games",
+    "count": 1,
+    "c64Count": 0,
+    "amigaCount": 1,
+    "firstYear": 1988,
+    "lastYear": 1988,
+    "indexable": true,
+    "playlist": "",
+    "url": "/games/publishers/ftl-games/"
+  },
+  {
     "name": "Gamebusters",
     "slug": "gamebusters",
     "count": 1,
@@ -1466,9 +1478,9 @@
   {
     "name": "Mirrorsoft",
     "slug": "mirrorsoft",
-    "count": 5,
+    "count": 6,
     "c64Count": 5,
-    "amigaCount": 0,
+    "amigaCount": 1,
     "firstYear": 1985,
     "lastYear": 1988,
     "indexable": true,
@@ -1706,10 +1718,10 @@
   {
     "name": "Psygnosis",
     "slug": "psygnosis",
-    "count": 4,
+    "count": 5,
     "c64Count": 0,
-    "amigaCount": 4,
-    "firstYear": 1991,
+    "amigaCount": 5,
+    "firstYear": 1988,
     "lastYear": 1994,
     "indexable": true,
     "playlist": "",

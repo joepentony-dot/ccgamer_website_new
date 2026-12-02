@@ -4,7 +4,7 @@
 
 | Check | Count |
 |---|---:|
-| Game records scanned | **667** |
+| Game records scanned | **668** |
 | Credited composer entities | **277** |
 | Existing dedicated composer pages preserved | **20** |
 | Credited composers with an existing page | **20** |

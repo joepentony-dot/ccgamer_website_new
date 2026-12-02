@@ -187,7 +187,31 @@ jobs:
         run: node tests/ccg-retro-assistant.test.cjs
 
       - name: Run archive directory system regression guard
-        run: node --test tests/archive-directory-system.test.mjs tests/retro-video-thumbnail-dimensions.test.js
+        shell: bash
+        env:
+          CCG_EVENT: ${{ github.event_name }}
+          CCG_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Source-stage PRs precede the authoritative generated-output PR.
+          # Validate generated developer routes in a disposable workspace.
+          # Generated-output PRs, pushes and explicit qualification runs still
+          # test the checked-in archive directly.
+          if [[ "$CCG_EVENT" == pull_request && -n "$CCG_BASE" ]]; then
+            git fetch --no-tags --depth=1 origin "$CCG_BASE"
+            changed=$(git diff --name-only "$CCG_BASE" HEAD)
+            if [[ -n "$changed" ]] && ! grep -Ev '^(games/games\.json|resources/images/thumbnails/all/[^/]+\.webp|resources/images/games/boxes-3d/[^/]+\.webp|data/magazine-review-records/supplements/[^/]+\.json|tests/zzap64-matcher-regression\.test\.mjs|\.github/workflows/ccg-site-safety\.yml)$' <<< "$changed"; then
+              ARCHIVE_AUDIT_ROOT="$RUNNER_TEMP/ccg-source-archive-audit"
+              mkdir -p "$ARCHIVE_AUDIT_ROOT"
+              git archive HEAD | tar -x -C "$ARCHIVE_AUDIT_ROOT"
+              (
+                cd "$ARCHIVE_AUDIT_ROOT"
+                node scripts/generate-developer-pages.js
+                node --test tests/archive-directory-system.test.mjs tests/retro-video-thumbnail-dimensions.test.js
+              )
+              exit 0
+            fi
+          fi
+          node --test tests/archive-directory-system.test.mjs tests/retro-video-thumbnail-dimensions.test.js
 
       - name: Verify fuzzy C64 and Amiga website searches
         run: node --test tests/ccg-website-fuzzy-search.test.mjs

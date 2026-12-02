@@ -4207,6 +4207,28 @@
     "ccg_rating_reason": "A genre-defining landmark release"
   },
   {
+    "title": "Dungeon Master",
+    "slug": "dungeon-master",
+    "sorttitle": "Dungeon Master",
+    "system": "AMIGA",
+    "thumbnail": "resources/images/thumbnails/all/dungeon-master.webp",
+    "publisher": [
+      "Ftl Games",
+      "Mirrorsoft"
+    ],
+    "genre": [
+      "role-playing"
+    ],
+    "genres": [
+      "role-playing"
+    ],
+    "composer": [],
+    "music": [],
+    "year": 1988,
+    "ccg_rating": 9,
+    "ccg_rating_reason": "A hugely atmospheric and influential RPG that sparked my lifelong love of dungeon crawlers. Superb puzzles, real-time combat and incredible depth, although some of the later levels can be frustrating to navigate."
+  },
+  {
     "title": "Dynablaster",
     "slug": "dynablaster",
     "sorttitle": "Dynablaster",
