@@ -1,3 +1,8 @@
+## 3 December 2026 — consolidated indexability and publisher integrity candidate (DRAFT, NOT LIVE)
+
+- Central assignment #3216 comment 7381026635; #3079 parked (subsequent 23/23 workflows green, independent review outstanding). Closed redundant #3236, retained #3234. Fresh-main-only full-postimage dedup fallback requires exact shared changed HTML; allows only valid related sitemap dates and generated metadata timestamp, rejects unrelated changes. Old strict fallback retained. Detached synthetic positive/negative tests pass; actual Git/Node qualification pending.
+- Extend existing SEO Game Route Validation with independent public GET of all canonical catalogue pages, sitemap/archive inventory, robots/status/redirect, header/meta noindex, canonical and static content markers. Bounded two-worker crawl, URL-level artifact, real visible failure if findings. Not Google index status. No catalogue/intro/routing changes; Joe Blade correction through publisher, GSC export and effective-host evidence still required; do not remove redirects speculatively. Exact-head CI, independent review and live release verification required.
+
 ## 18 November 2026 — SID documentary replacement YouTube upload (branch only)
 
 - Owner supplied replacement public YouTube ID `icwCrzfKxhk` for removed `7PU3GqBDnRI`. This isolated branch updates the authoritative Retro Specials JSON record, its generated collection thumbnail and canonical watch-page player/button/OG/Twitter imagery, preserving the original URL slug, 53 timestamped chapters, deferred iframe loading, SEO editorial and copyright-substitution notes.
