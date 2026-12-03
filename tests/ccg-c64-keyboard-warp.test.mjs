@@ -231,6 +231,7 @@ const frameEnd = app.indexOf("function powerOff()", frameStart);
 assert(frameStart >= 0 && frameEnd > frameStart, "Frame loop must be present");
 let runs = 0;
 let ticks = 0;
+let audioFlushes = 0;
 const frameContext = vm.createContext({
   machine: { runFrame() { runs++; } }, running: true, paused: false,
   warpLoadActive: true, automaticWarpActive: false, automaticWarpFramesRemaining: 0,
@@ -240,6 +241,7 @@ const frameContext = vm.createContext({
   performance: { now: () => ticks++ * 0.5 },
   pollGamepad() {}, serviceAutoStart() {}, blitMachine() {},
   autoStartSteps: null, requestAnimationFrame: () => 1,
+  sidAudio: { flush() { audioFlushes++; } },
   frameHandle: 0, speedSampleTime: 0, speedSampleFrames: 0,
   emulatorSpeedStatus: { textContent: "", title: "" },
 });
@@ -252,6 +254,7 @@ frameContext.warpLoadActive = false;
 frameContext.lastFrameTime = 1000;
 frameContext.runTick(1020);
 assert.equal(runs - warpRuns, 1, "Normal mode must retain near-50Hz PAL speed");
+assert.equal(audioFlushes, 2, "SID transport must flush once per RAF in warp and normal mode");
 
 
 // The user's gamepad and touch bytes must reach exactly the selected C64 port
@@ -507,6 +510,7 @@ const mobileLibraryInput = {
   blur() { mobileSearchBlurCount++; },
 };
 const savedZoomSettings = new Map();
+const arenaVisibilityTransitions = [];
 const mobileContext = vm.createContext({
   document: {
     querySelector: selector => mobileNodes.get(selector) || null,
@@ -518,6 +522,7 @@ const mobileContext = vm.createContext({
     scrollTo(position) { mobileScrollTargets.push(position); },
   },
   screen: { focus(opts) { mobileCanvasFocusOptions.push(opts); } },
+  activeArenaPreview: null,
   localStorage: {
     getItem(key) { return savedZoomSettings.get(key) || null; },
     setItem(key, value) { savedZoomSettings.set(key, String(value)); },
@@ -602,12 +607,16 @@ findVirtual("F12").dispatch("pointerup", 4);
 assert.equal(mobileMachine.nmi, false, "RESTORE should release the NMI line");
 mobileClose.dispatch("click");
 assert.equal(mobilePanel.hidden, true, "Close must hide the keyboard");
+mobileContext.activeArenaPreview = { syncMobileVisibility() { arenaVisibilityTransitions.push(fakeConsole.classList.contains("is-mobile-playing")); } };
 mobileExit.dispatch("click");
+assert.deepEqual(arenaVisibilityTransitions, [false], "Arena visibility must sync after leaving mobile play");
 assert.equal(mobilePowerOffCount, 1, "Exit Game must stop the running C64 session");
 assert(!fakeConsole.classList.contains("is-mobile-playing"), "Exit should restore library layout");
 assert(!fakeConsole.classList.contains("is-mobile-zoomed"), "Exiting must restore uncropped library preview");
 assert.equal(mobileZoom.getAttribute("aria-pressed"), "false", "Zoom controls reset while not playing");
 mobileContext.playOnMobile("New game");
+assert.deepEqual(arenaVisibilityTransitions, [false, true], "Arena visibility must sync after entering mobile play");
+mobileContext.activeArenaPreview = null;
 assert(fakeConsole.classList.contains("is-mobile-zoomed"), "New games should honour saved mobile zoom choice");
 mobileZoom.dispatch("click"); // Switch off before desktop/fine-pointer assertions.
 assert(!fakeConsole.classList.contains("is-mobile-zoomed"));
@@ -651,6 +660,7 @@ const touchWarpButton = warpButton();
 const pauseWarpButton = { disabled: false, querySelector: () => ({ textContent: "" }) };
 const powerWarpButton = { disabled: false, querySelector: () => ({ textContent: "" }) };
 const audioWarpStates = [];
+const audioSyncStates = [];
 let warpScreenFocus = 0;
 const warpContext = vm.createContext({
   warpLoadButton: mainWarpButton, mobileWarpLoadButton: touchWarpButton,
@@ -664,6 +674,7 @@ const warpContext = vm.createContext({
   vault: { snapshot() { return { allRequiredReady: true }; } },
   machineState: { textContent: "" }, stageNote: { textContent: "" },
   updateMediaControls() {}, updateAudioUi() {},
+  syncAudioState() { audioSyncStates.push(warpContext.warpLoadActive || warpContext.paused); },
   setAudioPaused(value) { audioWarpStates.push(value); },
 });
 vm.runInContext(app.slice(syncWarpStart, syncWarpEnd) +
@@ -688,6 +699,7 @@ assert.equal(warpContext.warpLoadActive, false, "Desktop Warp Load must restore 
 assert.equal(touchWarpButton.textContent, "WARP: OFF", "Mobile button must track desktop switch");
 assert.equal(touchWarpButton.props["aria-pressed"], "false");
 assert.equal(audioWarpStates.at(-1), false, "Normal-speed SID audio must resume");
+assert.equal(audioSyncStates.at(-1), false, "Control sync must propagate resumed audio state");
 warpContext.setRealWarpLoad(true); // Simulate automatic disk/cart fast loading.
 assert.equal(touchWarpButton.textContent, "WARP: ON",
   "Automatic loading must update mobile warp state in real time");

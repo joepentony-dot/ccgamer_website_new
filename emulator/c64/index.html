@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="/resources/css/ccg-master.css">
   <link rel="stylesheet" href="/resources/css/ccg-mode.css">
   <link rel="stylesheet" href="/resources/css/ccg-buttons.css">
-  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261016_emulator_faq_v1">
+  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261202_emulator_maintenance_v1">
   <!-- CCG public context-menu protection; scoped CSS only styles the on-demand notice. -->
   <link rel="stylesheet" href="/resources/css/ccg-copyright-notice.css">
 </head>
@@ -78,6 +78,8 @@
         <div class="ccg-c64-mobile-play-centre">
           <button type="button" class="ccg-c64-mobile-zoom-toggle" data-mobile-zoom-toggle
             aria-pressed="false" aria-label="Enable mobile game zoom" title="Enlarge the C64 picture and trim part of its outer border">ZOOM: OFF</button>
+          <button type="button" class="ccg-c64-mobile-arena-toggle" data-mobile-arena-toggle
+            aria-expanded="false" aria-controls="ccg-mobile-arena-panel" hidden>SCORE</button>
           <span class="ccg-c64-mobile-play-title" data-mobile-play-title>NOW PLAYING</span>
         </div>
         <button type="button" class="ccg-c64-mobile-keyboard-toggle" data-mobile-keyboard-toggle
@@ -87,6 +89,7 @@
         <button type="button" data-mobile-pause disabled aria-pressed="false">Ⅱ PAUSE</button>
         <button type="button" data-mobile-save-state disabled>SAVE STATE</button>
         <button type="button" data-mobile-load-state disabled>LOAD STATE</button>
+        <button type="button" data-mobile-audio-toggle disabled>ENABLE SOUND</button>
       </div>
         <div class="ccg-c64-install-promo" data-c64-app-install aria-label="Install C64 emulator app">
           <div class="ccg-c64-install-promo__intro">
@@ -151,9 +154,12 @@
         <div class="ccg-c64-touch-actions" role="group" aria-label="Joystick actions">
           <button type="button" class="ccg-c64-touch-fire" data-joy-mask="16">FIRE</button>
           <button type="button" class="ccg-c64-touch-jump" data-joy-mask="1" hidden>JUMP</button>
+          <button type="button" class="ccg-c64-touch-jump ccg-c64-touch-start" data-c64-fkey="F1" aria-label="Start Sierra Crossfire with F1" hidden>START</button>
         </div>
       </div>
       <div class="ccg-c64-touch-options">
+        <button type="button" class="ccg-c64-mobile-pad-mode" data-touch-pad-mode
+          aria-label="Virtual thumbstick" aria-pressed="false">PAD: D-PAD</button>
         <button type="button" class="ccg-c64-mobile-crt-mode" data-mobile-crt-mode
           aria-label="Change in-game CRT display effect" title="Cycle OFF, SCANLINES, TUBE, BLACK & WHITE, ARCADE and HUM">CRT: TUBE</button>
         <button type="button" class="ccg-c64-mobile-warp-load" data-mobile-warp-load
@@ -262,7 +268,7 @@
         </div>
         <div class="ccg-c64-joystick-actions">
           <button type="button" class="ccg-c64-joystick-swap" data-joystick-swap title="Switch joystick controls between C64 port 1 and port 2">SWAP JOYSTICK</button>
-          <button type="button" class="ccg-c64-joystick-swap" data-keyboard-joystick aria-pressed="false" title="Use arrow keys or WASD to steer, and SPACE or CTRL to fire. Keyboard joystick inputs combine with gamepad and touch controls.">KEYBOARD JOY: OFF</button>
+          <button type="button" class="ccg-c64-joystick-swap" data-keyboard-joystick aria-pressed="false" title="ON: arrows/WASD steer and SPACE/CTRL fires through the selected joystick port, without typing C64 keys. OFF: use the game's original C64 keyboard commands, including menu/start keys. Gamepad and touch continue to work in both modes.">KEYBOARD JOY: OFF</button>
         </div>
       </section>
 
@@ -530,7 +536,7 @@
 
   <script src="/js/ccg-c64/header-drawer.js?ccg_rev=20261016_c64_header_drawer_v1" defer></script>
   <script src="/js/ccg-c64/install-app.js?ccg_rev=20261009_c64app_v2" defer></script>
-  <script type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261118_crossfire_auto_arena_v1"></script>
+  <script type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261202_emulator_maintenance_v1"></script>
   <script src="/js/ccg-copyright-notice.js" defer></script>
 </body>
 </html>

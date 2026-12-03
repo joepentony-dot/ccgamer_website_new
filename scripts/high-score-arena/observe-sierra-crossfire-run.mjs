@@ -3,7 +3,8 @@
  *
  * Game-over marker derived from original SHA-256-pinned C64Machine captures
  * in Actions run 44336498842. Final-score evidence for a positive run is
- * still missing. NEVER send this output to an API or publish a leaderboard.
+ * was recorded in historical 170/150 local runs; independent release evidence
+ * remains outstanding. NEVER send this output to an API or publish a leaderboard.
  */
 import { readSierraCrossfireScreenScores } from './read-sierra-crossfire-screen-score.mjs';
 

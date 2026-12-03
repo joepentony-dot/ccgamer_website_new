@@ -40,6 +40,7 @@ on:
       - "workers/game-music-upload/src/worker.mjs"
       - "workers/game-music-upload/wrangler.toml"
       - "tests/content-publisher.test.mjs"
+      - "tests/content-publisher-box3d-optimizer.test.mjs"
       - "scripts/ensure-goatcounter-coverage.js"
       - "tests/goatcounter-sitewide.test.mjs"
       - ".github/workflows/deploy-github-pages-omega-stable.yml"
@@ -89,6 +90,7 @@ on:
       - "workers/game-music-upload/src/worker.mjs"
       - "workers/game-music-upload/wrangler.toml"
       - "tests/content-publisher.test.mjs"
+      - "tests/content-publisher-box3d-optimizer.test.mjs"
       - "scripts/ensure-goatcounter-coverage.js"
       - "tests/goatcounter-sitewide.test.mjs"
       - ".github/workflows/deploy-github-pages-omega-stable.yml"
@@ -146,6 +148,7 @@ jobs:
       - name: Run publisher and collection regression tests
         run: |
           node --test tests/content-publisher.test.mjs
+          node --test tests/content-publisher-box3d-optimizer.test.mjs
           node --test tests/content-publisher-asset-preflight.test.mjs
           node --test tests/content-publisher-recovery-state.test.mjs
           node --test tests/content-publisher-retry-guard.test.mjs

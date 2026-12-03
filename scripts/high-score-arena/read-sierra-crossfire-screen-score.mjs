@@ -8,7 +8,8 @@
  * custom glyph indices $00..$09. The ROM/font can be revalidated in RAM.
  *
  * A real 000800 HUD screenshot supports the intended display format, but no
- * corresponding same-frame positive CRT RAM capture has yet been verified.
+ * corresponding same-frame 000800 CRT RAM capture has not been verified.
+ * Historical original-CRT runs did record other genuine positive scores (170/150).
  * Caller MUST independently verify SHA-pinned Sierra CRT bytes and session.
  */
 export const SIERRA_SCORE_SCREEN_BASE = 0x0400;

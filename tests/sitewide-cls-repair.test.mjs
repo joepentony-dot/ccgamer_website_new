@@ -152,7 +152,12 @@ test('Home owns real mode status, Archive Pulse and artwork in its initial HTML'
   const home = fs.readFileSync('home.html', 'utf8');
   const hero = home.indexOf('<section class="home-hero');
   assert(home.indexOf('id="ccgModeIdentityBar"') < hero);
-  assert(home.indexOf('data-ccg-archive-pulse="true"') < hero);
+  const archive = home.indexOf('class="home-archive-launchpad"');
+  const pulse = home.indexOf('data-ccg-archive-pulse="true"');
+  const videos = home.indexOf('class="home-featured-videos"');
+  assert(hero >= 0 && hero < archive && archive < pulse && pulse < videos,
+    'static Archive Pulse belongs after the primary discovery routes, before featured videos');
+  assert.match(home, /<\/section>\n<script src="\/js\/ccg-archive-pulse-randomizer\.js"><\/script>/);
   const games = JSON.parse(fs.readFileSync('games/games-index.json'));
   for (const slug of ['ace-of-aces', '20-tons']) {
     const game = games.find(row => row.slug === slug);
@@ -168,6 +173,10 @@ test('approved CLS additions cannot exempt unrelated homepage content or executa
   const baseline = execFileSync('git', ['show', 'origin/main:home.html'], { encoding: 'utf8' });
   const home = fs.readFileSync('home.html', 'utf8');
   assert(isApprovedHomeClsChange(baseline, home));
+  assert(home.includes('href="/choose-your-own-adventure/" class="home-archive-route"'));
+  assert(!isApprovedHomeClsChange(baseline, home.replace('Your brother, your Commodore 64 and 26 endings.', 'Your brother, your Commodore 64 and 99 endings.')));
+  assert(!isApprovedHomeClsChange(baseline, home.replace('href="/choose-your-own-adventure/"', 'href="/external-adventure/"')));
+
   assert(!isApprovedHomeClsChange(baseline, home.replace('Find Your Way Around CCG', 'Unreviewed redesign')));
   assert(!isApprovedHomeClsChange(baseline, home.replace('Bitmap Books, Evercade collections', 'unreviewed commercial claims')));
   assert(!isApprovedHomeClsChange(baseline, home.replace('Fresh Game Pick', 'Unreviewed pick')));

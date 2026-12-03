@@ -7,6 +7,8 @@ on:
       - "scripts/high-score-arena/read-sierra-crossfire-screen-score.mjs"
       - "scripts/high-score-arena/observe-sierra-crossfire-run.mjs"
       - "tests/high-score-arena-sierra-crt-screen-score.test.mjs"
+      - "tests/fixtures/sierra-crossfire-crt-*.json"
+      - "emulator/c64/firmware/**"
       - ".github/workflows/sierra-crossfire-crt-score-probe.yml"
       - "js/ccg-c64/core/**"
       - "emulator/c64/media/cartridge-replacements/active.json"
@@ -22,6 +24,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

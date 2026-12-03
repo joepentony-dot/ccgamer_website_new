@@ -31,3 +31,8 @@ The captured six-digit current score occupies VIC screen base $0400, column 39, 
 An existing game-over-looking frame and a six-digit value do NOT establish a fresh, eligible completed run. All network score submissions, HelioHost queries, member linkage and public rankings remain disabled. A score report is, at most, a local candidate. Verify actual positive scores, run start, lives and terminal states before production use.
 
 Related action runs: https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/44335006793 ; https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/44335776508 ; https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/44336498842 . The score-specific backend draft #2 is still Atlantis/Pantheon PRG-specific and is not an approved Sierra CRT route.
+
+## 3 December 2026 — Sierra CRT #3105 research reconciliation
+
+- Original f9334d53 research preserved in ancestry; main f66a95a073a38ee6c30bece8f28f2e17546689ca. Historical run 44344004832 job 134941365038 recorded real completed 170/150 scores, each 25 stable terminal frames. New bounded hunt replays both prior strategies plus alternating directions and other controls; stops only after three distinct positive terminal scores with nondecreasing HUD, matching stable terminal HUD, per-frame diagnostic observer agreement and no-F1 rejection. RAM hashes recorded per transition and terminal. No network or submission path; publicScoreEligible/verified/maySubmit stay false. Actual fresh CI needed; no third result or new runtime qualification claimed. No changes to live code, media, cache or backend.
+

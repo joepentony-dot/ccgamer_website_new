@@ -10,6 +10,7 @@ const lostSizzlerPixelAssets=(()=>{
     image.src=`${packageRoot}${path}?v=${encodeURIComponent(cache)}`;
     return image
   };
+  let deepFloorAtlas=null,landmarkAtlas=null,deepMasonryAtlas=null;
   return{
     // Keep established V10.34/V10.35 requests explicit so existing release
     // contracts and preload/cache ownership remain authoritative fallbacks.
@@ -66,6 +67,13 @@ const lostSizzlerPixelAssets=(()=>{
     switchButtonDown:make(selected("switchButtonDown","assets/pixel/visual-overhaul/0x72/button-blue-down.png")),
     sigils:make(selected("sigilSheet","assets/pixel/visual-overhaul/cc0-portal/portal-sheet.png")),
     environmentTiles:make(selected("environmentTileset")),
+    premiumThresholdFurniture:make("assets/pixel/visual-overhaul/r204/threshold-furniture.svg"),
+    premiumThresholdMasonry:make("assets/pixel/visual-overhaul/r202/threshold-masonry.svg"),
+    premiumBiomeFloorsR205:make("assets/pixel/visual-overhaul/r205/ironforge-keep-vault-catacomb-floors.svg"),
+    get premiumBiomeFloorsR207(){return deepFloorAtlas||(deepFloorAtlas=make("assets/pixel/visual-overhaul/r207/deep-campaign-floors.svg"))},
+    get premiumLandmarksR208(){return landmarkAtlas||(landmarkAtlas=make("assets/pixel/visual-overhaul/r208/dungeon-landmarks.svg"))},
+    get premiumBiomeMasonryR209(){return deepMasonryAtlas||(deepMasonryAtlas=make("assets/pixel/visual-overhaul/r209/campaign-masonry.svg"))},
+    premiumThresholdFlagstones:make("assets/pixel/visual-overhaul/r201/threshold-flagstones.svg"),
     floorTiles:[
       make(selected("floorTile1","assets/pixel/visual-overhaul/0x72/floor-1.png")),
       make(selected("floorTile2","assets/pixel/visual-overhaul/0x72/floor-2.png")),
@@ -212,26 +220,42 @@ function drawDungeonStoneRelief(s,x,y,h){
       const g=stone.getContext("2d");if(!g){dungeonStoneReliefUnavailable=true;return false}
       g.imageSmoothingEnabled=false;
       let variant=0;
-      const depth=Math.max(8,Math.round(tile*.30)),cheek=Math.max(5,Math.round(tile*.15)),
+      // R203: deeper south faces, slimmer side reveals and stepped shoulders.
+      // Every detail is baked into the existing bounded edge atlas.
+      const depth=Math.max(8,Math.round(tile*.38)),cheek=Math.max(5,Math.round(tile*.19)),
         face=(fx,fy,fw,fh,vertical=false)=>{
-          g.fillStyle="rgba(8,6,12,.80)";g.fillRect(fx,fy,fw,fh);
-          g.fillStyle="#48424a";g.fillRect(fx+1,fy+1,fw-2,fh-2);
-          g.fillStyle=th.wall;g.globalAlpha=.35;g.fillRect(fx+1,fy+1,fw-2,fh-2);g.globalAlpha=1;
-          g.fillStyle="rgba(199,186,166,.22)";g.fillRect(fx+1,fy+1,fw-2,2);
-          g.fillStyle="rgba(3,5,9,.44)";g.fillRect(fx+1,fy+fh-3,fw-2,2);
-          g.fillStyle=th.hi;g.globalAlpha=.35;g.fillRect(fx+1,fy+3,1,fh-6);g.globalAlpha=1;
-          g.fillStyle="rgba(6,5,10,.64)";
+          const rect=(x,y,w,h,colour)=>{if(w>0&&h>0){g.fillStyle=colour;g.fillRect(fx+x,fy+y,w,h)}};
+          rect(0,0,fw,fh,"#211e24");
+          rect(1,1,fw-2,fh-2,"#51494c");
+          g.globalAlpha=.30;rect(1,1,fw-2,fh-2,th.wall);g.globalAlpha=1;
+          rect(1,1,fw-2,1,"rgba(211,194,171,.38)");
+          rect(2,2,fw-4,1,"rgba(177,158,140,.23)");
+          rect(1,fh-3,fw-2,2,"rgba(13,10,16,.70)");
+          rect(1,fh-1,fw-2,1,"#17141b");
           if(vertical){
-            for(let joint=8+variant;joint<fh-3;joint+=11)g.fillRect(fx+1,fy+joint,fw-2,1);
+            rect(1,3,1,fh-6,"rgba(183,165,146,.30)");
+            rect(fw-2,3,1,fh-6,"rgba(10,8,13,.54)");
+            for(let joint=7+variant;joint<fh-3;joint+=10){
+              rect(1,joint,fw-2,1,"#29232a");
+              rect(2,joint+1,fw-3,1,"rgba(190,170,151,.19)");
+            }
           }else{
-            const seam=Math.floor(fh/2);g.fillRect(fx+1,fy+seam,fw-2,1);
-            for(let joint=9+variant*3;joint<fw-3;joint+=16){
-              g.fillRect(fx+joint,fy+2,1,seam-2);
-              if(joint+7<fw-3)g.fillRect(fx+joint+7,fy+seam+1,1,fh-seam-3);
+            const seam=Math.max(4,Math.floor(fh*.54));
+            rect(1,seam,fw-2,1,"#282329");
+            rect(2,seam+1,fw-4,1,"rgba(192,174,155,.25)");
+            rect(1,seam+2,fw-2,fh-seam-5,"rgba(13,10,17,.16)");
+            for(let joint=7+variant*3;joint<fw-3;joint+=14){
+              rect(joint,3,1,seam-3,"#30292e");
+              rect(joint+1,3,1,seam-3,"rgba(182,165,149,.18)");
+              if(joint+6<fw-3){
+                rect(joint+6,seam+2,1,fh-seam-5,"#272228");
+                rect(joint+7,seam+2,1,fh-seam-5,"rgba(164,147,132,.17)");
+              }
             }
           }
-          // Chipped capstone exposes warm stone without another animation.
-          g.fillStyle="rgba(222,203,167,.38)";g.fillRect(fx+2+variant,fy+2,2,1);
+          rect(1,2,1,2,"#81736a");rect(fw-3,2,2,1,"#302a30");
+          rect(2+variant,2,2,1,"rgba(221,203,178,.35)");
+          if(fw>=12)rect(fw-7-variant,fh-5,2,1,"rgba(17,14,21,.43)");
         };
       // Rasterise in local tile coordinates so mortar/chips remain identical.
       for(variant=0;variant<3;variant++)for(let edge=0;edge<4;edge++){
@@ -255,7 +279,7 @@ function drawDungeonStoneRelief(s,x,y,h){
 }
 const FLOOR_TILE_PALETTES=Object.freeze({
   1:Object.freeze({id:"threshold-stone",name:"THRESHOLD STONE",floor:"rgba(105,99,94,.085)",wall:"rgba(88,84,82,.105)",accent:"#a8a39c"}),
-  2:Object.freeze({id:"drive-steel",name:"1541 DRIVE STEEL",floor:"rgba(48,78,96,.11)",wall:"rgba(37,63,82,.14)",accent:"#72d7ff"}),
+  2:Object.freeze({id:"drive-steel",name:"IRONFORGE STEEL",floor:"rgba(48,78,96,.11)",wall:"rgba(37,63,82,.14)",accent:"#72d7ff"}),
   3:Object.freeze({id:"iron-keep",name:"IRON KEEP",floor:"rgba(92,65,49,.12)",wall:"rgba(72,48,39,.15)",accent:"#d6a46c"}),
   4:Object.freeze({id:"budget-amber",name:"BUDGET VAULTS",floor:"rgba(128,86,34,.12)",wall:"rgba(94,61,24,.15)",accent:"#ffd85a"}),
   5:Object.freeze({id:"cartridge-green",name:"CARTRIDGE CATACOMBS",floor:"rgba(44,101,78,.13)",wall:"rgba(29,72,57,.16)",accent:"#72ff9b"}),
@@ -502,13 +526,124 @@ function drawTilePerformance(x,y){
     if(edge){ctx.fillStyle="rgba(0,0,0,.10)";ctx.fillRect(s.x,s.y,C.tile,C.tile)}
   }
 }
+// R201: original, locally authored flagstone artwork. Existing room palette,
+ // corridor marks and gameplay overlays remain above this single bitmap draw.
+function drawDungeonPremiumFlagstone(s,h,room){
+  if(Number(run?.floor||1)!==1||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumThresholdFlagstones;
+  if(!art?.complete||art.naturalWidth!==168||art.naturalHeight!==42)return false;
+  const alpha=ctx.globalAlpha;
+  try{
+    ctx.globalAlpha=.82;
+    ctx.drawImage(art,((h>>>0)%4)*42,0,42,42,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
+    return true
+  }catch(_){return false}finally{ctx.globalAlpha=alpha}
+}
+// R202: masonry courses are pre-authored pixels, not extra per-frame effects.
+function drawDungeonPremiumMasonry(s,h,room){
+  if(Number(run?.floor||1)!==1||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumThresholdMasonry;
+  if(!art?.complete||art.naturalWidth!==252||art.naturalHeight!==42)return false;
+  const hash=h>>>0,cell=hash%31===0?5:hash%23===0?4:hash%4;
+  const alpha=ctx.globalAlpha;
+  try{
+    ctx.globalAlpha=.88;
+    ctx.drawImage(art,cell*42,0,42,42,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
+    return true
+  }catch(_){return false}finally{ctx.globalAlpha=alpha}
+}
+// R205: rasterise the immutable 168px SVG once, not on every floor tile.
+// One bounded 110.25 KiB RGBA canvas; no per-world or per-frame allocation.
+// If the source or canvas cannot decode, keep the existing legacy floor fallback.
+let r205BiomeRasterSource=null,r205BiomeRaster=null;
+function rasterDungeonBiomeFloorR205(art){
+  if(r205BiomeRasterSource===art)return r205BiomeRaster;
+  if(r205BiomeRaster){r205BiomeRaster.width=0;r205BiomeRaster.height=0}
+  r205BiomeRasterSource=art;r205BiomeRaster=null;
+  try{
+    const atlas=document.createElement("canvas");atlas.width=168;atlas.height=168;
+    const g=atlas.getContext("2d");if(!g)return null;
+    g.imageSmoothingEnabled=false;
+    g.drawImage(art,0,0,168,168);
+    r205BiomeRaster=atlas;
+  }catch(_){return null}
+  return r205BiomeRaster
+}
+// Existing room and world ownership, protected chambers and severe fallback remain.
+function drawDungeonBiomeFloorR205(s,h,room){
+  const floor=Number(run?.floor||1);
+  if(!Number.isInteger(floor)||floor<2||floor>5||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumBiomeFloorsR205;
+  if(!art?.complete||art.naturalWidth!==168||art.naturalHeight!==168)return false;
+  const atlas=rasterDungeonBiomeFloorR205(art);if(!atlas)return false;
+  const alpha=ctx.globalAlpha;
+  try{
+    ctx.globalAlpha=.9;
+    ctx.drawImage(atlas,((h>>>0)%4)*42,(floor-2)*42,42,42,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
+    return true
+  }catch(_){return false}finally{ctx.globalAlpha=alpha}
+}
+// R207: later campaign material atlas, lazy request and one bounded raster.
+let r207BiomeRasterSource=null,r207BiomeRaster=null;
+function rasterDungeonBiomeFloorR207(art){
+  if(r207BiomeRasterSource===art)return r207BiomeRaster;
+  if(r207BiomeRaster){r207BiomeRaster.width=0;r207BiomeRaster.height=0}
+  r207BiomeRasterSource=art;r207BiomeRaster=null;
+  try{
+    const atlas=document.createElement("canvas");atlas.width=168;atlas.height=420;
+    const g=atlas.getContext("2d");if(!g)return null;
+    g.imageSmoothingEnabled=false;g.drawImage(art,0,0,168,420);r207BiomeRaster=atlas;
+  }catch(_){return null}
+  return r207BiomeRaster
+}
+function drawDungeonBiomeFloorR207(s,h,room){
+  const floor=Number(run?.floor||1);
+  if(!Number.isInteger(floor)||floor<6||floor>15||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumBiomeFloorsR207;
+  if(!art?.complete||art.naturalWidth!==168||art.naturalHeight!==420)return false;
+  const atlas=rasterDungeonBiomeFloorR207(art);if(!atlas)return false;
+  const alpha=ctx.globalAlpha;
+  try{
+    ctx.globalAlpha=.9;
+    ctx.drawImage(atlas,((h>>>0)%4)*42,(floor-6)*42,42,42,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
+    return true
+  }catch(_){return false}finally{ctx.globalAlpha=alpha}
+}
+// R209: campaign-specific wall faces, separate from collision and relief ownership.
+let r209MasonryRasterSource=null,r209MasonryRaster=null;
+function rasterDungeonBiomeMasonryR209(art){
+  if(r209MasonryRasterSource===art)return r209MasonryRaster;
+  if(r209MasonryRaster){r209MasonryRaster.width=0;r209MasonryRaster.height=0}
+  r209MasonryRasterSource=art;r209MasonryRaster=null;
+  try{
+    const atlas=document.createElement("canvas");atlas.width=252;atlas.height=588;
+    const g=atlas.getContext("2d");if(!g)return null;
+    g.imageSmoothingEnabled=false;g.drawImage(art,0,0,252,588);r209MasonryRaster=atlas;
+  }catch(_){return null}
+  return r209MasonryRaster
+}
+function drawDungeonBiomeMasonryR209(s,h,room){
+  const floor=Number(run?.floor||1);
+  if(!Number.isInteger(floor)||floor<2||floor>15||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumBiomeMasonryR209;
+  if(!art?.complete||art.naturalWidth!==252||art.naturalHeight!==588)return false;
+  const atlas=rasterDungeonBiomeMasonryR209(art);if(!atlas)return false;
+  const hash=h>>>0,cell=hash%31===0?5:hash%23===0?4:hash%4,alpha=ctx.globalAlpha;
+  try{
+    ctx.globalAlpha=.88;
+    ctx.drawImage(atlas,cell*42,(floor-2)*42,42,42,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
+    return true
+  }catch(_){return false}finally{ctx.globalAlpha=alpha}
+}
 function drawTile(x,y){
   const s=ws(x,y),th=W.themeAt(world,x,y),wall=world.map[y][x]!==0,roomId=W.roomAt(world,x,y),room=world.rooms[roomId],variant=room?.variant||0;
   if(wall){
     const h=tileHash(x,y,variant),course=(y+h%2)%2,theme=room?.theme||"WARP_GALLERY";ctx.fillStyle="#08060b";ctx.fillRect(s.x,s.y,C.tile,C.tile);ctx.fillStyle=th.wall;ctx.fillRect(s.x+1,s.y+1,C.tile-2,C.tile-2);
     const wallArt=h%31===0?lostSizzlerPixelAssets.wallTiles?.hole2:h%23===0?lostSizzlerPixelAssets.wallTiles?.hole1:lostSizzlerPixelAssets.wallTiles?.mid;
-    if(wallArt?.complete&&wallArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.72;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
+    const premiumMasonry=drawDungeonPremiumMasonry(s,h,room)||drawDungeonBiomeMasonryR209(s,h,room);
+    if(!premiumMasonry&&wallArt?.complete&&wallArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.72;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
     applyFloorTilePalette(s,true);
+    if(!premiumMasonry){
     // Deep blockwork: inset courses, mortar, chipped corners and directional bevels.
     ctx.fillStyle="rgba(255,255,255,.075)";ctx.fillRect(s.x+2,s.y+2,C.tile-4,3);ctx.fillRect(s.x+2,s.y+5,2,C.tile-9);ctx.fillStyle="rgba(0,0,0,.34)";ctx.fillRect(s.x+C.tile-5,s.y+5,4,C.tile-6);ctx.fillRect(s.x+5,s.y+C.tile-5,C.tile-9,4);
     ctx.strokeStyle="rgba(8,5,12,.52)";ctx.lineWidth=2;for(let row=0;row<2;row++){const yy=s.y+9+row*16,offset=(row+course)%2?10:-6;ctx.beginPath();ctx.moveTo(s.x+2,yy);ctx.lineTo(s.x+C.tile-3,yy);ctx.stroke();for(let joint=offset;joint<C.tile;joint+=21){ctx.beginPath();ctx.moveTo(s.x+joint,yy);ctx.lineTo(s.x+joint,yy+15);ctx.stroke()}}
@@ -520,6 +655,7 @@ function drawTile(x,y){
     ctx.strokeStyle="rgba(255,255,255,.035)";ctx.lineWidth=1;ctx.strokeRect(s.x+5,s.y+6,C.tile-10,C.tile-11);
     if(h%5===0){ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(s.x+5+(h%23),s.y+7+((h>>>4)%24),3+(h%5),2);ctx.fillStyle=th.hi+"45";ctx.fillRect(s.x+6+(h%23),s.y+7+((h>>>4)%24),2,1)}
     if(h%11===0){ctx.strokeStyle="rgba(8,4,12,.68)";ctx.lineWidth=1.4;ctx.beginPath();const sx=s.x+7+(h%25),sy=s.y+5+((h>>>7)%18);ctx.moveTo(sx,sy);ctx.lineTo(sx-3,sy+7);ctx.lineTo(sx+2,sy+12);ctx.lineTo(sx-2,sy+19);ctx.stroke()}
+    }
     // Theme-specific wall hardware keeps rooms materially distinct.
     if(theme==="SID_REACTOR"||theme==="1541_WORKSHOP"){ctx.fillStyle="#77818d";for(const [rx,ry] of [[6,7],[C.tile-9,7],[6,C.tile-10],[C.tile-9,C.tile-10]])ctx.fillRect(s.x+rx,s.y+ry,3,3);ctx.strokeStyle=th.accent+"70";ctx.beginPath();ctx.moveTo(s.x+8,s.y+C.tile/2);ctx.lineTo(s.x+C.tile-8,s.y+C.tile/2);ctx.stroke()}
     else if(theme==="C64_ARCHIVE"||theme==="TAPE_STORE"){ctx.fillStyle="rgba(11,8,16,.5)";ctx.fillRect(s.x+8,s.y+12,C.tile-16,14);ctx.strokeStyle=th.accent+"62";ctx.strokeRect(s.x+9,s.y+13,C.tile-18,12);ctx.fillStyle=th.accent+"75";ctx.fillRect(s.x+13,s.y+17,5,4);ctx.fillRect(s.x+C.tile-18,s.y+17,5,4)}
@@ -533,11 +669,14 @@ function drawTile(x,y){
   }
   const h=tileHash(x,y,variant+roomId),theme=room?.theme||"WARP_GALLERY";ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
-  if(floorArt?.complete&&floorArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
+  const premiumBiomeFloor=drawDungeonBiomeFloorR205(s,h,room)||drawDungeonBiomeFloorR207(s,h,room);
+  if(!drawDungeonPremiumFlagstone(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16&&!premiumBiomeFloor){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
   applyFloorTilePalette(s,false);
-  // Layered flagstone: recessed seams, fine grain, scuffs and theme inlays.
+  // Layered flagstone fallback; R205 has its seams and grain baked in.
+  if(!premiumBiomeFloor){
   ctx.fillStyle="rgba(255,255,255,.035)";ctx.fillRect(s.x+2,s.y+2,C.tile-5,2);ctx.fillRect(s.x+2,s.y+4,2,C.tile-7);ctx.fillStyle="rgba(0,0,0,.18)";ctx.fillRect(s.x,s.y+C.tile-4,C.tile,4);ctx.fillRect(s.x+C.tile-4,s.y,4,C.tile);ctx.strokeStyle="rgba(0,0,0,.22)";ctx.lineWidth=1;ctx.strokeRect(s.x+.5,s.y+.5,C.tile-1,C.tile-1);
   for(let grain=0;grain<3;grain++){const gx=4+((h>>>(grain*5))%(C.tile-9)),gy=5+((h>>>(grain*7+3))%(C.tile-10));ctx.fillStyle=grain===0?"rgba(255,255,255,.035)":"rgba(0,0,0,.07)";ctx.fillRect(s.x+gx,s.y+gy,1+(h>>grain)%3,1)}
+  }
   if(roomId<0)drawCorridorDetail(s,x,y,h,th);
   if(h%9===0){ctx.strokeStyle="rgba(7,4,10,.38)";ctx.beginPath();ctx.moveTo(s.x+5+(h%8),s.y+9);ctx.lineTo(s.x+17,s.y+18);ctx.lineTo(s.x+13+(h%11),s.y+30);ctx.stroke();ctx.strokeStyle=th.hi+"22";ctx.beginPath();ctx.moveTo(s.x+6+(h%8),s.y+9);ctx.lineTo(s.x+18,s.y+18);ctx.stroke()}
   if(h%13===0){ctx.fillStyle="rgba(8,4,12,.16)";ctx.beginPath();ctx.ellipse(s.x+10+(h%22),s.y+9+((h>>>6)%20),6+(h%4),3+(h%3),0,0,Math.PI*2);ctx.fill()}
@@ -840,9 +979,10 @@ function drawPickupGlyph(i,col){
   ctx.restore()
 }
 function groundItemLabel(i){
+  if(i.kind==="xpOrb")return `+${pickupXP("xpOrb")} XP`;
   if(i.kind==="loot")return i.loot?.weapon?.displayName||i.loot?.name||"LOOT";
   if(i.kind==="game")return i.title||"C64 GAME";
-  return({health:"HEALTH POTION",mana:"AMMUNITION",ammo:"AMMUNITION",exitSigil:"EXIT SIGIL",key:"MAIN KEY",credits:"GOLD SCORE COIN",xpOrb:"+10 XP",torch:"TORCH",teleport:"TELEPORT SPELL",banishment:"BANISHMENT FLASK",inventorySlot:"INVENTORY SLOT",armour:"+2 ARMOUR",potion:"POTION",bronze:"BRONZE KEY",weapon:"FIREARM UPGRADE CACHE",rapid:"RAPID FIRE"}[i.kind]||String(i.kind||"ITEM").toUpperCase())
+  return({health:"HEALTH POTION",mana:"AMMUNITION",ammo:"AMMUNITION",exitSigil:"EXIT SIGIL",key:"MAIN KEY",credits:"GOLD SCORE COIN",torch:"TORCH",teleport:"TELEPORT SPELL",banishment:"BANISHMENT FLASK",inventorySlot:"INVENTORY SLOT",armour:"+2 ARMOUR",potion:"POTION",bronze:"BRONZE KEY",weapon:"FIREARM UPGRADE CACHE",rapid:"RAPID FIRE"}[i.kind]||String(i.kind||"ITEM").toUpperCase())
 }
 function drawItem(i){
   if(!i.active||!tileInRenderView(i.x,i.y,2)||!visibleTo(focus,i.x,i.y))return;const s=ws(i.x,i.y),[txt,col]=itemInfo(i),pulse=1+Math.sin(performance.now()/155+i.x)*.08;
@@ -1055,13 +1195,13 @@ function queueEnemyDefeatVisual(fx){
 }
 window.CCGQueueEnemyDefeatVisual=queueEnemyDefeatVisual;
 function drawEnemyDefeatVisuals(){
-  const now=performance.now(),duration=540;
+  const now=performance.now(),duration=540,reduced=typeof dungeonReducedMotion==="function"&&dungeonReducedMotion(),quality=typeof dungeonRenderQuality==="function"?dungeonRenderQuality():"rich";
   for(let i=enemyDefeatVisuals.length-1;i>=0;i--){
-    const q=enemyDefeatVisuals[i],age=now-Number(q.startedAt||now);if(age>=duration){enemyDefeatVisuals.splice(i,1);continue}
-    if(age<0||!visibleTo(focus,q.x,q.y))continue;
-    const progress=Math.max(0,Math.min(.999999,age/duration)),frame=Math.min(5,Math.floor(progress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
-    ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy+12*progress);ctx.rotate(lean);ctx.scale(scaleX,scaleY);ctx.translate(-cx,-cy);ghost.__defeatProgress=progress;if(!drawPunyEnemySprite(ghost,cx,cy)&&!drawAuthoredDungeonEnemySprite(ghost,cx,cy))drawPixelEnemySprite(ghost,cx,cy);ctx.restore();
-    if(frame>=3){ctx.save();ctx.globalAlpha=(1-progress)*.7;ctx.fillStyle=q.color||P.pink;for(let n=0;n<4;n++){const a=n*Math.PI/2+now/130,r=8+progress*12;ctx.fillRect(cx+Math.cos(a)*r-1,cy+Math.sin(a)*r-1,3,3)}ctx.restore()}
+    const q=enemyDefeatVisuals[i],age=now-Number(q.startedAt??now);if(age>=duration){enemyDefeatVisuals.splice(i,1);continue}
+    if(age<0||(typeof tileInRenderView==="function"&&!tileInRenderView(q.x,q.y,3))||!visibleTo(focus,q.x,q.y))continue;
+    const elapsedProgress=Math.max(0,Math.min(.999999,age/duration)),progress=reduced?0:elapsedProgress,frame=Math.min(5,Math.floor(elapsedProgress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
+    ctx.save();ctx.globalAlpha=alpha;if(!reduced){ctx.translate(cx,cy+12*progress);ctx.rotate(lean);ctx.scale(scaleX,scaleY);ctx.translate(-cx,-cy)}ghost.__defeatProgress=progress;if(!drawPunyEnemySprite(ghost,cx,cy)&&!drawAuthoredDungeonEnemySprite(ghost,cx,cy))drawPixelEnemySprite(ghost,cx,cy);ctx.restore();
+    if(frame>=3&&!reduced&&quality==="rich"){ctx.save();ctx.globalAlpha=(1-progress)*.7;ctx.fillStyle=q.color||P.pink;for(let n=0;n<4;n++){const a=n*Math.PI/2+now/130,r=8+progress*12;ctx.fillRect(cx+Math.cos(a)*r-1,cy+Math.sin(a)*r-1,3,3)}ctx.restore()}
   }
 }
 
@@ -1202,10 +1342,36 @@ function drawEnemyChargeTelegraph(e,cx,cy){
   ctx.strokeStyle="#18090c";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#ff633f";ctx.fill();
   ctx.restore();return true
 }
+// A read-only tell for the authoritative arena burst countdown. The
+// ordinary AI's independent melee/ranged attacks are not predicted here.
+// Show the actual four/eight grid directions without suggesting an exact
+// future impact tile (the boss may move before the burst).
+function drawGuardianBurstWarning(e,cx,cy){
+  // Standalone sprite renderers may not have an encounter host in scope.
+  const fight=typeof host==="undefined"?null:host?.r114BossFight,remaining=Number(fight?.attackMs);
+  if(!e?.alive||!fight?.triggered||fight.cleared||fight.bossId!==e.id||
+     !Number.isFinite(remaining)||remaining<=0||remaining>650)return false;
+  const ratio=Math.max(0,Number(e.hp||0)/Math.max(1,Number(e.maxHp||1))),phase=ratio<=.30?3:ratio<=.65?2:1;
+  const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
+  const radius=Math.max(20,C.tile*.65),colour=phase===3?"#ff795d":"#ffd36b";
+  ctx.save();ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.lineCap="round";ctx.globalCompositeOperation="source-over";
+  // Fixed, non-flashing outline and ticks are independent of FX quality.
+  ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);
+  ctx.strokeStyle="#18090c";ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=colour;ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();
+  for(const [dx,dy] of dirs){
+    const n=Math.hypot(dx,dy),ux=dx/n,uy=dy/n;
+    ctx.moveTo(cx+ux*(radius+3),cy+uy*(radius+3));ctx.lineTo(cx+ux*(radius+11),cy+uy*(radius+11));
+  }
+  ctx.strokeStyle="#18090c";ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=colour;ctx.lineWidth=3;ctx.stroke();
+  ctx.restore();return true;
+}
 function drawEnemy(e){
   if(!e.alive||!tileInRenderView(e.x,e.y,3)||!visibleTo(focus,e.x,e.y))return;const s=enemyScreen(e),f=e.follower,isDeathStalker=Boolean(e.deathStalker&&e.voidStalker),wardBroken=Boolean(e.v142WardBroken&&e.v142WardState!=="defeated"),cx=s.x+C.tile/2,cy=s.y+C.tile/2;
   if(f){const r=(C.enemy.followerLightRadius||5)*C.tile,g=ctx.createRadialGradient(cx,cy,8,cx,cy,r);g.addColorStop(0,"rgba(255,213,112,.13)");g.addColorStop(.45,"rgba(255,160,70,.05)");g.addColorStop(1,"rgba(255,140,50,0)");ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2)}
-  if(isDeathStalker){const aura=ctx.createRadialGradient(cx,cy,5,cx,cy,C.tile*.85);aura.addColorStop(0,"rgba(255,25,62,.22)");aura.addColorStop(1,"rgba(255,25,62,0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,isDeathStalker?19:13,isDeathStalker?6:4,0,0,Math.PI*2);ctx.fill();if(!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);
+  if(isDeathStalker){const aura=ctx.createRadialGradient(cx,cy,5,cx,cy,C.tile*.85);aura.addColorStop(0,"rgba(255,25,62,.22)");aura.addColorStop(1,"rgba(255,25,62,0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,isDeathStalker?19:13,isDeathStalker?6:4,0,0,Math.PI*2);ctx.fill();if(!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
   const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Tape Scout",hunter:"Joystick Hunter",ambusher:"Raster Ambusher",guard:"1541 Guard",ghost:"Ghost Byte",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"CPU Cook",firebreather:"Firebreather"}[e.kind]||"Enemy"));
   label(isDeathStalker?`${name} — ${wardBroken?"VULNERABLE":"INDESTRUCTIBLE"}`:name,s,isDeathStalker?(wardBroken?P.purple:P.red):e.exitWarden?P.gold:e.guardian?P.red:e.champion?P.cyan:f?P.gold:P.white);if(!isDeathStalker||wardBroken)drawTransientHealth(e,s,wardBroken?P.purple:f?P.gold:P.white);
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
@@ -1300,10 +1466,10 @@ function punyPlayerCell(pose,d,now){
   return{row,column:Math.floor(now/240)%2}
 }
 function playerEquipmentPresentation(p){
-  const armour=Math.max(0,Math.min(12,Number(p?.armor)||0)),tier=armour>=10?4:armour>=7?3:armour>=4?2:armour>0?1:0;
+  const armour=Math.max(0,Math.min(12,Number(p?.armor)||0)),rawArmour=Number(p?.armor),valid=Number.isFinite(rawArmour),reinforced=valid&&rawArmour>12,tier=!valid?0:armour>=10?4:armour>=7?3:armour>=4?2:armour>0?1:0;
   const sigil=Boolean(p?.sigilReveal||p?.sigilWard||p?.sigilBind||p?.sigilBanish);
   const relics=Array.isArray(p?.relics)?p.relics.length:0;
-  return{armour,tier,sigil,relics}
+  return{armour:valid?armour:0,tier,sigil,relics,reinforced}
 }
 function drawPlayerEquipmentOverlay(p,cx,cy,d){
   const gear=playerEquipmentPresentation(p);if(!gear.tier&&!gear.sigil&&!gear.relics)return;
@@ -1333,6 +1499,7 @@ function drawPlayerEquipmentOverlay(p,cx,cy,d){
     ctx.fillStyle=P.cyan;ctx.globalAlpha=.78;
     ctx.fillRect(cx-3,cy+1,1,2);ctx.fillRect(cx+2,cy+1,1,2);
     if(facingX)ctx.fillRect(cx+(facingX>0?8:-9),cy-2,1,2);
+    if(gear.reinforced){ctx.fillStyle=P.gold;ctx.fillRect(cx-4,cy-2,1,2);ctx.fillRect(cx+3,cy-2,1,2)}
     ctx.globalAlpha=1
   }
   if(gear.sigil){
@@ -1363,7 +1530,19 @@ function drawPlayer(p,kind="p1"){
   if(p.torchMs>0){const tx=cx-d.y*12-d.x*5,ty=cy+d.x*12-d.y*5;ctx.fillStyle="#76512a";ctx.fillRect(tx-1,ty-1,3,10);ctx.fillStyle=P.orange;ctx.fillRect(tx-4,ty-9,8,8);ctx.fillStyle=P.gold;ctx.fillRect(tx-2,ty-11,4,8)}
   if(hurt){ctx.fillStyle=P.cyan;ctx.fillRect(cx-12,cy-19,4,3);ctx.fillRect(cx+8,cy-18,4,3)}ctx.restore();if(kind==="remote")label(p.name,{x:s.x,y:s.y-2},col);drawTransientHealth(p,s,col);drawPlayerResources(p,s,col,kind)
 }
-function drawWallLights(){
+// R208: reuse the existing licensed, owner-selectable R118 torch frames.
+function drawDungeonWallTorchR208(s,h,now,animateFx,severe){
+  if(severe)return false;
+  const frames=lostSizzlerPixelAssets.torchSconceFrames;
+  if(!frames||frames.length!==4||!frames.every(image=>image?.complete&&image.naturalWidth>0&&image.naturalHeight>0))return false;
+  const phase=(h>>>0)%4,frame=frames[animateFx?(Math.floor(Math.max(0,now)/120)+phase)%4:phase];
+  const size=C.tile,fit=dungeonAssetFitRect(frame,s.x+size*.24,s.y-size*.20,size*.52,size*.88,true);
+  if(!fit)return false;
+  try{ctx.drawImage(frame,fit.x,fit.y,fit.w,fit.h);return true}catch(_){return false}
+}
+function drawWallLights(){return drawDungeonWallLightsR208()}
+// Stable canonical owner: later V135 and V141 atlas wrappers must delegate here.
+function drawDungeonWallLightsR208(){
   const quality=dungeonRenderQuality(),richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion(),severe=quality==="severe",now=performance.now();
   for(const l of world.wallLights||[]){
     if(!tileInRenderView(l.x,l.y,4))continue;
@@ -1374,6 +1553,7 @@ function drawWallLights(){
     // Both are fixed pixels so reduced-motion players retain the same detail.
     ctx.fillStyle="rgba(18,10,14,.33)";ctx.fillRect(cx-11,s.y+5,22,17);
     ctx.fillStyle="rgba(146,79,42,.24)";ctx.fillRect(cx-8,s.y+7,16,3);
+    if(!drawDungeonWallTorchR208(s,tileHash(l.x,l.y,0),now,animateFx,severe)){
     ctx.fillStyle="#241712";ctx.fillRect(cx-7,s.y+13,14,4);ctx.fillRect(cx-3,s.y+10,6,17);
     ctx.fillStyle="#8b6031";ctx.fillRect(cx-5,s.y+14,10,2);ctx.fillRect(cx-2,s.y+11,4,14);
     ctx.fillStyle="#d2a35a";ctx.fillRect(cx-1,s.y+12,2,10);
@@ -1381,6 +1561,8 @@ function drawWallLights(){
     ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx,s.y+12);ctx.quadraticCurveTo(cx-f,s.y+3,cx,s.y-8);ctx.quadraticCurveTo(cx+f,s.y+3,cx,s.y+12);ctx.fill();
     ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-3,s.y+10);ctx.quadraticCurveTo(cx-2,s.y+3,cx,s.y-4);ctx.quadraticCurveTo(cx+3,s.y+3,cx+3,s.y+10);ctx.fill();
     ctx.fillStyle=P.gold;ctx.fillRect(cx-1,s.y+1,2,6);
+    }
+    ctx.shadowBlur=0;
     if(animateFx)for(let n=0;n<3;n++){const a=phase*.34+n*1.8,r=7+n*2;ctx.globalAlpha=.3+n*.12;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx+Math.sin(a)*r,s.y-4-((n*5+now/70)%18),2,2)}
     ctx.restore();
   }
@@ -1391,6 +1573,39 @@ function dungeonAssetFitRect(image,x,y,width,height,alignBottom=false){
   const scale=Math.min(width/sw,height/sh),w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
   return {x:Math.round(x+(width-w)/2),y:Math.round(y+(alignBottom?height-h:(height-h)/2)),w,h};
 }
+// R204 original transparent, tile-sized props. Geometry remains entirely in
+// the existing world/host owners. Never add furniture from the art renderer.
+function drawDungeonPremiumFurniture(d,q,h){
+  if(Number(run?.floor||1)!==1||dungeonRenderSevere())return false;
+  const room=world.rooms?.[W.roomAt(world,d.x,d.y)];
+  if(room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumThresholdFurniture;
+  if(!art?.complete||art.naturalWidth!==420||art.naturalHeight!==42)return false;
+  let cell=-1;
+  switch(d.type){
+    case "crate":cell=(h>>>0)%2;break;
+    case "barrel":cell=2+(h>>>0)%2;break;
+    case "bookcase":cell=4;break;
+    case "shelf":cell=5;break;
+    case "table":cell=6;break;
+    case "desk":case "readingDesk":cell=7;break;
+    case "bench":cell=8;break;
+    case "roundChair":cell=9;break;
+    default:return false;
+  }
+  try{ctx.drawImage(art,cell*42,0,42,42,Math.round(q.x),Math.round(q.y),C.tile,C.tile);return true}
+  catch(_){return false}
+}
+// R208: render existing world landmarks, never add or move a collision object.
+const dungeonLandmarkCellsR208=Object.freeze({obelisk:0,statue:1,pedestal:2,reactor:3,coil:4,arch:5,shield:6,pool:7});
+function drawDungeonLandmarkR208(d,q){
+  if(dungeonRenderSevere()||!Object.hasOwn(dungeonLandmarkCellsR208,d.type))return false;
+  const room=world.rooms?.[W.roomAt(world,d.x,d.y)];
+  if(room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumLandmarksR208;
+  if(!art?.complete||art.naturalWidth!==336||art.naturalHeight!==42)return false;
+  try{ctx.drawImage(art,dungeonLandmarkCellsR208[d.type]*42,0,42,42,Math.round(q.x),Math.round(q.y),C.tile,C.tile);return true}catch(_){return false}
+}
 function drawFurniture(){
   for(const d of world.decor||[]){
     if(d.destroyed||d.blocking&&!d.structural&&!(host.blockingDecor||[]).some(b=>b.id===d.id))continue;if(!tileInRenderView(d.x,d.y,2)||!visibleTo(focus,d.x,d.y))continue;const q=ws(d.x,d.y),th=W.themeAt(world,d.x,d.y),dark="#241c2c",wood="#6f482b",woodHi="#a66a37",metal="#65707a",glow=th.accent,h=tileHash(d.x,d.y,d.variant||0),pulse=dungeonReducedMotion()?.82:.65+.35*Math.sin(performance.now()/240+(h%19));ctx.save();ctx.globalAlpha=.98;ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.34)";ctx.beginPath();ctx.ellipse(q.x+C.tile/2,q.y+C.tile-4,d.blocking?17:13,4,0,0,Math.PI*2);ctx.fill();
@@ -1400,7 +1615,9 @@ function drawFurniture(){
       :["terminal","console"].includes(d.type)?lostSizzlerPixelAssets.propConsole
       :d.type==="pillar"?lostSizzlerPixelAssets.propPillar:null;
     const fireplaceFrames=lostSizzlerPixelAssets.fireplaceFrames||[],torchSconceFrames=lostSizzlerPixelAssets.torchSconceFrames||[];
-    if(propArt?.complete&&propArt.naturalWidth){
+    const premiumFurniture=drawDungeonPremiumFurniture(d,q,h)||drawDungeonLandmarkR208(d,q);
+    if(premiumFurniture){/* Authored silhouette already includes material detail. */}
+    else if(propArt?.complete&&propArt.naturalWidth){
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor="rgba(0,0,0,.52)";ctx.shadowBlur=5;
       if(d.type==="pillar"){
         // The plinth fills the existing blocking tile even though this 16x48
@@ -1410,11 +1627,11 @@ function drawFurniture(){
       }
       const fit=dungeonAssetFitRect(propArt,q.x+1,q.y+1,C.tile-2,C.tile-2,true);if(fit)ctx.drawImage(propArt,fit.x,fit.y,fit.w,fit.h);ctx.restore();
     }else if(d.type==="fireplace"&&fireplaceFrames.length===5&&fireplaceFrames.every(image=>image?.complete&&image.naturalWidth>0)){
-      const frame=fireplaceFrames[Math.floor(performance.now()/115+(h%5))%fireplaceFrames.length];
+      const frame=fireplaceFrames[dungeonReducedMotion()||dungeonRenderQuality()!=="rich"?(h>>>0)%5:Math.floor(performance.now()/115+(h%5))%fireplaceFrames.length];
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor=P.orange;ctx.shadowBlur=18;
       ctx.drawImage(frame,Math.round(q.x),Math.round(q.y),C.tile,C.tile);ctx.restore();
     }else if(d.type==="fireplace"){
-      const now=performance.now(),flicker=Math.sin(now/67+d.x)*2,cx=q.x+C.tile/2;ctx.fillStyle="#2a2423";ctx.fillRect(q.x+2,q.y+3,C.tile-4,C.tile-4);ctx.fillStyle="#7f614b";ctx.fillRect(q.x+3,q.y+3,C.tile-6,6);ctx.fillRect(q.x+3,q.y+3,6,C.tile-6);ctx.fillRect(q.x+C.tile-9,q.y+3,6,C.tile-6);ctx.fillStyle="#0b0808";ctx.fillRect(q.x+9,q.y+12,C.tile-18,C.tile-12);ctx.fillStyle="#5c341d";ctx.fillRect(q.x+9,q.y+C.tile-10,C.tile-18,5);ctx.shadowColor=P.orange;ctx.shadowBlur=22;ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx-10,q.y+C.tile-9);ctx.quadraticCurveTo(cx-12+flicker,q.y+13,cx-3,q.y+8);ctx.quadraticCurveTo(cx+2,q.y+16,cx+9,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-6,q.y+C.tile-9);ctx.quadraticCurveTo(cx-4-flicker,q.y+16,cx+1,q.y+12);ctx.quadraticCurveTo(cx+7,q.y+18,cx+6,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.gold;ctx.fillRect(cx-2,q.y+18,4,10);for(let n=0;n<5;n++){ctx.globalAlpha=.35+n*.1;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx-9+n*4+Math.sin(now/90+n)*3,q.y+10-((now/35+n*7)%18),2,2)}ctx.globalAlpha=1;ctx.shadowBlur=0
+      const animateFire=dungeonRenderQuality()==="rich"&&!dungeonReducedMotion(),now=animateFire?performance.now():0,flicker=animateFire?Math.sin(now/67+d.x)*2:0,cx=q.x+C.tile/2;ctx.fillStyle="#2a2423";ctx.fillRect(q.x+2,q.y+3,C.tile-4,C.tile-4);ctx.fillStyle="#7f614b";ctx.fillRect(q.x+3,q.y+3,C.tile-6,6);ctx.fillRect(q.x+3,q.y+3,6,C.tile-6);ctx.fillRect(q.x+C.tile-9,q.y+3,6,C.tile-6);ctx.fillStyle="#0b0808";ctx.fillRect(q.x+9,q.y+12,C.tile-18,C.tile-12);ctx.fillStyle="#5c341d";ctx.fillRect(q.x+9,q.y+C.tile-10,C.tile-18,5);ctx.shadowColor=P.orange;ctx.shadowBlur=22;ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx-10,q.y+C.tile-9);ctx.quadraticCurveTo(cx-12+flicker,q.y+13,cx-3,q.y+8);ctx.quadraticCurveTo(cx+2,q.y+16,cx+9,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-6,q.y+C.tile-9);ctx.quadraticCurveTo(cx-4-flicker,q.y+16,cx+1,q.y+12);ctx.quadraticCurveTo(cx+7,q.y+18,cx+6,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.gold;ctx.fillRect(cx-2,q.y+18,4,10);if(animateFire)for(let n=0;n<5;n++){ctx.globalAlpha=.35+n*.1;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx-9+n*4+Math.sin(now/90+n)*3,q.y+10-((now/35+n*7)%18),2,2)}ctx.globalAlpha=1;ctx.shadowBlur=0
     }else if(["shelf","bookcase","tapeStack","slotRack","rack"].includes(d.type)){
       // Tall furniture gets a full silhouette with shelves and side depth so it
       // reads as a solid collision object rather than flat wall decoration.
@@ -1444,7 +1661,7 @@ function drawFurniture(){
     }else if(d.type==="pillar"){
       ctx.fillStyle="#8d7a71";ctx.fillRect(q.x+10,q.y+4,C.tile-20,C.tile-8);ctx.fillStyle="#c2ada0";ctx.fillRect(q.x+8,q.y+4,C.tile-16,5);ctx.fillRect(q.x+7,q.y+C.tile-9,C.tile-14,5);ctx.fillStyle="#b48b32";ctx.fillRect(q.x+9,q.y+10,3,C.tile-20);ctx.fillRect(q.x+C.tile-12,q.y+10,3,C.tile-20)
     }else if(d.type==="candleSconce"&&torchSconceFrames.length===4&&torchSconceFrames.every(image=>image?.complete&&image.naturalWidth>0)){
-      const frame=torchSconceFrames[dungeonReducedMotion()?(h%torchSconceFrames.length):Math.floor(performance.now()/120+(h%4))%torchSconceFrames.length];
+      const frame=torchSconceFrames[dungeonReducedMotion()||dungeonRenderQuality()!=="rich"?((h>>>0)%torchSconceFrames.length):Math.floor(performance.now()/120+(h%4))%torchSconceFrames.length];
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor=P.orange;ctx.shadowBlur=10;
       const fit=dungeonAssetFitRect(frame,q.x+4,q.y+2,C.tile-8,C.tile-4);if(fit)ctx.drawImage(frame,fit.x,fit.y,fit.w,fit.h);ctx.restore();
     }else if(d.type==="candleSconce"){
@@ -1479,7 +1696,7 @@ function drawFurniture(){
       ctx.fillStyle=wood;ctx.fillRect(q.x+6,q.y+7,C.tile-12,C.tile-10);ctx.strokeStyle=woodHi;ctx.strokeRect(q.x+6,q.y+7,C.tile-12,C.tile-10);ctx.beginPath();ctx.moveTo(q.x+7,q.y+8);ctx.lineTo(q.x+C.tile-7,q.y+C.tile-8);ctx.stroke()
     }
     // Shared material pass: edge wear, fasteners, scratches and contact shadow.
-    ctx.globalAlpha=.52;ctx.fillStyle="rgba(255,255,255,.15)";ctx.fillRect(q.x+6,q.y+6,Math.max(4,C.tile-12),1);if(h%3===0){ctx.strokeStyle="rgba(10,5,13,.42)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(q.x+8+(h%9),q.y+9);ctx.lineTo(q.x+16+(h%12),q.y+18);ctx.stroke()}if(d.blocking){ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(q.x+4,q.y+C.tile-5,C.tile-8,3);ctx.fillStyle="#c4a35c";ctx.fillRect(q.x+6,q.y+C.tile-7,2,2);ctx.fillRect(q.x+C.tile-8,q.y+C.tile-7,2,2)}const blocker=(host.blockingDecor||[]).find(b=>b.id===d.id);if(blocker&&!blocker.structural&&blocker.hp<blocker.maxHp){ctx.globalAlpha=.9;ctx.strokeStyle="#fff0b2";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x+8,q.y+7);ctx.lineTo(q.x+18,q.y+18);ctx.lineTo(q.x+13,q.y+29);ctx.moveTo(q.x+18,q.y+18);ctx.lineTo(q.x+31,q.y+12);ctx.stroke()}ctx.globalAlpha=1;ctx.restore()
+    ctx.globalAlpha=.52;if(!premiumFurniture){ctx.fillStyle="rgba(255,255,255,.15)";ctx.fillRect(q.x+6,q.y+6,Math.max(4,C.tile-12),1);if(h%3===0){ctx.strokeStyle="rgba(10,5,13,.42)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(q.x+8+(h%9),q.y+9);ctx.lineTo(q.x+16+(h%12),q.y+18);ctx.stroke()}}if(d.blocking){ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(q.x+4,q.y+C.tile-5,C.tile-8,3);ctx.fillStyle="#c4a35c";ctx.fillRect(q.x+6,q.y+C.tile-7,2,2);ctx.fillRect(q.x+C.tile-8,q.y+C.tile-7,2,2)}const blocker=(host.blockingDecor||[]).find(b=>b.id===d.id);if(blocker&&!blocker.structural&&blocker.hp<blocker.maxHp){ctx.globalAlpha=.9;ctx.strokeStyle="#fff0b2";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x+8,q.y+7);ctx.lineTo(q.x+18,q.y+18);ctx.lineTo(q.x+13,q.y+29);ctx.moveTo(q.x+18,q.y+18);ctx.lineTo(q.x+31,q.y+12);ctx.stroke()}ctx.globalAlpha=1;ctx.restore()
   }
 }
 function drawGenerators(){
@@ -1569,9 +1786,13 @@ function merchantVisual(t){
   if(id==="archivist_orin")return{skin:"#c59a7b",hair:"#6b625b",coat:"#61583c",trim:P.gold,apron:"#343327",prop:"book"};
   return{skin:"#b88969",hair:"#302327",coat:entrance?"#365b68":"#5b4537",trim:entrance?P.cyan:P.gold,apron:"#2a2528",prop:"pack"}
 }
+function merchantInteractionLabel(t){
+  const merchant=t.stage7NpcName?String(t.stage7NpcName).toUpperCase():"MERCHANT",isAlchemist=Boolean(t.v142Alchemist||String(t.title||"").includes("ALCHEMIST"));
+  return isAlchemist?"ALCHEMIST — STEP ON":`${merchant} — STEP ON`;
+}
 function drawMerchantNpc(t,s,col){
-  const v=merchantVisual(t),phase=performance.now()/420+(String(t.id||t.stage7NpcId||"shop").length*.7),bob=Math.round(Math.sin(phase)*.6),cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
-  ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-3,12,4,0,0,Math.PI*2);ctx.fill();ctx.translate(cx,cy);ctx.shadowColor=col;ctx.shadowBlur=8;
+  const v=merchantVisual(t),still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),phase=still?0:performance.now()/420+(String(t.id||t.stage7NpcId||"shop").length*.7),bob=Math.round(Math.sin(phase)*.6),cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
+  ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-3,12,4,0,0,Math.PI*2);ctx.fill();ctx.translate(cx,cy);ctx.shadowColor=col;ctx.shadowBlur=still?0:8;
   // boots and legs
   px(0,0,-8,8,6,8,"#241d22");px(0,0,2,8,6,8,"#241d22");px(0,0,-9,14,8,3,"#100d11");px(0,0,1,14,8,3,"#100d11");
   // coat, apron and shoulders
@@ -1584,7 +1805,7 @@ function drawMerchantNpc(t,s,col){
   if(v.prop==="pack"){
     px(0,0,-15,-2,5,10,"#79552f");px(0,0,-16,0,2,6,"#b98b48");px(0,0,10,1,6,5,"#3b4650");px(0,0,12,-1,2,9,v.trim)
   }else if(v.prop==="relic"){
-    ctx.save();ctx.shadowColor=P.purple;ctx.shadowBlur=10;ctx.fillStyle=P.purple;ctx.beginPath();ctx.moveTo(13,-3);ctx.lineTo(17,2);ctx.lineTo(13,8);ctx.lineTo(9,2);ctx.closePath();ctx.fill();ctx.restore();px(0,0,-14,1,5,7,"#6d4d32")
+    ctx.save();ctx.shadowColor=P.purple;ctx.shadowBlur=still?0:10;ctx.fillStyle=P.purple;ctx.beginPath();ctx.moveTo(13,-3);ctx.lineTo(17,2);ctx.lineTo(13,8);ctx.lineTo(9,2);ctx.closePath();ctx.fill();ctx.restore();px(0,0,-14,1,5,7,"#6d4d32")
   }else{
     px(0,0,10,-2,7,11,"#765f39");px(0,0,11,-1,5,9,"#d6c997");px(0,0,12,1,3,1,"#6d5a3b");px(0,0,12,4,3,1,"#6d5a3b");px(0,0,-15,0,5,8,"#504737")
   }
@@ -1593,7 +1814,7 @@ function drawMerchantNpc(t,s,col){
   ctx.restore()
 }
 function drawSpecialObjects(){
-  const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=3){const merchant=t.stage7NpcName?String(t.stage7NpcName).toUpperCase():"MERCHANT";label(entrance?`${merchant} — FLOOR SUPPLIES • STEP ON TO SHOP`:`${merchant} — SECRET TRADER • TRADE OR BUY`,s,col)}}
+  const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=3)label(merchantInteractionLabel(t),s,col)}
   for(const c of host.deathCaches||[])if(c.active&&visibleTo(focus,c.x,c.y)){const s=ws(c.x,c.y);ctx.save();ctx.fillStyle="#2a1c31";ctx.strokeStyle=P.red;ctx.lineWidth=2;ctx.shadowColor=P.red;ctx.shadowBlur=9;ctx.fillRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.strokeRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.fillStyle=P.white;ctx.fillRect(s.x+10,s.y+12,C.tile-20,3);ctx.fillStyle=P.red;ctx.fillRect(s.x+C.tile/2-2,s.y+18,4,5);ctx.restore();if(md(c,focus)<=3)label("DEATH CACHE — RECOVER SCORE, XP & LOOT",s,P.red)}
   const clue=host.bloodClue;if(clue&&visibleTo(focus,clue.x,clue.y)){const s=ws(clue.x,clue.y);ctx.save();ctx.globalAlpha=.42;ctx.strokeStyle="#7f2637";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x+7,s.y+10);ctx.lineTo(s.x+15,s.y+6);ctx.lineTo(s.x+21,s.y+15);ctx.lineTo(s.x+28,s.y+9);ctx.moveTo(s.x+10,s.y+27);ctx.lineTo(s.x+18,s.y+22);ctx.lineTo(s.x+25,s.y+30);ctx.lineTo(s.x+34,s.y+24);ctx.stroke();ctx.restore();if(md(clue,focus)<=2)label(clue.seen?`BLOOD CLUE — ${(clue.sequence||[]).join(" → ")}`:"FADED BLOOD MARKS",s,P.red)}
   const mem=host.memoryPuzzle;if(mem){
@@ -1625,7 +1846,17 @@ function drawRescue(){
   px(cx,cy,-7,-14,14,4,"#2a1d2c");px(cx,cy,-6,-10,12,6,"#bd8e6c");px(cx,cy,-8,-4,16,14,"#285b52");px(cx,cy,-7,-3,14,12,"#38a878");px(cx,cy,-11,-3-step*.25,4,12,"#22483f");px(cx,cy,7,-3+step*.25,4,12,"#22483f");px(cx,cy,-7+step,10,5,7,"#28232e");px(cx,cy,2-step,10,5,7,"#28232e");px(cx,cy,-8+step,15,6,3,"#111015");px(cx,cy,2-step,15,6,3,"#111015");
   ctx.fillStyle="#101719";ctx.fillRect(cx-5,cy-1,10,7);ctx.strokeStyle=P.green;ctx.strokeRect(cx-5,cy-1,10,7);ctx.fillStyle=P.green;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);ctx.restore();label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green)
 }
-function drawShots(){ctx.save();ctx.lineCap="round";ctx.globalCompositeOperation="lighter";for(const b of bullets){const s=ws(b.x,b.y),x=s.x+C.tile/2,y=s.y+C.tile/2,col=b.element==="fire"?P.orange:b.element==="shock"?P.cyan:b.element==="physical"?P.white:P.gold,len=b.style==="shock"?18:15;ctx.shadowColor=col;ctx.shadowBlur=18;ctx.strokeStyle=col;ctx.globalAlpha=.32;ctx.lineWidth=b.style==="shock"?10:8;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*5,y+b.dy*5);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=b.style==="shock"?4:3;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*5,y+b.dy*5);ctx.stroke();ctx.fillStyle="#fffbd7";ctx.beginPath();ctx.arc(x+b.dx*4,y+b.dy*4,b.style==="shock"?3.5:2.5,0,Math.PI*2);ctx.fill()}for(const b of enemyBullets){const s=ws(b.x,b.y),x=s.x+C.tile/2,y=s.y+C.tile/2,col=b.style==="food"?P.orange:b.style==="root"?P.green:b.style==="fire"?P.gold:b.style==="shock"?P.cyan:P.red,len=b.style==="fire"?18:13;ctx.shadowColor=col;ctx.shadowBlur=19;ctx.strokeStyle=col;ctx.globalAlpha=.3;ctx.lineWidth=b.style==="fire"?13:9;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*4,y+b.dy*4);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=b.style==="fire"?6:3;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*4,y+b.dy*4);ctx.stroke();ctx.fillStyle=b.style==="root"?"#e1ffd1":"#fff2cf";ctx.beginPath();ctx.arc(x+b.dx*3,y+b.dy*3,b.style==="fire"?4:2.5,0,Math.PI*2);ctx.fill()}ctx.restore()}
+// Hostile shots retain their elemental trail, but use a solid, outlined
+// diamond rather than the player's round luminous head. Normal composition
+// keeps the outline legible against bright effects without colour alone.
+function drawHostileShotHead(x,y,r,col){
+  ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;
+  ctx.fillStyle=col;ctx.strokeStyle="#150a12";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle="#fff2cf";ctx.fillRect(x-1,y-1,2,2);
+  ctx.globalCompositeOperation="lighter";
+}
+function drawShots(){const rich=typeof dungeonRenderRichFx!=="function"||dungeonRenderRichFx();ctx.save();ctx.lineCap="round";ctx.globalCompositeOperation="lighter";for(const b of bullets){const s=ws(b.x,b.y),x=s.x+C.tile/2,y=s.y+C.tile/2,col=b.element==="fire"?P.orange:b.element==="shock"?P.cyan:b.element==="physical"?P.white:P.gold,len=b.style==="shock"?18:15;ctx.shadowColor=col;ctx.shadowBlur=rich?18:0;ctx.strokeStyle=col;ctx.globalAlpha=.32;ctx.lineWidth=b.style==="shock"?10:8;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*5,y+b.dy*5);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=b.style==="shock"?4:3;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*5,y+b.dy*5);ctx.stroke();ctx.fillStyle="#fffbd7";ctx.beginPath();ctx.arc(x+b.dx*4,y+b.dy*4,b.style==="shock"?3.5:2.5,0,Math.PI*2);ctx.fill()}for(const b of enemyBullets){const s=ws(b.x,b.y),x=s.x+C.tile/2,y=s.y+C.tile/2,col=b.style==="food"?P.orange:b.style==="root"?P.green:b.style==="fire"?P.gold:b.style==="shock"?P.cyan:P.red,len=b.style==="fire"?18:13;ctx.shadowColor=col;ctx.shadowBlur=rich?19:0;ctx.strokeStyle=col;ctx.globalAlpha=.3;ctx.lineWidth=b.style==="fire"?13:9;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*4,y+b.dy*4);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=b.style==="fire"?6:3;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*4,y+b.dy*4);ctx.stroke();drawHostileShotHead(x+b.dx*3,y+b.dy*3,b.style==="fire"?6:5,col)}ctx.restore()}
 function drawAmbientMotes(){
   if(!focus||matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||!dungeonRenderRichFx())return;
   const theme=W.themeAt(world,focus.x,focus.y),motif=String(theme?.motif||""),t=performance.now()/1000;
@@ -1655,7 +1886,35 @@ function drawThreatEdgeIndicators(p){
   }
   ctx.restore();
 }
-function drawEffects(){ctx.save();ctx.globalCompositeOperation="lighter";for(const q of particles){const alpha=Math.max(0,Math.min(1,q.life/360)),x=view.x+q.x-cam.x,y=view.y+q.y-cam.y;ctx.globalAlpha=alpha;ctx.fillStyle=q.col;if(q.glow){ctx.shadowColor=q.col;ctx.shadowBlur=q.glow}if(q.shape){ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(q.angle||0);if(q.shape==="bone"){ctx.fillRect(-q.size*.7,-1,q.size*1.4,3);ctx.beginPath();ctx.arc(-q.size*.7,0,2,0,Math.PI*2);ctx.arc(q.size*.7,0,2,0,Math.PI*2);ctx.fill()}else{ctx.fillRect(-q.size*.9,-1,q.size*1.8,Math.max(2,q.size*.35))}ctx.restore()}else{ctx.fillRect(Math.round(x),Math.round(y),q.size,q.size);if(q.size>2.5){ctx.globalAlpha=alpha*.45;ctx.fillRect(Math.round(x-q.vx*2),Math.round(y-q.vy*2),Math.max(1,q.size*.65),Math.max(1,q.size*.65))}}ctx.shadowBlur=0}ctx.globalAlpha=1;for(const r of rings){ctx.globalAlpha=Math.max(0,r.life/340);ctx.strokeStyle=r.col;ctx.shadowColor=r.col;ctx.shadowBlur=8;ctx.lineWidth=2;ctx.beginPath();ctx.arc(view.x+r.x-cam.x,view.y+r.y-cam.y,r.r,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.globalAlpha=1;for(const f of floaters){const owner=f.ownerId?localPlayers().find(p=>p.id===f.ownerId):null,age=1-Math.max(0,f.life)/Math.max(1,f.maxLife||720),scale=f.pickup?(f.startScale+(f.endScale-f.startScale)*Math.min(1,age/.62)):1,x=owner?owner.rx*C.tile+C.tile/2:f.x,y=owner?owner.ry*C.tile-11-age*18:f.y;ctx.save();ctx.globalAlpha=f.pickup?Math.min(1,age*7)*Math.min(1,f.life/300):Math.max(0,f.life/420);ctx.translate(view.x+x-cam.x,view.y+y-cam.y);ctx.scale(scale,scale);ctx.fillStyle=f.col;ctx.strokeStyle="rgba(5,2,9,.92)";ctx.lineWidth=f.pickup?4:2;ctx.shadowColor=f.col;ctx.shadowBlur=f.pickup?18:5;ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';ctx.textAlign="center";ctx.textBaseline="bottom";ctx.strokeText(f.text,0,0);ctx.fillText(f.text,0,0);ctx.restore()}ctx.globalAlpha=1}
+// Combat labels share the same canvas, so mixed pickups and XP at a
+// single tile must not paint over one another. Use bounded, viewport-local
+// lanes; never change effect lifetime, reward count, or gameplay coordinates.
+function placeCombatFloater(x,y,halfWidth,height,occupied){
+  const left=Number(view.x),top=Number(view.y),right=left+Number(view.w),bottom=top+Number(view.h);
+  const bounded=[left,top,right,bottom].every(Number.isFinite);
+  const boxAt=cy=>({left:x-halfWidth,right:x+halfWidth,top:cy-height,bottom:cy+3});
+  const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+  const visible=b=>!bounded||(b.right>left&&b.left<right&&b.bottom>top&&b.top<bottom);
+  const original=boxAt(y);
+  if(!visible(original))return y;
+  for(const offset of [0,-26,26,-52,52,-78,78]){
+    const cy=y+offset,b=boxAt(cy);
+    if(bounded&&(b.top<top||b.bottom>bottom))continue;
+    if(!occupied.some(other=>overlaps(b,other))){occupied.push(b);return cy}
+  }
+  // In extreme saturation keep the original label rather than hiding a
+  // genuine reward or moving it far away from the associated combat event.
+  occupied.push(original);return y
+}
+// Skip only cosmetic paint whose complete conservative bounds are outside
+// this logical viewport. Keep all effect objects alive for the update owner
+// and for the other split-screen viewport. In crowded/reduced frames retain
+// primary sparks and rings, but remove expensive duplicate trail/blur work.
+function combatEffectIntersectsView(x,y,padX,padY=padX){
+  const right=view.x+view.w,bottom=view.y+view.h;
+  return x+padX>=view.x&&x-padX<=right&&y+padY>=view.y&&y-padY<=bottom;
+}
+function drawEffects(){const quality=typeof dungeonRenderQuality==="function"?dungeonRenderQuality():"rich",crowded=particles.length>=240||rings.length>=48,fullGlow=quality==="rich"&&!crowded,glowLimit=fullGlow?Infinity:quality==="rich"?4:0;ctx.save();ctx.globalCompositeOperation="lighter";for(const q of particles){const alpha=Math.max(0,Math.min(1,q.life/360)),x=view.x+q.x-cam.x,y=view.y+q.y-cam.y,glow=Math.min(glowLimit,Math.max(0,Number(q.glow)||0)),pad=2+Math.max(2,Number(q.size)||0)*2+glow*3;if(!combatEffectIntersectsView(x,y,pad+(fullGlow?Math.abs(Number(q.vx)||0)*2:0),pad+(fullGlow?Math.abs(Number(q.vy)||0)*2:0)))continue;ctx.globalAlpha=alpha;ctx.fillStyle=q.col;if(glow){ctx.shadowColor=q.col;ctx.shadowBlur=glow}if(q.shape){ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(q.angle||0);if(q.shape==="bone"){ctx.fillRect(-q.size*.7,-1,q.size*1.4,3);ctx.beginPath();ctx.arc(-q.size*.7,0,2,0,Math.PI*2);ctx.arc(q.size*.7,0,2,0,Math.PI*2);ctx.fill()}else{ctx.fillRect(-q.size*.9,-1,q.size*1.8,Math.max(2,q.size*.35))}ctx.restore()}else{ctx.fillRect(Math.round(x),Math.round(y),q.size,q.size);if(fullGlow&&q.size>2.5){ctx.globalAlpha=alpha*.45;ctx.fillRect(Math.round(x-q.vx*2),Math.round(y-q.vy*2),Math.max(1,q.size*.65),Math.max(1,q.size*.65))}}ctx.shadowBlur=0}ctx.globalAlpha=1;for(const r of rings){const x=view.x+r.x-cam.x,y=view.y+r.y-cam.y,glow=Math.min(8,glowLimit),pad=Math.max(0,Number(r.r)||0)+2+glow*3;if(!combatEffectIntersectsView(x,y,pad))continue;ctx.globalAlpha=Math.max(0,r.life/340);ctx.strokeStyle=r.col;ctx.shadowColor=r.col;ctx.shadowBlur=glow;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r.r,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.globalAlpha=1;const occupiedLabels=[],owners=localPlayers();for(const f of floaters){const owner=f.ownerId?owners.find(p=>p.id===f.ownerId):null,age=1-Math.max(0,f.life)/Math.max(1,f.maxLife||720),scale=f.pickup?(f.startScale+(f.endScale-f.startScale)*Math.min(1,age/.62)):1,x=owner?owner.rx*C.tile+C.tile/2:f.x,y=owner?owner.ry*C.tile-11-age*18:f.y;ctx.save();ctx.globalAlpha=f.pickup?Math.min(1,age*7)*Math.min(1,f.life/300):Math.max(0,f.life/420);ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';const sx=view.x+x-cam.x,sy=view.y+y-cam.y,fontSize=f.pickup?15:12,measured=ctx.measureText?.(String(f.text))?.width,halfWidth=(Number.isFinite(measured)?measured:String(f.text).length*fontSize*.65)*scale/2+5;const labelY=placeCombatFloater(sx,sy,halfWidth,fontSize*scale+4,occupiedLabels);ctx.translate(sx,labelY);ctx.scale(scale,scale);ctx.fillStyle=f.col;ctx.strokeStyle="rgba(5,2,9,.92)";ctx.lineWidth=f.pickup?4:2;ctx.shadowColor=f.col;ctx.shadowBlur=f.pickup?18:5;ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';ctx.textAlign="center";ctx.textBaseline="bottom";ctx.strokeText(f.text,0,0);ctx.fillText(f.text,0,0);ctx.restore()}ctx.globalAlpha=1}
 function drawHazards(){for(const h of hazards){const s=ws(h.x,h.y),t=Math.max(0,h.life/h.maxLife);ctx.globalAlpha=.45+.4*Math.abs(Math.sin(performance.now()/70));ctx.strokeStyle=P.red;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x+C.tile/2,s.y+C.tile/2,8+(1-t)*8,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}}
 function drawDedicatedHazards(){
   const elapsed=host.floorElapsed||run.elapsed||0,now=performance.now();
@@ -1722,24 +1981,24 @@ function drawDedicatedHazards(){
   }
 }
 function drawWindyCorridor(){const nest=host.spiderNest;if(!nest)return;const now=performance.now();for(const q of nest.corridorCells||[]){if(!visibleTo(focus,q.x,q.y)&&md(focus,q)>7)continue;const s=ws(q.x,q.y);ctx.save();ctx.strokeStyle="rgba(188,216,235,.45)";ctx.lineWidth=1.5;for(let n=0;n<3;n++){const drift=(now/8+n*17+q.x*9)%C.tile;ctx.beginPath();ctx.moveTo(s.x+drift-18,s.y+10+n*9);ctx.bezierCurveTo(s.x+drift-8,s.y+5+n*9,s.x+drift+4,s.y+16+n*9,s.x+drift+16,s.y+9+n*9);ctx.stroke()}ctx.restore()}}
-function lightPool(x,y,r,rgb,strength=.22,core=8){if(x+r<view.x||y+r<view.y||x-r>view.x+view.w||y-r>view.y+view.h)return;const g=ctx.createRadialGradient(x,y,core,x,y,r);g.addColorStop(0,`rgba(${rgb},${strength})`);g.addColorStop(.25,`rgba(${rgb},${strength*.62})`);g.addColorStop(.68,`rgba(${rgb},${strength*.18})`);g.addColorStop(1,`rgba(${rgb},0)`);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
+function lightPool(x,y,r,rgb,strength=.22,core=8,edgeRgb=rgb,midRgb=rgb){if(x+r<view.x||y+r<view.y||x-r>view.x+view.w||y-r>view.y+view.h)return;const g=ctx.createRadialGradient(x,y,core,x,y,r);g.addColorStop(0,`rgba(${rgb},${strength})`);g.addColorStop(.25,`rgba(${midRgb},${strength*.62})`);g.addColorStop(.68,`rgba(${edgeRgb},${strength*.18})`);g.addColorStop(1,`rgba(${edgeRgb},0)`);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
 function drawDynamicLighting(){
   const now=performance.now(),quality=dungeonRenderQuality(),richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion(),severe=quality==="severe";ctx.save();ctx.globalCompositeOperation="lighter";
   if(focus.torchMs>0){
     const s=ws(focus.rx,focus.ry),flicker=animateFx?(.96+Math.sin(now/110)*.025):1;
-    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.player.torchRadius*C.tile*flicker,"255,177,67",severe?.15:.21,14);
+    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.player.torchRadius*C.tile*flicker,"255,177,67",severe?.15:.21,14,severe?"255,177,67":"180,95,37",severe?"255,177,67":"255,197,100");
     if(!severe)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*3.2,"255,229,139",.18,6)
   }
   for(const fire of world.fireplaces||[]){
     if(!tileInRenderView(fire.x,fire.y,8))continue;
     const s=ws(fire.x,fire.y),flicker=animateFx?(.96+Math.sin(now/105+fire.x)*.035):1;
-    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*(severe?4.2:6)*flicker,"255,125,42",severe?.16:.22,8);
+    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*(severe?4.2:6)*flicker,"255,125,42",severe?.16:.22,8,severe?"255,125,42":"197,61,25",severe?"255,125,42":"255,154,68");
     if(richFx)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*2.5,"255,221,128",.18,4)
   }
   for(const l of world.wallLights||[]){
     if(!tileInRenderView(l.x,l.y,8))continue;
     const s=ws(l.x,l.y),flicker=animateFx?(.97+Math.sin(now/115+l.x*4)*.025):1;
-    lightPool(s.x+C.tile/2,s.y+7,(l.radius||5)*C.tile*flicker,"255,157,54",severe?.11:.15,5)
+    lightPool(s.x+C.tile/2,s.y+7,(l.radius||5)*C.tile*flicker,"255,157,54",severe?.11:.15,5,severe?"255,157,54":"184,85,34",severe?"255,157,54":"255,185,83")
   }
   if(!severe)for(const e of host.enemies||[])if(e.alive&&e.follower&&tileInRenderView(e.x,e.y,10)){const visual=enemyVisuals.get(e.id),s=ws(visual?.rx??e.x,visual?.ry??e.y),r=(C.enemy.followerLightRadius||10)*C.tile,flicker=animateFx?(.97+Math.sin(now/120+enemySpriteSeed(e)%17)*.025):1;lightPool(s.x+C.tile/2,s.y+C.tile/2,r*flicker,"255,142,48",.2,9)}
   if(host.exitOpen){const s=ws(world.exit.x,world.exit.y);lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*4.5,"164,94,255",.18,10);if(!severe)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*2.2,"108,236,255",.16,5)}
@@ -1838,7 +2097,7 @@ function renderRadarPanel(p){
   const key=(host.items||[]).find(i=>i.active&&i.kind==="key");if(key&&ex.has(`${key.x},${key.y}`)&&inside(key)){const x=px(key),y=py(key);radarCtx.save();radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.arc(x,y,3.2,0,Math.PI*2);radarCtx.fill();radarCtx.stroke();radarCtx.restore()}
   const sigil=(host.items||[]).find(i=>i.active&&i.kind==="exitSigil");if(sigil&&(ex.has(`${sigil.x},${sigil.y}`)||visibleTo(p,sigil.x,sigil.y)))host.radarSigilSeen={x:sigil.x,y:sigil.y};
   const sigilGate=(host.doors||[]).find(d=>d.sigilGate);if(sigilGate&&(ex.has(`${sigilGate.x},${sigilGate.y}`)||visibleTo(p,sigilGate.x,sigilGate.y)))host.radarSigilGateSeen={x:sigilGate.x,y:sigilGate.y};
-  const gateNav=Boolean(host.exitSigilCollected&&host.radarSigilGateSeen),marker=gateNav?host.radarSigilGateSeen:(!host.exitSigilCollected?host.radarSigilSeen:null),legend=document.getElementById("radar-sigil-label");if(legend)legend.textContent=gateNav?"SIGIL GATE":"SIGIL";
+  const gateNav=Boolean(host.exitSigilCollected&&host.radarSigilGateSeen),marker=gateNav?host.radarSigilGateSeen:(!host.exitSigilCollected?host.radarSigilSeen:null),legend=document.getElementById("radar-sigil-label");if(legend){legend.textContent=gateNav?"SIGIL GATE":"SIGIL";legend.previousElementSibling?.classList.toggle("is-gate",gateNav)}
   if(marker&&inside(marker)){const q=marker;radarCtx.save();radarCtx.fillStyle=gateNav?P.purple:P.gold;radarCtx.strokeStyle=P.white;radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.moveTo(px(q),py(q)-5);radarCtx.lineTo(px(q)+5,py(q));radarCtx.lineTo(px(q),py(q)+5);radarCtx.lineTo(px(q)-5,py(q));radarCtx.closePath();radarCtx.fill();radarCtx.stroke();if(gateNav){radarCtx.fillStyle=P.white;radarCtx.fillRect(px(q)-1,py(q)-3,2,6)}radarCtx.restore()}
   for(const cache of host.deathCaches||[])if(cache.active&&inside(cache)){const cx=px(cache),cy=py(cache);radarCtx.save();radarCtx.strokeStyle="#ff6076";radarCtx.lineWidth=2;radarCtx.beginPath();radarCtx.moveTo(cx-3,cy-3);radarCtx.lineTo(cx+3,cy+3);radarCtx.moveTo(cx+3,cy-3);radarCtx.lineTo(cx-3,cy+3);radarCtx.stroke();radarCtx.restore()}
   for(const shop of host.shops||[])if(shop.active&&(shop.discovered||revealAll)&&inside(shop)){const sx=px(shop),sy=py(shop);radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.fillRect(sx-4,sy-3,8,6);radarCtx.strokeRect(sx-4,sy-3,8,6);radarCtx.fillStyle=P.cyan;radarCtx.fillRect(sx-3,sy-1,2,3);radarCtx.fillRect(sx+1,sy-1,2,3)}

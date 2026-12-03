@@ -8,7 +8,7 @@ window.CCGProgression=(()=>{
     {id:"spread",name:"Spread Gun",element:"physical",power:1,delay:1.08,shots:3,ammo:1,desc:"Three-way spread at close and mid range."},
     {id:"pierce",name:"Piercing Beam",element:"energy",power:2,delay:1.22,shots:1,ammo:1,pierce:2,desc:"Cuts through more than one target."},
     {id:"repeater",name:"Rapid Repeater",element:"physical",power:1,delay:.58,shots:1,ammo:1,desc:"Fast fire at the cost of control."},
-    {id:"fire",name:"SID Fire Lance",element:"fire",power:2,delay:1.35,shots:1,ammo:1,desc:"Heavy fire damage. One trigger pull still costs one ammo."},
+    {id:"fire",name:"Ember Lance",element:"fire",power:2,delay:1.35,shots:1,ammo:1,desc:"A concentrated fire strike. Costs one ammunition per shot."},
     {id:"shock",name:"Shockwave Emitter",element:"shock",power:2,delay:1.5,shots:8,ammo:1,ttl:4,desc:"Short-range blast in every direction. One trigger pull costs one ammo."}
   ];
   const modifiers=[
@@ -117,7 +117,7 @@ window.CCGProgression=(()=>{
   function colourForRarity(r){return rarityColour[r]||rarityColour.COMMON}
 
   // The XP curve is calibrated around 100 XP ordinary kills, 250 XP named kills,
-  // and 1–10 XP pickups. A first upgrade takes roughly 14 ordinary victories.
+  // and 1–10 XP ordinary pickups, with 500 XP orbs. Floor caps remain authoritative.
   function xpNeed(level){level=Math.max(1,Math.floor(Number(level)||1));return 1000+level*350+level*level*75}
   function floorLevelCap(run){const floor=Math.max(1,Math.min(C.maxFloors,run?.floor||1));return C.levelCaps?.[floor-1]||Math.max(5,floor*3+2)}
   function xpCapacityToCap(player,cap){let level=Math.max(1,player?.level||1),xp=Math.max(0,player?.xp||0),capacity=0;if(level>=cap)return 0;while(level<cap){capacity+=Math.max(0,xpNeed(level)-xp);level++;xp=0}return capacity}
@@ -251,11 +251,11 @@ window.CCGProgression=(()=>{
     for(const it of cache.inventory||[]){
       const stored=cloneItem(it),quantity=itemQty(stored);
       if(inventoryAdd(player,stored)){recovered+=quantity;continue}
-      // A multi-Warp cache can partially refill an existing stack when the
-      // bag is full. Commit only successful single-spell additions; leave
-      // every unclaimed spell in the cache for a save/reload-safe retry.
+      // Stackable consumables can partially refill existing stacks when the
+      // bag is full. Commit successful single-item additions only; leave
+      // every unclaimed item in the cache for a save/reload-safe retry.
       let moved=0;
-      if(stored?.kind==="teleport"){
+      if(stored?.kind==="teleport"||["potion","torch","mapReveal"].includes(stored?.kind)){
         while(moved<quantity&&inventoryAdd(player,{...stored,qty:1})){moved++;recovered++}
       }
       if(moved<quantity)remaining.push({...stored,qty:quantity-moved})

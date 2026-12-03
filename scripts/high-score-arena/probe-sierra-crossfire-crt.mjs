@@ -12,7 +12,7 @@ import { deflateSync } from 'node:zlib';
 import { C64Machine } from '../../js/ccg-c64/core/machine.js';
 import { KEY_MAP } from '../../js/ccg-c64/core/cia.js';
 import { readSierraCrossfireScreenScores } from './read-sierra-crossfire-screen-score.mjs';
-import { sierraCrossfireGameOverVisible } from './observe-sierra-crossfire-run.mjs';
+import { SierraCrossfireRunObserver, sierraCrossfireGameOverVisible } from './observe-sierra-crossfire-run.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const expected = Object.freeze({
@@ -119,6 +119,8 @@ const titleState=machine.serializeState();
 // the automatic attract/game-over sequence with zero score. Check longer F1
 // key holds and capture very early frames before gameplay advances.
 const positiveCandidates=[];
+const completedRuns=[];
+let noF1Rejected=false;
 if(process.argv.includes('--hunt-score')) {
  // Begin AFTER the CRT's automatic demonstration has reached GAME OVER.
  // F1 during its initial SierraVision credits is too early and was ignored;
@@ -131,6 +133,11 @@ if(process.argv.includes('--hunt-score')) {
   'Expected real ROM attract-mode GAME OVER before explicit player F1');
  capture('02-gameover-before-user-f1');
  const gameOverState=machine.serializeState();
+ const noF1=new SierraCrossfireRunObserver();
+ for(let i=0;i<40;i++){advance(1);assert.equal(noF1.observe(machine.mem.ram),null);}
+ noF1Rejected=!noF1.armed&&!noF1.finished;
+ assert(noF1Rejected,'Attract mode must not finish a player run');
+ machine.restoreState(gameOverState);
  // Genuine Sierra CRT C64Machine, no synthetic RAM modifications.
  // Each trial independently restarts from the pre-game title state.
  // Joystick FIRE changes from movement mode to firing mode; keyboard offers
@@ -181,33 +188,50 @@ if(process.argv.includes('--hunt-score')) {
   // Long original-ROM sessions. Capture actual score transitions and an
   // end-of-run only when 25 consecutive frames show genuine GAME OVER.
   // This produces evidence, NEVER a trusted/eligible public attempt.
-  for(const [name,mask] of [['up-fire',0xee],['left-fire',0xeb]]) {
+  const strategies=[
+   ['up-fire',[0xee],1],['left-fire',[0xeb],1],
+   ['up-left-fire-60',[0xee,0xeb],60],['left-up-fire-90',[0xeb,0xee],90],
+   ['up-left-fire-120',[0xee,0xeb],120],['left-up-fire-30',[0xeb,0xee],30],
+   ['right-fire',[0xe7],1],['down-fire',[0xed],1],
+   ['four-direction-fire-45',[0xee,0xe7,0xed,0xeb],45]
+  ];
+  const distinctPositive=new Set();
+  for(const [name,masks,period] of strategies) {
    machine.restoreState(gameOverState);
    machine.joyPort1=0xff;machine.joyPort2=0xff;
    press('F1',8);
-   machine.joyPort2=mask;
+   const observer=new SierraCrossfireRunObserver({stableFrames:25});
+   observer.armFromUserF1();
    const changes=[];
+   const localCandidates=[];
+   let terminalSha=null,terminalHud=null,terminalStableScore=true;
    let sawZero=false,sawPositive=false,gameOverFrames=0,finished=false;
    let lastScore=null,lastActiveScore=null;
    for(let i=0;i<1500;i++) {
+    machine.joyPort2=masks[Math.floor(i/period)%masks.length];
     advance(1);
     const ram=machine.mem.ram;
     const hud=readSierraCrossfireScreenScores(ram);
     const over=sierraCrossfireGameOverVisible(ram);
+    const candidate=observer.observe(ram);
+    if(candidate)localCandidates.push(candidate);
     if(hud&&!over) {
      gameOverFrames=0;
      if(hud.score===0)sawZero=true;
      if(hud.score>0)sawPositive=true;
      if(hud.score!==lastScore) {
       lastScore=hud.score;
-      changes.push({frame:i+1,score:hud.score,highScore:hud.highScore});
+      changes.push({frame:i+1,score:hud.score,highScore:hud.highScore,ramSha256:sha(ram)});
       if(changes.length<=15)capture('run-'+name+'-score-'+String(changes.length).padStart(2,'0'));
      }
      lastActiveScore=hud.score;
     } else if(over&&sawZero&&sawPositive) {
      gameOverFrames++;
+     if(gameOverFrames===1)terminalStableScore=true;
+     terminalStableScore=terminalStableScore&&hud?.score===lastActiveScore;
      if(gameOverFrames>=25) {
       finished=true;
+      terminalSha=sha(ram);terminalHud=hud?.score??null;
       capture('run-'+name+'-gameover');
       break;
      }
@@ -216,12 +240,23 @@ if(process.argv.includes('--hunt-score')) {
     }
    }
    machine.joyPort2=0xff;
-   console.log('SIERRA_CRT_FULL_RUN',JSON.stringify({
+   const candidate=localCandidates[0];
+   const accepted=finished&&sawZero&&sawPositive&&lastActiveScore>0&&
+    terminalStableScore&&terminalHud===lastActiveScore&&changes[0]?.score===0&&
+    changes.every((x,i)=>i===0||x.score>=changes[i-1].score)&&
+    localCandidates.length===1&&candidate.score===lastActiveScore&&
+    candidate.terminalFrames===25&&candidate.verified===false&&candidate.maySubmit===false;
+   const record={
     name,mediaSha256:expected.digest,sawActiveZero:sawZero,
     sawPositiveScore:sawPositive,positiveTransitions:changes.filter(x=>x.score>0),
-    changes,stableTerminal25Frames:finished,lastActiveScore,
+    changes,stableTerminal25Frames:finished,lastActiveScore,terminalSha,terminalHud,
+    terminalStableScore,localCandidates,acceptedForLocalResearch:accepted,
     publicScoreEligible:false,submitted:false
-   }));
+   };
+   completedRuns.push(record);
+   console.log('SIERRA_CRT_FULL_RUN',JSON.stringify(record));
+   if(accepted)distinctPositive.add(lastActiveScore);
+   if(distinctPositive.size>=3)break;
   }
  }
  console.log('SIERRA_CRT_SCORE_HUNT_COMPLETE',JSON.stringify({
@@ -259,9 +294,16 @@ for(let n=0;n<trials.length;n++){
 writeFileSync(resolve(output,'manifest.json'),JSON.stringify({
  game:expected.title,mediaSha256:expected.digest,captureFrames:frames,
  captures:captures.map(item=>({label:item.result.label,frame:item.result.frames,ramSha256:item.result.ramSha256})),
- observedPositiveScoreCandidates:positiveCandidates,verifiedScores:[],verifiedGameOver:false,submissions:0,
+ observedPositiveScoreCandidates:positiveCandidates,completedRuns,noF1Rejected,
+ verifiedScores:[],verifiedGameOver:false,submissions:0,
  caution:'Controlled positive displayed scores, score bytes and final game-over must be independently verified.'
 },null,2));
+if(process.argv.includes('--full-run')) {
+ const accepted=completedRuns.filter(r=>r.acceptedForLocalResearch);
+ const distinctScores=new Set(accepted.map(r=>r.lastActiveScore));
+ console.log('SIERRA_CRT_LOCAL_RESEARCH_GATE',JSON.stringify({attempted:completedRuns.length,accepted:accepted.length,distinctScores:[...distinctScores],noF1Rejected,publicScoreEligible:false,submitted:false}));
+ assert(noF1Rejected&&distinctScores.size>=3,'Three distinct genuine positive terminal scores with per-frame observer agreement required');
+}
 console.log('SIERRA_CRT_FORENSIC_COMPLETE',JSON.stringify({
  frames,captures:captures.length,verifiedScoreAddresses:0,scoreSubmissions:0
 }));

@@ -1,6 +1,6 @@
 import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition } from './content-publisher-recovery-state.mjs';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
-import { publishedGamePageMatches, savedRevisionMatchesLive } from './content-publisher-live-verification.mjs';
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
 
 const DEFAULT_OWNER = 'joepentony-dot';
 const DEFAULT_REPO = 'ccgamer_website_new';
@@ -783,35 +783,9 @@ async function fetchVerifiedVideo(videoId) {
 }
 
 async function verifyCanonicalLiveGame(slug, config = null, job = null) {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || ''))) return false;
-  const url = `${SITE_ORIGIN}/games/${slug}/?publisher_recovery=${Date.now()}`;
-  const response = await fetch(url, { cache: 'no-store' });
-  if (!response.ok) return false;
-  const liveHtml = await response.text();
-  if (!publishedGamePageMatches(liveHtml, slug, SITE_ORIGIN)) return false;
-  if (!job?.sourceSha || !config) return true;
-  return verifySavedRevisionLive(config, job, liveHtml);
-}
-
-async function verifySavedRevisionLive(config, job, liveHtml) {
-  if (!job?.sourceSha || !job?.slug || !config) return false;
-  const mainRef = await githubRequest(config, '/git/ref/heads/main');
-  const mainSha = mainRef?.object?.sha;
-  if (!mainSha) return false;
-  const gamePagePath = `games/${job.slug}/index.html`;
-  const [repositoryPage, comparison, pageHistory] = await Promise.all([
-    githubRequest(config, `/contents/${encodePath(gamePagePath)}?ref=main`),
-    githubRequest(config, `/compare/${encodeURIComponent(job.sourceSha)}...${encodeURIComponent(mainSha)}`),
-    githubRequest(config, `/commits?sha=${encodeURIComponent(mainSha)}&path=${encodeURIComponent(gamePagePath)}&per_page=1`)
-  ]);
-  if (!repositoryPage?.content || !Array.isArray(pageHistory) || !pageHistory[0]?.sha) return false;
-  // A source edit can commit successfully while the old public page is still
-  // on main. Confirm that the page itself was rebuilt after that edit.
-  const latestPageCommitSha = pageHistory[0].sha;
-  const pageCommitComparison = await githubRequest(config,
-    `/compare/${encodeURIComponent(job.sourceSha)}...${encodeURIComponent(latestPageCommitSha)}`);
-  const repositoryHtml = decodeBase64Utf8(repositoryPage.content);
-  return savedRevisionMatchesLive({ liveHtml, repositoryHtml, comparison, pageCommitComparison, slug: job.slug });
+  if (!job?.sourceSha || !config) return false;
+  return verifyPublishedGameRevision({ slug, sourceSha: job.sourceSha,
+    request: endpoint => githubRequest(config, endpoint), siteOrigin: SITE_ORIGIN });
 }
 
 async function waitForLiveUrl(url, config = null, job = null) {

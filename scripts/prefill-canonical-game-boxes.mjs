@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { creditsMarkup } from '../admin/js/content-publisher-live-verification.mjs';
 
 const args = process.argv.slice(2);
 const rootIndex = args.indexOf('--root');
@@ -21,60 +22,6 @@ if (!fs.statSync(gamesDir).isDirectory() || !fs.statSync(boxDir).isDirectory()) 
 const sourceGames = JSON.parse(fs.readFileSync(path.join(gamesDir, 'games.json'), 'utf8'));
 if (!Array.isArray(sourceGames)) throw new Error('Expected an array of source games');
 const gamesBySlug = new Map(sourceGames.map(game => [String(game?.slug || ''), game]));
-function normaliseCreditValue(value) {
-  if (!value) return '';
-  if (Array.isArray(value)) {
-    const cleaned = value.map(item => String(item || '').trim()).filter(Boolean);
-    return cleaned.length ? cleaned.join(', ') : '';
-  }
-  return String(value || '').trim();
-}
-function normaliseCreditTokens(value) {
-  if (!value) return [];
-  return (Array.isArray(value) ? value : [value])
-    .map(item => String(item || '').trim())
-    .filter(Boolean)
-    .map(item => item.replace(/\s+/g, ' ').toLowerCase());
-}
-function tokensMatch(source, target) {
-  if (!source.length || !target.length || source.length !== target.length) return false;
-  const sourceSet = new Set(source);
-  const targetSet = new Set(target);
-  return sourceSet.size === targetSet.size &&
-    Array.from(sourceSet).every(token => targetSet.has(token));
-}
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[character]);
-}
-function creditsMarkup(game) {
-  if (!game) return '';
-  const credits = (game.credits && typeof game.credits === 'object') ? game.credits : null;
-  const publisherTokens = normaliseCreditTokens(credits?.publisher);
-  const developerTokens = normaliseCreditTokens(credits?.developer ?? game.developer);
-  const entries = [
-    ['Publisher', publisherTokens.length ? normaliseCreditValue(credits?.publisher) : ''],
-    ['Developer', developerTokens.length && !tokensMatch(publisherTokens, developerTokens)
-      ? normaliseCreditValue(credits?.developer ?? game.developer) : ''],
-    ['Producer', normaliseCreditValue(credits?.producer)],
-    ['Programmer', normaliseCreditValue(credits?.coder)],
-    ['Graphics', normaliseCreditValue(credits?.graphics)],
-    ['Music', normaliseCreditValue(credits?.musician)],
-    ['Re-release', normaliseCreditValue(credits?.re_releaser)]
-  ].filter(([, value]) => value);
-  if (!entries.length) return '';
-  return [
-    '<section class="ccg-behind-pixels-inline" data-ccg-credits-prefilled="true">',
-    '    <h2 class="ccg-behind-pixels-inline__title">Game Credits</h2>',
-    '    <dl class="ccg-behind-pixels-inline__list">',
-    ...entries.map(([label, value]) =>
-      '        <div class="ccg-behind-pixels-inline__item"><dt>' + escapeHtml(label) +
-      '</dt><dd>' + escapeHtml(value) + '</dd></div>'),
-    '    </dl>',
-    '</section>'
-  ].join('\n');
-}
 
 let changed = 0, eligible = 0, creditsEligible = 0, skipped = 0;
 for (const slug of fs.readdirSync(gamesDir)) {

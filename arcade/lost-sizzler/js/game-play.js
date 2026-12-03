@@ -142,15 +142,21 @@ function queueAttack(p,requestedDirection=null){
   if(isP2)fireBuffer2=ATTACK_BUFFER_MS;else fireBuffer1=ATTACK_BUFFER_MS;
   return true
 }
-let gamepadDashDown=false,gamepadFireDown=false;
+let gamepadDashDown=false,gamepadFireDown=false,activeGamepad=null;
 function gamepadDirection(){
-  const pads=typeof navigator!=="undefined"&&navigator.getGamepads?navigator.getGamepads():[];const gp=pads&&[...pads].find(Boolean);if(!gp)return null;
+  const pads=typeof navigator!=="undefined"&&navigator.getGamepads?navigator.getGamepads():[];
+  const gp=pads&&[...pads].find(pad=>pad&&pad.connected!==false);
+  if(!gp)return null;
   let x=Number(gp.axes?.[0]||0),y=Number(gp.axes?.[1]||0);const dead=.35;x=Math.abs(x)>=dead?Math.sign(x):0;y=Math.abs(y)>=dead?Math.sign(y):0;
   if(gp.buttons?.[14]?.pressed)x=-1;if(gp.buttons?.[15]?.pressed)x=1;if(gp.buttons?.[12]?.pressed)y=-1;if(gp.buttons?.[13]?.pressed)y=1;
   return{x,y,gp,dir:x||y?{x,y}:null}
 }
 function updateGamepad(){
-  if(mode!=="playing"||!p1)return;const state=gamepadDirection();if(!state){gamepadDashDown=false;gamepadFireDown=false;return}const {gp,dir}=state;if(dir){p1.dir=dir;if(move1<=0){movePlayer(p1,dir.x,dir.y);move1=C.player.moveDelay*(p1.moveMultiplier||1)}}
+  if(mode!=="playing"||!p1)return;const state=gamepadDirection();if(!state){activeGamepad=null;gamepadDashDown=false;gamepadFireDown=false;return}const {gp,dir}=state;
+  // A replacement controller must not inherit held-button edges from the previous pad.
+  const gamepadIdentity=String(gp.index??0)+":"+String(gp.id||"");
+  if(activeGamepad!==gamepadIdentity){activeGamepad=gamepadIdentity;gamepadDashDown=false;gamepadFireDown=false}
+  if(dir){p1.dir=dir;if(move1<=0){movePlayer(p1,dir.x,dir.y);move1=C.player.moveDelay*(p1.moveMultiplier||1)}}
   const firePressed=Boolean(gp.buttons?.[0]?.pressed);
   if(firePressed){
     const direction=attackDirection(p1,dir);
@@ -543,7 +549,10 @@ function triggerBossFight(p){
   S.sfx("alert");shake=Math.max(shake,8);showToast(`BOSS — ${fight.name}`,`${fight.subtitle||"The chamber seals."} Defeat it to reopen the room. Teleport is suppressed while the boss lives.`,"red",10500);host.revision++;return true
 }
 function bossBurst(fight,boss,phase){
-  const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[.707,-.707],[-.707,.707],[-.707,-.707]]:[[1,0],[-1,0],[0,1],[0,-1]];
+  // Boss shots travel on integer grid steps. Fractional diagonal directions
+  // reach WORLD.walkable(map, x, y) with non-integer indexes and throw in
+  // phase two/three, stopping the gameplay tick mid-Guardian fight.
+  const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
   const style=phase>=3&&fight.floor===15?(Math.floor(performance.now()/900)%2?"fire":"shock"):fight.style||"shock",power=phase>=3?3:2,ttl=phase>=3?12:10;
   for(const [dx,dy] of dirs)spawnEnemyShot({x:boss.x,y:boss.y,dx,dy,power,style,ttl,source:fight.name,enemyId:boss.id,damageScale:1});
   S.sfx(style==="fire"?"flame":"enemy");shake=Math.max(shake,phase>=3?10:6)
@@ -1128,7 +1137,7 @@ function updateRescue(){
   }
 }
 function updateStalker(dt){
-  SYS.enforceDeathStalkerSingleton?.(host);
+  SYS.enforceDeathStalkerSingleton?.(host,run);
   const s=host.stalker;if(!s||s.permanentlyBanished||!C.stalker.enabled||run.floor<C.stalker.startFloor){S.setStalkerNear(Boolean(host.voidStalkerInSight));return}
   s.spawnTimer-=dt;if(!s.awake&&s.spawnTimer<=0){s.awake=true;s.seen=false;s.hp=s.maxHp;s.vulnerableMs=0;s._banishWarned=false;S.sfx("stalker");showToast("SOMETHING HAS ENTERED THE VAULT","COLLECT BANISHMENT ESSENCE, DISTIL A FLASK AT AN ALCHEMIST, THEN PRESS B IN RANGE.","red",9000);logEvent("The normal music seems suddenly less confident.","red",10000)}if(!s.awake)return;
   if(s.stunMs>0){s.stunMs-=dt;return}s.moveCooldown-=dt;const targets=localPlayers(),target=targets.sort((a,b)=>md(a,s)-md(b,s))[0];if(!target)return;if(SYS.inSanctuary(world,target.x,target.y)){s.near=false;s.seen=false;s.moveCooldown=Math.max(500,Number(s.moveCooldown)||0);S.setStalkerNear(Boolean(host.voidStalkerInSight));return}const sees=W.sameRoom(world,s,target)||A.lineOfSight(world.map,s,target,C.enemy.lineOfSightRange,host);if(sees)s.seen=true;
