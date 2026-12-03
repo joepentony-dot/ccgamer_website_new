@@ -67,6 +67,11 @@ const measure = [
 let delaySierraStyle=false;
 const server = http.createServer((req,res) => {
   const pathname = decodeURIComponent(new URL(req.url,"http://local").pathname);
+  if (pathname === "/__test/history-target") {
+    res.writeHead(200, {"Content-Type":"text/html"});
+    res.end("<!doctype html><title>C64 history test</title>");
+    return;
+  }
   // GitHub Pages strips repository tooling from its published artifact.
   if (/^\/(scripts|tests|docs)(\/|$)/.test(pathname)) {
     res.writeHead(404);
@@ -80,7 +85,7 @@ const server = http.createServer((req,res) => {
     res.writeHead(404);res.end("not found");return;
   }
   res.writeHead(200,{"Content-Type":mime[path.extname(f)]||"application/octet-stream",
-    "Cache-Control":"no-store"});
+    "Cache-Control": pathname === "/emulator/c64/" ? "no-cache" : "no-store"});
   // Deliberately hold the lazy Arena stylesheet on the phone cold-load case.
   if(delaySierraStyle && pathname==="/resources/css/ccg-high-score-arena-preview.css") {
     setTimeout(()=>res.end(fs.readFileSync(f)),1200);
@@ -497,6 +502,64 @@ try {
     await evaluate(session, 'document.querySelector("[data-mobile-zoom-toggle]").click();');
     console.log("PASS Sierra mobile Arena geometry " + width + "x" + height);
   }
+
+  const waitFor = async (script, message) => {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if (await evaluate(session, script)) return;
+      await sleep(100);
+    }
+    assert.fail(message);
+  };
+  const tap = async selector => {
+    const point = await evaluate(session, `
+      const button = document.querySelector(${JSON.stringify(selector)});
+      const box = button.getBoundingClientRect();
+      const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
+      return button.contains(document.elementFromPoint(x, y)) ? {x, y} : null;
+    `);
+    assert(point, `${selector} must be reachable by touch`);
+    await touchCommand("touchStart", [{...point, id:1}]);
+    await touchCommand("touchEnd", []);
+  };
+  await evaluate(session, `
+    window.__fullscreenErrors = [];
+    window.addEventListener("error", event => window.__fullscreenErrors.push(event.message));
+  `);
+  for (const [width, height] of [[390,844], [844,390]]) {
+    await emulate(session, width, height, true);
+    // The normal Full Screen button is behind the immersive console. Activate
+    // its real handler during a trusted touch event on the visible playbar.
+    await evaluate(session, `
+      document.querySelector("[data-mobile-zoom-toggle]").addEventListener("click", event => {
+        event.stopImmediatePropagation();
+        document.querySelector("[data-fullscreen]").click();
+      }, {capture:true, once:true});
+    `);
+    await tap("[data-mobile-zoom-toggle]");
+    await waitFor(`return document.fullscreenElement?.matches(".ccg-c64-console")`,
+      `Phone fullscreen must include the console at ${width}x${height}`);
+    const layout = await evaluate(session, `
+      const options = document.querySelector(".ccg-c64-touch-options");
+      const buttons = [...options.querySelectorAll("button")].filter(button => button.getClientRects().length);
+      const rows = new Set(buttons.map(button => Math.round(button.getBoundingClientRect().top)));
+      return {buttons:buttons.length, rows:rows.size, display:getComputedStyle(options).display};
+    `);
+    assert(layout.buttons > 1 && layout.rows === 1 && layout.display === "grid",
+      `Fullscreen options must fit one row at ${width}x${height}: ${JSON.stringify(layout)}`);
+    await tap("[data-mobile-arena-toggle]");
+    assert.equal((await evaluate(session, mobileArenaLayout)).boardVisible, true);
+    await tap("[data-mobile-arena-toggle]");
+    assert.equal((await evaluate(session, mobileArenaLayout)).boardVisible, false);
+    if (width < height) {
+      await evaluate(session, "void document.exitFullscreen();");
+      await waitFor("return !document.fullscreenElement", "Native fullscreen must exit before rotation");
+    }
+  }
+  await tap("[data-mobile-exit-game]");
+  await waitFor(`return !document.fullscreenElement && !document.querySelector(".ccg-c64-console.is-mobile-playing")`,
+    "EXIT GAME must leave fullscreen and return to the library");
+  assert.deepEqual(await evaluate(session, "return window.__fullscreenErrors;"), []);
+  console.log("PASS native mobile fullscreen, SCORE, EXIT GAME and SID event errors");
   await emulate(session, 1440, 900, false);
 
 
@@ -556,6 +619,13 @@ try {
     assert.equal(closed.view,false,"Closing Dropzone SCORE must restore gameplay");
     assert.equal(closed.text,"SCORE");
   }
+  await tap("[data-mobile-arena-toggle]");
+  assert.equal((await inspectDropzone()).expanded, "true");
+  await emulate(session, 1000, 600, true);
+  await emulate(session, 390, 844, true);
+  const afterRotation = await inspectDropzone();
+  assert.equal(afterRotation.expanded, "false", "Dropzone must close SCORE when crossing the phone breakpoint");
+  assert.equal(afterRotation.view, false, "Returning to the phone layout must hide Dropzone's scoreboard");
   await emulate(session,1440,900,false);
   await wd("POST","/session/"+session+"/url",{url:dropzoneUrl});
   let dropzoneDesktop=false;
@@ -586,6 +656,32 @@ try {
     return document.querySelector('[data-ccg-arena-frame], [data-ccg-arena-style], [data-ccg-arena-preview]') !== null;
   `), false, "Crossfire - Tron must never mount Sierra's high-score panel");
   console.log("PASS verified Sierra CRT automatic Arena, blank score state and Tron isolation");
+
+  const fullButton = await wd("POST", "/session/"+session+"/element", {using:"css selector", value:"[data-fullscreen]"});
+  const fullButtonId = fullButton["element-6066-11e4-a52e-4f735466cecf"];
+  await wd("POST", "/session/"+session+"/element/"+fullButtonId+"/click", {});
+  await waitFor(`return document.fullscreenElement?.matches(".ccg-c64-screen-stage")`,
+    "Desktop fullscreen must continue to target the game screen");
+  await evaluate(session, "void document.exitFullscreen();");
+  await waitFor("return !document.fullscreenElement", "Desktop must exit native fullscreen");
+
+  // Real history traversal must retain the same document and restart its
+  // actual emulator frame callback after pagehide cancelled the old loop.
+  await evaluate(session, `
+    window.__c64History = {restored:false, frames:0};
+    window.addEventListener("pageshow", event => { window.__c64History.restored = event.persisted; });
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = callback => callback.name === "frameLoop"
+      ? raf(time => { window.__c64History.frames++; callback(time); })
+      : raf(callback);
+  `);
+  await waitFor("return window.__c64History.frames > 0", "Emulator must be running before leaving the page");
+  await wd("POST", "/session/"+session+"/url", {url:`http://${host}:${port}/__test/history-target`});
+  await wd("POST", "/session/"+session+"/back", {});
+  await waitFor("return window.__c64History?.restored === true", "Browser must restore the C64 document from BFCache");
+  const framesOnReturn = await evaluate(session, "return window.__c64History.frames;");
+  await waitFor(`return window.__c64History.frames > ${framesOnReturn}`, "Restored emulator must resume its frame loop");
+  console.log("PASS desktop C64 resumes gameplay after real BFCache history traversal");
 
   console.log("PASS C64 rendered mobile game library and desktop audit");
 } finally {

@@ -47,9 +47,12 @@ export async function mountDropzoneArenaPreview({
   stylesheet.rel="stylesheet";
   stylesheet.href=CSS_URL;
   stylesheet.setAttribute("data-ccg-arena-style","dropzone");
-  doc.head.append(stylesheet);
+  const phoneMedia=doc.defaultView?.matchMedia?.(
+    "(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)");
+  let styleReady=false;
 
   const section=doc.createElement("section");
+  section.hidden=Boolean(phoneMedia?.matches);
   section.id="ccg-mobile-arena-panel";
   section.className="ccg-arena-preview";
   section.setAttribute("data-ccg-arena-preview","dropzone");
@@ -111,7 +114,11 @@ export async function mountDropzoneArenaPreview({
   stage.insertAdjacentElement("afterend",section);
   const mobileConsole=stage.closest?.(".ccg-c64-console");
   const mobileToggle=mobileConsole?.querySelector?.("[data-mobile-arena-toggle]");
-  const setOpen=open=>{
+  const setOpen=requested=>{
+    const phone=Boolean(phoneMedia?.matches);
+    const open=Boolean(requested && (!phone ||
+      (styleReady && mobileConsole?.classList?.contains?.("is-mobile-playing"))));
+    section.hidden=phone && !open;
     section.classList.toggle("is-mobile-open",open);
     section.setAttribute("data-ccg-arena-mobile-status",open?"expanded":"compact");
     mobileConsole?.classList?.toggle("ccg-arena-mobile-open",open);
@@ -119,10 +126,15 @@ export async function mountDropzoneArenaPreview({
     if (mobileToggle) mobileToggle.textContent=open?"CLOSE SCORE":"SCORE";
   };
   const onToggle=()=>setOpen(!section.classList.contains("is-mobile-open"));
-  if(mobileToggle){
-    mobileToggle.hidden=false;
-    mobileToggle.addEventListener("click",onToggle);
-  }
+  const syncPhoneToggle=()=>{if(mobileToggle)mobileToggle.hidden=Boolean(phoneMedia?.matches&&!styleReady);};
+  const onPhoneChange=()=>{setOpen(false);syncPhoneToggle();};
+  const onStyleLoad=()=>{styleReady=true;syncPhoneToggle();};
+  stylesheet.addEventListener("load",onStyleLoad);
+  phoneMedia?.addEventListener?.("change",onPhoneChange);
+  setOpen(false);
+  syncPhoneToggle();
+  mobileToggle?.addEventListener("click",onToggle);
+  doc.head.append(stylesheet);
   let mode="alltime",disposed=false,lastScore=null,lastPhase="inactive";
   const localRun=new DropzoneLocalRunObserver();
   let boardRequest=null;
@@ -193,6 +205,7 @@ export async function mountDropzoneArenaPreview({
   };
   void startConnection().catch(()=>{if(!disposed)remoteHint.textContent="SCORE SERVICE UNAVAILABLE · LOCAL PLAY";});
   return Object.freeze({
+    syncMobileVisibility(){if(!disposed&&phoneMedia?.matches&&!mobileConsole?.classList?.contains?.("is-mobile-playing"))setOpen(false);},
     observe(ram){
       if(disposed||!isCurrent())return;
       const machine=getMachine();
@@ -266,6 +279,8 @@ export async function mountDropzoneArenaPreview({
       disposed=true;
       boardRequest?.abort();websiteAbort.abort();
       scoreBridge?.stop();
+      phoneMedia?.removeEventListener?.("change",onPhoneChange);
+      stylesheet.removeEventListener?.("load",onStyleLoad);
       setOpen(false);
       mobileToggle?.removeEventListener("click",onToggle);
       if(mobileToggle){
