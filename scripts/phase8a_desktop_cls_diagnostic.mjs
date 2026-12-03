@@ -3,8 +3,6 @@
 // No public pages, catalogue, account data or styles are modified.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { largestSessionWindow } from './lib/cls-session-window.mjs';
 
@@ -39,71 +37,33 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
 });
 const rows = [], probeRows = [];
-const alignmentCss=fs.readFileSync(fileURLToPath(new URL('../resources/css/ccg-amiga-mobile-alignment.css',import.meta.url)),'utf8');
-const alignmentSha=createHash('sha256').update(alignmentCss).digest('hex');
-if(/<\/style\b|@import\b|url\s*\(/i.test(alignmentCss)||!alignmentCss.includes('.ccg-mode-toggle__thumb'))throw Error('Unexpected alignment stylesheet contract');
-// Only in an isolated browser response: exercise the real identity module's
-// existing-node path with its final markup and stylesheet available from first paint.
-function earlyIdentityHtml(html,mode,nonblocking=false,aligned=false) {
-  if ((html.match(/<\/header>/gi)||[]).length!==1 ||
-      !/<header\b[^>]*data-ccg-header/i.test(html) ||
-      !/<\/head>/i.test(html) || html.includes('id="ccgModeIdentityBar"'))
-    throw Error('Unexpected header contract');
-  const copy=mode==='amiga'?['COMMODORE AMIGA MODE','WORKBENCH','DF0: CCG ARCHIVE','AMIGA DESKTOP ONLINE']:['COMMODORE 64 MODE','READY.','64K RAM SYSTEM','C64 ARCHIVE ONLINE'];
-  const bar='<aside id="ccgModeIdentityBar" class="ccg-mode-identity" data-mode="'+mode+'" role="status" aria-live="polite" aria-label="Current Commodore display mode"><div class="ccg-mode-identity__inner"><div class="ccg-mode-identity__name"><span class="ccg-mode-identity__icon" aria-hidden="true"><span class="ccg-mode-identity__c64-mark"><i></i><i></i><i></i><i></i></span><span class="ccg-mode-identity__amiga-mark"><i></i></span></span><span class="ccg-mode-identity__eyebrow">'+copy[0]+'</span><span class="ccg-mode-identity__primary">'+copy[1]+'</span></div><div class="ccg-mode-identity__details"><span class="ccg-mode-identity__secondary">'+copy[2]+'</span><span class="ccg-mode-identity__separator">•</span><span class="ccg-mode-identity__tertiary">'+copy[3]+'</span></div></div></aside>';
-  // Reuse any existing literal identity stylesheet rather than introducing a
-  // second one. Insert the canonical link before scripts can initiate loading.
-  // Preserve the stylesheet's existing cascade position where possible: early
-  // discovery is the experiment, not a change to the final stylesheet contents.
-  const linkPattern=/<link\b(?=[^>]*\bhref\s*=\s*["'](?:https:\/\/www\.cheekycommodoregamer\.co\.uk)?\/resources\/css\/ccg-mode-identity\.css(?:\?[^"']*)?["'])[^>]*>/gi;
-  const existing=html.match(linkPattern)||[];
-  if(existing.length>1)throw Error('Existing duplicate identity stylesheet in document');
-  if(!/<head\b[^>]*>/i.test(html))throw Error('Missing opening head');
-  // Reserve the existing flow dimensions with low-specificity critical rules.
-  // The existing module still owns the one full stylesheet and loads it on its
-  // normal schedule. No extra blocking fetch.
-  if(nonblocking){
-    // Keep the served document's existing stylesheet (if any) at its original
-    // location, byte-for-byte. The candidate must not add or move a CSS link.
-    // The runtime singleton guard still rejects duplicates after hydration.
-    const critical='<style data-ccg-identity-probe-reservation>\n'+
-      ':where(.ccg-mode-identity){position:relative;min-height:31px;border-bottom:1px solid transparent;pointer-events:none}\n'+
-      ':where(.ccg-mode-identity__inner){width:min(100% - clamp(20px,3.6vw,48px),1320px);min-height:31px;margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:.67rem;line-height:1;letter-spacing:.09em;text-transform:uppercase}\n'+
-      ':where(.ccg-mode-identity__name,.ccg-mode-identity__details){display:inline-flex;align-items:center;min-width:0}\n'+
-      ':where(.ccg-mode-identity__name){gap:9px;font-weight:800}:where(.ccg-mode-identity__details){gap:10px;white-space:nowrap}:where(.ccg-mode-identity__primary){font-weight:900}\n'+
-      ':where(.ccg-mode-identity__icon){position:relative;display:inline-grid;place-items:center;flex:0 0 24px;width:24px;height:20px}:where(.ccg-mode-identity__c64-mark,.ccg-mode-identity__amiga-mark){position:absolute;inset:0;display:none}\n'+
-      '@media(max-width:760px){:where(.ccg-mode-identity,.ccg-mode-identity__inner){min-height:28px}:where(.ccg-mode-identity__inner){font-size:.61rem;letter-spacing:.065em}:where(.ccg-mode-identity__details){display:none}:where(.ccg-mode-identity__eyebrow){max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}\n'+
-      '@media print{:where(.ccg-mode-identity){display:none!important}}</style>';
-    const reserved=html.replace(/<head\b[^>]*>/i,tag=>tag+critical).replace(/<\/header>/i,'</header>'+bar);
-    return aligned?reserved.replace(/<\/head>/i,'<style data-ccg-alignment-probe>'+alignmentCss+'</style></head>'):reserved;
+// Isolate the saved-mode hydration mismatch: use the real stored mode,
+// not a forced attribute or another identity-strip/stylesheet experiment.
+// Insert immediately after the existing opening body, before header parsing.
+// The existing deferred mode engine still owns all interactive mode changes.
+const earlyModeScript="(function(){try{var m=localStorage.getItem('ccg-mode');if(m!=='c64'&&m!=='amiga')return;var r=document.documentElement,b=document.body;if(!b||r.getAttribute('data-ccg-mode')!==m||r.getAttribute('data-mode')!==m)return;b.setAttribute('data-ccg-mode',m);b.setAttribute('data-mode',m);}catch(e){}})();";
+function earlyModeHtml(html) {
+  const bodies=html.match(/<body\b[^>]*>/gi)||[];
+  if(bodies.length!==1||!/<header\b[^>]*data-ccg-header/i.test(html)||html.includes('data-ccg-saved-mode-probe'))throw Error('Unexpected saved-mode document contract');
+  if(!/\bdata-ccg-mode=["']c64["']/i.test(bodies[0])||!/\bdata-mode=["']c64["']/i.test(bodies[0]))throw Error('Unexpected original body mode');
+  return html.replace(bodies[0],tag=>tag+'<script data-ccg-saved-mode-probe>'+earlyModeScript+'</script>');
+}
+const fixture='<html><head></head><body data-ccg-mode="c64" data-mode="c64"><header data-ccg-header></header></body></html>';
+const patched=earlyModeHtml(fixture);
+if(patched.replace('<script data-ccg-saved-mode-probe>'+earlyModeScript+'</script>','')!==fixture)throw Error('Probe altered original HTML');
+for(const invalid of [patched,fixture.replace('data-ccg-mode="c64"','data-ccg-mode="amiga"'),'<html><body></body></html>']){
+  let refused=false;try{earlyModeHtml(invalid)}catch{refused=true}if(!refused)throw Error('Expected malformed probe refusal');
+}
+for(const mode of ['c64','amiga',null,'invalid']){
+  for(const mismatch of [false,true]){
+    const root={getAttribute:()=>mismatch?'c64-invalid':mode};
+    const attrs={'data-mode':'c64','data-ccg-mode':'c64'};
+    const body={setAttribute:(k,v)=>{attrs[k]=v}};
+    new Function('localStorage','document',earlyModeScript)({getItem:()=>mode},{documentElement:root,body});
+    const expected=(!mismatch&&mode==='amiga')?'amiga':'c64';
+    if(attrs['data-mode']!==expected||attrs['data-ccg-mode']!==expected)throw Error('Saved-mode fixture failed');
   }
-  const canonical='<link rel="stylesheet" href="/resources/css/ccg-mode-identity.css">';
-  const early=html.replace(linkPattern,'').replace(/<head\b[^>]*>/i,tag=>tag+canonical);
-  return early.replace(/<\/header>/i,'</header>'+bar);
 }
-// Fixed synthetic contract check, including fail-closed unexpected markup.
-const fixture='<html><head></head><body><header data-ccg-header></header><main></main></body></html>';
-for(const mode of ['c64','amiga']){
- const result=earlyIdentityHtml(fixture,mode);
- if(!result.includes('data-mode="'+mode+'"')||!result.includes('</header><aside')||!result.includes('ccg-mode-identity.css'))throw Error('Identity fixture failed');
-}
-const withLink=fixture.replace('</head>','<script>window.test=1</script><link rel="stylesheet" href="/resources/css/ccg-mode-identity.css"></head>');
-const reused=earlyIdentityHtml(withLink,'amiga');
-if((reused.match(/href="\/resources\/css\/ccg-mode-identity\.css"/g)||[]).length!==1||reused.indexOf('ccg-mode-identity.css')>reused.indexOf('<script>'))throw Error('Early link reuse fixture failed');
-for(const mode of ['c64','amiga']){
-  const reserved=earlyIdentityHtml(fixture,mode,true);
-  if(!reserved.includes('data-ccg-identity-probe-reservation')||reserved.includes('href="/resources/css/ccg-mode-identity.css"')||!reserved.includes('data-mode="'+mode+'"'))throw Error('Nonblocking fixture failed');
-}
-const preserved=earlyIdentityHtml(withLink,'amiga',true);
-if(!preserved.includes('<script>window.test=1</script><link rel="stylesheet" href="/resources/css/ccg-mode-identity.css">') ||
-   (preserved.match(/href="\/resources\/css\/ccg-mode-identity\.css"/g)||[]).length!==1)throw Error('Reservation must preserve existing link order');
-let duplicateRejected=false;
-try{earlyIdentityHtml(withLink.replace('</head>','<link rel="stylesheet" href="/resources/css/ccg-mode-identity.css"></head>'),'c64',true)}catch{duplicateRejected=true}
-if(!duplicateRejected)throw Error('Duplicate source stylesheet must be rejected');
-const alignedFixture=earlyIdentityHtml(fixture,'amiga',true,true);
-if(!alignedFixture.includes('<style data-ccg-alignment-probe>'+alignmentCss+'</style>')||alignedFixture.includes('href="/resources/css/ccg-mode-identity.css"'))throw Error('Alignment fixture failed');
-let rejected=false;try{earlyIdentityHtml('<html></html>','c64')}catch{rejected=true}
-if(!rejected)throw Error('Identity fixture must reject missing header');
 const rect = (box) => box ? {
   x: box.x, y: box.y, width: box.width, height: box.height,
 } : null;
@@ -115,14 +75,14 @@ try {
     for (const route of routes) {
       for (const mode of route.modes || ['c64', 'amiga']) {
         const probeRoute=['/games/','/emulation.html'].includes(route.path);
-        const probeViewport=viewport.width===390;
-        // Mobile-only targeted three-arm trial, two repetitions per mode/route.
+        const probeViewport=[390,1280].includes(viewport.width);
+        // Two-arm mobile/desktop saved-mode comparison, repeated in reverse order.
         // Reverse the complete arm order on the second repetition.
         const plans=viewport.width!==390?[{variant:'live',repetition:0}]:[];
         if(probeRoute&&probeViewport&&!probeRows.some(r=>r.error)){
           const order=(routes.indexOf(route)+(mode==='amiga'?1:0))%2
-            ?['baseline','reserved-identity','aligned-identity']
-            :['aligned-identity','reserved-identity','baseline'];
+            ?['baseline','early-saved-mode']
+            :['early-saved-mode','baseline'];
           for(let repetition=1;repetition<=2;repetition++){
             const arms=repetition===1?order:[...order].reverse();
             plans.push(...arms.map(variant=>({variant,repetition})));
@@ -143,7 +103,7 @@ try {
             const response=await handler.fetch({maxRedirects:0});
             if(response.status()!==200||!response.headers()['content-type']?.includes('text/html'))throw Error('Unexpected document response');
             const html=await response.text();
-            const body=variant==='baseline'?html:earlyIdentityHtml(html,mode,true,variant==='aligned-identity');
+            const body=variant==='baseline'?html:earlyModeHtml(html);
             intercepted++;
             await handler.fulfill({response,body});
           }catch(e){interceptionError=String(e);console.error('PROBE_INTERCEPTION_ERROR '+JSON.stringify({route:route.path,mode,variant,repetition,error:interceptionError}));await handler.abort()}
@@ -192,6 +152,8 @@ try {
             }
             const state = {
               mode: document.documentElement?.getAttribute('data-mode') || null,
+              bodyMode:document.body?.getAttribute('data-mode')||null,
+              bodyCcgMode:document.body?.getAttribute('data-ccg-mode')||null,
               rootClasses: [...(document.documentElement?.classList || [])].filter(v=>/mode|amiga|c64/i.test(v)),
               bodyClasses: [...(document.body?.classList || [])].filter(v=>/mode|amiga|c64/i.test(v)),
               fonts: document.fonts?.status || null,
@@ -281,8 +243,10 @@ try {
               lcp:window.__ccgProbeLcp,
               identity:(()=>{
                 const nodes=document.querySelectorAll('#ccgModeIdentityBar'),node=nodes[0],r=node?.getBoundingClientRect();
-                return {count:nodes.length,mode:node?.dataset.mode||null,reservationStyles:document.querySelectorAll('style[data-ccg-identity-probe-reservation]').length,
-                  alignmentStyles:document.querySelectorAll('style[data-ccg-alignment-probe]').length,
+                return {count:nodes.length,mode:node?.dataset.mode||null,probeScripts:document.querySelectorAll('script[data-ccg-saved-mode-probe]').length,
+                  rootMode:document.documentElement.getAttribute('data-ccg-mode'),
+                  bodyMode:document.body.getAttribute('data-ccg-mode'),
+                  bodyLegacyMode:document.body.getAttribute('data-mode'),
                   text:node?.textContent?.replace(/\s+/g,' ').trim()||null,
                   height:r?.height??null,y:r?.y??null,
                   cssLinks:[...document.querySelectorAll('link[rel="stylesheet"]')].filter(l=>new URL(l.href,location.href).pathname==='/resources/css/ccg-mode-identity.css').length,
@@ -304,7 +268,7 @@ try {
               stylesheets: [...document.styleSheets].map((sheet) => sheet.href).filter(Boolean),
             }));
             if (evidence.observerError) throw new Error(evidence.observerError);
-            if(probe&&(interceptionError||intercepted!==interceptedBefore+1||evidence.identity.count!==1||evidence.identity.mode!==mode||evidence.identity.cssLinks!==1||evidence.identity.reservationStyles!==(variant==='baseline'?0:1)||evidence.identity.alignmentStyles!==(variant==='aligned-identity'?1:0)||!evidence.identity.height||!evidence.main))
+            if(probe&&(interceptionError||intercepted!==interceptedBefore+1||evidence.identity.count!==1||evidence.identity.mode!==mode||evidence.identity.cssLinks!==1||evidence.identity.probeScripts!==(variant==='baseline'?0:1)||evidence.identity.rootMode!==mode||evidence.identity.bodyMode!==mode||evidence.identity.bodyLegacyMode!==mode||!evidence.identity.height||!evidence.main))
               throw Error('Probe contract failed '+JSON.stringify({interceptionError,intercepted,interceptedBefore,identity:evidence.identity}));
             const relevant = evidence.shifts.filter((entry) => !entry.hadRecentInput);
             const cls = largestSessionWindow(relevant);
@@ -357,18 +321,22 @@ const payload = {
   methodology: 'Live canonical routes, real Chromium at three desktop viewport sizes, 6s after load, fresh context then warm repeat, saved C64/Amiga modes. CLS is the largest 1s-gap/5s session window. Includes bounded timestamped geometry and lifecycle events for attribution; instrumentation may alter timings. Lab only; not Search Console field data.',
   routes, viewports, rows,
   identity_probe: {
-    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm labels mean first/repeat context navigation only. Candidate reserves flow with inline low-specificity geometry; existing served CSS links and original module loading schedule are preserved. Three-arm mobile-only trial: baseline, identity reservation, reservation plus exact checked-out mobile alignment CSS inline. Arm order reversed on repetition two. Full stylesheet still loads normally; early alignment is diagnostic only. Candidate modifies returned HTML only. No production change.',
-    alignment_css_sha256:alignmentSha,
+    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm mean first/repeat navigation only. Two-arm comparison at 390 and 1280: original HTML versus early saved-mode body attributes, using validated storage/root mode, with original header, identity, stylesheet and mode engine unchanged. Two repetitions, reversed arm order. Candidate modifies returned HTML only. No production change.',
     rows:probeRows,
-    pairs:probeRows.filter(r=>r.variant==='baseline').flatMap(b=>['reserved-identity','aligned-identity'].map(variant=>{
+    pairs:probeRows.filter(r=>r.variant==='baseline').map(b=>{
+      const variant='early-saved-mode';
       const c=probeRows.find(r=>r.variant===variant&&r.url===b.url&&r.viewport===b.viewport&&r.mode===b.mode&&r.pass===b.pass&&r.repetition===b.repetition);
       const valid=Number.isFinite(b.cls_largest_session_window)&&Number.isFinite(c?.cls_largest_session_window);
+      const firstMode=r=>r?.layout_timeline.find(t=>t.boxes.header&&t.bodyMode)?.bodyMode||null;
+      const boxMatch=(key)=>{const a=b.layout_timeline?.at(-1)?.boxes[key],d=c?.layout_timeline?.at(-1)?.boxes[key];return Array.isArray(a)&&Array.isArray(d)&&a.every((v,i)=>Math.abs(v-d[i])<=2)};
       return {url:b.url,viewport:b.viewport,mode:b.mode,pass:b.pass,repetition:b.repetition,variant,valid,
         baseline_cls:b.cls_largest_session_window,candidate_cls:c?.cls_largest_session_window,
         delta_cls:valid?c.cls_largest_session_window-b.cls_largest_session_window:null,
         baseline_lcp:b.lcp_ms,candidate_lcp:c?.lcp_ms,
+        baseline_first_body_mode:firstMode(b),candidate_first_body_mode:firstMode(c),
+        header_geometry_match:valid&&['header','brand','thumb','hero'].every(boxMatch),
         final_geometry_match:valid&&Math.abs(b.main.y-c.main.y)<=2&&Math.abs(b.identity.y-c.identity.y)<=2&&Math.abs(b.identity.height-c.identity.height)<=2&&b.identity.text===c.identity.text};
-    }))
+    })
   },
 };
 console.log('IDENTITY_PROBE_PAIRS '+JSON.stringify(payload.identity_probe.pairs));
@@ -378,4 +346,4 @@ console.log(JSON.stringify({ cases: rows.length, success: successes.length,
   errors: rows.filter((row) => row.error).length,
   highest_cls: successes.length ? Math.max(...successes.map((row) => row.cls_largest_session_window)) : null,
   output }, null, 2));
-if (successes.length !== rows.length || rows.length!==54 || probeRows.length!==48 || payload.identity_probe.pairs.length!==32 || payload.identity_probe.pairs.some(p=>!p.valid)) process.exitCode = 1;
+if (successes.length !== rows.length || rows.length!==54 || probeRows.length!==64 || payload.identity_probe.pairs.length!==32 || payload.identity_probe.pairs.some(p=>!p.valid)) process.exitCode = 1;
