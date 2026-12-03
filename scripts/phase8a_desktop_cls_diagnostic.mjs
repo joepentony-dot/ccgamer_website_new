@@ -58,7 +58,9 @@ function earlyIdentityHtml(html,mode,nonblocking=false) {
   // The existing module still owns the one full stylesheet and loads it on its
   // normal schedule. No extra blocking fetch.
   if(nonblocking){
-    if(existing.length)throw Error('Unexpected pre-existing identity CSS; cannot isolate loading change');
+    // Keep the served document's existing stylesheet (if any) at its original
+    // location, byte-for-byte. The candidate must not add or move a CSS link.
+    // The runtime singleton guard still rejects duplicates after hydration.
     const critical='<style data-ccg-identity-probe-reservation>\n'+
       ':where(.ccg-mode-identity){position:relative;min-height:31px;border-bottom:1px solid transparent;pointer-events:none}\n'+
       ':where(.ccg-mode-identity__inner){width:min(100% - clamp(20px,3.6vw,48px),1320px);min-height:31px;margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:.67rem;line-height:1;letter-spacing:.09em;text-transform:uppercase}\n'+
@@ -86,6 +88,12 @@ for(const mode of ['c64','amiga']){
   const reserved=earlyIdentityHtml(fixture,mode,true);
   if(!reserved.includes('data-ccg-identity-probe-reservation')||reserved.includes('href="/resources/css/ccg-mode-identity.css"')||!reserved.includes('data-mode="'+mode+'"'))throw Error('Nonblocking fixture failed');
 }
+const preserved=earlyIdentityHtml(withLink,'amiga',true);
+if(!preserved.includes('<script>window.test=1</script><link rel="stylesheet" href="/resources/css/ccg-mode-identity.css">') ||
+   (preserved.match(/href="\/resources\/css\/ccg-mode-identity\.css"/g)||[]).length!==1)throw Error('Reservation must preserve existing link order');
+let duplicateRejected=false;
+try{earlyIdentityHtml(withLink.replace('</head>','<link rel="stylesheet" href="/resources/css/ccg-mode-identity.css"></head>'),'c64',true)}catch{duplicateRejected=true}
+if(!duplicateRejected)throw Error('Duplicate source stylesheet must be rejected');
 let rejected=false;try{earlyIdentityHtml('<html></html>','c64')}catch{rejected=true}
 if(!rejected)throw Error('Identity fixture must reject missing header');
 const rect = (box) => box ? {
@@ -129,7 +137,7 @@ try {
             const body=variant==='reserved-identity'?earlyIdentityHtml(html,mode,true):html;
             intercepted++;
             await handler.fulfill({response,body});
-          }catch(e){interceptionError=String(e);await handler.abort()}
+          }catch(e){interceptionError=String(e);console.error('PROBE_INTERCEPTION_ERROR '+JSON.stringify({route:route.path,mode,variant,repetition,error:interceptionError}));await handler.abort()}
         });
         await context.addInitScript((savedMode) => {
           try { localStorage.setItem('ccg-mode', savedMode); } catch (_) {}
@@ -312,12 +320,13 @@ try {
               layout_timeline: evidence.timeline.slice(0, 40),
             }));
           } catch (error) {
+            const failure=interceptionError?String(error.message||error)+'; interception: '+interceptionError:String(error.message||error);
             destination.push({ url: origin + route.path, label: route.label, mode, pass, variant,repetition,viewport: viewportLabel,
               measurement_label: (route.path === '/emulator/c64/' && pass === 'cold') ? 'cold-post-bootstrap-unknown' : pass,
               document_navigations: documentNavigationCount - navigationCountBefore,
-              error: String(error.message || error), elapsed_ms: Date.now() - start,
+              error: failure, elapsed_ms: Date.now() - start,
               request_failures: [...failedRequests] });
-            console.error(viewportLabel + ' ' + route.label + ' ' + mode + ' ' + pass + ': ' + error.message);
+            console.error(viewportLabel + ' ' + route.label + ' ' + mode + ' ' + pass + ': ' + failure);
           }
         }
         await context.close();
@@ -335,7 +344,7 @@ const payload = {
   methodology: 'Live canonical routes, real Chromium at three desktop viewport sizes, 6s after load, fresh context then warm repeat, saved C64/Amiga modes. CLS is the largest 1s-gap/5s session window. Includes bounded timestamped geometry and lifecycle events for attribution; instrumentation may alter timings. Lab only; not Search Console field data.',
   routes, viewports, rows,
   identity_probe: {
-    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm labels mean first/repeat context navigation only. Candidate reserves flow with inline low-specificity geometry; original module loads full CSS. Order alternates, with reversed repeat on two Amiga conditions. Candidate modifies returned HTML only. No production change.',
+    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm labels mean first/repeat context navigation only. Candidate reserves flow with inline low-specificity geometry; existing served CSS links and original module loading schedule are preserved. Order alternates, with reversed repeat on two Amiga conditions. Candidate modifies returned HTML only. No production change.',
     rows:probeRows,
     pairs:probeRows.filter(r=>r.variant==='baseline').map(b=>{
       const c=probeRows.find(r=>r.variant==='reserved-identity'&&r.url===b.url&&r.viewport===b.viewport&&r.mode===b.mode&&r.pass===b.pass&&r.repetition===b.repetition);
