@@ -46,7 +46,17 @@ function earlyIdentityHtml(html,mode) {
     throw Error('Unexpected header contract');
   const copy=mode==='amiga'?['COMMODORE AMIGA MODE','WORKBENCH','DF0: CCG ARCHIVE','AMIGA DESKTOP ONLINE']:['COMMODORE 64 MODE','READY.','64K RAM SYSTEM','C64 ARCHIVE ONLINE'];
   const bar='<aside id="ccgModeIdentityBar" class="ccg-mode-identity" data-mode="'+mode+'" role="status" aria-live="polite" aria-label="Current Commodore display mode"><div class="ccg-mode-identity__inner"><div class="ccg-mode-identity__name"><span class="ccg-mode-identity__icon" aria-hidden="true"><span class="ccg-mode-identity__c64-mark"><i></i><i></i><i></i><i></i></span><span class="ccg-mode-identity__amiga-mark"><i></i></span></span><span class="ccg-mode-identity__eyebrow">'+copy[0]+'</span><span class="ccg-mode-identity__primary">'+copy[1]+'</span></div><div class="ccg-mode-identity__details"><span class="ccg-mode-identity__secondary">'+copy[2]+'</span><span class="ccg-mode-identity__separator">•</span><span class="ccg-mode-identity__tertiary">'+copy[3]+'</span></div></div></aside>';
-  return html.replace(/<\/head>/i,'<link rel="stylesheet" href="/resources/css/ccg-mode-identity.css"></head>').replace(/<\/header>/i,'</header>'+bar);
+  // Reuse any existing literal identity stylesheet rather than introducing a
+  // second one. Insert the canonical link before scripts can initiate loading.
+  // Preserve the stylesheet's existing cascade position where possible: early
+  // discovery is the experiment, not a change to the final stylesheet contents.
+  const linkPattern=/<link\b(?=[^>]*\bhref\s*=\s*["'](?:https:\/\/www\.cheekycommodoregamer\.co\.uk)?\/resources\/css\/ccg-mode-identity\.css(?:\?[^"']*)?["'])[^>]*>/gi;
+  const existing=html.match(linkPattern)||[];
+  if(existing.length>1)throw Error('Existing duplicate identity stylesheet in document');
+  if(!/<head\b[^>]*>/i.test(html))throw Error('Missing opening head');
+  const canonical='<link rel="stylesheet" href="/resources/css/ccg-mode-identity.css">';
+  const early=html.replace(linkPattern,'').replace(/<head\b[^>]*>/i,tag=>tag+canonical);
+  return early.replace(/<\/header>/i,'</header>'+bar);
 }
 // Fixed synthetic contract check, including fail-closed unexpected markup.
 const fixture='<html><head></head><body><header data-ccg-header></header><main></main></body></html>';
@@ -54,19 +64,24 @@ for(const mode of ['c64','amiga']){
  const result=earlyIdentityHtml(fixture,mode);
  if(!result.includes('data-mode="'+mode+'"')||!result.includes('</header><aside')||!result.includes('ccg-mode-identity.css'))throw Error('Identity fixture failed');
 }
+const withLink=fixture.replace('</head>','<script>window.test=1</script><link rel="stylesheet" href="/resources/css/ccg-mode-identity.css"></head>');
+const reused=earlyIdentityHtml(withLink,'amiga');
+if((reused.match(/href="\/resources\/css\/ccg-mode-identity\.css"/g)||[]).length!==1||reused.indexOf('ccg-mode-identity.css')>reused.indexOf('<script>'))throw Error('Early link reuse fixture failed');
 let rejected=false;try{earlyIdentityHtml('<html></html>','c64')}catch{rejected=true}
 if(!rejected)throw Error('Identity fixture must reject missing header');
 const rect = (box) => box ? {
   x: box.x, y: box.y, width: box.width, height: box.height,
 } : null;
 try {
-  for (const viewport of [...viewports,{width:390,height:844}]) {
+  // Test a small mobile pair first, then retain the full matrix. An invalid
+  // probe contract stops further experimental cases, avoiding 24 repeated errors.
+  for (const viewport of [{width:390,height:844},...viewports]) {
     const viewportLabel = viewport.width + 'x' + viewport.height;
     for (const route of routes) {
       for (const mode of route.modes || ['c64', 'amiga']) {
         const probeRoute=['/games/','/emulation.html'].includes(route.path);
         const probeViewport=[390,1280,1920].includes(viewport.width);
-        const variants=[...(viewport.width!==390?['live']:[]),...(probeRoute&&probeViewport?['baseline','early-identity']:[])];
+        const variants=[...(viewport.width!==390?['live']:[]),...(probeRoute&&probeViewport&&!probeRows.some(r=>r.error)?['baseline','early-identity']:[])];
         for(const variant of variants) {
         const probe=variant!=='live';
         const destination=probe?probeRows:rows;
@@ -220,7 +235,8 @@ try {
                 return {count:nodes.length,mode:node?.dataset.mode||null,
                   text:node?.textContent?.replace(/\s+/g,' ').trim()||null,
                   height:r?.height??null,y:r?.y??null,
-                  cssLinks:[...document.querySelectorAll('link[rel="stylesheet"]')].filter(l=>l.getAttribute('href')==='/resources/css/ccg-mode-identity.css').length};
+                  cssLinks:[...document.querySelectorAll('link[rel="stylesheet"]')].filter(l=>new URL(l.href,location.href).pathname==='/resources/css/ccg-mode-identity.css').length,
+                  linkDetails:[...document.querySelectorAll('link')].filter(l=>l.href&&new URL(l.href,location.href).pathname==='/resources/css/ccg-mode-identity.css').map(l=>({href:l.getAttribute('href'),rel:l.rel,outer:l.outerHTML}))};
               })(),
               shifts: window.__ccgDesktopShifts || [],
               observerError: window.__ccgDesktopObserverError,
