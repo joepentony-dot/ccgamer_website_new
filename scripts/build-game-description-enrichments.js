@@ -174,7 +174,7 @@ function normalizeText(value) {
     .replace(/^[-–—•|>\s]+/, "")
     .replace(/\bproper\b/gi, "strong")
     .replace(/\bheavy lifting\b/gi, "main work")
-    .replace(/\bchaos\b(?!\s+Engine\b)/gi, "mayhem")
+    .replace(/(?<!\bLord\s)\bchaos\b(?!\s+Engine\b)/gi, "mayhem")
     .replace(/\bclearly\b/gi, "plainly")
     .replace(/\bclean and readable\b/gi, "easy to follow")
     .replace(/\bhow immediate it feels\b/gi, "its direct response")

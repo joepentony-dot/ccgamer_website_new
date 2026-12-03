@@ -140,6 +140,20 @@
   <link rel="stylesheet" href="/resources/css/ccg-community.css" data-ccg-static-shell-style="true">
   <script src="/js/ccg-nav-fit.js" defer data-ccg-static-shell-script="true"></script>
   <script src="/js/ccg-header-auth-loader.js" defer data-ccg-static-shell-script="true"></script>
+  <link rel="stylesheet" href="/resources/css/ccg-nav-viewport-overlay.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-inner-page-density.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-scroll-authority.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-global-search.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-mode-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mode.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-fix.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-ui-regression-fixes.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-engagement-engine.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-alignment.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-safety.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-page-polish.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-sitewide-layout-optimization.css" data-ccg-public-header-first-paint-style="true">
   <link rel="stylesheet" href="/resources/css/ccg-nav-labelled-bridge.css" data-ccg-public-header-first-paint-style="true">
 </head>
 <body class="ccg-body ccg-publishers-page ccg-publisher-single" data-ccg-mode="c64" data-mode="c64" data-publisher="renegade" id="top">
@@ -374,7 +388,7 @@
 
                     <button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-game-system="amiga" aria-pressed="false">Amiga</button>
                 </div>
-                <p class="ccg-publishers-visible-count"><strong id="publisherGameVisibleCount">4</strong> games shown</p>
+                <p class="ccg-publishers-visible-count" role="status" aria-live="polite" aria-atomic="true"><strong id="publisherGameVisibleCount">4</strong> games shown</p>
             </section>
 
             <section class="ccg-publishers-section" aria-labelledby="publisher-games-title">
@@ -385,7 +399,7 @@
                 </div>
 
                 <div class="ccg-publisher-game-grid" id="publisherGameGrid">
-                                        <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="the chaos engine" data-game-platform="amiga">
+                                        <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="the chaos engine" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/the-chaos-engine/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/the_chaos_engine_2.png" alt="The Chaos Engine thumbnail" loading="lazy" decoding="async">
@@ -396,7 +410,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="gods" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="gods" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/gods/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/Gods.png" alt="Gods thumbnail" loading="lazy" decoding="async">
@@ -407,7 +421,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="ruff &#39;n&#39; tumble" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="ruff &#39;n&#39; tumble" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/ruff-n-tumble/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/ruff_n_tumble.png" alt="Ruff &#39;N&#39; Tumble thumbnail" loading="lazy" decoding="async">
@@ -418,7 +432,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="sensible soccer" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="sensible soccer" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/sensible-soccer/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/sensible_world_of_soccer.png" alt="Sensible Soccer thumbnail" loading="lazy" decoding="async">

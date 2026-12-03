@@ -1,5 +1,5 @@
 {
-  "gameCount": 666,
+  "gameCount": 668,
   "yearHub": "/games/years/",
   "platformHub": "/games/platforms/",
   "years": [
@@ -53,9 +53,9 @@
     },
     {
       "year": 1988,
-      "count": 51,
+      "count": 52,
       "c64Count": 47,
-      "amigaCount": 4,
+      "amigaCount": 5,
       "indexable": true,
       "url": "/games/years/1988/"
     },
@@ -109,9 +109,9 @@
     },
     {
       "year": 1995,
-      "count": 4,
+      "count": 5,
       "c64Count": 0,
-      "amigaCount": 4,
+      "amigaCount": 5,
       "indexable": true,
       "url": "/games/years/1995/"
     },
@@ -120,7 +120,7 @@
       "count": 1,
       "c64Count": 1,
       "amigaCount": 0,
-      "indexable": false,
+      "indexable": true,
       "url": "/games/years/2023/"
     }
   ],
@@ -137,7 +137,7 @@
     {
       "key": "amiga",
       "name": "Amiga",
-      "count": 103,
+      "count": 105,
       "firstYear": 1987,
       "lastYear": 1995,
       "yearCount": 9,

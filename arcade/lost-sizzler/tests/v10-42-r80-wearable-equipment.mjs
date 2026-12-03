@@ -19,7 +19,7 @@ assert.match(version.build,/^V10\.42 r\d+$/,"feature contract requires the curre
 assert.match(version.cacheToken,/^\d{8}r\d+$/,"feature contract requires a valid current release cache token");
 
 assert.match(bootstrap,/v10-42-r71-equipment-inventory\.js[\s\S]*v10-42-r80-wearable-equipment\.js[\s\S]*v10-42-r72-map-death-feedback\.js/,"R80 wearables must load after the R71 inventory owner and before later presentation modules");
-assert.match(source,/const SLOT_ORDER=\["head","hands","feet"\]/,"wearables must expose genuine Head, Hands and Feet slots");
+assert.match(source,/const SLOT_ORDER=\["head","body","hands","feet","trinket"\]/,"wearables must expose all five requested RPG slots");
 assert.match(source,/function gearTierFor/,"wearables must map the existing loot rarity stream into RPG armour tiers");
 assert.match(source,/armourBonus:3,enchanted:true/,"Enchanted gear must be the best armour tier at +3");
 assert.match(core,/id==="armour"\)\{const before=p1\.armor\|\|0,cap=PGR\.armourCap\?\.\(p1\)\|\|12;p1\.armor=Math\.min\(cap,before\+3\)/,"shop Armour Repair must respect wearable-derived armour capacity instead of hard-coding 12");
@@ -63,9 +63,13 @@ assert.match(css,/\.r80-wearable-strip/,"R80 must render a dedicated wearable lo
 assert.match(css,/\.r80-preview-head/,"equipped Head gear must be represented on the character preview");
 assert.match(css,/\.r80-preview-hands/,"equipped Hands gear must be represented on the character preview");
 assert.match(css,/\.r80-preview-feet/,"equipped Feet gear must be represented on the character preview");
+assert.match(css,/\.r80-preview-body/,"Body gear must be visible on the character portrait");
+assert.match(css,/\.r80-preview-trinket/,"Trinket must be visible on the character portrait");
+assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/,"desktop loadout must show five slots");
+assert.match(css,/@media\(max-width:820px\)[\s\S]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,"mobile loadout must stay compact");
 assert.match(source,/function drawLiveWearables/,"R80 must render genuine wearable accents on the live dungeon player");
 assert.match(source,/drawPlayerEquipmentOverlay=function r80DrawPlayerEquipmentOverlay/,"live wearables must extend the established player equipment overlay rather than replace the player renderer");
-assert.match(source,/if\(head\)[\s\S]*if\(hands\)[\s\S]*if\(feet\)/,"live overlay must represent all three genuine wearable slots");
+assert.match(source,/if\(body\)[\s\S]*if\(trinket\)[\s\S]*if\(head\)[\s\S]*if\(hands\)[\s\S]*if\(feet\)/,"live overlay must represent five genuine wearable slots");
 
 const inventoryAdd=(player,item)=>{
   player.inventory=player.inventory||[];
@@ -113,9 +117,11 @@ vm.runInContext(source,context,{filename:"v10-42-r80-wearable-equipment.js"});
 const api=context.window.CCGLostSizzlerV142R80WearableEquipment;
 assert.ok(api,"R80 API must initialise");
 
+const allSlots=new Set(Array.from({length:150},(_,i)=>api.makeWearable({id:"r156-five-slots-"+i,depth:8}).slot));
+assert.equal([...allSlots].sort().join(","),[...api.slots].sort().join(","),"deterministic chest loot must offer all five wearable slots");
 const generated=api.makeWearable({id:"arena-chest-test",depth:5});
 assert.equal(generated.kind,"wearable");
-assert.ok(["head","hands","feet"].includes(generated.slot));
+assert.ok(["head","body","hands","feet","trinket"].includes(generated.slot));
 assert.ok(generated.name);
 assert.ok(api.effectText(generated).length>3);
 
@@ -124,7 +130,7 @@ assert.equal(JSON.stringify(api.gearTierFor("SIZZLER")),JSON.stringify({name:"SU
 assert.equal(JSON.stringify(api.gearTierFor("GOLD MEDAL")),JSON.stringify({name:"ENCHANTED",armourBonus:3,enchanted:true}),"Enchanted wearable tier must retain +3 armour-cap semantics");
 const enchantedHead=api.makeWearable({id:"enchanted-head-search",depth:12},{rpgStats:{luck:10}});
 assert.ok(["COMMON","RARE","SUPERIOR","ENCHANTED"].includes(enchantedHead.gearTier));
-if(enchantedHead.gearTier==="ENCHANTED")assert.ok(/SIGHT|AMMO PICKUPS|FASTER MOVEMENT/.test(api.effectText(enchantedHead)),"Enchanted wearables must add a secondary slot bonus");
+if(enchantedHead.gearTier==="ENCHANTED")assert.ok(/SIGHT|AMMO PICKUPS|FASTER MOVEMENT|ARMOUR CAP \+4/.test(api.effectText(enchantedHead)),"Enchanted wearables must add a secondary slot bonus");
 
 const lowLuck={rpgStats:{luck:5}};
 const highLuck={rpgStats:{luck:10}};
@@ -134,6 +140,29 @@ assert.ok(context.window.CCGProgression.RARITY.indexOf(highLuckGear.rarity)>cont
 assert.equal(api.qualifiesForDrop({id:"drop-luck-0",depth:1},lowLuck),false,"baseline Luck should not force the selected ordinary chest to drop gear");
 assert.equal(api.qualifiesForDrop({id:"drop-luck-0",depth:1},highLuck),true,"higher Luck must be able to turn the same deterministic ordinary chest roll into a wearable drop");
 
+// R156: retain old three-slot saves, apply the new real Body/Trinket gear,
+// preserve the head bonus, and recover all equipped items from the death cache.
+const previousSave={inventory:[],wearables:{head:{kind:"wearable",slot:"head",name:"SAVED HOOD"},hands:null,feet:null}};
+const expanded=api.wearables(previousSave);
+assert.equal(expanded.head.name,"SAVED HOOD");
+assert.equal(expanded.body,null);
+assert.equal(expanded.trinket,null);
+const bodyGear={kind:"wearable",slot:"body",name:"ENCHANTED WARDEN PLATE",rarity:"GOLD MEDAL",gearTier:"ENCHANTED",armourBonus:4};
+const trinketGear={kind:"wearable",slot:"trinket",name:"ENCHANTED WARDEN AMULET",rarity:"GOLD MEDAL",gearTier:"ENCHANTED",armourBonus:3,sightBonus:1};
+const allGear={inventory:[bodyGear,trinketGear],wearables:{head:{kind:"wearable",slot:"head",name:"SAVED VISOR",sightBonus:1},hands:null,feet:null}};
+assert.equal(api.equipWearable(allGear,0),true);
+assert.equal(api.equipWearable(allGear,0),true);
+assert.equal(allGear.wearables.body.name,bodyGear.name);
+assert.equal(allGear.wearables.trinket.name,trinketGear.name);
+assert.equal(context.window.CCGProgression.effectiveSight(allGear,context.run),7,"Head and Trinket sight bonuses must compose exactly once");
+assert.equal(api.wearableSlot({kind:"wearable",name:"ARCHIVE CUIRASS"}),"body","legacy Body naming must restore a lost slot");
+assert.equal(api.wearableSlot({kind:"wearable",name:"ARCHIVE TALISMAN"}),"trinket","legacy Trinket naming must restore a lost slot");
+assert.equal(api.wearableSlot({kind:"torch",name:"TORCH RELIC"}),null,"ordinary consumables cannot become wearables");
+const fiveDeath=context.window.CCGProgression.createDeathCache(allGear,context.run,2,2);
+assert.equal(allGear.wearables.body,null);
+assert.equal(allGear.wearables.trinket,null);
+assert.equal(fiveDeath.inventory.filter(item=>item.deathEquippedSlot==="body").length,1);
+assert.equal(fiveDeath.inventory.filter(item=>item.deathEquippedSlot==="trinket").length,1);
 const player={
   inventory:[{kind:"wearable",slot:"hands",name:"TEST GLOVES",rarity:"SIZZLER",scavengerBonus:.16}],
   scavenger:.2,
@@ -186,4 +215,98 @@ assert.ok(deathCache.inventory.some(item=>item.kind==="wearable"&&item.deathEqui
 assert.ok(deathCache.inventory.some(item=>item.kind==="wearable"&&item.deathEquippedSlot==="feet"),"death cache must contain equipped Feet gear");
 assert.equal(deathCache.armour,9,"death cache must retain the armour protection snapshot");
 
+assert.match(source,/A complete helmet covers the skull/,"Head equipment must render a full helmet silhouette");
+assert.match(source,/if\(hands\)[\s\S]*pixel\(x,y,5,9/,"Gloves must cover both hands");
+assert.match(source,/if\(feet\)[\s\S]*pixel\(x,9,8,10/,"Boots must cover both feet");
+assert.match(source,/title.textContent="CCG EXPLORER"/,"Avoid clipped long character title");
+assert.match(css,/r80-has-head/,"Preview must hide competing older head overlay");
+
+// Owner screenshot 14 Oct: carried Enchanted/Superior Torchfinder Helm must
+// replace worn Superior Torchfinder Helm even if older save omitted 'slot'.
+const oldHelmet={kind:"wearable",slot:"head",name:"SUPERIOR TORCHFINDER HELM",rarity:"SIZZLER",gearTier:"SUPERIOR",armourBonus:2};
+const legacyUpgrade={kind:"wearable",name:"ENCHANTED SUPERIOR TORCHFINDER HELM",rarity:"GOLD MEDAL",gearTier:"ENCHANTED",armourBonus:3,sightBonus:1};
+const upgradePlayer={inventory:[{kind:"torch",name:"TORCH"},legacyUpgrade],wearables:{head:{...oldHelmet},hands:null,feet:null}};
+assert.equal(api.wearableSlot(legacyUpgrade),"head","recognised legacy helmet names recover their head slot");
+assert.equal(api.equipmentSwapLabel(oldHelmet,legacyUpgrade),"UPGRADE","stronger helmet must be labelled an upgrade");
+assert.equal(api.equipWearable(upgradePlayer,1),true,"owner's enchanted Torchfinder helm must replace current helmet");
+assert.equal(upgradePlayer.wearables.head.name,legacyUpgrade.name);
+assert.equal(upgradePlayer.wearables.head.slot,"head","slot metadata must be repaired and retained for saves");
+assert.equal(upgradePlayer.inventory.length,2,"swap may not delete carried torch or old head gear");
+assert.equal(upgradePlayer.inventory[0].kind,"torch");
+assert.equal(upgradePlayer.inventory[1].name,oldHelmet.name,"former helmet must return to inventory");
+assert.equal(context.window.CCGProgression.effectiveSight(upgradePlayer,context.run),6,"upgraded helmet sight bonus must be active");
+
+// No free spare space is required: removing the candidate opens exactly one
+// slot for the replaced item, including with capacity-constrained inventory.
+const fullPack={inventory:[{...legacyUpgrade},...Array.from({length:5},(_,i)=>({kind:"potion",name:`FILLER ${i}`}))],wearables:{head:{...oldHelmet},hands:null,feet:null}};
+assert.equal(api.equipWearable(fullPack,0),true,"a full inventory must support one-for-one wearable replacement");
+assert.equal(fullPack.inventory.length,6,"full-pack swap preserves item count");
+assert.equal(fullPack.inventory.filter(x=>x.name===oldHelmet.name).length,1);
+assert.equal(fullPack.inventory.filter(x=>x.kind==="potion").length,5);
+
+// R147: the loadout itself must provide a keyboard/pointer-operable route
+// to equip or replace the best matching carried item without guessing which
+// inventory button controls the Head, Hands or Feet slot.
+assert.match(source,/data-r80-equip-slot/,"matching loadout slots must offer a direct Equip/Swap action");
+assert.match(source,/aria-label=.*candidate\.item\.name/,"direct slot action must identify the exact selected item");
+assert.match(source,/equipBestForSlot\(player,String\(button\.dataset\.r80EquipSlot/,"loadout button must use the real equip transaction");
+assert.match(css,/\.r80-wearable-actions>button:focus-visible/,"slot actions must retain visible keyboard focus");
+const chosenPlayer={
+  inventory:[
+    {kind:"wearable",slot:"head",name:"COMMON HOOD",rarity:"COMMON",armourBonus:0},
+    {kind:"torch",name:"TORCH"},
+    {kind:"wearable",slot:"hands",name:"RARE GLOVES",rarity:"UNCOMMON",armourBonus:1},
+    {...legacyUpgrade},
+    {kind:"wearable",slot:"head",name:"SUPERIOR HELM",rarity:"SIZZLER",armourBonus:2}
+  ],
+  wearables:{head:{...oldHelmet},hands:null,feet:null}
+};
+assert.equal(api.bestCarriedForSlot(chosenPlayer,"head").index,3,"direct slot action chooses strongest matching wearable, not the first unrelated item");
+assert.equal(api.bestCarriedForSlot(chosenPlayer,"hands").index,2,"different slots cannot select Head equipment");
+assert.equal(api.bestCarriedForSlot(chosenPlayer,"body"),null,"no Body wearable must not select unrelated gear");
+assert.equal(api.equipBestForSlot(chosenPlayer,"head"),true,"loadout swap must use the real transactional equip owner");
+assert.equal(chosenPlayer.wearables.head.name,legacyUpgrade.name);
+assert.equal(chosenPlayer.inventory.filter(item=>item.name===oldHelmet.name).length,1,"replaced gear returns to inventory exactly once");
+assert.equal(chosenPlayer.inventory.filter(item=>item.name==="COMMON HOOD").length,1);
+assert.equal(api.equipBestForSlot(chosenPlayer,"hands"),true,"a second slot equips independently");
+assert.equal(chosenPlayer.wearables.hands.name,"RARE GLOVES");
+assert.equal(api.equipBestForSlot(chosenPlayer,"feet"),false,"empty matching slot must not consume an unrelated item");
+
+// An inventoryCanAdd preflight is not a committed transaction: if the real
+// inventoryAdd subsequently rejects, the equipped item and bonuses survive.
+const unequipReject={
+  inventory:[{kind:"torch",name:"TORCH"}],
+  scavenger:.35,v142R80HandsBonus:.15,
+  wearables:{head:null,hands:{kind:"wearable",slot:"hands",name:"SAVED GLOVES",scavengerBonus:.15},feet:null}
+};
+const originalCanAdd=context.window.CCGProgression.inventoryCanAdd;
+const originalAdd=context.window.CCGProgression.inventoryAdd;
+context.window.CCGProgression.inventoryCanAdd=()=>true;
+context.window.CCGProgression.inventoryAdd=()=>false;
+assert.equal(api.unequipWearable(unequipReject,"hands"),false,"rejected unequip must not drop the worn item");
+assert.equal(unequipReject.wearables.hands.name,"SAVED GLOVES");
+assert.equal(unequipReject.inventory.length,1);
+assert.equal(unequipReject.scavenger,.35,"rejected unequip must not remove equipped bonuses");
+context.window.CCGProgression.inventoryCanAdd=originalCanAdd;
+context.window.CCGProgression.inventoryAdd=originalAdd;
+
+// If the returned equipped item cannot be stored, the transaction must
+// restore the candidate and preserve both old equipment and active perks.
+const rejectPlayer={inventory:[{...legacyUpgrade}],wearables:{head:{...oldHelmet},hands:null,feet:null}};
+const addOriginal=context.window.CCGProgression.inventoryAdd;
+context.window.CCGProgression.inventoryAdd=()=>false;
+assert.equal(api.equipWearable(rejectPlayer,0),false,"blocked swap must report failure");
+assert.equal(rejectPlayer.inventory[0].name,legacyUpgrade.name,"failed swap must not consume enchanted helmet");
+assert.equal(rejectPlayer.wearables.head.name,oldHelmet.name,"failed swap must not remove worn helmet");
+context.window.CCGProgression.inventoryAdd=addOriginal;
+
+const unrelatedTorch={kind:"torch",name:"ENCHANTED TORCH"};
+const invalidWearable={kind:"wearable",name:"ANCIENT UNSPECIFIED ITEM"};
+assert.equal(api.wearableSlot(unrelatedTorch),null,"torch consumables must never become wearable headgear");
+assert.equal(api.wearableSlot(invalidWearable),null);
+const invalidPlayer={inventory:[invalidWearable]};
+assert.equal(api.equipWearable(invalidPlayer,0),false,"unrecognised wearable must not be discarded");
+assert.equal(invalidPlayer.inventory.length,1);
+assert.match(source,/button.textContent=equipmentSwapLabel/,"equipment panel must indicate UPGRADE or REPLACE");
+assert.match(source,/The original equipped item could not be returned to your inventory/,"inventory failure must be explained");
 console.log("Dungeon R80 genuine wearable equipment contract passed.");

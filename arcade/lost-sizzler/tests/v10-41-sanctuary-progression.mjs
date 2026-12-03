@@ -36,7 +36,7 @@ assert.match(procedural,/!sanctuaryIds\.has\(Number\(shop\.roomId\)\)/,"all acti
 assert.match(sanctuaryScene,/slice\(0,Math\.min\(1,dancerCandidates\.length\)\)/,"each Sanctuary must present at most one Keeper rather than a pair of lookalike NPCs");
 assert.match(play,/function updateCamping\(p,dt\)\{if\(window\.CCGLostSizzlerOnboardingV120\?\.state\?\.active\|\|SYS\.inSanctuary\(world,p\.x,p\.y\)\)\{resetCamp\(p,true\);return\}/,"anti-idle destruction must be disabled and cleared inside Sanctuary");
 assert.match(play,/SYS\.inSanctuary\(world,h\.x,h\.y\)\|\|owner&&SYS\.inSanctuary\(world,owner\.x,owner\.y\)/,"queued anti-idle explosions must be discarded when they reach a Sanctuary");
-assert.match(play,/W\.walkable\(world\.map,q\.x,q\.y,host\)&&!SYS\.inSanctuary\(world,q\.x,q\.y\)&&!host\.enemies/,"generator spawns must reject Sanctuary cells");
+assert.match(play,/W\.walkable\(world\.map,q\.x,q\.y,host\)&&!SYS\.inSanctuary\(world,q\.x,q\.y\)&&!spawnBlocked\(q\)/,"generator spawns must reject Sanctuary cells before the occupied-tile veto");
 assert.match(play,/if\(p&&world&&SYS\.inSanctuary\(world,p\.x,p\.y\)&&Number\(p\.health\)>0\)return false/,"Sanctuary immunity must protect active living players while preserving canonical integrity handling");
 assert.match(play,/if\(SYS\.inSanctuary\(world,target\.x,target\.y\)\)\{s\.near=false;s\.seen=false/,"Count Loadula must abandon pursuit when the target reaches Sanctuary");
 assert.match(play,/SYS\.pathStep\(world,host,s,target,false\)/,"Count Loadula pathing must respect the Sanctuary exclusion");
@@ -44,8 +44,8 @@ assert.match(systems,/sanctuaryStructuralSafe=r=>Boolean\(r&&r\.id!==world\.star
 assert.match(systems,/const sanctuaryRelocatable=r=>Boolean\(sanctuaryStructuralSafe\(r\)/,"Sanctuary fallback must retain a non-start structural fallback when ideal rooms are enemy-occupied");
 assert.match(systems,/function|const relocateSanctuaryEnemies=/,"Sanctuary fallback must relocate ordinary roaming enemies rather than abandoning Sanctuary generation");
 assert.match(systems,/!sanctuaryProtectedEnemy\(enemy\)/,"Sanctuary relocation must exclude authored or special enemies");
-assert.match(mobileTrapBrowser,/W\.walkable\(world\.map,x,y,host\)\|\|SYS\.inSanctuary\(world,x,y\)/,"synthetic mobile trap routes must reject Sanctuary origin cells");
-assert.match(mobileTrapBrowser,/W\.walkable\(world\.map,tx,ty,host\)\|\|SYS\.inSanctuary\(world,tx,ty\)/,"synthetic mobile trap routes must reject Sanctuary target cells");
+assert.match(mobileTrapBrowser,/W\.playerWalkable\(world\.map,x,y,host\)\|\|SYS\.inSanctuary\(world,x,y\)/,"synthetic mobile trap routes must reject Sanctuary origin cells");
+assert.match(mobileTrapBrowser,/W\.playerWalkable\(world\.map,tx,ty,host\)\|\|SYS\.inSanctuary\(world,tx,ty\)/,"synthetic mobile trap routes must reject Sanctuary target cells");
 assert.match(r60SoloIntegrity,/CCGWorld\.walkable\(world\.map,x,y,host\)&&!SYS\.inSanctuary\(world,x,y\)/,"R60 synthetic movement/trap lane must reject Sanctuary cells");
 
 assert.match(patch,/ADVENTURER_SCORE_REWARD=1000/,"Lost Adventurer rescue must award 1,000 score");

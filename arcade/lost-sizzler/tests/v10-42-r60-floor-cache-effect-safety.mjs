@@ -35,7 +35,9 @@ assert.match(notices,/addEventListener\("ccg:floor-start",resetForFloor\)/,"noti
 
 const floorCompleteWrapper=warden.match(/if\(baseFloorComplete\)floorComplete=function\(by\)\{[\s\S]*?return result\};/)?.[0]||"";
 assert.doesNotMatch(floorCompleteWrapper,/skipFloor\(/,"opening the floor-clear overlay must not create Warden debt");
-assert.match(floorCompleteWrapper,/WARDEN DOMAIN: UNRESOLVED/,"unresolved Warden status must remain actionable while the player can stay");
+assert.match(floorCompleteWrapper,/OPTIONAL WARDEN NOT CLEARED/,"remaining optional Warden status must be actionable while the player can stay");
+assert.match(floorCompleteWrapper,/Main floor objective complete/,"the optional Warden warning must not undo the completed main objective");
+assert.match(floorCompleteWrapper,/data-v142-warden-status="true"/,"the authoritative status must prevent duplicate floor-clear warnings");
 assert.match(warden,/if\(baseDescendFloor\)descendFloor=function\(\)\{[\s\S]*skipFloor\(\)[\s\S]*baseDescendFloor/,"Warden debt must be committed only by actual descent");
 
 assert.match(firearm,/first\?"WEAPON ACQUIRED":"WEAPON EVOLVED"/,"ordinary firearm evolution must retain generic progression labels");
@@ -54,7 +56,7 @@ assert.match(play,/evolvingWeapon=loot\.kind==="weaponLoot"[\s\S]*name=evolvingW
 assert.match(core,/MAX_GAMEPLAY_PARTICLES=360,MAX_GAMEPLAY_RINGS=72/,"gameplay visuals must have a hard bounded budget");
 assert.match(core,/particles\.push=function\(\.\.\.items\)\{return boundedVisualPush\(particles,MAX_GAMEPLAY_PARTICLES,items\)\}/,"all shared particle producers must pass through the hard cap");
 assert.match(play,/burst\(h\.x,h\.y,P\.orange,h\.direct\?16:12/,"anti-loitering explosions must use the reduced burst size");
-assert.match(play,/particles\.length>MAX_GAMEPLAY_PARTICLES/,"effect cleanup must preserve the same hard particle ceiling");
-assert.match(play,/rings\.length>MAX_GAMEPLAY_RINGS/,"effect cleanup must preserve the ring ceiling");
+assert.match(play,/retainLive\(particles,260,MAX_GAMEPLAY_PARTICLES\)/,"effect cleanup must preserve the same hard particle ceiling");
+assert.match(play,/retainLive\(rings,220,MAX_GAMEPLAY_RINGS\)/,"effect cleanup must preserve the ring ceiling");
 
 console.log("V10.42 R65 floor/cache/effect safety contract passed");

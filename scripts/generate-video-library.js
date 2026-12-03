@@ -7,6 +7,7 @@ const path = require("path");
 const { youtubeThumbnailCardUrl, youtubeThumbnailIntrinsicAttributes } = require("./lib/youtube-thumbnail-dimensions.js");
 const { applyTemplate, readTemplate } = require("./template-engine");
 const { normalizeRetroSlug, verifiedMetadata } = require("./generate-retro-video-seo");
+const { buildPlayAlongGuide, buildTimedChaptersGuide } = require("./generate-retro-pages");
 const { normaliseHtml, STATIC_SHELL_VERSION } = require("./normalize-public-header-shell");
 
 const repoRoot = process.env.CCG_REPO_ROOT
@@ -237,6 +238,11 @@ function featuredGamesFor(entry, metadata, gamesBySlug, games) {
   for (const slug of Array.isArray(entry?.featuredGameSlugs) ? entry.featuredGameSlugs : []) {
     add(gamesBySlug.get(String(slug || "").trim()));
   }
+
+  // Identification quizzes describe the rules, not necessarily the games shown.
+  // Common catalogue titles such as "Premiere" and "Arcade Classics" can occur in
+  // ordinary prose; only curator-selected game references are safe for these pages.
+  if (entry?.disableAutoFeaturedGames === true) return selected.slice(0, 30);
 
   const source = normalizeSearchText([
     entry?.title,
@@ -482,7 +488,12 @@ function enhanceRetroPages(games, metadataById) {
       const featuredGames = entry?.membersOnly === true ? [] : featuredGamesFor(entry, metadata, gamesBySlug, games);
       let html = fs.readFileSync(pagePath, "utf8");
       const before = html;
-      html = replaceDiscoveryMarker(html, buildDiscoveryHtml(chapters, featuredGames, canonicalUrl));
+      const authoredGuide = entry?.membersOnly === true ? "" :
+        entry?.playAlong?.kind === "c64-vs-amiga-lemon-reader-rating"
+          ? buildPlayAlongGuide(entry, config.pagePrefix)
+          : buildTimedChaptersGuide(entry, config.pagePrefix);
+      html = replaceDiscoveryMarker(html,
+        authoredGuide || buildDiscoveryHtml(chapters, featuredGames, canonicalUrl));
       html = enhanceVideoObjectClips(html, chapters, canonicalUrl, metadata);
 
       if (html !== before && writeFileIfChanged(pagePath, html)) pagesUpdated += 1;

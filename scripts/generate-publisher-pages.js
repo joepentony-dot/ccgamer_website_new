@@ -15,7 +15,9 @@ const repoRoot = process.env.CCG_REPO_ROOT
     : path.resolve(__dirname, "..");
 
 const SITE_ORIGIN = "https://www.cheekycommodoregamer.co.uk";
-const INDEXABLE_MIN_GAMES = 2;
+// A verified source game credit qualifies a dedicated self-canonical archive
+// for indexing; empty and unrelated fallback URLs remain excluded.
+const INDEXABLE_MIN_GAMES = 1;
 
 const gamesJsonPath = path.join(repoRoot, "games", "games.json");
 const publishersDir = path.join(repoRoot, "games", "publishers");
@@ -452,7 +454,7 @@ ${renderHead({ title, description, canonicalUrl, schema })}
                     <button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-system="amiga" aria-pressed="false">Amiga</button>
                     <button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-system="both" aria-pressed="false">Both</button>
                 </div>
-                <p class="ccg-publishers-visible-count"><strong id="publisherVisibleCount">${groups.length}</strong> publishers available</p>
+                <p class="ccg-publishers-visible-count" role="status" aria-live="polite" aria-atomic="true"><strong id="publisherVisibleCount">${groups.length}</strong> publishers available</p>
             </section>
 
             ${featuredGroups.length ? `<section class="ccg-publishers-section ccg-publishers-section--featured" aria-labelledby="featured-publishers-title">
@@ -494,7 +496,7 @@ function renderGameCard(game) {
     const platform = String(game.system || game.platform || "Retro").trim();
     const year = Number(game.year) || "Year unknown";
 
-    return `                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="${htmlEscape(String(game.title || "").toLowerCase())}" data-game-platform="${htmlEscape(String(platform).toLowerCase())}">
+    return `                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="${htmlEscape(String(game.title || "").toLowerCase())}" data-game-platform="${htmlEscape(String(platform).toLowerCase())}" data-system="${htmlEscape(String(platform).toLowerCase())}">
                         <a class="ccg-publisher-game-card__link" href="/games/${htmlEscape(game.slug)}/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="${htmlEscape(thumbnail)}" alt="${htmlEscape(game.title)} thumbnail" loading="lazy" decoding="async">
@@ -510,8 +512,16 @@ function renderGameCard(game) {
 function renderPublisherPage(group, playlists) {
     const canonicalUrl = `${SITE_ORIGIN}/games/publishers/${group.slug}/`;
     const systemLabel = platformLabel(group);
-    const description = `Browse ${group.count} ${group.name} ${systemLabel} ${group.count === 1 ? "game" : "games"} in the Cheeky Commodore Gamer archive, with release years, videos and direct game links.`;
-    const title = `${group.name} C64 & Amiga Games | Cheeky Commodore Gamer`;
+    const single = group.count === 1 && group.games.length === 1 ? group.games[0] : null;
+    const singlePlatform = single?.system === "C64" ? "Commodore 64"
+        : single?.system === "Amiga" ? "Amiga" : systemLabel;
+    const singleYear = Number.isInteger(single?.year) && single.year > 0 ? ` (${single.year})` : "";
+    const description = single
+        ? `${single.title}${singleYear} on ${singlePlatform} appears in the ${group.name} publisher archive. Explore its dedicated game page.`
+        : `Browse ${group.count} ${group.name} ${systemLabel} ${group.count === 1 ? "game" : "games"} in the Cheeky Commodore Gamer archive, with release years, videos and direct game links.`;
+    const title = single
+        ? `${group.name}: ${single.title}${singleYear} | ${singlePlatform} Publisher | Cheeky Commodore Gamer`
+        : `${group.name} C64 & Amiga Games | Cheeky Commodore Gamer`;
     const robots = group.count >= INDEXABLE_MIN_GAMES ? "index,follow" : "noindex,follow";
     const playlistUrl = getPlaylistUrl(playlists, group);
 
@@ -520,7 +530,7 @@ function renderPublisherPage(group, playlists) {
         "@graph": [
             {
                 "@type": "CollectionPage",
-                name: `${group.name} Games`,
+                name: single ? `${group.name} publisher archive: ${single.title}` : `${group.name} Games`,
                 description,
                 url: canonicalUrl,
                 isPartOf: {
@@ -592,9 +602,11 @@ ${renderHead({ title, description, canonicalUrl, robots, schema })}
         <main class="ccg-main ccg-publishers-main">
             <section class="ccg-publishers-hero ccg-publisher-hero">
                 <p class="ccg-publishers-hero__kicker">Publisher archive · ${htmlEscape(systemLabel)}</p>
-                <h1 class="ccg-publishers-hero__title">${htmlEscape(group.name)} Games</h1>
+                <h1 class="ccg-publishers-hero__title">${htmlEscape(single ? `${group.name}: ${single.title}` : `${group.name} Games`)}</h1>
                 <p class="ccg-publishers-hero__intro">
-                    Browse every ${htmlEscape(group.name)} title currently catalogued by Cheeky Commodore Gamer. New games are added here automatically when their publisher credit is present in the main game database.
+                    ${single
+                        ? `${htmlEscape(single.title)}${htmlEscape(singleYear)} is listed under ${htmlEscape(group.name)} in the ${htmlEscape(singlePlatform)} publisher archive. Follow the linked game for its catalogue details.`
+                        : `Browse every ${htmlEscape(group.name)} title currently catalogued by Cheeky Commodore Gamer. New games are added here automatically when their publisher credit is present in the main game database.`}
                 </p>
                 <div class="ccg-publishers-hero__stats">
                     <span><strong>${group.count}</strong> ${group.count === 1 ? "game" : "games"}</span>
@@ -634,7 +646,7 @@ ${renderHead({ title, description, canonicalUrl, robots, schema })}
                     ${group.c64Count ? `<button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-game-system="c64" aria-pressed="false">C64</button>` : ""}
                     ${group.amigaCount ? `<button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-game-system="amiga" aria-pressed="false">Amiga</button>` : ""}
                 </div>
-                <p class="ccg-publishers-visible-count"><strong id="publisherGameVisibleCount">${group.count}</strong> games shown</p>
+                <p class="ccg-publishers-visible-count" role="status" aria-live="polite" aria-atomic="true"><strong id="publisherGameVisibleCount">${group.count}</strong> ${group.count === 1 ? "game" : "games"} shown</p>
             </section>
 
             <section class="ccg-publishers-section" aria-labelledby="publisher-games-title">

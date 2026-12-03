@@ -341,6 +341,140 @@
     box-shadow: 0 0 22px rgba(var(--ccg-a1200-magenta), 0.13);
 }
 
+/* Secondary Amazon shop action: quieter than the THEA1200 pre-order CTA. */
+.ccg-home-affiliate-spotlight__shop-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 12px clamp(15px, 2vw, 22px);
+    border: 1px solid rgba(var(--ccg-a1200-cyan), 0.30);
+    border-radius: 7px;
+    background: rgba(var(--ccg-a1200-cyan), 0.045);
+    color: rgba(225, 241, 251, 0.84);
+    font-size: 0.73rem;
+    font-weight: 750;
+    letter-spacing: 0.07em;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+}
+
+.ccg-home-affiliate-spotlight__shop-link:hover,
+.ccg-home-affiliate-spotlight__shop-link:focus-visible {
+    color: #fff;
+    border-color: rgba(var(--ccg-a1200-cyan), 0.70);
+    background: rgba(var(--ccg-a1200-cyan), 0.12);
+}
+
+.ccg-home-affiliate-spotlight__shop-link:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+/* Discoverable first-party details link; Amazon CTA and shop button remain unchanged. */
+.ccg-home-affiliate-spotlight__details-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 10px 8px;
+    color: #9de5ff;
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    line-height: 1.25;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.ccg-home-affiliate-spotlight__details-link:hover,
+.ccg-home-affiliate-spotlight__details-link:focus-visible {
+    color: #fff;
+}
+
+.ccg-home-affiliate-spotlight__details-link:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+/* From the configured retailer-estimate switch date the same homepage slot becomes the CCG Retro Shop. */
+.ccg-home-affiliate-spotlight--retro-shop::after {
+    content: "RETRO";
+}
+
+.ccg-home-affiliate-spotlight--retro-shop .ccg-home-affiliate-spotlight__inner {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.ccg-home-affiliate-spotlight--retro-shop .ccg-home-affiliate-spotlight__copy {
+    width: 100%;
+    align-items: stretch;
+}
+
+.ccg-home-affiliate-spotlight--retro-shop .ccg-home-affiliate-spotlight__title {
+    max-width: 22ch;
+}
+
+.ccg-home-retro-shop__links {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: clamp(20px, 3vw, 30px);
+}
+
+.ccg-home-retro-shop__collection {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 74px;
+    padding: 14px 16px;
+    border: 1px solid rgba(var(--ccg-a1200-cyan), 0.38);
+    border-radius: 12px;
+    background: rgba(28, 66, 90, 0.25);
+    color: #e7f8ff;
+    text-align: center;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.4;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.ccg-home-retro-shop__collection:hover,
+.ccg-home-retro-shop__collection:focus-visible {
+    border-color: rgba(var(--ccg-a1200-cyan), 0.82);
+    background: rgba(var(--ccg-a1200-cyan), 0.14);
+}
+
+.ccg-home-retro-shop__collection:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+.ccg-home-retro-shop__browse {
+    align-self: flex-start;
+    margin-top: 16px;
+}
+
+@media (max-width: 760px) {
+    .ccg-home-retro-shop__links {
+        grid-template-columns: 1fr;
+    }
+    .ccg-home-retro-shop__collection {
+        min-height: 52px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ccg-home-retro-shop__collection {
+        transition: none;
+    }
+}
+
 .ccg-home-affiliate-spotlight__legal {
     max-width: 70ch;
     margin: 13px 0 0;
@@ -369,6 +503,18 @@
         0 18px 34px rgba(0, 0, 0, 0.34),
         0 0 22px rgba(var(--ccg-a1200-cyan), 0.08);
     text-align: center;
+    color: inherit;
+    text-decoration: none;
+}
+
+.ccg-home-affiliate-spotlight__release:hover,
+.ccg-home-affiliate-spotlight__release:focus-visible {
+    border-color: rgba(var(--ccg-a1200-cyan), 0.82);
+}
+
+.ccg-home-affiliate-spotlight__release:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
 }
 
 .ccg-home-affiliate-spotlight__machine {
@@ -626,6 +772,27 @@
     margin: 7px 0 0;
     font-size: 0.67rem;
     line-height: 1.35;
+}
+
+/* Small first-party gateway to the CCG Retro Shop; no new Amazon calls or cards. */
+.ccg-page--single-game .affiliate-products-section--showcase .ccg-retro-shop-game-link {
+    display: inline-block;
+    width: fit-content;
+    max-width: 100%;
+    color: #9be8ff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-size: .76rem;
+    font-weight: 650;
+    line-height: 1.45;
+}
+.ccg-page--single-game .affiliate-products-section--showcase .ccg-retro-shop-game-link:hover,
+.ccg-page--single-game .affiliate-products-section--showcase .ccg-retro-shop-game-link:focus-visible {
+    color: #fff;
+}
+.ccg-page--single-game .affiliate-products-section--showcase .ccg-retro-shop-game-link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
 }
 
 @media (max-width: 760px) {

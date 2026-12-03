@@ -194,3 +194,12 @@ test('manual Lemon source rejects a re-release identity and never falls back to 
   assert.equal(result.page, null);
   assert.equal(result.candidates, 1);
 });
+
+test('multiple candidate URLs resolving to one verified canonical are not ambiguous', () => {
+  const archived = { canonical: 'https://www.lemonamiga.com/game/dungeon-master', source: 'wayback' };
+  const live = { canonical: 'https://lemonamiga.com/game/dungeon-master/', source: 'live' };
+  assert.equal(uniqueCandidateMatch([archived, live]), live);
+  assert.equal(uniqueCandidateMatch([live, archived]), live);
+  assert.equal(uniqueCandidateMatch([live, { canonical: 'https://www.lemonamiga.com/game/dungeon-master-alt', source: 'live' }]), null);
+  assert.equal(uniqueCandidateMatch([live, { canonical: 'https://example.com/game/dungeon-master' }]), null);
+});

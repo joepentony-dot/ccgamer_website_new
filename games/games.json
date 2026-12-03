@@ -7164,6 +7164,54 @@
   },
   {
     "system": "AMIGA",
+    "id": "dungeon_master",
+    "slug": "dungeon-master",
+    "title": "Dungeon Master",
+    "sorttitle": "Dungeon Master",
+    "year": 1988,
+    "genres": [
+      "role-playing"
+    ],
+    "collections": [
+      "top-picks"
+    ],
+    "videoid": "FJZ9srp91vQ",
+    "thumbnail": "resources/images/thumbnails/all/dungeon-master.webp",
+    "pdf": "https://drive.google.com/file/d/1GKA7UfrZqS2ykETkaorMV7IvGrZFkdpG/view?usp=drive_link",
+    "disk": [],
+    "download_status": "",
+    "lemon": [],
+    "zzap": [],
+    "description": "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players select four champions from 24 available adventurers before exploring 14 dungeon levels filled with monsters, hidden passages, teleporters and intricate puzzles.\n\nFeaturing real-time combat, rune-based spellcasting, character progression, potion brewing and atmospheric stereo sound effects, Dungeon Master revolutionised the dungeon-crawling RPG genre. Players must manage food, water, light and equipment whilst developing their champions' abilities and attempting to defeat Lord Chaos.\n\nAwarded a Zzap!64 Gold Medal and an outstanding 98% overall rating in April 1989, Dungeon Master influenced numerous subsequent role-playing games, including Eye of the Beholder, Black Crypt and Legend of Grimrock. It remains a landmark title in Commodore Amiga gaming history.",
+    "ccg_rating": 9,
+    "ccg_rating_reason": "A hugely atmospheric and influential RPG that sparked my lifelong love of dungeon crawlers. Superb puzzles, real-time combat and incredible depth, although some of the later levels can be frustrating to navigate.",
+    "credits": {
+      "publisher": [
+        "FTL Games",
+        "Mirrorsoft"
+      ],
+      "producer": "Wayne Holder",
+      "coder": [
+        "Doug Bell",
+        "Dennis Walker",
+        "Mike Newton",
+        "Philip J. Mercurio"
+      ],
+      "graphics": [
+        "Andrew Jaros"
+      ],
+      "musician": [],
+      "re_releaser": [
+        "Psygnosis"
+      ],
+      "developer": "FTL Games"
+    },
+    "developer": "FTL Games",
+    "_ccg_enforced": false,
+    "_ccg_migrated": false
+  },
+  {
+    "system": "AMIGA",
     "id": "dynablaster",
     "slug": "dynablaster",
     "title": "Dynablaster",
@@ -9512,6 +9560,53 @@
     "_ccg_enforced": false,
     "_ccg_migrated": false,
     "publisher": "Argus Press Software"
+  },
+  {
+    "system": "AMIGA",
+    "id": "gloom",
+    "slug": "gloom",
+    "title": "Gloom",
+    "sorttitle": "Gloom",
+    "year": 1995,
+    "genres": [
+      "shooting"
+    ],
+    "collections": [
+      "top-picks"
+    ],
+    "videoid": "eciifDta8Kk",
+    "thumbnail": "resources/images/thumbnails/all/gloom.webp",
+    "pdf": "https://drive.google.com/file/d/1qeg5QogjyhqjAbJ4kRLrFKMR0WHm2tPm/view?usp=drive_link",
+    "disk": [],
+    "download_status": "",
+    "lemon": [
+      "https://www.lemonamiga.com/game/gloom"
+    ],
+    "zzap": [],
+    "description": "Released in 1995 by Black Magic Software and published by Guildhall Leisure, Gloom is a fast-paced first-person shooter developed for the Commodore Amiga. Programmed by Mark Sibly, the game arrived when Amiga owners were desperate for their own answer to the hugely successful PC game Doom. Combining frantic combat, gruesome violence and maze-based exploration, Gloom became one of the Amiga's most recognisable 3D shooters.  You battle through futuristic spacecraft corridors, Gothic environments and the depths of Hell, fighting soldiers, robots, demons and supernatural enemies while searching for each level's exit. Unlimited ammunition, weapon upgrades and the infamous Meaty and Messy violence settings keep the action relentless, with defeated enemies exploding into bloody body parts.",
+    "ccg_rating": 8,
+    "ccg_rating_reason": "Gloom earns a solid 8/10 for bringing fast, enjoyable Doom-style action to the Amiga at a time when many doubted the machine could deliver it. The excessive gore, satisfying shooting, excellent soundtrack and multiplayer options make it great fun, even today.",
+    "credits": {
+      "publisher": [
+        "Guildhall"
+      ],
+      "producer": "",
+      "coder": [
+        "Mark Sibly"
+      ],
+      "graphics": [
+        "Hans Butler",
+        "Kurt Butler"
+      ],
+      "musician": [
+        "Kevan Stannard"
+      ],
+      "re_releaser": [],
+      "developer": "Black Magic"
+    },
+    "developer": "Black Magic",
+    "_ccg_enforced": false,
+    "_ccg_migrated": false
   },
   {
     "system": "C64",
@@ -16097,9 +16192,7 @@
       "producer": "",
       "coder": [],
       "graphics": [],
-      "musician": [
-        "Barry Leitch"
-      ],
+      "musician": [],
       "re_releaser": [],
       "developer": ""
     },
@@ -23000,11 +23093,11 @@
       "arcade"
     ],
     "collections": [],
-    "videoid": "9DViytCyeyE",
+    "videoid": "c9exmfUeiiM",
     "thumbnail": "resources/images/thumbnails/all/super_trolley.jpg",
     "pdf": "https://drive.google.com/file/d/1llm02UGVBuy_fIQlFDcJOscID0evFANo/view?usp=drive_link",
     "disk": [],
-    "description": "Super Trolley is a 1988 Commodore 64 arcade game from Mastertronic that focuses on maze navigation, timing-based movement, and avoiding increasingly complex hazards.",
+    "description": "Super Trolley (1988) is a Commodore 64 supermarket simulation developed by Icon Design and published by Mastertronic, inspired by Andrew Collett's wish on BBC's Jim'll Fix It. Price goods, collect stock from the warehouse and replenish shelves at the Collett Hypermarket as you attempt to become store manager. The C64 version is notorious for repetitive shifts, missing advertised features and a bug involving a non-existent cereal shelf. Zzap!64 awarded it just 17%. This review revisits its unusual origins, the Invade-a-Load! cassette loading game and the difficulties of surviving a full working week.",
     "ccg_rating": 1,
     "ccg_rating_reason": "",
     "credits": {
@@ -25829,11 +25922,11 @@
     "collections": [
       "bpjs"
     ],
-    "videoid": "WzutKEyMEyY",
+    "videoid": "T-WeyFyllec",
     "thumbnail": "resources/images/thumbnails/all/who_dares_wins_ii.jpg",
     "pdf": "https://drive.google.com/file/d/1JeYROC5iemNIFcxQX-BVvB0s5pfPFFok/view?usp=drive_link",
     "disk": [],
-    "description": "Who Dares Wins II is a 1985 Commodore 64 arcade action game from Alligata Software featuring military-themed missions focused on precision movement, shooting, and tactical timing.",
+    "description": "Who Dares Wins II is a 1985 Commodore 64 arcade action game from Alligata Software featuring military-themed missions focused on precision movement, shooting, and tactical timing. You control a lone soldier fighting through enemy-held screens, using an automatic rifle and limited grenades while rescuing comrades tied to trees and avoiding enemy patrols.",
     "ccg_rating": 8,
     "ccg_rating_reason": "",
     "credits": {

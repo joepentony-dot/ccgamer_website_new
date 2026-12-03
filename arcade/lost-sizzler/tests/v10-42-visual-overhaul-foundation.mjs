@@ -272,15 +272,36 @@ const wearCase=(floor,hash,wall,theme,room=null)=>{
   vm.runInContext(`drawCampaignSurfaceWear({x:12,y:24},${hash},${wall},${JSON.stringify(room)},${JSON.stringify(theme)})`,stoneSandbox);
   return wearPixels.map(rect=>[...rect]);
 };
-for(const [floor,h,wall,theme] of [[4,35,true,"BUDGET_BIN"],[4,35,false,"BUDGET_BIN"],[7,35,true,"MOSS_CRYPT"],[7,35,false,"MOSS_CRYPT"],[11,40,true,"EMBER_DUNGEON"],[11,40,false,"EMBER_DUNGEON"],[15,40,true,"BLOOD_CITADEL"],[15,40,false,"BLOOD_CITADEL"]]){
+for(const [floor,h,wall,theme] of [[3,35,true,"IRON_KEEP"],[3,35,false,"IRON_KEEP"],[6,35,true,"TAPE_STORE"],[6,35,false,"TAPE_STORE"],[13,35,true,"HIGH_SCORE_CRYPT"],[13,35,false,"HIGH_SCORE_CRYPT"],[2,35,true,"1541_WORKSHOP"],[2,35,false,"1541_WORKSHOP"],[10,35,true,"SID_REACTOR"],[10,35,false,"SID_REACTOR"],[14,35,true,"CRT_MAZE"],[14,35,false,"CRT_MAZE"],[4,35,true,"BUDGET_BIN"],[4,35,false,"BUDGET_BIN"],[7,35,true,"MOSS_CRYPT"],[7,35,false,"MOSS_CRYPT"],[11,40,true,"EMBER_DUNGEON"],[11,40,false,"EMBER_DUNGEON"],[15,40,true,"BLOOD_CITADEL"],[15,40,false,"BLOOD_CITADEL"]]){
   const first=wearCase(floor,h,wall,theme);
   assert.ok(first.length>=4,`floor ${floor} must add tangible ${wall?"wall":"floor"} detail`);
   for(const [x,y,w,hgt] of first)assert.ok(x>=12&&y>=24&&w>0&&hgt>0&&x+w<=54&&y+hgt<=66,"wear must stay inside its tile");
   assert.deepEqual(wearCase(floor,h,wall,theme),first,"wear must be deterministic and animation-independent");
 }
-assert.equal(wearCase(10,35,true,"SID_REACTOR").length,0,"other floors must keep original painter");
+assert.equal(wearCase(1,35,true,"C64_ARCHIVE").length,0,"other floors must keep original painter");
 assert.equal(wearCase(4,35,true,"BUDGET_BIN",{sanctuary:true}).length,0,"special rooms must remain unobstructed");
 assert.equal(wearCase(7,35,true,"IRON_KEEP",{variant:0}).length,0,"room-specific alternate theme must be preserved");
+for(const [floor,theme] of [[2,"1541_WORKSHOP"],[10,"SID_REACTOR"],[14,"CRT_MAZE"]]){
+  assert.ok(wearCase(floor,17,false,"WARP_GALLERY").length>0,"technology-floor wear must reach corridors");
+  assert.equal(wearCase(floor,35,true,theme,{sigilRoom:true}).length,0,"objective rooms must stay clear");
+  assert.equal(wearCase(floor,36,true,theme).length,0,"wall marks must stay sparse");
+}
+for(const [floor,theme] of [[3,"IRON_KEEP"],[6,"TAPE_STORE"],[13,"HIGH_SCORE_CRYPT"]]){
+  assert.ok(wearCase(floor,17,false,"WARP_GALLERY").length>0,"new floor identity must reach corridors");
+  assert.equal(wearCase(floor,35,true,theme,{traderRoom:true}).length,0,"trader rooms must stay clear");
+  assert.equal(wearCase(floor,36,true,theme).length,0,"wall marks must stay sparse");
+}
+for(const [floor,theme] of [[5,"CARTRIDGE_BAY"],[8,"DEMO_LOUNGE"],[9,"MODEM_EXCHANGE"],[12,"PIXEL_FOUNDRY"]]){
+  for(const wall of [true,false]){
+    const marks=wearCase(floor,35,wall,theme);
+    assert.ok(marks.length>=6,"each new floor must mark both types of surface");
+    for(const [x,y,w,hgt] of marks)assert.ok(x>=12&&y>=24&&x+w<=54&&y+hgt<=66,"new marks must stay inside the tile");
+    assert.deepEqual(wearCase(floor,35,wall,theme),marks,"new marks must remain deterministic");
+  }
+  assert.ok(wearCase(floor,17,false,"WARP_GALLERY").length>0,"new identity must reach corridors");
+  assert.equal(wearCase(floor,35,true,theme,{sanctuary:true}).length,0,"sanctuaries must stay clear");
+  assert.equal(wearCase(floor,36,true,theme).length,0,"wall marks must stay sparse");
+}
 assert.match(renderer,/drawCampaignSurfaceWear\(s,h,true,room,theme\)/,"rich walls must own wear");
 assert.match(renderer,/drawCampaignSurfaceWear\(s,h,false,room,theme\)/,"rich flagstones must own wear");
 assert.doesNotMatch(renderer.slice(renderer.indexOf("function drawTilePerformance"),renderer.indexOf("function drawTile(x,y)")),/drawCampaignSurfaceWear/,"severe tile path must stay unchanged");
@@ -294,7 +315,7 @@ vm.runInContext(readFileSync(new URL("../js/world.js",import.meta.url),"utf8"),w
 const generatedWorld=worldFixture.window.CCGWorld;
 const wearPainter=vm.runInContext("drawCampaignSurfaceWear",stoneSandbox);
 const actualHash=vm.runInContext("tileHash",stoneSandbox);
-for(const floor of [4,7,11,15]){
+for(let floor=2;floor<=15;floor++){
   stoneSandbox.run.floor=floor;
   const generated=generatedWorld.generate(`ccg-premium-visual-baseline-2026-10-09-F${floor}`);
   let decorated=0,starting=0,wallMarks=0,floorMarks=0;

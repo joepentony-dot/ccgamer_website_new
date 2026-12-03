@@ -1,14 +1,16 @@
 (function () {
     "use strict";
 
-    const CONFIG_PATH = "resources/data/affiliate-products.json";
-    const STYLE_PATH = "resources/css/ccg-affiliate-showcase.css";
+    const CONFIG_PATH = "resources/data/affiliate-products.json?v=20261119-thea1200-dec15";
+    const STYLE_PATH = "resources/css/ccg-affiliate-showcase.css?v=20261119-thea1200-dec15";
     const GAME_SECTION_ID = "affiliate-products-section";
     const HOME_SPOTLIGHT_SELECTOR = "[data-ccg-home-affiliate-spotlight]";
 
     let configPromise = null;
     let renderTimer = null;
     let lastRenderedContextKey = "";
+    let lastHomeConfig = null;
+    let homeSwitchTimer = null;
 
     function toSafeString(value) {
         return typeof value === "string" ? value.trim() : "";
@@ -312,6 +314,18 @@
         }
         if (intro) intro.textContent = toSafeString(group.intro) || "Optional Amazon affiliate recommendations matched to this system.";
 
+        // Link to the curated shop rather than injecting extra product offers into every game.
+        // Idempotent across repeated ccg:game-loaded events; existing accordion ownership stays unchanged.
+        const header = section.querySelector(".ccg-hardware-accordion__header");
+        if (header && !header.querySelector("[data-ccg-retro-shop-link]")) {
+            const shop = document.createElement("a");
+            shop.href = resolveSiteUrl("retro-shop.html");
+            shop.className = "ccg-retro-shop-game-link";
+            shop.setAttribute("data-ccg-retro-shop-link", "true");
+            shop.textContent = "Browse more retro books, hardware & Evercade games";
+            header.appendChild(shop);
+        }
+
         section.querySelectorAll(".affiliate-products-legal").forEach((node) => node.remove());
         panel.appendChild(createDisclosure(config, "affiliate-products-legal"));
 
@@ -387,12 +401,33 @@
         if (!cta) return null;
         actions.appendChild(cta);
 
+        // First-party destination for all CCG Amazon collections and game-page picks.
+        const shopLink = document.createElement("a");
+        shopLink.className = "ccg-home-affiliate-spotlight__shop-link";
+        shopLink.href = resolveSiteUrl("retro-shop.html");
+        shopLink.setAttribute("aria-label", "Browse the Cheeky Commodore Gamer Retro Shop");
+        shopLink.textContent = "MORE FROM AMAZON";
+        actions.appendChild(shopLink);
+
+        // Small first-party guide link alongside the existing Amazon actions.
+        const detailsLink = document.createElement("a");
+        detailsLink.className = "ccg-home-affiliate-spotlight__details-link";
+        detailsLink.href = resolveSiteUrl("thea1200/");
+        detailsLink.textContent = "MORE INFO";
+        detailsLink.setAttribute("aria-label", "Read the CCG THEA1200 guide, features and included games");
+        actions.appendChild(detailsLink);
+
         const legal = createDisclosure(config, "ccg-home-affiliate-spotlight__legal");
         copy.append(eyebrow, heading, body, actions, legal);
 
-        const release = document.createElement("div");
+        // The product image/date panel is also a keyboard-accessible link.
+        const releaseDateValue = Date.parse(toSafeString(product.releaseDate));
+        if (!Number.isFinite(releaseDateValue)) return null;
+        const releaseISO = new Date(releaseDateValue).toISOString().slice(0, 10);
+        const release = document.createElement("a");
         release.className = "ccg-home-affiliate-spotlight__release";
-        release.setAttribute("aria-label", toSafeString(spotlight.releaseLabel) || "THEA1200 release information");
+        release.href = resolveSiteUrl("thea1200/");
+        release.setAttribute("aria-label", "More information about THEA1200, its expected release and included games");
 
         const releaseMark = document.createElement("span");
         releaseMark.className = "ccg-home-affiliate-spotlight__machine";
@@ -401,12 +436,12 @@
 
         const releaseKicker = document.createElement("span");
         releaseKicker.className = "ccg-home-affiliate-spotlight__release-kicker";
-        releaseKicker.textContent = Date.now() < Date.parse(toSafeString(product.releaseDate)) ? "COMING" : "RELEASED";
+        releaseKicker.textContent = Date.now() < releaseDateValue ? "COMING" : "RELEASED";
 
         const releaseDate = document.createElement("time");
         releaseDate.className = "ccg-home-affiliate-spotlight__release-date";
-        releaseDate.dateTime = "2026-12-04";
-        releaseDate.textContent = "04 · 12 · 2026";
+        releaseDate.dateTime = releaseISO;
+        releaseDate.textContent = releaseISO.split("-").reverse().join(" · ");
 
         const releaseName = document.createElement("span");
         releaseName.className = "ccg-home-affiliate-spotlight__release-name";
@@ -418,10 +453,108 @@
         return section;
     }
 
+    function getShopCollectionUrl(entry, config) {
+        const source = toSafeString(entry?.url);
+        const approvedTag = toSafeString(config?.homepageRetroShop?.activeTag);
+        if (!source || !approvedTag) return "";
+
+        try {
+            const url = new URL(source);
+            if (url.protocol !== "https:" || url.hostname !== "www.amazon.co.uk") return "";
+            if (!/^\/shop\/cheekycommodoregamer\/list\/[A-Z0-9]+$/.test(url.pathname)) return "";
+            if (url.searchParams.get("tag") !== approvedTag) return "";
+            return url.toString();
+        } catch (_error) {
+            return "";
+        }
+    }
+
+    function createHomeRetroShop(config) {
+        const promo = config?.homepageRetroShop;
+        if (!Array.isArray(promo?.collections) || promo.collections.length !== 3) return null;
+
+        const links = promo.collections.map((entry) => ({
+            label: toSafeString(entry?.label),
+            url: getShopCollectionUrl(entry, config)
+        }));
+        if (links.some((entry) => !entry.label || !entry.url)) return null;
+        if (new Set(links.map((entry) => entry.url)).size !== links.length) return null;
+
+        const section = document.createElement("section");
+        section.className = "ccg-home-affiliate-spotlight ccg-home-affiliate-spotlight--retro-shop ccg-chapter";
+        section.setAttribute("data-ccg-home-affiliate-spotlight", "true");
+        section.setAttribute("data-ccg-home-spotlight-kind", "retro-shop");
+        section.setAttribute("aria-labelledby", "ccg-home-retro-shop-title");
+
+        const inner = document.createElement("div");
+        inner.className = "ccg-home-affiliate-spotlight__inner";
+
+        const copy = document.createElement("div");
+        copy.className = "ccg-home-affiliate-spotlight__copy";
+
+        const eyebrow = document.createElement("p");
+        eyebrow.className = "ccg-home-affiliate-spotlight__eyebrow";
+        eyebrow.textContent = "CCG AMAZON RETRO SHOP";
+
+        const heading = document.createElement("h2");
+        heading.id = "ccg-home-retro-shop-title";
+        heading.className = "ccg-home-affiliate-spotlight__title";
+        heading.textContent = "Explore the CCG Retro Shop";
+
+        const description = document.createElement("p");
+        description.className = "ccg-home-affiliate-spotlight__text";
+        description.textContent = "Browse my selected Evercade games, retro hardware and Bitmap Books on Amazon UK, or explore all my recommended picks in the CCG Retro Shop.";
+
+        const collections = document.createElement("div");
+        collections.className = "ccg-home-retro-shop__links";
+        links.forEach((entry) => {
+            const link = document.createElement("a");
+            link.className = "ccg-home-retro-shop__collection";
+            link.href = entry.url;
+            link.target = "_blank";
+            link.rel = "sponsored nofollow noopener noreferrer";
+            link.setAttribute("data-ccg-revenue-link", "amazon-influencer");
+            link.setAttribute("aria-label", entry.label + " on Amazon UK (affiliate link, opens in a new tab)");
+            link.textContent = entry.label;
+            collections.appendChild(link);
+        });
+
+        const shopLink = document.createElement("a");
+        shopLink.className = "ccg-home-affiliate-spotlight__shop-link ccg-home-retro-shop__browse";
+        shopLink.href = resolveSiteUrl("retro-shop.html");
+        shopLink.textContent = "BROWSE ALL CCG PICKS";
+
+        copy.append(eyebrow, heading, description, collections, shopLink, createDisclosure(config, "ccg-home-affiliate-spotlight__legal"));
+        inner.appendChild(copy);
+        section.appendChild(inner);
+        return section;
+    }
+
     function renderHomeSpotlight(config) {
         if (document.documentElement.getAttribute("data-ccg-page") !== "home") return;
+        lastHomeConfig = config;
 
         const existing = document.querySelector(HOME_SPOTLIGHT_SELECTOR);
+        // The static homepage owns the hardware feature and the Retro Shop route.
+        // Do not inject a second promotion, including at the legacy shop switch.
+        if (document.querySelector("section.ccg-thea1200-home")) {
+            existing?.remove();
+            return;
+        }
+        const hero = document.querySelector(".home-hero");
+        const promo = config?.homepageRetroShop;
+        const switchAt = Date.parse(toSafeString(promo?.start));
+
+        // Explicit UTC boundary: read from the retailer-estimate switch date in the catalogue.
+        // Never reinstate the A1200 promotion after the shop switch.
+        if (Number.isFinite(switchAt) && Date.now() >= switchAt) {
+            if (existing?.getAttribute("data-ccg-home-spotlight-kind") === "retro-shop") return;
+            const replacement = promo?.enabled ? createHomeRetroShop(config) : null;
+            existing?.remove();
+            if (replacement && hero?.parentElement) hero.insertAdjacentElement("afterend", replacement);
+            return;
+        }
+
         const spotlight = config?.homepageSpotlight;
         if (!spotlight?.enabled || !isWithinWindow(spotlight.start, spotlight.end)) {
             existing?.remove();
@@ -433,14 +566,29 @@
             existing?.remove();
             return;
         }
-
         if (existing) return;
 
         const section = createHomeSpotlight(config, spotlight, product);
-        const hero = document.querySelector(".home-hero");
-        if (!section || !hero || !hero.parentElement) return;
-
+        if (!section || !hero?.parentElement) return;
         hero.insertAdjacentElement("afterend", section);
+    }
+
+    function armHomeShopSwitch(config) {
+        if (document.documentElement.getAttribute("data-ccg-page") !== "home") return;
+        if (homeSwitchTimer !== null) window.clearTimeout(homeSwitchTimer);
+        homeSwitchTimer = null;
+        if (document.querySelector("section.ccg-thea1200-home")) return;
+
+        const switchAt = Date.parse(toSafeString(config?.homepageRetroShop?.start));
+        const remaining = switchAt - Date.now();
+        if (!Number.isFinite(switchAt) || remaining <= 0) return;
+
+        // Check daily rather than relying on a multi-week browser timer.
+        homeSwitchTimer = window.setTimeout(() => {
+            homeSwitchTimer = null;
+            renderHomeSpotlight(config);
+            armHomeShopSwitch(config);
+        }, Math.min(remaining + 25, 24 * 60 * 60 * 1000));
     }
 
     function getRenderContextKey() {
@@ -471,6 +619,7 @@
             const config = await loadConfig();
             renderGameShowcase(config);
             renderHomeSpotlight(config);
+            armHomeShopSwitch(config);
             lastRenderedContextKey = renderContextKey;
         } catch (_error) {
             hideGameSection(document.getElementById(GAME_SECTION_ID));
@@ -493,4 +642,14 @@
 
     window.addEventListener("load", scheduleRender, { once: true });
     window.addEventListener("ccg:game-loaded", scheduleRender);
+    // Resynchronise a tab returning from sleep or the back/forward cache.
+    function refreshHomeShopAfterResume() {
+        if (!lastHomeConfig) return;
+        renderHomeSpotlight(lastHomeConfig);
+        armHomeShopSwitch(lastHomeConfig);
+    }
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) refreshHomeShopAfterResume();
+    });
+    window.addEventListener("pageshow", refreshHomeShopAfterResume);
 })();

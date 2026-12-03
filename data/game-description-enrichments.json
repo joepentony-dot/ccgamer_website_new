@@ -762,7 +762,7 @@
       ]
     },
     "commando": {
-      "description": "️ Commando (1985) – Commodore 64 Run-and-Gun Arcade Action Released in 1985 by Elite Systems for the Commodore 64, Commando is a vertical-scrolling run-and-gun shooter that adapts Capcom’s arcade hit for home computers. You take on the role of Super Joe, a lone soldier battling through enemy territory with the mission to survive, push forward, and rescue captured hostages. The gameplay is fast, direct, and relentless. Armed with a machine gun and limited grenades, you must clear waves of enemy soldiers, avoid ambushes from bunkers, and keep moving upward through hostile environments. With only three stages, the focus is firmly on reflexes, positioning, and efficient use of firepower rather than exploration or progression systems. On the Commodore 64, Commando delivers solid sprite work and confident vertical scrolling that keeps the action flowing smoothly. The real highlight is Rob Hubbard’s iconic soundtrack, which injects urgency and atmosphere into every firefight and remains one of the most celebrated pieces of C64 game music.",
+      "description": "️COMMANDO (1985) – COMMODORE 64 ARCADE ACTION Commando arrived on the Commodore 64 in 1985, with Elite Systems bringing Capcom's arcade hit to home computers. Programmed by Chris Butler and featuring one of Rob Hubbard's most memorable SID soundtracks, the C64 conversion became a favourite for plenty of retro gamers. But there's a rather interesting story behind its missing content. Did you know an entire level was reportedly sacrificed to make room for the music? Taking control of Super Joe, you're sent into enemy territory armed with a machine gun and a limited supply of grenades. Enemy soldiers attack from every direction as you fight through three vertically scrolling stages, dodging bullets, avoiding vehicles, rescuing prisoners and trying to survive the heavily defended fortresses at the end of each area. The Commodore 64 version was considerably shorter than the arcade original, and the reason is particularly interesting.",
       "sources": [
         "https://www.youtube.com/watch?v=fkyfZgzwim4"
       ]
@@ -1079,6 +1079,10 @@
       "sources": [
         "https://www.youtube.com/watch?v=yO1l2ZX--Z4"
       ]
+    },
+    "dungeon-master": {
+      "description": "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players select four champions from 24 available adventurers before exploring 14 dungeon levels filled with monsters, hidden passages, teleporters and intricate puzzles. Featuring real-time combat, rune-based spellcasting, character progression, potion brewing and atmospheric stereo sound effects, Dungeon Master revolutionised the dungeon-crawling RPG genre. Players must manage food, water, light and equipment whilst developing their champions' abilities and attempting to defeat Lord Chaos. Awarded a Zzap!64 Gold Medal and an outstanding 98% overall rating in April 1989, Dungeon Master influenced numerous subsequent role-playing games, including Eye of the Beholder, Black Crypt and Legend of Grimrock. It remains a landmark title in Commodore Amiga gaming history.",
+      "sources": []
     },
     "dynablaster": {
       "description": "️ Dynablaster (1992) – Commodore Amiga Explosive Multiplayer Maze Classic Released in early 1992 by Ubisoft and developed by Hudson Soft, Dynablaster is the Amiga’s take on the legendary Bomberman formula, delivering fast-paced maze action built around timing, positioning, and glorious mayhem. Known as Bomberman on other platforms, this version became a firm favourite for Amiga multiplayer sessions. Gameplay takes place in grid-based arenas where players drop bombs to clear blocks, uncover power-ups, and outmanoeuvre opponents. Power-ups increase bomb range, allow multiple bombs, and boost movement speed, turning each round into a tense battle of prediction and quick thinking. Dynablaster truly shines in multiplayer, supporting up to five players using a joystick adaptor, with four on joysticks and one on the keyboard. Matches are frantic, tactical, and endlessly replayable, making it a staple of living-room gaming during the Amiga’s peak years.",
@@ -1426,6 +1430,12 @@
       "description": "️ Give My Regards to Broad Street (1985) – Commodore 64 Music-Themed Puzzle Adventure Released in 1985 by Argus Press Software under the Mind Games label, Give My Regards to Broad Street is a distinctive puzzle-adventure inspired by the film of the same name starring Paul McCartney. Rather than traditional action, the game focuses on planning, navigation, and time management, wrapped in a strong musical theme. You step into the role of McCartney, navigating a top-down map of London in a race against time to reconstruct a missing track from his latest album. By driving across the city, following clues, and predicting where band members will be, you must collect individual music segments before the midnight deadline. When a band member is found, the game shifts perspective to a side-scrolling sequence where the missing section of the track is retrieved.",
       "sources": [
         "https://www.youtube.com/watch?v=x6A3LlCMp4w"
+      ]
+    },
+    "gloom": {
+      "description": "️ GLOOM (1995) – WAS THIS THE AMIGA'S ANSWER TO DOOM? Back in 1995, PC owners had been enjoying Doom for almost two years, while Commodore Amiga owners were desperate for something similar. Then along came Gloom, a first-person shooter featuring enormous pixels, relentless action and some ridiculously gruesome violence! But was Gloom really the Amiga's answer to Doom, or were we just grateful to have something resembling it running on our beloved machine? Developed by New Zealand studio Black Magic Software and published by Guildhall Leisure, Gloom was programmed by Mark Sibly, the man behind Overkill, Guardian and Blitz Basic. With graphics from brothers Hans and Kurt Butler and music by Kevan Stannard, the game takes you through futuristic spacecraft corridors, Gothic environments and eventually Hell itself, blasting soldiers, robots, demons and some particularly annoying ghosts along the way.",
+      "sources": [
+        "https://www.youtube.com/watch?v=eciifDta8Kk"
       ]
     },
     "go-for-the-gold": {
@@ -3450,9 +3460,9 @@
       ]
     },
     "super-trolley": {
-      "description": "️ Super Trolley (1988) – Commodore 64 Isometric Supermarket Simulation Released in 1988 by Mastertronic and developed by Icon Design Ltd. , Super Trolley is one of the most unusual simulation games to appear on the Commodore 64. Inspired by a wish granted on BBC’s Jim’ll Fix It, the original idea came from eight-year-old Andrew Collett, who imagined a game about the everyday realities of working in a supermarket. Viewed from an isometric perspective, you take on the role of a supermarket employee tasked with stocking shelves, labelling goods, collecting stray trolleys, and keeping the store running smoothly. Each working day is timed, and failure to complete your duties efficiently can result in being fired. The aim is to perform well enough to earn promotions across six in-game days, eventually working your way up to store manager.",
+      "description": "️ Super Trolley (1988) – Commodore 64 Supermarket Simulation Released in 1988 by Mastertronic and developed by Icon Design, Super Trolley has one of the more unusual development stories in British computer gaming. Born from a childhood wish submitted to the BBC television programme Jim’ll Fix It, eight-year-old Andrew Collett saw his supermarket game idea turned into a commercial release. Unfortunately, the finished Commodore 64 game didn't quite deliver on its promises, eventually receiving a miserable 17% from Zzap! 64. Armed with a shopping trolley, you're employed at the Collett Hypermarket, collecting merchandise from the warehouse, replenishing shelves and attempting to work your way up through the ranks to become store manager. With a six-day working week and each shift running from 9am until 5pm, you could spend more than two hours of actual playing time getting through your first week.",
       "sources": [
-        "https://www.youtube.com/watch?v=9DViytCyeyE"
+        "https://www.youtube.com/watch?v=c9exmfUeiiM"
       ]
     },
     "superfrog": {
@@ -3870,9 +3880,9 @@
       ]
     },
     "who-dares-wins-2": {
-      "description": "️ Who Dares Wins II (1985) – Commodore 64 Top-Down Run-and-Gun Action Released in 1985 by Alligata Software, Who Dares Wins II is a vertically scrolling, top-down action game for the Commodore 64 that refines the formula of its predecessor with sharper gameplay and more confident design. You take control of a lone soldier dropped behind enemy lines, tasked with liberating occupied townships one screen at a time. Each area scrolls in a flick-screen style, presenting enemy patrols, fortified positions, and comrades tied to trees who must be rescued before you can move on. You’re armed with an automatic rifle and a limited supply of grenades, making positioning, timing, and precision essential if you want to survive the mission. The game keeps things focused and direct, prioritising responsive controls and readable environments over visual excess.",
+      "description": "️ WHO DARES WINS II (1985) – COMMODORE 64 RUN-AND-GUN ACTION Who Dares Wins II arrived on the Commodore 64 in 1985 courtesy of Alligata Software, and its history is almost as interesting as the game itself! The original Who Dares Wins ran into legal trouble because of its similarities to Capcom's Commando, forcing Alligata to make changes and release Who Dares Wins II instead. Not many games can claim their sequel was brought about by a court injunction! But beyond that peculiar beginning, there's a cracking little military shooter here, with eight enemy territories to fight through and plenty trying to stop you. Armed with an automatic rifle and a limited supply of grenades, you're dropped into enemy territory with the job of capturing eight heavily defended outposts. It's viewed from above, with the battlefield scrolling vertically as soldiers attack from every direction.",
       "sources": [
-        "https://www.youtube.com/watch?v=WzutKEyMEyY"
+        "https://www.youtube.com/watch?v=T-WeyFyllec"
       ]
     },
     "the-willow-pattern-adventure": {
