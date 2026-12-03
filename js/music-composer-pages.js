@@ -1,4 +1,32 @@
 (function () {
+  // Music hub and composer profiles do not use the normal analytics bootstrap.
+  // Bind the browser-menu guard at once; load the existing rights-aware notice
+  // separately without changing page flow or composer layout.
+  try {
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' &&
+        String(window.location && window.location.pathname || '').indexOf('/music/') === 0 &&
+        typeof document.addEventListener === 'function') {
+      document.addEventListener('contextmenu', function (event) {
+        if (!event.target || !event.target.closest ||
+            !event.target.closest('[data-ccg-allow-contextmenu]')) {
+          event.preventDefault();
+        }
+      }, { capture: true });
+      if (document.head && typeof document.createElement === 'function') {
+        var noticeCss = document.createElement('link');
+        noticeCss.rel = 'stylesheet';
+        noticeCss.href = '/resources/css/ccg-copyright-notice.css';
+        document.head.appendChild(noticeCss);
+        var noticeJs = document.createElement('script');
+        noticeJs.src = '/js/ccg-copyright-notice.js';
+        noticeJs.async = true;
+        document.head.appendChild(noticeJs);
+      }
+    }
+  } catch (_copyrightError) {
+    // Composer content must remain available if optional protection cannot load.
+  }
+
   const PROFILE_DATA = {
     "allister-brimble": { name: "Allister Brimble", slug: "allister-brimble", bio: "Allister Brimble is a British game composer known for work on home computers and 16-bit platforms, including projects on Commodore systems and beyond." },
     "barry-leitch": { name: "Barry Leitch", slug: "barry-leitch", bio: "Barry Leitch is a game composer associated with Amiga-era releases and later soundtrack work across multiple platforms." },
@@ -83,6 +111,16 @@
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, " ")
       .trim();
+  }
+
+  // Catalogue credits are editable: escape values before inserting HTML templates.
+  function escapeComposerMarkup(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function getCanonicalComposerName(value) {
@@ -414,6 +452,29 @@ function composerSortLetter(name) {
     return Array.from(featuredMap.values());
   }
 
+  function hasCompleteStaticMusicHub() {
+    const pageId = String(document.documentElement.getAttribute("data-ccg-page") || "").toLowerCase();
+    if (pageId !== "music-hub") return false;
+
+    const featuredGrid = document.querySelector(
+      '.composer-grid-featured[data-static-composer-fallback="true"]'
+    );
+    const accordion = document.querySelector(
+      '#composer-discovery-accordion[data-static-composer-fallback="true"]'
+    );
+    if (!featuredGrid || !accordion) return false;
+
+    const statsText = String(document.getElementById("music-hub-stats")?.textContent || "");
+    const expectedComposerCount = Number.parseInt(statsText.match(/\d+/)?.[0] || "0", 10);
+    const staticChipCount = accordion.querySelectorAll(".ccg-composer-chip").length;
+    const staticGroupCount = accordion.querySelectorAll(".composer-accordion__group").length;
+
+    return expectedComposerCount > 0
+      && staticChipCount >= expectedComposerCount
+      && staticGroupCount > 0
+      && featuredGrid.querySelectorAll(".composer-card--featured").length > 0;
+  }
+
   function getSortedComposers(registry) {
     return [...registry.composers].sort((a, b) => compareComposerDisplayNames(a.name, b.name));
   }
@@ -424,12 +485,14 @@ function composerSortLetter(name) {
     const systemLabel = getPlatformLabel(bucket && bucket.systems);
     const cardClass = compact ? "composer-card composer-card--compact" : "composer-card composer-card--featured";
 
+    const cardImagePath = imagePath.replace("/resources/images/composers/", "/resources/images/composers/hub/");
+
     return `
-      <a href="${getComposerUrl(composer, composer.name, { allowDedicated: !compact })}" class="${cardClass}" data-slug="${composer.slug}">
-        ${compact ? "" : `<div class="composer-thumb"><img src="${imagePath}" alt="${composer.name}" loading="lazy"></div>`}
+      <a href="${escapeComposerMarkup(getComposerUrl(composer, composer.name, { allowDedicated: !compact }))}" class="${cardClass}" data-slug="${escapeComposerMarkup(composer.slug)}">
+        ${compact ? "" : `<div class="composer-thumb"><img src="${escapeComposerMarkup(cardImagePath)}" alt="${escapeComposerMarkup(composer.name)}" loading="lazy" decoding="async" fetchpriority="low" width="400" height="400"></div>`}
         <div class="composer-info">
-          <h3>${composer.name}</h3>
-          <p class="composer-platform">${systemLabel}</p>
+          <h3>${escapeComposerMarkup(composer.name)}</h3>
+          <p class="composer-platform">${escapeComposerMarkup(systemLabel)}</p>
           <p class="composer-count">${trackCount} Tracks</p>
         </div>
       </a>
@@ -458,6 +521,17 @@ function composerSortLetter(name) {
     let openSet = new Set();
 
     const draw = () => {
+      // The shared Music Hub handler owns letter clicks. Read its persisted
+      // group state before rebuilding filtered search results.
+      const existingGroups = Array.from(accordion.querySelectorAll(".composer-accordion__group"));
+      existingGroups.forEach((group) => {
+        const letter = group.getAttribute("data-letter") || "";
+        if (group.dataset.ccgUserOpen === "true") {
+          openSet.add(letter);
+        } else {
+          openSet.delete(letter);
+        }
+      });
       const query = normaliseName(searchInput.value);
       const hasQuery = query.length > 0;
 
@@ -472,11 +546,11 @@ function composerSortLetter(name) {
 
         const shouldOpen = hasQuery || openSet.has(letter);
         const chips = matches
-          .map((composer) => `<a class="ccg-btn ccg-btn--secondary ccg-composer-chip" href="${getComposerUrl(composer, composer.name)}">${composer.name}<span>${stats.get(composer.slug)?.games.length || 0}</span></a>`)
+          .map((composer) => `<a class="ccg-btn ccg-btn--secondary ccg-composer-chip" href="${escapeComposerMarkup(getComposerUrl(composer, composer.name))}">${escapeComposerMarkup(composer.name)}<span>${stats.get(composer.slug)?.games.length || 0}</span></a>`)
           .join("");
 
         return `
-          <section class="composer-accordion__group ${shouldOpen ? "is-open" : ""}" data-letter="${letter}">
+          <section class="composer-accordion__group ${shouldOpen ? "is-open" : ""}" data-letter="${letter}" data-ccg-user-open="${openSet.has(letter) ? "true" : "false"}">
             <button class="composer-accordion__header" type="button" aria-expanded="${shouldOpen ? "true" : "false"}">
               <span class="composer-accordion__letter">${letter}</span>
               <span class="composer-accordion__count">${matches.length}</span>
@@ -490,21 +564,9 @@ function composerSortLetter(name) {
 
       accordion.innerHTML = sections.filter(Boolean).join("") || "<p class='composer-accordion__empty'>No composers match this search.</p>";
 
-      accordion.querySelectorAll(".composer-accordion__header").forEach((button) => {
-        button.addEventListener("click", () => {
-          const group = button.closest(".composer-accordion__group");
-          if (!group) {
-            return;
-          }
-          const letter = group.getAttribute("data-letter") || "";
-          if (openSet.has(letter)) {
-            openSet.delete(letter);
-          } else {
-            openSet.add(letter);
-          }
-          draw();
-        });
-      });
+      // Shared delegated handler retains the focused button and updates
+      // data-ccg-user-open; do not register a second click listener.
+      window.CCGMusicHubOmega?.refreshAccordion?.();
     };
 
     searchInput.addEventListener("input", draw);
@@ -512,10 +574,17 @@ function composerSortLetter(name) {
   }
 
   async function renderHubCards(composers, stats) {
-    const containerFeatured = document.querySelector(".composer-grid-featured");
+    // The generated Music Hub page carries a complete static archive for
+    // first paint. Keep that authoritative fallback intact when it is
+    // complete; generated/partial variants still use the dynamic renderer.
+    if (hasCompleteStaticMusicHub()) return;
+
+    const containerFeatured = document.querySelector(".composer-grid-featured, .composer-grid-featured-omega");
     if (!containerFeatured) {
       return;
     }
+
+    containerFeatured.classList.add("composer-grid-featured-omega");
 
     const composerList = Object.values(composers).sort((a, b) =>
       compareComposerDisplayNames(a.name, b.name)
@@ -525,7 +594,35 @@ function composerSortLetter(name) {
     );
 
     const featured = buildFeaturedSet(imageLookups, stats);
-    containerFeatured.innerHTML = featured.map(({ composer, imagePath }) => cardMarkup(composer, imagePath, stats, false)).join("");
+    // Keep the first scroll responsive: show four fully rendered featured cards
+    // initially, without discarding any other featured composer or A-Z links.
+    const initialFeatured = featured.slice(0, 4);
+    const remainingFeatured = featured.slice(initialFeatured.length);
+    containerFeatured.innerHTML = initialFeatured
+      .map(({ composer, imagePath }) => cardMarkup(composer, imagePath, stats, false))
+      .join("");
+
+    if (remainingFeatured.length) {
+      const showMore = document.createElement("button");
+      showMore.type = "button";
+      showMore.className = "ccg-btn ccg-btn--secondary composer-featured-more";
+      showMore.textContent = `Show ${remainingFeatured.length} more featured composers`;
+      containerFeatured.appendChild(showMore);
+      showMore.addEventListener("click", () => {
+        showMore.insertAdjacentHTML("beforebegin", remainingFeatured
+          .map(({ composer, imagePath }) => cardMarkup(composer, imagePath, stats, false))
+          .join(""));
+        const firstNewCard = containerFeatured.querySelectorAll(".composer-card--featured")[initialFeatured.length];
+        showMore.remove();
+        firstNewCard?.focus({ preventScroll: true });
+      }, { once: true });
+    }
+
+    // The page ready boundary must mean the initial portrait raster work is
+    // complete. decode() honours the async image contract above and prevents
+    // the first real wheel gesture from becoming the decode trigger.
+    await Promise.all(Array.from(containerFeatured.querySelectorAll(".composer-card--featured img"))
+      .map((image) => typeof image.decode === "function" ? image.decode().catch(() => {}) : Promise.resolve()));
 
     renderHubAccordion(composerList, stats);
 
@@ -570,14 +667,14 @@ function composerSortLetter(name) {
 
     content.innerHTML = `
       <article class="ccg-composer-profile ${imagePath ? "" : "ccg-composer-profile--text-only"}">
-        ${imagePath ? `<img src="${imagePath}" alt="${composer.name}" class="ccg-composer-profile__image" loading="lazy">` : ""}
+        ${imagePath ? `<img src="${escapeComposerMarkup(imagePath)}" alt="${escapeComposerMarkup(composer.name)}" class="ccg-composer-profile__image" loading="lazy">` : ""}
         <div>
-          <h2 class="ccg-composer-profile__title">${composer.name}</h2>
-          ${systemLabel ? `<p class="ccg-composer-profile__platform">${systemLabel}</p>` : ""}
+          <h2 class="ccg-composer-profile__title">${escapeComposerMarkup(composer.name)}</h2>
+          ${systemLabel ? `<p class="ccg-composer-profile__platform">${escapeComposerMarkup(systemLabel)}</p>` : ""}
           <p class="ccg-composer-profile__facts">${gameCount} linked game credits</p>
-          ${composer.born ? `<p class="ccg-composer-profile__factline"><strong>Born:</strong> ${composer.born}</p>` : ""}
-          ${composer.birthplace ? `<p class="ccg-composer-profile__factline"><strong>Birthplace:</strong> ${composer.birthplace}</p>` : ""}
-          ${composer.bio ? `<p class="ccg-composer-profile__bio">${composer.bio}</p>` : ""}
+          ${composer.born ? `<p class="ccg-composer-profile__factline"><strong>Born:</strong> ${escapeComposerMarkup(composer.born)}</p>` : ""}
+          ${composer.birthplace ? `<p class="ccg-composer-profile__factline"><strong>Birthplace:</strong> ${escapeComposerMarkup(composer.birthplace)}</p>` : ""}
+          ${composer.bio ? `<p class="ccg-composer-profile__bio">${escapeComposerMarkup(composer.bio)}</p>` : ""}
         </div>
       </article>
     `;
@@ -616,7 +713,7 @@ function composerSortLetter(name) {
     essential.innerHTML = `
       <h2>🔥 Essential Track</h2>
       <p class="ccg-essential-track__title"></p>
-      ${displayMeta ? `<p class="ccg-essential-track__meta">${displayMeta}</p>` : ""}
+      ${displayMeta ? `<p class="ccg-essential-track__meta">${escapeComposerMarkup(displayMeta)}</p>` : ""}
     `;
 
     const title = essential.querySelector(".ccg-essential-track__title");
@@ -673,7 +770,7 @@ function composerSortLetter(name) {
     const sortedGames = [...bucket.games].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
 
     if (!sortedGames.length) {
-      const safeName = requestedName ? requestedName.replace(/[<>]/g, "") : "this composer";
+      const safeName = requestedName ? escapeComposerMarkup(requestedName) : "this composer";
       gamesList.innerHTML = `<li class="ccg-composer-games__item">No linked games found for ${safeName} yet. Try the <a href="/music/index.html">music hub</a> to browse the full archive.</li>`;
       return;
     }
@@ -871,7 +968,7 @@ function composerSortLetter(name) {
       .slice(0, 8);
 
     featured.innerHTML = featuredSet
-      .map((composer) => `<a class="ccg-btn ccg-btn--secondary ccg-composer-chip" href="${getComposerUrl(composer, composer.name)}">${composer.name}</a>`)
+      .map((composer) => `<a class="ccg-btn ccg-btn--secondary ccg-composer-chip" href="${escapeComposerMarkup(getComposerUrl(composer, composer.name))}">${escapeComposerMarkup(composer.name)}</a>`)
       .join("");
   }
 
@@ -1005,23 +1102,167 @@ function composerSortLetter(name) {
       return;
     }
 
+    // Chromium traces showed that the first native wheel is delayed while the
+    // shared logo filter and aurora pseudo-element animations are running.
+    // No images, fonts, stylesheets, long tasks or meaningful layout work were
+    // pending. Pause only those three decorative animations before the first
+    // wheel, then restore their normal playback after the wheel settles.
     root.dataset.ccgMusicScrollPerf = "ready";
-    const pauseClass = "ccg-perf-paused";
-    const resumeDelay = 160;
-    let resumeTimer = 0;
 
-    const onScroll = () => {
-      root.classList.add(pauseClass);
-      if (resumeTimer) {
-        window.clearTimeout(resumeTimer);
-      }
-      resumeTimer = window.setTimeout(() => {
-        root.classList.remove(pauseClass);
-      }, resumeDelay);
+    const pauseAttribute = "data-ccg-music-scroll-perf-paused";
+    const pauseStyle = document.createElement("style");
+    pauseStyle.dataset.ccgMusicScrollPerf = "targeted";
+    pauseStyle.textContent = [
+      "[" + pauseAttribute + "] a.ccg-brand::before",
+      "[" + pauseAttribute + "] a.ccg-brand::after",
+      "[" + pauseAttribute + "] img.ccg-brand__logo",
+      "{ animation-play-state: paused !important; }"
+    ].join(",");
+    (document.head || root).appendChild(pauseStyle);
+
+    const animationNames = new Set(["ccgAurora", "ccgLogoGlow"]);
+    let pausedAnimations = [];
+    let wheelStarted = false;
+    let wheelResumeTimer = 0;
+    let nonWheelResumeTimer = 0;
+
+    const decorativeAnimations = () => {
+      if (!document.getAnimations) return [];
+
+      return Array.from(document.getAnimations()).filter((animation) => {
+        // These names are unique to the shared Music header's logo effects;
+        // filtering by name also covers pseudo-element targets.
+        return animationNames.has(animation.animationName);
+      });
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("touchmove", onScroll, { passive: true });
+    const pauseDecorativeAnimations = () => {
+      document.querySelectorAll("[data-ccg-header]").forEach((header) => {
+        header.setAttribute(pauseAttribute, "true");
+      });
+
+      const animations = decorativeAnimations();
+      pausedAnimations = animations;
+      animations.forEach((animation) => {
+        try {
+          animation.pause();
+        } catch {
+          // A dynamically removed animation may no longer be pausable.
+        }
+      });
+    };
+
+    const resumeDecorativeAnimations = () => {
+      if (nonWheelResumeTimer) {
+        window.clearTimeout(nonWheelResumeTimer);
+        nonWheelResumeTimer = 0;
+      }
+      document.querySelectorAll("[" + pauseAttribute + "]").forEach((header) => {
+        header.removeAttribute(pauseAttribute);
+      });
+
+      const animations = pausedAnimations;
+      pausedAnimations = [];
+      animations.forEach((animation) => {
+        try {
+          if (animation.playState === "paused") animation.play();
+        } catch {
+          // Ignore an animation removed while the page was changing.
+        }
+      });
+    };
+
+    const scheduleNonWheelResume = () => {
+      if (nonWheelResumeTimer) window.clearTimeout(nonWheelResumeTimer);
+      // Do not leave the logo paused for a read-only visit. Interaction paths
+      // below restore it sooner; this bounded fallback covers visitors who
+      // never send wheel input at all.
+      nonWheelResumeTimer = window.setTimeout(() => {
+        nonWheelResumeTimer = 0;
+        if (!wheelStarted) resumeDecorativeAnimations();
+      }, 5000);
+    };
+
+    const onNonWheelInteraction = () => {
+      if (!wheelStarted) resumeDecorativeAnimations();
+    };
+
+    const onWheel = () => {
+      wheelStarted = true;
+      if (nonWheelResumeTimer) {
+        window.clearTimeout(nonWheelResumeTimer);
+        nonWheelResumeTimer = 0;
+      }
+      pauseDecorativeAnimations();
+      if (wheelResumeTimer) window.clearTimeout(wheelResumeTimer);
+      wheelResumeTimer = window.setTimeout(() => {
+        wheelResumeTimer = 0;
+        if (wheelStarted) resumeDecorativeAnimations();
+      }, 180);
+    };
+
+    // A passive wheel observer records the first real interaction and schedules
+    // animation restoration. It never owns, cancels or replaces native scrolling.
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("pointerdown", onNonWheelInteraction, { passive: true });
+    window.addEventListener("touchstart", onNonWheelInteraction, { passive: true });
+    window.addEventListener("keydown", onNonWheelInteraction, { passive: true });
+
+    const waitForMusicHeader = () => new Promise((resolve) => {
+      if (document.querySelector("[data-ccg-header]")) {
+        resolve();
+        return;
+      }
+
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector("[data-ccg-header]")) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      window.setTimeout(() => {
+        observer.disconnect();
+        resolve();
+      }, 2500);
+    });
+
+    // The shared header can be injected after DOMContentLoaded on either Music
+    // route. The scoped attribute covers it as soon as it enters the document.
+    pauseDecorativeAnimations();
+    scheduleNonWheelResume();
+    void Promise.all([waitForMusicNavigationReady(), waitForMusicHeader()])
+      .then(() => {
+        if (wheelStarted) return;
+        pauseDecorativeAnimations();
+        scheduleNonWheelResume();
+      });
+  }
+
+  function waitForMusicNavigationReady() {
+    const pageId = String(document.documentElement.getAttribute("data-ccg-page") || "").toLowerCase();
+    if (pageId !== "music-hub") return Promise.resolve();
+
+    const waitForSignal = (ready, promise, eventName) => {
+      if (ready === true) return Promise.resolve();
+      const timeout = new Promise((resolve) => window.setTimeout(resolve, 2500));
+      const event = new Promise((resolve) => {
+        document.addEventListener(eventName, resolve, { once: true });
+      });
+      return Promise.race([promise || event, event, timeout]);
+    };
+
+    return Promise.all([
+      waitForSignal(
+        window.CCG_MUSIC_NAVIGATION_INITIALIZED,
+        window.CCG_MUSIC_NAVIGATION_READY_PROMISE,
+        "ccg:music-navigation-ready"
+      ),
+      waitForSignal(
+        window.CCG_HEADER_AUTH_INITIALIZED,
+        window.CCG_HEADER_AUTH_READY_PROMISE,
+        "ccg:header-auth-ready"
+      )
+    ]);
   }
 
   function initBackToTop() {
@@ -1052,11 +1293,16 @@ function composerSortLetter(name) {
     ensureBackButton();
 
     try {
+      if (hasCompleteStaticMusicHub()) {
+        console.info("[music] Using the complete static Music Hub archive.");
+        return;
+      }
+
       const games = await loadGames();
       const registry = createComposerRegistry(games);
       const stats = collectComposerStats(registry);
 
-      if (document.querySelector(".composer-grid-featured") && document.getElementById("composer-discovery-accordion")) {
+      if (document.querySelector(".composer-grid-featured, .composer-grid-featured-omega") && document.getElementById("composer-discovery-accordion")) {
         await renderHubCards(registry.composers, stats);
       }
 
@@ -1103,6 +1349,45 @@ function composerSortLetter(name) {
         gamesList.innerHTML = "<li class='ccg-composer-games__item'>Unable to load game archive data. Please try again later.</li>";
       }
     } finally {
+      if (window.CCG_MUSIC_HUB_PORTRAITS_READY) {
+        await window.CCG_MUSIC_HUB_PORTRAITS_READY;
+      }
+      await waitForMusicNavigationReady();
+      // The wheel contract starts timing immediately after this boundary.
+      // Wait for the dynamically loaded Music Hub stylesheet as well as two
+      // paint frames, so the first physical wheel is not competing with the
+      // page's final style/layout flush.
+      await new Promise((resolve) => {
+        const stylesheets = Array.from(document.querySelectorAll(
+          'link[data-ccg-music-hub-omega], link[data-ccg-archive-directory-style]'
+        ));
+        const pending = stylesheets.filter((stylesheet) => !stylesheet.sheet);
+        if (!pending.length) {
+          resolve();
+          return;
+        }
+        let remaining = pending.length;
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          remaining -= 1;
+          if (remaining > 0) return;
+          settled = true;
+          resolve();
+        };
+        pending.forEach((stylesheet) => {
+          stylesheet.addEventListener("load", finish, { once: true });
+          stylesheet.addEventListener("error", finish, { once: true });
+        });
+        setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        }, 1200);
+      });
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
       window.CCG_MUSIC_PAGE_READY = true;
     }
   });

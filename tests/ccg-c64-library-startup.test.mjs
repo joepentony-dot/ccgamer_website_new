@@ -6,9 +6,13 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { parsePackedCatalog, PACK_CATALOG_URL, ARCHIVE_READY_URL,
-  ADDITIONAL_CRT_CATALOG_URL, parseAdditionalCrtCatalog,
-  preferSelectedCartridges, catalogGameIdentity } from "../js/ccg-c64/game-catalog.js";
+  ADDITIONAL_CRT_CATALOG_URL, ARCHIVE_CATALOG_URL, ARCHIVE_PACK_ROOT,
+  SIERRA_CROSSFIRE_CRT, parseAdditionalCrtCatalog,
+  preferSelectedCartridges, preferSierraCrossfireCrt,
+  isVerifiedSierraCrossfireCrt, catalogGameIdentity,
+  selectVerifiedExactCrtEdition, findVerifiedExactCrtEdition } from "../js/ccg-c64/game-catalog.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = fs.readFileSync(path.join(root, "js/ccg-c64/app.js"), "utf8");
@@ -17,17 +21,38 @@ const blast = JSON.parse(fs.readFileSync(path.join(root, "emulator/c64/media/bla
 const retiredBlast = JSON.parse(fs.readFileSync(path.join(root, "emulator/c64/media/blast/retired-ids.json"), "utf8"));
 const retiredArchive = JSON.parse(fs.readFileSync(path.join(root, "emulator/c64/media/prg-archive/retired-ids.json"), "utf8"));
 const moreCrt = JSON.parse(fs.readFileSync(path.join(root, "emulator/c64/media/cartridge-replacements/active.json"), "utf8"));
+const archivedCrossfireFixture = {
+  version: 2, recordCount: 1,
+  packs: [{ file: "pack-00.bin", bytes: 23637, sha256: "f".repeat(64) }],
+  games: [[
+    "archive-02121", "Crossfire", "prg", 0, 0, 23637,
+    "ddc3ab84c98fc065fd39e69bfe68b7ee6de38ebab4b51b607bbcea64cad570a9"
+  ]]
+};
+const archivedCrossfireText = JSON.stringify(archivedCrossfireFixture);
+const archivedCrossfireReady = {
+  version: 1, recordCount: 1, packCount: 1,
+  catalogSHA256: createHash("sha256").update(archivedCrossfireText).digest("hex")
+};
 const begin = app.indexOf("async function initialiseOnlineLibrary() {");
 const end = app.indexOf("async function loadSelectedLibraryEntry()", begin);
 assert(begin >= 0 && end > begin, "Library startup must be identifiable");
 const code = app.slice(begin, end) + "\nglobalThis.startLibrary = initialiseOnlineLibrary;";
 
-async function execute(catalogueAvailable, activateExtraCrt = false, deepLinkId = "") {
+async function execute(catalogueAvailable, activateExtraCrt = false, deepLinkId = "", archiveAvailable = false) {
   const statuses = {};
   const fetchRequests = [];
   const context = vm.createContext({
     window: { location: { search: deepLinkId ? "?game=" + encodeURIComponent(deepLinkId) : "" } },
     URLSearchParams,
+    TextEncoder,
+    crypto: { subtle: {
+      async digest(algorithm, input) {
+        assert.equal(algorithm, "SHA-256");
+        const hash = createHash("sha256").update(new Uint8Array(input)).digest();
+        return hash.buffer.slice(hash.byteOffset, hash.byteOffset + hash.byteLength);
+      }
+    } },
     stageNote: { textContent: "" },
     selectOnlineLibraryEntry(id) { statuses.selected = id; },
     onlineLibraryGrid: {},
@@ -41,11 +66,17 @@ async function execute(catalogueAvailable, activateExtraCrt = false, deepLinkId 
     SUPPORTED_MEDIA_TYPES: new Set(["prg", "d64", "crt", "tap", "t64", "d71", "d81", "g64"]),
     PACK_CATALOG_URL,
     ARCHIVE_READY_URL,
+    ARCHIVE_CATALOG_URL,
+    ARCHIVE_PACK_ROOT,
     ADDITIONAL_CRT_CATALOG_URL,
     parseAdditionalCrtCatalog,
     parsePackedCatalog,
     preferSelectedCartridges,
+    preferSierraCrossfireCrt,
+    isVerifiedSierraCrossfireCrt,
     catalogGameIdentity,
+    selectVerifiedExactCrtEdition,
+    findVerifiedExactCrtEdition,
     refreshOnlineLibrarySuggestions() { statuses.refreshed = true; },
     updateSelectedLibraryGame() { statuses.selectionUpdated = true; },
     console: { warn(...message) { statuses.warning = message; } },
@@ -69,7 +100,12 @@ async function execute(catalogueAvailable, activateExtraCrt = false, deepLinkId 
           : { ok: false, status: 404 };
       }
       if (url === ARCHIVE_READY_URL) {
-        return { ok: false, status: 404 }; // Simulate archive temporarily unavailable; direct CRT fallback must still work.
+        return archiveAvailable
+          ? { ok: true, json: async () => archivedCrossfireReady }
+          : { ok: false, status: 404 }; // CRT fallback without the optional archive.
+      }
+      if (url === ARCHIVE_CATALOG_URL && archiveAvailable) {
+        return { ok: true, text: async () => archivedCrossfireText };
       }
       if (url === PACK_CATALOG_URL) {
         // Simulate a physically retired historic PRG when checking its alias.
@@ -91,8 +127,23 @@ async function execute(catalogueAvailable, activateExtraCrt = false, deepLinkId 
 
 const good = await execute(true);
 assert.equal(blast.recordCount, 1150, "All 1,150 surviving BLAST PRGs remain packed and SHA verified");
-assert.equal(direct.entries.length, 1770,
-  "The 947 former entries and 823 archive replacement CRTs must remain registered");
+assert.equal(direct.entries.length, 1772,
+  "Existing 1,771 approved games and the new Gary Lineker disk must remain registered");
+assert(direct.entries.some(e => e.id === "owner-crt-more-friday-the-13th" && e.format === "crt"),
+  "Original Friday the 13th cartridge must remain listed");
+assert(direct.entries.some(e => e.id === "owner-d64-friday-13th-cheeky-commodore-edition" &&
+  e.format === "d64" && e.title === "Friday 13th - Cheeky Commodore Edition"),
+  "New Cheeky Commodore disk edition must be listed separately");
+const garyLineker = direct.entries.find(e => e.id === "owner-d64-gary-linekers-superstar-soccer");
+assert(garyLineker && garyLineker.title === "Gary Lineker\'s Superstar Soccer" &&
+  garyLineker.format === "d64" &&
+  garyLineker.url === "/emulator/c64/media/gary-linekers-superstar-soccer.d64" &&
+  garyLineker.bytes === 174848 &&
+  garyLineker.sha256 === "4728a449bda1182f75f4c985f054d5846ab80c46de9d29c52910ddcb8ccbd8e3" &&
+  garyLineker.approved === true,
+  "Gary Lineker\'s Superstar Soccer must retain its approved D64 path and exact digest");
+assert(app.includes('"friday the 13th - hammer challenge ii"'),
+  "Withdrawn Hammer Challenge II PRG must be excluded from the displayed archive");
 assert.equal(direct.entries.filter(item => item.preferOverOtherFormats === true).length, 1709,
   "Preserve previous promoted CRTs and all 823 new archive replacement CRTs");
 assert.equal(retiredArchive.recordCount, 1528,
@@ -147,7 +198,7 @@ assert(failed.statuses.warning, "A catalogue failure must be logged instead of s
 // matching packed PRGs, not just validate as static JSON. Broken deployments
 // must fall back to all original games (tested above with a 404 response).
 const activated = await execute(true, true);
-assert.equal(moreCrt.recordCount, 2064);
+assert.equal(moreCrt.recordCount, 2063);
 assert(activated.context.onlineLibraryEntries.filter(e =>
   e.id.startsWith("owner-crt-more-")).length >= 2040,
   "Expanded owner CRT catalogue must preserve existing selections and expose new individual games");
@@ -159,6 +210,25 @@ for (const title of ["10th Frame", "1943 - The Battle of Midway", "Zzzz"]) {
 }
 assert.equal(activated.fetchRequests.filter(x =>
   x.url === ADDITIONAL_CRT_CATALOG_URL).length, 1);
+const historicalCrossfireLink = await execute(true, true, "archive-02121", true);
+assert.equal(historicalCrossfireLink.statuses.selected, SIERRA_CROSSFIRE_CRT.id,
+  "Former Atlantis archive preview bookmark must select Sierra CRT after archive dedup");
+assert(!historicalCrossfireLink.context.onlineLibraryEntries.some(entry =>
+  entry.id === "archive-02121"), "Retired PRG must not return to visible catalogue");
+assert(historicalCrossfireLink.context.onlineLibraryEntries.some(isVerifiedSierraCrossfireCrt),
+  "Only the pinned Sierra CRT may replace the legacy archive link");
+
+const visibleCrossfire = activated.context.onlineLibraryEntries.filter(entry =>
+  /cross\s*fire/i.test(entry.title));
+assert.deepEqual(Array.from(visibleCrossfire, item => [item.title, item.format]).sort(
+  (a, b) => a[0].localeCompare(b[0])), [
+  ["Crossfire (Sierra Online)", "crt"]
+].sort((a, b) => a[0].localeCompare(b[0])),
+  "The optional archive is offline in this fixture, so the pinned Sierra CRT must be its only Crossfire hit");
+assert.equal(activated.context.onlineLibraryEntries.some(entry =>
+  entry.id === "archive-02121"), false,
+  "The Atlantis/Pantheon Arena PRG must not reappear when preview is opted in");
+
 // One of the 728 retired IDs resolves to a second approved edition of a
 // previously selected CRT. The older canonical H.E.R.O cartridge must remain
 // visible, and its former packed PRG bookmark must still launch that selection.

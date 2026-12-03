@@ -242,6 +242,20 @@
   <link rel="stylesheet" href="/resources/css/ccg-community.css" data-ccg-static-shell-style="true">
   <script src="/js/ccg-nav-fit.js" defer data-ccg-static-shell-script="true"></script>
   <script src="/js/ccg-header-auth-loader.js" defer data-ccg-static-shell-script="true"></script>
+  <link rel="stylesheet" href="/resources/css/ccg-nav-viewport-overlay.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-inner-page-density.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-scroll-authority.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-global-search.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-mode-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mode.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-fix.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-ui-regression-fixes.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-engagement-engine.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-alignment.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-safety.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-page-polish.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-sitewide-layout-optimization.css" data-ccg-public-header-first-paint-style="true">
   <link rel="stylesheet" href="/resources/css/ccg-nav-labelled-bridge.css" data-ccg-public-header-first-paint-style="true">
 </head>
 <body class="ccg-body ccg-publishers-page ccg-publisher-single" data-ccg-mode="c64" data-mode="c64" data-publisher="virgin-games" id="top">
@@ -477,7 +491,7 @@
                     <button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-game-system="c64" aria-pressed="false">C64</button>
                     <button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-game-system="amiga" aria-pressed="false">Amiga</button>
                 </div>
-                <p class="ccg-publishers-visible-count"><strong id="publisherGameVisibleCount">21</strong> games shown</p>
+                <p class="ccg-publishers-visible-count" role="status" aria-live="polite" aria-atomic="true"><strong id="publisherGameVisibleCount">21</strong> games shown</p>
             </section>
 
             <section class="ccg-publishers-section" aria-labelledby="publisher-games-title">
@@ -488,7 +502,7 @@
                 </div>
 
                 <div class="ccg-publisher-game-grid" id="publisherGameGrid">
-                                        <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="aladdin" data-game-platform="amiga">
+                                        <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="aladdin" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/aladdin/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/aladdin.png" alt="Aladdin thumbnail" loading="lazy" decoding="async">
@@ -499,7 +513,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="apocalypse" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="apocalypse" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/apocalypse/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/Apocalypse.png" alt="Apocalypse thumbnail" loading="lazy" decoding="async">
@@ -510,7 +524,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="beneath a steel sky" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="beneath a steel sky" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/beneath-a-steel-sky/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/beneath_a_steel_sky.png" alt="Beneath A Steel Sky thumbnail" loading="lazy" decoding="async">
@@ -521,7 +535,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="cannon fodder" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="cannon fodder" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/cannon-fodder/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/cannon_fodder.png" alt="Cannon Fodder thumbnail" loading="lazy" decoding="async">
@@ -532,7 +546,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="cannon fodder 2" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="cannon fodder 2" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/cannon-fodder-2/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/cannon_fodder_2.png" alt="Cannon Fodder 2 thumbnail" loading="lazy" decoding="async">
@@ -543,7 +557,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="dan dare: pilot of the future" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="dan dare: pilot of the future" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/dan-dare-pilot-of-the-future/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/dan_dare_pilot_of_the_future.jpg" alt="Dan Dare: Pilot Of The Future thumbnail" loading="lazy" decoding="async">
@@ -554,7 +568,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="dan dare ii: mekon&#39;s revenge" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="dan dare ii: mekon&#39;s revenge" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/dan-dare-2-mekons-revenge/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/dan_dare_ii_mekon_s_revenge.jpg" alt="Dan Dare II: Mekon&#39;s Revenge thumbnail" loading="lazy" decoding="async">
@@ -565,7 +579,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="doriath" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="doriath" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/doriath/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/doriath.jpg" alt="Doriath thumbnail" loading="lazy" decoding="async">
@@ -576,7 +590,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="dune" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="dune" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/dune/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/dune.png" alt="Dune thumbnail" loading="lazy" decoding="async">
@@ -587,7 +601,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="dune ii: the battle for arrakis" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="dune ii: the battle for arrakis" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/dune-2-the-battle-for-arrakis/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/dune_ii_battle_for_arrakis.png" alt="Dune II: The Battle For Arrakis thumbnail" loading="lazy" decoding="async">
@@ -598,7 +612,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="falcon patrol" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="falcon patrol" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/falcon-patrol/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/falcon_patrol.jpg" alt="Falcon Patrol thumbnail" loading="lazy" decoding="async">
@@ -609,7 +623,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="floor 13" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="floor 13" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/floor-13/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/floor_13.png" alt="Floor 13 thumbnail" loading="lazy" decoding="async">
@@ -620,7 +634,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="ghetto blaster" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="ghetto blaster" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/ghetto-blaster/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/ghetto_blaster_new.png" alt="Ghetto Blaster thumbnail" loading="lazy" decoding="async">
@@ -631,7 +645,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="golden axe" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="golden axe" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/golden-axe/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/golden_axe.jpg" alt="Golden Axe thumbnail" loading="lazy" decoding="async">
@@ -642,7 +656,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="how to be a complete bastard" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="how to be a complete bastard" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/how-to-be-a-complete-bastard/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/how_to_be_a_complete_bastard.jpg" alt="How To Be A Complete Bastard thumbnail" loading="lazy" decoding="async">
@@ -653,7 +667,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="jimmy white&#39;s whirlwind snooker" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="jimmy white&#39;s whirlwind snooker" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/jimmy-whites-whirlwind-snooker/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/jimmy_white_s_whirlwind_snooker.png" alt="Jimmy White&#39;s Whirlwind Snooker thumbnail" loading="lazy" decoding="async">
@@ -664,7 +678,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="kgb" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="kgb" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/kgb/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/kgb.png" alt="KGB thumbnail" loading="lazy" decoding="async">
@@ -675,7 +689,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="lure of the temptress" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="lure of the temptress" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/lure-of-the-temptress/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/lure_of_the_temptress.png" alt="Lure Of The Temptress thumbnail" loading="lazy" decoding="async">
@@ -686,7 +700,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="rebel" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="rebel" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/rebel/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/rebel.jpg" alt="Rebel thumbnail" loading="lazy" decoding="async">
@@ -697,7 +711,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="sensible golf" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="sensible golf" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/sensible-golf/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/sensible_golf.png" alt="Sensible Golf thumbnail" loading="lazy" decoding="async">
@@ -708,7 +722,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="shinobi" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="shinobi" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/shinobi/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/SHINOBI.png" alt="Shinobi thumbnail" loading="lazy" decoding="async">

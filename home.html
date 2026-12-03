@@ -84,7 +84,12 @@
 
     <!-- PAGE CSS -->
     <link rel="stylesheet" href="resources/css/home.css" />
+    <link rel="stylesheet" href="/resources/css/ccg-do-not-press.css" />
     <link rel="stylesheet" href="/resources/css/home-support-panel.css" />
+    <link rel="preload" href="/resources/css/retro-shop.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="/resources/css/retro-shop.css" /></noscript>
+    <link rel="preload" href="/resources/css/home-thea1200.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="/resources/css/home-thea1200.css" /></noscript>
     <link rel="preload" href="/resources/css/home-fourthwall-merch.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="/resources/css/home-fourthwall-merch.css" /></noscript>
     <link rel="stylesheet" href="/resources/css/home-c64-emulator-promo.css" />
@@ -98,9 +103,30 @@
   <link rel="stylesheet" href="/resources/css/ccg-nav-fit.css" data-ccg-static-shell-style="true">
   <script src="/js/ccg-nav-fit.js" defer data-ccg-static-shell-script="true"></script>
   <script src="/js/ccg-header-auth-loader.js" defer data-ccg-static-shell-script="true"></script>
+  <link rel="stylesheet" href="/resources/css/ccg-archive-pulse-thumbnails.css">
+  <link rel="stylesheet" href="/resources/css/ccg-performance-foundations.css">
+  <link rel="preload" as="script" href="/js/ccg-archive-pulse-randomizer.js">
+  <!-- Settled shared layout is a first-paint dependency. -->
+  <link rel="stylesheet" href="/resources/css/ccg-nav-viewport-overlay.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-inner-page-density.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-scroll-authority.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-global-search.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-mode-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mode.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-fix.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-ui-regression-fixes.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-engagement-engine.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-alignment.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-safety.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-page-polish.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-sitewide-layout-optimization.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-nav-labelled-bridge.css" data-ccg-public-header-first-paint-style="true">
+    <link rel="stylesheet" href="/resources/css/home-mobile-launchpad.css" />
 </head>
 
 <body class="ccg-body page-home" data-ccg-mode="c64" data-mode="c64" id="top">
+<script data-ccg-first-paint-mode="true">(function(){var mode=document.documentElement.getAttribute("data-ccg-mode");if(mode==="c64"||mode==="amiga"){document.body.setAttribute("data-ccg-mode",mode);document.body.setAttribute("data-mode",mode);}})();</script>
 
     <div class="ccg-bg" aria-hidden="true">
         <div class="ccg-bg-starfield" aria-hidden="true"></div>
@@ -272,6 +298,23 @@
 
     <div class="ccg-header-neon-strip"></div>
 </header>
+<aside id="ccgModeIdentityBar" class="ccg-mode-identity" role="status" aria-live="polite" aria-label="Current Commodore display mode" data-mode="c64" data-ccg-static-mode-identity="true">
+  <div class="ccg-mode-identity__inner">
+    <div class="ccg-mode-identity__name">
+      <span class="ccg-mode-identity__icon" aria-hidden="true">
+        <span class="ccg-mode-identity__c64-mark"><i></i><i></i><i></i><i></i></span>
+        <span class="ccg-mode-identity__amiga-mark"><i></i></span>
+      </span>
+      <span class="ccg-mode-identity__eyebrow">COMMODORE 64 MODE</span>
+      <span class="ccg-mode-identity__primary">READY.</span>
+    </div>
+    <div class="ccg-mode-identity__details">
+      <span class="ccg-mode-identity__secondary">64K RAM SYSTEM</span>
+      <span class="ccg-mode-identity__separator">•</span>
+      <span class="ccg-mode-identity__tertiary">C64 ARCHIVE ONLINE</span>
+    </div>
+  </div>
+</aside>
 
         <main class="ccg-main ccg-main--home">
 
@@ -298,7 +341,7 @@
             </div>
 
             <!-- PRIMARY ACTION + OPTIONAL RANDOM DISCOVERY -->
-            <section class="home-hero home-hero--streamlined" data-hero-mode="c64">
+<section class="home-hero home-hero--streamlined" data-hero-mode="c64">
                 <div class="home-hero__frame">
                     <div class="home-hero__bg home-hero__bg--c64" aria-hidden="true"></div>
                     <div class="home-hero__bg home-hero__bg--amiga" aria-hidden="true"></div>
@@ -327,6 +370,7 @@
                                     <a href="games/index.html" class="ccg-btn ccg-btn--neon home-hero__cta home-hero__cta--solid">
                                         Browse Games
                                     </a>
+                                    <a href="/emulator/c64/" class="ccg-btn ccg-btn--neon home-hero__cta home-hero__cta--mobile-play" aria-label="Play Commodore 64 games in your browser">Play C64 Games</a>
                                     <button type="button"
                                             class="ccg-btn ccg-btn--neon home-hero__cta home-hero__cta--random"
                                             data-ccg-random-game>
@@ -364,23 +408,6 @@
                 <span class="ccg-omega-core"></span>
             </div>
 
-            <!-- CCG merchandise: lightweight external checkout, no third-party script or embed. -->
-            <section class="home-merch-promo" aria-labelledby="home-merch-title">
-                <a class="home-merch-promo__link" href="https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp"
-                   target="_blank" rel="noopener noreferrer" data-ccg-revenue-link="fourthwall-merch"
-                   aria-label="Visit the official CCG merchandise shop on Fourthwall (opens in a new tab)">
-                    <span class="home-merch-promo__mark" aria-hidden="true">CCG</span>
-                <div class="home-merch-promo__copy">
-                    <span class="home-merch-promo__eyebrow">OFFICIAL CHEEKY COMMODORE GAMER MERCHANDISE</span>
-                    <h2 class="home-merch-promo__title" id="home-merch-title">The CCG Merch Shop</h2>
-                    <p class="home-merch-promo__description">Retro gaming T-shirts, mugs, hoodies, badges and more. Purchases help support the Cheeky Commodore Gamer channel and archive.</p>
-                </div>
-                    <span class="home-merch-promo__action" aria-hidden="true">
-                        EXPLORE MERCH <span aria-hidden="true">→</span>
-                    </span>
-                </a>
-            </section>
-
             <!-- PRIMARY ARCHIVE DISCOVERY DASHBOARD -->
             <section class="home-section home-section--highlights home-section--streamlined home-section--archive-dashboard ccg-chapter" aria-labelledby="home-highlights-title">
                 <header class="home-section__header home-section__header--focused">
@@ -389,6 +416,25 @@
                     <p class="home-section__intro">Jump straight into the part of the Commodore archive you want without working through the whole site.</p>
                     <div class="home-section__divider"></div>
                 </header>
+
+                <!-- Direct, crawlable route to the interactive C64 emulator.
+                     Keep this separate from the locked home card/thumbnail contracts. -->
+                <a class="home-c64-emulator-promo" href="/emulator/c64/"
+                   aria-label="Open the free Commodore 64 emulator and play C64 games in your browser">
+                    <span class="home-c64-emulator-promo__icon" aria-hidden="true">
+                        <svg viewBox="0 0 40 40" focusable="false">
+                            <rect x="3" y="7" width="34" height="25" rx="4"></rect>
+                            <rect x="8" y="12" width="24" height="14" rx="1"></rect>
+                            <path d="M13 17l4 3-4 3M20 23h7M14 35h12"></path>
+                        </svg>
+                    </span>
+                    <span class="home-c64-emulator-promo__copy">
+                        <span class="home-c64-emulator-promo__eyebrow">PLAY STRAIGHT FROM YOUR BROWSER</span>
+                        <strong class="home-c64-emulator-promo__title">C64 Emulator — Play Commodore 64 Games Online</strong>
+                        <span class="home-c64-emulator-promo__description">Search the playable C64 library, load a game and get playing on desktop or mobile. No separate emulator download needed.</span>
+                    </span>
+                    <span class="home-c64-emulator-promo__action">LAUNCH C64 EMULATOR <span aria-hidden="true">→</span></span>
+                </a>
 
                 <nav class="home-archive-launchpad" aria-label="Explore the Cheeky Commodore Gamer archive">
                     <a href="/games/" class="home-archive-route">
@@ -415,6 +461,24 @@
                         </span>
                     </a>
 
+                    <a href="/games/genres/" class="home-archive-route home-archive-route--mobile-quick"><strong class="home-archive-route__title">Genres</strong></a>
+                    <a href="/games/collections/" class="home-archive-route home-archive-route--mobile-quick"><strong class="home-archive-route__title">Collections</strong></a>
+                    <a href="/music/" class="home-archive-route home-archive-route--mobile-music"><strong class="home-archive-route__title">Music</strong></a>
+                    <a href="/choose-your-own-adventure/" class="home-archive-route">
+                        <span class="home-archive-route__icon" aria-hidden="true">
+                            <svg viewBox="0 0 32 32" focusable="false"><path d="M4 6.5c4-1.5 8-1.5 12 1 4-2.5 8-2.5 12-1V26c-4-1.5-8-1.5-12 1-4-2.5-8-2.5-12-1V6.5Z"></path><path d="M16 7.5V27M8 12h4M20 12h4M8 17h4M20 17h4"></path></svg>
+                        </span>
+                        <span class="home-archive-route__body">
+                            <span class="home-archive-route__eyebrow">Interactive 1980s gamebook</span>
+                            <strong class="home-archive-route__title">Choose Your Own Adventure</strong>
+                            <span class="home-archive-route__text">Your brother, your Commodore 64 and 26 endings. One mistake could ruin your childhood.</span>
+                            <span class="home-archive-route__cta">Begin the adventure →</span>
+                        </span>
+                    </a>
+
+                    <details class="home-archive-more">
+                        <summary class="home-archive-more__toggle">Explore more of the archive</summary>
+                        <div class="home-archive-more__grid">
                     <a href="/games/genres/" class="home-archive-route">
                         <span class="home-archive-route__icon" aria-hidden="true">
                             <svg viewBox="0 0 32 32" focusable="false"><rect x="4" y="4" width="9" height="9" rx="1"></rect><rect x="19" y="4" width="9" height="9" rx="1"></rect><rect x="4" y="19" width="9" height="9" rx="1"></rect><rect x="19" y="19" width="9" height="9" rx="1"></rect></svg>
@@ -486,26 +550,21 @@
                             <span class="home-archive-route__cta">Browse specials →</span>
                         </span>
                     </a>
+                        </div>
+                    </details>
                 </nav>
 
-                <!-- Direct, crawlable route to the interactive C64 emulator.
-                     Keep this separate from the locked home card/thumbnail contracts. -->
-                <a class="home-c64-emulator-promo" href="/emulator/c64/"
-                   aria-label="Open the free Commodore 64 emulator and play C64 games in your browser">
-                    <span class="home-c64-emulator-promo__icon" aria-hidden="true">
-                        <svg viewBox="0 0 40 40" focusable="false">
-                            <rect x="3" y="7" width="34" height="25" rx="4"></rect>
-                            <rect x="8" y="12" width="24" height="14" rx="1"></rect>
-                            <path d="M13 17l4 3-4 3M20 23h7M14 35h12"></path>
-                        </svg>
-                    </span>
-                    <span class="home-c64-emulator-promo__copy">
-                        <span class="home-c64-emulator-promo__eyebrow">PLAY STRAIGHT FROM YOUR BROWSER</span>
-                        <strong class="home-c64-emulator-promo__title">C64 Emulator — Play Commodore 64 Games Online</strong>
-                        <span class="home-c64-emulator-promo__description">Search the playable C64 library, load a game and get playing on desktop or mobile. No separate emulator download needed.</span>
-                    </span>
-                    <span class="home-c64-emulator-promo__action">LAUNCH C64 EMULATOR <span aria-hidden="true">→</span></span>
-                </a>
+                <section class="ccg-archive-pulse" data-ccg-archive-pulse="true" data-ccg-static-pulse="true" aria-labelledby="ccg-archive-pulse-title"><div class="ccg-archive-pulse__header"><div><p class="ccg-archive-pulse__kicker">Archive Pulse</p><h2 class="ccg-archive-pulse__title" id="ccg-archive-pulse-title">Something Different Every Visit</h2></div><a class="ccg-archive-pulse__all" href="/games/">Browse all games →</a></div><div class="ccg-archive-pulse__grid"><a class="ccg-archive-pulse__card ccg-archive-pulse__card--has-thumb" href="/games/ace-of-aces/" data-ccg-archive-pulse="game-of-the-day"><img class="ccg-archive-pulse__thumb" src="/resources/images/thumbnails/all/ace_of_aces.jpg" width="96" height="72" loading="lazy" decoding="async" alt=""><span class="ccg-archive-pulse__label">Fresh Game Pick</span><span class="ccg-archive-pulse__name">Ace Of Aces</span><span class="ccg-archive-pulse__meta">1986 · Accolade · strategy</span></a>
+<a class="ccg-archive-pulse__card ccg-archive-pulse__card--has-thumb" href="/games/20-tons/" data-ccg-archive-pulse="archive-pick"><img class="ccg-archive-pulse__thumb" src="/resources/images/thumbnails/all/20_tons_new.png" width="96" height="72" loading="lazy" decoding="async" alt=""><span class="ccg-archive-pulse__label">Archive Pick</span><span class="ccg-archive-pulse__name">20 Tons</span><span class="ccg-archive-pulse__meta">1985 · 64 Tape Computing · arcade</span></a>
+<a class="ccg-archive-pulse__card" href="/retro-specials/zzap64-20-lowest-scoring-commodore-64-games/" data-ccg-archive-pulse="zzap-feature"><span class="ccg-archive-pulse__label">Zzap!64 Feature</span><span class="ccg-archive-pulse__name">Was Zzap!64 Too Harsh? The 20 Lowest-Scoring Commodore 64 Games</span><span class="ccg-archive-pulse__meta">The 20 lowest-scoring Commodore 64 games reviewed by Zzap!64, counting down from 10% to a miserable 3%.</span></a></div></section>
+<script src="/js/ccg-archive-pulse-randomizer.js"></script>
+
+                <details class="home-mobile-media" aria-label="Latest uploads and recent games">
+                    <summary>Latest uploads &amp; recent games</summary>
+                    <div data-ccg-home-history-slot></div>
+                    <div data-ccg-home-video-slot></div>
+                    <a class="home-mobile-media__archive" href="/videos/">Browse the video archive →</a>
+                </details>
 
                 <div class="home-featured-videos" aria-labelledby="home-videos-heading">
                     <div class="home-featured-videos__copy">
@@ -526,21 +585,99 @@
                 </div>
             </section>
 
+            <!-- Mobile originals: existing desktop routes remain intact. -->
+            <section class="home-mobile-originals" aria-labelledby="home-mobile-originals-title">
+                <h2 id="home-mobile-originals-title">CCG Originals</h2>
+                <div class="home-mobile-originals__links">
+                    <a href="/arcade/c64-dungeon-carnage/"><strong>Dungeon Carnage</strong><span>Play the dungeon adventure</span></a>
+                    <a href="/choose-your-own-adventure/"><strong>Choose Your Own Adventure</strong><span>Interactive retro gamebook</span></a>
+                </div>
+            </section>
+
             <div class="ccg-omega-divider" aria-hidden="true">
                 <span class="ccg-omega-core"></span>
             </div>
 
             <section class="home-community-latest ccg-chapter" id="homeCommunityLatest" aria-labelledby="home-community-heading">
-                <div class="home-community-latest__header">
-                    <div>
-                        <span class="home-highlight-card__eyebrow">Latest from the CCG Community</span>
-                        <h2 class="home-community-latest__title" id="home-community-heading">The Latest Member Verdict</h2>
+                <details class="home-community-disclosure">
+                    <summary class="home-community-disclosure__toggle">
+                        <h2 class="home-community-latest__title" id="home-community-heading">CCG Community</h2>
+                        <span class="home-community-disclosure__hint">Ratings &amp; reviews</span>
+                        <span class="home-community-disclosure__chevron" aria-hidden="true"></span>
+                    </summary>
+                    <div class="home-community-disclosure__body">
+                        <a class="home-community-latest__all" href="/community/latest-comments.html">Latest reviews →</a>
+                        <div class="home-community-latest__card" id="homeCommunityLatestCard" aria-live="polite">
+                            <div class="home-community-latest__copy">
+                                <strong>Rate the games you remember</strong>
+                                <p class="home-community-latest__review">Sign in on any game page to share your score out of 10.</p>
+                                <a class="home-community-latest__game" href="/games/">Find a game to rate →</a>
+                                <a class="home-community-latest__game" href="/community/top-rated.html">Top-rated games →</a>
+                            </div>
+                        </div>
                     </div>
-                    <a class="home-community-latest__all" href="/community/latest-comments.html">View all comments →</a>
+                </details>
+            </section>
+
+            <!-- THEA1200 HOMEPAGE FEATURE: EXPECTED UK DATE AND EXISTING AFFILIATE LINKS -->
+            <section class="ccg-thea1200-home" aria-labelledby="ccg-thea1200-home-title">
+                <a class="ccg-thea1200-home__image-link" href="/thea1200/" aria-label="More information about THEA1200">
+                    <img src="https://m.media-amazon.com/images/I/71y3hzmFtcL._AC_SL1500_.jpg" width="480" height="480" loading="lazy" decoding="async" alt="THEA1200 retro computer package with keyboard, mouse and gamepad" />
+                </a>
+                <div class="ccg-thea1200-home__content">
+                    <p class="ccg-thea1200-home__eyebrow">HARDWARE NEWS</p>
+                    <h2 id="ccg-thea1200-home-title">THEA1200</h2>
+                    <p>Retro Games Ltd announced a <strong>15 December 2026</strong> release target on 19 November. Availability may change.</p>
+                    <p class="ccg-thea1200-home__disclosure">As an Amazon Associate I earn from qualifying purchases. <a href="/affiliate-disclosure.html">Affiliate disclosure</a>.</p>
+                    <div class="ccg-thea1200-home__actions">
+                        <a class="ccg-thea1200-home__button ccg-thea1200-home__button--primary" href="https://www.amazon.co.uk/Retro-Games-THE-A1200/dp/B0G1L9Q7WK?linkCode=ll2&amp;tag=cheekycomm00d-21&amp;linkId=215a465179e39bed0c29211064133c3c&amp;ref_=as_li_ss_tl" target="_blank" rel="sponsored nofollow noopener noreferrer" data-ccg-revenue-link="amazon-associates-2026">View on Amazon</a>
+                        <a class="ccg-thea1200-home__more" href="/thea1200/">More info <span aria-hidden="true">→</span></a>
+                    </div>
                 </div>
-                <div class="home-community-latest__card" id="homeCommunityLatestCard" aria-live="polite">
-                    <p class="ccg-community-muted">Checking the latest community review…</p>
+            </section>
+
+            <!-- CCG merchandise: lightweight external checkout, no third-party script or embed. -->
+            <section class="home-merch-promo" aria-labelledby="home-merch-title">
+                <a class="home-merch-promo__link" href="https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp"
+                   target="_blank" rel="noopener noreferrer" data-ccg-revenue-link="fourthwall-merch"
+                   aria-label="Visit the official CCG merchandise shop on Fourthwall (opens in a new tab)">
+                    <span class="home-merch-promo__mark" aria-hidden="true">CCG</span>
+                <div class="home-merch-promo__copy">
+                    <span class="home-merch-promo__eyebrow">OFFICIAL CHEEKY COMMODORE GAMER MERCHANDISE</span>
+                    <h2 class="home-merch-promo__title" id="home-merch-title">The CCG Merch Shop</h2>
+                    <p class="home-merch-promo__description">Retro gaming T-shirts, mugs, hoodies, badges and more. Purchases help support the Cheeky Commodore Gamer channel and archive.</p>
                 </div>
+                    <span class="home-merch-promo__action" aria-hidden="true">
+                        EXPLORE MERCH <span aria-hidden="true">→</span>
+                    </span>
+                </a>
+            </section>
+
+            <!-- Compact mobile equivalent of the three original commercial panels. -->
+            <section class="home-mobile-shop-support" aria-labelledby="home-mobile-shop-support-title">
+                <h2 id="home-mobile-shop-support-title">Shop &amp; Support</h2>
+                <p>Optional support and retro gaming gear. Some links earn a commission which helps support the channel.</p>
+                <details class="home-mobile-shop-support__details">
+                    <summary>Explore shops &amp; ways to support CCG</summary>
+                    <p>The archive is free to everyone. If you'd like to help, you're welcome to chip in. No obligation.</p>
+                    <div class="home-mobile-shop-support__links">
+                        <a href="/retro-shop.html">Amazon Retro Shop</a>
+                        <a href="https://www.paypal.com/donate/?hosted_button_id=LGG86ZV9P4YKL" target="_blank" rel="noopener noreferrer" data-ccg-revenue-link="paypal-beer">Buy Joe a Beer</a>
+                        <a href="https://www.patreon.com/CheekyCommodoreGamer" target="_blank" rel="noopener noreferrer" data-ccg-revenue-link="patreon">Patreon</a>
+                        <a href="https://www.youtube.com/@CheekyCommodoreGamer" target="_blank" rel="noopener noreferrer">YouTube</a>
+                        <a href="/support.html">More support options</a>
+                    </div>
+                </details>
+            </section>
+
+            <!-- CCG RETRO SHOP: NON-INTRUSIVE LINK TO CURATED COLLECTIONS -->
+            <section class="ccg-amazon-home-promo" aria-labelledby="ccg-amazon-home-promo-title">
+                <div class="ccg-amazon-home-promo__copy">
+                    <p class="ccg-amazon-home-promo__kicker">Retro Gaming Shop · Amazon UK</p>
+                    <h2 id="ccg-amazon-home-promo-title">Retro books, Evercade games &amp; classic hardware</h2>
+                    <p>Have a browse through my selected Bitmap Books, Evercade collections and C64/Amiga accessories. Some links earn a commission which helps support the channel.</p>
+                </div>
+                <a class="ccg-amazon-home-promo__link" href="/retro-shop.html">Explore the Retro Shop</a>
             </section>
 
             <!-- OPTIONAL HOME SUPPORT: EXACT ARTWORK WITH ACCESSIBLE LINK HOTSPOTS -->
@@ -579,6 +716,20 @@
                         <a href="/support.html">More options</a>
                     </div>
                 </div>
+            </section>
+
+
+            <!-- Self-contained CCG sound button. Reserve geometry in HTML; no layout injection. -->
+            <section class="ccg-dnp" data-ccg-do-not-press aria-labelledby="ccg-dnp-title">
+                <h2 class="ccg-dnp__title" id="ccg-dnp-title">PRESS FOR ICE-CREAM!</h2>
+                <div class="ccg-dnp__button-wrap">
+                    <div class="ccg-dnp__sprite" data-ccg-dnp-sprite aria-hidden="true"></div>
+                    <button class="ccg-dnp__button" type="button" data-ccg-dnp-button
+                            aria-label="Press the centre of the red button"></button>
+                </div>
+                <output class="ccg-dnp__counter-number" data-ccg-dnp-total
+                        aria-label="Total button presses">0000</output>
+                <audio data-ccg-dnp-sound src="/resources/audio/easter-eggs/ccg-ice-cream-speedbal.mp3" preload="none"></audio>
             </section>
 
             <!-- SIGNATURE LINE: ATMOSPHERE WITHOUT ANOTHER FULL-SCREEN PANEL -->
@@ -633,6 +784,7 @@
 </script>
 
 <script src="js/ccg-supabase-config.js" defer></script>
+<script src="/js/ccg-do-not-press.js" defer></script>
 <script src="js/ccg-supabase-client.js" defer></script>
 <script src="js/ccg-community-auth.js" defer></script>
 <script src="/js/ccg-nav.js" defer></script>

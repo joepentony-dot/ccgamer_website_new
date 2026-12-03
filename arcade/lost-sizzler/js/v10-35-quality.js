@@ -396,7 +396,7 @@
   }
 
   if(typeof drawWallLights==="function"){
-    drawWallLights=function drawWallLightsV135AtlasOnly(){overlayAtlasTorches()};
+    drawWallLights=function drawWallLightsV135AtlasOnly(){if(typeof drawDungeonWallLightsR208==="function")return drawDungeonWallLightsR208();overlayAtlasTorches()};
   }
 
   if(typeof render==="function"){

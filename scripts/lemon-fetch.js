@@ -75,6 +75,23 @@ async function fetchJson(url, options = {}) {
   return response.json();
 }
 
+function validateLemonGameHtml(html, requestedUrl) {
+  const source = String(html || "");
+  const match = source.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)
+    || source.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i);
+  try {
+    const requested = new URL(requestedUrl);
+    const canonical = new URL(String(match?.[1] || "").replace(/&amp;/gi, "&"));
+    const host = (url) => url.hostname.toLowerCase().replace(/^www\./, "");
+    return ["lemon64.com", "lemonamiga.com"].includes(host(requested))
+      && host(canonical) === host(requested)
+      && ["http:", "https:"].includes(canonical.protocol)
+      && /^\/game\/[^/]+\/?$/i.test(canonical.pathname);
+  } catch {
+    return false;
+  }
+}
+
 async function fetchLemonHtml(url, options = {}) {
   const userAgent = String(options.userAgent || "CheekyCommodoreGamer-MagazineSource/1.0 (+https://www.cheekycommodoregamer.co.uk/)");
   const common = {
@@ -88,9 +105,14 @@ async function fetchLemonHtml(url, options = {}) {
     }
   };
 
+  const validate = (html) => {
+    if (!validateLemonGameHtml(html, url)) throw new Error("response lacks a valid same-platform Lemon game canonical");
+  };
+
   let directError = null;
   try {
     const html = await fetchText(url, common);
+    validate(html);
     return { html, source: "live", sourceUrl: String(url) };
   } catch (error) {
     directError = error;
@@ -113,6 +135,7 @@ async function fetchLemonHtml(url, options = {}) {
     if (!rawUrl) throw new Error("archived snapshot URL could not be normalised");
 
     const html = await fetchText(rawUrl, common);
+    validate(html);
     return {
       html,
       source: "wayback",
@@ -127,6 +150,7 @@ async function fetchLemonHtml(url, options = {}) {
 
 module.exports = {
   fetchLemonHtml,
+  validateLemonGameHtml,
   parseWaybackSnapshot,
   waybackAvailabilityUrl,
   waybackRawUrl

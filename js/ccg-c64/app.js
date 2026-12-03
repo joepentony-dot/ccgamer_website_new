@@ -1,6 +1,7 @@
 import { ROMVault, ROM_SPEC, REQUIRED_ROM_KEYS, pickRomFiles } from "./rom-vault.js";
 import { HOSTED_ROM_VERSION, fetchVerifiedHostedROMs, installHostedROMs } from "./hosted-roms.js";
-import { C64Machine } from "./core/machine.js?ccg_rev=20261011_ios_silent_fallback_v1";
+import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
+import { SidBrowserAudio } from "./core/sid/sid-browser-audio.js";
 import { KEY_MAP, CHAR_MAP } from "./core/cia.js";
 import { D64, d64Variant } from "./core/media/d64.js";
 import { G64, isG64 } from "./core/media/g64.js";
@@ -13,7 +14,10 @@ import {
   PACK_ROOT, PACK_CATALOG_URL, ARCHIVE_PACK_ROOT, ARCHIVE_CATALOG_URL,
   ARCHIVE_READY_URL, ADDITIONAL_CRT_CATALOG_URL, parseAdditionalCrtCatalog,
   parsePackedCatalog, suggestCatalogGames, loadPackedGameBytes,
-  preferSelectedCartridges, catalogGameIdentity,
+  preferSelectedCartridges, preferSierraCrossfireCrt, isVerifiedSierraCrossfireCrt,
+  SIERRA_CROSSFIRE_CRT,
+  catalogGameIdentity, selectVerifiedExactCrtEdition,
+  findVerifiedExactCrtEdition,
 } from "./game-catalog.js";
 
 // Safari privacy settings can deny localStorage, even though the page and
@@ -120,9 +124,108 @@ const joystickPortIndicator = document.querySelector("[data-joystick-port]");
 const emulatorSpeedStatus = document.querySelector("[data-emulator-speed]");
 const audioStatus = document.querySelector("[data-audio-status]");
 const audioButton = document.querySelector("[data-audio-toggle]");
+const mobileAudioButton = document.querySelector("[data-mobile-audio-toggle]");
 const crtButton = document.querySelector("[data-crt-toggle]");
 const sizeButton = document.querySelector("[data-size-toggle]");
 const screenStage = document.querySelector(".ccg-c64-screen-stage");
+
+// Game-specific Arena registration: exact hosted CRT identity only.
+// The lazy Dropzone module independently verifies every media byte again.
+const isDropzoneArenaEntry = entry => Boolean(entry &&
+  entry.id === "owner-crt-more-dropzone" &&
+  entry.title === "Dropzone" && entry.format === "crt" &&
+  entry.filename === "dropzone.crt" &&
+  entry.url === "/emulator/c64/media/cartridge-replacements/dropzone.crt" &&
+  entry.bytes === 82144 &&
+  entry.sha256 === "0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7" &&
+  entry.approved === true);
+
+// Automatically recognise the verified Sierra CRT after its normal LOAD.
+// All other games remain unchanged: no Arena modules, styles or network.
+// Sierra CRT now supports read-only LOCAL scores and an untrusted F1-armed
+// GAME OVER candidate. Network scores, rankings and member writes remain OFF.
+// Atlantis/Pantheon PRG observers/backend must never be used for this CRT.
+let activeArenaPreview = null;
+let arenaPreviewGeneration = 0;
+// Start=1 is an explicit ONE-SHOT action on a newly opened deep link only.
+let sierraOneClickConsumed = false;
+function clearArenaPreview() {
+  arenaPreviewGeneration++;
+  activeArenaPreview?.dispose();
+  activeArenaPreview = null;
+  // Restore ordinary mobile JUMP on unmount; never leave START on another game.
+  if (typeof configureJump === "function") configureJump(currentJumpGameId);
+}
+function observeArenaPreviewFrame() {
+  if (!activeArenaPreview || !machine?.mem?.ram) return;
+  try { activeArenaPreview.observe(machine.mem.ram); }
+  catch (error) {
+    console.warn("[ccg-arena] Diagnostic preview stopped:", error);
+    clearArenaPreview();
+  }
+}
+async function mountSelectedArenaPreview(entry, bytes) {
+  if (!screenStage) return;
+  if (isDropzoneArenaEntry(entry)) {
+    const generation = arenaPreviewGeneration;
+    const verifiedMachine = machine;
+    try {
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261202_emulator_maintenance_v1");
+      if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
+      const controller = await module.mountDropzoneArenaPreview({
+        entry, bytes, stage: screenStage,
+        websiteOrigin: window.location.origin,
+        scoreQuery: window.location.search,
+        getMachine: () => verifiedMachine,
+        isCurrent: () => generation === arenaPreviewGeneration &&
+          machine === verifiedMachine
+      });
+      if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) {
+        controller?.dispose();
+        return;
+      }
+      activeArenaPreview = controller;
+    } catch (error) {
+      console.warn("[ccg-arena] Dropzone local-only overlay unavailable:", error);
+    }
+    return;
+  }
+  if (!screenStage || !isVerifiedSierraCrossfireCrt(entry)) return;
+  const generation = arenaPreviewGeneration;
+  const verifiedMachine=machine;
+  try {
+    const module = await import("./arena-preview.js?ccg_rev=20261127_arena_unified_v1");
+    if (generation !== arenaPreviewGeneration) return;
+    const f1=KEY_MAP.F1;
+    const controller = await module.mountCrossfirePreview({
+      entry, bytes, stage: screenStage,
+      launchQuery: sierraOneClickConsumed ? "" : window.location.search,
+      scoreQuery: window.location.search,
+      websiteOrigin: window.location.origin,
+      // Never dispatch browser keys. Direct original C64 CIA input is scoped
+      // to the same checksum-verified machine, and released on cancellation.
+      startF1: () => {
+        if(generation!==arenaPreviewGeneration || machine!==verifiedMachine ||
+           !running || paused || !f1 || !verifiedMachine?.cia1) return false;
+        verifiedMachine.cia1.setKey(f1[0],f1[1],true);
+        return true;
+      },
+      releaseF1: () => verifiedMachine?.cia1?.setKey(f1[0],f1[1],false),
+      isCurrent: () => generation === arenaPreviewGeneration &&
+        machine === verifiedMachine
+    });
+    if (generation !== arenaPreviewGeneration) {
+      controller?.dispose();
+      return;
+    }
+    activeArenaPreview = controller;
+    // Only the SHA-verified Sierra CRT can replace mobile JUMP with F1 START.
+    if (typeof configureJump === "function") configureJump(currentJumpGameId);
+    if (controller?.oneClickEnabled) sierraOneClickConsumed = true;
+  } catch (error) {
+    console.warn("[ccg-arena] Sierra CRT-only preview unavailable:", error);
+  }
+}
 const screenBezel = document.querySelector(".ccg-c64-screen-bezel");
 const workspace = document.querySelector(".ccg-c64-workspace");
 
@@ -285,6 +388,7 @@ function setMobilePlaying(active, label = "") {
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
   mobilePlayConsole?.classList.toggle("is-mobile-playing", enabled);
   document.body?.classList.toggle("is-mobile-playing", enabled);
+  activeArenaPreview?.syncMobileVisibility?.();
   if (mobilePlaybar) mobilePlaybar.hidden = !enabled;
   if (mobileGameActions) mobileGameActions.hidden = !enabled;
   if (enabled && typeof setControlState === "function" && typeof vault !== "undefined") {
@@ -309,15 +413,35 @@ function enterMobilePlayMode(name = "") {
   setMobilePlaying(true, name);
 }
 
-function exitMobilePlayMode() {
-  setMobilePlaying(false);
-  if (document.fullscreenElement && document.exitFullscreen) {
-    void document.exitFullscreen().catch(() => {});
-  }
-  // EXIT GAME stops the current game, but leaves downloaded catalogue, firmware
-  // and saved vault slots intact for the next LOAD.
-  if (running) powerOff();
-  window.scrollTo?.({ top: 0, behavior: "instant" });
+let mobileExitPending = false;
+async function exitMobilePlayMode() {
+  if (mobileExitPending) return;
+  mobileExitPending = true;
+  const exitingMachine = machine;
+  try {
+    if (document.fullscreenElement) {
+      try {
+        if (typeof document.exitFullscreen !== "function") throw new Error("Fullscreen exit unavailable");
+        await document.exitFullscreen();
+        if (document.fullscreenElement) throw new Error("Fullscreen exit incomplete");
+      } catch (error) {
+        if (machine === exitingMachine && mobilePlayActive && mobileExitButton) {
+          mobileExitButton.textContent = "RETRY EXIT";
+          mobileExitButton.setAttribute("aria-label", "Fullscreen exit failed. Retry exit game");
+        }
+        console.warn("[ccg-c64] Mobile fullscreen exit incomplete:", error);
+        return;
+      }
+    }
+    if (machine !== exitingMachine) return;
+    if (mobileExitButton) {
+      mobileExitButton.textContent = "← EXIT GAME";
+      mobileExitButton.setAttribute("aria-label", "Exit game and return to game library");
+    }
+    setMobilePlaying(false);
+    if (running) powerOff();
+    window.scrollTo?.({ top: 0, behavior: "instant" });
+  } finally { mobileExitPending = false; }
 }
 
 mobileExitButton?.addEventListener("click", exitMobilePlayMode);
@@ -372,6 +496,13 @@ if (mobileKeyboardKeys) {
         const held = { ...binding, started: performance.now(), pointerId: event.pointerId, timer: null };
         mobileVirtualHeld.set(button, held);
         pollGamepad();
+        // Mobile KEYBOARD F1 is a separate CIA input route from the dedicated
+        // touch function button: it must cancel pending one-click F1 and arm
+        // the Sierra local run observer just like physical F1.
+        if (code === "F1" && typeof activeArenaPreview !== "undefined") {
+          activeArenaPreview?.cancelOneClick?.();
+          activeArenaPreview?.armFromUserF1?.();
+        }
         if (held.restore) machine.setRestoreNmiLine(true);
         else {
           if (held.shift) syncMobileMatrixBit(1, 7);
@@ -472,6 +603,7 @@ let touchHeldMask = 0;
 const touchHeldButtons = new Map();
 const jumpToggle = document.querySelector("[data-jump-toggle]");
 const jumpButton = document.querySelector(".ccg-c64-touch-jump");
+const crossfireStartButton = document.querySelector(".ccg-c64-touch-start");
 const actionDeck = document.querySelector(".ccg-c64-touch-actions");
 const JUMP_PREF_KEY = "ccg.emulator.c64.jumpProfiles.v1";
 // Add entries only when UP-to-jump has been verified for that exact game.
@@ -498,12 +630,18 @@ function configureJump(gameId) {
   jumpEnabled = Boolean(mobilePlayActive && mobilePlayMedia?.matches) ||
     (currentJumpGameId && typeof saved[currentJumpGameId] === "boolean"
       ? saved[currentJumpGameId] : VERIFIED_JUMP_UP_GAMES[currentJumpGameId] === true);
-  if (!jumpEnabled && jumpButton) {
+  // The dedicated START key shares the existing C64 F1 function-key handler.
+  // It is never a joystick-UP event, and is exposed only for the verified
+  // Sierra CRT while its authenticated media preview is mounted on mobile.
+  const sierraMobileStart = Boolean(mobilePlayActive && mobilePlayMedia?.matches &&
+    activeArenaPreview && currentJumpGameId === SIERRA_CROSSFIRE_CRT.id);
+  if ((!jumpEnabled || sierraMobileStart) && jumpButton && touchHeldButtons.has(jumpButton)) {
     touchHeldButtons.delete(jumpButton);
     syncTouchJoystick();
   }
-  if (jumpButton) jumpButton.hidden = !jumpEnabled;
-  actionDeck?.classList.toggle("has-jump", jumpEnabled);
+  if (jumpButton) jumpButton.hidden = !jumpEnabled || sierraMobileStart;
+  if (crossfireStartButton) crossfireStartButton.hidden = !sierraMobileStart;
+  actionDeck?.classList.toggle("has-jump", jumpEnabled || sierraMobileStart);
   if (jumpToggle) {
     jumpToggle.textContent = `JUMP: ${jumpEnabled ? "ON" : "OFF"}`;
     jumpToggle.setAttribute("aria-pressed", String(jumpEnabled));
@@ -549,11 +687,10 @@ let crtMode = localStorage.getItem("ccg.emulator.c64.crtMode") || "tube";
 if (!CRT_MODES.includes(crtMode)) crtMode = "tube";
 let displayExpanded = ["2x", "expanded"].includes(localStorage.getItem("ccg.emulator.c64.size"));
 
-const SID_WORKLET_URL = "/js/ccg-c64/core/sid/sid-worklet.js";
-let audioContext = null;
-let sidNode = null;
-let masterGain = null;
+const SID_WORKLET_URL = "/js/ccg-c64/core/sid/sid-worklet.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
 let audioMuted = false;
+let audioHeld = false;
+const sidAudio = new SidBrowserAudio({ browser: window, workletUrl: SID_WORKLET_URL, onChange: () => updateAudioUi() });
 
 function applyCrtMode() {
   const strong = crtButton?.querySelector("strong");
@@ -623,100 +760,64 @@ if (screenStage && typeof ResizeObserver !== "undefined") {
 }
 window.addEventListener("resize", fitScreenToStage);
 
-function updateAudioUi(label = null) {
-  if (audioStatus && label) audioStatus.textContent = label;
-  if (audioButton) {
-    audioButton.disabled = !running || !audioContext || !sidNode;
-    const strong = audioButton.querySelector("strong");
-    if (strong) strong.textContent = audioMuted ? "UNMUTE" : "MUTE";
+function updateAudioUi() {
+  const status = sidAudio.status;
+  const label = !sidAudio.supported ? "SOUND UNAVAILABLE" : sidAudio.pending ? "STARTING SOUND" :
+    !sidAudio.ready || sidAudio.needsGesture ? (sidAudio.error ? "RETRY SOUND" : "ENABLE SOUND") :
+    sidAudio.status === "SYNCING SOUND" ? "SYNCING SOUND" : sidAudio.muted ? "UNMUTE" : "MUTE";
+  if (audioStatus) audioStatus.textContent = warpLoadActive && sidAudio.ready && !sidAudio.needsGesture ? "WARP SILENT" : status;
+  for (const button of [audioButton, mobileAudioButton]) {
+    if (!button) continue;
+    button.disabled = !running || !sidAudio.supported || Boolean(sidAudio.pending);
+    const strong = button.querySelector("strong");
+    if (strong) strong.textContent = label; else button.textContent = label;
+    button.setAttribute("aria-label", label);
+    button.title = status;
   }
 }
 
-async function ensureAudioGraph() {
-  if (audioContext && sidNode && masterGain) return true;
-  const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context || !window.AudioWorkletNode) {
-    updateAudioUi("UNAVAILABLE");
-    return false;
-  }
-
-  audioContext = new Context({ sampleRate: 48000, latencyHint: "interactive" });
-  await audioContext.audioWorklet.addModule(SID_WORKLET_URL);
-  sidNode = new AudioWorkletNode(audioContext, "sid-processor", {
-    outputChannelCount: [2],
-  });
-  masterGain = audioContext.createGain();
-  masterGain.gain.value = 0;
-  sidNode.connect(masterGain);
-  masterGain.connect(audioContext.destination);
-  return true;
+function syncAudioState() {
+  sidAudio.setState({ running, held: audioHeld || paused || warpLoadActive, hidden: document.hidden });
 }
 
 async function wireAudioToMachine() {
   if (!machine) return false;
+  audioHeld = false;
+  syncAudioState();
+  // Compatibility audio must not delay or block the no-reload iPhone boot.
+  // Start preparing the graph now; the game can continue while it loads.
   if (!machine.sidShared) {
-    updateAudioUi("SILENT COMPATIBILITY MODE");
+    void sidAudio.bind(machine);
     return false;
   }
-  try {
-    if (!await ensureAudioGraph()) return false;
-    sidNode.port.postMessage({
-      type: "init",
-      shared: machine.sidShared,
-      is8580: machine.sidIs8580,
-      engine: "wasm",
-    });
-    masterGain.gain.setValueAtTime(audioMuted ? 0 : 0.72, audioContext.currentTime);
-    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
-    updateAudioUi(audioMuted ? "MUTED" : "SID ACTIVE");
-    return true;
-  } catch (error) {
-    console.warn("[ccg-c64] SID audio unavailable:", error);
-    updateAudioUi("AUDIO ERROR");
-    return false;
-  }
+  return sidAudio.bind(machine);
 }
 
-// iOS Safari normally requires a real screen tap before starting or resuming Web Audio.
-// Keep desktop autoplay behaviour, but recover the SID graph on a later gesture.
-document.addEventListener("pointerdown", () => {
-  if (sidNode && machine?.sidShared && audioContext?.state === "suspended") {
-    void audioContext.resume().then(() => updateAudioUi(audioMuted ? "MUTED" : "SID ACTIVE")).catch(() => {});
-  }
-}, { passive: true });
-
-function resetAudioForMachine() {
-  if (!sidNode || !machine) return;
-  sidNode.port.postMessage({ type: "reset", is8580: machine.sidIs8580 });
-  if (masterGain && audioContext) {
-    masterGain.gain.setValueAtTime(audioMuted ? 0 : 0.72, audioContext.currentTime);
-  }
+// WebKit activates touch on pointerup; mouse and keyboard use their own
+// trusted events. Do not consume or alter the joystick event itself.
+function resumeAudioOnGesture(event) {
+  if (!event.isTrusted || !running || event.target?.closest?.("[data-audio-toggle], [data-mobile-audio-toggle]")) return;
+  if (event.type === "pointerdown" && event.pointerType !== "mouse") return;
+  if (event.type === "pointerup" && event.pointerType === "mouse") return;
+  sidAudio.resume();
 }
+for (const type of ["pointerdown", "pointerup", "keydown"]) {
+  document.addEventListener(type, resumeAudioOnGesture, { passive: true, capture: true });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && running) sidAudio.resume(); });
 
+function resetAudioForMachine() { sidAudio.reset(); syncAudioState(); }
 function setAudioPaused(value) {
-  if (!masterGain || !audioContext) return;
-  if (value) {
-    masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.01);
-    return;
-  }
-
-  // C64 READY keeps the SID worklet clock free-running. After a main-thread
-  // pause/stall, resync it to the machine before reopening the output gain.
-  sidNode?.port.postMessage({ type: "resync" });
-  masterGain.gain.setTargetAtTime(audioMuted ? 0 : 0.72, audioContext.currentTime, 0.01);
+  audioHeld = Boolean(value);
+  if (!value) sidAudio.resync();
+  syncAudioState();
 }
-
-function powerOffAudio() {
-  if (masterGain && audioContext) masterGain.gain.setValueAtTime(0, audioContext.currentTime);
-  updateAudioUi("STANDBY");
-}
-
-function toggleAudioMute() {
-  if (!masterGain || !audioContext) return;
-  audioMuted = !audioMuted;
-  const silent = audioMuted || warpLoadActive || paused;
-  masterGain.gain.setTargetAtTime(silent ? 0 : 0.72, audioContext.currentTime, 0.01);
-  updateAudioUi(warpLoadActive ? "WARP SILENT" : (audioMuted ? "MUTED" : "SID ACTIVE"));
+function powerOffAudio() { sidAudio.powerOff(); }
+async function toggleAudioMute() {
+  if (!running || !machine) return;
+  await sidAudio.activate(machine);
+  audioMuted = sidAudio.muted;
+  syncAudioState();
 }
 
 function updateJoystickUi() {
@@ -735,19 +836,48 @@ function updateJoystickUi() {
   }
 }
 
+function isCrossfireKeyboardJoystickActive() {
+  // Only the SHA-verified Sierra CRT currently has a confirmed four-way
+  // control profile. Unknown titles must preserve diagonal joystick movement.
+  return keyboardJoystickEnabled &&
+    typeof activeArenaPreview !== "undefined" && Boolean(activeArenaPreview);
+}
+
 function keyboardJoystickByte() {
   if (!keyboardJoystickEnabled) return 0xFF;
   let result = 0xFF;
-  for (const code of keyboardJoystickKeys) result &= ~KEYBOARD_JOYSTICK_MASKS[code];
-  return result;
+  if (isCrossfireKeyboardJoystickActive()) {
+    // Four-way Crossfire: most recently pressed physical direction wins.
+    // An earlier still-held direction resumes when the newer one is released.
+    let latestDirection = 0;
+    for (const code of keyboardJoystickKeys) {
+      const mask = KEYBOARD_JOYSTICK_MASKS[code];
+      if (mask === 16) result &= ~16;
+      else if (mask) latestDirection = mask;
+    }
+    return result & ~latestDirection;
+  }
+
+  // Eight-way default for all other games. Preserve UP+RIGHT diagonals, but
+  // never send contradictory UP+DOWN or LEFT+RIGHT bits while two physical
+  // buttons overlap. On each axis the most recent actual keydown wins.
+  // Holding FIRE never changes direction. Key auto-repeat never changes order.
+  let vertical = 0;
+  let horizontal = 0;
+  for (const code of keyboardJoystickKeys) {
+    const mask = KEYBOARD_JOYSTICK_MASKS[code];
+    if (mask === 1 || mask === 2) vertical = mask;
+    else if (mask === 4 || mask === 8) horizontal = mask;
+    else if (mask === 16) result &= ~16;
+  }
+  return result & ~vertical & ~horizontal;
 }
 
 function applyJoystickInput() {
   if (!machine) return;
-  // Active-low bits are held joystick directions/fire. Combine the live
-  // gamepad, touchscreen and optional keyboard-joystick state every frame;
-  // physical C64 keyboard keys use the separate CIA matrix without muting
-  // a gamepad direction (e.g. run right while SPACE drops a bomb).
+  // Active-low bits are held joystick directions/fire. Combine gamepad,
+  // touchscreen and optional keyboard joystick on the selected C64 port.
+  // Original CIA keyboard input stays independent while KEYBOARD JOY is OFF.
   const byte = gamepadJoyByte & touchJoyByte & keyboardJoystickByte();
   machine.joyPort1 = joystickPort === 1 ? byte : 0xFF;
   machine.joyPort2 = joystickPort === 2 ? byte : 0xFF;
@@ -1032,7 +1162,8 @@ function pressMatrixBinding(heldKey, binding) {
   if (!machine || !binding) return;
   machine.cia1.setKey(binding.col, binding.row, true);
   heldMatrixKeys.set(heldKey, binding);
-  if (inputStatus) inputStatus.textContent = `KEY ${heldKey.replace(/^(?:Key|Digit)/, "")} // C64 ACTIVE`;
+  // Do not rewrite the DOM input indicator on each keydown. Native C64
+  // movement keys should have the same fast event path as joystick presses.
 }
 
 function pressShiftedMatrixBinding(heldKey, col, row) {
@@ -1094,12 +1225,21 @@ function releaseHeldMatrixBinding(event, heldKey) {
   if (!binding) return false;
 
   heldMatrixKeys.delete(heldKey);
-  // If the same C64 key is also held on the touchscreen, leave it pressed.
-  if (![...touchFunctionKeyHolds.values()].some(held =>
-      held.col === binding.col && held.row === binding.row)) {
+  // Multiple physical host keys (notably Tab/F9 RUN/STOP) and on-screen
+  // keys may point to the SAME C64 CIA matrix position. Releasing one host
+  // key must not release the shared C64 key until every holder is gone.
+  const stillHeldPhysically = [...heldMatrixKeys.values()].some(held =>
+    held.col === binding.col && held.row === binding.row);
+  const stillHeldOnTouchscreen = [...touchFunctionKeyHolds.values()].some(held =>
+    held.col === binding.col && held.row === binding.row);
+  const stillHeldOnMobileKeyboard = [...mobileVirtualHeld.values()].some(held =>
+    (held.col === binding.col && held.row === binding.row) ||
+    (binding.col === 1 && binding.row === 7 && held.shift));
+  if (!stillHeldPhysically && !stillHeldOnTouchscreen && !stillHeldOnMobileKeyboard) {
     machine.cia1.setKey(binding.col, binding.row, false);
   }
-  if (inputStatus && !heldMatrixKeys.size) inputStatus.textContent = "KEYBOARD READY";
+  // Keyup is a CIA state change only; avoid a DOM write every time a
+  // movement key is released in keyboard-driven games.
 
   if (binding.symbolMapped) {
     if (binding.pressedLeftShift && !event.shiftKey) {
@@ -1148,6 +1288,34 @@ function handleC64Key(event, pressed) {
     usesTextInput(event.target) || usesTextInput(document.activeElement) ||
     nativeActivation)) return;
 
+  // Plain Tab is C64 RUN/STOP. Keep modified Tab combinations available
+  // for browser navigation, but ALWAYS release a previously-held plain Tab
+  // even if the user presses a modifier before the Tab key-up arrives.
+  if (event.code === "Tab" &&
+      (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)) {
+    if (!pressed && releaseHeldMatrixBinding(event, "Tab")) event.preventDefault();
+    return;
+  }
+
+  // VICE-style emulator shortcuts (key-down edge only). Keep native text
+  // inputs, setup dialogs, AltGr characters and system combinations intact.
+  // Key-up must also be consumed, so the browser doesn't shift focus.
+  if (event.altKey && !event.ctrlKey && !event.metaKey &&
+      !event.getModifierState?.("AltGraph") &&
+      ["KeyJ", "KeyW"].includes(event.code)) {
+    event.preventDefault();
+    if (!pressed) {
+      // J/W may have been pressed as an ordinary C64 key or keyboard-joystick
+      // direction BEFORE Alt went down. Never swallow their release edges.
+      if (keyboardJoystickKeys.delete(event.code)) applyJoystickInput();
+      releaseHeldMatrixBinding(event, event.code || `key:${event.key}`);
+    } else if (!event.repeat) {
+      if (event.code === "KeyJ") swapJoystickPort();
+      else toggleWarpLoad();
+    }
+    return;
+  }
+
   // Leave operating-system/browser shortcuts alone (AltGr remains available).
   if (event.metaKey || (event.altKey && !event.getModifierState?.("AltGraph"))) return;
 
@@ -1158,14 +1326,28 @@ function handleC64Key(event, pressed) {
     event.preventDefault();
   }
 
-  // Physical C64 keys always reach the CIA matrix. If keyboard joystick
-  // mode is enabled, selected keys also add joystick bits; they must never
-  // suppress an independently held gamepad/touch direction.
+  // KEYBOARD JOY ON means joystick-only for arrow/WASD/SPACE/CTRL in every
+  // C64 game. Do not also inject the same keystrokes through the CIA matrix:
+  // many games assign those keys to unrelated actions. With KEYBOARD JOY OFF,
+  // the complete original C64 keyboard remains available (including menus).
   const joystickMask = KEYBOARD_JOYSTICK_MASKS[event.code];
   if (joystickMask && keyboardJoystickEnabled) {
-    if (pressed) keyboardJoystickKeys.add(event.code);
-    else keyboardJoystickKeys.delete(event.code);
+    // An unfocused text field or a focused button/link still needs native
+    // keyup activation if its key was never pressed in the emulator.
+    const heldByJoystick = keyboardJoystickKeys.has(event.code);
+    if (!pressed && !heldByJoystick && (
+      usesTextInput(event.target) || usesTextInput(document.activeElement) ||
+      nativeActivation
+    )) return;
+    if (pressed) {
+      // Repeated keydown must not reorder a held direction during a turn.
+      if (!event.repeat) keyboardJoystickKeys.add(event.code);
+    } else {
+      keyboardJoystickKeys.delete(event.code);
+    }
     applyJoystickInput();
+    event.preventDefault();
+    return;
   }
 
   if (event.code === "F12") {
@@ -1234,6 +1416,13 @@ function handleC64Key(event, pressed) {
     const binding = physicalMatrixBinding(event);
     if (!binding) return;
     event.preventDefault();
+    // The original Sierra CRT must have shown its actual GAME OVER before
+    // an unmodified F1 key can arm a new LOCAL run. This never sends scores.
+    if (event.code === "F1" && !event.shiftKey && !event.ctrlKey &&
+        typeof activeArenaPreview !== "undefined") {
+      activeArenaPreview?.cancelOneClick?.();
+      activeArenaPreview?.armFromUserF1?.();
+    }
     pressMatrixBinding(heldKey, binding);
     return;
   }
@@ -1337,7 +1526,7 @@ function setControlState(snapshot) {
   if (loadMediaButton) loadMediaButton.disabled = false;
   if (loadDiskButton) loadDiskButton.disabled = false;
   updateMediaControls(snapshot);
-  updateAudioUi();
+  syncAudioState();
 
   if (powerButton) {
     powerButton.querySelector("strong").textContent = running ? "POWER OFF" : "BOOT C64";
@@ -1382,7 +1571,7 @@ function render(snapshot) {
 
   if (!running && machineState) {
     if (snapshot.allRequiredReady && !window.crossOriginIsolated) {
-      machineState.textContent = "ROM BANK READY // SILENT COMPATIBILITY MODE";
+      machineState.textContent = "ROM BANK READY // COMPATIBILITY MODE";
     } else {
       machineState.textContent = snapshot.allRequiredReady
         ? "SYSTEM ROMS READY // LOAD MEDIA OR BOOT"
@@ -1628,6 +1817,7 @@ function frameLoop(now) {
       const start = performance.now();
       do {
         machine.runFrame();
+        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame();
         frames++;
         if (autoStartSteps) autoWarpFrameCount++;
         if (autoStartSteps && (frames & 3) === 0) serviceAutoStart();
@@ -1639,11 +1829,23 @@ function frameLoop(now) {
       frameAccumulator = 0;
     } else {
       frameAccumulator += delta;
+      // Every C64 game shares the browser main thread with real keyboard
+      // events. A long PAL catch-up burst after a renderer stall can delay
+      // the next direction even if the joystick byte was updated immediately.
+      // Give the browser another key event turn after at most two PAL frames.
+      // Deliberate MAX Warp retains its independent bounded fast-load path.
       while (frameAccumulator >= PAL_FRAME_MS) {
         machine.runFrame();
+        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame();
         if (autoStartSteps) autoWarpFrameCount++;
         frameAccumulator -= PAL_FRAME_MS;
         frames++;
+        if (frames >= 2) {
+          // Drop excess stalled-time debt to keep real input responsive.
+          // Retain fractional PAL time; normal 50Hz cadence is unchanged.
+          frameAccumulator = Math.min(frameAccumulator, PAL_FRAME_MS - 0.001);
+          break;
+        }
       }
       if (frames) serviceAutoStart();
     }
@@ -1669,10 +1871,12 @@ function frameLoop(now) {
     speedSampleFrames = 0;
   }
 
+  sidAudio.flush();
   frameHandle = requestAnimationFrame(frameLoop);
 }
 
 function powerOff() {
+  clearArenaPreview();
   if (typeof setMobilePlaying === "function") setMobilePlaying(false);
   captureMutableMedia();
   releaseAllInput();
@@ -1722,7 +1926,7 @@ async function powerOn() {
     lastFrameTime = 0;
     if (machineState) machineState.textContent = "C64 CORE RUNNING // VIDEO + INPUT ACTIVE";
     if (inputStatus) inputStatus.textContent = "KEYBOARD READY";
-    if (stageNote) stageNote.textContent = audioReady ? "Machine, video, keyboard/gamepad, touch controls, SID audio, disk, tape, cartridge and Game Vault paths are active." : "Machine, video and input are active. SID audio could not start in this browser session; media and save-state systems remain available.";
+    if (stageNote) stageNote.textContent = audioReady ? "Machine, video, keyboard/gamepad, touch controls, SID audio, disk, tape, cartridge and Game Vault paths are active." : "Machine, video and input are active. Tap ENABLE SOUND or RETRY SOUND to attempt SID audio; media and save-state systems remain available.";
     setControlState(snapshot);
     frameHandle = requestAnimationFrame(frameLoop);
     screen?.focus();
@@ -1738,6 +1942,7 @@ async function powerOn() {
 
 function resetMachine() {
   if (!machine || !running) return;
+  clearArenaPreview();
   cancelAutoStart();
   machine.reset();
   resetAudioForMachine();
@@ -1959,7 +2164,9 @@ mobileVaultPanel?.addEventListener("click", event => {
 });
 warpLoadButton?.addEventListener("click", () => { toggleWarpLoad(); screen?.focus(); });
 mobileWarpLoadButton?.addEventListener("click", () => { toggleWarpLoad(); screen?.focus(); });
-audioButton?.addEventListener("click", () => { toggleAudioMute(); screen?.focus(); });
+for (const button of [audioButton, mobileAudioButton]) {
+  button?.addEventListener("click", () => { void toggleAudioMute(); screen?.focus(); });
+}
 crtButton?.addEventListener("click", () => { cycleCrtMode(); screen?.focus(); });
 sizeButton?.addEventListener("click", () => { toggleScreenSize(); screen?.focus(); });
 screen?.addEventListener("pointerdown", () => screen.focus());
@@ -2216,6 +2423,7 @@ async function openMediaBytes(media) {
 }
 
 async function queueMedia(media, { freshBoot = false } = {}) {
+  clearArenaPreview();
   // LOAD must wait if a first-time visitor is still receiving the verified
   // original firmware. The chosen game is only queued after it has finished.
   if (typeof hostedFirmwareReadyPromise !== "undefined" && hostedFirmwareReadyPromise) {
@@ -2461,6 +2669,7 @@ async function initialiseOnlineLibrary() {
   // An absent marker is normal: the existing Blast/direct libraries keep working.
   let archived = [];
   let archiveError = null;
+  let formerCrossfireArchiveEntry = null;
   try {
     const readyResponse = await fetch(ARCHIVE_READY_URL, {
       cache: "no-store", credentials: "same-origin",
@@ -2495,6 +2704,13 @@ async function initialiseOnlineLibrary() {
           parsedArchive.packs.length !== ready.packCount) {
         throw new Error("PRG archive record or pack counts do not match.");
       }
+      // Remember this one verified historical ID BEFORE normal title dedup.
+      // Its old preview link must resolve to the Sierra CRT without putting
+      // the Atlantis/Pantheon PRG back in search or mounting its RAM observer.
+      formerCrossfireArchiveEntry = parsedArchive.entries.find(entry =>
+        entry.id === "archive-02121" && entry.title === "Crossfire" &&
+        entry.format === "prg" && entry.byteLength === 23637 &&
+        entry.sha256 === "ddc3ab84c98fc065fd39e69bfe68b7ee6de38ebab4b51b607bbcea64cad570a9") || null;
       const alreadyListed = new Set([...regular, ...packed].map((entry) =>
         `${entry.title.trim().toLocaleLowerCase()}|${String(entry.format).toLowerCase()}`));
       // The standalone Bruce Lee PRG remains deliberately withheld: the
@@ -2512,9 +2728,13 @@ async function initialiseOnlineLibrary() {
 
   // A single visible title index. Preserve the underlying media and previous
   // IDs for old bookmarks, but show only the approved CRT-first winner.
-  onlineLibraryEntries = [...regular, ...packed, ...archived];
+  // Owner-requested removal: hide only the Hammer Challenge II PRG edition.
+  // Keep the original Friday the 13th CRT and all other editions intact.
+  onlineLibraryEntries = [...regular, ...packed, ...archived].filter((entry) =>
+    !(entry.title.trim().toLocaleLowerCase() === "friday the 13th - hammer challenge ii" &&
+      String(entry.format).toLowerCase() === "prg"));
   const allHostedEntries = onlineLibraryEntries;
-  onlineLibraryEntries = preferSelectedCartridges(allHostedEntries);
+  onlineLibraryEntries = preferSierraCrossfireCrt(preferSelectedCartridges(allHostedEntries));
   // Only a game-page button with autoplay=1 starts the matched catalogue entry.
   // Ordinary emulator searches and legacy ?game= links still require LOAD.
   let linkedGameId = "";
@@ -2528,7 +2748,14 @@ async function initialiseOnlineLibrary() {
   // bookmark to the selected CRT without changing unrelated game pages.
   const validLinkedId = /^[a-z0-9][a-z0-9-]{0,100}$/.test(linkedGameId);
   const linkedOriginal = validLinkedId
-    ? allHostedEntries.find(entry => entry.id === linkedGameId) : null;
+    ? (allHostedEntries.find(entry => entry.id === linkedGameId) ||
+       (linkedGameId === formerCrossfireArchiveEntry?.id
+         ? formerCrossfireArchiveEntry : null))
+    : null;
+  // Preserve the verified Domark cartridge on its game-page deep link even
+  // when an older same-title CRT wins the normal one-row catalogue view.
+  onlineLibraryEntries = selectVerifiedExactCrtEdition(
+    onlineLibraryEntries, allHostedEntries, linkedGameId);
   // Preserve bookmarks to directly hosted D64s retired after the matching
   // owner-selected CRT was installed. These IDs no longer occur in the
   // direct library, so they need an explicit, reviewed identity mapping.
@@ -2544,13 +2771,28 @@ async function initialiseOnlineLibrary() {
   };
   const retiredTitle = Object.hasOwn(retiredDirectAliases, linkedGameId)
     ? retiredDirectAliases[linkedGameId] : "";
+  // The historical Domark edition is identity-pinned, never title-fallback.
+  // If the exact SHA-audited CRT disappears or changes, do not boot the
+  // older Star Wars image in its place.
+  const pinnedDomarkLink = linkedGameId === "owner-crt-more-starwars-1e41e83051d1";
+  const verifiedDomark = pinnedDomarkLink
+    ? findVerifiedExactCrtEdition(allHostedEntries, linkedGameId) : null;
   let linkedGame = validLinkedId
-    ? (onlineLibraryEntries.find(entry => entry.id === linkedGameId) ||
-       (linkedOriginal && onlineLibraryEntries.find(entry =>
-         catalogGameIdentity(entry.title) === catalogGameIdentity(linkedOriginal.title))) ||
-       (retiredTitle && onlineLibraryEntries.find(entry =>
-         entry.format === "crt" &&
-         catalogGameIdentity(entry.title) === catalogGameIdentity(retiredTitle))))
+    ? (pinnedDomarkLink
+        ? (verifiedDomark && onlineLibraryEntries.find(entry =>
+            entry === verifiedDomark)) || null
+        : (onlineLibraryEntries.find(entry => entry.id === linkedGameId) ||
+           (linkedOriginal && onlineLibraryEntries.find(entry =>
+             catalogGameIdentity(entry.title) === catalogGameIdentity(linkedOriginal.title))) ||
+           // Preserve legacy plain Crossfire PRG bookmarks by resolving to
+           // Sierra's pinned CRT if (and only if) the CRT is available.
+           (linkedOriginal && String(linkedOriginal.format).toLowerCase() === "prg" &&
+             ["crossfire", "cross fire"].includes(
+               String(linkedOriginal.title).trim().toLowerCase()) &&
+             onlineLibraryEntries.find(isVerifiedSierraCrossfireCrt)) ||
+           (retiredTitle && onlineLibraryEntries.find(entry =>
+             entry.format === "crt" &&
+             catalogGameIdentity(entry.title) === catalogGameIdentity(retiredTitle)))))
     : null;
   // Packed PRG IDs are stable bookmarks. After retiring an exact-title PRG,
   // request the small SHA-audited retirement map ONLY for an unresolved legacy
@@ -2680,6 +2922,18 @@ async function loadSelectedLibraryEntry() {
       name: filename, type, bytes, sourceKey: firstKey,
       gameKey: "library:" + entry.id, gameTitle: entry.title,
     }, { freshBoot: true });
+    if (queued && entry.id === "owner-crt-more-dropzone") {
+      // Dropzone uses port 2 by default, independent of the previous game.
+      // Users retain the existing joystick-swap control during gameplay.
+      joystickPort = 2;
+      applyJoystickInput();
+      updateJoystickUi();
+      // An isolated, checksum-bound visual Arena; no score API requests.
+      void mountSelectedArenaPreview(entry, bytes);
+    } else if (queued && isVerifiedSierraCrossfireCrt(entry)) {
+      // Preserve Sierra Crossfire's existing mounting, F1 and score behavior.
+      void mountSelectedArenaPreview(entry, bytes);
+    }
     if (!queued && !pendingMedia) activeLibraryEntryId = null;
     updateOnlineDiskUi();
     if (onlineLibraryStatus) onlineLibraryStatus.textContent =
@@ -2733,7 +2987,7 @@ document.addEventListener("fullscreenchange", () => {
   if (!running || paused) return;
   lastFrameTime = 0;
   frameAccumulator = 0;
-  sidNode?.port.postMessage({ type: "resync" });
+  sidAudio.resync();
 });
 
 loadDiskButton?.addEventListener("click", () => diskInput?.click());
@@ -3061,6 +3315,8 @@ async function saveGameVaultSlot() {
 }
 
 async function loadGameVaultSlot() {
+  // Any restore attempt invalidates a fresh-run preview.
+  clearArenaPreview();
   if (!vault.snapshot().allRequiredReady) {
     showVaultFeedback("System ROMs are needed before a saved game can resume. Open ROM SETTINGS.", true);
     showSetup();
@@ -3157,6 +3413,7 @@ async function loadGameVaultSlot() {
   } catch (error) {
     if (stopped && old) {
       machine = old.machine;
+      await wireAudioToMachine();
       mountedDisk = old.mountedDisk;
       mountedTape = old.mountedTape;
       mountedCartridge = old.mountedCartridge;
@@ -3362,23 +3619,75 @@ const touchDpadDirections = new Map(
     button => [Number(button.dataset.joyMask), button])
 );
 let touchDpadPointerId = null;
+const touchPadModeButton = document.querySelector("[data-touch-pad-mode]");
+const TOUCH_PAD_MODE_KEY = "ccg.emulator.c64.touchPadMode";
+let touchPadMode = "dpad";
+try { if (localStorage.getItem(TOUCH_PAD_MODE_KEY) === "stick") touchPadMode = "stick"; } catch {}
+let touchDpadRect = null;
+
+function renderTouchPadMode() {
+  if (touchDpad?.dataset) touchDpad.dataset.mode = touchPadMode;
+  touchDpad?.setAttribute?.("aria-label", touchPadMode === "stick" ? "Eight-way virtual thumbstick; drag to steer" : "Eight-way touch joystick; slide to change direction");
+  if (touchPadModeButton) {
+    touchPadModeButton.textContent = touchPadMode === "stick" ? "PAD: STICK" : "PAD: D-PAD";
+    touchPadModeButton.setAttribute("aria-pressed", String(touchPadMode === "stick"));
+  }
+}
+
+function renderTouchStick(dx = 0, dy = 0) {
+  const radius = Math.hypot(dx, dy);
+  const scale = radius ? Math.min(1, 0.55 / radius) : 1;
+  touchDpad?.style?.setProperty("--ccg-stick-x", `${dx * scale * 50}%`);
+  touchDpad?.style?.setProperty("--ccg-stick-y", `${dy * scale * 50}%`);
+}
+
+renderTouchPadMode();
+touchPadModeButton?.addEventListener("click", () => {
+  const captured = touchDpadPointerId;
+  setTouchDpadMask(0);
+  resetTouchDpadUi();
+  if (captured !== null) { try { touchDpad.releasePointerCapture(captured); } catch {} }
+  touchPadMode = touchPadMode === "stick" ? "dpad" : "stick";
+  renderTouchPadMode();
+  try { localStorage.setItem(TOUCH_PAD_MODE_KEY, touchPadMode); } catch {}
+});
+
+// Android browsers can offer a brief native long-press haptic while a touch
+// remains on a control, even when the eventual pointerdown is cancelled.
+// Cancel only the first single-finger touch inside the directional pad; keep
+// FIRE/JUMP, search, keyboard and normal page touch behaviour browser-owned.
+touchDpad?.addEventListener("touchstart", event => {
+  if (event.touches?.length === 1) event.preventDefault();
+}, { passive: false });
 
 function resetTouchDpadUi() {
+  setTouchDpadMask(0);
   touchDpadPointerId = null;
+  touchDpadRect = null;
+  renderTouchStick();
   for (const button of touchDpadDirections.values()) {
     button.classList.remove("is-pressed");
     button.setAttribute("aria-pressed", "false");
   }
 }
 
-function touchDpadMaskAt(clientX, clientY) {
+function touchDpadMaskAt(clientX, clientY, captured = false) {
   if (!touchDpad) return 0;
-  const rect = touchDpad.getBoundingClientRect();
-  if (!rect.width || !rect.height ||
-      clientX < rect.left || clientX >= rect.right ||
-      clientY < rect.top || clientY >= rect.bottom) return 0;
-  const col = Math.min(2, Math.floor(3 * (clientX - rect.left) / rect.width));
-  const row = Math.min(2, Math.floor(3 * (clientY - rect.top) / rect.height));
+  const rect = touchDpadRect || touchDpad.getBoundingClientRect();
+  if (!rect.width || !rect.height || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return 0;
+  if (!captured && (clientX < rect.left || clientX >= rect.right ||
+      clientY < rect.top || clientY >= rect.bottom)) return 0;
+  if (touchPadMode === "stick") {
+    const dx = (clientX - rect.left) / rect.width * 2 - 1;
+    const dy = (clientY - rect.top) / rect.height * 2 - 1;
+    const radius = Math.hypot(dx, dy);
+    if (radius < 0.22) { renderTouchStick(); return 0; }
+    renderTouchStick(dx, dy);
+    const sector = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
+    return [8, 10, 2, 6, 4, 5, 1, 9][sector];
+  }
+  const col = Math.max(0, Math.min(2, Math.floor(3 * (clientX - rect.left) / rect.width)));
+  const row = Math.max(0, Math.min(2, Math.floor(3 * (clientY - rect.top) / rect.height)));
   return (row === 0 ? 1 : row === 2 ? 2 : 0) |
     (col === 0 ? 4 : col === 2 ? 8 : 0);
 }
@@ -3403,21 +3712,26 @@ function setTouchDpadMask(mask) {
 touchDpad?.addEventListener("pointerdown", event => {
   if (touchDpadPointerId !== null ||
       (event.pointerType === "mouse" && event.button !== 0)) return;
+  const rect = touchDpad.getBoundingClientRect();
+  if (!rect.width || !rect.height || event.clientX < rect.left || event.clientX >= rect.right ||
+      event.clientY < rect.top || event.clientY >= rect.bottom) return;
   event.preventDefault();
+  touchDpadRect = rect;
   touchDpadPointerId = event.pointerId;
+  try { touchDpad.setPointerCapture(event.pointerId); }
+  catch { resetTouchDpadUi(); return; }
   setTouchDpadMask(touchDpadMaskAt(event.clientX, event.clientY));
-  try { touchDpad.setPointerCapture(event.pointerId); } catch {}
 });
 touchDpad?.addEventListener("pointermove", event => {
   if (event.pointerId !== touchDpadPointerId) return;
   event.preventDefault();
-  setTouchDpadMask(touchDpadMaskAt(event.clientX, event.clientY));
+  setTouchDpadMask(touchDpadMaskAt(event.clientX, event.clientY, true));
 });
 const releaseTouchDpad = event => {
   if (event.pointerId !== touchDpadPointerId) return;
   event.preventDefault();
-  touchDpadPointerId = null;
   setTouchDpadMask(0);
+  resetTouchDpadUi();
 };
 for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
   touchDpad?.addEventListener(name, releaseTouchDpad);
@@ -3484,6 +3798,11 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
     if (prior?.timer) clearTimeout(prior.timer);
     touchFunctionKeyHolds.set(button, { col, row, started: performance.now(), timer: null });
     pollGamepad();
+    // Mirror physical F1 arming on mobile; never wire touch joystick actions.
+    if (code === "F1" && typeof activeArenaPreview !== "undefined") {
+      activeArenaPreview?.cancelOneClick?.();
+      activeArenaPreview?.armFromUserF1?.();
+    }
     machine.cia1.setKey(col, row, true);
     button.classList.add("is-pressed");
     if (inputStatus) inputStatus.textContent = `C64 ${code} // TOUCH`;
@@ -3556,6 +3875,15 @@ async function bootWithHostedFirmware() {
 hostedFirmwareReadyPromise = bootWithHostedFirmware();
 
 window.addEventListener("pagehide", () => {
+  clearArenaPreview();
   releaseAllInput();
+  setAudioPaused(true);
   stopFrameLoop();
+});
+
+window.addEventListener("pageshow", event => {
+  if (!event.persisted || !running || !machine || frameHandle) return;
+  setAudioPaused(paused || warpLoadActive);
+  if (!document.hidden) sidAudio.resume();
+  frameHandle = requestAnimationFrame(frameLoop);
 });

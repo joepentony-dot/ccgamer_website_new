@@ -24,17 +24,17 @@ assert.match(config,/name:"C64 Dungeon Carnage — Fifteen Floors"/,
 assert.doesNotMatch(config,/name:"(?:The Lost Sizzler — Five Depths|C64 Dungeon Carnage — Five Depths)"/,
   "retired five-floor campaign names must not remain player-facing");
 
-assert.match(core,/run\.floor>=C\.maxFloors&&!run\.dailyFailed\?"CITADEL CLEARED"/,
+assert.match(core,/run\.campaignComplete\?"CITADEL CLEARED"/,
   "full-run completion must use the current Citadel completion banner");
 assert.doesNotMatch(core,/THE LOST SIZZLER RECOVERED/,
   "retired completion banner must not survive");
 
 assert.match(voice,/welcome:\{text:"Welcome to C64 Dungeon Carnage\. Good luck down there\."/,
   "default welcome voice fallback must name C64 Dungeon Carnage");
-assert.match(voice,/welcomeRare:\{text:"Watchers of Illusion\."/,
-  "rare welcome must retain its approved distinct greeting");
+assert.match(voice,/welcomeRare:\{text:"Welcome back to the dungeon\. Try to last a bit longer this time\."/,
+  "new owner-recorded rare welcome must use its distinct supplied greeting");
 assert.match(voice,/approvedLegacyGreeting\(key\)\{return key==="welcomeRare"\?BUNDLED_SPRITE\.cues\.welcomeRare:null\}/,
-  "rare welcome must route only through the explicitly approved legacy greeting");
+  "rare welcome keeps the approved historical fallback when the new owner clip is not available");
 assert.doesNotMatch(voice,/Welcome to The Lost Sizzler/,
   "retired spoken title must not survive in active voice fallbacks");
 

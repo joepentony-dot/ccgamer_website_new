@@ -200,6 +200,20 @@
   <link rel="stylesheet" href="/resources/css/ccg-community.css" data-ccg-static-shell-style="true">
   <script src="/js/ccg-nav-fit.js" defer data-ccg-static-shell-script="true"></script>
   <script src="/js/ccg-header-auth-loader.js" defer data-ccg-static-shell-script="true"></script>
+  <link rel="stylesheet" href="/resources/css/ccg-nav-viewport-overlay.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-inner-page-density.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-scroll-authority.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-global-search.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-mode-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mode.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-fix.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-ui-regression-fixes.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-engagement-engine.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-identity.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-amiga-mobile-alignment.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-safety.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-page-polish.css" data-ccg-public-header-first-paint-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-sitewide-layout-optimization.css" data-ccg-public-header-first-paint-style="true">
   <link rel="stylesheet" href="/resources/css/ccg-nav-labelled-bridge.css" data-ccg-public-header-first-paint-style="true">
 </head>
 <body class="ccg-body ccg-publishers-page ccg-publisher-single" data-ccg-mode="c64" data-mode="c64" data-publisher="domark" id="top">
@@ -435,7 +449,7 @@
                     <button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-game-system="c64" aria-pressed="false">C64</button>
                     <button type="button" class="ccg-btn ccg-btn--secondary" data-publisher-game-system="amiga" aria-pressed="false">Amiga</button>
                 </div>
-                <p class="ccg-publishers-visible-count"><strong id="publisherGameVisibleCount">14</strong> games shown</p>
+                <p class="ccg-publishers-visible-count" role="status" aria-live="polite" aria-atomic="true"><strong id="publisherGameVisibleCount">14</strong> games shown</p>
             </section>
 
             <section class="ccg-publishers-section" aria-labelledby="publisher-games-title">
@@ -446,7 +460,7 @@
                 </div>
 
                 <div class="ccg-publisher-game-grid" id="publisherGameGrid">
-                                        <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="badlands" data-game-platform="c64">
+                                        <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="badlands" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/badlands/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/badlands.jpg" alt="Badlands thumbnail" loading="lazy" decoding="async">
@@ -457,7 +471,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="castle master" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="castle master" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/castle-master/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/castle_master.jpg" alt="Castle Master thumbnail" loading="lazy" decoding="async">
@@ -468,7 +482,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="escape from the planet of the robot monsters" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="escape from the planet of the robot monsters" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/escape-from-the-planet-of-the-robot-monsters/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/escape_from_the_planet_of_the_robot_monsters.jpg" alt="Escape From The Planet Of The Robot Monsters thumbnail" loading="lazy" decoding="async">
@@ -479,7 +493,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="friday the 13th" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="friday the 13th" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/friday-the-13th/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/friday_the_13th.jpg" alt="Friday The 13th thumbnail" loading="lazy" decoding="async">
@@ -490,7 +504,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="klax" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="klax" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/klax/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/klax.jpg" alt="Klax thumbnail" loading="lazy" decoding="async">
@@ -501,7 +515,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="live and let die" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="live and let die" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/live-and-let-die/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/live_and_let_die.jpg" alt="Live And Let Die thumbnail" loading="lazy" decoding="async">
@@ -512,7 +526,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="pit-fighter" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="pit-fighter" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/pit-fighter/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/pit_fighter_the_ultimate_competition_europe.jpg" alt="Pit-Fighter thumbnail" loading="lazy" decoding="async">
@@ -523,7 +537,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="prince of persia" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="prince of persia" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/prince-of-persia/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/prince_of_persia.png" alt="Prince Of Persia thumbnail" loading="lazy" decoding="async">
@@ -534,7 +548,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="rampart" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="rampart" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/rampart/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/rampart.jpg" alt="Rampart thumbnail" loading="lazy" decoding="async">
@@ -545,7 +559,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="skull &amp; crossbones" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="skull &amp; crossbones" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/skull-crossbones/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/skull_and_crossbones.jpg" alt="Skull &amp; Crossbones thumbnail" loading="lazy" decoding="async">
@@ -556,7 +570,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="spitting image" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="spitting image" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/spitting-image/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/spitting_image_the_computer_game_europe.jpg" alt="Spitting Image thumbnail" loading="lazy" decoding="async">
@@ -567,7 +581,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="split personalities" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="split personalities" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/split-personalities/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/split_personalities.jpg" alt="Split Personalities thumbnail" loading="lazy" decoding="async">
@@ -578,7 +592,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="star wars" data-game-platform="c64">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="star wars" data-game-platform="c64" data-system="c64">
                         <a class="ccg-publisher-game-card__link" href="/games/star-wars/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/star_wars.jpg" alt="Star Wars thumbnail" loading="lazy" decoding="async">
@@ -589,7 +603,7 @@
                             </div>
                         </a>
                     </article>
-                    <article class="ccg-publisher-game-card" data-publisher-game-card data-game-title="xybots" data-game-platform="amiga">
+                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="xybots" data-game-platform="amiga" data-system="amiga">
                         <a class="ccg-publisher-game-card__link" href="/games/xybots/">
                             <div class="ccg-publisher-game-card__media">
                                 <img src="/resources/images/thumbnails/all/Xybots.png" alt="Xybots thumbnail" loading="lazy" decoding="async">

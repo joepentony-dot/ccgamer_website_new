@@ -45,7 +45,9 @@
   <link rel="stylesheet" href="/resources/css/ccg-master.css">
   <link rel="stylesheet" href="/resources/css/ccg-mode.css">
   <link rel="stylesheet" href="/resources/css/ccg-buttons.css">
-  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261016_mobile_eight_way_dpad_v1">
+  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261202_emulator_maintenance_v1">
+  <!-- CCG public context-menu protection; scoped CSS only styles the on-demand notice. -->
+  <link rel="stylesheet" href="/resources/css/ccg-copyright-notice.css">
 </head>
 <body class="ccg-c64-lab-body" data-ccg-mode="c64" data-mode="c64">
   <header class="ccg-c64-topbar">
@@ -76,6 +78,8 @@
         <div class="ccg-c64-mobile-play-centre">
           <button type="button" class="ccg-c64-mobile-zoom-toggle" data-mobile-zoom-toggle
             aria-pressed="false" aria-label="Enable mobile game zoom" title="Enlarge the C64 picture and trim part of its outer border">ZOOM: OFF</button>
+          <button type="button" class="ccg-c64-mobile-arena-toggle" data-mobile-arena-toggle
+            aria-expanded="false" aria-controls="ccg-mobile-arena-panel" hidden>SCORE</button>
           <span class="ccg-c64-mobile-play-title" data-mobile-play-title>NOW PLAYING</span>
         </div>
         <button type="button" class="ccg-c64-mobile-keyboard-toggle" data-mobile-keyboard-toggle
@@ -85,6 +89,7 @@
         <button type="button" data-mobile-pause disabled aria-pressed="false">Ⅱ PAUSE</button>
         <button type="button" data-mobile-save-state disabled>SAVE STATE</button>
         <button type="button" data-mobile-load-state disabled>LOAD STATE</button>
+        <button type="button" data-mobile-audio-toggle disabled>ENABLE SOUND</button>
       </div>
         <div class="ccg-c64-install-promo" data-c64-app-install aria-label="Install C64 emulator app">
           <div class="ccg-c64-install-promo__intro">
@@ -149,9 +154,12 @@
         <div class="ccg-c64-touch-actions" role="group" aria-label="Joystick actions">
           <button type="button" class="ccg-c64-touch-fire" data-joy-mask="16">FIRE</button>
           <button type="button" class="ccg-c64-touch-jump" data-joy-mask="1" hidden>JUMP</button>
+          <button type="button" class="ccg-c64-touch-jump ccg-c64-touch-start" data-c64-fkey="F1" aria-label="Start Sierra Crossfire with F1" hidden>START</button>
         </div>
       </div>
       <div class="ccg-c64-touch-options">
+        <button type="button" class="ccg-c64-mobile-pad-mode" data-touch-pad-mode
+          aria-label="Virtual thumbstick" aria-pressed="false">PAD: D-PAD</button>
         <button type="button" class="ccg-c64-mobile-crt-mode" data-mobile-crt-mode
           aria-label="Change in-game CRT display effect" title="Cycle OFF, SCANLINES, TUBE, BLACK & WHITE, ARCADE and HUM">CRT: TUBE</button>
         <button type="button" class="ccg-c64-mobile-warp-load" data-mobile-warp-load
@@ -260,7 +268,7 @@
         </div>
         <div class="ccg-c64-joystick-actions">
           <button type="button" class="ccg-c64-joystick-swap" data-joystick-swap title="Switch joystick controls between C64 port 1 and port 2">SWAP JOYSTICK</button>
-          <button type="button" class="ccg-c64-joystick-swap" data-keyboard-joystick aria-pressed="false" title="Use arrow keys or WASD to steer, and SPACE or CTRL to fire. Keyboard joystick inputs combine with gamepad and touch controls.">KEYBOARD JOY: OFF</button>
+          <button type="button" class="ccg-c64-joystick-swap" data-keyboard-joystick aria-pressed="false" title="ON: arrows/WASD steer and SPACE/CTRL fires through the selected joystick port, without typing C64 keys. OFF: use the game's original C64 keyboard commands, including menu/start keys. Gamepad and touch continue to work in both modes.">KEYBOARD JOY: OFF</button>
         </div>
       </section>
 
@@ -385,6 +393,60 @@
     <p>First-time game loading requires an internet connection. Mobile visitors can also add the emulator to their home screen. <a href="/emulation.html">Read the C64 emulation guide</a> for more ways to play.</p>
   </section>
 
+  <section class="ccg-c64-faq" id="ccg-c64-help" aria-labelledby="ccg-c64-faq-title">
+    <div class="ccg-c64-faq-head">
+      <div>
+        <p class="ccg-c64-faq-kicker">CCG C64 // PLAYER SUPPORT</p>
+        <h2 id="ccg-c64-faq-title">Help &amp; Troubleshooting</h2>
+        <p>New to the emulator, having trouble with a game, or connecting a controller? Select a question below for help.</p>
+      </div>
+      <span class="ccg-c64-faq-count" aria-label="10 frequently asked questions">10 FAQS</span>
+    </div>
+    <div class="ccg-c64-faq-list">
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">01</span><span>How do I start playing a Commodore 64 game?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Open the game library, search for a title and select it to load the game. You can also drop a compatible C64 game file onto the emulator screen or use the media-loading controls. Some original games take longer to start than others.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">02</span><span>Can I use a Bluetooth or USB joypad on a PC or Mac?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Yes. Pair the controller in your computer’s Bluetooth settings or connect it by USB, then open a game and press a controller button. Compatible gamepads are detected through the browser. Use the D-pad or left analogue stick to move and the A or B button to fire on standard-mapped controllers. If detection fails, try an up-to-date version of Chrome; compatibility depends on your controller and browser.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">03</span><span>My joystick is connected but nothing happens. What can I do?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Start a game, press a button on the controller and look for the GAMEPAD // PORT indicator. Try SWAP JOYSTICK to switch between Port 2 and Port 1: different C64 games expect different ports. If there’s still no response, reconnect your controller, reload the page and try another supported browser.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">04</span><span>Can I play using just my keyboard?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Yes. Select KEYBOARD JOY so it shows ON. Use the arrow keys or WASD for movement and SPACE or CTRL for fire. Click the C64 screen if the keys aren’t responding. Switch KEYBOARD JOY back off when you need the normal C64 keyboard controls.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">05</span><span>Does the emulator work on iPhone, iPad and Android?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Yes, on supported mobile browsers. The on-screen eight-way D-pad lets you move diagonally, with FIRE and other game controls alongside it. You can add the emulator to your home screen too: use Share → Add to Home Screen in Safari on iPhone or iPad, or Chrome’s Install app / Add to Home screen option on Android.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">06</span><span>Why is my game stuck at READY. or taking ages to load?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>If a disk game has finished loading but shows READY., type RUN and press RETURN. Some games use a different startup command. Original tape and disk games can also have several loading stages; use WARP SPEED to accelerate loading when available. WARP mutes the audio while active.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">07</span><span>Why am I being asked for Commodore 64 system ROMs?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>The emulator doesn’t supply C64 system ROM images. If requested, open ROM SETTINGS and add compatible KERNAL, BASIC and character ROMs that you are entitled to use. A 1541 drive ROM is optional for additional disk-drive functionality.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">08</span><span>Can I save a game and come back to it later?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Yes. In SAVE / RESUME, choose one of the three save slots and select SAVE GAME. When you return, select the game and slot, then choose RESUME SAVE. Saves stay in the same browser unless you export a backup. Export your saves before clearing browser data or changing devices.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">09</span><span>Can I load my own C64 games and cartridges?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Yes. Supported file types include PRG, D64, D71, D81, G64, TAP, T64 and CRT. Drag a file onto the screen or use the relevant loading control under the emulator’s media settings. Multi-disk titles may need a disk swap during play, and some original releases use their own loading commands.</p></div>
+      </details>
+      <details name="ccg-c64-faq">
+        <summary><span class="ccg-c64-faq-number" aria-hidden="true">10</span><span>Why is there no sound, or why is the game running slowly?</span></summary>
+        <div class="ccg-c64-faq-answer"><p>Check that MUTE SOUND isn’t enabled, your browser tab isn’t muted and your device volume is up. WARP intentionally silences audio while accelerating loading. If gameplay is slow, close demanding browser tabs and try a current compatible browser. You can also adjust SCREEN SIZE and CRT EFFECT to suit your device.</p></div>
+      </details>
+    </div>
+    <p class="ccg-c64-faq-footer"><strong>STILL HAVING TROUBLE?</strong> When asking for help, include the game title, your device and browser, the type of controller (if any), and what happens when you try to play.</p>
+  </section>
+
   <footer class="ccg-c64-footer">
     <span>&copy; <span data-ccg-c64-year></span> Cheeky Commodore Gamer.</span>
     <span>C64 system ROM images are not supplied. User media remains local unless an authorised Online Library item is selected.</span>
@@ -472,7 +534,9 @@
     </section>
   </div>
 
+  <script src="/js/ccg-c64/header-drawer.js?ccg_rev=20261016_c64_header_drawer_v1" defer></script>
   <script src="/js/ccg-c64/install-app.js?ccg_rev=20261009_c64app_v2" defer></script>
-  <script type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261016_mobile_eight_way_dpad_v1"></script>
+  <script type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261202_emulator_maintenance_v1"></script>
+  <script src="/js/ccg-copyright-notice.js" defer></script>
 </body>
 </html>
