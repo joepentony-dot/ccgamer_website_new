@@ -1,3 +1,7 @@
+## 3 December 2026 — Sierra CRT #3105 research reconciliation
+
+- Original f9334d53 research preserved in ancestry; main f66a95a073a38ee6c30bece8f28f2e17546689ca. Historical run 44344004832 job 134941365038 recorded real completed 170/150 scores, each 25 stable terminal frames. New bounded hunt replays both prior strategies plus alternating directions and other controls; stops only after three distinct positive terminal scores with nondecreasing HUD, matching stable terminal HUD, per-frame diagnostic observer agreement and no-F1 rejection. RAM hashes recorded per transition and terminal. No network or submission path; publicScoreEligible/verified/maySubmit stay false. Actual fresh CI needed; no third result or new runtime qualification claimed. No changes to live code, media, cache or backend.
+
 ## 2 December 2026 — Emulator Maintenance V2 integration
 
 - Master Control transferred the exclusive website slot in #3216 comment 7352919805 and cleared the Publisher production gate in comment 7353171845. Publisher merge `8575a055571b4e8000e9cdffcda8137b893d0a91` passed Pages run 46930808023. Publisher #3230 and Dungeon remain parked.
