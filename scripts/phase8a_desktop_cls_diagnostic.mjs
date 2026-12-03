@@ -3,6 +3,8 @@
 // No public pages, catalogue, account data or styles are modified.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { largestSessionWindow } from './lib/cls-session-window.mjs';
 
@@ -37,9 +39,12 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
 });
 const rows = [], probeRows = [];
+const alignmentCss=fs.readFileSync(fileURLToPath(new URL('../resources/css/ccg-amiga-mobile-alignment.css',import.meta.url)),'utf8');
+const alignmentSha=createHash('sha256').update(alignmentCss).digest('hex');
+if(/<\/style\b|@import\b|url\s*\(/i.test(alignmentCss)||!alignmentCss.includes('.ccg-mode-toggle__thumb'))throw Error('Unexpected alignment stylesheet contract');
 // Only in an isolated browser response: exercise the real identity module's
 // existing-node path with its final markup and stylesheet available from first paint.
-function earlyIdentityHtml(html,mode,nonblocking=false) {
+function earlyIdentityHtml(html,mode,nonblocking=false,aligned=false) {
   if ((html.match(/<\/header>/gi)||[]).length!==1 ||
       !/<header\b[^>]*data-ccg-header/i.test(html) ||
       !/<\/head>/i.test(html) || html.includes('id="ccgModeIdentityBar"'))
@@ -69,7 +74,8 @@ function earlyIdentityHtml(html,mode,nonblocking=false) {
       ':where(.ccg-mode-identity__icon){position:relative;display:inline-grid;place-items:center;flex:0 0 24px;width:24px;height:20px}:where(.ccg-mode-identity__c64-mark,.ccg-mode-identity__amiga-mark){position:absolute;inset:0;display:none}\n'+
       '@media(max-width:760px){:where(.ccg-mode-identity,.ccg-mode-identity__inner){min-height:28px}:where(.ccg-mode-identity__inner){font-size:.61rem;letter-spacing:.065em}:where(.ccg-mode-identity__details){display:none}:where(.ccg-mode-identity__eyebrow){max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}\n'+
       '@media print{:where(.ccg-mode-identity){display:none!important}}</style>';
-    return html.replace(/<head\b[^>]*>/i,tag=>tag+critical).replace(/<\/header>/i,'</header>'+bar);
+    const reserved=html.replace(/<head\b[^>]*>/i,tag=>tag+critical).replace(/<\/header>/i,'</header>'+bar);
+    return aligned?reserved.replace(/<\/head>/i,'<style data-ccg-alignment-probe>'+alignmentCss+'</style></head>'):reserved;
   }
   const canonical='<link rel="stylesheet" href="/resources/css/ccg-mode-identity.css">';
   const early=html.replace(linkPattern,'').replace(/<head\b[^>]*>/i,tag=>tag+canonical);
@@ -94,6 +100,8 @@ if(!preserved.includes('<script>window.test=1</script><link rel="stylesheet" hre
 let duplicateRejected=false;
 try{earlyIdentityHtml(withLink.replace('</head>','<link rel="stylesheet" href="/resources/css/ccg-mode-identity.css"></head>'),'c64',true)}catch{duplicateRejected=true}
 if(!duplicateRejected)throw Error('Duplicate source stylesheet must be rejected');
+const alignedFixture=earlyIdentityHtml(fixture,'amiga',true,true);
+if(!alignedFixture.includes('<style data-ccg-alignment-probe>'+alignmentCss+'</style>')||alignedFixture.includes('href="/resources/css/ccg-mode-identity.css"'))throw Error('Alignment fixture failed');
 let rejected=false;try{earlyIdentityHtml('<html></html>','c64')}catch{rejected=true}
 if(!rejected)throw Error('Identity fixture must reject missing header');
 const rect = (box) => box ? {
@@ -107,16 +115,17 @@ try {
     for (const route of routes) {
       for (const mode of route.modes || ['c64', 'amiga']) {
         const probeRoute=['/games/','/emulation.html'].includes(route.path);
-        const probeViewport=[390,1280,1920].includes(viewport.width);
-        // Repeat the two previously regressed Amiga conditions with reversed
-        // arm order; alternate the order across the remaining conditions.
-        const repeatTarget=mode==='amiga'&&((route.path==='/games/'&&viewport.width===390)||(route.path==='/emulation.html'&&viewport.width===1280));
+        const probeViewport=viewport.width===390;
+        // Mobile-only targeted three-arm trial, two repetitions per mode/route.
+        // Reverse the complete arm order on the second repetition.
         const plans=viewport.width!==390?[{variant:'live',repetition:0}]:[];
         if(probeRoute&&probeViewport&&!probeRows.some(r=>r.error)){
-          const parity=([390,1280,1920].indexOf(viewport.width)+routes.indexOf(route)+(mode==='amiga'?1:0))%2;
-          for(let repetition=1;repetition<=(repeatTarget?2:1);repetition++){
-            const order=(parity+repetition)%2?['baseline','reserved-identity']:['reserved-identity','baseline'];
-            plans.push(...order.map(variant=>({variant,repetition})));
+          const order=(routes.indexOf(route)+(mode==='amiga'?1:0))%2
+            ?['baseline','reserved-identity','aligned-identity']
+            :['aligned-identity','reserved-identity','baseline'];
+          for(let repetition=1;repetition<=2;repetition++){
+            const arms=repetition===1?order:[...order].reverse();
+            plans.push(...arms.map(variant=>({variant,repetition})));
           }
         }
         for(const {variant,repetition} of plans) {
@@ -134,7 +143,7 @@ try {
             const response=await handler.fetch({maxRedirects:0});
             if(response.status()!==200||!response.headers()['content-type']?.includes('text/html'))throw Error('Unexpected document response');
             const html=await response.text();
-            const body=variant==='reserved-identity'?earlyIdentityHtml(html,mode,true):html;
+            const body=variant==='baseline'?html:earlyIdentityHtml(html,mode,true,variant==='aligned-identity');
             intercepted++;
             await handler.fulfill({response,body});
           }catch(e){interceptionError=String(e);console.error('PROBE_INTERCEPTION_ERROR '+JSON.stringify({route:route.path,mode,variant,repetition,error:interceptionError}));await handler.abort()}
@@ -160,6 +169,9 @@ try {
             more: '.ccg-nav__more',
             identity: '#ccgModeIdentityBar,.ccg-mode-identity',
             main: 'main',
+            brand: '.ccg-brand__text',
+            thumb: '.ccg-mode-toggle__thumb',
+            hero: '.games-hero,.emu-hero-deck',
             bezel: '.ccg-c64-screen-bezel',
             controls: '.ccg-c64-panel--controls',
             vault: '.ccg-c64-panel--vault',
@@ -270,6 +282,7 @@ try {
               identity:(()=>{
                 const nodes=document.querySelectorAll('#ccgModeIdentityBar'),node=nodes[0],r=node?.getBoundingClientRect();
                 return {count:nodes.length,mode:node?.dataset.mode||null,reservationStyles:document.querySelectorAll('style[data-ccg-identity-probe-reservation]').length,
+                  alignmentStyles:document.querySelectorAll('style[data-ccg-alignment-probe]').length,
                   text:node?.textContent?.replace(/\s+/g,' ').trim()||null,
                   height:r?.height??null,y:r?.y??null,
                   cssLinks:[...document.querySelectorAll('link[rel="stylesheet"]')].filter(l=>new URL(l.href,location.href).pathname==='/resources/css/ccg-mode-identity.css').length,
@@ -291,7 +304,7 @@ try {
               stylesheets: [...document.styleSheets].map((sheet) => sheet.href).filter(Boolean),
             }));
             if (evidence.observerError) throw new Error(evidence.observerError);
-            if(probe&&(interceptionError||intercepted!==interceptedBefore+1||evidence.identity.count!==1||evidence.identity.mode!==mode||evidence.identity.cssLinks!==1||evidence.identity.reservationStyles!==(variant==='reserved-identity'?1:0)||!evidence.identity.height||!evidence.main))
+            if(probe&&(interceptionError||intercepted!==interceptedBefore+1||evidence.identity.count!==1||evidence.identity.mode!==mode||evidence.identity.cssLinks!==1||evidence.identity.reservationStyles!==(variant==='baseline'?0:1)||evidence.identity.alignmentStyles!==(variant==='aligned-identity'?1:0)||!evidence.identity.height||!evidence.main))
               throw Error('Probe contract failed '+JSON.stringify({interceptionError,intercepted,interceptedBefore,identity:evidence.identity}));
             const relevant = evidence.shifts.filter((entry) => !entry.hadRecentInput);
             const cls = largestSessionWindow(relevant);
@@ -344,17 +357,18 @@ const payload = {
   methodology: 'Live canonical routes, real Chromium at three desktop viewport sizes, 6s after load, fresh context then warm repeat, saved C64/Amiga modes. CLS is the largest 1s-gap/5s session window. Includes bounded timestamped geometry and lifecycle events for attribution; instrumentation may alter timings. Lab only; not Search Console field data.',
   routes, viewports, rows,
   identity_probe: {
-    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm labels mean first/repeat context navigation only. Candidate reserves flow with inline low-specificity geometry; existing served CSS links and original module loading schedule are preserved. Order alternates, with reversed repeat on two Amiga conditions. Candidate modifies returned HTML only. No production change.',
+    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm labels mean first/repeat context navigation only. Candidate reserves flow with inline low-specificity geometry; existing served CSS links and original module loading schedule are preserved. Three-arm mobile-only trial: baseline, identity reservation, reservation plus exact checked-out mobile alignment CSS inline. Arm order reversed on repetition two. Full stylesheet still loads normally; early alignment is diagnostic only. Candidate modifies returned HTML only. No production change.',
+    alignment_css_sha256:alignmentSha,
     rows:probeRows,
-    pairs:probeRows.filter(r=>r.variant==='baseline').map(b=>{
-      const c=probeRows.find(r=>r.variant==='reserved-identity'&&r.url===b.url&&r.viewport===b.viewport&&r.mode===b.mode&&r.pass===b.pass&&r.repetition===b.repetition);
+    pairs:probeRows.filter(r=>r.variant==='baseline').flatMap(b=>['reserved-identity','aligned-identity'].map(variant=>{
+      const c=probeRows.find(r=>r.variant===variant&&r.url===b.url&&r.viewport===b.viewport&&r.mode===b.mode&&r.pass===b.pass&&r.repetition===b.repetition);
       const valid=Number.isFinite(b.cls_largest_session_window)&&Number.isFinite(c?.cls_largest_session_window);
-      return {url:b.url,viewport:b.viewport,mode:b.mode,pass:b.pass,repetition:b.repetition,valid,
+      return {url:b.url,viewport:b.viewport,mode:b.mode,pass:b.pass,repetition:b.repetition,variant,valid,
         baseline_cls:b.cls_largest_session_window,candidate_cls:c?.cls_largest_session_window,
         delta_cls:valid?c.cls_largest_session_window-b.cls_largest_session_window:null,
         baseline_lcp:b.lcp_ms,candidate_lcp:c?.lcp_ms,
         final_geometry_match:valid&&Math.abs(b.main.y-c.main.y)<=2&&Math.abs(b.identity.y-c.identity.y)<=2&&Math.abs(b.identity.height-c.identity.height)<=2&&b.identity.text===c.identity.text};
-    })
+    }))
   },
 };
 console.log('IDENTITY_PROBE_PAIRS '+JSON.stringify(payload.identity_probe.pairs));
@@ -364,4 +378,4 @@ console.log(JSON.stringify({ cases: rows.length, success: successes.length,
   errors: rows.filter((row) => row.error).length,
   highest_cls: successes.length ? Math.max(...successes.map((row) => row.cls_largest_session_window)) : null,
   output }, null, 2));
-if (successes.length !== rows.length || rows.length!==54 || probeRows.length!==56 || payload.identity_probe.pairs.length!==28 || payload.identity_probe.pairs.some(p=>!p.valid)) process.exitCode = 1;
+if (successes.length !== rows.length || rows.length!==54 || probeRows.length!==48 || payload.identity_probe.pairs.length!==32 || payload.identity_probe.pairs.some(p=>!p.valid)) process.exitCode = 1;
