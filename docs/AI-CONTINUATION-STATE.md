@@ -1,3 +1,7 @@
+## 3 December 2026 — historical publisher #2816 reconciliation (DRAFT, NOT LIVE)
+
+- Master Control allocation #3216 comment 7381893407. Reconcile 60-commit historical draft with fresh main f66a95a, preserving original branch ancestry and current main tree; do not carry forward stale broad research/workflow scripts. Complete 146-key disposition ledger `docs/ccg-c64-publisher-reconciliation-20261203.json`: 52 identical, 75 retain newer main, 16 missing/ambiguous held, three newly playable distinctive article variants with parent label and Lemon64 C64 publisher corroboration (Gilsoft, Software Projects, Firebird). Exact current CRT IDs/hashes recorded, no hosted binary edition/year assertion; added years null. All 8,779 existing metadata tuples unchanged, new 8,782. Existing media/IDs/catalogue source/intro/runtime/cache unchanged. New current-runtime publisher filter checks attached to existing catalogue workflow; detached source data assertions passed, actual Node/browser/CI/independent review and production verification pending. This completes historical reconciliation scope, not the entire missing-publisher programme.
+
 ## 2 December 2026 — Emulator Maintenance V2 integration
 
 - Master Control transferred the exclusive website slot in #3216 comment 7352919805 and cleared the Publisher production gate in comment 7353171845. Publisher merge `8575a055571b4e8000e9cdffcda8137b893d0a91` passed Pages run 46930808023. Publisher #3230 and Dungeon remain parked.
