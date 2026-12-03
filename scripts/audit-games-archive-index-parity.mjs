@@ -45,3 +45,20 @@ const fullText=read('games/games.json'),indexText=read('games/games-search.json'
 const report=audit(read('js/games-library.js'),JSON.parse(fullText),JSON.parse(indexText),assert.ok);
 console.log(JSON.stringify({...report,fullBytes:Buffer.byteLength(fullText),indexBytes:Buffer.byteLength(indexText)},null,2));
 assert.equal(report.mismatches.length,0,'archive search index differs from authoritative fallback on tested queries');
+
+// Verify the diagnostic rejects structural errors and detects actual matcher drift.
+// Clones are in-memory only. Never rewrite catalogue data.
+const source=read('js/games-library.js');
+const full=JSON.parse(fullText),compact=JSON.parse(indexText);
+for (const mode of ['missing','duplicate','wrong-system','wrong-thumbnail']) {
+  const bad=structuredClone(compact);
+  if(mode==='missing')bad.pop();
+  if(mode==='duplicate')bad[1]=bad[0];
+  if(mode==='wrong-system')bad[0].system='UNKNOWN';
+  if(mode==='wrong-thumbnail')bad[0].thumbnail='wrong.png';
+  assert.throws(()=>audit(source,full,bad,assert.ok),assert.AssertionError,mode);
+}
+const drift=structuredClone(compact);
+drift[0].publisher=['ZZUNRELATEDTEST'];
+assert(audit(source,full,drift,assert.ok).mismatches.some(x=>x.query.toLowerCase().includes('zzunrelatedtest')),'matcher drift control not detected');
+console.log('Archive index diagnostic: 5/5 negative controls passed');

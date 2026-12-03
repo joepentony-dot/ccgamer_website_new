@@ -53,3 +53,8 @@ Do not change the protected intro stack (`index.html`, `resources/css/intro.css`
 - Verified merged PRs #2896 (sitewide first paint), #2964 (genre performance), #3093 (tablet credits prefill), #3207 (mobile launchpad), #3209 (home refinement). #3079 emulator CLS and #3237 SEO remain independent qualified drafts; do not duplicate them. Historical owner-reported 106 poor desktop URLs / grouped CLS p75 0.89 (9 November field data) remains a field acceptance baseline, not current proof. GSC Wizard access returned subscription-required; no payment. Current GSC export and live mobile/desktop performance evidence are still needed; no field acceptance claimed. Retain permanent Lighthouse and Omega safeguards. Existing hourly matrix remains the sole scheduled performance monitor.
 - This candidate is tracking/read-only diagnostic only; no public code, catalogue, media, cache or deployment change. Original #2867 work preserved; independent review and actual Node execution outstanding.
 
+
+## 3 December 2026 — archive diagnostic CI integration
+
+- Prior #2867 head b1cb9450 passed all five applicable workflows; the standalone new audit was not explicitly executed. Reuse the existing Games Index Omega Validation workflow, not another workflow or schedule. Add the diagnostic path to both existing PR/push trigger lists, execute the actual Node diagnostic after existing generator and compact-data regressions, preserve all existing checks and scope gates. Embed five in-memory negative controls. No website runtime/data changes; fresh exact-head Node/CI and independent review required. This adds search semantics coverage alongside, not instead of, the existing generated-data parity and size-budget tests.
+
