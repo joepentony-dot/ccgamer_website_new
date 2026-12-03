@@ -11,6 +11,9 @@ on:
       - "scripts/phase8a_desktop_cls_diagnostic.mjs"
       - "scripts/lib/cls-session-window.mjs"
       - "tests/cls-session-window.test.mjs"
+      - "tests/saved-mode-first-paint.test.mjs"
+      - "games/index.html"
+      - "emulation.html"
   workflow_dispatch:
 
 permissions:
@@ -70,7 +73,7 @@ jobs:
           node --check scripts/phase8a_lcp_cls_diagnostic.mjs
           python -m py_compile scripts/phase8a_lcp_cls_report.py
           node --check scripts/phase8a_desktop_cls_diagnostic.mjs
-          node --test tests/cls-session-window.test.mjs
+          node --test tests/cls-session-window.test.mjs tests/saved-mode-first-paint.test.mjs
 
       - name: Capture LCP, request and layout-shift evidence
         run: |

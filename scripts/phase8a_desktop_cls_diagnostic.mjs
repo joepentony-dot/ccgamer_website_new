@@ -3,6 +3,8 @@
 // No public pages, catalogue, account data or styles are modified.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { largestSessionWindow } from './lib/cls-session-window.mjs';
 
@@ -37,32 +39,21 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
 });
 const rows = [], probeRows = [];
-// Isolate the saved-mode hydration mismatch: use the real stored mode,
-// not a forced attribute or another identity-strip/stylesheet experiment.
-// Insert immediately after the existing opening body, before header parsing.
-// The existing deferred mode engine still owns all interactive mode changes.
+// Compare exact checked-out candidate HTML with its exact main baseline.
+// Assets still come from the live site: this is an intercepted document trial,
+// not a full staging deployment. No experimental script is injected twice.
 const earlyModeScript="(function(){try{var m=localStorage.getItem('ccg-mode');if(m!=='c64'&&m!=='amiga')return;var r=document.documentElement,b=document.body;if(!b||r.getAttribute('data-ccg-mode')!==m||r.getAttribute('data-mode')!==m)return;b.setAttribute('data-ccg-mode',m);b.setAttribute('data-mode',m);}catch(e){}})();";
-function earlyModeHtml(html) {
-  const bodies=html.match(/<body\b[^>]*>/gi)||[];
-  if(bodies.length!==1||!/<header\b[^>]*data-ccg-header/i.test(html)||html.includes('data-ccg-saved-mode-probe'))throw Error('Unexpected saved-mode document contract');
-  if(!/\bdata-ccg-mode=["']c64["']/i.test(bodies[0])||!/\bdata-mode=["']c64["']/i.test(bodies[0]))throw Error('Unexpected original body mode');
-  return html.replace(bodies[0],tag=>tag+'<script data-ccg-saved-mode-probe>'+earlyModeScript+'</script>');
-}
-const fixture='<html><head></head><body data-ccg-mode="c64" data-mode="c64"><header data-ccg-header></header></body></html>';
-const patched=earlyModeHtml(fixture);
-if(patched.replace('<script data-ccg-saved-mode-probe>'+earlyModeScript+'</script>','')!==fixture)throw Error('Probe altered original HTML');
-for(const invalid of [patched,fixture.replace('data-ccg-mode="c64"','data-ccg-mode="amiga"'),'<html><body></body></html>']){
-  let refused=false;try{earlyModeHtml(invalid)}catch{refused=true}if(!refused)throw Error('Expected malformed probe refusal');
-}
-for(const mode of ['c64','amiga',null,'invalid']){
-  for(const mismatch of [false,true]){
-    const root={getAttribute:()=>mismatch?'c64-invalid':mode};
-    const attrs={'data-mode':'c64','data-ccg-mode':'c64'};
-    const body={setAttribute:(k,v)=>{attrs[k]=v}};
-    new Function('localStorage','document',earlyModeScript)({getItem:()=>mode},{documentElement:root,body});
-    const expected=(!mismatch&&mode==='amiga')?'amiga':'c64';
-    if(attrs['data-mode']!==expected||attrs['data-ccg-mode']!==expected)throw Error('Saved-mode fixture failed');
-  }
+const firstPaintTag='<script data-ccg-saved-mode-first-paint>'+earlyModeScript+'</script>';
+const repoRoot=fileURLToPath(new URL('../',import.meta.url));
+const sourceArms=new Map();
+for(const [route,file] of [['/games/','games/index.html'],['/emulation.html','emulation.html']]){
+  const candidate=fs.readFileSync(path.join(repoRoot,file),'utf8');
+  const main=execFileSync('git',['show','origin/main:'+file],{cwd:repoRoot,encoding:'utf8',maxBuffer:2*1024*1024});
+  if(candidate.split(firstPaintTag).length!==2)throw Error('Missing or duplicate checked-out first-paint script: '+file);
+  const baseline=candidate.replace(firstPaintTag,'');
+  if(main!==baseline&&main!==candidate)throw Error('Unrelated main/candidate source difference: '+file);
+  if(!/<body\b[^>]*>\x3cscript data-ccg-saved-mode-first-paint>/i.test(candidate))throw Error('First-paint insertion not immediately after body: '+file);
+  sourceArms.set(route,{baseline,candidate,baselineType:main===baseline?'exact-main':'postrelease-counterfactual'});
 }
 const rect = (box) => box ? {
   x: box.x, y: box.y, width: box.width, height: box.height,
@@ -83,8 +74,8 @@ try {
           const order=(routes.indexOf(route)+(mode==='amiga'?1:0))%2
             ?['baseline','early-saved-mode']
             :['early-saved-mode','baseline'];
-          for(let repetition=1;repetition<=2;repetition++){
-            const arms=repetition===1?order:[...order].reverse();
+          for(let repetition=1;repetition<=3;repetition++){
+            const arms=repetition%2===1?order:[...order].reverse();
             plans.push(...arms.map(variant=>({variant,repetition})));
           }
         }
@@ -103,7 +94,9 @@ try {
             const response=await handler.fetch({maxRedirects:0});
             if(response.status()!==200||!response.headers()['content-type']?.includes('text/html'))throw Error('Unexpected document response');
             const html=await response.text();
-            const body=variant==='baseline'?html:earlyModeHtml(html);
+            const arms=sourceArms.get(route.path);
+            if(!arms||!/<header\b[^>]*data-ccg-header/i.test(html))throw Error('Unexpected live document contract');
+            const body=variant==='baseline'?arms.baseline:arms.candidate;
             intercepted++;
             await handler.fulfill({response,body});
           }catch(e){interceptionError=String(e);console.error('PROBE_INTERCEPTION_ERROR '+JSON.stringify({route:route.path,mode,variant,repetition,error:interceptionError}));await handler.abort()}
@@ -243,7 +236,7 @@ try {
               lcp:window.__ccgProbeLcp,
               identity:(()=>{
                 const nodes=document.querySelectorAll('#ccgModeIdentityBar'),node=nodes[0],r=node?.getBoundingClientRect();
-                return {count:nodes.length,mode:node?.dataset.mode||null,probeScripts:document.querySelectorAll('script[data-ccg-saved-mode-probe]').length,
+                return {count:nodes.length,mode:node?.dataset.mode||null,probeScripts:document.querySelectorAll('script[data-ccg-saved-mode-first-paint]').length,
                   rootMode:document.documentElement.getAttribute('data-ccg-mode'),
                   bodyMode:document.body.getAttribute('data-ccg-mode'),
                   bodyLegacyMode:document.body.getAttribute('data-mode'),
@@ -321,7 +314,8 @@ const payload = {
   methodology: 'Live canonical routes, real Chromium at three desktop viewport sizes, 6s after load, fresh context then warm repeat, saved C64/Amiga modes. CLS is the largest 1s-gap/5s session window. Includes bounded timestamped geometry and lifecycle events for attribution; instrumentation may alter timings. Lab only; not Search Console field data.',
   routes, viewports, rows,
   identity_probe: {
-    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm mean first/repeat navigation only. Two-arm comparison at 390 and 1280: original HTML versus early saved-mode body attributes, using validated storage/root mode, with original header, identity, stylesheet and mode engine unchanged. Two repetitions, reversed arm order. Candidate modifies returned HTML only. No production change.',
+    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm mean first/repeat navigation only. Two-arm comparison at 390 and 1280: checked-out source HTML versus exact main source (or labelled postrelease counterfactual), with live shared assets. Three repetitions with alternating arm order. Real source candidate, intercepted document only; not staged/live deployment.',
+    source_baselines:Object.fromEntries([...sourceArms].map(([route,arm])=>[route,arm.baselineType])),
     rows:probeRows,
     pairs:probeRows.filter(r=>r.variant==='baseline').map(b=>{
       const variant='early-saved-mode';
@@ -346,4 +340,4 @@ console.log(JSON.stringify({ cases: rows.length, success: successes.length,
   errors: rows.filter((row) => row.error).length,
   highest_cls: successes.length ? Math.max(...successes.map((row) => row.cls_largest_session_window)) : null,
   output }, null, 2));
-if (successes.length !== rows.length || rows.length!==54 || probeRows.length!==64 || payload.identity_probe.pairs.length!==32 || payload.identity_probe.pairs.some(p=>!p.valid)) process.exitCode = 1;
+if (successes.length !== rows.length || rows.length!==54 || probeRows.length!==96 || payload.identity_probe.pairs.length!==48 || payload.identity_probe.pairs.some(p=>!p.valid)) process.exitCode = 1;
