@@ -7,7 +7,7 @@ const WORKER_URL = "/emulator/c64/coi-service-worker.js";
 const WORKER_SCOPE = "/emulator/c64/";
 const RELOAD_KEY = "ccg.c64.coi.reloadCount";
 const MAX_RELOADS = 2;
-const APP_URL = "/js/ccg-c64/app.js?ccg_rev=20261202_emulator_maintenance_v1";
+const APP_URL = "/js/ccg-c64/app.js?ccg_rev=20261203_emulator_layout_candidate_v1";
 
 const machineState = document.querySelector("[data-machine-state]");
 const stageNote = document.querySelector("[data-stage-note]");
@@ -69,6 +69,14 @@ function isIOSDevice() {
 }
 
 function startupFailed(error) {
+  const panel = document.querySelector('.ccg-c64-panel--library[data-ccg-library-prepaint]');
+  if (panel) {
+    panel.hidden = true;
+    panel.removeAttribute('data-ccg-library-prepaint');
+    panel.removeAttribute('aria-busy');
+    const search = panel.querySelector('[data-online-library-search]');
+    if (search) search.disabled = false;
+  }
   const detail = String(error?.message || error || "Unknown module error")
     .replace(/\s+/g, " ").slice(0, 180);
   setStatus("C64 STARTUP FAILED",

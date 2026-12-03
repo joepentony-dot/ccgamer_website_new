@@ -3,8 +3,6 @@
 // No public pages, catalogue, account data or styles are modified.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { largestSessionWindow } from './lib/cls-session-window.mjs';
 
@@ -38,69 +36,18 @@ const browser = await chromium.launch({
   headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
 });
-const rows = [], probeRows = [];
-// Compare exact checked-out candidate HTML with its exact main baseline.
-// Assets still come from the live site: this is an intercepted document trial,
-// not a full staging deployment. No experimental script is injected twice.
-const earlyModeScript="(function(){try{var m=localStorage.getItem('ccg-mode');if(m!=='c64'&&m!=='amiga')return;var r=document.documentElement,b=document.body;if(!b||r.getAttribute('data-ccg-mode')!==m||r.getAttribute('data-mode')!==m)return;b.setAttribute('data-ccg-mode',m);b.setAttribute('data-mode',m);}catch(e){}})();";
-const firstPaintTag='<script data-ccg-saved-mode-first-paint>'+earlyModeScript+'</script>';
-const repoRoot=fileURLToPath(new URL('../',import.meta.url));
-const sourceArms=new Map();
-for(const [route,file] of [['/games/','games/index.html'],['/emulation.html','emulation.html']]){
-  const candidate=fs.readFileSync(path.join(repoRoot,file),'utf8');
-  const main=execFileSync('git',['show','origin/main:'+file],{cwd:repoRoot,encoding:'utf8',maxBuffer:2*1024*1024});
-  if(candidate.split(firstPaintTag).length!==2)throw Error('Missing or duplicate checked-out first-paint script: '+file);
-  const baseline=candidate.replace(firstPaintTag,'');
-  if(main!==baseline&&main!==candidate)throw Error('Unrelated main/candidate source difference: '+file);
-  if(!/<body\b[^>]*>\x3cscript data-ccg-saved-mode-first-paint>/i.test(candidate))throw Error('First-paint insertion not immediately after body: '+file);
-  sourceArms.set(route,{baseline,candidate,baselineType:main===baseline?'exact-main':'postrelease-counterfactual'});
-}
+const rows = [];
 const rect = (box) => box ? {
   x: box.x, y: box.y, width: box.width, height: box.height,
 } : null;
 try {
-  // Test a small mobile pair first, then retain the full matrix. An invalid
-  // probe contract stops further experimental cases, avoiding 24 repeated errors.
-  for (const viewport of [{width:390,height:844},...viewports]) {
+  for (const viewport of viewports) {
     const viewportLabel = viewport.width + 'x' + viewport.height;
     for (const route of routes) {
       for (const mode of route.modes || ['c64', 'amiga']) {
-        const probeRoute=['/games/','/emulation.html'].includes(route.path);
-        const probeViewport=[390,1280].includes(viewport.width);
-        // Two-arm mobile/desktop saved-mode comparison, repeated in reverse order.
-        // Reverse the complete arm order on the second repetition.
-        const plans=viewport.width!==390?[{variant:'live',repetition:0}]:[];
-        if(probeRoute&&probeViewport&&!probeRows.some(r=>r.error)){
-          const order=(routes.indexOf(route)+(mode==='amiga'?1:0))%2
-            ?['baseline','early-saved-mode']
-            :['early-saved-mode','baseline'];
-          for(let repetition=1;repetition<=3;repetition++){
-            const arms=repetition%2===1?order:[...order].reverse();
-            plans.push(...arms.map(variant=>({variant,repetition})));
-          }
-        }
-        for(const {variant,repetition} of plans) {
-        const probe=variant!=='live';
-        const destination=probe?probeRows:rows;
-        const context = await browser.newContext({
-          viewport,
-          deviceScaleFactor: 1,
-          serviceWorkers: probe?'block':'allow',
-        });
-        let intercepted=0, interceptionError=null;
-        if(probe) await context.route(origin+route.path,async handler=>{
-          if(!handler.request().isNavigationRequest()||handler.request().resourceType()!=='document')return handler.continue();
-          try {
-            const response=await handler.fetch({maxRedirects:0});
-            if(response.status()!==200||!response.headers()['content-type']?.includes('text/html'))throw Error('Unexpected document response');
-            const html=await response.text();
-            const arms=sourceArms.get(route.path);
-            if(!arms||!/<header\b[^>]*data-ccg-header/i.test(html))throw Error('Unexpected live document contract');
-            const body=variant==='baseline'?arms.baseline:arms.candidate;
-            intercepted++;
-            await handler.fulfill({response,body});
-          }catch(e){interceptionError=String(e);console.error('PROBE_INTERCEPTION_ERROR '+JSON.stringify({route:route.path,mode,variant,repetition,error:interceptionError}));await handler.abort()}
-        });
+        const variant='live',repetition=0;
+        const destination=rows;
+        const context=await browser.newContext({viewport,deviceScaleFactor:1,serviceWorkers:'allow'});
         await context.addInitScript((savedMode) => {
           try { localStorage.setItem('ccg-mode', savedMode); } catch (_) {}
         }, mode);
@@ -219,7 +166,6 @@ try {
           const navigationCountBefore = documentNavigationCount;
           try {
             failedRequests.length = 0;
-            const interceptedBefore=intercepted;interceptionError=null;
             const response = await page.goto(origin + route.path, {
               waitUntil: 'domcontentloaded', timeout: 90000,
             });
@@ -261,12 +207,10 @@ try {
               stylesheets: [...document.styleSheets].map((sheet) => sheet.href).filter(Boolean),
             }));
             if (evidence.observerError) throw new Error(evidence.observerError);
-            if(probe&&(interceptionError||intercepted!==interceptedBefore+1||evidence.identity.count!==1||evidence.identity.mode!==mode||evidence.identity.cssLinks!==1||evidence.identity.probeScripts!==(variant==='baseline'?0:1)||evidence.identity.rootMode!==mode||evidence.identity.bodyMode!==mode||evidence.identity.bodyLegacyMode!==mode||!evidence.identity.height||!evidence.main))
-              throw Error('Probe contract failed '+JSON.stringify({interceptionError,intercepted,interceptedBefore,identity:evidence.identity}));
             const relevant = evidence.shifts.filter((entry) => !entry.hadRecentInput);
             const cls = largestSessionWindow(relevant);
             const highest = [...relevant].sort((left, right) => right.value - left.value).slice(0, 10);
-            const filename = viewportLabel + '-' + route.path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '-' + mode + '-' + pass + (probe?'-'+variant+'-r'+repetition:'') + '.png';
+            const filename = viewportLabel + '-' + route.path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '-' + mode + '-' + pass + '.png';
             await page.screenshot({ path: path.join(screenshots, filename), fullPage: false });
             destination.push({
               url: origin + route.path, label: route.label, mode, pass, variant,repetition,lcp_ms:evidence.lcp,identity:evidence.identity,
@@ -290,7 +234,7 @@ try {
               layout_timeline: evidence.timeline.slice(0, 40),
             }));
           } catch (error) {
-            const failure=interceptionError?String(error.message||error)+'; interception: '+interceptionError:String(error.message||error);
+            const failure=String(error.message||error);
             destination.push({ url: origin + route.path, label: route.label, mode, pass, variant,repetition,viewport: viewportLabel,
               measurement_label: (route.path === '/emulator/c64/' && pass === 'cold') ? 'cold-post-bootstrap-unknown' : pass,
               document_navigations: documentNavigationCount - navigationCountBefore,
@@ -300,7 +244,6 @@ try {
           }
         }
         await context.close();
-        }
       }
     }
   }
@@ -313,31 +256,11 @@ const payload = {
   workflow_event_sha: process.env.GITHUB_SHA || null,
   methodology: 'Live canonical routes, real Chromium at three desktop viewport sizes, 6s after load, fresh context then warm repeat, saved C64/Amiga modes. CLS is the largest 1s-gap/5s session window. Includes bounded timestamped geometry and lifecycle events for attribution; instrumentation may alter timings. Lab only; not Search Console field data.',
   routes, viewports, rows,
-  identity_probe: {
-    methodology:'Both arms intercept identical URL contracts with service workers blocked and HTTP cache disabled by routing. Cold/warm mean first/repeat navigation only. Two-arm comparison at 390 and 1280: checked-out source HTML versus exact main source (or labelled postrelease counterfactual), with live shared assets. Three repetitions with alternating arm order. Real source candidate, intercepted document only; not staged/live deployment.',
-    source_baselines:Object.fromEntries([...sourceArms].map(([route,arm])=>[route,arm.baselineType])),
-    rows:probeRows,
-    pairs:probeRows.filter(r=>r.variant==='baseline').map(b=>{
-      const variant='early-saved-mode';
-      const c=probeRows.find(r=>r.variant===variant&&r.url===b.url&&r.viewport===b.viewport&&r.mode===b.mode&&r.pass===b.pass&&r.repetition===b.repetition);
-      const valid=Number.isFinite(b.cls_largest_session_window)&&Number.isFinite(c?.cls_largest_session_window);
-      const firstMode=r=>r?.layout_timeline.find(t=>t.boxes.header&&t.bodyMode)?.bodyMode||null;
-      const boxMatch=(key)=>{const a=b.layout_timeline?.at(-1)?.boxes[key],d=c?.layout_timeline?.at(-1)?.boxes[key];return Array.isArray(a)&&Array.isArray(d)&&a.every((v,i)=>Math.abs(v-d[i])<=2)};
-      return {url:b.url,viewport:b.viewport,mode:b.mode,pass:b.pass,repetition:b.repetition,variant,valid,
-        baseline_cls:b.cls_largest_session_window,candidate_cls:c?.cls_largest_session_window,
-        delta_cls:valid?c.cls_largest_session_window-b.cls_largest_session_window:null,
-        baseline_lcp:b.lcp_ms,candidate_lcp:c?.lcp_ms,
-        baseline_first_body_mode:firstMode(b),candidate_first_body_mode:firstMode(c),
-        header_geometry_match:valid&&['header','brand','thumb','hero'].every(boxMatch),
-        final_geometry_match:valid&&Math.abs(b.main.y-c.main.y)<=2&&Math.abs(b.identity.y-c.identity.y)<=2&&Math.abs(b.identity.height-c.identity.height)<=2&&b.identity.text===c.identity.text};
-    })
-  },
 };
-console.log('IDENTITY_PROBE_PAIRS '+JSON.stringify(payload.identity_probe.pairs));
 fs.writeFileSync(output, JSON.stringify(payload, null, 2) + '\n');
 const successes = rows.filter((row) => Number.isFinite(row.cls_largest_session_window));
 console.log(JSON.stringify({ cases: rows.length, success: successes.length,
   errors: rows.filter((row) => row.error).length,
   highest_cls: successes.length ? Math.max(...successes.map((row) => row.cls_largest_session_window)) : null,
   output }, null, 2));
-if (successes.length !== rows.length || rows.length!==54 || probeRows.length!==96 || payload.identity_probe.pairs.length!==48 || payload.identity_probe.pairs.some(p=>!p.valid)) process.exitCode = 1;
+if (successes.length !== rows.length || rows.length!==54) process.exitCode = 1;

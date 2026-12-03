@@ -11,7 +11,11 @@ on:
       - "scripts/phase8a_desktop_cls_diagnostic.mjs"
       - "scripts/lib/cls-session-window.mjs"
       - "tests/cls-session-window.test.mjs"
-      - "tests/saved-mode-first-paint.test.mjs"
+      - "scripts/phase8a_emulator_prepaint.mjs"
+      - "emulator/c64/index.html"
+      - "js/ccg-c64/app.js"
+      - "js/ccg-c64/coi-bootstrap.js"
+      - "resources/css/ccg-c64-emulator.css"
       - "games/index.html"
       - "emulation.html"
   workflow_dispatch:
@@ -73,7 +77,12 @@ jobs:
           node --check scripts/phase8a_lcp_cls_diagnostic.mjs
           python -m py_compile scripts/phase8a_lcp_cls_report.py
           node --check scripts/phase8a_desktop_cls_diagnostic.mjs
-          node --test tests/cls-session-window.test.mjs tests/saved-mode-first-paint.test.mjs
+          node --check scripts/phase8a_emulator_prepaint.mjs
+          node --test tests/cls-session-window.test.mjs
+
+      - name: Qualify local exact-source emulator prepaint
+        run: |
+          node scripts/phase8a_emulator_prepaint.mjs "$RUNNER_TEMP/phase8a-emulator-prepaint.json"
 
       - name: Capture LCP, request and layout-shift evidence
         run: |
@@ -155,6 +164,7 @@ jobs:
           path: |
             ${{ runner.temp }}/phase8a-diagnostic.json
             ${{ runner.temp }}/phase8a-desktop-cls.json
+            ${{ runner.temp }}/phase8a-emulator-prepaint.json
             ${{ runner.temp }}/phase8a-desktop-screenshots
             ${{ runner.temp }}/phase8a-raw
             docs/seo-baseline/phase-8a-lcp-cls-diagnostic.md
