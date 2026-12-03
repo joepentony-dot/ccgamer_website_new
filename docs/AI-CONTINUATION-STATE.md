@@ -1,3 +1,7 @@
+## 3 December 2026 — CRT #2813 non-destructive reconciliation (candidate)
+
+- Preserve historical head 6aa6a081b41107c433ef23cd4eb40f1a278a12f3 in ancestry; use fresh main f66a95a073a38ee6c30bece8f28f2e17546689ca as source baseline. All 202 original PRG IDs/tuples and 136 approved target CRT IDs pinned in `docs/ccg-crt-review/direct-crt-202-retention-20261203.json`; both Avenger IDs quarantined. All originals, aliases, media and runtime retained; no gameplay certification or physical retirement permitted. Read-only Node audit verifies exact source/target identities, every pack digest, selected PRG slices, CRT headers/digests and archive activation marker. Workflow covers every consumed media path. Detached metadata assertions and six negative controls passed; actual Node/CI and independent review pending. No production changes, no new PR/schedule/cost.
+
 ## 2 December 2026 — Emulator Maintenance V2 integration
 
 - Master Control transferred the exclusive website slot in #3216 comment 7352919805 and cleared the Publisher production gate in comment 7353171845. Publisher merge `8575a055571b4e8000e9cdffcda8137b893d0a91` passed Pages run 46930808023. Publisher #3230 and Dungeon remain parked.

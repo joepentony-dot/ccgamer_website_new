@@ -1,0 +1,28 @@
+name: CCG C64 guarded 202 original-media retention audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ccg-c64-202-direct-crt-stage.yml'
+      - 'docs/ccg-crt-review/direct-crt-202-retention-20261203.json'
+      - 'scripts/ccg-c64-202-retention-audit.mjs'
+      - 'emulator/c64/library.json'
+      - 'emulator/c64/media/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-retention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/ccg-c64-202-retention-audit.mjs
+      - run: node scripts/ccg-c64-202-retention-audit.mjs
+      - run: git diff --exit-code HEAD && test -z "$(git status --porcelain)"
