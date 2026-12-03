@@ -28,46 +28,106 @@ function recordEnemyDefeat(e,attacker,displayName=""){
   const killerId=String(attacker?.id||displayName||"dungeon"),killerName=String(attacker?.name||displayName||"The Dungeon");let killer=row.killers.find(x=>x.id===killerId);if(!killer){killer={id:killerId,name:killerName,count:0};row.killers.push(killer)}killer.count++;
   const floor=Math.max(1,Number(run.floor||1));let floorRow=row.floors.find(x=>x.floor===floor);if(!floorRow){floorRow={floor,count:0};row.floors.push(floorRow)}floorRow.count++
 }
-function recoverBridgeThiefStash(e,attacker=p1){
-  const b=host?.weightBridge;
-  if(!e?.bridgeThief||!b||b.thiefId!==e.id||b.thiefDefeated)return null;
-  b.thiefDefeated=true;
-  const stolen=Array.isArray(b.stolenItems)?b.stolenItems:[],holder=attacker||p1,dropped=[],recovered=[];
-  const cells=[];
-  for(let radius=0;radius<=3;radius++)for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
-    if(Math.abs(dx)+Math.abs(dy)!==radius)continue;
-    const x=Number(e.x)+dx,y=Number(e.y)+dy;
-    if(!W.walkable(world.map,x,y,host))continue;
-    if((host.enemies||[]).some(enemy=>enemy?.alive&&enemy!==e&&enemy.x===x&&enemy.y===y))continue;
-    cells.push({x,y})
+function bridgeThiefRecoveryCells(player,bridge){
+  if(!player||!world?.map||!Number.isInteger(Number(player.x))||!Number.isInteger(Number(player.y)))return [];
+  const origin=bridge.thiefRecoveryOrigin||player;
+  const q=[{x:Number(player.x),y:Number(player.y)}],seen=new Set([player.x+","+player.y]);
+  const walk=(x,y)=>typeof W.playerWalkable==="function"?W.playerWalkable(world.map,x,y,host):W.walkable(world.map,x,y,host);
+  // The bridge's pit never becomes traversable, even after its temporary
+  // replacement is deployed. Only the bridge span itself changes state.
+  // W.playerWalkable checks terrain and doors, not this floor's special pit.
+  const blocked=[...(bridge.pitTiles||[]),...(bridge.collapsed&&!bridge.rebuilt?bridge.bridgeTiles||[]:[])],
+    inaccessible=new Set(blocked.map(cell=>cell.x+","+cell.y));
+  for(let i=0;i<q.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const x=q[i].x+dx,y=q[i].y+dy,key=x+","+y;
+    if(seen.has(key)||inaccessible.has(key)||!walk(x,y))continue;
+    seen.add(key);q.push({x,y});
   }
-  let cellIndex=0,totalQty=0,recoveredQty=0;
+  const occupied=(p,rows,active)=>Array.isArray(rows)&&rows.some(row=>row&&active(row)&&row.x===p.x&&row.y===p.y);
+  const players=typeof localPlayers==="function"?localPlayers():[player];
+  return q.filter(p=>
+    !inaccessible.has(p.x+","+p.y)&&walk(p.x,p.y)&&
+    !occupied(p,players,()=>true)&&
+    !occupied(p,host.enemies,e=>e.alive===true)&&
+    !occupied(p,[host.guardian,host.stalker,host.rescue,host.trader],e=>e.alive!==false&&!e.rescued&&!e.permanentlyBanished)&&
+    !occupied(p,host.items,e=>e.active!==false)&&
+    !occupied(p,host.chests,e=>e.active!==false)&&
+    !occupied(p,host.deathCaches,e=>e.active!==false)&&
+    !occupied(p,host.generators,e=>e.alive===true)&&
+    !occupied(p,host.switches,e=>e.active!==false)&&
+    !occupied(p,host.shrines,e=>e.active!==false)&&
+    !occupied(p,host.shops,e=>e.active!==false)
+  ).sort((u,v)=>{
+    const a=Math.abs(u.x-origin.x)+Math.abs(u.y-origin.y),b=Math.abs(v.x-origin.x)+Math.abs(v.y-origin.y);
+    return a-b||u.y-v.y||u.x-v.x;
+  });
+}
+function recoverBridgeThiefStash(e=null,attacker=p1){
+  const bridge=host?.weightBridge;if(!bridge)return null;
+  const first=Boolean(e?.bridgeThief&&e.id===bridge.thiefId&&!bridge.thiefDefeated);
+  if(e&&!first)return null;
+  if(!first&&(!bridge.thiefDefeated||!Array.isArray(bridge.stolenItems)||!bridge.stolenItems.length))return null;
+  const now=Date.now();if(!first&&now<Number(bridge.thiefRecoveryRetryAt||0))return null;
+  if(first){
+    bridge.thiefDefeated=true;bridge.thiefRecoveryOrigin={x:e.x,y:e.y};
+    bridge.recoveredItemCount=0;bridge.recoveredToInventory=0;bridge.recoveredOverflow=0;
+    score+=750;S.sfx("pickup");burst(e.x,e.y,P.gold,28,1.6);ring(e.x,e.y,P.gold,44);
+  }
+  const player=attacker||p1,stolen=Array.isArray(bridge.stolenItems)?bridge.stolenItems:[],
+    cells=bridgeThiefRecoveryCells(player,bridge),pending=[];
+  let returned=0,dropped=0;
   for(const row of stolen){
-    const item={...(row?.carriedItem||{})},qty=Math.max(1,Math.floor(Number(item.qty)||1));totalQty+=qty;
-    if(holder&&PGR.inventoryCanAdd(holder,item)&&PGR.inventoryAdd(holder,item)){recovered.push(item);recoveredQty+=qty;continue}
-    const q=cells[cellIndex++%Math.max(1,cells.length)]||{x:e.x,y:e.y},original=(host.items||[]).find(entry=>entry?.id===row?.id);
-    const floorItem=original||{...row,id:`bridge-recovered-${Date.now()}-${cellIndex}`};
-    Object.assign(floorItem,{x:q.x,y:q.y,active:true,bridgeStolen:false,bridgeRecovered:true,carriedItem:{...item},title:`RECOVERED ${String(item.name||item.short||item.kind||"ITEM").toUpperCase()}`});
-    if(!original)host.items.push(floorItem);dropped.push(floorItem)
+    const item={...(row?.carriedItem||{})},qty=Math.max(1,Math.floor(Number(item.qty)||1));
+    if(first)bridge.recoveredItemCount+=qty;
+    if(player&&PGR.inventoryCanAdd(player,item)&&PGR.inventoryAdd(player,item)){
+      bridge.recoveredToInventory+=qty;returned+=qty;continue;
+    }
+    const spot=cells.shift();
+    if(!spot){pending.push(row);continue}
+    const original=(host.items||[]).find(i=>i?.id===row?.id);
+    const floorItem=original||{...row,id:"bridge-recovered-"+bridge.thiefId+"-"+String(bridge.recoveredOverflow)};
+    Object.assign(floorItem,{x:spot.x,y:spot.y,active:true,bridgeStolen:false,bridgeRecovered:true,
+      carriedItem:{...item},title:"RECOVERED "+String(item.name||item.short||item.kind||"ITEM").toUpperCase()});
+    if(!original)host.items.push(floorItem);
+    bridge.recoveredOverflow++;dropped++;
   }
-  b.stolenItems=[];b.recoveredItemCount=totalQty;b.recoveredToInventory=recoveredQty;b.recoveredOverflow=dropped.length;
-  score+=750;host.revision++;
-  S.sfx("pickup");burst(e.x,e.y,P.gold,28,1.6);ring(e.x,e.y,P.gold,44);
-  const recoveryText=totalQty
-    ?`${totalQty} stolen item${totalQty===1?"":"s"} recovered. ${recoveredQty} returned straight to your inventory${dropped.length?`; ${dropped.length} stack${dropped.length===1?"":"s"} could not fit and have been dropped here`:""}. +750 score.`
-    :"He had no stolen stash, but the ambush is over. +750 score.";
-  showToast("DUNGEON THIEF CAUGHT",recoveryText,"gold",11000);
-  try{updateQuests()}catch(_){}
-  return{totalQty,recoveredQty,dropped:dropped.length}
+  bridge.stolenItems=pending;
+  bridge.pendingStolenItemCount=pending.reduce((n,row)=>n+Math.max(1,Math.floor(Number(row?.carriedItem?.qty)||1)),0);
+  bridge.thiefRecoveryRetryAt=now+750; // absolute time survives JSON save/resume
+  if(first||returned||dropped){
+    host.revision++;
+    const message=bridge.recoveredItemCount
+      ?returned+" item(s) returned to inventory, "+dropped+" overflow stack(s) safely placed"+
+        (bridge.pendingStolenItemCount?"; "+bridge.pendingStolenItemCount+" item(s) held for later recovery":"")+
+        (first?". +750 score.":".")
+      :"He had no stolen stash. +750 score.";
+    showToast(first?"DUNGEON THIEF CAUGHT":"STOLEN ITEMS RECOVERED",message,"gold",11000);
+    try{updateQuests()}catch(_){}
+  }
+  return{totalQty:bridge.recoveredItemCount,recoveredQty:returned,dropped,pending:bridge.pendingStolenItemCount};
 }
 function damageEnemy(e,power,element="energy",attacker=p1){
   if(!e?.alive)return;
-  if(isDeathStalkerEnemy(e)){e.flash=220;e.hpBarMs=1400;e.hitStunMs=220;knockEnemyAway(e,attacker);S.sfx("stalker");floatText(e.x,e.y,"KNOCKED BACK",P.purple);showToast("DEATH STALKER — INDESTRUCTIBLE","Weapons can repel it but cannot damage it. Collect Banishment Essence, distil a Flask at an Alchemist, then press B in range.","red",8500);return}
+  if(isDeathStalkerEnemy(e)){
+    // A sealed Warden still repels every real hit. Only the repeated advisory
+    // audio/floater/toast is throttled; immunity, knockback and hit feedback
+    // (flash/HP bar) remain authoritative on every projectile.
+    e.flash=220;e.hpBarMs=1400;e.hitStunMs=220;knockEnemyAway(e,attacker);
+    const now=performance.now(),last=Number(e._ccgSealedWardNoticeAt);
+    if(!Number.isFinite(last)||now<last||now-last>=1600){
+      e._ccgSealedWardNoticeAt=now;
+      S.sfx("stalker");floatText(e.x,e.y,"KNOCKED BACK",P.purple);
+      showToast("DEATH STALKER — INDESTRUCTIBLE","Weapons can repel it but cannot damage it. Collect Banishment Essence, distil a Flask at an Alchemist, then press B in range.","red",8500);
+    }
+    return
+  }
   power=elementalDamage(e,power,element);e.flash=160;e.hpBarMs=2800;e.hitStunMs=Math.max(e.hitStunMs||0,C.enemy.hitStunMs||1000);
   let hpDamage=power;
   if((e.armor||0)>0){const absorbed=Math.min(e.armor,hpDamage);e.armor-=absorbed;hpDamage-=absorbed;S.sfx("armour");burst(e.x,e.y,P.blue,7,1.0);ring(e.x,e.y,P.blue,18);floatText(e.x,e.y,`ARM -${absorbed}`,P.cyan)}
   if(hpDamage>0){e.hp-=hpDamage;S.sfx("hit");burst(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:e.weakness===element?P.cyan:P.orange,8,1.2);ring(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:P.orange,20);floatText(e.x,e.y,`-${hpDamage}`,P.white);if(!isDeathStalkerEnemy(e)&&!(e.treasureGoblin&&e.hp<=0))knockEnemyAway(e,attacker)}
-  if(e.hp>0)return;
+  // Knockback can recursively apply lethal trap/vortex damage. If that call
+  // already completed the death, it owns all defeat and reward accounting.
+  if(!e.alive||e.hp>0)return;
   e.hp=0;e.alive=false;if(e.treasureGoblin)e.treasureGoblinDefeated=true;host.revision++;run.stats.kills++;recordEnemyDefeat(e,attacker||p1);
   let killScore=e.exitWarden?800:e.guardian?900:e.follower?500:e.champion?300:e.treasureGoblin?450:isDeathStalkerEnemy(e)?15000:e.spider?(e.scoreValue||15):120;
   let xp=e.follower?250:e.spider?(e.xpValue||10):100;
@@ -136,7 +196,7 @@ function applyLoot(loot,p){
   else if(loot.kind==="bountyArtefact")offerBanishmentArtefact(p,loot);
   else if(loot.kind==="artefact"){if(PGR.inventoryAdd(p,{kind:"artefact",name:loot.name,short:"ARTEFACT",rarity:loot.rarity})){showToast(loot.name,"Banishment Essence collected. It is stored in your Vessel and can be distilled into a Banishment Flask at an Alchemist.","gold")}else showToast("INVENTORY FULL","The artefact cannot be carried.","red")}
 }
-function pickupXP(kind){return({carried:1,health:2,mana:3,ammo:3,game:5,credits:1,xpOrb:10,torch:2,teleport:4,mapReveal:6,magicSack:10,banishment:5,armour:4,potion:2,weapon:5,rapid:4,inventorySlot:10,bronze:3,exitSigil:10,key:6,loot:10}[kind]||1)}
+function pickupXP(kind){return({carried:1,health:2,mana:3,ammo:3,game:5,credits:1,xpOrb:500,torch:2,teleport:4,mapReveal:6,magicSack:10,banishment:5,armour:4,potion:2,weapon:5,rapid:4,inventorySlot:10,bronze:3,exitSigil:10,key:6,loot:10}[kind]||1)}
 function applyItem(i,p){
   const who=p===p2?"P2":"P1";
   if(i.carriedItem){if(!PGR.inventoryAdd(p,{...i.carriedItem})){showToast("INVENTORY FULL","The dropped item stays on the floor until you free a slot.","red");return false}S.sfx("pickup");showToast("ITEM RECOVERED",`${i.carriedItem.name||i.carriedItem.kind} returned to your inventory.`,"green");awardXP(p,pickupXP("carried"),"Item recovered");updateQuests();return true}
@@ -145,7 +205,7 @@ function applyItem(i,p){
   else if(i.kind==="mana"||i.kind==="ammo"){const n=Math.round(30*(1+(p.scavenger||0))*PGR.difficulty(run).ammo);p.mana=Math.min(p.maxMana,p.mana+n);p.ammoFlashMs=C.player.ammoFlashMs;S.sfx("pickup");showToast(`+${n} AMMO`,`${who} ammunition increased.`,"cyan")}
   else if(i.kind==="game"){score+=250;stats.games++;run.floorGames.push(i.title);S.sfx("pickup");showToast(`C64 RESCUED: ${i.title}`,"Unbanked until this floor is cleared or you extract. +250 score.","gold",6500)}
   else if(i.kind==="credits"){score+=125;S.sfx("pickup");showToast("GOLD SCORE COIN","+125 score.","gold")}
-  else if(i.kind==="xpOrb"){const n=pickupXP("xpOrb");S.sfx("pickup");showToast(`+${n} XP`,"Applied unless the current floor level cap has been reached.","cyan")}
+  else if(i.kind==="xpOrb"){const n=pickupXP("xpOrb");S.sfx("pickup");showToast(`+${n} XP`,`Up to ${n} XP, limited by the current floor level cap.`,"cyan")}
   else if(i.kind==="torch")storeConsumable(p,{kind:"torch",name:"Flaming Torch",short:"TORCH"},"FLAMING TORCH","Stored in its own inventory slot. Press Q to light it.","gold");
   else if(i.kind==="teleport")storeConsumable(p,{kind:"teleport",name:"Teleport Spell",short:"WARP"},"TELEPORT SPELL","Stored. Press R to warp to a safe explored room when no sealed challenge is active here.","purple");
   else if(i.kind==="mapReveal")storeConsumable(p,{kind:"mapReveal",name:"Cartographer's Eye",short:"MAP"},"CARTOGRAPHER'S EYE","Stored. Use it from TAB to reveal the current floor and all map icons.","cyan");
@@ -165,7 +225,7 @@ function usePotion(p){const ix=PGR.firstInventory(p,"potion");if(ix<0){S.sfx("em
 function banishmentState(p){const range=C.stalker.banishPromptDistance||8,hasFlask=PGR.firstInventory(p,"banishment")>=0,voids=(host?.enemies||[]).filter(e=>e.alive&&isDeathStalkerEnemy(e)&&md(e,p)<=range),count=host?.stalker?.awake&&!host.stalker.permanentlyBanished&&md(host.stalker,p)<=range?host.stalker:null,targets=[...voids,...(count?[count]:[])].sort((a,b)=>md(a,p)-md(b,p));return{ready:hasFlask&&targets.length>0,hasFlask,range,targets,nearest:targets[0]||null}}
 function dropBanishmentArtefact(target,sourceName){const loot={kind:"bountyArtefact",rarity:"GOLD MEDAL",name:`${sourceName} Banishment Artefact`,scoreValue:10000,xpValue:10};host.items.push({id:`banishment-artefact-${run.floor}-${Date.now()}`,x:target.x,y:target.y,kind:"loot",loot,active:true,title:loot.name})}
 function offerBanishmentArtefact(p,loot){pendingBanishmentReward={p,loot};mode="artefactchoice";input.clear();if(UI.artefactChoiceName)UI.artefactChoiceName.textContent=`${loot.name} can be converted into ${Number(loot.scoreValue||10000).toLocaleString()} SCORE for a Weekly High-Score Vault push, or ${Math.min(10,Math.max(1,Number(loot.xpValue||10)))} XP.`;UI.artefactChoice?.classList.remove("hidden");S.sfx("shrine")}
-function claimBanishmentArtefact(choice){const reward=pendingBanishmentReward;if(!reward)return;const p=reward.p||p1,loot=reward.loot||{},takeScore=choice==="score",itemXP=takeScore?1:Math.min(10,Math.max(1,Number(loot.xpValue||10)));if(takeScore){const amount=loot.scoreValue||10000;score+=amount;floatText(p.x,p.y,`+${amount.toLocaleString()} SCORE`,P.gold);showToast("ARTEFACT CONVERTED",`${amount.toLocaleString()} score and ${itemXP} XP added to this run.`,"gold",7000)}else showToast("ARTEFACT CONVERTED",`${itemXP} XP applied — item XP is capped at 10.`,"cyan",7000);awardXP(p,itemXP,"Banishment Artefact collected");pendingBanishmentReward=null;UI.artefactChoice?.classList.add("hidden");mode="playing";sync()}
+function claimBanishmentArtefact(choice){const reward=pendingBanishmentReward;if(!reward)return;const p=reward.p||p1,loot=reward.loot||{},takeScore=choice==="score",itemXP=takeScore?1:Math.min(10,Math.max(1,Number(loot.xpValue||10)));if(takeScore){const amount=loot.scoreValue||10000;score+=amount;floatText(p.x,p.y,`+${amount.toLocaleString()} SCORE`,P.gold);showToast("ARTEFACT CONVERTED",`${amount.toLocaleString()} score and ${itemXP} XP added to this run.`,"gold",7000)}else showToast("ARTEFACT CONVERTED",`${itemXP} XP applied — this artefact awards a maximum of 10 XP.`,"cyan",7000);awardXP(p,itemXP,"Banishment Artefact collected");pendingBanishmentReward=null;UI.artefactChoice?.classList.add("hidden");mode="playing";sync()}
 function permanentlyBanish(target,p){
   const name=target===host.stalker?C.stalker.name:"Death Stalker";
   if(target===host.stalker){target.awake=false;target.near=false;target.permanentlyBanished=true;target.spawnTimer=Number.POSITIVE_INFINITY;S.setStalkerNear(false)}else{target.alive=false;target.hp=0;target.permanentlyBanished=true;host.defeatedDeathStalkers=host.defeatedDeathStalkers||[];if(!host.defeatedDeathStalkers.includes(target.id))host.defeatedDeathStalkers.push(target.id);const tr=(host.timedRooms||[]).find(t=>t.hunterId===target.id);if(tr)tr.stalkerDefeated=true}run.stats.kills++;recordEnemyDefeat(target,p,name);

@@ -8,7 +8,7 @@ window.CCGProgression=(()=>{
     {id:"spread",name:"Spread Gun",element:"physical",power:1,delay:1.08,shots:3,ammo:1,desc:"Three-way spread at close and mid range."},
     {id:"pierce",name:"Piercing Beam",element:"energy",power:2,delay:1.22,shots:1,ammo:1,pierce:2,desc:"Cuts through more than one target."},
     {id:"repeater",name:"Rapid Repeater",element:"physical",power:1,delay:.58,shots:1,ammo:1,desc:"Fast fire at the cost of control."},
-    {id:"fire",name:"SID Fire Lance",element:"fire",power:2,delay:1.35,shots:1,ammo:1,desc:"Heavy fire damage. One trigger pull still costs one ammo."},
+    {id:"fire",name:"Ember Lance",element:"fire",power:2,delay:1.35,shots:1,ammo:1,desc:"A concentrated fire strike. Costs one ammunition per shot."},
     {id:"shock",name:"Shockwave Emitter",element:"shock",power:2,delay:1.5,shots:8,ammo:1,ttl:4,desc:"Short-range blast in every direction. One trigger pull costs one ammo."}
   ];
   const modifiers=[
@@ -117,7 +117,7 @@ window.CCGProgression=(()=>{
   function colourForRarity(r){return rarityColour[r]||rarityColour.COMMON}
 
   // The XP curve is calibrated around 100 XP ordinary kills, 250 XP named kills,
-  // and 1–10 XP pickups. A first upgrade takes roughly 14 ordinary victories.
+  // and 1–10 XP ordinary pickups, with 500 XP orbs. Floor caps remain authoritative.
   function xpNeed(level){level=Math.max(1,Math.floor(Number(level)||1));return 1000+level*350+level*level*75}
   function floorLevelCap(run){const floor=Math.max(1,Math.min(C.maxFloors,run?.floor||1));return C.levelCaps?.[floor-1]||Math.max(5,floor*3+2)}
   function xpCapacityToCap(player,cap){let level=Math.max(1,player?.level||1),xp=Math.max(0,player?.xp||0),capacity=0;if(level>=cap)return 0;while(level<cap){capacity+=Math.max(0,xpNeed(level)-xp);level++;xp=0}return capacity}
@@ -178,7 +178,7 @@ window.CCGProgression=(()=>{
   function magicSackTier(player){return Math.max(0,Math.min(3,Math.floor(Number(player?.magicSacks)||0)))}
   function stackLimit(item,player=null){
     if(item?.kind==="artefact")return Number.POSITIVE_INFINITY;
-    const base=({potion:3,torch:1,teleport:1,banishment:1,mapReveal:1})[item?.kind];
+    const base=({potion:3,torch:1,teleport:3,banishment:1,mapReveal:1})[item?.kind];
     return base==null?Number.POSITIVE_INFINITY:base+magicSackTier(player)
   }
   function compactInventory(player){
@@ -204,7 +204,7 @@ window.CCGProgression=(()=>{
     player.inventory=out;return merged
   }
   function inventoryCanAdd(player,item){compactInventory(player);const inv=player?.inventory||[];if(item?.kind==="banishment"&&inv.some(x=>x?.kind==="banishment"))return false;const key=stackKey(item),limit=stackLimit(item,player);return Boolean(key&&inv.some(x=>stackKey(x)===key&&itemQty(x)<limit))||inv.length<inventoryCapacity(player)}
-  function inventoryAdd(player,item){player.inventory=player.inventory||[];compactInventory(player);if(item?.kind==="banishment"){if(player.inventory.some(x=>x?.kind==="banishment")||player.inventory.length>=inventoryCapacity(player))return false;player.inventory.push({...item,name:"Ward-Break Charge",short:"WARD BREAK",qty:1});return true}let remaining=itemQty(item),key=stackKey(item),limit=stackLimit(item,player);while(remaining>0){const existing=key?player.inventory.find(x=>stackKey(x)===key&&itemQty(x)<limit):null;if(existing){const add=Math.min(remaining,limit-itemQty(existing));existing.qty=itemQty(existing)+add;remaining-=add;continue}if(player.inventory.length>=inventoryCapacity(player))return false;const add=Math.min(remaining,limit);player.inventory.push({...item,qty:add});remaining-=add}compactInventory(player);return true}
+  function inventoryAdd(player,item){player.inventory=player.inventory||[];compactInventory(player);if(item?.kind==="banishment"){if(player.inventory.some(x=>x?.kind==="banishment")||player.inventory.length>=inventoryCapacity(player))return false;player.inventory.push({...item,name:"Ward-Break Charge",short:"WARD BREAK",qty:1});return true}const before=player.inventory.map(cloneItem);let remaining=itemQty(item),key=stackKey(item),limit=stackLimit(item,player);while(remaining>0){const existing=key?player.inventory.find(x=>stackKey(x)===key&&itemQty(x)<limit):null;if(existing){const add=Math.min(remaining,limit-itemQty(existing));existing.qty=itemQty(existing)+add;remaining-=add;continue}if(player.inventory.length>=inventoryCapacity(player)){player.inventory=before;return false}const add=Math.min(remaining,limit);player.inventory.push({...item,qty:add});remaining-=add}compactInventory(player);return true}
   function inventoryRemove(player,index,amount=1){player.inventory=player.inventory||[];if(index<0||index>=player.inventory.length)return null;const it=player.inventory[index],qty=itemQty(it),take=Math.max(1,Math.min(qty,Math.floor(Number(amount)||1)));if(qty>take){it.qty=qty-take;return{...it,qty:take}}return player.inventory.splice(index,1)[0]}
   function firstInventory(player,kind){return (player.inventory||[]).findIndex(x=>x.kind===kind)}
   function inventoryCount(player){return (player?.inventory||[]).reduce((n,it)=>n+itemQty(it),0)}
@@ -248,7 +248,18 @@ window.CCGProgression=(()=>{
   }
   function recoverDeathCache(player,run,cache){
     if(!cache?.active)return{recovered:0,games:0,remaining:0,score:0,xp:0,levels:[],progressionRecovered:false};let recovered=0;const remaining=[];
-    for(const it of cache.inventory||[]){if(inventoryAdd(player,cloneItem(it)))recovered+=itemQty(it);else remaining.push(cloneItem(it))}
+    for(const it of cache.inventory||[]){
+      const stored=cloneItem(it),quantity=itemQty(stored);
+      if(inventoryAdd(player,stored)){recovered+=quantity;continue}
+      // Stackable consumables can partially refill existing stacks when the
+      // bag is full. Commit successful single-item additions only; leave
+      // every unclaimed item in the cache for a save/reload-safe retry.
+      let moved=0;
+      if(stored?.kind==="teleport"||["potion","torch","mapReveal"].includes(stored?.kind)){
+        while(moved<quantity&&inventoryAdd(player,{...stored,qty:1})){moved++;recovered++}
+      }
+      if(moved<quantity)remaining.push({...stored,qty:quantity-moved})
+    }
     const games=[...(cache.games||[])];for(const g of games)if(!(run.floorGames||[]).includes(g))run.floorGames.push(g);
     const cachedArmour=Math.max(0,Math.floor(Number(cache.armour)||0)),armourBefore=Math.max(0,Math.floor(Number(player?.armor)||0)),armourRoom=Math.max(0,armourCap(player)-armourBefore),armourRecovered=Math.min(cachedArmour,armourRoom);player.armor=armourBefore+armourRecovered;cache.armour=cachedArmour-armourRecovered;
     const recoveredScore=Math.max(0,Math.floor(Number(cache.score)||0)),cachedXP=Math.max(0,Math.floor(Number(cache.xp)||0)),xpResult=cachedXP?gainXP(player,run,cachedXP,"Death cache recovered"):{amount:0,discarded:0,levels:[],restoredProgression:[]};

@@ -28,6 +28,23 @@
         return String(value || "").trim().toLowerCase();
     }
 
+    function publisherIndexCountSuffix(count, hasSearch) {
+        const noun = count === 1 ? "publisher" : "publishers";
+        return hasSearch ? ` ${noun} found` : ` ${noun} available`;
+    }
+
+    function publisherGameCountSuffix(count) {
+        return count === 1 ? " game shown" : " games shown";
+    }
+
+    function prepareLiveCount(count) {
+        const container = count?.parentElement;
+        if (!container) return;
+        container.setAttribute("role", "status");
+        container.setAttribute("aria-live", "polite");
+        container.setAttribute("aria-atomic", "true");
+    }
+
     function parsePublisherCounts(source) {
         const datasetC64 = Number(source?.c64Count);
         const datasetAmiga = Number(source?.amigaCount);
@@ -181,6 +198,7 @@
 
         const search = document.getElementById("publisherSearchInput");
         const count = document.getElementById("publisherVisibleCount");
+        prepareLiveCount(count);
         const empty = document.getElementById("publisherEmptyState");
         const archiveCards = Array.from(grid.querySelectorAll("[data-publisher-card]"));
         const featuredHeading = document.getElementById("featured-publishers-title");
@@ -191,14 +209,34 @@
         const archiveSection = grid.closest(".ccg-publishers-section");
         const archiveHeading = archiveSection?.querySelector("#all-publishers-title");
         const archiveKicker = archiveSection?.querySelector(".ccg-publishers-section__kicker");
-        const defaultArchiveHeading = archiveHeading?.textContent || "All Publishers";
+        const defaultArchiveHeading = archiveHeading?.textContent || "Other Publishers";
         const defaultArchiveKicker = archiveKicker?.textContent || "Full directory";
 
         /* The publisher index only needs one search box. Platform filtering
            belongs on individual publisher game pages, where it is useful. */
         document.querySelector(".ccg-publishers-tools .ccg-publishers-filter")?.remove();
         updateSystemQuery("all");
-        ensurePublisherAlphabetNav(archiveCards, document.querySelector(".ccg-publishers-tools"));
+
+        const directory = archiveSection?.closest("[data-publisher-directory-disclosure]");
+        /* The alphabet is relevant to the complete directory, not to the
+           initial search box or the featured publisher cards. */
+        ensurePublisherAlphabetNav(archiveCards, directory);
+        const alphabetNav = directory?.querySelector("[data-publisher-alphabet]");
+        if (alphabetNav && archiveSection) directory.insertBefore(alphabetNav, archiveSection);
+
+        let manuallyExpanded = false;
+        directory?.querySelector("summary")?.addEventListener("click", (event) => {
+            /* Never hide active search results when the user clicks the
+               summary. The results must remain accessible until cleared. */
+            if (normalize(search?.value)) event.preventDefault();
+        });
+        directory?.addEventListener("toggle", () => {
+            if (normalize(search?.value)) {
+                if (!directory.open) directory.open = true;
+                return;
+            }
+            manuallyExpanded = directory.open;
+        });
 
         function clearSearchResults() {
             grid.querySelectorAll("[data-publisher-search-result]").forEach((card) => card.remove());
@@ -278,11 +316,18 @@
 
         function applyFilters() {
             const query = normalize(search?.value);
+            /* Search results must never be hidden inside a closed
+               disclosure. Clearing the query restores the user's
+               manually chosen open/closed state. */
+            if (directory) directory.open = Boolean(query) || manuallyExpanded;
             clearSearchResults();
             const visible = query ? renderSearchResults(query) : renderDirectory();
 
             updateSearchPriority(query);
             if (count) count.textContent = String(visible);
+            if (count?.parentElement?.lastChild?.nodeType === 3) {
+                count.parentElement.lastChild.nodeValue = publisherIndexCountSuffix(visible, Boolean(query));
+            }
             if (empty) empty.hidden = visible !== 0;
         }
 
@@ -297,6 +342,7 @@
 
         const search = document.getElementById("publisherGameSearchInput");
         const count = document.getElementById("publisherGameVisibleCount");
+        prepareLiveCount(count);
         const empty = document.getElementById("publisherGameEmptyState");
         const cards = Array.from(grid.querySelectorAll("[data-publisher-game]"));
         const buttons = Array.from(document.querySelectorAll("[data-publisher-game-system]"));
@@ -321,6 +367,9 @@
             });
 
             if (count) count.textContent = String(visible);
+            if (count?.parentElement?.lastChild?.nodeType === 3) {
+                count.parentElement.lastChild.nodeValue = publisherGameCountSuffix(visible);
+            }
             if (empty) empty.hidden = visible !== 0;
             setPressed(buttons, system, "data-publisher-game-system");
         }
@@ -346,7 +395,9 @@
         module.exports = {
             normalize,
             parsePublisherCounts,
-            publisherDataMatches
+            publisherDataMatches,
+            publisherIndexCountSuffix,
+            publisherGameCountSuffix
         };
     }
 

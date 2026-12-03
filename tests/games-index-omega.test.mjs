@@ -54,9 +54,52 @@ test('games archive exposes useful static discovery routes', () => {
   ];
   expected.forEach((href) => assert.match(games, new RegExp(`href="${href.replaceAll('/', '\\/')}"`)));
   assert.match(games, /Find C64 &amp; Amiga Games Your Way/);
+  assert.match(games, /Use the search and filters above/);
+  const activeStyle = fs.readFileSync('resources/css/games-hero-fix.css', 'utf8');
+  assert.match(activeStyle, /gamesSearchInput:not\(:placeholder-shown\)\) \.games-omega-discovery,/,
+    'an active search hides optional discovery so matching games stay directly below filters');
+  assert.match(activeStyle, /games-omega-discovery \+ \.ccg-omega-divider/,
+    'the divider after optional discovery is also hidden during an active search');
+  assert.match(generator, /Use the search and filters above/);
   assert.match(games, /Search &amp; Filter C64 and Amiga Games/);
   assert.match(games, /data-games-archive-shortcuts="true"/);
   assert.match(games, /data-games-downloads-shortcut="true"/);
+  assert.match(games, /<details class="games-omega-discovery__more">/);
+  assert.match(games, /<summary class="games-omega-discovery__summary">/);
+  assert.ok(games.indexOf('gamesSearchInput') < games.indexOf('games-omega-discovery__summary'), 'search precedes the optional archive route disclosure');
+  assert.match(generator, /games-omega-discovery__summary/);
+});
+
+test('main games archive uses one focused search/filter surface with optional browsing controls', () => {
+  const toolsSection = games.match(/<!-- SEARCH -->[\s\S]*?<!-- ACCORDION -->/)?.[0];
+  assert.ok(toolsSection, 'search and filter area is present');
+  assert.match(toolsSection, /<div class="games-tools__controls" role="group" aria-label="Find and filter games">/);
+  assert.match(toolsSection, /<details class="games-tools__optional">/);
+  assert.match(toolsSection, /<summary class="games-tools__optional-title">Browse A–Z and other game sections<\/summary>/);
+  assert.ok(toolsSection.indexOf('id="gamesSearchInput"') < toolsSection.indexOf('games-tools__optional'), 'search remains visible ahead of optional browsing');
+  for (const id of ['gamesSearchInput', 'gamesSearchClear', 'gamesYearSelect', 'gamesBrowseHint', 'gamesAlphaStrip']) {
+    assert.equal((games.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, 'preserve one runtime hook: ' + id);
+  }
+  for (const filter of ['all', 'c64', 'amiga']) {
+    assert.match(toolsSection, new RegExp('data-system-filter="' + filter + '"'), 'system choice exists: ' + filter);
+  }
+  assert.match(css, /\.ccg-page--games-index \.games-tools__controls/);
+  assert.match(css, /\.ccg-page--games-index \.games-tools__optional-title:focus-visible/);
+});
+
+test('archive generator repairs missing discovery routes despite an intact summary marker', () => {
+  const sectionPattern = /<!-- CCG GAMES INDEX OMEGA DISCOVERY START -->[\s\S]*?<!-- CCG GAMES INDEX OMEGA DISCOVERY END -->/;
+  const originalSection = games.match(sectionPattern)?.[0];
+  assert.ok(originalSection, 'generated discovery section is present');
+  const broken = games.replace(
+    /<a class="games-omega-discovery__card" href="\/games\/genres\/"[^>]*>[\s\S]*?<\/a>/,
+    ''
+  );
+  assert.notEqual(broken, games, 'the test actually removes a discovery card');
+  assert.match(broken, /games-omega-discovery__summary/, 'the misleading summary marker remains');
+  const rebuilt = buildGamesIndex(broken);
+  assert.equal(rebuilt.match(sectionPattern)?.[0], originalSection, 'the generator restores the exact complete section');
+  assert.equal(buildGamesIndex(rebuilt), rebuilt, 'repair remains deterministic on the second rebuild');
 });
 
 test('Omega games archive presentation is responsive and scoped', () => {
@@ -123,4 +166,55 @@ test('More remains available for pinned and responsive overflow links', () => {
   assert.match(navFit, /syncMoreAvailability\(nav, more, toggle, menu\)/);
   assert.match(navFitCss, /\.ccg-nav--has-overflow \.ccg-nav__more/);
   assert.match(navFitCss, /display: inline-flex !important/);
+});
+test('dynamic Games Archive cards encode editable catalogue data without changing valid links', () => {
+  const runtime = fs.readFileSync('js/games-library.js', 'utf8');
+  const sections = [];
+  const fakeDocument = {
+    addEventListener() {},
+    getElementById(id) { return id === 'gamesAccordion' ? { appendChild(node) { sections.push(node); } } : null; },
+    createElement() { return { dataset: {}, className: '', innerHTML: '' }; },
+    querySelectorAll() { return []; }
+  };
+  const library = new Function('window', 'document',
+    runtime + '\nreturn { renderGameCardMarkup, renderGameCardShell, resolveGameUrl, buildAccordion };'
+  )({ matchMedia: () => ({ matches: false }), innerWidth: 1440 }, fakeDocument);
+
+  const poisoned = {
+    id: 'safe-game',
+    slug: 'javascript:alert(1)',
+    title: "Demo <svg onload=alert(1)> \" & '",
+    thumbnail: 'art.png" onerror="alert(1)',
+    year: '1987"><img src=x onerror=alert(1)>',
+    system: 'C64</div><script>alert(1)</script>'
+  };
+  const markup = library.renderGameCardMarkup(poisoned, {
+    key: 'slug:" onmouseover="alert(1)',
+    rendered: true
+  });
+  assert.match(markup, /href="safe-game\/"/);
+  assert.match(markup, /&lt;svg onload=alert\(1\)&gt;/);
+  assert.match(markup, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(markup, /&quot;/);
+  assert.match(markup, /&#39;/);
+  assert.doesNotMatch(markup, /<svg|<script|onerror="alert|onmouseover="alert/);
+  assert.equal((markup.match(/class="ccg-game-card__actions"/g) || []).length, 1);
+
+  const shell = library.renderGameCardShell('slug:"><svg onload=alert(1)>');
+  assert.match(shell, /data-game-key="slug:&quot;&gt;&lt;svg/);
+  assert.doesNotMatch(shell, /<svg/);
+
+  const ordinary = library.renderGameCardMarkup({
+    id: 'accolades-comics', slug: 'accolades-comics',
+    title: "Accolade's Comics", thumbnail: 'accolades-comics.webp',
+    year: 1987, system: 'C64'
+  });
+  assert.match(ordinary, /href="accolades-comics\/"/);
+  assert.match(ordinary, /Accolade&#39;s Comics/);
+  assert.equal(library.resolveGameUrl({ slug: 'smash-t-5' }), 'smash-tv/');
+
+  library.buildAccordion({ '<': [poisoned] });
+  assert.equal(sections.length, 1);
+  assert.match(sections[0].innerHTML, /data-letter="&lt;"/);
+  assert.doesNotMatch(sections[0].innerHTML, /<svg|<script|onerror="alert/);
 });

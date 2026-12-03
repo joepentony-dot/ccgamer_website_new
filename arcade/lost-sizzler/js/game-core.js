@@ -44,8 +44,9 @@ const allPlayers=()=>{const a=[...localPlayers()],now=performance.now();for(cons
 function playerName(){if(run?.daily&&window.CCGWeeklyChallenge?.state?.playerName)return String(window.CCGWeeklyChallenge.state.playerName).slice(0,18);return String(UI.name.value||"CCG Player").trim().slice(0,18)||"CCG Player"}
 
 function itemHelp(kind){
+  if(kind==="xpOrb")return `Awards up to ${pickupXP("xpOrb")} XP, subject to the current floor level cap.`;
   return {
-    health:"Restores 3 HP immediately.",ammo:"Restores roughly 30 shots (more with Scavenger).",mana:"Restores ammunition.",potion:"Stored healing item. Base stack is 3; each Magic Sack raises every stack limit by +1, to a maximum +3.",torch:`Stored item. Base stack is 1; Magic Sacks increase stack limits. Q gives ${C.player.torchRadius*2}-tile light for about ${Math.ceil(C.player.torchMs/1000)}s.`,teleport:"Stored spell. Press R or use it from inventory to warp to a safe explored room. Teleport is disabled inside sealed challenge rooms.",mapReveal:"Rare Cartographer's Eye. Use it from TAB to reveal the whole current floor and every known map icon.",magicSack:"Rare permanent run upgrade. Each Sack raises every stackable inventory limit by +1. Maximum: three Sacks.",banishment:`Distil a Banishment Flask from Banishment Essence at a Banishment Alchemist. When a Death Stalker or Count Loadula is within ${C.stalker.banishPromptDistance||8} tiles, a flashing B prompt permanently destroys that nearby threat. Q always remains Torch.`,inventorySlot:`Permanently expands this run's inventory by one slot, up to ${C.player.inventorySlots}. Locked slots are shown in TAB and can be bought at dungeon shops.`,bronze:"Opens one optional bronze door or locked chest.",key:"Main vault key used by the floor objective.",exitSigil:"Mandatory exit key exposed only after every Sigil defender is defeated.",armour:"Absorbs incoming damage before HP.",weapon:"Equips a randomized weapon/upgrade.",rapid:"Temporary faster firing rate.",xpOrb:"Awards 10 XP unless the current floor cap has been reached.",game:"C64 rescue collectible; bank it by clearing/extracting. Any granted ability is announced above your character.",credits:"Gold score coin.",chest:"Contains randomized gear or supplies.",shrine:"One-use blessing, sometimes with a drawback.",deathCache:"Your missing half-score, lost XP and dropped carried loot. Recover it before another death erases it.",artefact:`Banishment Essence harvested from major threats and rare supernatural rewards. Current V10.42 runs store it in the Vessel rather than an inventory slot; legacy physical Artefacts are still accepted by the Alchemist.`
+    health:"Restores 3 HP immediately.",ammo:"Restores roughly 30 shots (more with Scavenger).",mana:"Restores ammunition.",potion:"Stored healing item. Base stack is 3; each Magic Sack adds one potion per stack, up to three extra.",torch:`Stored item. Base stack is 1; Magic Sacks increase stack limits. Q gives ${C.player.torchRadius*2}-tile light for about ${Math.ceil(C.player.torchMs/1000)}s.`,teleport:"Stored spell. Up to three Warps fit in a single slot (plus one per Magic Sack, maximum six). Press R or use it from inventory to warp to a safe explored room. Teleport is disabled inside sealed challenge rooms.",mapReveal:"Rare Cartographer's Eye. Use it from TAB to reveal the whole current floor and every known map icon.",magicSack:"Rare permanent run upgrade. Each Sack adds one per stack for potions, torches, Teleport Spells and Cartographer's Eyes. Maximum: three Sacks.",banishment:`Distil a Banishment Flask from Banishment Essence at a Banishment Alchemist. When a Death Stalker or Count Loadula is within ${C.stalker.banishPromptDistance||8} tiles, a flashing B prompt permanently destroys that nearby threat. Q always remains Torch.`,inventorySlot:`Permanently expands this run's inventory by one slot, up to ${C.player.inventorySlots}. Locked slots are shown in TAB and can be bought at dungeon shops.`,bronze:"Opens one optional bronze door or locked chest.",key:"Main vault key used by the floor objective.",exitSigil:"Mandatory exit key exposed only after every Sigil defender is defeated.",armour:"Absorbs incoming damage before HP.",weapon:"Equips a randomized weapon/upgrade.",rapid:"Temporary faster firing rate.",game:"C64 rescue collectible; bank it by clearing/extracting. Any granted ability is announced above your character.",credits:"Gold score coin.",chest:"Contains randomized gear or supplies.",shrine:"One-use blessing, sometimes with a drawback.",deathCache:"Your missing half-score, lost XP and dropped carried loot. Recover it before another death erases it.",artefact:`Banishment Essence harvested from major threats and rare supernatural rewards. Current V10.42 runs store it in the Vessel rather than an inventory slot; legacy physical Artefacts are still accepted by the Alchemist.`
   }[kind]||"Dungeon item or objective object."
 }
 function itemIconSVG(kind,label=""){
@@ -84,7 +85,7 @@ function displayToast(entry){
 function showToast(title,text,tone="gold",duration=9000,options={}){
   // Ordinary information is interrupt-driven; an explicitly retained confirmation owns the banner until it has been visible.
   const entry={title:String(title),text:String(text),tone,duration:Math.max(5200,duration||9000),retain:Boolean(options?.retain),ccgDialogueVoiceHandled:Boolean(options?.ccgDialogueVoiceHandled)};
-  if(retainedToast&&toastTimer>0&&!entry.retain){toastQueue.push(entry);return true}
+  if(retainedToast&&toastTimer>0&&!entry.retain){if(options?.dropIfBusy)return false;toastQueue.push(entry);return true}
   toastQueue.length=0;displayToast(entry);return true;
 }
 function updateToast(dt){
@@ -298,18 +299,62 @@ function floorChallengeComplete(spec,explorePct=0){
   if(challenge==="boss")return Boolean(host.r114BossFight?.cleared);
   if(challenge==="rescueArena")return Boolean(host.rescue?.rescued)&&(host.arenas||[]).length>0&&(host.arenas||[]).every(a=>a.cleared);
   if(challenge==="arenaTimed")return (host.arenas||[]).length>0&&(host.arenas||[]).every(a=>a.cleared)&&(host.timedRooms||[]).length>0&&(host.timedRooms||[]).every(t=>t.cleared);
+  if(challenge==="rescueTimed")return Boolean(host.rescue?.rescued)&&(host.timedRooms||[]).some(t=>t.cleared);
+  if(challenge==="surveyTimed")return Number(explorePct)>=50&&(host.timedRooms||[]).some(t=>t.cleared);
   return false
 }
+function floorChallengeRewardCell(){
+  const player=p1,w=world;if(!player||!w?.map||!host||player.health<=0)return null;
+  const occupied=(q,rows,pred)=>Array.isArray(rows)&&rows.some(v=>v&&pred(v)&&v.x===q.x&&v.y===q.y);
+  const live=v=>v.alive===true,active=v=>v.active!==false;
+  const specials=[host.guardian,host.rescue,host.trader,host.startShop];
+  const blocked=q=>occupied(q,[player],()=>true)||
+    occupied(q,host.enemies,live)||occupied(q,host.generators,live)||
+    occupied(q,[host.stalker],v=>v.awake&&!v.permanentlyBanished)||
+    occupied(q,specials,v=>v.alive!==false&&!v.rescued&&v.active!==false)||
+    occupied(q,host.items,active)||occupied(q,host.chests,active)||
+    occupied(q,host.deathCaches,active)||occupied(q,host.switches,active)||
+    occupied(q,host.shrines,active)||occupied(q,host.shops,active)||
+    (w.exit?.x===q.x&&w.exit?.y===q.y);
+  const walk=(x,y)=>W.playerWalkable(w.map,x,y,host)&&
+    !occupied({x,y},host.enemies,live)&&!occupied({x,y},host.chests,active);
+  if(!walk(player.x,player.y))return null;
+  const queue=[{x:player.x,y:player.y,n:0}],seen=new Set([player.x+","+player.y]);
+  // Stay within eight walkable steps; do not reward through walls or doors.
+  for(let i=0;i<queue.length;i++){
+    const cell=queue[i];
+    if(cell.n>0&&!blocked(cell))return{x:cell.x,y:cell.y};
+    if(cell.n>=8)continue;
+    for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const x=cell.x+dx,y=cell.y+dy,key=x+","+y;
+      if(seen.has(key)||!walk(x,y))continue;
+      seen.add(key);queue.push({x,y,n:cell.n+1});
+    }
+  }
+  return null;
+}
 function floorChallengeReward(spec){
-  if(!spec||host.r114FloorChallengeRewarded)return false;
-  const base=p1||{x:world?.start?.x||1,y:world?.start?.y||1},spots=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]].map(([dx,dy])=>({x:Number(base.x)+dx,y:Number(base.y)+dy}));
-  const q=spots.find(pos=>W.walkable(world.map,pos.x,pos.y,host)&&!(host.chests||[]).some(ch=>ch?.active&&ch.x===pos.x&&ch.y===pos.y))||{x:Number(base.x),y:Number(base.y)};
-  const floor=Math.max(1,Number(run?.floor||1)),roomId=W.roomAt(world,q.x,q.y);
-  host.chests.push({id:`r114-floor-challenge-cache-f${floor}`,...q,roomId,locked:false,active:true,depth:12+floor,r114FloorChallengeReward:true});
-  host.r114FloorChallengeRewarded=true;host.revision++;
-  showToast("FLOOR CHALLENGE COMPLETE",`${spec.challengeTitle||"Featured challenge"} complete. A high-tier Floor Challenge Cache has appeared nearby.`,"gold",9000);
+  if(!spec||!host||!run||host.r114FloorChallengeRewarded)return false;
+  const floor=Math.max(1,Number(run.floor||1)),id="r114-floor-challenge-cache-f"+floor;
+  host.chests=host.chests||[];
+  // A saved or already-opened matching cache owns this reward permanently.
+  if(host.chests.some(ch=>ch.id===id)){
+    host.r114FloorChallengeRewarded=true;return false;
+  }
+  const now=Date.now();
+  if(Number(host.r114ChallengeCacheRetryAt||0)>now)return false;
+  host.r114ChallengeCacheRetryAt=now+900;
+  const q=floorChallengeRewardCell();
+  if(!q)return false; // owed until accessible space opens, including after save
+  host.chests.push({id,x:q.x,y:q.y,roomId:W.roomAt(world,q.x,q.y),
+    locked:false,active:true,depth:12+floor,r114FloorChallengeReward:true});
+  host.r114FloorChallengeRewarded=true;
+  host.revision=(Number(host.revision)||0)+1;
+  showToast("FLOOR CHALLENGE COMPLETE",
+    (spec.challengeTitle||"Featured challenge")+" complete. A high-tier Floor Challenge Cache has appeared nearby.",
+    "gold",9000);
   try{S.sfx("open")}catch(_){}
-  return true
+  return true;
 }
 function updateQuests(){
   if(!run||!host)return;const explore=Math.round(PGR.roomCompletion(explored.get(p1?.id)||new Set(),world)*100),objective=SYS.objectiveText(host,run,explore),spec=floorChallengeSpec(),challengeDone=floorChallengeComplete(spec,explore),q=[{id:"main",label:objective,v:host.objective?.complete?1:0,t:1}];
@@ -371,7 +416,7 @@ function buyShopItem(id){
   {const price=shopScorePrice(activeShop);if(id==="inventorySlot"&&PGR.inventoryCapacity(p1)>=C.player.inventorySlots){showToast("INVENTORY FULLY EXPANDED",`All ${C.player.inventorySlots} inventory slots are already open.`,"cyan",5200);return false}if(score<price){showToast("NOT ENOUGH SCORE",`${id.toUpperCase()} costs ${price.toLocaleString()} score at this shop. You currently have ${score.toLocaleString()}.`,"red",6000);return false}if(["potion","torch","teleport"].includes(id)&&!PGR.inventoryCanAdd(p1,{kind:id})){showToast("INVENTORY FULL",`The ${id} cannot fit under its stack rule. Free or expand a slot.`,"red",6000);return false}score-=price;let boughtName=id.toUpperCase();if(id==="potion"){PGR.inventoryAdd(p1,{kind:"potion",name:"Restoration Potion",short:"POTION"});boughtName="Restoration Potion"}else if(id==="torch"){PGR.inventoryAdd(p1,{kind:"torch",name:"Flaming Torch",short:"TORCH"});boughtName="Flaming Torch"}else if(id==="teleport"){PGR.inventoryAdd(p1,{kind:"teleport",name:"Teleport Spell",short:"WARP"});boughtName="Teleport Spell"}else if(id==="inventorySlot"){p1.inventorySlots=Math.min(C.player.inventorySlots,PGR.inventoryCapacity(p1)+1);boughtName=`Inventory Expansion (${p1.inventorySlots} slots)`}else if(id==="ammo"){const before=p1.mana;p1.mana=Math.min(p1.maxMana,p1.mana+50);p1.ammoFlashMs=C.player.ammoFlashMs;boughtName=`Ammo Crate (+${p1.mana-before})`}else if(id==="armour"){const before=p1.armor||0,cap=PGR.armourCap?.(p1)||12;p1.armor=Math.min(cap,before+3);boughtName=`Armour Repair (+${p1.armor-before})`}else if(id==="weapon"){const w=PGR.generateWeapon(6+(run.floor||1)*2,run.floor||1,Math.random,.08);equipWeapon(p1,w);boughtName="Weapon Cache"}else return false;activeShop.scorePurchases=(activeShop.scorePurchases||0)+1;S.sfx("pickup");showToast("SHOP PURCHASE",`${boughtName} purchased for ${price.toLocaleString()} score. The next score item at this shop costs ${shopScorePrice(activeShop).toLocaleString()}.`,"green",7500)}host.revision++;try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}renderShop();sync();return true}
 
 function itemInfoDetails(it){
-  if(!it)return{name:"EMPTY SLOT",kind:"empty",desc:"Free inventory slot.",why:"Nothing is being carried here."};const name=PGR.inventoryLabel(it),kind=inventoryVisualKind(it),desc=itemHelp(it.kind),why=it.kind==="artefact"?`BANISHMENT ESSENCE: current runs store this in the Vessel instead of a slot. Distil the current Essence cost at a Banishment Alchemist for one Flask; Score cannot buy it.`:it.kind==="torch"?"TORCHES MATTER: Q is always Torch. Every torch occupies its own inventory slot.":it.kind==="banishment"?`BANISHMENT MATTERS: Q never consumes it. Move within ${C.stalker.banishPromptDistance||8} tiles of a Death Stalker or Count Loadula and use the flashing B prompt.`:it.kind==="potion"?"POTIONS MATTER: each stack holds at most three. Press E for a fast heal without opening this screen.":`This item occupies one of ${PGR.inventoryCapacity(p1)} current slots. The late-game weight bridge still requires the entire inventory to be empty.`;return{name,kind,desc,why}
+  if(!it)return{name:"EMPTY SLOT",kind:"empty",desc:"Free inventory slot.",why:"Nothing is being carried here."};const name=PGR.inventoryLabel(it),kind=inventoryVisualKind(it),desc=itemHelp(it.kind),why=it.kind==="artefact"?`BANISHMENT ESSENCE: current runs store this in the Vessel instead of a slot. Distil the current Essence cost at a Banishment Alchemist for one Flask; Score cannot buy it.`:it.kind==="torch"?`TORCHES MATTER: Q is always Torch. Current stack limit: ${PGR.stackLimit({kind:"torch"},p1)} per slot.`:it.kind==="banishment"?`BANISHMENT MATTERS: Q never consumes it. Move within ${C.stalker.banishPromptDistance||8} tiles of a Death Stalker or Count Loadula and use the flashing B prompt.`:it.kind==="potion"?`POTIONS MATTER: current stack limit is ${PGR.stackLimit({kind:"potion"},p1)} per slot. Press E for a fast heal without opening this screen.`:it.kind==="teleport"?`TELEPORT MATTERS: current stack limit is ${PGR.stackLimit({kind:"teleport"},p1)} per slot. Press R to cast outside sealed challenge rooms.`:it.kind==="mapReveal"?`MAP REVEALS MATTER: current stack limit is ${PGR.stackLimit({kind:"mapReveal"},p1)} per slot. Use from TAB to reveal the current floor.`:`This item occupies one of ${PGR.inventoryCapacity(p1)} current slots. The late-game weight bridge still requires the entire inventory to be empty.`;return{name,kind,desc,why}
 }
 function showItemInfo(index){const it=p1?.inventory?.[index];if(!it||!UI.itemInfo)return;const d=itemInfoDetails(it);UI.itemInfoTitle.textContent=d.name;UI.itemInfoIcon.innerHTML=itemIconSVG(d.kind,d.name);UI.itemInfoText.innerHTML=`<p>${esc(d.desc)}</p><h3>WHY IT MATTERS</h3><p>${esc(d.why)}</p>`;UI.itemInfo.classList.remove("hidden")}
 function hideItemInfo(){UI.itemInfo?.classList.add("hidden")}
@@ -401,14 +446,14 @@ function bankClearedFloorProgress(){
 }
 function floorComplete(by){if(run.floorComplete||mode!=="playing")return;run.floorComplete=true;mode="floorcomplete";input.clear();const collection=bankClearedFloorProgress();PGR.checkAchievements(run,p1);UI.floorTitle.textContent=`FLOOR ${run.floor} CLEARED`;UI.floorSummary.innerHTML=`${esc(PGR.floorInfo(run).name)} cleared by ${esc(by)}.<br><br>XP safely kept from cleared floors: ${run.bankedXP}<br>Unique C64 titles permanently saved on this device: ${collection.length}<br><small>Duplicates count once.</small><br>Kills: ${run.stats.kills} • Secrets: ${run.stats.secrets} • Chests: ${run.stats.chests}<br><br>${run.floor<C.maxFloors?"Descend when ready, stay on this floor to finish optional business, or bank your loot and exit.":"The Citadel is finished. You can still stay on this floor before ending the run."}`;UI.descend.style.display=run.floor<C.maxFloors?"":"none";if(UI.stay)UI.stay.style.display="";UI.extract.textContent=run.floor<C.maxFloors?"Save Loot & Exit":"Finish Run";UI.floorComplete.classList.remove("hidden");S.sfx("win")}
 function stayOnFloor(){if(!run||mode!=="floorcomplete")return false;UI.floorComplete.classList.add("hidden");run.floorComplete=false;mode="playing";input.clear();S.startMusic();focusGameplayKeyboard();showToast("FLOOR CLEARED — EXPLORATION CONTINUES","Optional rooms, caches and unresolved objectives remain available. Return to the exit when you are ready to descend.","cyan",7600);sync();return true}
-function descendFloor(){if(!run||run.floor>=C.maxFloors)return endRun("Citadel cleared");UI.floorComplete.classList.add("hidden");run.floor++;run.deepest=Math.max(run.deepest,run.floor);run.floorComplete=false;run.consecutiveDeaths=0;run.modifier=PGR.chooseFloorModifier(run);startWorld(PGR.floorSeed(run),false,true);mode="playing";S.startMusic();try{window.CCGLostSizzlerVoice?.say?.("descending",{cooldown:0})}catch(_){}const enteredFloor=run.floor;if(enteredFloor>=3)setTimeout(()=>{if(mode!=="playing"||run?.floor!==enteredFloor)return;try{window.CCGLostSizzlerVoice?.say?.(enteredFloor>=5?"buriedWarning":"deepeningDungeon",{cooldown:0})}catch(_){}},3300);captureFloorEntryCheckpoint();setTimeout(()=>offerFloorSave(false),120);PGR.checkAchievements(run,p1)}
-function extractRun(){UI.floorComplete.classList.add("hidden");endRun(run.floor>=C.maxFloors?"Citadel cleared":"Loot banked and run extracted")}
-function weeklyResultPayload(){return{score:Math.floor(score),deepestFloor:run?.deepest||run?.floor||1,durationMs:Math.floor(run?.elapsed||0),level:p1?.level||1,completed:Boolean(run?.runComplete&&run?.deepest>=C.maxFloors),kills:run?.stats?.kills||0,secrets:run?.stats?.secrets||0}}
+function descendFloor(){if(!run?.floorComplete||mode!=="floorcomplete")return false;if(run.floor>=C.maxFloors)return endRun("Citadel cleared");UI.floorComplete.classList.add("hidden");run.floor++;run.deepest=Math.max(run.deepest,run.floor);run.floorComplete=false;run.consecutiveDeaths=0;run.modifier=PGR.chooseFloorModifier(run);startWorld(PGR.floorSeed(run),false,true);mode="playing";S.startMusic();try{window.CCGLostSizzlerVoice?.say?.("descending",{cooldown:0})}catch(_){}const enteredFloor=run.floor;if(enteredFloor>=3)setTimeout(()=>{if(mode!=="playing"||run?.floor!==enteredFloor)return;try{window.CCGLostSizzlerVoice?.say?.(enteredFloor>=5?"buriedWarning":"deepeningDungeon",{cooldown:0})}catch(_){}},3300);captureFloorEntryCheckpoint();setTimeout(()=>offerFloorSave(false),120);PGR.checkAchievements(run,p1)}
+function extractRun(){if(!run?.floorComplete||mode!=="floorcomplete")return false;UI.floorComplete.classList.add("hidden");return endRun(run.floor===C.maxFloors?"Citadel cleared":"Loot banked and run extracted")}
+function weeklyResultPayload(){return{score:Math.floor(score),deepestFloor:run?.deepest||run?.floor||1,durationMs:Math.floor(run?.elapsed||0),level:p1?.level||1,completed:Boolean(run?.campaignComplete),kills:run?.stats?.kills||0,secrets:run?.stats?.secrets||0}}
 async function submitWeeklyResultOnce(){if(!run?.daily||run.weeklySubmitted)return null;run.weeklySubmitted=true;return window.CCGWeeklyChallenge?.finish?.(weeklyResultPayload())||null}
 function endRun(reason){
-  if(!run)return;mode="ended";run.runComplete=!run.dailyFailed&&!run.xpGameOver;S.setStalkerNear(false);S.setNamedEnemy?.(null);S.stopMusic();if(!run.daily)PGR.clearCheckpoint();updateSavedRunButton();
+  if(!run)return;mode="ended";run.runComplete=!run.dailyFailed&&!run.xpGameOver;run.campaignComplete=Boolean(run.runComplete&&run.floorComplete&&run.floor===C.maxFloors);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.stopMusic();if(!run.daily)PGR.clearCheckpoint();updateSavedRunButton();
   const dailyBest=run.daily?PGR.recordDailyResult(run,score,p1):null;if(run.daily)submitWeeklyResultOnce();
-  UI.endTitle.textContent=run.xpGameOver?"GAME OVER — XP DEPLETED":run.floor>=C.maxFloors&&!run.dailyFailed?"CITADEL CLEARED":run.daily?(run.dailyFailed?"WEEKLY VAULT ATTEMPT ENDED":"WEEKLY VAULT COMPLETE"):"RUN EXTRACTED";
+  UI.endTitle.textContent=run.xpGameOver?"GAME OVER — XP DEPLETED":run.campaignComplete?"CITADEL CLEARED":run.daily?(run.dailyFailed?"WEEKLY VAULT ATTEMPT ENDED":"WEEKLY VAULT COMPLETE"):"RUN EXTRACTED";
   UI.endText.innerHTML=`${esc(reason)}.<br><br><strong>FINAL SCORE ${pad(score)}</strong><br>Deepest floor: ${run.deepest}/${C.maxFloors}<br>XP safely kept from cleared floors: ${run.bankedXP}<br>Kills: ${run.stats.kills}<br>Champions: ${run.stats.champions}<br>Secrets: ${run.stats.secrets}<br>Damage taken: ${run.stats.damageTaken}<br>Unique C64 titles permanently saved on this device: ${PGR.persistentCollection().length}<br><small>Duplicates count once. Clearing this website's browser data resets the saved collection.</small>${run.daily&&dailyBest?`<br><br><strong>WEEKLY RESULT</strong>: ${dailyBest.score} points • floor ${dailyBest.deepest} • level ${dailyBest.level}<br>Try again after the next Monday 00:00 UTC reset.`:""}`;
   UI.end.classList.remove("hidden");refreshCollection()
 }

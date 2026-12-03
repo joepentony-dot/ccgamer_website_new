@@ -1,3 +1,4 @@
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_OWNER = 'joepentony-dot';
 const DEFAULT_REPO = 'ccgamer_website_new';
@@ -7,7 +8,7 @@ const CCG_EDIT_BOX_PREFIX = 'resources/images/games/boxes-3d/';
 const CCG_EDIT_THUMB_PREFIX = 'resources/images/thumbnails/all/';
 const CCG_EDIT_STORAGE_KEY = 'ccg_publisher_last_game_publication_v2';
 const CCG_EDIT_POLL_MS = 6000;
-const CCG_EDIT_TIMEOUT_MS = 240000;
+const CCG_EDIT_TIMEOUT_MS = 75 * 60 * 1000;
 
 const ccgEditForm = typeof document !== 'undefined' ? document.querySelector('[data-game-form]') : null;
 if (ccgEditForm) ccgEditForm.addEventListener('submit', ccgInterceptExistingGameUpdate, { capture: true });
@@ -235,11 +236,18 @@ async function ccgMonitorEditWorkflow(config, sha, slug) {
       if (run?.status === 'completed') break;
       await ccgSleep(CCG_EDIT_POLL_MS);
     }
-    if (run?.status !== 'completed') throw new Error('Reliable Games Publishing did not finish within four minutes.');
+    if (run?.status !== 'completed') throw new Error('Reliable Games Publishing is still pending after 75 minutes. The saved game must not be submitted again.');
     if (run.conclusion !== 'success') throw new Error(`Reliable Games Publishing finished with ${run.conclusion || 'an unknown result'}.`);
 
     ['metadata', 'pages', 'library', 'sitemaps', 'validation'].forEach((step) => ccgEditStep(step, 'ok', 'Complete'));
-    const live = await ccgWaitForUrl(`${CCG_EDIT_SITE_ORIGIN}/games/${slug}/`, 8, 5000);
+    let live = false;
+    for (let attempt = 0; attempt < 8 && !live; attempt += 1) {
+      try {
+        live = await verifyPublishedGameRevision({ slug, sourceSha: sha,
+          request: endpoint => ccgEditRequest(config, endpoint), siteOrigin: CCG_EDIT_SITE_ORIGIN });
+      } catch (_error) { /* deployment may still be catching up */ }
+      if (!live) await ccgSleep(5000);
+    }
     ccgEditStep('live', live ? 'ok' : 'running', live ? 'Live' : 'Deploy pending');
     ccgEditLog(live ? `Live page confirmed: /games/${slug}/` : 'Publishing finished; live deployment is still catching up.');
   } catch (error) {

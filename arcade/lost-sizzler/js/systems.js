@@ -68,6 +68,19 @@ window.CCGSystems=(()=>{
   }
   function openRooms(world){return world.rooms.filter(r=>!r.optional&&r.id!==world.startRoomId)}
   function deepRooms(world){return [...openRooms(world)].sort((a,b)=>(b.depth||0)-(a.depth||0))}
+  // Keep the two unique ward-dependent hunters out of the authored boss and
+  // Sigil chambers at initial generation. Both remain on the floor and retain
+  // their normal AI, ward/payment and defeat ownership.
+  function selectWardenSpawnRooms(world,host,rooms,run){
+    const guardianRoomId=host.guardian?W.roomAt(world,host.guardian.x,host.guardian.y):null;
+    const protectedRooms=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,guardianRoomId].filter(id=>id!=null&&id>=0));
+    const eligible=rooms.filter(r=>r&&!protectedRooms.has(r.id)&&!r.sanctuary);
+    const countRoom=eligible[0]||rooms.find(r=>r&&!protectedRooms.has(r.id))||rooms[0]||world.rooms[world.exitRoomId];
+    const separate=eligible.filter(r=>r.id!==countRoom?.id);
+    const floor=Math.max(1,Number(run?.floor)||1);
+    const deathRoom=separate.length?separate[(floor*7+3)%separate.length]:countRoom;
+    return{countRoom,deathRoom};
+  }
   function freeInRoom(world,room,used){
     const a=[];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){if(world.map[y]?.[x]!==0)continue;if(used.has(cell(x,y)))continue;a.push({x,y})}
     if(!a.length)return centre(room);const q=a[Math.floor(world.random()*a.length)];used.add(cell(q.x,q.y));return q;
@@ -286,7 +299,18 @@ window.CCGSystems=(()=>{
     }else{
       for(let y=cy-1;y<=cy+1;y++)for(let x=room.x;x<=room.x+room.w;x++){const q={x,y};if(x===cx)bridge.push(q);else pit.push(q)}
     }
-    if([...pit,...bridge].some(q=>world.map[q.y]?.[q.x]!==0))return null;
+    // Reject an optional puzzle room when its required crossing lane is
+    // already occupied by a monster, chest, loot or another placed feature.
+    // Floor terrain alone is insufficient: movePlayer checks live collision
+    // and can stop before triggerWeightBridge sees the far-side crossing.
+    // The entrance and landing tiles matter as much as the three bridge spans.
+    const dx=side==="west"?1:side==="east"?-1:0,dy=side==="north"?1:side==="south"?-1:0;
+    const sorted=[...bridge].sort((a,b)=>dx?(a.x-b.x)*dx:(a.y-b.y)*dy);
+    const approach={x:sorted[0].x-dx,y:sorted[0].y-dy};
+    const landing={x:sorted[sorted.length-1].x+dx,y:sorted[sorted.length-1].y+dy};
+    const crossing=[approach,...bridge,landing];
+    if([...pit,...crossing].some(q=>world.map[q.y]?.[q.x]!==0))return null;
+    if(crossing.some(q=>used.has(cell(q.x,q.y))))return null;
     const far=q=>side==="west"?q.x>cx+2:side==="east"?q.x<cx-2:side==="north"?q.y>cy+2:q.y<cy-2;
     let reward=firstFreeCell(world,room,used,far);if(!reward){reward=firstFreeCell(world,room,used,q=>side==="west"?q.x>cx:side==="east"?q.x<cx:side==="north"?q.y>cy:q.y<cy)}if(!reward)return null;
     const wallCandidate=q=>{
@@ -574,7 +598,7 @@ window.CCGSystems=(()=>{
     // Per-floor persistent knowledge/state. These reset only when a new floor is generated.
     host.radarSigilSeen=null;host.radarSigilGateSeen=null;host.defeatedDeathStalkers=[];
 
-    host.arenas=[];if(activeFeatureRooms.length){const room=activeFeatureRooms[Math.floor(activeFeatureRooms.length*.55)];host.arenas.push({id:"arena0",roomId:room.id,triggered:false,cleared:false,wave:0,rewarded:false})}
+    host.arenas=[]; // The cancelled arena cannot spawn or seal doors in the solo campaign.
     host.timedRooms=[];if(activeFeatureRooms.length>3){const room=activeFeatureRooms[Math.floor(activeFeatureRooms.length*.7)];host.timedRooms.push({id:"timed0",roomId:room.id,triggered:false,cleared:false,timeLeft:30000,rewarded:false})}
 
     const obj=PGR.objectiveFor(run);
@@ -654,15 +678,15 @@ window.CCGSystems=(()=>{
     installSkeletonHorde(world,host,run,rooms,used);
 
     // Count Loadula remains separate from ordinary enemies. A Banishment Flask can make him vulnerable briefly.
-    const stalkRoom=rooms[0]||world.rooms[world.exitRoomId],sq=freeInRoom(world,stalkRoom,used);
+    const {countRoom:stalkRoom,deathRoom:deathStalkerRoom}=selectWardenSpawnRooms(world,host,rooms,run),sq=freeInRoom(world,stalkRoom,used);
     host.stalker={id:"count-loadula",name:C.stalker.name,...sq,x0:sq.x,y0:sq.y,active:false,seen:false,awake:false,moveCooldown:C.stalker.moveMs,stunMs:0,vulnerableMs:0,hp:C.stalker.banishHpBase+(run.floor||1)*2,maxHp:C.stalker.banishHpBase+(run.floor||1)*2,spawnTimer:(run.modifier?.id==="STALKER_ACTIVE"?9000:C.stalker.spawnDelayMs),near:false};
 
     // Exactly one Death Stalker exists on every floor. Only this explicit class uses ordinary-fire immunity.
     host.voidStalkers=[];{
-      const room=rooms[((run.floor||1)*7+3)%Math.max(1,rooms.length)]||rooms[0],vq=freeInRoom(world,room,used),vhp=6+(run.floor||1)*2,id=`death-stalker-floor-${run.floor||1}`;
-      const v={id,...vq,x0:vq.x,y0:vq.y,kind:"ghost",hp:vhp,maxHp:vhp,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:650,attackCooldown:720,chargeCooldown:0,healCooldown:999999,flash:0,hpBarMs:0,voidStalker:true,deathStalker:true,stalker:true,permanentlyBanished:false};host.enemies.push(v);host.voidStalkers.push(v.id)
+      const room=deathStalkerRoom,vq=freeInRoom(world,room,used),vhp=6+(run.floor||1)*2,id=`death-stalker-floor-${run.floor||1}`;
+      const v={id,...vq,x0:vq.x,y0:vq.y,kind:"ghost",hp:vhp,maxHp:vhp,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:650,attackCooldown:720,chargeCooldown:0,healCooldown:999999,flash:0,hpBarMs:0,voidStalker:true,deathStalker:true,stalker:true,permanentlyBanished:false};host.deathStalkerSpawn={x:v.x,y:v.y,roomId:room?.id??-1};host.enemies.push(v);host.voidStalkers.push(v.id)
     }
-    enforceDeathStalkerSingleton(host);
+    enforceDeathStalkerSingleton(host,run);
 
     // Floor identity and difficulty tuning.
     const floorInfo=PGR.floorInfo(run),diff=PGR.difficulty(run),hpFloor=1+(Math.max(1,run.floor)-1)*.12,armoured=run.modifier?.id==="ARMOURED_ENEMIES"?1.3:1,playerLevel=Math.max(1,run.playerLevelHint||1),levelSteps=playerLevel-1;
@@ -723,9 +747,81 @@ window.CCGSystems=(()=>{
     return host;
   }
 
-  function enforceDeathStalkerSingleton(host){
-    if(!host)return null;const stalkers=(host.enemies||[]).filter(e=>e?.deathStalker&&e?.voidStalker),keep=stalkers[0]||null;
+  function enforceDeathStalkerSingleton(host,runState=null){
+    if(!host)return null;
+    let stalkers=(host.enemies||[]).filter(e=>e?.deathStalker&&e?.voidStalker);
+    const previousId=String(host.deathStalkerId||stalkers[0]?.id||"");
+    const defeatedIds=new Set((host.defeatedDeathStalkers||[]).map(id=>String(id)));
+    // The independently serialized run can retain an exact floor Warden
+    // clearance even when a legacy restore loses every host-level tombstone.
+    // Never apply a different floor or Count Loadula's clearance to this ID.
+    const runFloor=Math.floor(Number(runState?.floor)||0);
+    const hostFloor=Math.floor(Number(host.v142CampaignFloor??runFloor)||0);
+    const record=runFloor>0&&runFloor===hostFloor?runState?.v142WardenFloors?.[String(runFloor)]:null;
+    const savedRunDefeat=Boolean(record?.resolved===true&&String(record.resolvedSourceId||"")===previousId);
+    const savedDefeats=runFloor>0&&runFloor===hostFloor&&Array.isArray(runState?.v142DefeatedWardenIds?.[String(runFloor)])
+      ?runState.v142DefeatedWardenIds[String(runFloor)].map(id=>String(id)):[];
+    // The canonical generation ID proves this floor's unique Death Stalker
+    // was defeated even when Count owns the optional domain and a rebuild
+    // assigns the Death Stalker a different ID.
+    const savedSingletonDefeat=runFloor>0&&runFloor===hostFloor&&savedDefeats.includes(`death-stalker-floor-${runFloor}`);
+    const savedExactDefeat=Boolean(previousId&&previousId!=="count-loadula"&&(savedDefeats.includes(previousId)||savedRunDefeat));
+    // A regenerated floor can assign a new actor ID even though the saved
+    // domain confirms its sole Death Stalker was already cleansed. Preserve
+    // that same-floor outcome without treating Count or another floor as dead.
+    const cleansedFloorDeathStalker=Boolean(record?.resolved===true&&
+      record?.sourceKind==="death-stalker"&&String(record.resolvedSourceId||""));
+    // Count is not an ordinary enemy and does not use the Death Stalker
+    // singleton ledger. Recover his exact-floor defeat before he can spawn.
+    const count=host.stalker,countId=String(count?.id||"");
+    if(count&&countId==="count-loadula"&&(
+      savedDefeats.includes(countId)||
+      (record?.resolved===true&&String(record.resolvedSourceId||"")===countId)
+    )){
+      count.awake=false;count.near=false;count.permanentlyBanished=true;
+      count.v142WardenDefeated=true;count.v142WardenRewarded=true;
+      count.v142WardBroken=false;count.v142WardState="defeated";
+      count.hp=0;count.spawnTimer=Number.POSITIVE_INFINITY;count.stunMs=0;
+    }
+    // Independent floor-local defeat records prevent old host state from
+    // reviving a dead Warden if its primary defeated-ID ledger was lost.
+    const witnessedDefeat=Boolean(previousId&&(
+      savedExactDefeat||savedSingletonDefeat||cleansedFloorDeathStalker||
+      (host.timedRooms||[]).some(room=>String(room?.hunterId||"")===previousId&&room?.stalkerDefeated===true)||
+      (host.v142WardenDomain?.cleansed===true&&String(host.v142WardenDomain?.sourceId||"")===previousId)
+    ));
+    if(witnessedDefeat){
+      host.defeatedDeathStalkers=Array.isArray(host.defeatedDeathStalkers)?host.defeatedDeathStalkers:[];
+      if(!host.defeatedDeathStalkers.includes(previousId))host.defeatedDeathStalkers.push(previousId);
+      defeatedIds.add(previousId);
+    }
+    if(!stalkers.length&&previousId&&!defeatedIds.has(previousId)&&host.deathStalkerSpawn){
+      const q=host.deathStalkerSpawn,level=Math.max(1,Number(host.v142CampaignFloor||1)),hp=6+level*2;
+      const restored={id:previousId,x:Number(q.x),y:Number(q.y),x0:Number(q.x),y0:Number(q.y),kind:"ghost",hp,maxHp:hp,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:650,attackCooldown:720,chargeCooldown:0,healCooldown:999999,flash:0,hpBarMs:0,voidStalker:true,deathStalker:true,stalker:true,permanentlyBanished:false};
+      host.enemies=Array.isArray(host.enemies)?host.enemies:[];host.enemies.push(restored);stalkers=[restored];
+    }
+    const keep=stalkers.find(e=>String(e.id)===previousId)||stalkers[0]||null;
+    const floorIds=new Set(stalkers.map(e=>String(e.id||"")));
+    // A previously banished floor Stalker stays banished even if an older
+    // duplicate entry was still marked alive during state reconciliation.
+    const persistedDeathStalkerDefeat=cleansedFloorDeathStalker||savedSingletonDefeat||savedExactDefeat;
+    const permanentlyDefeated=persistedDeathStalkerDefeat||stalkers.some(e=>e.alive===false||defeatedIds.has(String(e.id)))||
+      Boolean(previousId&&floorIds.has(previousId)&&defeatedIds.has(previousId));
     if(stalkers.length>1)host.enemies=(host.enemies||[]).filter(e=>!(e?.deathStalker&&e?.voidStalker)||e===keep);
+    if(keep){
+      for(const trial of host.timedRooms||[]){
+        if(trial?.hunterId!=null&&floorIds.has(String(trial.hunterId)))trial.hunterId=keep.id;
+        if(permanentlyDefeated&&String(trial?.hunterId||"")===String(keep.id))trial.stalkerDefeated=true;
+      }
+      if(permanentlyDefeated){
+        keep.alive=false;
+        // A paid-for, already rewarded defeat is not a new killing blow.
+        // Prevent the late Warden scan from settling stale broken-ward HP twice.
+        if(persistedDeathStalkerDefeat){keep.hp=0;keep.permanentlyBanished=true;keep.v142WardenDefeated=true;keep.v142WardenRewarded=true;keep.v142WardBroken=false;keep.v142WardState="defeated"}
+        host.defeatedDeathStalkers=Array.isArray(host.defeatedDeathStalkers)?host.defeatedDeathStalkers:[];
+        if(!host.defeatedDeathStalkers.includes(keep.id))host.defeatedDeathStalkers.push(keep.id);
+      }
+    }
     host.voidStalkers=keep?[keep.id]:[];host.deathStalkerId=keep?.id||null;return keep
   }
 
@@ -739,12 +835,23 @@ window.CCGSystems=(()=>{
     }
   }
 
+  // An authored boss owns its chamber until defeated. Keep the two unique
+  // roaming ward-dependent hunters separate from that fight without removing
+  // either actor, changing payment, or suppressing post-boss pursuit.
+  function liveBossRoomId(host){
+    const fight=host?.r114BossFight,roomId=Number(fight?.roomId);
+    if(!fight||fight.cleared||fight.roomId==null||!Number.isInteger(roomId)||roomId<0)return -1;
+    return (host.enemies||[]).some(e=>e?.id===fight.bossId&&e.alive===true)?roomId:-1;
+  }
   function pathStep(world,host,start,target,allowSanctuary=false){
     const width=C.worldWidth,height=C.worldHeight,total=width*height,prev=new Int32Array(total);prev.fill(-2);const q=new Int32Array(total);let head=0,tail=0;
     const si=start.y*width+start.x,gi=target.y*width+target.x,locked=new Set((host.doors||[]).filter(d=>d.locked||!d.open).map(d=>d.y*width+d.x));
+    const bossRoomId=start?.id==="count-loadula"&&!allowSanctuary?liveBossRoomId(host):-1;
+    const bossRoom=bossRoomId>=0?(world.rooms||[]).find(r=>Number(r.id)===bossRoomId):null;
+    const outsideBoss=Boolean(bossRoom&&!inside(bossRoom,start));
     let sanctuary=null;if(!allowSanctuary){sanctuary=new Uint8Array(total);for(const id of world.sanctuaryRooms||[]){const r=world.rooms[id];if(!r)continue;for(let y=r.y;y<=r.y+r.h;y++)for(let x=r.x;x<=r.x+r.w;x++)sanctuary[y*width+x]=1}}
     const startSafe=sanctuary?Boolean(sanctuary[si]):false;prev[si]=-1;q[tail++]=si;
-    while(head<tail){const idx=q[head++];if(idx===gi)break;const x=idx%width,y=(idx/width)|0;for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=width||ny>=height)continue;const ni=ny*width+nx;if(prev[ni]!==-2||world.map[ny][nx]!==0||locked.has(ni))continue;if(sanctuary&&sanctuary[ni]&&!startSafe)continue;prev[ni]=idx;q[tail++]=ni}}
+    while(head<tail){const idx=q[head++];if(idx===gi)break;const x=idx%width,y=(idx/width)|0;for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=width||ny>=height)continue;const ni=ny*width+nx;if(prev[ni]!==-2||world.map[ny][nx]!==0||locked.has(ni))continue;if(outsideBoss&&inside(bossRoom,{x:nx,y:ny}))continue;if(sanctuary&&sanctuary[ni]&&!startSafe)continue;prev[ni]=idx;q[tail++]=ni}}
     if(prev[gi]===-2)return null;let cur=gi,parent=prev[cur];while(parent!==-1&&parent!==si){cur=parent;parent=prev[cur]}return{x:cur%width,y:(cur/width)|0};
   }
   function objectiveBaseText(host,run,explorePct=0){

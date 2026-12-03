@@ -1634,7 +1634,6 @@ body.ccg-c64-lab-body.is-rom-setup-open { overflow: hidden; }
   }
 
   .ccg-c64-workspace {
-    display: grid;
     width: min(1880px, calc(100% - 0.8rem));
     grid-template-columns: minmax(0, 1.5fr) minmax(500px, 1fr);
     gap: 0.5rem;
@@ -2305,7 +2304,7 @@ body.ccg-c64-lab-body.is-rom-setup-open { overflow: hidden; }
   }
   .ccg-c64-console.is-mobile-playing .ccg-c64-touch-options,
   .ccg-c64-console.is-mobile-playing:fullscreen .ccg-c64-touch-options {
-    display: flex;
+    display: grid;
     position: static;
     order: 3;
     grid-column: auto;
@@ -2908,7 +2907,7 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
   .ccg-c64-console.is-mobile-playing .ccg-c64-mobile-game-actions {
     display: grid;
     order: 1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
     gap: clamp(0.18rem, 1vw, 0.4rem);
     flex: 0 0 auto;
@@ -3065,6 +3064,241 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
   .ccg-c64-console.is-mobile-playing .ccg-c64-touch-controls {
     padding: 0.1rem;
   }
+}
+
+/* The Arena toggle shares the fixed 44px playbar at narrow phone widths.
+   Keep both ARENA and CLOSE ARENA states inside the existing row. */
+@media (pointer: coarse) and (max-width: 380px) {
+  .ccg-c64-console.is-mobile-playing .ccg-c64-mobile-playbar {
+    gap: 0.15rem;
+  }
+  .ccg-c64-console.is-mobile-playing .ccg-c64-mobile-play-centre {
+    gap: 0.15rem;
+  }
+  .ccg-c64-console.is-mobile-playing .ccg-c64-mobile-playbar > button,
+  .ccg-c64-console.is-mobile-playing .ccg-c64-mobile-play-centre > button {
+    min-width: 0;
+    padding-inline: 0.28rem;
+    font-size: 0.58rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .ccg-c64-console.is-mobile-playing .ccg-c64-mobile-play-centre > .ccg-c64-mobile-zoom-toggle {
+    padding-inline: 0.25rem;
+  }
+  .ccg-c64-console.is-mobile-playing .ccg-c64-mobile-arena-toggle {
+    padding-inline: 0.25rem;
+    font-size: 0.56rem;
+  }
+}
+
+/* Emulator help / troubleshooting: confined to the page section below
+   gameplay and discovery, with no changes to C64 input or engine styles. */
+.ccg-c64-faq {
+  width: calc(100% - 0.8rem);
+  max-width: 1160px;
+  margin: 1.2rem auto 1.6rem;
+  padding: clamp(0.9rem, 2vw, 1.5rem);
+  border: 1px solid rgba(117, 183, 255, 0.42);
+  border-radius: 14px;
+  background: linear-gradient(155deg, #0d1637 0%, #0a102c 56%, #070d25 100%);
+  box-shadow: inset 0 1px 0 rgba(163, 205, 255, 0.08), 0 12px 28px rgba(0, 0, 0, 0.2);
+  color: var(--emu-text);
+}
+
+.ccg-c64-faq-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding-bottom: 1rem;
+}
+
+.ccg-c64-faq-kicker {
+  margin: 0 0 0.35rem;
+  color: #7cc6ff;
+  font: 800 0.7rem var(--ccg-font-mono, "Courier New", monospace);
+  letter-spacing: 0.09em;
+}
+
+.ccg-c64-faq-head h2 {
+  margin: 0 0 0.35rem;
+  color: #f7f8ff;
+  font-size: clamp(1.18rem, 2.2vw, 1.55rem);
+  line-height: 1.3;
+}
+
+.ccg-c64-faq-head p:not(.ccg-c64-faq-kicker) {
+  margin: 0;
+  color: #c6ceeb;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.ccg-c64-faq-count {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(100, 214, 165, 0.5);
+  border-radius: 7px;
+  background: rgba(39, 139, 101, 0.12);
+  color: #9af0c5;
+  font: 800 0.67rem var(--ccg-font-mono, "Courier New", monospace);
+  white-space: nowrap;
+}
+
+.ccg-c64-faq-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.ccg-c64-faq-list > details {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(128, 157, 230, 0.3);
+  border-radius: 10px;
+  background: rgba(11, 19, 48, 0.9);
+}
+
+.ccg-c64-faq-list > details[open] {
+  border-color: rgba(113, 223, 177, 0.65);
+  background: #0d2030;
+}
+
+.ccg-c64-faq-list summary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 50px;
+  padding: 0.85rem 1rem;
+  list-style: none;
+  cursor: pointer;
+  color: #eef3ff;
+  font-size: 0.88rem;
+  font-weight: 750;
+  line-height: 1.45;
+}
+
+.ccg-c64-faq-list summary::-webkit-details-marker { display: none; }
+
+.ccg-c64-faq-list summary > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ccg-c64-faq-list summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px solid #4d73a0;
+  border-radius: 50%;
+  color: #a8d4ff;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ccg-c64-faq-list details[open] summary::after {
+  content: "−";
+  color: #9af0c5;
+  border-color: #63b995;
+}
+
+.ccg-c64-faq-number {
+  flex: 0 0 auto;
+  color: #75b8fa;
+  font: 800 0.73rem var(--ccg-font-mono, "Courier New", monospace);
+}
+
+.ccg-c64-faq-list details[open] .ccg-c64-faq-number { color: #8ce8bd; }
+
+.ccg-c64-faq-list summary:hover { background: rgba(69, 116, 179, 0.15); }
+
+.ccg-c64-faq-list summary:focus-visible {
+  outline: 2px solid #a5dfff;
+  outline-offset: -3px;
+  border-radius: 9px;
+}
+
+.ccg-c64-faq-answer {
+  padding: 0.1rem 1rem 1rem 3.05rem;
+  border-top: 1px solid rgba(132, 179, 216, 0.16);
+}
+
+.ccg-c64-faq-answer p {
+  margin: 0.65rem 0 0;
+  color: #d2dcf1;
+  font-size: 0.87rem;
+  line-height: 1.75;
+}
+
+.ccg-c64-faq-footer {
+  margin: 1.05rem 0 0;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid #64c49a;
+  border-radius: 3px 8px 8px 3px;
+  background: rgba(35, 109, 94, 0.12);
+  color: #cdd8e9;
+  font-size: 0.83rem;
+  line-height: 1.7;
+}
+
+.ccg-c64-faq-footer strong { color: #9af0c5; }
+
+@media (max-width: 760px) {
+  .ccg-c64-faq {
+    margin: 0.7rem auto 1rem;
+    padding: 0.85rem 0.7rem;
+  }
+  .ccg-c64-faq-head { gap: 0.45rem; }
+  .ccg-c64-faq-head p:not(.ccg-c64-faq-kicker) { font-size: 0.8rem; }
+  .ccg-c64-faq-count { padding: 0.4rem 0.5rem; font-size: 0.59rem; }
+  .ccg-c64-faq-list summary { gap: 0.6rem; padding: 0.8rem 0.7rem; font-size: 0.82rem; }
+  .ccg-c64-faq-answer { padding: 0.1rem 0.75rem 0.85rem 0.75rem; }
+  .ccg-c64-faq-answer p { font-size: 0.8rem; line-height: 1.65; }
+  .ccg-c64-faq-footer { font-size: 0.78rem; }
+}
+
+/* Optional touch thumbstick uses the existing D-pad footprint and input owner. */
+.ccg-c64-touch-dpad[data-mode="stick"] {
+  position: relative;
+  isolation: isolate;
+  --ccg-stick-x: 0%;
+  --ccg-stick-y: 0%;
+}
+.ccg-c64-touch-dpad[data-mode="stick"] > button { visibility: hidden; }
+.ccg-c64-touch-dpad[data-mode="stick"]::before,
+.ccg-c64-touch-dpad[data-mode="stick"]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.ccg-c64-touch-dpad[data-mode="stick"]::before {
+  inset: 4%;
+  border: 2px solid #28cde8;
+  background: radial-gradient(circle, #172945 0 49%, #0a1429 50% 68%, #1b3a55 69% 72%, #091122 73%);
+  box-shadow: inset 0 0 16px #123c58, 0 0 8px #168ba1;
+}
+.ccg-c64-touch-dpad[data-mode="stick"]::after {
+  width: 42%;
+  aspect-ratio: 1;
+  left: calc(50% + var(--ccg-stick-x));
+  top: calc(50% + var(--ccg-stick-y));
+  transform: translate(-50%, -50%);
+  border: 2px solid #68e9ff;
+  background: radial-gradient(circle at 32% 26%, #91efff, #087ca6 44%, #06314e 85%);
+  box-shadow: 0 0 10px #159dbb;
+}
+.ccg-c64-mobile-pad-mode[aria-pressed="true"] {
+  border-color: #30d5eb;
+  color: #d6faff;
+}
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-options {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.75fr) minmax(0, 1.4fr);
 }
 
 /* Owner-approved FIND A GAME green beacon — 15 October 2026.
