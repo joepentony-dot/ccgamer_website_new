@@ -1,3 +1,9 @@
+## 4 December 2026 — Who Dares Wins II Top Picks release #3230
+
+- R210 #3235, indexability #3237 and Dungeon Master metadata #3234 are merged and production-verified. Current main `c558c30f5c9c35e70977be66d7b65e7f3f523586` normally merges into the existing #3230 branch, preserving both main and prepared catalogue change. #3234 Pages `47425526392` and five live metadata/schema/sitemap/library GETs passed; all 713 library IDs remain present.
+- Exact complete catalogue comparison confirms all 668 records/order/other fields preserved. Only Who Dares Wins II (`who-dares-wins-2`, video `T-WeyFyllec`) gains `top-picks`, retaining `bpjs`. Source validation and 13 existing collection/Lighthouse checks passed. An initial verification lookup used the display numeral rather than the real slug; corrected the lookup using the existing stable video ID, with no source/test changes.
+- Authoritative publishing/Pages retain ownership of generated archives. Fresh exact-head CI, final independent review, guarded merge and live Top Picks membership verification remain pending. Remaining ordered PRs: #3079, #3105, #2867, #2816, #2813; short-link V3/452-description rollout remains queued. Existing branches, schedules, backups and source records preserved.
+
 ## 4 December 2026 — existing video metadata release #3234
 
 - Predecessors R210 #3235 and indexability #3237 are merged and production-deployed. Current main `3d7b2efc289c945eebd4cf6765ef1106406a2772` is normally merged into the existing #3234 branch; preserve all main changes and the original six-file Dungeon Master metadata payload. Both predecessor published heads also received completed automatic Codex reviews with no findings.
