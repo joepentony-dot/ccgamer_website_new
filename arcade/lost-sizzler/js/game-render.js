@@ -10,7 +10,7 @@ const lostSizzlerPixelAssets=(()=>{
     image.src=`${packageRoot}${path}?v=${encodeURIComponent(cache)}`;
     return image
   };
-  let deepFloorAtlas=null,landmarkAtlas=null,deepMasonryAtlas=null;
+  let deepFloorAtlas=null,landmarkAtlas=null,deepMasonryAtlas=null,deepFurnitureAtlas=null;
   return{
     // Keep established V10.34/V10.35 requests explicit so existing release
     // contracts and preload/cache ownership remain authoritative fallbacks.
@@ -73,6 +73,7 @@ const lostSizzlerPixelAssets=(()=>{
     get premiumBiomeFloorsR207(){return deepFloorAtlas||(deepFloorAtlas=make("assets/pixel/visual-overhaul/r207/deep-campaign-floors.svg"))},
     get premiumLandmarksR208(){return landmarkAtlas||(landmarkAtlas=make("assets/pixel/visual-overhaul/r208/dungeon-landmarks.svg"))},
     get premiumBiomeMasonryR209(){return deepMasonryAtlas||(deepMasonryAtlas=make("assets/pixel/visual-overhaul/r209/campaign-masonry.svg"))},
+    get premiumBiomeFurnitureR210(){return deepFurnitureAtlas||(deepFurnitureAtlas=make("assets/pixel/visual-overhaul/r210/campaign-furniture.svg"))},
     premiumThresholdFlagstones:make("assets/pixel/visual-overhaul/r201/threshold-flagstones.svg"),
     floorTiles:[
       make(selected("floorTile1","assets/pixel/visual-overhaul/0x72/floor-1.png")),
@@ -1606,6 +1607,41 @@ function drawDungeonLandmarkR208(d,q){
   if(!art?.complete||art.naturalWidth!==336||art.naturalHeight!==42)return false;
   try{ctx.drawImage(art,dungeonLandmarkCellsR208[d.type]*42,0,42,42,Math.round(q.x),Math.round(q.y),C.tile,C.tile);return true}catch(_){return false}
 }
+// R210: existing furniture only; campaign material adaptations of original R204 art.
+let r210FurnitureRasterSource=null,r210FurnitureRaster=null;
+function rasterDungeonBiomeFurnitureR210(art){
+  if(r210FurnitureRasterSource===art)return r210FurnitureRaster;
+  if(r210FurnitureRaster){r210FurnitureRaster.width=0;r210FurnitureRaster.height=0}
+  r210FurnitureRasterSource=art;r210FurnitureRaster=null;
+  try{
+    const atlas=document.createElement("canvas");atlas.width=420;atlas.height=588;
+    const g=atlas.getContext("2d");if(!g)return null;
+    g.imageSmoothingEnabled=false;g.drawImage(art,0,0,420,588);r210FurnitureRaster=atlas;
+  }catch(_){}
+  return r210FurnitureRaster
+}
+function drawDungeonBiomeFurnitureR210(d,q,h){
+  const floor=Number(run?.floor||1);
+  if(!Number.isInteger(floor)||floor<2||floor>15||dungeonRenderSevere())return false;
+  let cell=-1;
+  switch(d.type){
+    case "crate":cell=(h>>>0)%2;break;
+    case "barrel":cell=2+(h>>>0)%2;break;
+    case "bookcase":cell=4;break;
+    case "shelf":cell=5;break;
+    case "table":cell=6;break;
+    case "desk":case "readingDesk":cell=7;break;
+    case "bench":cell=8;break;
+    case "roundChair":cell=9;break;
+    default:return false;
+  }
+  const room=world.rooms?.[W.roomAt(world,d.x,d.y)];
+  if(room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return false;
+  const art=lostSizzlerPixelAssets.premiumBiomeFurnitureR210;
+  if(!art?.complete||art.naturalWidth!==420||art.naturalHeight!==588)return false;
+  const atlas=rasterDungeonBiomeFurnitureR210(art);if(!atlas)return false;
+  try{ctx.drawImage(atlas,cell*42,(floor-2)*42,42,42,Math.round(q.x),Math.round(q.y),C.tile,C.tile);return true}catch(_){return false}
+}
 function drawFurniture(){
   for(const d of world.decor||[]){
     if(d.destroyed||d.blocking&&!d.structural&&!(host.blockingDecor||[]).some(b=>b.id===d.id))continue;if(!tileInRenderView(d.x,d.y,2)||!visibleTo(focus,d.x,d.y))continue;const q=ws(d.x,d.y),th=W.themeAt(world,d.x,d.y),dark="#241c2c",wood="#6f482b",woodHi="#a66a37",metal="#65707a",glow=th.accent,h=tileHash(d.x,d.y,d.variant||0),pulse=dungeonReducedMotion()?.82:.65+.35*Math.sin(performance.now()/240+(h%19));ctx.save();ctx.globalAlpha=.98;ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.34)";ctx.beginPath();ctx.ellipse(q.x+C.tile/2,q.y+C.tile-4,d.blocking?17:13,4,0,0,Math.PI*2);ctx.fill();
@@ -1615,7 +1651,7 @@ function drawFurniture(){
       :["terminal","console"].includes(d.type)?lostSizzlerPixelAssets.propConsole
       :d.type==="pillar"?lostSizzlerPixelAssets.propPillar:null;
     const fireplaceFrames=lostSizzlerPixelAssets.fireplaceFrames||[],torchSconceFrames=lostSizzlerPixelAssets.torchSconceFrames||[];
-    const premiumFurniture=drawDungeonPremiumFurniture(d,q,h)||drawDungeonLandmarkR208(d,q);
+    const premiumFurniture=drawDungeonPremiumFurniture(d,q,h)||drawDungeonLandmarkR208(d,q)||drawDungeonBiomeFurnitureR210(d,q,h);
     if(premiumFurniture){/* Authored silhouette already includes material detail. */}
     else if(propArt?.complete&&propArt.naturalWidth){
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor="rgba(0,0,0,.52)";ctx.shadowBlur=5;
