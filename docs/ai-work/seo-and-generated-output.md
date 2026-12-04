@@ -1,3 +1,8 @@
+## 4 December 2026 — existing #3237 release reconciliation
+
+- R210 #3235 is merged and production-verified at main `3d76675b5d19fe9c81b3c8b72d64830d7c248ca6`. Reconcile this existing branch by normal Git merge; preserve its complete indexability/deduplication candidate and all current-main files. Resolve only the continuation-document overlap by retaining both histories. No competing implementation branch or schedule.
+- Real focused Node command `node --test tests/generated-publishing-guard.test.mjs tests/live-game-indexability.test.mjs tests/lighthouse-performance-protocol.test.mjs` passed 22/22. Fresh exact-head CI, full URL-level live audit, independent review and production verification remain required. No indexing or #3237 deployment claim; the recovered short-link/452-description rollout remains queued.
+
 ## 3 December 2026 — consolidated indexability and publisher integrity candidate (DRAFT, NOT LIVE)
 
 - Central assignment #3216 comment 7381026635; #3079 parked (subsequent 23/23 workflows green, independent review outstanding). Closed redundant #3236, retained #3234. Fresh-main-only full-postimage dedup fallback requires exact shared changed HTML; allows only valid related sitemap dates and generated metadata timestamp, rejects unrelated changes. Old strict fallback retained. Detached synthetic positive/negative tests pass; actual Git/Node qualification pending.
