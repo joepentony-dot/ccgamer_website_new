@@ -1,3 +1,19 @@
+## 4 December 2026 — existing video metadata release #3234
+
+- Predecessors R210 #3235 and indexability #3237 are merged and production-deployed. Current main `3d7b2efc289c945eebd4cf6765ef1106406a2772` is normally merged into the existing #3234 branch; preserve all main changes and the original six-file Dungeon Master metadata payload. Both predecessor published heads also received completed automatic Codex reviews with no findings.
+- Ran the actual `generate:video-seo`, `generate:retro-video-seo`, `generate:video-library`, `generate:sitemaps` owners and all four corresponding sitemap/video validators. Excluded the two unrelated temporary composer rewrites using the existing SEO publisher staging policy; its `CCG_SITEMAP_LASTMOD_STAGED_ONLY=1` final pass restored truthful scope. All six final generated artifacts are byte-identical to the prepared candidate. No composer/catalogue changes or fabricated freshness.
+- Focused canonical metadata, video facade performance and Lighthouse protocol tests passed 21/21. Independent preliminary review found no blocking issue; reconciled exact-head review, fresh CI and guarded release/live metadata verification remain pending. Short-link V3 and all 452 existing description proposals remain queued unchanged; no duplicate branch, PR, schedule or backup.
+
+## 4 December 2026 — existing #3237 release reconciliation
+
+- R210 #3235 is merged and production-verified at main `3d76675b5d19fe9c81b3c8b72d64830d7c248ca6`. Reconcile this existing branch by normal Git merge; preserve its complete indexability/deduplication candidate and all current-main files. Resolve only the continuation-document overlap by retaining both histories. No competing implementation branch or schedule.
+- Real focused Node command `node --test tests/generated-publishing-guard.test.mjs tests/live-game-indexability.test.mjs tests/lighthouse-performance-protocol.test.mjs` passed 22/22. Fresh exact-head CI, full URL-level live audit, independent review and production verification remain required. No indexing or #3237 deployment claim; the recovered short-link/452-description rollout remains queued.
+
+## 3 December 2026 — consolidated indexability and publisher integrity candidate (DRAFT, NOT LIVE)
+
+- Central assignment #3216 comment 7381026635; #3079 parked (subsequent 23/23 workflows green, independent review outstanding). Closed redundant #3236, retained #3234. Fresh-main-only full-postimage dedup fallback requires exact shared changed HTML; allows only valid related sitemap dates and generated metadata timestamp, rejects unrelated changes. Old strict fallback retained. Detached synthetic positive/negative tests pass; actual Git/Node qualification pending.
+- Extend existing SEO Game Route Validation with independent public GET of all canonical catalogue pages, sitemap/archive inventory, robots/status/redirect, header/meta noindex, canonical and static content markers. Bounded two-worker crawl, URL-level artifact, real visible failure if findings. Not Google index status. No catalogue/intro/routing changes; Joe Blade correction through publisher, GSC export and effective-host evidence still required; do not remove redirects speculatively. Exact-head CI, independent review and live release verification required.
+
 ## 18 November 2026 — SID documentary replacement YouTube upload (branch only)
 
 - Owner supplied replacement public YouTube ID `icwCrzfKxhk` for removed `7PU3GqBDnRI`. This isolated branch updates the authoritative Retro Specials JSON record, its generated collection thumbnail and canonical watch-page player/button/OG/Twitter imagery, preserving the original URL slug, 53 timestamped chapters, deferred iframe loading, SEO editorial and copyright-substitution notes.
