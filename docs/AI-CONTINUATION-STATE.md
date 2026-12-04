@@ -1,3 +1,9 @@
+## 4 December 2026 — existing video metadata release #3234
+
+- Predecessors R210 #3235 and indexability #3237 are merged and production-deployed. Current main `3d7b2efc289c945eebd4cf6765ef1106406a2772` is normally merged into the existing #3234 branch; preserve all main changes and the original six-file Dungeon Master metadata payload. Both predecessor published heads also received completed automatic Codex reviews with no findings.
+- Ran the actual `generate:video-seo`, `generate:retro-video-seo`, `generate:video-library`, `generate:sitemaps` owners and all four corresponding sitemap/video validators. Excluded the two unrelated temporary composer rewrites using the existing SEO publisher staging policy; its `CCG_SITEMAP_LASTMOD_STAGED_ONLY=1` final pass restored truthful scope. All six final generated artifacts are byte-identical to the prepared candidate. No composer/catalogue changes or fabricated freshness.
+- Focused canonical metadata, video facade performance and Lighthouse protocol tests passed 21/21. Independent preliminary review found no blocking issue; reconciled exact-head review, fresh CI and guarded release/live metadata verification remain pending. Short-link V3 and all 452 existing description proposals remain queued unchanged; no duplicate branch, PR, schedule or backup.
+
 ## 4 December 2026 — Master Control release execution
 
 - R210 #3235 squash-merged at `3d76675b5d19fe9c81b3c8b72d64830d7c248ca6`, identical qualified tree `2c4421ccc2e8b97e432c2aa729a501962214c51c`. All 13 fresh PR workflows and six Chromium shards passed; included independent Work code/performance review found no blocking findings. Fresh 15-floor desktop/mobile comparisons and all 140 decoded furniture cells inspected. Controlled submission timing was mixed, with no speed or physical-device acceptance claim.

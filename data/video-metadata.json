@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "YouTube Data API v3. Verified title, description, thumbnail, uploadDate and duration support video discovery; uploadDate and duration are only emitted into VideoObject when verified here.",
-  "updatedAt": "2026-12-02T07:18:47.124Z",
+  "updatedAt": "2026-12-02T19:20:28.007Z",
   "videos": {
     "_0bKM3s0SMs": {
       "title": "The New Zealand Story C64 – Did Ocean Nail the Arcade Conversion?",
@@ -2412,6 +2412,15 @@
       "uploadDate": "2023-11-09T18:30:24Z",
       "duration": "PT5M26S",
       "thumbnailUrl": "https://i.ytimg.com/vi/fJV_8mRPIFE/maxresdefault.jpg",
+      "channelTitle": "Cheeky Commodore Gamer",
+      "verifiedBy": "youtube-data-api-v3"
+    },
+    "FJZ9srp91vQ": {
+      "title": "Dungeon Master Amiga (1988) – The RPG That Changed Dungeon Crawling Forever",
+      "description": "🕹️ Dungeon Master (1988) – Commodore Amiga | The Legendary Dungeon Crawling RPG\nDungeon Master changed the face of computer role-playing games with its real-time combat, first-person exploration, atmospheric sound effects and remarkably interactive dungeon. Developed by FTL Games and distributed in the UK by Mirrorsoft, it arrived on the Commodore Amiga in 1988 following its hugely successful Atari ST debut in 1987. It was also the game responsible for my lifelong love of dungeon crawlers, having first experienced it on my Amiga 500 Plus back in 1991.\n\n🌐 Explore more classic Amiga games:\n👉 https://www.cheekycommodoregamer.co.uk/games/platforms/amiga/\n\nChoose four adventurers from the 24 available in the Hall of Champions before descending into a sprawling 14-level dungeon filled with monsters, hidden passages, teleporters, pressure plates and increasingly devious puzzles. Your champions develop their fighting, ninja, priest and wizard abilities through practice, whilst food, water and light are essential to their survival.\n\nFrom casting spells using magical runes and brewing healing potions to crushing monsters beneath dungeon doors and eating the remains of defeated creatures, Dungeon Master offered an extraordinary amount of freedom. You could even resurrect fallen companions by carrying their bones to an Altar of Rebirth. Not quite what you'd expect to find in somebody's backpack!\n\nThe Amiga version's atmospheric stereo sound effects made exploring those dark corridors particularly unnerving. However, its original 1MB memory requirement presented an expensive obstacle for owners of a standard 512K Amiga 500. Zzap!64 nevertheless awarded Dungeon Master a thoroughly deserved Gold Medal and 98% overall rating in April 1989.\n\nIn this Dungeon Master Amiga gameplay review and retrospective, I revisit my first experience of this legendary RPG, explore its ingenious mechanics, discuss the original magazine coverage and explain why it had such a lasting influence on games including Eye of the Beholder, Black Crypt, Captive and Legend of Grimrock.\n\n💬 Which four champions did you always select, and did you ever manage to defeat Lord Chaos?\n\n💬 Have you still got any of your original hand-drawn Dungeon Master maps? I'd genuinely love to see them on the Cheeky Commodore Gamer Facebook page!\n\n▶️ RELATED PLAYLISTS\nRole-Playing Games: https://www.youtube.com/playlist?list=PL_TYjnCNYSey1UCrWYRwQj5Ds42h36jbc\n\n💙 SUPPORT & CONNECT\nPatreon: https://www.patreon.com/CheekyCommodoreGamer\nJoin: https://www.youtube.com/channel/UCHROCLVcatA449Gg-PoqlKw/join\nTwitter: https://twitter.com/CheekyC64Gamer\nFacebook: https://facebook.com/cheekycommodoregamer\nDiscord: https://discord.gg/83Xw9ktAn4\nWebsite: https://www.cheekycommodoregamer.co.uk\n\n#DungeonMaster #Amiga #RetroGaming #DungeonCrawler #rpg",
+      "uploadDate": "2026-12-02T18:30:24Z",
+      "duration": "PT10M4S",
+      "thumbnailUrl": "https://i.ytimg.com/vi/FJZ9srp91vQ/maxresdefault.jpg",
       "channelTitle": "Cheeky Commodore Gamer",
       "verifiedBy": "youtube-data-api-v3"
     },
