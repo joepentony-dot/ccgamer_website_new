@@ -8,7 +8,7 @@ import {
   REQUIRED_VALIDATION_WORKFLOWS, executedRunPassed,
   codeReviewPassed, currentPullIsSafe
 } from "../scripts/qualify-generated-publishing.mjs";
-import { findEquivalentGeneratedPr, buildStaleGeneratedMergeCommit, remoteBranchMatches, SEO_GENERATED_BRANCH, SEO_GENERATED_TITLE, seoPatchesEqualExceptTimestamp } from "../scripts/deduplicate-generated-publishing.mjs";
+import { findEquivalentGeneratedPr, buildStaleGeneratedMergeCommit, remoteBranchMatches, SEO_GENERATED_BRANCH, SEO_GENERATED_TITLE, seoPatchesEqualExceptTimestamp, seoRefreshPostimagesEqual } from "../scripts/deduplicate-generated-publishing.mjs";
 
 const SHA = "a".repeat(40);
 const goodRun = {id:44, head_sha:SHA, event:"workflow_dispatch", status:"completed", conclusion:"success"};
@@ -317,4 +317,28 @@ test("remote branch confirmation uses actual Git ref, not a lagging PR REST snap
     fs.rmSync(dir, {recursive:true, force:true});
     fs.rmSync(bare, {recursive:true, force:true});
   }
+});
+
+test("cross-day generated SEO dedup preserves exact substantive output and only related dates",()=>{
+  const host="https://www.cheekycommodoregamer.co.uk",game=host+"/games/dungeon-master/",video=host+"/videos/",other=host+"/games/other/";
+  const url=(loc,d)=>"<url><loc>"+loc+"</loc><lastmod>"+d+"</lastmod></url>";
+  const idx=(loc,d)=>"<sitemap><loc>"+host+"/"+loc+"</loc><lastmod>"+d+"</lastmod></sitemap>";
+  const xml=(loc,d)=>"<urlset>"+url(loc,d)+url(other,"2026-12-01")+"</urlset>";
+  const index=d=>"<sitemapindex>"+idx("sitemap-pages.xml",d)+idx("sitemap-games.xml",d)+idx("sitemap-videos.xml","2026-12-02")+"</sitemapindex>";
+  const meta=(d,c)=>'{\n  "updatedAt": "'+d+'T07:30:04.083Z",\n  "videos": {"id":{"description":"'+c+'"}}\n}\n';
+  const base=new Map([["games/dungeon-master/index.html","old game"],["videos/index.html","old list"],["data/video-metadata.json",meta("2026-12-01","old")],["sitemap-pages.xml",xml(video,"2026-12-01")],["sitemap-games.xml",xml(game,"2026-12-02")],["sitemap.xml",index("2026-12-02")]]);
+  const a=new Map([["games/dungeon-master/index.html","new game"],["videos/index.html","new list"],["data/video-metadata.json",meta("2026-12-02","new")],["sitemap-pages.xml",xml(video,"2026-12-02")]]);
+  const b=new Map([...a,["data/video-metadata.json",meta("2026-12-03","new")],["sitemap-pages.xml",xml(video,"2026-12-03")],["sitemap-games.xml",xml(game,"2026-12-03")],["sitemap.xml",index("2026-12-03")]]);
+  assert.equal(seoRefreshPostimagesEqual(base,a,b),true);
+  assert.equal(seoRefreshPostimagesEqual(base,b,a),true);
+  for(const [file,value] of [
+    ["games/dungeon-master/index.html","different game"],
+    ["data/video-metadata.json",meta("2026-12-03","different")],
+    ["sitemap-games.xml",xml(game,"2026-12-03").replace(other,host+"/games/added/")],
+    ["sitemap-games.xml",xml(game,"2026-12-03").replace("2026-12-01","2026-12-03")],
+    ["sitemap-games.xml",xml(game,"2026-02-30")],
+    ["sitemap.xml",index("2026-12-03").replace("2026-12-02","2026-12-03")],
+    ["sitemap-games.xml",xml(game,"2026-12-03").replace(/<lastmod>[^<]+<\/lastmod>/,"")],
+    ["new-file.html","new"]])assert.equal(seoRefreshPostimagesEqual(base,a,new Map([...b,[file,value]])),false,file);
+  assert.equal(seoRefreshPostimagesEqual(base,new Map([["sitemap-pages.xml",xml(video,"2026-12-02")]]),new Map([["sitemap-pages.xml",xml(video,"2026-12-03")]])),false);
 });
