@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { buildGameSeoPreview } from '../admin/js/content-publisher-source-preflight.mjs';
 
 const require = createRequire(import.meta.url);
 const { selectDescription, wordCount } = require('../scripts/build-game-description-enrichments.js');
@@ -75,6 +76,25 @@ test('Dungeon Master retains the antagonist name in source and YouTube enrichmen
   const fallback = selectDescription(game, null, null);
   assert.match(fallback.description, /\bLord Chaos\b/);
   assert.doesNotMatch(fallback.description, /Lord mayhem/i);
+  const { curatedGameOverrides } = require('../scripts/build-game-description-enrichments.js');
+  const metadata = require('../data/video-metadata.json').videos[game.videoid];
+  assert.ok(metadata?.description, 'verified Dungeon Master metadata must be present');
+  const override = curatedGameOverrides[game.slug];
+  assert.ok(override, 'preserve the curated archive description after YouTube refresh');
+  const approved = "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players select four champions from 24 available adventurers before exploring 14 dungeon levels filled with monsters, hidden passages, teleporters and intricate puzzles. Featuring real-time combat, rune-based spellcasting, character progression, potion brewing and atmospheric stereo sound effects, Dungeon Master revolutionised the dungeon-crawling RPG genre. Players must manage food, water, light and equipment whilst developing their champions' abilities and attempting to defeat Lord Chaos. Awarded a Zzap!64 Gold Medal and an outstanding 98% overall rating in April 1989, Dungeon Master influenced numerous subsequent role-playing games, including Eye of the Beholder, Black Crypt and Legend of Grimrock. It remains a landmark title in Commodore Amiga gaming history.";
+  assert.equal(override.description, approved);
+  assert.deepEqual(override.sources, []);
+  assert.equal(fallback.description, approved);
+  const selected = selectDescription(game, metadata, override);
+  assert.equal(selected.sourceKind, 'override');
+  assert.equal(selected.description, approved);
+  const enriched = { ...game, description: selected.description };
+  const snippet = require('../js/ccg-game-seo-snippet.js');
+  const routes = require('../scripts/prepare-seo-game-routes.js');
+  const expected = "Dungeon Master: Players must manage food, water, light and equipment whilst developing their champions' abilities and attempting to defeat Lord Chaos.";
+  assert.equal(snippet.buildSnippet(enriched, game.title), expected);
+  assert.equal(routes.buildRuntimeDescription(enriched, game.title), expected);
+  assert.equal(buildGameSeoPreview(enriched, snippet).description, expected);
   const { normalizeText } = require('../scripts/build-game-description-enrichments.js');
   assert.equal(normalizeText('Defeat Lord Chaos. The Chaos Engine remains intact.'), 'Defeat Lord Chaos. The Chaos Engine remains intact.');
 });

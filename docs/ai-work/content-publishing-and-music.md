@@ -1,3 +1,7 @@
+## 5 December 2026 — #3242 source repair staged, regeneration pending
+
+- Existing generated-output branch aligned with main `f90005e4`. Both Phase 6B and SEO route qualification rejected the new Dungeon Master generic snippet. Preserve the exact previously approved catalogue-derived enrichment via the existing override map; extend the existing regression to cover current verified video metadata and all three snippet consumers. Prior isolated V8 proof is recorded in Master Control #3216 comment `7425713519`. Source-only staging is not a qualified release; full authoritative regeneration, actual Node tests, fresh CI and independent exact-head review remain mandatory. No generated page hand edits, main writes or new branches/PRs.
+
 ## 4 December 2026 — Who Dares Wins II Top Picks release #3230
 
 - R210 #3235, indexability #3237 and Dungeon Master metadata #3234 are merged and production-verified. Current main `c558c30f5c9c35e70977be66d7b65e7f3f523586` normally merges into the existing #3230 branch, preserving both main and prepared catalogue change. #3234 Pages `47425526392` and five live metadata/schema/sitemap/library GETs passed; all 713 library IDs remain present.
