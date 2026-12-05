@@ -17,7 +17,7 @@ const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer
 const base=git('rev-parse','origin/main').trim(),head=git('rev-parse','HEAD').trim();
 const baseline=new Map(changed.map(f=>[f,Buffer.from(git('show','origin/main:'+f))]));
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.woff':'font/woff','.ico':'image/x-icon'};
-function server(arm){return http.createServer((req,res)=>{
+function server(arm,cacheStatic=false){return http.createServer((req,res)=>{
   try{
     const u=new URL(req.url,'http://localhost');
     let rel=decodeURIComponent(u.pathname).replace(/^\/+/,'');
@@ -25,14 +25,14 @@ function server(arm){return http.createServer((req,res)=>{
     const f=path.resolve(root,rel);
     if(!f.startsWith(root.replace(/\/$/,'')+path.sep)||/^(?:\.git|scripts|tests|docs|admin)(?:\/|$)/.test(rel)){res.writeHead(404);return res.end();}
     if(!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end();}
-    res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Cross-Origin-Resource-Policy':'same-origin'});
+    res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':cacheStatic&&/\.(?:css|js|mjs|woff2?|png|svg|webp|jpe?g|ico)$/i.test(rel)?'public, max-age=600':'no-store','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Cross-Origin-Resource-Policy':'same-origin'});
     if(req.method==='HEAD')return res.end();
     if(arm==='baseline'&&baseline.has(rel))return res.end(baseline.get(rel));
     fs.createReadStream(f).on('error',()=>res.destroy()).pipe(res);
   }catch(e){res.writeHead(500);res.end(String(e));}
 });}
 const servers={baseline:server('baseline'),candidate:server('candidate')};
-const rows=[],checks=[];
+const rows=[],checks=[],warmRows=[];
 let browser;
 const ready='[data-online-library-status]';
 const panel='.ccg-c64-panel--library',search='[data-online-library-search]';
@@ -184,6 +184,82 @@ async function lifecycle(){
   }finally{release();await context.close();}
 }
 
+// Unlike the held-catalogue suite, this comparison enables actual browser HTTP
+// caching. No Playwright request routing (which disables the cache). A separate
+// browser uses a loopback-only rejecting proxy for non-local destinations;
+// HTML and catalogue requests remain no-store, ordinary static assets cache.
+async function verifyHttpWarmCache(){
+  const warmServers={baseline:server('baseline',true),candidate:server('candidate',true)};
+  const rejectProxy=http.createServer((_req,res)=>{res.writeHead(403);res.end();});
+  rejectProxy.on('connect',(_req,socket)=>socket.destroy());
+  const all=[...Object.values(warmServers),rejectProxy];
+  let warmBrowser;
+  const core=['/js/ccg-c64/app.js','/js/ccg-c64/coi-bootstrap.js','/resources/css/ccg-c64-emulator.css'];
+  try{
+    for(const s of all)await new Promise((resolve,reject)=>{s.once('error',reject);s.listen(0,'127.0.0.1',resolve);});
+    warmBrowser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,
+      args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking'],
+      proxy:{server:'http://127.0.0.1:'+rejectProxy.address().port,bypass:'localhost,127.0.0.1'}});
+    async function visit(arm,viewport,touch,repetition){
+      const origin='http://127.0.0.1:'+warmServers[arm].address().port;
+      const context=await warmBrowser.newContext({viewport,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
+      try{
+        await context.addInitScript(()=>{
+          window.__ccgShifts=[];window.__ccgLcp=null;
+          new PerformanceObserver(list=>{for(const e of list.getEntries())if(!e.hadRecentInput)window.__ccgShifts.push({startTime:e.startTime,value:e.value,hadRecentInput:false});}).observe({type:'layout-shift',buffered:true});
+          new PerformanceObserver(list=>{for(const e of list.getEntries())window.__ccgLcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});
+        });
+        const page=await context.newPage();
+        const visits=[];
+        for(const phase of ['prime','warm']){
+          const response=await page.goto(origin+'/emulator/c64/?ccg-http-cache='+phase,{waitUntil:'domcontentloaded',timeout:45000});
+          assert(response?.ok(),phase+' navigation failed');
+          await page.waitForFunction(({panel,search,ready})=>{
+            const p=document.querySelector(panel);
+            return p&&!p.hidden&&!p.hasAttribute('data-ccg-library-prepaint')&&!p.hasAttribute('aria-busy')&&!document.querySelector(search).disabled&&/READY/.test(document.querySelector(ready).textContent);
+          },{panel,search,ready},{timeout:45000});
+          await page.evaluate(()=>Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1500))]));
+          await page.waitForTimeout(500);
+          const after=await sample(page);
+          const timing=await page.evaluate(()=>({shifts:window.__ccgShifts,lcp:window.__ccgLcp,
+            resources:performance.getEntriesByType('resource').filter(e=>new URL(e.name).origin===location.origin)
+              .map(e=>({path:new URL(e.name).pathname,transfer:e.transferSize,encoded:e.encodedBodySize}))}));
+          const cacheEvidence=core.map(resource=>({resource,entries:timing.resources.filter(e=>e.path===resource)}));
+          for(const item of cacheEvidence){
+            assert(item.entries.length>0,phase+' resource timing missing '+item.resource);
+            assert(item.entries.some(e=>e.encoded>0&&(phase==='prime'?e.transfer>0:e.transfer===0)),
+              phase+' actual HTTP cache evidence missing '+item.resource);
+          }
+          const row={arm,viewport,touch,repetition,phase,after,cls:largestSessionWindow(timing.shifts),lcp:timing.lcp,cacheEvidence};
+          assert(Number.isFinite(row.cls)&&Number.isFinite(row.lcp)&&row.lcp>0,'invalid timing');
+          assert(after.shown&&!after.marked&&!after.busy&&!after.disabled,'library not usable');
+          if(touch)assert(after.inConsole,'touch layout changed');
+          visits.push(row);warmRows.push(row);
+          console.log('EMULATOR_HTTP_CACHE_ROW '+JSON.stringify(row));
+        }
+        return visits[1];
+      }finally{await context.close();}
+    }
+    const cases=[{width:1280,height:800,touch:false},{width:1440,height:900,touch:false},{width:1920,height:1080,touch:false},{width:390,height:844,touch:true},{width:1000,height:600,touch:true}];
+    for(const {width,height,touch} of cases)for(let repetition=1;repetition<=(touch?1:2);repetition++){
+      const pair={};
+      for(const arm of repetition%2?['baseline','candidate']:['candidate','baseline'])pair[arm]=await visit(arm,{width,height},touch,repetition);
+      const a=pair.baseline,b=pair.candidate;
+      for(const key of ['controls','vault','bezel'])for(const prop of ['x','y','w','h'])assert(Math.abs(a.after[key][prop]-b.after[key][prop])<=3,'warm settled geometry changed '+width+' '+key+' '+prop);
+      assert.equal(b.after.status,a.after.status,'warm library count changed');
+      // Existing programme target envelope. Relative medians are logged for
+      // independent review; no claim about real-user field measurements.
+      assert(b.cls<=0.10,'candidate warm CLS exceeds programme target');
+      assert(b.lcp<=2500,'candidate warm LCP exceeds programme target');
+    }
+    checks.push('http-warm-cache-comparison');
+    console.log('EMULATOR_HTTP_CACHE_PASS '+warmRows.length+' prime/warm rows; exact core cache hits verified');
+  }finally{
+    if(warmBrowser)await warmBrowser.close();
+    for(const s of all)if(s.listening)await new Promise(resolve=>s.close(resolve));
+  }
+}
+
 try{
   for(const s of Object.values(servers))await new Promise((resolve,reject)=>{s.once('error',reject);s.listen(0,'127.0.0.1',resolve);});
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
@@ -202,8 +278,9 @@ try{
   for(const kind of ['no-js','module','import','empty'])await failure(kind);
   await lifecycle();
   await verifyPreviousLiveRelease();
+  await verifyHttpWarmCache();
 }finally{
-  fs.writeFileSync(output,JSON.stringify({head,base,methodology:'local exact source, four baseline overrides, same other assets, service workers blocked, COOP/COEP headers, external requests blocked, catalogue request held, paired geometry, resize/stalled-startup/late-response/same-session reload, previous live release targeted verification; lab not field metrics',rows,checks},null,2)+'\n');
+  fs.writeFileSync(output,JSON.stringify({head,base,methodology:'local exact source, four baseline overrides, same other assets, service workers blocked, COOP/COEP headers, external requests blocked, catalogue request held, paired geometry, resize/stalled-startup/late-response/same-session reload, previous live release targeted verification; separate actual HTTP cache comparison with static max-age, no request routing, service workers blocked, prime/warm resource timing proof; lab not field metrics',rows,warmRows,checks},null,2)+'\n');
   if(browser)await browser.close();
   for(const s of Object.values(servers))if(s.listening)await new Promise(r=>s.close(r));
 }
