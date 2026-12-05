@@ -1,3 +1,13 @@
+## 5 December 2026 — #3242 independent review sitemap correction
+
+- Exact prior head `586b6d18` passed 12/12 CI including real Phase 6B 120 Node tests and twice-repeated 69-stage deterministic rebuild. Genuine Codex review identified one P2 drift in `sitemap-videos.xml` (finding `4808349451`); passing CI alone was insufficient.
+- Executed committed `buildVideoSitemap` and `mergeGameDescriptionEnrichments` against all 668 actual records with current verified metadata: full regenerated sitemap equals approved main blob `c2e0a0a18b6d729cd31724e9e52695c6732f6800` byte-for-byte; only Dungeon Master changed, zero missing entries, verified duration `PT10M4S` retained. Stage exact generated output, not manual XML edits. Extend existing regression to compare committed Dungeon Master sitemap row with the real owner's output and actual metadata. Fresh CI/independent review before guarded merge; live acceptance still pending. Central claim `7429943259`.
+
+## 5 December 2026 — #3242 generated candidate restored, real qualification required
+
+- Existing source/test commit `6a180642` retains the exact approved Dungeon Master override and three-consumer regression. Its CI completed 11/13 workflows; Phase 6B and SEO route validation both failed on the stale generated enrichment before the full owning chain could execute.
+- Executed the committed enrichment producer against the exact current 668-record catalogue and video metadata in an isolated V8 filesystem adapter: sole changed record `dungeon-master`, output byte-identical to the approved base blob `e07f30fed3eb11e69c85f8f540045a26b162f01e`. Restore this owner-produced blob and the exact previously generated Dungeon Master page blob `ef3f735c16c120d218203e9c4abe4b6b8c6df21f` (no hand-edited HTML); prior native page diff touched only the six description fields. Keep the current verified video metadata and sitemap changes intact. This is a staged recovery, not proof of a full Node rebuild. Fresh existing Phase 6B owning chain, deterministic regeneration, SEO validation and independent exact-head review are required before merge; inspect any real generated drift. Live #3230 Top Picks/BPJS acceptance remains outstanding. Central claim #3216 comment `7429685056`; no main write, new workflow, branch, PR, schedule or YouTube change.
+
 ## 4 December 2026 — Who Dares Wins II Top Picks release #3230
 
 - R210 #3235, indexability #3237 and Dungeon Master metadata #3234 are merged and production-verified. Current main `c558c30f5c9c35e70977be66d7b65e7f3f523586` normally merges into the existing #3230 branch, preserving both main and prepared catalogue change. #3234 Pages `47425526392` and five live metadata/schema/sitemap/library GETs passed; all 713 library IDs remain present.
