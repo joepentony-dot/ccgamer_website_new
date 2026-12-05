@@ -1,3 +1,8 @@
+## 5 December 2026 — #3242 independent review sitemap correction
+
+- Exact prior head `586b6d18` passed 12/12 CI including real Phase 6B 120 Node tests and twice-repeated 69-stage deterministic rebuild. Genuine Codex review identified one P2 drift in `sitemap-videos.xml` (finding `4808349451`); passing CI alone was insufficient.
+- Executed committed `buildVideoSitemap` and `mergeGameDescriptionEnrichments` against all 668 actual records with current verified metadata: full regenerated sitemap equals approved main blob `c2e0a0a18b6d729cd31724e9e52695c6732f6800` byte-for-byte; only Dungeon Master changed, zero missing entries, verified duration `PT10M4S` retained. Stage exact generated output, not manual XML edits. Extend existing regression to compare committed Dungeon Master sitemap row with the real owner's output and actual metadata. Fresh CI/independent review before guarded merge; live acceptance still pending. Central claim `7429943259`.
+
 ## 5 December 2026 — #3242 generated candidate restored, real qualification required
 
 - Existing source/test commit `6a180642` retains the exact approved Dungeon Master override and three-consumer regression. Its CI completed 11/13 workflows; Phase 6B and SEO route validation both failed on the stale generated enrichment before the full owning chain could execute.

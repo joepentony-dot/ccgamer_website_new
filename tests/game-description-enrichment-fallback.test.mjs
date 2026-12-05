@@ -95,6 +95,15 @@ test('Dungeon Master retains the antagonist name in source and YouTube enrichmen
   assert.equal(snippet.buildSnippet(enriched, game.title), expected);
   assert.equal(routes.buildRuntimeDescription(enriched, game.title), expected);
   assert.equal(buildGameSeoPreview(enriched, snippet).description, expected);
+  const { buildVideoSitemap } = require('../scripts/generate-video-seo.js');
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const sitemap = readFileSync(join(import.meta.dirname, '../sitemap-videos.xml'), 'utf8');
+  const generatedSitemap = buildVideoSitemap([{ game: enriched, videoId: game.videoid, metadata }]);
+  const rowFor = (xml) => [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>[\s\S]*?<\/url>/g)]
+    .filter(match => match[1].endsWith('/games/dungeon-master/')).map(match => match[0]);
+  assert.equal(rowFor(generatedSitemap).length, 1);
+  assert.deepEqual(rowFor(sitemap), rowFor(generatedSitemap), 'committed video sitemap must match the curated enrichment and verified video metadata');
   const { normalizeText } = require('../scripts/build-game-description-enrichments.js');
   assert.equal(normalizeText('Defeat Lord Chaos. The Chaos Engine remains intact.'), 'Defeat Lord Chaos. The Chaos Engine remains intact.');
 });
