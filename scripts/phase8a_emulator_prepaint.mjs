@@ -99,6 +99,91 @@ async function failure(kind){
     checks.push(kind);console.log('EMULATOR_PREPAINT_FAILURE_PASS '+kind);
   }finally{await context.close();}
 }
+
+// Actual read-only predecessor acceptance, pinned to the main baseline.
+async function verifyPreviousLiveRelease(){
+  const origin='https://www.cheekycommodoregamer.co.uk';
+  const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+  try{
+    const fetchText=async rel=>{
+      const response=await context.request.get(origin+rel+'?deployment='+base,{timeout:45000,headers:{'Cache-Control':'no-cache'}});
+      assert(response.ok(),rel+' HTTP '+response.status());
+      return await response.text();
+    };
+    const slug='dungeon-master',gamePath='/games/'+slug+'/';
+    const sourceGames=JSON.parse(git('show','origin/main:games/games.json'));
+    const liveGames=JSON.parse(await fetchText('/games/games.json'));
+    const html=await fetchText(gamePath);
+    const sourceHtml=git('show','origin/main:games/'+slug+'/index.html');
+    const canonical=value=>value.match(/<link\b[^>]*rel=["']canonical["'][^>]*>/i)?.[0];
+    const meta=value=>value.match(/<meta\b[^>]*\bid=["']game-meta-description["'][^>]*>/i)?.[0]?.match(/\bcontent="([^"]*)"/)?.[1];
+    assert(canonical(html)?.includes('href="'+origin+gamePath+'"'),'live Dungeon Master self-canonical');
+    assert(meta(sourceHtml),'expected main snippet absent');
+    assert.equal(meta(html),meta(sourceHtml),'live curated SEO snippet');
+    const videoObjects=value=>{
+      const graph=value.match(/<script\b(?=[^>]*data-ccg-schema=["']game-graph["'])[^>]*>([\s\S]*?)<\/script>/i);
+      assert(graph,'game graph absent');
+      return JSON.parse(graph[1])['@graph'].filter(x=>x['@type']==='VideoObject');
+    };
+    const expectedVideos=videoObjects(sourceHtml),actualVideos=videoObjects(html);
+    assert.equal(expectedVideos.length,1);
+    assert.equal(actualVideos.length,1);
+    for(const key of ['name','description','duration','uploadDate','embedUrl'])assert.equal(actualVideos[0][key],expectedVideos[0][key],'live video '+key);
+    const row=xml=>[...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>[\s\S]*?<\/url>/g)].filter(m=>m[1]===origin+gamePath).map(m=>m[0]);
+    const expectedRow=row(git('show','origin/main:sitemap-videos.xml'));
+    assert.equal(expectedRow.length,1);
+    assert.deepEqual(row(await fetchText('/sitemap-videos.xml')),expectedRow,'live video sitemap owner parity');
+    checks.push('live-dungeon-master');console.log('PREVIOUS_RELEASE_LIVE_PASS dungeon-master');
+    const wanted='who-dares-wins-2',wantedGame=liveGames.find(g=>g.slug===wanted);
+    assert(wantedGame,'live Who Dares Wins II source record missing');
+    assert.equal(wantedGame.videoid,sourceGames.find(g=>g.slug===wanted)?.videoid);
+    assert(wantedGame.collections.includes('bpjs')&&wantedGame.collections.includes('top-picks'),'live collection source membership');
+    const normal=v=>String(v||'').trim().toLowerCase().replace(/[_\s]+/g,'-').replace(/-+/g,'-');
+    for(const [key,route] of [['top-picks','top-picks.html'],['bpjs','bpjs-indexed-games.html']]){
+      const count=liveGames.filter(g=>g.collections?.some(v=>normal(v)===key||(key==='bpjs'&&['banned','bpjm'].includes(normal(v))))).length;
+      const page=await context.newPage();
+      try{
+        const response=await page.goto(origin+'/games/collections/'+route+'?deployment='+base,{waitUntil:'domcontentloaded',timeout:45000});
+        assert(response?.ok(),'live collection HTTP');
+        await page.waitForFunction(n=>document.querySelector('#genreGamesCount')?.textContent?.trim()===String(n),count,{timeout:45000});
+        const found=()=>page.evaluate(slug=>Array.from(document.querySelectorAll('#genreGamesGrid a[href]')).some(a=>new URL(a.href).pathname.replace(/\/$/,'')==='/games/'+slug),wanted);
+        let hit=await found();
+        for(let i=0;!hit&&i<Math.ceil(count/24)+1;i++){
+          const more=page.locator('.ccg-list-load-more__btn');
+          if(!(await more.count()))break;
+          await more.click();hit=await found();
+        }
+        assert(hit,key+' rendered Who Dares Wins II card missing');
+        checks.push('live-collection-'+key);console.log('PREVIOUS_RELEASE_LIVE_PASS '+key+' '+count);
+      }finally{await page.close();}
+    }
+  }finally{await context.close();}
+}
+async function lifecycle(){
+  const {context,origin}=await contextFor('candidate',{width:1280,height:800},false);
+  let release,observed;
+  const gate=new Promise(r=>release=r),requested=new Promise(r=>observed=r);
+  try{
+    await context.route('**/emulator/c64/library.json',async route=>{observed();await gate;await route.continue();});
+    const page=await context.newPage();
+    await page.goto(origin+'/emulator/c64/',{waitUntil:'commit'});
+    await Promise.race([requested,wait(15000).then(()=>{throw Error('lifecycle catalogue request not observed');})]);
+    await page.waitForFunction(sel=>document.querySelector(sel)?.hasAttribute('data-ccg-library-prepaint'),panel,{timeout:5000});
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(sel=>getComputedStyle(document.querySelector(sel)).display==='none',panel);
+    await page.setViewportSize({width:1280,height:800});
+    await page.waitForFunction(sel=>getComputedStyle(document.querySelector(sel)).display!=='none',panel);
+    checks.push('resize-during-prepaint');console.log('EMULATOR_PREPAINT_LIFECYCLE_PASS resize');
+    await page.waitForFunction(({panel,search})=>{const p=document.querySelector(panel);return p.hidden&&!p.hasAttribute('data-ccg-library-prepaint')&&!p.hasAttribute('aria-busy')&&!document.querySelector(search).disabled;},{panel,search},{timeout:35000});
+    checks.push('stalled-startup-restores');console.log('EMULATOR_PREPAINT_LIFECYCLE_PASS stall');
+    release();
+    const settled=()=>page.waitForFunction(({panel,search,ready})=>{const p=document.querySelector(panel);return !p.hidden&&!p.hasAttribute('data-ccg-library-prepaint')&&!p.hasAttribute('aria-busy')&&!document.querySelector(search).disabled&&/READY/.test(document.querySelector(ready).textContent);},{panel,search,ready},{timeout:45000});
+    await settled();checks.push('late-catalogue-recovers');console.log('EMULATOR_PREPAINT_LIFECYCLE_PASS late recovery');
+    await page.reload({waitUntil:'domcontentloaded'});await settled();
+    checks.push('same-context-reload');console.log('EMULATOR_PREPAINT_LIFECYCLE_PASS same-context reload (not HTTP warm cache)');
+  }finally{release();await context.close();}
+}
+
 try{
   for(const s of Object.values(servers))await new Promise((resolve,reject)=>{s.once('error',reject);s.listen(0,'127.0.0.1',resolve);});
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
@@ -115,8 +200,10 @@ try{
     }
   }
   for(const kind of ['no-js','module','import','empty'])await failure(kind);
+  await lifecycle();
+  await verifyPreviousLiveRelease();
 }finally{
-  fs.writeFileSync(output,JSON.stringify({head,base,methodology:'local exact source, four baseline overrides, same other assets, service workers blocked, COOP/COEP headers, external requests blocked, catalogue request held, paired geometry; lab not field metrics',rows,checks},null,2)+'\n');
+  fs.writeFileSync(output,JSON.stringify({head,base,methodology:'local exact source, four baseline overrides, same other assets, service workers blocked, COOP/COEP headers, external requests blocked, catalogue request held, paired geometry, resize/stalled-startup/late-response/same-session reload, previous live release targeted verification; lab not field metrics',rows,checks},null,2)+'\n');
   if(browser)await browser.close();
   for(const s of Object.values(servers))if(s.listening)await new Promise(r=>s.close(r));
 }
