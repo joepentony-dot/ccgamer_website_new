@@ -1,0 +1,4453 @@
+{
+  "version": 1,
+  "baseline": "f66a95a073a38ee6c30bece8f28f2e17546689ca",
+  "historicalHead": "6aa6a081b41107c433ef23cd4eb40f1a278a12f3",
+  "historicalManifestBlob": "a9d6c3496bb5aa155aa043863729c2a71ffa1dff",
+  "policy": "Retain every selected PRG. Metadata/hash checks do not certify gameplay, equivalence, or retirement.",
+  "rows": [
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00231",
+        "Adventure Creator",
+        "prg",
+        0,
+        3144877,
+        23243,
+        "b87204feb56cf046c23a190ea9fb681715784e937fae587bfef1e3ca33e29842"
+      ],
+      "target": {
+        "id": "owner-crt-adventure-creator",
+        "title": "Adventure Creator",
+        "url": "/emulator/c64/media/cartridge-replacements/adventure-creator.crt",
+        "bytes": 16464,
+        "sha256": "9ba589bb54fca1f8542afd53d346c4f19e042349a2a3273be4e25a414fdc155c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00249",
+        "Aegean Voyage",
+        "prg",
+        1,
+        106397,
+        16642,
+        "af1e5f0e29ad1bec28b217b5661b7f531c018ced9057e460934e175cae268c24"
+      ],
+      "target": {
+        "id": "owner-crt-aegean-voyage",
+        "title": "Aegean Voyage",
+        "url": "/emulator/c64/media/cartridge-replacements/aegean-voyage.crt",
+        "bytes": 16464,
+        "sha256": "87ed5d78936b3aba7844bd857e6edcbffc56e735d5497a63e45cf0f15ad452f7"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00262",
+        "After the War",
+        "prg",
+        1,
+        359295,
+        33232,
+        "a2aa197d91e01f769dcb4763537ad90117fe2f484a3b2846d88d0f4a6535db5f"
+      ],
+      "target": {
+        "id": "owner-crt-after-the-war",
+        "title": "After the War",
+        "url": "/emulator/c64/media/cartridge-replacements/after-the-war.crt",
+        "bytes": 131392,
+        "sha256": "08df64f4aacfee9a5918d94a90e6fd8ad94b4dd733ac6e435cf483ea8848db23"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00320",
+        "Alf in the Color Caves",
+        "prg",
+        1,
+        1441924,
+        16459,
+        "0a7ab878420e45b9ba0ff3f43e32fc686a4754600d202a9013e261f7a55c80cc"
+      ],
+      "target": {
+        "id": "owner-crt-alf-in-the-color-caves",
+        "title": "Alf In the Color Caves",
+        "url": "/emulator/c64/media/cartridge-replacements/alf-in-the-color-caves.crt",
+        "bytes": 16464,
+        "sha256": "38c44a7c8e5cdcc6191e9f0dbf51e8c9b8efab5342422be32adec1d55738239d"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00348",
+        "Alien Sidestep",
+        "prg",
+        1,
+        1935113,
+        3187,
+        "76ca93c1b0de001681d5ed08a83d555f089c5ecfda8b894047cab7d6d5f2c1ef"
+      ],
+      "target": {
+        "id": "owner-crt-alien-sidestep",
+        "title": "Alien Sidestep",
+        "url": "/emulator/c64/media/cartridge-replacements/alien-sidestep.crt",
+        "bytes": 8272,
+        "sha256": "5bc2a274ba5c5eee489d0c5b5dcd31244dfcf1f31c8aaef59435e9ae5838c333"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00388",
+        "Alpha Build",
+        "prg",
+        1,
+        2633035,
+        5639,
+        "8117fcbfa4067e40bef6fe112e5e63425bde514ce72d000005a38abf39b758ef"
+      ],
+      "target": {
+        "id": "owner-crt-alpha-build",
+        "title": "Alpha Build",
+        "url": "/emulator/c64/media/cartridge-replacements/alpha-build.crt",
+        "bytes": 8272,
+        "sha256": "9ffc71ebf19ebedca1c6f40a0c525408830ff77a814118823edf0be2c4585e2e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00395",
+        "Alphabet Zoo",
+        "prg",
+        1,
+        2686529,
+        14874,
+        "17d34f7865aed280d48844c4237ddcd181e573b3f761ce886f9c5a65591140c0"
+      ],
+      "target": {
+        "id": "owner-crt-alphabet-zoo",
+        "title": "Alphabet Zoo",
+        "url": "/emulator/c64/media/cartridge-replacements/alphabet-zoo.crt",
+        "bytes": 16464,
+        "sha256": "4b8b48d5abfeca1fab881fcf6f94f3d00f799f6034ac9bc484ddcabdb9c5405c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00591",
+        "Aspar GP Master",
+        "prg",
+        2,
+        2607897,
+        35671,
+        "e7d1e7f3ce40a8fa943f84864c4048e0257c390da77a5d672721ec2929b1e975"
+      ],
+      "target": {
+        "id": "owner-crt-aspar-gp-master",
+        "title": "Aspar GP Master",
+        "url": "/emulator/c64/media/cartridge-replacements/aspar-gp-master.crt",
+        "bytes": 131392,
+        "sha256": "f7516e0b24b501c21035325417c85c4b8add8fe5911673e78561c7210e1e5064"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00620",
+        "Astro Marine Corps",
+        "prg",
+        2,
+        3003950,
+        36325,
+        "8a234ef6a5f8d85924e3d9c26ebbaaab4befe9d40a059d6113e33ac87cf27e56"
+      ],
+      "target": {
+        "id": "owner-crt-astro-marine-corps",
+        "title": "Astro Marine Corps",
+        "url": "/emulator/c64/media/cartridge-replacements/astro-marine-corps.crt",
+        "bytes": 131392,
+        "sha256": "19cd3af04361b024cb1e44d93c2ae2a65e3c6c564e92a35a28bd8bc21a730ef1"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00627",
+        "Astroblitz",
+        "prg",
+        2,
+        3132383,
+        8454,
+        "521c69087589be7054adac148a02010479508f6cf76fb76ebabe62aca1ef23e5"
+      ],
+      "target": {
+        "id": "owner-crt-astroblitz",
+        "title": "Astroblitz",
+        "url": "/emulator/c64/media/cartridge-replacements/astroblitz.crt",
+        "bytes": 8272,
+        "sha256": "de7406a0f06ab8e7328dab5b676f8344c28c98eb82115b627c0c52ba8c735d1e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00664",
+        "Attack of the Mutant Camels",
+        "prg",
+        3,
+        508827,
+        12481,
+        "7ab473bd3b1c5939173ccaaabc6ddb4f0cf3243a0a2bdd74ffdda9f9432cd6e5"
+      ],
+      "target": {
+        "id": "owner-crt-attack-of-the-mutant-camels",
+        "title": "Attack of the Mutant Camels",
+        "url": "/emulator/c64/media/cartridge-replacements/attack-of-the-mutant-camels.crt",
+        "bytes": 8272,
+        "sha256": "bc44a7007c8df7477f4b94ff71bd61493860cee028c2ca9daee56d9e06481ba1"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00706",
+        "Avenger",
+        "prg",
+        3,
+        982239,
+        8961,
+        "95acb7b0e778fbeb9f63240e841d6f6ab7a1f8405d4f7567539bc739c87400e8"
+      ],
+      "target": {
+        "id": "owner-crt-avenger",
+        "title": "Avenger",
+        "url": "/emulator/c64/media/cartridge-replacements/avenger.crt",
+        "bytes": 8272,
+        "sha256": "89f08fb9705f12b2cd9220b9c3f836e3af19d028876e40ad843c6d128d64ccea"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "distinct-title-collision"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00898",
+        "Battlezone",
+        "prg",
+        4,
+        946177,
+        16793,
+        "7e19aeecd94afcf31ac58bb43004a2f8477080dd258c1bd6221bae99d377cc70"
+      ],
+      "target": {
+        "id": "owner-crt-battlezone",
+        "title": "Battlezone",
+        "url": "/emulator/c64/media/cartridge-replacements/battlezone.crt",
+        "bytes": 16464,
+        "sha256": "3429a1eef3dd8b033c809e869ce7cccc367a37791306ee3328538c2d2e87c921"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00918",
+        "Beamrider",
+        "prg",
+        4,
+        1249468,
+        22545,
+        "dfcdcd6e8fb219d4e54a0b99bc6e3bfe31d2ee922b1d3307f2b75c6d9ffe7ad1"
+      ],
+      "target": {
+        "id": "owner-crt-beamrider",
+        "title": "Beamrider",
+        "url": "/emulator/c64/media/cartridge-replacements/beamrider.crt",
+        "bytes": 16464,
+        "sha256": "6e20f694ce945e32855a15e6cd5df614dd1843309e0e054059885bae048b91f7"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-00973",
+        "Big Bird's Special Delivery",
+        "prg",
+        4,
+        1903082,
+        13944,
+        "ac9a271baaf401a643ab5b42fcbecc1cdc28311252f2032e240ffc9a79a91426"
+      ],
+      "target": {
+        "id": "owner-crt-big-birds-special-delivery",
+        "title": "Big Bird's Special Delivery",
+        "url": "/emulator/c64/media/cartridge-replacements/big-birds-special-delivery.crt",
+        "bytes": 16464,
+        "sha256": "f50ba9b0340058c2bba1bf9795eaa0cd8af74553892d5efcaf28fe2e7d5cfe64"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01001",
+        "Billiards",
+        "prg",
+        4,
+        2391848,
+        6498,
+        "3f3c61379747bc07f7269e742fbb27f6304c63c077eff28b85c27e512d794c38"
+      ],
+      "target": {
+        "id": "owner-crt-billiards",
+        "title": "Billiards",
+        "url": "/emulator/c64/media/cartridge-replacements/billiards.crt",
+        "bytes": 16480,
+        "sha256": "1537b6ecd7a033d47ebf56e65012fa7e74ba9abea76d919be72e16b4a1dbb53d"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01262",
+        "Bowling",
+        "prg",
+        6,
+        340280,
+        9827,
+        "fd86a031af0a49ccb5284813d5f0a524305693b45fcfe1bcaa84ee52a4676d2c"
+      ],
+      "target": {
+        "id": "owner-crt-bowling",
+        "title": "Bowling",
+        "url": "/emulator/c64/media/cartridge-replacements/bowling.crt",
+        "bytes": 16480,
+        "sha256": "80682ba70e70423f4c76e789bc4a7768d19f48a75b1189b95d41b33bf841072c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01354",
+        "Bubble Burst",
+        "prg",
+        6,
+        1428380,
+        18767,
+        "1f885988e93d6bcb2b7a0ef54001664a0591c24b658736ae318fab80462b2bb3"
+      ],
+      "target": {
+        "id": "owner-crt-bubble-burst",
+        "title": "Bubble Burst",
+        "url": "/emulator/c64/media/cartridge-replacements/bubble-burst.crt",
+        "bytes": 16464,
+        "sha256": "5ea02a25741c5b88ed7d6d227a176b7663fe6cc11716efb3b0de180b5ef51cf1"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01364",
+        "Buck Rogers - Planet of Zoom",
+        "prg",
+        6,
+        1570968,
+        16100,
+        "16ac5e67b5e44c6edd31430f6ea3132dbcb584c3aede7b90a7854e1b0271f65c"
+      ],
+      "target": {
+        "id": "owner-crt-buck-rogers-planet-of-zoom",
+        "title": "Buck Rogers - Planet of Zoom",
+        "url": "/emulator/c64/media/cartridge-replacements/buck-rogers-planet-of-zoom.crt",
+        "bytes": 16464,
+        "sha256": "c66a157ee63ca5f347cbc3238c9724778c7cf95b244da951505fd1cff5e3e01f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01375",
+        "Bug Crusher",
+        "prg",
+        6,
+        1690095,
+        3369,
+        "4a35449b6d8d7b83147e4ba79ee9852a10fd67f32d184eda6ab2deca94c1b721"
+      ],
+      "target": {
+        "id": "owner-crt-bug-crusher",
+        "title": "Bug Crusher",
+        "url": "/emulator/c64/media/cartridge-replacements/bug-crusher.crt",
+        "bytes": 8272,
+        "sha256": "8a22b733419f69e2a88446d60d5a89af6ed317e20269403b8608a3b8eb3bd991"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01552",
+        "Castle Hassle",
+        "prg",
+        7,
+        1259757,
+        13204,
+        "907205675619e072679c325b335f96982a066f2716010d132a2532a868825098"
+      ],
+      "target": {
+        "id": "owner-crt-castle-hassle",
+        "title": "Castle Hassle",
+        "url": "/emulator/c64/media/cartridge-replacements/castle-hassle.crt",
+        "bytes": 16464,
+        "sha256": "43221eca72553e8d63cb5224186a9f9567edd61e46790edfc5f199c7fd1094b2"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01640",
+        "Centipede",
+        "prg",
+        7,
+        2723191,
+        6221,
+        "35a771b9bfd300ccb587b51f03662ea3b753aa55389ed21b4277d83c8a668448"
+      ],
+      "target": {
+        "id": "owner-crt-centipede",
+        "title": "Centipede",
+        "url": "/emulator/c64/media/cartridge-replacements/centipede.crt",
+        "bytes": 8272,
+        "sha256": "a0de560bc17114249a1cc7467b617b28bd9e401bd9ec4c8af7f812e8f5b14844"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01682",
+        "Checkers",
+        "prg",
+        7,
+        3210098,
+        5391,
+        "2e7881b55fdf5da67cd8f88ef68f049024918d1e7c526f2ef51922a0e325db40"
+      ],
+      "target": {
+        "id": "owner-crt-checkers",
+        "title": "Checkers",
+        "url": "/emulator/c64/media/cartridge-replacements/checkers.crt",
+        "bytes": 8272,
+        "sha256": "a9392d1a2e6d0d6a0c5ecdefd9d248ba85db6736a16143488467fdc8a16d6407"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01739",
+        "Choplifter",
+        "prg",
+        8,
+        731993,
+        16643,
+        "dcaeacc43e51e64df5ebee415e2bda360021b550504bde64ed96be92a7974335"
+      ],
+      "target": {
+        "id": "owner-crt-choplifter",
+        "title": "Choplifter!",
+        "url": "/emulator/c64/media/cartridge-replacements/choplifter.crt",
+        "bytes": 16464,
+        "sha256": "43b9fdfedc99233b99a3f06f6a1db8ad8ab3e5b44dabca40131187a8c7fa653f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01827",
+        "Close Encounters of the Worst Kind",
+        "prg",
+        8,
+        2113946,
+        3092,
+        "ce57890c0c4578f2a0546950cbc99cd8e59a439364bae48128a6acf6f14b5561"
+      ],
+      "target": {
+        "id": "owner-crt-close-encounters-of-the-worst-kind",
+        "title": "Close Encounters of the Worst Kind",
+        "url": "/emulator/c64/media/cartridge-replacements/close-encounters-of-the-worst-kind.crt",
+        "bytes": 8272,
+        "sha256": "eb4b106a0af68445b3cb23e804c1bea9705b53e6d938707072d2aaf0e45d8e1b"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-01853",
+        "Coco-Notes",
+        "prg",
+        8,
+        2391398,
+        10669,
+        "ddb16a191860cbc06b2fc8db053d3b9777e88acc3dfc46321be31450c1cd962c"
+      ],
+      "target": {
+        "id": "owner-crt-coco-notes",
+        "title": "Coco-Notes",
+        "url": "/emulator/c64/media/cartridge-replacements/coco-notes.crt",
+        "bytes": 16464,
+        "sha256": "9c3ac9f5db443630c7f00df7fd9d4bdfd43a36e688e250f244ea0403b2c6f885"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02008",
+        "Cosmic Life",
+        "prg",
+        9,
+        1940795,
+        5237,
+        "223524705238c7acbbf34e0615597d9440c04271b30e1b2bd8c6f5a52b658f25"
+      ],
+      "target": {
+        "id": "owner-crt-cosmic-life",
+        "title": "Cosmic Life",
+        "url": "/emulator/c64/media/cartridge-replacements/cosmic-life.crt",
+        "bytes": 8272,
+        "sha256": "407ef9b3d3b72178dc25755836e9ba364c97b264488c35a159a4d53b4243b3e4"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02108",
+        "Crisis Mountain",
+        "prg",
+        9,
+        3605769,
+        10224,
+        "85e2e55e2fc9d648ab1d5772cd1674d7c1cc99830896bda7df53da37732beaf9"
+      ],
+      "target": {
+        "id": "owner-crt-crisis-mountain",
+        "title": "Crisis Mountain",
+        "url": "/emulator/c64/media/cartridge-replacements/crisis-mountain.crt",
+        "bytes": 16464,
+        "sha256": "1470f05b1c2dd41154cf020ab92e4706c7e8e4cbf719e4183ccae06b44ebf516"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02169",
+        "Cyberball",
+        "prg",
+        10,
+        962646,
+        26470,
+        "866ffbab762d28661c49619bb06a1697705c79b47e69f93cd0fd5f91fd501aeb"
+      ],
+      "target": {
+        "id": "owner-crt-cyberball",
+        "title": "Cyberball",
+        "url": "/emulator/c64/media/cartridge-replacements/cyberball.crt",
+        "bytes": 131392,
+        "sha256": "5e03b3ba2585f48fc909da88ecbc26832498a37dfa6d62a28439f8f02b26a7af"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02228",
+        "Dancing Feats",
+        "prg",
+        10,
+        2108075,
+        5496,
+        "90609b39b7e4af888ca6360c5bfaa85e78402f7f55b695c669a8817790b01821"
+      ],
+      "target": {
+        "id": "owner-crt-dancing-feats",
+        "title": "Dancing Feats",
+        "url": "/emulator/c64/media/cartridge-replacements/dancing-feats.crt",
+        "bytes": 16464,
+        "sha256": "2dcc102a0cb5e28a914d8f0774129380234a10eaa62d175f2199479ae149b688"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02318",
+        "Decathlon",
+        "prg",
+        11,
+        414521,
+        14499,
+        "eb51b4cb5eb8128be9760540728b21e125be66c10db5524edfa948e0067b4284"
+      ],
+      "target": {
+        "id": "owner-crt-decathlon",
+        "title": "Decathlon",
+        "url": "/emulator/c64/media/cartridge-replacements/decathlon.crt",
+        "bytes": 16464,
+        "sha256": "feb1bfa84c86feef0b287fe2a27964e4bed4b64874043a887e298b3e394ba583"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02334",
+        "Defender",
+        "prg",
+        11,
+        714560,
+        16648,
+        "6646c5bcb6ed4cfcf007dedff5f32a0942dd01acd325108be2108a41cc868e22"
+      ],
+      "target": {
+        "id": "owner-crt-defender",
+        "title": "Defender",
+        "url": "/emulator/c64/media/cartridge-replacements/defender.crt",
+        "bytes": 16464,
+        "sha256": "17a7fa9458c1192902757ced6a2af13c4052d2eec8c3ef16a44a384fe6ec8c38"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02349",
+        "Delta Drawing",
+        "prg",
+        11,
+        890005,
+        6068,
+        "548abb431a1aefca5be9e54db01f52c0efcaf10a1377f97981567107fa2a2fba"
+      ],
+      "target": {
+        "id": "owner-crt-delta-drawing",
+        "title": "Delta Drawing",
+        "url": "/emulator/c64/media/cartridge-replacements/delta-drawing.crt",
+        "bytes": 16464,
+        "sha256": "1da466489b6bd523f701c73ec836679924f392ab638e0f80da8f5cdec573c0ca"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02429",
+        "Diamond Mine",
+        "prg",
+        11,
+        2136615,
+        17601,
+        "9582c40460660e805f9df9c88d39310a005719ea0fdecafdc92a8349db4dbceb"
+      ],
+      "target": {
+        "id": "owner-crt-diamond-mine",
+        "title": "Diamond Mine",
+        "url": "/emulator/c64/media/cartridge-replacements/diamond-mine.crt",
+        "bytes": 16464,
+        "sha256": "3cac34ed1fbe2feb5ce0c6c3f11c09fdff467a901e62db2375a1bc22558e723e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02445",
+        "Dig Dug",
+        "prg",
+        11,
+        2383964,
+        16451,
+        "547c3d4bd496ae0229084eefa8117ae9db7140bf2e3900355b25fa5df427ed95"
+      ],
+      "target": {
+        "id": "owner-crt-dig-dug",
+        "title": "Dig Dug",
+        "url": "/emulator/c64/media/cartridge-replacements/dig-dug.crt",
+        "bytes": 16464,
+        "sha256": "b84d7bcda9f03827e05e342810287377dc190ea36322387c287037b9a66e8eec"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02527",
+        "Donkey Kong",
+        "prg",
+        12,
+        322642,
+        39985,
+        "9f1fd4fef90c3b5dd799229b1b7186bdf66e24d4a79220796b949ec281415730"
+      ],
+      "target": {
+        "id": "owner-crt-donkey-kong",
+        "title": "Donkey Kong",
+        "url": "/emulator/c64/media/cartridge-replacements/donkey-kong.crt",
+        "bytes": 16464,
+        "sha256": "54b2068d68f5bb71cb6292a1d5d601f405396bc052c68e413374588d4b5a3940"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02539",
+        "Dot Gobbler",
+        "prg",
+        12,
+        561057,
+        3201,
+        "96e33b524e9a7e7a437b657fcc27f17fb6a689312821ff80053fea917941beb1"
+      ],
+      "target": {
+        "id": "owner-crt-dot-gobbler",
+        "title": "Dot Gobbler",
+        "url": "/emulator/c64/media/cartridge-replacements/dot-gobbler.crt",
+        "bytes": 8272,
+        "sha256": "ad03c5f9a92bcf8c86b3541700101669247847c41177ecbc3c452ba10ef8cd60"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02589",
+        "Dragonsden",
+        "prg",
+        12,
+        1351412,
+        16645,
+        "501f17abf63a36d585cd877e4e907095768172bca7862bb798d0f08bb15ecb7a"
+      ],
+      "target": {
+        "id": "owner-crt-dragonsden",
+        "title": "Dragonsden",
+        "url": "/emulator/c64/media/cartridge-replacements/dragonsden.crt",
+        "bytes": 16464,
+        "sha256": "cfab1f395e1bea684bff34b93a584ff04a296a0cb3dedde35f481361796a906c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02635",
+        "Ducks Ahoy!",
+        "prg",
+        12,
+        2195875,
+        16746,
+        "37b908d5463a168f2673e2cb625c7c4b41e4538b02bc61b870177931ea52c07a"
+      ],
+      "target": {
+        "id": "owner-crt-ducks-ahoy",
+        "title": "Ducks Ahoy!",
+        "url": "/emulator/c64/media/cartridge-replacements/ducks-ahoy.crt",
+        "bytes": 16464,
+        "sha256": "017b714e292847e17b62103dc97d066c499b932d028a6bab6c82d8b515451a14"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02851",
+        "Ernie's Magic Shapes",
+        "prg",
+        13,
+        2434584,
+        8877,
+        "5c5342722cb9e902ecf3880ae4a45e10eea11a299b357a768e33586263dc1e2f"
+      ],
+      "target": {
+        "id": "owner-crt-ernies-magic-shapes",
+        "title": "Ernie's Magic Shapes",
+        "url": "/emulator/c64/media/cartridge-replacements/ernies-magic-shapes.crt",
+        "bytes": 16464,
+        "sha256": "27771b43c7aa7cee3c6db941027df89827e2420e5cf04eef196485266f24c01f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02887",
+        "Espial",
+        "prg",
+        14,
+        49580,
+        10417,
+        "cd45ddc7514671d366a7ceda447bbff4d803158502c96690ca10d25b743edc9b"
+      ],
+      "target": {
+        "id": "owner-crt-espial",
+        "title": "Espial",
+        "url": "/emulator/c64/media/cartridge-replacements/espial.crt",
+        "bytes": 16464,
+        "sha256": "fefdcf2b64a502c44b1cbb07a789372c7cb17d3e30c0d07045701392961e2ac8"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-02973",
+        "Facemaker",
+        "prg",
+        14,
+        1484223,
+        8335,
+        "f5c37539be965ca55cebb345680d4b64b5af25ac66af0551297a77dfa9608555"
+      ],
+      "target": {
+        "id": "owner-crt-facemaker",
+        "title": "Facemaker",
+        "url": "/emulator/c64/media/cartridge-replacements/facemaker.crt",
+        "bytes": 8272,
+        "sha256": "b411bdc47b16b37dca75eadbf86d3583e53a4b56260acbb2a92dce640f30c1ef"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-03301",
+        "Fraction Fever",
+        "prg",
+        16,
+        511018,
+        4383,
+        "c4092a0f6745021925b7459bbf941a4ad13bfb6b0e7d69a9f9491df85d0a455b"
+      ],
+      "target": {
+        "id": "owner-crt-fraction-fever",
+        "title": "Fraction Fever",
+        "url": "/emulator/c64/media/cartridge-replacements/fraction-fever.crt",
+        "bytes": 8272,
+        "sha256": "266edb0db706bfe2060609795ed8a0308310614063ff98c84a7cc34b01316f65"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-03340",
+        "Frog Master",
+        "prg",
+        16,
+        1053930,
+        8257,
+        "dce9d37b2fe64e240be7bc82731cb9432d9fd76076c1dc8d16a2ac3bb7b66c67"
+      ],
+      "target": {
+        "id": "owner-crt-frog-master",
+        "title": "Frog Master",
+        "url": "/emulator/c64/media/cartridge-replacements/frog-master.crt",
+        "bytes": 8272,
+        "sha256": "7ae8ce0bcef363ad451388952ebdb5648a31ae9d68d49bbae5c4c119250619ba"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-03441",
+        "Galaxian",
+        "prg",
+        16,
+        2479677,
+        5591,
+        "ee92506f4bc353520ab4c775eb588db50a2b61bcf39afb4c6a7409f7436d43f6"
+      ],
+      "target": {
+        "id": "owner-crt-galaxian",
+        "title": "Galaxian",
+        "url": "/emulator/c64/media/cartridge-replacements/galaxian.crt",
+        "bytes": 16464,
+        "sha256": "0b37b8045984d2b29696a87355aad6f98261b8897645491882c42ee8a2068efa"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-03683",
+        "Gorf",
+        "prg",
+        17,
+        3028021,
+        16436,
+        "487052855969278889f0c5199a2dc12b2a74bf9331b94e0b6ba675d95edc8eb7"
+      ],
+      "target": {
+        "id": "owner-crt-gorf",
+        "title": "Gorf",
+        "url": "/emulator/c64/media/cartridge-replacements/gorf.crt",
+        "bytes": 16464,
+        "sha256": "c6ed057da40040fb7dbace9924880aaa2c7ceeadd0c6bc2e92f2f43fdc1fdf14"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-03764",
+        "Gridrunner",
+        "prg",
+        18,
+        848825,
+        8449,
+        "a0fb3f7df01cb7fed696473def36c4f5adc92fb7c3f75bf310c39efae8378aac"
+      ],
+      "target": {
+        "id": "owner-crt-gridrunner",
+        "title": "Gridrunner",
+        "url": "/emulator/c64/media/cartridge-replacements/gridrunner.crt",
+        "bytes": 8272,
+        "sha256": "985e7e6136a6c9303c270641212ac24492152e1756955c54edb4c6103d4bfc1b"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-03842",
+        "Gyruss",
+        "prg",
+        18,
+        2171036,
+        17073,
+        "0e77f3201bb97775e4b6c007b44a56d078d9b949aed8aa8a5fb9883488c43e4e"
+      ],
+      "target": {
+        "id": "owner-crt-gyruss",
+        "title": "Gyruss",
+        "url": "/emulator/c64/media/cartridge-replacements/gyruss.crt",
+        "bytes": 16464,
+        "sha256": "83a73595aa45990a55062bd36738e2b728bcbf26d56faca37f4591e66bebf08b"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-03856",
+        "Halftime Battlin' Bands",
+        "prg",
+        18,
+        2324878,
+        13862,
+        "d734ef357245c29e8b0fad315f49f017d4d09899c5587488fe64307ca847df66"
+      ],
+      "target": {
+        "id": "owner-crt-halftime-battlin-bands",
+        "title": "Halftime Battlin' Bands",
+        "url": "/emulator/c64/media/cartridge-replacements/halftime-battlin-bands.crt",
+        "bytes": 16464,
+        "sha256": "bd4dbee47d268e58e93b8cfc724652a39f40e24648c7d386c76a0c772cd5eb64"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04102",
+        "Hop Along Counting",
+        "prg",
+        19,
+        2814289,
+        6637,
+        "c45e103ca9f034b0e40066f4ceac895c2c6bb8588a1e04e5a12f3f4840a60244"
+      ],
+      "target": {
+        "id": "owner-crt-hop-along-counting",
+        "title": "Hop Along Counting",
+        "url": "/emulator/c64/media/cartridge-replacements/hop-along-counting.crt",
+        "bytes": 8272,
+        "sha256": "00fe3b15ee8060ebf1bc4e975e99e291a7f9b4f6e8b2cd01b89eeb22719213c3"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04329",
+        "International Soccer",
+        "prg",
+        21,
+        898242,
+        23297,
+        "2dcdce0e0c6884f656292a10ee052e1252a6c63811fb9053294b8bb8b3696f72"
+      ],
+      "target": {
+        "id": "owner-crt-international-soccer",
+        "title": "International Soccer",
+        "url": "/emulator/c64/media/cartridge-replacements/international-soccer.crt",
+        "bytes": 16464,
+        "sha256": "1ca7814dfdf73f411e1dd77e96faf13a0480e7d38916d83178c1137a59b77e6f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04409",
+        "Jack Attack",
+        "prg",
+        21,
+        1999439,
+        14341,
+        "1fb5be52f27bcf4b34975e424e578937035455c0928b75927a911047c52df322"
+      ],
+      "target": {
+        "id": "owner-crt-jack-attack",
+        "title": "Jack Attack",
+        "url": "/emulator/c64/media/cartridge-replacements/jack-attack.crt",
+        "bytes": 16464,
+        "sha256": "1559b98d353dfe7efd910e6221d9e60ddfc4ffd09e02a86f0a4fed44a37e48d5"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04420",
+        "Jagten Pa Bubbers Badekar",
+        "prg",
+        21,
+        2281857,
+        43534,
+        "9aa2adba3d907d6867d4face5adccc8a8e1aa371818dc6e8a2f78793a0873152"
+      ],
+      "target": {
+        "id": "owner-crt-jagten-pa-bubbers-badekar",
+        "title": "Jagten Pa Bubbers Badekar",
+        "url": "/emulator/c64/media/cartridge-replacements/jagten-pa-bubbers-badekar.crt",
+        "bytes": 65728,
+        "sha256": "72af947fa863a7e52af70e900ae64024b082f36df92e5b3f553e388023f05192"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04537",
+        "Jungle Hunt",
+        "prg",
+        22,
+        1075631,
+        16465,
+        "4358415c1738cc4264def19c8a8cd2843bb8db6ebc5c2dca372eb4e2ffba8c95"
+      ],
+      "target": {
+        "id": "owner-crt-jungle-hunt",
+        "title": "Jungle Hunt",
+        "url": "/emulator/c64/media/cartridge-replacements/jungle-hunt.crt",
+        "bytes": 16464,
+        "sha256": "31dfc0ce9a6d9718600e12fb6c60960d24a9dbb7a4b746f97a858b3a8d1a97fb"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04548",
+        "Jupiter Lander",
+        "prg",
+        22,
+        1211247,
+        10247,
+        "89d276e199de3a532abc5c1dce3da072f7d85f7a230524af6b0e351047c55699"
+      ],
+      "target": {
+        "id": "owner-crt-jupiter-lander",
+        "title": "Jupiter Lander",
+        "url": "/emulator/c64/media/cartridge-replacements/jupiter-lander.crt",
+        "bytes": 8272,
+        "sha256": "7470dce5c5a609c34704a4eb298e2b21fa24d95a4f747a094cbe9dfbf7e5678d"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04629",
+        "Kickman",
+        "prg",
+        22,
+        2447585,
+        5254,
+        "1e0c89cf395e581ef299d6de476aebd547325ac13175a6b09548b46e3894537e"
+      ],
+      "target": {
+        "id": "owner-crt-kickman",
+        "title": "Kickman",
+        "url": "/emulator/c64/media/cartridge-replacements/kickman.crt",
+        "bytes": 8272,
+        "sha256": "d0754c9f4247aa22969b86fbaf0367c7db4ece5690f1642690c88a10d080c0de"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04634",
+        "Kids on Keys",
+        "prg",
+        22,
+        2481210,
+        5738,
+        "102233422ea1f4789496c1cb4dab03304ebcccb76fdb04e8cb9974679066c556"
+      ],
+      "target": {
+        "id": "owner-crt-kids-on-keys",
+        "title": "Kids on Keys",
+        "url": "/emulator/c64/media/cartridge-replacements/kids-on-keys.crt",
+        "bytes": 8272,
+        "sha256": "0463380a4dbd0949b31938766f3072d36ac09acd2cd31ce3ff27bbc50f66038a"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04841",
+        "Laser Cycles",
+        "prg",
+        23,
+        2973844,
+        7848,
+        "b82de7060c2558a1ff62b131bd4b00f87190a45915536af73bba822038101501"
+      ],
+      "target": {
+        "id": "owner-crt-laser-cycles",
+        "title": "Laser Cycles",
+        "url": "/emulator/c64/media/cartridge-replacements/laser-cycles.crt",
+        "bytes": 8272,
+        "sha256": "5e6ed444d5a3a6f611c831090d78db69cf7a2b5a83069c2d0519d7e0a0ad8d0b"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-04886",
+        "Lazarian",
+        "prg",
+        24,
+        201975,
+        46555,
+        "5f1a066551ad1128b40dc7233061c01ae5c8043de84ff71e7d7557320fc17083"
+      ],
+      "target": {
+        "id": "owner-crt-lazarian",
+        "title": "Lazarian",
+        "url": "/emulator/c64/media/cartridge-replacements/lazarian.crt",
+        "bytes": 16464,
+        "sha256": "61bae5417576006d35f272e5377c01e8ff0b66deb655f4c15909d01c26400976"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05022",
+        "Lode Runner",
+        "prg",
+        24,
+        2435864,
+        16897,
+        "fbd0b81490401712cbb269eb12be569dc78f3efdfeb260098c2f4d9e86fc840a"
+      ],
+      "target": {
+        "id": "owner-crt-lode-runner",
+        "title": "Lode Runner",
+        "url": "/emulator/c64/media/cartridge-replacements/lode-runner.crt",
+        "bytes": 16464,
+        "sha256": "629471f8c1587ffd37c1b52b742e2755cc6e3773e9acd9e2d0c7aab4929cf8a0"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05026",
+        "Logic Levels",
+        "prg",
+        24,
+        2498397,
+        5832,
+        "3c3fdc4ff2733d4b8281d26aa0495a30137dccaca7b68cd0d0329538becdab7c"
+      ],
+      "target": {
+        "id": "owner-crt-logic-levels",
+        "title": "Logic Levels",
+        "url": "/emulator/c64/media/cartridge-replacements/logic-levels.crt",
+        "bytes": 16464,
+        "sha256": "bfe017bb72d7978ebc69f71c54079421c3d064a373cdd5a6dbd2e0a53a43e907"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05085",
+        "Lunar Leeper",
+        "prg",
+        25,
+        80927,
+        11036,
+        "ae4585ab41cf5f61d110a533d3930547e9d710ed9b5945e2d58fd1aa65bbc63c"
+      ],
+      "target": {
+        "id": "owner-crt-lunar-leeper",
+        "title": "Lunar Leeper",
+        "url": "/emulator/c64/media/cartridge-replacements/lunar-leeper.crt",
+        "bytes": 16464,
+        "sha256": "8c0b8addf3d1450c93e5a0fa0d7040f4d3acb26ed5d32cc04708b7127d8ceecc"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05222",
+        "Mario's Brewery",
+        "prg",
+        25,
+        2504314,
+        2757,
+        "4dad6ea92906e2286239eb6bcb08c0716f824a9a00a0e0440e690f8f88e0d6ce"
+      ],
+      "target": {
+        "id": "owner-crt-marios-brewery",
+        "title": "Mario's Brewery",
+        "url": "/emulator/c64/media/cartridge-replacements/marios-brewery.crt",
+        "bytes": 8272,
+        "sha256": "30554b733c177b54cc17c258ec838606b66353124f5a933687d34e252f037977"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05264",
+        "Mastertype",
+        "prg",
+        25,
+        3166864,
+        12034,
+        "2d215c406938df5262ce84cddc667bc3ebaf6ab4238d37a971addfcdddfa520b"
+      ],
+      "target": {
+        "id": "owner-crt-mastertype",
+        "title": "MasterType",
+        "url": "/emulator/c64/media/cartridge-replacements/mastertype.crt",
+        "bytes": 16464,
+        "sha256": "e69577ed5683b7c17a4933f20b6a9a3b9cc6155c0d77a5fe00092dd39274f017"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05294",
+        "Math Mileage",
+        "prg",
+        26,
+        323614,
+        23560,
+        "73db97a3d5c9d2289bfc96be053b47c8a3354adf85ad5ebc1884a7a7c4b24c64"
+      ],
+      "target": {
+        "id": "owner-crt-math-mileage",
+        "title": "Math Mileage",
+        "url": "/emulator/c64/media/cartridge-replacements/math-mileage.crt",
+        "bytes": 16464,
+        "sha256": "e498909201c5f7a88341a7aef0ac12da104c1aa776a5afb865771a1720b7b7df"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05335",
+        "Maze Man",
+        "prg",
+        26,
+        774568,
+        12413,
+        "89fd70f411613d37bb27ce931caddf1e9296a548b6e347b39aa6718a8dc8570e"
+      ],
+      "target": {
+        "id": "owner-crt-maze-man",
+        "title": "Maze Man",
+        "url": "/emulator/c64/media/cartridge-replacements/maze-man.crt",
+        "bytes": 8272,
+        "sha256": "8476d92d3961cf43767f64b01b856ae0a0c3723e03515525521b6e1f37decc30"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05337",
+        "Maze Master",
+        "prg",
+        26,
+        786981,
+        11749,
+        "d07100cef5f662efee78c08b61858ebb3e4a012783fcbf276e473b1796075dfb"
+      ],
+      "target": {
+        "id": "owner-crt-maze-master",
+        "title": "Maze Master",
+        "url": "/emulator/c64/media/cartridge-replacements/maze-master.crt",
+        "bytes": 16464,
+        "sha256": "3a514f76fb276944717cbdc383659f11730aa2264b9f31a129f77d792159e766"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05401",
+        "Memory Manor",
+        "prg",
+        26,
+        1985341,
+        5583,
+        "45291f758402eb3cab53a762ec14867b1fc31c73769a7728803db60866fff46d"
+      ],
+      "target": {
+        "id": "owner-crt-memory-manor",
+        "title": "Memory Manor",
+        "url": "/emulator/c64/media/cartridge-replacements/memory-manor.crt",
+        "bytes": 8272,
+        "sha256": "d206c3651981a813d0c305a04698db61f6704d0027c5556beaa1fbf360951284"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05537",
+        "Miner 2049'er",
+        "prg",
+        27,
+        858833,
+        16452,
+        "71fdd174ab002dc98f888db777d5972bb79bb0fa923c058931c973f13e0ea64f"
+      ],
+      "target": {
+        "id": "owner-crt-miner-2049er",
+        "title": "Miner 2049'er",
+        "url": "/emulator/c64/media/cartridge-replacements/miner-2049er.crt",
+        "bytes": 16464,
+        "sha256": "675939894152a172e1767cfba583900b2bc9ee866e97704a00edc3e8a4cbb3af"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05633",
+        "Mole Attack",
+        "prg",
+        27,
+        2342411,
+        2180,
+        "f4b44a0bb918155feb5a5922bbe48b11192541e63296ffba12105d8f37a1acec"
+      ],
+      "target": {
+        "id": "owner-crt-mole-attack",
+        "title": "Mole Attack",
+        "url": "/emulator/c64/media/cartridge-replacements/mole-attack.crt",
+        "bytes": 8272,
+        "sha256": "bbc9dd7318b824635c9747b119faa78e2754b2360eb8ce484de01cc71c612ba1"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05698",
+        "Moon Patrol",
+        "prg",
+        27,
+        3289821,
+        16711,
+        "8e4906dca4bcc9757b46bbcfe38a7d7d4709f23be2727af94f0f582267568979"
+      ],
+      "target": {
+        "id": "owner-crt-moon-patrol",
+        "title": "Moon Patrol",
+        "url": "/emulator/c64/media/cartridge-replacements/moon-patrol.crt",
+        "bytes": 16464,
+        "sha256": "176381b0909032071825e85f927e64dd5c149b34837459344008ec2d93117124"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05748",
+        "Motor Mania",
+        "prg",
+        28,
+        752712,
+        8890,
+        "11e9245b2df162ff3dbe01f456245acf2cda1e24107ecc649e4c5121b365d3e5"
+      ],
+      "target": {
+        "id": "owner-crt-motor-mania",
+        "title": "Motor Mania",
+        "url": "/emulator/c64/media/cartridge-replacements/motor-mania.crt",
+        "bytes": 16464,
+        "sha256": "db857c88ae625f0f8e3c1197c0bce30cbad548bf7dcf188e014ae78814a9bdd4"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05755",
+        "Mountain King",
+        "prg",
+        28,
+        809792,
+        16123,
+        "e5a476a3bd91239f87de6a6711ae7d79a99a90ccf9b362d685e772d990920289"
+      ],
+      "target": {
+        "id": "owner-crt-mountain-king",
+        "title": "Mountain King",
+        "url": "/emulator/c64/media/cartridge-replacements/mountain-king.crt",
+        "bytes": 16464,
+        "sha256": "ca97dc24edc3be523cb21636dba9203fe4a75d9268a5478641bb4ee19b8e09e0"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05772",
+        "Movie Musical Madness",
+        "prg",
+        28,
+        1146985,
+        10579,
+        "8bf5ea082118177e88492708414e67834426d05aa665fe8765d10ba35d39cb30"
+      ],
+      "target": {
+        "id": "owner-crt-movie-musical-madness",
+        "title": "Movie Musical Madness",
+        "url": "/emulator/c64/media/cartridge-replacements/movie-musical-madness.crt",
+        "bytes": 16464,
+        "sha256": "38768d8c4104d70010a70cde9700fc796ed890649527f26a31bfeb3224a33812"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05780",
+        "Mr. Cool",
+        "prg",
+        28,
+        1292094,
+        5612,
+        "af9be680201d5fc53bd43fddeb3149126cef3dd62786e167d29db22782134386"
+      ],
+      "target": {
+        "id": "owner-crt-mr-cool",
+        "title": "Mr. Cool",
+        "url": "/emulator/c64/media/cartridge-replacements/mr-cool.crt",
+        "bytes": 8272,
+        "sha256": "c53e5c60935be16a48bf4fb2001b07a36b3ffca52813bd18e8c928ce221f3d3d"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05796",
+        "Mr. TNT",
+        "prg",
+        28,
+        1514037,
+        8258,
+        "a553e79fd1c158af4a6c85b222a5ea9e4e4be436c420ab078de1a17523563b4d"
+      ],
+      "target": {
+        "id": "owner-crt-mr-tnt",
+        "title": "Mr. TNT",
+        "url": "/emulator/c64/media/cartridge-replacements/mr-tnt.crt",
+        "bytes": 8272,
+        "sha256": "aff009faa02c90b4f113b694fd9f7a07a5f0b7d2831399c8d9197ab66c487108"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05803",
+        "Mr.Tnt",
+        "prg",
+        28,
+        1606707,
+        6917,
+        "68450e5f20154c1ab78723a2252e8adcde32d25da232b0eaf08ea6cef8f652fa"
+      ],
+      "target": {
+        "id": "owner-crt-mr-tnt",
+        "title": "Mr. TNT",
+        "url": "/emulator/c64/media/cartridge-replacements/mr-tnt.crt",
+        "bytes": 8272,
+        "sha256": "aff009faa02c90b4f113b694fd9f7a07a5f0b7d2831399c8d9197ab66c487108"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-05806",
+        "Ms. Pac-Man",
+        "prg",
+        28,
+        1619548,
+        16283,
+        "e89981ee0ca1a14b61851c218b14639ef1c08f1f891397019c2af11bd62fa313"
+      ],
+      "target": {
+        "id": "owner-crt-ms-pac-man",
+        "title": "Ms. Pac-Man",
+        "url": "/emulator/c64/media/cartridge-replacements/ms-pac-man.crt",
+        "bytes": 16464,
+        "sha256": "572d95d68361cf52a89f305b3a9bbc855d07a6b91f701028606a7340432a4c1c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06043",
+        "Nova Blast",
+        "prg",
+        29,
+        2548508,
+        28782,
+        "c86df0148e01c7406c791782baf1fbc83c991a5e845d11660f87d2306d6e4d1d"
+      ],
+      "target": {
+        "id": "owner-crt-nova-blast",
+        "title": "Nova Blast",
+        "url": "/emulator/c64/media/cartridge-replacements/nova-blast.crt",
+        "bytes": 16464,
+        "sha256": "aac6b8cef588679f18eaa24596765dc6efcefed2a514d0a8edef361e9b2921fc"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06130",
+        "Oils Well",
+        "prg",
+        30,
+        703210,
+        9019,
+        "0c64025b8791a145112bfd7b09afb5c13fbef9de8a0904a8360abd440841a77b"
+      ],
+      "target": {
+        "id": "owner-crt-oils-well",
+        "title": "Oil's Well",
+        "url": "/emulator/c64/media/cartridge-replacements/oils-well.crt",
+        "bytes": 16464,
+        "sha256": "960faf8160a430f42798a5882e5246143f1c36cc48c3c532d2c8322588ab11a9"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06154",
+        "Omega Race",
+        "prg",
+        30,
+        1132493,
+        8450,
+        "1da4bcca14e76c448059df4f965e8899c6a2b45c663543f8f786fc22cf2e7347"
+      ],
+      "target": {
+        "id": "owner-crt-omega-race",
+        "title": "Omega Race",
+        "url": "/emulator/c64/media/cartridge-replacements/omega-race.crt",
+        "bytes": 8272,
+        "sha256": "4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06289",
+        "Pac-Man",
+        "prg",
+        31,
+        234055,
+        8250,
+        "ef94f2dfc2dd90d6c7f3fcd453a9f5d59d720f6e35c973d6cff89cd238bab0a7"
+      ],
+      "target": {
+        "id": "owner-crt-pac-man",
+        "title": "Pac-Man",
+        "url": "/emulator/c64/media/cartridge-replacements/pac-man.crt",
+        "bytes": 8272,
+        "sha256": "bcefd682f346897a587234997c41d72d74aa1414f16027932b3f4b9f28e8576e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06358",
+        "Park Patrol",
+        "prg",
+        31,
+        1125338,
+        18043,
+        "be29a32dfabb87c442aba45b875896fcce52d96a9d00ca7d4338c36543f1d914"
+      ],
+      "target": {
+        "id": "owner-crt-park-patrol",
+        "title": "Park Patrol",
+        "url": "/emulator/c64/media/cartridge-replacements/park-patrol.crt",
+        "bytes": 32896,
+        "sha256": "31d65e2ad42d77aed1ce3d08c0e99121a008232fa5ab3eb6f3771f4ed05d6597"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06366",
+        "Pastfinder",
+        "prg",
+        31,
+        1264950,
+        13112,
+        "8ab8155eede94e08b6ba15669a46344bfc51d99fe41e962297e666a7cd8d62a7"
+      ],
+      "target": {
+        "id": "owner-crt-pastfinder",
+        "title": "Pastfinder",
+        "url": "/emulator/c64/media/cartridge-replacements/pastfinder.crt",
+        "bytes": 16464,
+        "sha256": "0681925049c640b20a164a43df1fb58d1d27726ec3a9d5dadb0b5d6da2699155"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06385",
+        "Peanut Butter Panic",
+        "prg",
+        31,
+        1587581,
+        6006,
+        "66f63c917feea0ef8d9115ac69bca93dda10147c9a721022449654e7d44df53d"
+      ],
+      "target": {
+        "id": "owner-crt-peanut-butter-panic",
+        "title": "Peanut Butter Panic",
+        "url": "/emulator/c64/media/cartridge-replacements/peanut-butter-panic.crt",
+        "bytes": 16464,
+        "sha256": "22308fc3a52c111247f93ab085146374b2401c29646ff387dd72b32a782940e1"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06495",
+        "Pinball Spectacular",
+        "prg",
+        31,
+        2831504,
+        18434,
+        "50c5ab25418a9f169ed28f7893e1b4a38e14b34ad1171ea1ffcd88c58512f7aa"
+      ],
+      "target": {
+        "id": "owner-crt-pinball-spectacular",
+        "title": "Pinball Spectacular",
+        "url": "/emulator/c64/media/cartridge-replacements/pinball-spectacular.crt",
+        "bytes": 16480,
+        "sha256": "fd2bae3347a3c3d1d195e812eb735fdff9ecbc121b5cbd05b53d5687a96004dd"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06506",
+        "Pipes",
+        "prg",
+        31,
+        2900113,
+        6831,
+        "3026030d2125a78faf865138c71be5530b6f9dc1b4b4248349df9e8620c8a233"
+      ],
+      "target": {
+        "id": "owner-crt-pipes",
+        "title": "Pipes",
+        "url": "/emulator/c64/media/cartridge-replacements/pipes.crt",
+        "bytes": 8272,
+        "sha256": "008f7adca531d4c3f9eb5ac01e64044f6c8e8558012e799a78d4355e8a046c39"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06514",
+        "Pirates",
+        "prg",
+        31,
+        3006581,
+        43950,
+        "d29c52cd75be5f2d9e1422a3588054f8be8eb9249c0cc532a3b8827b857949c6"
+      ],
+      "target": {
+        "id": "pirates",
+        "title": "Pirates!",
+        "url": "/emulator/c64/media/pirates.crt",
+        "bytes": 303760,
+        "sha256": "f08da3e6b37c4fb8604128c029c78491704f011d1516bc1e4a8bf867459c1c39"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06516",
+        "Pit, The",
+        "prg",
+        31,
+        3068493,
+        6804,
+        "9bc7f09e581502d1e1d49187137ba9d88d17fd2cd8213129fc8816463bbf0611"
+      ],
+      "target": {
+        "id": "owner-crt-pit-the",
+        "title": "Pit, The",
+        "url": "/emulator/c64/media/cartridge-replacements/pit-the.crt",
+        "bytes": 8272,
+        "sha256": "8feeef597d58985866f4a69083f4eb07aaf09b39a6afd014009422b1036fbe58"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06517",
+        "Pitfall",
+        "prg",
+        31,
+        3075297,
+        17055,
+        "079b9c01672d8eac1500037c9858ceac3b57a8b2e4ac44213762d30584c781e4"
+      ],
+      "target": {
+        "id": "owner-crt-pitfall",
+        "title": "Pitfall",
+        "url": "/emulator/c64/media/cartridge-replacements/pitfall.crt",
+        "bytes": 8272,
+        "sha256": "c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06592",
+        "Pole Position",
+        "prg",
+        32,
+        978108,
+        16641,
+        "e9f806f48ae57c1582fdd41e1716a084531d04f348e552516640d888277f0aa7"
+      ],
+      "target": {
+        "id": "owner-crt-pole-position",
+        "title": "Pole Position",
+        "url": "/emulator/c64/media/cartridge-replacements/pole-position.crt",
+        "bytes": 16464,
+        "sha256": "575bd0898ca9432eac48a45554cc79c00c6db83114f5e2ab30d1e9d917ed2e9a"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06675",
+        "Princess and the Frog",
+        "prg",
+        32,
+        2067969,
+        5982,
+        "168d5eb282905995f5e84fae2a246fcae2da76584e1ed1f90e2f46cf26d4bbd3"
+      ],
+      "target": {
+        "id": "owner-crt-princess-and-the-frog",
+        "title": "Princess and the Frog",
+        "url": "/emulator/c64/media/cartridge-replacements/princess-and-the-frog.crt",
+        "bytes": 8272,
+        "sha256": "43d064b071f4254eee553043b1c086ab6f4efd04d248dd7b5e8635c73c85398b"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06786",
+        "Q-Bert",
+        "prg",
+        33,
+        857322,
+        10515,
+        "a81477037c853b2c7d319d8eefd77bb4a052115b80be416f97318789bbf9608d"
+      ],
+      "target": {
+        "id": "owner-crt-q-bert",
+        "title": "Q-Bert",
+        "url": "/emulator/c64/media/cartridge-replacements/q-bert.crt",
+        "bytes": 16464,
+        "sha256": "aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06882",
+        "Rack 'em Up",
+        "prg",
+        33,
+        2198332,
+        11982,
+        "a2ff0bb235e3b4d0554aa4be54c44c70ef18df53bc7b6479e490325564ad996e"
+      ],
+      "target": {
+        "id": "owner-crt-rack-em-up",
+        "title": "Rack 'Em Up",
+        "url": "/emulator/c64/media/cartridge-replacements/rack-em-up.crt",
+        "bytes": 16464,
+        "sha256": "32d36263f84c480aa83b43a74d381ee24917c236038a6393b40024b1d3132eef"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06888",
+        "Radar Rat Race",
+        "prg",
+        33,
+        2283326,
+        5979,
+        "804d5f06c3f2f14cc11254fa3466cb4fb0bab31cff6bff8757d1987386dd7066"
+      ],
+      "target": {
+        "id": "owner-crt-radar-rat-race",
+        "title": "Radar Rat Race",
+        "url": "/emulator/c64/media/cartridge-replacements/radar-rat-race.crt",
+        "bytes": 8272,
+        "sha256": "d42eb347789689daab789adc0b5501b4453413744a261ea177c4fad624e8d835"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-06956",
+        "Ranch",
+        "prg",
+        34,
+        79969,
+        13138,
+        "a5453b912623dbcad0f5756069dfbb240941d6e1565178deae351def4b2fb2d9"
+      ],
+      "target": {
+        "id": "owner-crt-ranch",
+        "title": "Ranch",
+        "url": "/emulator/c64/media/cartridge-replacements/ranch.crt",
+        "bytes": 16464,
+        "sha256": "045559d82882cd3f1ca4c04155ba4d323fa5c9fd810e179d6da8c666066ce0c6"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07071",
+        "Retro Ball",
+        "prg",
+        34,
+        1631499,
+        8773,
+        "e7f11eef38e592109c51e341ad2d53df5a85712638a5bbef558a94368446b99a"
+      ],
+      "target": {
+        "id": "owner-crt-retro-ball",
+        "title": "Retro Ball",
+        "url": "/emulator/c64/media/cartridge-replacements/retro-ball.crt",
+        "bytes": 8272,
+        "sha256": "bde94e9ce351c190e0eddffcc3573c8a4cc20b11952aedc21221230f7daa9b97"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07127",
+        "River Raid",
+        "prg",
+        34,
+        2585936,
+        10635,
+        "db298d87aa04b727bff748a54279fc8a383d26382863c1840798ac44fcce2150"
+      ],
+      "target": {
+        "id": "owner-crt-river-raid",
+        "title": "River Raid",
+        "url": "/emulator/c64/media/cartridge-replacements/river-raid.crt",
+        "bytes": 16464,
+        "sha256": "8e594de9d07938274211f9a1cc9c5c8ef1c0978471a284102a2870e109d821e6"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07141",
+        "Road Race",
+        "prg",
+        34,
+        2818008,
+        5745,
+        "16791d861eb6f35f18dcf3e8223874ba943dc0d6b62840aaedadcc1142f23072"
+      ],
+      "target": {
+        "id": "owner-crt-road-race",
+        "title": "Road Race",
+        "url": "/emulator/c64/media/cartridge-replacements/road-race.crt",
+        "bytes": 8272,
+        "sha256": "9b5e0349c292d16d381baa489c0c6c4f769560cd830f22fa9bdab40cfc81627e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07179",
+        "Robotron 2084",
+        "prg",
+        35,
+        295406,
+        9127,
+        "f7d7cc526513feb19aab57ca58bd0398a7efae5d5adb7970557357db002ae92d"
+      ],
+      "target": {
+        "id": "owner-crt-robotron-2084",
+        "title": "Robotron - 2084",
+        "url": "/emulator/c64/media/cartridge-replacements/robotron-2084.crt",
+        "bytes": 16464,
+        "sha256": "da12670fde64877ad2de88baca5acf7c2aa4816d7ea8841482e0a2d0ded5fab4"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07240",
+        "Rootin' Tootin'",
+        "prg",
+        35,
+        1190517,
+        10510,
+        "462441ee252d86ac62c57b65d3fa6a402a2447d9cf40611df55a50a1f39ad4d5"
+      ],
+      "target": {
+        "id": "owner-crt-rootin-tootin",
+        "title": "Rootin' Tootin'",
+        "url": "/emulator/c64/media/cartridge-replacements/rootin-tootin.crt",
+        "bytes": 16464,
+        "sha256": "bfca40cf178a7002d6c0d0016f7753fb025f14055cbacbb351644a7269861dfe"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07331",
+        "Sammy Lightfoot",
+        "prg",
+        35,
+        2372807,
+        12598,
+        "c5eeb41d45b194401fbea12cb8eb1ec8b5871412365cbccaff8872e3bf8a70d8"
+      ],
+      "target": {
+        "id": "owner-crt-sammy-lightfoot",
+        "title": "Sammy Lightfoot",
+        "url": "/emulator/c64/media/cartridge-replacements/sammy-lightfoot.crt",
+        "bytes": 16464,
+        "sha256": "0cc5ce237e4c701cf64c5cb98f2f21e41901482d3eb4609fa50b2d143033b07f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07363",
+        "Save New York",
+        "prg",
+        35,
+        2836619,
+        8297,
+        "832a8ce1c5ce937bffa63d102745decc228b5f9d1cb7974aab363845e6fcd793"
+      ],
+      "target": {
+        "id": "owner-crt-save-new-york",
+        "title": "Save New York",
+        "url": "/emulator/c64/media/cartridge-replacements/save-new-york.crt",
+        "bytes": 8272,
+        "sha256": "98f10d19ce106b250005b8b20757886ada1013078a8ea00ea0034d7d8d34e1ee"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07457",
+        "Sea Speller",
+        "prg",
+        36,
+        1246034,
+        6349,
+        "a8d7d871ba5aaebe5b90eb365b5d02a142cc3a1dc25634036194d911115bbea4"
+      ],
+      "target": {
+        "id": "owner-crt-sea-speller",
+        "title": "Sea Speller",
+        "url": "/emulator/c64/media/cartridge-replacements/sea-speller.crt",
+        "bytes": 8272,
+        "sha256": "206be7e8a4f99103dc4c1b2db32acda6e586d4ba50a946f8f013894748fbb3fd"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07458",
+        "Sea Wolf",
+        "prg",
+        36,
+        1252383,
+        5017,
+        "5af28f396a3b38006bb730ae1b9f00c0983822e6de36e52c53df758b1f0acb7f"
+      ],
+      "target": {
+        "id": "owner-crt-sea-wolf",
+        "title": "Sea Wolf",
+        "url": "/emulator/c64/media/cartridge-replacements/sea-wolf.crt",
+        "bytes": 8272,
+        "sha256": "8e8e0889ea771b2e14950234498079d46eb5013d00ec7e6dbbf6a081c1df60ba"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07462",
+        "Seafox",
+        "prg",
+        36,
+        1276931,
+        16644,
+        "ed83a887bfda8a523bbde66b4d78b63bfb17a63b8b722ecf236654582c513043"
+      ],
+      "target": {
+        "id": "owner-crt-seafox",
+        "title": "Seafox",
+        "url": "/emulator/c64/media/cartridge-replacements/seafox.crt",
+        "bytes": 16464,
+        "sha256": "387eb6e5a46ef936893f0ff27e3752e2af8280e0e650e553c11e1b72e7641896"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07702",
+        "Slalom",
+        "prg",
+        37,
+        1659387,
+        12461,
+        "b72bac9c669bbc724e28a7ba31ebb41b3ccd05cf5c2065c7db0a324b6048da2c"
+      ],
+      "target": {
+        "id": "owner-crt-slalom",
+        "title": "Slalom",
+        "url": "/emulator/c64/media/cartridge-replacements/slalom.crt",
+        "bytes": 16480,
+        "sha256": "b43097e10baa9eb700394cccd58d6062f9d19b3a8b21090cfd57f65894ce3178"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07840",
+        "Solar Fox",
+        "prg",
+        38,
+        187565,
+        13958,
+        "56359d4edc6e7203b46953dcb26ab55bb940daa8052170df87a296db8042bba1"
+      ],
+      "target": {
+        "id": "owner-crt-solar-fox",
+        "title": "Solar Fox",
+        "url": "/emulator/c64/media/cartridge-replacements/solar-fox.crt",
+        "bytes": 16464,
+        "sha256": "0e5060f941c17d3dd8d398de2cc2a82501fe20f1df2799f12f07e20c87dd36c0"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07882",
+        "Space Action",
+        "prg",
+        38,
+        823384,
+        4162,
+        "5fd8a3b5d871c4f95317b80367ae40fb1244e952ea241a2c7bf382bf3511803d"
+      ],
+      "target": {
+        "id": "owner-crt-space-action",
+        "title": "Space Action",
+        "url": "/emulator/c64/media/cartridge-replacements/space-action.crt",
+        "bytes": 8272,
+        "sha256": "eace54333fdf92ed53f4521f0efc6c091eb020a21e2495cb4d089e1786a3ce11"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-07958",
+        "Space Shuttle - A Journey Into Space",
+        "prg",
+        38,
+        1836960,
+        19303,
+        "d6ef76343c10a3d07088adc0194bb9232e307553d09cd3bce511782481806ca9"
+      ],
+      "target": {
+        "id": "owner-crt-space-shuttle-a-journey-into-space",
+        "title": "Space Shuttle - A Journey Into Space",
+        "url": "/emulator/c64/media/cartridge-replacements/space-shuttle-a-journey-into-space.crt",
+        "bytes": 16464,
+        "sha256": "f1891ba12ae45ac53dd6d4cb7e704b0d4f1f5b3173007edbdc0b6695fcb0b3bc"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08057",
+        "Spitball",
+        "prg",
+        38,
+        3247700,
+        8506,
+        "b4f450db40ab6a3e8120f53e8c1fdd65c5002caa076f5c0979640b37ce72c8f3"
+      ],
+      "target": {
+        "id": "owner-crt-spitball",
+        "title": "Spitball",
+        "url": "/emulator/c64/media/cartridge-replacements/spitball.crt",
+        "bytes": 8272,
+        "sha256": "0e83e85b49481eddda490b7957d1e6314f8736d030fa86a78e26234b7bed8ae8"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08097",
+        "Spy Hunter",
+        "prg",
+        39,
+        318913,
+        17566,
+        "7e4b716aec2978d19294e6fad717e5d319a26ab9b4aa591011fcca7bfb6d9ef8"
+      ],
+      "target": {
+        "id": "owner-crt-spy-hunter",
+        "title": "Spy Hunter",
+        "url": "/emulator/c64/media/cartridge-replacements/spy-hunter.crt",
+        "bytes": 16464,
+        "sha256": "bddbb2dcf871197117c70390e3e807ffa1faf16a91c29ffc61c28db8e59246b5"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08163",
+        "Star Post",
+        "prg",
+        39,
+        1325583,
+        6365,
+        "611d486be72f82b02b503bc44d9679ab2e8eb98679eea50faaa221faea3bec8a"
+      ],
+      "target": {
+        "id": "owner-crt-star-post",
+        "title": "Star Post",
+        "url": "/emulator/c64/media/cartridge-replacements/star-post.crt",
+        "bytes": 8272,
+        "sha256": "4d13a26196d5062f314cee3d702d469c38c734cd829fe67cf3e1ec7c5d26d0ab"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08165",
+        "Star Ranger",
+        "prg",
+        39,
+        1363960,
+        31360,
+        "d15a4383eb00a4db1de54e26def6d84103b19ffcf692739f92bc4ffc04b6c3ae"
+      ],
+      "target": {
+        "id": "owner-crt-star-ranger",
+        "title": "Star Ranger",
+        "url": "/emulator/c64/media/cartridge-replacements/star-ranger.crt",
+        "bytes": 16464,
+        "sha256": "fb76094446187aef1fad80703510dac89f8a3b66e125c346d230aa8ca38e6d80"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08174",
+        "Star Trek",
+        "prg",
+        39,
+        1491993,
+        23865,
+        "22e8a3d89e73d0cf2fe80c3adf96d2763d222fedeb09cc80b5c55ee2a7a2866a"
+      ],
+      "target": {
+        "id": "owner-crt-star-trek",
+        "title": "Star Trek",
+        "url": "/emulator/c64/media/cartridge-replacements/star-trek.crt",
+        "bytes": 16464,
+        "sha256": "fdabf4288b82c0833c64163ffe389d6b8c06b73fbb4a848cd505608dae6fc0ea"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08258",
+        "Stix",
+        "prg",
+        39,
+        2629194,
+        9216,
+        "2ca949a30db22e917d3d2e63249d01283e66a2fa35120c925edc5ba052e5298a"
+      ],
+      "target": {
+        "id": "owner-crt-stix",
+        "title": "Stix",
+        "url": "/emulator/c64/media/cartridge-replacements/stix.crt",
+        "bytes": 8272,
+        "sha256": "753c72c7e94fa999ef60117d21e6fc54cf83612bed5ef0efcf1a6c54dc842e63"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08289",
+        "Story Machine",
+        "prg",
+        40,
+        21946,
+        9337,
+        "46e0426dcce1f72deb5d2946dbe03c3f15a90a891e9f3ba6c30735ac68eb77df"
+      ],
+      "target": {
+        "id": "owner-crt-story-machine",
+        "title": "Story Machine",
+        "url": "/emulator/c64/media/cartridge-replacements/story-machine.crt",
+        "bytes": 16464,
+        "sha256": "45b3add320ec02795bbee9e076be179b66993462240567030d3b35193f1178f2"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08445",
+        "Super Smash",
+        "prg",
+        40,
+        2324651,
+        4391,
+        "a39c064514f05e71d9920c62808a040d622e89a8751d73c61be5bc48ac5be5ce"
+      ],
+      "target": {
+        "id": "owner-crt-super-smash",
+        "title": "Super Smash",
+        "url": "/emulator/c64/media/cartridge-replacements/super-smash.crt",
+        "bytes": 8272,
+        "sha256": "9ecdb80f9c97e6779ed8b848d5f5aeadb3259f84e97ed8413fc56951968c77ba"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08594",
+        "Tank Wars",
+        "prg",
+        41,
+        1591844,
+        10076,
+        "3ebfa159ea9f7004c94009fb720f9f0700836b7fa75c7243376b1ba717034f93"
+      ],
+      "target": {
+        "id": "owner-crt-tank-wars",
+        "title": "Tank Wars",
+        "url": "/emulator/c64/media/cartridge-replacements/tank-wars.crt",
+        "bytes": 8272,
+        "sha256": "7f4a6fb5ba029db35cbd9ddb16f4a4649b5e6e2cdd2b7db774aefe9bf749303f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08662",
+        "Tennis",
+        "prg",
+        41,
+        2699177,
+        4486,
+        "aa94abf8c69b2d914481d1edf828401ae170cc3eeaa4ebfc7084743500b8c65b"
+      ],
+      "target": {
+        "id": "owner-crt-tennis",
+        "title": "Tennis",
+        "url": "/emulator/c64/media/cartridge-replacements/tennis.crt",
+        "bytes": 32896,
+        "sha256": "df0d2009ec72a1ee0663ac9b8d5e2f2efab3b60e3ddc6ea85ee0eb60d330265a"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08668",
+        "Tenpins",
+        "prg",
+        41,
+        2758979,
+        1957,
+        "9ce93efe693aec38e24af10081020025d717c8fc2e18d29c8d8986f91fd749c6"
+      ],
+      "target": {
+        "id": "owner-crt-tenpins",
+        "title": "Tenpins",
+        "url": "/emulator/c64/media/cartridge-replacements/tenpins.crt",
+        "bytes": 8272,
+        "sha256": "7b5e3687e2424f73e241581c0a2e54e98c599458da1d2f2d3ba77ee8ac60f818"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08731",
+        "Threshold",
+        "prg",
+        42,
+        506009,
+        7133,
+        "191abc24869f0634b63f5b0f57d3656ec464883395dcb99215a1cee0ebacb3c7"
+      ],
+      "target": {
+        "id": "owner-crt-threshold",
+        "title": "Threshold",
+        "url": "/emulator/c64/media/cartridge-replacements/threshold.crt",
+        "bytes": 8272,
+        "sha256": "bc99f077bb8bca83b6967439c73abcd168a071cc42aa9be197bae1d7daeb334c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08842",
+        "Tooth Invaders",
+        "prg",
+        42,
+        1901247,
+        9300,
+        "eb866ffbc9e47e947a8dcca80cf931138020463b030e6625f76a7079e7fbf320"
+      ],
+      "target": {
+        "id": "owner-crt-tooth-invaders",
+        "title": "Tooth Invaders",
+        "url": "/emulator/c64/media/cartridge-replacements/tooth-invaders.crt",
+        "bytes": 16464,
+        "sha256": "fd8e29d049d83d8fe88777edcece69716996154697e4a1b02ec3ee16e266cb2f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-08889",
+        "Toy Bizarre",
+        "prg",
+        42,
+        2862220,
+        19776,
+        "3caa79201677d7774b33fddd13ba2bc17351b24a1ae1e028e399b895813d5ed1"
+      ],
+      "target": {
+        "id": "owner-crt-toy-bizarre",
+        "title": "Toy Bizarre",
+        "url": "/emulator/c64/media/cartridge-replacements/toy-bizarre.crt",
+        "bytes": 16464,
+        "sha256": "e447d93281f2ac097ab575cd3f200d4acb2b5c57da83f23e0542766e6d3b169f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09037",
+        "Turbo Maze Man",
+        "prg",
+        43,
+        2065398,
+        3435,
+        "b10e17c88afb85d6b994ecf4599acf2224d3dfabfa6160d66f2b516cd8cb8fe9"
+      ],
+      "target": {
+        "id": "owner-crt-turbo-maze-man",
+        "title": "Turbo Maze Man",
+        "url": "/emulator/c64/media/cartridge-replacements/turbo-maze-man.crt",
+        "bytes": 8272,
+        "sha256": "8442b8999f47aeacd26f76e3fc18b80905bfa804a0f69a945ffca9c33deb57fd"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09081",
+        "Tyler's Dungeons",
+        "prg",
+        43,
+        2753678,
+        6431,
+        "f4a85557b355ca69fce622f9b0070a2dcde184b044a6f28cd60ffd7f9c9c6626"
+      ],
+      "target": {
+        "id": "owner-crt-tylers-dungeons",
+        "title": "Tyler's Dungeons",
+        "url": "/emulator/c64/media/cartridge-replacements/tylers-dungeons.crt",
+        "bytes": 8272,
+        "sha256": "5010e81b7dc11b1705d4d8b6a01d2cb3efe4fb2e9cb315246f1f853e77ddc92c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09162",
+        "Up for Grabs",
+        "prg",
+        44,
+        701902,
+        6302,
+        "d40abb4db66e4cba1b6e6ed6444f45e5df72511f6a960db6d08f85973c7279b4"
+      ],
+      "target": {
+        "id": "owner-crt-up-for-grabs",
+        "title": "Up For Grabs",
+        "url": "/emulator/c64/media/cartridge-replacements/up-for-grabs.crt",
+        "bytes": 8272,
+        "sha256": "699dfa625b5a6b7c916d122d53f6fe8cf142c6ef7354324f2491e7a4aef470d8"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09255",
+        "Viduzzles",
+        "prg",
+        44,
+        2227385,
+        12996,
+        "2cf748a9d0538719ec1f1703bca960709162332767b1769c122aef98a32a0345"
+      ],
+      "target": {
+        "id": "owner-crt-viduzzles",
+        "title": "Viduzzles",
+        "url": "/emulator/c64/media/cartridge-replacements/viduzzles.crt",
+        "bytes": 16464,
+        "sha256": "cd2e8b6be4b5c5cd8b37ca8780ea5c2969002ce8f10773966ed10f3e5cd98f5e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09273",
+        "Visible Solar System",
+        "prg",
+        44,
+        2667155,
+        14343,
+        "6f865af1d276da56187462870e84df6d9be994fc09a89ae65ca17a16dd10a8e4"
+      ],
+      "target": {
+        "id": "owner-crt-visible-solar-system",
+        "title": "Visible Solar System",
+        "url": "/emulator/c64/media/cartridge-replacements/visible-solar-system.crt",
+        "bytes": 8272,
+        "sha256": "9374ef3630d2a451f291ab0e3fa717b2c19f9d55a301a642ecbb97d5bb130171"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09408",
+        "Webster - The Word Game",
+        "prg",
+        45,
+        1405620,
+        9516,
+        "b0b48f0879e0285307a0a29a49b7c3d6228cd89d44ed5c11195980e2ec3298d8"
+      ],
+      "target": {
+        "id": "owner-crt-webster-the-word-game",
+        "title": "Webster - The Word Game",
+        "url": "/emulator/c64/media/cartridge-replacements/webster-the-word-game.crt",
+        "bytes": 16464,
+        "sha256": "75d411649c4dd70ee837bc07e14e7b28aba5fd7ff5916b1c0e47e76213e58f77"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09529",
+        "Wizard of Wor",
+        "prg",
+        46,
+        21161,
+        16610,
+        "d69165e98d44438993250b8654903638752e612b0febf3f8c5eda0a6afe26255"
+      ],
+      "target": {
+        "id": "owner-crt-wizard-of-wor",
+        "title": "Wizard of Wor",
+        "url": "/emulator/c64/media/cartridge-replacements/wizard-of-wor.crt",
+        "bytes": 16464,
+        "sha256": "bde1e911b7a41ffe8149c0289fd6a6bb58222267422724bfd03ceefdaef55b60"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09768",
+        "Zenji",
+        "prg",
+        47,
+        396089,
+        20466,
+        "b2e84a2faa2b44ec329e2982abf9d3dbd3de71d1a96d095bccf8dc9fc970715c"
+      ],
+      "target": {
+        "id": "owner-crt-zenji",
+        "title": "Zenji",
+        "url": "/emulator/c64/media/cartridge-replacements/zenji.crt",
+        "bytes": 16464,
+        "sha256": "29e211658311377fddf8dd4a7084c0b960cfa740512281e22c57108c1a1d11ac"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "archive",
+      "source": [
+        "archive-09811",
+        "Zone Ranger",
+        "prg",
+        47,
+        987812,
+        15042,
+        "d106332be4f46b48cddea7b2d27568c33b7955ceda46cd0dcf1b8def3e684b93"
+      ],
+      "target": {
+        "id": "owner-crt-zone-ranger",
+        "title": "Zone Ranger",
+        "url": "/emulator/c64/media/cartridge-replacements/zone-ranger.crt",
+        "bytes": 16464,
+        "sha256": "507ddbcb38598cdec9adafd1499de0088bdf0c534d179a902895f17491767db8"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0117",
+        "Aspar Gp Master",
+        "prg",
+        0,
+        2006996,
+        35671,
+        "e7d1e7f3ce40a8fa943f84864c4048e0257c390da77a5d672721ec2929b1e975"
+      ],
+      "target": {
+        "id": "owner-crt-aspar-gp-master",
+        "title": "Aspar GP Master",
+        "url": "/emulator/c64/media/cartridge-replacements/aspar-gp-master.crt",
+        "bytes": 131392,
+        "sha256": "f7516e0b24b501c21035325417c85c4b8add8fe5911673e78561c7210e1e5064"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0127",
+        "Astroblitz",
+        "prg",
+        0,
+        2190154,
+        6895,
+        "bf84c3edacfa0e42aaaa6ddaa7e138c5d4768522759c308077864d999a59f999"
+      ],
+      "target": {
+        "id": "owner-crt-astroblitz",
+        "title": "Astroblitz",
+        "url": "/emulator/c64/media/cartridge-replacements/astroblitz.crt",
+        "bytes": 8272,
+        "sha256": "de7406a0f06ab8e7328dab5b676f8344c28c98eb82115b627c0c52ba8c735d1e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0129",
+        "Attack Of The Mutant Camels",
+        "prg",
+        0,
+        2237462,
+        7532,
+        "2d26fb9b2e5bb2a01956bad364fca1dd429304e4e945ddfd650a7d6a09ad6167"
+      ],
+      "target": {
+        "id": "owner-crt-attack-of-the-mutant-camels",
+        "title": "Attack of the Mutant Camels",
+        "url": "/emulator/c64/media/cartridge-replacements/attack-of-the-mutant-camels.crt",
+        "bytes": 8272,
+        "sha256": "bc44a7007c8df7477f4b94ff71bd61493860cee028c2ca9daee56d9e06481ba1"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0135",
+        "Avenger",
+        "prg",
+        0,
+        2253897,
+        40739,
+        "8db9a692effb5cd93596daddd6b9c6badf3a5f4ca9f56f838efbf8b52b9371a1"
+      ],
+      "target": {
+        "id": "owner-crt-avenger",
+        "title": "Avenger",
+        "url": "/emulator/c64/media/cartridge-replacements/avenger.crt",
+        "bytes": 8272,
+        "sha256": "89f08fb9705f12b2cd9220b9c3f836e3af19d028876e40ad843c6d128d64ccea"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "distinct-title-collision"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0176",
+        "Battlezone",
+        "prg",
+        1,
+        83795,
+        12607,
+        "467b059567dfd8158307fc4c9f0f490f6d85a7b5cc8b4c3983edbc4dd8c081f2"
+      ],
+      "target": {
+        "id": "owner-crt-battlezone",
+        "title": "Battlezone",
+        "url": "/emulator/c64/media/cartridge-replacements/battlezone.crt",
+        "bytes": 16464,
+        "sha256": "3429a1eef3dd8b033c809e869ce7cccc367a37791306ee3328538c2d2e87c921"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0182",
+        "Beamrider",
+        "prg",
+        1,
+        96847,
+        16122,
+        "786be3426aa86acccf734ee61921e7745db1cf4844debbdadf4b782e69c1851c"
+      ],
+      "target": {
+        "id": "owner-crt-beamrider",
+        "title": "Beamrider",
+        "url": "/emulator/c64/media/cartridge-replacements/beamrider.crt",
+        "bytes": 16464,
+        "sha256": "6e20f694ce945e32855a15e6cd5df614dd1843309e0e054059885bae048b91f7"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0199",
+        "Billiards",
+        "prg",
+        1,
+        381894,
+        7229,
+        "fe3fdae200fff0f479c8dfec921daf38fc8a77960c8a59bd32ab903b6202aa22"
+      ],
+      "target": {
+        "id": "owner-crt-billiards",
+        "title": "Billiards",
+        "url": "/emulator/c64/media/cartridge-replacements/billiards.crt",
+        "bytes": 16480,
+        "sha256": "1537b6ecd7a033d47ebf56e65012fa7e74ba9abea76d919be72e16b4a1dbb53d"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0221",
+        "Blueprint",
+        "prg",
+        1,
+        566060,
+        13774,
+        "8b98e5487b113563b41a04ec7b58f846adb6dc5589b9df07e6428bd4657be611"
+      ],
+      "target": {
+        "id": "owner-crt-blueprint",
+        "title": "Blueprint",
+        "url": "/emulator/c64/media/cartridge-replacements/blueprint.crt",
+        "bytes": 16464,
+        "sha256": "47d0ccf585e7372d20d684f4901a43f211b8fee86495fbd400f8314ed10191e3"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0270",
+        "Bowling!",
+        "prg",
+        1,
+        1314488,
+        2557,
+        "c93a02be885ad597a00da2c458cb111de72dc64d705452b438c01f6ee8f1248e"
+      ],
+      "target": {
+        "id": "owner-crt-bowling",
+        "title": "Bowling",
+        "url": "/emulator/c64/media/cartridge-replacements/bowling.crt",
+        "bytes": 16480,
+        "sha256": "80682ba70e70423f4c76e789bc4a7768d19f48a75b1189b95d41b33bf841072c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0348",
+        "Centipede",
+        "prg",
+        1,
+        2195437,
+        7061,
+        "7481eb7c079fb968654da46e6772c223e93bed74959a4ccb4b49432168f3bbf2"
+      ],
+      "target": {
+        "id": "owner-crt-centipede",
+        "title": "Centipede",
+        "url": "/emulator/c64/media/cartridge-replacements/centipede.crt",
+        "bytes": 8272,
+        "sha256": "a0de560bc17114249a1cc7467b617b28bd9e401bd9ec4c8af7f812e8f5b14844"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0364",
+        "Choplifter",
+        "prg",
+        2,
+        133312,
+        13190,
+        "4e0ac382021f5d989170948960c8ef52704e7e110aaf4eee7a9278af2c09134a"
+      ],
+      "target": {
+        "id": "owner-crt-choplifter",
+        "title": "Choplifter!",
+        "url": "/emulator/c64/media/cartridge-replacements/choplifter.crt",
+        "bytes": 16464,
+        "sha256": "43b9fdfedc99233b99a3f06f6a1db8ad8ab3e5b44dabca40131187a8c7fa653f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0444",
+        "Crisis Mountain",
+        "prg",
+        2,
+        1363884,
+        11707,
+        "c3c7dd06409b504bb86ce78fc38e24b1fafde2f717f635c07106456db62d9f5d"
+      ],
+      "target": {
+        "id": "owner-crt-crisis-mountain",
+        "title": "Crisis Mountain",
+        "url": "/emulator/c64/media/cartridge-replacements/crisis-mountain.crt",
+        "bytes": 16464,
+        "sha256": "1470f05b1c2dd41154cf020ab92e4706c7e8e4cbf719e4183ccae06b44ebf516"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0461",
+        "Cyberball",
+        "prg",
+        2,
+        1690541,
+        25730,
+        "caf08d4ca0e9afb7649f4c114b3f73f81348eb87be9fc6190a17879e99babc1e"
+      ],
+      "target": {
+        "id": "owner-crt-cyberball",
+        "title": "Cyberball",
+        "url": "/emulator/c64/media/cartridge-replacements/cyberball.crt",
+        "bytes": 131392,
+        "sha256": "5e03b3ba2585f48fc909da88ecbc26832498a37dfa6d62a28439f8f02b26a7af"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0504",
+        "Decathlon",
+        "prg",
+        2,
+        2449871,
+        16872,
+        "e6ca265a3a56f63d9c1c8e678013eaeee8dbcb2633e7f34a8397b0b2f17ac74d"
+      ],
+      "target": {
+        "id": "owner-crt-decathlon",
+        "title": "Decathlon",
+        "url": "/emulator/c64/media/cartridge-replacements/decathlon.crt",
+        "bytes": 16464,
+        "sha256": "feb1bfa84c86feef0b287fe2a27964e4bed4b64874043a887e298b3e394ba583"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0508",
+        "Defender",
+        "prg",
+        2,
+        2498557,
+        13270,
+        "69ce098d8d4d0ac8857690df61162fb47152326b68879c2b34d430e287400fd0"
+      ],
+      "target": {
+        "id": "owner-crt-defender",
+        "title": "Defender",
+        "url": "/emulator/c64/media/cartridge-replacements/defender.crt",
+        "bytes": 16464,
+        "sha256": "17a7fa9458c1192902757ced6a2af13c4052d2eec8c3ef16a44a384fe6ec8c38"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0529",
+        "Dig Dug",
+        "prg",
+        3,
+        118520,
+        14247,
+        "46eec13e027a0d3d2c044d3d47379e7da3444f970a9a976fa5f81ad0990d14a0"
+      ],
+      "target": {
+        "id": "owner-crt-dig-dug",
+        "title": "Dig Dug",
+        "url": "/emulator/c64/media/cartridge-replacements/dig-dug.crt",
+        "bytes": 16464,
+        "sha256": "b84d7bcda9f03827e05e342810287377dc190ea36322387c287037b9a66e8eec"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0543",
+        "Donkey Kong",
+        "prg",
+        3,
+        329536,
+        13217,
+        "d68a74b0b3d3ae214d607ce30b1b1f5abb18a543e46767b0f41bea6394c14742"
+      ],
+      "target": {
+        "id": "owner-crt-donkey-kong",
+        "title": "Donkey Kong",
+        "url": "/emulator/c64/media/cartridge-replacements/donkey-kong.crt",
+        "bytes": 16464,
+        "sha256": "54b2068d68f5bb71cb6292a1d5d601f405396bc052c68e413374588d4b5a3940"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0572",
+        "Ducks Ahoy!",
+        "prg",
+        3,
+        729867,
+        13424,
+        "8d4c3bb1337ac7074c91f5039a3f7eef24cc80b8236244d8ee737f72fe88a234"
+      ],
+      "target": {
+        "id": "owner-crt-ducks-ahoy",
+        "title": "Ducks Ahoy!",
+        "url": "/emulator/c64/media/cartridge-replacements/ducks-ahoy.crt",
+        "bytes": 16464,
+        "sha256": "017b714e292847e17b62103dc97d066c499b932d028a6bab6c82d8b515451a14"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0610",
+        "Espial",
+        "prg",
+        3,
+        1145116,
+        10417,
+        "cd45ddc7514671d366a7ceda447bbff4d803158502c96690ca10d25b743edc9b"
+      ],
+      "target": {
+        "id": "owner-crt-espial",
+        "title": "Espial",
+        "url": "/emulator/c64/media/cartridge-replacements/espial.crt",
+        "bytes": 16464,
+        "sha256": "fefdcf2b64a502c44b1cbb07a789372c7cb17d3e30c0d07045701392961e2ac8"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0622",
+        "Facemaker",
+        "prg",
+        3,
+        1362722,
+        6030,
+        "ae2f7034644bde1ec5ace182e628f7f369d29540cc0bc3998750e169293a02b0"
+      ],
+      "target": {
+        "id": "owner-crt-facemaker",
+        "title": "Facemaker",
+        "url": "/emulator/c64/media/cartridge-replacements/facemaker.crt",
+        "bytes": 8272,
+        "sha256": "b411bdc47b16b37dca75eadbf86d3583e53a4b56260acbb2a92dce640f30c1ef"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0661",
+        "Fraction Fever",
+        "prg",
+        3,
+        1820152,
+        5030,
+        "fe7be976bf2f58806abaebef307c31370870f374f26a8a91e32a335c7aa3d8c2"
+      ],
+      "target": {
+        "id": "owner-crt-fraction-fever",
+        "title": "Fraction Fever",
+        "url": "/emulator/c64/media/cartridge-replacements/fraction-fever.crt",
+        "bytes": 8272,
+        "sha256": "266edb0db706bfe2060609795ed8a0308310614063ff98c84a7cc34b01316f65"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0671",
+        "Frog Master",
+        "prg",
+        3,
+        1825182,
+        7732,
+        "5ba2518080199c3547523c12603650e4e9d5fd4ce2d1c76e9b9831a27800d786"
+      ],
+      "target": {
+        "id": "owner-crt-frog-master",
+        "title": "Frog Master",
+        "url": "/emulator/c64/media/cartridge-replacements/frog-master.crt",
+        "bytes": 8272,
+        "sha256": "7ae8ce0bcef363ad451388952ebdb5648a31ae9d68d49bbae5c4c119250619ba"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0685",
+        "Galaxian",
+        "prg",
+        4,
+        82831,
+        6473,
+        "66d6f253200d38ff93afb28e0662b5bb6cbbebb15ab4ec742d2f0692662f1db8"
+      ],
+      "target": {
+        "id": "owner-crt-galaxian",
+        "title": "Galaxian",
+        "url": "/emulator/c64/media/cartridge-replacements/galaxian.crt",
+        "bytes": 16464,
+        "sha256": "0b37b8045984d2b29696a87355aad6f98261b8897645491882c42ee8a2068efa"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0723",
+        "Gorf",
+        "prg",
+        4,
+        538042,
+        14906,
+        "7ab9f4a4d7d83288da80bbae3dd1c497a35044928ff8e855645d2b194d0c5ee9"
+      ],
+      "target": {
+        "id": "owner-crt-gorf",
+        "title": "Gorf",
+        "url": "/emulator/c64/media/cartridge-replacements/gorf.crt",
+        "bytes": 16464,
+        "sha256": "c6ed057da40040fb7dbace9924880aaa2c7ceeadd0c6bc2e92f2f43fdc1fdf14"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0740",
+        "Gridrunner",
+        "prg",
+        4,
+        761138,
+        4037,
+        "4ed5925e48f003c0f66f63e8a1a80459e0c382d7f825f2c8490e351f554bf155"
+      ],
+      "target": {
+        "id": "owner-crt-gridrunner",
+        "title": "Gridrunner",
+        "url": "/emulator/c64/media/cartridge-replacements/gridrunner.crt",
+        "bytes": 8272,
+        "sha256": "985e7e6136a6c9303c270641212ac24492152e1756955c54edb4c6103d4bfc1b"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0758",
+        "Gyruss",
+        "prg",
+        4,
+        987377,
+        15521,
+        "0287631a228a6bd81f765e238bb18043aa6dd496953a1f32517441c957f65273"
+      ],
+      "target": {
+        "id": "owner-crt-gyruss",
+        "title": "Gyruss",
+        "url": "/emulator/c64/media/cartridge-replacements/gyruss.crt",
+        "bytes": 16464,
+        "sha256": "83a73595aa45990a55062bd36738e2b728bcbf26d56faca37f4591e66bebf08b"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0877",
+        "Jawbreaker",
+        "prg",
+        5,
+        523761,
+        6621,
+        "43214c6502710fe0bede36bf126e2601711ed2e1ad1337086f3e3e9dd1114411"
+      ],
+      "target": {
+        "id": "owner-crt-jawbreaker",
+        "title": "Jawbreaker",
+        "url": "/emulator/c64/media/cartridge-replacements/jawbreaker.crt",
+        "bytes": 8272,
+        "sha256": "c3e5ca248d7f7ec2deaa4d51bb55afec82675e9b709c02ce76682c87647f98e6"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0895",
+        "Jukebox",
+        "prg",
+        5,
+        730419,
+        7272,
+        "e954b9a0ba042329bf4a1ccfc537f738cecc43bccd88ce31e81e05813073c3e5"
+      ],
+      "target": {
+        "id": "owner-crt-jukebox",
+        "title": "Jukebox",
+        "url": "/emulator/c64/media/cartridge-replacements/jukebox.crt",
+        "bytes": 8272,
+        "sha256": "98b7596d25211635662135d8de5c2f882152738035c461cf89640ad0e9896f04"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0900",
+        "Jungle Hunt",
+        "prg",
+        5,
+        781441,
+        14118,
+        "e0c06979cca83e38d6136753efe8a190a356e5bf558b7a8129f684b5e74218f2"
+      ],
+      "target": {
+        "id": "owner-crt-jungle-hunt",
+        "title": "Jungle Hunt",
+        "url": "/emulator/c64/media/cartridge-replacements/jungle-hunt.crt",
+        "bytes": 16464,
+        "sha256": "31dfc0ce9a6d9718600e12fb6c60960d24a9dbb7a4b746f97a858b3a8d1a97fb"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0904",
+        "Jupiter Lander",
+        "prg",
+        5,
+        811320,
+        5877,
+        "41768fd9e1831b381936466b014451b530070e755114ece1568f47dcde6cdb6d"
+      ],
+      "target": {
+        "id": "owner-crt-jupiter-lander",
+        "title": "Jupiter Lander",
+        "url": "/emulator/c64/media/cartridge-replacements/jupiter-lander.crt",
+        "bytes": 8272,
+        "sha256": "7470dce5c5a609c34704a4eb298e2b21fa24d95a4f747a094cbe9dfbf7e5678d"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0918",
+        "Kickman",
+        "prg",
+        5,
+        1007910,
+        6705,
+        "3913338e79af15fa3bc486453f71db08fce74a09011b0c6b09e1a6dfba1b4291"
+      ],
+      "target": {
+        "id": "owner-crt-kickman",
+        "title": "Kickman",
+        "url": "/emulator/c64/media/cartridge-replacements/kickman.crt",
+        "bytes": 8272,
+        "sha256": "d0754c9f4247aa22969b86fbaf0367c7db4ece5690f1642690c88a10d080c0de"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0964",
+        "Lazarian",
+        "prg",
+        5,
+        1662778,
+        11767,
+        "b57d3b7ad97911917de2f9b4a9e7080dacb20caa6f09ae8da44f96015ea70a59"
+      ],
+      "target": {
+        "id": "owner-crt-lazarian",
+        "title": "Lazarian",
+        "url": "/emulator/c64/media/cartridge-replacements/lazarian.crt",
+        "bytes": 16464,
+        "sha256": "61bae5417576006d35f272e5377c01e8ff0b66deb655f4c15909d01c26400976"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0988",
+        "Lode Runner",
+        "prg",
+        5,
+        2027928,
+        12885,
+        "eb2ca20da9e7e41bb11472924ce33a342f42714a6ab5f0df9068d3585d309d91"
+      ],
+      "target": {
+        "id": "owner-crt-lode-runner",
+        "title": "Lode Runner",
+        "url": "/emulator/c64/media/cartridge-replacements/lode-runner.crt",
+        "bytes": 16464,
+        "sha256": "629471f8c1587ffd37c1b52b742e2755cc6e3773e9acd9e2d0c7aab4929cf8a0"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-0992",
+        "Lunar Leeper",
+        "prg",
+        5,
+        2063886,
+        11036,
+        "ae4585ab41cf5f61d110a533d3930547e9d710ed9b5945e2d58fd1aa65bbc63c"
+      ],
+      "target": {
+        "id": "owner-crt-lunar-leeper",
+        "title": "Lunar Leeper",
+        "url": "/emulator/c64/media/cartridge-replacements/lunar-leeper.crt",
+        "bytes": 16464,
+        "sha256": "8c0b8addf3d1450c93e5a0fa0d7040f4d3acb26ed5d32cc04708b7127d8ceecc"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1078",
+        "Moon Patrol",
+        "prg",
+        6,
+        751713,
+        5375,
+        "32b801d56659c734e058cecd9990839f6a735fbaf77895105edc0a4a83950b27"
+      ],
+      "target": {
+        "id": "owner-crt-moon-patrol",
+        "title": "Moon Patrol",
+        "url": "/emulator/c64/media/cartridge-replacements/moon-patrol.crt",
+        "bytes": 16464,
+        "sha256": "176381b0909032071825e85f927e64dd5c149b34837459344008ec2d93117124"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1082",
+        "Moondust",
+        "prg",
+        6,
+        792730,
+        10241,
+        "9d5d7f55445dffb0befef642e2fac8289c3afb9132a60e821d76c6eb1dcf82d7"
+      ],
+      "target": {
+        "id": "owner-crt-moondust",
+        "title": "Moondust",
+        "url": "/emulator/c64/media/cartridge-replacements/moondust.crt",
+        "bytes": 8272,
+        "sha256": "2311646dfde061900ffdb6960cfee530deca3922acc66e05c8f703a79b32c9ef"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1093",
+        "Mountain King",
+        "prg",
+        6,
+        883081,
+        16123,
+        "e5a476a3bd91239f87de6a6711ae7d79a99a90ccf9b362d685e772d990920289"
+      ],
+      "target": {
+        "id": "owner-crt-mountain-king",
+        "title": "Mountain King",
+        "url": "/emulator/c64/media/cartridge-replacements/mountain-king.crt",
+        "bytes": 16464,
+        "sha256": "ca97dc24edc3be523cb21636dba9203fe4a75d9268a5478641bb4ee19b8e09e0"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1095",
+        "Mr. Cool",
+        "prg",
+        6,
+        942000,
+        6517,
+        "9cafc5b21c844e36c4a6eeaf8453bd4252d2fbc187d709f274c4e917c94fc2a3"
+      ],
+      "target": {
+        "id": "owner-crt-mr-cool",
+        "title": "Mr. Cool",
+        "url": "/emulator/c64/media/cartridge-replacements/mr-cool.crt",
+        "bytes": 8272,
+        "sha256": "c53e5c60935be16a48bf4fb2001b07a36b3ffca52813bd18e8c928ce221f3d3d"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1100",
+        "Mr. Tnt",
+        "prg",
+        6,
+        975907,
+        6917,
+        "68450e5f20154c1ab78723a2252e8adcde32d25da232b0eaf08ea6cef8f652fa"
+      ],
+      "target": {
+        "id": "owner-crt-mr-tnt",
+        "title": "Mr. TNT",
+        "url": "/emulator/c64/media/cartridge-replacements/mr-tnt.crt",
+        "bytes": 8272,
+        "sha256": "aff009faa02c90b4f113b694fd9f7a07a5f0b7d2831399c8d9197ab66c487108"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1149",
+        "Oil's Well",
+        "prg",
+        6,
+        1520790,
+        11910,
+        "6af9ab8342313425bf4e5ecf763c67d2527e33a225ef203459ea3cfe9e94aa92"
+      ],
+      "target": {
+        "id": "owner-crt-oils-well",
+        "title": "Oil's Well",
+        "url": "/emulator/c64/media/cartridge-replacements/oils-well.crt",
+        "bytes": 16464,
+        "sha256": "960faf8160a430f42798a5882e5246143f1c36cc48c3c532d2c8322588ab11a9"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1157",
+        "Omega Race",
+        "prg",
+        6,
+        1664109,
+        6799,
+        "92ade01520ce2e094d43d2e44cfc4fe292e2ae0216957d54bcf1383c6b928e39"
+      ],
+      "target": {
+        "id": "owner-crt-omega-race",
+        "title": "Omega Race",
+        "url": "/emulator/c64/media/cartridge-replacements/omega-race.crt",
+        "bytes": 8272,
+        "sha256": "4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1192",
+        "Park Patrol",
+        "prg",
+        6,
+        2123823,
+        18043,
+        "be29a32dfabb87c442aba45b875896fcce52d96a9d00ca7d4338c36543f1d914"
+      ],
+      "target": {
+        "id": "owner-crt-park-patrol",
+        "title": "Park Patrol",
+        "url": "/emulator/c64/media/cartridge-replacements/park-patrol.crt",
+        "bytes": 32896,
+        "sha256": "31d65e2ad42d77aed1ce3d08c0e99121a008232fa5ab3eb6f3771f4ed05d6597"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1194",
+        "Pastfinder",
+        "prg",
+        7,
+        35012,
+        14985,
+        "c2502278d967e8293fb8efcb746658324989efa50f91807d25b3ed02b8577d73"
+      ],
+      "target": {
+        "id": "owner-crt-pastfinder",
+        "title": "Pastfinder",
+        "url": "/emulator/c64/media/cartridge-replacements/pastfinder.crt",
+        "bytes": 16464,
+        "sha256": "0681925049c640b20a164a43df1fb58d1d27726ec3a9d5dadb0b5d6da2699155"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1214",
+        "Pipes",
+        "prg",
+        7,
+        224055,
+        6831,
+        "3026030d2125a78faf865138c71be5530b6f9dc1b4b4248349df9e8620c8a233"
+      ],
+      "target": {
+        "id": "owner-crt-pipes",
+        "title": "Pipes",
+        "url": "/emulator/c64/media/cartridge-replacements/pipes.crt",
+        "bytes": 8272,
+        "sha256": "008f7adca531d4c3f9eb5ac01e64044f6c8e8558012e799a78d4355e8a046c39"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1218",
+        "Pitfall",
+        "prg",
+        7,
+        267985,
+        7340,
+        "4c516346ec671c133aeebfc3781c4274868ac35cb70b4e10c7fb1db21e8c3b20"
+      ],
+      "target": {
+        "id": "owner-crt-pitfall",
+        "title": "Pitfall",
+        "url": "/emulator/c64/media/cartridge-replacements/pitfall.crt",
+        "bytes": 8272,
+        "sha256": "c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1229",
+        "Pole Position",
+        "prg",
+        7,
+        381740,
+        13045,
+        "09ee3b766883e2765c2d1c0864c28925f753d43d76f093d27738659fcbae9bbc"
+      ],
+      "target": {
+        "id": "owner-crt-pole-position",
+        "title": "Pole Position",
+        "url": "/emulator/c64/media/cartridge-replacements/pole-position.crt",
+        "bytes": 16464,
+        "sha256": "575bd0898ca9432eac48a45554cc79c00c6db83114f5e2ab30d1e9d917ed2e9a"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1250",
+        "Q-bert",
+        "prg",
+        7,
+        614808,
+        15100,
+        "9a23106c805c37d3ea0b05ce460a410fc6c06e225c9e71fb704c247f2c27e047"
+      ],
+      "target": {
+        "id": "owner-crt-q-bert",
+        "title": "Q-Bert",
+        "url": "/emulator/c64/media/cartridge-replacements/q-bert.crt",
+        "bytes": 16464,
+        "sha256": "aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1263",
+        "Rack 'em Up",
+        "prg",
+        7,
+        775861,
+        11982,
+        "a2ff0bb235e3b4d0554aa4be54c44c70ef18df53bc7b6479e490325564ad996e"
+      ],
+      "target": {
+        "id": "owner-crt-rack-em-up",
+        "title": "Rack 'Em Up",
+        "url": "/emulator/c64/media/cartridge-replacements/rack-em-up.crt",
+        "bytes": 16464,
+        "sha256": "32d36263f84c480aa83b43a74d381ee24917c236038a6393b40024b1d3132eef"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1264",
+        "Radar Rat Race",
+        "prg",
+        7,
+        787843,
+        6959,
+        "7f88180ebf037d617065ff8d2f38d7e1642f78150891ac6ad9f10c490cfe7382"
+      ],
+      "target": {
+        "id": "owner-crt-radar-rat-race",
+        "title": "Radar Rat Race",
+        "url": "/emulator/c64/media/cartridge-replacements/radar-rat-race.crt",
+        "bytes": 8272,
+        "sha256": "d42eb347789689daab789adc0b5501b4453413744a261ea177c4fad624e8d835"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1279",
+        "Ranch",
+        "prg",
+        7,
+        921083,
+        13138,
+        "a5453b912623dbcad0f5756069dfbb240941d6e1565178deae351def4b2fb2d9"
+      ],
+      "target": {
+        "id": "owner-crt-ranch",
+        "title": "Ranch",
+        "url": "/emulator/c64/media/cartridge-replacements/ranch.crt",
+        "bytes": 16464,
+        "sha256": "045559d82882cd3f1ca4c04155ba4d323fa5c9fd810e179d6da8c666066ce0c6"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1303",
+        "Retro Ball",
+        "prg",
+        7,
+        1143869,
+        8773,
+        "e7f11eef38e592109c51e341ad2d53df5a85712638a5bbef558a94368446b99a"
+      ],
+      "target": {
+        "id": "owner-crt-retro-ball",
+        "title": "Retro Ball",
+        "url": "/emulator/c64/media/cartridge-replacements/retro-ball.crt",
+        "bytes": 8272,
+        "sha256": "bde94e9ce351c190e0eddffcc3573c8a4cc20b11952aedc21221230f7daa9b97"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1316",
+        "River Raid",
+        "prg",
+        7,
+        1286500,
+        10635,
+        "db298d87aa04b727bff748a54279fc8a383d26382863c1840798ac44fcce2150"
+      ],
+      "target": {
+        "id": "owner-crt-river-raid",
+        "title": "River Raid",
+        "url": "/emulator/c64/media/cartridge-replacements/river-raid.crt",
+        "bytes": 16464,
+        "sha256": "8e594de9d07938274211f9a1cc9c5c8ef1c0978471a284102a2870e109d821e6"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1346",
+        "Rootin' Tootin'",
+        "prg",
+        7,
+        1654127,
+        10510,
+        "462441ee252d86ac62c57b65d3fa6a402a2447d9cf40611df55a50a1f39ad4d5"
+      ],
+      "target": {
+        "id": "owner-crt-rootin-tootin",
+        "title": "Rootin' Tootin'",
+        "url": "/emulator/c64/media/cartridge-replacements/rootin-tootin.crt",
+        "bytes": 16464,
+        "sha256": "bfca40cf178a7002d6c0d0016f7753fb025f14055cbacbb351644a7269861dfe"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1362",
+        "Sammy Lightfoot",
+        "prg",
+        7,
+        1830218,
+        12598,
+        "c5eeb41d45b194401fbea12cb8eb1ec8b5871412365cbccaff8872e3bf8a70d8"
+      ],
+      "target": {
+        "id": "owner-crt-sammy-lightfoot",
+        "title": "Sammy Lightfoot",
+        "url": "/emulator/c64/media/cartridge-replacements/sammy-lightfoot.crt",
+        "bytes": 16464,
+        "sha256": "0cc5ce237e4c701cf64c5cb98f2f21e41901482d3eb4609fa50b2d143033b07f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1371",
+        "Save New York",
+        "prg",
+        7,
+        1976333,
+        7746,
+        "0f59b5edb22b01693db419b29b10f9eab4cec8164b274e2e49d2f5d9a78cee3c"
+      ],
+      "target": {
+        "id": "owner-crt-save-new-york",
+        "title": "Save New York",
+        "url": "/emulator/c64/media/cartridge-replacements/save-new-york.crt",
+        "bytes": 8272,
+        "sha256": "98f10d19ce106b250005b8b20757886ada1013078a8ea00ea0034d7d8d34e1ee"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1378",
+        "Seafox",
+        "prg",
+        7,
+        2120006,
+        11551,
+        "a2dd143c15e5dd40cda9459e09dd1882d4b03c4be7f5f3fe623d2d4eb2249568"
+      ],
+      "target": {
+        "id": "owner-crt-seafox",
+        "title": "Seafox",
+        "url": "/emulator/c64/media/cartridge-replacements/seafox.crt",
+        "bytes": 16464,
+        "sha256": "387eb6e5a46ef936893f0ff27e3752e2af8280e0e650e553c11e1b72e7641896"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1436",
+        "Slalom",
+        "prg",
+        8,
+        691979,
+        12461,
+        "b72bac9c669bbc724e28a7ba31ebb41b3ccd05cf5c2065c7db0a324b6048da2c"
+      ],
+      "target": {
+        "id": "owner-crt-slalom",
+        "title": "Slalom",
+        "url": "/emulator/c64/media/cartridge-replacements/slalom.crt",
+        "bytes": 16480,
+        "sha256": "b43097e10baa9eb700394cccd58d6062f9d19b3a8b21090cfd57f65894ce3178"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1453",
+        "Solar Fox",
+        "prg",
+        8,
+        821918,
+        13958,
+        "56359d4edc6e7203b46953dcb26ab55bb940daa8052170df87a296db8042bba1"
+      ],
+      "target": {
+        "id": "owner-crt-solar-fox",
+        "title": "Solar Fox",
+        "url": "/emulator/c64/media/cartridge-replacements/solar-fox.crt",
+        "bytes": 16464,
+        "sha256": "0e5060f941c17d3dd8d398de2cc2a82501fe20f1df2799f12f07e20c87dd36c0"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1494",
+        "Spitball",
+        "prg",
+        8,
+        1340100,
+        8506,
+        "b4f450db40ab6a3e8120f53e8c1fdd65c5002caa076f5c0979640b37ce72c8f3"
+      ],
+      "target": {
+        "id": "owner-crt-spitball",
+        "title": "Spitball",
+        "url": "/emulator/c64/media/cartridge-replacements/spitball.crt",
+        "bytes": 8272,
+        "sha256": "0e83e85b49481eddda490b7957d1e6314f8736d030fa86a78e26234b7bed8ae8"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1503",
+        "Spy Hunter",
+        "prg",
+        8,
+        1405131,
+        17566,
+        "7e4b716aec2978d19294e6fad717e5d319a26ab9b4aa591011fcca7bfb6d9ef8"
+      ],
+      "target": {
+        "id": "owner-crt-spy-hunter",
+        "title": "Spy Hunter",
+        "url": "/emulator/c64/media/cartridge-replacements/spy-hunter.crt",
+        "bytes": 16464,
+        "sha256": "bddbb2dcf871197117c70390e3e807ffa1faf16a91c29ffc61c28db8e59246b5"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1524",
+        "Star Trek",
+        "prg",
+        8,
+        1706790,
+        11936,
+        "425d1d4553230061369277f1210ff20829072f0967d61fc30a4fc38af64ab828"
+      ],
+      "target": {
+        "id": "owner-crt-star-trek",
+        "title": "Star Trek",
+        "url": "/emulator/c64/media/cartridge-replacements/star-trek.crt",
+        "bytes": 16464,
+        "sha256": "fdabf4288b82c0833c64163ffe389d6b8c06b73fbb4a848cd505608dae6fc0ea"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1542",
+        "Stix",
+        "prg",
+        8,
+        1868045,
+        5739,
+        "fb24973bc38fe8964771497602aa232bb327f167a28cf5fc75d7cbe5db5eab68"
+      ],
+      "target": {
+        "id": "owner-crt-stix",
+        "title": "Stix",
+        "url": "/emulator/c64/media/cartridge-replacements/stix.crt",
+        "bytes": 8272,
+        "sha256": "753c72c7e94fa999ef60117d21e6fc54cf83612bed5ef0efcf1a6c54dc842e63"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1688",
+        "Threshold",
+        "prg",
+        9,
+        2404240,
+        7133,
+        "191abc24869f0634b63f5b0f57d3656ec464883395dcb99215a1cee0ebacb3c7"
+      ],
+      "target": {
+        "id": "owner-crt-threshold",
+        "title": "Threshold",
+        "url": "/emulator/c64/media/cartridge-replacements/threshold.crt",
+        "bytes": 8272,
+        "sha256": "bc99f077bb8bca83b6967439c73abcd168a071cc42aa9be197bae1d7daeb334c"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1710",
+        "Tooth Invaders",
+        "prg",
+        9,
+        2779865,
+        9300,
+        "eb866ffbc9e47e947a8dcca80cf931138020463b030e6625f76a7079e7fbf320"
+      ],
+      "target": {
+        "id": "owner-crt-tooth-invaders",
+        "title": "Tooth Invaders",
+        "url": "/emulator/c64/media/cartridge-replacements/tooth-invaders.crt",
+        "bytes": 16464,
+        "sha256": "fd8e29d049d83d8fe88777edcece69716996154697e4a1b02ec3ee16e266cb2f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1719",
+        "Toy Bizarre",
+        "prg",
+        9,
+        2939896,
+        19776,
+        "3caa79201677d7774b33fddd13ba2bc17351b24a1ae1e028e399b895813d5ed1"
+      ],
+      "target": {
+        "id": "owner-crt-toy-bizarre",
+        "title": "Toy Bizarre",
+        "url": "/emulator/c64/media/cartridge-replacements/toy-bizarre.crt",
+        "bytes": 16464,
+        "sha256": "e447d93281f2ac097ab575cd3f200d4acb2b5c57da83f23e0542766e6d3b169f"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1771",
+        "Viduzzles",
+        "prg",
+        10,
+        558153,
+        12996,
+        "2cf748a9d0538719ec1f1703bca960709162332767b1769c122aef98a32a0345"
+      ],
+      "target": {
+        "id": "owner-crt-viduzzles",
+        "title": "Viduzzles",
+        "url": "/emulator/c64/media/cartridge-replacements/viduzzles.crt",
+        "bytes": 16464,
+        "sha256": "cd2e8b6be4b5c5cd8b37ca8780ea5c2969002ce8f10773966ed10f3e5cd98f5e"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1829",
+        "Wizard Of Wor",
+        "prg",
+        10,
+        1320491,
+        14861,
+        "ee00693137c7489ba24be47828da5de5f29d719ea186f202122df65368774838"
+      ],
+      "target": {
+        "id": "owner-crt-wizard-of-wor",
+        "title": "Wizard of Wor",
+        "url": "/emulator/c64/media/cartridge-replacements/wizard-of-wor.crt",
+        "bytes": 16464,
+        "sha256": "bde1e911b7a41ffe8149c0289fd6a6bb58222267422724bfd03ceefdaef55b60"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1852",
+        "Zenji",
+        "prg",
+        10,
+        1531859,
+        11751,
+        "f5275821bca650cee6194e6a0f2944a6a93f6e39f7c7ca44ce221fc2707719d2"
+      ],
+      "target": {
+        "id": "owner-crt-zenji",
+        "title": "Zenji",
+        "url": "/emulator/c64/media/cartridge-replacements/zenji.crt",
+        "bytes": 16464,
+        "sha256": "29e211658311377fddf8dd4a7084c0b960cfa740512281e22c57108c1a1d11ac"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    },
+    {
+      "scope": "blast",
+      "source": [
+        "blast-1867",
+        "Zone Ranger",
+        "prg",
+        10,
+        1721779,
+        15042,
+        "d106332be4f46b48cddea7b2d27568c33b7955ceda46cd0dcf1b8def3e684b93"
+      ],
+      "target": {
+        "id": "owner-crt-zone-ranger",
+        "title": "Zone Ranger",
+        "url": "/emulator/c64/media/cartridge-replacements/zone-ranger.crt",
+        "bytes": 16464,
+        "sha256": "507ddbcb38598cdec9adafd1499de0088bdf0c534d179a902895f17491767db8"
+      },
+      "disposition": "retain",
+      "gameplayEvidenceAccepted": false,
+      "reason": "gameplay-and-identity-evidence-required"
+    }
+  ]
+}
