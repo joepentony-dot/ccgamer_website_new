@@ -84,6 +84,9 @@ on:
       - sitemap-pages.xml
       - sitemap-games.xml
       - docs/seo-baseline/phase-6b-reliable-games-publishing.md
+      - "scripts/c64-play-links/**"
+      - "play/**"
+      - "play-links.json"
   workflow_dispatch:
 
 # Validation only: test the production publishing chain exactly as committed.
@@ -116,6 +119,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Validate direct-play builder and publishing ownership
+        run: |
+          node scripts/c64-play-links/test.cjs
+          node --test scripts/c64-play-links/publish-adapter.test.cjs scripts/c64-play-links/description-plan.test.cjs
 
       - name: Repair historical Ruff N Tumble thumbnail source
         run: node scripts/migrate-ruff-n-tumble-thumbnail.js

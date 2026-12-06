@@ -20,6 +20,7 @@ const steps = [
   ["enforce-manual-only-game-pages.js"],
   ["prepare-seo-game-routes.js", "--output-root", "."],
   ["link-c64-emulator-games.js"],
+  ["c64-play-links/publish-adapter.cjs"],
   ["apply-game-review-seo.js"],
   ["ensure-magazine-review-runtime.js"],
   ["ensure-manual-viewer-polish.js", "--root", "."],
@@ -78,6 +79,7 @@ const steps = [
   ["ensure-manual-viewer-polish.js", "--root", ".", "--check"],
   ["validate-downloads-page.js"],
   ["link-c64-emulator-games.js", "--check"],
+  ["c64-play-links/publish-adapter.cjs", "--check"],
   ["validate-game-performance-contract.mjs", "--require-generated"],
   ["normalize-public-header-shell.js", "--root", ".", "--check"],
 ];
