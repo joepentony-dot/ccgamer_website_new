@@ -1,0 +1,4643 @@
+{
+  "version": 1,
+  "checkedOn": "2026-12-03",
+  "main": "f66a95a073a38ee6c30bece8f28f2e17546689ca",
+  "historicalHead": "517f8cbae89f8c858cee97ab70caf8090622b9d1",
+  "historicalResearchBlob": "3feea56a54f3a5aeb3eab1b19dd208c9f054b634",
+  "scope": "Historical #2816 research ledger 146 unique keys, current four manifests; no assertion of binary edition or actual deployed coverage.",
+  "counts": {
+    "identical": 52,
+    "retainCurrent": 75,
+    "accepted": 3,
+    "quarantined": 16
+  },
+  "sourceManifestPins": [
+    {
+      "path": "emulator/c64/library.json",
+      "gitBlob": "4d50e86f548c1c574cc7f2fc556ce73458a2e074"
+    },
+    {
+      "path": "emulator/c64/media/blast/catalog.json",
+      "gitBlob": "a38edac440c117ef27165484413c041d35aa66c6"
+    },
+    {
+      "path": "emulator/c64/media/prg-archive/catalog.json",
+      "gitBlob": "1c8cdc765e466304fc1f783a29020639dc8c8652"
+    },
+    {
+      "path": "emulator/c64/media/cartridge-replacements/active.json",
+      "gitBlob": "0961c35bb95583b2904d87945c5d9a71a1b772be"
+    }
+  ],
+  "rows": [
+    {
+      "key": "1943",
+      "oldCandidate": [
+        "1943",
+        [
+          "Capcom",
+          "ERBE Software",
+          "GO!"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "blast-0004",
+          "title": "1943",
+          "sha256": "3e7501f9c266100e3beb9617ae7d071382045aa86f8ec8c356e2347e0abc9556",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Region/publisher-specific editions and Europe/US release-year differences"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "a view to a kill",
+      "oldCandidate": [
+        "a view to a kill",
+        [
+          "Domark"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "a view to a kill",
+        [
+          "Domark"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-0023",
+          "title": "A View To A Kill",
+          "sha256": "20e20accb37ac97c381023805828ab704741c2eae7bc00ca2a941153115bd4fc",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "adventures of barsak the dwarf",
+      "oldCandidate": [
+        "adventures of barsak the dwarf",
+        [
+          "Gilsoft"
+        ],
+        null,
+        "alias:article"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-more-adventuresofbarsakthedwarf-820ab2668408",
+          "title": "Adventures of Barsak the Dwarf",
+          "sha256": "820ab266840881f602e78b30c71bb5a789579e962ab6dbdaeb38b6ddec321ee9",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-alias-56-20261016.json",
+          "reason": "No corresponding playable C64 runtime catalogue identity; exclude metadata credit (Codex P2 review)"
+        }
+      ],
+      "decision": "add-publisher-only",
+      "source": "https://www.lemon64.com/game/adventures-of-barsak-the-dwarf",
+      "sourceKey": "the adventures of barsak the dwarf",
+      "historicalYear": 1984,
+      "applied": [
+        "adventures of barsak the dwarf",
+        [
+          "Gilsoft"
+        ],
+        null,
+        "alias:article"
+      ],
+      "reason": "Current distinct playable CRT exists; prior absence resolved; Lemon64 C64 historical publisher agrees with already credited parent. No binary edition or release year asserted."
+    },
+    {
+      "key": "after the war part 1",
+      "oldCandidate": [
+        "after the war part 1",
+        [
+          "Dinamic Software"
+        ],
+        1989,
+        "alias:part"
+      ],
+      "currentMain": [
+        "after the war part 1",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-0044",
+          "title": "After The War Part 1",
+          "sha256": "a2aa197d91e01f769dcb4763537ad90117fe2f484a3b2846d88d0f4a6535db5f",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "after the war part 2",
+      "oldCandidate": [
+        "after the war part 2",
+        [
+          "Dinamic Software"
+        ],
+        1989,
+        "alias:part"
+      ],
+      "currentMain": [
+        "after the war part 2",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-0045",
+          "title": "After The War Part 2",
+          "sha256": "a2aa197d91e01f769dcb4763537ad90117fe2f484a3b2846d88d0f4a6535db5f",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "airwolf 2",
+      "oldCandidate": [
+        "airwolf 2",
+        [
+          "Encore"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "blast-0053",
+          "title": "Airwolf 2",
+          "sha256": "9db99a54dbe683c2189d1cc0367eb1ab57182df6773fd145a668a539ffe2f939",
+          "format": "prg"
+        },
+        {
+          "id": "archive-00303",
+          "title": "Airwolf 2",
+          "sha256": "60c8b4f18763b038d716739a025054ffcf4727ff4bc5bc3313e060cf1d28c773",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Original 1987 launch attributed to Hit-Pak in existing CCG metadata; Lemon64 publisher lists Encore but documents Encore tape as 1989 edition. Current BLAST and archive PRG media are not specifically release-certified; never mark Encore as original 1987 publisher."
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "alice in videoland",
+      "oldCandidate": [
+        "alice in videoland",
+        [
+          "Audiogenic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "alice in videoland",
+        [
+          "Audiogenic Software Ltd."
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-0056",
+          "title": "Alice In Videoland",
+          "sha256": "bdce6bef2b1e2d58716e6be48987cb1382fe29d5a74a273e3964b3b093227cb4",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "alpha build",
+      "oldCandidate": [
+        "alpha build",
+        [
+          "Fisher-Price"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "alpha build",
+        [
+          "Fisher-Price Learning Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-alpha-build",
+          "title": "Alpha Build",
+          "sha256": "9ffc71ebf19ebedca1c6f40a0c525408830ff77a814118823edf0be2c4585e2e",
+          "format": "crt"
+        },
+        {
+          "id": "archive-00388",
+          "title": "Alpha Build",
+          "sha256": "8117fcbfa4067e40bef6fe112e5e63425bde514ce72d000005a38abf39b758ef",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "americas cup",
+      "oldCandidate": [
+        "americas cup",
+        [
+          "US Gold"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "americas cup",
+        [
+          "US Gold"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-00417",
+          "title": "America's Cup",
+          "sha256": "8759d2f0839f73e817cc0f38c23ab1927ac038dbcd845bc5218171d98530598e",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "arc of yesod",
+      "oldCandidate": [
+        "arc of yesod",
+        [
+          "Thor Computer Software"
+        ],
+        1985,
+        "alias:article"
+      ],
+      "currentMain": [
+        "arc of yesod",
+        [
+          "Thor Computer Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0092",
+          "title": "Arc Of Yesod",
+          "sha256": "0ffbdcb159555ea6812dbb639d7de071502f125c6a8fea40ba6be97429d71dbb",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "aspar gp master",
+      "oldCandidate": [
+        "aspar gp master",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "aspar gp master",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-aspar-gp-master",
+          "title": "Aspar GP Master",
+          "sha256": "f7516e0b24b501c21035325417c85c4b8add8fe5911673e78561c7210e1e5064",
+          "format": "crt"
+        },
+        {
+          "id": "blast-0117",
+          "title": "Aspar Gp Master",
+          "sha256": "e7d1e7f3ce40a8fa943f84864c4048e0257c390da77a5d672721ec2929b1e975",
+          "format": "prg"
+        },
+        {
+          "id": "archive-00591",
+          "title": "Aspar GP Master",
+          "sha256": "e7d1e7f3ce40a8fa943f84864c4048e0257c390da77a5d672721ec2929b1e975",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "baby of can guru",
+      "oldCandidate": [
+        "baby of can guru",
+        [
+          "Rainbow Arts"
+        ],
+        1987,
+        "alias:article"
+      ],
+      "currentMain": [
+        "baby of can guru",
+        [
+          "Rainbow Arts"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0139",
+          "title": "Baby Of Can Guru",
+          "sha256": "4fa46531a0185d3a009658972bccfc3e401117f0391d7815b3bb76a4320e77d6",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "batman",
+      "oldCandidate": [
+        "batman",
+        [
+          "Ocean"
+        ],
+        1989,
+        "lemon64"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "archive-00855",
+          "title": "Batman",
+          "sha256": "0506fd707087e0b12a1bad0ad771f0c60a3f7e94161690e953f40a49440a96c0",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Multiple unrelated C64 Batman titles share generic identity"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "beat it",
+      "oldCandidate": [
+        "beat it",
+        [
+          "Mastertronic"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "beat it",
+        [
+          "Mastertronic"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-beat-it",
+          "title": "Beat-it",
+          "sha256": "8fcf118a41034f97ff945d3b2f091ca82670af2942a15b31194ccf424915e81a",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Short common phrase; possible unrelated same-title release"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "bmx simulator 2",
+      "oldCandidate": [
+        "bmx simulator 2",
+        [
+          "Codemasters"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "bmx simulator 2",
+        [
+          "Codemasters"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-0224",
+          "title": "Bmx Simulator 2",
+          "sha256": "5b6a9cdc239e458091042946494d23089e571bd9f0e21f615dbdae21cf70991b",
+          "format": "prg"
+        },
+        {
+          "id": "archive-01143",
+          "title": "BMX Simulator 2",
+          "sha256": "5b6a9cdc239e458091042946494d23089e571bd9f0e21f615dbdae21cf70991b",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "bombuzal",
+      "oldCandidate": [
+        "bombuzal",
+        [
+          "Mirrorsoft"
+        ],
+        1988,
+        "lemon64"
+      ],
+      "currentMain": [
+        "bombuzal",
+        [
+          "ImageWorks Mirrorsoft"
+        ],
+        1988,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "blast-0237",
+          "title": "Bombuzal",
+          "sha256": "632aa5efea85603c2c194bac44e2280a8abd6ff6accdf95bb59d40d4ad7b6de1",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "bump set spike",
+      "oldCandidate": [
+        "bump set spike",
+        [
+          "Entertainment USA"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "bump set spike",
+        [
+          "Entertainment USA"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-bump-set-spike",
+          "title": "Bump Set Spike",
+          "sha256": "856ed926a7716308947cdfd454154228f5c246f007c75600048ef1b88fd16606",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "North American publisher edition not established for hosted media"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "capture 2",
+      "oldCandidate": [
+        "capture 2",
+        [
+          "J. Ranheim"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "capture 2",
+        [
+          "J. Ranheim"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-01505",
+          "title": "Capture 2",
+          "sha256": "a1d88648cd20a0f605c8d1d61d750db800e24dc49df66eaf57a1da9fb061d471",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "castle hassle",
+      "oldCandidate": [
+        "castle hassle",
+        [
+          "Roklan"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "castle hassle",
+        [
+          "Roklan Corp."
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-castle-hassle",
+          "title": "Castle Hassle",
+          "sha256": "43221eca72553e8d63cb5224186a9f9567edd61e46790edfc5f199c7fd1094b2",
+          "format": "crt"
+        },
+        {
+          "id": "archive-01552",
+          "title": "Castle Hassle",
+          "sha256": "907205675619e072679c325b335f96982a066f2716010d132a2532a868825098",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "catacombs",
+      "oldCandidate": [
+        "catacombs",
+        [
+          "Anirog Software"
+        ],
+        1984,
+        "lemon64"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "archive-01578",
+          "title": "Catacombs",
+          "sha256": "145be8256d97d43b6094c0de89939cfe8e2ef9fa7f09e831e5c2540a533fef6d",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Codex review identified archive-01578 embedded PRG header CATACOMBS V1.0 / BY CLEVE BLAKEMORE. Cited Anirog C64 game Catacombs, The is different executable/title (archive-01580). Do not transfer Anirog publisher/year to Catacombs."
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "caverns of eriban",
+      "oldCandidate": [
+        "caverns of eriban",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "caverns of eriban",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-0343",
+          "title": "Caverns Of Eriban",
+          "sha256": "11e27a288c895cc4af395f091de5958f3dddfc2c9a6c2bea2a792302614e81f4",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "caves the",
+      "oldCandidate": [
+        "caves the",
+        [
+          "Lyric Games"
+        ],
+        1992,
+        "alias:article"
+      ],
+      "currentMain": [
+        "caves the",
+        [
+          "Lyric Games"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-01631",
+          "title": "Caves, The",
+          "sha256": "67db16ecdb76b404217ffe42930b296e0808336038085e13d76cc7cbcaaf6076",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "chinese juggler",
+      "oldCandidate": [
+        "chinese juggler",
+        [
+          "Ocean"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "chinese juggler",
+        [
+          "Ocean"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-0360",
+          "title": "Chinese Juggler",
+          "sha256": "a2da6bffbb758f871617ee81506f3f816b452dd2f35be229d6a7dc48638245ee",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "computer scrabble",
+      "oldCandidate": [
+        "computer scrabble",
+        [
+          "Leisure Genius"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "computer scrabble",
+        [
+          "Leisure Genius"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-0400",
+          "title": "Computer Scrabble",
+          "sha256": "e520bdb65d5ecd0258cd02a293e0b7a697755caccf42d91c3f31b92b54a01b36",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "cosmic causeway trailblazer ii",
+      "oldCandidate": [
+        "cosmic causeway trailblazer ii",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "cosmic causeway trailblazer ii",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-01999",
+          "title": "Cosmic Causeway - Trailblazer II",
+          "sha256": "bb5118b6cb6e4f5199d4bc09949006edb10da32725b67c7ee14ad2ccaae93be0",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "cosmic cruiser",
+      "oldCandidate": [
+        "cosmic cruiser",
+        [
+          "Imagine"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "cosmic cruiser",
+        [
+          "Imagine"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-cosmiccruiser-ad83f911be71",
+          "title": "Cosmic Cruiser",
+          "sha256": "ad83f911be716d3769c2b4180843d8be9e845ea43155b8c4d9b7e2b3f2bc40a4",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "cracks of fire",
+      "oldCandidate": [
+        "cracks of fire",
+        [
+          "Supersoft"
+        ],
+        1983,
+        "alias:article"
+      ],
+      "currentMain": [
+        "cracks of fire",
+        [
+          "Supersoft"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0426",
+          "title": "Cracks Of Fire",
+          "sha256": "8a186c935c4cfd87ce9a1f3d591980feffd259c8e0f74dcf832432ac877550fd",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "cranmore diamond caper",
+      "oldCandidate": [
+        "cranmore diamond caper",
+        [
+          "Logyk Software"
+        ],
+        1993,
+        "alias:article"
+      ],
+      "currentMain": [
+        "cranmore diamond caper",
+        [
+          "Logyk Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0427",
+          "title": "Cranmore Diamond Caper",
+          "sha256": "859d482f6e8f671c52fd29ee6acdc6c147cc850779c58dd2884c347d22e9d228",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "critical mass durell",
+      "oldCandidate": [
+        "critical mass durell",
+        [
+          "Durell"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "critical mass durell",
+        [
+          "Durell Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-criticalmassdurell-cac96b8a080e",
+          "title": "Critical Mass (Durell)",
+          "sha256": "cac96b8a080eebee7ea0d3fae7cfefc28c19ba45b036bf3314a02b3e8f776f68",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "dam busters",
+      "oldCandidate": [
+        "dam busters",
+        [
+          "Green Valley Publishing, Inc."
+        ],
+        1985,
+        "alias:article"
+      ],
+      "currentMain": [
+        "dam busters",
+        [
+          "Green Valley Publishing, Inc."
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-02211",
+          "title": "Dam Busters",
+          "sha256": "a810d42e6b3303a54209af91ea4e487dcead9e508cae3c95fe4ee5f969fff67b",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "dark dungeons",
+      "oldCandidate": [
+        "dark dungeons",
+        [
+          "Anirog Software"
+        ],
+        1983,
+        "alias:article"
+      ],
+      "currentMain": [
+        "dark dungeons",
+        [
+          "Anirog Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0488",
+          "title": "Dark Dungeons",
+          "sha256": "8e16794d742ba2c6af6769dc8de957202d4cd910fcdff0433475660981717caa",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "death wish 3",
+      "oldCandidate": [
+        "death wish 3",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "death wish 3",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-02308",
+          "title": "Death Wish 3",
+          "sha256": "1dc780932c2573f1708108cd6f80b62f5fd6d2996947ec8d2d3b151ff391b385",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "dot gobbler",
+      "oldCandidate": [
+        "dot gobbler",
+        [
+          "Mr. Computer"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "dot gobbler",
+        [
+          "Mr. Computer Products"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-dot-gobbler",
+          "title": "Dot Gobbler",
+          "sha256": "ad03c5f9a92bcf8c86b3541700101669247847c41177ecbc3c452ba10ef8cd60",
+          "format": "crt"
+        },
+        {
+          "id": "archive-02539",
+          "title": "Dot Gobbler",
+          "sha256": "96e33b524e9a7e7a437b657fcc27f17fb6a689312821ff80053fea917941beb1",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "e motion",
+      "oldCandidate": [
+        "e motion",
+        [
+          "U.S. Gold"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "e motion",
+        [
+          "U.S. Gold"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-e-motion",
+          "title": "E-motion",
+          "sha256": "414068d8d30436a51df915964722bec425068d5c26538c8eb56ae2a5ffaf2115",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "enforcer the",
+      "oldCandidate": [
+        "enforcer the",
+        [
+          "The Power House"
+        ],
+        1987,
+        "alias:article"
+      ],
+      "currentMain": [
+        "enforcer the",
+        [
+          "The Power House"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-02809",
+          "title": "Enforcer, The",
+          "sha256": "d7ba5034b2fde244de409c09ff38858f95828b8fd139cf0c93947cb2ff6c372d",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "evil dead the",
+      "oldCandidate": [
+        "evil dead the",
+        [
+          "Palace Software"
+        ],
+        1984,
+        "alias:article"
+      ],
+      "currentMain": [
+        "evil dead the",
+        [
+          "Palace Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-02920",
+          "title": "Evil Dead, The",
+          "sha256": "e66d1b71ab63739240608302a89f5325c217535c0ade31b36555e0eef793611a",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "faces of haarne",
+      "oldCandidate": [
+        "faces of haarne",
+        [
+          "Software Projects"
+        ],
+        1984,
+        "alias:article"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-more-facesofhaarne-3f498ebd2059",
+          "title": "Faces of Haarne",
+          "sha256": "3f498ebd2059170cc0b0eef7e4640b1b72d316d33f9c9b5008c7211cbba528f7",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-alias-56-20261016.json",
+          "reason": "No corresponding playable C64 runtime catalogue identity; exclude metadata credit (Codex P2 review)"
+        }
+      ],
+      "decision": "add-publisher-only",
+      "source": "https://www.lemon64.com/game/faces-of-haarne",
+      "sourceKey": "the faces of haarne",
+      "historicalYear": 1984,
+      "applied": [
+        "faces of haarne",
+        [
+          "Software Projects"
+        ],
+        null,
+        "alias:article"
+      ],
+      "reason": "Current distinct playable CRT exists; prior absence resolved; Lemon64 C64 historical publisher agrees with already credited parent. No binary edition or release year asserted."
+    },
+    {
+      "key": "fairlight",
+      "oldCandidate": [
+        "fairlight",
+        [
+          "The Edge"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "currentMain": [
+        "fairlight",
+        [
+          "The Edge"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-fairlight",
+          "title": "Fairlight",
+          "sha256": "a24ac82bb9f3514127cdfd553021abf1f9850fe846a7b084c2c31da65bc4f5dd",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "falcon patrol 2",
+      "oldCandidate": [
+        "falcon patrol 2",
+        [
+          "Virgin"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "falcon patrol 2",
+        [
+          "Virgin Games"
+        ],
+        1984,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "blast-0624",
+          "title": "Falcon Patrol 2",
+          "sha256": "6b6eae279d419bcc134e1f82cff9d885ac706773a4d76ebd484fc493bdb81f96",
+          "format": "prg"
+        },
+        {
+          "id": "archive-02994",
+          "title": "Falcon Patrol 2",
+          "sha256": "7f8b57f438cdd9051a4093f1e43b687bb9ac476bff6e7b3ae93217a79b98002b",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "multi-binary same-title collision"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "fall guy the",
+      "oldCandidate": [
+        "fall guy the",
+        [
+          "Elite Systems Ltd."
+        ],
+        1984,
+        "alias:article"
+      ],
+      "currentMain": [
+        "fall guy the",
+        [
+          "Elite Systems Ltd."
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-02999",
+          "title": "Fall Guy, The",
+          "sha256": "b583bfb32e59175040bd05edff07e07b9c35215c932c53db0fa162071002ca3a",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "fifth quadrant",
+      "oldCandidate": [
+        "fifth quadrant",
+        [
+          "Bubble Bus Software"
+        ],
+        1987,
+        "alias:article"
+      ],
+      "currentMain": [
+        "fifth quadrant",
+        [
+          "Bubble Bus Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-03072",
+          "title": "Fifth Quadrant",
+          "sha256": "aaf8fe20184ae7dd3e495bae794905db0886d9c953d000ede99c9da5eb483e5f",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "fighter pilot",
+      "oldCandidate": [
+        "fighter pilot",
+        [
+          "Digital Integration"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "fighter pilot",
+        [
+          "Digital Integration"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-fighter-pilot",
+          "title": "Fighter Pilot",
+          "sha256": "8ca55e70ee7be05ecb227e299fd5ab36dea775804f706402a674de705bc53cd7",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "flight path 737",
+      "oldCandidate": [
+        "flight path 737",
+        [
+          "Anirog"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "flight path 737",
+        [
+          "Anirog Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-03186",
+          "title": "Flight Path 737",
+          "sha256": "ec4f35f8d8af9df0667f44ae4af2cb7e16dfd0872d883ddffb48096b7ae7f0a4",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "flying shark",
+      "oldCandidate": [
+        "flying shark",
+        [
+          "Firebird"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "currentMain": [
+        "flying shark",
+        [
+          "Firebird"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-flying-shark",
+          "title": "Flying Shark",
+          "sha256": "6f463aa198db6c4b0a7695d818c2fcc4839aa15e2624638f2eaebffca26e8570",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "football manager 2",
+      "oldCandidate": [
+        "football manager 2",
+        [
+          "Addictive Games"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "football manager 2",
+        [
+          "Addictive Games"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-football-manager-2",
+          "title": "Football Manager 2",
+          "sha256": "032d09af3fae615259995c457af38e81ac76ab3dcf0a5046ef1c6bceaddd9743",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "freddy hardest part 1",
+      "oldCandidate": [
+        "freddy hardest part 1",
+        [
+          "Imagine"
+        ],
+        1988,
+        "alias:part"
+      ],
+      "currentMain": [
+        "freddy hardest part 1",
+        [
+          "Imagine"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-freddy-hardest-part-1",
+          "title": "Freddy Hardest Part 1",
+          "sha256": "85c077fb7bf5f181176827f492a732d998d5d156746c9684b61209e4fc00881d",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "freddy hardest part 2",
+      "oldCandidate": [
+        "freddy hardest part 2",
+        [
+          "Imagine"
+        ],
+        1988,
+        "alias:part"
+      ],
+      "currentMain": [
+        "freddy hardest part 2",
+        [
+          "Imagine"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-freddy-hardest-part-2",
+          "title": "Freddy Hardest Part 2",
+          "sha256": "a1ff16db5b7b865b4c1297c9615d175738d62ff831cbea1b2b0616bbc40c2c97",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "fruit machine simulator 2",
+      "oldCandidate": [
+        "fruit machine simulator 2",
+        [
+          "Codemasters"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "fruit machine simulator 2",
+        [
+          "Codemasters"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-fruit-machine-simulator-2",
+          "title": "Fruit Machine Simulator 2",
+          "sha256": "25ad5dfe6bef503b0c1798efbb9f8bb4461cc54ff95fa21f815d6cd0b5ad9e5d",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "galivan",
+      "oldCandidate": [
+        "galivan",
+        [
+          "Imagine"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "currentMain": [
+        "galivan",
+        [
+          "Imagine"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-galivan",
+          "title": "Galivan",
+          "sha256": "2078ed0e414a42d7cc2fbed7e9069bd6b18c6363037f6829c8c8920e8a1fa375",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "garfield",
+      "oldCandidate": [
+        "garfield",
+        [
+          "The Edge"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "blast-0693",
+          "title": "Garfield",
+          "sha256": "f074f51a959edc4f36d93e17689aed52ae612d6ee2de874dd6c82f366fcadf74",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "P2 Codex independent review confirmed that BLAST PRG internally identifies Garfield: Big, Fat, Hairy Deal, while the existing specific title carries 1988 and this generic key would introduce a conflicting 1987 filter year. Preserve existing specific-title publisher/year; quarantine generic title until the exact edition and year are independently resolved."
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "gladiator the",
+      "oldCandidate": [
+        "gladiator the",
+        [
+          "Richwood Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "currentMain": [
+        "gladiator the",
+        [
+          "Richwood Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-03607",
+          "title": "Gladiator, The",
+          "sha256": "97305ccf2a41b6387a9eb1c387c95b3105cf0c5eac8e91cdba2017a021a84db6",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "golden baton",
+      "oldCandidate": [
+        "golden baton",
+        [
+          "Channel 8 Software"
+        ],
+        1982,
+        "alias:article"
+      ],
+      "currentMain": [
+        "golden baton",
+        [
+          "Channel 8 Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0719",
+          "title": "Golden Baton",
+          "sha256": "215bf9afd885f2ee5e7c6572ca3cb229af1ca7d2622988c4bf627b8638fea6ce",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "grandmaster chess",
+      "oldCandidate": [
+        "grandmaster chess",
+        [
+          "Audiogenic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "grandmaster chess",
+        [
+          "Audiogenic Software Ltd."
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-grandmasterchess-fc428b94b63c",
+          "title": "Grandmaster Chess",
+          "sha256": "fc428b94b63c8185d55abd242e80e9d5297f12aba8c173f1edc6dcd29a0f52f6",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "gunship",
+      "oldCandidate": [
+        "gunship",
+        [
+          "MicroProse Software"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "currentMain": [
+        "gunship",
+        [
+          "MicroProse Software"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "archive-03824",
+          "title": "Gunship",
+          "sha256": "33cb2b33891fa7b65e5c633269e009e9c04b830506775dc03c40eabd98421540",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "harvey smith showjumper",
+      "oldCandidate": [
+        "harvey smith showjumper",
+        [
+          "Software Projects"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "harvey smith showjumper",
+        [
+          "Software Projects"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-harvey-smith-showjumper",
+          "title": "Harvey Smith Showjumper",
+          "sha256": "01c0f5d7b9ac27f01c22f1b87da60e88470c17c32144cb8b38a7b57ab06cb69e",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "helicopter mission",
+      "oldCandidate": [
+        "helicopter mission",
+        [
+          "Markt & Technik"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "helicopter mission",
+        [
+          "Markt & Technik"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-03979",
+          "title": "Helicopter Mission",
+          "sha256": "5dbf9ade7370c5f9538234bdcaa1bc97a9a7cae51187bedd306825b62b623309",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "hercules slayer of the damned part i",
+      "oldCandidate": [
+        "hercules slayer of the damned part i",
+        [
+          "Gremlin Graphics Software Ltd."
+        ],
+        1988,
+        "alias:part"
+      ],
+      "currentMain": [
+        "hercules slayer of the damned part i",
+        [
+          "Gremlin Graphics Software Ltd."
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "archive-04008",
+          "title": "Hercules - Slayer of the Damned - Part I",
+          "sha256": "dd8a4a674efa9fb71cef0d79005eff818d58c823925e3a2021bf65a073b106b8",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "hercules slayer of the damned part ii",
+      "oldCandidate": [
+        "hercules slayer of the damned part ii",
+        [
+          "Gremlin Graphics Software Ltd."
+        ],
+        1988,
+        "alias:part"
+      ],
+      "currentMain": [
+        "hercules slayer of the damned part ii",
+        [
+          "Gremlin Graphics Software Ltd."
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "archive-04009",
+          "title": "Hercules - Slayer of the Damned - Part II",
+          "sha256": "568d7c60c7577adc3bd16397587096614903f71fe312223376c55d818ce4182d",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "hobbit the",
+      "oldCandidate": [
+        "hobbit the",
+        [
+          "Melbourne House"
+        ],
+        null,
+        "alias:article"
+      ],
+      "currentMain": [
+        "hobbit the",
+        [
+          "Melbourne House"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-04074",
+          "title": "Hobbit, The",
+          "sha256": "77e74caf97c72796237d8b67db510c3646f0f1375087e34eab760079226fdab9",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "hop along counting",
+      "oldCandidate": [
+        "hop along counting",
+        [
+          "Fisher-Price"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "hop along counting",
+        [
+          "Fisher-Price Learning Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-hop-along-counting",
+          "title": "Hop Along Counting",
+          "sha256": "00fe3b15ee8060ebf1bc4e975e99e291a7f9b4f6e8b2cd01b89eeb22719213c3",
+          "format": "crt"
+        },
+        {
+          "id": "archive-04102",
+          "title": "Hop Along Counting",
+          "sha256": "c45e103ca9f034b0e40066f4ceac895c2c6bb8588a1e04e5a12f3f4840a60244",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "howard the duck",
+      "oldCandidate": [
+        "howard the duck",
+        [
+          "Activision"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "howard the duck",
+        [
+          "Activision"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "blast-0817",
+          "title": "Howard The Duck",
+          "sha256": "1c0aabe731d0cbd120a518f925692137819e03fc1404f1c00cb54872efdd3a95",
+          "format": "prg"
+        },
+        {
+          "id": "archive-04149",
+          "title": "Howard the Duck",
+          "sha256": "a50af3da079b775161b1b85bb4092b72ab4f0428c8487b98084060eb75ce7599",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "multi-binary same-title collision"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "hustler",
+      "oldCandidate": [
+        "hustler",
+        [
+          "Bubble Bus"
+        ],
+        1983,
+        "lemon64"
+      ],
+      "currentMain": [
+        "hustler",
+        [
+          "Bubble Bus"
+        ],
+        1983,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-hustler",
+          "title": "Hustler",
+          "sha256": "b8015a1f7daaf24b0c4ebaf35b3169c63323654452c64a261283f98d595d77d8",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "i ball ii",
+      "oldCandidate": [
+        "i ball ii",
+        [
+          "Firebird Silver"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "i ball ii",
+        [
+          "Firebird Silver"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-iballii-2550c3774aa4",
+          "title": "I Ball II",
+          "sha256": "2550c3774aa415606b4bf551310f963546a1cfa8b19663bf1cd49b0b933c69b0",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "impact",
+      "oldCandidate": [
+        "impact",
+        [
+          "Audiogenic"
+        ],
+        1988,
+        "lemon64"
+      ],
+      "currentMain": [
+        "impact",
+        [
+          "Audiogenic"
+        ],
+        1988,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-impact",
+          "title": "Impact",
+          "sha256": "cd561383d00b877ed12ac620cddca0d5e8e46719c43e4183d34da30fe37ca3cd",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "indian attack",
+      "oldCandidate": [
+        "indian attack",
+        [
+          "Anirog Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "indian attack",
+        [
+          "Anirog Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-04273",
+          "title": "Indian Attack",
+          "sha256": "c9e14ae6a6bb8fed93531c175861e6385c46403419b086bedf5263869c0c5f7d",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "inheritance the",
+      "oldCandidate": [
+        "inheritance the",
+        [
+          "Steam-Powered Computer Company Ltd."
+        ],
+        1985,
+        "alias:article"
+      ],
+      "currentMain": [
+        "inheritance the",
+        [
+          "Steam-Powered Computer Company Ltd."
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-04290",
+          "title": "Inheritance, The",
+          "sha256": "bbacc9cebc14ab206efe76cec99bba422c97efadedc325d979b95ff1139475ea",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "international karate",
+      "oldCandidate": [
+        "international karate",
+        [
+          "System 3"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "international karate",
+        [
+          "System 3"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-04321",
+          "title": "International Karate",
+          "sha256": "befaae9f5289a99702a7c1cc8818edebad93e62cccd1d14e02c9468cd8da8311",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "jade necklace",
+      "oldCandidate": [
+        "jade necklace",
+        [
+          "River Software"
+        ],
+        1987,
+        "alias:article"
+      ],
+      "currentMain": [
+        "jade necklace",
+        [
+          "River Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-04418",
+          "title": "Jade Necklace",
+          "sha256": "347eae737266bec7b1fe0883072a23d175572215046d01447e784f11908ac129",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "joe blade 2",
+      "oldCandidate": [
+        "joe blade 2",
+        [
+          "Players"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "joe blade 2",
+        [
+          "Players Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-04487",
+          "title": "Joe Blade 2",
+          "sha256": "c9d690a0d77378f982d5f216683c84c90a7407290be01eef3c9824a997f477fa",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "knight games side 2",
+      "oldCandidate": [
+        "knight games side 2",
+        [
+          "English Software"
+        ],
+        1986,
+        "alias:part"
+      ],
+      "currentMain": [
+        "knight games side 2",
+        [
+          "English Software"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-0927",
+          "title": "Knight Games Side 2",
+          "sha256": "4c0b5af19dd9402b1998384e31e6d9b7a3754e9585463385da43b5f7d77bba3f",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "lands of havoc",
+      "oldCandidate": [
+        "lands of havoc",
+        [
+          "Microdeal"
+        ],
+        1985,
+        "alias:article"
+      ],
+      "currentMain": [
+        "lands of havoc",
+        [
+          "Microdeal"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0957",
+          "title": "Lands Of Havoc",
+          "sha256": "0ee8686779d20638105ee0bbedf6235f7886c27b9de7925549a75bdaee32bb5f",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "last v8 the",
+      "oldCandidate": [
+        "last v8 the",
+        [
+          "Mastertronic"
+        ],
+        1985,
+        "alias:article"
+      ],
+      "currentMain": [
+        "last v8 the",
+        [
+          "Mastertronic"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-04869",
+          "title": "Last V8, The",
+          "sha256": "2dc35b4feb642e440d8a5538f33155d88016834d88ce50d28e97099d05097387",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "legend of sinbad",
+      "oldCandidate": [
+        "legend of sinbad",
+        [
+          "Superior Software Ltd."
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "legend of sinbad",
+        [
+          "Superior Software Ltd."
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-0970",
+          "title": "Legend Of Sinbad",
+          "sha256": "b0a6bde028daeb9b7d08ac484fe379e2962681b6c01e177b8a1f89e9b5c23fbd",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "los angeles swat",
+      "oldCandidate": [
+        "los angeles swat",
+        [
+          "Entertainment USA"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "los angeles swat",
+        [
+          "Entertainment USA"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-losangelesswat-277ac27a291b",
+          "title": "Los Angeles SWAT",
+          "sha256": "277ac27a291b215fb2aabe73f16f0bec839879810f214b3f046a4497f87f94d1",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "magic marbles",
+      "oldCandidate": [
+        "magic marbles",
+        [
+          "Ariolasoft"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "magic marbles",
+        [
+          "Ariolasoft"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-05155",
+          "title": "Magic Marbles",
+          "sha256": "b460e653ebd63b34983ed6066b60bd60ed6f26165d0df67b5dba49798b62ccdc",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "mario bros",
+      "oldCandidate": [
+        "mario bros",
+        [
+          "Ocean"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "blast-1010",
+          "title": "Mario Bros",
+          "sha256": "bf7ef3fe04817269bbcd99966ef3ab505068b2409e155c3c5fe94626cf1d52a1",
+          "format": "prg"
+        },
+        {
+          "id": "archive-05220",
+          "title": "Mario Bros",
+          "sha256": "fbaf7082222411087f4de5b1447a2fcd4d716b3528e6f0c69c668d7fa95d3552",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Distinct regional C64 publisher versions"
+        },
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "multi-binary same-title collision"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "matrix",
+      "oldCandidate": [
+        "matrix",
+        [
+          "Llamasoft"
+        ],
+        1983,
+        "lemon64"
+      ],
+      "currentMain": [
+        "matrix",
+        [
+          "Llamasoft"
+        ],
+        1983,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-matrix",
+          "title": "Matrix",
+          "sha256": "14b53b59378c4b56deb731e26ec699541b1cb5ffa24270cdb3560d1b2a9c602a",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "mike gunner",
+      "oldCandidate": [
+        "mike gunner",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "mike gunner",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-05498",
+          "title": "Mike Gunner",
+          "sha256": "dd20e2b8825c28a7abd0f964028403e7ffc4b81ed0471f967ee4f56177ce96a6",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "milky weigh",
+      "oldCandidate": [
+        "milky weigh",
+        [
+          "Argus Press Software (APS)"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "milky weigh",
+        [
+          "Argus Press Software (APS)"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-05504",
+          "title": "Milky Weigh",
+          "sha256": "e6fea33502c85954535f2647a8ab791b08cd8492e2ed39b60ebefb7612928313",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "missile command",
+      "oldCandidate": [
+        "missile command",
+        [
+          "Interceptor Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "missile command",
+        [
+          "Interceptor Software"
+        ],
+        1983,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-missile-command",
+          "title": "Missile Command",
+          "sha256": "2212585544cc43d91f295738b4b52998b384521fdc6f9e3a8103ba173597b033",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Common title with different publishers and versions"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "moon patrol",
+      "oldCandidate": [
+        "moon patrol",
+        [
+          "Atarisoft"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-moon-patrol",
+          "title": "Moon Patrol",
+          "sha256": "176381b0909032071825e85f927e64dd5c149b34837459344008ec2d93117124",
+          "format": "crt"
+        },
+        {
+          "id": "blast-1078",
+          "title": "Moon Patrol",
+          "sha256": "32b801d56659c734e058cecd9990839f6a735fbaf77895105edc0a4a83950b27",
+          "format": "prg"
+        },
+        {
+          "id": "archive-05698",
+          "title": "Moon Patrol",
+          "sha256": "8e4906dca4bcc9757b46bbcfe38a7d7d4709f23be2727af94f0f582267568979",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "More than one unrelated C64 Moon Patrol publisher/edition listed by Lemon64: Atarisoft and Avalon Hill. BLAST/archive PRG hashes are different; no hosted binary-to-publisher proof. Do not attribute either publisher by generic title alone."
+        },
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "multi-binary same-title collision"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "ms pac man",
+      "oldCandidate": [
+        "ms pac man",
+        [
+          "Atarisoft"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "ms pac man",
+        [
+          "Atarisoft"
+        ],
+        1983,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-ms-pac-man",
+          "title": "Ms. Pac-Man",
+          "sha256": "572d95d68361cf52a89f305b3a9bbc855d07a6b91f701028606a7340432a4c1c",
+          "format": "crt"
+        },
+        {
+          "id": "archive-05806",
+          "title": "Ms. Pac-Man",
+          "sha256": "e89981ee0ca1a14b61851c218b14639ef1c08f1f891397019c2af11bd62fa313",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Cartridge versus licensed/distributor edition unresolved"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "mystery of the nile",
+      "oldCandidate": [
+        "mystery of the nile",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "mystery of the nile",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1115",
+          "title": "Mystery Of The Nile",
+          "sha256": "64324c04fef6200408bf026296dfa5f3f2afbc952d94410b4fe04ec35a8756d7",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "n o m a d",
+      "oldCandidate": [
+        "n o m a d",
+        [
+          "Ocean"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "n o m a d",
+        [
+          "Ocean"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1117",
+          "title": "N.o.m.a.d.",
+          "sha256": "fa5bf2ca6b854b9e1a3dcd31cbd595a5c52b07b6d24261898c14244788483391",
+          "format": "prg"
+        },
+        {
+          "id": "archive-05879",
+          "title": "N.O.M.A.D",
+          "sha256": "fa5bf2ca6b854b9e1a3dcd31cbd595a5c52b07b6d24261898c14244788483391",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "ninja master",
+      "oldCandidate": [
+        "ninja master",
+        [
+          "Firebird"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-more-ninjamaster-2c050b7eec4d",
+          "title": "Ninja Master",
+          "sha256": "2c050b7eec4df28df9acfb88cdde181ea1efe2d7572b542b67a71317ef311cfe",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-alias-56-20261016.json",
+          "reason": "No corresponding playable C64 runtime catalogue identity; exclude metadata credit (Codex P2 review)"
+        }
+      ],
+      "decision": "add-publisher-only",
+      "source": "https://www.lemon64.com/game/ninja-master",
+      "sourceKey": "the ninja master",
+      "historicalYear": 1986,
+      "applied": [
+        "ninja master",
+        [
+          "Firebird"
+        ],
+        null,
+        "alias:article"
+      ],
+      "reason": "Current distinct playable CRT exists; prior absence resolved; Lemon64 C64 historical publisher agrees with already credited parent. No binary edition or release year asserted."
+    },
+    {
+      "key": "ninja master the",
+      "oldCandidate": [
+        "ninja master the",
+        [
+          "Firebird"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "ninja master the",
+        [
+          "Firebird"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-05996",
+          "title": "Ninja Master, The",
+          "sha256": "bd282f5e127387787496843b6df4da45617f6062b6852ff5d9d77c7bd035b7cc",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "nomad of time",
+      "oldCandidate": [
+        "nomad of time",
+        [
+          "Mosaic Publishing"
+        ],
+        1984,
+        "alias:article"
+      ],
+      "currentMain": [
+        "nomad of time",
+        [
+          "Mosaic Publishing"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-06018",
+          "title": "Nomad of Time",
+          "sha256": "3ac6e597ac5d5c5170212f8345ceb388f1e9eeb51748292e0d088dfd05f5b59f",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "nythyhel part 1",
+      "oldCandidate": [
+        "nythyhel part 1",
+        [
+          "The Guild Adventure Software"
+        ],
+        1991,
+        "alias:part"
+      ],
+      "currentMain": [
+        "nythyhel part 1",
+        [
+          "The Guild Adventure Software"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "archive-06090",
+          "title": "Nythyhel - Part 1",
+          "sha256": "3ee409493709c7e3f13dc2a8b69b7857fb0e94d4d78484d5d6be036266eb536c",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "nythyhel part 2",
+      "oldCandidate": [
+        "nythyhel part 2",
+        [
+          "The Guild Adventure Software"
+        ],
+        1991,
+        "alias:part"
+      ],
+      "currentMain": [
+        "nythyhel part 2",
+        [
+          "The Guild Adventure Software"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "archive-06091",
+          "title": "Nythyhel - Part 2",
+          "sha256": "7f3ae8ccb0a7e393ec23c330803a6813f5644da8165167426a7023004ce95144",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "omega run the",
+      "oldCandidate": [
+        "omega run the",
+        [
+          "CRL (Computer Rentals Limited)"
+        ],
+        1984,
+        "alias:article"
+      ],
+      "currentMain": [
+        "omega run the",
+        [
+          "CRL (Computer Rentals Limited)"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-06156",
+          "title": "Omega Run, The",
+          "sha256": "29150b73f5867b149a8ae5c1a15d3540c6d6e12ad566b768aac3d311e07eacc6",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "p o d proof of destruction",
+      "oldCandidate": [
+        "p o d proof of destruction",
+        [
+          "Mastertronic"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "p o d proof of destruction",
+        [
+          "Mastertronic"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-06283",
+          "title": "P.O.D. - Proof of Destruction",
+          "sha256": "6de134390d3afaa2e564bd46f9264c5d4ba96a06dae62040b580540400edce74",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "pearl of dawn",
+      "oldCandidate": [
+        "pearl of dawn",
+        [
+          "CP Verlag/Game On"
+        ],
+        1992,
+        "alias:article"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-more-pearlofdawn-189f17899da9",
+          "title": "Pearl of Dawn",
+          "sha256": "189f17899da9e6d1c16d30c97bc2a249f74542c81d465c23d2f5c38754235d95",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Older ledger used CP Verlag as publisher when C64 listing says Game On; original year/reissue discrepancy"
+        },
+        {
+          "ledger": "docs/ccg-c64-publisher-alias-56-20261016.json",
+          "reason": "No corresponding playable C64 runtime catalogue identity; exclude metadata credit (Codex P2 review)"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "ping pong",
+      "oldCandidate": [
+        "ping pong",
+        [
+          "Erbe"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-more-ping-pong",
+          "title": "Ping Pong",
+          "sha256": "a9c3522e9d913e3cc14d323d098f75ed9ff6ded68a9a06ac26bd0bde5ee72053",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "MAME Erbe credit may reflect regional distributor/reissue; original release needs disambiguation"
+        },
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "MAME lists Erbe and separate Imagine-labeled variant; regional edition unresolved"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "pit the",
+      "oldCandidate": [
+        "pit the",
+        [
+          "HesWare (Human Engineered Software)"
+        ],
+        1983,
+        "alias:article"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-pit-the",
+          "title": "Pit, The",
+          "sha256": "8feeef597d58985866f4a69083f4eb07aaf09b39a6afd014009422b1036fbe58",
+          "format": "crt"
+        },
+        {
+          "id": "archive-06516",
+          "title": "Pit, The",
+          "sha256": "9bc7f09e581502d1e1d49187137ba9d88d17fd2cd8213129fc8816463bbf0611",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Short generic title remains quarantined"
+        },
+        {
+          "ledger": "docs/ccg-c64-publisher-alias-56-20261016.json",
+          "reason": "short/generic title"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "popeye 2",
+      "oldCandidate": [
+        "popeye 2",
+        [
+          "Alternative Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "popeye 2",
+        [
+          "Alternative Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1235",
+          "title": "Popeye 2",
+          "sha256": "69eaf02527ed3f442a7b0828bb101b921dfb136a9ef55529e9d6e3425db59e37",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "prodigy the",
+      "oldCandidate": [
+        "prodigy the",
+        [
+          "Electric Dreams Software"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "prodigy the",
+        [
+          "Electric Dreams Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-06690",
+          "title": "Prodigy, The",
+          "sha256": "db01c88036d37b24e1e0e1e21457e7331000d22e1313a3ef628a51b23c21ab0c",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "quedex",
+      "oldCandidate": [
+        "quedex",
+        [
+          "Thalamus"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "currentMain": [
+        "quedex",
+        [
+          "Thalamus"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-quedex",
+          "title": "Quedex",
+          "sha256": "75bad382c8ea38d3f3c47e5e7461fd1681295833ce7d9c8b7cec04a7fdc3612f",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "quest of merravid",
+      "oldCandidate": [
+        "quest of merravid",
+        [
+          "Martech"
+        ],
+        1983,
+        "alias:article"
+      ],
+      "currentMain": [
+        "quest of merravid",
+        [
+          "Martech"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-06842",
+          "title": "Quest of Merravid",
+          "sha256": "cbe35aaa6919116b54837a976805c88546c4227ff3bfb5790472b139a8cd0f35",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "red l e d",
+      "oldCandidate": [
+        "red l e d",
+        [
+          "Dro Soft"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "red l e d",
+        [
+          "Starlight Software"
+        ],
+        1987,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "archive-07026",
+          "title": "Red L.E.D",
+          "sha256": "daefe479f6fd55930728e3e0ba90d0bbce3713c509d56eefcdd9d6b78c89b061",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Dro Soft regional release versus other editions"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "ring of power",
+      "oldCandidate": [
+        "ring of power",
+        [
+          "Quicksilva"
+        ],
+        1983,
+        "alias:article"
+      ],
+      "currentMain": [
+        "ring of power",
+        [
+          "Quicksilva"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-ring-of-power",
+          "title": "Ring Of Power",
+          "sha256": "e5d497f03776787c40d4fcb15bec92f9bf82477e9bafda2021fc0e8ddd270107",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "river rescue",
+      "oldCandidate": [
+        "river rescue",
+        [
+          "Sparklers"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "owner-crt-more-river-rescue",
+          "title": "River Rescue",
+          "sha256": "33d76f043936aebf0e9ee1dd61d3fb77980fe379647a00ba030378ffe64716b7",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "MAME Sparklers credit is later re-release, not original Creative Sparks publisher"
+        },
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Publisher may refer to budget reissue rather than original"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "savage part 1",
+      "oldCandidate": [
+        "savage part 1",
+        [
+          "Firebird"
+        ],
+        1988,
+        "alias:part"
+      ],
+      "currentMain": [
+        "savage part 1",
+        [
+          "Firebird"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-1368",
+          "title": "Savage Part 1",
+          "sha256": "dacf42a628b141bb51536f1b1cb78dc9a0c118b1699b64fd2ab59742444bcbde",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "savage part 2",
+      "oldCandidate": [
+        "savage part 2",
+        [
+          "Firebird"
+        ],
+        1988,
+        "alias:part"
+      ],
+      "currentMain": [
+        "savage part 2",
+        [
+          "Firebird"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-1369",
+          "title": "Savage Part 2",
+          "sha256": "0d19e84ef326ef9d8c148645dbe58f7aa892f8fadf6402bca7f738b13576c0d0",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "savage part 3",
+      "oldCandidate": [
+        "savage part 3",
+        [
+          "Firebird"
+        ],
+        1988,
+        "alias:part"
+      ],
+      "currentMain": [
+        "savage part 3",
+        [
+          "Firebird"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-1370",
+          "title": "Savage Part 3",
+          "sha256": "a6c0c9f40886a13803db6a3bfd72825c0722ba01422a0e1e7e54273b806d9808",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "scrolls of abadon the",
+      "oldCandidate": [
+        "scrolls of abadon the",
+        [
+          "Access Software, Inc."
+        ],
+        1984,
+        "alias:article"
+      ],
+      "currentMain": [
+        "scrolls of abadon the",
+        [
+          "Access Software, Inc."
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-07439",
+          "title": "Scrolls of Abadon, The",
+          "sha256": "6a549e9e1fc554323ae7f3922893fd61da073f13ba057e27c18b1e0d86485c6c",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "sea speller",
+      "oldCandidate": [
+        "sea speller",
+        [
+          "Fisher-Price"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "sea speller",
+        [
+          "Fisher-Price Learning Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-sea-speller",
+          "title": "Sea Speller",
+          "sha256": "206be7e8a4f99103dc4c1b2db32acda6e586d4ba50a946f8f013894748fbb3fd",
+          "format": "crt"
+        },
+        {
+          "id": "archive-07457",
+          "title": "Sea Speller",
+          "sha256": "a8d7d871ba5aaebe5b90eb365b5d02a142cc3a1dc25634036194d911115bbea4",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "shooting gallery",
+      "oldCandidate": [
+        "shooting gallery",
+        [
+          "Stack Computer Services"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "archive-07586",
+          "title": "Shooting Gallery",
+          "sha256": "4b4137e42f1550d4f917c28ae0ec5e318bfe113bccb1e21290aa710889404360",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Generic title with alternative editions"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "skate crazy",
+      "oldCandidate": [
+        "skate crazy",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "skate crazy",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1420",
+          "title": "Skate Crazy",
+          "sha256": "64401af091dd850dd679467c6251f5858a268c1c8ac232d397ab10c268d9d25a",
+          "format": "prg"
+        },
+        {
+          "id": "archive-07651",
+          "title": "Skate Crazy",
+          "sha256": "64401af091dd850dd679467c6251f5858a268c1c8ac232d397ab10c268d9d25a",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "sky twice",
+      "oldCandidate": [
+        "sky twice",
+        [
+          "American Action"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "sky twice",
+        [
+          "American Action"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1431",
+          "title": "Sky Twice",
+          "sha256": "8fec394773bd28db567faa9561649e4f52c07dea707a9121ce7b718d5a13c924",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "slugger the",
+      "oldCandidate": [
+        "slugger the",
+        [
+          "Mastertronic"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "slugger the",
+        [
+          "Mastertronic"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-07745",
+          "title": "Slugger, The",
+          "sha256": "ef93ef4e75e35778b02a90048c7c6a4e46d04b34f3b1b62015865e5067b8ac09",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "space action",
+      "oldCandidate": [
+        "space action",
+        [
+          "Handic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "space action",
+        [
+          "Handic Software"
+        ],
+        1983,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-space-action",
+          "title": "Space Action",
+          "sha256": "eace54333fdf92ed53f4521f0efc6c091eb020a21e2495cb4d089e1786a3ce11",
+          "format": "crt"
+        },
+        {
+          "id": "archive-07882",
+          "title": "Space Action",
+          "sha256": "5fd8a3b5d871c4f95317b80367ae40fb1244e952ea241a2c7bf382bf3511803d",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Common title across several releases"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "space invasion",
+      "oldCandidate": [
+        "space invasion",
+        [
+          "Elite Systems"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "blast-1467",
+          "title": "Space Invasion",
+          "sha256": "cfff4d7ad16c1030131b4e953b1ea8d1426f2d2ee304b6cac4d3956f76006750",
+          "format": "prg"
+        },
+        {
+          "id": "archive-07927",
+          "title": "Space Invasion",
+          "sha256": "161d566da995b0e99bb986e83d04ac0204e60d4b98c27b25c42c9bc995eb6980",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Generic clone-title identity, multiple publishers"
+        },
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "multi-binary same-title collision"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "space walk",
+      "oldCandidate": [
+        "space walk",
+        [
+          "Mastertronic"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "space walk",
+        [
+          "Mastertronic"
+        ],
+        1984,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "archive-07971",
+          "title": "Space Walk",
+          "sha256": "02944f42566ad547009edcbc090125b71cdb184f247de756ad1077a122bc5d88",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Common title across several releases"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "spitfire ace",
+      "oldCandidate": [
+        "spitfire ace",
+        [
+          "U.S. Gold"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "spitfire ace",
+        [
+          "U.S. Gold"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1496",
+          "title": "Spitfire Ace",
+          "sha256": "810a3fc0263170c81ae862fde600dd98006491fb9a108935602a7d608f5577fd",
+          "format": "prg"
+        },
+        {
+          "id": "archive-08060",
+          "title": "Spitfire Ace",
+          "sha256": "810a3fc0263170c81ae862fde600dd98006491fb9a108935602a7d608f5577fd",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "sprite man",
+      "oldCandidate": [
+        "sprite man",
+        [
+          "Interceptor Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "sprite man",
+        [
+          "Interceptor Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-spriteman-9334d465d372",
+          "title": "Sprite Man",
+          "sha256": "9334d465d3729c402775e3585208425e2bd6f4e0404d22b91e13ffdd655de152",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "spy strikes back",
+      "oldCandidate": [
+        "spy strikes back",
+        [
+          "Penguin Software"
+        ],
+        1983,
+        "alias:article"
+      ],
+      "currentMain": [
+        "spy strikes back",
+        [
+          "Penguin Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-1504",
+          "title": "Spy Strikes Back",
+          "sha256": "f570865bfe78078d5cb693ef907e9665c6d28e64563f25199b5c6db256160531",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "star eggs",
+      "oldCandidate": [
+        "star eggs",
+        [
+          "Mirrorsoft"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "star eggs",
+        [
+          "Mirrorsoft"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-star-eggs",
+          "title": "Star Eggs",
+          "sha256": "56bfce37ae6e5435d4fd43363ba46fa0fb5ab4697a8965156e9b9bbe1559fa36",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "starbase defence",
+      "oldCandidate": [
+        "starbase defence",
+        [
+          "Anirog Computers"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "starbase defence",
+        [
+          "Anirog Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-starbasedefence-e6148b1eede1",
+          "title": "Starbase Defence",
+          "sha256": "e6148b1eede13165d65815f59d07e055ff0829c64939d918a9173e2cf59da7cd",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "strip poker ii",
+      "oldCandidate": [
+        "strip poker ii",
+        [
+          "Byte Back"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "archive-08327",
+          "title": "Strip Poker II",
+          "sha256": "0edd4af5cfcaa7cbcf30ed707ef88722838ea2990c72fa4f7d83e288647ccf1a",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Multiple games and editions share generic title"
+        },
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Multiple editions/companies can share this title"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "super hero",
+      "oldCandidate": [
+        "super hero",
+        [
+          "Codemasters"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "archive-08415",
+          "title": "Super Hero",
+          "sha256": "ee68c194a1a26e3e0532fddcccce0b14f7e4b23e14797137366e9ff25294469c",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Generic title requires binary identification"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "tai pan",
+      "oldCandidate": [
+        "tai pan",
+        [
+          "Ocean"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "tai pan",
+        [
+          "Ocean"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1607",
+          "title": "Tai-pan",
+          "sha256": "a0489d80c84bafd9a6356efb8eaf84f37c101a919cd56087fd2ada4a6adaed00",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "target plus",
+      "oldCandidate": [
+        "target plus",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "target plus",
+        [
+          "Dinamic Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-08608",
+          "title": "Target Plus",
+          "sha256": "0f5f5ab6faf04f7ee3e7e8201943bf05eaf5b403547c5f97d1f2eb9380db3e4d",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "test master",
+      "oldCandidate": [
+        "test master",
+        [
+          "E&J Software"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "test master",
+        [
+          "E&J Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-08693",
+          "title": "Test Master",
+          "sha256": "ef876baca58f06e7c1317cc77aa591b2a4ec9c1b7d79abbe6680f59bf46252ef",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "tetris",
+      "oldCandidate": [
+        "tetris",
+        [
+          "Mirrorsoft"
+        ],
+        1988,
+        "lemon64"
+      ],
+      "currentMain": null,
+      "media": [
+        {
+          "id": "blast-1628",
+          "title": "Tetris",
+          "sha256": "6eb285c53b9e721de8a633a30f866ba1be13fc7d2d7cf73c6f3f39b5a2d66b49",
+          "format": "prg"
+        },
+        {
+          "id": "archive-08696",
+          "title": "Tetris",
+          "sha256": "8fd740a2e80dd18a751230624e7a8c194c245b2ca01acf658f692fb394aced76",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-publisher-25-crosschecked-20261016.json",
+          "reason": "Multiple C64 releases; Mirrorsoft-specific executable identity unverified"
+        }
+      ],
+      "decision": "quarantine",
+      "reason": "Preserve prior reviewed exclusion; hosted edition or credit unresolved."
+    },
+    {
+      "key": "tetris mirrorsoft",
+      "oldCandidate": [
+        "tetris mirrorsoft",
+        [
+          "Mirrorsoft"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "tetris mirrorsoft",
+        [
+          "Mirrorsoft"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-tetrismirrorsoft-ad2303b1e8a9",
+          "title": "Tetris (Mirrorsoft)",
+          "sha256": "ad2303b1e8a953d52f258d660a1d797f71c1e28c9810d943ce128fa0f6b679ae",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "the hobbit",
+      "oldCandidate": [
+        "the hobbit",
+        [
+          "Melbourne House"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "the hobbit",
+        [
+          "Melbourne House"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1657",
+          "title": "The Hobbit",
+          "sha256": "1e07e78c8aa8015f91fbe29bef3da03bd5dd46e1ecc782d6e05f8a79a6ffca95",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "the last ninja side 1",
+      "oldCandidate": [
+        "the last ninja side 1",
+        [
+          "Activision",
+          "System 3"
+        ],
+        1987,
+        "alias:part"
+      ],
+      "currentMain": [
+        "the last ninja side 1",
+        [
+          "Activision",
+          "System 3"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-1661",
+          "title": "The Last Ninja Side 1",
+          "sha256": "4a2605bdf17b296db1c657a1338c2a4ed7c38b3a6a3a45fdea69cd3d54b96426",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "the last ninja side 2",
+      "oldCandidate": [
+        "the last ninja side 2",
+        [
+          "Activision",
+          "System 3"
+        ],
+        1987,
+        "alias:part"
+      ],
+      "currentMain": [
+        "the last ninja side 2",
+        [
+          "Activision",
+          "System 3"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-1662",
+          "title": "The Last Ninja Side 2",
+          "sha256": "9d86b0a903ba13c21428ac46ec3638377159853f2c0f18f736319255c1d538a1",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "the sport of kings",
+      "oldCandidate": [
+        "the sport of kings",
+        [
+          "Mastertronic's Added Dimension"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "the sport of kings",
+        [
+          "Mastertronic's Added Dimension"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-1676",
+          "title": "The Sport Of Kings",
+          "sha256": "61b48d967d3a69ce7c30dd8cba689e8ec95d275f06eccef083a4a6e81316d1af",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "thing bounces back",
+      "oldCandidate": [
+        "thing bounces back",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "thing bounces back",
+        [
+          "Gremlin Graphics"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-thing-bounces-back",
+          "title": "Thing Bounces Back",
+          "sha256": "27a8f8276ca8141cd03552278a8ac63084a52ffb28e89f81179716432a903fd0",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "time crystal",
+      "oldCandidate": [
+        "time crystal",
+        [
+          "Parallel Logic"
+        ],
+        1994,
+        "alias:article"
+      ],
+      "currentMain": [
+        "time crystal",
+        [
+          "Parallel Logic"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "blast-1701",
+          "title": "Time Crystal",
+          "sha256": "12f9a32f8e3e455ff45eae450ecd2ac65dc4fc95083e8e9b7fc1e04bd55835b5",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "time machine the",
+      "oldCandidate": [
+        "time machine the",
+        [
+          "Channel 8 Software"
+        ],
+        1982,
+        "alias:article"
+      ],
+      "currentMain": [
+        "time machine the",
+        [
+          "Channel 8 Software"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-08781",
+          "title": "Time Machine, The",
+          "sha256": "6270789810f251df667950f7f3099e46b9bc658240c9b93a2a307311b90d94ee",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "tom and jerry",
+      "oldCandidate": [
+        "tom and jerry",
+        [
+          "Magic Bytes"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "tom and jerry",
+        [
+          "Magic Bytes"
+        ],
+        1989,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-tom-and-jerry",
+          "title": "Tom & Jerry",
+          "sha256": "49c4d72847bc217b5f240f06e4a62033b4aa345dea9d141f56e87c11f43275e7",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "Licensed title shared by distinct editions"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "tournament tennis",
+      "oldCandidate": [
+        "tournament tennis",
+        [
+          "Imagic"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "tournament tennis",
+        [
+          "Imagic"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-08878",
+          "title": "Tournament Tennis",
+          "sha256": "733f8235db4fb1a15effa15672b051625369765bd6abf6f1b5dbb5b119b8ed6e",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "trantor the last storm trooper",
+      "oldCandidate": [
+        "trantor the last storm trooper",
+        [
+          "Go!"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "trantor the last storm trooper",
+        [
+          "Go!"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-trantor-the-last-storm-trooper",
+          "title": "Trantor - The Last Storm Trooper",
+          "sha256": "631b5939541accd4bb8e40b54dded59311efc0173b04f7bcc6e0980b40d0fb73",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "u f o",
+      "oldCandidate": [
+        "u f o",
+        [
+          "Firebird Silver"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "u f o",
+        [
+          "Firebird"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-u-f-o",
+          "title": "U.F.O",
+          "sha256": "98a9c05b9706ac667e1f5d615093a84cefbecbf49a3feeb6c094c5c1c2bb3dbf",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "generic-short identity"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "w a r",
+      "oldCandidate": [
+        "w a r",
+        [
+          "Martech"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "w a r",
+        [
+          "Martech"
+        ],
+        1986,
+        "lemon64"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-w-a-r",
+          "title": "W.a.r",
+          "sha256": "6b517d345f86503616ae34449762d4ff88b7f09fceba64b7d8e8f96f2c95aed8",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [
+        {
+          "ledger": "docs/ccg-c64-mame-54-publisher-20261016.json",
+          "reason": "generic-short identity"
+        }
+      ],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "war cars construction set",
+      "oldCandidate": [
+        "war cars construction set",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "war cars construction set",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-warcarsconstructionset-e467c8fd1798",
+          "title": "War Cars Construction Set",
+          "sha256": "e467c8fd17984053fadd3039ad9a5162930bac0471312fa8a02857502cbfd285",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "wilder westen",
+      "oldCandidate": [
+        "wilder westen",
+        [
+          "Europa Computer-Club"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "wilder westen",
+        [
+          "Europa Computer-Club"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-09488",
+          "title": "Wilder Westen",
+          "sha256": "03f297623ebbe6c62ba28e0bff64153994e6358d1da1074de1fbce1658e7d756",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "willow pattern",
+      "oldCandidate": [
+        "willow pattern",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "willow pattern",
+        [
+          "Firebird"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "archive-09497",
+          "title": "Willow Pattern",
+          "sha256": "9337081ae7370d20c407b08a46e276c0683a28c6b21412ad31c4ee2f467e8306",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "winter games side 1",
+      "oldCandidate": [
+        "winter games side 1",
+        [
+          "Epyx",
+          "US Gold"
+        ],
+        1985,
+        "alias:part"
+      ],
+      "currentMain": [
+        "winter games side 1",
+        [
+          "Epyx",
+          "US Gold"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-1826",
+          "title": "Winter Games Side 1",
+          "sha256": "1bed1aeba0b75490bcfd392d9e5feba46762a845f3a769e4127f35a54baa1391",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "winter games side 2",
+      "oldCandidate": [
+        "winter games side 2",
+        [
+          "Epyx",
+          "US Gold"
+        ],
+        1985,
+        "alias:part"
+      ],
+      "currentMain": [
+        "winter games side 2",
+        [
+          "Epyx",
+          "US Gold"
+        ],
+        null,
+        "alias:part"
+      ],
+      "media": [
+        {
+          "id": "blast-1827",
+          "title": "Winter Games Side 2",
+          "sha256": "53c046c9066b792016b63a2c30b36907f757b24b37579b34d9c895bcc9806fff",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "wizards pet the",
+      "oldCandidate": [
+        "wizards pet the",
+        [
+          "Mastertronic"
+        ],
+        1987,
+        "alias:article"
+      ],
+      "currentMain": [
+        "wizards pet the",
+        [
+          "Mastertronic"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-09543",
+          "title": "Wizards Pet, The",
+          "sha256": "ddf097589612efe6c053535b6fde7ad7f2bc3d28dacd81d6251ecc3deeeba68c",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "world cup carnival",
+      "oldCandidate": [
+        "world cup carnival",
+        [
+          "U.S. Gold"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "world cup carnival",
+        [
+          "U.S. Gold"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "blast-1835",
+          "title": "World Cup Carnival",
+          "sha256": "ed4b8c6c98e352a082e9553ce25ccb7cd081c2f450f4aa8b013c528e5b06c3d1",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "identical",
+      "reason": "Historical row already retained."
+    },
+    {
+      "key": "young ones the",
+      "oldCandidate": [
+        "young ones the",
+        [
+          "Orpheus"
+        ],
+        1986,
+        "alias:article"
+      ],
+      "currentMain": [
+        "young ones the",
+        [
+          "Orpheus"
+        ],
+        null,
+        "alias:article"
+      ],
+      "media": [
+        {
+          "id": "archive-09720",
+          "title": "Young Ones, The",
+          "sha256": "960358e38062fdd3605c5873ccc07a89fa41cc9a17b1c9370ce6dd03cfeb896f",
+          "format": "prg"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    },
+    {
+      "key": "zaga mission",
+      "oldCandidate": [
+        "zaga mission",
+        [
+          "Anirog"
+        ],
+        null,
+        "mame"
+      ],
+      "currentMain": [
+        "zaga mission",
+        [
+          "Anirog Software"
+        ],
+        null,
+        "mame"
+      ],
+      "media": [
+        {
+          "id": "owner-crt-more-zaga-mission",
+          "title": "Zaga Mission",
+          "sha256": "51d2281fc15dd58a4111497dad874452d56a3c185438c3229642dafefe627bab",
+          "format": "crt"
+        }
+      ],
+      "priorQuarantine": [],
+      "decision": "retain-current-main",
+      "reason": "Do not overwrite more recent current-main attribution, year or provenance without new proof; historical candidate superseded for this release."
+    }
+  ]
+}
