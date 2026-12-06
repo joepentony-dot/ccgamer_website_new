@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="/resources/css/ccg-master.css">
   <link rel="stylesheet" href="/resources/css/ccg-mode.css">
   <link rel="stylesheet" href="/resources/css/ccg-buttons.css">
-  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261202_emulator_maintenance_v1">
+  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261203_emulator_layout_candidate_v1">
   <!-- CCG public context-menu protection; scoped CSS only styles the on-demand notice. -->
   <link rel="stylesheet" href="/resources/css/ccg-copyright-notice.css">
 </head>
@@ -241,6 +241,39 @@
         </div>
       </section>
 
+
+      <script data-ccg-library-prepaint-bootstrap>
+(function () {
+  if (!window.matchMedia('(min-width: 960px)').matches ||
+      window.matchMedia('(max-width: 760px), (pointer: coarse) and (orientation: landscape) and (max-width: 1100px)').matches) return;
+  const panel = document.querySelector('.ccg-c64-panel--library');
+  const search = panel?.querySelector('[data-online-library-search]');
+  if (!panel?.hidden || !search || search.disabled) return;
+  panel.setAttribute('data-ccg-library-prepaint', '');
+  panel.setAttribute('aria-busy', 'true');
+  search.disabled = true;
+  panel.hidden = false;
+  // Restore the original hidden state on a failed bootstrap fetch or stalled startup.
+  // Do not abort catalogue requests or change their existing success/failure paths.
+  function restore() {
+    if (!panel.hasAttribute('data-ccg-library-prepaint')) return;
+    panel.hidden = true;
+    panel.removeAttribute('data-ccg-library-prepaint');
+    panel.removeAttribute('aria-busy');
+    search.disabled = false;
+  }
+  function onBootstrapError(event) {
+    if (event.target?.id !== 'ccg-c64-bootstrap') return;
+    document.removeEventListener('error', onBootstrapError, true);
+    restore();
+  }
+  document.addEventListener('error', onBootstrapError, true);
+  window.setTimeout(() => {
+    document.removeEventListener('error', onBootstrapError, true);
+    restore();
+  }, 20000);
+})();
+      </script>
 
       <section class="ccg-c64-panel ccg-c64-panel--controls">
         <header class="ccg-c64-panel-title"><span>••</span><strong>CONTROLS</strong></header>
@@ -536,7 +569,7 @@
 
   <script src="/js/ccg-c64/header-drawer.js?ccg_rev=20261016_c64_header_drawer_v1" defer></script>
   <script src="/js/ccg-c64/install-app.js?ccg_rev=20261009_c64app_v2" defer></script>
-  <script type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261202_emulator_maintenance_v1"></script>
+  <script id="ccg-c64-bootstrap" type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261203_emulator_layout_candidate_v1"></script>
   <script src="/js/ccg-copyright-notice.js" defer></script>
 </body>
 </html>

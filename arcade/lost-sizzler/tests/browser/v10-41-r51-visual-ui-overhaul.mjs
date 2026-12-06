@@ -295,6 +295,74 @@ try{
     console.log("R208 actual decoded Canvas landmark pixels, wall-light owner, animation frames, reduced motion and severe fallback PASS");
   }
 
+  // R210: prove all 140 material cells on the actual decoded Canvas path.
+  // The before-renderer workflow has no R210 owner, so only the new candidate
+  // exercises this additional contract. General matched captures remain intact.
+  if(await page.evaluate(()=>typeof drawDungeonBiomeFurnitureR210==="function")){
+    await page.waitForFunction(()=>lostSizzlerPixelAssets.premiumBiomeFurnitureR210?.complete&&lostSizzlerPixelAssets.premiumBiomeFurnitureR210.naturalWidth===420&&lostSizzlerPixelAssets.premiumBiomeFurnitureR210.naturalHeight===588);
+    const focused=await page.evaluate(()=>{
+      const state=()=>JSON.stringify({floor:run.floor,player:[p1.x,p1.y,p1.health],score:typeof score==="number"?score:null,gold:run.gold,map:world.map,decor:world.decor,rooms:world.rooms});
+      const before=state(),oldFloor=run.floor,quality=dungeonRenderPerformance.quality,oldDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+      const ordinary=world.rooms.findIndex(room=>room&&!room.sanctuary&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.grandHall);
+      if(ordinary<0)throw Error("R210 requires a generated ordinary room");
+      const room=world.rooms[ordinary];let tile=null;
+      for(let y=room.y;y<room.y+room.h&&!tile;y++)for(let x=room.x;x<room.x+room.w;x++)if(W.roomAt(world,x,y)===ordinary){tile={x,y};break}
+      if(!tile)throw Error("R210 requires a real ordinary room coordinate");
+      const sheet=document.createElement("canvas");sheet.width=420;sheet.height=588;const out=sheet.getContext("2d");
+      const backup=ctx.getImageData(0,0,42,42),calls=[],cells=[],rasters=new Set();
+      const variants=[["crate",0],["crate",1],["barrel",0],["barrel",1],["bookcase",0],["shelf",0],["table",0],["desk",0],["bench",0],["roundChair",0]];
+      ctx.save();
+      try{
+        ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
+        dungeonRenderPerformance.quality="rich";
+        ctx.drawImage=function(image,...args){if(image===r210FurnitureRaster){calls.push(args);rasters.add(image)}return oldDraw.call(this,image,...args)};
+        for(let floor=2;floor<=15;floor++){
+          run.floor=floor;
+          for(const [col,[type,variant]] of variants.entries()){
+            ctx.fillStyle="#161820";ctx.fillRect(0,0,42,42);
+            const n=calls.length,result=drawDungeonBiomeFurnitureR210({type,...tile},{x:0,y:0},variant);
+            const pixel=ctx.getImageData(0,0,42,42);let changed=0;
+            for(let j=0;j<pixel.data.length;j+=4)if(pixel.data[j]!==22||pixel.data[j+1]!==24||pixel.data[j+2]!==32)changed++;
+            out.putImageData(pixel,col*42,(floor-2)*42);
+            cells.push({floor,col,type,result,changed,draws:calls.length-n,source:calls.at(-1)?.slice(0,4)});
+          }
+        }
+        const n=calls.length;
+        run.floor=1;const floorOne=drawDungeonBiomeFurnitureR210({type:"crate",...tile},{x:0,y:0},0);
+        run.floor=2;dungeonRenderPerformance.quality="severe";const severe=drawDungeonBiomeFurnitureR210({type:"crate",...tile},{x:0,y:0},0);
+        dungeonRenderPerformance.quality="rich";
+        const unsupported=drawDungeonBiomeFurnitureR210({type:"reactor",...tile},{x:0,y:0},0),protectedResults=[];
+        for(const key of ["sanctuary","traderRoom","sigilRoom","voidRoom","grandHall"]){
+          const had=Object.hasOwn(room,key),value=room[key];
+          try{room[key]=true;protectedResults.push(drawDungeonBiomeFurnitureR210({type:"crate",...tile},{x:0,y:0},0))}
+          finally{if(had)room[key]=value;else delete room[key]}
+        }
+        return{cells,rasterCount:rasters.size,rasterWidth:r210FurnitureRaster?.width,rasterHeight:r210FurnitureRaster?.height,floorOne,severe,unsupported,protectedResults,fallbackDraws:calls.length-n,sheet:sheet.toDataURL("image/png")};
+      }finally{
+        run.floor=oldFloor;dungeonRenderPerformance.quality=quality;
+        if(hadDraw)ctx.drawImage=oldDraw;else delete ctx.drawImage;
+        ctx.restore();ctx.putImageData(backup,0,0);
+        if(state()!==before)throw Error("R210 fixture changed gameplay state");
+      }
+    });
+    assert.equal(focused.cells.length,140);
+    for(const row of focused.cells){
+      assert.equal(row.result,true,"R210 "+row.floor+" "+row.type);
+      assert.equal(row.draws,1);
+      assert.deepEqual(row.source,[row.col*42,(row.floor-2)*42,42,42]);
+      assert.ok(row.changed>20,"R210 cell must paint real pixels");
+    }
+    assert.equal(focused.rasterCount,1);assert.equal(focused.rasterWidth,420);assert.equal(focused.rasterHeight,588);
+    assert.equal(focused.floorOne,false);assert.equal(focused.severe,false);assert.equal(focused.unsupported,false);
+    assert.deepEqual(focused.protectedResults,[false,false,false,false,false]);assert.equal(focused.fallbackDraws,0);
+    if(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR){
+      const dir=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);fs.mkdirSync(dir,{recursive:true});
+      fs.writeFileSync(path.join(dir,"r210-focused-campaign-furniture.png"),Buffer.from(focused.sheet.split(",")[1],"base64"));
+      const {sheet,...metrics}=focused;fs.writeFileSync(path.join(dir,"r210-focused-campaign-furniture.json"),JSON.stringify(metrics,null,2));
+    }
+    console.log("R210 all 140 actual decoded Canvas furniture cells, single raster, severe and protected-room fallback PASS");
+  }
+
   // Optional evidence capture for the approved premium-dungeon visual programme.
   // Run locally with CCG_DUNGEON_VISUAL_BASELINE_DIR=/path/to/output.
   // CI continues checking normal visual behaviour without extra build minutes or

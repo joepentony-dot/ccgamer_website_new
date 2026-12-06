@@ -2,8 +2,26 @@
   "version": 1,
   "channelId": "UCHROCLVcatA449Gg-PoqlKw",
   "source": "youtube-atom-feed",
-  "syncedAt": "2026-11-29T19:16:25.783Z",
+  "syncedAt": "2026-12-05T19:17:40.341Z",
   "videos": [
+    {
+      "id": "YU-6g-unpyM",
+      "title": "RoboCop (ZX Spectrum) – 1989's Biggest Hit... But Where's the Colour?! #Shorts",
+      "publishedAt": "2026-12-05T14:30:33.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/YU-6g-unpyM/mqdefault.jpg"
+    },
+    {
+      "id": "RpRv1yYd0iM",
+      "title": "🔴 LIVE: Dungeon Keeper – Slapping Imps & Destroying Heroes! | Classic PC Gaming",
+      "publishedAt": "2026-12-05T13:03:23.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/RpRv1yYd0iM/mqdefault.jpg"
+    },
+    {
+      "id": "FJZ9srp91vQ",
+      "title": "Dungeon Master Amiga (1988) – The RPG That Changed Dungeon Crawling Forever",
+      "publishedAt": "2026-12-02T18:30:24.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/FJZ9srp91vQ/mqdefault.jpg"
+    },
     {
       "id": "i6vIprxO13c",
       "title": "Endorfun (1995) – The PC Game with 100 Subliminal Messages! #Shorts",
@@ -21,24 +39,6 @@
       "title": "Remember When Neighbours Hacked a School Using a Commodore 64?! (1990) #Shorts",
       "publishedAt": "2026-11-26T18:30:30.000Z",
       "thumbnail": "https://i.ytimg.com/vi/-aV_RgHDDRk/mqdefault.jpg"
-    },
-    {
-      "id": "c9exmfUeiiM",
-      "title": "Super Trolley C64 – The Jim’ll Fix It Game That Went Horribly Wrong",
-      "publishedAt": "2026-11-25T18:30:07.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/c9exmfUeiiM/mqdefault.jpg"
-    },
-    {
-      "id": "T-WeyFyllec",
-      "title": "Who Dares Wins II (C64) – How Commando Forced a Sequel",
-      "publishedAt": "2026-11-23T18:44:24.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/T-WeyFyllec/mqdefault.jpg"
-    },
-    {
-      "id": "wjSKlelMg5M",
-      "title": "Why Gloom stood out on Amiga in 1995",
-      "publishedAt": "2026-11-21T14:30:10.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/wjSKlelMg5M/mqdefault.jpg"
     }
   ]
 }

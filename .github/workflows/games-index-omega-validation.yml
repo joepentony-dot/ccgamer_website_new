@@ -16,6 +16,7 @@ on:
       - "scripts/build-games.js"
       - "tests/games-index-omega.test.mjs"
       - "tests/games-library-compact-data.test.mjs"
+      - "scripts/audit-games-archive-index-parity.mjs"
       - ".github/workflows/games-index-omega-validation.yml"
       - ".github/workflows/games-publishing.yml"
   push:
@@ -33,6 +34,7 @@ on:
       - "scripts/build-games.js"
       - "tests/games-index-omega.test.mjs"
       - "tests/games-library-compact-data.test.mjs"
+      - "scripts/audit-games-archive-index-parity.mjs"
       - ".github/workflows/games-index-omega-validation.yml"
       - ".github/workflows/games-publishing.yml"
 
@@ -66,6 +68,11 @@ jobs:
 
       - name: Run Games Index and nav regressions
         run: node --test tests/games-index-omega.test.mjs tests/games-library-compact-data.test.mjs
+
+      - name: Compare compact and full catalogue search semantics
+        run: |
+          node --check scripts/audit-games-archive-index-parity.mjs
+          node scripts/audit-games-archive-index-parity.mjs
 
       - name: Confirm generator scope
         shell: bash

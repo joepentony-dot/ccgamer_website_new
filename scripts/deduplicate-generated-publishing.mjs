@@ -74,6 +74,81 @@ export function seoPatchesEqualExceptTimestamp(candidate, staged) {
     left.patch === right.patch;
 }
 
+
+// Compare full fresh-main postimages, not partial hunks. Only date churn
+// associated with exactly identical, substantively changed HTML is ignored.
+export function seoRefreshPostimagesEqual(base,left,right) {
+  const keys=[...new Set([...left.keys(),...right.keys()])];
+  const origin="https://www.cheekycommodoregamer.co.uk";
+  if (!keys.length||keys.some(k=>!base.has(k))) return false;
+  const get=(map,k)=>map.has(k)?map.get(k):base.get(k);
+  const equal=new Set(keys.filter(k=>get(left,k)===get(right,k)));
+  const pages=new Set([...equal].filter(k=>k.endsWith(".html")&&left.has(k)&&right.has(k)&&get(left,k)!==base.get(k)).map(k=>origin+"/"+(k.endsWith("/index.html")?k.slice(0,-10):k)));
+  if (!pages.size) return false;
+  const day=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  function meta(s) {
+    try{
+      const value=JSON.parse(s).updatedAt;
+      if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)||!day(value.slice(0,10))||Number.isNaN(Date.parse(value)))return null;
+      const re=/^  "updatedAt": "[^"]+",?$/gm;
+      if([...s.matchAll(re)].length!==1||!s.includes('"updatedAt": "'+value+'"'))return null;
+      return s.replace(re,'  "updatedAt": "<refresh>",');
+    }catch{return null;}
+  }
+  const metadata="data/video-metadata.json";
+  if(keys.includes(metadata)&&!equal.has(metadata)){
+    const a=meta(get(left,metadata)),b=meta(get(right,metadata));
+    if(a===null||a!==b||!left.has(metadata)||!right.has(metadata))return false;
+    equal.add(metadata);
+  }
+  function xml(s,tag,allowed){
+    let invalid=false;const seen=new Set();
+    const result=s.replace(new RegExp("<"+tag+">([\\s\\S]*?)<\\/"+tag+">","g"),(block,body)=>{
+      const locs=[...body.matchAll(/<loc>([^<]+)<\/loc>/g)];
+      if(locs.length!==1||seen.has(locs[0][1])){invalid=true;return block;}
+      const loc=locs[0][1];seen.add(loc);
+      if(!allowed.has(loc))return block;
+      const dates=[...body.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)];
+      if(dates.length!==1||!day(dates[0][1])){invalid=true;return block;}
+      return block.replace(dates[0][0],"<lastmod><refresh></lastmod>");
+    });
+    return invalid||!seen.size?null:result;
+  }
+  const children=new Set();
+  for(const k of keys){
+    if(equal.has(k)||k==="sitemap.xml")continue;
+    if(!["sitemap-pages.xml","sitemap-games.xml"].includes(k))return false;
+    const a=xml(get(left,k),"url",pages),b=xml(get(right,k),"url",pages);
+    if(a===null||a!==b)return false;
+    equal.add(k);children.add(origin+"/"+k);
+  }
+  if(keys.includes("sitemap.xml")&&!equal.has("sitemap.xml")){
+    const a=xml(get(left,"sitemap.xml"),"sitemap",children),b=xml(get(right,"sitemap.xml"),"sitemap",children);
+    if(a===null||a!==b)return false;
+    equal.add("sitemap.xml");
+  }
+  return keys.every(k=>equal.has(k));
+}
+function freshSeoPostimagesMatch(main,sha){
+  function paths(args){
+    const raw=run("git",["diff","--raw","--no-abbrev","--no-renames","-z",...args]).split("\0");
+    if(raw.pop()!==""||raw.length%2)return null;
+    const files=[];
+    for(let i=0;i<raw.length;i+=2){
+      if(!/^:100644 100644 [a-f0-9]{40} [a-f0-9]{40} M$/.test(raw[i])||
+         !/^[A-Za-z0-9_.\/-]+$/.test(raw[i+1])||raw[i+1].split("/").includes(".."))return null;
+      files.push(raw[i+1]);
+    }
+    return files;
+  }
+  const l=paths([main,sha]),r=paths(["--cached",main]);
+  if(!l||!r)return false;
+  const all=[...new Set([...l,...r])];
+  if(all.length>64)return false;
+  const get=(ref,files)=>new Map(files.map(f=>[f,run("git",["show",ref+":"+f])]));
+  return seoRefreshPostimagesEqual(get(main,all),get(sha,l),get("",r));
+}
+
 function run(command, args) {
   return execFileSync(command, args, {
     encoding: "utf8",
@@ -154,6 +229,7 @@ export function findExistingPrFromCheckout(repo, options = {}) {
         live.head?.repo?.full_name !== repo ||
         live.base?.ref !== "main") return "";
     const base = git(["merge-base", main, sha]);
+    if (base === main && options.allowSeoTimestampRefresh === true && freshSeoPostimagesMatch(main,sha)) return stagedPatch;
     const patch = run("git", ["diff", "--no-color", "--no-ext-diff",
       "--binary", "--full-index", base, sha]);
     if (base === main) return patch;
