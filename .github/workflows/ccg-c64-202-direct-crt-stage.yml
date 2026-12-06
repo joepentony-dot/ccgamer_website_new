@@ -29,7 +29,7 @@ jobs:
 
   verify-live-publisher-mobile:
     name: Live publisher mobile viewport (12 remaining checks)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
