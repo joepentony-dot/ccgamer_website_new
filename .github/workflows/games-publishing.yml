@@ -131,6 +131,9 @@ on:
       - "tools/seo/static-pages.json"
       - "emulation.html"
       - "quiz/quiz.html"
+      - "scripts/c64-play-links/**"
+      - "play/**"
+      - "play-links.json"
   workflow_dispatch:
 
 env:
@@ -160,6 +163,11 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "24"
+
+      - name: Validate direct-play builder and publishing ownership
+        run: |
+          node scripts/c64-play-links/test.cjs
+          node --test scripts/c64-play-links/publish-adapter.test.cjs scripts/c64-play-links/description-plan.test.cjs
 
       - name: Guard site-wide GoatCounter and new-game publishing
         run: node --test tests/goatcounter-sitewide.test.mjs
@@ -307,6 +315,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git add \
+            play \
+            play-links.json \
             games \
             music \
             data \

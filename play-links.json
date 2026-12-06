@@ -1,0 +1,4066 @@
+{
+  "routes": [
+    {
+      "slug": "1942",
+      "videoId": "oi-AwIG7MYg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/1942/",
+      "target": "/emulator/c64/?game=blast-0003&amp;autoplay=1",
+      "fallback": "/games/1942/"
+    },
+    {
+      "slug": "20-tons",
+      "videoId": "ph1ugM0zHvE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/20-tons/",
+      "target": "/emulator/c64/?game=blast-0008&amp;autoplay=1",
+      "fallback": "/games/20-tons/"
+    },
+    {
+      "slug": "720-degrees",
+      "videoId": "_m3v-nWDFPQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/720-degrees/",
+      "target": "/emulator/c64/?game=owner-crt-more-720-degrees&amp;autoplay=1",
+      "fallback": "/games/720-degrees/"
+    },
+    {
+      "slug": "ace-of-aces",
+      "videoId": "yfBs1paNzpY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ace-of-aces/",
+      "target": "/emulator/c64/?game=owner-crt-more-ace-of-aces&amp;autoplay=1",
+      "fallback": "/games/ace-of-aces/"
+    },
+    {
+      "slug": "action-biker",
+      "videoId": "zeFM_QrjiiA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/action-biker/",
+      "target": "/emulator/c64/?game=owner-crt-more-action-biker&amp;autoplay=1",
+      "fallback": "/games/action-biker/"
+    },
+    {
+      "slug": "airborne-ranger",
+      "videoId": "HBGHNeQZrYY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/airborne-ranger/",
+      "target": "/emulator/c64/?game=owner-crt-more-airborne-ranger&amp;autoplay=1",
+      "fallback": "/games/airborne-ranger/"
+    },
+    {
+      "slug": "airwolf",
+      "videoId": "y-pdkSTk_uo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/airwolf/",
+      "target": "/emulator/c64/?game=owner-crt-more-airwolf&amp;autoplay=1",
+      "fallback": "/games/airwolf/"
+    },
+    {
+      "slug": "alcazar-the-forgotten-fortress",
+      "videoId": "-h2xZTV5EAw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/alcazar-the-forgotten-fortress/",
+      "target": "/emulator/c64/?game=owner-crt-more-alcazar-the-forgotten-fortress&amp;autoplay=1",
+      "fallback": "/games/alcazar-the-forgotten-fortress/"
+    },
+    {
+      "slug": "alien",
+      "videoId": "PyNkMrE7RRo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/alien/",
+      "target": "/emulator/c64/?game=blast-0059&amp;autoplay=1",
+      "fallback": "/games/alien/"
+    },
+    {
+      "slug": "aliens-the-computer-game",
+      "videoId": "sCn0FCZBbAU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/aliens-the-computer-game/",
+      "target": "/emulator/c64/?game=archive-00360&amp;autoplay=1",
+      "fallback": "/games/aliens-the-computer-game/"
+    },
+    {
+      "slug": "alleykat",
+      "videoId": "BcDC1weWG4I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/alleykat/",
+      "target": "/emulator/c64/?game=owner-crt-more-alleykat&amp;autoplay=1",
+      "fallback": "/games/alleykat/"
+    },
+    {
+      "slug": "american-3d-pool",
+      "videoId": "dypYKGGeNYU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/american-3d-pool/",
+      "target": "/emulator/c64/?game=owner-crt-more-american-3d-pool&amp;autoplay=1",
+      "fallback": "/games/american-3d-pool/"
+    },
+    {
+      "slug": "android-2",
+      "videoId": "Lqh5-b_ri10",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/android-2/",
+      "target": "/emulator/c64/?game=owner-crt-more-android-2&amp;autoplay=1",
+      "fallback": "/games/android-2/"
+    },
+    {
+      "slug": "android-nim",
+      "videoId": "C2kMyPfgFX8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/android-nim/",
+      "target": "/emulator/c64/?game=archive-00439&amp;autoplay=1",
+      "fallback": "/games/android-nim/"
+    },
+    {
+      "slug": "andy-capp",
+      "videoId": "skfsX-re-qc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/andy-capp/",
+      "target": "/emulator/c64/?game=owner-crt-more-andy-capp&amp;autoplay=1",
+      "fallback": "/games/andy-capp/"
+    },
+    {
+      "slug": "ant-attack",
+      "videoId": "CLTWgodkg-Q",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ant-attack/",
+      "target": "/emulator/c64/?game=owner-crt-more-ant-attack&amp;autoplay=1",
+      "fallback": "/games/ant-attack/"
+    },
+    {
+      "slug": "arcade-classics",
+      "videoId": "cjv960nDsw0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/arcade-classics/",
+      "target": "/emulator/c64/?game=owner-crt-more-arcade-classics&amp;autoplay=1",
+      "fallback": "/games/arcade-classics/"
+    },
+    {
+      "slug": "arcade-flight-simulator",
+      "videoId": "2y6Hd9WCOyg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/arcade-flight-simulator/",
+      "target": "/emulator/c64/?game=owner-crt-more-arcade-flight-simulator&amp;autoplay=1",
+      "fallback": "/games/arcade-flight-simulator/"
+    },
+    {
+      "slug": "archon-the-light-and-the-dark",
+      "videoId": "xTIc4AKoMuI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/archon-the-light-and-the-dark/",
+      "target": "/emulator/c64/?game=owner-crt-more-archon&amp;autoplay=1",
+      "fallback": "/games/archon-the-light-and-the-dark/"
+    },
+    {
+      "slug": "arctic-shipwreck",
+      "videoId": "Ce6zzYUX3IA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/arctic-shipwreck/",
+      "target": "/emulator/c64/?game=owner-crt-more-arctic-shipwreck&amp;autoplay=1",
+      "fallback": "/games/arctic-shipwreck/"
+    },
+    {
+      "slug": "arkanoid",
+      "videoId": "d8Hr1pyb6cw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/arkanoid/",
+      "target": "/emulator/c64/?game=owner-crt-more-arkanoid&amp;autoplay=1",
+      "fallback": "/games/arkanoid/"
+    },
+    {
+      "slug": "arnie",
+      "videoId": "F0N2ndVOHmQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/arnie/",
+      "target": "/emulator/c64/?game=owner-crt-more-arnie&amp;autoplay=1",
+      "fallback": "/games/arnie/"
+    },
+    {
+      "slug": "asterix-and-the-magic-cauldron",
+      "videoId": "0UpyNEswzgM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/asterix-and-the-magic-cauldron/",
+      "target": "/emulator/c64/?game=owner-crt-more-asterix-and-the-magic-cauldron&amp;autoplay=1",
+      "fallback": "/games/asterix-and-the-magic-cauldron/"
+    },
+    {
+      "slug": "attack-of-the-mutant-camels",
+      "videoId": "jzC3mCzsZcA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/attack-of-the-mutant-camels/",
+      "target": "/emulator/c64/?game=owner-crt-attack-of-the-mutant-camels&amp;autoplay=1",
+      "fallback": "/games/attack-of-the-mutant-camels/"
+    },
+    {
+      "slug": "auf-wiedersehen-monty",
+      "videoId": "7-kc8HmFgxU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/auf-wiedersehen-monty/",
+      "target": "/emulator/c64/?game=owner-crt-more-auf-wiedersehen-monty&amp;autoplay=1",
+      "fallback": "/games/auf-wiedersehen-monty/"
+    },
+    {
+      "slug": "automania",
+      "videoId": "NT51cyvOX9M",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/automania/",
+      "target": "/emulator/c64/?game=archive-00697&amp;autoplay=1",
+      "fallback": "/games/automania/"
+    },
+    {
+      "slug": "aztec-challenge",
+      "videoId": "Y5nu9OIKRyY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/aztec-challenge/",
+      "target": "/emulator/c64/?game=owner-crt-more-aztec-challenge&amp;autoplay=1",
+      "fallback": "/games/aztec-challenge/"
+    },
+    {
+      "slug": "back-to-reality",
+      "videoId": "lpPxZLGGthE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/back-to-reality/",
+      "target": "/emulator/c64/?game=owner-crt-more-back-to-reality&amp;autoplay=1",
+      "fallback": "/games/back-to-reality/"
+    },
+    {
+      "slug": "back-to-the-future",
+      "videoId": "gO4y1RYOFY0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/back-to-the-future/",
+      "target": "/emulator/c64/?game=blast-0140&amp;autoplay=1",
+      "fallback": "/games/back-to-the-future/"
+    },
+    {
+      "slug": "badlands",
+      "videoId": "45lKfRGzfWk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/badlands/",
+      "target": "/emulator/c64/?game=owner-crt-badlands&amp;autoplay=1",
+      "fallback": "/games/badlands/"
+    },
+    {
+      "slug": "bangkok-knights",
+      "videoId": "r0sSJbEpaM0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bangkok-knights/",
+      "target": "/emulator/c64/?game=owner-crt-more-bangkok-knights&amp;autoplay=1",
+      "fallback": "/games/bangkok-knights/"
+    },
+    {
+      "slug": "barbarian-the-ultimate-warrior",
+      "videoId": "6q2nvglyVyE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/barbarian-the-ultimate-warrior/",
+      "target": "/emulator/c64/?game=archive-00814&amp;autoplay=1",
+      "fallback": "/games/barbarian-the-ultimate-warrior/"
+    },
+    {
+      "slug": "barry-mcguigan-world-championship-boxing",
+      "videoId": "AKGqvBn7k98",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/barry-mcguigan-world-championship-boxing/",
+      "target": "/emulator/c64/?game=owner-crt-more-barry-mcguigan-world-championship-boxing&amp;autoplay=1",
+      "fallback": "/games/barry-mcguigan-world-championship-boxing/"
+    },
+    {
+      "slug": "batman-the-caped-crusader",
+      "videoId": "H1hDGTYybRA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/batman-the-caped-crusader/",
+      "target": "/emulator/c64/?game=archive-00856&amp;autoplay=1",
+      "fallback": "/games/batman-the-caped-crusader/"
+    },
+    {
+      "slug": "bc-bill",
+      "videoId": "PlbS2Q4IgTg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bc-bill/",
+      "target": "/emulator/c64/?game=owner-crt-more-b-c-bill&amp;autoplay=1",
+      "fallback": "/games/bc-bill/"
+    },
+    {
+      "slug": "bc2-grogs-revenge",
+      "videoId": "iXJM3Tz_-JQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bc2-grogs-revenge/",
+      "target": "/emulator/c64/?game=owner-crt-more-bc-ii-grogs-revenge&amp;autoplay=1",
+      "fallback": "/games/bc2-grogs-revenge/"
+    },
+    {
+      "slug": "bcs-quest-for-tires",
+      "videoId": "5xSrBvtaWDc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bcs-quest-for-tires/",
+      "target": "/emulator/c64/?game=owner-crt-more-bcsquestfortires-e801a4272e1d&amp;autoplay=1",
+      "fallback": "/games/bcs-quest-for-tires/"
+    },
+    {
+      "slug": "beach-head",
+      "videoId": "_ThSf8hdKWQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/beach-head/",
+      "target": "/emulator/c64/?game=owner-crt-more-beach-head&amp;autoplay=1",
+      "fallback": "/games/beach-head/"
+    },
+    {
+      "slug": "beach-head-2",
+      "videoId": "vKdA1An_PqM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/beach-head-2/",
+      "target": "/emulator/c64/?game=blast-0180&amp;autoplay=1",
+      "fallback": "/games/beach-head-2/"
+    },
+    {
+      "slug": "below-the-root",
+      "videoId": "2dQyPjIooCw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/below-the-root/",
+      "target": "/emulator/c64/?game=below-the-root&amp;autoplay=1",
+      "fallback": "/games/below-the-root/"
+    },
+    {
+      "slug": "big-trouble-in-little-china",
+      "videoId": "H7a23lWJdQE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/big-trouble-in-little-china/",
+      "target": "/emulator/c64/?game=blast-0195&amp;autoplay=1",
+      "fallback": "/games/big-trouble-in-little-china/"
+    },
+    {
+      "slug": "bionic-commando",
+      "videoId": "Xzgcz7n7Kxw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bionic-commando/",
+      "target": "/emulator/c64/?game=owner-crt-more-bionic-commando&amp;autoplay=1",
+      "fallback": "/games/bionic-commando/"
+    },
+    {
+      "slug": "bionic-granny",
+      "videoId": "TRqiMDH-dhk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bionic-granny/",
+      "target": "/emulator/c64/?game=blast-0202&amp;autoplay=1",
+      "fallback": "/games/bionic-granny/"
+    },
+    {
+      "slug": "bismark",
+      "videoId": "dF2yBbNOH6Q",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bismark/",
+      "target": "/emulator/c64/?game=archive-01016&amp;autoplay=1",
+      "fallback": "/games/bismark/"
+    },
+    {
+      "slug": "black-hawk",
+      "videoId": "6lWnUXNVhdw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/black-hawk/",
+      "target": "/emulator/c64/?game=owner-crt-more-black-hawk&amp;autoplay=1",
+      "fallback": "/games/black-hawk/"
+    },
+    {
+      "slug": "black-knight",
+      "videoId": "FFeE5DHB3JA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/black-knight/",
+      "target": "/emulator/c64/?game=blast-0205&amp;autoplay=1",
+      "fallback": "/games/black-knight/"
+    },
+    {
+      "slug": "blackwyche",
+      "videoId": "pN6dSiEkFJY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/blackwyche/",
+      "target": "/emulator/c64/?game=owner-crt-more-blackwyche&amp;autoplay=1",
+      "fallback": "/games/blackwyche/"
+    },
+    {
+      "slug": "blade-runner",
+      "videoId": "zRKEwg9g_hM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/blade-runner/",
+      "target": "/emulator/c64/?game=owner-crt-more-blade-runner&amp;autoplay=1",
+      "fallback": "/games/blade-runner/"
+    },
+    {
+      "slug": "blagger",
+      "videoId": "ZxgQV3Vm3F0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/blagger/",
+      "target": "/emulator/c64/?game=owner-crt-more-blagger&amp;autoplay=1",
+      "fallback": "/games/blagger/"
+    },
+    {
+      "slug": "blagger-goes-to-hollywood",
+      "videoId": "S27IM7DGgC4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/blagger-goes-to-hollywood/",
+      "target": "/emulator/c64/?game=owner-crt-more-blagger-goes-to-hollywood&amp;autoplay=1",
+      "fallback": "/games/blagger-goes-to-hollywood/"
+    },
+    {
+      "slug": "blockbusters",
+      "videoId": "b8BH_kkbsq8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/blockbusters/",
+      "target": "/emulator/c64/?game=blast-0216&amp;autoplay=1",
+      "fallback": "/games/blockbusters/"
+    },
+    {
+      "slug": "blue-max",
+      "videoId": "s05rJYxeb5Y",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/blue-max/",
+      "target": "/emulator/c64/?game=owner-crt-more-blue-max&amp;autoplay=1",
+      "fallback": "/games/blue-max/"
+    },
+    {
+      "slug": "bmx-kidz",
+      "videoId": "hj7uVwd5kP4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bmx-kidz/",
+      "target": "/emulator/c64/?game=owner-crt-more-bmx-kidz&amp;autoplay=1",
+      "fallback": "/games/bmx-kidz/"
+    },
+    {
+      "slug": "bmx-simulator",
+      "videoId": "r6gkSG2ZRx4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bmx-simulator/",
+      "target": "/emulator/c64/?game=owner-crt-more-bmx-simulator&amp;autoplay=1",
+      "fallback": "/games/bmx-simulator/"
+    },
+    {
+      "slug": "bocce",
+      "videoId": "RI4q70a0eGQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bocce/",
+      "target": "/emulator/c64/?game=archive-01155&amp;autoplay=1",
+      "fallback": "/games/bocce/"
+    },
+    {
+      "slug": "bomb-jack",
+      "videoId": "9LIW5zUvIZ8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bomb-jack/",
+      "target": "/emulator/c64/?game=owner-crt-more-bomb-jack&amp;autoplay=1",
+      "fallback": "/games/bomb-jack/"
+    },
+    {
+      "slug": "booty",
+      "videoId": "xgBiHkdAfZI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/booty/",
+      "target": "/emulator/c64/?game=owner-crt-more-booty&amp;autoplay=1",
+      "fallback": "/games/booty/"
+    },
+    {
+      "slug": "boulder-dash",
+      "videoId": "0uM4DCDjuvo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/boulder-dash/",
+      "target": "/emulator/c64/?game=blast-0260&amp;autoplay=1",
+      "fallback": "/games/boulder-dash/"
+    },
+    {
+      "slug": "bounces",
+      "videoId": "82DuJ50BLn4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bounces/",
+      "target": "/emulator/c64/?game=owner-crt-more-bounces&amp;autoplay=1",
+      "fallback": "/games/bounces/"
+    },
+    {
+      "slug": "bounder",
+      "videoId": "pNczSYUJ4l0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bounder/",
+      "target": "/emulator/c64/?game=blast-0266&amp;autoplay=1",
+      "fallback": "/games/bounder/"
+    },
+    {
+      "slug": "bozos-night-out",
+      "videoId": "8-ND7T0Jbws",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bozos-night-out/",
+      "target": "/emulator/c64/?game=owner-crt-more-bozos-night-out&amp;autoplay=1",
+      "fallback": "/games/bozos-night-out/"
+    },
+    {
+      "slug": "breakdance",
+      "videoId": "Yx7ZDm6xGW8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/breakdance/",
+      "target": "/emulator/c64/?game=blast-0279&amp;autoplay=1",
+      "fallback": "/games/breakdance/"
+    },
+    {
+      "slug": "breakthru",
+      "videoId": "4dzoRYEnXf0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/breakthru/",
+      "target": "/emulator/c64/?game=owner-crt-more-breakthru&amp;autoplay=1",
+      "fallback": "/games/breakthru/"
+    },
+    {
+      "slug": "brian-bloodaxe",
+      "videoId": "pxU5N277UHw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/brian-bloodaxe/",
+      "target": "/emulator/c64/?game=blast-0286&amp;autoplay=1",
+      "fallback": "/games/brian-bloodaxe/"
+    },
+    {
+      "slug": "brian-jacks-superstar-challenge",
+      "videoId": "YkhL3WBrw1g",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/brian-jacks-superstar-challenge/",
+      "target": "/emulator/c64/?game=owner-crt-more-brian-jacks-superstar-challenge&amp;autoplay=1",
+      "fallback": "/games/brian-jacks-superstar-challenge/"
+    },
+    {
+      "slug": "bruce-lee",
+      "videoId": "eLOZSWaAtAI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bruce-lee/",
+      "target": "/emulator/c64/?game=owner-crt-more-bruce-lee&amp;autoplay=1",
+      "fallback": "/games/bruce-lee/"
+    },
+    {
+      "slug": "bubble-bobble",
+      "videoId": "lyQIV4W24PY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bubble-bobble/",
+      "target": "/emulator/c64/?game=owner-crt-more-bubble-bobble&amp;autoplay=1",
+      "fallback": "/games/bubble-bobble/"
+    },
+    {
+      "slug": "buggy-boy",
+      "videoId": "ZiQMjg7nrCo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/buggy-boy/",
+      "target": "/emulator/c64/?game=owner-crt-more-buggy-boy&amp;autoplay=1",
+      "fallback": "/games/buggy-boy/"
+    },
+    {
+      "slug": "bullys-sporting-darts",
+      "videoId": "O6HGpZtdsOc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/bullys-sporting-darts/",
+      "target": "/emulator/c64/?game=owner-crt-more-bullys-sporting-darts&amp;autoplay=1",
+      "fallback": "/games/bullys-sporting-darts/"
+    },
+    {
+      "slug": "california-games",
+      "videoId": "EiqucxYbh_Q",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/california-games/",
+      "target": "/emulator/c64/?game=california-games&amp;autoplay=1",
+      "fallback": "/games/california-games/"
+    },
+    {
+      "slug": "card-sharks",
+      "videoId": "qBClj59dPJk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/card-sharks/",
+      "target": "/emulator/c64/?game=owner-crt-more-card-sharks&amp;autoplay=1",
+      "fallback": "/games/card-sharks/"
+    },
+    {
+      "slug": "castle-master",
+      "videoId": "6xv8hyNXWsQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/castle-master/",
+      "target": "/emulator/c64/?game=owner-crt-more-castle-master&amp;autoplay=1",
+      "fallback": "/games/castle-master/"
+    },
+    {
+      "slug": "cauldron",
+      "videoId": "uyCf5lb8OOg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cauldron/",
+      "target": "/emulator/c64/?game=owner-crt-more-cauldron&amp;autoplay=1",
+      "fallback": "/games/cauldron/"
+    },
+    {
+      "slug": "cauldron-2-the-pumpkin-strikes-back",
+      "videoId": "6TFT4PzhemM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cauldron-2-the-pumpkin-strikes-back/",
+      "target": "/emulator/c64/?game=archive-01600&amp;autoplay=1",
+      "fallback": "/games/cauldron-2-the-pumpkin-strikes-back/"
+    },
+    {
+      "slug": "cavelon",
+      "videoId": "dGggW6SW5Ow",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cavelon/",
+      "target": "/emulator/c64/?game=owner-crt-more-cavelon&amp;autoplay=1",
+      "fallback": "/games/cavelon/"
+    },
+    {
+      "slug": "chiller",
+      "videoId": "ji51PHVM1Zg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/chiller/",
+      "target": "/emulator/c64/?game=owner-crt-more-chiller&amp;autoplay=1",
+      "fallback": "/games/chiller/"
+    },
+    {
+      "slug": "chimera",
+      "videoId": "g8lP9eSzwhU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/chimera/",
+      "target": "/emulator/c64/?game=owner-crt-more-chimera&amp;autoplay=1",
+      "fallback": "/games/chimera/"
+    },
+    {
+      "slug": "china-miner",
+      "videoId": "FiPevyGchxc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/china-miner/",
+      "target": "/emulator/c64/?game=owner-crt-more-china-miner&amp;autoplay=1",
+      "fallback": "/games/china-miner/"
+    },
+    {
+      "slug": "choplifter",
+      "videoId": "rYqY8c9V-Ak",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/choplifter/",
+      "target": "/emulator/c64/?game=owner-crt-choplifter&amp;autoplay=1",
+      "fallback": "/games/choplifter/"
+    },
+    {
+      "slug": "chopper",
+      "videoId": "5En42bDkQnQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/chopper/",
+      "target": "/emulator/c64/?game=owner-crt-more-chopper&amp;autoplay=1",
+      "fallback": "/games/chopper/"
+    },
+    {
+      "slug": "chuckie-egg",
+      "videoId": "6FDAMQiOf1U",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/chuckie-egg/",
+      "target": "/emulator/c64/?game=owner-crt-more-chuckie-egg&amp;autoplay=1",
+      "fallback": "/games/chuckie-egg/"
+    },
+    {
+      "slug": "cliff-hanger",
+      "videoId": "wiYWkSJ5E48",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cliff-hanger/",
+      "target": "/emulator/c64/?game=owner-crt-more-cliff-hanger&amp;autoplay=1",
+      "fallback": "/games/cliff-hanger/"
+    },
+    {
+      "slug": "cobra",
+      "videoId": "EieYN-gwT4o",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cobra/",
+      "target": "/emulator/c64/?game=owner-crt-more-cobra&amp;autoplay=1",
+      "fallback": "/games/cobra/"
+    },
+    {
+      "slug": "combat-school",
+      "videoId": "TFDd2bPl3Rw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/combat-school/",
+      "target": "/emulator/c64/?game=blast-0389&amp;autoplay=1",
+      "fallback": "/games/combat-school/"
+    },
+    {
+      "slug": "commando",
+      "videoId": "fkyfZgzwim4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/commando/",
+      "target": "/emulator/c64/?game=owner-crt-more-commando&amp;autoplay=1",
+      "fallback": "/games/commando/"
+    },
+    {
+      "slug": "congo-bongo",
+      "videoId": "3W1e4Smi7vs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/congo-bongo/",
+      "target": "/emulator/c64/?game=owner-crt-congo-bongo&amp;autoplay=1",
+      "fallback": "/games/congo-bongo/"
+    },
+    {
+      "slug": "cops-n-robbers",
+      "videoId": "8y-vcx6k9VQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cops-n-robbers/",
+      "target": "/emulator/c64/?game=owner-crt-more-cops-and-robbers&amp;autoplay=1",
+      "fallback": "/games/cops-n-robbers/"
+    },
+    {
+      "slug": "cosmic-convoy",
+      "videoId": "MjVEFcdKWgI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cosmic-convoy/",
+      "target": "/emulator/c64/?game=owner-crt-more-cosmic-convoy&amp;autoplay=1",
+      "fallback": "/games/cosmic-convoy/"
+    },
+    {
+      "slug": "cosmic-tunnels",
+      "videoId": "cgeRXsoOw_0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cosmic-tunnels/",
+      "target": "/emulator/c64/?game=blast-0418&amp;autoplay=1",
+      "fallback": "/games/cosmic-tunnels/"
+    },
+    {
+      "slug": "countdown-to-meltdown",
+      "videoId": "NoMSnQ4cu2I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/countdown-to-meltdown/",
+      "target": "/emulator/c64/?game=owner-crt-more-countdown-to-meltdown&amp;autoplay=1",
+      "fallback": "/games/countdown-to-meltdown/"
+    },
+    {
+      "slug": "crazy-comets",
+      "videoId": "FmMKi8k01fw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/crazy-comets/",
+      "target": "/emulator/c64/?game=owner-crt-more-crazy-comets&amp;autoplay=1",
+      "fallback": "/games/crazy-comets/"
+    },
+    {
+      "slug": "creatures",
+      "videoId": "TdlnvuNvLXc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/creatures/",
+      "target": "/emulator/c64/?game=creatures&amp;autoplay=1",
+      "fallback": "/games/creatures/"
+    },
+    {
+      "slug": "creatures-2-torture-trouble",
+      "videoId": "VRi1USxOWqY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/creatures-2-torture-trouble/",
+      "target": "/emulator/c64/?game=creatures-2&amp;autoplay=1",
+      "fallback": "/games/creatures-2-torture-trouble/"
+    },
+    {
+      "slug": "crossfire",
+      "videoId": "yn3yKX8ah1Q",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/crossfire/",
+      "target": "/emulator/c64/?game=blast-0448&amp;autoplay=1",
+      "fallback": "/games/crossfire/"
+    },
+    {
+      "slug": "crystal-castles",
+      "videoId": "KgmBkzj4d5s",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/crystal-castles/",
+      "target": "/emulator/c64/?game=blast-0452&amp;autoplay=1",
+      "fallback": "/games/crystal-castles/"
+    },
+    {
+      "slug": "curse-of-the-azure-bonds",
+      "videoId": "Yp9LAgnCU28",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/curse-of-the-azure-bonds/",
+      "target": "/emulator/c64/?game=curse-of-the-azure-bonds&amp;autoplay=1",
+      "fallback": "/games/curse-of-the-azure-bonds/"
+    },
+    {
+      "slug": "cybernoid",
+      "videoId": "hyq5mt67hU4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/cybernoid/",
+      "target": "/emulator/c64/?game=owner-crt-more-cybernoid&amp;autoplay=1",
+      "fallback": "/games/cybernoid/"
+    },
+    {
+      "slug": "daley-thompsons-decathlon",
+      "videoId": "xH3wDOLAqds",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/daley-thompsons-decathlon/",
+      "target": "/emulator/c64/?game=owner-crt-more-daley-thompsons-decathlon&amp;autoplay=1",
+      "fallback": "/games/daley-thompsons-decathlon/"
+    },
+    {
+      "slug": "dan-dare-2-mekons-revenge",
+      "videoId": "Dc42gIcN8uU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dan-dare-2-mekons-revenge/",
+      "target": "/emulator/c64/?game=owner-crt-more-dandareiimekonsrevenge-26817b73cff9&amp;autoplay=1",
+      "fallback": "/games/dan-dare-2-mekons-revenge/"
+    },
+    {
+      "slug": "dan-dare-iii-the-escape",
+      "videoId": "PwOWmbSXTMA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dan-dare-iii-the-escape/",
+      "target": "/emulator/c64/?game=owner-crt-more-dandareiiitheescape-79856cc73f14&amp;autoplay=1",
+      "fallback": "/games/dan-dare-iii-the-escape/"
+    },
+    {
+      "slug": "dan-dare-pilot-of-the-future",
+      "videoId": "3Sc3WB40iK4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dan-dare-pilot-of-the-future/",
+      "target": "/emulator/c64/?game=owner-crt-more-dan-dare-pilot-of-the-future&amp;autoplay=1",
+      "fallback": "/games/dan-dare-pilot-of-the-future/"
+    },
+    {
+      "slug": "dancing-monster",
+      "videoId": "RxjU0ltJxK0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dancing-monster/",
+      "target": "/emulator/c64/?game=blast-0483&amp;autoplay=1",
+      "fallback": "/games/dancing-monster/"
+    },
+    {
+      "slug": "davy-king-of-the-wild-frontier",
+      "videoId": "cfzM-JDJ_NU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/davy-king-of-the-wild-frontier/",
+      "target": "/emulator/c64/?game=owner-crt-more-davy-king-of-the-wild-frontier&amp;autoplay=1",
+      "fallback": "/games/davy-king-of-the-wild-frontier/"
+    },
+    {
+      "slug": "deactivators",
+      "videoId": "oPXFtXLTsW8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/deactivators/",
+      "target": "/emulator/c64/?game=owner-crt-more-deactivators&amp;autoplay=1",
+      "fallback": "/games/deactivators/"
+    },
+    {
+      "slug": "defender",
+      "videoId": "TAGfoJlk0pQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/defender/",
+      "target": "/emulator/c64/?game=owner-crt-defender&amp;autoplay=1",
+      "fallback": "/games/defender/"
+    },
+    {
+      "slug": "defender-of-the-crown",
+      "videoId": "PI0LLdDNzUQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/defender-of-the-crown/",
+      "target": "/emulator/c64/?game=defender-of-the-crown&amp;autoplay=1",
+      "fallback": "/games/defender-of-the-crown/"
+    },
+    {
+      "slug": "defenders-of-the-earth",
+      "videoId": "fGZI3wWtWm8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/defenders-of-the-earth/",
+      "target": "/emulator/c64/?game=owner-crt-more-defenders-of-the-earth&amp;autoplay=1",
+      "fallback": "/games/defenders-of-the-earth/"
+    },
+    {
+      "slug": "deflektor",
+      "videoId": "PVEfH-c2-04",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/deflektor/",
+      "target": "/emulator/c64/?game=owner-crt-more-deflektor&amp;autoplay=1",
+      "fallback": "/games/deflektor/"
+    },
+    {
+      "slug": "delta",
+      "videoId": "4TsaJzP3sd4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/delta/",
+      "target": "/emulator/c64/?game=owner-crt-more-delta&amp;autoplay=1",
+      "fallback": "/games/delta/"
+    },
+    {
+      "slug": "derby-day",
+      "videoId": "DLVXo-JQoE4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/derby-day/",
+      "target": "/emulator/c64/?game=archive-02380&amp;autoplay=1",
+      "fallback": "/games/derby-day/"
+    },
+    {
+      "slug": "die-hard",
+      "videoId": "LxGGlPlcqaI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/die-hard/",
+      "target": "/emulator/c64/?game=owner-crt-more-die-hard&amp;autoplay=1",
+      "fallback": "/games/die-hard/"
+    },
+    {
+      "slug": "dino-eggs",
+      "videoId": "a2F7GZdhZiQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dino-eggs/",
+      "target": "/emulator/c64/?game=owner-crt-more-dino-eggs&amp;autoplay=1",
+      "fallback": "/games/dino-eggs/"
+    },
+    {
+      "slug": "dizzy",
+      "videoId": "RJPMRVK_Ppc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dizzy/",
+      "target": "/emulator/c64/?game=owner-crt-more-dizzy-85444f5a4703&amp;autoplay=1",
+      "fallback": "/games/dizzy/"
+    },
+    {
+      "slug": "doctor-who-and-the-mines-of-terror",
+      "videoId": "YkKeKORCu4g",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/doctor-who-and-the-mines-of-terror/",
+      "target": "/emulator/c64/?game=owner-crt-more-doctor-who-and-the-mines-of-terror&amp;autoplay=1",
+      "fallback": "/games/doctor-who-and-the-mines-of-terror/"
+    },
+    {
+      "slug": "donald-ducks-playground",
+      "videoId": "FLfMBp1nTe8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/donald-ducks-playground/",
+      "target": "/emulator/c64/?game=owner-crt-more-donald-ducks-playground&amp;autoplay=1",
+      "fallback": "/games/donald-ducks-playground/"
+    },
+    {
+      "slug": "donkey-kong",
+      "videoId": "n11taRLnacg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/donkey-kong/",
+      "target": "/emulator/c64/?game=owner-crt-donkey-kong&amp;autoplay=1",
+      "fallback": "/games/donkey-kong/"
+    },
+    {
+      "slug": "doriath",
+      "videoId": "wkGIlMg4ogI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/doriath/",
+      "target": "/emulator/c64/?game=owner-crt-more-doriath&amp;autoplay=1",
+      "fallback": "/games/doriath/"
+    },
+    {
+      "slug": "dragon-skulle",
+      "videoId": "IfHv4IWrS2Q",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dragon-skulle/",
+      "target": "/emulator/c64/?game=owner-crt-more-dragonskulle-8b6825f35d0a&amp;autoplay=1",
+      "fallback": "/games/dragon-skulle/"
+    },
+    {
+      "slug": "dropzone",
+      "videoId": "0RtRUCc5SDo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dropzone/",
+      "target": "/emulator/c64/?game=owner-crt-more-dropzone&amp;autoplay=1",
+      "fallback": "/games/dropzone/"
+    },
+    {
+      "slug": "dynamite-dan",
+      "videoId": "SK1xpk5Ju38",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/dynamite-dan/",
+      "target": "/emulator/c64/?game=owner-crt-more-dynamite-dan&amp;autoplay=1",
+      "fallback": "/games/dynamite-dan/"
+    },
+    {
+      "slug": "eddie-kidd-jump-challenge",
+      "videoId": "9BUxxUNE2xg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/eddie-kidd-jump-challenge/",
+      "target": "/emulator/c64/?game=owner-crt-more-eddie-kidd-jump-challenge&amp;autoplay=1",
+      "fallback": "/games/eddie-kidd-jump-challenge/"
+    },
+    {
+      "slug": "elidon",
+      "videoId": "rd5ItTu0y1g",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/elidon/",
+      "target": "/emulator/c64/?game=owner-crt-more-elidon&amp;autoplay=1",
+      "fallback": "/games/elidon/"
+    },
+    {
+      "slug": "elite",
+      "videoId": "kVHVYViVveo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/elite/",
+      "target": "/emulator/c64/?game=owner-crt-more-elite&amp;autoplay=1",
+      "fallback": "/games/elite/"
+    },
+    {
+      "slug": "emlyn-hughes-international-soccer",
+      "videoId": "Ik9j134uqmM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/emlyn-hughes-international-soccer/",
+      "target": "/emulator/c64/?game=owner-crt-more-emlyn-hughes-international-soccer&amp;autoplay=1",
+      "fallback": "/games/emlyn-hughes-international-soccer/"
+    },
+    {
+      "slug": "entombed",
+      "videoId": "p8oj9r9KMMw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/entombed/",
+      "target": "/emulator/c64/?game=owner-crt-more-entombed&amp;autoplay=1",
+      "fallback": "/games/entombed/"
+    },
+    {
+      "slug": "escape-from-the-planet-of-the-robot-monsters",
+      "videoId": "y-wu-CIpcd4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/escape-from-the-planet-of-the-robot-monsters/",
+      "target": "/emulator/c64/?game=owner-crt-more-escape-from-the-planet-of-the-robot-monsters&amp;autoplay=1",
+      "fallback": "/games/escape-from-the-planet-of-the-robot-monsters/"
+    },
+    {
+      "slug": "everyones-a-wally",
+      "videoId": "WB7474YJs3k",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/everyones-a-wally/",
+      "target": "/emulator/c64/?game=owner-crt-more-everyones-a-wally&amp;autoplay=1",
+      "fallback": "/games/everyones-a-wally/"
+    },
+    {
+      "slug": "exile",
+      "videoId": "JoPe-T25tc4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/exile/",
+      "target": "/emulator/c64/?game=owner-crt-more-exile&amp;autoplay=1",
+      "fallback": "/games/exile/"
+    },
+    {
+      "slug": "face-off",
+      "videoId": "-NczOUEiL-I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/face-off/",
+      "target": "/emulator/c64/?game=archive-02972&amp;autoplay=1",
+      "fallback": "/games/face-off/"
+    },
+    {
+      "slug": "falcon-patrol",
+      "videoId": "BPHga6ATkWo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/falcon-patrol/",
+      "target": "/emulator/c64/?game=owner-crt-more-falcon-patrol&amp;autoplay=1",
+      "fallback": "/games/falcon-patrol/"
+    },
+    {
+      "slug": "fernandez-must-die",
+      "videoId": "9ZblOdZ2n7A",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/fernandez-must-die/",
+      "target": "/emulator/c64/?game=owner-crt-more-fernandez-must-die&amp;autoplay=1",
+      "fallback": "/games/fernandez-must-die/"
+    },
+    {
+      "slug": "feud",
+      "videoId": "Qh2eQdSnUHk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/feud/",
+      "target": "/emulator/c64/?game=owner-crt-more-feud&amp;autoplay=1",
+      "fallback": "/games/feud/"
+    },
+    {
+      "slug": "fighting-warrior",
+      "videoId": "9GhHqc-IuW8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/fighting-warrior/",
+      "target": "/emulator/c64/?game=owner-crt-more-fighting-warrior&amp;autoplay=1",
+      "fallback": "/games/fighting-warrior/"
+    },
+    {
+      "slug": "finders-keepers",
+      "videoId": "LVtZ_24DIRU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/finders-keepers/",
+      "target": "/emulator/c64/?game=owner-crt-more-finders-keepers&amp;autoplay=1",
+      "fallback": "/games/finders-keepers/"
+    },
+    {
+      "slug": "fire-ant",
+      "videoId": "pfRcdb28UV8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/fire-ant/",
+      "target": "/emulator/c64/?game=owner-crt-more-fire-ant&amp;autoplay=1",
+      "fallback": "/games/fire-ant/"
+    },
+    {
+      "slug": "firelord",
+      "videoId": "qUATrXFe5Mo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/firelord/",
+      "target": "/emulator/c64/?game=owner-crt-more-firelord&amp;autoplay=1",
+      "fallback": "/games/firelord/"
+    },
+    {
+      "slug": "first-samurai",
+      "videoId": "6YYc50r0U30",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/first-samurai/",
+      "target": "/emulator/c64/?game=owner-crt-more-first-samurai&amp;autoplay=1",
+      "fallback": "/games/first-samurai/"
+    },
+    {
+      "slug": "fist-2-the-legend-continues",
+      "videoId": "l4ubqW5Pa-I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/fist-2-the-legend-continues/",
+      "target": "/emulator/c64/?game=owner-crt-more-fistiithelegendcontinues-41314833319e&amp;autoplay=1",
+      "fallback": "/games/fist-2-the-legend-continues/"
+    },
+    {
+      "slug": "flash-gordon",
+      "videoId": "GtJ0eKlhZFw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/flash-gordon/",
+      "target": "/emulator/c64/?game=archive-03169&amp;autoplay=1",
+      "fallback": "/games/flash-gordon/"
+    },
+    {
+      "slug": "flip-and-flop",
+      "videoId": "wuZcVW4DTLs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/flip-and-flop/",
+      "target": "/emulator/c64/?game=owner-crt-more-flip-and-flop&amp;autoplay=1",
+      "fallback": "/games/flip-and-flop/"
+    },
+    {
+      "slug": "floyd-of-the-jungle",
+      "videoId": "lQoCd5rWwbo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/floyd-of-the-jungle/",
+      "target": "/emulator/c64/?game=owner-crt-more-floydofthejungle-be05a2d51eda&amp;autoplay=1",
+      "fallback": "/games/floyd-of-the-jungle/"
+    },
+    {
+      "slug": "flunky",
+      "videoId": "9QPQpet_V_g",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/flunky/",
+      "target": "/emulator/c64/?game=owner-crt-more-flunky&amp;autoplay=1",
+      "fallback": "/games/flunky/"
+    },
+    {
+      "slug": "flying-feathers",
+      "videoId": "z9wZ-ckCC8g",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/flying-feathers/",
+      "target": "/emulator/c64/?game=owner-crt-more-flying-feathers&amp;autoplay=1",
+      "fallback": "/games/flying-feathers/"
+    },
+    {
+      "slug": "forbidden-forest",
+      "videoId": "wflinqetl14",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/forbidden-forest/",
+      "target": "/emulator/c64/?game=owner-crt-more-forbidden-forest&amp;autoplay=1",
+      "fallback": "/games/forbidden-forest/"
+    },
+    {
+      "slug": "force-seven",
+      "videoId": "QY1jCG7yud4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/force-seven/",
+      "target": "/emulator/c64/?game=blast-0658&amp;autoplay=1",
+      "fallback": "/games/force-seven/"
+    },
+    {
+      "slug": "fort-apocalypse",
+      "videoId": "jDpWg9U0zAw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/fort-apocalypse/",
+      "target": "/emulator/c64/?game=owner-crt-more-fort-apocalypse&amp;autoplay=1",
+      "fallback": "/games/fort-apocalypse/"
+    },
+    {
+      "slug": "frak",
+      "videoId": "F5sHWg_V0dI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/frak/",
+      "target": "/emulator/c64/?game=owner-crt-more-frak&amp;autoplay=1",
+      "fallback": "/games/frak/"
+    },
+    {
+      "slug": "frankie-goes-to-hollywood",
+      "videoId": "cTjTSTn_EOo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/frankie-goes-to-hollywood/",
+      "target": "/emulator/c64/?game=owner-crt-more-frankie-goes-to-hollywood&amp;autoplay=1",
+      "fallback": "/games/frankie-goes-to-hollywood/"
+    },
+    {
+      "slug": "freak-factory",
+      "videoId": "ID0t_M8Xc68",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/freak-factory/",
+      "target": "/emulator/c64/?game=owner-crt-more-freak-factory&amp;autoplay=1",
+      "fallback": "/games/freak-factory/"
+    },
+    {
+      "slug": "friday-the-13th",
+      "videoId": "KRInwdAuCig",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/friday-the-13th/",
+      "target": "/emulator/c64/?game=owner-crt-more-friday-the-13th&amp;autoplay=1",
+      "fallback": "/games/friday-the-13th/"
+    },
+    {
+      "slug": "frightmare",
+      "videoId": "MCSy-e2O3yw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/frightmare/",
+      "target": "/emulator/c64/?game=owner-crt-more-frightmare&amp;autoplay=1",
+      "fallback": "/games/frightmare/"
+    },
+    {
+      "slug": "fruit-machine-simulator",
+      "videoId": "rGdAl2b2M04",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/fruit-machine-simulator/",
+      "target": "/emulator/c64/?game=owner-crt-more-fruit-machine-simulator&amp;autoplay=1",
+      "fallback": "/games/fruit-machine-simulator/"
+    },
+    {
+      "slug": "galactic-gardener",
+      "videoId": "D7eUdOckfaA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/galactic-gardener/",
+      "target": "/emulator/c64/?game=owner-crt-more-galactic-gardener&amp;autoplay=1",
+      "fallback": "/games/galactic-gardener/"
+    },
+    {
+      "slug": "gary-linekers-superstar-soccer",
+      "videoId": "9So_ZnRKzd0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/gary-linekers-superstar-soccer/",
+      "target": "/emulator/c64/?game=owner-d64-gary-linekers-superstar-soccer&amp;autoplay=1",
+      "fallback": "/games/gary-linekers-superstar-soccer/"
+    },
+    {
+      "slug": "gateway-to-apshai",
+      "videoId": "b7yDLt43Pwk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/gateway-to-apshai/",
+      "target": "/emulator/c64/?game=owner-crt-gateway-to-apshai&amp;autoplay=1",
+      "fallback": "/games/gateway-to-apshai/"
+    },
+    {
+      "slug": "ghetto-blaster",
+      "videoId": "JLFBLjlR4eM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ghetto-blaster/",
+      "target": "/emulator/c64/?game=owner-crt-more-ghettoblaster&amp;autoplay=1",
+      "fallback": "/games/ghetto-blaster/"
+    },
+    {
+      "slug": "ghost-hunters",
+      "videoId": "sGWw1Ucg15Q",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ghost-hunters/",
+      "target": "/emulator/c64/?game=archive-03567&amp;autoplay=1",
+      "fallback": "/games/ghost-hunters/"
+    },
+    {
+      "slug": "ghostbusters",
+      "videoId": "YEgJKW3KzV0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ghostbusters/",
+      "target": "/emulator/c64/?game=owner-crt-ghostbusters&amp;autoplay=1",
+      "fallback": "/games/ghostbusters/"
+    },
+    {
+      "slug": "ghosts-n-goblins",
+      "videoId": "XUgrbMKPGJ8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ghosts-n-goblins/",
+      "target": "/emulator/c64/?game=blast-0705&amp;autoplay=1",
+      "fallback": "/games/ghosts-n-goblins/"
+    },
+    {
+      "slug": "give-my-regards-to-broad-street",
+      "videoId": "x6A3LlCMp4w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/give-my-regards-to-broad-street/",
+      "target": "/emulator/c64/?game=archive-03605&amp;autoplay=1",
+      "fallback": "/games/give-my-regards-to-broad-street/"
+    },
+    {
+      "slug": "gorf",
+      "videoId": "etQAugbU4aI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/gorf/",
+      "target": "/emulator/c64/?game=owner-crt-gorf&amp;autoplay=1",
+      "fallback": "/games/gorf/"
+    },
+    {
+      "slug": "grand-prix-circuit",
+      "videoId": "Fz8180R31MY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/grand-prix-circuit/",
+      "target": "/emulator/c64/?game=owner-crt-more-grand-prix-circuit&amp;autoplay=1",
+      "fallback": "/games/grand-prix-circuit/"
+    },
+    {
+      "slug": "grand-prix-simulator",
+      "videoId": "aD5-Q1q4U30",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/grand-prix-simulator/",
+      "target": "/emulator/c64/?game=owner-crt-more-grand-prix-simulator&amp;autoplay=1",
+      "fallback": "/games/grand-prix-simulator/"
+    },
+    {
+      "slug": "grange-hill",
+      "videoId": "1MMLDzjAWH8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/grange-hill/",
+      "target": "/emulator/c64/?game=blast-0729&amp;autoplay=1",
+      "fallback": "/games/grange-hill/"
+    },
+    {
+      "slug": "green-beret",
+      "videoId": "QIXiO2FzV-Y",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/green-beret/",
+      "target": "/emulator/c64/?game=owner-crt-more-green-beret&amp;autoplay=1",
+      "fallback": "/games/green-beret/"
+    },
+    {
+      "slug": "gribblys-day-out",
+      "videoId": "7sE1WBZ8F6k",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/gribblys-day-out/",
+      "target": "/emulator/c64/?game=owner-crt-more-gribblys-day-out&amp;autoplay=1",
+      "fallback": "/games/gribblys-day-out/"
+    },
+    {
+      "slug": "gryzor",
+      "videoId": "WWjYOuZKWlE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/gryzor/",
+      "target": "/emulator/c64/?game=owner-crt-more-gryzor&amp;autoplay=1",
+      "fallback": "/games/gryzor/"
+    },
+    {
+      "slug": "guzzler",
+      "videoId": "PVOQ9ijLrJw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/guzzler/",
+      "target": "/emulator/c64/?game=owner-crt-more-guzzler&amp;autoplay=1",
+      "fallback": "/games/guzzler/"
+    },
+    {
+      "slug": "gyropod",
+      "videoId": "nHlS-rE2XPw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/gyropod/",
+      "target": "/emulator/c64/?game=owner-crt-more-gyropod&amp;autoplay=1",
+      "fallback": "/games/gyropod/"
+    },
+    {
+      "slug": "hacker",
+      "videoId": "wt4bwF3iNNA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hacker/",
+      "target": "/emulator/c64/?game=owner-crt-more-hacker&amp;autoplay=1",
+      "fallback": "/games/hacker/"
+    },
+    {
+      "slug": "halls-of-the-things",
+      "videoId": "jFiHhuxxxIA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/halls-of-the-things/",
+      "target": "/emulator/c64/?game=owner-crt-more-halls-of-the-things-the&amp;autoplay=1",
+      "fallback": "/games/halls-of-the-things/"
+    },
+    {
+      "slug": "hawkeye",
+      "videoId": "8jx8AGhfgfk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hawkeye/",
+      "target": "/emulator/c64/?game=owner-crt-more-hawkeye&amp;autoplay=1",
+      "fallback": "/games/hawkeye/"
+    },
+    {
+      "slug": "he-man-and-the-masters-of-the-universe-the-ilearth-stone",
+      "videoId": "cD8LrXRDFaE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/he-man-and-the-masters-of-the-universe-the-ilearth-stone/",
+      "target": "/emulator/c64/?game=archive-03945&amp;autoplay=1",
+      "fallback": "/games/he-man-and-the-masters-of-the-universe-the-ilearth-stone/"
+    },
+    {
+      "slug": "head-over-heels",
+      "videoId": "NLbEhM1KyEk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/head-over-heels/",
+      "target": "/emulator/c64/?game=owner-crt-more-head-over-heels&amp;autoplay=1",
+      "fallback": "/games/head-over-heels/"
+    },
+    {
+      "slug": "heartland",
+      "videoId": "dgZK8oIZ7y8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/heartland/",
+      "target": "/emulator/c64/?game=owner-crt-more-heartland&amp;autoplay=1",
+      "fallback": "/games/heartland/"
+    },
+    {
+      "slug": "henrys-house",
+      "videoId": "6AXyZPb9_Xk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/henrys-house/",
+      "target": "/emulator/c64/?game=owner-crt-more-henrys-house&amp;autoplay=1",
+      "fallback": "/games/henrys-house/"
+    },
+    {
+      "slug": "herberts-dummy-run",
+      "videoId": "hStg17-ekG4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/herberts-dummy-run/",
+      "target": "/emulator/c64/?game=owner-crt-more-herberts-dummy-run&amp;autoplay=1",
+      "fallback": "/games/herberts-dummy-run/"
+    },
+    {
+      "slug": "hero",
+      "videoId": "AknIcwpRaj8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hero/",
+      "target": "/emulator/c64/?game=owner-crt-h-e-r-o&amp;autoplay=1",
+      "fallback": "/games/hero/"
+    },
+    {
+      "slug": "hero-of-the-golden-talisman",
+      "videoId": "mAW7AF-KOGo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hero-of-the-golden-talisman/",
+      "target": "/emulator/c64/?game=owner-crt-more-hero-of-the-golden-talisman&amp;autoplay=1",
+      "fallback": "/games/hero-of-the-golden-talisman/"
+    },
+    {
+      "slug": "high-noon",
+      "videoId": "wZSXzwGZjNc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/high-noon/",
+      "target": "/emulator/c64/?game=archive-04046&amp;autoplay=1",
+      "fallback": "/games/high-noon/"
+    },
+    {
+      "slug": "highlander",
+      "videoId": "SLx3YOQVWE4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/highlander/",
+      "target": "/emulator/c64/?game=owner-crt-more-highlander&amp;autoplay=1",
+      "fallback": "/games/highlander/"
+    },
+    {
+      "slug": "hollywood-or-bust",
+      "videoId": "YbHAQcPXXps",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hollywood-or-bust/",
+      "target": "/emulator/c64/?game=owner-crt-more-hollywood-or-bust&amp;autoplay=1",
+      "fallback": "/games/hollywood-or-bust/"
+    },
+    {
+      "slug": "hover-bovver",
+      "videoId": "qFjuhjK8FeU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hover-bovver/",
+      "target": "/emulator/c64/?game=owner-crt-more-hover-bovver&amp;autoplay=1",
+      "fallback": "/games/hover-bovver/"
+    },
+    {
+      "slug": "how-to-be-a-complete-bastard",
+      "videoId": "MwxEyR4ltOw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/how-to-be-a-complete-bastard/",
+      "target": "/emulator/c64/?game=owner-crt-more-how-to-be-a-complete-bastard&amp;autoplay=1",
+      "fallback": "/games/how-to-be-a-complete-bastard/"
+    },
+    {
+      "slug": "hunchback",
+      "videoId": "cWm5zC3_TnQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hunchback/",
+      "target": "/emulator/c64/?game=owner-crt-more-hunchback&amp;autoplay=1",
+      "fallback": "/games/hunchback/"
+    },
+    {
+      "slug": "hunchback-2-quasimodos-revenge",
+      "videoId": "dTe4AscaMOU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hunchback-2-quasimodos-revenge/",
+      "target": "/emulator/c64/?game=blast-0820&amp;autoplay=1",
+      "fallback": "/games/hunchback-2-quasimodos-revenge/"
+    },
+    {
+      "slug": "hunchback-at-the-olympics",
+      "videoId": "DZNHHLzlVr8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hunchback-at-the-olympics/",
+      "target": "/emulator/c64/?game=blast-0822&amp;autoplay=1",
+      "fallback": "/games/hunchback-at-the-olympics/"
+    },
+    {
+      "slug": "hyper-sports",
+      "videoId": "EgKAl8cn4ck",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/hyper-sports/",
+      "target": "/emulator/c64/?game=owner-crt-more-hyper-sports&amp;autoplay=1",
+      "fallback": "/games/hyper-sports/"
+    },
+    {
+      "slug": "ik-c64",
+      "videoId": "HUo0RBPzkA4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ik-c64/",
+      "target": "/emulator/c64/?game=owner-crt-more-ik&amp;autoplay=1",
+      "fallback": "/games/ik-c64/"
+    },
+    {
+      "slug": "ikari-warriors",
+      "videoId": "mWyXf7yKoLs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ikari-warriors/",
+      "target": "/emulator/c64/?game=blast-0840&amp;autoplay=1",
+      "fallback": "/games/ikari-warriors/"
+    },
+    {
+      "slug": "impossible-mission",
+      "videoId": "BU-tvO-pNgw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/impossible-mission/",
+      "target": "/emulator/c64/?game=owner-crt-more-impossible-mission&amp;autoplay=1",
+      "fallback": "/games/impossible-mission/"
+    },
+    {
+      "slug": "indiana-jones-in-the-lost-kingdom",
+      "videoId": "P8_G0sl2yis",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/indiana-jones-in-the-lost-kingdom/",
+      "target": "/emulator/c64/?game=archive-04278&amp;autoplay=1",
+      "fallback": "/games/indiana-jones-in-the-lost-kingdom/"
+    },
+    {
+      "slug": "infernal-runner",
+      "videoId": "ApTejUcpFyI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/infernal-runner/",
+      "target": "/emulator/c64/?game=owner-crt-more-infernal-runner&amp;autoplay=1",
+      "fallback": "/games/infernal-runner/"
+    },
+    {
+      "slug": "insects-in-space",
+      "videoId": "rn_hzXvVYes",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/insects-in-space/",
+      "target": "/emulator/c64/?game=owner-crt-more-insects-in-space&amp;autoplay=1",
+      "fallback": "/games/insects-in-space/"
+    },
+    {
+      "slug": "international-basketball",
+      "videoId": "GfX__b1Is4k",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/international-basketball/",
+      "target": "/emulator/c64/?game=owner-crt-more-international-basketball&amp;autoplay=1",
+      "fallback": "/games/international-basketball/"
+    },
+    {
+      "slug": "international-soccer",
+      "videoId": "NZvCjld2LGo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/international-soccer/",
+      "target": "/emulator/c64/?game=owner-crt-international-soccer&amp;autoplay=1",
+      "fallback": "/games/international-soccer/"
+    },
+    {
+      "slug": "international-tennis",
+      "videoId": "70HrkDhjvPI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/international-tennis/",
+      "target": "/emulator/c64/?game=blast-0861&amp;autoplay=1",
+      "fallback": "/games/international-tennis/"
+    },
+    {
+      "slug": "into-the-eagles-nest",
+      "videoId": "7zH-gTff6k0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/into-the-eagles-nest/",
+      "target": "/emulator/c64/?game=owner-crt-more-into-the-eagles-nest&amp;autoplay=1",
+      "fallback": "/games/into-the-eagles-nest/"
+    },
+    {
+      "slug": "invade-a-load",
+      "videoId": "ztUnbvKXHQU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/invade-a-load/",
+      "target": "/emulator/c64/?game=owner-crt-more-invade-a-load&amp;autoplay=1",
+      "fallback": "/games/invade-a-load/"
+    },
+    {
+      "slug": "iridis-alpha",
+      "videoId": "CvYBBPqJBe0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/iridis-alpha/",
+      "target": "/emulator/c64/?game=owner-crt-more-iridis-alpha&amp;autoplay=1",
+      "fallback": "/games/iridis-alpha/"
+    },
+    {
+      "slug": "ivan-ironman-stewarts-super-off-road",
+      "videoId": "1_4jorsBdCM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ivan-ironman-stewarts-super-off-road/",
+      "target": "/emulator/c64/?game=owner-crt-more-ivan-ironman-stewarts-super-off-road&amp;autoplay=1",
+      "fallback": "/games/ivan-ironman-stewarts-super-off-road/"
+    },
+    {
+      "slug": "jack-the-nipper",
+      "videoId": "rb7Wk0tpxAQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/jack-the-nipper/",
+      "target": "/emulator/c64/?game=owner-crt-more-jack-the-nipper&amp;autoplay=1",
+      "fallback": "/games/jack-the-nipper/"
+    },
+    {
+      "slug": "jack-the-nipper-2-in-coconut-capers",
+      "videoId": "jo5q4cbp_xA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/jack-the-nipper-2-in-coconut-capers/",
+      "target": "/emulator/c64/?game=archive-04412&amp;autoplay=1",
+      "fallback": "/games/jack-the-nipper-2-in-coconut-capers/"
+    },
+    {
+      "slug": "jammin",
+      "videoId": "bNomtGOf35M",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/jammin/",
+      "target": "/emulator/c64/?game=owner-crt-more-jammin&amp;autoplay=1",
+      "fallback": "/games/jammin/"
+    },
+    {
+      "slug": "jet-set-willy",
+      "videoId": "_4amISEt0mM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/jet-set-willy/",
+      "target": "/emulator/c64/?game=owner-crt-more-jet-set-willy&amp;autoplay=1",
+      "fallback": "/games/jet-set-willy/"
+    },
+    {
+      "slug": "joe-blade",
+      "videoId": "LaD3sNYdPCw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/joe-blade/",
+      "target": "/emulator/c64/?game=owner-crt-more-joe-blade&amp;autoplay=1",
+      "fallback": "/games/joe-blade/"
+    },
+    {
+      "slug": "joe-blade-2",
+      "videoId": "AZNa7tBWpU0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/joe-blade-2/",
+      "target": "/emulator/c64/?game=owner-crt-more-joebladeii-1f33fff89e84&amp;autoplay=1",
+      "fallback": "/games/joe-blade-2/"
+    },
+    {
+      "slug": "judge-dredd",
+      "videoId": "qOO0QuGaRqc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/judge-dredd/",
+      "target": "/emulator/c64/?game=owner-crt-more-judge-dredd&amp;autoplay=1",
+      "fallback": "/games/judge-dredd/"
+    },
+    {
+      "slug": "jumpman",
+      "videoId": "76zOBh4uCS4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/jumpman/",
+      "target": "/emulator/c64/?game=owner-crt-more-jumpman&amp;autoplay=1",
+      "fallback": "/games/jumpman/"
+    },
+    {
+      "slug": "jungle-hunt",
+      "videoId": "NoNfyOIQEgE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/jungle-hunt/",
+      "target": "/emulator/c64/?game=owner-crt-jungle-hunt&amp;autoplay=1",
+      "fallback": "/games/jungle-hunt/"
+    },
+    {
+      "slug": "jupiter-lander",
+      "videoId": "IWuwTXW_-vU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/jupiter-lander/",
+      "target": "/emulator/c64/?game=owner-crt-jupiter-lander&amp;autoplay=1",
+      "fallback": "/games/jupiter-lander/"
+    },
+    {
+      "slug": "kamikaze",
+      "videoId": "VuBv8P5XjSU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/kamikaze/",
+      "target": "/emulator/c64/?game=owner-crt-more-kamikaze&amp;autoplay=1",
+      "fallback": "/games/kamikaze/"
+    },
+    {
+      "slug": "karateka",
+      "videoId": "ApKZft4vodo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/karateka/",
+      "target": "/emulator/c64/?game=owner-crt-more-karateka&amp;autoplay=1",
+      "fallback": "/games/karateka/"
+    },
+    {
+      "slug": "kickman",
+      "videoId": "1Rz0NRxxKhk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/kickman/",
+      "target": "/emulator/c64/?game=owner-crt-kickman&amp;autoplay=1",
+      "fallback": "/games/kickman/"
+    },
+    {
+      "slug": "kikstart-2",
+      "videoId": "4umcPRNaTzE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/kikstart-2/",
+      "target": "/emulator/c64/?game=owner-crt-more-kikstartii-46254f552e55&amp;autoplay=1",
+      "fallback": "/games/kikstart-2/"
+    },
+    {
+      "slug": "klax",
+      "videoId": "6zKBOsnJkvA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/klax/",
+      "target": "/emulator/c64/?game=owner-crt-more-klax&amp;autoplay=1",
+      "fallback": "/games/klax/"
+    },
+    {
+      "slug": "knight-games",
+      "videoId": "5bPQEDDGoRs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/knight-games/",
+      "target": "/emulator/c64/?game=owner-crt-more-knight-games&amp;autoplay=1",
+      "fallback": "/games/knight-games/"
+    },
+    {
+      "slug": "knight-tyme",
+      "videoId": "LR-XEuUKTl4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/knight-tyme/",
+      "target": "/emulator/c64/?game=owner-crt-more-knight-tyme&amp;autoplay=1",
+      "fallback": "/games/knight-tyme/"
+    },
+    {
+      "slug": "knightmare",
+      "videoId": "cLNWqNPo3K0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/knightmare/",
+      "target": "/emulator/c64/?game=owner-crt-more-knightmare&amp;autoplay=1",
+      "fallback": "/games/knightmare/"
+    },
+    {
+      "slug": "kobyashi-naru",
+      "videoId": "2B3qyYUjRPo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/kobyashi-naru/",
+      "target": "/emulator/c64/?game=owner-crt-more-kobayashi-naru&amp;autoplay=1",
+      "fallback": "/games/kobyashi-naru/"
+    },
+    {
+      "slug": "kung-fu-master",
+      "videoId": "EF5VJX1F2f0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/kung-fu-master/",
+      "target": "/emulator/c64/?game=owner-crt-kung-fu-master&amp;autoplay=1",
+      "fallback": "/games/kung-fu-master/"
+    },
+    {
+      "slug": "labyrinth",
+      "videoId": "DrUHEwI2U6U",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/labyrinth/",
+      "target": "/emulator/c64/?game=owner-crt-more-labyrinth&amp;autoplay=1",
+      "fallback": "/games/labyrinth/"
+    },
+    {
+      "slug": "las-vegas-casino",
+      "videoId": "Ar0mTsbwqJw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/las-vegas-casino/",
+      "target": "/emulator/c64/?game=archive-04832&amp;autoplay=1",
+      "fallback": "/games/las-vegas-casino/"
+    },
+    {
+      "slug": "laser-squad",
+      "videoId": "r_XFZy_v3Uw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/laser-squad/",
+      "target": "/emulator/c64/?game=laser-squad&amp;autoplay=1",
+      "fallback": "/games/laser-squad/"
+    },
+    {
+      "slug": "last-ninja-2-back-with-a-vengeance",
+      "videoId": "KfTlU0ikYc8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/last-ninja-2-back-with-a-vengeance/",
+      "target": "/emulator/c64/?game=last-ninja-2&amp;autoplay=1",
+      "fallback": "/games/last-ninja-2-back-with-a-vengeance/"
+    },
+    {
+      "slug": "lazarian",
+      "videoId": "stPD0I9cvv8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/lazarian/",
+      "target": "/emulator/c64/?game=owner-crt-lazarian&amp;autoplay=1",
+      "fallback": "/games/lazarian/"
+    },
+    {
+      "slug": "lazy-jones",
+      "videoId": "18aR-gTJwGE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/lazy-jones/",
+      "target": "/emulator/c64/?game=owner-crt-more-lazy-jones&amp;autoplay=1",
+      "fallback": "/games/lazy-jones/"
+    },
+    {
+      "slug": "le-mans",
+      "videoId": "ithtzOOdTg8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/le-mans/",
+      "target": "/emulator/c64/?game=owner-crt-more-le-mans&amp;autoplay=1",
+      "fallback": "/games/le-mans/"
+    },
+    {
+      "slug": "leader-board",
+      "videoId": "lT-7dE3Ki0c",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/leader-board/",
+      "target": "/emulator/c64/?game=owner-crt-more-leaderboard&amp;autoplay=1",
+      "fallback": "/games/leader-board/"
+    },
+    {
+      "slug": "legacy-of-the-ancients",
+      "videoId": "pa47GVPA1jU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/legacy-of-the-ancients/",
+      "target": "/emulator/c64/?game=legacy-of-the-ancients&amp;autoplay=1",
+      "fallback": "/games/legacy-of-the-ancients/"
+    },
+    {
+      "slug": "little-computer-people",
+      "videoId": "rn5FHPe2dHw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/little-computer-people/",
+      "target": "/emulator/c64/?game=owner-crt-more-little-computer-people&amp;autoplay=1",
+      "fallback": "/games/little-computer-people/"
+    },
+    {
+      "slug": "live-and-let-die",
+      "videoId": "0PJAIVH5R4U",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/live-and-let-die/",
+      "target": "/emulator/c64/?game=owner-crt-more-live-and-let-die&amp;autoplay=1",
+      "fallback": "/games/live-and-let-die/"
+    },
+    {
+      "slug": "lode-runner",
+      "videoId": "AuDrD8sbDtM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/lode-runner/",
+      "target": "/emulator/c64/?game=owner-crt-lode-runner&amp;autoplay=1",
+      "fallback": "/games/lode-runner/"
+    },
+    {
+      "slug": "mad-doctor",
+      "videoId": "Nu7ZjjAeVU4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mad-doctor/",
+      "target": "/emulator/c64/?game=owner-crt-more-mad-doctor&amp;autoplay=1",
+      "fallback": "/games/mad-doctor/"
+    },
+    {
+      "slug": "mad-nurse",
+      "videoId": "iGL1RA6zOjg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mad-nurse/",
+      "target": "/emulator/c64/?game=owner-crt-more-mad-nurse&amp;autoplay=1",
+      "fallback": "/games/mad-nurse/"
+    },
+    {
+      "slug": "magic-carpet",
+      "videoId": "_kQpHARDZnQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/magic-carpet/",
+      "target": "/emulator/c64/?game=blast-0999&amp;autoplay=1",
+      "fallback": "/games/magic-carpet/"
+    },
+    {
+      "slug": "maniac-mansion",
+      "videoId": "GFmxH4WY2BI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/maniac-mansion/",
+      "target": "/emulator/c64/?game=maniac-mansion&amp;autoplay=1",
+      "fallback": "/games/maniac-mansion/"
+    },
+    {
+      "slug": "manic-miner",
+      "videoId": "8trVpwPu2nA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/manic-miner/",
+      "target": "/emulator/c64/?game=owner-crt-more-manic-miner&amp;autoplay=1",
+      "fallback": "/games/manic-miner/"
+    },
+    {
+      "slug": "master-of-magic",
+      "videoId": "qULomG2bYWo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/master-of-magic/",
+      "target": "/emulator/c64/?game=blast-1011&amp;autoplay=1",
+      "fallback": "/games/master-of-magic/"
+    },
+    {
+      "slug": "master-of-the-lamps",
+      "videoId": "r7MkMrIo_iI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/master-of-the-lamps/",
+      "target": "/emulator/c64/?game=owner-crt-more-master-of-the-lamps&amp;autoplay=1",
+      "fallback": "/games/master-of-the-lamps/"
+    },
+    {
+      "slug": "match-day-2",
+      "videoId": "XpZnZ3LtZao",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/match-day-2/",
+      "target": "/emulator/c64/?game=owner-crt-more-match-day-ii&amp;autoplay=1",
+      "fallback": "/games/match-day-2/"
+    },
+    {
+      "slug": "max-headroom",
+      "videoId": "hhcDHvZHb7A",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/max-headroom/",
+      "target": "/emulator/c64/?game=blast-1021&amp;autoplay=1",
+      "fallback": "/games/max-headroom/"
+    },
+    {
+      "slug": "mean-streets",
+      "videoId": "aFB5JRTLlWA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mean-streets/",
+      "target": "/emulator/c64/?game=owner-crt-more-mean-streets&amp;autoplay=1",
+      "fallback": "/games/mean-streets/"
+    },
+    {
+      "slug": "miami-vice",
+      "videoId": "QCV_aBACY2c",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/miami-vice/",
+      "target": "/emulator/c64/?game=owner-crt-more-miami-vice&amp;autoplay=1",
+      "fallback": "/games/miami-vice/"
+    },
+    {
+      "slug": "micro-mouse-goes-debugging",
+      "videoId": "ow1ctXpe-AI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/micro-mouse-goes-debugging/",
+      "target": "/emulator/c64/?game=archive-05472&amp;autoplay=1",
+      "fallback": "/games/micro-mouse-goes-debugging/"
+    },
+    {
+      "slug": "microprose-soccer",
+      "videoId": "rEytO60r8Bs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/microprose-soccer/",
+      "target": "/emulator/c64/?game=blast-1048&amp;autoplay=1",
+      "fallback": "/games/microprose-soccer/"
+    },
+    {
+      "slug": "mikie",
+      "videoId": "j0-NGrR6CxY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mikie/",
+      "target": "/emulator/c64/?game=owner-crt-more-mikie&amp;autoplay=1",
+      "fallback": "/games/mikie/"
+    },
+    {
+      "slug": "milk-race",
+      "videoId": "bfDXvfVfqTc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/milk-race/",
+      "target": "/emulator/c64/?game=owner-crt-more-milk-race&amp;autoplay=1",
+      "fallback": "/games/milk-race/"
+    },
+    {
+      "slug": "miner-2049er",
+      "videoId": "uetlGDPyyf8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/miner-2049er/",
+      "target": "/emulator/c64/?game=owner-crt-miner-2049er&amp;autoplay=1",
+      "fallback": "/games/miner-2049er/"
+    },
+    {
+      "slug": "montezumas-revenge",
+      "videoId": "da_S5xrz_XI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/montezumas-revenge/",
+      "target": "/emulator/c64/?game=owner-crt-more-montezumas-revenge&amp;autoplay=1",
+      "fallback": "/games/montezumas-revenge/"
+    },
+    {
+      "slug": "monty-on-the-run",
+      "videoId": "pX3XZI3OwpM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/monty-on-the-run/",
+      "target": "/emulator/c64/?game=owner-crt-more-monty-on-the-run&amp;autoplay=1",
+      "fallback": "/games/monty-on-the-run/"
+    },
+    {
+      "slug": "moon-shuttle",
+      "videoId": "Vr3K-VqK5Pg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/moon-shuttle/",
+      "target": "/emulator/c64/?game=owner-crt-more-moon-shuttle&amp;autoplay=1",
+      "fallback": "/games/moon-shuttle/"
+    },
+    {
+      "slug": "mountie-micks-death-ride",
+      "videoId": "gT5TlHo-pCg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mountie-micks-death-ride/",
+      "target": "/emulator/c64/?game=owner-crt-more-mountie-micks-death-ride&amp;autoplay=1",
+      "fallback": "/games/mountie-micks-death-ride/"
+    },
+    {
+      "slug": "mr-robot-and-his-robot-factory",
+      "videoId": "iaLWpYqf8Hk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mr-robot-and-his-robot-factory/",
+      "target": "/emulator/c64/?game=owner-crt-more-mr-robot-and-his-robot-factory&amp;autoplay=1",
+      "fallback": "/games/mr-robot-and-his-robot-factory/"
+    },
+    {
+      "slug": "mule",
+      "videoId": "eKrtrWzuEXQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mule/",
+      "target": "/emulator/c64/?game=archive-05099&amp;autoplay=1",
+      "fallback": "/games/mule/"
+    },
+    {
+      "slug": "mutant-monty",
+      "videoId": "xiOaDglQ9dM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/mutant-monty/",
+      "target": "/emulator/c64/?game=owner-crt-more-mutant-monty&amp;autoplay=1",
+      "fallback": "/games/mutant-monty/"
+    },
+    {
+      "slug": "myth-history-in-the-making",
+      "videoId": "x_DQ7G14Y0w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/myth-history-in-the-making/",
+      "target": "/emulator/c64/?game=owner-crt-myth-history-in-the-making&amp;autoplay=1",
+      "fallback": "/games/myth-history-in-the-making/"
+    },
+    {
+      "slug": "nebulus",
+      "videoId": "CstLRx8K2uI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/nebulus/",
+      "target": "/emulator/c64/?game=owner-crt-more-nebulus&amp;autoplay=1",
+      "fallback": "/games/nebulus/"
+    },
+    {
+      "slug": "nemesis",
+      "videoId": "daW-lUI_xoY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/nemesis/",
+      "target": "/emulator/c64/?game=owner-crt-more-nemesis&amp;autoplay=1",
+      "fallback": "/games/nemesis/"
+    },
+    {
+      "slug": "nemesis-the-warlock",
+      "videoId": "mj0JzR0OeVQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/nemesis-the-warlock/",
+      "target": "/emulator/c64/?game=owner-crt-more-nemesis-the-warlock&amp;autoplay=1",
+      "fallback": "/games/nemesis-the-warlock/"
+    },
+    {
+      "slug": "neuromancer",
+      "videoId": "QdAZLAn8kPs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/neuromancer/",
+      "target": "/emulator/c64/?game=neuromancer&amp;autoplay=1",
+      "fallback": "/games/neuromancer/"
+    },
+    {
+      "slug": "nexus",
+      "videoId": "1M3mUluejDI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/nexus/",
+      "target": "/emulator/c64/?game=owner-crt-more-nexus&amp;autoplay=1",
+      "fallback": "/games/nexus/"
+    },
+    {
+      "slug": "night-driver",
+      "videoId": "vGvxS1SU7-U",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/night-driver/",
+      "target": "/emulator/c64/?game=blast-1136&amp;autoplay=1",
+      "fallback": "/games/night-driver/"
+    },
+    {
+      "slug": "nightshade",
+      "videoId": "WPLPKhCQkbk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/nightshade/",
+      "target": "/emulator/c64/?game=blast-1139&amp;autoplay=1",
+      "fallback": "/games/nightshade/"
+    },
+    {
+      "slug": "ninja",
+      "videoId": "RBvhfVGMsLQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ninja/",
+      "target": "/emulator/c64/?game=blast-1141&amp;autoplay=1",
+      "fallback": "/games/ninja/"
+    },
+    {
+      "slug": "ninja-massacre",
+      "videoId": "F5Yl-HcTkZM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ninja-massacre/",
+      "target": "/emulator/c64/?game=owner-crt-more-ninja-massacre&amp;autoplay=1",
+      "fallback": "/games/ninja-massacre/"
+    },
+    {
+      "slug": "nodes-of-yesod",
+      "videoId": "38rFGiOr4_c",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/nodes-of-yesod/",
+      "target": "/emulator/c64/?game=archive-06014&amp;autoplay=1",
+      "fallback": "/games/nodes-of-yesod/"
+    },
+    {
+      "slug": "nosferatu-the-vampyre",
+      "videoId": "s8oabdNDEJs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/nosferatu-the-vampyre/",
+      "target": "/emulator/c64/?game=owner-crt-more-nosferatuthevampyre-e8cc3f9e535a&amp;autoplay=1",
+      "fallback": "/games/nosferatu-the-vampyre/"
+    },
+    {
+      "slug": "olli-and-lissa",
+      "videoId": "iSBLT9C9xh4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/olli-and-lissa/",
+      "target": "/emulator/c64/?game=owner-crt-more-olliandlissa-da883a092e34&amp;autoplay=1",
+      "fallback": "/games/olli-and-lissa/"
+    },
+    {
+      "slug": "ollie-s-follies",
+      "videoId": "V9JD67SRm8w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/ollie-s-follies/",
+      "target": "/emulator/c64/?game=owner-crt-more-ollies-follies&amp;autoplay=1",
+      "fallback": "/games/ollie-s-follies/"
+    },
+    {
+      "slug": "omega-race",
+      "videoId": "HOD70TxY8r4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/omega-race/",
+      "target": "/emulator/c64/?game=owner-crt-omega-race&amp;autoplay=1",
+      "fallback": "/games/omega-race/"
+    },
+    {
+      "slug": "one-man-and-his-droid",
+      "videoId": "zawyt2-E0LA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/one-man-and-his-droid/",
+      "target": "/emulator/c64/?game=owner-crt-more-one-man-and-his-droid&amp;autoplay=1",
+      "fallback": "/games/one-man-and-his-droid/"
+    },
+    {
+      "slug": "operation-wolf",
+      "videoId": "7pbj-mxQwEg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/operation-wolf/",
+      "target": "/emulator/c64/?game=owner-crt-more-operation-wolf&amp;autoplay=1",
+      "fallback": "/games/operation-wolf/"
+    },
+    {
+      "slug": "orc-attack",
+      "videoId": "Dh2y5tSK4x4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/orc-attack/",
+      "target": "/emulator/c64/?game=owner-crt-more-orc-attack&amp;autoplay=1",
+      "fallback": "/games/orc-attack/"
+    },
+    {
+      "slug": "outlaws",
+      "videoId": "ovt2tWhUAaA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/outlaws/",
+      "target": "/emulator/c64/?game=owner-crt-more-outlaws&amp;autoplay=1",
+      "fallback": "/games/outlaws/"
+    },
+    {
+      "slug": "painterboy",
+      "videoId": "B1M086va0ZA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/painterboy/",
+      "target": "/emulator/c64/?game=owner-crt-more-painterboy&amp;autoplay=1",
+      "fallback": "/games/painterboy/"
+    },
+    {
+      "slug": "paperboy",
+      "videoId": "xxqb6JkNOE8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/paperboy/",
+      "target": "/emulator/c64/?game=owner-crt-more-paperboy&amp;autoplay=1",
+      "fallback": "/games/paperboy/"
+    },
+    {
+      "slug": "paradroid",
+      "videoId": "WDSnKrqgCE0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/paradroid/",
+      "target": "/emulator/c64/?game=owner-crt-more-paradroid&amp;autoplay=1",
+      "fallback": "/games/paradroid/"
+    },
+    {
+      "slug": "park-patrol",
+      "videoId": "GIc-7WtBBzw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/park-patrol/",
+      "target": "/emulator/c64/?game=owner-crt-park-patrol&amp;autoplay=1",
+      "fallback": "/games/park-patrol/"
+    },
+    {
+      "slug": "pitfall",
+      "videoId": "OE4xormwgsI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/pitfall/",
+      "target": "/emulator/c64/?game=owner-crt-pitfall&amp;autoplay=1",
+      "fallback": "/games/pitfall/"
+    },
+    {
+      "slug": "pitfall-2-lost-caverns",
+      "videoId": "fHYsiI07T0U",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/pitfall-2-lost-caverns/",
+      "target": "/emulator/c64/?game=archive-06519&amp;autoplay=1",
+      "fallback": "/games/pitfall-2-lost-caverns/"
+    },
+    {
+      "slug": "pitstop-2",
+      "videoId": "nirjhB18mZo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/pitstop-2/",
+      "target": "/emulator/c64/?game=owner-crt-more-pitstop-ii&amp;autoplay=1",
+      "fallback": "/games/pitstop-2/"
+    },
+    {
+      "slug": "pneumatic-hammers",
+      "videoId": "GSJYlYROFZQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/pneumatic-hammers/",
+      "target": "/emulator/c64/?game=owner-crt-more-pneumatic-hammers&amp;autoplay=1",
+      "fallback": "/games/pneumatic-hammers/"
+    },
+    {
+      "slug": "pole-position",
+      "videoId": "xGn-mD2l0tY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/pole-position/",
+      "target": "/emulator/c64/?game=owner-crt-pole-position&amp;autoplay=1",
+      "fallback": "/games/pole-position/"
+    },
+    {
+      "slug": "poster-paster",
+      "videoId": "O1IWxJw59Z0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/poster-paster/",
+      "target": "/emulator/c64/?game=owner-crt-more-poster-paster&amp;autoplay=1",
+      "fallback": "/games/poster-paster/"
+    },
+    {
+      "slug": "power-drift",
+      "videoId": "LnOMbkxrpT4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/power-drift/",
+      "target": "/emulator/c64/?game=owner-crt-more-power-drift&amp;autoplay=1",
+      "fallback": "/games/power-drift/"
+    },
+    {
+      "slug": "predator",
+      "videoId": "iK-O4OxRTdE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/predator/",
+      "target": "/emulator/c64/?game=owner-crt-more-predator&amp;autoplay=1",
+      "fallback": "/games/predator/"
+    },
+    {
+      "slug": "prince-clumsy",
+      "videoId": "Qi0EvV7mkeA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/prince-clumsy/",
+      "target": "/emulator/c64/?game=owner-crt-more-prince-clumsy&amp;autoplay=1",
+      "fallback": "/games/prince-clumsy/"
+    },
+    {
+      "slug": "project-firestart",
+      "videoId": "_HQKCEBff1w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/project-firestart/",
+      "target": "/emulator/c64/?game=owner-crt-more-project-firestart&amp;autoplay=1",
+      "fallback": "/games/project-firestart/"
+    },
+    {
+      "slug": "project-stealth-fighter",
+      "videoId": "ZXbHBIzFCtI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/project-stealth-fighter/",
+      "target": "/emulator/c64/?game=owner-crt-more-project-stealth-fighter&amp;autoplay=1",
+      "fallback": "/games/project-stealth-fighter/"
+    },
+    {
+      "slug": "psycho-hopper",
+      "videoId": "AQ3717G1Ba0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/psycho-hopper/",
+      "target": "/emulator/c64/?game=owner-crt-more-psychohopper-4eeb2a4db003&amp;autoplay=1",
+      "fallback": "/games/psycho-hopper/"
+    },
+    {
+      "slug": "pyjamarama",
+      "videoId": "WUbmQ55Fneo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/pyjamarama/",
+      "target": "/emulator/c64/?game=owner-crt-more-pyjamarama&amp;autoplay=1",
+      "fallback": "/games/pyjamarama/"
+    },
+    {
+      "slug": "q-bert",
+      "videoId": "1WiH-1SgkFQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/q-bert/",
+      "target": "/emulator/c64/?game=owner-crt-q-bert&amp;autoplay=1",
+      "fallback": "/games/q-bert/"
+    },
+    {
+      "slug": "quick-draw-mcgraw",
+      "videoId": "oFWahedHUoc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/quick-draw-mcgraw/",
+      "target": "/emulator/c64/?game=owner-crt-more-quick-draw-mcgraw&amp;autoplay=1",
+      "fallback": "/games/quick-draw-mcgraw/"
+    },
+    {
+      "slug": "quinx",
+      "videoId": "qgA5R-JZrKo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/quinx/",
+      "target": "/emulator/c64/?game=blast-1259&amp;autoplay=1",
+      "fallback": "/games/quinx/"
+    },
+    {
+      "slug": "radar-rat-race",
+      "videoId": "7TAZQ_4y6qU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/radar-rat-race/",
+      "target": "/emulator/c64/?game=owner-crt-radar-rat-race&amp;autoplay=1",
+      "fallback": "/games/radar-rat-race/"
+    },
+    {
+      "slug": "raging-beast",
+      "videoId": "o08EGnDdFsA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/raging-beast/",
+      "target": "/emulator/c64/?game=owner-crt-more-raging-beast&amp;autoplay=1",
+      "fallback": "/games/raging-beast/"
+    },
+    {
+      "slug": "rags-to-riches",
+      "videoId": "v5KSp7qdmrk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rags-to-riches/",
+      "target": "/emulator/c64/?game=blast-1266&amp;autoplay=1",
+      "fallback": "/games/rags-to-riches/"
+    },
+    {
+      "slug": "raid-on-bungeling-bay",
+      "videoId": "KqQGFILxF6A",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/raid-on-bungeling-bay/",
+      "target": "/emulator/c64/?game=owner-crt-more-raid-on-bungeling-bay&amp;autoplay=1",
+      "fallback": "/games/raid-on-bungeling-bay/"
+    },
+    {
+      "slug": "raid-over-moscow",
+      "videoId": "aSM50a5K90A",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/raid-over-moscow/",
+      "target": "/emulator/c64/?game=owner-crt-more-raid-over-moscow&amp;autoplay=1",
+      "fallback": "/games/raid-over-moscow/"
+    },
+    {
+      "slug": "rambo-first-blood-part-2",
+      "videoId": "QGqZ7kFO0iI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rambo-first-blood-part-2/",
+      "target": "/emulator/c64/?game=owner-crt-more-rambo-first-blood-part-ii&amp;autoplay=1",
+      "fallback": "/games/rambo-first-blood-part-2/"
+    },
+    {
+      "slug": "rampage",
+      "videoId": "6clC36Rc5XA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rampage/",
+      "target": "/emulator/c64/?game=owner-crt-more-rampage&amp;autoplay=1",
+      "fallback": "/games/rampage/"
+    },
+    {
+      "slug": "rastan",
+      "videoId": "GaeWp13jqsY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rastan/",
+      "target": "/emulator/c64/?game=blast-1282&amp;autoplay=1",
+      "fallback": "/games/rastan/"
+    },
+    {
+      "slug": "realm-of-impossibility",
+      "videoId": "ICvoH9tBYKw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/realm-of-impossibility/",
+      "target": "/emulator/c64/?game=blast-1286&amp;autoplay=1",
+      "fallback": "/games/realm-of-impossibility/"
+    },
+    {
+      "slug": "rebel",
+      "videoId": "wvekJd9zhJ0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rebel/",
+      "target": "/emulator/c64/?game=owner-crt-more-rebel&amp;autoplay=1",
+      "fallback": "/games/rebel/"
+    },
+    {
+      "slug": "red-heat",
+      "videoId": "adtijYvhxCs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/red-heat/",
+      "target": "/emulator/c64/?game=archive-07025&amp;autoplay=1",
+      "fallback": "/games/red-heat/"
+    },
+    {
+      "slug": "renegade",
+      "videoId": "fJV_8mRPIFE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/renegade/",
+      "target": "/emulator/c64/?game=owner-crt-more-renegade&amp;autoplay=1",
+      "fallback": "/games/renegade/"
+    },
+    {
+      "slug": "rescue-on-fractalus",
+      "videoId": "b7Hn36epBxE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rescue-on-fractalus/",
+      "target": "/emulator/c64/?game=owner-crt-more-rescue-on-fractalus&amp;autoplay=1",
+      "fallback": "/games/rescue-on-fractalus/"
+    },
+    {
+      "slug": "revenge-of-the-mutant-camels",
+      "videoId": "F4HhsPtCl8c",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/revenge-of-the-mutant-camels/",
+      "target": "/emulator/c64/?game=owner-crt-more-revenge-of-the-mutant-camels&amp;autoplay=1",
+      "fallback": "/games/revenge-of-the-mutant-camels/"
+    },
+    {
+      "slug": "river-raid",
+      "videoId": "noRI_vFzzqo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/river-raid/",
+      "target": "/emulator/c64/?game=owner-crt-river-raid&amp;autoplay=1",
+      "fallback": "/games/river-raid/"
+    },
+    {
+      "slug": "robin-of-the-wood",
+      "videoId": "Ktq2q1-SJKc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/robin-of-the-wood/",
+      "target": "/emulator/c64/?game=owner-crt-more-robin-of-the-wood&amp;autoplay=1",
+      "fallback": "/games/robin-of-the-wood/"
+    },
+    {
+      "slug": "robocop",
+      "videoId": "pm3UGikm-2s",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/robocop/",
+      "target": "/emulator/c64/?game=blast-1329&amp;autoplay=1",
+      "fallback": "/games/robocop/"
+    },
+    {
+      "slug": "rock-n-wrestle",
+      "videoId": "QLfDqcG0fIM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rock-n-wrestle/",
+      "target": "/emulator/c64/?game=owner-crt-more-rockn-wrestle&amp;autoplay=1",
+      "fallback": "/games/rock-n-wrestle/"
+    },
+    {
+      "slug": "rocket-ball",
+      "videoId": "Id0qaMQ9HxA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rocket-ball/",
+      "target": "/emulator/c64/?game=owner-crt-more-rocket-ball&amp;autoplay=1",
+      "fallback": "/games/rocket-ball/"
+    },
+    {
+      "slug": "roller-coaster-rumbler",
+      "videoId": "p_fyK_KEpi4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/roller-coaster-rumbler/",
+      "target": "/emulator/c64/?game=blast-1338&amp;autoplay=1",
+      "fallback": "/games/roller-coaster-rumbler/"
+    },
+    {
+      "slug": "rolling-thunder",
+      "videoId": "5ywxomcaRdY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/rolling-thunder/",
+      "target": "/emulator/c64/?game=owner-crt-more-rolling-thunder&amp;autoplay=1",
+      "fallback": "/games/rolling-thunder/"
+    },
+    {
+      "slug": "saboteur",
+      "videoId": "-_9EeLbBNOY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/saboteur/",
+      "target": "/emulator/c64/?game=owner-crt-more-saboteur&amp;autoplay=1",
+      "fallback": "/games/saboteur/"
+    },
+    {
+      "slug": "saboteur-2-avenging-angel",
+      "videoId": "Sk1gsZyI-xk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/saboteur-2-avenging-angel/",
+      "target": "/emulator/c64/?game=archive-07306&amp;autoplay=1",
+      "fallback": "/games/saboteur-2-avenging-angel/"
+    },
+    {
+      "slug": "samantha-fox-strip-poker",
+      "videoId": "Zko10cfXB_k",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/samantha-fox-strip-poker/",
+      "target": "/emulator/c64/?game=archive-07328&amp;autoplay=1",
+      "fallback": "/games/samantha-fox-strip-poker/"
+    },
+    {
+      "slug": "samurai-warrior-the-battles-of-usagi-yojimbo",
+      "videoId": "IlOC2IjzVh0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/samurai-warrior-the-battles-of-usagi-yojimbo/",
+      "target": "/emulator/c64/?game=owner-crt-more-samurai-warrior-the-battles-of-usagi-yojimbo&amp;autoplay=1",
+      "fallback": "/games/samurai-warrior-the-battles-of-usagi-yojimbo/"
+    },
+    {
+      "slug": "sanxion",
+      "videoId": "obHqQCQzB6o",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/sanxion/",
+      "target": "/emulator/c64/?game=owner-crt-more-sanxion&amp;autoplay=1",
+      "fallback": "/games/sanxion/"
+    },
+    {
+      "slug": "sas-combat-simulator",
+      "videoId": "WoSLgVvYm10",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/sas-combat-simulator/",
+      "target": "/emulator/c64/?game=owner-crt-more-sascombatsimulator-6a74d805cc86&amp;autoplay=1",
+      "fallback": "/games/sas-combat-simulator/"
+    },
+    {
+      "slug": "savage-pond",
+      "videoId": "s46Fb36kAi0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/savage-pond/",
+      "target": "/emulator/c64/?game=owner-crt-more-savage-pond&amp;autoplay=1",
+      "fallback": "/games/savage-pond/"
+    },
+    {
+      "slug": "scarabaeus",
+      "videoId": "FusuIst21E4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/scarabaeus/",
+      "target": "/emulator/c64/?game=owner-crt-more-scarabaeus-7c7dd22df608&amp;autoplay=1",
+      "fallback": "/games/scarabaeus/"
+    },
+    {
+      "slug": "schizofrenia",
+      "videoId": "mrxlQfg_q-4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/schizofrenia/",
+      "target": "/emulator/c64/?game=blast-1373&amp;autoplay=1",
+      "fallback": "/games/schizofrenia/"
+    },
+    {
+      "slug": "seaside-special",
+      "videoId": "Q5yUrHgS0Zc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/seaside-special/",
+      "target": "/emulator/c64/?game=owner-crt-more-seaside-special&amp;autoplay=1",
+      "fallback": "/games/seaside-special/"
+    },
+    {
+      "slug": "serenade",
+      "videoId": "PzsPbVUieOY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/serenade/",
+      "target": "/emulator/c64/?game=archive-07508&amp;autoplay=1",
+      "fallback": "/games/serenade/"
+    },
+    {
+      "slug": "shao-lins-road",
+      "videoId": "p7vwZKhBObk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/shao-lins-road/",
+      "target": "/emulator/c64/?game=owner-crt-more-shao-lins-road&amp;autoplay=1",
+      "fallback": "/games/shao-lins-road/"
+    },
+    {
+      "slug": "sheep-in-space",
+      "videoId": "DfccDPiD1Hg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/sheep-in-space/",
+      "target": "/emulator/c64/?game=owner-crt-more-sheep-in-space&amp;autoplay=1",
+      "fallback": "/games/sheep-in-space/"
+    },
+    {
+      "slug": "shoot-out",
+      "videoId": "-DpEy0dmpDU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/shoot-out/",
+      "target": "/emulator/c64/?game=owner-crt-more-shoot-out&amp;autoplay=1",
+      "fallback": "/games/shoot-out/"
+    },
+    {
+      "slug": "short-circuit",
+      "videoId": "r70Ow4DKvSQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/short-circuit/",
+      "target": "/emulator/c64/?game=owner-crt-more-short-circuit&amp;autoplay=1",
+      "fallback": "/games/short-circuit/"
+    },
+    {
+      "slug": "sid-meiers-pirates",
+      "videoId": "s6erJrCw-dY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/sid-meiers-pirates/",
+      "target": "/emulator/c64/?game=pirates&amp;autoplay=1",
+      "fallback": "/games/sid-meiers-pirates/"
+    },
+    {
+      "slug": "silent-service",
+      "videoId": "lQ9HMKlGsZE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/silent-service/",
+      "target": "/emulator/c64/?game=silent-service&amp;autoplay=1",
+      "fallback": "/games/silent-service/"
+    },
+    {
+      "slug": "silkworm",
+      "videoId": "VdPTWWwqcVc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/silkworm/",
+      "target": "/emulator/c64/?game=owner-crt-more-silkworm&amp;autoplay=1",
+      "fallback": "/games/silkworm/"
+    },
+    {
+      "slug": "skate-rock",
+      "videoId": "ke8JNvW7NCI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/skate-rock/",
+      "target": "/emulator/c64/?game=archive-07652&amp;autoplay=1",
+      "fallback": "/games/skate-rock/"
+    },
+    {
+      "slug": "skool-daze",
+      "videoId": "lqBHDP90kb4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/skool-daze/",
+      "target": "/emulator/c64/?game=owner-crt-more-skool-daze&amp;autoplay=1",
+      "fallback": "/games/skool-daze/"
+    },
+    {
+      "slug": "slaine",
+      "videoId": "a2Qy658fppE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/slaine/",
+      "target": "/emulator/c64/?game=owner-crt-more-slaine&amp;autoplay=1",
+      "fallback": "/games/slaine/"
+    },
+    {
+      "slug": "slalom",
+      "videoId": "gTnhpKmqsU0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/slalom/",
+      "target": "/emulator/c64/?game=owner-crt-slalom&amp;autoplay=1",
+      "fallback": "/games/slalom/"
+    },
+    {
+      "slug": "slicks",
+      "videoId": "tamY6tp6lyU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/slicks/",
+      "target": "/emulator/c64/?game=owner-crt-more-slicks&amp;autoplay=1",
+      "fallback": "/games/slicks/"
+    },
+    {
+      "slug": "smash-tv",
+      "videoId": "69sB6pCe-jo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/smash-tv/",
+      "target": "/emulator/c64/?game=owner-crt-more-smashtv-96693c34e94d&amp;autoplay=1",
+      "fallback": "/games/smash-tv/"
+    },
+    {
+      "slug": "soccer-boss",
+      "videoId": "RxB8rUA8gLc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/soccer-boss/",
+      "target": "/emulator/c64/?game=archive-07827&amp;autoplay=1",
+      "fallback": "/games/soccer-boss/"
+    },
+    {
+      "slug": "son-of-blagger",
+      "videoId": "2-IPtXSYMZM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/son-of-blagger/",
+      "target": "/emulator/c64/?game=owner-crt-more-son-of-blagger&amp;autoplay=1",
+      "fallback": "/games/son-of-blagger/"
+    },
+    {
+      "slug": "southern-belle",
+      "videoId": "Gp5YQ92VJ9w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/southern-belle/",
+      "target": "/emulator/c64/?game=archive-07877&amp;autoplay=1",
+      "fallback": "/games/southern-belle/"
+    },
+    {
+      "slug": "space-harrier",
+      "videoId": "OZ2B4x2ATVI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/space-harrier/",
+      "target": "/emulator/c64/?game=owner-crt-more-space-harrier&amp;autoplay=1",
+      "fallback": "/games/space-harrier/"
+    },
+    {
+      "slug": "space-taxi",
+      "videoId": "JTahw206dyE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/space-taxi/",
+      "target": "/emulator/c64/?game=owner-crt-more-space-taxi&amp;autoplay=1",
+      "fallback": "/games/space-taxi/"
+    },
+    {
+      "slug": "speed-king",
+      "videoId": "PS2noS9kzoQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/speed-king/",
+      "target": "/emulator/c64/?game=owner-crt-more-speed-king&amp;autoplay=1",
+      "fallback": "/games/speed-king/"
+    },
+    {
+      "slug": "spellbound",
+      "videoId": "yBlWhAdQrgc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/spellbound/",
+      "target": "/emulator/c64/?game=owner-crt-more-spellbound&amp;autoplay=1",
+      "fallback": "/games/spellbound/"
+    },
+    {
+      "slug": "spelunker",
+      "videoId": "T808mdSPQt8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/spelunker/",
+      "target": "/emulator/c64/?game=owner-crt-more-spelunker&amp;autoplay=1",
+      "fallback": "/games/spelunker/"
+    },
+    {
+      "slug": "spiky-harold",
+      "videoId": "yUbH27-1UTY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/spiky-harold/",
+      "target": "/emulator/c64/?game=owner-crt-more-spiky-harold&amp;autoplay=1",
+      "fallback": "/games/spiky-harold/"
+    },
+    {
+      "slug": "split-personalities",
+      "videoId": "4cer_Wh7j_I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/split-personalities/",
+      "target": "/emulator/c64/?game=owner-crt-more-split-personalities&amp;autoplay=1",
+      "fallback": "/games/split-personalities/"
+    },
+    {
+      "slug": "spy-hunter",
+      "videoId": "2i4F9Ag0-R8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/spy-hunter/",
+      "target": "/emulator/c64/?game=owner-crt-spy-hunter&amp;autoplay=1",
+      "fallback": "/games/spy-hunter/"
+    },
+    {
+      "slug": "spy-vs-spy",
+      "videoId": "orU4W2D1IJ0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/spy-vs-spy/",
+      "target": "/emulator/c64/?game=owner-crt-more-spy-vs-spy&amp;autoplay=1",
+      "fallback": "/games/spy-vs-spy/"
+    },
+    {
+      "slug": "spy-vs-spy-2-the-island-caper",
+      "videoId": "1Lgh57Zaug4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/spy-vs-spy-2-the-island-caper/",
+      "target": "/emulator/c64/?game=owner-crt-more-spyvsspyiitheislandcaper-85bfc057cfc7&amp;autoplay=1",
+      "fallback": "/games/spy-vs-spy-2-the-island-caper/"
+    },
+    {
+      "slug": "spy-vs-spy-3-arctic-antics",
+      "videoId": "L8trvISvFYw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/spy-vs-spy-3-arctic-antics/",
+      "target": "/emulator/c64/?game=owner-crt-more-spyvsspyiiiarcticantics-60740a9884e1&amp;autoplay=1",
+      "fallback": "/games/spy-vs-spy-3-arctic-antics/"
+    },
+    {
+      "slug": "stairways",
+      "videoId": "Vr4KQ_tOC5Q",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/stairways/",
+      "target": "/emulator/c64/?game=owner-crt-more-stairways&amp;autoplay=1",
+      "fallback": "/games/stairways/"
+    },
+    {
+      "slug": "star-wars",
+      "videoId": "QztY4Nc369I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/star-wars/",
+      "target": "/emulator/c64/?game=owner-crt-more-starwars-1e41e83051d1&amp;autoplay=1",
+      "fallback": "/games/star-wars/"
+    },
+    {
+      "slug": "starquake",
+      "videoId": "xIWAAtNXJ8s",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/starquake/",
+      "target": "/emulator/c64/?game=owner-crt-more-starquake&amp;autoplay=1",
+      "fallback": "/games/starquake/"
+    },
+    {
+      "slug": "stifflip-and-co",
+      "videoId": "zqqIctCq73o",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/stifflip-and-co/",
+      "target": "/emulator/c64/?game=archive-08254&amp;autoplay=1",
+      "fallback": "/games/stifflip-and-co/"
+    },
+    {
+      "slug": "stormbringer",
+      "videoId": "YJmnLrEebyQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/stormbringer/",
+      "target": "/emulator/c64/?game=owner-crt-more-stormbringer&amp;autoplay=1",
+      "fallback": "/games/stormbringer/"
+    },
+    {
+      "slug": "street-hassle",
+      "videoId": "F55Y_917VhE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/street-hassle/",
+      "target": "/emulator/c64/?game=owner-crt-more-street-hassle&amp;autoplay=1",
+      "fallback": "/games/street-hassle/"
+    },
+    {
+      "slug": "strontium-dog-and-the-death-gauntlet",
+      "videoId": "NwlCJBzqCi8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/strontium-dog-and-the-death-gauntlet/",
+      "target": "/emulator/c64/?game=owner-crt-more-strontium-dog-and-the-death-gauntlet&amp;autoplay=1",
+      "fallback": "/games/strontium-dog-and-the-death-gauntlet/"
+    },
+    {
+      "slug": "stunt-car-racer",
+      "videoId": "AwdUwEjqBYk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/stunt-car-racer/",
+      "target": "/emulator/c64/?game=owner-crt-more-stunt-car-racer&amp;autoplay=1",
+      "fallback": "/games/stunt-car-racer/"
+    },
+    {
+      "slug": "summer-games-2",
+      "videoId": "hzBeqq8i9TE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/summer-games-2/",
+      "target": "/emulator/c64/?game=blast-1566&amp;autoplay=1",
+      "fallback": "/games/summer-games-2/"
+    },
+    {
+      "slug": "super-gran-the-adventure",
+      "videoId": "b44DHPl97LI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/super-gran-the-adventure/",
+      "target": "/emulator/c64/?game=archive-08412&amp;autoplay=1",
+      "fallback": "/games/super-gran-the-adventure/"
+    },
+    {
+      "slug": "super-gridder",
+      "videoId": "KkT-OMfbrrY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/super-gridder/",
+      "target": "/emulator/c64/?game=archive-08413&amp;autoplay=1",
+      "fallback": "/games/super-gridder/"
+    },
+    {
+      "slug": "super-pipeline",
+      "videoId": "obYMPpfSc2w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/super-pipeline/",
+      "target": "/emulator/c64/?game=owner-crt-more-super-pipeline&amp;autoplay=1",
+      "fallback": "/games/super-pipeline/"
+    },
+    {
+      "slug": "super-robin-hood",
+      "videoId": "oQhQdlsAQR4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/super-robin-hood/",
+      "target": "/emulator/c64/?game=owner-crt-more-super-robin-hood&amp;autoplay=1",
+      "fallback": "/games/super-robin-hood/"
+    },
+    {
+      "slug": "super-trolley",
+      "videoId": "c9exmfUeiiM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/super-trolley/",
+      "target": "/emulator/c64/?game=owner-crt-more-supertrolley-ea69258780d6&amp;autoplay=1",
+      "fallback": "/games/super-trolley/"
+    },
+    {
+      "slug": "switchblade",
+      "videoId": "VG8bWNn5km8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/switchblade/",
+      "target": "/emulator/c64/?game=owner-crt-more-switchblade&amp;autoplay=1",
+      "fallback": "/games/switchblade/"
+    },
+    {
+      "slug": "system-15000",
+      "videoId": "qzDS9tqMfqg",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/system-15000/",
+      "target": "/emulator/c64/?game=owner-crt-more-system-15000&amp;autoplay=1",
+      "fallback": "/games/system-15000/"
+    },
+    {
+      "slug": "tales-of-the-arabian-nights",
+      "videoId": "7xx9pwXnH3w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/tales-of-the-arabian-nights/",
+      "target": "/emulator/c64/?game=owner-crt-more-tales-of-the-arabian-nights&amp;autoplay=1",
+      "fallback": "/games/tales-of-the-arabian-nights/"
+    },
+    {
+      "slug": "tapper",
+      "videoId": "hFJun2OAieA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/tapper/",
+      "target": "/emulator/c64/?game=owner-crt-tapper&amp;autoplay=1",
+      "fallback": "/games/tapper/"
+    },
+    {
+      "slug": "target-renegade",
+      "videoId": "9ySjP-bf-7I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/target-renegade/",
+      "target": "/emulator/c64/?game=owner-crt-more-target-renegade&amp;autoplay=1",
+      "fallback": "/games/target-renegade/"
+    },
+    {
+      "slug": "tau-ceti",
+      "videoId": "FtZXERnnU6s",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/tau-ceti/",
+      "target": "/emulator/c64/?game=owner-crt-more-tau-ceti&amp;autoplay=1",
+      "fallback": "/games/tau-ceti/"
+    },
+    {
+      "slug": "teenage-mutant-hero-turtles",
+      "videoId": "FNp6ezs6oA4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/teenage-mutant-hero-turtles/",
+      "target": "/emulator/c64/?game=archive-08639&amp;autoplay=1",
+      "fallback": "/games/teenage-mutant-hero-turtles/"
+    },
+    {
+      "slug": "terror-of-the-deep",
+      "videoId": "1nFRTpvEVa4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/terror-of-the-deep/",
+      "target": "/emulator/c64/?game=owner-crt-more-terror-of-the-deep&amp;autoplay=1",
+      "fallback": "/games/terror-of-the-deep/"
+    },
+    {
+      "slug": "thanatos",
+      "videoId": "xCBpyb1yYEo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/thanatos/",
+      "target": "/emulator/c64/?game=owner-crt-more-thanatos&amp;autoplay=1",
+      "fallback": "/games/thanatos/"
+    },
+    {
+      "slug": "the-activision-decathlon",
+      "videoId": "zKdXbca2b8o",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-activision-decathlon/",
+      "target": "/emulator/c64/?game=owner-crt-decathlon&amp;autoplay=1",
+      "fallback": "/games/the-activision-decathlon/"
+    },
+    {
+      "slug": "the-captive",
+      "videoId": "Q1_BVJ2ktLc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-captive/",
+      "target": "/emulator/c64/?game=owner-crt-more-captive-the&amp;autoplay=1",
+      "fallback": "/games/the-captive/"
+    },
+    {
+      "slug": "the-castles-of-dr-creep",
+      "videoId": "6YmY5EVvXNM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-castles-of-dr-creep/",
+      "target": "/emulator/c64/?game=the-castles-of-dr-creep&amp;autoplay=1",
+      "fallback": "/games/the-castles-of-dr-creep/"
+    },
+    {
+      "slug": "the-evil-dead",
+      "videoId": "tHJwS_1Ntfc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-evil-dead/",
+      "target": "/emulator/c64/?game=blast-1646&amp;autoplay=1",
+      "fallback": "/games/the-evil-dead/"
+    },
+    {
+      "slug": "the-faces-of-haarne",
+      "videoId": "b9X33fo_D2M",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-faces-of-haarne/",
+      "target": "/emulator/c64/?game=owner-crt-more-facesofhaarne-3f498ebd2059&amp;autoplay=1",
+      "fallback": "/games/the-faces-of-haarne/"
+    },
+    {
+      "slug": "the-great-escape",
+      "videoId": "GFgp2ToRer8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-great-escape/",
+      "target": "/emulator/c64/?game=owner-crt-more-great-escape-the&amp;autoplay=1",
+      "fallback": "/games/the-great-escape/"
+    },
+    {
+      "slug": "the-great-giana-sisters",
+      "videoId": "53G587np6co",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-great-giana-sisters/",
+      "target": "/emulator/c64/?game=blast-1653&amp;autoplay=1",
+      "fallback": "/games/the-great-giana-sisters/"
+    },
+    {
+      "slug": "the-hitchhikers-guide-to-the-galaxy",
+      "videoId": "qY0cR8RFXi4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-hitchhikers-guide-to-the-galaxy/",
+      "target": "/emulator/c64/?game=archive-04070&amp;autoplay=1",
+      "fallback": "/games/the-hitchhikers-guide-to-the-galaxy/"
+    },
+    {
+      "slug": "the-human-race",
+      "videoId": "iW2AvpF7NfQ",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-human-race/",
+      "target": "/emulator/c64/?game=blast-1659&amp;autoplay=1",
+      "fallback": "/games/the-human-race/"
+    },
+    {
+      "slug": "the-last-ninja",
+      "videoId": "npAyIErZWJc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-last-ninja/",
+      "target": "/emulator/c64/?game=owner-crt-more-last-ninja-the&amp;autoplay=1",
+      "fallback": "/games/the-last-ninja/"
+    },
+    {
+      "slug": "the-last-v8",
+      "videoId": "gKdrM75TWwY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-last-v8/",
+      "target": "/emulator/c64/?game=blast-1663&amp;autoplay=1",
+      "fallback": "/games/the-last-v8/"
+    },
+    {
+      "slug": "the-lords-of-midnight",
+      "videoId": "a7Ji5dmfvXU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-lords-of-midnight/",
+      "target": "/emulator/c64/?game=owner-crt-more-lords-of-midnight&amp;autoplay=1",
+      "fallback": "/games/the-lords-of-midnight/"
+    },
+    {
+      "slug": "the-movie-monster-game",
+      "videoId": "3r2Xu8_dQXY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-movie-monster-game/",
+      "target": "/emulator/c64/?game=archive-05771&amp;autoplay=1",
+      "fallback": "/games/the-movie-monster-game/"
+    },
+    {
+      "slug": "the-official-father-christmas",
+      "videoId": "YpDPAaLJlfc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-official-father-christmas/",
+      "target": "/emulator/c64/?game=owner-crt-more-officialfatherchristmasthe-b87bc59b307d&amp;autoplay=1",
+      "fallback": "/games/the-official-father-christmas/"
+    },
+    {
+      "slug": "the-prince",
+      "videoId": "VUO0SNrq9w4",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-prince/",
+      "target": "/emulator/c64/?game=owner-crt-more-princethe-2cf0124d5000&amp;autoplay=1",
+      "fallback": "/games/the-prince/"
+    },
+    {
+      "slug": "the-rocky-horror-show",
+      "videoId": "H5SSC2GAobk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-rocky-horror-show/",
+      "target": "/emulator/c64/?game=blast-1673&amp;autoplay=1",
+      "fallback": "/games/the-rocky-horror-show/"
+    },
+    {
+      "slug": "the-sacred-armour-of-antiriad",
+      "videoId": "MzZ-uzenHXI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-sacred-armour-of-antiriad/",
+      "target": "/emulator/c64/?game=owner-crt-more-sacred-armour-of-antiriad-the&amp;autoplay=1",
+      "fallback": "/games/the-sacred-armour-of-antiriad/"
+    },
+    {
+      "slug": "the-sentinel",
+      "videoId": "dDpqixaUnvY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-sentinel/",
+      "target": "/emulator/c64/?game=owner-crt-more-sentinel-the&amp;autoplay=1",
+      "fallback": "/games/the-sentinel/"
+    },
+    {
+      "slug": "the-snowman",
+      "videoId": "Kzm6FmywXpw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-snowman/",
+      "target": "/emulator/c64/?game=archive-07817&amp;autoplay=1",
+      "fallback": "/games/the-snowman/"
+    },
+    {
+      "slug": "the-staff-of-karnath",
+      "videoId": "cxRHAOQrp5g",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-staff-of-karnath/",
+      "target": "/emulator/c64/?game=owner-crt-more-staff-of-karnath-the&amp;autoplay=1",
+      "fallback": "/games/the-staff-of-karnath/"
+    },
+    {
+      "slug": "the-sword-of-fargoal",
+      "videoId": "-HboijbzCDc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-sword-of-fargoal/",
+      "target": "/emulator/c64/?game=owner-crt-more-sword-of-fargoal-the&amp;autoplay=1",
+      "fallback": "/games/the-sword-of-fargoal/"
+    },
+    {
+      "slug": "the-train-escape-to-normandy",
+      "videoId": "_GIULKywK78",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-train-escape-to-normandy/",
+      "target": "/emulator/c64/?game=owner-crt-more-the-train&amp;autoplay=1",
+      "fallback": "/games/the-train-escape-to-normandy/"
+    },
+    {
+      "slug": "the-transformers",
+      "videoId": "wnEkRaXDjp8",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-transformers/",
+      "target": "/emulator/c64/?game=owner-crt-more-transformers&amp;autoplay=1",
+      "fallback": "/games/the-transformers/"
+    },
+    {
+      "slug": "the-trap-door",
+      "videoId": "V65XiDDDRGY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-trap-door/",
+      "target": "/emulator/c64/?game=owner-crt-more-trapdoorthe-f9e40ebe1021&amp;autoplay=1",
+      "fallback": "/games/the-trap-door/"
+    },
+    {
+      "slug": "the-way-of-the-exploding-fist",
+      "videoId": "gtCbWDfsUCs",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-way-of-the-exploding-fist/",
+      "target": "/emulator/c64/?game=owner-crt-more-way-of-the-exploding-fist-the&amp;autoplay=1",
+      "fallback": "/games/the-way-of-the-exploding-fist/"
+    },
+    {
+      "slug": "the-willow-pattern-adventure",
+      "videoId": "4XXjyNo_Woo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-willow-pattern-adventure/",
+      "target": "/emulator/c64/?game=owner-crt-more-willow-pattern-adventure-the&amp;autoplay=1",
+      "fallback": "/games/the-willow-pattern-adventure/"
+    },
+    {
+      "slug": "the-wombles",
+      "videoId": "jMsMna_ao2o",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-wombles/",
+      "target": "/emulator/c64/?game=owner-crt-more-womblesthe-eeeeb83dbe3e&amp;autoplay=1",
+      "fallback": "/games/the-wombles/"
+    },
+    {
+      "slug": "the-young-ones",
+      "videoId": "qwgHCTGldr0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/the-young-ones/",
+      "target": "/emulator/c64/?game=blast-1683&amp;autoplay=1",
+      "fallback": "/games/the-young-ones/"
+    },
+    {
+      "slug": "thing-on-a-spring",
+      "videoId": "6dfAyKnP_Uo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/thing-on-a-spring/",
+      "target": "/emulator/c64/?game=owner-crt-more-thing-on-a-spring&amp;autoplay=1",
+      "fallback": "/games/thing-on-a-spring/"
+    },
+    {
+      "slug": "through-the-trap-door",
+      "videoId": "WCnLv9ry9Ds",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/through-the-trap-door/",
+      "target": "/emulator/c64/?game=owner-crt-more-through-the-trapdoor&amp;autoplay=1",
+      "fallback": "/games/through-the-trap-door/"
+    },
+    {
+      "slug": "thrusta",
+      "videoId": "FHkuijXqRu0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/thrusta/",
+      "target": "/emulator/c64/?game=owner-crt-more-thrusta&amp;autoplay=1",
+      "fallback": "/games/thrusta/"
+    },
+    {
+      "slug": "thunder-blade",
+      "videoId": "YcVVvijV2nE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/thunder-blade/",
+      "target": "/emulator/c64/?game=owner-crt-more-thunderblade&amp;autoplay=1",
+      "fallback": "/games/thunder-blade/"
+    },
+    {
+      "slug": "thunderbirds",
+      "videoId": "DpUN4oUiDII",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/thunderbirds/",
+      "target": "/emulator/c64/?game=blast-1692&amp;autoplay=1",
+      "fallback": "/games/thunderbirds/"
+    },
+    {
+      "slug": "thundercats",
+      "videoId": "69A09BuTcCM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/thundercats/",
+      "target": "/emulator/c64/?game=owner-crt-more-thundercats&amp;autoplay=1",
+      "fallback": "/games/thundercats/"
+    },
+    {
+      "slug": "tilt",
+      "videoId": "fu52vUOmIbY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/tilt/",
+      "target": "/emulator/c64/?game=owner-crt-more-tilt&amp;autoplay=1",
+      "fallback": "/games/tilt/"
+    },
+    {
+      "slug": "time-tunnel",
+      "videoId": "ifsWFog1s40",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/time-tunnel/",
+      "target": "/emulator/c64/?game=owner-crt-more-time-tunnel&amp;autoplay=1",
+      "fallback": "/games/time-tunnel/"
+    },
+    {
+      "slug": "times-of-lore",
+      "videoId": "_syDxx6aJEA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/times-of-lore/",
+      "target": "/emulator/c64/?game=times-of-lore&amp;autoplay=1",
+      "fallback": "/games/times-of-lore/"
+    },
+    {
+      "slug": "tir-na-nog",
+      "videoId": "q8o9Nj5puQY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/tir-na-nog/",
+      "target": "/emulator/c64/?game=owner-crt-more-tir-na-nog&amp;autoplay=1",
+      "fallback": "/games/tir-na-nog/"
+    },
+    {
+      "slug": "tooth-invaders",
+      "videoId": "3g9vxI_xd6o",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/tooth-invaders/",
+      "target": "/emulator/c64/?game=owner-crt-tooth-invaders&amp;autoplay=1",
+      "fallback": "/games/tooth-invaders/"
+    },
+    {
+      "slug": "top-gun",
+      "videoId": "PminwUQIl0w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/top-gun/",
+      "target": "/emulator/c64/?game=archive-08846&amp;autoplay=1",
+      "fallback": "/games/top-gun/"
+    },
+    {
+      "slug": "toy-bizarre",
+      "videoId": "EtAWlL343Lo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/toy-bizarre/",
+      "target": "/emulator/c64/?game=owner-crt-toy-bizarre&amp;autoplay=1",
+      "fallback": "/games/toy-bizarre/"
+    },
+    {
+      "slug": "track-field",
+      "videoId": "3y7LB5AdP4I",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/track-field/",
+      "target": "/emulator/c64/?game=owner-crt-more-track-and-field&amp;autoplay=1",
+      "fallback": "/games/track-field/"
+    },
+    {
+      "slug": "traffic",
+      "videoId": "1oUrlC_BEos",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/traffic/",
+      "target": "/emulator/c64/?game=owner-crt-more-traffic&amp;autoplay=1",
+      "fallback": "/games/traffic/"
+    },
+    {
+      "slug": "trashman",
+      "videoId": "bRJ6cf_Q91c",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/trashman/",
+      "target": "/emulator/c64/?game=blast-1729&amp;autoplay=1",
+      "fallback": "/games/trashman/"
+    },
+    {
+      "slug": "trolls-and-tribulations",
+      "videoId": "tJ4W51AKulk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/trolls-and-tribulations/",
+      "target": "/emulator/c64/?game=owner-crt-more-trolls-and-tribulations&amp;autoplay=1",
+      "fallback": "/games/trolls-and-tribulations/"
+    },
+    {
+      "slug": "turrican",
+      "videoId": "waYE06T4fts",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/turrican/",
+      "target": "/emulator/c64/?game=turrican-trilogy&amp;autoplay=1",
+      "fallback": "/games/turrican/"
+    },
+    {
+      "slug": "turrican-2-the-final-fight",
+      "videoId": "Ir4WiCfflKY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/turrican-2-the-final-fight/",
+      "target": "/emulator/c64/?game=turrican-trilogy&amp;autoplay=1",
+      "fallback": "/games/turrican-2-the-final-fight/"
+    },
+    {
+      "slug": "tusker",
+      "videoId": "y-H_XRlwKkA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/tusker/",
+      "target": "/emulator/c64/?game=tusker&amp;autoplay=1",
+      "fallback": "/games/tusker/"
+    },
+    {
+      "slug": "uchi-mata",
+      "videoId": "kuARscDbdOA",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/uchi-mata/",
+      "target": "/emulator/c64/?game=owner-crt-more-uchi-mata&amp;autoplay=1",
+      "fallback": "/games/uchi-mata/"
+    },
+    {
+      "slug": "underwurlde",
+      "videoId": "7ARNMOXp-Gw",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/underwurlde/",
+      "target": "/emulator/c64/?game=owner-crt-more-underwurlde&amp;autoplay=1",
+      "fallback": "/games/underwurlde/"
+    },
+    {
+      "slug": "up-n-down",
+      "videoId": "Cn_8vkoZjZE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/up-n-down/",
+      "target": "/emulator/c64/?game=archive-09161&amp;autoplay=1",
+      "fallback": "/games/up-n-down/"
+    },
+    {
+      "slug": "up-up-and-away",
+      "videoId": "1Mg-A3N5LBM",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/up-up-and-away/",
+      "target": "/emulator/c64/?game=archive-09163&amp;autoplay=1",
+      "fallback": "/games/up-up-and-away/"
+    },
+    {
+      "slug": "uridium",
+      "videoId": "T0GsTIt4xAE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/uridium/",
+      "target": "/emulator/c64/?game=owner-crt-more-uridium-14770873b1ee&amp;autoplay=1",
+      "fallback": "/games/uridium/"
+    },
+    {
+      "slug": "uuno-turhapuro-muuttaa-maalle",
+      "videoId": "bSnDrYQLxi0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/uuno-turhapuro-muuttaa-maalle/",
+      "target": "/emulator/c64/?game=archive-09177&amp;autoplay=1",
+      "fallback": "/games/uuno-turhapuro-muuttaa-maalle/"
+    },
+    {
+      "slug": "v-the-computer-game",
+      "videoId": "K04iA99U6m0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/v-the-computer-game/",
+      "target": "/emulator/c64/?game=archive-09179&amp;autoplay=1",
+      "fallback": "/games/v-the-computer-game/"
+    },
+    {
+      "slug": "vendetta",
+      "videoId": "9yMtxCQxw5A",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/vendetta/",
+      "target": "/emulator/c64/?game=owner-crt-more-vendetta&amp;autoplay=1",
+      "fallback": "/games/vendetta/"
+    },
+    {
+      "slug": "visible-solar-system",
+      "videoId": "Eve-KzEerD0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/visible-solar-system/",
+      "target": "/emulator/c64/?game=owner-crt-visible-solar-system&amp;autoplay=1",
+      "fallback": "/games/visible-solar-system/"
+    },
+    {
+      "slug": "wasteland",
+      "videoId": "7Cn_7PWy3_w",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/wasteland/",
+      "target": "/emulator/c64/?game=wasteland&amp;autoplay=1",
+      "fallback": "/games/wasteland/"
+    },
+    {
+      "slug": "water-polo",
+      "videoId": "7LBPWMq3W8Y",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/water-polo/",
+      "target": "/emulator/c64/?game=owner-crt-more-waterpolo&amp;autoplay=1",
+      "fallback": "/games/water-polo/"
+    },
+    {
+      "slug": "west-bank",
+      "videoId": "RminMJUn1gE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/west-bank/",
+      "target": "/emulator/c64/?game=owner-crt-more-west-bank&amp;autoplay=1",
+      "fallback": "/games/west-bank/"
+    },
+    {
+      "slug": "who-dares-wins-2",
+      "videoId": "T-WeyFyllec",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/who-dares-wins-2/",
+      "target": "/emulator/c64/?game=owner-crt-more-who-dares-wins-ii&amp;autoplay=1",
+      "fallback": "/games/who-dares-wins-2/"
+    },
+    {
+      "slug": "wizard",
+      "videoId": "z8ec3LZBNjk",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/wizard/",
+      "target": "/emulator/c64/?game=owner-crt-more-wizard&amp;autoplay=1",
+      "fallback": "/games/wizard/"
+    },
+    {
+      "slug": "wizard-of-wor",
+      "videoId": "E9zwNkSIFBc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/wizard-of-wor/",
+      "target": "/emulator/c64/?game=owner-crt-wizard-of-wor&amp;autoplay=1",
+      "fallback": "/games/wizard-of-wor/"
+    },
+    {
+      "slug": "wizball",
+      "videoId": "ioJLJmz2rHU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/wizball/",
+      "target": "/emulator/c64/?game=owner-crt-more-wizball&amp;autoplay=1",
+      "fallback": "/games/wizball/"
+    },
+    {
+      "slug": "wonder-boy",
+      "videoId": "raMcxhNFUCI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/wonder-boy/",
+      "target": "/emulator/c64/?game=owner-crt-more-wonderboy-8ec329e8ba3d&amp;autoplay=1",
+      "fallback": "/games/wonder-boy/"
+    },
+    {
+      "slug": "world-games",
+      "videoId": "d9Q-TzNAVvo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/world-games/",
+      "target": "/emulator/c64/?game=owner-crt-more-world-games&amp;autoplay=1",
+      "fallback": "/games/world-games/"
+    },
+    {
+      "slug": "x-out",
+      "videoId": "ANDFibxD8n0",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/x-out/",
+      "target": "/emulator/c64/?game=owner-crt-more-x-out&amp;autoplay=1",
+      "fallback": "/games/x-out/"
+    },
+    {
+      "slug": "yie-ar-kung-fu",
+      "videoId": "6uQ-AUfTLhE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/yie-ar-kung-fu/",
+      "target": "/emulator/c64/?game=owner-crt-more-yie-ar-kung-fu&amp;autoplay=1",
+      "fallback": "/games/yie-ar-kung-fu/"
+    },
+    {
+      "slug": "yogi-bear",
+      "videoId": "xgo0X4dF8eo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/yogi-bear/",
+      "target": "/emulator/c64/?game=owner-crt-more-yogi-bear&amp;autoplay=1",
+      "fallback": "/games/yogi-bear/"
+    },
+    {
+      "slug": "zak-mckracken-and-the-alien-mindbenders",
+      "videoId": "CSZzUl_CSSU",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/zak-mckracken-and-the-alien-mindbenders/",
+      "target": "/emulator/c64/?game=zak-mckracken-and-the-alien-mindbenders&amp;autoplay=1",
+      "fallback": "/games/zak-mckracken-and-the-alien-mindbenders/"
+    },
+    {
+      "slug": "zamzara",
+      "videoId": "TZIkHOUGBzE",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/zamzara/",
+      "target": "/emulator/c64/?game=owner-crt-more-zamzara&amp;autoplay=1",
+      "fallback": "/games/zamzara/"
+    },
+    {
+      "slug": "zaxxon",
+      "videoId": "h3H0HBVtIpY",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/zaxxon/",
+      "target": "/emulator/c64/?game=blast-1851&amp;autoplay=1",
+      "fallback": "/games/zaxxon/"
+    },
+    {
+      "slug": "zenji",
+      "videoId": "nVokMWF0BuI",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/zenji/",
+      "target": "/emulator/c64/?game=owner-crt-zenji&amp;autoplay=1",
+      "fallback": "/games/zenji/"
+    },
+    {
+      "slug": "zone-trooper",
+      "videoId": "kcNRrYXwePc",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/zone-trooper/",
+      "target": "/emulator/c64/?game=owner-crt-more-zone-trooper&amp;autoplay=1",
+      "fallback": "/games/zone-trooper/"
+    },
+    {
+      "slug": "zorro",
+      "videoId": "BihVmKwU79U",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/zorro/",
+      "target": "/emulator/c64/?game=owner-crt-more-zorro&amp;autoplay=1",
+      "fallback": "/games/zorro/"
+    }
+  ],
+  "exceptions": [
+    {
+      "slug": "accolades-comics",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "action-service",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "after-burner",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "alter-ego",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "apollo-18-mission-to-the-moon",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "arachnophobia",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "army-moves",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "aussie-games",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "bad-dudes-vs-dragonninja",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "barbarian-2-the-dungeon-of-drax",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "batman-the-movie",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "beyond-the-forbidden-forest",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "blades-of-steel",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "blood-n-guts",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "bloodwych",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "by-fair-means-or-foul",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "cabal",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "cave-of-the-word-wizard",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "caveman-ugh-lympics",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "championship-wrestling",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "chase-h-q",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "chomp",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "curse-of-ra",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-dolphins-rune",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "double-dare",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "double-dragon",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "double-dragon-2-the-revenge",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "dragons-lair",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "dragons-lair-2-escape-from-singes-castle",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-eidolon",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "fiendish-freddys-big-top-o-fun",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "fire-king",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "flimbos-quest",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "gauntlet",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "gemstone-warrior",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "ghostbusters-2",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "go-for-the-gold",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "golden-axe",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-goonies",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "grannys-garden",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "he-man-and-the-masters-of-the-universe-the-movie",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "heart-of-africa",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "heroquest",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "hudson-hawk",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "indiana-jones-and-the-fate-of-atlantis",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "indiana-jones-and-the-last-crusade-the-action-game",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "indiana-jones-and-the-temple-of-doom",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "infiltrator",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "kane-kane-2",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "kawasaki-rhythm-rocker",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "kings-bounty",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "koronis-rift",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "law-of-the-west",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "mail-order-monsters",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "marias-christmas-box",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "midnight-resistance",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "mike-reads-computer-pop-quiz",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "mr-weems-and-the-she-vampires",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-muncher",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "murder-on-the-mississippi",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "narc",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-neverending-story",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-new-zealand-story",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "nightbreed-the-action-game",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "a-nightmare-on-elm-street",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "ninja-rabbits",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "pit-fighter",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "platoon",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "popeye-c64",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "popeye-c64-popeye-donpriestley",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "a-question-of-sport",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "rampart",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-rats",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-real-ghostbusters",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "road-runner",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "rock-star-ate-my-hamster",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "rocket-ranger",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "rtype",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-running-man",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "saint-dragon",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "shadow-dancer",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "shadow-of-the-beast",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "shinobi",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "simcity",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "skate-or-die",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "skull-crossbones",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "spartacus-the-swordslayer",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "spitting-image",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "star-wars-droids",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "street-fighter",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "strider",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "strip-poker-a-sizzling-game-of-chance",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "summer-games",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "super-cycle",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "swiv",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "teenage-mutant-hero-turtles-the-coin-op",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "terminator-2-judgment-day",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-smiths-are-dead",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "they-stole-a-million",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "to-be-on-top",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "toki",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "total-recall",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "tour-de-france",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "trains",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "turbo-out-run",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "ultima-1-the-first-age-of-darkness",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "the-untouchables",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "vigilante",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "winter-games",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "wwf-wrestlemania",
+      "reason": "no approved generated play anchor"
+    },
+    {
+      "slug": "zork-trilogy",
+      "reason": "no approved generated play anchor"
+    }
+  ]
+}
