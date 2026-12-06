@@ -2598,6 +2598,15 @@ function refreshOnlineLibrarySuggestions({ open = false } = {}) {
 }
 
 async function initialiseOnlineLibrary() {
+  function finishLibraryPrepaint() {
+    if (!onlineLibraryPanel?.hasAttribute?.('data-ccg-library-prepaint')) return false;
+    onlineLibraryPanel.removeAttribute('data-ccg-library-prepaint');
+    onlineLibraryPanel.removeAttribute('aria-busy');
+    if (onlineLibrarySearch) onlineLibrarySearch.disabled = false;
+    return true;
+  }
+  try {
+
   if (!onlineLibraryGrid || !onlineLibraryStatus || !onlineLibrarySearch) return;
   onlineLibraryStatus.textContent = "SCANNING";
 
@@ -2833,6 +2842,7 @@ async function initialiseOnlineLibrary() {
       }
     } catch (_) { /* A missing alias must not affect ordinary game loading. */ }
   }
+  finishLibraryPrepaint();
   if (onlineLibraryPanel) onlineLibraryPanel.hidden = onlineLibraryEntries.length === 0;
   controlsDeck?.classList.toggle("has-online-library", onlineLibraryEntries.length > 0);
   const unavailable = [];
@@ -2862,6 +2872,9 @@ async function initialiseOnlineLibrary() {
     // Consume before invoking: a retry cannot start this game a second time.
     gamePageAutoloadConsumed = true;
     void loadSelectedLibraryEntry();
+  }
+  } finally {
+    if (finishLibraryPrepaint()) onlineLibraryPanel.hidden = true;
   }
 }
 

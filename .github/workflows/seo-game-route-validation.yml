@@ -16,6 +16,8 @@ on:
       - "tests/game-seo-snippet-quality.test.mjs"
       - "tests/game-seo-canonical-metadata-contract.test.mjs"
       - "scripts/validate-seo-game-routes.js"
+      - "scripts/audit-live-game-indexability.mjs"
+      - "tests/live-game-indexability.test.mjs"
       - "scripts/prepare-seo-genre-links.js"
       - "scripts/validate-seo-genre-links.js"
       - "scripts/generate-sitemaps.js"
@@ -83,6 +85,9 @@ jobs:
 
       - name: Validate shared C64 and Amiga SEO snippets
         run: node --test tests/game-seo-snippet-quality.test.mjs tests/game-seo-canonical-metadata-contract.test.mjs
+
+      - name: Test live game indexability audit contracts
+        run: node --test tests/live-game-indexability.test.mjs
 
       - name: Generate canonical game routes
         shell: bash
@@ -197,3 +202,41 @@ jobs:
             echo '- Legacy slug generator semantic compatibility: PASS'
             echo '- Authoritative regeneration after legacy command: deterministic PASS'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  live-indexability:
+    # Compare current main, not a not-yet-published PR catalogue. Run the full
+    # production crawl on audit-tool changes or an explicit manual dispatch,
+    # not every ordinary new-game publication.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Select live audit scope and catalogue baseline
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] && ! git diff --name-only origin/main...HEAD | grep -Eq '^(scripts/audit-live-game-indexability\.mjs|tests/live-game-indexability\.test\.mjs)$'; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Full live crawl reserved for audit changes or manual dispatch."
+            exit 0
+          fi
+          git show origin/main:games/games.json > "$RUNNER_TEMP/live-catalogue.json"
+          echo "CCG_LIVE_AUDIT_BASELINE=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - name: Audit every public canonical game GET
+        if: steps.scope.outputs.run == 'true'
+        run: node scripts/audit-live-game-indexability.mjs "$RUNNER_TEMP/live-game-indexability.json" "$RUNNER_TEMP/live-catalogue.json"
+      - name: Preserve URL-level recovery evidence
+        if: always() && steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-game-indexability
+          path: ${{ runner.temp }}/live-game-indexability.json
+          if-no-files-found: error

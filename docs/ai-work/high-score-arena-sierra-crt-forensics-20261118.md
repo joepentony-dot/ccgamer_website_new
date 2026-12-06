@@ -1,3 +1,9 @@
+## 6 December 2026 — research-only current-main qualification
+
+- Existing #3105 / research/sierra-crossfire-crt-score-forensics-20261118 reconciled with current main 148bf165e124430d84a6daae58b7f8d157c9caca (only automated YouTube feed #3244 advanced after deployed #3079); both histories and all current-main public runtime/cache/publisher output preserved. Original research payload remains byte-identical to fdfb0deb; no production import or scoring activation.
+- Completed evidence remains authoritative: Actions 47140969408 / job 144376038442 recorded three distinct original-CRT terminal scores 170, 150 and 220 with exactly one non-submittable candidate each and no-F1 rejection. #3105 comments 7383598261 and 7383674391 preserve logs and independent 191-entry artifact/63 RAM/PNG cross-check. Do not repeat the completed ROM investigation. Original ZIP digest f33aebc1e35a1db53f166f192e085e9e067e258a9bf4c772cf4a1dc7af8fc029.
+- Fresh local `node --test tests/high-score-arena-sierra-crt-screen-score.test.mjs` passed 12/12; current-head CI and genuine independent review remain release gates. Research integration does not certify score RAM internals, anti-cheat, physical mobile/browser, authenticated HelioHost persistence, moderation or public rankings. #3079 residual live numeric desktop/mobile acceptance is parked separately in central receipt 7457885364; it remains required for the affected emulator acceptance, without blocking independent research qualification.
+
 # Sierra Crossfire CRT — Score and Game-Over Forensic Gate (18 Nov 2026)
 
 Scope: User-selected Sierra On-Line Crossfire CRT only. This is separate from the Atlantis/Pantheon PRG observer and its HelioHost pilot schema. Mobile Arena visibility remains independently in website PR #3103.
