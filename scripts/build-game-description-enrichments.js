@@ -18,6 +18,10 @@ const TARGET_WORDS = 135;
 const MAX_WORDS = 165;
 
 const overrides = {
+  "dungeon-master": {
+    description: "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players select four champions from 24 available adventurers before exploring 14 dungeon levels filled with monsters, hidden passages, teleporters and intricate puzzles. Featuring real-time combat, rune-based spellcasting, character progression, potion brewing and atmospheric stereo sound effects, Dungeon Master revolutionised the dungeon-crawling RPG genre. Players must manage food, water, light and equipment whilst developing their champions' abilities and attempting to defeat Lord Chaos. Awarded a Zzap!64 Gold Medal and an outstanding 98% overall rating in April 1989, Dungeon Master influenced numerous subsequent role-playing games, including Eye of the Beholder, Black Crypt and Legend of Grimrock. It remains a landmark title in Commodore Amiga gaming history.",
+    sources: []
+  },
   "asterix-and-the-magic-cauldron": {
     description: "Asterix and the Magic Cauldron (1986) is a C64 adventure from Melbourne House where Asterix searches for seven pieces of Getafix's cauldron. You guide Asterix around Gaul, with Obelix joining him when he has enough food. Progress depends on careful exploration, collecting keys to unlock new areas, and engaging in one-on-one combat with Roman soldiers and wild boars. The journey crosses the Gaulish village, forests and Roman camps, each requiring navigation around enemies and obstacles. Resource management plays a central role, with food needed to maintain strength and a single vial of magic potion providing temporary invincibility when used wisely.",
     sources: [

@@ -9,6 +9,19 @@
   },
   "items": [
     {
+      "id": "FJZ9srp91vQ",
+      "kind": "game",
+      "filter": "amiga",
+      "badge": "Amiga Game",
+      "title": "Dungeon Master Amiga (1988) – The RPG That Changed Dungeon Crawling Forever",
+      "description": "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players s…",
+      "url": "/games/dungeon-master/",
+      "thumbnail": "https://i.ytimg.com/vi/FJZ9srp91vQ/mqdefault.jpg",
+      "platform": "Amiga",
+      "year": 1988,
+      "publisher": "FTL Games, Mirrorsoft"
+    },
+    {
       "id": "c9exmfUeiiM",
       "kind": "game",
       "filter": "c64",
@@ -9308,19 +9321,6 @@
       "year": "",
       "publisher": "",
       "collectionLabel": "Amiga Demo Music"
-    },
-    {
-      "id": "FJZ9srp91vQ",
-      "kind": "game",
-      "filter": "amiga",
-      "badge": "Amiga Game",
-      "title": "Dungeon Master",
-      "description": "Dungeon Master is a groundbreaking first-person fantasy role-playing game released for the Commodore Amiga in 1988, developed by FTL Games and distributed in the UK by Mirrorsoft. Players s…",
-      "url": "/games/dungeon-master/",
-      "thumbnail": "https://i.ytimg.com/vi/FJZ9srp91vQ/mqdefault.jpg",
-      "platform": "Amiga",
-      "year": 1988,
-      "publisher": "FTL Games, Mirrorsoft"
     }
   ]
 }
