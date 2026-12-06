@@ -1,3 +1,8 @@
+## 6 December 2026 — Work mobile acceptance runner candidate
+
+- Existing #2813 receives a read-only GitHub-hosted mobile publisher acceptance job in its existing retention workflow. Reuses the recovered original utility unchanged (SHA-256 `eed4c15e5d3476e6fb1ac9c37aa06864ce6d9e5fef64493a23c33363a370ad48`) and invokes only its Pixel 7 mobile profile: 12 live custom-domain filter checks, metadata response, exact CRT identities, evidence receipt/screenshots, failure exit. Desktop 12 UI checks remain accepted in Master Control comment 7460907706; do not repeat them. No media/runtime/catalogue changes or new utility/branch/PR/schedule.
+- Prior #2813 head `49bd69d935578664f12ba8d466e73806605c3e90` passed six workflows and independent review; #2816 postmerge four workflows passed. Current main `95ae5766b7ca96071d7505581f87e0f9b3177e9a`. This workflow change requires fresh exact-head CI/review. Mobile acceptance is pending until actual runner receipt passes; no merge/deployment/gameplay or physical-device certification claimed. Preserve 202 originals and separate future physical-retirement gate.
+
 ## 6 December 2026 — final #2813 retention-only release reconciliation
 
 - Publisher #2816 merged at `95ae5766b7ca96071d7505581f87e0f9b3177e9a` at 15:16 GMT, exact candidate tree verified. Full predecessor #2867 Lighthouse matrix passed. Publisher postmerge validation passed; Pages, SEO, Site Safety and actual live publisher filters still require verification before #2813 release. Reconcile existing #2813 branch against this main preserving both histories and exact five-path audit/workflow/docs scope. All media remains untouched.

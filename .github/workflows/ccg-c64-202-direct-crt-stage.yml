@@ -26,3 +26,234 @@ jobs:
       - run: node --check scripts/ccg-c64-202-retention-audit.mjs
       - run: node scripts/ccg-c64-202-retention-audit.mjs
       - run: git diff --exit-code HEAD && test -z "$(git status --porcelain)"
+
+  verify-live-publisher-mobile:
+    name: Live publisher mobile viewport (12 remaining checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependency
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      # Original recovered utility, unchanged; SHA pinned below.
+      # Invoke only its mobile profile, preserving prior desktop acceptance.
+      - name: Recover pinned original acceptance utility
+        shell: bash
+        run: |
+          cat > /tmp/ccg-publisher-live-acceptance.py <<'CCG_ORIGINAL_PY'
+          #!/usr/bin/env python3
+          """Read-only #2816 acceptance. Requires Python Playwright + Chromium.
+          No account, gameplay, repository changes, network workarounds or release actions.
+          Run on an authorised runner with normal access to the CCG custom domain.
+          """
+          import argparse
+          import hashlib
+          import json
+          import re
+          import shutil
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.parse import urlparse
+          
+          from playwright.sync_api import sync_playwright, expect
+          
+          URL = 'https://www.cheekycommodoregamer.co.uk/emulator/c64/'
+          BASELINE = '95ae5766b7ca96071d7505581f87e0f9b3177e9a'
+          CASES = [
+              ('Adventures of Barsak the Dwarf', 'Gilsoft', 'gilsoft', 'owner-crt-more-adventuresofbarsakthedwarf-820ab2668408'),
+              ('Faces of Haarne', 'Software Projects', 'softwareprojects', 'owner-crt-more-facesofhaarne-3f498ebd2059'),
+              ('Ninja Master', 'Firebird', 'firebird', 'owner-crt-more-ninjamaster-2c050b7eec4d'),
+          ]
+          META_PATH = '/emulator/c64/catalogue-metadata.json'
+          
+          
+          def utc():
+              return datetime.now(timezone.utc).isoformat()
+          
+          
+          def capture_rows(dialog, target_id):
+              """Read all rendered pages, rather than confuse pagination with absence."""
+              nxt = dialog.locator('[data-catalogue-next]')
+              label = dialog.locator('[data-catalogue-page]')
+              seen = set()
+              found = []
+              for _ in range(400):
+                  current = label.inner_text()
+                  if current in seen:
+                      raise RuntimeError('Catalogue pagination stalled: ' + current)
+                  seen.add(current)
+                  for row in dialog.locator('[data-catalogue-game]').all():
+                      if row.get_attribute('data-catalogue-game') == target_id:
+                          found.append({'title': row.locator('strong').inner_text(),
+                                        'details': row.locator('span').inner_text(),
+                                        'id': target_id})
+                  if nxt.is_disabled():
+                      return found
+                  nxt.click()
+                  expect(label).not_to_have_text(current)
+              raise RuntimeError('Unexpected catalogue pagination limit')
+          
+          
+          def run_profile(browser, name, options, out, receipt):
+              context = browser.new_context(**options)
+              context.set_default_timeout(30000)
+              page = context.new_page()
+              profile = {'name': name, 'checks': [], 'status': 'FAIL'}
+              receipt['profiles'].append(profile)
+              try:
+                  response = page.goto(URL, wait_until='domcontentloaded', timeout=120000)
+                  if response is None or not response.ok or urlparse(page.url).hostname != urlparse(URL).hostname:
+                      raise RuntimeError('Canonical live navigation failed: ' + page.url)
+                  profile['page_url'] = page.url
+                  opener = page.locator('[data-catalogue-open]')
+                  expect(opener).to_be_visible(timeout=180000)
+                  expect(opener).to_be_enabled(timeout=180000)
+                  expect(opener).to_have_text(re.compile(r'BROWSE ALL [\d,]+ GAMES'), timeout=180000)
+                  with page.expect_response(lambda r: urlparse(r.url).path == META_PATH and urlparse(r.url).hostname == urlparse(URL).hostname, timeout=120000) as pending:
+                      opener.click()
+                  metadata = pending.value
+                  if not metadata.ok:
+                      raise RuntimeError('Live metadata request failed: ' + str(metadata.status))
+                  body = metadata.body()
+                  profile['metadata_sha256'] = hashlib.sha256(body).hexdigest()
+                  profile['metadata_url'] = metadata.url
+                  profile['metadata_http_status'] = metadata.status
+                  data = json.loads(body)
+                  if data.get('version') != 1:
+                      raise RuntimeError('Unexpected metadata version')
+                  entries = data['entries']
+                  if len({row[0] for row in entries}) != len(entries):
+                      raise RuntimeError('Duplicate metadata identities')
+                  rows = {row[0]: row for row in entries}
+                  dialog = page.locator('[data-catalogue-dialog]')
+                  expect(dialog).to_be_visible()
+                  publisher = dialog.locator('[data-catalogue-publisher]')
+                  query = dialog.locator('[data-catalogue-query]')
+                  expect(publisher).to_be_enabled(timeout=120000)
+                  values = publisher.locator('option').evaluate_all('(options) => options.map(o => o.value)')
+                  for title, label, key, game_id in CASES:
+                      row = rows.get(title.lower())
+                      if not row or row[1] != [label] or row[2] is not None:
+                          raise RuntimeError('Live metadata tuple mismatch for ' + title)
+                      if key not in values or '__unlisted__' not in values:
+                          raise RuntimeError('Missing live publisher option: ' + key)
+                      other = next(c[2] for c in CASES if c[2] != key)
+                      if other not in values:
+                          raise RuntimeError('Missing unrelated publisher control: ' + other)
+                      query.fill(title)
+                      for selected in ('all', key, '__unlisted__', other):
+                          publisher.select_option(value=selected)
+                          expect(publisher).to_have_value(selected)
+                          matches = capture_rows(dialog, game_id)
+                          expected = selected in ('all', key)
+                          if expected:
+                              if len(matches) != 1 or matches[0]['title'] != title:
+                                  raise RuntimeError(f'{title}: expected exact unique CRT for {selected}: {matches}')
+                              details = matches[0]['details']
+                              if not details.startswith('CRT ·') or label not in [p.strip() for p in details.split('·')]:
+                                  raise RuntimeError(f'{title}: unexpected CRT/publisher details: {details}')
+                          elif matches:
+                              raise RuntimeError(f'{title}: incorrectly included for {selected}: {matches}')
+                          record = {'game': title, 'publisher_filter': selected, 'expected_present': expected,
+                                    'observed': matches, 'status': 'PASS'}
+                          profile['checks'].append(record)
+                          if selected == key:
+                              shot = out / f'{name}-{key}.png'
+                              page.screenshot(path=str(shot))
+                              record['screenshot'] = shot.name
+                  profile['status'] = 'PASS'
+              except Exception as exc:
+                  profile['error'] = str(exc)
+                  try:
+                      page.screenshot(path=str(out / f'{name}-failure.png'))
+                  except Exception:
+                      pass
+                  raise
+              finally:
+                  context.close()
+          
+          
+          def main():
+              p = argparse.ArgumentParser(description=__doc__)
+              p.add_argument('--out', type=Path, default=Path('ccg-publisher-acceptance-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')))
+              p.add_argument('--chromium', help='Path to an already installed Chromium executable (optional)')
+              a = p.parse_args()
+              a.out.mkdir(parents=True, exist_ok=False)
+              receipt = {'schema': 1, 'started_utc': utc(), 'baseline': BASELINE, 'target': URL,
+                         'scope': 'Live publisher catalogue UI only; not gameplay, media bytes, or physical-device acceptance',
+                         'status': 'FAIL', 'profiles': []}
+              try:
+                  with sync_playwright() as pw:
+                      executable = a.chromium or shutil.which('chromium') or shutil.which('google-chrome')
+                      launch = {'headless': True}
+                      if executable:
+                          launch['executable_path'] = executable
+                      browser = pw.chromium.launch(**launch)
+                      try:
+                          receipt['chromium_version'] = browser.version
+                          run_profile(browser, 'desktop', {'viewport': {'width': 1440, 'height': 900}}, a.out, receipt)
+                          run_profile(browser, 'mobile-viewport', dict(pw.devices['Pixel 7']), a.out, receipt)
+                      finally:
+                          browser.close()
+                  receipt['status'] = 'PASS'
+              except Exception as exc:
+                  receipt['error'] = str(exc)
+              finally:
+                  receipt['finished_utc'] = utc()
+                  (a.out / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
+                  print(json.dumps(receipt, indent=2))
+              return 0 if receipt['status'] == 'PASS' else 1
+          
+          
+          if __name__ == '__main__':
+              sys.exit(main())
+          CCG_ORIGINAL_PY
+          echo 'eed4c15e5d3476e6fb1ac9c37aa06864ce6d9e5fef64493a23c33363a370ad48  /tmp/ccg-publisher-live-acceptance.py' | sha256sum --check
+      - name: Run actual canonical-domain mobile filters
+        shell: bash
+        run: |
+          python - <<'CCG_MOBILE_PY'
+          import importlib.util, json, os, sys
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location("ccg_acceptance", "/tmp/ccg-publisher-live-acceptance.py")
+          m = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          out = Path("publisher-mobile-evidence")
+          out.mkdir(exist_ok=False)
+          receipt = {"schema": 1, "started_utc": m.utc(), "baseline": m.BASELINE,
+                     "target": m.URL, "scope": "Mobile viewport live publisher UI only; desktop 12 checks previously accepted",
+                     "candidate_sha": os.environ["CANDIDATE_SHA"], "status": "FAIL", "profiles": []}
+          try:
+              with m.sync_playwright() as pw:
+                  browser = pw.chromium.launch(headless=True)
+                  try:
+                      receipt["chromium_version"] = browser.version
+                      m.run_profile(browser, "mobile-viewport", dict(pw.devices["Pixel 7"]), out, receipt)
+                  finally:
+                      browser.close()
+              assert len(receipt["profiles"]) == 1
+              assert len(receipt["profiles"][0]["checks"]) == 12
+              assert all(c["status"] == "PASS" for c in receipt["profiles"][0]["checks"])
+              receipt["status"] = "PASS"
+          except Exception as exc:
+              receipt["error"] = str(exc)
+          finally:
+              receipt["finished_utc"] = m.utc()
+              (out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+              print(json.dumps(receipt, indent=2))
+          sys.exit(0 if receipt["status"] == "PASS" else 1)
+          CCG_MOBILE_PY
+      - name: Retain live acceptance receipt and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: publisher-mobile-acceptance-${{ github.run_id }}
+          path: publisher-mobile-evidence/
+          if-no-files-found: error
