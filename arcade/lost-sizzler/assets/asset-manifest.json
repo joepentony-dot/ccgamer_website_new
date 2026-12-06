@@ -19,6 +19,21 @@
       "doorsAndTorches": "assets/pixel/environment-atlas-v10-35.png"
     },
     "visualOverhaul": {
+      "r210BiomeFurnitureAtlas": {
+        "asset": "assets/pixel/visual-overhaul/r210/campaign-furniture.svg",
+        "creator": "CCG project original R204 furniture material adaptation",
+        "provenance": "Existing ten original R204 silhouettes adapted with fourteen campaign-specific material palettes and small crate stamps. Not fourteen new silhouette designs or recovered historical assets.",
+        "dimensionsPx": [
+          420,
+          588
+        ],
+        "cells": [
+          10,
+          14
+        ],
+        "tilePx": 42,
+        "scope": "Ordinary Floors 2–15 existing furniture only; R204 Floor 1, R208 landmarks, objective breakables, collision, damage and severe fallback retained. Lazy atlas and one bounded raster."
+      },
       "r209BiomeMasonryAtlas": {
         "asset": "assets/pixel/visual-overhaul/r209/campaign-masonry.svg",
         "creator": "CCG project original programmatically authored masonry art",

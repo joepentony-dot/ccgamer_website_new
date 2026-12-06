@@ -692,6 +692,9 @@ select:disabled {
 .ccg-c64-panel--library[hidden] {
   display: none !important;
 }
+@media (max-width: 959px), (pointer: coarse) and (orientation: landscape) and (max-width: 1100px) {
+  .ccg-c64-panel--library[data-ccg-library-prepaint] { display: none !important; }
+}
 
 .ccg-c64-quickload {
   display: grid;
