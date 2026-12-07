@@ -68,6 +68,48 @@ try{
   }
   assert.ok([...initial.dirs,...initial.actions].every(row=>row.rect?.width>0&&row.rect?.height>0&&row.display!=="none"),"every mobile control must retain visible hit geometry");
 
+  // R212: reproduce the owner's portrait overlap, including a live pickup
+  // notification and the dynamically inserted Solo score. Keep the same
+  // canonical game/input owner, and measure actual browser hit geometry.
+  for(const [width,height] of [[390,844],[412,892],[320,568]]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height,{width,height});
+    await page.waitForFunction(()=>Boolean(document.querySelector("#ccg-mobile-solo-score:not(.hidden)")));
+    await page.evaluate(()=>{
+      if(typeof showToast==="function")showToast("+3 ARMOUR","Armour increased.","cyan",5000);
+      const toast=document.getElementById("pickup-toast");
+      if(!toast?.classList.contains("show"))throw new Error("Expected live pickup toast to be visible");
+    });
+    await page.waitForTimeout(180);
+    const layout=await page.evaluate(()=>{
+      const q=s=>document.querySelector(s),r=n=>{const a=n?.getBoundingClientRect();return a?{left:a.left,top:a.top,right:a.right,bottom:a.bottom,width:a.width,height:a.height}:null};
+      const controls=q("#v104-touch-controls"),canvas=q(".canvas-wrap"),rail=q(".game-message-rail"),toast=q("#pickup-toast"),hud=q(".player-hub"),score=q("#ccg-mobile-solo-score");
+      return {canvas:r(canvas),rail:r(rail),toast:r(toast),hud:r(hud),dock:r(controls),score:r(score),toastVisibility:getComputedStyle(toast).visibility,toastOpacity:Number(getComputedStyle(toast).opacity),buttons:[...controls.querySelectorAll(".v104-touch-btn")].map(n=>{
+        const b=r(n),hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
+        return{label:n.dataset.dir||n.dataset.action,rect:b,hit:hit?.closest(".v104-touch-btn")===n};
+      })};
+    });
+    const label=width+"x"+height;
+    const contained=(a,b)=>a&&b&&a.width>0&&a.height>0&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+    const separate=(a,b)=>a&&b&&(a.bottom<=b.top+1||b.bottom<=a.top+1||a.right<=b.left+1||b.right<=a.left+1);
+    const viewport={left:0,top:0,right:width,bottom:height};
+    for(const name of ["canvas","rail","toast","dock","score","hud"])assert.ok(contained(layout[name],viewport),label+": "+name+" must fit the viewport: "+JSON.stringify(layout[name]));
+    assert.ok(layout.canvas.height>=100,label+": battlefield must retain meaningful height");
+    assert.ok(layout.canvas.bottom<=layout.rail.top+1&&layout.rail.bottom<=layout.dock.top+1&&layout.dock.bottom<=layout.hud.top+1,label+": battlefield, report, controller and HUD must occupy ordered non-overlapping tracks: "+JSON.stringify(layout));
+    assert.ok(contained(layout.toast,layout.rail),label+": pickup message must remain in its dedicated rail");
+    assert.ok(layout.toastVisibility==="visible"&&layout.toastOpacity>.5,label+": active pickup message must remain visible");
+    assert.ok(contained(layout.score,layout.dock),label+": Solo score must remain inside the control dock");
+    for(let i=0;i<layout.buttons.length;i++){
+      const b=layout.buttons[i];
+      assert.ok(contained(b.rect,layout.dock)&&b.rect.width>=38&&b.rect.height>=40&&b.hit,label+": "+b.label+" must be visible, reachable and have a usable touch target: "+JSON.stringify(b));
+      assert.ok(separate(b.rect,layout.score),label+": "+b.label+" must not overlap the score");
+      for(let j=i+1;j<layout.buttons.length;j++)assert.ok(separate(b.rect,layout.buttons[j].rect),label+": "+b.label+" overlaps "+layout.buttons[j].label);
+    }
+    console.log("PASS R212 portrait controller, report and HUD geometry "+label);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>innerWidth===390&&innerHeight===844);
+
   const before=await page.evaluate(()=>({actions:window.CCGLostSizzlerV142R95MobileControls.state.actions,movements:window.CCGLostSizzlerV142R95MobileControls.state.movements}));
   await page.evaluate(()=>{
     const fire=document.querySelector('#v104-touch-controls [data-action="fire"]');
