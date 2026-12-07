@@ -1286,7 +1286,7 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
 }
 @media (orientation:portrait) and (max-width:350px){
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) .ccg-game>.game-area:has(>.v104-touch-controls.active){
-    --r212-key-size:40px;
+    --r212-key-size:44px;
     --r212-report-size:58px;
   }
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) #v104-touch-controls .v104-touch-btn{font-size:9px!important}
