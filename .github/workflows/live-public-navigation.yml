@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "scripts/audit-nav-more-browser.js"
+      - "scripts/c64-play-links/**"
       - ".github/workflows/live-public-navigation.yml"
   workflow_run:
     workflows:
@@ -62,3 +63,31 @@ jobs:
           done
           echo "The public custom domain did not pass the deployed navigation interaction audit." >&2
           exit 1
+
+  verify-short-links:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 1
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test short-link receipt contracts
+        run: node --test scripts/c64-play-links/verify-live-routes.test.cjs
+      - name: Verify deployed public short links
+        if: github.event_name != 'pull_request'
+        run: node scripts/c64-play-links/verify-live-routes.cjs "${RUNNER_TEMP}/ccg-live-shortlinks.json"
+      - name: Preserve exact release receipt
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccg-live-shortlinks-receipt
+          path: ${{ runner.temp }}/ccg-live-shortlinks.json
+          if-no-files-found: error
+          retention-days: 14
