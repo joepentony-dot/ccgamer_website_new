@@ -2,8 +2,14 @@
   "version": 1,
   "channelId": "UCHROCLVcatA449Gg-PoqlKw",
   "source": "youtube-atom-feed",
-  "syncedAt": "2026-12-05T19:17:40.341Z",
+  "syncedAt": "2026-12-06T19:17:32.441Z",
   "videos": [
+    {
+      "id": "doz23aDkt7A",
+      "title": "Spelunker (C64) – The Most Fragile Video Game Hero EVER?! #Shorts",
+      "publishedAt": "2026-12-06T14:30:19.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/doz23aDkt7A/mqdefault.jpg"
+    },
     {
       "id": "YU-6g-unpyM",
       "title": "RoboCop (ZX Spectrum) – 1989's Biggest Hit... But Where's the Colour?! #Shorts",
@@ -33,12 +39,6 @@
       "title": "Turbo Esprit (C64) – Ghost Pedestrians and NO Traffic?! 👻 #Shorts",
       "publishedAt": "2026-11-28T14:30:32.000Z",
       "thumbnail": "https://i.ytimg.com/vi/_-gtrwlWQfo/mqdefault.jpg"
-    },
-    {
-      "id": "-aV_RgHDDRk",
-      "title": "Remember When Neighbours Hacked a School Using a Commodore 64?! (1990) #Shorts",
-      "publishedAt": "2026-11-26T18:30:30.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/-aV_RgHDDRk/mqdefault.jpg"
     }
   ]
 }

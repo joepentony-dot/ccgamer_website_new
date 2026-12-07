@@ -34,14 +34,28 @@
     try{if(!host||!world||!Array.isArray(host.sanctuaryScenes))return 0}catch(_){return 0}
     const protectedSet=protectedCells();if(!protectedSet.size)return 0;
     const removed=new Set();
+    // Lake visuals and both collision/decor lists may be out of sync after
+    // recovery. Remove only protected lake coordinates from each owner,
+    // even if the other representations no longer contain that coordinate.
+    const retainLakeTile=tile=>{
+      if(!tile||!protectedSet.has(key(tile.x,tile.y)))return true;
+      removed.add(key(tile.x,tile.y));return false;
+    };
+    const retainDecor=row=>row?.type!=="sanctuaryLake"||retainLakeTile(row);
     for(const scene of host.sanctuaryScenes){
       if(!Array.isArray(scene?.lake))continue;
-      const before=scene.lake.length;scene.lake=scene.lake.filter(tile=>!protectedSet.has(key(tile.x,tile.y)));
-      if(scene.lake.length!==before)for(const tile of (host.blockingDecor||[]).filter(row=>row?.type==="sanctuaryLake"&&Number(row.roomId)===Number(scene.roomId)&&protectedSet.has(key(row.x,row.y))))removed.add(key(tile.x,tile.y));
+      const lake=scene.lake.filter(retainLakeTile);
+      if(lake.length!==scene.lake.length)scene.lake=lake;
+    }
+    if(Array.isArray(host.blockingDecor)){
+      const decor=host.blockingDecor.filter(retainDecor);
+      if(decor.length!==host.blockingDecor.length)host.blockingDecor=decor;
+    }
+    if(Array.isArray(world.decor)){
+      const decor=world.decor.filter(retainDecor);
+      if(decor.length!==world.decor.length)world.decor=decor;
     }
     if(!removed.size)return 0;
-    host.blockingDecor=(host.blockingDecor||[]).filter(row=>row?.type!=="sanctuaryLake"||!removed.has(key(row.x,row.y)));
-    world.decor=(world.decor||[]).filter(row=>row?.type!=="sanctuaryLake"||!removed.has(key(row.x,row.y)));
     host.revision=(host.revision||0)+1;state.repairs+=removed.size;
     try{broadcastWorld?.()}catch(_){}
     try{console.warn(`[Lost Sizzler V10.41] removed ${removed.size} sanctuary lake tile(s) conflicting with progression items`)}catch(_){}

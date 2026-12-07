@@ -68,6 +68,114 @@ try{
   }
   assert.ok([...initial.dirs,...initial.actions].every(row=>row.rect?.width>0&&row.rect?.height>0&&row.display!=="none"),"every mobile control must retain visible hit geometry");
 
+  const originalScore=await page.evaluate(()=>{const before=score;score=123456789;window.CCGLostSizzlerMobileCombatMap.syncScore();return before});
+  // R212: reproduce the owner's portrait overlap, including a live pickup
+  // notification and the dynamically inserted Solo score. Keep the same
+  // canonical game/input owner, and measure actual browser hit geometry.
+  for(const [width,height] of [[390,844],[412,892],[320,568]]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height,{width,height});
+    await page.waitForFunction(()=>Boolean(document.querySelector("#ccg-mobile-solo-score:not(.hidden)")));
+    await page.evaluate(()=>{
+      // Clear the unrelated startup priority alert through its canonical owner.
+      // Ordinary pickups deliberately become visible on the next animation frame.
+      window.CCGLostSizzlerV141LandingNotificationPolish.resetForFloor();
+      if(typeof showToast!=="function")throw new Error("Missing canonical pickup notification owner");
+      showToast("+3 ARMOUR","Armour increased.","cyan",5000,{retain:true});
+    });
+    await page.waitForFunction(()=>{
+      const toast=document.getElementById("pickup-toast");
+      return toast?.classList.contains("show")&&document.getElementById("pickup-title")?.textContent==="+3 ARMOUR"&&getComputedStyle(toast).visibility==="visible"&&getComputedStyle(toast).display!=="none";
+    },null,{timeout:10000});
+    await page.waitForTimeout(180);
+    const layout=await page.evaluate(()=>{
+      const q=s=>document.querySelector(s),r=n=>{const a=n?.getBoundingClientRect();return a?{left:a.left,top:a.top,right:a.right,bottom:a.bottom,width:a.width,height:a.height}:null};
+      const controls=q("#v104-touch-controls"),canvas=q(".canvas-wrap"),rail=q(".game-message-rail"),toast=q("#pickup-toast"),hud=q(".player-hub"),score=q("#ccg-mobile-solo-score");
+      return {canvas:r(canvas),rail:r(rail),toast:r(toast),hud:r(hud),dock:r(controls),score:r(score),scoreInPad:score.parentElement===q(".v104-touch-pad"),scoreText:score.querySelector("strong").textContent,scoreTextFits:score.querySelector("strong").scrollWidth<=score.querySelector("strong").clientWidth+1&&score.scrollHeight<=score.clientHeight+1,toastVisibility:getComputedStyle(toast).visibility,toastOpacity:Number(getComputedStyle(toast).opacity),buttons:[...controls.querySelectorAll(".v104-touch-btn")].map(n=>{
+        const b=r(n),hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
+        return{label:n.dataset.dir||n.dataset.action,rect:b,hit:hit?.closest(".v104-touch-btn")===n};
+      })};
+    });
+    const label=width+"x"+height;
+    const contained=(a,b)=>a&&b&&a.width>0&&a.height>0&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+    const separate=(a,b)=>a&&b&&(a.bottom<=b.top+1||b.bottom<=a.top+1||a.right<=b.left+1||b.right<=a.left+1);
+    const viewport={left:0,top:0,right:width,bottom:height};
+    for(const name of ["canvas","rail","toast","dock","score","hud"])assert.ok(contained(layout[name],viewport),label+": "+name+" must fit the viewport: "+JSON.stringify(layout[name]));
+    assert.ok(layout.canvas.height>=100,label+": battlefield must retain meaningful height");
+    assert.ok(layout.canvas.bottom<=layout.rail.top+1&&layout.rail.bottom<=layout.dock.top+1&&layout.dock.bottom<=layout.hud.top+1,label+": battlefield, report, controller and HUD must occupy ordered non-overlapping tracks: "+JSON.stringify(layout));
+    assert.ok(contained(layout.toast,layout.rail),label+": pickup message must remain in its dedicated rail");
+    assert.ok(layout.toastVisibility==="visible"&&layout.toastOpacity>.5,label+": active pickup message must remain visible");
+    assert.ok(contained(layout.score,layout.dock),label+": Solo score must remain inside the control dock");
+    assert.equal(layout.scoreInPad,true,label+": score must occupy the actual D-pad grid");
+    assert.equal(layout.scoreText.replace(/\D/g,""),"123456789",label+": full high-score value must remain displayed");
+    assert.ok(layout.scoreTextFits,label+": high score must fit without clipping");
+    for(let i=0;i<layout.buttons.length;i++){
+      const b=layout.buttons[i];
+      assert.ok(contained(b.rect,layout.dock)&&b.rect.width>=38&&b.rect.height>=40&&b.hit,label+": "+b.label+" must be visible, reachable and have a usable touch target: "+JSON.stringify(b));
+      assert.ok(separate(b.rect,layout.score),label+": "+b.label+" must not overlap the score");
+      for(let j=i+1;j<layout.buttons.length;j++)assert.ok(separate(b.rect,layout.buttons[j].rect),label+": "+b.label+" overlaps "+layout.buttons[j].label);
+    }
+    const button=name=>layout.buttons.find(b=>b.label===name).rect;
+    assert.ok(button("dash").left<button("fire").left&&Math.abs(button("dash").top-button("fire").top)<1,label+": adjacent primary combat controls");
+    assert.ok(button("dash").width>=button("door").width*1.9&&button("fire").width>=button("potion").width*1.9,label+": primary controls must be wider than secondary buttons");
+    assert.ok(button("potion").bottom<=button("fire").top+1&&button("potion").left>=button("fire").left,label+": potion above attack");
+    assert.ok(button("map").bottom<=button("torch").top+1&&button("inventory").bottom<=button("banish").top+1,label+": map and inventory occupy upper utility row");
+    console.log("PASS R213 ergonomic button ordering "+label);
+    console.log("PASS R212 portrait controller, report and HUD geometry "+label);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>innerWidth===390&&innerHeight===844);
+
+
+  await page.evaluate(value=>{score=value;window.CCGLostSizzlerMobileCombatMap.syncScore()},originalScore);
+
+  // The mobile action must open the same canonical full floor and paused mode
+  // as keyboard M, not copy the local radar. Use an actual distant tile fixture.
+  const mapFixture=await page.evaluate(()=>{
+    renderRadarPanel(p1);
+    const radar=window.__CCG_RADAR_DIAGNOSTICS__,ex=explored.get(p1.id);
+    const outside=(x,y)=>x<radar.minX||x>=radar.maxX||y<radar.minY||y>=radar.maxY;
+    let known=null,unknown=null;
+    for(let y=2;y<C.worldHeight-2&&!known;y++)for(let x=2;x<C.worldWidth-2&&!known;x++){
+      if(!outside(x,y)||!outside(x+1,y)||world.map[y][x]||ex.has(x+","+y)||ex.has((x+1)+","+y))continue;
+      const near=q=>q&&Math.hypot(q.x-x,q.y-y)<5;
+      if([...(host.items||[]),...(host.deathCaches||[]),...(host.shops||[]),...(host.progressionRecoveryMarkers||[]),world.exit,p1].some(near))continue;
+      if((world.rooms||[]).some(room=>near({x:room.x+room.w/2,y:room.y+room.h/2})))continue;
+      known={x,y};unknown={x:x+1,y};
+    }
+    if(!known)throw new Error("No distant unexplored floor fixture");
+    ex.add(known.x+","+known.y);
+    return {known,unknown,width:C.worldWidth,height:C.worldHeight};
+  });
+  for(const [width,height] of [[390,844],[412,892],[320,568]]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height,{width,height});
+    await page.locator('#v104-touch-controls [data-action="map"]').tap();
+    await page.waitForFunction(()=>window.CCGLostSizzlerSoloFullMapV141.state.open&&window.CCGLostSizzlerSoloFullMapV141.state.geometry&&mode==="fullmap");
+    const full=await page.evaluate(fixture=>{
+      const owner=window.CCGLostSizzlerSoloFullMapV141,geometry=owner.state.geometry,radar=window.__CCG_RADAR_DIAGNOSTICS__,canvas=document.getElementById("ccg-solo-full-map-canvas"),ctx=canvas.getContext("2d"),panel=document.getElementById("ccg-solo-full-map");
+      const sample=q=>Array.from(ctx.getImageData(Math.floor((q.x+.5)*geometry.cell),Math.floor((q.y+.5)*geometry.cell),1,1).data);
+      const rect=panel.getBoundingClientRect();
+      return{geometry,radar,known:sample(fixture.known),unknown:sample(fixture.unknown),panel:{width:rect.width,height:rect.height},player:{x:p1.x,y:p1.y},cssWidth:canvas.getBoundingClientRect().width,oldPopupVisible:!!document.querySelector("#ccg-mobile-minimap:not(.hidden)"),held:input.size};
+    },mapFixture);
+    assert.equal(full.geometry.cols,mapFixture.width,"full map covers all floor columns");
+    assert.equal(full.geometry.rows,mapFixture.height,"full map covers all floor rows");
+    assert.ok(full.geometry.cols>full.radar.cols&&full.geometry.rows>full.radar.rows,"full floor must be wider than local radar");
+    assert.notDeepEqual(full.known,full.unknown,"explored distant tile must render, unlike unknown tile");
+    assert.deepEqual(full.unknown,[2,1,4,255],"unexplored tile must remain black");
+    assert.deepEqual(full.geometry.player,full.player,"full map player marker tracks current player");
+    assert.ok(full.panel.width>=width-1&&full.panel.height>=height-1,"full map must fill the phone");
+    assert.equal(full.oldPopupVisible,false,"duplicate radar popup must stay hidden");
+    assert.equal(full.held,0,"opening full map must clear held movement and attack");
+    await page.locator('#ccg-solo-full-map [data-map-zoom="2"]').tap();
+    await page.waitForFunction(w=>document.getElementById("ccg-solo-full-map-canvas").getBoundingClientRect().width>=w*1.9,full.cssWidth);
+    await page.locator("#ccg-solo-full-map-close").tap();
+    await page.waitForFunction(()=>!window.CCGLostSizzlerSoloFullMapV141.state.open&&mode==="playing");
+    console.log("PASS R213 full explored floor map, fog, player, pause, zoom and touch return "+width+"x"+height);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>innerWidth===390&&innerHeight===844);
+
   const before=await page.evaluate(()=>({actions:window.CCGLostSizzlerV142R95MobileControls.state.actions,movements:window.CCGLostSizzlerV142R95MobileControls.state.movements}));
   await page.evaluate(()=>{
     const fire=document.querySelector('#v104-touch-controls [data-action="fire"]');

@@ -7,6 +7,11 @@
   const MOBILE_QUERY="(max-width:900px), (pointer:coarse)";
   const mobile=()=>window.matchMedia?.(MOBILE_QUERY)?.matches===true;
   let mapOpen=false;
+  const fullMapOwner=()=>window.CCGLostSizzlerSoloFullMapV141;
+  const useFullMap=()=>{
+    try{return !String(document.body.dataset.specialMode||"").trim()&&(playMode==="solo"||playMode==="split")}catch(_){return false}
+  };
+  const isFullMapOpen=()=>Boolean(fullMapOwner()?.state?.open);
   let mapTimer=0;
   let scoreTimer=0;
 
@@ -94,6 +99,14 @@
       panel.innerHTML='<span>SCORE</span><strong>0</strong>';
       actions.appendChild(panel);
     }
+    // R213: use the actual free centre cell, not coordinates measured from
+    // another positioned ancestor. Restore the original action-grid parent
+    // whenever the portrait presentation no longer applies.
+    const portrait=Boolean(window.matchMedia?.("(orientation:portrait) and (max-width:900px), (orientation:portrait) and (pointer:coarse)")?.matches);
+    const ordinary=!["horde-survivor","sizzler-saboteurs"].includes(String(document.body.dataset.specialMode||""));
+    const pad=document.querySelector("#v104-touch-controls .v104-touch-pad");
+    const parent=portrait&&ordinary&&document.body.classList.contains("v104-touch-device")&&pad?pad:actions;
+    if(panel.parentElement!==parent)parent.appendChild(panel);
     syncScore();
   }
 
@@ -107,13 +120,15 @@
   function syncToggle(){
     const button=mobileMapToggle();
     if(!button)return;
-    button.setAttribute("aria-pressed",mapOpen?"true":"false");
-    button.classList.toggle("active",mapOpen);
-    button.textContent=mapOpen?"MAP OFF":"MAP";
+    const full=useFullMap(),opened=full?isFullMapOpen():mapOpen;
+    button.setAttribute("aria-pressed",opened?"true":"false");
+    button.setAttribute("aria-label",full?"Toggle full explored floor map":"Toggle dungeon minimap");
+    button.classList.toggle("active",opened);
+    button.textContent=opened?"MAP OFF":"MAP";
   }
 
   function copyRadar(){
-    if(!mapOpen||!mobile())return;
+    if(!mapOpen||!mobile()||useFullMap())return;
     const source=document.getElementById("radar-canvas"),target=document.getElementById("ccg-mobile-minimap-canvas");
     if(!source||!target)return;
     try{
@@ -140,6 +155,14 @@
   }
 
   function setMapOpen(open){
+    if(useFullMap()||isFullMapOpen()){
+      mapOpen=false;stopMapTimer();mobileMapPanel()?.classList.add("hidden");
+      if(open&&mobile()&&document.body.dataset.runActive==="true"){
+        window.CCGLostSizzlerV142R95MobileControls?.releaseAll?.();
+        fullMapOwner()?.open?.();
+      }else if(isFullMapOpen())fullMapOwner()?.close?.(document.body.dataset.runActive==="true");
+      syncToggle();return;
+    }
     mapOpen=Boolean(open&&mobile()&&document.body.dataset.runActive==="true");
     mobileMapPanel()?.classList.toggle("hidden",!mapOpen);
     syncToggle();
@@ -149,11 +172,11 @@
   function toggleMap(event){
     event?.preventDefault?.();
     event?.stopPropagation?.();
-    setMapOpen(!mapOpen);
+    setMapOpen(useFullMap()?!isFullMapOpen():!mapOpen);
   }
 
   function ensureMapPanel(){
-    if(!mobile())return;
+    if(!mobile()||useFullMap())return;
     const wrap=document.querySelector(".canvas-wrap");
     if(!wrap||mobileMapPanel())return;
     const panel=document.createElement("section");
@@ -187,19 +210,20 @@
     else ensureMobileMap();
     syncScore();
   });
-  bodyObserver.observe(document.body,{attributes:true,attributeFilter:["data-run-active","data-special-mode"]});
+  bodyObserver.observe(document.body,{attributes:true,attributeFilter:["data-run-active","data-special-mode","data-ccg-solo-map-open"]});
 
   window.matchMedia?.(MOBILE_QUERY)?.addEventListener?.("change",()=>{
     if(!mobile()){setMapOpen(false);stopScoreTimer()}
     else{ensureMobileMap();startScoreTimer()}
   });
-  window.addEventListener("resize",()=>{if(mapOpen)requestAnimationFrame(copyRadar)},{passive:true});
+  window.addEventListener("resize",()=>{ensureScorePanel();if(mapOpen)requestAnimationFrame(copyRadar)},{passive:true});
   window.addEventListener("pagehide",()=>{stopMapTimer();stopScoreTimer();bodyObserver.disconnect()},{once:true});
 
   window.CCGLostSizzlerMobileCombatMap={
     isMobile:mobile,
     cardinaliseEnemyShot,
     setMapOpen,
+    isFullMapOpen,
     toggleMap,
     copyRadar,
     soloDungeonActive,
