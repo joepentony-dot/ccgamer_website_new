@@ -7,6 +7,7 @@
   const MAP_MODE="fullmap";
   const state={open:false,previousMode:"playing",pausedByMap:false,timer:0,renderedAt:0};
   const CELL=8;
+  const touchMap=()=>Boolean(navigator.maxTouchPoints>0||window.matchMedia?.("(pointer: coarse)")?.matches||window.matchMedia?.("(max-width:900px)")?.matches);
 
   function ensureStyle(){
     if(document.querySelector('link[data-ccg-v141-solo-full-map="true"]'))return;
@@ -59,7 +60,7 @@
           <div class="ccg-full-map-title"><b id="ccg-solo-full-map-title">FULL DUNGEON MAP</b><span>EXPLORED GROUND ONLY · UNDISCOVERED AREAS REMAIN DARK</span></div>
           <button type="button" id="ccg-solo-full-map-close">CLOSE · M</button>
         </div>
-        <div class="ccg-full-map-stage"><canvas id="ccg-solo-full-map-canvas" width="1024" height="672" aria-label="Full explored dungeon map"></canvas></div>
+        <div class="ccg-full-map-stage"><div class="ccg-r213-map-zoom-bar" hidden><button type="button" data-map-zoom="1">FIT</button><button type="button" data-map-zoom="2">ZOOM ×2</button></div><canvas id="ccg-solo-full-map-canvas" width="1024" height="672" aria-label="Full explored dungeon map"></canvas></div>
         <div class="ccg-full-map-footer">
           <div>
             <div class="ccg-full-map-legend"><span><i class="ccg-map-dot ccg-map-player"></i>YOU</span><span><i class="ccg-map-dot ccg-map-sanctuary"></i>SANCTUARY</span><span><i class="ccg-map-dot ccg-map-key"></i>KEY</span><span><i class="ccg-map-dot ccg-map-sigil"></i>SIGIL / GATE</span><span><i class="ccg-map-dot ccg-map-shop"></i>SHOP</span><span><i class="ccg-map-dot ccg-map-cache"></i>DEATH CACHE</span><span><i class="ccg-map-dot ccg-map-warden"></i>WARDEN</span><span><i class="ccg-map-dot ccg-map-refuge"></i>REFUGE</span><span><i class="ccg-map-dot ccg-map-exit"></i>EXIT</span></div>
@@ -70,6 +71,10 @@
       </div>`;
     (target||document.body).appendChild(panel);
     panel.querySelector("#ccg-solo-full-map-close")?.addEventListener("click",()=>closeMap());
+    panel.querySelectorAll("[data-map-zoom]").forEach(button=>button.addEventListener("click",()=>{
+      panel.dataset.zoom=button.dataset.mapZoom;
+      panel.querySelectorAll("[data-map-zoom]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    }));
     return panel;
   }
 
@@ -161,6 +166,7 @@
 
     context.strokeStyle="rgba(108,236,255,.20)";context.lineWidth=2;context.strokeRect(1,1,width-2,height-2);
     state.renderedAt=performance.now();
+    state.geometry={cols,rows,cell:CELL,player:{x:p1.x,y:p1.y}};
   }
 
   function startTimer(){
@@ -180,6 +186,15 @@
     state.previousMode=mode;state.pausedByMap=true;state.open=true;
     document.body.dataset.ccgSoloMapOpen="true";
     panel.classList.remove("hidden");
+    panel.dataset.zoom="1";
+    const touch=touchMap();
+    panel.classList.toggle("ccg-r213-touch-map",touch);
+    panel.querySelector(".ccg-r213-map-zoom-bar").hidden=!touch;
+    panel.querySelector("#ccg-solo-full-map-close").textContent=touch?"BACK TO GAME":"CLOSE · M";
+    panel.querySelector(".ccg-full-map-footer>span").textContent=touch?"GAME PAUSED · USE BACK TO GAME TO RETURN":"PRESS M OR ESC TO RETURN";
+    panel.querySelector(".ccg-full-map-stage").scrollTo(0,0);
+    panel.querySelectorAll("[data-map-zoom]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mapZoom==="1")));
+    window.CCGLostSizzlerV142R95MobileControls?.releaseAll?.();
     clearMovementState();
     // Every mode except "playing" freezes the loop. A dedicated map mode must
     // not be mistaken for an orphaned pause by the later recovery layers.
