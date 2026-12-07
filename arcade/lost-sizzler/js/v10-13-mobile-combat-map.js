@@ -110,6 +110,7 @@
     const button=mobileMapToggle();
     if(!button)return;
     button.setAttribute("aria-pressed",mapOpen?"true":"false");
+    button.setAttribute("aria-label",fullFloorMode()?"Toggle full explored floor map":"Toggle dungeon minimap");
     button.classList.toggle("active",mapOpen);
     button.textContent=mapOpen?"MAP OFF":"MAP";
   }
