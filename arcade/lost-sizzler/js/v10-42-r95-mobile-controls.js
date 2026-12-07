@@ -112,7 +112,20 @@
     else if(action==="potion"&&typeof usePotion==="function")usePotion(p1);
     else if(action==="torch"&&typeof useUtility==="function")useUtility(p1);
     else if(action==="banish"&&typeof useBanishment==="function")useBanishment(p1);
-    else if(action==="inventory"&&typeof toggleInventory==="function")toggleInventory();
+    else if(action==="inventory"&&typeof toggleInventory==="function"){
+      toggleInventory();
+      // R214: the keyboard owner favours equipment actions. ITEMS opens the
+      // mobile scroll panel at its objective and persistent return control.
+      if(mode==="inventory"){
+        const overlay=document.getElementById("inventory-panel");
+        if(overlay&&!overlay.classList.contains("hidden")){
+          const close=overlay.querySelector("#inventory-close-top");
+          const panel=overlay.querySelector(".inventory-panel");
+          try{close?.focus({preventScroll:true})}catch(_){}
+          if(panel)panel.scrollTop=0;
+        }
+      }
+    }
     else if(action==="warp"&&typeof useTeleport==="function")useTeleport(p1);
     else if(action==="door"&&typeof closeNearbyDoor==="function")closeNearbyDoor(p1);
     else if(action==="map"){
