@@ -60,7 +60,7 @@
           <div class="ccg-full-map-title"><b id="ccg-solo-full-map-title">FULL DUNGEON MAP</b><span>EXPLORED GROUND ONLY · UNDISCOVERED AREAS REMAIN DARK</span></div>
           <button type="button" id="ccg-solo-full-map-close">CLOSE · M</button>
         </div>
-        <div class="ccg-full-map-stage"><div class="ccg-r213-map-zoom-bar" hidden><button type="button" data-map-zoom="1">FIT</button><button type="button" data-map-zoom="2">ZOOM ×2</button></div><canvas id="ccg-solo-full-map-canvas" width="1024" height="672" aria-label="Full explored dungeon map"></canvas></div>
+        <div class="ccg-r213-map-zoom-bar" hidden><button type="button" data-map-zoom="1">FIT</button><button type="button" data-map-zoom="2">ZOOM ×2</button></div><div class="ccg-full-map-stage"><canvas id="ccg-solo-full-map-canvas" width="1024" height="672" aria-label="Full explored dungeon map"></canvas></div>
         <div class="ccg-full-map-footer">
           <div>
             <div class="ccg-full-map-legend"><span><i class="ccg-map-dot ccg-map-player"></i>YOU</span><span><i class="ccg-map-dot ccg-map-sanctuary"></i>SANCTUARY</span><span><i class="ccg-map-dot ccg-map-key"></i>KEY</span><span><i class="ccg-map-dot ccg-map-sigil"></i>SIGIL / GATE</span><span><i class="ccg-map-dot ccg-map-shop"></i>SHOP</span><span><i class="ccg-map-dot ccg-map-cache"></i>DEATH CACHE</span><span><i class="ccg-map-dot ccg-map-warden"></i>WARDEN</span><span><i class="ccg-map-dot ccg-map-refuge"></i>REFUGE</span><span><i class="ccg-map-dot ccg-map-exit"></i>EXIT</span></div>
