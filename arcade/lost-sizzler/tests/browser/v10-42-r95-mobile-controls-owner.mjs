@@ -111,10 +111,60 @@ try{
       assert.ok(separate(b.rect,layout.score),label+": "+b.label+" must not overlap the score");
       for(let j=i+1;j<layout.buttons.length;j++)assert.ok(separate(b.rect,layout.buttons[j].rect),label+": "+b.label+" overlaps "+layout.buttons[j].label);
     }
+    const button=name=>layout.buttons.find(b=>b.label===name).rect;
+    assert.ok(button("dash").left<button("fire").left&&Math.abs(button("dash").top-button("fire").top)<1,label+": adjacent primary combat controls");
+    assert.ok(button("dash").width>=button("door").width*1.9&&button("fire").width>=button("potion").width*1.9,label+": primary controls must be wider than secondary buttons");
+    assert.ok(button("potion").bottom<=button("fire").top+1&&button("potion").left>=button("fire").left,label+": potion above attack");
+    assert.ok(button("map").bottom<=button("torch").top+1&&button("inventory").bottom<=button("banish").top+1,label+": map and inventory occupy upper utility row");
+    console.log("PASS R213 ergonomic button ordering "+label);
     console.log("PASS R212 portrait controller, report and HUD geometry "+label);
   }
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(()=>innerWidth===390&&innerHeight===844);
+
+
+  // A known tile outside the local radar must appear on the full map. An
+  // adjacent unknown tile is never painted, even if the actual world has a room.
+  const mapFixture=await page.evaluate(()=>{
+    renderRadarPanel(p1);
+    const radar=window.__CCG_RADAR_DIAGNOSTICS__,ex=explored.get(p1.id);
+    const outside=(x,y)=>x<radar.minX||x>=radar.maxX||y<radar.minY||y>=radar.maxY;
+    let known=null,unknown=null;
+    for(let y=1;y<C.worldHeight-1&&!known;y++)for(let x=1;x<C.worldWidth-1&&!known;x++){
+      if(outside(x,y)&&outside(x+1,y)&&!world.map[y][x]&&!ex.has(x+","+y)&&!ex.has((x+1)+","+y)){
+        known={x,y};unknown={x:x+1,y};
+      }
+    }
+    if(!known)throw new Error("No distant unexplored floor fixture");
+    ex.add(known.x+","+known.y);
+    return {known,unknown,width:C.worldWidth,height:C.worldHeight};
+  });
+  await page.locator('#v104-touch-controls [data-action="map"]').tap();
+  await page.waitForFunction(()=>document.querySelector("#ccg-mobile-minimap.ccg-full-floor-map:not(.hidden)")&&window.__CCG_FULL_MAP_DIAGNOSTICS__?.cols===C.worldWidth);
+  const inspectMap=()=>page.evaluate(fixture=>{
+    const d=window.__CCG_FULL_MAP_DIAGNOSTICS__,radar=window.__CCG_RADAR_DIAGNOSTICS__,canvas=document.getElementById("ccg-mobile-minimap-canvas"),ctx=canvas.getContext("2d"),panel=canvas.closest("section");
+    const sample=q=>Array.from(ctx.getImageData(Math.floor((canvas.width-d.mapWidth)/2+(q.x+.5)*d.scale),Math.floor((canvas.height-d.mapHeight)/2+(q.y+.5)*d.scale),1,1).data);
+    const rect=panel.getBoundingClientRect();
+    return{d,radar,known:sample(fixture.known),unknown:sample(fixture.unknown),panel:{width:rect.width,height:rect.height},player:{x:p1.x,y:p1.y},canvasWidth:canvas.width};
+  },mapFixture);
+  const full=await inspectMap();
+  assert.equal(full.d.cols,mapFixture.width,"full map covers all floor columns");
+  assert.equal(full.d.rows,mapFixture.height,"full map covers all floor rows");
+  assert.ok(full.d.cols>full.radar.cols&&full.d.rows>full.radar.rows,"full floor must be wider than local radar");
+  assert.notDeepEqual(full.known,full.unknown,"explored distant tile must render, unlike unknown tile");
+  assert.deepEqual(full.unknown,[3,2,5,255],"unexplored tile must remain black");
+  assert.equal(full.d.playerMarker.worldX,full.player.x,"full map player x tracks current player");
+  assert.equal(full.d.playerMarker.worldY,full.player.y,"full map player y tracks current player");
+  assert.ok(full.panel.width>=389&&full.panel.height>=843,"full map must fill the phone");
+  await page.locator('[data-map-zoom="2"]').tap();
+  await page.waitForFunction(width=>document.getElementById("ccg-mobile-minimap-canvas").width>=width*1.9,full.canvasWidth);
+  await page.locator("#ccg-mobile-minimap-close").tap();
+  await page.waitForFunction(()=>document.getElementById("ccg-mobile-minimap").classList.contains("hidden")&&!window.CCGLostSizzlerMobileCombatMap.isFullMapOpen());
+  await page.locator('#v104-touch-controls [data-action="map"]').tap();
+  await page.waitForFunction(()=>document.getElementById("ccg-mobile-minimap").dataset.zoom==="1"&&!document.getElementById("ccg-mobile-minimap").classList.contains("hidden"));
+  await page.locator("#ccg-mobile-minimap-close").tap();
+  await page.waitForFunction(()=>document.getElementById("ccg-mobile-minimap").classList.contains("hidden"));
+  console.log("PASS R213 full explored floor map, fog, player, zoom and touch return");
 
   const before=await page.evaluate(()=>({actions:window.CCGLostSizzlerV142R95MobileControls.state.actions,movements:window.CCGLostSizzlerV142R95MobileControls.state.movements}));
   await page.evaluate(()=>{
