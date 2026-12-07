@@ -76,10 +76,16 @@ try{
     await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height,{width,height});
     await page.waitForFunction(()=>Boolean(document.querySelector("#ccg-mobile-solo-score:not(.hidden)")));
     await page.evaluate(()=>{
-      if(typeof showToast==="function")showToast("+3 ARMOUR","Armour increased.","cyan",5000);
-      const toast=document.getElementById("pickup-toast");
-      if(!toast?.classList.contains("show"))throw new Error("Expected live pickup toast to be visible");
+      // Clear the unrelated startup priority alert through its canonical owner.
+      // Ordinary pickups deliberately become visible on the next animation frame.
+      window.CCGLostSizzlerV141LandingNotificationPolish.resetForFloor();
+      if(typeof showToast!=="function")throw new Error("Missing canonical pickup notification owner");
+      showToast("+3 ARMOUR","Armour increased.","cyan",5000,{retain:true});
     });
+    await page.waitForFunction(()=>{
+      const toast=document.getElementById("pickup-toast");
+      return toast?.classList.contains("show")&&document.getElementById("pickup-title")?.textContent==="+3 ARMOUR"&&getComputedStyle(toast).visibility==="visible"&&getComputedStyle(toast).display!=="none";
+    },null,{timeout:10000});
     await page.waitForTimeout(180);
     const layout=await page.evaluate(()=>{
       const q=s=>document.querySelector(s),r=n=>{const a=n?.getBoundingClientRect();return a?{left:a.left,top:a.top,right:a.right,bottom:a.bottom,width:a.width,height:a.height}:null};
