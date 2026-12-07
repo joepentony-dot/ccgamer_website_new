@@ -68,6 +68,7 @@ try{
   }
   assert.ok([...initial.dirs,...initial.actions].every(row=>row.rect?.width>0&&row.rect?.height>0&&row.display!=="none"),"every mobile control must retain visible hit geometry");
 
+  const originalScore=await page.evaluate(()=>{const before=score;score=123456789;window.CCGLostSizzlerMobileCombatMap.syncScore();return before});
   // R212: reproduce the owner's portrait overlap, including a live pickup
   // notification and the dynamically inserted Solo score. Keep the same
   // canonical game/input owner, and measure actual browser hit geometry.
@@ -90,7 +91,7 @@ try{
     const layout=await page.evaluate(()=>{
       const q=s=>document.querySelector(s),r=n=>{const a=n?.getBoundingClientRect();return a?{left:a.left,top:a.top,right:a.right,bottom:a.bottom,width:a.width,height:a.height}:null};
       const controls=q("#v104-touch-controls"),canvas=q(".canvas-wrap"),rail=q(".game-message-rail"),toast=q("#pickup-toast"),hud=q(".player-hub"),score=q("#ccg-mobile-solo-score");
-      return {canvas:r(canvas),rail:r(rail),toast:r(toast),hud:r(hud),dock:r(controls),score:r(score),toastVisibility:getComputedStyle(toast).visibility,toastOpacity:Number(getComputedStyle(toast).opacity),buttons:[...controls.querySelectorAll(".v104-touch-btn")].map(n=>{
+      return {canvas:r(canvas),rail:r(rail),toast:r(toast),hud:r(hud),dock:r(controls),score:r(score),scoreInPad:score.parentElement===q(".v104-touch-pad"),scoreText:score.querySelector("strong").textContent,scoreTextFits:score.querySelector("strong").scrollWidth<=score.querySelector("strong").clientWidth+1&&score.scrollHeight<=score.clientHeight+1,toastVisibility:getComputedStyle(toast).visibility,toastOpacity:Number(getComputedStyle(toast).opacity),buttons:[...controls.querySelectorAll(".v104-touch-btn")].map(n=>{
         const b=r(n),hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
         return{label:n.dataset.dir||n.dataset.action,rect:b,hit:hit?.closest(".v104-touch-btn")===n};
       })};
@@ -105,6 +106,9 @@ try{
     assert.ok(contained(layout.toast,layout.rail),label+": pickup message must remain in its dedicated rail");
     assert.ok(layout.toastVisibility==="visible"&&layout.toastOpacity>.5,label+": active pickup message must remain visible");
     assert.ok(contained(layout.score,layout.dock),label+": Solo score must remain inside the control dock");
+    assert.equal(layout.scoreInPad,true,label+": score must occupy the actual D-pad grid");
+    assert.equal(layout.scoreText.replace(/\D/g,""),"123456789",label+": full high-score value must remain displayed");
+    assert.ok(layout.scoreTextFits,label+": high score must fit without clipping");
     for(let i=0;i<layout.buttons.length;i++){
       const b=layout.buttons[i];
       assert.ok(contained(b.rect,layout.dock)&&b.rect.width>=38&&b.rect.height>=40&&b.hit,label+": "+b.label+" must be visible, reachable and have a usable touch target: "+JSON.stringify(b));
@@ -122,6 +126,8 @@ try{
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(()=>innerWidth===390&&innerHeight===844);
 
+
+  await page.evaluate(value=>{score=value;window.CCGLostSizzlerMobileCombatMap.syncScore()},originalScore);
 
   // The mobile action must open the same canonical full floor and paused mode
   // as keyboard M, not copy the local radar. Use an actual distant tile fixture.
