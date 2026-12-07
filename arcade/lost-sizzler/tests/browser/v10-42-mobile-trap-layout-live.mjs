@@ -239,6 +239,7 @@ async function runViewport(viewport){
       radarCanvas:box("#radar-canvas"),
       playerHub:box(".ccg-game>.player-hub"),
       touch:box("#v104-touch-controls"),
+      report:box(".ccg-game>.game-area>.game-message-rail"),
       touchPosition:getComputedStyle(document.getElementById("v104-touch-controls")).position,
       legacyPatchLoaded:[...document.scripts].some(script=>/v10-4-patch\.js/i.test(String(script.src||""))),
       legacyFeedback:Boolean(document.getElementById("v104-feedback-panel")),
@@ -272,7 +273,13 @@ async function runViewport(viewport){
   assert.ok(layout.canvasWrap.width>0&&layout.canvasWrap.height>0,`portrait playfield canvas must have usable geometry: ${JSON.stringify(layout)}`);
   assert.ok(layout.radarCanvas.width>=200&&layout.radarCanvas.height>=100&&Math.abs(layout.radarCanvas.width/layout.radarCanvas.height-2)<=0.02,`portrait tactical radar must remain visible, readable and 2:1: ${JSON.stringify(layout)}`);
   assert.ok(layout.touch.width>0&&layout.touch.height>0,`touch dock must have rendered portrait geometry: ${JSON.stringify(layout)}`);
-  assert.equal(layout.touchPosition,"absolute",`current touch dock must overlay the gameplay area instead of creating a legacy grid row: ${JSON.stringify(layout)}`);
+  // R212 intentionally replaces the overlay with reserved rows; check actual
+  // geometry rather than preserving the old CSS position as a requirement.
+  assert.equal(layout.touchPosition,"relative",`current touch dock must occupy its own reserved row: ${JSON.stringify(layout)}`);
+  assert.ok(layout.report&&layout.report.width>0&&layout.report.height>0,`portrait report rail must have usable geometry: ${JSON.stringify(layout)}`);
+  assert.ok(layout.canvasWrap.bottom<=layout.report.top+1&&layout.report.bottom<=layout.touch.top+1&&layout.touch.bottom<=layout.playerHub.top+1,`portrait canvas, report, dock and HUD must never overlap: ${JSON.stringify(layout)}`);
+  assert.ok(layout.canvasWrap.height>=100,`portrait battlefield must retain a usable minimum height: ${JSON.stringify(layout)}`);
+  assert.ok(layout.touch.left>=-1&&layout.touch.right<=layout.viewport.width+1&&layout.touch.bottom<=layout.viewport.height+1,`portrait dock must remain entirely on screen: ${JSON.stringify(layout)}`);
   assert.equal(layout.legacyPatchLoaded,false,"retired v10-4-patch.js must not execute in the current V10.42 runtime");
   assert.equal(layout.legacyFeedback,false,"retired V10.4 feedback overlay must not be recreated by the current runtime");
   assert.deepEqual(layout.legacyMobileCss,{v111:false,v124:false},"retired mobile layout stylesheets must not be reintroduced after R95");
