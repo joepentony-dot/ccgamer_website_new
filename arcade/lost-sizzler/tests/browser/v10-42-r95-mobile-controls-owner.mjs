@@ -129,6 +129,59 @@ try{
 
   await page.evaluate(value=>{score=value;window.CCGLostSizzlerMobileCombatMap.syncScore()},originalScore);
 
+
+  // R214: use the actual touch owner, not TAB or a synthetic inventory render.
+  // A deliberately scrolled panel must reopen at its objective; the existing
+  // keyboard equip-action focus contract must remain intact.
+  const inventoryOpen=page.locator('#v104-touch-controls [data-action="inventory"]');
+  const inventoryClose=page.locator("#inventory-close-top");
+  const waitInventory=()=>page.waitForFunction(()=>mode==="inventory"&&!document.getElementById("inventory-panel").classList.contains("hidden"));
+  const closeInventory=async()=>{
+    await inventoryClose.tap();
+    await page.waitForFunction(()=>mode==="playing"&&document.getElementById("inventory-panel").classList.contains("hidden")&&document.getElementById("v104-touch-controls").classList.contains("active"));
+  };
+  const openTouchInventory=async label=>{
+    await inventoryOpen.tap();
+    await waitInventory();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const state=await page.evaluate(()=>{
+      const panel=document.querySelector("#inventory-panel>.inventory-panel");
+      const objective=document.getElementById("inventory-objective").getBoundingClientRect();
+      const rect=panel.getBoundingClientRect(),head=panel.querySelector(".mobile-panel-head").getBoundingClientRect();
+      return{scrollTop:panel.scrollTop,focus:document.activeElement?.id,
+        objectiveStartsVisible:objective.top>=head.bottom-2&&objective.top<rect.bottom-1&&objective.bottom>head.bottom};
+    });
+    assert.ok(state.scrollTop<=1,label+": mobile ITEMS must start at top: "+JSON.stringify(state));
+    assert.equal(state.focus,"inventory-close-top",label+": mobile ITEMS must focus its persistent return rather than a distant gear action");
+    assert.ok(state.objectiveStartsVisible,label+": objective start must be visible below the sticky header: "+JSON.stringify(state));
+  };
+  for(const [width,height] of [[390,844],[412,892],[320,568]]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height,{width,height});
+    const label=width+"x"+height;
+    await openTouchInventory(label+" first");
+    await page.evaluate(()=>{const panel=document.querySelector("#inventory-panel>.inventory-panel");panel.scrollTop=panel.scrollHeight});
+    await page.waitForFunction(()=>document.querySelector("#inventory-panel>.inventory-panel").scrollTop>20,null,{timeout:5000});
+    await closeInventory();
+    await openTouchInventory(label+" reopen");
+    await closeInventory();
+    console.log("PASS R214 touch inventory starts and reopens at objective "+label);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>innerWidth===390&&innerHeight===844);
+  await page.keyboard.press("Tab");
+  await waitInventory();
+  const keyboardFocus=await page.evaluate(()=>{
+    const overlay=document.getElementById("inventory-panel");
+    const first=["#r80-wearable-strip button","#inventory-list button","#inventory-close-top","#inventory-close"]
+      .map(selector=>overlay.querySelector(selector))
+      .find(button=>button&&!button.disabled&&button.getClientRects().length);
+    return Boolean(first&&document.activeElement===first);
+  });
+  assert.ok(keyboardFocus,"R214 must preserve the canonical keyboard inventory action focus");
+  await closeInventory();
+  console.log("PASS R214 keyboard inventory focus retained");
+
   // The mobile action must open the same canonical full floor and paused mode
   // as keyboard M, not copy the local radar. Use an actual distant tile fixture.
   const mapFixture=await page.evaluate(()=>{
