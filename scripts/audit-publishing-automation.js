@@ -53,7 +53,10 @@ requireText(gamesPublishing, "sitemap-*.xml", "Reliable Games Publishing does no
 requireText(gamesPublishing, "node scripts/qualify-generated-publishing.mjs", "Reliable Games Publishing bypasses the generated-output independent qualification gate.");
 const gamePublishMergeGuard = read("scripts/qualify-generated-publishing.mjs");
 requireText(gamePublishMergeGuard, "REQUIRED_VALIDATION_WORKFLOWS", "Generated-output guard does not dispatch independent checks.");
-requireText(gamePublishMergeGuard, "codeReviewPassed", "Generated-output guard does not enforce exact-head independent review.");
+requireText(gamePublishMergeGuard, "codeReviewPassed", "Generated-output guard lost strict exact-head review outside the scoped owner policy.");
+requireText(gamePublishMergeGuard, "standingOwnerPolicy", "Generated-output guard lost the scoped owner policy.");
+requireText(gamePublishMergeGuard, "reviewEvidenceClear", "Generated-output guard does not require clear GitHub review evidence.");
+requireText(gamePublishMergeGuard, "reviewPolicyPassed(repo, finalPull, sha, readReviewEvidence(repo, number))", "Generated-output guard does not recheck the applicable review policy at the final exact-head gate.");
 requireText(gamePublishMergeGuard, "currentPullIsSafe", "Generated-output guard lacks fresh-main and head safeguards.");
 requireText(gamePublishMergeGuard, "executedRunPassed", "Generated-output guard may accept zero-job or unsuccessful checks.");
 requireText(gamePublishMergeGuard, "\"commit-tree\"", "Generated-output guard does not create the pinned-parent merge commit.");

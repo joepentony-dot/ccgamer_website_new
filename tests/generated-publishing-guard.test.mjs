@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   REQUIRED_VALIDATION_WORKFLOWS, executedRunPassed,
-  codeReviewPassed, currentPullIsSafe
+  codeReviewPassed, currentPullIsSafe, standingOwnerPolicy, reviewEvidenceClear, reviewPolicyPassed
 } from "../scripts/qualify-generated-publishing.mjs";
 import { findEquivalentGeneratedPr, buildStaleGeneratedMergeCommit, remoteBranchMatches, SEO_GENERATED_BRANCH, SEO_GENERATED_TITLE, seoPatchesEqualExceptTimestamp, seoRefreshPostimagesEqual } from "../scripts/deduplicate-generated-publishing.mjs";
 
@@ -49,6 +49,79 @@ test("generated output requires an independent completed exact-head no-findings 
     body:review(goodState)[0].body}], SHA), false);
   assert.equal(codeReviewPassed([], SHA), false);
   assert.equal(codeReviewPassed(review({oops:"invalid"}), SHA), false);
+});
+
+const OWNER_REPO = "joepentony-dot/ccgamer_website_new";
+const botPull = {
+  title:"Publish generated game archive output", user:{login:"github-actions[bot]"},
+  head:{ref:"automation/games-publishing-123-1",repo:{full_name:OWNER_REPO}},
+  base:{ref:"main",repo:{full_name:OWNER_REPO}}
+};
+const clearEvidence = {
+  headRefOid:SHA,reviewDecision:null,
+  reviewThreads:{nodes:[],pageInfo:{hasNextPage:false}},reviews:[],comments:[]
+};
+
+test("standing owner policy is limited to same-repository bot-generated archive PRs", () => {
+  assert.equal(standingOwnerPolicy(OWNER_REPO,botPull),true);
+  assert.equal(standingOwnerPolicy("another/repository",botPull),false);
+  for (const pull of [
+    {...botPull,title:"Manual source change"},
+    {...botPull,user:{login:"someone"}},
+    {...botPull,head:{...botPull.head,ref:"feature/not-generated"}},
+    {...botPull,head:{...botPull.head,repo:{full_name:"fork/repo"}}},
+    {...botPull,base:{...botPull.base,repo:{full_name:"fork/repo"}}},
+    {...botPull,base:{...botPull.base,ref:"development"}}
+  ]) assert.equal(standingOwnerPolicy(OWNER_REPO,pull),false);
+  assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,clearEvidence),true);
+  assert.equal(reviewPolicyPassed(OWNER_REPO,{...botPull,title:"Other"},SHA,clearEvidence),false);
+  assert.equal(reviewPolicyPassed("another/repository",botPull,SHA,clearEvidence),false);
+  assert.equal(reviewPolicyPassed("another/repository",botPull,SHA,
+    {...clearEvidence,comments:review(goodState)}),true);
+});
+
+test("standing policy never treats missing review evidence or required approvals as clear", () => {
+  for (const evidence of [
+    null,{}, {...clearEvidence,headRefOid:"b".repeat(40)},
+    {...clearEvidence,reviewDecision:"REVIEW_REQUIRED"},
+    {...clearEvidence,reviewDecision:"CHANGES_REQUESTED"},
+    {...clearEvidence,reviewDecision:undefined},
+    {...clearEvidence,reviewThreads:{nodes:[],pageInfo:{hasNextPage:true}}},
+    {...clearEvidence,reviewThreads:{nodes:[{isResolved:false}],pageInfo:{hasNextPage:false}}},
+    {...clearEvidence,reviewThreads:{nodes:[{}],pageInfo:{hasNextPage:false}}},
+    {...clearEvidence,reviews:null},{...clearEvidence,comments:null}
+  ]) assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,evidence),false);
+  assert.equal(reviewEvidenceClear({...clearEvidence,reviewDecision:"APPROVED"},SHA),true);
+});
+
+test("standing owner policy blocks known findings and active changes requested", () => {
+  const decision = state => ({user:{login:"reviewer"},state});
+  assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,
+    {...clearEvidence,reviews:[decision("CHANGES_REQUESTED"),decision("COMMENTED")]}),false);
+  assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,
+    {...clearEvidence,reviews:[decision("CHANGES_REQUESTED"),decision("APPROVED")]}),true);
+  assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,
+    {...clearEvidence,reviews:[decision("APPROVED"),decision("CHANGES_REQUESTED")]}),false);
+  for (const field of ["has_any_findings","has_unresolved_findings"]) {
+    assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,
+      {...clearEvidence,comments:review({code_review:{...goodState.code_review,[field]:true}})}),false);
+  }
+  assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,
+    {...clearEvidence,comments:[{user:{login:"chatgpt-codex-connector[bot]"},body:"codex-review-state:v1 invalid"}]}),false);
+  assert.equal(reviewPolicyPassed(OWNER_REPO,botPull,SHA,
+    {...clearEvidence,comments:[...review(goodState),...review({code_review:{...goodState.code_review,has_any_findings:true}})]}),false);
+});
+
+test("standing policy still requires all exact-head workflows and final review evidence before publish", () => {
+  const source = fs.readFileSync("scripts/qualify-generated-publishing.mjs","utf8");
+  const final = source.indexOf("const finalPull = checkFresh");
+  const lastGate = source.indexOf("if (!reviewPolicyPassed(repo, finalPull, sha, readReviewEvidence(repo, number)))");
+  const publish = source.indexOf('mergeSha + ":refs/heads/main"');
+  assert.ok(final >= 0 && lastGate > final && publish > lastGate);
+  assert.match(source,/if \(!approved \|\| passed\.size !== REQUIRED_VALIDATION_WORKFLOWS\.length\)/);
+  assert.match(source,/const ownerPolicy = standingOwnerPolicy\(repo, initial\)/);
+  assert.match(source,/if \(ownerPolicy\) \{\s*console\.log/);
+  assert.match(source,/readReviewEvidence\(repo, number\)/);
 });
 
 test("generated output requires an open exact-head PR with fresh main", () => {
