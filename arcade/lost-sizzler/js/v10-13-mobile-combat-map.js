@@ -119,7 +119,7 @@
     const source=document.getElementById("radar-canvas"),target=document.getElementById("ccg-mobile-minimap-canvas");
     if(!target)return;
     if(fullFloorMode()){
-      if(typeof renderRadarPanel==="function"&&typeof p1!=="undefined"&&p1)renderRadarPanel(p1,target);
+      if(typeof renderExploredFloorMap==="function"&&typeof p1!=="undefined"&&p1)renderExploredFloorMap(p1,target);
       return;
     }
     if(!source)return;
@@ -157,6 +157,12 @@
       panel.classList.toggle("ccg-full-floor-map",full);
       panel.classList.toggle("hidden",!mapOpen);
       panel.setAttribute("aria-label",full?"Full explored floor map":"Dungeon minimap");
+      panel.setAttribute("role",full?"dialog":"region");
+      if(full)panel.setAttribute("aria-modal","true");else panel.removeAttribute("aria-modal");
+      const scroll=panel.querySelector(".ccg-floor-map-scroll"),target=panel.querySelector("canvas");
+      scroll.hidden=!full;
+      if(full&&target.parentElement!==scroll)scroll.appendChild(target);
+      if(!full&&target.parentElement!==panel)panel.insertBefore(target,panel.querySelector(".ccg-floor-map-local-note"));
       panel.setAttribute("aria-hidden",mapOpen?"false":"true");
       panel.querySelector(".ccg-mobile-minimap-head b").textContent=full?"FULL FLOOR MAP":"MINIMAP";
       panel.querySelector(".ccg-floor-map-tools").hidden=!full;
@@ -195,7 +201,9 @@
     panel.setAttribute("aria-label","Dungeon minimap");
     panel.innerHTML='<div class="ccg-mobile-minimap-head"><b>FULL FLOOR MAP</b><span>EXPLORED AREA</span><button type="button" id="ccg-mobile-minimap-close" aria-label="Close map">×</button></div><div class="ccg-floor-map-tools" hidden><button type="button" data-map-zoom="1">FIT</button><button type="button" data-map-zoom="2">ZOOM ×2</button><span>Dungeon remains active</span></div><div class="ccg-floor-map-scroll"><canvas id="ccg-mobile-minimap-canvas" width="280" height="150" aria-label="Explored floor map"></canvas></div><div class="ccg-floor-map-legend" hidden><span>■ Cyan square: you</span><span>◆ Gold/purple: sigil/gate</span><span>● Gold: key</span><span>✚ Green: sanctuary</span><span>× Red: death cache</span><span>Gold/cyan: shop</span><span>Purple/grey square: exit</span><span>T: tracked thief</span><span>Black: unexplored</span></div><small class="ccg-floor-map-local-note">Only explored areas and discovered markers are shown.</small>';
     wrap.appendChild(panel);
-    panel.querySelector("#ccg-mobile-minimap-close")?.addEventListener("click",toggleMap);
+    const close=panel.querySelector("#ccg-mobile-minimap-close");
+    close?.addEventListener("pointerdown",toggleMap,{passive:false});
+    close?.addEventListener("click",event=>{if(event.detail===0&&mapOpen)toggleMap(event)});
     panel.querySelectorAll("[data-map-zoom]").forEach(button=>button.addEventListener("click",()=>{
       panel.dataset.zoom=button.dataset.mapZoom;
       copyRadar();
@@ -236,9 +244,15 @@
     if(!isFullMapOpen())return;
     if(event.code==="Escape"||event.code==="KeyM"){event.preventDefault();event.stopImmediatePropagation();setMapOpen(false);return}
     const panel=mobileMapPanel();
-    if(panel?.contains(event.target)&&["Tab","Enter","Space"].includes(event.code))return;
+    if(event.code==="Tab"){
+      const buttons=[...panel.querySelectorAll("button")].filter(b=>!b.closest("[hidden]"));
+      const index=buttons.indexOf(document.activeElement),next=(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length;
+      event.preventDefault();event.stopImmediatePropagation();buttons[next]?.focus();return;
+    }
+    if(panel?.contains(event.target)&&["Enter","Space"].includes(event.code)){event.stopImmediatePropagation();return}
     event.preventDefault();event.stopImmediatePropagation();
   },true);
+  window.addEventListener("ccg:floor-start",()=>{if(mapOpen)setMapOpen(false)});
   window.addEventListener("pagehide",()=>{stopMapTimer();stopScoreTimer();bodyObserver.disconnect()},{once:true});
 
   window.CCGLostSizzlerMobileCombatMap={
