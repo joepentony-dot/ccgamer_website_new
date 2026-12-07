@@ -43,7 +43,7 @@ async function captureViewport(page,file){
 
 const selectors=[".ccg-game",".player-hub",".core-stats",".hub-inventory",".hub-progress",".tactical-zone",".radar-card","#radar-canvas",".shortcut-dock","#item-shortcuts",".inventory-panel",".r71-inventory-layout","#inventory-close-top","#inventory-objective","#inventory-loadout","#inventory-list",".r71-equipment-board","#r80-wearable-strip",".r71-stat-strip",".r71-relic-strip","#inventory-close",".inventory-footer-actions",".ccg-evolving-firearm","#quick-keyring-icons","#quick-level-up","#hud-health","#hud-p2","#hud-mana","#hud-weapon","#hud-keys","#hud-score","#hud-room",...Array.from({length:6},(_,i)=>`#inventory-list .inventory-slot:nth-child(${i+1})`),...Array.from({length:8},(_,i)=>`#item-shortcuts .carried-item:nth-of-type(${i+1})`)];
 try{
- for(const [width,height] of [[2560,1440],[1920,1080],[1440,900],[1366,768],[390,844]]){
+ for(const [width,height] of [[2560,1440],[1920,1080],[1440,900],[1366,768],[390,844],[412,892],[320,568]]){
   const label=`${width}x${height}-fullscreen`;
   const mobile=width<600;
   const context=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
@@ -110,6 +110,33 @@ try{
     assert.ok(separate(inventory["#inventory-loadout"],inventory["#inventory-list"]),"primary inventory columns must not overlap");
   }else{
     for(const key of [".inventory-panel","#inventory-loadout","#inventory-list",...sections])assert.ok(inventory[key].sw<=inventory[key].cw+2,`${width}: ${key} must not scroll horizontally`);
+    const mobileInventory=await page.evaluate(()=>{
+      const panel=document.querySelector("#inventory-panel>.inventory-panel"),q=s=>document.querySelector(s),r=n=>{const b=n.getBoundingClientRect();return{top:b.top,bottom:b.bottom,left:b.left,right:b.right,width:b.width,height:b.height}};
+      const blocks=["#inventory-objective","#inventory-loadout","#inventory-list",".inventory-footer-actions"].map(s=>({name:s,box:r(q(s))}));
+      const quest=q(".r71-quest-strip"),objective=q(".r71-objective-copy"),board=q(".r71-equipment-board"),cards=[...board.querySelectorAll(".r71-equip-card,.r71-character-stage")].map(n=>({name:n.className,box:r(n)}));
+      const labels=[...panel.querySelectorAll(".r71-objective-copy b,.r71-equip-card b,.r71-equip-card small")].map(n=>({text:n.textContent,sw:n.scrollWidth,cw:n.clientWidth,ws:getComputedStyle(n).whiteSpace}));
+      return{panel:r(panel),scrollHeight:panel.scrollHeight,clientHeight:panel.clientHeight,blocks,quest:r(quest),objective:r(objective),board:r(board),cards,labels,returnCount:["#inventory-close-top","#inventory-close","#ccg-mobile-inventory-return"].filter(s=>q(s)&&getComputedStyle(q(s)).display!=="none").length};
+    });
+    assert.ok(mobileInventory.scrollHeight>mobileInventory.clientHeight,"populated mobile inventory must have a scrollable content area");
+    assert.equal(mobileInventory.returnCount,1,"mobile inventory must expose only one persistent return");
+    const ordered=(a,b)=>a.bottom<=b.top+2;
+    for(let i=0;i<mobileInventory.blocks.length-1;i++)assert.ok(ordered(mobileInventory.blocks[i].box,mobileInventory.blocks[i+1].box),"inventory sections must flow vertically without overlap");
+    assert.ok(ordered(mobileInventory.objective,mobileInventory.quest),"objective must not obscure key cards");
+    for(let i=0;i<mobileInventory.cards.length;i++){
+      const a=mobileInventory.cards[i].box;
+      assert.ok(a.left>=mobileInventory.board.left-1&&a.right<=mobileInventory.board.right+1&&a.bottom<=mobileInventory.board.bottom+1,"equipment must fit its board");
+      for(let j=i+1;j<mobileInventory.cards.length;j++){
+        const b=mobileInventory.cards[j].box;
+        assert.ok(a.bottom<=b.top+1||b.bottom<=a.top+1||a.right<=b.left+1||b.right<=a.left+1,"equipment cards must not overlap");
+      }
+    }
+    for(const label of mobileInventory.labels)assert.ok(label.ws==="normal"&&label.sw<=label.cw+2,"equipment/objective label must wrap without clipping: "+label.text);
+    const dossier=page.locator("#inventory-dossier-btn");
+    await dossier.scrollIntoViewIfNeeded();
+    assert.ok(await dossier.isVisible(),"enemy dossier remains reachable");
+    const sticky=await page.locator("#inventory-close-top").boundingBox();
+    assert.ok(sticky&&sticky.y>=-1&&sticky.y+sticky.height<=height+1,"sticky return remains visible at bottom of inventory");
+    console.log("PASS R213 populated mobile inventory scroll and non-overlap "+label);
     await page.locator("#inventory-close-top").click();
     await page.waitForFunction(()=>mode==="playing");
   }
