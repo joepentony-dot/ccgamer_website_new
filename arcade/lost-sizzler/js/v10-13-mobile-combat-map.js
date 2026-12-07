@@ -99,6 +99,14 @@
       panel.innerHTML='<span>SCORE</span><strong>0</strong>';
       actions.appendChild(panel);
     }
+    // R213: use the actual free centre cell, not coordinates measured from
+    // another positioned ancestor. Restore the original action-grid parent
+    // whenever the portrait presentation no longer applies.
+    const portrait=Boolean(window.matchMedia?.("(orientation:portrait) and (max-width:900px), (orientation:portrait) and (pointer:coarse)")?.matches);
+    const ordinary=!["horde-survivor","sizzler-saboteurs"].includes(String(document.body.dataset.specialMode||""));
+    const pad=document.querySelector("#v104-touch-controls .v104-touch-pad");
+    const parent=portrait&&ordinary&&document.body.classList.contains("v104-touch-device")&&pad?pad:actions;
+    if(panel.parentElement!==parent)parent.appendChild(panel);
     syncScore();
   }
 
@@ -208,7 +216,7 @@
     if(!mobile()){setMapOpen(false);stopScoreTimer()}
     else{ensureMobileMap();startScoreTimer()}
   });
-  window.addEventListener("resize",()=>{if(mapOpen)requestAnimationFrame(copyRadar)},{passive:true});
+  window.addEventListener("resize",()=>{ensureScorePanel();if(mapOpen)requestAnimationFrame(copyRadar)},{passive:true});
   window.addEventListener("pagehide",()=>{stopMapTimer();stopScoreTimer();bodyObserver.disconnect()},{once:true});
 
   window.CCGLostSizzlerMobileCombatMap={
