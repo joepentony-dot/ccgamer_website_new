@@ -317,6 +317,8 @@ jobs:
           # public HTML without requiring per-template manual wiring.
           node scripts/ensure-goatcounter-coverage.js --root _site
           node scripts/ensure-goatcounter-coverage.js --root _site --check
+          # The public short-link verifier must expect the actual staged bytes.
+          node scripts/c64-play-links/verify-live-routes.cjs --check-staged _site
 
       - name: Check published-site size
         shell: bash
