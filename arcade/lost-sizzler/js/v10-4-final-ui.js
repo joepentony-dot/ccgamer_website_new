@@ -195,9 +195,20 @@
   }
   // Share the earned Floor 15 result, not the generic game introduction.
   // This is presentation-only: it never changes score, save or completion state.
+  function completionShareUrl(){
+    const fallback="https://www.cheekycommodoregamer.co.uk/arcade/c64-dungeon-carnage/";
+    try{
+      const url=new URL(location.href);
+      // Never distribute temporary local origins, query credentials or fragments.
+      if(url.protocol!=="https:"||!["www.cheekycommodoregamer.co.uk","cheekycommodoregamer.co.uk"].includes(url.hostname)||url.port||url.username||url.password)return fallback;
+      if(!/^\/arcade\/(?:c64-dungeon-carnage|lost-sizzler)\/(?:index\.html)?$/.test(url.pathname))return fallback;
+      url.search="";url.hash="";
+      return url.href;
+    }catch(_){return fallback}
+  }
   async function shareCompletion(){
     if(!campaignComplete())return;
-    const result=finalRunHighlights(),url=String(location.href||"");
+    const result=finalRunHighlights(),url=completionShareUrl();
     const message=`I completed all ${result.floor} floors of C64 Dungeon Carnage with ${result.score.toLocaleString("en-GB")} points, hero level ${result.level}, ${result.kills} enemies defeated and a time of ${result.elapsed}.`;
     try{
       if(navigator.share){
@@ -256,7 +267,7 @@
         <a href="mailto:info@cheekycommodoregamer.co.uk?subject=C64%20Dungeon%20Carnage%20Feedback">Send Feedback</a>
         <a href="https://www.cheekycommodoregamer.co.uk/support.html" target="_blank" rel="noopener noreferrer">CCG Support Page</a>
       </div>
-      <small>Completion sharing uses the current game-page URL so the final public address can change without hardcoding a purchase link here. Continue scrolling for the actual enemy sprites and retro game pickups from your run.</small>
+      <small>Completion sharing uses the public game-page URL without private access parameters. Continue scrolling for the actual enemy sprites and retro game pickups from your run.</small>
     </section>`);
     const jump=(buttonId,targetId)=>{
       document.getElementById(buttonId)?.addEventListener("click",()=>{
@@ -310,7 +321,10 @@
     endRun=function endRunV104RetroCredits(){
       const result=originalEndRun.apply(this,arguments);
       renderRetroCredits();
-      loadGameSlugs().then(renderRetroCredits);
+      const endedRun=run,endedText=UI?.endText;
+      loadGameSlugs().then(()=>{
+        if(endedRun&&run===endedRun&&mode==="ended"&&UI?.endText===endedText&&!UI?.end?.classList.contains("hidden"))renderRetroCredits();
+      });
       return result;
     };
   }

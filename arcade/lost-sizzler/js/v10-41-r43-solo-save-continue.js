@@ -17,6 +17,7 @@
   const PRIMARY_KEY="ccg-lost-sizzler-solo-save-v2";
   const BACKUP_KEY="ccg-lost-sizzler-solo-save-v2-backup";
   const MONITOR_MS=100;
+  const AUTOSAVE_RETRY_MS=1000;
   const FLOOR_ENTRY_SETTLE_DELAYS=[0,140,320];
   const ACTIVE_SPECIAL_MODES=new Set(["horde-survivor","sizzler-saboteurs"]);
 
@@ -28,7 +29,7 @@
   };
 
   const state={
-    timer:0,observer:null,entryCheckpoint:null,entryFloorKey:"",lastAutoSaveKey:"",resumeInProgress:false,
+    timer:0,observer:null,entryCheckpoint:null,entryFloorKey:"",lastAutoSaveKey:"",autoSaveRetryKey:"",autoSaveRetryAt:0,resumeInProgress:false,
     saves:0,autosaves:0,saveQuits:0,resumes:0,migrations:0,backupRecoveries:0,
     offerOwnerInstalls:0,automaticPromptSuppressions:0,floorEntrySettleSchedules:0,floorEntrySettles:0,
     entryPositionRestores:0,entryPositionFallbacks:0,
@@ -134,7 +135,7 @@
 
   function clearSoloSave(){
     try{localStorage.removeItem(PRIMARY_KEY);localStorage.removeItem(BACKUP_KEY)}catch(_){}
-    state.entryCheckpoint=null;state.entryFloorKey="";state.lastAutoSaveKey="";updateMenu();return true
+    state.entryCheckpoint=null;state.entryFloorKey="";state.lastAutoSaveKey="";resetAutoSaveRetry();updateMenu();return true
   }
 
   function canonicalEntryCheckpoint(){
@@ -145,6 +146,22 @@
     return null
   }
 
+  function resetAutoSaveRetry(){
+    state.autoSaveRetryKey="";state.autoSaveRetryAt=0;
+  }
+
+  function persistCapturedEntry(reason="autosave"){
+    const key=state.entryFloorKey;
+    if(!reason||!key||!state.entryCheckpoint||state.lastAutoSaveKey===key)return false;
+    const now=performance.now();
+    if(state.autoSaveRetryKey===key&&now<state.autoSaveRetryAt)return false;
+    state.autoSaveRetryKey=key;state.autoSaveRetryAt=now+AUTOSAVE_RETRY_MS;
+    if(!writeEnvelope(state.entryCheckpoint,reason))return false;
+    state.lastAutoSaveKey=key;resetAutoSaveRetry();
+    try{showToast?.("RUN AUTOSAVED",`Floor ${state.entryCheckpoint.floor} entrance saved.`,"green",3000)}catch(_){}
+    return true
+  }
+
   function captureEntry(reason="autosave"){
     if(state.resumeInProgress)return state.entryCheckpoint?clone(state.entryCheckpoint):null;
     if(!standardSolo())return null;
@@ -153,16 +170,14 @@
     if(!checkpointIsSolo(checkpoint))return null;
     checkpoint.floor=Math.max(1,Number(run?.floor)||1);checkpoint.savedAt=Date.now();checkpoint.playMode="solo";
     state.entryCheckpoint=clone(checkpoint);state.entryFloorKey=floorKey();
-    if(reason&&state.lastAutoSaveKey!==state.entryFloorKey){
-      if(writeEnvelope(state.entryCheckpoint,reason)){state.lastAutoSaveKey=state.entryFloorKey;try{showToast?.("RUN AUTOSAVED",`Floor ${checkpoint.floor} entrance saved.`,"green",3000)}catch(_){}}
-    }
+    persistCapturedEntry(reason);
     return clone(state.entryCheckpoint)
   }
 
-  function ensureEntryCaptured(){
+  function ensureEntryCaptured(retry=true){
     if(!standardSolo())return false;
     const key=floorKey();if(!key)return false;
-    if(state.entryCheckpoint&&state.entryFloorKey===key)return true;
+    if(state.entryCheckpoint&&state.entryFloorKey===key){if(retry)persistCapturedEntry("autosave");return true}
     return Boolean(captureEntry("autosave"))
   }
 
@@ -223,11 +238,12 @@
 
   async function saveAndQuit(){
     if(!standardSolo())return false;
-    if(!ensureEntryCaptured())return false;
+    if(!ensureEntryCaptured(false))return false;
     const rescue=stage8RescueSnapshot();
     if(rescue)state.entryCheckpoint.stage8Rescue=rescue;else delete state.entryCheckpoint.stage8Rescue;
     const ok=writeEnvelope(state.entryCheckpoint,"save_quit");
     if(!ok){try{showToast?.("SAVE FAILED","The run could not be written to this browser. Your current game is still active.","red",7000)}catch(_){}return false}
+    state.lastAutoSaveKey=state.entryFloorKey;resetAutoSaveRetry();
     try{showToast?.("RUN SAVED",`Floor ${run.floor} entrance saved. Returning to the main menu.`,"green",3200)}catch(_){}
     setTimeout(()=>{try{quitToMenu?.()}catch(error){state.lastError=String(error?.message||error)}},120);return true
   }
@@ -251,7 +267,7 @@
       startWorld(PGR.floorSeed(run),false,true,true);
       restoreCheckpointEntryPosition(saved.player);
       if(saved.stage8Rescue&&host)host.rescue=clone(saved.stage8Rescue);
-      floorEntryCheckpoint=clone(saved);state.entryCheckpoint=clone(saved);state.entryFloorKey=floorKey();state.lastAutoSaveKey=state.entryFloorKey;
+      floorEntryCheckpoint=clone(saved);state.entryCheckpoint=clone(saved);state.entryFloorKey=floorKey();state.lastAutoSaveKey=state.entryFloorKey;resetAutoSaveRetry();
       UI.menu.classList.add("hidden");setRunPresentation(true);S.startMusic();
       state.resumes++;state.lastError="";
       try{showToast("SAVED RUN RESTORED",`Floor ${run.floor}: ${PGR.floorInfo(run).name}. Resumed safely from the floor entrance.`,"green",9000)}catch(_){}
@@ -340,7 +356,7 @@
       try{requestAnimationFrame(()=>ensureEntryCaptured())}catch(_){}
       setTimeout(()=>ensureEntryCaptured(),40)
     }else if(document.body?.dataset?.runActive!=="true"){
-      state.entryCheckpoint=null;state.entryFloorKey="";state.lastAutoSaveKey=""
+      state.entryCheckpoint=null;state.entryFloorKey="";state.lastAutoSaveKey="";resetAutoSaveRetry()
     }
     installOfferFloorSaveOwner();suppressAutomaticFloorPrompt();ensurePauseButton();updateMenu()
   }
