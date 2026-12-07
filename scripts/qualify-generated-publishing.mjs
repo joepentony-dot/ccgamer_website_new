@@ -3,7 +3,8 @@
  * Generated game archive PR safety gate.
  * PRs opened with GITHUB_TOKEN may not trigger pull_request CI.
  * Run only validation-only workflows via workflow_dispatch on the exact head.
- * Never merge when independent checks or Codex review cannot be verified.
+ * Require all executed checks and the applicable explicit review policy.
+ * Standing owner policy is limited to this repository's bot-generated output.
  */
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -49,6 +50,56 @@ export function codeReviewPassed(comments, sha) {
   });
 }
 
+// Owner's standing sole-maintainer policy, recorded in Master Control #3216
+// comments 7472535924, 7472546899 and 7489057101. This is not a claim
+// that an independent review occurred and is not a repository protection override.
+export function standingOwnerPolicy(repo, pull) {
+  return repo === "joepentony-dot/ccgamer_website_new" &&
+    pull?.head?.repo?.full_name === repo && pull?.base?.repo?.full_name === repo &&
+    pull?.base?.ref === "main" && pull?.user?.login === "github-actions[bot]" &&
+    pull?.title === "Publish generated game archive output" &&
+    /^automation\/games-publishing-\d+-\d+$/.test(pull?.head?.ref || "");
+}
+
+export function reviewEvidenceClear(evidence, sha) {
+  if (!evidence || evidence.headRefOid !== sha ||
+      ![null, "APPROVED"].includes(evidence.reviewDecision) ||
+      evidence.reviewThreads?.pageInfo?.hasNextPage !== false ||
+      !Array.isArray(evidence.reviewThreads?.nodes) ||
+      !evidence.reviewThreads.nodes.every(thread => thread?.isResolved === true) ||
+      !Array.isArray(evidence.reviews) || !Array.isArray(evidence.comments)) return false;
+  // REST reviews are returned chronologically. A later decisive review by
+  // the same reviewer supersedes an earlier decision; comments do not.
+  const decisions = new Map();
+  for (const review of evidence.reviews) {
+    const login = review?.user?.login;
+    if (!login || !["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING"].includes(review.state)) return false;
+    if (["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(review.state)) {
+      decisions.set(login, review.state);
+    }
+  }
+  if ([...decisions.values()].includes("CHANGES_REQUESTED")) return false;
+  for (const comment of evidence.comments) {
+    if (comment?.user?.login !== "chatgpt-codex-connector[bot]") continue;
+    if (typeof comment.body !== "string") return false;
+    if (!comment.body.includes("codex-review-state:v1")) continue;
+    const marker = comment.body.match(/codex-review-state:v1 (\{[^\n]*\}) -->/);
+    if (!marker) return false;
+    try {
+      const state = JSON.parse(marker[1]).code_review;
+      if (!state || typeof state.commit_sha !== "string") return false;
+      if (state.commit_sha === sha &&
+          (state.has_any_findings === true || state.has_unresolved_findings === true)) return false;
+    } catch { return false; }
+  }
+  return true;
+}
+
+export function reviewPolicyPassed(repo, pull, sha, evidence) {
+  return reviewEvidenceClear(evidence, sha) &&
+    (standingOwnerPolicy(repo, pull) || codeReviewPassed(evidence.comments, sha));
+}
+
 export function currentPullIsSafe(pull, sha, mainSha) {
   return pull?.state === "open" && pull.draft === false &&
     pull.head?.sha === sha && pull.base?.ref === "main" &&
@@ -88,8 +139,30 @@ function latestRuns(repo, name, branch) {
   return api("repos/" + repo + "/actions/workflows/" + name + "/runs?branch=" +
     encodeURIComponent(branch) + "&event=workflow_dispatch&per_page=40").workflow_runs || [];
 }
-function prComments(repo, number) {
-  return api("repos/" + repo + "/issues/" + number + "/comments?per_page=100");
+function pagedArray(endpoint) {
+  const result = [];
+  for (let page = 1; page <= 20; page++) {
+    const batch = api(endpoint + "?per_page=100&page=" + page);
+    if (!Array.isArray(batch)) throw new Error("Review evidence unavailable.");
+    result.push(...batch);
+    if (batch.length < 100) return result;
+  }
+  throw new Error("Review evidence pagination limit exceeded; leave generated PR open.");
+}
+function readReviewEvidence(repo, number) {
+  const [owner, name] = repo.split("/");
+  const query = "query($owner:String!,$name:String!,$number:Int!){" +
+    "repository(owner:$owner,name:$name){pullRequest(number:$number){" +
+    "headRefOid reviewDecision reviewThreads(first:100){" +
+    "nodes{isResolved} pageInfo{hasNextPage}}}}}";
+  const response = JSON.parse(gh(["api", "graphql", "-f", "query=" + query,
+    "-f", "owner=" + owner, "-f", "name=" + name, "-F", "number=" + number]));
+  if (response.errors?.length || !response.data?.repository?.pullRequest) {
+    throw new Error("GitHub review evidence unavailable; leave generated PR open.");
+  }
+  return {...response.data.repository.pullRequest,
+    reviews:pagedArray("repos/" + repo + "/pulls/" + number + "/reviews"),
+    comments:pagedArray("repos/" + repo + "/issues/" + number + "/comments")};
 }
 
 export async function qualifyAndMerge(url, branch) {
@@ -119,11 +192,16 @@ export async function qualifyAndMerge(url, branch) {
     console.log("[publishing-guard] Dispatched " + name + " at " + sha.slice(0, 12));
   }
 
-  // No approval is inferred from a comment we ourselves create.
-  // Only the external Codex bot's completed exact-head receipt qualifies.
-  gh(["api", "-X", "POST", "repos/" + repo + "/issues/" + number + "/comments",
-    "-f", "body=@codex review\n\nPlease review the exact generated-output head " +
-      sha + " and report findings before automated publishing merges."]);
+  const ownerPolicy = standingOwnerPolicy(repo, initial);
+  if (ownerPolicy) {
+    console.log("[publishing-guard] Standing owner policy: no external review requested; all CI and existing review findings must clear.");
+  } else {
+    // Only the external Codex bot's completed exact-head receipt qualifies
+    // outside the explicitly scoped standing owner policy.
+    gh(["api", "-X", "POST", "repos/" + repo + "/issues/" + number + "/comments",
+      "-f", "body=@codex review\n\nPlease review the exact generated-output head " +
+        sha + " and report findings before automated publishing merges."]);
+  }
   const deadline = Date.now() + 45 * 60 * 1000;
   const passed = new Set();
   let approved = false;
@@ -147,20 +225,25 @@ export async function qualifyAndMerge(url, branch) {
         " (run " + run.id + ")");
       passed.add(name);
     }
-    if (!approved) approved = codeReviewPassed(prComments(repo, number), sha);
-    if (approved && passed.size === REQUIRED_VALIDATION_WORKFLOWS.length) break;
+    if (passed.size === REQUIRED_VALIDATION_WORKFLOWS.length) {
+      const pull = checkFresh(repo, number, sha, expectedMainSha);
+      const evidence = readReviewEvidence(repo, number);
+      approved = reviewPolicyPassed(repo, pull, sha, evidence);
+      if (approved) break;
+      if (ownerPolicy) throw new Error("Standing owner policy: review evidence incomplete, required approval outstanding or findings unresolved; generated PR remains open.");
+    }
     await delay(30000);
   }
   if (!approved || passed.size !== REQUIRED_VALIDATION_WORKFLOWS.length) {
     throw new Error("Qualification incomplete: " + passed.size + "/" +
-      REQUIRED_VALIDATION_WORKFLOWS.length + " workflows; Codex review " +
+      REQUIRED_VALIDATION_WORKFLOWS.length + " workflows; applicable review policy " +
       (approved ? "passed" : "missing or incomplete") +
       ". Generated PR remains open; do not bypass the gate.");
   }
 
-  checkFresh(repo, number, sha, expectedMainSha);
-  if (!codeReviewPassed(prComments(repo, number), sha)) {
-    throw new Error("Independent review no longer matches the generated head.");
+  const finalPull = checkFresh(repo, number, sha, expectedMainSha);
+  if (!reviewPolicyPassed(repo, finalPull, sha, readReviewEvidence(repo, number))) {
+    throw new Error("Review policy no longer qualifies the exact generated head.");
   }
   // Form a true merge commit with the reviewed output head as a parent.
   // Its first parent is the pinned main commit; a normal, non-force push
