@@ -89,6 +89,19 @@ vm.createContext(gameContext);
 vm.runInContext(moduleSource,gameContext,{filename:"v10-42-r71-equipment-inventory.js"});
 const renderInventory=gameWindow.CCGLostSizzlerV142R71EquipmentInventory.render;
 assert.equal(typeof renderInventory,"function");
+const beforeCopyInventory=JSON.stringify(gameContext.p1.inventory);
+renderInventory();
+assert.match(notice.textContent,/TAB closes inventory/,"minimal document retains keyboard guidance");
+fakeDocument.body={classList:{contains:()=>false}};
+renderInventory();
+assert.match(notice.textContent,/TAB closes inventory/,"desktop retains keyboard guidance");
+fakeDocument.body={classList:{contains:name=>name==="v104-touch-device"}};
+renderInventory();
+assert.match(notice.textContent,/BACK TO GAME/,"touch inventory explains its persistent return control");
+assert.doesNotMatch(notice.textContent,/TAB closes inventory/,"touch instructions must not require a keyboard");
+assert.equal(JSON.stringify(gameContext.p1.inventory),beforeCopyInventory,"device-specific presentation must not mutate carried items");
+delete fakeDocument.body;
+
 for(const tier of [0,1,2,3]){
   gameContext.p1.magicSacks=tier;
   const beforeInventory=JSON.stringify(gameContext.p1.inventory);
