@@ -107,3 +107,23 @@ body[data-ccg-solo-map-open="true"]{overflow:hidden}
   #ccg-solo-full-map-close{min-width:82px;padding:8px 10px}
   #ccg-solo-full-map .ccg-full-map-footer{font-size:9px}
 }
+
+
+/* R213 touch full map: the established paused map owns both M and mobile MAP. */
+#ccg-solo-full-map.ccg-r213-touch-map{box-sizing:border-box;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-card{width:100%;height:100%;max-height:100%;padding:8px;gap:8px;grid-template-rows:auto auto minmax(0,1fr) auto}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-head{gap:8px;align-items:center}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-title{min-width:0}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-title b{font-size:15px;letter-spacing:.02em}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-title span{font-size:9px;line-height:1.3;letter-spacing:0}
+#ccg-solo-full-map.ccg-r213-touch-map #ccg-solo-full-map-close,
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-r213-map-zoom-bar button{min-height:44px;min-width:44px;padding:6px 9px;font:700 11px Consolas,monospace;touch-action:manipulation}
+#ccg-solo-full-map .ccg-r213-map-zoom-bar[hidden]{display:none!important}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-r213-map-zoom-bar:not([hidden]){display:flex;gap:8px;align-items:center}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-r213-map-zoom-bar button[aria-pressed="true"]{border-color:#6cecff;color:#baf5ff}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-stage{min-width:0;min-height:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
+#ccg-solo-full-map.ccg-r213-touch-map[data-zoom="2"] .ccg-full-map-stage{display:block}
+#ccg-solo-full-map.ccg-r213-touch-map[data-zoom="2"] #ccg-solo-full-map-canvas{max-width:none;max-height:none;width:200%;height:auto}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-footer{font-size:9px;line-height:1.3;gap:6px}
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-legend,
+#ccg-solo-full-map.ccg-r213-touch-map .ccg-full-map-room-legend{display:flex;flex-wrap:wrap;gap:5px 8px;letter-spacing:0}

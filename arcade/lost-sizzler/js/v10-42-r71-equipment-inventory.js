@@ -23,7 +23,7 @@
     const panel=document.querySelector("#inventory-panel .inventory-panel");if(!panel)return null;
     panel.classList.add("r71-inventory-panel");
     const title=panel.querySelector(".mobile-panel-head h2");if(title)title.textContent="Equipment & Inventory";
-    const notice=document.getElementById("inventory-mobile-notice");if(notice)notice.textContent="TAB closes inventory · USE activates a carried item · INFO shows full details";
+    const notice=document.getElementById("inventory-mobile-notice");if(notice)notice.textContent=document.body?.classList?.contains?.("v104-touch-device")?"Use BACK TO GAME to return · USE activates a carried item · INFO shows full details":"TAB closes inventory · USE activates a carried item · INFO shows full details";
     let layout=panel.querySelector(".r71-inventory-layout");
     if(!layout){
       layout=document.createElement("section");layout.className="r71-inventory-layout";
