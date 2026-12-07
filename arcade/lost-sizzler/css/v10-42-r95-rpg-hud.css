@@ -1310,14 +1310,15 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) #v104-touch-controls [data-action="dash"]:is(.held,:active){background:#416e8b!important;border-color:#d0eeff!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) #v104-touch-controls .v104-touch-actions{position:static!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) #v104-touch-controls #ccg-mobile-solo-score:not(.hidden){
-    position:absolute!important;inset:auto!important;
-    left:calc(max(6px,env(safe-area-inset-left)) + 46px)!important;top:50%!important;
-    transform:translateY(-50%)!important;
+    position:relative!important;inset:auto!important;transform:none!important;
+    grid-column:2!important;grid-row:2!important;z-index:1!important;
+    align-self:center!important;justify-self:center!important;
     display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
     width:44px!important;height:44px!important;min-width:0!important;max-width:44px!important;
     gap:2px!important;padding:2px!important;border:1px solid #8e7142!important;border-radius:5px!important;
     background:#1a1420!important;pointer-events:none!important;
   }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) #v104-touch-controls .v104-touch-pad:has(>#ccg-mobile-solo-score:not(.hidden))::before{display:none!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) #v104-touch-controls #ccg-mobile-solo-score span{font-size:7px!important;letter-spacing:0!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode="horde-survivor"]):not([data-special-mode="sizzler-saboteurs"]) #v104-touch-controls #ccg-mobile-solo-score strong{font-size:9px!important;line-height:1.1!important;letter-spacing:0!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important}
 }
