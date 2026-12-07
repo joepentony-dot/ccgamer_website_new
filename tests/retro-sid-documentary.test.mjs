@@ -62,8 +62,21 @@ test('published collection card and watch page preserve canonical, SEO, 53 jumps
   assert.ok(watch.includes('/music/'));
   assert.ok(watch.includes('Sanxion'));
   assert.ok(watch.includes('Last Ninja 2'));
-  assert.ok(watch.includes('<!-- CCG_VIDEO_SCHEMA -->'), 'Unverified YouTube dates must not be invented');
-  assert.doesNotMatch(watch, /"uploadDate"\s*:/);
+  const metadata = JSON.parse(read('data/video-metadata.json')).videos?.[videoId];
+  const schemas = [...watch.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => JSON.parse(match[1])).filter(schema => schema['@type'] === 'VideoObject');
+  if (metadata?.verifiedBy === 'youtube-data-api-v3' &&
+      typeof metadata.uploadDate === 'string' && Number.isFinite(Date.parse(metadata.uploadDate))) {
+    assert.equal(schemas.length, 1, 'Verified video must have exactly one VideoObject');
+    assert.equal(schemas[0].uploadDate, metadata.uploadDate, 'Upload date must match verified metadata exactly');
+    assert.equal(schemas[0].embedUrl, 'https://www.youtube.com/embed/' + videoId);
+    assert.equal(schemas[0].url, 'https://www.cheekycommodoregamer.co.uk' + route);
+    assert.equal(schemas[0].duration, metadata.duration);
+  } else {
+    assert.equal(schemas.length, 0, 'Unverified YouTube dates must not be invented');
+    assert.ok(watch.includes('<!-- CCG_VIDEO_SCHEMA -->'));
+    assert.doesNotMatch(watch, /"uploadDate"\s*:/);
+  }
   assert.ok(redirect.includes('noindex,follow'));
   assert.ok(redirect.includes('rel="canonical" href="https://www.cheekycommodoregamer.co.uk' + route + '"'));
 });
@@ -103,6 +116,8 @@ test('source generation and video-library companion retain all 53 chapters and e
     assert.equal(generation.status, 0, generation.stderr || generation.stdout);
     const generatedPath = path.join(temp, 'retro-specials', slug, 'index.html');
     const generated = fs.readFileSync(generatedPath, 'utf8');
+    assert.ok(generated.includes('<!-- CCG_VIDEO_SCHEMA -->'), 'No metadata must retain the schema placeholder');
+    assert.doesNotMatch(generated, /"uploadDate"\s*:/, 'No metadata must not invent an upload date');
     assert.equal((generated.match(/data-video-chapter="/g) || []).length, 53);
     assert.ok(generated.includes('data-ccg-feature-editorial="' + slug + '"'));
     assert.ok(generated.includes('data-ccg-youtube-src="https://www.youtube-nocookie.com/embed/' + videoId + '"'));
@@ -112,6 +127,7 @@ test('source generation and video-library companion retain all 53 chapters and e
       { encoding: 'utf8', timeout: 60_000, env: { ...process.env, CCG_REPO_ROOT: temp } });
     assert.equal(companion.status, 0, companion.stderr || companion.stdout);
     const enriched = fs.readFileSync(generatedPath, 'utf8');
+    assert.doesNotMatch(enriched, /"uploadDate"\s*:/, 'Video-library enrichment without verified metadata must not invent an upload date');
     assert.equal((enriched.match(/data-video-chapter="/g) || []).length, 53);
     assert.ok(enriched.includes('Original SID audio was replaced for Sanxion and Last Ninja 2'));
     assert.ok(enriched.includes('data-ccg-feature-editorial="' + slug + '"'));
@@ -124,3 +140,4 @@ test('source generation and video-library companion retain all 53 chapters and e
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });
+
