@@ -2104,40 +2104,42 @@ function radarBridgeThief(hostState){
   if(!bridge?.crossed||bridge.thiefDefeated||!bridge.thiefId)return null;
   return (hostState.enemies||[]).find(e=>e?.bridgeThief&&e.alive&&e.id===bridge.thiefId)||null;
 }
-function renderRadarPanel(p){
-  if(!radarCtx||!radarCanvasEl||!world||!p)return;
+function renderRadarPanel(p,fullMapCanvas=null){
+  const fullMap=Boolean(fullMapCanvas),mapCanvas=fullMapCanvas||radarCanvasEl,mapCtx=fullMap?fullMapCanvas.getContext("2d"):radarCtx;
+  if(!mapCtx||!mapCanvas||!world||!p)return;
   /* Keep the radar backing bitmap aligned to the visible canvas. Fixed minimum
    * bitmap dimensions distorted the minimap in compact sidebar layouts. */
-  const r=radarCanvasEl.getBoundingClientRect(),rw=Math.max(1,Math.round(r.width)),rh=Math.max(1,Math.round(r.height));
-  if(radarCanvasEl.width!==rw||radarCanvasEl.height!==rh){radarCanvasEl.width=rw;radarCanvasEl.height=rh}
-  try{radarCtx.setTransform(1,0,0,1,0,0);radarCtx.globalAlpha=1;radarCtx.globalCompositeOperation="source-over";radarCtx.filter="none";radarCtx.shadowBlur=0;radarCtx.shadowColor="rgba(0,0,0,0)"}catch(_){}
-  radarCtx.clearRect(0,0,rw,rh);radarCtx.fillStyle="#030205";radarCtx.fillRect(0,0,rw,rh);
+  const r=mapCanvas.getBoundingClientRect(),rw=Math.max(1,Math.round(r.width)),rh=Math.max(1,Math.round(r.height));
+  if(mapCanvas.width!==rw||mapCanvas.height!==rh){mapCanvas.width=rw;mapCanvas.height=rh}
+  try{mapCtx.setTransform(1,0,0,1,0,0);mapCtx.globalAlpha=1;mapCtx.globalCompositeOperation="source-over";mapCtx.filter="none";mapCtx.shadowBlur=0;mapCtx.shadowColor="rgba(0,0,0,0)"}catch(_){}
+  mapCtx.clearRect(0,0,rw,rh);mapCtx.fillStyle="#030205";mapCtx.fillRect(0,0,rw,rh);
   const pad=6,roomId=typeof W!=="undefined"&&W?.roomAt?W.roomAt(world,p.x,p.y):-1,room=roomId>=0?world.rooms?.[roomId]:null;
   const roomCols=room?Math.max(18,Math.min(30,Math.ceil(Number(room.w)||0)+4)):24,roomRows=room?Math.max(14,Math.min(22,Math.ceil(Number(room.h)||0)+4)):18;
-  const cols=Math.min(C.worldWidth,roomCols),rows=Math.min(C.worldHeight,roomRows),centreX=room?Number(room.x)+Number(room.w)/2:Number(p.x),centreY=room?Number(room.y)+Number(room.h)/2:Number(p.y),minX=Math.max(0,Math.min(C.worldWidth-cols,Math.round(centreX-cols/2))),minY=Math.max(0,Math.min(C.worldHeight-rows,Math.round(centreY-rows/2))),maxX=minX+cols,maxY=minY+rows,sc=Math.min((rw-pad*2)/cols,(rh-pad*2)/rows),mw=cols*sc,mh=rows*sc,ox=(rw-mw)/2,oy=(rh-mh)/2,ex=explored.get(p.id)||new Set(),validPoint=q=>Boolean(q&&Number.isFinite(Number(q.x))&&Number.isFinite(Number(q.y))),inside=q=>validPoint(q)&&q.x>=minX&&q.x<maxX&&q.y>=minY&&q.y<maxY,px=q=>ox+(Number(q.x)-minX)*sc,py=q=>oy+(Number(q.y)-minY)*sc;
-  try{window.__CCG_RADAR_DIAGNOSTICS__={cols,rows,scale:sc,mapWidth:mw,mapHeight:mh,canvasWidth:rw,canvasHeight:rh,minX,minY,maxX,maxY,roomId,roomAware:Boolean(room),roomBounds:room?{x:Number(room.x),y:Number(room.y),w:Number(room.w),h:Number(room.h)}:null,playerMarker:{worldX:Number(p.x),worldY:Number(p.y),shape:"square",count:1},at:performance.now()}}catch(_){}
+  const cols=fullMap?C.worldWidth:Math.min(C.worldWidth,roomCols),rows=fullMap?C.worldHeight:Math.min(C.worldHeight,roomRows),centreX=room?Number(room.x)+Number(room.w)/2:Number(p.x),centreY=room?Number(room.y)+Number(room.h)/2:Number(p.y),minX=Math.max(0,Math.min(C.worldWidth-cols,Math.round(centreX-cols/2))),minY=Math.max(0,Math.min(C.worldHeight-rows,Math.round(centreY-rows/2))),maxX=minX+cols,maxY=minY+rows,sc=Math.min((rw-pad*2)/cols,(rh-pad*2)/rows),mw=cols*sc,mh=rows*sc,ox=(rw-mw)/2,oy=(rh-mh)/2,ex=explored.get(p.id)||new Set(),validPoint=q=>Boolean(q&&Number.isFinite(Number(q.x))&&Number.isFinite(Number(q.y))),inside=q=>validPoint(q)&&q.x>=minX&&q.x<maxX&&q.y>=minY&&q.y<maxY,px=q=>ox+(Number(q.x)-minX)*sc,py=q=>oy+(Number(q.y)-minY)*sc;
+  const diagnostics=fullMap?"__CCG_FULL_MAP_DIAGNOSTICS__":"__CCG_RADAR_DIAGNOSTICS__";
+  try{window[diagnostics]={cols,rows,scale:sc,mapWidth:mw,mapHeight:mh,canvasWidth:rw,canvasHeight:rh,minX,minY,maxX,maxY,roomId,roomAware:Boolean(room),roomBounds:room?{x:Number(room.x),y:Number(room.y),w:Number(room.w),h:Number(room.h)}:null,playerMarker:{worldX:Number(p.x),worldY:Number(p.y),shape:"square",count:1},at:performance.now()}}catch(_){}
   // R72: explored ground remains the only map knowledge. Room colours make the
   // radar read like a tiny version of the traversed dungeon instead of a flat grid.
   for(let y=minY;y<maxY;y++)for(let x=minX;x<maxX;x++){
     if(!ex.has(`${x},${y}`))continue;
-    const wall=Boolean(world.map[y][x]);radarCtx.fillStyle=radarTileColour(x,y,wall);radarCtx.fillRect(px({x,y}),py({x,y}),Math.max(1,sc+.15),Math.max(1,sc+.15));
-    if(!wall&&sc>=3.1){radarCtx.fillStyle="rgba(255,255,255,.035)";radarCtx.fillRect(px({x,y})+.5,py({x,y})+.5,Math.max(.5,sc-1),Math.max(.5,sc-1))}
+    const wall=Boolean(world.map[y][x]);mapCtx.fillStyle=radarTileColour(x,y,wall);mapCtx.fillRect(px({x,y}),py({x,y}),Math.max(1,sc+.15),Math.max(1,sc+.15));
+    if(!wall&&sc>=3.1){mapCtx.fillStyle="rgba(255,255,255,.035)";mapCtx.fillRect(px({x,y})+.5,py({x,y})+.5,Math.max(.5,sc-1),Math.max(.5,sc-1))}
   }
-  const trail=playerTrails.get(p.id)||[];radarCtx.fillStyle="rgba(108,236,255,.5)";for(let i=Math.max(0,trail.length-420);i<trail.length;i+=3){const q=trail[i];if(inside(q)&&ex.has(`${Math.round(q.x)},${Math.round(q.y)}`))radarCtx.fillRect(px(q),py(q),Math.max(1.2,sc*.72),Math.max(1.2,sc*.72))}
+  const trail=playerTrails.get(p.id)||[];mapCtx.fillStyle="rgba(108,236,255,.5)";for(let i=Math.max(0,trail.length-420);i<trail.length;i+=3){const q=trail[i];if(inside(q)&&ex.has(`${Math.round(q.x)},${Math.round(q.y)}`))mapCtx.fillRect(px(q),py(q),Math.max(1.2,sc*.72),Math.max(1.2,sc*.72))}
   const revealAll=Boolean(host?.r114MapRevealed),visited=new Set((host.enteredRoomIds||[]).map(Number)),sanctuaryIds=new Set((world.sanctuaryRooms||[]).map(Number));
   for(const room of world.rooms||[]){
     if(!room?.sanctuary||!sanctuaryIds.has(Number(room.id))||(!visited.has(Number(room.id))&&!revealAll))continue;
-    const q={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};if(inside(q))drawRadarCross(radarCtx,px(q),py(q),"#64ffa2",5)
+    const q={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};if(inside(q))drawRadarCross(mapCtx,px(q),py(q),"#64ffa2",5)
   }
   // Radar knowledge is earned, never globally revealed.
-  const key=(host.items||[]).find(i=>i.active&&i.kind==="key");if(key&&ex.has(`${key.x},${key.y}`)&&inside(key)){const x=px(key),y=py(key);radarCtx.save();radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.arc(x,y,3.2,0,Math.PI*2);radarCtx.fill();radarCtx.stroke();radarCtx.restore()}
+  const key=(host.items||[]).find(i=>i.active&&i.kind==="key");if(key&&ex.has(`${key.x},${key.y}`)&&inside(key)){const x=px(key),y=py(key);mapCtx.save();mapCtx.fillStyle=P.gold;mapCtx.strokeStyle="#fff4bb";mapCtx.lineWidth=1;mapCtx.beginPath();mapCtx.arc(x,y,3.2,0,Math.PI*2);mapCtx.fill();mapCtx.stroke();mapCtx.restore()}
   const sigil=(host.items||[]).find(i=>i.active&&i.kind==="exitSigil");if(sigil&&(ex.has(`${sigil.x},${sigil.y}`)||visibleTo(p,sigil.x,sigil.y)))host.radarSigilSeen={x:sigil.x,y:sigil.y};
   const sigilGate=(host.doors||[]).find(d=>d.sigilGate);if(sigilGate&&(ex.has(`${sigilGate.x},${sigilGate.y}`)||visibleTo(p,sigilGate.x,sigilGate.y)))host.radarSigilGateSeen={x:sigilGate.x,y:sigilGate.y};
-  const gateNav=Boolean(host.exitSigilCollected&&host.radarSigilGateSeen),marker=gateNav?host.radarSigilGateSeen:(!host.exitSigilCollected?host.radarSigilSeen:null),legend=document.getElementById("radar-sigil-label");if(legend){legend.textContent=gateNav?"SIGIL GATE":"SIGIL";legend.previousElementSibling?.classList.toggle("is-gate",gateNav)}
-  if(marker&&inside(marker)){const q=marker;radarCtx.save();radarCtx.fillStyle=gateNav?P.purple:P.gold;radarCtx.strokeStyle=P.white;radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.moveTo(px(q),py(q)-5);radarCtx.lineTo(px(q)+5,py(q));radarCtx.lineTo(px(q),py(q)+5);radarCtx.lineTo(px(q)-5,py(q));radarCtx.closePath();radarCtx.fill();radarCtx.stroke();if(gateNav){radarCtx.fillStyle=P.white;radarCtx.fillRect(px(q)-1,py(q)-3,2,6)}radarCtx.restore()}
-  for(const cache of host.deathCaches||[])if(cache.active&&inside(cache)){const cx=px(cache),cy=py(cache);radarCtx.save();radarCtx.strokeStyle="#ff6076";radarCtx.lineWidth=2;radarCtx.beginPath();radarCtx.moveTo(cx-3,cy-3);radarCtx.lineTo(cx+3,cy+3);radarCtx.moveTo(cx+3,cy-3);radarCtx.lineTo(cx-3,cy+3);radarCtx.stroke();radarCtx.restore()}
-  for(const shop of host.shops||[])if(shop.active&&(shop.discovered||revealAll)&&inside(shop)){const sx=px(shop),sy=py(shop);radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.fillRect(sx-4,sy-3,8,6);radarCtx.strokeRect(sx-4,sy-3,8,6);radarCtx.fillStyle=P.cyan;radarCtx.fillRect(sx-3,sy-1,2,3);radarCtx.fillRect(sx+1,sy-1,2,3)}
-  if(ex.has(`${world.exit.x},${world.exit.y}`)&&inside(world.exit)){radarCtx.fillStyle=host.exitOpen?P.purple:"#71637d";radarCtx.fillRect(px(world.exit)-2,py(world.exit)-2,5,5)}
+  const gateNav=Boolean(host.exitSigilCollected&&host.radarSigilGateSeen),marker=gateNav?host.radarSigilGateSeen:(!host.exitSigilCollected?host.radarSigilSeen:null),legend=fullMap?null:document.getElementById("radar-sigil-label");if(legend){legend.textContent=gateNav?"SIGIL GATE":"SIGIL";legend.previousElementSibling?.classList.toggle("is-gate",gateNav)}
+  if(marker&&inside(marker)){const q=marker;mapCtx.save();mapCtx.fillStyle=gateNav?P.purple:P.gold;mapCtx.strokeStyle=P.white;mapCtx.lineWidth=1;mapCtx.beginPath();mapCtx.moveTo(px(q),py(q)-5);mapCtx.lineTo(px(q)+5,py(q));mapCtx.lineTo(px(q),py(q)+5);mapCtx.lineTo(px(q)-5,py(q));mapCtx.closePath();mapCtx.fill();mapCtx.stroke();if(gateNav){mapCtx.fillStyle=P.white;mapCtx.fillRect(px(q)-1,py(q)-3,2,6)}mapCtx.restore()}
+  for(const cache of host.deathCaches||[])if(cache.active&&inside(cache)){const cx=px(cache),cy=py(cache);mapCtx.save();mapCtx.strokeStyle="#ff6076";mapCtx.lineWidth=2;mapCtx.beginPath();mapCtx.moveTo(cx-3,cy-3);mapCtx.lineTo(cx+3,cy+3);mapCtx.moveTo(cx+3,cy-3);mapCtx.lineTo(cx-3,cy+3);mapCtx.stroke();mapCtx.restore()}
+  for(const shop of host.shops||[])if(shop.active&&(shop.discovered||revealAll)&&inside(shop)){const sx=px(shop),sy=py(shop);mapCtx.fillStyle=P.gold;mapCtx.strokeStyle="#fff4bb";mapCtx.fillRect(sx-4,sy-3,8,6);mapCtx.strokeRect(sx-4,sy-3,8,6);mapCtx.fillStyle=P.cyan;mapCtx.fillRect(sx-3,sy-1,2,3);mapCtx.fillRect(sx+1,sy-1,2,3)}
+  if(ex.has(`${world.exit.x},${world.exit.y}`)&&inside(world.exit)){mapCtx.fillStyle=host.exitOpen?P.purple:"#71637d";mapCtx.fillRect(px(world.exit)-2,py(world.exit)-2,5,5)}
   // After the theft, track the live thief even outside this room-sized radar.
   // Clamping its marker indicates direction without revealing map geometry.
   const fleeingThief=radarBridgeThief(host);
@@ -2145,17 +2147,17 @@ function renderRadarPanel(p){
     const onMap=inside(fleeingThief),
       x=ox+(Math.max(minX+.5,Math.min(maxX-1.5,Number(fleeingThief.x)))-minX)*sc,
       y=oy+(Math.max(minY+.5,Math.min(maxY-1.5,Number(fleeingThief.y)))-minY)*sc;
-    radarCtx.save();radarCtx.fillStyle="#ffb75b";radarCtx.strokeStyle="#fff0c3";
-    radarCtx.lineWidth=1.3;radarCtx.beginPath();radarCtx.arc(x,y,onMap?5:4.5,0,Math.PI*2);
-    radarCtx.fill();radarCtx.stroke();radarCtx.fillStyle="#29120b";
-    radarCtx.font="bold 8px monospace";radarCtx.textAlign="center";
-    radarCtx.textBaseline="middle";radarCtx.fillText("T",x,y+.25);radarCtx.restore();
-    try{window.__CCG_RADAR_DIAGNOSTICS__.thiefMarker={
+    mapCtx.save();mapCtx.fillStyle="#ffb75b";mapCtx.strokeStyle="#fff0c3";
+    mapCtx.lineWidth=1.3;mapCtx.beginPath();mapCtx.arc(x,y,onMap?5:4.5,0,Math.PI*2);
+    mapCtx.fill();mapCtx.stroke();mapCtx.fillStyle="#29120b";
+    mapCtx.font="bold 8px monospace";mapCtx.textAlign="center";
+    mapCtx.textBaseline="middle";mapCtx.fillText("T",x,y+.25);mapCtx.restore();
+    try{window[diagnostics].thiefMarker={
       worldX:Number(fleeingThief.x),worldY:Number(fleeingThief.y),shape:"T",onMap,count:1
     }}catch(_){}
   }
-  radarCtx.strokeStyle="rgba(108,236,255,.24)";radarCtx.strokeRect(ox+.5,oy+.5,mw-1,mh-1);
-  const playerCx=px(p)+sc/2,playerCy=py(p)+sc/2,playerSize=Math.max(7,Math.min(11,sc*.82));radarCtx.save();radarCtx.fillStyle=P.cyan;radarCtx.strokeStyle=P.white;radarCtx.lineWidth=1.5;radarCtx.shadowColor=P.cyan;radarCtx.shadowBlur=4;radarCtx.fillRect(playerCx-playerSize/2,playerCy-playerSize/2,playerSize,playerSize);radarCtx.strokeRect(playerCx-playerSize/2-.5,playerCy-playerSize/2-.5,playerSize+1,playerSize+1);radarCtx.fillStyle="#091018";radarCtx.fillRect(playerCx-1,playerCy-1,2,2);radarCtx.restore()
+  mapCtx.strokeStyle="rgba(108,236,255,.24)";mapCtx.strokeRect(ox+.5,oy+.5,mw-1,mh-1);
+  const playerCx=px(p)+sc/2,playerCy=py(p)+sc/2,playerSize=Math.max(7,Math.min(11,sc*.82));mapCtx.save();mapCtx.fillStyle=P.cyan;mapCtx.strokeStyle=P.white;mapCtx.lineWidth=1.5;mapCtx.shadowColor=P.cyan;mapCtx.shadowBlur=4;mapCtx.fillRect(playerCx-playerSize/2,playerCy-playerSize/2,playerSize,playerSize);mapCtx.strokeRect(playerCx-playerSize/2-.5,playerCy-playerSize/2-.5,playerSize+1,playerSize+1);mapCtx.fillStyle="#091018";mapCtx.fillRect(playerCx-1,playerCy-1,2,2);mapCtx.restore()
 }
 function dungeonCameraZoom(v,p){
   if(p2)return 1;
