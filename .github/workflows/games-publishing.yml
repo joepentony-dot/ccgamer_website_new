@@ -406,7 +406,7 @@ jobs:
 
           echo "Generated-output PR: $PR_URL"
 
-          echo "Requiring independent executed validation and a no-findings Codex review before merge."
+          echo "Requiring all executed validation and the applicable explicit review policy before merge."
           node scripts/qualify-generated-publishing.mjs "$PR_URL" "$OUTPUT_BRANCH"
 
           echo "Dispatching the authoritative Omega Pages deployment for the newly merged generated output."
