@@ -2159,6 +2159,10 @@ function renderRadarPanel(p,fullMapCanvas=null){
   mapCtx.strokeStyle="rgba(108,236,255,.24)";mapCtx.strokeRect(ox+.5,oy+.5,mw-1,mh-1);
   const playerCx=px(p)+sc/2,playerCy=py(p)+sc/2,playerSize=Math.max(7,Math.min(11,sc*.82));mapCtx.save();mapCtx.fillStyle=P.cyan;mapCtx.strokeStyle=P.white;mapCtx.lineWidth=1.5;mapCtx.shadowColor=P.cyan;mapCtx.shadowBlur=4;mapCtx.fillRect(playerCx-playerSize/2,playerCy-playerSize/2,playerSize,playerSize);mapCtx.strokeRect(playerCx-playerSize/2-.5,playerCy-playerSize/2-.5,playerSize+1,playerSize+1);mapCtx.fillStyle="#091018";mapCtx.fillRect(playerCx-1,playerCy-1,2,2);mapCtx.restore()
 }
+/* Preserve the canonical renderer before later local-radar presentation wrappers. */
+const renderExploredFloorMap=(p,target)=>renderRadarPanelCanonical(p,target);
+const renderRadarPanelCanonical=renderRadarPanel;
+
 function dungeonCameraZoom(v,p){
   if(p2)return 1;
   try{
