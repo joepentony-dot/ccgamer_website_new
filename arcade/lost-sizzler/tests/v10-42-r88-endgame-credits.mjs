@@ -46,7 +46,7 @@ assert.match(finaleSource,/if\(existing\)return/,"asynchronous game-slug enrichm
 assert.doesNotMatch(finaleSource,/setInterval\(/,"finale must never install a new persistent timer");
 assert.match(finaleSource,/insertAdjacentHTML\("afterbegin"/,"finale belongs before the long bestiary and retro game roll");
 
-function exerciseFinale({floor=15,exitCleared=true,xpGameOver=false,dailyFailed=false,shareMode="native",rewardStorage=new Map()}={}){
+function exerciseFinale({floor=15,exitCleared=true,xpGameOver=false,dailyFailed=false,shareMode="native",rewardStorage=new Map(),href="https://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/"}={}){
   const nodes=new Map(),inserts=[],music=[],styles=[],visited=[],shares=[],copied=[],toasts=[],rewardWrites=[];
   const node=id=>{
     const value={id,events:new Map(),remove(){nodes.delete(id)},addEventListener(event,handler){this.events.set(event,handler)},
@@ -60,7 +60,7 @@ function exerciseFinale({floor=15,exitCleared=true,xpGameOver=false,dailyFailed=
   const runState={floor,deepest:floor,floorComplete:exitCleared,dailyFailed,xpGameOver,elapsed:123000,
     stats:{kills:27,secrets:4},enemyDefeats:[],bankedGames:[],floorGames:[]};
   const ctx={run:runState,playMode:"solo",mode:exitCleared?"floorcomplete":"playing",C:{maxFloors:15},
-    UI:{endText,endTitle:{},end:{classList:{remove(){}}}},p1:{level:9},score:1234,esc:x=>String(x),pad:String,
+    UI:{endText,endTitle:{},end:{classList:{remove(){},contains(){return false}}}},p1:{level:9},score:1234,esc:x=>String(x),pad:String,
     S:{setStalkerNear(){},stopMusic(){}},PGR:{clearCheckpoint(){},persistentCollection:()=>[]},
     updateSavedRunButton(){},refreshCollection(){},
     window:{CCG_CONFIG:{maxFloors:15},CCGEndCreditsMusic:{play(arg){music.push(arg)}}},
@@ -68,7 +68,7 @@ function exerciseFinale({floor=15,exitCleared=true,xpGameOver=false,dailyFailed=
       createElement:tag=>({tag}),head:{appendChild:style=>styles.push(style)}},
     navigator:shareMode==="native"?{share:async data=>{shares.push(data)}}:
       shareMode==="clipboard"?{clipboard:{writeText:async value=>{copied.push(value)}}}:{},
-    location:{href:"https://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/"},
+    URL,location:{href},
     localStorage:{getItem:key=>rewardStorage.get(key)||null,setItem:(key,value)=>{if(key==="ccg-dungeon-carnage-crimson-dungeonheart-v1")rewardWrites.push(key);rewardStorage.set(key,String(value))}},
     showToast:(...args)=>toasts.push(args),setInterval:()=>1,CustomEvent:class {},
     fetch:()=>Promise.resolve({ok:true,json:()=>Promise.resolve([])}),
@@ -87,7 +87,7 @@ function exerciseFinale({floor=15,exitCleared=true,xpGameOver=false,dailyFailed=
   ctx.endRun("Citadel cleared");
   return{ctx,runState,inserts,nodes,music,styles,visited,shares,copied,toasts,rewardStorage,rewardWrites};
 }
-const victory=exerciseFinale();
+const victory=exerciseFinale({href:"https://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/?playtest=private-test-token#private-test-fragment"});
 assert.equal(victory.ctx.weeklyResultPayload().completed,true);
 assert.equal(victory.ctx.window.CCGLostSizzlerAchievementsV129.earned("LS_CITADEL_PLATINUM"),true);
 assert.equal(victory.ctx.UI.endTitle.textContent,"CITADEL CLEARED");
@@ -115,16 +115,24 @@ assert.match(victory.shares[0].text,/27 enemies defeated/,"completion share must
 assert.match(victory.shares[0].text,/2:03/,"completion share must include actual elapsed time");
 assert.equal(victory.shares[0].url,"https://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/");
 assert.equal(victory.copied.length,0,"native share must not also copy the clipboard");
-const clipboardVictory=exerciseFinale({shareMode:"clipboard"});
+const clipboardVictory=exerciseFinale({shareMode:"clipboard",href:"https://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/?playtest=private-test-token#private-test-fragment"});
 await clipboardVictory.nodes.get("v108-end-share").events.get("click")();
 assert.equal(clipboardVictory.shares.length,0);
 assert.equal(clipboardVictory.copied.length,1,"desktop clipboard fallback must copy the full result once");
 assert.match(clipboardVictory.copied[0],/1,234 points[\s\S]*cheekycommodoregamer\.co\.uk/);
+assert.ok(clipboardVictory.copied[0].endsWith("\nhttps://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/"),"clipboard must retain the recognised public route");
+assert.doesNotMatch(clipboardVictory.copied[0],/private-test-token|private-test-fragment/,"clipboard must never leak query tokens or fragments");
 assert.equal(clipboardVictory.toasts.at(-1)[0],"COMPLETION COPIED");
-const plainVictory=exerciseFinale({shareMode:"none"});
+const localVictory=exerciseFinale({href:"http://127.0.0.1:8123/?playtest=private-test-token"});
+await localVictory.nodes.get("v108-end-share").events.get("click")();
+assert.equal(localVictory.shares.length,1);
+assert.equal(localVictory.shares[0].url,"https://www.cheekycommodoregamer.co.uk/arcade/c64-dungeon-carnage/","private local address must share only the canonical public route");
+const plainVictory=exerciseFinale({shareMode:"none",href:"https://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/?playtest=private-test-token#private-test-fragment"});
 await plainVictory.nodes.get("v108-end-share").events.get("click")();
 assert.equal(plainVictory.toasts.at(-1)[0],"SHARE COMPLETION","unavailable sharing APIs must retain visible result text");
 assert.match(plainVictory.toasts.at(-1)[1],/1,234 points/);
+assert.ok(plainVictory.toasts.at(-1)[1].endsWith("\nhttps://www.cheekycommodoregamer.co.uk/arcade/lost-sizzler/"));
+assert.doesNotMatch(plainVictory.toasts.at(-1)[1],/private-test-token|private-test-fragment/);
 assert.equal(victory.music.length,1,"end music hook should be called once per winning run");
 assert.match(ceremony[0].html,/Windows \/ itch.io edition is not yet released/,"unverified purchase URL must not be invented");
 assert.match(ceremony[0].html,/v155-skip-credits/,"credits must provide an explicit exit");
