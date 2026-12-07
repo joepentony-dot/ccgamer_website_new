@@ -17,7 +17,7 @@
   const playing=()=>{
     let live=false;
     try{live=typeof mode!=="undefined"&&mode==="playing"&&typeof p1!=="undefined"&&Boolean(p1)}catch(_){live=false}
-    if(!live)return false;
+    if(!live||window.CCGLostSizzlerMobileCombatMap?.isFullMapOpen?.())return false;
     if(document.body?.dataset?.runActive!=="true"){
       try{window.CCGLostSizzlerV142R20LiveRegressionStability?.restoreLivePresentationNow?.("mobile-control")}catch(_){}
       try{if(document.body)document.body.dataset.runActive="true"}catch(_){}
@@ -63,6 +63,14 @@
     },HOLD_REPEAT_DELAY_MS);
     state.movements++;
     return true
+  }
+
+  function releaseAll(){
+    for(const record of activePointers.values()){
+      if(record.key)releaseMovement(record);
+      if(record.button?.dataset?.action==="fire")stopFire(record.button);
+    }
+    activePointers.clear();
   }
 
   function stopFire(button){
@@ -232,5 +240,5 @@
   else install();
 
   window.addEventListener("ccg:dungeon-inventory-changed",()=>sync());
-  window.CCGLostSizzlerV142R95MobileControls=Object.freeze({state,install,sync,touchCapable});
+  window.CCGLostSizzlerV142R95MobileControls=Object.freeze({state,install,sync,touchCapable,releaseAll});
 })();
