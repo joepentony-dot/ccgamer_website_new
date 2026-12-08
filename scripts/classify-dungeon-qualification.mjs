@@ -69,6 +69,50 @@ export function auditE11Isolation(git, sha) {
   }
 }
 
+// Only existing regular raster leaf edits; no catalogue records or generated pages.
+const ARTWORK_LEAF = /^resources\/images\/(?:thumbnails\/all|games\/boxes-3d)\/[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:png|jpg|jpeg|webp)$/;
+const ARTWORK_ROOTS = [...E11_AUDIT_ROOTS,
+  "arcade/c64-dungeon-carnage",
+  "scripts/build-c64-dungeon-carnage-itch-package.mjs",
+  "scripts/verify-c64-dungeon-carnage-itch-browser.mjs"
+];
+const ARTWORK_OWNER = ".github/workflows/image-performance-budget.yml";
+const LIGHTHOUSE_OWNER = ".github/workflows/ccg-lighthouse-protocol.yml";
+const ARTWORK_DIRS = new Set(["arcade/lost-sizzler", "arcade/c64-dungeon-carnage"]);
+
+// Conservative tracked-source reference screen; it is not a general dependency
+// resolver. A hit, missing source, unknown path or failed command means full.
+export function auditArtworkIsolation(git, sha, files = []) {
+  try {
+    if (typeof sha !== "string" || !SHA.test(sha) || !Array.isArray(files) ||
+        files.length > 20 || !files.every(path => ARTWORK_LEAF.test(path))) return { ok: false, reason: "invalid-artwork-audit-input" };
+    for (const path of ARTWORK_ROOTS) {
+      const type = git(["cat-file", "-t", sha + ":" + path]).trim();
+      if (type !== (ARTWORK_DIRS.has(path) ? "tree" : "blob")) return { ok: false, reason: "missing-artwork-audit-root" };
+    }
+    const owner = git(["show", sha + ":" + ARTWORK_OWNER]);
+    const lighthouse = git(["show", sha + ":" + LIGHTHOUSE_OWNER]);
+    const hasBoth = (source, literal) => source.split(literal).length >= 3;
+    if (!owner.includes("  pull_request:") || !owner.includes("  push:") ||
+        !["png", "jpg", "jpeg", "webp"].every(ext => hasBoth(owner, '      - "**/*.' + ext + '"')) ||
+        !owner.includes("python scripts/image-performance-budget.py") ||
+        !lighthouse.includes("  pull_request:") || !lighthouse.includes("  push:") ||
+        !hasBoth(lighthouse, '      - "resources/images/thumbnails/all/**"') ||
+        !hasBoth(lighthouse, '      - "resources/images/games/boxes-3d/**"') ||
+        !lighthouse.includes("node scripts/validate-game-performance-contract.mjs --base")) return { ok: false, reason: "artwork-owner-coverage-unproven" };
+    const hits = git(["grep", "-I", "-l", "-i", "-E", "thumbnails|boxes-3d", sha, "--", ...ARTWORK_ROOTS]);
+    if (hits.trim()) return { ok: false, reason: "possible-dungeon-artwork-reference", hits: hits.trim().split("\n").slice(0, 12) };
+    if (files.length) {
+      const names = [...new Set(files.map(path => path.split("/").at(-1)))];
+      const exact = git(["grep", "-I", "-l", "-i", "-F", ...names.flatMap(name => ["-e", name]), sha, "--", ...ARTWORK_ROOTS]);
+      if (exact.trim()) return { ok: false, reason: "possible-dungeon-artwork-filename-reference", hits: exact.trim().split("\n").slice(0, 12) };
+    }
+    return { ok: true, reason: "no-literal-artwork-reference-in-audited-roots" };
+  } catch {
+    return { ok: false, reason: "artwork-dependency-audit-unavailable" };
+  }
+}
+
 export function classify({ eventName, event, git, checkedOut }) {
   try {
     let base, head;
@@ -82,6 +126,12 @@ export function classify({ eventName, event, git, checkedOut }) {
 
     const evidence = { base, head, checkedOut };
     if (![base, head, checkedOut].every(value => typeof value === "string" && SHA.test(value) && !/^0+$/.test(value))) return full("missing-or-invalid-sha");
+    // An explicit visual-baseline request must never take a reduced browser path.
+    if (eventName === "pull_request") {
+      const body = event?.pull_request?.body;
+      if (body != null && typeof body !== "string") return full("invalid-pr-body", evidence);
+      if (typeof body === "string" && body.includes("[ccg-visual-baseline]")) return full("explicit-visual-baseline", evidence);
+    }
     if (base === head) return full("empty-change", evidence);
     const mergeBases = git(["merge-base", "--all", base, head]).trim().split(/\s+/);
     // Restrict exemption to a fresh base. Diverged or multiple merge bases are
@@ -104,11 +154,18 @@ export function classify({ eventName, event, git, checkedOut }) {
     }
     if (new Set(changed).size !== changed.length || !changed.includes("service-worker.js")) return full("missing-worker-or-duplicate-path", evidence);
     const featureFiles = changed.filter(path => path !== "service-worker.js");
-    if (featureFiles.length && (eventName !== "pull_request" || !featureFiles.every(path => E11_LEAVES.has(path)))) return full("unproven-feature-or-push-change", evidence);
+    const artwork = featureFiles.length > 0 && featureFiles.length <= 20 && featureFiles.every(path => ARTWORK_LEAF.test(path));
+    const e11 = featureFiles.length > 0 && featureFiles.every(path => E11_LEAVES.has(path));
+    if (featureFiles.length && (eventName !== "pull_request" || (!e11 && !artwork))) return full("unproven-feature-or-push-change", evidence);
     const before = git(["show", base + ":service-worker.js"]);
     const after = git(["show", head + ":service-worker.js"]);
     if (!isOnlyCodeVersionBump(before, after)) return full("functional-or-unproven-worker-change", evidence);
-    if (featureFiles.length) {
+    if (artwork) {
+      const audit = auditArtworkIsolation(git, head, featureFiles);
+      if (!audit.ok) return full(audit.reason, { ...evidence, hits: audit.hits });
+      return { mode: "catalogue-artwork-only", reason: "artwork-and-cache-bump-with-focused-browser-retained", ...evidence, featureFiles, audit: audit.reason };
+    }
+    if (e11) {
       const audit = auditE11Isolation(git, head);
       if (!audit.ok) return full(audit.reason, evidence);
       return { mode: "e11-leaf-only", reason: "e11-leaf-and-cache-bump-with-focused-browser-retained", ...evidence, featureFiles, audit: audit.reason };
@@ -136,7 +193,7 @@ function run() {
     };
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     result = classify({ eventName: process.env.GITHUB_EVENT_NAME, event, git, checkedOut: process.env.GITHUB_SHA });
-    console.log(JSON.stringify({ e11ReferenceAudit: auditE11Isolation(git, process.env.GITHUB_SHA), checkedOut: process.env.GITHUB_SHA }));
+    console.log(JSON.stringify({ e11ReferenceAudit: auditE11Isolation(git, process.env.GITHUB_SHA), artworkReferenceAudit: auditArtworkIsolation(git, process.env.GITHUB_SHA), checkedOut: process.env.GITHUB_SHA }));
   } catch {
     result = full("missing-event-or-classifier-input");
   }

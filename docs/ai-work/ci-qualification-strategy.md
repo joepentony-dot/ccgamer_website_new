@@ -1,3 +1,11 @@
+## 8 December 2026 — P0 Stage 3 artwork-only qualification candidate
+
+- Master Control claim 7526204324; #3270 complete on c60625e (7/7 premerge, 5/5 postmerge including Pages and all six Chromium shards). Candidate scope: existing regular raster leaf modifications only under thumbnails/all or games/boxes-3d, maximum 20, plus exact monotonic code cache literal; PR only. Conservative tracked Dungeon/alias/shared/package source reference screen and owning raster/Lighthouse workflow checks fail closed. Retain focused browser, Node, cache regressions and owning tests; main push/manual/explicit visual baseline, unknown changes, metadata/generated HTML, added/deleted/renamed files and functional worker changes remain full. Six actual-classifier V8 assertions with simulated Git inputs passed; added real Git fixture tests. Actual repository audit and CI pending; no positive reduction or savings claim until real eligible test. No public runtime or artwork changed.
+
+## 8 December 2026 — P0 Stage 3 visual-baseline override candidate
+
+- Master Control claim 7524606987: Aliens #3264 CI-qualified but formally parked pending actual rendered acceptance. Preserve its exact 22-file candidate. Stage 2 remains complete. Stage 3 safety correction: explicit `[ccg-visual-baseline]` PR body marker forces full qualification before cache-only/E11 exemptions; non-string non-null PR body also fails closed. All prior classifier scopes, workflow paths, required contexts and checks unchanged. Marker must be present when an eligible PR workflow event is emitted; editing the body alone does not trigger these existing path-filtered workflows. Manual dispatch remains full. Five isolated V8 assertions using actual classifier with simulated Git inputs passed; added actual Git-fixture Node regression for cache-only and E11, awaiting CI. No expanded catalogue exemption, source/runtime changes or new savings claimed.
+
 ## R97 release blocker investigation — 2 October 2026, 22:20 UTC
 
 - Candidate #2485 / `codex/dungeon-r97-rpg-sprites-soundtrack` has not merged; main remains R96 `f38b84f0985d642f5daf7259cba633018a01814d`. Exact candidate `60bf03a56d3a012aa94a96f468d8243f5837febb` passed all non-Full-Qualification checks and the actual-PNG desktop/mobile plus delayed admin-soundtrack integration.
