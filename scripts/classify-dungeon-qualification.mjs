@@ -82,6 +82,12 @@ export function classify({ eventName, event, git, checkedOut }) {
 
     const evidence = { base, head, checkedOut };
     if (![base, head, checkedOut].every(value => typeof value === "string" && SHA.test(value) && !/^0+$/.test(value))) return full("missing-or-invalid-sha");
+    // An explicit visual-baseline request must never take a reduced browser path.
+    if (eventName === "pull_request") {
+      const body = event?.pull_request?.body;
+      if (body != null && typeof body !== "string") return full("invalid-pr-body", evidence);
+      if (typeof body === "string" && body.includes("[ccg-visual-baseline]")) return full("explicit-visual-baseline", evidence);
+    }
     if (base === head) return full("empty-change", evidence);
     const mergeBases = git(["merge-base", "--all", base, head]).trim().split(/\s+/);
     // Restrict exemption to a fresh base. Diverged or multiple merge bases are
