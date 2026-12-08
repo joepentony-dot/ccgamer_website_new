@@ -25,52 +25,73 @@
     return document.body?.dataset?.runActive==="true";
   };
 
-  function releaseMovement(recordOrButton){
-    const record=recordOrButton?.button?recordOrButton:{button:recordOrButton,key:recordOrButton?.dataset?.key,holdTimer:0};
-    if(record.holdTimer)clearTimeout(record.holdTimer);
-    const key=record.key||record.button?.dataset?.key;
-    try{if(key&&typeof input!=="undefined")input.delete(key)}catch(_){}
-    record.button?.classList?.remove("held");
+  // R215: anchored eight-way movement. One captured thumb owns the entire
+  // pad, rather than a button. The original arrows remain deliberate tap targets.
+  const movementKeys=Object.keys(movementVectors);
+  function keysForPoint(pad,event){
+    const rect=pad.getBoundingClientRect(),rx=(event.clientX-rect.left-rect.width/2)/(Math.max(1,rect.width)/2),ry=(event.clientY-rect.top-rect.height/2)/(Math.max(1,rect.height)/2);
+    if(!Number.isFinite(rx)||!Number.isFinite(ry)||Math.hypot(rx,ry)<.28)return [];
+    const octant=((Math.round(Math.atan2(ry,rx)/(Math.PI/4))%8)+8)%8;
+    return [["KeyD"],["KeyD","KeyS"],["KeyS"],["KeyA","KeyS"],["KeyA"],["KeyA","KeyW"],["KeyW"],["KeyD","KeyW"]][octant];
   }
-
-  function beginMovement(button,event,key){
-    event?.preventDefault?.();
-    try{button?.setPointerCapture?.(event.pointerId)}catch(_){}
-    const vector=movementVectors[key];
-    const record={button,key,holdTimer:0};
-    activePointers.set(event.pointerId,record);
-    button?.classList?.add("held");
-
-    /* A quick touch is one deliberate tile step. Do not expose the keyboard-held
-     * key until the finger has remained down long enough to mean "keep moving";
-     * otherwise catch-up substeps can consume the same 50–60 ms tap twice. */
-    if(vector&&typeof p1!=="undefined"&&p1&&typeof movePlayer==="function"){
-      try{
-        p1.dir={x:vector.x,y:vector.y};
-        movePlayer(p1,vector.x,vector.y);
-        if(typeof move1!=="undefined"){
-          const delay=Math.max(1,Number(C?.player?.moveDelay||138)*(Number(p1.moveMultiplier)||1));
-          move1=Math.max(Number(move1)||0,delay);
-        }
-      }catch(_){}
+  function applyMovement(record,keys){
+    const next=new Set(keys),owned=record.owned;
+    try{
+      if(typeof input!=="undefined"){
+        for(const key of owned)if(!next.has(key)){input.delete(key);owned.delete(key)}
+        if(record.repeating)for(const key of next)if(!input.has(key)){input.add(key);owned.add(key)}
+      }
+    }catch(_){}
+    record.keys=keys;
+    const dx=Number(next.has("KeyD"))-Number(next.has("KeyA")),dy=Number(next.has("KeyS"))-Number(next.has("KeyW"));
+    for(const button of record.pad.querySelectorAll("[data-key]"))button.classList.toggle("held",next.has(button.dataset.key));
+    const knob=record.pad.querySelector(".r215-thumb-indicator");
+    if(knob){const mag=Math.hypot(dx,dy)||1;knob.style.setProperty("--r215-x",(dx/mag*38)+"%");knob.style.setProperty("--r215-y",(dy/mag*38)+"%")}
+    if(!(dx||dy))return;
+    if(typeof p1!=="undefined"&&p1){p1.dir={x:dx,y:dy};
+      if(!record.stepped&&typeof movePlayer==="function"){
+        record.stepped=true;
+        try{movePlayer(p1,dx,dy);if(typeof move1!=="undefined")move1=Math.max(Number(move1)||0,Math.max(1,Number(C?.player?.moveDelay||138)*(Number(p1.moveMultiplier)||1)))}catch(_){}
+      }
     }
-
+  }
+  function releaseMovement(record){
+    if(record.holdTimer)clearTimeout(record.holdTimer);
+    try{if(typeof input!=="undefined")for(const key of record.owned)input.delete(key)}catch(_){}
+    record.owned.clear();record.keys=[];
+    record.pad.classList.remove("r215-thumb-active");
+    for(const button of record.pad.querySelectorAll("[data-key]"))button.classList.remove("held");
+    try{if(record.pad.hasPointerCapture?.(record.pointerId))record.pad.releasePointerCapture(record.pointerId)}catch(_){}
+  }
+  function beginMovement(pad,event,key){
+    if([...activePointers.values()].some(row=>row.pad))return false;
+    event.preventDefault?.();
+    const record={pad,pointerId:event.pointerId,owned:new Set(),keys:[],holdTimer:0,repeating:false,stepped:false};
+    activePointers.set(event.pointerId,record);
+    try{pad.setPointerCapture?.(event.pointerId)}catch(_){}
+    pad.classList.add("r215-thumb-active");
+    applyMovement(record,movementKeys.includes(key)?[key]:keysForPoint(pad,event));
     record.holdTimer=setTimeout(()=>{
-      const live=activePointers.get(event.pointerId);
-      if(live!==record||!playing())return;
-      try{if(typeof input!=="undefined")input.add(key)}catch(_){}
-      record.holdTimer=0;
+      if(activePointers.get(event.pointerId)!==record)return;
+      if(!playing()){activePointers.delete(event.pointerId);releaseMovement(record);return}
+      record.holdTimer=0;record.repeating=true;applyMovement(record,record.keys);
     },HOLD_REPEAT_DELAY_MS);
     state.movements++;
     return true
   }
-
+  function moveThumb(event){
+    const record=activePointers.get(event.pointerId);
+    if(!record?.pad)return;
+    if(!playing()){activePointers.delete(event.pointerId);releaseMovement(record);return}
+    event.preventDefault?.();
+    applyMovement(record,keysForPoint(record.pad,event));
+  }
   function releaseAll(){
-    for(const record of activePointers.values()){
-      if(record.key)releaseMovement(record);
+    const records=[...activePointers.values()];activePointers.clear();
+    for(const record of records){
+      if(record.pad)releaseMovement(record);
       if(record.button?.dataset?.action==="fire")stopFire(record.button);
     }
-    activePointers.clear();
   }
 
   function stopFire(button){
@@ -163,6 +184,7 @@
     const root=document.getElementById("v104-touch-controls");
     if(!root)return false;
     const active=touchCapable()&&document.body?.dataset?.runActive==="true"&&document.getElementById("menu")?.classList.contains("hidden")===true;
+    if(!active||(typeof mode!=="undefined"&&mode!=="playing"))releaseAll();
     root.classList.toggle("active",active);
     root.setAttribute("aria-hidden",active?"false":"true");
     state.active=active;
@@ -185,11 +207,12 @@
     root.setAttribute("aria-label","Touch game controls");
     root.setAttribute("aria-hidden","true");
     root.innerHTML=`
-      <div class="v104-touch-pad" aria-label="Movement pad">
+      <div class="v104-touch-pad" aria-label="Eight-direction movement pad — drag continuously or tap arrows">
         <button class="v104-touch-btn" data-dir="up" data-key="KeyW" aria-label="Move up">▲</button>
         <button class="v104-touch-btn" data-dir="left" data-key="KeyA" aria-label="Move left">◀</button>
         <button class="v104-touch-btn" data-dir="right" data-key="KeyD" aria-label="Move right">▶</button>
         <button class="v104-touch-btn" data-dir="down" data-key="KeyS" aria-label="Move down">▼</button>
+        <span class="r215-thumb-indicator" aria-hidden="true"></span>
       </div>
       <div class="v104-touch-actions" aria-label="Action controls">
         <button class="v104-touch-btn" data-action="dash"><span>DASH</span></button>
@@ -208,35 +231,29 @@
     /* One delegated touch owner lives on the stable control root. Child buttons may
      * be replaced by presentation/runtime repairs without losing gameplay input. */
     root.addEventListener("pointerdown",event=>{
+      if(!playing())return;
+      const pad=event.target?.closest?.(".v104-touch-pad");
       const button=event.target?.closest?.(".v104-touch-btn");
-      if(!button||!root.contains(button)||!playing())return;
-      const key=button.dataset.key;
-      if(key){
-        beginMovement(button,event,key);
-        return
-      }
-      if(button.dataset.action){
-        activePointers.set(event.pointerId,{button,key:"",holdTimer:0});
-        runAction(button,event)
-      }
+      if(pad&&root.contains(pad)){beginMovement(pad,event,button?.dataset?.key);return}
+      if(!button||!root.contains(button)||!button.dataset.action)return;
+      activePointers.set(event.pointerId,{button,holdTimer:0});
+      runAction(button,event);
+      if(typeof mode!=="undefined"&&mode!=="playing")releaseAll();
     });
+    root.addEventListener("pointermove",moveThumb,{passive:false});
 
     const release=event=>{
-      const captured=activePointers.get(event.pointerId);
-      const target=event.target?.closest?.(".v104-touch-btn");
-      const targetButton=target&&root.contains(target)?target:null;
-      const record=captured||(targetButton?{button:targetButton,key:targetButton.dataset.key||"",holdTimer:0}:null);
+      const record=activePointers.get(event.pointerId);
+      if(!record)return;
       activePointers.delete(event.pointerId);
-      const button=record?.button;
-      if(!button)return;
-      if(record.key||button.dataset.key)releaseMovement(record);
-      if(button.dataset.action==="fire")stopFire(button)
+      if(record.pad)releaseMovement(record);
+      if(record.button?.dataset?.action==="fire")stopFire(record.button);
     };
     for(const type of ["pointerup","pointercancel","lostpointercapture"])root.addEventListener(type,release);
-    /* Pointer capture normally keeps release events on the button, but browsers
-     * can retarget a touch end when layout changes during the gesture. The
-     * window fallback closes that ownership gap without changing hold-to-move. */
     for(const type of ["pointerup","pointercancel"])window.addEventListener(type,release,true);
+    window.addEventListener("blur",releaseAll);
+    window.addEventListener("pagehide",releaseAll);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseAll()});
 
     const observer=new MutationObserver(sync);
     observer.observe(document.body,{attributes:true,attributeFilter:["data-run-active","data-tutorial-active"]});
