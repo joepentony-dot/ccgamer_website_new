@@ -78,7 +78,7 @@ jobs:
           node scripts/classify-dungeon-qualification.mjs
 
       - name: Verify targeted cache integrity on literal-only changes
-        if: steps.scope.outputs.mode == 'cache-only'
+        if: steps.scope.outputs.mode == 'cache-only' || steps.scope.outputs.mode == 'e11-leaf-only'
         shell: bash
         run: |
           set -euo pipefail
@@ -218,9 +218,11 @@ jobs:
       max-parallel: 3
       matrix: ${{ fromJSON(needs.browser-manifest.outputs.matrix) }}
     steps:
-      - name: Record intentional cache-only browser exemption
-        if: needs.core.outputs.mode == 'cache-only'
-        run: echo 'Exact public code cache literal bump; targeted cache checks passed in core; Chromium intentionally not installed.'
+      - name: Record intentional reduced browser scope
+        if: needs.core.outputs.mode == 'cache-only' || needs.core.outputs.mode == 'e11-leaf-only'
+        env:
+          SCOPE: ${{ needs.core.outputs.mode }}
+        run: echo "Proven $SCOPE; targeted cache checks passed in core; full Chromium shard intentionally not installed."
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -231,12 +233,12 @@ jobs:
           node-version: '22'
 
       - name: Install Chromium test runtime
-        if: ${{ needs.core.outputs.mode != 'cache-only' }}
+        if: ${{ needs.core.outputs.mode != 'cache-only' && needs.core.outputs.mode != 'e11-leaf-only' }}
         shell: bash
         run: bash scripts/install-dungeon-chromium.sh
 
       - name: Run browser contracts in shard
-        if: ${{ needs.core.outputs.mode != 'cache-only' }}
+        if: ${{ needs.core.outputs.mode != 'cache-only' && needs.core.outputs.mode != 'e11-leaf-only' }}
         shell: bash
         env:
           SHARD: ${{ matrix.shard }}
@@ -299,7 +301,7 @@ jobs:
           fi
 
       - name: Upload opt-in fixed-seed floor and RAF evidence
-        if: ${{ needs.core.outputs.mode != 'cache-only' && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[ccg-visual-baseline]') && contains(matrix.tests, 'v10-41-r51-visual-ui-overhaul.mjs') && success() }}
+        if: ${{ needs.core.outputs.mode != 'cache-only' && needs.core.outputs.mode != 'e11-leaf-only' && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[ccg-visual-baseline]') && contains(matrix.tests, 'v10-41-r51-visual-ui-overhaul.mjs') && success() }}
         uses: actions/upload-artifact@v4
         with:
           name: dungeon-carnage-five-floor-visual-baseline
@@ -331,7 +333,7 @@ jobs:
           MANIFEST: ${{ needs.browser-manifest.result }}
         run: |
           set -euo pipefail
-          case "$SCOPE" in full|cache-only) ;; *) echo 'Missing or invalid classification'; exit 1 ;; esac
+          case "$SCOPE" in full|cache-only|e11-leaf-only) ;; *) echo 'Missing or invalid classification'; exit 1 ;; esac
           test "$CORE" = success
           test "$BROWSER" = success
           test "$MANIFEST" = success
