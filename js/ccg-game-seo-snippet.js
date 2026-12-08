@@ -314,8 +314,20 @@
     return sourceFallback(game, title, limit);
   }
 
+  // Preserve the original catalogue identity, but distinguish the Electric
+  // Dreams UK edition in search and social metadata.
+  function editionPageTitle(game, suppliedTitle) {
+    if (String(game?.slug || "").trim() !== "aliens-the-computer-game" ||
+        platformLabel(game) !== "Commodore 64" ||
+        String(game?.year || "").trim() !== "1987" ||
+        firstPublisher(game).toLowerCase() !== "electric dreams") return "";
+    return (normalize(suppliedTitle || game.title) || "Aliens: The Computer Game") +
+      " (UK Version) C64 – Review & Gameplay | CCG";
+  }
+
   return Object.freeze({
     buildSnippet,
+    editionPageTitle,
     firstCompleteSentence,
     platformLabel,
     skipRedundantEditorialHeader
