@@ -669,7 +669,7 @@
     "slug": "aliens-the-computer-game",
     "title": "Aliens: The Computer Game",
     "sorttitle": "Aliens: The Computer Game",
-    "year": 1986,
+    "year": 1987,
     "genres": [
       "action-adventure",
       "horror"
@@ -678,16 +678,15 @@
       "licensed",
       "top-picks"
     ],
-    "videoid": "sCn0FCZBbAU",
+    "videoid": "eAVu0EhHPAE",
     "thumbnail": "resources/images/thumbnails/all/aliens_the_computer_game.jpg",
-    "pdf": "https://drive.google.com/file/d/13qvP0Avc4GDd-sQ9i03Jzzx6xGp4685u/view?usp=drive_link",
+    "pdf": "https://drive.google.com/file/d/1abxGDqjbZfJkEx2WoJMuCDXOYhZvRQHG/view?usp=drive_link",
     "disk": [],
-    "description": "Aliens: The Computer Game is a Commodore 64 adaptation of the science-fiction film Aliens. The Electric Dreams version focuses on straightforward action gameplay, while the US release features a series of mini-games representing different scenes from the movie. Together, they offer a varied and ambitious licensed experience on the C64.",
+    "description": "Aliens: The Computer Game is the UK and European Commodore 64 edition published by Electric Dreams in 1987. Developed by Software Studios and designed by Mark Eyles, it puts you in command of six characters exploring the LV-426 colony from their first-person viewpoints. Switch between Ripley, Gorman, Hicks, Bishop, Vasquez and Burke, monitor ammunition and stamina, and confront xenomorphs in the maze of rooms and corridors. This tense blend of first-person action, strategy and survival horror is distinct from the American multi-mission adaptation.",
     "ccg_rating": 10,
     "ccg_rating_reason": "Iconic for good reason",
     "credits": {
       "publisher": [
-        "Activision",
         "Electric Dreams"
       ],
       "producer": "Software Studios",
@@ -700,16 +699,13 @@
       "graphics": [
         "Nick Cook"
       ],
-      "musician": [
-        "Russell Lieblich"
-      ],
+      "musician": [],
       "re_releaser": [
-        "Alternative Software",
         "Ricochet"
       ],
-      "developer": ""
+      "developer": "Software Studios"
     },
-    "developer": "",
+    "developer": "Software Studios",
     "_ccg_enforced": false,
     "_ccg_migrated": true
   },
