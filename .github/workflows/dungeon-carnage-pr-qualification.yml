@@ -24,6 +24,8 @@ on:
       - '.github/workflows/c64-dungeon-carnage-itch-package.yml'
       - '.github/workflows/dungeon-carnage-pr-qualification.yml'
       - 'scripts/install-dungeon-chromium.sh'
+      - 'scripts/classify-dungeon-qualification.mjs'
+      - 'tests/dungeon-qualification-classifier.test.mjs'
       - '.github/workflows/lost-sizzler-load-safety.yml'
 
 permissions:
@@ -36,16 +38,37 @@ concurrency:
 jobs:
   fast-contracts:
     name: Fast structure, syntax and Node contracts
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      reason: ${{ steps.scope.outputs.reason }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Prove qualification scope (default full)
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/dungeon-qualification-classifier.test.mjs
+          node scripts/classify-dungeon-qualification.mjs
+
+      - name: Verify targeted cache integrity on literal-only changes
+        if: steps.scope.outputs.mode == 'cache-only' || steps.scope.outputs.mode == 'e11-leaf-only'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/pwa-reload-reliability.test.mjs tests/pwa-single-update-notice.test.mjs
+          node tests/service-worker-navigation-reload.test.mjs
 
       - name: Validate canonical Dungeon Carnage structure
         shell: bash
@@ -114,6 +137,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
+      - name: Record intentional cache-only browser exemption
+        if: needs.fast-contracts.outputs.mode == 'cache-only'
+        run: echo 'Exact public code cache literal bump; targeted cache checks passed in fast-contracts; Chromium intentionally not installed.'
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -123,10 +150,12 @@ jobs:
           node-version: '22'
 
       - name: Install Chromium test runtime once
+        if: ${{ needs.fast-contracts.outputs.mode != 'cache-only' }}
         shell: bash
         run: bash scripts/install-dungeon-chromium.sh
 
       - name: Build and statically verify staged itch.io package
+        if: ${{ needs.fast-contracts.outputs.mode != 'cache-only' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -137,6 +166,7 @@ jobs:
           node scripts/build-c64-dungeon-carnage-itch-package.mjs --verify "$output"
 
       - name: Boot supported staged itch.io modes
+        if: ${{ needs.fast-contracts.outputs.mode != 'cache-only' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -144,6 +174,7 @@ jobs:
             --root "$RUNNER_TEMP/c64-dungeon-carnage-itch"
 
       - name: Run focused Dungeon Carnage browser contracts
+        if: ${{ needs.fast-contracts.outputs.mode != 'cache-only' }}
         shell: bash
         run: |
           set -uo pipefail
@@ -179,9 +210,28 @@ jobs:
           fi
 
       - name: Upload viewport geometry and screenshots
-        if: always()
+        if: ${{ always() && needs.fast-contracts.outputs.mode != 'cache-only' }}
         uses: actions/upload-artifact@v4
         with:
           name: dungeon-viewport-fit
           path: node_modules/viewport-artifacts/
           if-no-files-found: ignore
+
+  qualification-gate:
+    name: Dungeon qualification scope gate
+    if: ${{ always() }}
+    needs: [fast-contracts, browser-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful applicable contracts and explicit scope
+        shell: bash
+        env:
+          SCOPE: ${{ needs.fast-contracts.outputs.mode }}
+          CORE: ${{ needs.fast-contracts.result }}
+          BROWSER: ${{ needs.browser-smoke.result }}
+        run: |
+          set -euo pipefail
+          case "$SCOPE" in full|cache-only|e11-leaf-only) ;; *) echo 'Missing or invalid classification'; exit 1 ;; esac
+          test "$CORE" = success
+          test "$BROWSER" = success
+          echo "Qualification completed for scope: $SCOPE"
