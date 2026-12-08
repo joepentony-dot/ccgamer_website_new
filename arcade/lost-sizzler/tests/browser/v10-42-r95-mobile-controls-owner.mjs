@@ -172,9 +172,43 @@ try{
   const inventoryOpen=page.locator('#v104-touch-controls [data-action="inventory"]');
   const inventoryClose=page.locator("#inventory-close-top");
   const waitInventory=()=>page.waitForFunction(()=>mode==="inventory"&&!document.getElementById("inventory-panel").classList.contains("hidden"));
-  const closeInventory=async()=>{
-    await inventoryClose.tap();
-    await page.waitForFunction(()=>mode==="playing"&&document.getElementById("inventory-panel").classList.contains("hidden")&&document.getElementById("v104-touch-controls").classList.contains("active"));
+  // Failure-only evidence: keep the same real tap and acceptance predicate.
+  // A timeout alone cannot distinguish occlusion, a swallowed click, an
+  // inventory state transition failure, or a stale touch-dock presentation.
+  const closeInventory=async(label)=>{
+    await page.evaluate(()=>{
+      const trace=[];
+      const describe=node=>node instanceof Element?{tag:node.tagName,id:node.id,classes:String(node.className||"").slice(0,180)}:null;
+      const snapshot=()=>{
+        const button=document.getElementById("inventory-close-top"),overlay=document.getElementById("inventory-panel"),panel=overlay?.querySelector(".inventory-panel"),dock=document.getElementById("v104-touch-controls"),r=button?.getBoundingClientRect();
+        const rect=r?{left:r.left,top:r.top,width:r.width,height:r.height}:null;
+        return {mode,runActive:document.body.dataset.runActive,inventoryHidden:overlay?.classList.contains("hidden"),dockActive:dock?.classList.contains("active"),input:[...input],focus:describe(document.activeElement),scrollTop:panel?.scrollTop,rect,hit:r?describe(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)):null,visibleOverlays:[...document.querySelectorAll(".overlay:not(.hidden)")].map(describe)};
+      };
+      const listeners=[];
+      for(const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","touchcancel","click"]){
+        const listener=event=>{
+          if(trace.length>=40)return;
+          trace.push({type,target:describe(event.target),pointerId:event.pointerId,pointerType:event.pointerType,defaultPrevented:event.defaultPrevented,mode});
+          queueMicrotask(()=>{if(trace.length<40)trace.push({type:type+":after",defaultPrevented:event.defaultPrevented,mode})});
+        };
+        document.addEventListener(type,listener,{capture:true,passive:true});
+        listeners.push([type,listener]);
+      }
+      window.__ccgR215InventoryCloseTrace={before:snapshot(),trace,snapshot,dispose:()=>{for(const [type,listener] of listeners)document.removeEventListener(type,listener,true)}};
+    });
+    try{
+      await inventoryClose.tap();
+      await page.waitForFunction(()=>mode==="playing"&&document.getElementById("inventory-panel").classList.contains("hidden")&&document.getElementById("v104-touch-controls").classList.contains("active"));
+    }catch(error){
+      const diagnostic=await page.evaluate(()=>{
+        const d=window.__ccgR215InventoryCloseTrace;
+        return d?{before:d.before,after:d.snapshot(),events:d.trace}:null;
+      }).catch(e=>({diagnosticError:String(e)}));
+      console.error("R215 INVENTORY CLOSE FAILURE "+label+" "+JSON.stringify(diagnostic));
+      throw error;
+    }finally{
+      await page.evaluate(()=>{window.__ccgR215InventoryCloseTrace?.dispose();delete window.__ccgR215InventoryCloseTrace}).catch(()=>{});
+    }
   };
   const openTouchInventory=async label=>{
     await inventoryOpen.tap();
@@ -198,9 +232,9 @@ try{
     await openTouchInventory(label+" first");
     await page.evaluate(()=>{const panel=document.querySelector("#inventory-panel>.inventory-panel");panel.scrollTop=panel.scrollHeight});
     await page.waitForFunction(()=>document.querySelector("#inventory-panel>.inventory-panel").scrollTop>20,null,{timeout:5000});
-    await closeInventory();
+    await closeInventory(label+" scrolled first close");
     await openTouchInventory(label+" reopen");
-    await closeInventory();
+    await closeInventory(label+" reopened close");
     console.log("PASS R214 touch inventory starts and reopens at objective "+label);
   }
   await page.setViewportSize({width:390,height:844});
@@ -215,7 +249,7 @@ try{
     return Boolean(first&&document.activeElement===first);
   });
   assert.ok(keyboardFocus,"R214 must preserve the canonical keyboard inventory action focus");
-  await closeInventory();
+  await closeInventory("keyboard-opened inventory");
   console.log("PASS R214 keyboard inventory focus retained");
 
   // The mobile action must open the same canonical full floor and paused mode
