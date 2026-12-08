@@ -1385,3 +1385,9 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
   body.v104-touch-device #inventory-panel .inventory-footer-actions{position:relative!important;inset:auto!important;height:auto!important;min-height:44px!important;max-height:none!important;flex:none!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;margin:0!important}
   body.v104-touch-device #inventory-panel #inventory-dossier-btn{min-height:44px!important;white-space:normal!important;touch-action:manipulation!important}
 }
+
+/* R215: the existing left pad is a continuous anchored thumb zone. Keep its
+   four tap targets and score cell intact, with an independent non-hit indicator. */
+#v104-touch-controls .v104-touch-pad{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+#v104-touch-controls .r215-thumb-indicator{display:none;position:absolute;z-index:25;left:50%;top:50%;width:36%;aspect-ratio:1;pointer-events:none;border:2px solid rgba(141,219,255,.94);border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(128,216,255,.68),rgba(30,56,90,.67));box-shadow:0 0 12px rgba(93,186,240,.45),inset 0 0 6px rgba(255,255,255,.26);transform:translate(calc(-50% + var(--r215-x,0%)),calc(-50% + var(--r215-y,0%)))}
+#v104-touch-controls .v104-touch-pad.r215-thumb-active>.r215-thumb-indicator{display:block}
