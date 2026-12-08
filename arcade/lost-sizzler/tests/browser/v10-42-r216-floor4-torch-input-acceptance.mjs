@@ -52,6 +52,14 @@ try{
       await page.click('#solo-btn');
       await page.waitForFunction(()=>mode==='playing'&&Boolean(p1)&&Boolean(host)&&Boolean(world));
       const init=await page.evaluate(label=>{
+        // Observe, never suppress, legitimate first-contact dossier openings.
+        window.__r216DossierHistory=[];
+        const originalShowNamedDossier=showNamedDossier;
+        showNamedDossier=function(...args){
+          const event={name:String(args[0]||''),source:String(new Error('dossier caller').stack||'').split('\n').slice(1,9).join(' | ')};
+          window.__r216DossierHistory.push(event);
+          return originalShowNamedDossier.apply(this,args);
+        };
         beginRun({seed:'R216-TORCH-INPUT-'+label});
         run.floor=4;run.deepest=4;run.modifier=null;
         startWorld(PGR.floorSeed(run),false,true,false);
@@ -71,11 +79,43 @@ try{
       assert.equal(init.floor,4);assert.equal(init.progress,0);assert.equal(init.solved,false);assert.equal(init.chest,false);
       assert.equal(new Set(init.torches.map(t=>`${t.x},${t.y}`)).size,4);
       console.log(label+' generated floor',JSON.stringify(init));
+      const snapshot=()=>page.evaluate(()=>{const z=host.sequenceTorchPuzzle;return {mode:String(mode),x:p1.x,y:p1.y,progress:z.progress||0,failures:z.failures||0,solved:!!z.solved,entry:z.entryByPlayer?.[p1.id]||'',score,mana:p1.mana,chest:!!host.chests.find(c=>c.id===z.chestId)?.active,lit:z.torches.filter(t=>t.lit).map(t=>t.dir),awards:[...window.__r216TorchAwards]};});
+      const gameplayState=({mode:ignored,...rest})=>rest;
+      // Match the existing R175 first-contact acceptance contract: dismiss
+      // only a real observed discovery, through the actual visible control.
+      let lastDismissed=-1;
+      const settleDossiers=async(stage)=>{
+        await page.waitForTimeout(220);
+        for(let i=0;i<8;i++){
+          const discovery=await page.evaluate(()=>{
+            const history=window.__r216DossierHistory||[];
+            return {mode:String(mode),hidden:document.getElementById('named-dossier-panel')?.classList.contains('hidden'),index:history.length-1,source:history.at(-1)||null};
+          });
+          if(discovery.mode==='playing'&&discovery.hidden===true)return;
+          assert.equal(discovery.mode,'dossier',stage+' unexpected blocking mode');
+          assert.equal(discovery.hidden,false,stage+' dossier must really be visible');
+          assert.ok(discovery.index>lastDismissed,stage+' must observe a fresh discovery');
+          assert.match(discovery.source?.source||'',/openNextDiscovery/,stage+' must be a genuine first-contact discovery');
+          const before=await snapshot();
+          const close=page.locator('#named-dossier-close-top');
+          await close.waitFor({state:'visible',timeout:5000});
+          if(mobile)await close.tap();else await close.click();
+          lastDismissed=discovery.index;
+          await page.waitForFunction(()=>mode==='playing'&&document.getElementById('named-dossier-panel')?.classList.contains('hidden'),null,{timeout:5000});
+          const after=await snapshot();
+          assert.deepEqual(gameplayState(after),gameplayState(before),stage+' closing a dossier must not change the puzzle/player/reward state');
+          console.log(label+' dismissed real discovery during '+stage,JSON.stringify(discovery.source));
+          await page.waitForTimeout(75);
+        }
+        const final=await snapshot();
+        assert.equal(final.mode,'playing',stage+' discovery queue did not settle');
+        assert.equal(await page.evaluate(()=>document.getElementById('named-dossier-panel')?.classList.contains('hidden')),true,stage+' dossier must be closed');
+      };
+      await settleDossiers('generated floor');
       if(mobile){
         await page.waitForFunction(()=>window.CCGLostSizzlerV142R95MobileControls?.touchCapable?.()===true&&document.querySelector('#v104-touch-controls.active'));
         touch=await context.newCDPSession(page);
       }
-      const snapshot=()=>page.evaluate(()=>{const z=host.sequenceTorchPuzzle;return {mode:String(mode),x:p1.x,y:p1.y,progress:z.progress||0,failures:z.failures||0,solved:!!z.solved,entry:z.entryByPlayer?.[p1.id]||'',score,mana:p1.mana,chest:!!host.chests.find(c=>c.id===z.chestId)?.active,lit:z.torches.filter(t=>t.lit).map(t=>t.dir),awards:[...window.__r216TorchAwards]};});
       // Only fixture positioning uses direct coordinate assignment. Keep the
       // generated map, blocking decor, puzzle order, chest and enemies intact.
       // Exclude other torches, loot and active obstacles along the approach.
@@ -93,7 +133,7 @@ try{
         return {dx,dy,from:[p1.x,p1.y],target:[t.x,t.y],dir,progress:z.progress||0,failures:z.failures||0};
       },{dir,distance});
       const neutral=()=>page.evaluate(()=>{const pad=window.__r216Pad;pad.axes=[0,0,0,0];for(const b of pad.buttons){b.pressed=false;b.touched=false;b.value=0;}});
-      const inputStep=async(approach,method,predicate)=>{
+      const inputStepOnce=async(approach,method,predicate)=>{
         const {dx,dy}=approach,key=dx===1?'KeyD':dx===-1?'KeyA':dy===1?'KeyS':'KeyW';
         const wait=()=>page.waitForFunction(predicate,null,{timeout:5000});
         if(method==='keyboard'){
@@ -112,13 +152,34 @@ try{
         }else throw Error('Unknown method '+method);
         await page.waitForFunction(()=>!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>input.has(k)),null,{timeout:3000});
       };
+      const inputStep=async(approach,method,predicate)=>{
+        await settleDossiers(method+' approach');
+        const before=await snapshot();
+        assert.deepEqual([before.x,before.y],approach.from,method+' input must begin at the chosen approach');
+        try{
+          await inputStepOnce(approach,method,predicate);
+        }catch(error){
+          // A real first-contact dossier can interrupt an input between
+          // preflight and its first movement frame. Retry only an untouched
+          // approach, once, after normal dismissal; never retry failed entry.
+          if(error?.name!=='TimeoutError')throw error;
+          const blocked=await snapshot();
+          if(blocked.mode!=='dossier')throw error;
+          assert.deepEqual(gameplayState(blocked),gameplayState(before),method+' interruption changed state; do not retry');
+          await settleDossiers(method+' observed interruption');
+          assert.deepEqual(gameplayState(await snapshot()),gameplayState(before),method+' dismissal changed state; do not retry');
+          await inputStepOnce(approach,method,predicate);
+        }
+      };
       // Passive placement onto the first pad is not an activation. Move away
       // and use the actual device path to re-enter it below.
       await page.evaluate(dir=>{const z=host.sequenceTorchPuzzle,t=z.torches.find(t=>t.dir===dir);p1.x=t.x;p1.y=t.y;p1.rx=t.x;p1.ry=t.y;reconcileSequenceTorchOccupants();},init.sequence[0]);
       assert.equal((await snapshot()).progress,0,label+' forced occupancy must not light a torch');
       const methods=mobile?['touch','touch','touch','touch']:['keyboard','dpad','analogue','dash'];
       for(let i=0;i<4;i++){
-        const method=methods[i],before=await position(init.sequence[i],method==='dash'?2:1);
+        const method=methods[i];
+        await settleDossiers(method+' before positioning');
+        const before=await position(init.sequence[i],method==='dash'?2:1);
         assert.equal(before.progress,i,label+' fixture positioning cannot advance sequence');
         // Capture the expected numeric progress through a page argument rather
         // than embedding a value in evaluated source.
@@ -139,6 +200,7 @@ try{
         console.log(`${label} ${method} ${i+1}/4`,JSON.stringify({before,after}));
       }
       const completed=await snapshot();
+      await settleDossiers('repeat before positioning');
       const repeatApproach=await position(init.sequence[0]);
       await page.evaluate(target=>{window.__r216RepeatTarget=target;},repeatApproach.target);
       await inputStep(repeatApproach,mobile?'touch':'keyboard',()=>p1.x===window.__r216RepeatTarget[0]&&p1.y===window.__r216RepeatTarget[1]);
@@ -147,7 +209,7 @@ try{
       assert.deepEqual(errors,[],label+' unexpected browser errors');
       console.log('PASS R216 actual generated Floor 4 '+label+' device-input sequence');
     }catch(error){
-      console.error(label+' R216 failure evidence',await page.evaluate(()=>({mode:typeof mode==='undefined'?null:mode,seed:typeof run==='undefined'?null:run?.seed,player:typeof p1==='undefined'?null:{x:p1?.x,y:p1?.y},puzzle:typeof host==='undefined'?null:host?.sequenceTorchPuzzle,build:window.CCGLostSizzlerV142Bootstrap?.build,awards:window.__r216TorchAwards})).catch(()=>null));
+      console.error(label+' R216 failure evidence',await page.evaluate(()=>({mode:typeof mode==='undefined'?null:mode,seed:typeof run==='undefined'?null:run?.seed,player:typeof p1==='undefined'?null:{x:p1?.x,y:p1?.y},puzzle:typeof host==='undefined'?null:host?.sequenceTorchPuzzle,build:window.CCGLostSizzlerV142Bootstrap?.build,awards:window.__r216TorchAwards,dossierHistory:window.__r216DossierHistory})).catch(()=>null));
       console.error('Browser errors',errors);throw error;
     }finally{
       if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]}).catch(()=>{});
