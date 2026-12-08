@@ -130,15 +130,89 @@ try{
   await page.evaluate(value=>{score=value;window.CCGLostSizzlerMobileCombatMap.syncScore()},originalScore);
 
 
+  // R215: actual continuous touch input using one contact ID. Verify the
+  // held key set, diagonal facing, deadzone and independent action contact.
+  assert.equal(await page.evaluate(()=>window.CCGLostSizzlerV142R95MobileControls.touchCapable()),true,"R215 fixture must begin with mobile touch emulation");
+  const touch=await context.newCDPSession(page);
+  const padRect=await page.locator("#v104-touch-controls .v104-touch-pad").boundingBox();
+  const cx=padRect.x+padRect.width/2,cy=padRect.y+padRect.height/2;
+  const point=(x,y,id=1)=>({x:Math.round(cx+x*padRect.width/2),y:Math.round(cy+y*padRect.height/2),id});
+  const dispatchTouch=(type,points)=>touch.send("Input.dispatchTouchEvent",{type,touchPoints:points});
+  const keys=async expected=>page.waitForFunction(expected=>["KeyW","KeyA","KeyS","KeyD"].every(k=>input.has(k)===expected.includes(k)),expected,{timeout:2500});
+  try{
+    await dispatchTouch("touchStart",[point(0,-.8)]);
+    await keys(["KeyW"]);
+    await dispatchTouch("touchMove",[point(.8,-.8)]);
+    await keys(["KeyW","KeyD"]);
+    await page.waitForFunction(()=>p1.dir.x===1&&p1.dir.y===-1);
+    await dispatchTouch("touchMove",[point(-.8,.8)]);
+    await keys(["KeyA","KeyS"]);
+    await dispatchTouch("touchMove",[point(0,0)]);
+    await keys([]);
+    await dispatchTouch("touchMove",[point(.8,0)]);
+    await keys(["KeyD"]);
+    const fireRect=await page.locator('#v104-touch-controls [data-action="fire"]').boundingBox();
+    await dispatchTouch("touchStart",[point(.8,0),{x:Math.round(fireRect.x+fireRect.width/2),y:Math.round(fireRect.y+fireRect.height/2),id:2}]);
+    await page.waitForFunction(()=>input.has("Space")&&input.has("KeyD"),null,{timeout:2500});
+    await dispatchTouch("touchEnd",[]);
+    await keys([]);
+    await page.waitForFunction(()=>!input.has("Space"));
+    await dispatchTouch("touchStart",[point(0,.8)]);
+    await keys(["KeyS"]);
+    await dispatchTouch("touchCancel",[]);
+    await keys([]);
+    console.log("PASS R215 continuous captured thumb, diagonals, deadzone, simultaneous attack and release/cancel");
+  }finally{
+    await dispatchTouch("touchCancel",[]).catch(()=>{});
+    // Keep the CDP session attached until context.close(): detaching here can
+    // reset target touch emulation and invalidate the following real mobile taps.
+  }
+
+  assert.equal(await page.evaluate(()=>window.CCGLostSizzlerV142R95MobileControls.touchCapable()),true,"R215 continuous contact must preserve mobile touch emulation for subsequent inventory tests");
+
   // R214: use the actual touch owner, not TAB or a synthetic inventory render.
   // A deliberately scrolled panel must reopen at its objective; the existing
   // keyboard equip-action focus contract must remain intact.
   const inventoryOpen=page.locator('#v104-touch-controls [data-action="inventory"]');
   const inventoryClose=page.locator("#inventory-close-top");
   const waitInventory=()=>page.waitForFunction(()=>mode==="inventory"&&!document.getElementById("inventory-panel").classList.contains("hidden"));
-  const closeInventory=async()=>{
-    await inventoryClose.tap();
-    await page.waitForFunction(()=>mode==="playing"&&document.getElementById("inventory-panel").classList.contains("hidden")&&document.getElementById("v104-touch-controls").classList.contains("active"));
+  // Failure-only evidence: keep the same real tap and acceptance predicate.
+  // A timeout alone cannot distinguish occlusion, a swallowed click, an
+  // inventory state transition failure, or a stale touch-dock presentation.
+  const closeInventory=async(label)=>{
+    await page.evaluate(()=>{
+      const trace=[];
+      const describe=node=>node instanceof Element?{tag:node.tagName,id:node.id,classes:String(node.className||"").slice(0,180)}:null;
+      const snapshot=()=>{
+        const button=document.getElementById("inventory-close-top"),overlay=document.getElementById("inventory-panel"),panel=overlay?.querySelector(".inventory-panel"),dock=document.getElementById("v104-touch-controls"),r=button?.getBoundingClientRect();
+        const rect=r?{left:r.left,top:r.top,width:r.width,height:r.height}:null;
+        return {mode,runActive:document.body.dataset.runActive,inventoryHidden:overlay?.classList.contains("hidden"),dockActive:dock?.classList.contains("active"),dockAriaHidden:dock?.getAttribute("aria-hidden"),dockOwnerActive:window.CCGLostSizzlerV142R95MobileControls?.state?.active,dockVisibilitySyncs:window.CCGLostSizzlerV142R95MobileControls?.state?.visibilitySyncs,menuHidden:document.getElementById("menu")?.classList.contains("hidden"),touchCapable:window.CCGLostSizzlerV142R95MobileControls?.touchCapable?.(),maxTouchPoints:navigator.maxTouchPoints,coarsePointer:matchMedia("(pointer: coarse)").matches,liveSession:window.CCGLostSizzlerV142R20LiveRegressionStability?.liveSession?.(),presentationResume:document.body.dataset.v142R20PresentationResume,input:[...input],focus:describe(document.activeElement),scrollTop:panel?.scrollTop,rect,hit:r?describe(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)):null,visibleOverlays:[...document.querySelectorAll(".overlay:not(.hidden)")].map(describe)};
+      };
+      const listeners=[];
+      for(const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","touchcancel","click"]){
+        const listener=event=>{
+          if(trace.length>=40)return;
+          trace.push({type,target:describe(event.target),pointerId:event.pointerId,pointerType:event.pointerType,defaultPrevented:event.defaultPrevented,mode});
+          queueMicrotask(()=>{if(trace.length<40)trace.push({type:type+":after",defaultPrevented:event.defaultPrevented,mode})});
+        };
+        document.addEventListener(type,listener,{capture:true,passive:true});
+        listeners.push([type,listener]);
+      }
+      window.__ccgR215InventoryCloseTrace={before:snapshot(),trace,snapshot,dispose:()=>{for(const [type,listener] of listeners)document.removeEventListener(type,listener,true)}};
+    });
+    try{
+      await inventoryClose.tap();
+      await page.waitForFunction(()=>mode==="playing"&&document.getElementById("inventory-panel").classList.contains("hidden")&&document.getElementById("v104-touch-controls").classList.contains("active"));
+    }catch(error){
+      const diagnostic=await page.evaluate(()=>{
+        const d=window.__ccgR215InventoryCloseTrace;
+        return d?{before:d.before,after:d.snapshot(),events:d.trace}:null;
+      }).catch(e=>({diagnosticError:String(e)}));
+      console.error("R215 INVENTORY CLOSE FAILURE "+label+" "+JSON.stringify(diagnostic));
+      throw error;
+    }finally{
+      await page.evaluate(()=>{window.__ccgR215InventoryCloseTrace?.dispose();delete window.__ccgR215InventoryCloseTrace}).catch(()=>{});
+    }
   };
   const openTouchInventory=async label=>{
     await inventoryOpen.tap();
@@ -162,9 +236,9 @@ try{
     await openTouchInventory(label+" first");
     await page.evaluate(()=>{const panel=document.querySelector("#inventory-panel>.inventory-panel");panel.scrollTop=panel.scrollHeight});
     await page.waitForFunction(()=>document.querySelector("#inventory-panel>.inventory-panel").scrollTop>20,null,{timeout:5000});
-    await closeInventory();
+    await closeInventory(label+" scrolled first close");
     await openTouchInventory(label+" reopen");
-    await closeInventory();
+    await closeInventory(label+" reopened close");
     console.log("PASS R214 touch inventory starts and reopens at objective "+label);
   }
   await page.setViewportSize({width:390,height:844});
@@ -179,7 +253,7 @@ try{
     return Boolean(first&&document.activeElement===first);
   });
   assert.ok(keyboardFocus,"R214 must preserve the canonical keyboard inventory action focus");
-  await closeInventory();
+  await closeInventory("keyboard-opened inventory");
   console.log("PASS R214 keyboard inventory focus retained");
 
   // The mobile action must open the same canonical full floor and paused mode

@@ -57,8 +57,18 @@ assert.match(gameplaySource,/trapCycleHits\.set\(key,cycle\)/,"verified trap con
 assert.match(gameplaySource,/window\.CCGLostSizzlerV142R58AuthoritativeTrapCore=authoritativeTrapApi/,"canonical R58 trap API must be exported");
 
 for(const key of ["KeyW","KeyA","KeyD","KeyS"])assert.match(touchSource,new RegExp(`data-key=["']${key}["']`),`touch pad must retain ${key} movement mapping`);
-assert.match(touchSource,/function beginMovement\(button,event,key\)[\s\S]*?setTimeout\([\s\S]*?input\.add\(key\)/,"held touch movement must still feed the canonical input Set after the single-step tap threshold");
-assert.match(touchSource,/root\.addEventListener\("pointerdown"[\s\S]*?const key=button\.dataset\.key;[\s\S]*?beginMovement\(button,event,key\)/,"root-delegated touch pointerdown must route movement through the authoritative single-step/hold owner even when child buttons are replaced");
+// R215: check the continuous pad owner rather than the retired button capture signature.
+const begin=touchSource.slice(touchSource.indexOf("  function beginMovement("),touchSource.indexOf("  function moveThumb("));
+const apply=touchSource.slice(touchSource.indexOf("  function applyMovement("),touchSource.indexOf("  function releaseMovement("));
+const releaseMovement=touchSource.slice(touchSource.indexOf("  function releaseMovement("),touchSource.indexOf("  function beginMovement("));
+assert.match(begin,/function beginMovement\(pad,event,key\)[\s\S]*?pad\.setPointerCapture\?\.\(event\.pointerId\)[\s\S]*?applyMovement\(record,[\s\S]*?setTimeout\([\s\S]*?record\.repeating=true;applyMovement\(record,record\.keys\)[\s\S]*?HOLD_REPEAT_DELAY_MS/,"capture the pad and enable canonical held input only after the tap threshold");
+assert.match(apply,/if\(record\.repeating\)for\(const key of next\)if\(!input\.has\(key\)\)\{input\.add\(key\);owned\.add\(key\)\}/,"held movement must still feed the canonical input Set");
+assert.match(apply,/if\(!record\.stepped&&typeof movePlayer==="function"\)\{[\s\S]*?record\.stepped=true;[\s\S]*?movePlayer\(p1,dx,dy\)/,"one immediate canonical tile step per touch");
+assert.match(apply,/for\(const key of owned\)if\(!next\.has\(key\)\)\{input\.delete\(key\);owned\.delete\(key\)\}/,"direction transfer must release old owned keys");
+assert.match(releaseMovement,/for\(const key of record\.owned\)input\.delete\(key\)/,"release must clear owned movement");
+assert.match(touchSource,/root\.addEventListener\("pointerdown"[\s\S]*?closest\?\.\("\.v104-touch-pad"\)[\s\S]*?beginMovement\(pad,event,button\?\.dataset\?\.key\)/,"root-delegated pointerdown must route the entire pad through the canonical movement owner");
+assert.match(touchSource,/function moveThumb\(event\)[\s\S]*?applyMovement\(record,keysForPoint\(record\.pad,event\)\)/,"continuous captured direction changes must feed the same movement owner");
+assert.match(touchSource,/root\.addEventListener\("pointermove",moveThumb,\{passive:false\}\)/,"root must own captured pointer movement");
 assert.match(touchSource,/data-action=["\']map["\']/,"R95 must own the mobile MAP action alongside the rest of the dock");
 assert.match(gameplaySource,/function movementTriggers\(p,deliberate=false\)[\s\S]*?const trapBoundaryAt=performance\.now\(\),trapBoundary=activeTrapAtPlayer\(p,trapBoundaryAt\)[\s\S]*?if\(trapBoundary\)applyActiveTrapContact\(p,trapBoundary,trapBoundaryAt\)/,"movement boundary must snapshot and commit the authoritative lexical floor-trap contact against one exact entry timestamp");
 
