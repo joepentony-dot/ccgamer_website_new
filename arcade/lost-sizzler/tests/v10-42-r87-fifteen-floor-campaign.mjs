@@ -228,6 +228,59 @@ assert.equal(solvedTorch.context.triggerSequenceTorch(solvedTorch.player,true),f
 assert.equal(solvedTorch.context.score,650,"Completed puzzle never pays repeated score");
 assert.equal(solvedTorch.getRewards(),1,"Completed puzzle never duplicates XP");
 
+// Compose both actual campaign wrappers, in bootstrap order, around the
+// canonical torch owner. A direct call to the owner alone missed lost intent.
+const proceduralSource=read("arcade/lost-sizzler/js/v10-42-procedural-overhaul.js");
+function movementWrapper(source,endMarker){
+  const start=source.indexOf('if(typeof movementTriggers==="function"){');
+  const end=source.indexOf(endMarker,start);
+  assert.ok(start>=0&&end>start,"The real movement wrapper must be extractable");
+  return source.slice(start,end);
+}
+const proceduralWrapper=movementWrapper(proceduralSource,'if(typeof renderShop==="function"){');
+const campaignWrapper=movementWrapper(campaignSource,'if(typeof updateFloorObjective==="function"){');
+assert.ok(bootstrap.indexOf("v10-42-procedural-overhaul.js")<bootstrap.indexOf("v10-42-five-depth-campaign.js"));
+const composedTorch=torchReentryCase();
+const composedRun={floor:4,v142ClaimedDomains:[]};
+const guardedKey={id:"test-bound-key",kind:"key",active:true,x:5,y:5,lockedByEnemyId:"test-guardian"};
+composedTorch.hostState.items=[guardedKey];
+composedTorch.hostState.enemies=[{id:"test-guardian",alive:true}];
+const deliveredIntent=[];
+const keyVisibility=[];
+Object.assign(composedTorch.context,{
+  currentHost:()=>composedTorch.hostState,currentRun:()=>composedRun,
+  floorNumber:r=>r.floor,domainForFloor:()=>null,globalKeyCount:()=>0,
+  guardianAliveFor:()=>true,announce(){},CFG:{keyTarget:3},
+  movementTriggers(player,deliberate=false){
+    deliveredIntent.push(deliberate);keyVisibility.push(guardedKey.active);
+    return composedTorch.context.triggerSequenceTorch(player,deliberate);
+  }
+});
+vm.runInContext(proceduralWrapper,composedTorch.context,{filename:"procedural-overhaul::movement-wrapper"});
+vm.runInContext(campaignWrapper,composedTorch.context,{filename:"five-depth-campaign::movement-wrapper"});
+composedTorch.player.x=6;composedTorch.context.reconcileSequenceTorchOccupants();
+composedTorch.player.x=5;composedTorch.context.movementTriggers(composedTorch.player,true);
+assert.equal(composedTorch.z.progress,1,"Both wrappers must preserve deliberate entry, even for a Warden-bound key");
+assert.equal(keyVisibility.at(-1),false,"A bound key remains hidden during delegated movement");
+assert.equal(guardedKey.active,true,"A bound key is restored after delegation");
+composedTorch.context.movementTriggers(composedTorch.player,true);
+assert.equal(composedTorch.z.progress,1,"Stationary repeat cannot relight a pad");
+composedTorch.player.x=7;composedTorch.context.movementTriggers(composedTorch.player,false);
+assert.equal(composedTorch.z.progress,1,"Passive movement must not light a pad");
+composedTorch.context.reconcileSequenceTorchOccupants();
+composedTorch.player.x=6;composedTorch.context.reconcileSequenceTorchOccupants();
+for(const [x,y] of [[7,5],[5,7],[3,5]]){
+  composedTorch.player.x=x;composedTorch.player.y=y;
+  composedTorch.context.movementTriggers(composedTorch.player,true);
+}
+assert.deepEqual(deliveredIntent,[true,true,false,true,true,true]);
+assert.equal(composedTorch.z.solved,true,"Composed movement must solve the torch sequence");
+assert.equal(composedTorch.context.score,650);
+assert.equal(composedTorch.getRewards(),1);
+composedTorch.context.movementTriggers(composedTorch.player,true);
+assert.equal(composedTorch.context.score,650,"Composed movement cannot duplicate rewards");
+assert.equal(composedTorch.getRewards(),1);
+
 assert.doesNotMatch(gameplaySource,/puzzleTorch[\s\S]{0,240}activateSequenceTorch/,"player projectiles must never activate sequence torches");
 assert.match(gameplaySource,/punishmentAlive=.*torch-fail-/,"torch puzzle failure punishment must be capped while an existing punishment enemy is alive");
 assert.match(gameplaySource,/TORCH SEQUENCE PUZZLE[\s\S]*Only your footsteps count/,"entering the torch room must explain the player-only interaction");
