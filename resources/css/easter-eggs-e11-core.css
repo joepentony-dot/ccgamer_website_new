@@ -1,3 +1,4 @@
+/* Qualification-only comment: E11 leaf scope routing. */
 /* CCG E11 shared presentation */
 .ccg-egg-overlay--e11 .ccg-egg-overlay__frame{width:min(1180px,calc(100vw - 32px));height:min(820px,calc(100vh - 32px));max-height:calc(100dvh - 32px);background:#070912;border:1px solid rgba(120,190,255,.34);box-shadow:0 30px 90px rgba(0,0,0,.72),0 0 48px rgba(53,145,255,.12)}
 .ccg-egg-overlay--e11 .ccg-egg-overlay__media{height:100%;min-height:0;overflow:hidden;display:flex}
