@@ -268,10 +268,10 @@
 
   if(typeof movementTriggers==="function"){
     const baseMovementTriggers=movementTriggers;
-    movementTriggers=function(player){
+    movementTriggers=function(player,...args){
       const h=currentHost(),beforeKeys=Number(h?.keysCollected)||0,beforeSigil=Boolean(h?.exitSigilCollected),blocking=h?.items?.find(item=>item.active&&item.kind==="key"&&item.x===player?.x&&item.y===player?.y&&guardianAliveFor(item,h));
-      if(blocking){const was=blocking.active;blocking.active=false;try{baseMovementTriggers(player)}finally{blocking.active=was}const guard=h.enemies.find(enemy=>enemy.id===blocking.lockedByEnemyId);announce(`${blocking.title||"KEY"} IS WARDEN-BOUND`,`${guard?.championName||"Its guardian"} still lives. Defeat the guardian before claiming this Key.`,"red",5800);return}
-      const result=baseMovementTriggers(player),afterKeys=Number(h?.keysCollected)||0;
+      if(blocking){const was=blocking.active;blocking.active=false;try{baseMovementTriggers(player,...args)}finally{blocking.active=was}const guard=h.enemies.find(enemy=>enemy.id===blocking.lockedByEnemyId);announce(`${blocking.title||"KEY"} IS WARDEN-BOUND`,`${guard?.championName||"Its guardian"} still lives. Defeat the guardian before claiming this Key.`,"red",5800);return}
+      const result=baseMovementTriggers(player,...args),afterKeys=Number(h?.keysCollected)||0;
       if(afterKeys>beforeKeys){
         const claimed=h.items?.filter(item=>item.kind==="key"&&item.active===false&&item.domainId).find(item=>!(currentRun()?.v142ClaimedDomains||[]).includes(item.domainId));
         if(claimed){const r=currentRun();r.v142ClaimedDomains=Array.isArray(r.v142ClaimedDomains)?r.v142ClaimedDomains:[];r.v142ClaimedDomains.push(claimed.domainId);const domain=(PD.keyDomains||[]).find(row=>row.id===claimed.domainId);applySigilPower(player,domain);setTimeout(()=>offerRelic(player,domain),300)}
