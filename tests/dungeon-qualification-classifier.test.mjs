@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, chmodSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { auditE11Isolation, classify, isOnlyCodeVersionBump } from "../scripts/classify-dungeon-qualification.mjs";
+import { auditArtworkIsolation, auditE11Isolation, classify, isOnlyCodeVersionBump } from "../scripts/classify-dungeon-qualification.mjs";
 
 const old = 'const CODE_CACHE_VERSION = "2026-12-08-public-code-v291";\nconst CACHE_VERSION = "unchanged";\nfetch("/games/games.json");\n';
 const next = old.replace("v291", "v292");
@@ -197,4 +197,66 @@ test("explicit visual baseline overrides cache-only and E11 exemptions without c
   assert.equal(requested(featureHead, "Capture evidence: [ccg-visual-baseline]").reason, "explicit-visual-baseline");
   assert.equal(requested(featureHead, null).mode, "e11-leaf-only");
   assert.equal(push(git, base, featureHead).mode, "full");
+}));
+
+const artworkPath = "resources/images/thumbnails/all/fixture-art.webp";
+const boxPath = "resources/images/games/boxes-3d/fixture-box.png";
+function artworkBaseline(ctx) {
+  e11Baseline(ctx);
+  const { dir, write, commit } = ctx;
+  for (const p of [
+    artworkPath, boxPath, "arcade/c64-dungeon-carnage/index.html",
+    "scripts/build-c64-dungeon-carnage-itch-package.mjs",
+    "scripts/verify-c64-dungeon-carnage-itch-browser.mjs"
+  ]) {
+    mkdirSync(join(dir, p.slice(0, p.lastIndexOf("/"))), { recursive: true });
+    write(p, "fixture");
+  }
+  const imgPaths = ["png", "jpg", "jpeg", "webp"].map(ext => '      - "**/*.' + ext + '"').join("\n");
+  const lhPaths = '      - "resources/images/thumbnails/all/**"\n      - "resources/images/games/boxes-3d/**"';
+  write(".github/workflows/image-performance-budget.yml", "  pull_request:\n" + imgPaths + "\n  push:\n" + imgPaths + "\npython scripts/image-performance-budget.py\n");
+  write(".github/workflows/ccg-lighthouse-protocol.yml", "  pull_request:\n" + lhPaths + "\n  push:\n" + lhPaths + "\nnode scripts/validate-game-performance-contract.mjs --base\n");
+  return commit("artwork dependency and owner fixture");
+}
+test("existing raster artwork plus literal cache bump can reduce heavy shards on PR only", () => fixture(ctx => {
+  const base = artworkBaseline(ctx);
+  const { git, write, commit } = ctx;
+  write(artworkPath, "new artwork"); write(boxPath, "new box"); write("service-worker.js", next);
+  const head = commit("existing raster modifications");
+  assert.equal(auditArtworkIsolation(git, head, [artworkPath, boxPath]).ok, true);
+  assert.equal(pr(git, base, head).mode, "catalogue-artwork-only");
+  assert.equal(push(git, base, head).mode, "full");
+  assert.equal(classify({eventName:"pull_request",event:{pull_request:{base:{sha:base},head:{sha:head},body:"[ccg-visual-baseline]"}},git,checkedOut:head}).mode,"full");
+}));
+test("artwork references, missing coverage, mixed paths and non-modifications stay full", () => fixture(ctx => {
+  const base = artworkBaseline(ctx);
+  const { git, write, commit } = ctx;
+  for (const [path, value] of [
+    ["arcade/lost-sizzler/js/dynamic.js", 'load("resources/images/thumbnails/all/");'],
+    ["arcade/c64-dungeon-carnage/index.html", 'load("fixture-art.webp");'],
+    [".github/workflows/image-performance-budget.yml", "// missing coverage"],
+    [".github/workflows/ccg-lighthouse-protocol.yml", "// missing coverage"]
+  ]) {
+    git(["reset", "--hard", base]); write(path, value);
+    const linkedBase = commit("dependency or missing owner");
+    write(artworkPath, "new art"); write("service-worker.js", next);
+    assert.equal(pr(git, linkedBase, commit("art edit")).mode, "full", path);
+  }
+  git(["reset", "--hard", base]);
+  write(artworkPath, "new art"); write("service-worker.js", next); write(featurePath, "mixed E11");
+  assert.equal(pr(git, base, commit("mixed feature")).mode, "full");
+  git(["reset", "--hard", base]);
+  write(artworkPath, "new art"); write("service-worker.js", next);
+  mkdirSync(join(ctx.dir,"games"),{recursive:true}); write("games/games.json","[]");
+  assert.equal(pr(git, base, commit("metadata")).mode, "full");
+  git(["reset", "--hard", base]);
+  write("resources/images/thumbnails/all/new.webp","new"); write("service-worker.js", next);
+  assert.equal(pr(git, base, commit("new art")).mode, "full");
+  git(["reset", "--hard", base]);
+  git(["rm",artworkPath]); write("service-worker.js",next);
+  assert.equal(pr(git,base,commit("deleted art")).mode,"full");
+  git(["reset","--hard",base]);
+  write(artworkPath,"new art");write("service-worker.js",next.replace("fetch(","otherFetch("));
+  assert.equal(pr(git,base,commit("functional cache")).mode,"full");
+  assert.equal(auditArtworkIsolation(()=>{throw Error("missing git")},base,[artworkPath]).ok,false);
 }));
