@@ -21,6 +21,8 @@ on:
       - 'js/ccg-pwa.js'
       - '.github/workflows/lost-sizzler-load-safety.yml'
       - 'scripts/install-dungeon-chromium.sh'
+      - 'scripts/classify-dungeon-qualification.mjs'
+      - 'tests/dungeon-qualification-classifier.test.mjs'
   pull_request:
     branches:
       - main
@@ -37,6 +39,8 @@ on:
       - '.github/workflows/dungeon-carnage-pr-qualification.yml'
       - '.github/workflows/lost-sizzler-load-safety.yml'
       - 'scripts/install-dungeon-chromium.sh'
+      - 'scripts/classify-dungeon-qualification.mjs'
+      - 'tests/dungeon-qualification-classifier.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -49,16 +53,37 @@ concurrency:
 jobs:
   core:
     name: Canonical structure and Node contracts
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      reason: ${{ steps.scope.outputs.reason }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Prove qualification scope (default full)
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/dungeon-qualification-classifier.test.mjs
+          node scripts/classify-dungeon-qualification.mjs
+
+      - name: Verify targeted cache integrity on literal-only changes
+        if: steps.scope.outputs.mode == 'cache-only'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/pwa-reload-reliability.test.mjs tests/pwa-single-update-notice.test.mjs
+          node tests/service-worker-navigation-reload.test.mjs
 
       - name: Validate canonical Dungeon Carnage structure
         shell: bash
@@ -183,7 +208,7 @@ jobs:
 
   browser-contract:
     name: Chromium shard ${{ matrix.shard }}
-    needs: browser-manifest
+    needs: [core, browser-manifest]
     # Pin all six Chromium shards to a Playwright 1.55-supported runner.
     runs-on: ubuntu-24.04
     # Each shard runs the retained active contracts after one Chromium install.
@@ -193,6 +218,10 @@ jobs:
       max-parallel: 3
       matrix: ${{ fromJSON(needs.browser-manifest.outputs.matrix) }}
     steps:
+      - name: Record intentional cache-only browser exemption
+        if: needs.core.outputs.mode == 'cache-only'
+        run: echo 'Exact public code cache literal bump; targeted cache checks passed in core; Chromium intentionally not installed.'
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -202,10 +231,12 @@ jobs:
           node-version: '22'
 
       - name: Install Chromium test runtime
+        if: ${{ needs.core.outputs.mode != 'cache-only' }}
         shell: bash
         run: bash scripts/install-dungeon-chromium.sh
 
       - name: Run browser contracts in shard
+        if: ${{ needs.core.outputs.mode != 'cache-only' }}
         shell: bash
         env:
           SHARD: ${{ matrix.shard }}
@@ -268,7 +299,7 @@ jobs:
           fi
 
       - name: Upload opt-in fixed-seed floor and RAF evidence
-        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[ccg-visual-baseline]') && contains(matrix.tests, 'v10-41-r51-visual-ui-overhaul.mjs') && success() }}
+        if: ${{ needs.core.outputs.mode != 'cache-only' && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[ccg-visual-baseline]') && contains(matrix.tests, 'v10-41-r51-visual-ui-overhaul.mjs') && success() }}
         uses: actions/upload-artifact@v4
         with:
           name: dungeon-carnage-five-floor-visual-baseline
@@ -284,3 +315,24 @@ jobs:
           path: ${{ runner.temp }}/dungeon-carnage-browser-shard-${{ matrix.shard }}.log
           if-no-files-found: error
           retention-days: 7
+
+  qualification-gate:
+    name: Dungeon qualification scope gate
+    if: ${{ always() }}
+    needs: [core, browser-manifest, browser-contract]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful applicable contracts and explicit scope
+        shell: bash
+        env:
+          SCOPE: ${{ needs.core.outputs.mode }}
+          CORE: ${{ needs.core.result }}
+          BROWSER: ${{ needs.browser-contract.result }}
+          MANIFEST: ${{ needs.browser-manifest.result }}
+        run: |
+          set -euo pipefail
+          case "$SCOPE" in full|cache-only) ;; *) echo 'Missing or invalid classification'; exit 1 ;; esac
+          test "$CORE" = success
+          test "$BROWSER" = success
+          test "$MANIFEST" = success
+          echo "Qualification completed for scope: $SCOPE"
