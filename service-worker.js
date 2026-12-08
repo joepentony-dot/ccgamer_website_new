@@ -2,7 +2,7 @@
 "use strict";
 
 const CACHE_VERSION = "2026-08-25-public-release-v10";
-const CODE_CACHE_VERSION = "2026-12-08-public-code-v293";
+const CODE_CACHE_VERSION = "2026-12-08-public-code-v294";
 const SHELL_CACHE = `ccg-shell-${CACHE_VERSION}-${CODE_CACHE_VERSION}`;
 const PAGE_CACHE = `ccg-pages-${CACHE_VERSION}-${CODE_CACHE_VERSION}`;
 const CODE_CACHE = `ccg-code-${CODE_CACHE_VERSION}`;
@@ -354,11 +354,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Aliens UK replacement reused its original filename. Isolate this exact
+  // exception from the existing Dungeon Carnage and general static asset policy.
+  if (url.pathname === "/resources/images/thumbnails/all/aliens_the_computer_game.jpg") {
+    event.respondWith(networkFirstAsset(request));
+    return;
+  }
+
   if (STATIC_ASSET_PATTERN.test(url.pathname)) {
-    // Aliens UK replacement reused its original filename. An old asset-cache
-    // entry must not shadow the replacement indefinitely on connected devices.
-    const correctedAliensThumbnail = url.pathname === "/resources/images/thumbnails/all/aliens_the_computer_game.jpg";
-    event.respondWith(isLostSizzlerPath(url.pathname) || correctedAliensThumbnail ? networkFirstAsset(request) : cacheFirstAsset(request));
+    event.respondWith(isLostSizzlerPath(url.pathname) ? networkFirstAsset(request) : cacheFirstAsset(request));
   }
 });
 
