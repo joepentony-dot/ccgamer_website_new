@@ -9156,19 +9156,6 @@
       "publisher": "Epyx, US Gold"
     },
     {
-      "id": "sCn0FCZBbAU",
-      "kind": "game",
-      "filter": "c64",
-      "badge": "C64 Game",
-      "title": "Aliens: The Computer Game – Why Did the C64 Get Two Completely Different Versions",
-      "description": "Aliens: The Computer Game is a Commodore 64 adaptation of the science-fiction film Aliens. The Electric Dreams version focuses on straightforward action gameplay, while the US release featu…",
-      "url": "/games/aliens-the-computer-game/",
-      "thumbnail": "https://i.ytimg.com/vi/sCn0FCZBbAU/mqdefault.jpg",
-      "platform": "Commodore 64",
-      "year": 1986,
-      "publisher": "Activision, Electric Dreams"
-    },
-    {
       "id": "7z-yzAKP94I",
       "kind": "retro",
       "filter": "amiga-demo-music",
@@ -9321,6 +9308,19 @@
       "year": "",
       "publisher": "",
       "collectionLabel": "Amiga Demo Music"
+    },
+    {
+      "id": "eAVu0EhHPAE",
+      "kind": "game",
+      "filter": "c64",
+      "badge": "C64 Game",
+      "title": "Aliens: The Computer Game",
+      "description": "Aliens: The Computer Game (UK Version) is a 1987 C64 survival horror game from Electric Dreams: explore LV-426 and hunt the Alien Queen. Developed by Software Studios and designed by Mark E…",
+      "url": "/games/aliens-the-computer-game/",
+      "thumbnail": "https://i.ytimg.com/vi/eAVu0EhHPAE/mqdefault.jpg",
+      "platform": "Commodore 64",
+      "year": 1987,
+      "publisher": "Electric Dreams"
     }
   ]
 }
