@@ -28,7 +28,6 @@ server.on('connection',sock=>{sockets.add(sock);sock.on('close',()=>sockets.dele
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
 let browser;
-const deferredDashFailures=[];
 try{
   browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage','--disable-background-networking','--autoplay-policy=no-user-gesture-required']});
   for(const mobile of [false,true]){
@@ -206,6 +205,24 @@ try{
         // than embedding a value in evaluated source.
         const previous=await snapshot();
         await page.evaluate(n=>{window.__r216ExpectedProgress=n;},i+1);
+        // V10.25 intentionally uses cooldown rather than firearm ammunition.
+        // Probe the real cooldown owner with a recent timestamp, then restore
+        // the fixture's timestamp before the genuine Shift input below.
+        if(method==='dash'){
+          const blocked=await page.evaluate(({dx,dy})=>{
+            const p=p1,had=Object.prototype.hasOwnProperty.call(p,'_v125LastDashAt'),prior=p._v125LastDashAt;
+            const now=performance.now(),before={x:p.x,y:p.y,mana:p.mana,progress:host.sequenceTorchPuzzle.progress,score};
+            p._v125LastDashAt=now;
+            try{
+              const result=dashPlayer(p,{x:dx,y:dy});
+              return {result,before,after:{x:p.x,y:p.y,mana:p.mana,progress:host.sequenceTorchPuzzle.progress,score},stampUnchanged:p._v125LastDashAt===now};
+            }finally{if(had)p._v125LastDashAt=prior;else delete p._v125LastDashAt}
+          },before);
+          assert.equal(blocked.result,false,'A dash inside its cooldown must be rejected');
+          assert.deepEqual(blocked.after,blocked.before,'Cooldown rejection cannot move or spend ammo or advance puzzle');
+          assert.equal(blocked.stampUnchanged,true,'Rejected dash cannot reset cooldown');
+          console.log('R216 cooldown rejection',JSON.stringify(blocked));
+        }
         if(method==='dash')await page.evaluate(()=>{
           const p=p1,descriptor=Object.getOwnPropertyDescriptor(p,'mana');
           if(!descriptor||!('value' in descriptor)||!descriptor.writable||!descriptor.configurable)throw Error('Cannot transparently observe mana data property');
@@ -220,24 +237,24 @@ try{
             }
             return rows;
           };
-          const diagnostic={start:value,maxMana:p.maxMana,firearmUnlocked:p.firearmUnlocked,dash:owners(dashPlayer),move:owners(movePlayer),solve:owners(solveSequenceTorch),events};
+          const diagnostic={start:value,maxMana:p.maxMana,firearmUnlocked:p.firearmUnlocked,stampBefore:Number(p._v125LastDashAt||0),dash:owners(dashPlayer),move:owners(movePlayer),solve:owners(solveSequenceTorch),events};
           Object.defineProperty(p,'mana',{configurable:true,enumerable:descriptor.enumerable,get(){return value},set(next){
             if(next!==value)events.push({from:value,to:next,x:p.x,y:p.y,mode:String(mode),stack:String(new Error('mana write').stack||'')});
             value=next;
           }});
           window.__r216FinishManaTrace=()=>{
             Object.defineProperty(p,'mana',{...descriptor,value});
-            return {...diagnostic,end:value,samePlayer:p===p1};
+            return {...diagnostic,end:value,stampAfter:Number(p._v125LastDashAt||0),samePlayer:p===p1};
           };
         });
-        let after;
+        let after,dashTrace;
         try{
           await inputStep(before,method,()=>host.sequenceTorchPuzzle.progress===window.__r216ExpectedProgress);
           after=await snapshot();
         }finally{
           if(method==='dash'){
-            const trace=await page.evaluate(()=>window.__r216FinishManaTrace());
-            console.log('R216 actual dash mana trace',JSON.stringify(trace));
+            dashTrace=await page.evaluate(()=>window.__r216FinishManaTrace());
+            console.log('R216 actual dash mana trace',JSON.stringify(dashTrace));
           }
         }
         assert.equal(after.progress,i+1,`${label} ${method} must advance exactly one step`);
@@ -253,13 +270,11 @@ try{
           assert.deepEqual(after.challengeCaches,[{id:'r114-floor-challenge-cache-f4',active:true}],'Exactly one separate challenge reward cache must activate');
           assert.deepEqual(after.awards,[{id:'P1',amount:10}],'Canonical torch reward XP must execute exactly once');
           if(method==='dash'){
-            try{assert.equal(previous.mana-after.mana,2,'Actual dash uses its normal energy cost')}
-            catch(error){
-              // Still fail this contract, but collect independent desktop
-              // re-entry and mobile evidence rather than discarding it.
-              deferredDashFailures.push({label,message:error.message,expected:error.expected,actual:error.actual});
-              console.error('R216 deferred dash assertion',JSON.stringify(deferredDashFailures.at(-1)));
-            }
+            assert.equal(previous.mana,after.mana,'V10.25 dash consumes no firearm ammunition');
+            assert.equal(dashTrace.samePlayer,true);
+            assert.equal(dashTrace.start,dashTrace.end,'Dash must preserve ammo throughout input');
+            assert.deepEqual(dashTrace.events,[],'No hidden ammo deduction or refill');
+            assert.ok(dashTrace.stampAfter>dashTrace.stampBefore,'Actual Shift dash must start its cooldown');
           }
         }
         console.log(`${label} ${method} ${i+1}/4`,JSON.stringify({before,after}));
@@ -282,7 +297,6 @@ try{
       await context.close();
     }
   }
-  assert.deepEqual(deferredDashFailures,[],'Dash energy acceptance remains mandatory');
 }finally{
   if(browser)await browser.close();
   for(const socket of sockets)socket.destroy();
