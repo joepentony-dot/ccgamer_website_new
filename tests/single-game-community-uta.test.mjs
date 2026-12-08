@@ -694,3 +694,15 @@ test("single-game presentation keeps primary content compact and secondary secti
   assert.match(affiliateCss, /SINGLE-GAME COMPACT AMAZON ACCORDION/);
   assert.match(affiliateCss, /\.ccg-hardware-panel\[hidden\]/);
 });
+
+
+test("Aliens UK cassette mapping excludes exact Alternative Software US edition", () => {
+  const game = JSON.parse(fs.readFileSync("games/games.json", "utf8")).find(row => row.slug === "aliens-the-computer-game");
+  const map = JSON.parse(fs.readFileSync("data/uta-game-matches.json", "utf8")).games[game.slug];
+  assert.deepEqual(map.releases.map(row => row.archiveId), ["2609"]);
+  const releases = parseUtaIndex(`<a href="Aliens_-_The_Computer_Game_(1988_Ricochet)_[2609]/">UK</a><a href="Aliens_-_The_Computer_Game_(US_Version)_(1989_Alternative_Software)_[6251]/">US</a>`);
+  assert.equal(releases.length, 2);
+  assert.deepEqual(matchGameToUta(game, releases).releases.map(row => row.archiveId), ["2609"]);
+  const stale = {...game, credits: {...game.credits, re_releaser: ["Ricochet", "Alternative Software"]}};
+  assert.deepEqual(matchGameToUta(stale, releases, { archiveIds: new Set(["6251"]) }).releases.map(row => row.archiveId), ["2609"]);
+});

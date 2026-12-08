@@ -126,6 +126,30 @@
       ]
     },
     {
+      "gameSlug": "aliens-the-computer-game",
+      "title": "Aliens: The Computer Game",
+      "year": 1987,
+      "knownPublishers": [
+        "Electric Dreams"
+      ],
+      "knownReReleasers": [
+        "Ricochet"
+      ],
+      "reason": "additional-title-match-publisher-not-in-game-data",
+      "excludedCandidates": [
+        {
+          "archiveId": "6251",
+          "title": "Aliens - The Computer Game (US Version)",
+          "publisher": "Alternative Software",
+          "yearLabel": "1989",
+          "titleMatch": "publisher-qualified-prefix",
+          "publisherMatched": false,
+          "yearCompatible": false,
+          "url": "https://uta.pokefinder.org/Ultimate_Tape_Archive/Aliens_-_The_Computer_Game_(US_Version)_(1989_Alternative_Software)_%5b6251%5d/"
+        }
+      ]
+    },
+    {
       "gameSlug": "arkanoid",
       "title": "Arkanoid",
       "year": 1987,
