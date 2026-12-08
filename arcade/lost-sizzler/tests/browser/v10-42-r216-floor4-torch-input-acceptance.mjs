@@ -1,0 +1,161 @@
+/* Detached acceptance candidate: R216 exact e7a92f4; NOT yet browser-qualified.
+ * Place in arcade/lost-sizzler/tests/browser/ or set CCG_REPO_ROOT to an exact
+ * checkout and run with that checkout's installed Playwright. No production
+ * network, save data or source writes. The generated puzzle is never replaced.
+ * The fixture places the player near a real pad and isolates unrelated combat;
+ * the step itself must come from actual browser input, not a direct trigger.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+
+const repo=path.resolve(process.env.CCG_REPO_ROOT||path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..'));
+assert.ok(fs.existsSync(path.join(repo,'arcade/lost-sizzler/js/game-play.js')),'Use an exact repository checkout');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg'};
+const sockets=new Set();
+const server=http.createServer((req,res)=>{
+  try{
+    const pathname=decodeURIComponent(new URL(req.url,'http://local').pathname);
+    const filename=path.resolve(repo,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+    if(!filename.startsWith(repo+path.sep)){res.writeHead(403).end();return;}
+    fs.readFile(filename,(err,data)=>{res.writeHead(err?404:200,{'content-type':mime[path.extname(filename)]||'application/octet-stream','cache-control':'no-store',connection:'close'});res.end(err?'not found':data);});
+  }catch(error){res.writeHead(500).end(String(error));}
+});
+server.on('connection',sock=>{sockets.add(sock);sock.on('close',()=>sockets.delete(sock));});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin=`http://127.0.0.1:${server.address().port}`;
+let browser;
+try{
+  browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage','--disable-background-networking','--autoplay-policy=no-user-gesture-required']});
+  for(const mobile of [false,true]){
+    const label=mobile?'mobile':'desktop';
+    const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
+    await context.route('**/*',route=>{const url=new URL(route.request().url());return url.origin===origin||url.protocol==='data:'||url.protocol==='blob:'?route.continue():route.abort();});
+    await context.addInitScript(()=>{
+      localStorage.setItem('ccg-lost-sizzler-tutorial-seen-v1','true');
+      localStorage.setItem('ccg-lost-sizzler-tutorial-complete-v1','true');
+      // Standard Gamepad API snapshot injection; not a physical pad test.
+      const pad={index:0,id:'CCG R216 acceptance virtual pad',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};
+      window.__r216Pad=pad;
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
+    });
+    const page=await context.newPage();
+    const errors=[];page.on('pageerror',error=>errors.push(String(error?.stack||error)));
+    page.setDefaultTimeout(45000);
+    let touch;
+    try{
+      await page.goto(origin+(mobile?'/arcade/c64-dungeon-carnage/':'/arcade/lost-sizzler/'),{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>window.CCGLostSizzlerV142Bootstrap?.ready===true,null,{timeout:90000});
+      await page.click('#solo-btn');
+      await page.waitForFunction(()=>mode==='playing'&&Boolean(p1)&&Boolean(host)&&Boolean(world));
+      const init=await page.evaluate(label=>{
+        beginRun({seed:'R216-TORCH-INPUT-'+label});
+        run.floor=4;run.deepest=4;run.modifier=null;
+        startWorld(PGR.floorSeed(run),false,true,false);
+        const z=host.sequenceTorchPuzzle;
+        if(!z||!Array.isArray(z.sequence)||z.sequence.length!==4)throw Error('Actual generated Floor 4 puzzle missing');
+        const chest=host.chests.find(c=>c.id===z.chestId);
+        if(!chest)throw Error('Generated reward chest missing');
+        // Test-only protection from unrelated combat; no puzzle alteration.
+        p1.health=p1.maxHealth=9999;p1.invuln=999999;p1.mana=Math.max(20,p1.mana);
+        for(const e of host.enemies){e.stunMs=999999;e.hitStunMs=999999;e.moveCooldown=999999;}
+        if(host.stalker){host.stalker.stunMs=999999;host.stalker.moveCooldown=999999;}
+        const awards=[];window.__r216TorchAwards=awards;
+        const originalAward=awardXP;
+        awardXP=function(...args){if(args[2]==='Torch vault opened')awards.push({id:args[0]?.id,amount:args[1]});return originalAward.apply(this,args);};
+        return {floor:run.floor,seed:PGR.floorSeed(run),sequence:[...z.sequence],progress:z.progress||0,solved:!!z.solved,chest:!!chest.active,torches:z.torches.map(t=>({dir:t.dir,x:t.x,y:t.y}))};
+      },label);
+      assert.equal(init.floor,4);assert.equal(init.progress,0);assert.equal(init.solved,false);assert.equal(init.chest,false);
+      assert.equal(new Set(init.torches.map(t=>`${t.x},${t.y}`)).size,4);
+      console.log(label+' generated floor',JSON.stringify(init));
+      if(mobile){
+        await page.waitForFunction(()=>window.CCGLostSizzlerV142R95MobileControls?.touchCapable?.()===true&&document.querySelector('#v104-touch-controls.active'));
+        touch=await context.newCDPSession(page);
+      }
+      const snapshot=()=>page.evaluate(()=>{const z=host.sequenceTorchPuzzle;return {mode:String(mode),x:p1.x,y:p1.y,progress:z.progress||0,failures:z.failures||0,solved:!!z.solved,entry:z.entryByPlayer?.[p1.id]||'',score,mana:p1.mana,chest:!!host.chests.find(c=>c.id===z.chestId)?.active,lit:z.torches.filter(t=>t.lit).map(t=>t.dir),awards:[...window.__r216TorchAwards]};});
+      // Only fixture positioning uses direct coordinate assignment. Keep the
+      // generated map, blocking decor, puzzle order, chest and enemies intact.
+      // Exclude other torches, loot and active obstacles along the approach.
+      const position=async(dir,distance=1)=>page.evaluate(({dir,distance})=>{
+        const z=host.sequenceTorchPuzzle,t=z.torches.find(t=>t.dir===dir);
+        if(!t)throw Error('Missing torch '+dir);
+        const points=[[1,0],[-1,0],[0,1],[0,-1]];
+        const occupied=(x,y)=>[...(host.items||[]).filter(i=>i.active),...(host.enemies||[]).filter(e=>e.alive),...(host.chests||[]).filter(c=>c.active),...(host.doors||[]),...(host.traps||[]),...(host.switches||[]),...(host.shrines||[])].some(i=>i.x===x&&i.y===y)||Boolean(host.stalker?.awake&&host.stalker.x===x&&host.stalker.y===y)||Boolean(world.exit?.x===x&&world.exit?.y===y);
+        const safe=(x,y)=>W.roomAt(world,x,y)===z.roomId&&W.playerWalkable(world.map,x,y,host)&&!occupied(x,y);
+        const candidate=points.find(([dx,dy])=>safe(t.x,t.y)&&Array.from({length:distance},(_,i)=>({x:t.x-dx*(i+1),y:t.y-dy*(i+1)})).every(c=>safe(c.x,c.y)&&!z.torches.some(q=>q.x===c.x&&q.y===c.y)));
+        if(!candidate)throw Error('Fixture has no clear '+distance+'-tile approach to '+dir+'; inspect generated seed, do not bypass collision');
+        const [dx,dy]=candidate;
+        input.clear();p1.x=t.x-dx*distance;p1.y=t.y-dy*distance;p1.rx=p1.x;p1.ry=p1.y;p1.dir={x:dx,y:dy};p1.hitStunMs=0;
+        reconcileSequenceTorchOccupants();
+        return {dx,dy,from:[p1.x,p1.y],target:[t.x,t.y],dir,progress:z.progress||0,failures:z.failures||0};
+      },{dir,distance});
+      const neutral=()=>page.evaluate(()=>{const pad=window.__r216Pad;pad.axes=[0,0,0,0];for(const b of pad.buttons){b.pressed=false;b.touched=false;b.value=0;}});
+      const inputStep=async(approach,method,predicate)=>{
+        const {dx,dy}=approach,key=dx===1?'KeyD':dx===-1?'KeyA':dy===1?'KeyS':'KeyW';
+        const wait=()=>page.waitForFunction(predicate,null,{timeout:5000});
+        if(method==='keyboard'){
+          await page.keyboard.down(key);try{await wait();}finally{await page.keyboard.up(key);}
+        }else if(method==='dash'){
+          await page.keyboard.press('ShiftLeft');await wait();
+        }else if(method==='dpad'||method==='analogue'){
+          await page.evaluate(({dx,dy,method})=>{const pad=window.__r216Pad;if(method==='analogue')pad.axes=[dx*.9,dy*.9,0,0];else{const i=dx===1?15:dx===-1?14:dy===1?13:12;pad.buttons[i]={pressed:true,touched:true,value:1};}},{dx,dy,method});
+          try{await wait();}finally{await neutral();}
+        }else if(method==='touch'){
+          assert.ok(touch,'Touch emulation must be active');
+          const rect=await page.locator('#v104-touch-controls .v104-touch-pad').boundingBox();assert.ok(rect&&rect.width>0&&rect.height>0);
+          const point={id:1,x:Math.round(rect.x+rect.width*(.5+dx*.4)),y:Math.round(rect.y+rect.height*(.5+dy*.4))};
+          await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+          try{await wait();}finally{await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+        }else throw Error('Unknown method '+method);
+        await page.waitForFunction(()=>!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>input.has(k)),null,{timeout:3000});
+      };
+      // Passive placement onto the first pad is not an activation. Move away
+      // and use the actual device path to re-enter it below.
+      await page.evaluate(dir=>{const z=host.sequenceTorchPuzzle,t=z.torches.find(t=>t.dir===dir);p1.x=t.x;p1.y=t.y;p1.rx=t.x;p1.ry=t.y;reconcileSequenceTorchOccupants();},init.sequence[0]);
+      assert.equal((await snapshot()).progress,0,label+' forced occupancy must not light a torch');
+      const methods=mobile?['touch','touch','touch','touch']:['keyboard','dpad','analogue','dash'];
+      for(let i=0;i<4;i++){
+        const method=methods[i],before=await position(init.sequence[i],method==='dash'?2:1);
+        assert.equal(before.progress,i,label+' fixture positioning cannot advance sequence');
+        // Capture the expected numeric progress through a page argument rather
+        // than embedding a value in evaluated source.
+        const previous=await snapshot();
+        await page.evaluate(n=>{window.__r216ExpectedProgress=n;},i+1);
+        await inputStep(before,method,()=>host.sequenceTorchPuzzle.progress===window.__r216ExpectedProgress);
+        const after=await snapshot();
+        assert.equal(after.progress,i+1,`${label} ${method} must advance exactly one step`);
+        assert.equal(after.failures,previous.failures,`${label} ${method} must not trigger wrong order`);
+        assert.equal(after.lit.length,i+1);
+        if(i<3){assert.equal(after.solved,false);assert.equal(after.chest,false);}
+        else{
+          assert.equal(after.solved,true);assert.equal(after.chest,true);
+          assert.equal(after.score-previous.score,650,'Final torch must award the canonical score once');
+          assert.deepEqual(after.awards,[{id:'P1',amount:10}],'Canonical torch reward XP must execute exactly once');
+          if(method==='dash')assert.equal(previous.mana-after.mana,2,'Actual dash uses its normal energy cost');
+        }
+        console.log(`${label} ${method} ${i+1}/4`,JSON.stringify({before,after}));
+      }
+      const completed=await snapshot();
+      const repeatApproach=await position(init.sequence[0]);
+      await page.evaluate(target=>{window.__r216RepeatTarget=target;},repeatApproach.target);
+      await inputStep(repeatApproach,mobile?'touch':'keyboard',()=>p1.x===window.__r216RepeatTarget[0]&&p1.y===window.__r216RepeatTarget[1]);
+      const repeated=await snapshot();
+      assert.equal(repeated.score,completed.score);assert.deepEqual(repeated.awards,completed.awards);
+      assert.deepEqual(errors,[],label+' unexpected browser errors');
+      console.log('PASS R216 actual generated Floor 4 '+label+' device-input sequence');
+    }catch(error){
+      console.error(label+' R216 failure evidence',await page.evaluate(()=>({mode:typeof mode==='undefined'?null:mode,seed:typeof run==='undefined'?null:run?.seed,player:typeof p1==='undefined'?null:{x:p1?.x,y:p1?.y},puzzle:typeof host==='undefined'?null:host?.sequenceTorchPuzzle,build:window.CCGLostSizzlerV142Bootstrap?.build,awards:window.__r216TorchAwards})).catch(()=>null));
+      console.error('Browser errors',errors);throw error;
+    }finally{
+      if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]}).catch(()=>{});
+      await context.close();
+    }
+  }
+}finally{
+  if(browser)await browser.close();
+  for(const socket of sockets)socket.destroy();
+  await new Promise(resolve=>server.close(resolve));
+}
