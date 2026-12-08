@@ -63,7 +63,7 @@ jobs:
           node scripts/classify-dungeon-qualification.mjs
 
       - name: Verify targeted cache integrity on literal-only changes
-        if: steps.scope.outputs.mode == 'cache-only'
+        if: steps.scope.outputs.mode == 'cache-only' || steps.scope.outputs.mode == 'e11-leaf-only'
         shell: bash
         run: |
           set -euo pipefail
@@ -231,7 +231,7 @@ jobs:
           BROWSER: ${{ needs.browser-smoke.result }}
         run: |
           set -euo pipefail
-          case "$SCOPE" in full|cache-only) ;; *) echo 'Missing or invalid classification'; exit 1 ;; esac
+          case "$SCOPE" in full|cache-only|e11-leaf-only) ;; *) echo 'Missing or invalid classification'; exit 1 ;; esac
           test "$CORE" = success
           test "$BROWSER" = success
           echo "Qualification completed for scope: $SCOPE"

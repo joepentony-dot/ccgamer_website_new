@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, chmodSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classify, isOnlyCodeVersionBump } from "../scripts/classify-dungeon-qualification.mjs";
+import { auditE11Isolation, classify, isOnlyCodeVersionBump } from "../scripts/classify-dungeon-qualification.mjs";
 
 const old = 'const CODE_CACHE_VERSION = "2026-12-08-public-code-v291";\nconst CACHE_VERSION = "unchanged";\nfetch("/games/games.json");\n';
 const next = old.replace("v291", "v292");
@@ -23,7 +23,13 @@ test("only the exact anchored public code version literal may change", () => {
 
 function fixture(fn) {
   const dir = mkdtempSync(join(tmpdir(), "ccg-ci-classifier-"));
-  const git = args => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = args => {
+    try { return execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); }
+    catch (error) {
+      if (args[0] === "grep" && error.status === 1 && error.stdout === "" && error.stderr === "") return "";
+      throw error;
+    }
+  };
   const commit = message => { git(["add", "-A"]); git(["commit", "-qm", message]); return git(["rev-parse", "HEAD"]).trim(); };
   const write = (path, content) => writeFileSync(join(dir, path), content);
   try {
@@ -96,4 +102,76 @@ test("Dungeon runtime or classifier/workflow changes always require full", () =>
   write("scripts/classify-dungeon-qualification.mjs", "changed classifier");
   head = commit("classifier");
   assert.equal(pr(git, base, head).mode, "full");
+}));
+
+const featurePath = "js/easter-eggs/e11/bbs.js";
+function e11Baseline({ dir, write, commit }) {
+  const sources = [
+    "arcade/lost-sizzler/index.html",
+    "arcade/lost-sizzler/js/dynamic.js",
+    "games/ccg-games/cheeky-commodore-quest/index.html",
+    "games/the-lost-sizzler/index.html",
+    "js/ccg-supabase-config.js",
+    "js/ccg-supabase-client.js",
+    "js/ccg-play-maintenance-owner-gate.js",
+    "admin/js/config.js",
+    "_redirects",
+    featurePath,
+    ".github/workflows/easter-egg-e11-interactive-archive.yml"
+  ];
+  for (const path of sources) {
+    const slash = path.lastIndexOf("/");
+    if (slash >= 0) mkdirSync(join(dir, path.slice(0, slash)), { recursive: true });
+    write(path, "// fixture\n");
+  }
+  write(".github/workflows/easter-egg-e11-interactive-archive.yml", "      - 'js/easter-eggs/e11/**'\n      - 'resources/css/easter-eggs-e11*.css'\nnode scripts/test-easter-egg-e11-expansion.mjs\nnode scripts/test-easter-egg-e3-registry.mjs\n");
+  return commit("E11 and Dungeon dependency fixture");
+}
+
+test("only existing E11 leaf plus cache bump can reduce six shards on PR", () => fixture(ctx => {
+  const base = e11Baseline(ctx);
+  const { git, write, commit } = ctx;
+  write(featurePath, "// isolated feature change\n");
+  write("service-worker.js", next);
+  const head = commit("E11 leaf and cache bump");
+  assert.equal(auditE11Isolation(git, head).ok, true);
+  assert.equal(pr(git, base, head).mode, "e11-leaf-only");
+  assert.equal(push(git, base, head).mode, "full");
+}));
+
+test("reference evidence, unknown dependencies, shared files and workflow edits fail closed", () => fixture(ctx => {
+  const base = e11Baseline(ctx);
+  const { git, write, commit } = ctx;
+  for (const path of ["js/ccg-global.js", "js/easter-eggs/e11-interactive-archive.js", ".github/workflows/easter-egg-e11-interactive-archive.yml", "arcade/lost-sizzler/js/dynamic.js", "games/games.json"]) {
+    git(["reset", "--hard", base]);
+    const slash = path.lastIndexOf("/");
+    if (slash >= 0) mkdirSync(join(ctx.dir, path.slice(0, slash)), { recursive: true });
+    write(path, "// additional change\n");
+    write(featurePath, "// feature change\n"); write("service-worker.js", next);
+    assert.equal(pr(git, base, commit("mixed change")).mode, "full");
+  }
+  git(["reset", "--hard", base]);
+  write("arcade/lost-sizzler/js/dynamic.js", 'import("/js/easter-eggs/e11/bbs.js");\n');
+  const linkedBase = commit("existing runtime dependency");
+  write(featurePath, "// changed dependency\n"); write("service-worker.js", next);
+  const linkedHead = commit("feature edit");
+  assert.equal(auditE11Isolation(git, linkedHead).ok, false);
+  assert.equal(pr(git, linkedBase, linkedHead).mode, "full");
+  assert.equal(auditE11Isolation(() => { throw new Error("unknown"); }, linkedHead).ok, false);
+}));
+
+test("new leaf, deleted leaf and missing owning browser test do not qualify", () => fixture(ctx => {
+  const base = e11Baseline(ctx);
+  const { git, write, commit } = ctx;
+  write("js/easter-eggs/e11/new.js", "// new\n"); write("service-worker.js", next);
+  assert.equal(pr(git, base, commit("new leaf")).mode, "full");
+  git(["reset", "--hard", base]);
+  git(["rm", featurePath]); write("service-worker.js", next);
+  assert.equal(pr(git, base, commit("deleted leaf")).mode, "full");
+  git(["reset", "--hard", base]);
+  write(".github/workflows/easter-egg-e11-interactive-archive.yml", "// no browser test\n");
+  const broken = commit("missing coverage");
+  write(featurePath, "// leaf edit\n"); write("service-worker.js", next);
+  const head = commit("leaf edit");
+  assert.equal(pr(git, broken, head).mode, "full");
 }));

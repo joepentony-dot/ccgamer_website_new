@@ -25,6 +25,50 @@ export function isOnlyCodeVersionBump(before, after) {
   return Boolean(a && b && a.normalized === b.normalized && b.number > a.number && b.date >= a.date);
 }
 
+
+const E11_LEAVES = new Set([
+  ...["bbs","bedrooms","common","cracktro","daglish","disk-error","document-viewer","drive-1541","guru","kickstart","modem","nightmare","sid-lab","sprite-editor","workbench"].map(name => "js/easter-eggs/e11/" + name + ".js"),
+  ...["","-core","-terminals","-machines","-amiga","-tools","-demo","-premium"].map(name => "resources/css/easter-eggs-e11" + name + ".css")
+]);
+const E11_AUDIT_ROOTS = [
+  "arcade/lost-sizzler",
+  "games/ccg-games/cheeky-commodore-quest/index.html",
+  "games/the-lost-sizzler/index.html",
+  "js/ccg-supabase-config.js",
+  "js/ccg-supabase-client.js",
+  "js/ccg-play-maintenance-owner-gate.js",
+  "admin/js/config.js",
+  "service-worker.js",
+  "_redirects"
+];
+const E11_OWNER = ".github/workflows/easter-egg-e11-interactive-archive.yml";
+
+// Conservative reference screen, not a general-purpose dependency resolver.
+// Scan the full canonical game tree, including dynamically loaded game files.
+// Focused Dungeon browser tests still run; only the six heavy shards may omit
+// Chromium. Unproven shared-global changes and main pushes remain full.
+export function auditE11Isolation(git, sha) {
+  try {
+    if (typeof sha !== "string" || !SHA.test(sha)) return { ok: false, reason: "invalid-audit-sha" };
+    for (const path of E11_AUDIT_ROOTS) {
+      const type = git(["cat-file", "-t", sha + ":" + path]).trim();
+      if (type !== (path === "arcade/lost-sizzler" ? "tree" : "blob")) return { ok: false, reason: "missing-or-unexpected-audit-root" };
+    }
+    const owner = git(["show", sha + ":" + E11_OWNER]);
+    if (!owner.includes("      - 'js/easter-eggs/e11/**'") ||
+        !owner.includes("      - 'resources/css/easter-eggs-e11*.css'") ||
+        !owner.includes("node scripts/test-easter-egg-e11-expansion.mjs") ||
+        !owner.includes("node scripts/test-easter-egg-e3-registry.mjs")) return { ok: false, reason: "owning-feature-coverage-unproven" };
+    // -I ignores binary assets, -l reports only matching tracked file paths.
+    // Exit 1 with empty stdout/stderr is the only accepted no-match result.
+    const hits = git(["grep", "-I", "-l", "-i", "-E", "easter[-_]eggs|ccg-global[.]js|e11-interactive-archive", sha, "--", ...E11_AUDIT_ROOTS]);
+    if (hits.trim()) return { ok: false, reason: "possible-dungeon-feature-reference" };
+    return { ok: true, reason: "no-literal-feature-reference-in-audited-roots" };
+  } catch {
+    return { ok: false, reason: "dependency-audit-unavailable" };
+  }
+}
+
 export function classify({ eventName, event, git, checkedOut }) {
   try {
     let base, head;
@@ -52,11 +96,23 @@ export function classify({ eventName, event, git, checkedOut }) {
     }
     const diff = git(["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--no-ext-diff", base, head, "--"]);
     const parts = diff.split("\0");
-    if (parts.length !== 3 || parts[1] !== "service-worker.js" || parts[2] !== "" ||
-        !/^:100644 100644 [a-f0-9]{40} [a-f0-9]{40} M$/.test(parts[0])) return full("not-exactly-one-regular-worker-modification", evidence);
+    if (parts.length < 3 || parts.length % 2 !== 1 || parts.at(-1) !== "") return full("malformed-raw-diff", evidence);
+    const changed = [];
+    for (let i = 0; i < parts.length - 1; i += 2) {
+      if (!/^:100644 100644 [a-f0-9]{40} [a-f0-9]{40} M$/.test(parts[i])) return full("not-regular-modifications", evidence);
+      changed.push(parts[i + 1]);
+    }
+    if (new Set(changed).size !== changed.length || !changed.includes("service-worker.js")) return full("missing-worker-or-duplicate-path", evidence);
+    const featureFiles = changed.filter(path => path !== "service-worker.js");
+    if (featureFiles.length && (eventName !== "pull_request" || !featureFiles.every(path => E11_LEAVES.has(path)))) return full("unproven-feature-or-push-change", evidence);
     const before = git(["show", base + ":service-worker.js"]);
     const after = git(["show", head + ":service-worker.js"]);
     if (!isOnlyCodeVersionBump(before, after)) return full("functional-or-unproven-worker-change", evidence);
+    if (featureFiles.length) {
+      const audit = auditE11Isolation(git, head);
+      if (!audit.ok) return full(audit.reason, evidence);
+      return { mode: "e11-leaf-only", reason: "e11-leaf-and-cache-bump-with-focused-browser-retained", ...evidence, featureFiles, audit: audit.reason };
+    }
     return { mode: "cache-only", reason: "exact-code-version-literal-only", ...evidence };
   } catch {
     return full("git-or-classification-error");
@@ -67,13 +123,20 @@ function run() {
   let result;
   try {
     const git = args => {
-      const bytes = execFileSync("git", ["--no-replace-objects", ...args], { maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], timeout: 30000 });
+      let bytes;
+      try {
+        bytes = execFileSync("git", ["--no-replace-objects", ...args], { maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], timeout: 30000 });
+      } catch (error) {
+        if (args[0] === "grep" && error.status === 1 && error.stdout?.length === 0 && error.stderr?.length === 0) return "";
+        throw error;
+      }
       const decoded = bytes.toString("utf8");
       if (!Buffer.from(decoded, "utf8").equals(bytes)) throw new Error("invalid UTF-8");
       return decoded;
     };
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     result = classify({ eventName: process.env.GITHUB_EVENT_NAME, event, git, checkedOut: process.env.GITHUB_SHA });
+    console.log(JSON.stringify({ e11ReferenceAudit: auditE11Isolation(git, process.env.GITHUB_SHA), checkedOut: process.env.GITHUB_SHA }));
   } catch {
     result = full("missing-event-or-classifier-input");
   }
