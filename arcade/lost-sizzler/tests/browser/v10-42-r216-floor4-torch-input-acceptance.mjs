@@ -72,14 +72,34 @@ try{
         for(const e of host.enemies){e.stunMs=999999;e.hitStunMs=999999;e.moveCooldown=999999;}
         if(host.stalker){host.stalker.stunMs=999999;host.stalker.moveCooldown=999999;}
         const awards=[];window.__r216TorchAwards=awards;
-        const originalAward=awardXP;
-        awardXP=function(...args){if(args[2]==='Torch vault opened')awards.push({id:args[0]?.id,amount:args[1]});return originalAward.apply(this,args);};
+        // Canonical awardXP synchronously invokes sync/updateQuests, so the
+        // direct 650 must be measured before delegating to that function.
+        const ledger=window.__r216RewardLedger={puzzle:[],challenge:[]};
+        const originalSolve=solveSequenceTorch,originalAward=awardXP,originalQuests=updateQuests;
+        let solveStart=null;
+        solveSequenceTorch=function(...args){
+          const prior=solveStart;solveStart=score;
+          try{return originalSolve.apply(this,args)}finally{solveStart=prior}
+        };
+        awardXP=function(...args){
+          if(args[2]==='Torch vault opened'){
+            awards.push({id:args[0]?.id,amount:args[1]});
+            ledger.puzzle.push({delta:solveStart===null?null:score-solveStart});
+          }
+          return originalAward.apply(this,args);
+        };
+        updateQuests=function(...args){
+          const key='floor-challenge-4',had=questDone.has(key),before=score;
+          const result=originalQuests.apply(this,args);
+          if(!had&&questDone.has(key))ledger.challenge.push({id:key,delta:score-before});
+          return result
+        };
         return {floor:run.floor,seed:PGR.floorSeed(run),sequence:[...z.sequence],progress:z.progress||0,solved:!!z.solved,chest:!!chest.active,torches:z.torches.map(t=>({dir:t.dir,x:t.x,y:t.y}))};
       },label);
       assert.equal(init.floor,4);assert.equal(init.progress,0);assert.equal(init.solved,false);assert.equal(init.chest,false);
       assert.equal(new Set(init.torches.map(t=>`${t.x},${t.y}`)).size,4);
       console.log(label+' generated floor',JSON.stringify(init));
-      const snapshot=()=>page.evaluate(()=>{const z=host.sequenceTorchPuzzle;return {mode:String(mode),x:p1.x,y:p1.y,progress:z.progress||0,failures:z.failures||0,solved:!!z.solved,entry:z.entryByPlayer?.[p1.id]||'',score,mana:p1.mana,chest:!!host.chests.find(c=>c.id===z.chestId)?.active,lit:z.torches.filter(t=>t.lit).map(t=>t.dir),awards:[...window.__r216TorchAwards]};});
+      const snapshot=()=>page.evaluate(()=>{const z=host.sequenceTorchPuzzle;return {mode:String(mode),x:p1.x,y:p1.y,progress:z.progress||0,failures:z.failures||0,solved:!!z.solved,entry:z.entryByPlayer?.[p1.id]||'',score,mana:p1.mana,chest:!!host.chests.find(c=>c.id===z.chestId)?.active,lit:z.torches.filter(t=>t.lit).map(t=>t.dir),awards:[...window.__r216TorchAwards],puzzleRewards:window.__r216RewardLedger.puzzle.map(x=>({...x})),challengeRewards:window.__r216RewardLedger.challenge.map(x=>({...x})),challengeDone:questDone.has('floor-challenge-4'),challengeCaches:host.chests.filter(c=>c.id==='r114-floor-challenge-cache-f4').map(c=>({id:c.id,active:!!c.active}))};});
       const gameplayState=({mode:ignored,...rest})=>rest;
       // Match the existing R175 first-contact acceptance contract: dismiss
       // only a real observed discovery, through the actual visible control.
@@ -190,10 +210,14 @@ try{
         assert.equal(after.progress,i+1,`${label} ${method} must advance exactly one step`);
         assert.equal(after.failures,previous.failures,`${label} ${method} must not trigger wrong order`);
         assert.equal(after.lit.length,i+1);
-        if(i<3){assert.equal(after.solved,false);assert.equal(after.chest,false);}
+        if(i<3){assert.equal(after.solved,false);assert.equal(after.chest,false);assert.equal(after.challengeDone,false);assert.deepEqual(after.puzzleRewards,[]);assert.deepEqual(after.challengeRewards,[]);assert.deepEqual(after.challengeCaches,[]);}
         else{
           assert.equal(after.solved,true);assert.equal(after.chest,true);
-          assert.equal(after.score-previous.score,650,'Final torch must award the canonical score once');
+          assert.deepEqual(after.puzzleRewards,[{delta:650}],'Final torch must award the canonical score once');
+          assert.deepEqual(after.challengeRewards,[{id:'floor-challenge-4',delta:350}],'Blood & Flame must award its separate challenge score once');
+          assert.equal(after.score-previous.score,1000,'Combined puzzle and floor challenge score must be exactly 1000');
+          assert.equal(after.challengeDone,true);
+          assert.deepEqual(after.challengeCaches,[{id:'r114-floor-challenge-cache-f4',active:true}],'Exactly one separate challenge reward cache must activate');
           assert.deepEqual(after.awards,[{id:'P1',amount:10}],'Canonical torch reward XP must execute exactly once');
           if(method==='dash')assert.equal(previous.mana-after.mana,2,'Actual dash uses its normal energy cost');
         }
@@ -206,10 +230,11 @@ try{
       await inputStep(repeatApproach,mobile?'touch':'keyboard',()=>p1.x===window.__r216RepeatTarget[0]&&p1.y===window.__r216RepeatTarget[1]);
       const repeated=await snapshot();
       assert.equal(repeated.score,completed.score);assert.deepEqual(repeated.awards,completed.awards);
+      assert.deepEqual(repeated.puzzleRewards,completed.puzzleRewards);assert.deepEqual(repeated.challengeRewards,completed.challengeRewards);assert.deepEqual(repeated.challengeCaches,completed.challengeCaches);
       assert.deepEqual(errors,[],label+' unexpected browser errors');
       console.log('PASS R216 actual generated Floor 4 '+label+' device-input sequence');
     }catch(error){
-      console.error(label+' R216 failure evidence',await page.evaluate(()=>({mode:typeof mode==='undefined'?null:mode,seed:typeof run==='undefined'?null:run?.seed,player:typeof p1==='undefined'?null:{x:p1?.x,y:p1?.y},puzzle:typeof host==='undefined'?null:host?.sequenceTorchPuzzle,build:window.CCGLostSizzlerV142Bootstrap?.build,awards:window.__r216TorchAwards,dossierHistory:window.__r216DossierHistory})).catch(()=>null));
+      console.error(label+' R216 failure evidence',await page.evaluate(()=>({mode:typeof mode==='undefined'?null:mode,seed:typeof run==='undefined'?null:run?.seed,player:typeof p1==='undefined'?null:{x:p1?.x,y:p1?.y},puzzle:typeof host==='undefined'?null:host?.sequenceTorchPuzzle,build:window.CCGLostSizzlerV142Bootstrap?.build,awards:window.__r216TorchAwards,rewardLedger:window.__r216RewardLedger,dossierHistory:window.__r216DossierHistory})).catch(()=>null));
       console.error('Browser errors',errors);throw error;
     }finally{
       if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]}).catch(()=>{});
