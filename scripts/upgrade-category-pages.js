@@ -125,6 +125,44 @@ function canonicalFromHtml(html, fallback) {
   return match?.[1] || fallback;
 }
 
+// First-paint parity for the two Aliens genre routes. Runtime profiles remain authoritative.
+function readStaticGenreProfiles() {
+  const runtime = fs.readFileSync(path.join(ROOT, "js/ccg-category-omega.js"), "utf8");
+  const block = runtime.match(/const GENRES = Object\.freeze\(\{([\s\S]*?)\n    \}\);/);
+  if (!block) throw new Error("Cannot locate canonical Category Omega genre profiles.");
+  return Object.fromEntries(block[1].trim().split("\n").map(line => {
+    const row = line.trim().match(/^"([^"]+)":\s*(\[.*\]),?$/);
+    if (!row) throw new Error("Unexpected Category Omega genre profile format.");
+    return [row[1], JSON.parse(row[2])];
+  }));
+}
+
+function renderStaticGenreLayout(html, filename, tuple) {
+  if (!["action-adventure-games.html","horror-games.html"].includes(filename)) return html;
+  const profiles = readStaticGenreProfiles();
+  const [name, theme, icon, tagline, description, , related] = profiles[filename] || [];
+  if (name !== tuple[0] || description !== tuple[1] || tagline !== tuple[2] || !theme || !icon || !Array.isArray(related)) throw new Error(filename + ": static genre profile disagrees with runtime.");
+  const exact = (source, re, replacement) => {
+    if (!re.test(source)) throw new Error(filename + ": missing first-paint layout anchor " + re);
+    return source.replace(re, typeof replacement === "function" ? replacement : () => replacement);
+  };
+  const style = '<link rel="stylesheet" href="/resources/css/ccg-archive-directory.css" data-ccg-archive-directory-style="true">';
+  if (!html.includes('href="/resources/css/ccg-archive-directory.css"')) html = exact(html, /<\/head>/i, "  " + style + "\n</head>");
+  html = exact(html, /<body\b[^>]*>/i, tag => tag.replace(/\sdata-ccg-(?:category-theme|category-kind|directory)="[^"]*"/g, "").replace(/>$/, ' data-ccg-category-theme="' + escapeHtml(theme) + '" data-ccg-category-kind="genre" data-ccg-directory="genre-record">'));
+  html = exact(html, /<section class="ccg-genre-hero(?: ccg-category-omega__hero)?"(?: data-ccg-category-icon="[^"]*")?>/, '<section class="ccg-genre-hero ccg-category-omega__hero" data-ccg-category-icon="' + escapeHtml(icon) + '">');
+  const kicker = '<p class="ccg-category-omega__kicker">C64 &amp; Amiga ' + escapeHtml(name.replace(/ Games$/i, "")) + ' archive</p>';
+  if (html.includes('class="ccg-category-omega__kicker"')) html = exact(html, /<p class="ccg-category-omega__kicker">[\s\S]*?<\/p>/, kicker);
+  else html = exact(html, /<div class="ccg-genre-hero__inner">/, tag => tag + "\n                    " + kicker);
+  const links = [["All C64 & Amiga Games", "/games/"], ["All Game Genres", "/games/genres/"], ["Curated Collections", "/games/collections/"], ...related.map(file => [profiles[file]?.[0] || file, "/games/genres/" + file])];
+  const discovery = '<section class="ccg-category-omega__discovery" data-ccg-category-discovery="true">\n' +
+    '                <div class="ccg-category-omega__discovery-heading"><span class="ccg-category-omega__eyebrow">Explore the Commodore archive</span><h2>Browse C64 &amp; Amiga ' + escapeHtml(name) + '</h2><p>' + escapeHtml(description) + '</p></div>\n' +
+    '                <nav class="ccg-category-omega__links" aria-label="Related archive categories">\n' +
+    links.map(([label, href], index) => '                    <a href="' + escapeHtml(href) + '" class="ccg-category-omega__link' + (index < 3 ? ' ccg-category-omega__link--core' : '') + '">' + escapeHtml(label) + '</a>').join("\n") + '\n                </nav>\n            </section>';
+  if (html.includes('data-ccg-category-discovery="true"')) html = exact(html, /<section class="ccg-category-omega__discovery" data-ccg-category-discovery="true">[\s\S]*?<\/section>/, discovery);
+  else html = exact(html, /<section class="ccg-genre-main">/, tag => discovery + "\n\n            " + tag);
+  return html;
+}
+
 function upgradeFile(relativePath, tuple, kind) {
   const filePath = path.join(ROOT, relativePath);
   if (!fs.existsSync(filePath)) throw new Error(`Missing category page: ${relativePath}`);
@@ -151,6 +189,7 @@ function upgradeFile(relativePath, tuple, kind) {
   html = replaceClassElement(html, "h1", "ccg-genre-hero__title", h1);
   html = replaceClassElement(html, "p", "ccg-genre-hero__tagline", tagline);
   html = replaceFirstIntro(html, description);
+  if (kind === "genre") html = renderStaticGenreLayout(html, path.basename(relativePath), tuple);
 
   if (html === before) return false;
   if (!CHECK_ONLY) fs.writeFileSync(filePath, html, "utf8");
