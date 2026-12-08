@@ -2,7 +2,7 @@
 "use strict";
 
 const CACHE_VERSION = "2026-08-25-public-release-v10";
-const CODE_CACHE_VERSION = "2026-12-08-public-code-v292";
+const CODE_CACHE_VERSION = "2026-12-08-public-code-v293";
 const SHELL_CACHE = `ccg-shell-${CACHE_VERSION}-${CODE_CACHE_VERSION}`;
 const PAGE_CACHE = `ccg-pages-${CACHE_VERSION}-${CODE_CACHE_VERSION}`;
 const CODE_CACHE = `ccg-code-${CODE_CACHE_VERSION}`;
@@ -64,6 +64,7 @@ const LOST_SIZZLER_PATH_PREFIXES = Object.freeze([
 const PUBLIC_DATA_PATHS = new Set([
   "/games/games.json",
   "/games/games-search.json",
+  "/data/uta-game-matches.json",
   "/data/retro-specials.json",
   "/emulator/c64/library.json"
 ]);
@@ -237,6 +238,23 @@ async function staleWhileRevalidate(request, cacheName) {
   return new Response("", { status: 504, statusText: "Offline" });
 }
 
+// Honour callers that explicitly request fresh catalogue data, rather than
+// returning an older service-worker entry even while the origin is reachable.
+async function networkFirstPublicData(request) {
+  const cache = await caches.open(DATA_CACHE);
+  try {
+    const response = await Promise.race([
+      fetch(request, { cache: "reload" }),
+      navigationTimeout()
+    ]);
+    if (canStoreResponse(response)) await cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request, { ignoreSearch: false });
+    return cached || new Response("", { status: 504, statusText: "Offline" });
+  }
+}
+
 async function networkFirstAsset(request) {
   const cache = await caches.open(ASSET_CACHE);
 
@@ -325,7 +343,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (PUBLIC_DATA_PATHS.has(url.pathname)) {
-    event.respondWith(staleWhileRevalidate(request, DATA_CACHE));
+    event.respondWith(request.cache === "no-cache" || request.cache === "no-store" || request.cache === "reload"
+      ? networkFirstPublicData(request)
+      : staleWhileRevalidate(request, DATA_CACHE));
     return;
   }
 
@@ -335,7 +355,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (STATIC_ASSET_PATTERN.test(url.pathname)) {
-    event.respondWith(isLostSizzlerPath(url.pathname) ? networkFirstAsset(request) : cacheFirstAsset(request));
+    // Aliens UK replacement reused its original filename. An old asset-cache
+    // entry must not shadow the replacement indefinitely on connected devices.
+    const correctedAliensThumbnail = url.pathname === "/resources/images/thumbnails/all/aliens_the_computer_game.jpg";
+    event.respondWith(isLostSizzlerPath(url.pathname) || correctedAliensThumbnail ? networkFirstAsset(request) : cacheFirstAsset(request));
   }
 });
 

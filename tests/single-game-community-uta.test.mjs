@@ -706,3 +706,28 @@ test("Aliens UK cassette mapping excludes exact Alternative Software US edition"
   const stale = {...game, credits: {...game.credits, re_releaser: ["Ricochet", "Alternative Software"]}};
   assert.deepEqual(matchGameToUta(stale, releases, { archiveIds: new Set(["6251"]) }).releases.map(row => row.archiveId), ["2609"]);
 });
+
+
+test("Aliens UK deep links prefer canonical credits and can replace stale search-index links", () => {
+  const engine = fs.readFileSync("js/ccg-engagement-engine.js", "utf8");
+  const game = JSON.parse(fs.readFileSync("games/games.json", "utf8")).find(row => row.slug === "aliens-the-computer-game");
+  const index = JSON.parse(fs.readFileSync("games/games-search.json", "utf8")).find(row => row.slug === game.slug);
+  assert.deepEqual(index.publisher, ["Electric Dreams"]);
+  assert.deepEqual(index.composer, []);
+  assert.equal(index.year, 1987);
+  const start = engine.indexOf("    function buildGameDiscoveryLinks(game)");
+  const end = engine.indexOf("    function renderGameDiscoveryLinks(game)", start);
+  assert.ok(start >= 0 && end > start);
+  const norm = value => String(value || "").toLowerCase();
+  const list = value => Array.isArray(value) ? value : value ? [value] : [];
+  const slug = value => norm(value).replace(/\\s+/g, "-");
+  const model = new Function("normalize", "toArray", "slugify", "titleCase", "genreHref", engine.slice(start, end) + ";return buildGameDiscoveryLinks;")(norm, list, slug, String, value => "/games/genres/" + value);
+  const links = model({...game, publisher:["Activision","Electric Dreams"], composer:["Russell Lieblich"]});
+  assert.deepEqual(links.filter(row => row.type === "publisher").map(row => row.value), ["Electric Dreams"]);
+  assert.deepEqual(links.filter(row => row.type === "composer"), []);
+  assert.equal(links.find(row => row.type === "year").value, "1987");
+  assert.match(engine, /existing\.replaceWith\(section\)/);
+  assert.match(engine, /state\.currentGame \|\| suppliedGame/);
+  const runtime = fs.readFileSync("js/ccg-uta-archive.js", "utf8");
+  assert.match(runtime, /game\.slug === "aliens-the-computer-game" && String\(release\.archiveId\) === "6251"/);
+});

@@ -51,6 +51,7 @@
 
     const state = {
         gamesPromise: null,
+        currentGame: null,
         retroPromise: null,
         searchTimer: null,
         lastSearchSignature: ""
@@ -136,7 +137,7 @@
 
     function loadGames() {
         if (!state.gamesPromise) {
-            state.gamesPromise = fetchArray(GAMES_INDEX_PATH, "force-cache").catch((error) => {
+            state.gamesPromise = fetchArray(GAMES_INDEX_PATH, pageId === "single-game" || currentGameSlug() ? "no-cache" : "force-cache").catch((error) => {
                 console.warn("[ccg-engagement] Game index unavailable", error);
                 return [];
             });
@@ -335,7 +336,7 @@
             links.push({ type, label, value: String(value), href });
         }
 
-        toArray(game.publisher).slice(0, 2).forEach((value) => {
+        toArray(game.credits?.publisher ?? game.publisher).slice(0, 2).forEach((value) => {
             add("publisher", "Publisher", value, `/games/publishers/${slugify(value)}/`);
         });
 
@@ -347,7 +348,7 @@
             add("year", "Year", game.year, `/games/years/${encodeURIComponent(String(game.year))}/`);
         }
 
-        toArray(game.composer).slice(0, 2).forEach((value) => {
+        toArray(game.credits?.musician ?? game.composer).slice(0, 2).forEach((value) => {
             add("composer", "Composer", value, `/music/${slugify(value)}/`);
         });
 
@@ -355,13 +356,20 @@
     }
 
     function renderGameDiscoveryLinks(game) {
-        if (!game || document.querySelector("[data-ccg-game-discovery-links]")) return;
+        if (!game) return;
+        const existing = document.querySelector("[data-ccg-game-discovery-links]");
         const links = buildGameDiscoveryLinks(game);
-        if (!links.length) return;
+        if (!links.length) {
+            existing?.remove();
+            return;
+        }
+        const signature = JSON.stringify([game.title, links]);
+        if (existing?.dataset.ccgDiscoverySignature === signature) return;
 
         const section = document.createElement("section");
         section.className = "ccg-game-discovery-links";
         section.setAttribute("data-ccg-game-discovery-links", "true");
+        section.dataset.ccgDiscoverySignature = signature;
         section.setAttribute("aria-labelledby", "ccg-game-discovery-links-title");
 
         const header = document.createElement("div");
@@ -389,6 +397,10 @@
         });
 
         section.append(header, nav);
+        if (existing) {
+            existing.replaceWith(section);
+            return;
+        }
 
         const related = document.querySelector(".game-section--related");
         if (related?.parentNode) {
@@ -655,8 +667,11 @@
             || Boolean(currentGameSlug());
         if (!isSingleGame) return;
 
-        const games = await loadGames();
-        const game = findGame(games, suppliedGame);
+        // The current page event carries the canonical catalogue record. Never let
+        // an earlier, slower search-index request overwrite it with cached metadata.
+        if (suppliedGame?.title) state.currentGame = suppliedGame;
+        const games = state.currentGame ? [] : await loadGames();
+        const game = findGame(games, state.currentGame || suppliedGame);
         if (!game) return;
 
         if (!existingBreadcrumbs()) renderBreadcrumbs(game);

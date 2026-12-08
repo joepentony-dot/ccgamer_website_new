@@ -56,3 +56,17 @@ test("manual release reload activates fresh code or waits for cache-clear acknow
   assert.ok(clearIndex > waitingIndex, "cache clearing is fallback-only when no replacement worker is ready");
   assert.ok(finalReloadIndex > clearIndex, "fallback reload must happen after the cache-clear acknowledgement");
 });
+
+
+test("explicitly fresh public catalogue requests bypass stale service-worker responses", () => {
+  assert.match(serviceWorker, /"\/data\/uta-game-matches\.json"/);
+  assert.match(serviceWorker, /request\.cache === "no-cache" \|\| request\.cache === "no-store" \|\| request\.cache === "reload"/);
+  const start = serviceWorker.indexOf("async function networkFirstPublicData");
+  const end = serviceWorker.indexOf("async function networkFirstAsset", start);
+  const fresh = serviceWorker.slice(start, end);
+  assert.match(fresh, /fetch\(request, \{ cache: "reload" \}\)/);
+  assert.match(fresh, /navigationTimeout\(\)/);
+  assert.match(fresh, /catch \(error\) \{[\s\S]*cache\.match\(request/);
+  assert.match(serviceWorker, /correctedAliensThumbnail = url\.pathname === "\/resources\/images\/thumbnails\/all\/aliens_the_computer_game\.jpg"/);
+  assert.match(serviceWorker, /\|\| correctedAliensThumbnail \? networkFirstAsset\(request\)/);
+});
