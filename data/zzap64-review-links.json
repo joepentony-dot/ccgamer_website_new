@@ -14,8 +14,8 @@
     "exactPages": 286,
     "issueFallbacks": 0,
     "directCoveragePercent": 100,
-    "reviewRecords": 833,
-    "additionalReviewRecords": 547,
+    "reviewRecords": 835,
+    "additionalReviewRecords": 549,
     "gameReviewGames": 349,
     "awardRecordsLinkedToGames": 101,
     "unmatchedCachedReviewPages": 27
@@ -7339,6 +7339,30 @@
       "gameTitle": "Green Beret",
       "gameSystem": "c64",
       "lemonUrl": "https://www.lemon64.com/game/green-beret"
+    },
+    "1993|july-review-2|c64|Aliens: The Computer Game": {
+      "issue": 99,
+      "page": 16,
+      "precision": "page",
+      "url": "https://www.zzap64.co.uk/cgi-bin/displaypage.pl?issue=99&page=16",
+      "source": "cached-game-magazine-reference",
+      "scope": "game-review",
+      "gameSlug": "aliens-the-computer-game",
+      "gameTitle": "Aliens: The Computer Game",
+      "gameSystem": "c64",
+      "lemonUrl": "https://www.lemon64.com/game/aliens-activision"
+    },
+    "1987|may|c64|Aliens: The Computer Game": {
+      "issue": 25,
+      "page": 95,
+      "precision": "page",
+      "url": "https://www.zzap64.co.uk/cgi-bin/displaypage.pl?issue=25&page=95",
+      "source": "cached-game-magazine-reference",
+      "scope": "game-review",
+      "gameSlug": "aliens-the-computer-game",
+      "gameTitle": "Aliens: The Computer Game",
+      "gameSystem": "c64",
+      "lemonUrl": "https://www.lemon64.com/game/aliens-activision"
     },
     "1993|april|c64|WWF Wrestlemania": {
       "issue": 96,
