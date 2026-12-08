@@ -132,6 +132,7 @@ try{
 
   // R215: actual continuous touch input using one contact ID. Verify the
   // held key set, diagonal facing, deadzone and independent action contact.
+  assert.equal(await page.evaluate(()=>window.CCGLostSizzlerV142R95MobileControls.touchCapable()),true,"R215 fixture must begin with mobile touch emulation");
   const touch=await context.newCDPSession(page);
   const padRect=await page.locator("#v104-touch-controls .v104-touch-pad").boundingBox();
   const cx=padRect.x+padRect.width/2,cy=padRect.y+padRect.height/2;
@@ -163,8 +164,11 @@ try{
     console.log("PASS R215 continuous captured thumb, diagonals, deadzone, simultaneous attack and release/cancel");
   }finally{
     await dispatchTouch("touchCancel",[]).catch(()=>{});
-    await touch.detach();
+    // Keep the CDP session attached until context.close(): detaching here can
+    // reset target touch emulation and invalidate the following real mobile taps.
   }
+
+  assert.equal(await page.evaluate(()=>window.CCGLostSizzlerV142R95MobileControls.touchCapable()),true,"R215 continuous contact must preserve mobile touch emulation for subsequent inventory tests");
 
   // R214: use the actual touch owner, not TAB or a synthetic inventory render.
   // A deliberately scrolled panel must reopen at its objective; the existing

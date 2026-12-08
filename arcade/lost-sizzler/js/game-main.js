@@ -124,10 +124,6 @@ function returnToGameFromPanel(){
   if(returningFromInventory&&mode==="playing"){
     settlePauseAttackCadence("inventory-close-top");
     try{focusGameplayKeyboard()}catch(_){}
-    // R215: the registered top-return handler owns this transition directly.
-    // Reconcile the existing touch dock after committing the new mode; do not
-    // depend on a later wrapper or force the active class through a modal gate.
-    try{window.CCGLostSizzlerV142R95MobileControls?.sync?.()}catch(_){}
   }
 }
 async function shareQuest(){
