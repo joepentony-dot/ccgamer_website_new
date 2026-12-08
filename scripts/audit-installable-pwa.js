@@ -5,6 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const childProcess = require("child_process");
+const { matchesApprovedAliensCorrection } = require("./lib/approved-aliens-uk-catalogue-correction.js");
 
 const root = path.resolve(__dirname, "..");
 const failures = [];
@@ -321,6 +322,24 @@ function isApprovedBatman1989CatalogueCorrection(relativePath) {
   return read(relativePath) === expected;
 }
 
+// One-time owner-authorised UK edition correction, using the same baseline
+// transition discipline as the Batman catalogue correction above.
+function isApprovedAliensUkCatalogueCorrection(relativePath) {
+  if (relativePath !== "games/games.json") return false;
+  const current = read(relativePath);
+  let baseline = readGitFile("origin/main", relativePath);
+  if (baseline !== null && baseline === current) {
+    try {
+      const revision = (ref) => childProcess.execFileSync("git", ["rev-parse", ref],
+        { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      if (revision("HEAD") === revision("origin/main")) {
+        baseline = readGitFile("HEAD^", relativePath);
+      }
+    } catch (error) { return false; }
+  }
+  return matchesApprovedAliensCorrection(baseline, current);
+}
+
 const protectedPaths = new Set([
   "index.html",
   "home.html",
@@ -350,7 +369,7 @@ const allowedPaths = new Set([
 ]);
 
 for (const changedPath of changedFiles()) {
-  if (protectedPaths.has(changedPath) && !isApprovedDungeonHomeCtaMigration(changedPath) && !isApprovedHomeDiscoveryDashboard(changedPath) && !isApprovedBatman1989CatalogueCorrection(changedPath)) failures.push(`Protected file changed: ${changedPath}`);
+  if (protectedPaths.has(changedPath) && !isApprovedDungeonHomeCtaMigration(changedPath) && !isApprovedHomeDiscoveryDashboard(changedPath) && !isApprovedBatman1989CatalogueCorrection(changedPath) && !isApprovedAliensUkCatalogueCorrection(changedPath)) failures.push(`Protected file changed: ${changedPath}`);
   if (!process.env.GITHUB_ACTIONS && !allowedPaths.has(changedPath)) {
     failures.push(`Out-of-scope local Phase 17 change: ${changedPath}`);
   }

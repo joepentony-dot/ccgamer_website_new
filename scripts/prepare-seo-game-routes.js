@@ -13,7 +13,7 @@ const {
   mergeGameDescriptionEnrichments,
   readGameDescriptionEnrichments,
 } = require("./lib/game-description-enrichments");
-const { buildSnippet } = require("../js/ccg-game-seo-snippet");
+const { buildSnippet, editionPageTitle } = require("../js/ccg-game-seo-snippet");
 
 const SITE_ORIGIN = "https://www.cheekycommodoregamer.co.uk";
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -297,7 +297,7 @@ function buildCanonicalPage(shell, game) {
   const platform = detectPlatform(game);
   const platformLabel = schemaPlatform(game) === "Commodore 64" ? "C64" : "Amiga";
   const year = String(game?.year || "").trim();
-  const seoTitle = `${title}${year ? ` (${year})` : ""} – ${platformLabel} | Review, Screens & History`;
+  const seoTitle = editionPageTitle(game, title) || `${title}${year ? ` (${year})` : ""} – ${platformLabel} | Review, Screens & History`;
   const description = buildRuntimeDescription(game, title);
   const canonicalUrl = `${SITE_ORIGIN}/games/${slug}/`;
   const imagePath = `/resources/images/thumbnails/all/${thumbnailFilename(game, slug)}`;

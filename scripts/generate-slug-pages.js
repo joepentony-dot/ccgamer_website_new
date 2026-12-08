@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const gameOutputUtils = require("./game-output-utils");
-const { buildSnippet } = require("../js/ccg-game-seo-snippet.js");
+const { buildSnippet, editionPageTitle } = require("../js/ccg-game-seo-snippet.js");
 
 const SITE_ROOT = gameOutputUtils.SITE_ORIGIN;
 
@@ -542,14 +542,16 @@ function buildCanonicalHtml({
     }));
     const schemaScript = `    <script type="application/ld+json" data-ccg-schema="game-graph">${schemaJson}</script>`;
     const current = String(existingHtml || "");
+    const editionTitle = editionPageTitle(game, title);
 
     if (current.trim()) {
         const existingDescription = existingMetaDescription(current);
         const socialDescription = existingDescription || buildSnippet(game, title);
         const year = String(game?.year || "").trim();
-        const socialTitle = `${title}${year ? ` (${year})` : ""} – ${normalizePlatformShort(game)} | Review, Screens & History`;
-        const canonicalHtml = existingDescription ? current : current.replace(/<\/head>/i,
+        const socialTitle = editionTitle || `${title}${year ? ` (${year})` : ""} – ${normalizePlatformShort(game)} | Review, Screens & History`;
+        let canonicalHtml = existingDescription ? current : current.replace(/<\/head>/i,
             `    <meta name="description" content="${escapeHtml(socialDescription)}">\n</head>`);
+        if (editionTitle) canonicalHtml = canonicalHtml.replace(/(<title\b[^>]*>)[\s\S]*?(<\/title>)/i, (_match, opening, closing) => `${opening}${escapeHtml(editionTitle)}${closing}`);
         let updated = upsertSocialMeta(canonicalHtml, buildSocialMetaBlock({
             title: socialTitle,
             description: socialDescription,
@@ -570,7 +572,7 @@ function buildCanonicalHtml({
 
     const metaDescription = buildSnippet(game, title);
     const year = String(game?.year || "").trim();
-    const socialTitle = `${title}${year ? ` (${year})` : ""} – ${normalizePlatformShort(game)} | Review, Screens & History`;
+    const socialTitle = editionTitle || `${title}${year ? ` (${year})` : ""} – ${normalizePlatformShort(game)} | Review, Screens & History`;
     const socialMetaBlock = buildSocialMetaBlock({
         title: socialTitle,
         description: metaDescription,
@@ -581,7 +583,7 @@ function buildCanonicalHtml({
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>${escapeHtml(title)} | Cheeky Commodore Gamer</title>
+    <title>${editionTitle ? escapeHtml(editionTitle) : `${escapeHtml(title)} | Cheeky Commodore Gamer`}</title>
     <meta name="description" content="${escapeHtml(metaDescription)}">
     <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
 ${socialMetaBlock}

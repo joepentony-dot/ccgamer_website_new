@@ -451,6 +451,17 @@
     "url": "/games/developers/software-projects/"
   },
   {
+    "name": "Software Studios",
+    "slug": "software-studios",
+    "count": 1,
+    "c64Count": 1,
+    "amigaCount": 0,
+    "firstYear": 1987,
+    "lastYear": 1987,
+    "indexable": true,
+    "url": "/games/developers/software-studios/"
+  },
+  {
     "name": "System 3",
     "slug": "system-3",
     "count": 1,

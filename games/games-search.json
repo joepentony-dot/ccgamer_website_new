@@ -399,7 +399,6 @@
     "system": "C64",
     "thumbnail": "resources/images/thumbnails/all/aliens_the_computer_game.jpg",
     "publisher": [
-      "Activision",
       "Electric Dreams"
     ],
     "genre": [
@@ -410,12 +409,10 @@
       "action-adventure",
       "horror"
     ],
-    "composer": [
-      "Russell Lieblich"
-    ],
+    "composer": [],
     "music": [],
-    "year": 1986,
-    "ccg_rating": 10,
+    "year": 1987,
+    "ccg_rating": 8,
     "ccg_rating_reason": "Iconic for good reason"
   },
   {
