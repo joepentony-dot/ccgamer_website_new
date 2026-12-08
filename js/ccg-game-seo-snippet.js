@@ -322,7 +322,7 @@
         String(game?.year || "").trim() !== "1987" ||
         firstPublisher(game).toLowerCase() !== "electric dreams") return "";
     return (normalize(suppliedTitle || game.title) || "Aliens: The Computer Game") +
-      " (UK Version) C64 – Review & Gameplay | CCG";
+      " (UK Version) C64 – Electric Dreams Review | CCG";
   }
 
   return Object.freeze({
