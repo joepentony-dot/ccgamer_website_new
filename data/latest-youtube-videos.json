@@ -2,8 +2,14 @@
   "version": 1,
   "channelId": "UCHROCLVcatA449Gg-PoqlKw",
   "source": "youtube-atom-feed",
-  "syncedAt": "2026-12-06T19:17:32.441Z",
+  "syncedAt": "2026-12-08T22:55:52.277Z",
   "videos": [
+    {
+      "id": "eAVu0EhHPAE",
+      "title": "Aliens: The Computer Game (C64 UK Version) – 255 Rooms of Absolute Terror",
+      "publishedAt": "2026-12-08T18:30:12.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/eAVu0EhHPAE/mqdefault.jpg"
+    },
     {
       "id": "doz23aDkt7A",
       "title": "Spelunker (C64) – The Most Fragile Video Game Hero EVER?! #Shorts",
@@ -33,12 +39,6 @@
       "title": "Endorfun (1995) – The PC Game with 100 Subliminal Messages! #Shorts",
       "publishedAt": "2026-11-29T14:30:29.000Z",
       "thumbnail": "https://i.ytimg.com/vi/i6vIprxO13c/mqdefault.jpg"
-    },
-    {
-      "id": "_-gtrwlWQfo",
-      "title": "Turbo Esprit (C64) – Ghost Pedestrians and NO Traffic?! 👻 #Shorts",
-      "publishedAt": "2026-11-28T14:30:32.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/_-gtrwlWQfo/mqdefault.jpg"
     }
   ]
 }

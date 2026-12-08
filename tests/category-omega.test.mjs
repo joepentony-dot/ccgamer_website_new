@@ -163,3 +163,22 @@ test('Retro Specials paints its Omega hero and archive discovery before deferred
   assert.match(runtime, /document\.querySelector\("\[data-ccg-category-discovery\]"\)/);
   assert.match(page, /href="\/retro-specials\/50-commodore-64-sid-tunes-zzap64\//);
 });
+
+test('Aliens genre routes render established Omega layout before deferred enhancement', () => {
+  for (const [file, theme, icon, related] of [
+    ['action-adventure-games.html', 'action-adventure', 'A', ['adventure-games.html', 'platform-games.html', 'role-playing-games.html', 'shooting-games.html']],
+    ['horror-games.html', 'horror', 'X', ['adventure-games.html', 'action-adventure-games.html', 'shooting-games.html', 'role-playing-games.html']]
+  ]) {
+    const page = fs.readFileSync('games/genres/' + file, 'utf8');
+    assert.ok(page.includes('data-ccg-category-theme="' + theme + '"'));
+    assert.match(page, /data-ccg-category-kind="genre" data-ccg-directory="genre-record"/);
+    assert.ok(page.includes('ccg-genre-hero ccg-category-omega__hero" data-ccg-category-icon="' + icon + '"'));
+    assert.equal((page.match(/class="ccg-category-omega__kicker"/g) || []).length, 1);
+    assert.equal((page.match(/data-ccg-category-discovery="true"/g) || []).length, 1);
+    assert.equal((page.match(/href="\/resources\/css\/ccg-archive-directory.css"/g) || []).length, 1);
+    assert.ok(page.indexOf('data-ccg-category-discovery="true"') < page.indexOf('<section class="ccg-genre-main">'));
+    for (const route of related) assert.ok(page.includes('href="/games/genres/' + route + '"'));
+  }
+  assert.match(runtime, /heroInner\.querySelector\("\.ccg-category-omega__kicker"\)/);
+  assert.match(runtime, /document\.querySelector\("\[data-ccg-category-discovery\]"\)/);
+});

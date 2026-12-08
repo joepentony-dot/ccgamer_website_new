@@ -254,8 +254,8 @@
 
     if(typeof movementTriggers==="function"){
       const baseMovementTriggers=movementTriggers;
-      movementTriggers=function(player){
-        const runState=currentRun(),floor=floorNumber(runState),domain=domainForFloor(runState),before=globalKeyCount(runState),result=baseMovementTriggers(player),afterLocal=Number(currentHost()?.keysCollected)||0;
+      movementTriggers=function(player,...args){
+        const runState=currentRun(),floor=floorNumber(runState),domain=domainForFloor(runState),before=globalKeyCount(runState),result=baseMovementTriggers(player,...args),afterLocal=Number(currentHost()?.keysCollected)||0;
         if(domain&&afterLocal>=1&&!claimedDomains(runState).includes(domain.id)){
           runState.v142ClaimedDomains.push(domain.id);currentHost().v142GlobalKeyCount=globalKeyCount(runState);
         }

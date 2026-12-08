@@ -345,7 +345,8 @@ function enrich(output) {
   cachedPages.forEach((cached) => {
     const direct = cached.lemonKey ? lemonLookup.get(cached.lemonKey) : null;
     const game = direct || matcher.findGame({ title: cached.title, system: cached.system }, gameIndex);
-    if (!game || !gameSlug(game)) {
+    // Distinct Activision US adaptation shares the title; never attach it to the UK route.
+    if (!game || !gameSlug(game) || (gameSlug(game) === "aliens-the-computer-game" && cached.lemonKey === "lemon64.com/game/aliens-activision")) {
       unmatchedCachedPages += 1;
       return;
     }

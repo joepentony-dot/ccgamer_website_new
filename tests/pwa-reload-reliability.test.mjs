@@ -56,3 +56,37 @@ test("manual release reload activates fresh code or waits for cache-clear acknow
   assert.ok(clearIndex > waitingIndex, "cache clearing is fallback-only when no replacement worker is ready");
   assert.ok(finalReloadIndex > clearIndex, "fallback reload must happen after the cache-clear acknowledgement");
 });
+
+
+test("explicitly fresh public catalogue requests bypass stale service-worker responses", () => {
+  assert.match(serviceWorker, /"\/data\/uta-game-matches\.json"/);
+  assert.match(serviceWorker, /request\.cache === "no-cache" \|\| request\.cache === "no-store" \|\| request\.cache === "reload"/);
+  const start = serviceWorker.indexOf("async function networkFirstPublicData");
+  const end = serviceWorker.indexOf("async function networkFirstAsset", start);
+  const fresh = serviceWorker.slice(start, end);
+  assert.match(fresh, /fetch\(request, \{ cache: "reload" \}\)/);
+  assert.match(fresh, /navigationTimeout\(\)/);
+  assert.match(fresh, /catch \(error\) \{[\s\S]*cache\.match\(request/);
+  assert.match(serviceWorker, /if \(url\.pathname === "\/resources\/images\/thumbnails\/all\/aliens_the_computer_game\.jpg"\) \{\s*event\.respondWith\(networkFirstAsset\(request\)\);\s*return;/);
+});
+
+
+test("Aliens thumbnail exception does not change Dungeon or unrelated asset routing", () => {
+  const start = serviceWorker.indexOf('self.addEventListener("fetch",');
+  const end = serviceWorker.indexOf('self.addEventListener("message",', start);
+  assert.ok(start >= 0 && end > start);
+  let handler;
+  const self = { addEventListener(type, fn) { assert.equal(type, "fetch"); handler = fn; } };
+  const inject = new Function("self", "isPrivateRequest", "PUBLIC_DATA_PATHS", "CODE_ASSET_PATTERN", "STATIC_ASSET_PATTERN", "isLostSizzlerPath", "networkFirstAsset", "cacheFirstAsset", serviceWorker.slice(start, end));
+  inject(self, () => false, new Set(), /\.(?:css|js|mjs)$/i, /\.(?:jpg|png|ogg)$/i, path => path.startsWith("/arcade/c64-dungeon-carnage/"), () => "network", () => "cache");
+  function route(path) {
+    let result;
+    handler({ request: { method: "GET", headers: new Headers(), mode: "cors", url: "https://example.invalid" + path }, respondWith(value) { result = value; } });
+    return result;
+  }
+  assert.equal(route("/resources/images/thumbnails/all/aliens_the_computer_game.jpg"), "network");
+  assert.equal(route("/arcade/c64-dungeon-carnage/art.png"), "network");
+  assert.equal(route("/arcade/c64-dungeon-carnage/music.ogg"), "network");
+  assert.equal(route("/resources/images/thumbnails/all/another_game.jpg"), "cache");
+  assert.equal(route("/resources/images/thumbnails/all/aliens_the_computer_game.jpg.png"), "cache");
+});

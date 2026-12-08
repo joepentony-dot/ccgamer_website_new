@@ -50,9 +50,18 @@
       return;
     }
 
+    // Protect the UK canonical page even if a stale map arrives offline or
+    // from an intermediate cache. Archive 6251 is the distinct US adaptation.
+    const releases = record.releases.filter(function (release) {
+      return !(game.slug === "aliens-the-computer-game" && String(release.archiveId) === "6251");
+    });
     mount.replaceChildren();
+    if (!releases.length) {
+      hideSection();
+      return;
+    }
 
-    record.releases.forEach(function (release) {
+    releases.forEach(function (release) {
       const card = document.createElement("article");
       card.className = "ccg-uta-release";
 

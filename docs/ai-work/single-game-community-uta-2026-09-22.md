@@ -1,3 +1,7 @@
+## 8 December 2026 — Aliens UK follow-up partial candidate (not live)
+
+- Owner priority register7507196879 and foreground claim7507222413. #3261 merged and Pages47993589915 successful; follow-up still required. Main 7c2467ce45a3430ddec893c334b22bd9e660d154. Source verified against Lemon64 UK entry: Mark Eyles Design, Electric Dreams 1987, Ricochet, Software Studios, four coders and Nick Cook. One-record exact design credit, static/runtime display parity, bounded exact PWA transition. UTA stale generated map contained explicit US Version Alternative Software1989 archive6251; actual matcher now rejects this exact relationship even if publisher/curated data drifts, retains Ricochet2609 and excludes wrong match to review. 26 isolated exact-source assertions pass; actual Node and browser/CI pending. New code cache v292. Legacy Zzap US scan removal and owner's Keep Exploring report still need integration/actual rendered diagnosis, not assumed fixed. Three verified UK magazine records remain intact. Manual/emulator variant acceptance also outstanding. Do not merge until all follow-up scope and fresh qualification complete. Existing hourly schedule updated to keep Aliens sole priority, no other production work or spend.
+
 ## Authoritative UTA status — 25 September 2026
 
 The catalogue-wide Ultimate Tape Archive programme is **merged and published**, not an active implementation branch.

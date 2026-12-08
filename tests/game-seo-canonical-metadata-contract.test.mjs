@@ -5,7 +5,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { validateGameSnippetMetadata } = require('../scripts/validate-seo-game-routes.js');
 const { buildCanonicalHtml } = require('../scripts/generate-slug-pages.js');
-const { buildSnippet } = require('../js/ccg-game-seo-snippet.js');
+const { buildSnippet, editionPageTitle } = require('../js/ccg-game-seo-snippet.js');
+const { buildCanonicalPage } = require('../scripts/prepare-seo-game-routes.js');
+const fs = require('node:fs');
 
 function page(description, og = description, twitter = description) {
   return [
@@ -101,5 +103,30 @@ test('legacy generator fills missing canonical metadata from shared factual snip
     assert.ok(html.includes('og:description'));
     assert.ok(html.includes('twitter:description'));
     assert.doesNotMatch(html, /screenshots, gameplay video, manual, downloads and game history/);
+  }
+});
+
+
+test('Aliens UK edition retains its specific title through canonical and legacy generation', () => {
+  const game = JSON.parse(fs.readFileSync('games/games.json', 'utf8')).find(x => x.slug === 'aliens-the-computer-game');
+  assert.ok(game);
+  const title = editionPageTitle(game, game.title);
+  assert.match(title, /UK Version.*Electric Dreams Review/);
+  assert.match(buildSnippet(game, game.title), /Electric Dreams: explore LV-426 and hunt the Alien Queen\./);
+  const publishedHtml = fs.readFileSync('games/aliens-the-computer-game/index.html', 'utf8');
+  assert.ok(publishedHtml.includes('"ratingValue":' + game.ccg_rating + ',"bestRating":10'));
+  assert.ok(publishedHtml.includes('Cheeky Commodore Gamer rating: ' + game.ccg_rating + '/10'));
+  assert.equal(editionPageTitle({ ...game, slug: 'another-game' }, game.title), '');
+  assert.equal(editionPageTitle({ ...game, year: 1986 }, game.title), '');
+  const shell = fs.readFileSync('games/game.html', 'utf8');
+  const canonical = buildCanonicalPage(shell, game);
+  const legacy = legacyGamePage(game, canonical);
+  for (const html of [canonical, legacy]) {
+    assert.match(html, /<title[^>]*>Aliens: The Computer Game \(UK Version\) C64/);
+    assert.match(html, /og:title[^>]*UK Version/);
+    assert.match(html, /twitter:title[^>]*UK Version/);
+    const errors = [];
+    validateGameSnippetMetadata(html, 'games/aliens-the-computer-game/index.html', errors);
+    assert.deepEqual(errors, []);
   }
 });

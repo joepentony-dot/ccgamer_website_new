@@ -136,3 +136,8 @@ test('front-end review features reuse the full compact dataset and filter awards
   assert.match(runtime, /gameMagazineReviews/);
   assert.match(schema, /magazine-game-reviews-runtime\.js/);
 });
+
+
+test('Aliens legacy review scans are limited to the verified UK edition', () => {
+  assert.deepEqual(scans('aliens-the-computer-game'), ['24|96', '99|15']);
+});

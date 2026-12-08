@@ -191,16 +191,6 @@
           "sourceRole": "re-release",
           "url": "https://uta.pokefinder.org/Ultimate_Tape_Archive/Aliens_-_The_Computer_Game_(1988_Ricochet)_%5b2609%5d/",
           "titleMatch": "exact"
-        },
-        {
-          "archiveId": "6251",
-          "publisher": "Alternative Software",
-          "year": 1989,
-          "yearLabel": "1989",
-          "loader": null,
-          "sourceRole": "re-release",
-          "url": "https://uta.pokefinder.org/Ultimate_Tape_Archive/Aliens_-_The_Computer_Game_(US_Version)_(1989_Alternative_Software)_%5b6251%5d/",
-          "titleMatch": "publisher-qualified-prefix"
         }
       ]
     },

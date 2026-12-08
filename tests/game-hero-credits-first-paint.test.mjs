@@ -120,3 +120,13 @@ test('a box-art page without source credits retains its original hero design', (
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('verified designer is included in first-paint credits', () => {
+  const {root, file} = setup({publisher:['Electric Dreams'], design:['Mark Eyles'], producer:'Software Studios'});
+  try {
+    const result = execute(root);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(fs.readFileSync(file, 'utf8'), /<dt>Design<\/dt><dd>Mark Eyles<\/dd>/);
+  } finally { fs.rmSync(root, {recursive:true, force:true}); }
+});
