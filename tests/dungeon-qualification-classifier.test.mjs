@@ -175,3 +175,26 @@ test("new leaf, deleted leaf and missing owning browser test do not qualify", ()
   const head = commit("leaf edit");
   assert.equal(pr(git, broken, head).mode, "full");
 }));
+
+test("explicit visual baseline overrides cache-only and E11 exemptions without changing other routing", () => fixture(ctx => {
+  const base = e11Baseline(ctx);
+  const { git, write, commit } = ctx;
+  const requested = (head, body) => classify({
+    eventName: "pull_request",
+    event: { pull_request: { base: { sha: base }, head: { sha: head }, body } },
+    git, checkedOut: head
+  });
+  write("service-worker.js", next);
+  const cacheHead = commit("cache bump");
+  assert.equal(requested(cacheHead, "[ccg-visual-baseline]").reason, "explicit-visual-baseline");
+  assert.equal(requested(cacheHead, "[ccg-visual-baseline]").mode, "full");
+  assert.equal(requested(cacheHead, null).mode, "cache-only");
+  assert.equal(requested(cacheHead, "ordinary description").mode, "cache-only");
+  assert.equal(requested(cacheHead, { unexpected: true }).mode, "full");
+  write(featurePath, "// isolated feature change\n");
+  const featureHead = commit("E11 leaf and cache bump");
+  assert.equal(requested(featureHead, "Capture evidence: [ccg-visual-baseline]").mode, "full");
+  assert.equal(requested(featureHead, "Capture evidence: [ccg-visual-baseline]").reason, "explicit-visual-baseline");
+  assert.equal(requested(featureHead, null).mode, "e11-leaf-only");
+  assert.equal(push(git, base, featureHead).mode, "full");
+}));
