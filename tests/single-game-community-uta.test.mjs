@@ -720,12 +720,14 @@ test("Aliens UK deep links prefer canonical credits and can replace stale search
   assert.ok(start >= 0 && end > start);
   const norm = value => String(value || "").toLowerCase();
   const list = value => Array.isArray(value) ? value : value ? [value] : [];
-  const slug = value => norm(value).replace(/\\s+/g, "-");
+  const slug = value => norm(value).replace(/\s+/g, "-");
   const model = new Function("normalize", "toArray", "slugify", "titleCase", "genreHref", engine.slice(start, end) + ";return buildGameDiscoveryLinks;")(norm, list, slug, String, value => "/games/genres/" + value);
   const links = model({...game, publisher:["Activision","Electric Dreams"], composer:["Russell Lieblich"]});
   assert.deepEqual(links.filter(row => row.type === "publisher").map(row => row.value), ["Electric Dreams"]);
   assert.deepEqual(links.filter(row => row.type === "composer"), []);
   assert.equal(links.find(row => row.type === "year").value, "1987");
+  assert.equal(links.find(row => row.type === "publisher").href, "/games/publishers/electric-dreams/");
+  assert.equal(links.find(row => row.type === "year").href, "/games/years/1987/");
   assert.match(engine, /existing\.replaceWith\(section\)/);
   assert.match(engine, /state\.currentGame \|\| suppliedGame/);
   const runtime = fs.readFileSync("js/ccg-uta-archive.js", "utf8");
