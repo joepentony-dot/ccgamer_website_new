@@ -988,6 +988,7 @@ function resolveCreditsEntries(game) {
         { label: "Publisher", value: showPublisher ? normaliseCreditValue(credits?.publisher) : "" },
         { label: "Developer", value: showDeveloper ? normaliseCreditValue(credits?.developer ?? game?.developer) : "" },
         { label: "Producer", value: normaliseCreditValue(credits?.producer) },
+        { label: "Design", value: normaliseCreditValue(credits?.design) },
         { label: "Programmer", value: normaliseCreditValue(credits?.coder) },
         { label: "Graphics", value: normaliseCreditValue(credits?.graphics) },
         { label: "Music", value: normaliseCreditValue(credits?.musician) },

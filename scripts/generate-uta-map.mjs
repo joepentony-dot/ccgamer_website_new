@@ -360,6 +360,16 @@ export function matchGameToUta(game, utaReleases, curatedApproval = {}) {
   const rejected = [];
 
   titleCandidates.forEach(({ release, matchKind }) => {
+    // Exact wrong-region cassette must not be attached to the Electric Dreams UK game.
+    const wrongAliensEdition = slug === "aliens-the-computer-game"
+      && String(release.archiveId) === "6251"
+      && /Aliens_-_The_Computer_Game_\(US_Version\)_\(1989_Alternative_Software\)/i.test(decodeURIComponent(release.url || ""));
+    if (wrongAliensEdition) {
+      rejected.push({ archiveId: release.archiveId, title: release.title, publisher: release.publisher,
+        yearLabel: release.yearLabel, titleMatch: matchKind, publisherMatched: false,
+        yearCompatible: false, url: release.url });
+      return;
+    }
     const curatedMatch = curatedArchiveIds.has(String(release.archiveId));
     const releasePublisherKeys = publisherCreditKeys(release.publisher);
     const originalMatch = releasePublisherKeys.some((key) => credits.original.has(key));

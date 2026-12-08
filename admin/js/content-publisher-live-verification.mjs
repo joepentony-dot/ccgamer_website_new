@@ -131,6 +131,7 @@ export function creditsMarkup(game) {
     ['Developer', developerTokens.length && !tokensMatch(publisherTokens, developerTokens)
       ? normaliseCreditValue(credits?.developer ?? game.developer) : ''],
     ['Producer', normaliseCreditValue(credits?.producer)],
+    ['Design', normaliseCreditValue(credits?.design)],
     ['Programmer', normaliseCreditValue(credits?.coder)],
     ['Graphics', normaliseCreditValue(credits?.graphics)],
     ['Music', normaliseCreditValue(credits?.musician)],
