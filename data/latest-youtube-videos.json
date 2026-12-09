@@ -2,7 +2,7 @@
   "version": 1,
   "channelId": "UCHROCLVcatA449Gg-PoqlKw",
   "source": "youtube-atom-feed",
-  "syncedAt": "2026-12-08T22:55:52.277Z",
+  "syncedAt": "2026-12-09T11:29:55.882Z",
   "videos": [
     {
       "id": "eAVu0EhHPAE",
@@ -23,12 +23,6 @@
       "thumbnail": "https://i.ytimg.com/vi/YU-6g-unpyM/mqdefault.jpg"
     },
     {
-      "id": "RpRv1yYd0iM",
-      "title": "🔴 LIVE: Dungeon Keeper – Slapping Imps & Destroying Heroes! | Classic PC Gaming",
-      "publishedAt": "2026-12-05T13:03:23.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/RpRv1yYd0iM/mqdefault.jpg"
-    },
-    {
       "id": "FJZ9srp91vQ",
       "title": "Dungeon Master Amiga (1988) – The RPG That Changed Dungeon Crawling Forever",
       "publishedAt": "2026-12-02T18:30:24.000Z",
@@ -39,6 +33,12 @@
       "title": "Endorfun (1995) – The PC Game with 100 Subliminal Messages! #Shorts",
       "publishedAt": "2026-11-29T14:30:29.000Z",
       "thumbnail": "https://i.ytimg.com/vi/i6vIprxO13c/mqdefault.jpg"
+    },
+    {
+      "id": "_-gtrwlWQfo",
+      "title": "Turbo Esprit (C64) – Ghost Pedestrians and NO Traffic?! 👻 #Shorts",
+      "publishedAt": "2026-11-28T14:30:32.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/_-gtrwlWQfo/mqdefault.jpg"
     }
   ]
 }
