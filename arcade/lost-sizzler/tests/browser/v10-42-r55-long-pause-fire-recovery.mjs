@@ -130,21 +130,27 @@ try{
       const afterFirst=Number(p1.mana);
       const held=input.has("Space")&&api.state.held[0].has("Space");
       const cooldownAfterFirst=Number(fire1);
+      const clock=window.CCGLostSizzlerV141R59LiveRegressionFixes;
+      const trace=window.CCGLostSizzlerV142R58AuthoritativeFireCore;
+      const cadenceSample=()=>({at:performance.now(),mana:Number(p1.mana),cooldown:Number(fire1),buffer:Number(fireBuffer1),acceptedFrames:clock?.state?.acceptedFrames,soloFrames:clock?.state?.soloFrames,soloLastElapsed:clock?.state?.soloLastElapsed,soloLastSteps:clock?.state?.soloLastSteps,trace:trace?.trace?.slice(-12)});
+      const firstSample=cadenceSample();
       // Preserve the original eight repeated input samples, without letting
       // the retired direct owner execute another shot outside the simulation.
       for(let i=0;i<8;i++)api.processSnapshot(0,mock,performance.now());
       const afterRepeatedSamples=Number(p1.mana);
+      const repeatedSample=cadenceSample();
       // A real simulation frame while cooldown remains positive must also
       // preserve ammunition (the simulation clamps a frame to 45 ms).
       if(cooldownAfterFirst>45)await frame();
       const afterHeld=Number(p1.mana);
+      const heldSample=cadenceSample();
       fire1=0;fireBuffer1=0;projectileCD=0;bullets.length=0;
       const repeatFrames=await waitShot(afterHeld);
       const afterCooldown=Number(p1.mana);
       buttons[0]={pressed:false,value:0,touched:false};
       await frame();await frame();
       const released=!input.has("Space")&&!api.state.held[0].has("Space");
-      return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads};
+      return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads,firstSample,repeatedSample,heldSample};
     }finally{
       buttons[0]={pressed:false,value:0,touched:false};
       api.releaseAll();
@@ -152,6 +158,7 @@ try{
       else delete navigator.getGamepads;
     }
   });
+  console.log("R55 controller cadence evidence",JSON.stringify(pad));
   assert.equal(pad.before.fire1,0,"Continue-button resume must clear stale joystick FIRE cooldown");
   assert.equal(pad.before.buffer,0,"Continue-button resume must clear stale joystick FIRE buffer");
   assert.equal(pad.before.projectileCD,0,"Continue-button resume must clear stale projectile cadence");
