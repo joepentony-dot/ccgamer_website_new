@@ -106,3 +106,28 @@ for(let oldSlots=3;oldSlots<=6;oldSlots++){
   assert(fromLegacy.player.inventorySlots===oldSlots+2,'First checkpoint capture migrates a previously unmigrated player.');
 }
 console.log('R219 legacy inventory capacity migration passed.');
+
+ // R219 ordinary loot budget, tested with the actual seeded world generator.
+ // Special rewards and decorated worlds have separate owners.
+const lootWorldSource=fs.readFileSync(path.join(root,'arcade/lost-sizzler/js/world.js'),'utf8');
+const lootContext={window:{}};
+vm.runInNewContext(config,lootContext);
+vm.runInNewContext(lootWorldSource,lootContext);
+const lootWorld=lootContext.window.CCGWorld;
+for(let sample=0;sample<10;sample++){
+  let potionTotal=0;
+  for(let floor=1;floor<=5;floor++){
+    const world=lootWorld.generate('r219-balance-'+sample+'-'+floor);
+    world.floor=floor;
+    const host=lootWorld.createHostState(world);
+    const ordinary=host.items.filter(item=>/^p\d+$/.test(item.id));
+    const count=kind=>ordinary.filter(item=>item.kind===kind).length;
+    assert(ordinary.length===42,'Ordinary loot budget must remain 42.');
+    assert(count('potion')===floor%2,'Stored potion budget must alternate one and zero.');
+    assert(count('health')===5,'Immediate health pickups must remain available.');
+    assert(count('ammo')===4,'Ordinary ammunition availability must remain unchanged.');
+    potionTotal+=count('potion');
+  }
+  assert(potionTotal===3,'Five-floor ordinary potion budget must be three.');
+}
+console.log('R219 ordinary potion balance regression passed across 50 generated floors.');
