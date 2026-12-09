@@ -82,6 +82,18 @@
     }catch(_){}
   }
   function deliverWearable(player,chest,item){
+    // Newly found single wearable gear can occupy an empty equipment slot
+    // directly, even with a full backpack. Occupied slots retain the existing
+    // compare/swap flow; never silently replace or discard a worn item.
+    const slot=wearableSlot(item);
+    if(player&&slot&&(item.qty==null||item.qty===1)&&!wearables(player)[slot]){
+      const slots=wearables(player),next={...item,slot};
+      slots[slot]=next;applySlotEffect(player,slot,next);state.drops++;state.equips++;
+      try{S?.sfx?.("armour")}catch(_){}
+      wearableEquipNotice(`${SLOT_LABELS[slot]} AUTO-EQUIPPED`,`${next.name}. ${effectText(next)}. Backpack space preserved.`,"green");
+      try{if(typeof sync==="function")sync()}catch(_){}
+      return true
+    }
     if(PGR.inventoryAdd(player,{...item})){
       state.drops++;
       try{S?.sfx?.("armour")}catch(_){}

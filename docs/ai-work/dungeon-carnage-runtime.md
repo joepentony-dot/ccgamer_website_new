@@ -1,3 +1,7 @@
+## 9 December 2026 — R219 inventory and resource balancing (candidate)
+
+- Expand starting/max capacity to 5/8, migrate existing 3–6-slot saves once with purchases and contents preserved, align both inventory presentations and instructions. Reduce ordinary generated Restoration Potion placement to one on odd floors, none on even floors; routine chest potion band from 3% to 1%, furniture conditional potion chance from 5% to 1%. Keep immediate healing and special rewards. Chest wearable gear auto-equips only into empty matching positions; occupied positions keep manual compare/swap and recoverable overflow. Integrated browser and full exact-head qualification pending; no access, backend or private V14 changes.
+
 ## 9 December 2026 — R218 controller context transition (staged candidate)
 
 - Preserve the R217 single adapter owner and existing bindings. Release held controller keys and consume a neutral input sample on observed gameplay/menu context transitions, prevent same-snapshot secondary menu actions after a transition, and ignore unused legacy axes for neutral detection. Exact-source fixture 15/15 passes; old source fails 9/15. Extend existing R49 Node and browser harnesses and supply neutral input to the R175 shop-return fixture without removing acceptance assertions. Actual browser qualification, physical controller tests and full configurable profiles/shared input ownership remain outstanding. No backend, member-gate, save, balance, split-screen or private V14 changes.

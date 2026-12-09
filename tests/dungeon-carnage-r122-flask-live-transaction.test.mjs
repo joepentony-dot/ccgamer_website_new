@@ -9,7 +9,7 @@ const progressionSource=fs.readFileSync("arcade/lost-sizzler/js/progression.js",
 function game({essence=0,artefacts=0,shop=true,gold=175,score=2640,inventorySlots=8,inventoryItems=[],sealDiscount=false}={}){
   const player={
     id:"player-one",health:8,maxHealth:10,
-    banishmentEssence:essence,inventorySlots,
+    banishmentEssence:essence,inventorySlots,inventoryCapacityVersion:2,
     inventory:[...(artefacts?[{kind:"artefact",name:"Legacy Banishment Artefact",qty:artefacts}]:[]),...inventoryItems.map(item=>({...item}))]
   };
   const trace={toasts:[],sounds:[],otherPurchases:0,renderCalls:0};
@@ -17,7 +17,7 @@ function game({essence=0,artefacts=0,shop=true,gold=175,score=2640,inventorySlot
     console,Math,Date,
     window:{
       CCGDungeonProgressionFoundation:{ready:true},
-      CCG_CONFIG:{stalker:{flaskArtefacts:3},loot:{rarities:[]},player:{inventorySlots:8,startingInventorySlots:3}},
+      CCG_CONFIG:{stalker:{flaskArtefacts:3},loot:{rarities:[]},player:{inventorySlots:8,startingInventorySlots:5}},
       CCGLostSizzlerV142ProceduralOverhaul:{essenceCost:()=>sealDiscount?2:3},
     },
     p1:player,
@@ -95,10 +95,10 @@ test("mixed legacy Artefact and Vessel Essence are charged exactly once",()=>{
   assert.equal(g.runtime.run.gold,7);assert.equal(g.runtime.score,280);
 });
 
-test("full three-slot inventory funded by Vessel Essence rolls back real insertion",()=>{
-  const items=[{kind:"potion",name:"Healing Potion",qty:3},{kind:"torch",name:"Torch",qty:1},{kind:"teleport",name:"Teleport",qty:1}];
-  const g=game({essence:3,inventorySlots:3,inventoryItems:items,gold:33,score:544});
-  assert.equal(g.runtime.window.CCGProgression.inventoryCapacity(g.player),3);
+test("full five-slot inventory funded by Vessel Essence rolls back real insertion",()=>{
+  const items=[{kind:"potion",name:"Healing Potion",qty:3},{kind:"torch",name:"Torch",qty:1},{kind:"teleport",name:"Teleport",qty:1},{kind:"wearable",slot:"head",name:"HELM",qty:1},{kind:"wearable",slot:"body",name:"VEST",qty:1}];
+  const g=game({essence:3,inventorySlots:5,inventoryItems:items,gold:33,score:544});
+  assert.equal(g.runtime.window.CCGProgression.inventoryCapacity(g.player),5);
   const before=JSON.stringify(g.player.inventory);
   assert.equal(g.runtime.buyShopItem("banishment"),false);
   assert.equal(JSON.stringify(g.player.inventory),before);
@@ -154,8 +154,8 @@ function escapeGame(options={}){
 }
 
 test("Sigil Flask entitlement waits through full unlocked inventory, survives run save and delivers once",()=>{
-  const g=escapeGame({inventorySlots:3,inventoryItems:[
-    {kind:"potion",qty:3},{kind:"torch",qty:1},{kind:"teleport",qty:1}
+  const g=escapeGame({inventorySlots:5,inventoryItems:[
+    {kind:"potion",qty:3},{kind:"torch",qty:1},{kind:"teleport",qty:1},{kind:"wearable",slot:"head",name:"HELM",qty:1},{kind:"wearable",slot:"body",name:"VEST",qty:1}
   ]});
   const originalInventory=JSON.stringify(g.player.inventory);
   g.runtime.beginEscape(g.player);
@@ -179,7 +179,7 @@ test("Sigil Flask entitlement waits through full unlocked inventory, survives ru
 });
 
 test("Sigil reward is immediate with space and remains exactly once on replay",()=>{
-  const g=escapeGame({inventorySlots:3,inventoryItems:[]});
+  const g=escapeGame({inventorySlots:5,inventoryItems:[]});
   g.runtime.beginEscape(g.player);
   assert.equal(g.flasks().length,1);
   assert.equal(g.runtime.run.v142EscapeFlaskPending,false);
@@ -192,7 +192,7 @@ test("Sigil reward is immediate with space and remains exactly once on replay",(
 });
 
 test("Sigil reward waits while already carrying one charge, then grants exactly once after consumption",()=>{
-  const g=escapeGame({inventorySlots:3,inventoryItems:[
+  const g=escapeGame({inventorySlots:5,inventoryItems:[
     {kind:"banishment",qty:1},{kind:"torch",qty:1},{kind:"potion",qty:1}
   ]});
   g.runtime.beginEscape(g.player);
@@ -208,7 +208,7 @@ test("Sigil reward waits while already carrying one charge, then grants exactly 
 });
 
 test("Sigil reward remains pending if insertion fails despite apparent capacity",()=>{
-  const g=escapeGame({inventorySlots:3,inventoryItems:[]});
+  const g=escapeGame({inventorySlots:5,inventoryItems:[]});
   g.runtime.PROG={...g.runtime.window.CCGProgression,inventoryAdd:()=>false};
   g.runtime.beginEscape(g.player);
   assert.equal(g.flasks().length,0);

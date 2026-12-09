@@ -879,7 +879,7 @@ function furnitureAmbush(blocker,attacker){
 }
 function furnitureItem(blocker){
   host.v131FurnitureItems=Number(host.v131FurnitureItems||0);if(host.v131FurnitureItems>=FURNITURE_ITEM_LIMIT||Math.random()>=FURNITURE_ITEM_CHANCE)return false;
-  const roll=Math.random(),kind=roll<.45?"credits":roll<.7?"health":roll<.95?"ammo":"potion",title={credits:"HIDDEN GOLD SCORE COIN",health:"HIDDEN HEALTH PACK",ammo:"HIDDEN AMMO PACK",potion:"HIDDEN RESTORATION POTION"}[kind];
+  const roll=Math.random(),kind=roll<.45?"credits":roll<.7?"health":roll<.99?"ammo":"potion",title={credits:"HIDDEN GOLD SCORE COIN",health:"HIDDEN HEALTH PACK",ammo:"HIDDEN AMMO PACK",potion:"HIDDEN RESTORATION POTION"}[kind];
   host.items.push({id:`furniture-item-${Date.now()}-${Math.random()}`,x:blocker.x,y:blocker.y,kind,active:true,title,furnitureDrop:true});host.v131FurnitureItems++;
   floatText(blocker.x,blocker.y,"FOUND!",kind==="health"?P.green:kind==="ammo"?P.cyan:P.gold);return true;
 }

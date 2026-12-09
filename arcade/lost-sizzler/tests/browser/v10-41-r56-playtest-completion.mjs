@@ -73,8 +73,8 @@ try{
   assert.equal(chestAfterDelay,1,"the legacy delayed chest callback must not duplicate R56 delivery");
 
   const fullChest=await page.evaluate(()=>{
-    p1.inventorySlots=3;
-    p1.inventory=[{kind:"torch",name:"Torch A"},{kind:"torch",name:"Torch B"},{kind:"torch",name:"Torch C"}];
+    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;p1.magicSacks=0;
+    p1.inventory=[{kind:"torch",name:"Torch A",qty:1},{kind:"torch",name:"Torch B",qty:1},{kind:"torch",name:"Torch C",qty:1},{kind:"torch",name:"Torch D",qty:1},{kind:"torch",name:"Torch E",qty:1}];
     const row={id:"r56-full-chest",x:p1.x,y:p1.y,active:true,locked:false,mimic:false,depth:2,
       loot:{kind:"potion",amount:1,qty:1,rarity:"COMMON",name:"COMMON Restoration Potion"}};
     host.chests=[row];
@@ -103,7 +103,7 @@ try{
   assert.equal(fullChest.opened,false);
   assert.equal(fullChest.active,true);
   assert.equal(fullChest.lootName,"COMMON Restoration Potion","blocked chest must retain the uncollected reward");
-  assert.deepEqual(fullChest.inventory,["torch","torch","torch"],"full chest must not mutate inventory");
+  assert.deepEqual(fullChest.inventory,["torch","torch","torch","torch","torch"],"full chest must not mutate inventory");
   assert.equal(fullChest.scoreGain,0,"held chest must not grant farmable score");
   assert.ok(fullChest.calls.some(title=>/INVENTORY FULL|CHEST HELD/i.test(title)),
     `the actual chest owner must attempt inventory-full feedback: ${JSON.stringify(fullChest)}`);

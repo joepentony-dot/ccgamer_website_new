@@ -44,7 +44,7 @@ assert(localRuntime.includes('Number(dt||0)*tempo'),'Authoritative enemy AI must
 assert(gamePlay.includes('PGR.difficulty(run)?.damageGraceMs||800'),'Player damage recovery must honour the longer Casual damage grace window.');
 assert(progressionSource.includes('const roll=r(),weaponCut=.34+idx*.04'),'Chest loot must derive scarce armour/potion bands from the weapon cutoff.');
 assert(progressionSource.includes('if(roll<weaponCut+.06)return{kind:"armour"'),'Routine chest armour must occupy only a six-point probability band.');
-assert(progressionSource.includes('if(roll<weaponCut+.09)return{kind:"potion"'),'Routine Restoration Potions must remain scarcer than armour rather than inheriting the old broad band.');
+assert(progressionSource.includes('if(roll<weaponCut+.07)return{kind:"potion"'),'Routine Restoration Potions must occupy a one-point band, reduced from three.');
 
 const expectedDamage=[.80,.84,.88,.92,.96,1.00,1.04,1.08,1.12,1.16,1.20,1.23,1.26,1.29,1.32];
 for(let floor=1;floor<=15;floor++){
@@ -76,3 +76,58 @@ assert(boss.maxArmor===5,'Named Floor 15 threats should receive one additional a
 assert(finalNamed.v142CombatBalance.floor===15,'Runtime diagnostics must expose the active combat-balance floor.');
 
 console.log('Lost Sizzler V10.42 progressive floor combat balance contract passed through the ordered bootstrap.');
+ // R219 capacity migration: use actual config and progression rather than a
+ // fixture with a hard-coded inventory limit.
+const saveStore=new Map();
+const saveContext={window:{},localStorage:{getItem:k=>saveStore.get(k)??null,setItem:(k,v)=>saveStore.set(k,String(v)),removeItem:k=>saveStore.delete(k)}};
+vm.runInNewContext(config,saveContext);
+vm.runInNewContext(progressionSource,saveContext);
+const progress=saveContext.window.CCGProgression;
+assert(saveContext.window.CCG_CONFIG.player.startingInventorySlots===5,'New inventory starts with five slots.');
+assert(saveContext.window.CCG_CONFIG.player.inventorySlots===8,'Maximum inventory capacity must be eight.');
+for(let oldSlots=3;oldSlots<=6;oldSlots++){
+  const inventory=Array.from({length:oldSlots},(_,i)=>({kind:'wearable',name:'Gear '+i,slot:'body',qty:1}));
+  const legacy={inventorySlots:oldSlots,inventory,wearables:{head:{name:'Old helm'}}};
+  const data={version:'V10.3',run:{floor:3},player:legacy,player2:{inventorySlots:4,inventory:[]},score:123};
+  assert(progress.saveCheckpointData(data),'Legacy save is writable.');
+  const loaded=progress.loadCheckpoint();
+  assert(loaded.player.inventorySlots===oldSlots+2,'Legacy expansion count is preserved.');
+  assert(loaded.player.inventoryCapacityVersion===2,'Migration revision is stored.');
+  assert(JSON.stringify(loaded.player.inventory)===JSON.stringify(inventory),'Carried equipment is unchanged.');
+  assert(JSON.stringify(loaded.player.wearables)===JSON.stringify(legacy.wearables),'Worn equipment is unchanged.');
+  assert(loaded.player2.inventorySlots===6&&loaded.score===123,'Second player and score survive.');
+  const updated=progress.makeCheckpoint(loaded.run,loaded.player,loaded.player2,loaded.score);
+  progress.saveCheckpointData(updated);
+  const reloaded=progress.loadCheckpoint();
+  assert(reloaded.player.inventorySlots===oldSlots+2&&reloaded.player2.inventorySlots===6,'Repeated save/reload cannot award more slots.');
+  assert(JSON.stringify(reloaded.player.inventory)===JSON.stringify(inventory),'Repeat restore preserves gear.');
+  assert(reloaded.player.inventoryCapacityVersion===2&&reloaded.player2.inventoryCapacityVersion===2,'Both migration markers persist.');
+  const fromLegacy=progress.makeCheckpoint(data.run,JSON.parse(JSON.stringify(legacy)),null,123);
+  assert(fromLegacy.player.inventorySlots===oldSlots+2,'First checkpoint capture migrates a previously unmigrated player.');
+}
+console.log('R219 legacy inventory capacity migration passed.');
+
+ // R219 ordinary loot budget, tested with the actual seeded world generator.
+ // Special rewards and decorated worlds have separate owners.
+const lootWorldSource=fs.readFileSync(path.join(root,'arcade/lost-sizzler/js/world.js'),'utf8');
+const lootContext={window:{}};
+vm.runInNewContext(config,lootContext);
+vm.runInNewContext(lootWorldSource,lootContext);
+const lootWorld=lootContext.window.CCGWorld;
+for(let sample=0;sample<10;sample++){
+  let potionTotal=0;
+  for(let floor=1;floor<=5;floor++){
+    const world=lootWorld.generate('r219-balance-'+sample+'-'+floor);
+    world.floor=floor;
+    const host=lootWorld.createHostState(world);
+    const ordinary=host.items.filter(item=>/^p\d+$/.test(item.id));
+    const count=kind=>ordinary.filter(item=>item.kind===kind).length;
+    assert(ordinary.length===42,'Ordinary loot budget must remain 42.');
+    assert(count('potion')===floor%2,'Stored potion budget must alternate one and zero.');
+    assert(count('health')===5,'Immediate health pickups must remain available.');
+    assert(count('ammo')===4,'Ordinary ammunition availability must remain unchanged.');
+    potionTotal+=count('potion');
+  }
+  assert(potionTotal===3,'Five-floor ordinary potion budget must be three.');
+}
+console.log('R219 ordinary potion balance regression passed across 50 generated floors.');

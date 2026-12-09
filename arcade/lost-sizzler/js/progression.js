@@ -105,7 +105,7 @@ window.CCGProgression=(()=>{
     const roll=r(),weaponCut=.34+idx*.04;
     if(roll<weaponCut)return{kind:"weaponLoot",weapon:generateWeapon(depth,run?.floor||1,r,bonus),rarity};
     if(roll<weaponCut+.06)return{kind:"armour",amount:2+idx,rarity,name:`${rarity} Armour Plate`};
-    if(roll<weaponCut+.09)return{kind:"potion",amount:1,rarity,name:`${rarity} Restoration Potion`};
+    if(roll<weaponCut+.07)return{kind:"potion",amount:1,rarity,name:`${rarity} Restoration Potion`};
     if(roll<.76)return{kind:"ammo",amount:38+idx*10,rarity,name:`${rarity} Ammo Cache`};
     if(roll<.84)return{kind:"torch",rarity,name:`${rarity} Flaming Torch`};
     if(roll<.89)return{kind:"teleport",rarity,name:`${rarity} Teleport Spell`};
@@ -169,7 +169,18 @@ window.CCGProgression=(()=>{
   const stackableKinds=new Set(["potion","torch","teleport","banishment","mapReveal","artefact"]);
   function itemQty(item){return Math.max(1,Math.floor(Number(item?.qty)||1))}
   function stackKey(item){if(!item||!stackableKinds.has(item.kind))return null;return item.kind}
-  function inventoryCapacity(player){return Math.max(3,Math.min(C.player.inventorySlots,Math.floor(Number(player?.inventorySlots)||C.player.startingInventorySlots||3)))}
+  // Capacity revision 2 adds two starting slots without removing purchased upgrades.
+  // The per-player marker travels with the checkpoint; repeating restore is idempotent.
+  function inventoryCapacity(player){
+    const start=C.player.startingInventorySlots,max=C.player.inventorySlots;
+    if(!player)return start;
+    const raw=Number(player.inventorySlots),valid=Number.isFinite(raw)&&raw>=3;
+    const prior=valid?Math.floor(raw):start;
+    const expanded=player.inventoryCapacityVersion===2?prior:valid&&prior<=6?prior+2:prior;
+    const capacity=Math.max(start,Math.min(max,expanded));
+    player.inventorySlots=capacity;player.inventoryCapacityVersion=2;
+    return capacity
+  }
   function armourCap(player){
     const gear=player?.wearables&&typeof player.wearables==="object"?Object.values(player.wearables):[];
     const bonus=gear.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item?.armourBonus)||0)),0);
@@ -290,9 +301,9 @@ window.CCGProgression=(()=>{
 
   const checkpointStorageKey="ccg-quest-v10.3-checkpoint";
   function checkpointClone(value){try{return JSON.parse(JSON.stringify(value))}catch(_){return null}}
-  function makeCheckpoint(run,player,player2,score,playMode="solo"){return{version:"V10.3",savedAt:Date.now(),floor:run?.floor||1,score:Math.max(0,Math.floor(score||0)),playMode,run:checkpointClone(run),player:checkpointClone(player),player2:checkpointClone(player2)}}
+  function makeCheckpoint(run,player,player2,score,playMode="solo"){if(player)inventoryCapacity(player);if(player2)inventoryCapacity(player2);return{version:"V10.3",savedAt:Date.now(),floor:run?.floor||1,score:Math.max(0,Math.floor(score||0)),playMode,run:checkpointClone(run),player:checkpointClone(player),player2:checkpointClone(player2)}}
   function saveCheckpointData(data){if(!data)return false;try{localStorage.setItem(checkpointStorageKey,JSON.stringify(data));return true}catch(_){return false}}
-  function loadCheckpoint(){try{const data=JSON.parse(localStorage.getItem(checkpointStorageKey)||"null");if(!(data?.version==="V10.3"&&data.run&&data.player))return null;compactInventory(data.player);if(data.player2)compactInventory(data.player2);return data}catch(_){return null}}
+  function loadCheckpoint(){try{const data=JSON.parse(localStorage.getItem(checkpointStorageKey)||"null");if(!(data?.version==="V10.3"&&data.run&&data.player))return null;inventoryCapacity(data.player);compactInventory(data.player);if(data.player2){inventoryCapacity(data.player2);compactInventory(data.player2)}return data}catch(_){return null}}
   function clearCheckpoint(){try{localStorage.removeItem(checkpointStorageKey)}catch(_){}return true}
   function dossierKey(){return "ccg-named-enemy-dossier-v1"}
   function readDossier(){try{return JSON.parse(localStorage.getItem(dossierKey())||"{}")||{}}catch(_){return{}}}

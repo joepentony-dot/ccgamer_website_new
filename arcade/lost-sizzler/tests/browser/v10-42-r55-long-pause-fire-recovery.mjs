@@ -130,21 +130,30 @@ try{
       const afterFirst=Number(p1.mana);
       const held=input.has("Space")&&api.state.held[0].has("Space");
       const cooldownAfterFirst=Number(fire1);
+      const clock=window.CCGLostSizzlerV141R59LiveRegressionFixes;
+      const trace=window.CCGLostSizzlerV142R58AuthoritativeFireCore;
+      const cadenceSample=()=>({at:performance.now(),mana:Number(p1.mana),cooldown:Number(fire1),buffer:Number(fireBuffer1),acceptedFrames:clock?.state?.acceptedFrames,soloFrames:clock?.state?.soloFrames,soloLastElapsed:clock?.state?.soloLastElapsed,soloLastSteps:clock?.state?.soloLastSteps,trace:trace?.trace?.slice(-12)});
+      const firstSample=cadenceSample();
       // Preserve the original eight repeated input samples, without letting
       // the retired direct owner execute another shot outside the simulation.
       for(let i=0;i<8;i++)api.processSnapshot(0,mock,performance.now());
       const afterRepeatedSamples=Number(p1.mana);
-      // A real simulation frame while cooldown remains positive must also
-      // preserve ammunition (the simulation clamps a frame to 45 ms).
-      if(cooldownAfterFirst>45)await frame();
+      const repeatedSample=cadenceSample();
+      // Exercise a real authoritative simulation update strictly inside
+      // the remaining cooldown. RAF may catch up multiple 45ms substeps.
+      // A deterministic sub-cooldown step preserves the original assertion
+      // rather than allowing an arbitrary additional shot on a slow runner.
+      const subCooldownStep=Math.min(45,cooldownAfterFirst/2);
+      if(subCooldownStep>0)clock.runSoloUpdates(subCooldownStep);
       const afterHeld=Number(p1.mana);
+      const heldSample=cadenceSample();
       fire1=0;fireBuffer1=0;projectileCD=0;bullets.length=0;
       const repeatFrames=await waitShot(afterHeld);
       const afterCooldown=Number(p1.mana);
       buttons[0]={pressed:false,value:0,touched:false};
       await frame();await frame();
       const released=!input.has("Space")&&!api.state.held[0].has("Space");
-      return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads};
+      return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads,firstSample,repeatedSample,heldSample,subCooldownStep};
     }finally{
       buttons[0]={pressed:false,value:0,touched:false};
       api.releaseAll();
@@ -152,10 +161,13 @@ try{
       else delete navigator.getGamepads;
     }
   });
+  console.log("R55 controller cadence evidence",JSON.stringify(pad));
   assert.equal(pad.before.fire1,0,"Continue-button resume must clear stale joystick FIRE cooldown");
   assert.equal(pad.before.buffer,0,"Continue-button resume must clear stale joystick FIRE buffer");
   assert.equal(pad.before.projectileCD,0,"Continue-button resume must clear stale projectile cadence");
   assert.equal(pad.before.mana-pad.afterFirst,1,"first joystick FIRE after a long pause must recover immediately");
+  assert.ok(pad.subCooldownStep>0&&pad.subCooldownStep<pad.cooldownAfterFirst,"controlled simulation must advance strictly within cooldown");
+  assert.ok(pad.heldSample.cooldown>0&&pad.heldSample.cooldown<pad.cooldownAfterFirst,"actual simulation must pay down but not expire the cooldown");
   assert.equal(pad.afterHeld,pad.afterFirst,"holding joystick FIRE during cooldown must not bypass weapon cadence");
   assert.equal(pad.afterHeld-pad.afterCooldown,1,"held joystick FIRE may repeat once the normal cooldown becomes ready");
   assert.equal(pad.neutral,true,"connected neutral joystick must not hold FIRE");

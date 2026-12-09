@@ -3,7 +3,7 @@
  * The tactical sidebar is the permanent at-a-glance key/item summary. It shows
  * only quest items that currently matter and carried items that actually exist,
  * so the live HUD stays useful without becoming a second scrolling inventory.
- * TAB remains the detailed Equipment & Inventory screen; number keys 1–6 keep
+ * TAB remains the detailed Equipment & Inventory screen; number keys 1–8 keep
  * the exact Quick Inventory slot mapping as an alternative to E/Q/R/B.
  */
 (()=>{
@@ -159,7 +159,7 @@
     if(tag)tag.textContent="LIVE";
     if(commands){
       commands.classList.add("base-controls","inventory-dock-controls");
-      commands.innerHTML='<span><kbd>TAB</kbd><b>EQUIPMENT & INVENTORY</b></span><span><kbd>1–6</kbd><b>QUICK SLOT</b></span>';
+      commands.innerHTML='<span><kbd>TAB</kbd><b>EQUIPMENT & INVENTORY</b></span><span><kbd>1–8</kbd><b>QUICK SLOT</b></span>';
     }
   }
 
@@ -167,7 +167,7 @@
     const controls=document.querySelector("#menu .keys-help");
     if(!controls)return;
     controls.dataset.v106InventoryControls="true";
-    controls.innerHTML='<kbd>WASD / ARROWS MOVE · SPACE ATTACK · L-SHIFT DASH</kbd><kbd>ITEMS: E POTION · Q TORCH · R TELEPORT · B BANISH · 1–6 QUICK SLOT · TAB EQUIPMENT & INVENTORY</kbd>';
+    controls.innerHTML='<kbd>WASD / ARROWS MOVE · SPACE ATTACK · L-SHIFT DASH</kbd><kbd>ITEMS: E POTION · Q TORCH · R TELEPORT · B BANISH · 1–8 QUICK SLOT · TAB EQUIPMENT & INVENTORY</kbd>';
   }
 
   function fallbackUse(item){
@@ -199,7 +199,7 @@
   }
 
   function slotIndexFromEvent(event){
-    const match=String(event?.code||"").match(/^(?:Digit|Numpad)([1-6])$/);
+    const match=String(event?.code||"").match(/^(?:Digit|Numpad)([1-8])$/);
     return match?Number(match[1])-1:-1;
   }
 

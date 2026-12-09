@@ -676,3 +676,38 @@
 .r71-inventory-panel .r80-wearable-card>b{font-size:12px!important;line-height:1.15!important;margin:0!important}
 .r71-inventory-panel .r80-wearable-card>small{font-size:10px!important;line-height:1.2!important;margin:0!important}
 .r71-inventory-panel .r80-wearable-card>button{min-height:24px!important;padding:4px 6px!important;font-size:10px!important;line-height:1!important}
+
+/* Eight-slot inventory: four compact rows on desktop, with a scroll fallback
+   on genuinely short viewports. The existing R213 mobile layout owns touch. */
+@media (min-width:901px){
+  body:not(.v104-touch-device) #inventory-panel .r71-inventory-layout #inventory-list{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-template-rows:repeat(4,minmax(88px,1fr))!important;
+    grid-auto-rows:minmax(88px,auto)!important;
+    align-content:stretch!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+  }
+  body:not(.v104-touch-device) #inventory-panel .r71-inventory-panel .inventory-slot{
+    grid-template-columns:30px minmax(0,1fr)!important;
+    padding:5px!important;gap:5px!important;
+    align-content:center!important;
+  }
+  body:not(.v104-touch-device) #inventory-panel .r71-inventory-panel .inventory-slot-icon{
+    width:28px!important;height:28px!important;
+  }
+  body:not(.v104-touch-device) #inventory-panel .r71-inventory-panel .inventory-slot-icon .item-svg-wrap{
+    width:24px!important;height:24px!important;
+  }
+  body:not(.v104-touch-device) #inventory-panel .r71-inventory-panel .inventory-slot-copy>span{
+    grid-column:1/-1!important;white-space:normal!important;
+    overflow-wrap:anywhere!important;line-height:1.2!important;
+    font-size:11px!important;
+  }
+  body:not(.v104-touch-device) #inventory-panel .r71-inventory-panel .slot-actions{
+    flex-wrap:wrap!important;
+  }
+  body:not(.v104-touch-device) #inventory-panel .r71-inventory-panel .slot-actions button{
+    font-size:10px!important;min-height:24px!important;line-height:1.15!important;
+  }
+}

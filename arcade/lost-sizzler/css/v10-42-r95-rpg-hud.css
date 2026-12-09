@@ -382,7 +382,9 @@ body[data-run-active="true"] .ccg-game>.player-hub .hub-bronze-key{
   color:#d59852!important;
 }
 body[data-run-active="true"] .ccg-game>.player-hub .quick-slots{
-  gap:5px!important;
+  /* Eight inventory positions stay on one row in the fixed-height belt. */
+  grid-template-columns:repeat(8,minmax(0,1fr))!important;
+  gap:3px!important;
 }
 body[data-run-active="true"] .ccg-game>.player-hub .quick-slot{
   height:35px!important;
