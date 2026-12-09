@@ -96,7 +96,7 @@ test("mixed legacy Artefact and Vessel Essence are charged exactly once",()=>{
 });
 
 test("full five-slot inventory funded by Vessel Essence rolls back real insertion",()=>{
-  const items=[{kind:"potion",name:"Healing Potion",qty:3},{kind:"torch",name:"Torch",qty:1},{kind:"teleport",name:"Teleport",qty:1},{kind:"wearable",slot:"head",name:"HELM"},{kind:"wearable",slot:"body",name:"VEST"}];
+  const items=[{kind:"potion",name:"Healing Potion",qty:3},{kind:"torch",name:"Torch",qty:1},{kind:"teleport",name:"Teleport",qty:1},{kind:"wearable",slot:"head",name:"HELM",qty:1},{kind:"wearable",slot:"body",name:"VEST",qty:1}];
   const g=game({essence:3,inventorySlots:5,inventoryItems:items,gold:33,score:544});
   assert.equal(g.runtime.window.CCGProgression.inventoryCapacity(g.player),5);
   const before=JSON.stringify(g.player.inventory);
@@ -155,7 +155,7 @@ function escapeGame(options={}){
 
 test("Sigil Flask entitlement waits through full unlocked inventory, survives run save and delivers once",()=>{
   const g=escapeGame({inventorySlots:5,inventoryItems:[
-    {kind:"potion",qty:3},{kind:"torch",qty:1},{kind:"teleport",qty:1},{kind:"wearable",slot:"head",name:"HELM"},{kind:"wearable",slot:"body",name:"VEST"}
+    {kind:"potion",qty:3},{kind:"torch",qty:1},{kind:"teleport",qty:1},{kind:"wearable",slot:"head",name:"HELM",qty:1},{kind:"wearable",slot:"body",name:"VEST",qty:1}
   ]});
   const originalInventory=JSON.stringify(g.player.inventory);
   g.runtime.beginEscape(g.player);
