@@ -209,7 +209,7 @@ async function probeFloorFiveBridgeTraversal(page){
   const state=await page.evaluate(()=>{
     const bridge=host?.weightBridge,side=bridge?.entranceSide;
     if(run?.floor!==5||mode!=="playing"||!bridge?.bridgeTiles?.length||
-       !["west","east","north","south"].includes(side))return{error:"Bridge traversal fixture not installed on active Floor 5"};
+       !["west","east","north","south"].includes(side))return{error:"Bridge traversal fixture not installed on active Floor 5",seed:String(run?.seed||""),floor:run?.floor,mode,treasureFloor:run?.treasureFloor,bridge:bridge?{id:bridge.id,side,tiles:bridge.bridgeTiles}:null,optionalRooms:world.rooms.filter(r=>r.optional).map(r=>({id:r.id,x:r.x,y:r.y,w:r.w,h:r.h,depth:r.depth,trader:r.traderRoom,jackpot:r.jackpotRoom,hazard:r.dedicatedHazardReserved})),trader:host?.trader?.roomId,jackpot:host?.jackpotTreasureRoom?.roomId};
     const s=(host.switches||[]).find(q=>q.id===bridge.switchId&&q.weightBridgeSwitch);
     if(!s?.active)return{error:"Fresh bridge rebuild switch missing"};
     if(bridge.crossed||bridge.collapsed||bridge.rebuilt)return{error:"Bridge was already triggered"};
