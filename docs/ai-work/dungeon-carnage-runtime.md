@@ -1,3 +1,7 @@
+## 9 December 2026 — R218 controller context transition (staged candidate)
+
+- Preserve the R217 single adapter owner and existing bindings. Release held controller keys and consume a neutral input sample on observed gameplay/menu context transitions, prevent same-snapshot secondary menu actions after a transition, and ignore unused legacy axes for neutral detection. Exact-source fixture 15/15 passes; old source fails 9/15. Extend existing R49 Node and browser harnesses and supply neutral input to the R175 shop-return fixture without removing acceptance assertions. Actual browser qualification, physical controller tests and full configurable profiles/shared input ownership remain outstanding. No backend, member-gate, save, balance, split-screen or private V14 changes.
+
 ## 9 December 2026 — R217 controller ownership stage 1 (candidate)
 
 - Master Control claim 7536587689. Stop direct gameplay gamepad polling after the existing R49 adapter is observed, retain standalone pre-adapter fallback and prevent direct fallback rearming after ownership. Correct dormant P2 IJKL direction mapping to match d2, without exposing retired Split Screen. Existing R49 menu/keyboard/touch paths preserved. Extend existing R167 Node and R49 browser checks; exact-head CI and production acceptance still required. Full configurable profile/settings and cross-source migration remain pending. Both entrypoints, bootstrap and manifest aligned; no backend, access-gate, private V14, save or balance changes.
