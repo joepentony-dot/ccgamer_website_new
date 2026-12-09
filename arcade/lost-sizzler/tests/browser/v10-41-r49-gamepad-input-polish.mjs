@@ -59,6 +59,8 @@ try{
       );
     })||directions[0];
     const buttons=blank();
+    // The new context must see neutral after the actual game has entered playing.
+    api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now());
     api.processSnapshot(0,{connected:true,axes:direction.axes,buttons},performance.now());
     const held=input.has(direction.code);
     for(let i=0;i<15&&Number(p1.x)===start.x&&Number(p1.y)===start.y;i++)await new Promise(resolve=>setTimeout(resolve,40));
@@ -76,6 +78,70 @@ try{
   assert.ok(solo.attackEvents>=1,"P1 A must dispatch a real canonical attack keydown");
   assert.equal(solo.second,false,"Pad 2 must be ignored during single-player gameplay");
   assert.equal(solo.p2Events,0,"ignored Pad 2 must not synthesize gameplay input");
+
+  // R218: persist one standard Gamepad API fixture across real browser frames.
+  // Do not call the retired direct polling path or manually switch game mode.
+  await page.evaluate(()=>{
+    const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
+    const pad={index:0,id:"R218 context acceptance",mapping:"standard",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0,touched:false}))};
+    const api=window.CCGLostSizzlerV141R49GamepadInput;
+    api.releaseAll();
+    Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[pad]});
+    window.__r218PadFixture={pad,descriptor};
+  });
+  const padButton=async(i,on)=>page.evaluate(({i,on})=>{
+    window.__r218PadFixture.pad.buttons[i]={pressed:on,value:on?1:0,touched:on};
+  },{i,on});
+  const frames=async(count=3)=>page.evaluate(async count=>{for(let i=0;i<count;i++)await new Promise(resolve=>requestAnimationFrame(resolve))},count);
+  try{
+    await frames();
+    await padButton(0,true);
+    await page.waitForFunction(()=>input.has("Space")&&window.CCGLostSizzlerV141R49GamepadInput.state.held[0].has("Space"));
+    const clicksBefore=await page.evaluate(()=>window.CCGLostSizzlerV141R49GamepadInput.state.menuClicks);
+    await page.keyboard.press("KeyP");
+    await page.waitForFunction(()=>mode==="paused");
+    await page.evaluate(()=>document.getElementById("resume-btn")?.focus());
+    await frames();
+    const paused=await page.evaluate(()=>({mode,held:input.has("Space"),clicks:window.CCGLostSizzlerV141R49GamepadInput.state.menuClicks}));
+    assert.equal(paused.mode,"paused","held FIRE must not resume the paused run");
+    assert.equal(paused.held,false,"pause must release FIRE");
+    assert.equal(paused.clicks,clicksBefore,"held FIRE must not activate a pause control");
+    await padButton(0,false);await frames();
+    await padButton(0,true);
+    await page.waitForFunction(()=>mode==="playing");
+    await frames();
+    assert.equal(await page.evaluate(()=>input.has("Space")||window.CCGLostSizzlerV141R49GamepadInput.state.held[0].has("Space")),false,"held resume confirmation must not become FIRE");
+    await padButton(0,false);await frames();
+    await padButton(0,true);
+    await page.waitForFunction(()=>input.has("Space")&&window.CCGLostSizzlerV141R49GamepadInput.state.held[0].has("Space"));
+    await padButton(0,false);await frames();
+    assert.equal(await page.evaluate(()=>input.has("Space")),false,"fresh FIRE release must clear the canonical key");
+
+    await page.evaluate(()=>{window.__r218PadFixture.pad.axes=[1,0,0,0]});
+    await page.waitForFunction(()=>input.has("KeyD"));
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(()=>mode==="inventory");
+    await frames();
+    assert.equal(await page.evaluate(()=>input.has("KeyD")),false,"inventory must release held direction");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(()=>mode==="playing");
+    await frames();
+    assert.equal(await page.evaluate(()=>input.has("KeyD")),false,"held direction must not move on inventory return");
+    await page.evaluate(()=>{window.__r218PadFixture.pad.axes=[0,0,0,0]});await frames();
+    await page.evaluate(()=>{window.__r218PadFixture.pad.axes=[1,0,0,0]});
+    await page.waitForFunction(()=>input.has("KeyD"));
+    await page.evaluate(()=>{window.__r218PadFixture.pad.axes=[0,0,0,0]});await frames();
+    assert.equal(await page.evaluate(()=>input.has("KeyD")),false,"fresh movement releases normally");
+  }finally{
+    await page.evaluate(()=>{
+      const fixture=window.__r218PadFixture;
+      window.CCGLostSizzlerV141R49GamepadInput.releaseAll();
+      if(fixture?.descriptor)Object.defineProperty(navigator,"getGamepads",fixture.descriptor);
+      else delete navigator.getGamepads;
+      delete window.__r218PadFixture;
+    });
+  }
+  console.log("R218 real pause/resume/inventory controller transition regression passed");
 
   await page.evaluate(async()=>{await quitToMenu()});
   await page.waitForFunction(()=>String(mode)==="menu");
