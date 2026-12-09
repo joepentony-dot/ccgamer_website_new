@@ -183,11 +183,35 @@ try{
       return{choice,start:{x:p1.x,y:p1.y},activeTag:document.activeElement?.tagName||""};
     });
     assert.ok(keyboardMove.choice,`the active run must have a walkable keyboard direction: ${JSON.stringify(keyboardMove)}`);
+    // Read-only trace of the real input and simulation boundary. Do not
+    // focus the canvas, clear inputs, suppress discoveries or retry movement.
+    await state.page.evaluate(()=>{
+      const trace=[],limit=64;
+      const sample=(reason,event)=>{
+        if(trace.length>=limit)return;
+        const owner=window.CCGDungeonControllerHost,el=document.activeElement;
+        trace.push({reason,t:Math.round(performance.now()),mode,playMode,runActive:document.body.dataset.runActive,
+          focused:document.hasFocus(),hidden:document.hidden,active:el?.id||el?.tagName,fullscreen:Boolean(document.fullscreenElement),
+          eligible:owner?.ownsGameplayContext(),suspended:owner?.isSuspended(),settings:owner?.isSettingsOpen(),
+          keys:[...input],brokerKeys:owner?.runtime?.keys(),direction:d1(),position:{x:p1?.x,y:p1?.y},
+          move1,hitStun:p1?.hitStunMs,dossierVisible:!UI.namedDossier?.classList.contains("hidden"),
+          pendingDiscovery:window.CCGLostSizzlerDossierDiscovery?.pending?.(),
+          event:event?{code:event.code,trusted:event.isTrusted,repeat:event.repeat,target:event.target?.id||event.target?.tagName,prevented:event.defaultPrevented}:null});
+      };
+      const observe=event=>{sample("event:"+event.type,event);queueMicrotask(()=>sample("after:"+event.type,event));};
+      const names=["keydown","keyup","blur","focus"];
+      for(const name of names)window.addEventListener(name,observe,true);
+      sample("before");const timer=setInterval(()=>sample("hold"),75);
+      window.__r220KeyboardTrace=()=>{clearInterval(timer);for(const name of names)window.removeEventListener(name,observe,true);sample("after");return trace;};
+    });
     await state.page.keyboard.down(keyboardMove.choice.key);
     await state.page.waitForTimeout(700);
     await state.page.keyboard.up(keyboardMove.choice.key);
     await state.page.waitForTimeout(800);
     const keyboardEnd=await state.page.evaluate(()=>({x:p1.x,y:p1.y}));
+    const keyboardTrace=await state.page.evaluate(()=>{const trace=window.__r220KeyboardTrace?.()||[];delete window.__r220KeyboardTrace;return trace;});
+    if(keyboardEnd.x===keyboardMove.start.x&&keyboardEnd.y===keyboardMove.start.y)
+      console.error("R220 initial Solo keyboard failure trace",JSON.stringify({keyboardMove,keyboardEnd,keyboardTrace}));
     assert.notDeepEqual(keyboardEnd,keyboardMove.start,`held keyboard movement must move Player 1 from ${JSON.stringify(keyboardMove.start)}`);
 
     logStage("canonical desktop: stationary facing attacks");
