@@ -1,3 +1,7 @@
+## 9 December 2026 — R217 controller ownership stage 1 (candidate)
+
+- Master Control claim 7536587689. Stop direct gameplay gamepad polling after the existing R49 adapter is observed, retain standalone pre-adapter fallback and prevent direct fallback rearming after ownership. Correct dormant P2 IJKL direction mapping to match d2, without exposing retired Split Screen. Existing R49 menu/keyboard/touch paths preserved. Extend existing R167 Node and R49 browser checks; exact-head CI and production acceptance still required. Full configurable profile/settings and cross-source migration remain pending. Both entrypoints, bootstrap and manifest aligned; no backend, access-gate, private V14, save or balance changes.
+
 ## 8 December 2026 — R216 targeted Floor 4 browser qualification
 
 - Master Control claim 7528658824. Prior exact candidate e7a92f4 passed 11/11 workflows, including all six full Chromium shards and gate 147747155365. Existing suite did not explicitly prove the reported Floor 4 input sequence. Add the existing detached R216 Playwright acceptance harness to the same PR #3274; no runtime or cache identity changes. Real generated floor and chest, keyboard, injected standard Gamepad API snapshots, dash and touch input, passive occupancy, exactly-once reward checks. New exact head must qualify; draft harness not yet executed, physical controller and save/continue acceptance remain distinct. No new branch or schedule.
