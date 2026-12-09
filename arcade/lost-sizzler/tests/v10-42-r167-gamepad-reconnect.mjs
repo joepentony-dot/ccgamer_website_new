@@ -24,6 +24,20 @@ ctx.updateGamepad();assert.equal(shots,3,"replacement pad can fire immediately a
 assert.equal(dashes,2,"replacement pad gets a fresh dash edge");
 console.log("PASS R167 gamepad disconnect, snapshot continuity and reconnect");
 
+// R217: the installed adapter is the only active gamepad action owner.
+ctx.window={CCGLostSizzlerV141R49GamepadInput:{processSnapshot(){}}};
+let managedReads=0;
+ctx.navigator.getGamepads=()=>{managedReads++;return pads};
+ctx.updateGamepad();
+assert.equal(managedReads,0,"managed adapter prevents a second hardware poll");
+assert.equal(shots,3,"managed adapter prevents direct duplicate FIRE");
+assert.equal(dashes,2,"managed adapter prevents button 1 direct DASH");
+delete ctx.window.CCGLostSizzlerV141R49GamepadInput;
+ctx.updateGamepad();
+assert.equal(managedReads,0,"adapter teardown must not rearm direct held-button actions");
+assert.equal(shots,3);assert.equal(dashes,2);
+console.log("PASS R217 single input ownership and no fallback rearm");
+
 
 // R167_CACHE_RELEASE_CONTRACT: public routes must fetch this patched gameplay source,
  // rather than serving previously cached r166 code to returning players.
