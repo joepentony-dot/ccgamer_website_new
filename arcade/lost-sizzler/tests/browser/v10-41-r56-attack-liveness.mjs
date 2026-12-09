@@ -39,14 +39,35 @@ try{
   assert.equal(preservation.buffer,500,`R56 must not mutate the authoritative FIRE buffer: ${JSON.stringify(preservation)}`);
   assert.equal(preservation.stun,9999,`R56 must not repair attack hit-stun: ${JSON.stringify(preservation)}`);
 
-  const gamepad=await page.evaluate(()=>{
-    const api=window.CCGLostSizzlerV141R49GamepadInput,buttons=Array.from({length:16},()=>({pressed:false,value:0}));
-    buttons[0]={pressed:true,value:1};const before=api.state.syntheticDown;api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now());const held=input.has("Space");
-    buttons[0]={pressed:false,value:0};api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now()+20);return{held,released:!input.has("Space"),events:api.state.syntheticDown-before}
+  // R220 gameplay is owned by the shared broker, not the retired direct
+  // synthetic snapshot route. Feed a standard pad through real R49 frames.
+  const gamepad=await page.evaluate(async()=>{
+    const api=window.CCGLostSizzlerV141R49GamepadInput,owner=window.CCGDungeonControllerHost;
+    if(!owner?.ownsGameplayContext()||api.state.r220SharedHost!==true)throw Error("R220 shared gameplay owner unavailable");
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0,touched:false}));
+    const pad={index:0,id:"R56 canonical FIRE recovery fixture",mapping:"standard",connected:true,axes:[0,0,0,0],buttons};
+    const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
+    const frames=async(n=4)=>{for(let i=0;i<n;i++)await new Promise(resolve=>requestAnimationFrame(resolve))};
+    let events=0;const before=api.state.syntheticDown;
+    const onIntent=e=>{if(!e.detail?.p2)events++};
+    window.addEventListener("ccg:attack-intent",onIntent);
+    Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[pad]});
+    try{
+      const game=document.getElementById("game");game?.focus({preventScroll:true});
+      await frames();buttons[0]={pressed:true,value:1,touched:true};await frames();
+      const held=input.has("Space")&&owner.runtime.padAttackHeld(0);
+      buttons[0]={pressed:false,value:0,touched:false};await frames();
+      return {held,released:!input.has("Space")&&!owner.runtime.padAttackHeld(0),events,syntheticDown:api.state.syntheticDown-before};
+    }finally{
+      buttons[0]={pressed:false,value:0,touched:false};await frames();
+      window.removeEventListener("ccg:attack-intent",onIntent);
+      if(descriptor)Object.defineProperty(navigator,"getGamepads",descriptor);else delete navigator.getGamepads;
+    }
   });
   assert.equal(gamepad.held,true,`controller A must survive R56 recovery and reach canonical Space input: ${JSON.stringify(gamepad)}`);
   assert.equal(gamepad.released,true,`controller A release must release canonical Space input: ${JSON.stringify(gamepad)}`);
-  assert.ok(gamepad.events>=1,`controller A must dispatch a canonical attack keydown: ${JSON.stringify(gamepad)}`);
+  assert.ok(gamepad.events>=1,`controller A must dispatch a real canonical attack intent: ${JSON.stringify(gamepad)}`);
+  assert.equal(gamepad.syntheticDown,0,"R220 must not duplicate canonical FIRE through synthetic keydowns");
 
   await page.evaluate(()=>{
     p1.health=p1.maxHealth=8;p1.armor=0;p1.firearmUnlocked=true;p1.weapon=PGR.generateWeapon(0,1,()=>0.1);p1.maxMana=240;p1.mana=240;p1.hitStunMs=0;
