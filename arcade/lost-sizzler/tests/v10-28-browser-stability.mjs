@@ -128,6 +128,9 @@ try{
   {
     logStage("canonical desktop: create page");
     const state=await newGamePage();
+    // This section exercises a returning player in the main dungeon.
+    // First-run onboarding and the explicit Tutorial retain fresh contexts.
+    await state.context.addInitScript(()=>localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true"));
     logStage("canonical desktop: navigate");
     await withTimeout(state.page.goto(canonical,{waitUntil:"domcontentloaded",timeout:15000}),STAGE_TIMEOUT_MS,"canonical navigation");
     logStage("canonical desktop: wait for gameReady");
@@ -162,6 +165,7 @@ try{
     assert.ok(menuSamples.every(sample=>sample.pixels<=5000000),"desktop canvas stays within the stability pixel budget");
 
     logStage("canonical desktop: start Solo run");
+    assert.equal(await state.page.evaluate(()=>window.CCGLostSizzlerOnboardingV120?.isTutorialSeen?.()),true,"ordinary Solo fixture must use the established returning-player preference");
     await withTimeout(state.page.locator("#solo-btn").click({timeout:8000,noWaitAfter:true}),10000,"Solo button click");
     logStage("canonical desktop: wait for runActive");
     await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true",null,{timeout:15000}),STAGE_TIMEOUT_MS,"Solo run start");
@@ -174,6 +178,7 @@ try{
     assert.deepEqual(achievementRuntime,{count:84,firstRun:true,platinum:true,button:true},`the live run must install, persist and expose the 84 active Dungeon Carnage achievements: ${JSON.stringify(achievementRuntime)}`);
 
     logStage("canonical desktop: keyboard movement");
+    assert.equal(await state.page.evaluate(()=>Boolean(window.CCGLostSizzlerOnboardingV120?.state?.active||document.body.dataset.tutorialActive==="true")),false,"ordinary Solo movement must not be exercised inside the first-run Tutorial");
     const keyboardMove=await state.page.evaluate(()=>{
       if(mode==="dossier")hideNamedDossier();
       const choices=[
