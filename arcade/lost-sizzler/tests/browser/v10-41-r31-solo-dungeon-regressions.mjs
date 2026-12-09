@@ -143,6 +143,7 @@ try{
     const refused=buyShopItem("inventorySlot");
     return{before,after:snapshot(),disabled,refused}
   });
+  console.log("R219 final inventory expansion:",JSON.stringify(capResult));
   assert.equal(capResult.before.capacity,8,"third expansion must unlock the final eighth position");
   assert.equal(capResult.before.gold,80,"final expansion must cost exactly six additional Gold");
   assert.equal(capResult.before.score,100000,"final expansion cannot spend Score");
