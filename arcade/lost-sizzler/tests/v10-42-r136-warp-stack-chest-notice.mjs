@@ -12,11 +12,11 @@ function between(s,a,b){
   assert.ok(start>=0&&end>start,"Unable to locate live source section: "+a);
   return s.slice(start,end);
 }
-const progressEnv={window:{CCG_CONFIG:{player:{inventorySlots:8,startingInventorySlots:3,maxHealth:10,maxMana:100},loot:{rarities:[]},stalker:{},difficulty:{ARCADE:{}}}},localStorage:{getItem(){return null},setItem(){}},Math,Date,console};
+const progressEnv={window:{CCG_CONFIG:{player:{inventorySlots:8,startingInventorySlots:5,maxHealth:10,maxMana:100},loot:{rarities:[]},stalker:{},difficulty:{ARCADE:{}}}},localStorage:{getItem(){return null},setItem(){}},Math,Date,console};
 vm.createContext(progressEnv);
 vm.runInContext(progression,progressEnv,{filename:"progression.js"});
 const PGR=progressEnv.window.CCGProgression;
-const makePlayer=(inventory=[],magicSacks=0,inventorySlots=3)=>({inventory,magicSacks,inventorySlots});
+const makePlayer=(inventory=[],magicSacks=0,inventorySlots=5)=>({inventory,magicSacks,inventorySlots,inventoryCapacityVersion:2});
 const warp=()=>({kind:"teleport",name:"Teleport Spell",short:"WARP"});
 const sameSlot=makePlayer();
 assert.equal(PGR.stackLimit(warp(),sameSlot),3,"Default warp stack must match the three-potion limit");
@@ -42,10 +42,10 @@ assert.equal(PGR.stackLimit(warp(),magicPlayer),6,"Three Magic Sacks raise warp 
 assert.equal(PGR.inventoryAdd(magicPlayer,{...warp(),qty:6}),true);
 assert.equal(magicPlayer.inventory.length,1);
 assert.equal(magicPlayer.inventory[0].qty,6);
-const full=makePlayer([{...warp(),qty:2},{kind:"potion",qty:3},{kind:"torch",qty:1}],0);
+const full=makePlayer([{...warp(),qty:2},{kind:"potion",qty:3},{kind:"torch",qty:1},{kind:"wearable",slot:"head"},{kind:"wearable",slot:"body"}],0);
 assert.equal(PGR.inventoryCanAdd(full,warp()),true,"Warp can join an existing stack when all inventory slots are filled");
 assert.equal(PGR.inventoryAdd(full,warp()),true);
-assert.equal(full.inventory.length,3);
+assert.equal(full.inventory.length,5);
 assert.equal(full.inventory[0].qty,3);
 assert.equal(PGR.inventoryCanAdd(full,warp()),false,"A full stack cannot hide an extra warp in a full inventory");
 assert.equal(PGR.stackLimit({kind:"potion"},full),3);
@@ -54,7 +54,7 @@ assert.equal(PGR.inventoryAdd(makePlayer(),{kind:"banishment",qty:1}),true);
 const limited=makePlayer([{kind:"banishment",qty:1}]);
 assert.equal(PGR.inventoryCanAdd(limited,{kind:"banishment"}),false,"Special Banishment Flask ownership must be unchanged");
 
-const partialPlayer=makePlayer([{...warp(),qty:2},{kind:"potion",qty:3},{kind:"torch",qty:1}],0,3);
+const partialPlayer=makePlayer([{...warp(),qty:2},{kind:"potion",qty:3},{kind:"torch",qty:1},{kind:"wearable",slot:"head"},{kind:"wearable",slot:"body"}],0,5);
 const deathCache={active:true,inventory:[{...warp(),qty:3}],games:[],armour:0,score:0,xp:0};
 const deathRun={floorGames:[],stats:{deathCachesRecovered:0}};
 const conservedWarps=()=>PGR.inventoryKindCount(partialPlayer,"teleport")+deathCache.inventory.reduce((n,it)=>n+(it.kind==="teleport"?it.qty||1:0),0);
