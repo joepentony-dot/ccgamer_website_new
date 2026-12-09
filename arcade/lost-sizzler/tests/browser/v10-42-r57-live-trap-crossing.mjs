@@ -72,6 +72,17 @@ try{
     }
     if(!selected)return{available:false,reason:"no keyboard-reachable dedicated hazard cell",hazards:(host.hazardRooms||[]).length};
     const {hazard,cell,dir,entry}=selected;
+    // Isolate the crossing to two adjacent cells. Chromium's external keyup
+    // can arrive after another simulation frame under CI load. Keep the real
+    // collision and movement owners, with structural end stops OUTSIDE the
+    // two traversed cells; never move the player or cancel the key in-game.
+    const endStops=[{x:entry.x-dir.dx,y:entry.y-dir.dy},{x:Number(cell.x)+dir.dx,y:Number(cell.y)+dir.dy}];
+    host.blockingDecor=host.blockingDecor||[];
+    for(const [index,stop] of endStops.entries()){
+      if(!W.playerWalkable(world.map,stop.x,stop.y,host))continue;
+      host.blockingDecor.push({id:"r57-fixture-end-stop-"+index,x:stop.x,y:stop.y,type:"pillar",structural:true,hp:999,maxHp:999,roomId:W.roomAt(world,stop.x,stop.y)});
+    }
+    const isolated=clearCell(entry.x,entry.y)&&clearCell(Number(cell.x),Number(cell.y))&&endStops.every(stop=>!W.playerWalkable(world.map,stop.x,stop.y,host));
     for(const enemy of host.enemies||[])enemy.alive=false;
     if(host.stalker)host.stalker.awake=false;
     const original={period:Number(hazard.period),warningMs:Number(hazard.warningMs),activeMs:Number(hazard.activeMs),phase:Number(hazard.phase)};
@@ -90,12 +101,13 @@ try{
     return{
       available:true,id:String(hazard.id),type:String(hazard.type||""),key:dir.key,
       target:{x:Number(cell.x),y:Number(cell.y)},entry,backKey:dir.key==="ArrowRight"?"ArrowLeft":dir.key==="ArrowLeft"?"ArrowRight":dir.key==="ArrowDown"?"ArrowUp":"ArrowDown",
-      before:{health:Number(p1.health),armor:Number(p1.armor)},active:Boolean(state.active),ordinary:(host.traps||[]).length,original
+      before:{health:Number(p1.health),armor:Number(p1.armor)},active:Boolean(state.active),ordinary:(host.traps||[]).length,original,isolated,endStops
     };
   })()`));
   assert.equal(fixture.available,true,"dedicated hazard keyboard fixture must be available: "+JSON.stringify(fixture));
   assert.equal(fixture.ordinary,0,"R67 must keep ordinary FIRE/SPIKE/SHOCK traps absent");
   assert.equal(fixture.active,true,"dedicated hazard must be ACTIVE before real keyboard entry");
+  assert.equal(fixture.isolated,true,"only the two actual traversed cells must remain walkable along the crossing axis: "+JSON.stringify(fixture));
 
   await page.evaluate(()=>{
     try{document.activeElement?.blur?.()}catch(_){}
@@ -104,8 +116,9 @@ try{
     try{window.focus()}catch(_){}
   });
   // Use one real held key, releasing as soon as the exact tile is observed.
-  // Wall-clock taps can end before a loaded simulation frame. A genuine
-  // overshoot or a blocked movement still fails; no retries or repositioning.
+  // Wall-clock taps can end before a loaded simulation frame. End stops
+  // absorb extra held frames through real collision. An incorrect crossing
+  // still fails the exact position assertion; no retries or repositioning.
   async function moveOneTile(key,target){
     await page.waitForFunction(()=>mode==="playing"&&Number(move1)<=0&&Number(p1.hitStunMs||0)<=0,null,{timeout:4000,polling:16});
     await page.evaluate(tile=>{
