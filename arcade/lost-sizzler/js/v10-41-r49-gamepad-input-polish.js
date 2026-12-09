@@ -75,11 +75,12 @@
       if(edge(slot,2,pressed(b[2])))emit("KeyO",true),emit("KeyO",false);
     }
     if(edge(slot,8,pressed(b[8])))emit("Tab",true),emit("Tab",false);
+    if(!gameplay())return;
     if(edge(slot,9,pressed(b[9])))emit("KeyP",true),emit("KeyP",false)
   }
 
   function processMenuPad(slot,pad,now=performance.now()){
-    releaseHeld(slot);const b=pad.buttons||[],x=axis(pad.axes?.[0]),y=axis(pad.axes?.[1]);
+    releaseHeld(slot);const context=inputContext(),b=pad.buttons||[],x=axis(pad.axes?.[0]),y=axis(pad.axes?.[1]);
     const navUp=y<-.55||pressed(b[12]),navDown=y>.55||pressed(b[13]),navLeft=x<-.55||pressed(b[14]),navRight=x>.55||pressed(b[15]);
     if((navUp||navDown||navLeft||navRight)&&now-state.lastNavAt>=NAV_REPEAT_MS){state.lastNavAt=now;moveFocus(navDown||navRight?1:-1)}
     const deathActive=document.getElementById("ccg-r72-death-feedback")?.classList.contains("active")===true,primary=pressed(b[0]);
@@ -90,17 +91,40 @@
       state.deathConfirmArmed[slot]=false;
       if(edge(slot,0,primary))clickFocused()
     }
+    if(inputContext()!==context)return;
     if(edge(slot,1,pressed(b[1])))emit("Escape",true),emit("Escape",false);
+    if(inputContext()!==context)return;
     if(edge(slot,9,pressed(b[9]))){
       let shopOpen=false;try{shopOpen=String(mode||"")==="shop"}catch(_){}
       emit(shopOpen?"Escape":"KeyP",true);emit(shopOpen?"Escape":"KeyP",false)
     }
   }
 
+  // Context transitions consume a neutral sample before any new action.
+  // Only axes/buttons used by this adapter participate; unmapped trigger
+  // axes on legacy joysticks must not prevent a neutral directional sample.
+  const lastContext=[null,null],needsNeutral=[false,false];
+  function inputContext(){return JSON.stringify([String(mode||"menu"),gameplay(),split()])}
+  function neutralSnapshot(pad){
+    const axes=pad.axes||[],buttons=pad.buttons||[];
+    return [0,1].every(i=>axes[i]===undefined||(Number.isFinite(axes[i])&&Math.abs(axes[i])<.20))&&
+      [0,1,2,3,4,5,6,8,9,12,13,14,15].every(i=>!buttons[i]||(!buttons[i].pressed&&Number.isFinite(Number(buttons[i].value??0))&&Number(buttons[i].value??0)<.25))
+  }
+  function enterContext(slot,pad){
+    const context=inputContext();
+    if(lastContext[slot]!==null&&lastContext[slot]!==context){
+      releaseSlot(slot);state.deathConfirmArmed[slot]=false;needsNeutral[slot]=true;
+    }
+    lastContext[slot]=context;
+    if(!needsNeutral[slot])return true;
+    if(neutralSnapshot(pad))needsNeutral[slot]=false;
+    return false
+  }
   function processSnapshot(index,pad,now=performance.now()){
     if(index>1)return false;
     if(!pad||pad.connected===false){releaseSlot(index);return false}
     if(editable()){releaseSlot(index);return false}
+    if(!enterContext(index,pad))return false;
     if(gameplay()){
       if(index===1&&!split()){releaseSlot(index);return false}
       processGameplayPad(index,pad);return true

@@ -245,6 +245,8 @@ try {
           const api=window.CCGLostSizzlerV141R49GamepadInput;
           if(!api)throw new Error('Gamepad adapter missing');
           const buttons=Array.from({length:16},()=>({pressed:false,value:0}));
+          // Model a released controller in the new playing context after closing the shop.
+          api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now());
           buttons[6]={pressed:true,value:1};
           api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now());
           buttons[6]={pressed:false,value:0};
