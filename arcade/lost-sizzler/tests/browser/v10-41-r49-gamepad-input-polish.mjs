@@ -30,6 +30,17 @@ try{
   assert.ok(menu.clicks>=1,"controller A must activate a focused menu action");
   await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&typeof p1!=="undefined"&&Boolean(p1));
 
+  const ownership=await page.evaluate(()=>{
+    const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
+    let reads=0;
+    const pad={index:0,id:"R217 ownership fixture",mapping:"standard",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===0||i===1,value:i===0||i===1?1:0}))};
+    Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>{reads++;return [pad]}});
+    try{updateGamepad();return {reads,adapter:typeof window.CCGLostSizzlerV141R49GamepadInput?.processSnapshot==="function"}}
+    finally{if(descriptor)Object.defineProperty(navigator,"getGamepads",descriptor);else delete navigator.getGamepads}
+  });
+  assert.equal(ownership.adapter,true,"managed adapter available in actual game");
+  assert.equal(ownership.reads,0,"direct gameplay poller must not read hardware while managed adapter owns actions");
+
   const solo=await page.evaluate(async()=>{
     const api=window.CCGLostSizzlerV141R49GamepadInput,blank=()=>Array.from({length:16},()=>({pressed:false,value:0}));
     const directions=[

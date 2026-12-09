@@ -105,28 +105,50 @@ try{
   await page.click("#resume-btn");
   await page.waitForFunction(()=>mode==="playing"&&Boolean(window.__CCG_PAUSE_ATTACK_LAST_RESET__?.at),null,{timeout:4000});
 
-  const pad=await page.evaluate(()=>{
-    bullets.length=0;input.clear();gamepadFireDown=false;
+  // R217: hardware input is owned by R49, not the retired direct poller.
+  // Exercise the real Gamepad API adapter and buffered simulation in browser frames.
+  const pad=await page.evaluate(async()=>{
+    bullets.length=0;input.clear();
     const before={mana:Number(p1.mana),fire1:Number(fire1),buffer:Number(fireBuffer1),projectileCD:Number(projectileCD)};
-    const blank=()=>Array.from({length:16},()=>({pressed:false,value:0}));
-    const buttons=blank();buttons[0]={pressed:true,value:1};
-    const mock={connected:true,axes:[0,0],buttons};
-    const own=Object.prototype.hasOwnProperty.call(navigator,"getGamepads");
-    const original=navigator.getGamepads;
-    Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[mock]});
+    const api=window.CCGLostSizzlerV141R49GamepadInput;
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0,touched:false}));
+    const mock={index:0,id:"R55 standard joystick fixture",mapping:"standard",connected:true,axes:[0,0,0,0],buttons};
+    const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    const waitShot=async(mana)=>{
+      let frames=0;
+      while(Number(p1.mana)===mana&&frames<8){await frame();frames++}
+      return frames
+    };
+    let reads=0;
+    Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>{reads++;return [mock]}});
     try{
-      updateGamepad();
+      await frame();await frame();
+      const neutral=!input.has("Space")&&!api.state.held[0].has("Space");
+      buttons[0]={pressed:true,value:1,touched:true};
+      const firstFrames=await waitShot(before.mana);
       const afterFirst=Number(p1.mana);
-      // A held button during a live cooldown must not repeatedly bypass cadence.
-      for(let i=0;i<8;i++)updateGamepad();
+      const held=input.has("Space")&&api.state.held[0].has("Space");
+      const cooldownAfterFirst=Number(fire1);
+      // Preserve the original eight repeated input samples, without letting
+      // the retired direct owner execute another shot outside the simulation.
+      for(let i=0;i<8;i++)api.processSnapshot(0,mock,performance.now());
+      const afterRepeatedSamples=Number(p1.mana);
+      // A real simulation frame while cooldown remains positive must also
+      // preserve ammunition (the simulation clamps a frame to 45 ms).
+      if(cooldownAfterFirst>45)await frame();
       const afterHeld=Number(p1.mana);
-      // Once the canonical cooldown is ready, the same held button may fire once.
       fire1=0;fireBuffer1=0;projectileCD=0;bullets.length=0;
-      updateGamepad();
+      const repeatFrames=await waitShot(afterHeld);
       const afterCooldown=Number(p1.mana);
-      return{before,afterFirst,afterHeld,afterCooldown};
+      buttons[0]={pressed:false,value:0,touched:false};
+      await frame();await frame();
+      const released=!input.has("Space")&&!api.state.held[0].has("Space");
+      return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads};
     }finally{
-      if(own)Object.defineProperty(navigator,"getGamepads",{configurable:true,value:original});
+      buttons[0]={pressed:false,value:0,touched:false};
+      api.releaseAll();
+      if(descriptor)Object.defineProperty(navigator,"getGamepads",descriptor);
       else delete navigator.getGamepads;
     }
   });
@@ -136,6 +158,13 @@ try{
   assert.equal(pad.before.mana-pad.afterFirst,1,"first joystick FIRE after a long pause must recover immediately");
   assert.equal(pad.afterHeld,pad.afterFirst,"holding joystick FIRE during cooldown must not bypass weapon cadence");
   assert.equal(pad.afterHeld-pad.afterCooldown,1,"held joystick FIRE may repeat once the normal cooldown becomes ready");
+  assert.equal(pad.neutral,true,"connected neutral joystick must not hold FIRE");
+  assert.equal(pad.held,true,"managed joystick FIRE must hold canonical Space input");
+  assert.ok(pad.reads>0,"real adapter must poll the injected Gamepad API");
+  assert.ok(pad.firstFrames<=8&&pad.repeatFrames<=8,"joystick FIRE must respond within eight browser frames");
+  assert.ok(pad.cooldownAfterFirst>0,"the first shot must establish normal weapon cadence");
+  assert.equal(pad.afterRepeatedSamples,pad.afterFirst,"eight repeated held snapshots must not fire outside the simulation");
+  assert.equal(pad.released,true,"neutral joystick must release canonical FIRE input");
 
   assert.deepEqual(errors,[],`R55 long-pause FIRE regression produced page errors: ${JSON.stringify(errors,null,2)}`);
   console.log("Dungeon Carnage R55 long-pause keyboard and joystick FIRE recovery passed in Chromium.");

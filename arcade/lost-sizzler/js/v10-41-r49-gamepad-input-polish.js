@@ -56,7 +56,7 @@
   function clickFocused(){const el=document.activeElement;if(el&&typeof el.click==="function"&&focusables().includes(el)){el.click();state.menuClicks++;return true}const first=focusables()[0];if(first){first.focus?.({preventScroll:true});first.click?.();state.menuClicks++;return true}return false}
 
   const P1_MOVE={up:"KeyW",down:"KeyS",left:"KeyA",right:"KeyD"};
-  const P2_MOVE={up:"ArrowUp",down:"ArrowDown",left:"ArrowLeft",right:"ArrowRight"};
+  const P2_MOVE={up:"KeyI",down:"KeyK",left:"KeyJ",right:"KeyL"};
   function processGameplayPad(slot,pad){
     const map=slot===1?P2_MOVE:P1_MOVE,x=axis(pad.axes?.[0]),y=axis(pad.axes?.[1]),b=pad.buttons||[];
     const up=y<0||pressed(b[12]),down=y>0||pressed(b[13]),left=x<0||pressed(b[14]),right=x>0||pressed(b[15]);

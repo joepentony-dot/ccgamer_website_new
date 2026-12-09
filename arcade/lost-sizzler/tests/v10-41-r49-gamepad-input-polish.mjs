@@ -12,7 +12,7 @@ assert.match(loader,/v10-41-r49-gamepad-input-polish\.js/,"late loader must publ
 assert.match(src,/navigator\.getGamepads/,"r49 must use the standard Gamepad API");
 assert.match(src,/new KeyboardEvent/,"r49 must adapt into the canonical keyboard path instead of owning movement/combat");
 assert.match(src,/P1_MOVE=\{up:"KeyW",down:"KeyS",left:"KeyA",right:"KeyD"\}/,"P1 gamepad movement must use canonical WASD bindings");
-assert.match(src,/P2_MOVE=\{up:"ArrowUp",down:"ArrowDown",left:"ArrowLeft",right:"ArrowRight"\}/,"P2 gamepad movement must use canonical split-screen arrow bindings");
+assert.match(src,/P2_MOVE=\{up:"KeyI",down:"KeyK",left:"KeyJ",right:"KeyL"\}/,"P2 gamepad movement must use canonical d2 IJKL bindings");
 assert.match(src,/setHeld\(slot,"Space",pressed\(b\[0\]\)\)/,"P1 A button must use canonical Space attack");
 assert.match(src,/setHeld\(slot,"Enter",pressed\(b\[0\]\)\)/,"P2 A button must use canonical Enter attack");
 assert.match(src,/ControlRight/,"P2 dash must stay on the existing split-screen dash action");

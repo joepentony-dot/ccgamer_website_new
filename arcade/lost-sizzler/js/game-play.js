@@ -151,7 +151,14 @@ function gamepadDirection(){
   if(gp.buttons?.[14]?.pressed)x=-1;if(gp.buttons?.[15]?.pressed)x=1;if(gp.buttons?.[12]?.pressed)y=-1;if(gp.buttons?.[13]?.pressed)y=1;
   return{x,y,gp,dir:x||y?{x,y}:null}
 }
+// R217: the canonical R49 input adapter owns connected-pad actions. The
+// old direct poller is only a standalone pre-adapter compatibility path.
+// Once ownership is observed, never re-arm the direct path in this page;
+// a missing or torn-down adapter must not turn a held button into a new action.
+let gamepadAdapterOwned=false;
 function updateGamepad(){
+  if(typeof window!=="undefined"&&typeof window.CCGLostSizzlerV141R49GamepadInput?.processSnapshot==="function")gamepadAdapterOwned=true;
+  if(gamepadAdapterOwned){activeGamepad=null;gamepadDashDown=false;gamepadFireDown=false;return}
   if(mode!=="playing"||!p1)return;const state=gamepadDirection();if(!state){activeGamepad=null;gamepadDashDown=false;gamepadFireDown=false;return}const {gp,dir}=state;
   // A replacement controller must not inherit held-button edges from the previous pad.
   const gamepadIdentity=String(gp.index??0)+":"+String(gp.id||"");
