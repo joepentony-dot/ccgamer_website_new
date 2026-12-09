@@ -50,7 +50,7 @@ const context={
   C:{keyTarget:3},
   PGR:{
     inventoryKindCount(p,kind){return (p.inventory||[]).filter(item=>item.kind===kind).reduce((sum,item)=>sum+Math.max(1,Number(item.qty)||1),0)},
-    inventoryCapacity(){return 3},
+    inventoryCapacity(p){return p.inventorySlots},
     inventoryLabel(item){return item?.name||item?.kind||'EMPTY'}
   },
   p1:player,
@@ -84,11 +84,11 @@ assert.match(target.innerHTML,/BANISHMENT ESSENCE/);
 assert.match(target.innerHTML,/2\/3/);
 assert.equal(title.textContent,'KEYS & ITEMS');
 assert.equal(tag.textContent,'LIVE');
-assert.match(commands.innerHTML,/1–6/);
+assert.match(commands.innerHTML,/1–8/);
 assert.match(commands.innerHTML,/QUICK SLOT/);
 assert.match(controls.innerHTML,/E POTION/);
 assert.match(controls.innerHTML,/Q TORCH/);
-assert.match(controls.innerHTML,/1–6 QUICK SLOT/);
+assert.match(controls.innerHTML,/1–8 QUICK SLOT/);
 assert.doesNotMatch(controls.innerHTML,/PLAYER 2|2P ONLY|IJKL|R-CTRL/,'retired multiplayer controls must not return');
 assert.equal(hubHead.textContent,'QUICK INVENTORY · KEYS 1-3');
 
@@ -116,5 +116,24 @@ context.sync();
 assert.match(target.innerHTML,/CARTOGRAPHER&#39;S EYE/,'live carried-items panel must show Cartographer\'s Eye');
 assert.match(target.innerHTML,/number-item-key[^>]*>3<\/kbd>/,'Cartographer\'s Eye must show its exact numbered quick-slot key');
 assert.equal(syncCalls,1,'the existing sync function remains intact');
+
+// R219: expanded quick belt uses the same single keyboard owner.
+player.inventorySlots=5;
+const lockedSeven=eventFor('Digit7');keydown(lockedSeven);
+assert.match(toasts.at(-1).text,/not unlocked/i);
+assert.deepEqual(usedSlots,[0,2],'locked seventh slot cannot consume an item');
+player.inventorySlots=8;
+player.inventory=Array.from({length:8},(_,i)=>({kind:'potion',name:'Restoration Potion',qty:1}));
+const seven=eventFor('Digit7');keydown(seven);
+const eight=eventFor('Numpad8');keydown(eight);
+assert.deepEqual(usedSlots,[0,2,6,7],'both expanded positions activate exact indexes');
+assert.equal(seven.stopped,true);
+assert.equal(eight.prevented,true);
+const repeat=eventFor('Digit8');repeat.repeat=true;keydown(repeat);
+const edit=eventFor('Digit8');edit.target={tagName:'INPUT'};keydown(edit);
+context.mode='inventory';keydown(eventFor('Digit8'));context.mode='playing';
+assert.deepEqual(usedSlots,[0,2,6,7],'repeat, form and modal input cannot consume extra items');
+context.window.CCGLostSizzlerInventoryHudV106.render();
+assert.equal(hubHead.textContent,'QUICK INVENTORY · KEYS 1-8');
 
 console.log('Lost Sizzler live inventory and numbered Quick Inventory regression checks passed.');

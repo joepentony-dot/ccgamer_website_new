@@ -87,7 +87,7 @@ try{
   assert.ok(cpuAndHud.width>0&&cpuAndHud.height>0,"Solo score HUD must occupy visible space");
 
   const shopSetup=await page.evaluate(()=>{
-    score=100000;run.gold=100;p1.armor=0;p1.inventorySlots=3;
+    score=100000;run.gold=100;p1.armor=0;p1.inventorySlots=5;p1.inventoryCapacityVersion=2;
     window.__r31Shop={id:"r31-browser-shop",active:true,sold:{},goldPurchases:0};
     const price=shopScorePrice(window.__r31Shop);openShop(window.__r31Shop,p1);
     return{price,score:Number(score),gold:PGR.goldBalance(run),capacity:PGR.inventoryCapacity(p1)};
@@ -95,21 +95,21 @@ try{
   assert.equal(shopSetup.score,100000,"browser shop fixture keeps Score available as a separate run-performance value");
   assert.equal(shopSetup.gold,100,"browser shop fixture must have enough Gold to exercise repeated purchases");
   assert.equal(shopSetup.price,2,"the first standard purchase in a fresh shop must cost 2 Gold");
-  assert.equal(shopSetup.capacity,3,"the inventory expansion fixture must start with three slots");
+  assert.equal(shopSetup.capacity,5,"the inventory expansion fixture must start with five slots");
   await page.waitForSelector('#shop-panel:not(.hidden) [data-shop-buy="inventorySlot"]');
   await page.click('[data-shop-buy="inventorySlot"]');
   await page.waitForFunction(()=>window.__r31Shop.goldPurchases===1);
   const firstSlot=await page.evaluate(()=>({capacity:PGR.inventoryCapacity(p1),next:shopScorePrice(window.__r31Shop),disabled:document.querySelector('[data-shop-buy="inventorySlot"]')?.disabled,sold:Boolean(window.__r31Shop.sold.inventorySlot)}));
-  assert.equal(firstSlot.capacity,4,"the first inventory expansion must open one slot");
+  assert.equal(firstSlot.capacity,6,"the first inventory expansion must open one slot");
   assert.equal(firstSlot.next,3,"the second standard purchase must cost 3 Gold");
-  assert.equal(firstSlot.disabled,false,"inventory expansion must remain purchasable below the six-slot cap");
+  assert.equal(firstSlot.disabled,false,"inventory expansion must remain purchasable below the eight-slot cap");
   assert.equal(firstSlot.sold,false,"repeatable inventory expansion must not enter sold state");
   await page.click('[data-shop-buy="inventorySlot"]');
   await page.waitForFunction(()=>window.__r31Shop.goldPurchases===2);
   const secondSlot=await page.evaluate(()=>({capacity:PGR.inventoryCapacity(p1),next:shopScorePrice(window.__r31Shop),disabled:document.querySelector('[data-shop-buy="inventorySlot"]')?.disabled}));
-  assert.equal(secondSlot.capacity,5,"a second inventory expansion in the same shop must open another slot");
+  assert.equal(secondSlot.capacity,7,"a second inventory expansion in the same shop must open another slot");
   assert.equal(secondSlot.next,4,"the third standard purchase must cost 4 Gold");
-  assert.equal(secondSlot.disabled,false,"the fifth slot must leave the final expansion available");
+  assert.equal(secondSlot.disabled,false,"the seventh slot must leave the final expansion available");
   await page.click('[data-shop-buy="ammo"]');
   await page.waitForFunction(()=>window.__r31Shop.goldPurchases===3);
   const firstSupply=await page.evaluate(()=>({next:shopScorePrice(window.__r31Shop),disabled:document.querySelector('[data-shop-buy="ammo"]')?.disabled,sold:Boolean(window.__r31Shop.sold.ammo)}));
@@ -131,8 +131,25 @@ try{
   assert.equal(shopResult.armourDisabled,false,"Armour must remain repeatable after the Gold ladder advances");
   assert.deepEqual(shopResult.soldKeys,[],"normal purchases must not write any sold flags");
   assert.equal(shopResult.purchases,4,"the Gold purchase ladder must advance for every repeat purchase");
-  assert.equal(shopResult.capacity,5,"the two inventory expansion purchases must persist");
+  assert.equal(shopResult.capacity,7,"the two inventory expansion purchases must persist");
   assert.ok(shopResult.refreshes>=4,"r31 shop wallet refresh must execute after every purchase");
+  // R219: purchase the final expansion through the real shop, then verify
+  // a direct attempted ninth slot cannot spend Gold or alter the price ladder.
+  await page.click('[data-shop-buy="inventorySlot"]');
+  await page.waitForFunction(()=>window.__r31Shop.goldPurchases===5);
+  const capResult=await page.evaluate(()=>{
+    const snapshot=()=>({capacity:PGR.inventoryCapacity(p1),gold:PGR.goldBalance(run),score:Number(score),purchases:Number(window.__r31Shop.goldPurchases),next:shopScorePrice(window.__r31Shop)});
+    const before=snapshot(),disabled=document.querySelector('[data-shop-buy="inventorySlot"]')?.disabled;
+    const refused=buyShopItem("inventorySlot");
+    return{before,after:snapshot(),disabled,refused}
+  });
+  console.log("R219 final inventory expansion:",JSON.stringify(capResult));
+  assert.equal(capResult.before.capacity,8,"third expansion must unlock the final eighth position");
+  assert.equal(capResult.before.gold,80,"final expansion must cost exactly six additional Gold");
+  assert.equal(capResult.before.score,100000,"final expansion cannot spend Score");
+  assert.equal(capResult.disabled,true,"eighth slot must disable further inventory purchases");
+  assert.equal(capResult.refused,false,"direct attempted ninth slot must be rejected");
+  assert.deepEqual(capResult.after,capResult.before,"max-cap refusal cannot spend Gold or advance prices");
   await page.evaluate(()=>{closeShop();p1.weapon=null;p1.firearmUnlocked=false});
   await page.waitForFunction(()=>typeof mode!=="undefined"&&mode==="playing");
 

@@ -135,8 +135,8 @@ try{
 
   const held=await page.evaluate(()=>{
     p1.bronzeKeys=1;
-    p1.inventorySlots=3;
-    p1.inventory=[{kind:"torch",name:"Torch A"},{kind:"torch",name:"Torch B"},{kind:"torch",name:"Torch C"}];
+    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;p1.magicSacks=0;
+    p1.inventory=[{kind:"torch",name:"Torch A",qty:1},{kind:"torch",name:"Torch B",qty:1},{kind:"torch",name:"Torch C",qty:1},{kind:"torch",name:"Torch D",qty:1},{kind:"torch",name:"Torch E",qty:1}];
     const row={id:"r57-locked-full",x:p1.x,y:p1.y,active:true,opened:false,locked:true,mimic:false,depth:2,loot:{kind:"potion",amount:1,qty:1,rarity:"COMMON",name:"COMMON Restoration Potion"}};
     host.chests=[row];
     const result=tryChest(p1,row.x,row.y);

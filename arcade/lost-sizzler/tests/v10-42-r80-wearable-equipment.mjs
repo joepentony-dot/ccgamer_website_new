@@ -90,6 +90,8 @@ const context={
   setTimeout,
   clearTimeout,
   run:{floor:3},
+  host:{items:[],revision:0},
+  openChest(player,chest){chest.active=false;return true},
   window:{
     CCGProgression:{
       RARITY:["COMMON","UNCOMMON","SIZZLER","GOLD MEDAL","ZZAP! 97%"],
@@ -310,3 +312,55 @@ assert.equal(invalidPlayer.inventory.length,1);
 assert.match(source,/button.textContent=equipmentSwapLabel/,"equipment panel must indicate UPGRADE or REPLACE");
 assert.match(source,/The original equipped item could not be returned to your inventory/,"inventory failure must be explained");
 console.log("Dungeon R80 genuine wearable equipment contract passed.");
+
+ // Auto-equip uses the real wrapped chest owner; only empty matching slots
+ // may bypass the backpack. A duplicate open must not deliver a second item.
+context.run.floor=9;
+const autoFixtures=new Map();
+for(let i=0;i<150&&autoFixtures.size<5;i++){
+  const chest={id:"auto-equip-"+i,depth:8,x:2,y:3,active:true,v142WardenCache:true};
+  const item=api.makeWearable(chest,{});
+  if(!autoFixtures.has(item.slot))autoFixtures.set(item.slot,chest);
+}
+assert.equal(autoFixtures.size,5);
+for(const [slot,template] of autoFixtures){
+  const chest={...template};
+  const pack=Array.from({length:6},(_,i)=>({kind:"potion",name:"FILLER "+i}));
+  const player={inventory:pack.map(x=>({...x})),scavenger:.2,moveMultiplier:.76,_v105Base:{moveMultiplier:1},armor:7};
+  const item=api.makeWearable(chest,player),drops=api.state.drops,equips=api.state.equips;
+  const worldCount=context.host.items.length;
+  context.openChest(player,chest);
+  context.openChest(player,chest);
+  assert.equal(player.wearables[slot].name,item.name);
+  assert.equal(JSON.stringify(player.inventory),JSON.stringify(pack));
+  assert.equal(context.host.items.length,worldCount);
+  assert.equal(api.state.drops,drops+1);
+  assert.equal(api.state.equips,equips+1);
+  assert.equal(player.armor,7,"auto-equip must not refill armour protection");
+  assert.equal(Number(player.scavenger.toFixed(4)),Number((.2+(slot==="hands"?(item.scavengerBonus||0):0)).toFixed(4)));
+  assert.equal(Number(player.moveMultiplier.toFixed(4)),Number((.76*(slot==="feet"?(item.moveFactor||1):1)).toFixed(4)));
+  assert.equal(Number(player._v105Base.moveMultiplier.toFixed(4)),slot==="feet"?(item.moveFactor||1):1);
+  assert.equal(context.window.CCGProgression.effectiveSight(player),5+(item.sightBonus||0));
+  const cache=context.window.CCGProgression.createDeathCache(player,context.run,2,3);
+  assert.equal(cache.inventory.filter(x=>x.deathEquippedSlot===slot&&x.name===item.name).length,1);
+  assert.equal(player.wearables[slot],null);
+  assert.equal(Number(player.scavenger.toFixed(4)),.2);
+  assert.equal(Number(player.moveMultiplier.toFixed(4)),.76);
+  assert.equal(Number(player._v105Base.moveMultiplier.toFixed(4)),1);
+  // Occupied equipment must remain untouched, with overflow recoverable.
+  for(const full of [false,true]){
+    const otherChest={...template};
+    const existing={...item,name:"EXISTING "+slot};
+    const other={inventory:full?pack.map(x=>({...x})):[],wearables:{[slot]:existing}};
+    const before=context.host.items.length;
+    context.openChest(other,otherChest);
+    context.openChest(other,otherChest);
+    assert.equal(other.wearables[slot].name,existing.name);
+    assert.equal(other.inventory.length,full?6:1);
+    assert.equal(context.host.items.length,before+(full?1:0));
+    if(full)assert.equal(context.host.items.at(-1).carriedItem.name,item.name);
+    else assert.equal(other.inventory[0].name,item.name);
+  }
+}
+context.run.floor=3;
+console.log("Dungeon R80 automatic empty-slot chest equipment regression passed.");

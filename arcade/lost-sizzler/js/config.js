@@ -10,7 +10,7 @@ window.CCG_CONFIG=Object.freeze({
   logoFallback:"assets/ccgamer-logo-fallback.svg",
   player:{
     maxHealth:8,maxMana:240,moveDelay:138,fireDelay:175,dashDelay:510,maxProjectiles:5,
-    sightRadius:6,torchRadius:22.5,torchMs:56000,startingInventorySlots:3,inventorySlots:6,
+    sightRadius:6,torchRadius:22.5,torchMs:56000,startingInventorySlots:5,inventorySlots:8,
     emergencyAmmo:15,emergencyRechargeMs:3500,ammoFlashMs:1150,hitStunMs:180
   },
   enemy:{

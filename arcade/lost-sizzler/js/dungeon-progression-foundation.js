@@ -325,7 +325,12 @@
       if(id!=="magicSack"&&id!=="mapReveal")activeShop.goldPurchases=nonNegativeInt(activeShop.goldPurchases??activeShop.scorePurchases)+1;delete activeShop.scorePurchases;state.shopPurchases++;
       S.sfx("pickup");showToast("SHOP PURCHASE",id==="magicSack"?`${boughtName} purchased for ${price} Gold.${player.magicSacks<3?` Next Magic Sack: ${magicSackGoldPrice(player)} Gold.`:" Maximum +3 stack bonus reached."}`:id==="mapReveal"?`${boughtName} purchased for ${price} Gold. This rare one-use stock is now depleted at this shop.`:`${boughtName} purchased for ${price} Gold. Next standard item: ${shopGoldPrice(activeShop)} Gold.`,"green",7200);
     }
-    try{host.revision++;broadcastWorld();renderGoldShop();sync();syncGoldHud()}catch(_){}
+    // A failed world broadcast must not leave the purchased item's shop card stale.
+    try{host.revision++}catch(_){}
+    try{broadcastWorld()}catch(_){}
+    try{renderGoldShop()}catch(_){}
+    try{sync()}catch(_){}
+    try{syncGoldHud()}catch(_){}
     return true;
   }
 

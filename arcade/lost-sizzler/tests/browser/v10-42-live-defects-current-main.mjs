@@ -124,7 +124,7 @@ try{
 
   const trade=await page.evaluate(()=>{
     const PGR=window.CCGProgression;
-    p1.inventorySlots=3;
+    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;
     delete p1.banishmentEssence;
     p1.inventory=[
       {kind:"artefact",name:"CCG Artefact",short:"ARTEFACT",qty:3},
@@ -157,7 +157,7 @@ try{
 
   const essenceTrade=await page.evaluate(()=>{
     const PGR=window.CCGProgression;
-    p1.inventorySlots=3;
+    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;
     p1.inventory=[
       {kind:"potion",name:"Restoration Potion",short:"POTION",qty:1},
       {kind:"torch",name:"Flaming Torch",short:"TORCH",qty:1}
@@ -189,7 +189,7 @@ try{
 
   const reducedEssenceTrade=await page.evaluate(()=>{
     const PGR=window.CCGProgression;
-    p1.inventorySlots=3;
+    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;
     p1.inventory=[];
     p1.banishmentEssenceCost=2;
     p1.banishmentEssence=2;
@@ -267,13 +267,13 @@ try{
 
   const rollback=await page.evaluate(()=>{
     const PGR=window.CCGProgression;
-    p1.inventorySlots=3;
+    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;
     p1.inventory=[
       {kind:"torch",name:"Torch A",short:"TORCH"},
       {kind:"torch",name:"Torch B",short:"TORCH"},
-      {kind:"torch",name:"Torch C",short:"TORCH"}
+      {kind:"torch",name:"Torch C",short:"TORCH"},{kind:"wearable",slot:"head",name:"TEST HELM",qty:1},{kind:"wearable",slot:"body",name:"TEST VEST",qty:1}
     ];
-    p1.banishmentEssence=3;
+    p1.magicSacks=0;p1.banishmentEssence=3;
     run.gold=10;score=10000;
     activeShop={id:"r76-full-inventory",active:true,shopType:"hidden",v142Alchemist:true,sold:{},title:"BANISHMENT ALCHEMIST"};
     const before={score:Number(score),gold:Number(run.gold),essence:Number(p1.banishmentEssence),flasks:PGR.inventoryKindCount(p1,"banishment"),inventory:JSON.stringify(p1.inventory)};

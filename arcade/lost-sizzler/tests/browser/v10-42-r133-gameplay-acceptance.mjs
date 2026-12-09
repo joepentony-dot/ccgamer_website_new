@@ -119,7 +119,7 @@ try{
     await page.waitForFunction(()=>mode==="playing"&&document.body.dataset.runActive==="true");
     const fixture=await page.evaluate(()=>{
       if(!beginRun({seed:"ccg-r133-alchemist-ui-20261012"}))return null;
-      p1.inventory=[];p1.inventorySlots=3;p1.banishmentEssence=0;p1.banishmentEssenceCost=3;
+      p1.inventory=[];p1.inventorySlots=5;p1.inventoryCapacityVersion=2;p1.magicSacks=0;p1.banishmentEssence=0;p1.banishmentEssenceCost=3;
       run.gold=123;score=4567;p1.health=p1.maxHealth-2;
       const room=world.rooms[world.startRoomId];
       for(let y=room.y+1;y<room.y+room.h-1;y++)for(let x=room.x+1;x<room.x+room.w-2;x++){
@@ -133,7 +133,7 @@ try{
     assert.equal(fixture.initialFlasks,0,"run must start with no previously purchased Gold Flask");
     // Controlled ordinary floor rewards are collected through actual keyboard
     // movement/requestCollect/applyLoot; never assign the earned Essence directly.
-    const rewards=["potion","torch","teleport","artefact","artefact","artefact"];
+    const rewards=["potion","torch","teleport","mapReveal","torch","artefact","artefact","artefact"];
     for(let index=0;index<rewards.length;index++){
       const kind=rewards[index],id=`r133-reward-${index}`;
       await page.evaluate(({kind,id,fixture,index})=>{
@@ -144,14 +144,14 @@ try{
       const key=index%2===0?"ArrowRight":"ArrowLeft";
       await page.keyboard.down(key);
       try{await page.waitForFunction(id=>host.items.find(item=>item.id===id)?.active===false,id)}finally{await page.keyboard.up(key)}
-      if(kind==="artefact")assert.equal((await snapshot(page)).essence,index-2,"each floor reward must contribute exactly one Vessel Essence");
+      if(kind==="artefact")assert.equal((await snapshot(page)).essence,index-4,"each floor reward must contribute exactly one Vessel Essence");
     }
     const collected=await snapshot(page);
     assert.equal(collected.essence,3);assert.equal(collected.flasks,0);assert.equal(collected.goldFlaskBought,false);
     await page.keyboard.press("Tab");
     await page.waitForFunction(()=>mode==="inventory"&&!UI.inventory.classList.contains("hidden"));
     assert.match(await page.locator("#v142-rpg-sheet").textContent(),/3\/3 ESSENCE/);
-    assert.equal(await page.locator("#inventory-list .inventory-slot.filled").count(),3,"Vessel Essence must not consume a fourth inventory slot");
+    assert.equal(await page.locator("#inventory-list .inventory-slot.filled").count(),5,"Vessel Essence must not consume a sixth inventory slot");
     await page.locator("#inventory-close-top").click();
     await page.waitForFunction(()=>mode==="playing");
     await enterAlchemist(page);
@@ -167,7 +167,7 @@ try{
     const health=await page.evaluate(()=>p1.health);
     await page.locator('#inventory-list [data-use="0"]').click();
     assert.ok(await page.evaluate(old=>p1.health>old,health),"actual inventory Use must consume the Potion and heal");
-    assert.equal(await page.locator("#inventory-list .inventory-slot.filled").count(),2);
+    assert.equal(await page.locator("#inventory-list .inventory-slot.filled").count(),4);
     await page.locator("#inventory-close-top").click();
     await enterAlchemist(page);
     const funded=await snapshot(page);

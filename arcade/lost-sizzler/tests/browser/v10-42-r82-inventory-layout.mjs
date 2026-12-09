@@ -117,6 +117,35 @@ async function audit(viewport,label){
   }
   assert.ok(layout.viewport.scrollWidth<=layout.viewport.width+2&&layout.viewport.scrollHeight<=layout.viewport.height+2,`${label} inventory overlay must not create page scrollbars: ${JSON.stringify(layout.viewport)}`);
 
+  // R219: verify the actual starting and fully expanded capacity, including
+  // both final slots with real item art and the original modal action owner.
+  const expanded=await page.evaluate(()=>{
+    const starting=CCGProgression.inventoryCapacity(p1);
+    const locked=document.querySelectorAll("#inventory-list .inventory-slot.locked").length;
+    p1.inventoryCapacityVersion=2;
+    p1.inventorySlots=C.player.inventorySlots;
+    p1.inventory=Array.from({length:8},(_,i)=>({kind:"wearable",slot:"head",name:"TEST GEAR "+(i+1),rarity:"COMMON",qty:1}));
+    renderInventoryPanel();sync();
+    const list=document.querySelector("#inventory-list");
+    const nodes=[...list.querySelectorAll(".inventory-slot")];
+    return {starting,locked,capacity:CCGProgression.inventoryCapacity(p1),count:nodes.length,
+      filled:nodes.filter(n=>n.classList.contains("filled")).length,
+      last:nodes.at(-1)?.querySelector(".inventory-slot-copy>span")?.textContent,
+      lastActions:!!nodes.at(-1)?.querySelector('[data-info="7"]')&&!!nodes.at(-1)?.querySelector('[data-drop="7"]'),
+      lastEquipmentAction:!!nodes.at(-1)?.querySelector('[data-r80-equip="7"]'),
+      quickCount:document.querySelectorAll("#quick-slots .quick-slot").length};
+  });
+  assert.equal(expanded.starting,5,`${label} new run starts with five slots`);
+  assert.equal(expanded.locked,3,`${label} three purchasable positions must remain locked`);
+  assert.equal(expanded.capacity,8,`${label} full expansion opens eight slots`);
+  assert.equal(expanded.count,8,`${label} modal must show eight positions`);
+  assert.equal(expanded.filled,8,`${label} modal must show all eight carried items`);
+  assert.match(expanded.last||"",/TEST GEAR 8/i,`${label} eighth item label must survive presentation`);
+  assert.equal(expanded.lastActions,true,`${label} eighth slot must retain inspect and drop actions`);
+  assert.equal(expanded.lastEquipmentAction,true,`${label} eighth wearable must be equippable`);
+  assert.equal(expanded.quickCount,8,`${label} full capacity must reach quick belt`);
+  await page.evaluate(()=>{p1.inventory=[];p1.inventorySlots=C.player.startingInventorySlots;renderInventoryPanel();sync()});
+
   // Real browser interaction: R147 lets a player equip and replace armour
   // from the loadout slot, not just from the carried-item action row.
   await page.evaluate(()=>{
