@@ -1692,7 +1692,6 @@ if (IS_ADMIN_PATH) {
         "modem": () => triggerE11("modem"),
         "readerror": () => triggerE11("readerror"),
         "kickstart": () => triggerE11("kickstart"),
-        "bedrooms": () => triggerE11("bedrooms"),
         "nightmare": () => triggerE11("nightmare"),
         "daglish": () => triggerE11("daglish"),
     };
@@ -1851,7 +1850,6 @@ if (IS_ADMIN_PATH) {
                     <li data-ccg-secret-code="modem">MODEM</li>
                     <li data-ccg-secret-code="readerror">DISK ERROR</li>
                     <li data-ccg-secret-code="kickstart">AMIGA BOOT</li>
-                    <li data-ccg-secret-code="bedrooms">BEDROOMS</li>
                     <li data-ccg-secret-code="nightmare">C64 NIGHTMARES</li>
                     <li data-ccg-secret-code="daglish">DAGLISH</li>
                 </ul>

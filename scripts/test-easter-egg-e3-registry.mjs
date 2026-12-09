@@ -22,7 +22,7 @@ const expectedCodes = [
     "mario", "nokia", "sonic", "warp", "party", "zxspectrum", "pacman",
     "boing", "matrix", "invaders", "heman", "lemmings", "cheeky", "konamicode",
     "bbs", "guru", "sid", "1541", "cracktro", "workbench", "sprite", "modem",
-    "readerror", "kickstart", "bedrooms", "nightmare", "daglish",
+    "readerror", "kickstart", "nightmare", "daglish",
 ];
 
 assert.equal(EASTER_EGG_REGISTRY.length, expectedCodes.length, "Registry command count changed");
@@ -49,6 +49,14 @@ for (const entry of EASTER_EGG_REGISTRY) {
 
 assert.equal(getEasterEggMetadata(" BASIC ")?.code, "basic");
 assert.equal(getEasterEggMetadata("unknown"), null);
+assert.equal(getEasterEggMetadata("bedrooms"), null, "Retired BEDROOMS command must not be registered");
+assert.ok(!globalSource.includes('data-ccg-secret-code="bedrooms"'), "Retired BEDROOMS menu entry must not return");
+assert.ok(!globalSource.includes('"bedrooms":'), "Retired BEDROOMS keyboard command must not return");
+const dispatcherSource = fs.readFileSync(path.join(ROOT, "js/easter-eggs/e11-interactive-archive.js"), "utf8");
+const dispatcherUrl = `data:text/javascript;base64,${Buffer.from(dispatcherSource, "utf8").toString("base64")}`;
+const { E11_CODES, createE11Experience } = await import(dispatcherUrl);
+assert.ok(!E11_CODES.includes("bedrooms"), "Retired BEDROOMS dispatcher entry must not return");
+await assert.rejects(createE11Experience("bedrooms"), /Unknown E11 experience: bedrooms/);
 assert.ok(listEasterEggs().every(entry => !entry.hidden), "Hidden commands leaked into default list");
 assert.ok(listEasterEggs({ platform: "mobile" }).every(entry => entry.mobile), "Mobile filter failed");
 assert.ok(listEasterEggs({ platform: "desktop" }).every(entry => entry.desktop), "Desktop filter failed");
