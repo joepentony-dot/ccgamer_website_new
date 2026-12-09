@@ -9,12 +9,24 @@
 
   const state={installed:false,active:false,actions:0,movements:0,visibilitySyncs:0};
   const activePointers=new Map();
+  const currentPort=()=>window.CCGDungeonControllerHost?.ownsGameplayContext()?window.CCGDungeonControllerHost.externalPort:null;
+  const pointerSource=id=>`touch:${id}`;
+  const inputEpoch=()=>window.CCGDungeonControllerHost?.inputEpoch();
+  const stale=record=>Boolean(record.inputPort&&(currentPort()!==record.inputPort||record.epoch!==inputEpoch()));
+  function pruneStalePointers(){
+    for(const [id,record] of [...activePointers])if(stale(record)){
+      activePointers.delete(id);
+      if(record.pad)releaseMovement(record);
+      if(record.button?.dataset?.action==="fire")stopFire(record);
+    }
+  }
   const HOLD_REPEAT_DELAY_MS=120;
   const movementVectors=Object.freeze({
     KeyW:{x:0,y:-1},KeyA:{x:-1,y:0},KeyS:{x:0,y:1},KeyD:{x:1,y:0}
   });
   const touchCapable=()=>Boolean((navigator.maxTouchPoints||0)>0||window.matchMedia?.("(pointer: coarse)")?.matches);
   const playing=()=>{
+    if(window.CCGDungeonControllerHost?.isSettingsOpen()||window.CCGDungeonControllerHost?.ownsGameplayContext()&&window.CCGDungeonControllerHost?.isGameplayInputAllowed()===false)return false;
     let live=false;
     try{live=typeof mode!=="undefined"&&mode==="playing"&&typeof p1!=="undefined"&&Boolean(p1)}catch(_){live=false}
     if(!live||window.CCGLostSizzlerMobileCombatMap?.isFullMapOpen?.())return false;
@@ -35,9 +47,12 @@
     return [["KeyD"],["KeyD","KeyS"],["KeyS"],["KeyA","KeyS"],["KeyA"],["KeyA","KeyW"],["KeyW"],["KeyD","KeyW"]][octant];
   }
   function applyMovement(record,keys){
+    if(stale(record)){pruneStalePointers();return;}
     const next=new Set(keys),owned=record.owned;
     try{
-      if(typeof input!=="undefined"){
+      if(record.inputPort){
+        if(!record.inputPort.replaceExternal(record.source,record.repeating?keys:[]))return;
+      }else if(typeof input!=="undefined"){
         for(const key of owned)if(!next.has(key)){input.delete(key);owned.delete(key)}
         if(record.repeating)for(const key of next)if(!input.has(key)){input.add(key);owned.add(key)}
       }
@@ -57,7 +72,7 @@
   }
   function releaseMovement(record){
     if(record.holdTimer)clearTimeout(record.holdTimer);
-    try{if(typeof input!=="undefined")for(const key of record.owned)input.delete(key)}catch(_){}
+    try{if(record.inputPort){if(!stale(record))record.inputPort.releaseExternal(record.source);}else if(typeof input!=="undefined")for(const key of record.owned)input.delete(key)}catch(_){}
     record.owned.clear();record.keys=[];
     record.pad.classList.remove("r215-thumb-active");
     for(const button of record.pad.querySelectorAll("[data-key]"))button.classList.remove("held");
@@ -66,13 +81,14 @@
   function beginMovement(pad,event,key){
     if([...activePointers.values()].some(row=>row.pad))return false;
     event.preventDefault?.();
-    const record={pad,pointerId:event.pointerId,owned:new Set(),keys:[],holdTimer:0,repeating:false,stepped:false};
+    const record={pad,pointerId:event.pointerId,source:pointerSource(event.pointerId),inputPort:currentPort(),epoch:inputEpoch(),owned:new Set(),keys:[],holdTimer:0,repeating:false,stepped:false};
     activePointers.set(event.pointerId,record);
     try{pad.setPointerCapture?.(event.pointerId)}catch(_){}
     pad.classList.add("r215-thumb-active");
     applyMovement(record,movementKeys.includes(key)?[key]:keysForPoint(pad,event));
     record.holdTimer=setTimeout(()=>{
       if(activePointers.get(event.pointerId)!==record)return;
+      if(stale(record)){pruneStalePointers();return;}
       if(!playing()){activePointers.delete(event.pointerId);releaseMovement(record);return}
       record.holdTimer=0;record.repeating=true;applyMovement(record,record.keys);
     },HOLD_REPEAT_DELAY_MS);
@@ -80,6 +96,7 @@
     return true
   }
   function moveThumb(event){
+    pruneStalePointers();
     const record=activePointers.get(event.pointerId);
     if(!record?.pad)return;
     if(!playing()){activePointers.delete(event.pointerId);releaseMovement(record);return}
@@ -90,11 +107,17 @@
     const records=[...activePointers.values()];activePointers.clear();
     for(const record of records){
       if(record.pad)releaseMovement(record);
-      if(record.button?.dataset?.action==="fire")stopFire(record.button);
+      if(record.button?.dataset?.action==="fire")stopFire(record);
     }
   }
 
-  function stopFire(button){
+  function stopFire(record){
+    const button=record.button;
+    if(record.inputPort){
+      if(!stale(record))record.inputPort.releaseExternal(record.source);
+      if(![...activePointers.values()].some(other=>other!==record&&other.button===button&&other.fireStarted))button?.classList?.remove("held");
+      return;
+    }
     try{if(typeof input!=="undefined")input.delete("Space")}catch(_){}
     try{if(typeof p1!=="undefined"&&p1&&typeof setAttackHeldInput==="function")setAttackHeldInput(p1,false)}catch(_){}
     button?.classList?.remove("held");
@@ -104,14 +127,20 @@
     if(!playing()||typeof p1==="undefined"||!p1)return false;
     event?.preventDefault?.();
     try{button?.setPointerCapture?.(event.pointerId)}catch(_){}
+    const record=activePointers.get(event?.pointerId);
     const tutorial=document.body?.dataset?.tutorialActive==="true";
     if(tutorial){
-      window.CCGLostSizzlerV142R58AuthoritativeFireCore?.attackNow?.();
+      if(record?.inputPort){
+        if(!window.CCGDungeonControllerHost.pulseAttack(0,record.epoch))return false;
+      }else window.CCGLostSizzlerV142R58AuthoritativeFireCore?.attackNow?.();
+    }else if(record?.inputPort){
+      if(!record.inputPort.replaceExternal(record.source,["Space"]))return false;
     }else if(typeof queueAttack==="function"){
       queueAttack(p1);
       try{if(typeof input!=="undefined")input.add("Space")}catch(_){}
       try{if(typeof setAttackHeldInput==="function")setAttackHeldInput(p1,true)}catch(_){}
     }
+    if(record)record.fireStarted=true;
     button?.classList?.add("held");
     state.actions++;
     return true
@@ -181,6 +210,7 @@
   }
 
   function sync(){
+    pruneStalePointers();
     const root=document.getElementById("v104-touch-controls");
     if(!root)return false;
     const active=touchCapable()&&document.body?.dataset?.runActive==="true"&&document.getElementById("menu")?.classList.contains("hidden")===true;
@@ -231,12 +261,13 @@
     /* One delegated touch owner lives on the stable control root. Child buttons may
      * be replaced by presentation/runtime repairs without losing gameplay input. */
     root.addEventListener("pointerdown",event=>{
+      pruneStalePointers();
       if(!playing())return;
       const pad=event.target?.closest?.(".v104-touch-pad");
       const button=event.target?.closest?.(".v104-touch-btn");
       if(pad&&root.contains(pad)){beginMovement(pad,event,button?.dataset?.key);return}
       if(!button||!root.contains(button)||!button.dataset.action)return;
-      activePointers.set(event.pointerId,{button,holdTimer:0});
+      activePointers.set(event.pointerId,{button,holdTimer:0,source:pointerSource(event.pointerId),inputPort:currentPort(),epoch:inputEpoch(),fireStarted:false});
       runAction(button,event);
       if(typeof mode!=="undefined"&&mode!=="playing")releaseAll();
     });
@@ -247,7 +278,7 @@
       if(!record)return;
       activePointers.delete(event.pointerId);
       if(record.pad)releaseMovement(record);
-      if(record.button?.dataset?.action==="fire")stopFire(record.button);
+      if(record.button?.dataset?.action==="fire")stopFire(record);
     };
     for(const type of ["pointerup","pointercancel","lostpointercapture"])root.addEventListener(type,release);
     for(const type of ["pointerup","pointercancel"])window.addEventListener(type,release,true);

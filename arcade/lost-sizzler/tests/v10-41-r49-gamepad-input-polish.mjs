@@ -8,7 +8,12 @@ const root=path.resolve(here,"..");
 const loader=fs.readFileSync(path.join(root,"js/v10-41-lake-item-safety.js"),"utf8");
 const src=fs.readFileSync(path.join(root,"js/v10-41-r49-gamepad-input-polish.js"),"utf8");
 
-assert.match(loader,/v10-41-r49-gamepad-input-polish\.js/,"late loader must publish r49");
+assert.doesNotMatch(loader,/load\("js\/v10-41-r49-gamepad-input-polish\.js"/,"late loader must not race the ordered R220 controller startup");
+const bootstrap=fs.readFileSync(path.join(root,"js/v10-42-bootstrap.js"),"utf8");
+const hostModule=bootstrap.indexOf('["v10-42-r220-controller-install.js","CCGDungeonControllerHost"]'),padModule=bootstrap.indexOf('["v10-41-r49-gamepad-input-polish.js","CCGLostSizzlerV141R49GamepadInput"]');
+assert.ok(hostModule>=0&&padModule>hostModule,"R220 host must initialise before the sole ordered poller");
+assert.equal(bootstrap.match(/\["v10-41-r49-gamepad-input-polish\.js","CCGLostSizzlerV141R49GamepadInput"\]/g)?.length,1,"R49 has one ordered loader owner");
+assert.ok(bootstrap.indexOf('controllerPoller.state?.r220SharedHost!==true')<bootstrap.indexOf('state.ready=true;'),"R220 owner identity must be checked before publishing ready");
 assert.match(src,/navigator\.getGamepads/,"r49 must use the standard Gamepad API");
 assert.match(src,/new KeyboardEvent/,"r49 must adapt into the canonical keyboard path instead of owning movement/combat");
 assert.match(src,/P1_MOVE=\{up:"KeyW",down:"KeyS",left:"KeyA",right:"KeyD"\}/,"P1 gamepad movement must use canonical WASD bindings");

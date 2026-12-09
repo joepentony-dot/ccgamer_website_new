@@ -241,17 +241,21 @@ try {
       }else if(step===1){
         await page.keyboard.press('KeyB');
       }else{
-        const ok=await page.evaluate(()=>{
-          const api=window.CCGLostSizzlerV141R49GamepadInput;
-          if(!api)throw new Error('Gamepad adapter missing');
-          const buttons=Array.from({length:16},()=>({pressed:false,value:0}));
-          // Model a released controller in the new playing context after closing the shop.
-          api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now());
-          buttons[6]={pressed:true,value:1};
-          api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now());
-          buttons[6]={pressed:false,value:0};
-          api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now()+20);
-          return true;
+        const ok=await page.evaluate(async()=>{
+          const api=window.CCGLostSizzlerV141R49GamepadInput,controller=window.CCGDungeonControllerHost;
+          if(!api?.state.r220SharedHost||!controller?.ownsGameplayContext())throw Error('R220 shared controller owner missing');
+          const buttons=Array.from({length:17},()=>({pressed:false,value:0,touched:false}));
+          const pad={index:0,id:'R220 Floor 5 Flask acceptance',mapping:'standard',connected:true,axes:[0,0,0,0],buttons};
+          const descriptor=Object.getOwnPropertyDescriptor(navigator,'getGamepads');
+          const frames=async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>requestAnimationFrame(resolve))};
+          Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
+          try{
+            await frames();buttons[6]={pressed:true,value:1,touched:true};await frames();
+            buttons[6]={pressed:false,value:0,touched:false};await frames();
+            return true;
+          }finally{
+            if(descriptor)Object.defineProperty(navigator,'getGamepads',descriptor);else delete navigator.getGamepads;
+          }
         });
         assert.equal(ok,true);
       }

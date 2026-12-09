@@ -5,25 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <base href="/arcade/lost-sizzler/">
   <!-- Raw-main Pages fallback: keeps the public Dungeon Carnage URL live while assets remain canonical in arcade/lost-sizzler/. -->
-  <meta name="ccg-lost-sizzler-build" content="V10.42 r219">
-  <meta name="ccg-lost-sizzler-cache" content="20261209r219">
+  <meta name="ccg-lost-sizzler-build" content="V10.42 r220">
+  <meta name="ccg-lost-sizzler-cache" content="20261209r220">
   <meta name="theme-color" content="#09040f">
   <meta name="robots" content="index,follow">
   <meta name="description" content="Play C64 Dungeon Carnage, a free retro Commodore 64-inspired browser dungeon crawler. Fight tactical enemies, collect loot and survive fifteen procedural floors.">
   <link rel="canonical" href="https://www.cheekycommodoregamer.co.uk/arcade/c64-dungeon-carnage/">
   <title>C64 Dungeon Carnage | Free Retro C64 Dungeon Game</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" as="image" href="assets/pixel/explorer-sheet-v10-34.png?v=20261209r219" fetchpriority="high">
-  <link rel="preload" as="image" href="assets/pixel/chest-sheet-v10-34.png?v=20261209r219" fetchpriority="high">
-  <link rel="stylesheet" href="css/game.css?v=20261209r219">
-  <link rel="stylesheet" href="css/v10-6-gameplay.css?v=20261209r219">
-  <link rel="stylesheet" href="css/v10-41-r28.css?v=20261209r219">
-  <link rel="stylesheet" href="css/v10-41-r29.css?v=20261209r219">
-  <link rel="stylesheet" data-ccg-v136-special-ui="true" href="css/v10-36-special-ui.css?v=20261209r219">
-  <link rel="stylesheet" href="css/v10-42-startup-first-visual.css?v=20261209r219">
-  <link rel="stylesheet" href="css/v10-42-r71-equipment-inventory.css?v=20261209r219&ui=20261006-viewport">
-  <link rel="stylesheet" href="css/v10-42-r95-rpg-hud.css?v=20261209r219&ui=20261006-viewport">
-  <link rel="stylesheet" href="css/dungeon-public-playtest.css?v=20261209r219">
+  <link rel="preload" as="image" href="assets/pixel/explorer-sheet-v10-34.png?v=20261209r220" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/pixel/chest-sheet-v10-34.png?v=20261209r220" fetchpriority="high">
+  <link rel="stylesheet" href="css/game.css?v=20261209r220">
+  <link rel="stylesheet" href="css/v10-6-gameplay.css?v=20261209r220">
+  <link rel="stylesheet" href="css/v10-41-r28.css?v=20261209r220">
+  <link rel="stylesheet" href="css/v10-41-r29.css?v=20261209r220">
+  <link rel="stylesheet" data-ccg-v136-special-ui="true" href="css/v10-36-special-ui.css?v=20261209r220">
+  <link rel="stylesheet" href="css/v10-42-startup-first-visual.css?v=20261209r220">
+  <link rel="stylesheet" href="css/v10-42-r71-equipment-inventory.css?v=20261209r220&ui=20261006-viewport">
+  <link rel="stylesheet" href="css/v10-42-r95-rpg-hud.css?v=20261209r220&ui=20261006-viewport">
+  <link rel="stylesheet" href="css/dungeon-public-playtest.css?v=20261209r220">
+  <link rel="stylesheet" href="css/controller-settings.css?v=20261209r220">
 </head>
 <body data-game-ready="false" data-release-ready="false" data-run-active="false">
 <div id="ccg-release-loading" class="ccg-release-loading" role="status" aria-live="polite">
@@ -47,10 +48,10 @@
     </div>
   </div>
 </div>
-  <script src="/js/ccg-supabase-config.js?v=20261209r219"></script>
-  <script src="/js/ccg-supabase-client.js?v=20261209r219"></script>
+  <script src="/js/ccg-supabase-config.js?v=20261209r220"></script>
+  <script src="/js/ccg-supabase-client.js?v=20261209r220"></script>
   <script src="/js/ccg-play-maintenance-owner-gate.js?v=20261015-development-v1" data-ccg-play-maintenance-gate="owner-preview"></script>
-  <script src="js/dungeon-public-playtest.js?v=20261209r219"></script>
+  <script src="js/dungeon-public-playtest.js?v=20261209r220"></script>
 <main class="ccg-game">
   <header class="topbar v102-topbar">
     <div class="brand v102-brand">
@@ -126,14 +127,15 @@
         <div class="menu-config"><label class="field"><span>PLAYER 1 NAME</span><input id="player-name" maxlength="18" value="CCG Player" autocomplete="nickname"></label><label class="field"><span>DIFFICULTY</span><select id="difficulty"><option>CASUAL</option><option selected>ARCADE</option><option>SIZZLER</option><option>GOLD MEDAL</option></select></label></div>
         <div class="mode-select-label"><span>✦</span> CHOOSE YOUR ADVENTURE <span>✦</span></div>
         <div class="menu-buttons game-mode-buttons" aria-label="Game modes"><button id="continue-save-btn" class="save-resume hidden" data-menu-kicker="CONTINUE" data-menu-copy="RESUME YOUR SAVED FLOOR CHECKPOINT">Resume Saved Run</button><button id="solo-btn" class="primary game-mode-button mode-solo" data-menu-kicker="ENTER THE DUNGEON" data-menu-copy="15 FLOORS · FULL PROGRESSION · LOCAL SAVE">Start Game</button><button id="tutorial-zone-btn" type="button" class="tutorial-primary-option" data-menu-kicker="LEARN THE DUNGEON" data-menu-copy="CONTROLS, COMBAT, ITEMS AND OBJECTIVES">Tutorial</button></div>
-        <div class="menu-buttons secondary-menu"><button id="rulebook-btn">Objectives &amp; Rulebook</button><button id="support-btn">Support / Donate / Share</button><a class="menu-exit-link" href="/games/ccg-games/">Exit to CCG Games</a></div>
+        <div class="menu-buttons secondary-menu"><button id="rulebook-btn">Objectives &amp; Rulebook</button><button id="support-btn">Support / Donate / Share</button><button id="controller-settings-menu-btn" type="button" disabled>Controller Settings</button><a class="menu-exit-link" href="/games/ccg-games/">Exit to CCG Games</a></div>
         <p id="collection-summary" class="collection-summary">Unique C64 titles permanently saved on this device: 0. Duplicates count once; clearing browser data resets this list.</p>
         <p id="release-note" class="note">C64 Dungeon Carnage runs directly in your browser. Start the main game or use the Tutorial to learn the controls. Starting a run requests fullscreen automatically. Sound begins when play starts.</p><p id="menu-note" hidden aria-hidden="true" style="display:none!important"></p>
         <details id="developer-changelog" class="menu-details developer-changelog" data-latest-build-only="true">
-          <summary>Latest Build Changes · V10.42 R219</summary>
+          <summary>Latest Build Changes · V10.42 R220</summary>
           <div class="developer-changelog-current">
-            <p><strong>ACTIVE BUILD: V10.42 R219</strong></p>
+            <p><strong>ACTIVE BUILD: V10.42 R220</strong></p>
             <ul>
+              <li>R220 adds configurable controller controls, saved button assignments, adjustable analogue deadzone and shared keyboard, touch and controller input ownership.</li>
               <li>R219 expands inventory to five starting and eight maximum slots, reduces ordinary potion availability, and equips chest gear into empty matching equipment positions.</li>
               <li>R218 requires a neutral controller sample between gameplay and menus, preventing held controls from carrying into the next context.</li>
               <li>R217 prevents duplicate direct gamepad movement, FIRE and DASH requests when the existing controller adapter owns input.</li>
@@ -248,7 +250,7 @@
       </div>
     </div>
 
-    <div id="pause" class="overlay hidden"><div class="panel compact"><h2>Paused</h2><p>Continue the run, abandon its unsaved live state and return to the title screen, or leave C64 Dungeon Carnage completely.</p><div class="menu-buttons"><button id="resume-btn" class="primary">Continue</button><button id="pause-quit-btn" class="danger-button">Quit to Main Menu</button><a class="menu-exit-link" href="/games/ccg-games/">Exit to CCG Games</a></div><small>Saved floor checkpoints and permanently banked C64 titles are not removed.</small></div></div>
+    <div id="pause" class="overlay hidden"><div class="panel compact"><h2>Paused</h2><p>Continue the run, abandon its unsaved live state and return to the title screen, or leave C64 Dungeon Carnage completely.</p><div class="menu-buttons"><button id="resume-btn" class="primary">Continue</button><button id="controller-settings-pause-btn" type="button" disabled>Controller Settings</button><button id="pause-quit-btn" class="danger-button">Quit to Main Menu</button><a class="menu-exit-link" href="/games/ccg-games/">Exit to CCG Games</a></div><small>Saved floor checkpoints and permanently banked C64 titles are not removed.</small></div></div>
 
     <div id="level-up" class="overlay hidden"><div class="panel compact"><h2>Level Up</h2><p id="level-up-copy">Choose an upgrade.</p><div id="level-up-choices" class="choice-grid"></div><div class="level-up-actions"><button id="level-up-later" type="button">Choose Later</button></div><small class="level-up-note">Unused level-ups stay available for this run and can be reopened from the XP panel.</small></div></div>
 
@@ -350,34 +352,35 @@
     <div class="hub-hidden-data" aria-hidden="true"><div id="loadout"></div><div id="player-list"></div></div>
   </section>
 </main>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-cache-guard.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-load-watchdog.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/version-check.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-23-tutorial-guidance.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/asset-overrides.js?v=20261209r219&ui=20261006-viewport"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/avatar-data.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/config.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/progression.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/audio-assets.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/audio.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/lost-sizzler-playlist-audio.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/world.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/ai.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/systems.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-core.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-local-runtime.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-play.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-render.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-main.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-lake-item-safety.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-gambler-devroom.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-developer-vault-hardening.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-developer-asset-catalog.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-landing-notification-polish.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-major-notification-hardening.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-active-enemy-fire.js?v=20261209r219"></script>
-<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-r29-runtime-repair.js?v=20261209r219"></script>
-  <script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-r30-global-movement-guard.js?v=20261209r219"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-cache-guard.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-load-watchdog.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/version-check.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-23-tutorial-guidance.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/asset-overrides.js?v=20261209r220&ui=20261006-viewport"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/avatar-data.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/config.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/progression.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/audio-assets.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/audio.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/lost-sizzler-playlist-audio.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/world.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/ai.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/systems.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-core.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-local-runtime.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-play.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-render.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-42-controller-runtime-bundle.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/game-main.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-lake-item-safety.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-gambler-devroom.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-developer-vault-hardening.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-developer-asset-catalog.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-landing-notification-polish.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-major-notification-hardening.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-active-enemy-fire.js?v=20261209r220"></script>
+<script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-r29-runtime-repair.js?v=20261209r220"></script>
+  <script type="application/ccg-protected-runtime" data-ccg-protected-runtime src="js/v10-41-r30-global-movement-guard.js?v=20261209r220"></script>
 <script type="application/ccg-protected-runtime" data-ccg-protected-runtime>
 (()=>{const purgeLegacy=()=>document.querySelectorAll("#developer-changelog,.developer-changelog").forEach(node=>{if(node.dataset.latestBuildOnly!=="true")node.remove()});purgeLegacy();addEventListener("DOMContentLoaded",purgeLegacy,{once:true});addEventListener("load",purgeLegacy,{once:true});setTimeout(purgeLegacy,2000)})();
 </script>

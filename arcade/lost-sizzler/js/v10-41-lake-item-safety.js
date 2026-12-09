@@ -104,7 +104,8 @@
   load("js/v10-41-r46-release-candidate-polish.js","data-ccg-v141-r46-release-candidate-polish");
   load("js/v10-41-r47-all-mode-optimisation.js","data-ccg-v141-r47-all-mode-optimisation");
   load("js/v10-41-r48-character-animation-polish.js","data-ccg-v141-r48-character-animation-polish");
-  load("js/v10-41-r49-gamepad-input-polish.js","data-ccg-v141-r49-gamepad-input-polish");
+  // R220: the ordered V10.42 bootstrap installs the shared host and R49
+  // together, after other game owners and before release readiness.
   load("js/v10-41-r51-visual-ui-overhaul.js","data-ccg-v141-r51-visual-ui-overhaul");
   load("js/v10-41-r51-world-lighting-addendum.js","data-ccg-v141-r51-world-lighting-addendum");
   load("js/v10-41-r51-menu-focus-polish.js","data-ccg-v141-r51-menu-focus-polish");

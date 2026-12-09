@@ -295,15 +295,18 @@
   }
   function playerForCode(code){try{return P2_CODES.has(code)&&typeof p2!=="undefined"&&p2?p2:p1}catch(_){return null}}
   function bridgeKeyDown(event){
+    if(window.CCGDungeonControllerHost?.ownsGameplayContext())return;
     if(!MOVE_CODES.has(event.code)||!playing()||editableVisible(event.target))return;
     held.add(event.code);
     try{input.add(event.code);const player=playerForCode(event.code);if(player&&typeof setDir==="function")setDir(player,event.code);state.inputBridges++}catch(_){}
   }
-  function bridgeKeyUp(event){if(!MOVE_CODES.has(event.code))return;held.delete(event.code);try{input.delete(event.code)}catch(_){}}
+  function bridgeKeyUp(event){if(!MOVE_CODES.has(event.code))return;held.delete(event.code);if(window.CCGDungeonControllerHost?.ownsGameplayContext())return;try{input.delete(event.code)}catch(_){}}
   function resetWatch(watch){watch.x=null;watch.y=null;watch.code="";watch.since=0}
   function clearHeld(){held.clear();resetWatch(watches.p1);resetWatch(watches.p2)}
 
   function reassertHeldInput(){
+    const controllerHost=window.CCGDungeonControllerHost;const broker=controllerHost?.ownsGameplayContext()?controllerHost.watchdogPort:null;
+    if(broker){held.clear();if(!playing()){clearHeld();return false}const count=broker.reassert();state.inputReassertions+=count;return count>0;}
     if(!playing()){clearHeld();return false}
     let changed=false;
     for(const code of held){try{if(!input.has(code)){input.add(code);changed=true;state.inputReassertions++}}catch(_){} }
@@ -344,8 +347,10 @@
 
   function movementWatchdogFor(player,watch){
     if(!player||spyActive()||!playing()){resetWatch(watch);return false}
-    const code=heldCodeFor(player);if(!code){resetWatch(watch);return false}
-    const dir=directionForCode(code,player);
+    const controllerHost=window.CCGDungeonControllerHost;const broker=controllerHost?.ownsGameplayContext()?controllerHost.watchdogPort:null;
+    const intent=broker?.intent(player===p2?1:0);
+    const code=broker?intent?.code:heldCodeFor(player);if(!code){resetWatch(watch);return false}
+    const dir=broker?intent.dir:directionForCode(code,player);
     if(!dir||!stepExpectedFree(player,dir)||(player.hitStunMs||0)>0){resetWatch(watch);return false}
     const x=Number(player.x),y=Number(player.y),now=performance.now();
     if(watch.code!==code||watch.x!==x||watch.y!==y){watch.code=code;watch.x=x;watch.y=y;watch.since=now;return false}

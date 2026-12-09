@@ -4,8 +4,8 @@
   if(window.__CCG_LOST_SIZZLER_V142_BOOTSTRAP__)return;
   window.__CCG_LOST_SIZZLER_V142_BOOTSTRAP__=true;
 
-  const BUILD="V10.42 r219";
-  const CACHE="20261209r219";
+  const BUILD="V10.42 r220";
+  const CACHE="20261209r220";
   const prerequisites=[
     ["v10-41-r30-owner-seal.js","CCGLostSizzlerV141R30OwnerSeal"],
     ["v10-41-mode-runtime.js","CCGLostSizzlerModeRuntime"],
@@ -75,7 +75,9 @@
     ["v10-42-r83-death-cache-progression.js","CCGLostSizzlerV142R83DeathCacheProgression"],
     ["v10-42-r72-map-death-feedback.js","CCGLostSizzlerV142R72MapDeathFeedback"],
     ["v10-42-r94-enemy-identity.js","CCGLostSizzlerV142R94EnemyIdentity"],
-    ["v10-42-bug-reporter.js","CCGLostSizzlerBugReporter"]
+    ["v10-42-bug-reporter.js","CCGLostSizzlerBugReporter"],
+    ["v10-42-r220-controller-install.js","CCGDungeonControllerHost"],
+    ["v10-41-r49-gamepad-input-polish.js","CCGLostSizzlerV141R49GamepadInput"]
   ];
   const state={build:BUILD,cache:CACHE,ready:false,failed:false,loaded:[],totalModules:modules.length,currentModule:"",currentIndex:0,pendingStartId:"",pendingStartRetries:0,identityRestamps:0,identityTimers:[],controllerSealReady:false,controllerSealAttempts:0,r1ChestOwner:null,r1ChestOwnerRestores:0};
   window.CCGLostSizzlerV142Bootstrap=state;
@@ -323,6 +325,8 @@
       if(!prerequisiteReady("CCGLostSizzlerModeRuntime"))throw new Error("Authoritative dungeon mode runtime is incomplete");
       try{modeRuntime.sync("V10.42 ordered bootstrap finalisation")}catch(error){throw new Error(`Authoritative dungeon mode runtime could not synchronise: ${String(error?.message||error)}`)}
       observeControllerSeal();
+      const controllerHost=window.CCGDungeonControllerHost,controllerPoller=window.CCGLostSizzlerV141R49GamepadInput;
+      if(typeof controllerHost?.frame!=="function"||typeof controllerHost.isSuspended!=="function"||typeof controllerPoller?.processSnapshot!=="function"||controllerPoller.state?.r220SharedHost!==true||!(controllerPoller.state?.raf>0))throw new Error("R220 controller input owner did not initialise");
       /* R93: current blocking CSS owns the menu; do not replay legacy R55 presentation. */
       state.ready=true;state.currentModule="";state.currentIndex=state.totalModules;announceModuleProgress("","ready");stopReleaseReadyGuard();setReleaseReady(true);stampBuild();scheduleIdentityRestamps();document.body.dataset.v142BootstrapReady="true";
       const pendingId=state.pendingStartId;
