@@ -353,6 +353,9 @@ try{
   {
     logStage("immediate Solo launch: create and navigate");
     const state=await newGamePage();
+    // This release-gate scenario checks the actual floor-one resource budget.
+    // Use a returning player, not the separate first-run training scenario.
+    await state.context.addInitScript(()=>localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true"));
     await withTimeout(state.page.goto(canonical,{waitUntil:"domcontentloaded",timeout:15000}),STAGE_TIMEOUT_MS,"immediate Solo navigation");
     const releaseAtClick=await state.page.evaluate(()=>document.body.dataset.releaseReady);
     assert.equal(releaseAtClick,"false","the immediate-click test must act before the enhancement queue is release-ready");
@@ -360,6 +363,7 @@ try{
     await withTimeout(state.page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:15000}),STAGE_TIMEOUT_MS,"release-ready gate completion");
     await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true",null,{timeout:15000}),STAGE_TIMEOUT_MS,"queued Solo launch");
     await state.page.waitForTimeout(700);
+    assert.equal(await state.page.evaluate(()=>Boolean(window.CCGLostSizzlerOnboardingV120?.state?.active||document.body.dataset.tutorialActive==="true")),false,"immediate Solo resource qualification must run in the main dungeon");
     const launch=await state.page.evaluate(()=>{
       const named=(host?.enemies||[]).find(enemy=>enemy?.alive&&enemy.follower&&W.roomAt(world,enemy.x,enemy.y)!==W.roomAt(world,p1.x,p1.y));
       return{
@@ -418,6 +422,21 @@ try{
       voiceQueued:Number(window.CCGLostSizzlerVoice?.state?.queue?.length||0)
     }));
     assert.deepEqual(tutorialState,{active:true,requested:true,step:0,modalVisible:true,voiceActive:false,voiceQueued:0},`early Tutorial selection must activate a silent working tutorial: ${JSON.stringify(tutorialState)}`);
+    // A visible acknowledgement modal intentionally owns keyboard input.
+    // Verify the very behaviour that an ordinary Solo fixture must not hit.
+    const readingSnapshot=()=>state.page.evaluate(()=>({
+      x:p1.x,y:p1.y,step:window.CCGLostSizzlerOnboardingV120.state.step,
+      modalVisible:!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden"),
+      raw:input.has("KeyD"),broker:window.CCGDungeonControllerHost.runtime.held("KeyD")
+    }));
+    const readingBefore=await readingSnapshot();
+    assert.equal(readingBefore.modalVisible,true,"Tutorial acknowledgement must be visible before keyboard lock check");
+    assert.equal(readingBefore.raw||readingBefore.broker,false,"Tutorial must start without held movement");
+    await state.page.keyboard.down("d");
+    try{
+      await state.page.waitForTimeout(300);
+      assert.deepEqual(await readingSnapshot(),readingBefore,"reading the Tutorial must prevent movement and broker ownership");
+    }finally{await state.page.keyboard.up("d")}
     await state.page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").evaluate(button=>button.click());
     const tutorialMove=await state.page.evaluate(()=>{
       const blocked=(x,y)=>(host.blockingDecor||[]).some(q=>q.x===x&&q.y===y)||(host.generators||[]).some(q=>q.alive&&q.x===x&&q.y===y)||(host.enemies||[]).some(q=>q.alive&&q.x===x&&q.y===y);
