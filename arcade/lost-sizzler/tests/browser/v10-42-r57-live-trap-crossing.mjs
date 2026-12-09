@@ -44,14 +44,27 @@ try{
       {key:"ArrowRight",dx:1,dy:0},{key:"ArrowLeft",dx:-1,dy:0},
       {key:"ArrowDown",dx:0,dy:1},{key:"ArrowUp",dx:0,dy:-1}
     ];
+    // A bare floor-map value is not sufficient for player traversal:
+    // generators, furniture and doors use playerWalkable, and chests,
+    // merchants and bridge tiles have separate interaction boundaries.
+    const clearCell=(x,y)=>{
+      if(!W.playerWalkable(world.map,x,y,host))return false;
+      const at=q=>q&&Number(q.x)===x&&Number(q.y)===y;
+      if((host.enemies||[]).some(e=>e?.alive&&at(e)))return false;
+      if((host.chests||[]).some(c=>c?.active&&at(c)))return false;
+      if((host.shops||[]).some(q=>q?.active&&at(q)))return false;
+      if([host.trader,host.startShop,host.rescue].some(q=>q?.active!==false&&at(q)))return false;
+      if([...(host.weightBridge?.pitTiles||[]),...(host.weightBridge?.bridgeTiles||[])].some(at))return false;
+      if(at(world.exit))return false;
+      return true;
+    };
     let selected=null;
     for(const hazard of host.hazardRooms||[]){
       for(const cell of hazard.cells||[]){
-        if(world?.map?.[Number(cell.y)]?.[Number(cell.x)]!==0)continue;
-        if((host.enemies||[]).some(e=>e?.alive&&e.x===Number(cell.x)&&e.y===Number(cell.y)))continue;
+        if(!clearCell(Number(cell.x),Number(cell.y)))continue;
         for(const dir of dirs){
           const entry={x:Number(cell.x)-dir.dx,y:Number(cell.y)-dir.dy};
-          if(W.walkable(world.map,entry.x,entry.y,host)&&!(host.enemies||[]).some(e=>e?.alive&&e.x===entry.x&&e.y===entry.y)){selected={hazard,cell,dir,entry};break}
+          if(clearCell(entry.x,entry.y)){selected={hazard,cell,dir,entry};break}
         }
         if(selected)break;
       }
@@ -90,15 +103,37 @@ try{
     if(canvas){canvas.tabIndex=-1;try{canvas.focus({preventScroll:true})}catch(_){}}
     try{window.focus()}catch(_){}
   });
-  // The engine polls held keys every simulation frame and applies a 138ms
-  // unboosted tile-movement cooldown. A 24ms tap may be missed by a loaded
-  // Chromium frame; an unbounded hold can move two tiles before Playwright
-  // releases it. A single 110ms real keyboard tap spans several normal frames
-  // but ends before the next unboosted move. Keep exact-cell and HP assertions.
+  // Use one real held key, releasing as soon as the exact tile is observed.
+  // Wall-clock taps can end before a loaded simulation frame. A genuine
+  // overshoot or a blocked movement still fails; no retries or repositioning.
   async function moveOneTile(key,target){
-    await page.waitForFunction(()=>Number(move1)<=0,null,{timeout:4000,polling:16});
-    await page.keyboard.press(key,{delay:110});
-    await page.waitForFunction(tile=>Number(p1.x)===tile.x&&Number(p1.y)===tile.y,target,{timeout:3000,polling:16});
+    await page.waitForFunction(()=>mode==="playing"&&Number(move1)<=0&&Number(p1.hitStunMs||0)<=0,null,{timeout:4000,polling:16});
+    await page.evaluate(tile=>{
+      const rows=[],owner=window.CCGDungeonControllerHost;
+      const sample=(reason,event=null)=>{
+        if(rows.length>=48)rows.splice(16,1);
+        rows.push({reason,t:Math.round(performance.now()),mode,active:document.activeElement?.id||document.activeElement?.tagName,
+          focused:document.hasFocus(),keys:[...input],broker:owner?.runtime?.keys?.()||[],
+          eligible:owner?.ownsGameplayContext(),suspended:owner?.isSuspended(),move1,hitStun:p1.hitStunMs,
+          position:{x:p1.x,y:p1.y},direction:d1(),targetWalkable:W.playerWalkable(world.map,tile.x,tile.y,host),
+          event:event?{type:event.type,code:event.code,trusted:event.isTrusted,target:event.target?.id||event.target?.tagName}:null});
+      };
+      const listener=e=>{sample("event",e);queueMicrotask(()=>sample("after-event",e))};
+      window.addEventListener("keydown",listener,true);window.addEventListener("keyup",listener,true);
+      sample("before");const timer=setInterval(()=>sample("hold"),50);
+      window.__r57CrossingTrace={rows,stop(){clearInterval(timer);window.removeEventListener("keydown",listener,true);window.removeEventListener("keyup",listener,true);}};
+    },target);
+    try{
+      try{
+        await page.keyboard.down(key);
+        await page.waitForFunction(tile=>Number(p1.x)===tile.x&&Number(p1.y)===tile.y,target,{timeout:3000,polling:16});
+      }finally{await page.keyboard.up(key);}
+      assert.deepEqual(await page.evaluate(()=>({x:Number(p1.x),y:Number(p1.y)})),target,"real held keyboard crossing must stop on the exact target tile");
+    }catch(error){
+      console.error("R57_CROSSING",JSON.stringify({key,target,trace:await page.evaluate(()=>window.__r57CrossingTrace?.rows)}));throw error;
+    }finally{
+      await page.evaluate(()=>{window.__r57CrossingTrace?.stop();delete window.__r57CrossingTrace;});
+    }
   }
   await moveOneTile(fixture.key,fixture.target);
   await page.waitForFunction(before=>Number(p1.health)===before-1,fixture.before.health,{timeout:2500,polling:16});
