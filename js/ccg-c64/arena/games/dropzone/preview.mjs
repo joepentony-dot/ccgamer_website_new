@@ -5,7 +5,7 @@
  */
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261210_top5_v4";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs";
-import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v4";
+import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v5";
 import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v1";
 const GAME_KEY="c64-dropzone";
 export const DROPZONE_CRT=Object.freeze({
@@ -140,7 +140,9 @@ export async function mountDropzoneArenaPreview({
   showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT · DO NOT START YET",booting:"PREPARING NEXT GAME",armed:"READY · START A FRESH GAME NOW (90 SECONDS)",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE","not-ranked":"SCORE DID NOT IMPROVE TOP FIVE","review-required":"SCORE NOT RECORDED · CONTACT ADMIN","submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent);};
+  const updateStatus=v=>{if(disposed)return;
+    if(v.diagnostic){const d=v.diagnostic;section.setAttribute("data-ccg-dropzone-last-failure",d.reason);section.setAttribute("data-ccg-dropzone-terminal-frames",String(d.maxTerminalFrames));console.warn("[ccg-dropzone] Ranked run ended without submission",d);}
+    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent);};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{
@@ -162,7 +164,7 @@ export async function mountDropzoneArenaPreview({
     syncMobileVisibility(){if(!disposed&&phoneMedia?.matches&&!mobileConsole?.classList?.contains?.("is-mobile-playing"))setOpen(false);},
     observe(ram,frameMeta){
       if(disposed||!isCurrent())return;
-      if(frameMeta?.ran===false){top5?.invalidate();return;}
+      if(frameMeta?.ran===false){top5?.invalidate('frame-not-run');return;}
       const machine=getMachine();
       if(!machine||machine.mem?.ram!==ram||!machine.vic2?.regs||
          !Number.isInteger(machine.cia2?.vicBank))return;
