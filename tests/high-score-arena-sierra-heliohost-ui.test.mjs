@@ -57,7 +57,7 @@ const ID='11111111-1111-4111-8111-111111111111',SID='22222222-2222-4222-8222-222
 const TRUST='community-unverified';
 const jwt=v=>'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture';
 const json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
-function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false}={}){
+function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false,deferFinish=null,deferStart=null}={}){
  const doc=fakeDocument(),stage=doc.createElement('div'),win=new EventTarget(),requests=[];
  let current=guest?null:{user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
  let recorded=null;
@@ -70,10 +70,11 @@ function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],
   requests.push({action,body,headers:options.headers});
   if(action==='board'){assert.equal(body.p_limit,5);assert.equal(options.headers.Authorization,undefined);return json(recorded?[recorded]:initialRows);}
   assert(current);assert.equal(options.headers.Authorization,'Bearer '+current.access_token);
-  if(action==='start'){assert.equal(body.p_request.publishName,'Fixture Player');assert.equal(Object.keys(body.p_request).length,8);return json({status:'started',attemptId:AID,nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString(),verification:TRUST,publicRankingUpdated:false});}
+  if(action==='start'){assert.equal(body.p_request.publishName,'Fixture Player');assert.equal(Object.keys(body.p_request).length,8);if(deferStart)await deferStart;return json({status:'started',attemptId:AID,nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString(),verification:TRUST,publicRankingUpdated:false});}
   if(action==='cancel')return json({status:'cancelled',publicRankingUpdated:false});
   assert.equal(action,'finish');assert.equal(body.p_request.attemptId,AID);assert.equal(body.p_request.nonce,'a'.repeat(64));assert.equal(Object.keys(body.p_request).length,5);assert.equal(body.p_request.diagnostic.stableGameOverFrames,25);
   if(finishBusy)return json({status:'busy'});
+  if(deferFinish)await deferFinish;
   recorded={displayName:'Fixture Player',score:body.p_request.score,achievedAt:new Date().toISOString()};
   return json({status:'recorded',attemptId:AID,verification:TRUST,publicRankingUpdated:true});
  }
@@ -247,4 +248,66 @@ test('member entry syncs exact display name and sign-out does not initiate a ran
  top.value='Edited';top.events.get('input')();assert.equal(bottom.value,'Edited');
  x.logout();assert(entryControl(x,'PLAY & COMPETE').hidden);assert(!entryControl(x,'SIGN IN TO COMPETE').hidden);
  assert.deepEqual(actions(x),['board']);c.dispose();
+});
+
+function dropFixture(x){
+ const ram=new Uint8Array(65536),frameBuffer=new Uint8Array(384*272*4);
+ const machine={mem:{ram},cia2:{vicBank:0x8000},vic2:{regs:new Uint8Array(64),frameBuffer}};
+ machine.vic2.regs[0x18]=0xe0;
+ const bands=[[135,262,77,84,"f070b0f00f0b0f0e9050f080090b080a8050f080090b080ab0f0f0f00b0b0f0fb0d0b0c00b0b0c0fb0d0b0c00b060c0ff0d0b0f00f060f0f"],[151,246,93,100,"bfbe0e7ba0ffb9ba0a5fa068b9ba0a5fa06ffbbf0ffbf0616bbf0fdbb06d6bbf0fdbb06d6fff0fdbb0ff"]];
+ function tick(c,score=null,over=false,n=1){
+  ram.fill(0);frameBuffer.fill(0);
+  if(score!==null){ram.set([...String(score).padStart(7,'0')].map(Number),0xbb20);ram.set([21,22,23,24,25,26,27,28,29],0xbb27);}
+  if(over)for(const [x0,x1,y0,y1,hex] of bands){const mask=Buffer.from(hex,'hex');let i=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x+=2,i++){if(mask[i>>3]&(128>>(i&7))){const p=(y*384+x)*4;frameBuffer.fill(255,p,p+3);}}}
+  for(let i=0;i<n;i++)c.observe(ram,meta);
+ }
+ const mount=()=>mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});
+ return {mount,tick};
+}
+test('mounted Dropzone delayed ranked result identifies previous run, never labels a later casual score saved',async()=>{
+ let release;const x=setup({deferFinish:new Promise(r=>release=r)}),f=dropFixture(x),c=await f.mount();
+ assert(c);await until(()=>actions(x).length===1,'board');f.tick(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')&&!entryControl(x,'PLAY & COMPETE').disabled,'ready');
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'READY · START A FRESH GAME NOW (90 SECONDS)'),'armed');
+ f.tick(c,0);f.tick(c,280);f.tick(c,280,true,25);
+ await until(()=>actions(x).includes('finish'),'finish pending');
+ f.tick(c,0);f.tick(c,930);f.tick(c,930,true,25);
+ assert(entryControl(x,'GAME OVER · DROPZONE · 930 POINTS'));
+ release();await until(()=>status(x,'PREVIOUS RANKED GAME · 280 POINTS · SCORE ACCEPTED · SEE TOP FIVE'),'previous receipt completed');
+ assert(entryControl(x,'GAME OVER · DROPZONE · 930 POINTS'));
+ assert(!entryControl(x,'Your score is saved. See the Community Top 5 below.'));
+ assert(entryControl(x,'PREVIOUS RANKED GAME · 280 POINTS · SCORE ACCEPTED · SEE TOP FIVE'));
+ assert.equal(x.requests.filter(a=>a.action==='finish').length,1);assert.equal(x.requests.find(a=>a.action==='finish').body.p_request.score,280);
+ c.dispose();
+});
+test('mounted Crossfire keeps prior pending result recoverable and distinguishes even equal casual score',async()=>{
+ let release;const x=setup({deferFinish:new Promise(r=>release=r)}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'board');for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ click(x,'START RANKED GAME');await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'armed');
+ for(let i=0;i<33;i++)c.observe(ram(0,true),meta);c.observe(ram(0),meta);c.observe(ram(170),meta);
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ await until(()=>actions(x).includes('finish'),'finish pending');
+ c.cancelOneClick();assert(c.armFromUserF1());c.observe(ram(0),meta);c.observe(ram(170),meta);
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ release();await until(()=>status(x,'PREVIOUS RANKED GAME · 170 POINTS · SCORE ACCEPTED · SEE TOP FIVE'),'previous receipt completed');
+ assert(entryControl(x,'GAME OVER · CROSSFIRE · 170 POINTS'));assert(!entryControl(x,'Your score is saved. See the Community Top 5 below.'));
+ assert(entryControl(x,'PREVIOUS RANKED GAME · 170 POINTS · SCORE ACCEPTED · SEE TOP FIVE'));
+ assert.equal(x.requests.filter(a=>a.action==='finish').length,1);c.dispose();
+});
+test('mounted Dropzone readable HUD without terminal match offers local summary and preserves it on disposal',async()=>{
+ const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'board');f.tick(c);click(x,'ARM NEXT GAME');await until(()=>status(x,'READY · START A FRESH GAME NOW (90 SECONDS)'),'armed');
+ f.tick(c,0);f.tick(c,930,false,80);click(x,'CHECK RUN DIAGNOSTIC');
+ let d=JSON.parse(x.stage.attributes['data-ccg-dropzone-last-diagnostic']);assert.equal(d.reason,'no-terminal-match-observed');assert.equal(d.lastScore,930);assert.equal(d.maxTerminalFrames,0);
+ assert(status(x,'NO TERMINAL MATCH OBSERVED · 930 POINTS · MAX TERMINAL MATCH 0/25 FRAMES · HUD ACTIVE'));
+ c.dispose();await until(()=>actions(x).includes('cancel'),'cancelled on teardown');
+ d=JSON.parse(x.stage.attributes['data-ccg-dropzone-last-diagnostic']);assert.equal(d.reason,'no-terminal-match-observed-on-exit');assert.equal(d.lastScore,930);
+ assert(!actions(x).includes('finish'));
+});
+test('mounted Dropzone delayed admission cancellation reason is not overwritten by stale start promise',async()=>{
+ let release;const x=setup({deferStart:new Promise(r=>release=r)}),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'board');f.tick(c);click(x,'ARM NEXT GAME');await until(()=>actions(x).includes('start'),'pending admission');
+ f.tick(c,0);assert(status(x,'RANKED RUN ENDED · SCORE NOT SAVED · GAME STARTED BEFORE RECEIPT'));
+ release();await until(()=>actions(x).includes('cancel'),'late acknowledgement cancelled');await turn();
+ assert(status(x,'RANKED RUN ENDED · SCORE NOT SAVED · GAME STARTED BEFORE RECEIPT'));assert(!actions(x).includes('finish'));c.dispose();
 });

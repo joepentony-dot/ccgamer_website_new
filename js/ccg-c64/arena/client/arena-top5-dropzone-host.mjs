@@ -11,15 +11,25 @@ const idle=u=>u?.phase==='inactive'&&u.score===null||u?.phase==='completed'&&Num
 const active=u=>u?.phase==='active'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const validTerminal=u=>['terminal','completed'].includes(u?.phase)&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const locked=new Set(['starting','booting','running','submitting','submission-unknown']);
-export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},now=()=>Date.now(),makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
+export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onDiagnostic=()=>{},now=()=>Date.now(),makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk')return null;
  let disposed=false,run=null,epoch=0,index=0,latest=null,armedAt=null,inGame=false,lastScore=0,boardBusy=false,boardTransport=null,boardRevision=0,maxTerminalFrames=0;
  const current=()=>!disposed&&isCurrent();
  const make=()=>makeTransport({enabled:true,win,profile:PROFILE,fetchImpl});
  const canArm=()=>current()&&idle(latest)&&!locked.has(run?.phase);
+ function snapshot(reason){
+  return Object.freeze({reason,observedFrames:index,lastScore,maxTerminalFrames,hudPhase:latest?.phase??'unknown'});
+ }
+ function diagnose(){
+  if(!current()||!run||!['starting','booting','running'].includes(run.phase))return null;
+  return snapshot(!inGame?'waiting-for-fresh-game':maxTerminalFrames>0?'terminal-match-not-confirmed':'no-terminal-match-observed');
+ }
  function invalidate(reason='manual-or-lifecycle'){
   const old=run,wasActive=old&&(['starting','booting','running'].includes(old.phase)||(old.phase==='local-only'&&inGame));
-  const diagnostic=wasActive?Object.freeze({reason,observedFrames:index,lastScore,maxTerminalFrames,hudPhase:latest?.phase??'unknown'}):null;
+  const lifecycle=reason==='manual-or-lifecycle'||reason==='managed-teardown';
+  const diagnostic=wasActive?snapshot(lifecycle&&inGame?(maxTerminalFrames>0?'terminal-match-not-confirmed-on-exit':'no-terminal-match-observed-on-exit'):reason):null;
+  // Local evidence must survive even when the mount is no longer current.
+  if(diagnostic){try{onDiagnostic(diagnostic);}catch{}}
   epoch++;run=null;armedAt=null;inGame=false;index=0;lastScore=0;maxTerminalFrames=0;
   if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only',...(diagnostic?{diagnostic}:{})});}
  }
@@ -63,8 +73,8 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   }
   return true;
  }
- function dispose(){if(disposed)return;disposed=true;invalidate();boardTransport?.close();win.removeEventListener?.('ccg:auth-changed',authChanged);}
+ function dispose(){if(disposed)return;disposed=true;invalidate('managed-teardown');boardTransport?.close();win.removeEventListener?.('ccg:auth-changed',authChanged);}
  function authChanged(e){if(e?.detail?.event!=='TOKEN_REFRESHED')invalidate('membership-session-changed');}
  win.addEventListener?.('ccg:auth-changed',authChanged);
- return Object.freeze({start,observe,readBoard,invalidate,dispose,checkStatus:()=>run?.checkStatus(),get canArm(){return canArm();},get phase(){return run?.phase==='running'&&!inGame?'armed':run?.phase??'idle';}});
+ return Object.freeze({start,observe,readBoard,invalidate,dispose,diagnose,checkStatus:()=>run?.checkStatus(),get canArm(){return canArm();},get phase(){return run?.phase==='running'&&!inGame?'armed':run?.phase??'idle';}});
 }

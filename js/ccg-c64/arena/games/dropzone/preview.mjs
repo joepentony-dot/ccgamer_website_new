@@ -5,8 +5,8 @@
  */
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261210_top5_v4";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs";
-import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v5";
-import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v1";
+import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v6";
+import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v3";
 const GAME_KEY="c64-dropzone";
 export const DROPZONE_CRT=Object.freeze({
   id:"owner-crt-more-dropzone",title:"Dropzone",format:"crt",filename:"dropzone.crt",
@@ -104,7 +104,9 @@ export async function mountDropzoneArenaPreview({
   const remoteHint=doc.createElement("p");
   remoteHint.className="ccg-arena-preview__submission";
   remoteHint.setAttribute("role","status");remoteHint.setAttribute("aria-live","polite");
-  if(scoreRequested){remoteHint.textContent="COMMUNITY TOP 5 · PLAY LOCALLY OR ARM NEXT GAME";run.append(remoteHint);}
+  const diagnosticButton=doc.createElement("button");diagnosticButton.type="button";diagnosticButton.textContent="CHECK RUN DIAGNOSTIC";diagnosticButton.hidden=true;
+  const diagnosticHint=doc.createElement("p");diagnosticHint.setAttribute("role","status");diagnosticHint.hidden=true;
+  if(scoreRequested){remoteHint.textContent="COMMUNITY TOP 5 · PLAY LOCALLY OR ARM NEXT GAME";run.append(remoteHint,diagnosticButton,diagnosticHint);}
   display.append(board,run);
   section.append(intro,startHint,modes,display);
 
@@ -133,30 +135,42 @@ export async function mountDropzoneArenaPreview({
   syncPhoneToggle();
   mobileToggle?.addEventListener("click",onToggle);
   doc.head.append(stylesheet);
-  let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null;
+  let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null,statusRevision=0;
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
   const showRows=rows=>{if(disposed)return;renderArenaBoard(board,normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected),{mode:"alltime",digitWidth:7,community:true});};
   showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT · DO NOT START YET",booting:"PREPARING NEXT GAME",armed:"READY · START A FRESH GAME NOW (90 SECONDS)",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE","not-ranked":"SCORE DID NOT IMPROVE TOP FIVE","review-required":"SCORE NOT RECORDED · CONTACT ADMIN","submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;
-    if(v.diagnostic){const d=v.diagnostic;section.setAttribute("data-ccg-dropzone-last-failure",d.reason);section.setAttribute("data-ccg-dropzone-terminal-frames",String(d.maxTerminalFrames));console.warn("[ccg-dropzone] Ranked run ended without submission",d);}
-    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent);};
+  const reportDiagnostic=d=>{
+    // A single local summary survives managed teardown; no account or receipt data.
+    stage.setAttribute("data-ccg-dropzone-last-diagnostic",JSON.stringify(d));
+    console.warn("[ccg-dropzone] Local ranked run diagnostic",d);
+    if(disposed)return;
+    section.setAttribute("data-ccg-dropzone-last-failure",d.reason);
+    section.setAttribute("data-ccg-dropzone-terminal-frames",String(d.maxTerminalFrames));
+    diagnosticHint.hidden=false;
+    diagnosticHint.textContent=d.reason.replaceAll("-"," ").toUpperCase()+" · "+d.lastScore+" POINTS · MAX TERMINAL MATCH "+d.maxTerminalFrames+"/25 FRAMES · HUD "+d.hudPhase.toUpperCase();
+  };
+  const updateStatus=v=>{if(disposed)return;statusRevision++;
+    if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
+    diagnosticButton.hidden=v.phase!=="running";
+    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
       if(disposed||!isCurrent())return;
-      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,isCurrent,onStatus:updateStatus,onBoard:showRows});
+      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,isCurrent,onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic});
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
       void top5?.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
-  const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled||!top5.canArm)return;rankedStart.disabled=true;void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});};
+  const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled||!top5.canArm)return;rankedStart.disabled=true;const revision=statusRevision;void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed&&statusRevision===revision)updateStatus({phase:"local-only"});});};
   rankedStart?.addEventListener("click",beginRanked);
-  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Dropzone",win,sourceName:nameInput,start:beginRanked,checkStatus:()=>void top5?.checkStatus(),cancelRanked:()=>top5?.invalidate(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Play using joystick port 2.",rankedHint:"Play & compete, wait for READY, then start with joystick fire."});
+  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Dropzone",win,sourceName:nameInput,start:beginRanked,onReceiptStatus:text=>{remoteHint.textContent=text;},checkStatus:()=>void top5?.checkStatus(),cancelRanked:()=>top5?.invalidate(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Play using joystick port 2.",rankedHint:"Play & compete, wait for READY, then start with joystick fire."});
+  diagnosticButton.addEventListener("click",()=>{const d=top5?.diagnose();if(d)reportDiagnostic(d);});
   cancel?.addEventListener("click",()=>top5?.invalidate());
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   void initialiseTop5();

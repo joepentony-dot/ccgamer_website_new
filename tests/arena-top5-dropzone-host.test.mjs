@@ -35,3 +35,13 @@ test('contradictory joystick input cancels with diagnostic and never submits',as
  const reports=[],x=setup({host:{onStatus:s=>reports.push(s)}});await arm(x);x.tick(zero);x.tick({phase:'active',score:930},{ran:true,mask:3});
  assert.equal(reports.at(-1).diagnostic.reason,'frame-or-input-validation-failed');assert(x.calls.includes('cancel'));assert(!x.calls.some(c=>Array.isArray(c)&&c[0]==='finish'));
 });
+
+test('partial terminal streak remains diagnosable without cancelling until managed teardown',async()=>{
+ const reports=[],x=setup({host:{onDiagnostic:d=>reports.push(d)}});await arm(x);x.tick(zero);x.tick({phase:'active',score:930});
+ for(let i=1;i<=12;i++)x.tick({phase:'terminal',score:930},meta,i);
+ for(let i=0;i<80;i++)x.tick({phase:'active',score:930},meta,0);
+ const d=x.h.diagnose();assert.equal(d.reason,'terminal-match-not-confirmed');assert.equal(d.maxTerminalFrames,12);assert.equal(d.lastScore,930);
+ assert.equal(x.h.phase,'running');assert(!x.calls.includes('cancel'));assert.equal(reports.length,0);
+ x.h.dispose();assert.equal(reports.length,1);assert.equal(reports[0].reason,'terminal-match-not-confirmed-on-exit');assert.equal(reports[0].maxTerminalFrames,12);
+ assert(x.calls.includes('cancel'));assert(!x.calls.some(c=>Array.isArray(c)&&c[0]==='finish'));
+});
