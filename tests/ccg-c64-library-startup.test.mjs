@@ -173,7 +173,23 @@ const registeredKeys = new Set(direct.entries.map(entry =>
 const packedSurvivors = parsePackedCatalog(blast).entries.filter(entry =>
   entry.title.trim().toLowerCase() !== "bruce lee" &&
   !registeredKeys.has(`${entry.title.trim().toLowerCase()}|${entry.format}`));
-const expectedVisible = preferSelectedCartridges([...direct.entries, ...packedSurvivors]).length;
+const retiredStalagPrg = packedSurvivors.filter(entry =>
+  entry.id === "blast-1512" && entry.title === "Stalag" && entry.format === "prg");
+assert.equal(retiredStalagPrg.length, 1, "Only the owner-retired Stalag PRG may leave the visible catalogue");
+const expectedVisible = preferSelectedCartridges([...direct.entries,
+  ...packedSurvivors.filter(entry => entry !== retiredStalagPrg[0])]).length;
+assert(!good.context.onlineLibraryEntries.some(e => e.id === "blast-1512"));
+const stalagCrt = good.context.onlineLibraryEntries.find(e => e.id === "owner-crt-more-stalag-i");
+assert(stalagCrt && stalagCrt.title === "Stalag I" && stalagCrt.format === "crt" &&
+  stalagCrt.approved === true && stalagCrt.preferOverOtherFormats === true &&
+  stalagCrt.bytes === 65728 &&
+  stalagCrt.sha256 === "dd054d35628deb8d9df09d54b6a0221518cff89b0b91c241b1b668a1b7f6f308" &&
+  stalagCrt.url === "/emulator/c64/media/cartridge-replacements/stalag-i.crt",
+  "Stalag I CRT remains the approved visible edition");
+const stalagLink = await execute(true, false, "blast-1512");
+assert.equal(stalagLink.statuses.selected, stalagCrt.id, "Old Stalag PRG link must select its approved CRT");
+assert(!stalagLink.fetchRequests.some(r => r.url.endsWith("/retired-ids.json")),
+  "Explicit Stalag alias needs no general retirement map");
 assert.equal(good.context.onlineLibraryEntries.length, expectedVisible,
   "Surviving BLAST PRGs and registered CRT replacements must remain visible");
 assert.equal(good.context.onlineLibraryStatus.textContent,
