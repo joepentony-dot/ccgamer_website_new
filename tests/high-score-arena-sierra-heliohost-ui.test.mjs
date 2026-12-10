@@ -15,7 +15,7 @@ class Element {
  append(...items){for(const item of items){item.parentNode=this;this.children.push(item);}}
  insertBefore(item,before){const i=this.children.indexOf(before);if(i<0)throw Error('missing reference');item.parentNode=this;this.children.splice(i,0,item);}
  replaceChildren(...items){this.children=[...items];}
- insertAdjacentElement(_,node){this.after=node;}
+ insertAdjacentElement(where,node){if(where==='beforebegin')this.before=node;else if(where==='afterend')this.after=node;else throw Error('unexpected position');}
  addEventListener(e,cb){this.events.set(e,cb);}
  removeEventListener(e){this.events.delete(e);}
  closest(){return null;}
@@ -84,16 +84,18 @@ const button=(x,label)=>x.stage.after.find(el=>el.tag==='button'&&el.textContent
 const click=(x,label)=>{const el=button(x,label);assert(el&&!el.disabled,label+' must be enabled');el.events.get('click')();};
 async function until(fn,label){for(let i=0;i<100;i++){if(fn())return;await turn();}assert(fn(),label);}
 const actions=x=>x.requests.map(r=>r.action);
+const entryControl=(x,label)=>x.stage.before?.find(el=>el.textContent===label);
+const entryClick=(x,label)=>{const el=entryControl(x,label);assert(el&&!el.disabled&&!el.hidden,label+' must be visible and enabled');el.events.get('click')();};
 const status=(x,v)=>x.stage.after.find(el=>el.textContent===v);
 const meta={ran:true,mask:0};
 test('default-off and wrong-origin overlays never access Supabase, even via old scores URL',async()=>{
  for(const cfg of [{enabled:false},{origin:'https://wrong.example'}]){
   const x=setup(cfg),c=await mountCrossfirePreview({...options(x),scoreQuery:link});
   assert(c);for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
-  await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'START RANKED GAME'),null);assert(button(x,'TOP 5'));c.dispose();
+  await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'START RANKED GAME'),null);assert(!x.stage.before);assert(button(x,'TOP 5'));c.dispose();
  }
  const x=setup({drop:false}),c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl});
- assert(c);await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'ARM NEXT GAME'),null);c.dispose();
+ assert(c);await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'ARM NEXT GAME'),null);assert(!x.stage.before);c.dispose();
 });
 test('standard CCG guest gets read-only Top Five and cannot start a receipt',async()=>{
  const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
@@ -126,7 +128,8 @@ test('actual Sierra CRT and integrated mounted Top Five UI complete one genuine 
  const c=await mountCrossfirePreview({...options(x),bytes:crt,subtle:globalThis.crypto.subtle,startF1:()=>{machine.cia1.setKey(...key,true);presses++;return true;},releaseF1:()=>{machine.cia1.setKey(...key,false);releases++;}});
  assert(c);await until(()=>actions(x).length===1,'initial board');
  for(let i=0;i<3600&&button(x,'START RANKED GAME').disabled;i++)frame(machine,c);
- click(x,'START RANKED GAME');
+ await until(()=>entryControl(x,'PLAY & COMPETE')&&!entryControl(x,'PLAY & COMPETE').disabled,'prominent ranked button ready');
+ entryClick(x,'PLAY & COMPETE');
  await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'receipt accepted before F1');
  for(let i=0;i<3600&&!status(x,'RECORDING SCORE');i++){
   frame(machine,c);
@@ -144,7 +147,9 @@ test('actual Dropzone CRT and integrated mounted Top Five UI complete genuine ze
  const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:crt,stage:x.stage,doc:x.doc,subtle:globalThis.crypto.subtle,websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});assert(c);
  await until(()=>actions(x).length===1,'initial board');
  for(let i=0;i<1850;i++)frame(machine,c);
- click(x,'ARM NEXT GAME');await until(()=>status(x,'READY · START A FRESH GAME NOW (90 SECONDS)'),'admission before fire');
+ await until(()=>entryControl(x,'PLAY & COMPETE')&&!entryControl(x,'PLAY & COMPETE').disabled,'prominent Dropzone ranked action ready');
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'READY · START A FRESH GAME NOW (90 SECONDS)'),'admission before fire');
+ assert(entryControl(x,'READY · START A FRESH GAME NOW (90 SECONDS)'));
  machine.joyPort2=0xef;for(let i=0;i<3;i++)frame(machine,c);machine.joyPort2=0xff;
  for(let i=0;i<4400;i++){frame(machine,c);if(status(x,'RECORDING SCORE'))break;}
  await until(()=>actions(x).includes('finish'),'actual Dropzone terminal submits');
@@ -213,4 +218,33 @@ test('mounted Sierra all-busy finish cancels the bound receipt and allows anothe
  c.observe(ram(170,true),meta);assert(!button(x,'START RANKED GAME').disabled);
  click(x,'START RANKED GAME');await until(()=>actions(x).filter(a=>a==='start').length===2,'new ranked start');
  c.dispose();
+});
+
+test('prominent guest invitation appears above game; local completion invites next run without creating a receipt',async()=>{
+ const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>entryControl(x,'SIGN IN TO COMPETE')?.hidden===false,'guest entry');
+ assert.equal(x.stage.before.attributes['data-ccg-arena-entry'],'Crossfire');
+ assert.equal(entryControl(x,'SIGN IN TO COMPETE').href,'/auth/login.html');
+ assert.equal(entryControl(x,'REGISTRATION UPDATE').href,'/auth/register.html');
+ assert(entryControl(x,'PLAY & COMPETE').hidden);
+ entryClick(x,'JUST PLAY');assert(x.stage.before.hidden);
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ assert(c.armFromUserF1());c.observe(ram(0),meta);c.observe(ram(170),meta);
+ assert(x.stage.before.hidden,'dismissed casual invitation must not reappear mid-game');
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ await turn();assert(!x.stage.before.hidden);
+ assert(entryControl(x,'GAME OVER · CROSSFIRE · 170 POINTS'));
+ assert(entryControl(x,'Sign in to compete on your next game. This local score cannot be submitted afterwards.'));
+ assert.deepEqual(actions(x),['board']);c.dispose();assert(x.stage.before.removed);
+});
+test('member entry syncs exact display name and sign-out does not initiate a ranked attempt',async()=>{
+ const x=setup(),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false,'member entry');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ assert(!entryControl(x,'PLAY & COMPETE').disabled);
+ const top=x.stage.before.find(el=>el.tag==='input'),bottom=x.stage.after.find(el=>el.tag==='input');
+ assert.equal(top.value,'Fixture Player');
+ top.value='Edited';top.events.get('input')();assert.equal(bottom.value,'Edited');
+ x.logout();assert(entryControl(x,'PLAY & COMPETE').hidden);assert(!entryControl(x,'SIGN IN TO COMPETE').hidden);
+ assert.deepEqual(actions(x),['board']);c.dispose();
 });

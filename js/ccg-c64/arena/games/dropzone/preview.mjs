@@ -6,13 +6,14 @@
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261210_top5_v4";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs";
 import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v4";
+import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v1";
 const GAME_KEY="c64-dropzone";
 export const DROPZONE_CRT=Object.freeze({
   id:"owner-crt-more-dropzone",title:"Dropzone",format:"crt",filename:"dropzone.crt",
   bytes:82144,sha256:"0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7",
   url:"/emulator/c64/media/cartridge-replacements/dropzone.crt"
 });
-const CSS_URL = "/resources/css/ccg-high-score-arena-dropzone.css?ccg_rev=20261127_arena_unified_v1";
+const CSS_URL = "/resources/css/ccg-high-score-arena-dropzone.css?ccg_rev=20261210_arena_entry_v1";
 
 export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto?.subtle) {
   if (!entry || !bytes || !(bytes instanceof Uint8Array) ||
@@ -132,14 +133,14 @@ export async function mountDropzoneArenaPreview({
   syncPhoneToggle();
   mobileToggle?.addEventListener("click",onToggle);
   doc.head.append(stylesheet);
-  let disposed=false,lastScore=null,lastPhase="inactive",top5=null;
+  let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null;
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
   const showRows=rows=>{if(disposed)return;renderArenaBoard(board,normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected),{mode:"alltime",digitWidth:7,community:true});};
   showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT · DO NOT START YET",booting:"PREPARING NEXT GAME",armed:"READY · START A FRESH GAME NOW (90 SECONDS)",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE","not-ranked":"SCORE DID NOT IMPROVE TOP FIVE","review-required":"SCORE NOT RECORDED · CONTACT ADMIN","submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);};
+  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent);};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{
@@ -148,10 +149,12 @@ export async function mountDropzoneArenaPreview({
       if(disposed||!isCurrent())return;
       top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,isCurrent,onStatus:updateStatus,onBoard:showRows});
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
-      void top5?.readBoard();
+      void top5?.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
-  rankedStart?.addEventListener("click",()=>{if(!top5||disposed||!top5.canArm)return;rankedStart.disabled=true;void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});});
+  const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled||!top5.canArm)return;rankedStart.disabled=true;void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});};
+  rankedStart?.addEventListener("click",beginRanked);
+  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Dropzone",win,sourceName:nameInput,start:beginRanked,checkStatus:()=>void top5?.checkStatus(),cancelRanked:()=>top5?.invalidate(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Play using joystick port 2.",rankedHint:"Play & compete, wait for READY, then start with joystick fire."});
   cancel?.addEventListener("click",()=>top5?.invalidate());
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   void initialiseTop5();
@@ -169,10 +172,11 @@ export async function mountDropzoneArenaPreview({
         ram,screenBase,frameBuffer:machine.vic2.frameBuffer
       });
       void top5?.observe(update,frameMeta,localRun.terminalCount);
-      if(rankedStart)rankedStart.disabled=!top5?.canArm;
+      if(rankedStart){rankedStart.disabled=!top5?.canArm;entryPanel?.sync(!rankedStart.disabled,update.phase==="active"||update.phase==="terminal");}
       if(update.phase==="completed"){
         if(lastPhase!=="completed"||lastScore!==update.score){
           lastScore=update.score;
+          entryPanel?.finish(update.score);
           score.textContent=update.score.toLocaleString("en-GB");
           score.setAttribute("aria-label","Local Dropzone GAME OVER score "+update.score);
           hint.textContent=scoreRequested
@@ -195,6 +199,7 @@ export async function mountDropzoneArenaPreview({
     invalidate(){if(!disposed){
       top5?.invalidate();
       localRun.reset();
+      entryPanel?.reset();
       lastScore=null;
       lastPhase="inactive";
       if(rankedStart)rankedStart.disabled=true;
@@ -204,6 +209,7 @@ export async function mountDropzoneArenaPreview({
     dispose(){
       if(disposed)return;
       disposed=true;
+      entryPanel?.dispose();
       top5?.dispose();
       phoneMedia?.removeEventListener?.("change",onPhoneChange);
       stylesheet.removeEventListener?.("load",onStyleLoad);

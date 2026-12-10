@@ -12,7 +12,8 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
 
-const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261127_arena_receipts_v1";
+import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v1";
+const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261210_arena_entry_v1";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
 
@@ -157,13 +158,13 @@ export async function mountCrossfirePreview({
   stage.setAttribute("data-ccg-arena-frame","crossfire");
   stage.insertAdjacentElement("afterend",section);
 
-  let disposed=false,top5=null,rankedStarter=null,bootingHost=false;
+  let disposed=false,top5=null,rankedStarter=null,bootingHost=false,entryPanel=null;
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:999999};
   const showRows=rows=>{if(disposed)return;renderArenaBoard(board,normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected),{mode:"alltime",community:true});};
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE DID NOT IMPROVE TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";};
+  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";entryPanel?.status(v.phase,remoteHint.textContent);};
   async function initialiseTop5(){
     if(!scoreRequested||bootingHost)return;bootingHost=true;
     try{
@@ -177,10 +178,12 @@ export async function mountCrossfirePreview({
       },onAbortStart:()=>{rankedStarter?.cancel();rankedStarter=null;},onStatus:updateStatus,onBoard:showRows});
       if(!top5)return;
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
-      void top5.readBoard();
+      void top5.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
-  rankedStart?.addEventListener("click",()=>{if(!top5||disposed)return;rankedStart.disabled=true;autoStarter?.cancel();void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});});
+  const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled)return;rankedStart.disabled=true;autoStarter?.cancel();void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});};
+  rankedStart?.addEventListener("click",beginRanked);
+  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Crossfire",win,sourceName:nameInput,start:beginRanked,checkStatus:()=>void top5?.checkStatus(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Press F1 for a local game.",rankedHint:"Play & compete starts a fresh ranked game automatically."});
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   let lastVisibleScore=null;
   const localRun=new SierraCrossfireLocalRunObserver();
@@ -236,6 +239,7 @@ export async function mountCrossfirePreview({
       rankedStarter?.tick(ram);
       if(rankedStarter?.phase==="cancelled"&&["booting","running"].includes(top5?.phase))top5.invalidate();
       if(rankedStart)rankedStart.disabled=!top5||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase)||["starting","booting","running","submitting","submission-unknown"].includes(top5.phase);
+      entryPanel?.sync(Boolean(rankedStart&&!rankedStart.disabled),["armed","running"].includes(localRun.phase));
       syncRunState();
       if(candidate && candidate.score!==lastVisibleScore) {
         lastVisibleScore=candidate.score;
@@ -243,6 +247,7 @@ export async function mountCrossfirePreview({
         hint.textContent="LIVE LOCAL SCORE · NOT VERIFIED OR SUBMITTED";
       }
       if(completed) {
+        entryPanel?.finish(completed.score);
         local.textContent=String(completed.score).padStart(6,"0");
         hint.textContent=scoreRequested?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS":"GAME OVER · LOCAL FINAL · NOT SUBMITTED";
       }
@@ -253,6 +258,7 @@ export async function mountCrossfirePreview({
       rankedStarter?.cancel();
       top5?.dispose();
       localRun.invalidate();
+      entryPanel?.reset();
       syncRunState();
       lastVisibleScore=null;
       local.textContent="—";
@@ -261,6 +267,7 @@ export async function mountCrossfirePreview({
     dispose() {
       if(disposed)return;
       disposed=true;
+      entryPanel?.dispose();
       autoStarter?.cancel();
       rankedStarter?.cancel();
       top5?.dispose();
