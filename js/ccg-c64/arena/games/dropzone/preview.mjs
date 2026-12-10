@@ -6,7 +6,7 @@
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261210_top5_v4";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs";
 import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v6";
-import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v3";
+import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v4";
 const GAME_KEY="c64-dropzone";
 export const DROPZONE_CRT=Object.freeze({
   id:"owner-crt-more-dropzone",title:"Dropzone",format:"crt",filename:"dropzone.crt",
@@ -155,7 +155,7 @@ export async function mountDropzoneArenaPreview({
   const updateStatus=v=>{if(disposed)return;statusRevision++;
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
     diagnosticButton.hidden=v.phase!=="running";
-    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
+    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,Boolean(v.diagnostic));};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{

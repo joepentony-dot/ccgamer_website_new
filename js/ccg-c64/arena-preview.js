@@ -12,7 +12,7 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
 
-import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v3";
+import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v4";
 const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261210_arena_entry_v1";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";

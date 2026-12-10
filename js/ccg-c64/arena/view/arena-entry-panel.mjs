@@ -15,7 +15,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
  const check=doc.createElement('button');check.type='button';check.className='ccg-arena-entry__primary';check.textContent='CHECK SCORE STATUS';check.hidden=true;
  const cancel=doc.createElement('button');cancel.type='button';cancel.className='ccg-arena-entry__secondary';cancel.textContent='CANCEL RANKED START';cancel.hidden=true;
  controls.append(name,compete,login,register,casual,check,cancel);panel.append(title,message,controls,consent,status);
- let disposed=false,authEpoch=0,member=null,ready=false,playing=false,dismissed=false,finalScore=null,phase='idle',statusText='',generation=0,receiptGeneration=null,receiptScore=null;
+ let disposed=false,authEpoch=0,member=null,ready=false,playing=false,dismissed=false,finalScore=null,phase='idle',statusText='',generation=0,receiptGeneration=null,receiptScore=null,diagnosticStatus=false;
  const busy=()=>['starting','booting','armed','running','submitting','submission-unknown'].includes(phase);
  const set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
  const receiptLabel=()=>receiptGeneration!==null&&receiptGeneration!==generation&&statusText?'PREVIOUS RANKED GAME · '+receiptScore.toLocaleString('en-GB')+' POINTS · '+statusText:statusText;
@@ -37,7 +37,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
  function fromSource(){paint();}
  name.addEventListener('input',syncName);sourceName.addEventListener('input',fromSource);
  compete.addEventListener('click',()=>{if(disposed||member!==true||compete.disabled||!canStart())return;sourceName.value=name.value;compete.disabled=true;start();});
- casual.addEventListener('click',()=>{if(disposed||busy())return;dismissed=true;finalScore=null;statusText='';paint();});
+ casual.addEventListener('click',()=>{if(disposed||busy())return;dismissed=true;finalScore=null;if(!diagnosticStatus)statusText='';paint();});
  check.addEventListener('click',()=>{if(!disposed&&!check.hidden)checkStatus();});cancel.addEventListener('click',()=>{if(!disposed&&!cancel.hidden)cancelRanked();});
  async function refreshMember(){
   const epoch=++authEpoch;try{
@@ -52,14 +52,14 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
  win?.addEventListener?.('ccg:auth-changed',authChanged);win?.addEventListener?.('focus',refreshMember);
  stage.insertAdjacentElement('beforebegin',panel);paint();
  return Object.freeze({refreshMember,
-  sync(nextReady,nextPlaying){nextReady=Boolean(nextReady);nextPlaying=Boolean(nextPlaying);if(nextReady===ready&&nextPlaying===playing)return;if(nextPlaying&&!playing){generation++;finalScore=null;if(!busy()){phase='idle';statusText='';receiptGeneration=null;receiptScore=null;}onReceiptStatus(receiptLabel()||'LOCAL PLAY ONLY');}ready=nextReady;playing=nextPlaying;paint();},
+  sync(nextReady,nextPlaying){nextReady=Boolean(nextReady);nextPlaying=Boolean(nextPlaying);if(nextReady===ready&&nextPlaying===playing)return;if(nextPlaying&&!playing){generation++;finalScore=null;if(!busy()){phase='idle';if(!diagnosticStatus)statusText='';receiptGeneration=null;receiptScore=null;}onReceiptStatus(receiptLabel()||'LOCAL PLAY ONLY');}ready=nextReady;playing=nextPlaying;paint();},
   finish(score){if(Number.isSafeInteger(score)&&score>=0){finalScore=score;playing=false;dismissed=false;paint();}},
-  status(next,text,localScore){
+  status(next,text,localScore,hasDiagnostic=false){
    if(next==='starting'){receiptGeneration=null;receiptScore=null;}
    if(next==='submitting'&&Number.isSafeInteger(localScore)&&localScore>=0){receiptGeneration=generation;receiptScore=localScore;}
-   phase=next;statusText=text||'';onReceiptStatus(receiptLabel());paint();
+   phase=next;diagnosticStatus=hasDiagnostic===true;statusText=text||'';onReceiptStatus(receiptLabel());paint();
   },
-  reset(){generation++;ready=false;playing=false;finalScore=null;dismissed=false;phase='idle';statusText='';receiptGeneration=null;receiptScore=null;paint();},
+  reset(){generation++;ready=false;playing=false;finalScore=null;dismissed=false;phase='idle';if(!diagnosticStatus)statusText='';receiptGeneration=null;receiptScore=null;onReceiptStatus(receiptLabel()||'LOCAL PLAY ONLY');paint();},
   dispose(){if(disposed)return;disposed=true;authEpoch++;win?.removeEventListener?.('ccg:auth-changed',authChanged);win?.removeEventListener?.('focus',refreshMember);sourceName.removeEventListener('input',fromSource);name.removeEventListener('input',syncName);panel.remove();}
  });
 }
