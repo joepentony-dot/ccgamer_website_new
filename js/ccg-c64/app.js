@@ -156,9 +156,9 @@ function clearArenaPreview() {
   // Restore ordinary mobile JUMP on unmount; never leave START on another game.
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
 }
-function observeArenaPreviewFrame() {
+function observeArenaPreviewFrame(frameMeta) {
   if (!activeArenaPreview || !machine?.mem?.ram) return;
-  try { activeArenaPreview.observe(machine.mem.ram); }
+  try { activeArenaPreview.observe(machine.mem.ram,frameMeta); }
   catch (error) {
     console.warn("[ccg-arena] Diagnostic preview stopped:", error);
     clearArenaPreview();
@@ -194,7 +194,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261127_arena_unified_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261210_top5_v2");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -1816,8 +1816,9 @@ function frameLoop(now) {
       // throttle to a fixed PAL multiplier, or build up a huge frame backlog.
       const start = performance.now();
       do {
-        machine.runFrame();
-        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame();
+        const arenaMask=(0xff^machine.joyPort2)&31;
+        const arenaFrameRan=machine.runFrame();
+        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
         frames++;
         if (autoStartSteps) autoWarpFrameCount++;
         if (autoStartSteps && (frames & 3) === 0) serviceAutoStart();
@@ -1835,8 +1836,9 @@ function frameLoop(now) {
       // Give the browser another key event turn after at most two PAL frames.
       // Deliberate MAX Warp retains its independent bounded fast-load path.
       while (frameAccumulator >= PAL_FRAME_MS) {
-        machine.runFrame();
-        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame();
+        const arenaMask=(0xff^machine.joyPort2)&31;
+        const arenaFrameRan=machine.runFrame();
+        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
         if (autoStartSteps) autoWarpFrameCount++;
         frameAccumulator -= PAL_FRAME_MS;
         frames++;
