@@ -2,6 +2,7 @@
  * client, service credentials or direct table writes. SQL remains authoritative.
  * Caller must obtain explicit name consent and await start BEFORE cold boot.
  */
+import {validArenaCommunityName as validName} from '../arena-community-name.mjs?ccg_rev=20261210_top5_v4';
 const SITE='https://www.cheekycommodoregamer.co.uk';
 const SOURCE='https://lcslgxpgmttaexsorxik.supabase.co';
 const CROSS='c64-crossfire-sierra-online', DROP='c64-dropzone';
@@ -13,7 +14,7 @@ const TRUST='community-unverified';
 const terminal=new Set(['recorded','not-ranked','review-required','expired','cancelled']);
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>object(v)&&Object.keys(v).sort().join(',')===keys.slice().sort().join(',');
-const validName=n=>typeof n==='string'&&n===n.trim()&&[...n].length>=1&&[...n].length<=64&&!/[\p{C}<>@]/u.test(n);
+
 function claims(token){
  if(typeof token!=='string'||token.length>8192||!JWT.test(token))return null;
  try{const p=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(atob(p));}catch{return null;}
@@ -39,7 +40,7 @@ async function boundedJSON(response,cap){
 }
 export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null}={}){
  if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!profileOK(profile)||typeof fetchImpl!=='function')return null;
- const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',requestInFlight=false,abort=null,lastStatusAt=0;
+ const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,requestInFlight=false,abort=null,lastStatusAt=0;
  async function rpc(name,body,{auth=true,cap=4096}={}){
   if(closed)return null;
   const raw=JSON.stringify(body);if(encoder.encode(raw).length>3072)return null;
@@ -84,21 +85,33 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(arguments.length!==1||closed||requestInFlight||phase!=='started'||!receipt||final?.kind!==p.finalKind||final.verified!==false||final.eligibleForSubmission!==false||!Number.isInteger(final.score)||final.score<p.minScore||final.score>p.maxScore||final.stableFrames!==25)return null;
    phase='finishing';const r=await attempt({action:'finish',...receipt,score:final.score,diagnostic:{kind:p.finalKind,gameId:p.catalogId,mediaSha256:p.mediaSha256,score:final.score,stableGameOverFrames:25,trust:'unverified-client-session'}});
    if(closed)return null;
+   if(exact(r,['status'])&&r.status==='busy'){finishBusy=true;phase='busy';return Object.freeze({status:'busy',verification:TRUST,publicRankingUpdated:false});}
    if(!finalReply(r)){phase='unknown';return null;}
    phase=r.status;receipt=null;return simple(r);
   },
   async status(){
    if(closed||!receipt||phase!=='unknown'||requestInFlight||Date.now()-lastStatusAt<5000)return null;
    lastStatusAt=Date.now();const r=await attempt({action:'status',...receipt});
-   if(closed||!r||r.attemptId!==receipt.attemptId||!trusted(r)||r.publicRankingUpdated!==false||!terminal.has(r.status)||!exact(r,['status','attemptId','verification','publicRankingUpdated']))return null;
+   if(closed||!r||r.attemptId!==receipt.attemptId||!trusted(r)||r.publicRankingUpdated!==false||!exact(r,['status','attemptId','verification','publicRankingUpdated']))return null;
+   // Only a definitive failed finish permits nonce-bound cancellation.
+   // A possibly committed finish stays status-only even if status is started.
+   if(r.status==='started'&&finishBusy){phase='busy';return simple(r);}
+   if(!terminal.has(r.status))return null;
    phase=r.status;receipt=null;return simple(r);
   },
-  async cancel(){if(closed||requestInFlight||phase!=='started'||!receipt)return false;phase='cancelling';const r=await attempt({action:'cancel',...receipt});if(closed)return false;receipt=null;phase='cancelled';return validReceipt(r,'cancelled');},
+  async cancel(){
+   if(closed||requestInFlight||!['started','busy'].includes(phase)||!receipt)return false;
+   phase='cancelling';const r=await attempt({action:'cancel',...receipt});if(closed)return false;
+   if(validReceipt(r,'cancelled')&&exact(r,['status','publicRankingUpdated'])){receipt=null;phase='cancelled';return true;}
+   // Keep the private receipt for status recovery after a definitive busy finish.
+   if(finishBusy){phase='unknown';return false;}
+   receipt=null;phase='cancelled';return false;
+  },
   async board(limit=5){
    if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>5)return null;
    requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:false,cap:4096});}finally{requestInFlight=false;}
    if(closed||!Array.isArray(r)||r.length>limit)return null;const rows=[];let last=Infinity,lastTime=-Infinity;
-   for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!validName(v.displayName)||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;rows.push(Object.freeze({...v}));}return Object.freeze(rows);
+   for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;if(validName(v.displayName))rows.push(Object.freeze({...v}));}return Object.freeze(rows);
   },
   close,invalidate:close
  });

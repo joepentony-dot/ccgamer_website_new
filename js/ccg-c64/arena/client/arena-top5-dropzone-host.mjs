@@ -1,8 +1,8 @@
 /** Dropzone community mode: admit a receipt BEFORE a natural zero-score start.
  * No synthetic input, replay, external worker or polling. Exact CRT checked by mount.
  */
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261210_top5_v2';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261210_top5_v3';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261210_top5_v4';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261210_top5_v4';
 export {COMMUNITY_BOARD_LABEL};
 const GAME='c64-dropzone';
 const PROFILE=Object.freeze({gameKey:GAME,catalogId:'owner-crt-more-dropzone',mediaSha256:'0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7',mediaBytes:82144,finalKind:'dropzone-crt-local-final-candidate',minScore:1,maxScore:9999999,maxFrames:100});

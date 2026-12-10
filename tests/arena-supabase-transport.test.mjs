@@ -49,3 +49,35 @@ test('actual lifecycle with actual top-five transport: start, finish, fresh boar
  assert.equal((await run.complete(final(),{frameIndex:0,terminalObserved:true})).status,'recorded');
  assert.deepEqual(x.calls.map(c=>c.body.p_request?.action??'board'),['start','finish','board']);assert.deepEqual(boards,[[row]]);assert.ok(JSON.stringify(x.calls[1].body).length<1024);
 });
+
+test('mixed board skips only invalid names while retaining strict order and projection',async()=>{
+ const x=setup(),when=new Date().toISOString(),a={displayName:'Café 玩家',score:300,achievedAt:when},b={displayName:'🎮'.repeat(64),score:100,achievedAt:when},bad={displayName:'x@y',score:200,achievedAt:when};
+ x.replies.push([a,bad,b]);assert.deepEqual(await x.t.board(),[a,b]);
+ x.replies.push([a,{...bad,score:400},b]);assert.equal(await x.t.board(),null);
+ x.replies.push([a,{...bad,member_id:id},b]);assert.equal(await x.t.board(),null);
+});
+test('shared deterministic name contract counts code points',async()=>{
+ const {validArenaCommunityName:valid}=await import('../js/ccg-c64/arena/arena-community-name.mjs');
+ for(const [n,expected] of [['Café 玩家',true],['🎮'.repeat(64),true],['🎮'.repeat(65),false],[' Pilot',false],['Pilot\u00a0',false],['x\u200by',false],['x@y',false],['x\u202ey',false]])assert.equal(valid(n),expected,n);
+});
+test('definitive finish busy permits cancellation, not a second score claim',async()=>{
+ const x=setup();await start(x);x.replies.push({status:'busy'},{status:'busy'},{status:'busy'});
+ assert.deepEqual(await x.t.finish(final()),{status:'busy',verification:'community-unverified',publicRankingUpdated:false});
+ assert.equal(x.t.phase,'busy');assert.equal(await x.t.finish(final()),null);
+ x.replies.push({status:'cancelled',publicRankingUpdated:false});assert.equal(await x.t.cancel(),true);
+ assert.deepEqual(x.calls.map(c=>c.body.p_request.action),['start','finish','finish','finish','cancel']);
+});
+test('ambiguous cancellation after definitive finish busy retains receipt and permits bounded status recovery',async()=>{
+ const {createSupabaseRankedRun}=await import('../js/ccg-c64/arena/client/arena-supabase-ranked-run.mjs');
+ const x=setup(),phases=[];const run=createSupabaseRankedRun({enabled:true,gameKey:cross.gameKey,transport:x.t,coldBoot:()=>true,onStatus:s=>phases.push(s.phase)});
+ x.replies.push(started(),{status:'busy'},{status:'busy'},{status:'busy'},()=>{throw Error('lost cancel reply')});
+ assert(await run.start(consent));assert(run.recordFrame({index:0,mask:0,canonical:true,ready:true}));assert(run.afterFrame({index:0,ran:true}));
+ assert.equal(await run.complete(final(),{frameIndex:0,terminalObserved:true}),null);assert.equal(run.phase,'submission-unknown');
+ x.replies.push(result('started',false),{status:'cancelled',publicRankingUpdated:false});
+ assert.equal((await run.checkStatus()).status,'cancelled');assert.equal(run.phase,'busy-cancelled');
+ assert.deepEqual(x.calls.map(c=>c.body.p_request.action),['start','finish','finish','finish','cancel','status','cancel']);
+});
+test('ambiguous finish cannot be cancelled even after authoritative started status',async()=>{
+ const x=setup();await start(x);x.replies.push(()=>{throw Error('network')});assert.equal(await x.t.finish(final()),null);
+ x.replies.push(result('started',false));assert.equal(await x.t.status(),null);assert.equal(await x.t.cancel(),false);assert.equal(await x.t.finish(final()),null);assert.equal(x.calls.length,3);
+});

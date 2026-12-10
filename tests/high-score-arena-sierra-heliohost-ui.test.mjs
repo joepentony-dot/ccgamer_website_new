@@ -57,7 +57,7 @@ const ID='11111111-1111-4111-8111-111111111111',SID='22222222-2222-4222-8222-222
 const TRUST='community-unverified';
 const jwt=v=>'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture';
 const json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
-function setup({enabled=true,drop=true,guest=false,origin=ORIGIN}={}){
+function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false}={}){
  const doc=fakeDocument(),stage=doc.createElement('div'),win=new EventTarget(),requests=[];
  let current=guest?null:{user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
  let recorded=null;
@@ -68,11 +68,12 @@ function setup({enabled=true,drop=true,guest=false,origin=ORIGIN}={}){
   const body=JSON.parse(options.body),action=body.p_request?.action??'board';
   assert.equal(url,SOURCE+'/rest/v1/rpc/'+(action==='board'?'ccg_arena_top5_board':'ccg_arena_top5_attempt'));
   requests.push({action,body,headers:options.headers});
-  if(action==='board'){assert.equal(body.p_limit,5);assert.equal(options.headers.Authorization,undefined);return json(recorded?[recorded]:[]);}
+  if(action==='board'){assert.equal(body.p_limit,5);assert.equal(options.headers.Authorization,undefined);return json(recorded?[recorded]:initialRows);}
   assert(current);assert.equal(options.headers.Authorization,'Bearer '+current.access_token);
   if(action==='start'){assert.equal(body.p_request.publishName,'Fixture Player');assert.equal(Object.keys(body.p_request).length,8);return json({status:'started',attemptId:AID,nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString(),verification:TRUST,publicRankingUpdated:false});}
   if(action==='cancel')return json({status:'cancelled',publicRankingUpdated:false});
   assert.equal(action,'finish');assert.equal(body.p_request.attemptId,AID);assert.equal(body.p_request.nonce,'a'.repeat(64));assert.equal(Object.keys(body.p_request).length,5);assert.equal(body.p_request.diagnostic.stableGameOverFrames,25);
+  if(finishBusy)return json({status:'busy'});
   recorded={displayName:'Fixture Player',score:body.p_request.score,achievedAt:new Date().toISOString()};
   return json({status:'recorded',attemptId:AID,verification:TRUST,publicRankingUpdated:true});
  }
@@ -184,3 +185,32 @@ test('phone scoring status and sign-in are not hidden by guest-only presentation
 });
 
 
+
+test('mounted community board retains valid rows including 64 supplementary characters',async()=>{
+ const when=new Date().toISOString(),long='🎮'.repeat(64);
+ const x=setup({guest:true,initialRows:[{displayName:'Valid Pilot',score:300,achievedAt:when},{displayName:'Invalid@Name',score:200,achievedAt:when},{displayName:long,score:100,achievedAt:when}]});
+ const c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>status(x,'Valid Pilot, 300 points'),'first valid score rendered');
+ assert(status(x,long+', 100 points'),'Unicode scalar length preserved through renderer');
+ assert(!status(x,'Invalid@Name, 200 points'));assert(status(x,'ALL-TIME RECORDS'));
+ c.dispose();
+});
+test('mounted Sierra all-busy finish cancels the bound receipt and allows another ranked start',async()=>{
+ const x=setup({finishBusy:true});let presses=0;
+ const c=await mountCrossfirePreview({...options(x),startF1:()=>{presses++;return true;},releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ click(x,'START RANKED GAME');
+ await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'ranked receipt accepted');
+ for(let i=0;i<33;i++)c.observe(ram(0,true),meta);
+ assert.equal(presses,1);c.observe(ram(0),meta);c.observe(ram(170),meta);
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ const end=Date.now()+6000;
+ while(!status(x,'SCORE NOT SAVED · SERVER BUSY · START AGAIN')&&Date.now()<end)await new Promise(r=>setTimeout(r,25));
+ assert(status(x,'SCORE NOT SAVED · SERVER BUSY · START AGAIN'));
+ assert.deepEqual(actions(x),['board','start','finish','finish','finish','cancel']);
+ assert.deepEqual(x.requests.at(-1).body.p_request,{action:'cancel',attemptId:AID,nonce:'a'.repeat(64)});
+ c.observe(ram(170,true),meta);assert(!button(x,'START RANKED GAME').disabled);
+ click(x,'START RANKED GAME');await until(()=>actions(x).filter(a=>a==='start').length===2,'new ranked start');
+ c.dispose();
+});

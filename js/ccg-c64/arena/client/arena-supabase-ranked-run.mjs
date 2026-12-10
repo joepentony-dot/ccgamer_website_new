@@ -7,13 +7,13 @@ const PROFILES=Object.freeze({[CROSS]:Object.freeze({kind:'sierra-crt-local-fina
 export const STATUS_WINDOW_MS=3600000,STATUS_MAX_CHECKS=72;
 export const COMMUNITY_BOARD_LABEL='Community Top 5 — scores not independently verified';
 function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:60000;}
-const TERMINAL=new Set(['recorded','not-ranked','review-required','expired','cancelled']);
+const TERMINAL=new Set(['recorded','not-ranked','review-required','expired','cancelled','busy-cancelled']);
 const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
 const maskOK=m=>Number.isInteger(m)&&m>=0&&m<=31&&(m&3)!==3&&(m&12)!==12;
 export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},now=()=>Date.now()}={}){
  const profile=gameKey===CROSS?PROFILES[CROSS]:gameKey===DROP&&dropzoneAdmission===true?PROFILES[DROP]:null;
  if(enabled!==true||!profile||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
- let state='idle',invalid=false,closed=false,started=false,finishing=false,score=null,checking=false,checks=0,pollStartedAt=0,lastCheck=-Infinity,confirmed=0,frames=0,readySeen=false;
+ let state='idle',invalid=false,closed=false,started=false,finishing=false,score=null,checking=false,checks=0,pollStartedAt=0,lastCheck=-Infinity,confirmed=0,frames=0,readySeen=false,busyRecovery=false;
  const notify=(phase,extra={})=>{state=phase;try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}};
  const stopTransport=()=>{try{transport.close();}catch{}};
  async function cancelStarted(){if(started&&!finishing){started=false;try{await transport.cancel();}catch{}}stopTransport();}
@@ -48,11 +48,19 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  function applyReceipt(r,fromStatus){
   if(closed||!r||r.verification!==TRUST||!TERMINAL.has(r.status)||r.publicRankingUpdated!==(fromStatus?false:r.status==='recorded'))return false;
   if(!fromStatus&&!['recorded','not-ranked','review-required'].includes(r.status))return false;
-  notify(r.status,{localScore:score});return true;
+  notify(busyRecovery&&r.status==='cancelled'?'busy-cancelled':r.status,{localScore:score});return true;
  }
  async function refreshBoard(){
   if(closed)return;
   try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows))onBoard(rows);}catch{}
+ }
+ async function recoverBusy(){
+  // Every finish retry was explicitly rejected; cancel once with the same
+  // nonce, never submit the score again. Ambiguous cancellation keeps status.
+  let cancelled=false;try{cancelled=await transport.cancel()===true;}catch{}
+  if(closed)return null;
+  if(cancelled){started=false;notify('busy-cancelled',{localScore:score});return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
+  notify('submission-unknown',{localScore:score,busyRecovery:true});return null;
  }
  async function complete(final,{frameIndex,terminalObserved=false}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
@@ -62,6 +70,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed)return null;
   let r;try{r=await transport.finish(candidate);}catch{}
   if(closed)return null;
+  if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
   if(!applyReceipt(r,false)){notify('submission-unknown',{localScore:score});return null;}
   if(r.status==='recorded')await refreshBoard();
   return closed?null:Object.freeze({status:r.status,localScore:score,verification:TRUST});
@@ -74,7 +83,9 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(t-lastCheck<statusInterval(elapsed))return null;
   checks++;lastCheck=t;checking=true;
   try{
-   const r=await transport.status();if(closed||!applyReceipt(r,true))return null;
+   const r=await transport.status();if(closed)return null;
+   if(busyRecovery&&r?.status==='started'&&r.verification===TRUST&&r.publicRankingUpdated===false)return await recoverBusy();
+   if(!applyReceipt(r,true))return null;
    if(r.status==='recorded')await refreshBoard();
    return closed?null:Object.freeze({status:r.status,localScore:score,verification:TRUST});
   }catch{return null;}finally{checking=false;}
