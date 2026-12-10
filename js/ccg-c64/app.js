@@ -170,13 +170,12 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261202_emulator_maintenance_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261210_top5_v3");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
-        // Dropzone remains local-only until its Supabase adapter is qualified.
-        // Suppress both legacy HelioHost board reads and score-mode watchers.
-        websiteOrigin: "",
+        // The Dropzone adapter is independently default-off and Supabase-only.
+        websiteOrigin: window.location.origin,
         scoreQuery: "",
         getMachine: () => verifiedMachine,
         isCurrent: () => generation === arenaPreviewGeneration &&
@@ -196,7 +195,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261210_top5_v2");
+    const module = await import("./arena-preview.js?ccg_rev=20261210_top5_v3");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({

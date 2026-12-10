@@ -2,7 +2,7 @@
  * Default off. No replay, new auth client, external processor or timer polling.
  */
 import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261210_top5_v2';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261210_top5_v2';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261210_top5_v3';
 const GAME='c64-crossfire-sierra-online';
 const PROFILE=Object.freeze({gameKey:GAME,catalogId:'owner-crt-more-crossfiresierraonline-0c60e852f438',mediaSha256:'0c60e852f438ab9b6b325a1ecedb69ae1bbff9d1519584e52d6bb31df26c14ab',mediaBytes:65728,finalKind:'sierra-crt-local-final-candidate',minScore:0,maxScore:999999,maxFrames:120});
 const active=new Set(['starting','booting','running']);

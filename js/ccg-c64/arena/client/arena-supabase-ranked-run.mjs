@@ -1,16 +1,18 @@
-/** Staged community leaderboard lifecycle. Existing Crossfire host only.
+/** Staged community leaderboard lifecycle. Existing Crossfire and explicitly admitted Dropzone hosts.
  * Local frame sequencing prevents accidental invalid runs, not deliberate cheating.
  * No trace recorder, replay payload, independent processor, or automatic polling.
  */
-const CROSS='c64-crossfire-sierra-online',FINAL='sierra-crt-local-final-candidate',TRUST='community-unverified';
+const CROSS='c64-crossfire-sierra-online',DROP='c64-dropzone',TRUST='community-unverified';
+const PROFILES=Object.freeze({[CROSS]:Object.freeze({kind:'sierra-crt-local-final-candidate',min:0,max:999999}),[DROP]:Object.freeze({kind:'dropzone-crt-local-final-candidate',min:1,max:9999999})});
 export const STATUS_WINDOW_MS=3600000,STATUS_MAX_CHECKS=72;
 export const COMMUNITY_BOARD_LABEL='Community Top 5 — scores not independently verified';
 function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:60000;}
 const TERMINAL=new Set(['recorded','not-ranked','review-required','expired','cancelled']);
-const validFinal=f=>f?.kind===FINAL&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=0&&f.score<=999999&&f.stableFrames===25;
+const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
 const maskOK=m=>Number.isInteger(m)&&m>=0&&m<=31&&(m&3)!==3&&(m&12)!==12;
-export function createSupabaseRankedRun({enabled=false,gameKey,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},now=()=>Date.now()}={}){
- if(enabled!==true||gameKey!==CROSS||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
+export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},now=()=>Date.now()}={}){
+ const profile=gameKey===CROSS?PROFILES[CROSS]:gameKey===DROP&&dropzoneAdmission===true?PROFILES[DROP]:null;
+ if(enabled!==true||!profile||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
  let state='idle',invalid=false,closed=false,started=false,finishing=false,score=null,checking=false,checks=0,pollStartedAt=0,lastCheck=-Infinity,confirmed=0,frames=0,readySeen=false;
  const notify=(phase,extra={})=>{state=phase;try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}};
  const stopTransport=()=>{try{transport.close();}catch{}};
@@ -54,8 +56,8 @@ export function createSupabaseRankedRun({enabled=false,gameKey,transport,coldBoo
  }
  async function complete(final,{frameIndex,terminalObserved=false}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
-  if(terminalObserved!==true||!validFinal(final)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
-  const candidate=Object.freeze({kind:FINAL,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
+  if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
+  const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
   score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
   if(closed)return null;
   let r;try{r=await transport.finish(candidate);}catch{}
