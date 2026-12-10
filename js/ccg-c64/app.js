@@ -2737,10 +2737,11 @@ async function initialiseOnlineLibrary() {
 
   // A single visible title index. Preserve the underlying media and previous
   // IDs for old bookmarks, but show only the approved CRT-first winner.
-  // Owner-requested removal: hide only the Hammer Challenge II PRG edition.
-  // Keep the original Friday the 13th CRT and all other editions intact.
+  // Owner-requested removals: hide only the unwanted PRG editions.
+  // Preserve the original cartridge editions and unrelated titles.
   onlineLibraryEntries = [...regular, ...packed, ...archived].filter((entry) =>
-    !(entry.title.trim().toLocaleLowerCase() === "friday the 13th - hammer challenge ii" &&
+    !((entry.title.trim().toLocaleLowerCase() === "friday the 13th - hammer challenge ii" ||
+      (entry.id === "blast-1512" && entry.title.trim().toLocaleLowerCase() === "stalag")) &&
       String(entry.format).toLowerCase() === "prg"));
   const allHostedEntries = onlineLibraryEntries;
   onlineLibraryEntries = preferSierraCrossfireCrt(preferSelectedCartridges(allHostedEntries));
@@ -2803,10 +2804,21 @@ async function initialiseOnlineLibrary() {
              entry.format === "crt" &&
              catalogGameIdentity(entry.title) === catalogGameIdentity(retiredTitle)))))
     : null;
+  // Preserve the owner-retired Stalag PRG link only through the verified CRT.
+  if (linkedGameId === "blast-1512") {
+    linkedGame = onlineLibraryEntries.find(entry =>
+      entry.id === "owner-crt-more-stalag-i" &&
+      entry.title === "Stalag I" && entry.format === "crt" &&
+      entry.approved === true && entry.preferOverOtherFormats === true &&
+      !entry.packed && !Object.hasOwn(entry, "dataBase64") &&
+      entry.bytes === 65728 &&
+      entry.sha256 === "dd054d35628deb8d9df09d54b6a0221518cff89b0b91c241b1b668a1b7f6f308" &&
+      entry.url === "/emulator/c64/media/cartridge-replacements/stalag-i.crt") || null;
+  }
   // Packed PRG IDs are stable bookmarks. After retiring an exact-title PRG,
   // request the small SHA-audited retirement map ONLY for an unresolved legacy
   // deep link. Never fetch this extra asset on ordinary library browsing.
-  if (!linkedGame && validLinkedId &&
+  if (!linkedGame && validLinkedId && linkedGameId !== "blast-1512" &&
       /^(?:blast-\d{4}|archive-\d{5})$/.test(linkedGameId)) {
     const source = linkedGameId.startsWith("blast-") ? "blast" : "prg-archive";
     try {
