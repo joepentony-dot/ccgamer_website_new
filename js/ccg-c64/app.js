@@ -156,9 +156,9 @@ function clearArenaPreview() {
   // Restore ordinary mobile JUMP on unmount; never leave START on another game.
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
 }
-function observeArenaPreviewFrame() {
+function observeArenaPreviewFrame(frameMeta) {
   if (!activeArenaPreview || !machine?.mem?.ram) return;
-  try { activeArenaPreview.observe(machine.mem.ram); }
+  try { activeArenaPreview.observe(machine.mem.ram,frameMeta); }
   catch (error) {
     console.warn("[ccg-arena] Diagnostic preview stopped:", error);
     clearArenaPreview();
@@ -170,12 +170,13 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261202_emulator_maintenance_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261210_top5_v4");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
+        // The Dropzone adapter is independently default-off and Supabase-only.
         websiteOrigin: window.location.origin,
-        scoreQuery: window.location.search,
+        scoreQuery: "",
         getMachine: () => verifiedMachine,
         isCurrent: () => generation === arenaPreviewGeneration &&
           machine === verifiedMachine
@@ -194,7 +195,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261127_arena_unified_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261210_top5_v4");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -1816,8 +1817,9 @@ function frameLoop(now) {
       // throttle to a fixed PAL multiplier, or build up a huge frame backlog.
       const start = performance.now();
       do {
-        machine.runFrame();
-        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame();
+        const arenaMask=(0xff^machine.joyPort2)&31;
+        const arenaFrameRan=machine.runFrame();
+        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
         frames++;
         if (autoStartSteps) autoWarpFrameCount++;
         if (autoStartSteps && (frames & 3) === 0) serviceAutoStart();
@@ -1835,8 +1837,9 @@ function frameLoop(now) {
       // Give the browser another key event turn after at most two PAL frames.
       // Deliberate MAX Warp retains its independent bounded fast-load path.
       while (frameAccumulator >= PAL_FRAME_MS) {
-        machine.runFrame();
-        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame();
+        const arenaMask=(0xff^machine.joyPort2)&31;
+        const arenaFrameRan=machine.runFrame();
+        if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
         if (autoStartSteps) autoWarpFrameCount++;
         frameAccumulator -= PAL_FRAME_MS;
         frames++;
@@ -2737,10 +2740,11 @@ async function initialiseOnlineLibrary() {
 
   // A single visible title index. Preserve the underlying media and previous
   // IDs for old bookmarks, but show only the approved CRT-first winner.
-  // Owner-requested removal: hide only the Hammer Challenge II PRG edition.
-  // Keep the original Friday the 13th CRT and all other editions intact.
+  // Owner-requested removals: hide only the unwanted PRG editions.
+  // Preserve the original cartridge editions and unrelated titles.
   onlineLibraryEntries = [...regular, ...packed, ...archived].filter((entry) =>
-    !(entry.title.trim().toLocaleLowerCase() === "friday the 13th - hammer challenge ii" &&
+    !((entry.title.trim().toLocaleLowerCase() === "friday the 13th - hammer challenge ii" ||
+      (entry.id === "blast-1512" && entry.title.trim().toLocaleLowerCase() === "stalag")) &&
       String(entry.format).toLowerCase() === "prg"));
   const allHostedEntries = onlineLibraryEntries;
   onlineLibraryEntries = preferSierraCrossfireCrt(preferSelectedCartridges(allHostedEntries));
@@ -2803,10 +2807,21 @@ async function initialiseOnlineLibrary() {
              entry.format === "crt" &&
              catalogGameIdentity(entry.title) === catalogGameIdentity(retiredTitle)))))
     : null;
+  // Preserve the owner-retired Stalag PRG link only through the verified CRT.
+  if (linkedGameId === "blast-1512") {
+    linkedGame = onlineLibraryEntries.find(entry =>
+      entry.id === "owner-crt-more-stalag-i" &&
+      entry.title === "Stalag I" && entry.format === "crt" &&
+      entry.approved === true && entry.preferOverOtherFormats === true &&
+      !entry.packed && !Object.hasOwn(entry, "dataBase64") &&
+      entry.bytes === 65728 &&
+      entry.sha256 === "dd054d35628deb8d9df09d54b6a0221518cff89b0b91c241b1b668a1b7f6f308" &&
+      entry.url === "/emulator/c64/media/cartridge-replacements/stalag-i.crt") || null;
+  }
   // Packed PRG IDs are stable bookmarks. After retiring an exact-title PRG,
   // request the small SHA-audited retirement map ONLY for an unresolved legacy
   // deep link. Never fetch this extra asset on ordinary library browsing.
-  if (!linkedGame && validLinkedId &&
+  if (!linkedGame && validLinkedId && linkedGameId !== "blast-1512" &&
       /^(?:blast-\d{4}|archive-\d{5})$/.test(linkedGameId)) {
     const source = linkedGameId.startsWith("blast-") ? "blast" : "prg-archive";
     try {
