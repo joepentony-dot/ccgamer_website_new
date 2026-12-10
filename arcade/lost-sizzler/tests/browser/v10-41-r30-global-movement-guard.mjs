@@ -90,7 +90,14 @@ try{
   const beforeReassert=await page.evaluate(()=>window.CCGLostSizzlerV141R30.state.inputReassertions);
   await page.keyboard.down(inputReassert.code);
   await page.waitForTimeout(70);
-  await page.evaluate(()=>input.clear());
+  // Fault injection only: simulate loss of the raw backing Set without
+  // crossing the intentional R220 input.clear() lifecycle boundary.
+  const lost=await page.evaluate(code=>{
+    const owner=window.CCGDungeonControllerHost,prior=input.has(code),owned=owner.runtime.held(code);
+    Set.prototype.clear.call(input);
+    return {prior,owned,rawCleared:!input.has(code),brokerRetained:owner.runtime.held(code)};
+  },inputReassert.code);
+  assert.deepEqual(lost,{prior:true,owned:true,rawCleared:true,brokerRetained:true},"fault injection must lose only the backing Set, not the physical source");
   await page.waitForTimeout(140);
   const reasserted=await page.evaluate(code=>({
     held:input.has(code),count:window.CCGLostSizzlerV141R30.state.inputReassertions,
@@ -100,7 +107,7 @@ try{
     input:[...input],controller:window.CCGLostSizzlerModeRuntime?.snapshot?.()?.activeId
   }),inputReassert.code);
   await page.keyboard.up(inputReassert.code);
-  assert.equal(reasserted.held,true,"held movement must be reinserted after another layer clears the shared input set: "+JSON.stringify(reasserted));
+  assert.equal(reasserted.held,true,"held movement must be reinserted after accidental backing Set loss: "+JSON.stringify(reasserted));
   assert.ok(reasserted.count>beforeReassert,"input reassertion counter must record the self-heal");
 
   // A simulated shared-input clear and a real controller frame in the same
@@ -112,7 +119,7 @@ try{
     const frameRecovery=await page.evaluate(code=>{
       const guard=window.CCGLostSizzlerV141R30,controller=window.CCGLostSizzlerModeRuntime;
       const count=guard.state.inputReassertions;
-      const prior=input.has(code);input.clear();
+      const prior=input.has(code);Set.prototype.clear.call(input);
       const boundary=controller.state.sharedFrameBoundary;
       boundary(0);
       return{prior,recovered:input.has(code),delta:guard.state.inputReassertions-count};
@@ -125,6 +132,24 @@ try{
     input.clear();window.CCGLostSizzlerModeRuntime.state.sharedFrameBoundary(0);return input.has(code);
   },frameDirection.code);
   assert.equal(noGhost,false,"a released key must never be reasserted by a subsequent frame");
+
+  // R220 intentional clear is a different operation: cancel all sources,
+  // prevent watchdog resurrection, and require a fresh physical press.
+  await prepareSolo(page,"R220-INTENTIONAL-CLEAR");
+  const clearDirection=await directionFor(page);assert.ok(clearDirection);
+  await page.keyboard.down(clearDirection.code);
+  try{
+    const cleared=await page.evaluate(code=>{
+      const owner=window.CCGDungeonControllerHost,boundary=window.CCGLostSizzlerModeRuntime.state.sharedFrameBoundary;
+      const prior=input.has(code),owned=owner.runtime.held(code);
+      input.clear();boundary(0);
+      return {prior,owned,rawHeld:input.has(code),brokerHeld:owner.runtime.held(code)};
+    },clearDirection.code);
+    assert.deepEqual(cleared,{prior:true,owned:true,rawHeld:false,brokerHeld:false},"intentional clear must cancel both raw and broker input without frame recovery");
+    await page.waitForTimeout(180);
+    assert.equal(await page.evaluate(code=>input.has(code)||window.CCGDungeonControllerHost.runtime.held(code),clearDirection.code),false,"watchdog must not resurrect an intentionally cleared hold");
+  }finally{await page.keyboard.up(clearDirection.code)}
+  await assertKeyboardMove(page,"fresh physical press after intentional clear");
 
   await prepareSolo(page,"R30-DEAD-WRAPPER");
   const deadDirection=await directionFor(page);assert.ok(deadDirection);

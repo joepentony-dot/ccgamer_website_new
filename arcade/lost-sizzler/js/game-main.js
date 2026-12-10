@@ -140,6 +140,7 @@ function handleHeaderQuit(){
 }
 function clearPauseAttackCadence(reason="resume"){
   fire1=0;fire2=0;fireBuffer1=0;fireBuffer2=0;projectileCD=0;
+  if(window.CCGDungeonControllerHost?.ownsGameplayContext())window.CCGDungeonControllerHost.reset();
   input.delete("Space");input.delete("Enter");input.delete("KeyF");input.delete("Numpad0");
   try{if(p1)normalizeAttackState(p1);if(p2)normalizeAttackState(p2)}catch(_){}
   const resetAt=performance.now();
@@ -191,6 +192,7 @@ async function resumePausedRun(){
   return Boolean(resumed)
 }
 function capturePausedResumeAttackReset(event){
+  if(window.CCGDungeonControllerHost?.isSettingsOpen())return;
   if(mode!=="paused"||!run)return;
   if(event.type==="keydown"){
     if(event.repeat||!(event.code==="KeyP"||event.code==="Escape"))return;
@@ -235,6 +237,7 @@ function maybeDoubleTapDash(player,code,now=performance.now()){
 }
 
 addEventListener("keydown",e=>{
+  if(window.CCGDungeonControllerHost?.isSettingsOpen())return;
   // Forms and text editors own their keyboard input. This must happen before
   // the gameplay preventDefault calls so Space remains usable in bug reports,
   // emails, player names and any future editable admin/game field.
@@ -279,7 +282,15 @@ addEventListener("keydown",e=>{
   if(e.code==="KeyP"&&(mode==="playing"||mode==="paused")){if(mode==="paused")resumePausedRun();else pause();return}
   if(e.code==="KeyF"){toggleFullscreen();return}
   if(e.code==="Tab"&&mode==="playing"){toggleInventory();return}
-  if(mode!=="playing")return;if(p1)setDir(p1,e.code);
+  if(mode!=="playing")return;
+  const controllerHost=window.CCGDungeonControllerHost;
+  const keyboard=controllerHost?.ownsGameplayContext()?controllerHost.keyboardPort:null;
+  if(keyboard?.manages(e.code)){
+    const result=keyboard.down(e);
+    if(result.accepted&&result.fresh&&result.movement&&p1)maybeDoubleTapDash(p1,e.code);
+    return;
+  }
+  if(p1)setDir(p1,e.code);
   if(!e.repeat&&p1)maybeDoubleTapDash(p1,e.code)
   input.add(e.code);
   const p1AttackKey=e.code==="Space"||e.code==="Numpad0";
@@ -291,7 +302,7 @@ addEventListener("keydown",e=>{
   }
   if(e.code==="ShiftLeft"&&!e.repeat)dashPlayer(p1,d1()||p1.dir);if(e.code==="KeyE"&&!e.repeat)usePotion(p1);if(e.code==="KeyQ"&&!e.repeat)useUtility(p1);if(e.code==="KeyR"&&!e.repeat)useTeleport(p1);if(e.code==="KeyC"&&!e.repeat)closeNearbyDoor(p1);if(e.code==="KeyB"&&!e.repeat)useBanishment(p1)
 },{passive:false});
-addEventListener("keyup",e=>{input.delete(e.code);if((e.code==="Space"||e.code==="Numpad0")&&p1)setAttackHeldInput(p1,false)});addEventListener("blur",()=>input.clear());document.addEventListener("visibilitychange",()=>{if(document.hidden)input.clear()});
+addEventListener("keyup",e=>{const controllerHost=window.CCGDungeonControllerHost;const released=controllerHost?.keyboardPort?.up(e);if(released&&(controllerHost.ownsGameplayContext()||controllerHost.isSettingsOpen()))return;input.delete(e.code);if((e.code==="Space"||e.code==="Numpad0")&&p1)setAttackHeldInput(p1,false)});addEventListener("blur",()=>input.clear());document.addEventListener("visibilitychange",()=>{if(document.hidden)input.clear()});
 canvas.addEventListener("pointerdown",()=>{if(document.body.dataset.runActive==="true")try{canvas.tabIndex=-1;canvas.focus({preventScroll:true})}catch(_){}});
 refreshCollection();
 mode="menu";setRunPresentation(false);document.body.dataset.gameReady="true";requestAnimationFrame(loop);

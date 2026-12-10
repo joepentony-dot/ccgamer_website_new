@@ -52,7 +52,9 @@ try{
   assert.equal(ownership.reads,0,"direct gameplay poller must not read hardware while managed adapter owns actions");
 
   const solo=await page.evaluate(async()=>{
-    const api=window.CCGLostSizzlerV141R49GamepadInput,blank=()=>Array.from({length:16},()=>({pressed:false,value:0}));
+    const api=window.CCGLostSizzlerV141R49GamepadInput,controller=window.CCGDungeonControllerHost,blank=()=>Array.from({length:17},()=>({pressed:false,value:0,touched:false}));
+    assertRuntime();
+    function assertRuntime(){if(!controller?.ownsGameplayContext()||api.state.r220SharedHost!==true)throw Error("R220 shared input owner unavailable")}
     const directions=[
       {label:"right",axes:[1,0],code:"KeyD",dx:1,dy:0},
       {label:"left",axes:[-1,0],code:"KeyA",dx:-1,dy:0},
@@ -68,24 +70,40 @@ try{
         !(host?.chests||[]).some(ch=>ch?.active&&Number(ch.x)===x&&Number(ch.y)===y)
       );
     })||directions[0];
-    const buttons=blank();
-    // The new context must see neutral after the actual game has entered playing.
-    api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now());
-    api.processSnapshot(0,{connected:true,axes:direction.axes,buttons},performance.now());
-    const held=input.has(direction.code);
-    for(let i=0;i<15&&Number(p1.x)===start.x&&Number(p1.y)===start.y;i++)await new Promise(resolve=>setTimeout(resolve,40));
-    api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now()+650);
-    const released=!input.has(direction.code),end={x:Number(p1.x),y:Number(p1.y)};
-    const before=api.state.syntheticDown;buttons[0]={pressed:true,value:1};api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now()+680);const attackHeld=input.has("Space");buttons[0]={pressed:false,value:0};api.processSnapshot(0,{connected:true,axes:[0,0],buttons},performance.now()+700);const attackReleased=!input.has("Space");
-    const p2Before=api.state.syntheticDown;const second=api.processSnapshot(1,{connected:true,axes:[1,0],buttons:blank()},performance.now()+720);
-    return{start,end,direction,held,released,attackHeld,attackReleased,attackEvents:api.state.syntheticDown-before,second,p2Events:api.state.syntheticDown-p2Before}
+    const buttons=blank(),pad={index:0,id:"R220 shared context acceptance",mapping:"standard",connected:true,axes:[0,0,0,0],buttons};
+    const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads"),frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    const frames=async(n=4)=>{for(let i=0;i<n;i++)await frame()};
+    let pads=[pad],attackEvents=0,p2Events=0;
+    const onIntent=e=>{if(e.detail?.p2)p2Events++;else attackEvents++};
+    window.addEventListener("ccg:attack-intent",onIntent);
+    Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>pads});
+    try{
+      const game=document.getElementById("game");game?.focus({preventScroll:true});
+      await frames();pad.axes=[...direction.axes,0,0];await frames();
+      const held=input.has(direction.code)&&controller.runtime.keys().includes(direction.code);
+      for(let i=0;i<15&&Number(p1.x)===start.x&&Number(p1.y)===start.y;i++)await new Promise(resolve=>setTimeout(resolve,40));
+      pad.axes=[0,0,0,0];await frames();
+      const released=!input.has(direction.code)&&!controller.runtime.keys().includes(direction.code),end={x:Number(p1.x),y:Number(p1.y)};
+      buttons[0]={pressed:true,value:1,touched:true};await frames();
+      const attackHeld=input.has("Space")&&controller.runtime.padAttackHeld(0);
+      buttons[0]={pressed:false,value:0,touched:false};await frames();
+      const attackReleased=!input.has("Space")&&!controller.runtime.padAttackHeld(0),firstPlayerEvents=attackEvents;
+      const secondPad={index:1,id:"R220 ignored Solo controller",mapping:"standard",connected:true,axes:[0,0,0,0],buttons:blank()};
+      pads=[pad,secondPad];await frames();secondPad.axes=[1,0,0,0];secondPad.buttons[0]={pressed:true,value:1,touched:true};await frames();
+      const second=["KeyI","KeyJ","KeyK","KeyL","Enter"].some(code=>input.has(code)||controller.runtime.keys().includes(code));
+      if(attackEvents!==firstPlayerEvents)throw Error("ignored Solo pad issued a P1 attack");
+      return{start,end,direction,held,released,attackHeld,attackReleased,attackEvents,second,p2Events};
+    }finally{
+      pad.axes=[0,0,0,0];buttons[0]={pressed:false,value:0,touched:false};pads=[pad];await frames();window.removeEventListener("ccg:attack-intent",onIntent);
+      if(descriptor)Object.defineProperty(navigator,"getGamepads",descriptor);else delete navigator.getGamepads;
+    }
   });
   assert.equal(solo.held,true,`P1 stick-${solo.direction.label} must enter canonical ${solo.direction.code} input`);
   assert.equal(solo.released,true,`neutral stick must release canonical ${solo.direction.code} input`);
   assert.notDeepEqual(solo.end,solo.start,"P1 must move through the real gameplay loop from controller input");
   assert.equal(solo.attackHeld,true,"P1 A must enter canonical Space attack input");
   assert.equal(solo.attackReleased,true,"releasing A must release Space");
-  assert.ok(solo.attackEvents>=1,"P1 A must dispatch a real canonical attack keydown");
+  assert.ok(solo.attackEvents>=1,"P1 A must emit a real canonical attack intent");
   assert.equal(solo.second,false,"Pad 2 must be ignored during single-player gameplay");
   assert.equal(solo.p2Events,0,"ignored Pad 2 must not synthesize gameplay input");
 
@@ -99,7 +117,7 @@ try{
     const game=document.getElementById("game");
     if(game){game.setAttribute("tabindex","0");game.focus({preventScroll:true})}
     const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
-    const pad={index:0,id:"R218 context acceptance",mapping:"standard",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0,touched:false}))};
+    const pad={index:0,id:"R220 shared context acceptance",mapping:"standard",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0,touched:false}))};
     const api=window.CCGLostSizzlerV141R49GamepadInput;
     api.releaseAll();
     Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[pad]});
@@ -112,7 +130,7 @@ try{
   try{
     await frames();
     await padButton(0,true);
-    await page.waitForFunction(()=>input.has("Space")&&window.CCGLostSizzlerV141R49GamepadInput.state.held[0].has("Space"));
+    await page.waitForFunction(()=>input.has("Space")&&window.CCGDungeonControllerHost.runtime.padAttackHeld(0));
     const clicksBefore=await page.evaluate(()=>window.CCGLostSizzlerV141R49GamepadInput.state.menuClicks);
     assert.equal(await page.evaluate(()=>mode),"playing","normal Solo must be playing before the pause key");
     await page.keyboard.press("KeyP");
@@ -137,10 +155,10 @@ try{
     await padButton(0,true);
     await page.waitForFunction(()=>mode==="playing");
     await frames();
-    assert.equal(await page.evaluate(()=>input.has("Space")||window.CCGLostSizzlerV141R49GamepadInput.state.held[0].has("Space")),false,"held resume confirmation must not become FIRE");
+    assert.equal(await page.evaluate(()=>input.has("Space")||window.CCGDungeonControllerHost.runtime.padAttackHeld(0)),false,"held resume confirmation must not become FIRE");
     await padButton(0,false);await frames();
     await padButton(0,true);
-    await page.waitForFunction(()=>input.has("Space")&&window.CCGLostSizzlerV141R49GamepadInput.state.held[0].has("Space"));
+    await page.waitForFunction(()=>input.has("Space")&&window.CCGDungeonControllerHost.runtime.padAttackHeld(0));
     await padButton(0,false);await frames();
     assert.equal(await page.evaluate(()=>input.has("Space")),false,"fresh FIRE release must clear the canonical key");
 
@@ -159,6 +177,28 @@ try{
     await page.waitForFunction(()=>input.has("KeyD"));
     await page.evaluate(()=>{window.__r218PadFixture.pad.axes=[0,0,0,0]});await frames();
     assert.equal(await page.evaluate(()=>input.has("KeyD")),false,"fresh movement releases normally");
+
+    // R220 real settings UI, same live game/poller and persistent profile.
+    await page.keyboard.press("KeyP");await page.waitForFunction(()=>mode==="paused");
+    await page.locator("#controller-settings-pause-btn").click();
+    const dialog=page.locator("dialog.ccg-pad-settings");await dialog.waitFor({state:"visible"});
+    await page.waitForFunction(()=>document.querySelector('dialog.ccg-pad-settings [data-focus-key="fire"]')?.disabled===false);
+    assert.equal(await page.evaluate(()=>mode),"paused","opening controller settings must not resume the game");
+    await dialog.locator('[data-focus-key="fire"]').click();await page.waitForFunction(()=>window.CCGDungeonControllerHost.runtime.captureStatus().phase==="capture");
+    await padButton(7,true);await page.waitForFunction(()=>window.CCGDungeonControllerHost.runtime.captureStatus().phase==="review");
+    await padButton(7,false);await frames();await dialog.getByRole("button",{name:"Save assignment"}).click();
+    await page.waitForFunction(()=>window.CCGDungeonControllerHost.runtime.getProfile(0,window.__r218PadFixture.pad).fire===7);
+    await dialog.getByLabel("Movement deadzone").selectOption("0.45");
+    assert.equal(await page.evaluate(()=>window.CCGDungeonControllerHost.runtime.getDeadzone(0,window.__r218PadFixture.pad)),.45);
+    const savedProfile=await page.evaluate(()=>JSON.parse(localStorage.getItem("ccg-dungeon-controller-profiles-v1")));
+    assert.ok(savedProfile?.profiles?.some(row=>row.bindings.fire===7&&row.deadzone===.45),"controller changes must persist in real browser storage");
+    await dialog.getByRole("button",{name:"Done"}).click();await dialog.waitFor({state:"hidden"});
+    assert.equal(await page.evaluate(()=>mode),"paused","closing controller settings must preserve pause");
+    await page.locator("#resume-btn").click();await page.waitForFunction(()=>mode==="playing");await frames();
+    await padButton(0,true);await frames();assert.equal(await page.evaluate(()=>input.has("Space")),false,"old FIRE binding must not attack after remap");
+    await padButton(0,false);await frames();await padButton(7,true);await page.waitForFunction(()=>input.has("Space")&&window.CCGDungeonControllerHost.runtime.padAttackHeld(0));
+    await padButton(7,false);await frames();assert.equal(await page.evaluate(()=>input.has("Space")),false,"remapped FIRE must release");
+    console.log("R220 real pause settings, remapped FIRE and persistent deadzone passed");
   }finally{
     await page.evaluate(()=>{
       const fixture=window.__r218PadFixture;

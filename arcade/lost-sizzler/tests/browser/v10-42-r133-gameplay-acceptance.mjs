@@ -27,6 +27,9 @@ async function snapshot(page){return page.evaluate(()=>({
 }))}
 
 async function enterAlchemist(page){
+  // Both visits must start after the real inventory close transition.
+  // Do not move focus or invoke the shop directly.
+  await page.waitForFunction(()=>mode==="playing"&&UI.inventory.classList.contains("hidden")&&UI.shop.classList.contains("hidden"));
   const key=await page.evaluate(()=>{
     const shop=host.trader;
     if(!shop?.active||!shop.v142Alchemist)return null;
@@ -41,11 +44,39 @@ async function enterAlchemist(page){
   assert.ok(key,"fixed seed must provide an accessible generated Alchemist");
   // Movement is frame-driven: retain the key through the actual step instead
   // of issuing a down/up pair that can finish between animation frames.
-  await page.keyboard.down(key);
-  try{await page.waitForFunction(()=>mode==="shop"&&!UI.shop.classList.contains("hidden"))}catch(error){
-    console.error("ALCHEMIST_ENTRY",await page.evaluate(()=>({mode,p:{x:p1.x,y:p1.y,hp:p1.health,hitStun:p1.hitStunMs},shop:host.trader,shops:host.shops.map(s=>({id:s.id,x:s.x,y:s.y,active:s.active})),input:[...input],hidden:UI.shop.classList.contains("hidden")})));
+  // Bounded read-only capture: retain the input event, owner state and modal
+  // transition evidence if a genuine held key does not enter the merchant.
+  await page.evaluate(()=>{
+    const records=[],owner=window.CCGDungeonControllerHost;
+    const capture=(reason,event=null)=>{
+      const active=document.activeElement,shop=host.trader;
+      const row={reason,t:Math.round(performance.now()),mode,active:active?.id||active?.tagName||"",
+        focused:document.hasFocus(),hidden:document.hidden,runActive:document.body.dataset.runActive,
+        keys:[...input],broker:owner?.runtime?.keys?.()||[],eligible:owner?.ownsGameplayContext(),suspended:owner?.isSuspended(),
+        position:{x:p1.x,y:p1.y},direction:d1(),move1,hitStun:p1.hitStunMs,
+        inventory:!UI.inventory.classList.contains("hidden"),shop:!UI.shop.classList.contains("hidden"),
+        dossier:!UI.namedDossier?.classList.contains("hidden"),tutorial:document.body.dataset.tutorialActive==="true",
+        target:shop?{x:shop.x,y:shop.y,walkable:W.playerWalkable(world.map,shop.x,shop.y,host),occupied:host.enemies.some(e=>e.alive&&e.x===shop.x&&e.y===shop.y)}:null,
+        event:event?{type:event.type,code:event.code,target:event.target?.id||event.target?.tagName,trusted:event.isTrusted,prevented:event.defaultPrevented}:null};
+      // Keep initial transitions and a bounded tail rather than 30s of duplicates.
+      if(records.length>=64)records.splice(24,1);records.push(row);
+    };
+    const eventTypes=["keydown","keyup","focus","blur"];
+    const listener=e=>{capture("event",e);queueMicrotask(()=>capture("after-event",e));};
+    for(const type of eventTypes)window.addEventListener(type,listener,true);
+    capture("before");const timer=setInterval(()=>capture("hold"),100);
+    window.__r133AlchemistTrace={records,stop(){clearInterval(timer);for(const type of eventTypes)window.removeEventListener(type,listener,true);capture("end");}};
+  });
+  try{
+    await page.keyboard.down(key);
+    await page.waitForFunction(()=>mode==="shop"&&!UI.shop.classList.contains("hidden"));
+  }catch(error){
+    console.error("ALCHEMIST_ENTRY",JSON.stringify(await page.evaluate(()=>({mode,p:{x:p1.x,y:p1.y,hp:p1.health,hitStun:p1.hitStunMs},shop:host.trader,shops:host.shops.map(s=>({id:s.id,x:s.x,y:s.y,active:s.active})),input:[...input],hidden:UI.shop.classList.contains("hidden"),trace:window.__r133AlchemistTrace?.records}))));
     throw error;
-  }finally{await page.keyboard.up(key)}
+  }finally{
+    await page.keyboard.up(key);
+    await page.evaluate(()=>{window.__r133AlchemistTrace?.stop();delete window.__r133AlchemistTrace;});
+  }
   assert.match(await page.locator('#shop-items [data-shop-buy="banishment"]').evaluate(button=>button.closest("article").textContent),/3 ESSENCE/);
 }
 

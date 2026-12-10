@@ -111,6 +111,7 @@ try{
     bullets.length=0;input.clear();
     const before={mana:Number(p1.mana),fire1:Number(fire1),buffer:Number(fireBuffer1),projectileCD:Number(projectileCD)};
     const api=window.CCGLostSizzlerV141R49GamepadInput;
+    const controller=window.CCGDungeonControllerHost;if(!controller?.ownsGameplayContext()||api.state.r220SharedHost!==true)throw Error("R220 shared input owner unavailable");
     const buttons=Array.from({length:17},()=>({pressed:false,value:0,touched:false}));
     const mock={index:0,id:"R55 standard joystick fixture",mapping:"standard",connected:true,axes:[0,0,0,0],buttons};
     const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
@@ -124,11 +125,11 @@ try{
     Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>{reads++;return [mock]}});
     try{
       await frame();await frame();
-      const neutral=!input.has("Space")&&!api.state.held[0].has("Space");
+      const neutral=!input.has("Space")&&!controller.runtime.padAttackHeld(0);
       buttons[0]={pressed:true,value:1,touched:true};
       const firstFrames=await waitShot(before.mana);
       const afterFirst=Number(p1.mana);
-      const held=input.has("Space")&&api.state.held[0].has("Space");
+      const held=input.has("Space")&&controller.runtime.padAttackHeld(0);
       const cooldownAfterFirst=Number(fire1);
       const clock=window.CCGLostSizzlerV141R59LiveRegressionFixes;
       const trace=window.CCGLostSizzlerV142R58AuthoritativeFireCore;
@@ -136,7 +137,9 @@ try{
       const firstSample=cadenceSample();
       // Preserve the original eight repeated input samples, without letting
       // the retired direct owner execute another shot outside the simulation.
-      for(let i=0;i<8;i++)api.processSnapshot(0,mock,performance.now());
+      // Exercise the same shared snapshot consumer called by the real R49 RAF,
+      // synchronously inside the cooldown so simulation time cannot advance.
+      for(let i=0;i<8;i++)controller.frame([mock]);
       const afterRepeatedSamples=Number(p1.mana);
       const repeatedSample=cadenceSample();
       // Exercise a real authoritative simulation update strictly inside
@@ -152,7 +155,7 @@ try{
       const afterCooldown=Number(p1.mana);
       buttons[0]={pressed:false,value:0,touched:false};
       await frame();await frame();
-      const released=!input.has("Space")&&!api.state.held[0].has("Space");
+      const released=!input.has("Space")&&!controller.runtime.padAttackHeld(0);
       return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads,firstSample,repeatedSample,heldSample,subCooldownStep};
     }finally{
       buttons[0]={pressed:false,value:0,touched:false};

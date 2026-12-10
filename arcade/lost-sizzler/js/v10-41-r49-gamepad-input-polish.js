@@ -10,7 +10,7 @@
   window.__CCG_LOST_SIZZLER_V141_R49_GAMEPAD_INPUT_POLISH__=true;
 
   const DEADZONE=.28,NAV_REPEAT_MS=210;
-  const state={raf:0,connected:0,lastNavAt:0,held:[new Set(),new Set()],buttonLatch:[new Map(),new Map()],deathConfirmArmed:[false,false],statusNode:null,frames:0,syntheticDown:0,syntheticUp:0,menuMoves:0,menuClicks:0};
+  const state={r220SharedHost:true,raf:0,connected:0,lastNavAt:0,held:[new Set(),new Set()],buttonLatch:[new Map(),new Map()],deathConfirmArmed:[false,false],statusNode:null,frames:0,syntheticDown:0,syntheticUp:0,menuMoves:0,menuClicks:0};
   const gameplay=()=>{try{return document.body?.dataset?.runActive==="true"&&String(mode||"")==="playing"}catch(_){return false}};
   const split=()=>{try{return Boolean(p2)&&String(playMode||"")==="split"}catch(_){return false}};
   const editable=()=>{const el=document.activeElement;return Boolean(el?.matches?.("input,textarea,select,[contenteditable='true'],[contenteditable='']"))};
@@ -122,6 +122,10 @@
   }
   function processSnapshot(index,pad,now=performance.now()){
     if(index>1)return false;
+    // Installed host owns every gameplay snapshot (including fixed legacy
+    // mappings). The public legacy hook remains available before installation.
+    const host=window.CCGDungeonControllerHost;
+    if(host&&((gameplay()&&host.ownsGameplayContext())||host.isSettingsOpen()||host.isSuspended()))return false;
     if(!pad||pad.connected===false){releaseSlot(index);return false}
     if(editable()){releaseSlot(index);return false}
     if(!enterContext(index,pad))return false;
@@ -133,14 +137,43 @@
   }
   function tick(now){
     state.frames++;const pads=Array.from(navigator.getGamepads?.()||[]).filter(Boolean),usable=pads.filter(p=>p.connected!==false).slice(0,2);state.connected=usable.length;renderStatus(state.connected);
-    processSnapshot(0,usable[0]||null,now);processSnapshot(1,usable[1]||null,now);if(!usable[1])releaseSlot(1);
+    const host=window.CCGDungeonControllerHost;
+    if(host){
+      const before=gameplay()&&host.ownsGameplayContext(),modalBefore=host.isSettingsOpen(),suspendedBefore=host.isSuspended();
+      const result=host.frame(pads);
+      // Never send a second synthetic gameplay action, including when the
+      // host deliberately inhibits a frame or an action changed the mode.
+      if(before||(gameplay()&&host.ownsGameplayContext())||result.handled||modalBefore||result.modal||host.isSettingsOpen()||suspendedBefore||host.isSuspended()){
+        for(let i=0;i<2;i++){
+          releaseSlot(i);
+          state.deathConfirmArmed[i]=false;
+          lastContext[i]=inputContext();needsNeutral[i]=true;
+        }
+      }else{
+        const context=inputContext();
+        processSnapshot(0,usable[0]||null,now);
+        if(context!==inputContext()||host.isSettingsOpen()||host.isSuspended()){
+          releaseAll();state.deathConfirmArmed.fill(false);needsNeutral.fill(true);
+        }else processSnapshot(1,usable[1]||null,now);
+      }
+    }else{
+      processSnapshot(0,usable[0]||null,now);processSnapshot(1,usable[1]||null,now);if(!usable[1])releaseSlot(1);
+    }
     state.raf=requestAnimationFrame(tick)
   }
 
-  addEventListener("gamepadconnected",()=>{renderStatus(Array.from(navigator.getGamepads?.()||[]).filter(Boolean).length)});
-  addEventListener("gamepaddisconnected",()=>{releaseAll();renderStatus(Array.from(navigator.getGamepads?.()||[]).filter(Boolean).length)});
-  addEventListener("blur",releaseAll);document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseAll()});
-  addEventListener("pagehide",()=>{releaseAll();if(state.raf)cancelAnimationFrame(state.raf);state.raf=0},{once:true});
+  function deviceChanged(event,disconnect){
+    const host=window.CCGDungeonControllerHost;
+    if(host){host.deviceEvent(event.gamepad?.index);releaseAll();state.deathConfirmArmed.fill(false);needsNeutral.fill(true);return;}
+    if(disconnect)releaseAll();renderStatus(Array.from(navigator.getGamepads?.()||[]).filter(Boolean).length);
+  }
+  addEventListener("gamepadconnected",e=>deviceChanged(e,false));
+  addEventListener("gamepaddisconnected",e=>deviceChanged(e,true));
+  const suspend=()=>{releaseAll();needsNeutral.fill(true);window.CCGDungeonControllerHost?.suspend()};
+  const resume=()=>{if(!document.hidden&&(!document.hasFocus||document.hasFocus()))window.CCGDungeonControllerHost?.resume()};
+  addEventListener("blur",suspend);addEventListener("focus",resume);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();else resume()});
+  addEventListener("pagehide",()=>{releaseAll();window.CCGDungeonControllerHost?.destroy();if(state.raf)cancelAnimationFrame(state.raf);state.raf=0},{once:true});
   document.body.dataset.v141R49Gamepad="true";ensureStatus();state.raf=requestAnimationFrame(tick);
   window.CCGLostSizzlerV141R49GamepadInput={DEADZONE,processSnapshot,releaseAll,moveFocus,clickFocused,get state(){return state}};
 })();

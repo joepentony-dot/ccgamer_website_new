@@ -32,7 +32,31 @@ assert.match(queueBlock,/fireBuffer2=ATTACK_BUFFER_MS;else fireBuffer1=ATTACK_BU
 assert.doesNotMatch(queueBlock,/firePlayer\(/,"the input queue must never create a shot directly");
 assert.match(play,/const attackHeldInputs=new WeakMap\(\);[\s\S]*function setAttackHeldInput\(p,held\)[\s\S]*function isAttackHeldInput\(p\)/,"r58 must track qualified held FIRE separately from fresh attack intent");
 assert.match(main,/const p1AttackKey=e\.code==="Space"\|\|e\.code==="Numpad0"[\s\S]*setAttackHeldInput\(p1,Boolean\(e\.repeat\|\|gamepadHeld\)\)[\s\S]*if\(!e\.repeat\)queueAttack\(p1\)/,"desktop P1 keydown must queue one fresh intent and arm held FIRE only from repeat or gamepad-held ownership");
-assert.match(main,/addEventListener\("keyup",e=>\{input\.delete\(e\.code\);if\(\(e\.code==="Space"\|\|e\.code==="Numpad0"\)&&p1\)setAttackHeldInput\(p1,false\)/,"desktop keyup must explicitly release qualified held FIRE ownership");
+// Execute the actual registered keyup boundary: managed release must not
+// cancel another source's held FIRE; standalone/special-mode fallback must
+// still clear the raw key and qualified held state.
+const keyupSource=main.match(/addEventListener\("keyup",e=>\{[^\n]*?\}\);/)?.[0];
+assert.ok(keyupSource,"desktop keyup listener must exist");
+function keyupCase({host=null,code="Space",otherHeld=false}={}){
+  const input=new Set([code]),p1={},heldCalls=[];let listener;
+  new Function("addEventListener","window","input","p1","setAttackHeldInput",keyupSource)(
+    (name,fn)=>{assert.equal(name,"keyup");listener=fn;},
+    {CCGDungeonControllerHost:host},input,p1,(p,held)=>{assert.equal(p,p1);heldCalls.push(held);}
+  );
+  listener({code});
+  if(otherHeld){assert.equal(input.has(code),true,"managed release must not erase another owner's key");assert.deepEqual(heldCalls,[]);}
+  else {assert.equal(input.has(code),false);assert.deepEqual(heldCalls,code==="Space"||code==="Numpad0"?[false]:[]);}
+}
+for(const code of ["Space","Numpad0","KeyW"]){
+  keyupCase({code});
+  keyupCase({code,host:{keyboardPort:{up:e=>{assert.equal(e.code,code);return false;}},ownsGameplayContext:()=>true,isSettingsOpen:()=>false}});
+  keyupCase({code,host:{keyboardPort:{up:()=>true},ownsGameplayContext:()=>false,isSettingsOpen:()=>false}});
+}
+for(const settings of [false,true]){
+  let releases=0;
+  keyupCase({otherHeld:true,host:{keyboardPort:{up:e=>{assert.equal(e.code,"Space");releases++;return true;}},ownsGameplayContext:()=>!settings,isSettingsOpen:()=>settings}});
+  assert.equal(releases,1,"managed keyup must reach the keyboard port exactly once");
+}
 assert.match(play,/const p1BufferedAtFrameStart=fireBuffer1>0,p2BufferedAtFrameStart=fireBuffer2>0[\s\S]*const p1HeldAttack=isAttackHeldInput\(p1\)&&\(input\.has\("Space"\)\|\|input\.has\("Numpad0"\)\)[\s\S]*if\(\(p1HeldAttack\|\|p1BufferedAtFrameStart\|\|fireBuffer1>0\)&&fire1<=0\)\{const fired=executeAuthoritativeFire\(p1,d1\(\),"buffered"\)/,"the simulation loop must preserve a fresh P1 intent across one long frame, execute it through the captured authoritative owner and repeat only qualified held FIRE");
 assert.doesNotMatch(play,/input\.has\("Space"\)\|\|input\.has\("Numpad0"\)\|\|fireBuffer1>0/,"raw P1 key presence must never bypass qualified held-FIRE ownership");
 assert.match(play,/function firePlayer\(p,d\)[\s\S]*return true\n\}/,"captured core FIRE owner must report a completed shot");
