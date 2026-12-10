@@ -1,7 +1,7 @@
 /**
  * Crossfire Arena for the checksum-verified Sierra Online CRT.
  * The public board is independent of the opt-in member score flow.
- * Submitted scores are pending review until the server publishes them.
+ * Community Top Five scores are not independently replay-verified.
  */
 import { identifyArenaMedia } from "./arena/arena-game-profiles.mjs";
 import { isVerifiedSierraCrossfireCrt } from "./game-catalog.js";
@@ -92,11 +92,11 @@ export async function mountCrossfirePreview({
   modes.append(alltime);
   let scoreSignIn=null, nameInput=null, rankedStart=null, statusCheck=null;
   if(scoreRequested){
-    scoreSignIn=doc.createElement("a");scoreSignIn.href="/auth/login.html";scoreSignIn.target="_blank";scoreSignIn.rel="noopener";scoreSignIn.textContent="SIGN IN TO CCG";
+    scoreSignIn=doc.createElement("a");scoreSignIn.href="/auth/login.html";scoreSignIn.target="_blank";scoreSignIn.rel="noopener";scoreSignIn.setAttribute("data-ccg-sierra-member-signin","");scoreSignIn.textContent="SIGN IN TO CCG";
     nameInput=doc.createElement("input");nameInput.type="text";nameInput.maxLength=64;nameInput.placeholder="CCG display name";nameInput.setAttribute("aria-label","Website display name to publish");
     rankedStart=doc.createElement("button");rankedStart.type="button";rankedStart.textContent="START RANKED GAME";rankedStart.disabled=true;
     statusCheck=doc.createElement("button");statusCheck.type="button";statusCheck.textContent="CHECK SCORE STATUS";statusCheck.hidden=true;
-    const consent=doc.createElement("p");consent.textContent="Starting a ranked game consents to publishing your CCG display name and qualifying score.";
+    const consent=doc.createElement("p");consent.textContent="Community scores are not independently verified. Starting a ranked game consents to publishing your CCG display name and qualifying score.";
     modes.append(scoreSignIn,nameInput,rankedStart,statusCheck,consent);
   }
 
@@ -244,7 +244,7 @@ export async function mountCrossfirePreview({
       }
       if(completed) {
         local.textContent=String(completed.score).padStart(6,"0");
-        hint.textContent="GAME OVER · LOCAL FINAL · NOT SUBMITTED";
+        hint.textContent=scoreRequested?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS":"GAME OVER · LOCAL FINAL · NOT SUBMITTED";
       }
     },
     invalidate() {

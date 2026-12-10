@@ -174,8 +174,10 @@ async function mountSelectedArenaPreview(entry, bytes) {
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
-        websiteOrigin: window.location.origin,
-        scoreQuery: window.location.search,
+        // Dropzone remains local-only until its Supabase adapter is qualified.
+        // Suppress both legacy HelioHost board reads and score-mode watchers.
+        websiteOrigin: "",
+        scoreQuery: "",
         getMachine: () => verifiedMachine,
         isCurrent: () => generation === arenaPreviewGeneration &&
           machine === verifiedMachine
