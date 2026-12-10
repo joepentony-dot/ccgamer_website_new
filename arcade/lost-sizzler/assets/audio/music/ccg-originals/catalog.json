@@ -1,0 +1,102 @@
+{
+  "schema": "ccg-original-dungeon-soundtrack-local-v1",
+  "totalBytes": 72233137,
+  "tracks": [
+    {
+      "category": "normal",
+      "filename": "exploration-01.mp3",
+      "sizeBytes": 7227773,
+      "sha256": "6969f2115276a069c7aa48ce4a1001a2706c17ab7308ca7e042c88ba73139e15"
+    },
+    {
+      "category": "normal",
+      "filename": "exploration-02.mp3",
+      "sizeBytes": 4186493,
+      "sha256": "a8a424a5f5051fb224336fe548a3bc701910535ac823c2baa3c26b84ebe505d0"
+    },
+    {
+      "category": "normal",
+      "filename": "exploration-03.mp3",
+      "sizeBytes": 6875261,
+      "sha256": "196b3a4e19e5f160fdafb27c7b9380540d7a7e64282b102fd6efdf4705339f2c"
+    },
+    {
+      "category": "normal",
+      "filename": "exploration-04.mp3",
+      "sizeBytes": 4794749,
+      "sha256": "336f40a2b39316a48c5cccab571b4ac5e728b8d2629113561384426d15510419"
+    },
+    {
+      "category": "normal",
+      "filename": "exploration-05.mp3",
+      "sizeBytes": 5446781,
+      "sha256": "d022385d104c0c9b0363107880a26d7f5d9f8ccccf84d118e3fde10ace2cd218"
+    },
+    {
+      "category": "danger",
+      "filename": "combat-01.mp3",
+      "sizeBytes": 3360888,
+      "sha256": "70e5bd2e1dc2f70273b0f5ac60601df9afb8d262e124929002431a19f04d8224"
+    },
+    {
+      "category": "danger",
+      "filename": "combat-02.mp3",
+      "sizeBytes": 5665656,
+      "sha256": "0b2155e7f82c2fa1fdcb9d1e5cedcbd611412abe6ba8fe042d0d072b230dd36e"
+    },
+    {
+      "category": "danger",
+      "filename": "combat-03.mp3",
+      "sizeBytes": 3999864,
+      "sha256": "b4d73ca1b1c9daa21eb4699891f0732d2777283fca71a361ba52d976582dac90"
+    },
+    {
+      "category": "sanctuary",
+      "filename": "sanctuary-01.mp3",
+      "sizeBytes": 5025147,
+      "sha256": "3a0f2dec847d63a7732ad523dccc8ad0b2cbdda9c6c742e18a2b0bddc7cc9f51"
+    },
+    {
+      "category": "sanctuary",
+      "filename": "sanctuary-02.mp3",
+      "sizeBytes": 4168059,
+      "sha256": "c356a99b59c4a9628cc4c748d41fc2bdc0eec20e8f6866431449fcb379fada68"
+    },
+    {
+      "category": "named",
+      "filename": "named-01.mp3",
+      "sizeBytes": 5085047,
+      "sha256": "4b5c112ac130b498404e3eb23d6c252c0e0d6446300b8545b982d0545158d57a"
+    },
+    {
+      "category": "named",
+      "filename": "named-02.mp3",
+      "sizeBytes": 3331703,
+      "sha256": "d9218b9ed563008569d16ca69b376f83bc71423df1b0cb7c786f900b0a4594ac"
+    },
+    {
+      "category": "named",
+      "filename": "named-03.mp3",
+      "sizeBytes": 5134967,
+      "sha256": "d06336ce08b7f562c56ca42faf35b3f891bab8b4154cdb8f14640b35a407230c"
+    },
+    {
+      "category": "stalker",
+      "filename": "count-loadula-01.mp3",
+      "sizeBytes": 2001535,
+      "sha256": "e14a469c0170b345135ed4a24f99fcbf18e8fb777ba12fc7e52958ea23b6cd1a"
+    },
+    {
+      "category": "stalker",
+      "filename": "count-loadula-02.mp3",
+      "sizeBytes": 1946239,
+      "sha256": "7d00dcc19e6d851f2a2f78dbb35ec487e4a027e186179b579c1f94ce3518a4db"
+    },
+    {
+      "category": "stalker",
+      "filename": "count-loadula-03.mp3",
+      "sizeBytes": 3982975,
+      "sha256": "d66e9feb326d51fdaa1da6c5330463871d7df1b4d77fef579a27fc52be5f1e44"
+    }
+  ]
+}
