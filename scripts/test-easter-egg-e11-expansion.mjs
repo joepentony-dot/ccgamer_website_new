@@ -28,7 +28,6 @@ const experiences = [
     ["modem", ".ccg-e11--modem"],
     ["readerror", ".ccg-e11--diskerror"],
     ["kickstart", ".ccg-e11--kickstart"],
-    ["nightmare", ".ccg-e11--nightmare"],
     ["daglish", ".ccg-e11--daglish"],
 ];
 
@@ -217,30 +216,6 @@ async function interact(page, code) {
         await page.waitForSelector(".ccg-e11--workbench", { timeout: 5000 });
     }
 
-    if (code === "nightmare") {
-        const expectedSrc = "https://drive.google.com/file/d/1URmXhKAS62KjI0Pl_m4Fo595e4TS_uqa/preview";
-        const root = page.locator(".ccg-e11--" + code);
-        const frame = root.locator("[data-document-frame]");
-        if (await frame.count() !== 1) throw new Error(code + ": protected PDF frame missing");
-        const attributes = await frame.evaluate(element => ({
-            src: element.getAttribute("src"),
-            sandbox: element.getAttribute("sandbox"),
-            referrerPolicy: element.getAttribute("referrerpolicy"),
-        }));
-        if (attributes.src !== expectedSrc) throw new Error(code + ": PDF frame does not use the approved Drive preview URL");
-        if (!attributes.sandbox?.includes("allow-scripts") || !attributes.sandbox?.includes("allow-same-origin")) {
-            throw new Error(code + ": PDF sandbox is incomplete");
-        }
-        if (attributes.sandbox.includes("allow-downloads") || attributes.sandbox.includes("allow-popups") || attributes.sandbox.includes("allow-top-navigation")) {
-            throw new Error(code + ": PDF frame enables a download or escape capability");
-        }
-        if (attributes.referrerPolicy !== "no-referrer") throw new Error(code + ": PDF frame must not leak referrer data");
-        if (await root.locator("a").count() !== 0) throw new Error(code + ": exposes a direct source link");
-        if (await root.locator("[data-document-control-shield]").count() !== 1) throw new Error(code + ": Drive control shield missing");
-        const footerText = await root.locator(".ccg-e11__document-footer").textContent();
-        if (!footerText?.includes("NO DOWNLOAD LINK")) throw new Error(code + ": protected viewer status is missing");
-    }
-
     if (code === "daglish") {
         const frame = page.locator(".ccg-e11--daglish [data-daglish-frame]");
         if (await frame.count() !== 1) throw new Error("DAGLISH media frame missing");
@@ -306,6 +281,7 @@ for (const item of cases) {
         });
         await openSecretMenu(page, item.mobile);
         if (await page.locator('[data-ccg-secret-code="bedrooms"]').count() !== 0) throw new Error(item.name + ": retired BEDROOMS menu entry returned");
+        if (await page.locator('[data-ccg-secret-code="nightmare"]').count() !== 0) throw new Error(item.name + ": retired C64 NIGHTMARES menu entry returned");
         const menuEntry = page.locator('[data-ccg-secret-code="' + code + '"]');
         if (await menuEntry.count() !== 1) throw new Error(item.name + ": missing secret menu entry " + code);
         await menuEntry.click();
