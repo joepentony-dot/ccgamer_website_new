@@ -297,7 +297,11 @@ try {
   `);
   assert.equal(await evaluate(session, `
     return document.querySelector('.ccg-arena-preview__modes button:last-child').getAttribute('aria-pressed');
-  `), "true", "The challenge board must be selectable during gameplay");
+  `), "true", "The Top Five board remains selectable during gameplay");
+  assert.equal(await evaluate(session, `
+    const buttons=document.querySelectorAll('.ccg-arena-preview__modes button');
+    return buttons.length===1&&buttons[0].textContent==="TOP 5";
+  `), true, "Default-off preview must offer only the Top Five board");
   // Old Crossfire PRG bookmarks now redirect to the verified Sierra CRT.
   // Without ANY special query parameter, that ordinary LOAD must auto-mount
   // the Arena, retaining the original artwork and empty (unranked) slots.

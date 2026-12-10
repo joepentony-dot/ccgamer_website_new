@@ -1,4 +1,4 @@
-name: CCG Arena HelioHost transport contract
+name: CCG Arena transport and community Top Five qualification
 
 on:
   pull_request:
@@ -8,6 +8,11 @@ on:
       - "js/ccg-c64/arena/client/heliohost-board.mjs"
       - "js/ccg-c64/arena/client/auto-run-controller.mjs"
       - "js/ccg-c64/arena-preview.js"
+      - "js/ccg-c64/arena/client/arena-supabase-*.mjs"
+      - "js/ccg-c64/arena/client/arena-top5-*.mjs"
+      - "tests/arena-supabase-*.test.mjs"
+      - "tests/arena-top5-*.test.mjs"
+      - "emulator/c64/index.html"
       - "js/ccg-c64/arena/client/sierra-heliohost-attempt.mjs"
       - "js/ccg-c64/arena/client/website-score-session.mjs"
       - "js/ccg-c64/arena/games/dropzone/preview.mjs"
@@ -50,13 +55,13 @@ permissions:
 jobs:
   transport-and-overlay:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Verify disabled-by-default PHP/MariaDB transport and existing neon board
+      - name: Verify retained legacy transport modules, default-off overlays and real-ROM community integration
         run: |
           node --check js/ccg-c64/arena/client/heliohost-attempt.mjs
           node --check js/ccg-c64/arena/client/heliohost-member-session.mjs
@@ -88,10 +93,20 @@ jobs:
           node --test tests/high-score-arena-sierra-member-login.test.mjs
           node --test tests/high-score-arena-sierra-heliohost-ui.test.mjs
           node tests/high-score-arena-auto-mount.test.mjs
-      - name: Ensure no Supabase score route is reintroduced
+          node --test tests/arena-supabase-*.test.mjs tests/arena-top5-*.test.mjs
+      - name: Ensure legacy transport remains isolated from Supabase
         shell: bash
         run: |
           set -euo pipefail
           if grep -Ei 'supabase|service_role|anon_key|auth.users' js/ccg-c64/arena/client/heliohost-attempt.mjs js/ccg-c64/arena/client/heliohost-board.mjs js/ccg-c64/arena/client/auto-run-controller.mjs js/ccg-c64/arena/client/heliohost-member-session.mjs; then
-            echo "High Score Arena must use independent HelioHost PHP backend"; exit 1
+            echo "Legacy transport must remain isolated from Supabase"; exit 1
+          fi
+      - name: Verify default-off community flags and absence of legacy networking in active overlays
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'window.CCG_ARENA_TOP5_ENABLED = false;' emulator/c64/index.html
+          grep -Fq 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html
+          if grep -E 'readHelioHostCrtBoard|SierraHelioHostScoreBridge|watchWebsiteScoreMode|heliohost-score-login' js/ccg-c64/arena-preview.js js/ccg-c64/arena/games/dropzone/preview.mjs; then
+            echo "Legacy network route must not be active in community overlays"; exit 1
           fi
