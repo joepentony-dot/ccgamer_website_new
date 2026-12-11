@@ -97,3 +97,17 @@ function checkFloorPriority(src){
  return count;
 }
 console.log(checkFloorPriority(src)+' actual-source rich-floor priority cases passed');
+
+function checkWallPriority(src){
+ const start=src.indexOf("const artistMasonry=Number(run?.floor||1)"),end=src.indexOf("applyFloorTilePalette(s,true);",start);if(start<0||end<=start)throw Error("Missing actual wall selection");
+ const code=src.slice(start,end);let count=0;
+ for(const floor of [1,2,6,15])for(const available of [false,true])for(const original of [false,true])for(const biome of [false,true]){
+   const calls=[],room={},wallOwner={};const env={run:{floor},x:4,y:5,s:{x:1,y:2},room,h:0,r285WallMaterialRoom:(x,y,r)=>{if(x!==4||y!==5||r!==room)throw Error("wrong owner");return wallOwner},drawR246Stone:(s,r,wall)=>{if(r!==wallOwner||wall!==true)throw Error("wrong wall");calls.push("artist");return available},drawDungeonPremiumMasonry:()=>{calls.push("threshold");return floor===1&&original},drawDungeonBiomeMasonryR209:()=>{calls.push("biome");return biome},wallArt:{complete:true,naturalWidth:16},C:{tile:42},ctx:{globalAlpha:1,drawImage(){calls.push("fallback")}}};
+   Function(...Object.keys(env),code)(...Object.values(env));
+   const expected=floor===1?(original?["threshold"]:biome?["threshold","biome"]:["threshold","biome","fallback"]):available?["artist"]:biome?["artist","threshold","biome"]:["artist","threshold","biome","fallback"];
+   if(JSON.stringify(calls)!==JSON.stringify(expected)||env.ctx.globalAlpha!==1)throw Error("Wall precedence "+JSON.stringify({floor,available,original,biome,calls,expected}));
+   count++;
+ }
+ return count;
+}
+console.log(checkWallPriority(src)+' actual-source rich-wall priority cases passed');
