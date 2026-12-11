@@ -74,15 +74,20 @@
     const target=audioRoot();
     const playlists={normal:[],danger:[],sanctuary:[],named:[],stalker:[]};
     const voicePlaylists={};
+    const offline=window.CCGDungeonCarnageItchPackage===true;
     for(const state of Object.keys(playlists)){
-      // Asset overrides already selected the bundled soundtrack before this
-      // admin catalogue initialiser ran. Skipping remote media may clear
-      // website/automation catalogue values, but must not erase local music
-      // from the authorised offline game.
+      // Keep the existing offline WAV guard. Website automation may retain
+      // only the exact verified local originals for this category; never
+      // retain a remote or unknown upload when remote media is disabled.
       const existing=target.music.playlists[state];
-      if(window.CCGDungeonCarnageItchPackage===true&&Array.isArray(existing)){
+      if(offline&&Array.isArray(existing)){
         playlists[state]=existing.filter(url=>typeof url==="string"&&
           /^assets\/audio\/music\/[a-z0-9-]+\.wav(?:\?[^?#]*)?$/i.test(url));
+      }else if(!offline){
+        const allowed=new Set([...ORIGINAL_TRACKS].filter(([remote])=>
+          categoryForKey(remote.split("/").at(-2))?.state===state).map(([,local])=>local));
+        playlists[state]=Array.isArray(existing)?[...new Set(existing.filter(url=>allowed.has(url)))]:[];
+        target.music[state==="normal"?"exploration":state]=playlists[state][0]||null;
       }
       target.music.playlists[state]=playlists[state];
     }

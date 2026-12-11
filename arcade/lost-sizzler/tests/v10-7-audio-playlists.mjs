@@ -80,6 +80,30 @@ assert(originalHydrated.filter(x=>x===originalTrackMap[0][1]).length===1,'Duplic
 assert(originalHydration.voice.welcome[0]===originalVoice.public_url,'Unrelated recorded voices must retain their URL.');
 assert(originalHydration.playlists.danger.includes(newTrack.public_url)&&originalHydration.playlists.named.includes(lookalike.public_url),'Unrelated uploads and unknown URL variants must be unchanged.');
 assert(originalHydration.appliedMusic===19,'Catalogue row accounting must remain unchanged.');
+// Exercise the actual skip branch, including its mutation of the live owner.
+for(const offline of [false,true]){
+  const skipWindow={CCGDungeonCarnageItchPackage:offline,dispatchEvent(){}};
+  vm.runInNewContext(owner.split('/* Every enhancement URL inherits')[0],{window:skipWindow});
+  const music=skipWindow.CCG_ASSET_OVERRIDES.audio.music;
+  const expected=Object.fromEntries(Object.keys(originalCounts).map(state=>[state,Array.from(music.playlists[state])]));
+  for(const state of Object.keys(expected)){
+    music.playlists[state].push(originalTrackMap[0][0],"https://unrelated.example.test/extra.mp3","assets/audio/music/ccg-originals/unknown.mp3");
+    if(!offline){
+      const wrong=Object.entries(expected).find(([other])=>other!==state)[1][0];
+      music.playlists[state].push(wrong,expected[state][0]);
+      music[state==="normal"?"exploration":state]=originalTrackMap[0][0];
+    }
+  }
+  let skipFetches=0;
+  vm.runInNewContext(overrides,{window:skipWindow,location:{hostname:"127.0.0.1",protocol:"http:"},navigator:{webdriver:true,userAgent:"HeadlessChrome"},URL,URLSearchParams,CustomEvent:class{},AbortController,setTimeout,clearTimeout,console,fetch:async()=>{skipFetches++;throw new Error("Remote access forbidden")}});
+  const skipped=await skipWindow.CCG_ADMIN_AUDIO_READY_PROMISE;
+  assert(skipFetches===0&&skipped.remoteMediaSkipped&&skipWindow.CCG_ADMIN_AUDIO_READY,"Skipped media path must make zero catalogue requests and resolve readiness.");
+  for(const [state,list] of Object.entries(expected)){
+    assert(JSON.stringify(music.playlists[state])===JSON.stringify(list),"Skipped owner must preserve exact approved "+state+" playlist.");
+    assert(JSON.stringify(skipped.playlists[state])===JSON.stringify(list),"Skipped diagnostics must match approved "+state+" playlist.");
+    assert(music[state==="normal"?"exploration":state]===list[0],"Skipped owner must retain the approved first-track alias.");
+  }
+}
 assert(assets.includes('deflect:"assets/audio/sfx/blade-hit.wav"'),'Sword projectile deflection must have an authored SFX route.');
 assert(baseAudio.includes('deflect:()=>{tone(1180'),'Sword projectile deflection must retain a dedicated metallic fallback SFX.');
 for(const html of [index,publicIndex]){
