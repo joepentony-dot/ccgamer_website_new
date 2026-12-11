@@ -477,7 +477,7 @@ try{
           dungeonRenderPerformance.quality="rich";
           ctx.drawImage=function(image,...args){
             const name=String(image?.src||"").split("?")[0].split("/").pop();
-            if(name===names[kind]&&args.length===8){
+            if(name===names[kind]&&args.length===8&&(!hazardKind||(kind==="arrows"?args[0]===64:args[0]<64))){
               const dest=args.slice(4),t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2;
               const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
               if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)
@@ -493,7 +493,7 @@ try{
               const hazard=(host.hazardRooms||[]).find(h=>h.roomId===point.roomId&&h.type===kind);
               if(!hazard)continue;
               elapsed=-1;
-              for(let t=0;t<=24000;t+=50)if(SYS.hazardCellState(hazard,q.x,q.y,t).active){elapsed=t;break}
+              for(let t=50;t<=24000;t+=50)if(SYS.hazardCellState(hazard,q.x,q.y,t).active){elapsed=t;break}
               if(elapsed<0)continue;
             }
             Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});host.floorElapsed=elapsed;
