@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "source": "Preserves the three verified UK Electric Dreams magazine reviews already published by CCG.",
+  "games": {
+    "c64:aliens-the-computer-game": [
+      {
+        "magazine": "Commodore Force",
+        "issue": "9",
+        "date": "September 1993",
+        "page": 15,
+        "reviewer": "",
+        "score": "78%",
+        "scorePercent": 78,
+        "url": "https://www.zzap64.co.uk/cgi-bin/displaypage.pl?issue=99&page=15",
+        "language": "English",
+        "scanStatus": "available",
+        "era": "contemporary"
+      },
+      {
+        "magazine": "Commodore User",
+        "issue": "43",
+        "date": "April 1987",
+        "page": 52,
+        "reviewer": "Bill Scolding. Electric Dreams full-price release",
+        "score": "8/10",
+        "scorePercent": 80,
+        "url": "https://archive.org/download/commodore-user-magazine-43/Commodore_User_Issue_43_1987_Apr.pdf",
+        "language": "English",
+        "scanStatus": "available",
+        "era": "contemporary"
+      },
+      {
+        "magazine": "Zzap!64",
+        "issue": "24",
+        "date": "April 1987",
+        "page": 96,
+        "reviewer": "Gary Penn, Julian Rignall & Steve Jarratt. Electric Dreams full-price release",
+        "score": "81%",
+        "scorePercent": 81,
+        "url": "https://www.zzap64.co.uk/cgi-bin/displaypage.pl?issue=24&page=96",
+        "language": "English",
+        "scanStatus": "available",
+        "era": "contemporary"
+      }
+    ]
+  }
+}

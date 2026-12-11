@@ -1,5 +1,5 @@
 {
-  "gameCount": 668,
+  "gameCount": 669,
   "yearHub": "/games/years/",
   "platformHub": "/games/platforms/",
   "years": [
@@ -21,8 +21,8 @@
     },
     {
       "year": 1984,
-      "count": 96,
-      "c64Count": 96,
+      "count": 97,
+      "c64Count": 97,
       "amigaCount": 0,
       "indexable": true,
       "url": "/games/years/1984/"
@@ -37,16 +37,16 @@
     },
     {
       "year": 1986,
-      "count": 81,
-      "c64Count": 81,
+      "count": 80,
+      "c64Count": 80,
       "amigaCount": 0,
       "indexable": true,
       "url": "/games/years/1986/"
     },
     {
       "year": 1987,
-      "count": 90,
-      "c64Count": 88,
+      "count": 91,
+      "c64Count": 89,
       "amigaCount": 2,
       "indexable": true,
       "url": "/games/years/1987/"
@@ -128,7 +128,7 @@
     {
       "key": "c64",
       "name": "Commodore 64",
-      "count": 563,
+      "count": 564,
       "firstYear": 1982,
       "lastYear": 2023,
       "yearCount": 12,

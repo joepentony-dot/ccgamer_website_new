@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "slug": "a-nightmare-on-elm-street",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "a-question-of-sport",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "accolades-comics",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "action-service",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "after-burner",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "alter-ego",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "apollo-18-mission-to-the-moon",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "arachnophobia",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "army-moves",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "aussie-games",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "bad-dudes-vs-dragonninja",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "barbarian-2-the-dungeon-of-drax",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "batman-the-movie",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "beyond-the-forbidden-forest",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "blades-of-steel",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "blood-n-guts",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "bloodwych",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "by-fair-means-or-foul",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "cabal",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "cave-of-the-word-wizard",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "caveman-ugh-lympics",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "championship-wrestling",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "chase-h-q",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "chomp",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "curse-of-ra",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "double-dare",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "double-dragon",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "double-dragon-2-the-revenge",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "dragons-lair",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "dragons-lair-2-escape-from-singes-castle",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "fiendish-freddys-big-top-o-fun",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "fire-king",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "flimbos-quest",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "gauntlet",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "gemstone-warrior",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "ghostbusters-2",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "go-for-the-gold",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "golden-axe",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "grannys-garden",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "he-man-and-the-masters-of-the-universe-the-movie",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "heart-of-africa",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "heroquest",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "hudson-hawk",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "indiana-jones-and-the-fate-of-atlantis",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "indiana-jones-and-the-last-crusade-the-action-game",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "indiana-jones-and-the-temple-of-doom",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "infiltrator",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "kane-kane-2",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "kawasaki-rhythm-rocker",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "kings-bounty",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "koronis-rift",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "law-of-the-west",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "mail-order-monsters",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "marias-christmas-box",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "midnight-resistance",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "mike-reads-computer-pop-quiz",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "mr-weems-and-the-she-vampires",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "murder-on-the-mississippi",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "narc",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "nightbreed-the-action-game",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "ninja-rabbits",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "pit-fighter",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "platoon",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "popeye-c64",
+      "reason": "edition-unresolved"
+    },
+    {
+      "slug": "popeye-c64-popeye-donpriestley",
+      "reason": "edition-unresolved"
+    },
+    {
+      "slug": "rampart",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "road-runner",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "rock-star-ate-my-hamster",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "rocket-ranger",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "rtype",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "saint-dragon",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "shadow-dancer",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "shadow-of-the-beast",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "shinobi",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "simcity",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "skate-or-die",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "skull-crossbones",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "spartacus-the-swordslayer",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "spitting-image",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "star-wars-droids",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "street-fighter",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "strider",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "strip-poker-a-sizzling-game-of-chance",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "summer-games",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "super-cycle",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "swiv",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "teenage-mutant-hero-turtles-the-coin-op",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "terminator-2-judgment-day",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-dolphins-rune",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-eidolon",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-goonies",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-muncher",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-neverending-story",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-new-zealand-story",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-rats",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-real-ghostbusters",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-running-man",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-smiths-are-dead",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "the-untouchables",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "they-stole-a-million",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "to-be-on-top",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "toki",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "total-recall",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "tour-de-france",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "trains",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "turbo-out-run",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "ultima-1-the-first-age-of-darkness",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "vigilante",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "winter-games",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "wwf-wrestlemania",
+      "reason": "no-approved-match"
+    },
+    {
+      "slug": "zork-trilogy",
+      "reason": "no-approved-match"
+    }
+  ]
+}

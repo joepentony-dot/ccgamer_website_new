@@ -9,12 +9,12 @@ const workflowPath = path.join(root, ".github", "workflows", "games-publishing.y
 test("changed, discovered and pending Lemon sources are resolved before magazine import", () => {
   const workflow = fs.readFileSync(workflowPath, "utf8");
   const migrationIndex = workflow.indexOf("node scripts/migrate-speed-king-release.js");
-  const changedRefreshIndex = workflow.indexOf("node scripts/refresh-lemon-game-cache.js --base HEAD^ --refresh");
-  const discoveryIndex = workflow.indexOf("node scripts/discover-new-lemon-source.js --base HEAD^");
+  const changedRefreshIndex = workflow.indexOf("node scripts/refresh-lemon-game-cache.js --base \"$CCG_PUBLISH_BASE\" --refresh");
+  const discoveryIndex = workflow.indexOf("node scripts/discover-new-lemon-source.js --base \"$CCG_PUBLISH_BASE\"");
   const missingRefreshIndex = workflow.indexOf("node scripts/refresh-lemon-game-cache.js --all-missing");
   const importIndex = workflow.indexOf("node scripts/import-amiga-magazine-reviews.js");
-  const changedRefreshStep = workflow.match(/- name: Refresh changed Lemon reference pages \(best effort\)[\s\S]*?continue-on-error:\s*true[\s\S]*?node scripts\/refresh-lemon-game-cache\.js --base HEAD\^ --refresh/);
-  const discoveryStep = workflow.match(/- name: Discover or retry automatic Lemon sources \(best effort\)[\s\S]*?continue-on-error:\s*true[\s\S]*?node scripts\/discover-new-lemon-source\.js --base HEAD\^/);
+  const changedRefreshStep = workflow.match(/- name: Refresh changed Lemon reference pages \(best effort\)[\s\S]*?continue-on-error:\s*true[\s\S]*?node scripts\/refresh-lemon-game-cache\.js --base "\$CCG_PUBLISH_BASE" --refresh/);
+  const discoveryStep = workflow.match(/- name: Discover or retry automatic Lemon sources \(best effort\)[\s\S]*?continue-on-error:\s*true[\s\S]*?node scripts\/discover-new-lemon-source\.js --base "\$CCG_PUBLISH_BASE"/);
 
   assert.ok(migrationIndex >= 0, "Speed King migration is missing");
   assert.ok(changedRefreshIndex >= 0, "new or changed Lemon sources are not force-refreshed");
