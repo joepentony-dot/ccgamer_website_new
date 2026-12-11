@@ -307,3 +307,48 @@
     height: auto;
   }
 }
+
+/* Prominent, opt-in play choice. Separate from the game canvas and score panel. */
+.ccg-arena-entry,.ccg-arena-entry *{box-sizing:border-box}
+.ccg-arena-entry[hidden],.ccg-arena-entry [hidden]{display:none!important}
+.ccg-arena-entry{
+ width:100%;min-width:0;margin:0 0 10px;padding:clamp(12px,1.5vw,20px);
+ display:flex;flex-direction:column;align-items:center;gap:8px;
+ color:#dceeff;text-align:center;
+ background:linear-gradient(125deg,#061020,#10264a 52%,#061020);
+ border:1px solid #46a9df;border-radius:8px;
+ box-shadow:inset 0 0 18px #0b346d,0 0 14px rgba(44,167,239,.2);
+ font:400 14px/1.4 Arial,sans-serif;overflow-wrap:anywhere;
+}
+.ccg-arena-entry__title{margin:0;color:#ffbd53;font:800 clamp(15px,1.8vw,25px)/1.2 Arial,sans-serif;letter-spacing:.06em}
+.ccg-arena-entry__message,.ccg-arena-entry__consent,.ccg-arena-entry__status{margin:0}
+.ccg-arena-entry__message{color:#dceeff;font-size:clamp(13px,1.2vw,17px)}
+.ccg-arena-entry__controls{display:flex;align-items:stretch;justify-content:center;gap:8px;flex-wrap:wrap;width:100%}
+.ccg-arena-entry__primary,.ccg-arena-entry__secondary{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:48px;max-width:100%;padding:12px 20px;border-radius:5px;
+ font:800 clamp(12px,1.15vw,16px)/1.3 Arial,sans-serif;text-decoration:none;cursor:pointer
+}
+.ccg-arena-entry__primary{background:linear-gradient(135deg,#105782,#10336a);border:2px solid #72d7ff;color:#fff;box-shadow:0 0 12px rgba(56,189,248,.35)}
+.ccg-arena-entry__secondary{background:#091a35;border:1px solid #557a9b;color:#d9ecff}
+.ccg-arena-entry__name{min-width:0;width:min(100%,240px);min-height:48px;padding:8px 10px;border-radius:5px;border:1px solid #6ca3ce;background:#edf7ff;color:#10223a;font:600 15px Arial,sans-serif}
+.ccg-arena-entry :is(a,button,input):focus-visible{outline:3px solid #ffbd53;outline-offset:3px}
+.ccg-arena-entry button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.ccg-arena-entry__consent{color:#b9d5e8;font-size:12px}
+.ccg-arena-entry__status{color:#72d7ff;font-weight:700}
+@media(max-width:600px){
+ .ccg-arena-entry{padding:10px;gap:6px}
+ .ccg-arena-entry__controls{gap:6px}
+ .ccg-arena-entry__primary,.ccg-arena-entry__secondary{min-height:44px;padding:9px 12px}
+ .ccg-arena-entry__name{width:100%}
+}
+/* No added row in the locked immersive emulator grid. The choice appears
+   over the attract/game-over screen, and disappears during actual play. */
+@media(pointer:coarse){
+ .ccg-c64-console.is-mobile-playing > .ccg-arena-entry{
+  position:fixed;inset:calc(48px + env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) auto max(6px,env(safe-area-inset-left));
+  width:auto;max-height:min(46dvh,330px);z-index:54;margin:0;
+  overflow:auto;overscroll-behavior:contain;
+ }
+ .ccg-c64-console.is-mobile-playing > .ccg-arena-entry[data-ccg-arena-playing="true"]{display:none!important}
+}
