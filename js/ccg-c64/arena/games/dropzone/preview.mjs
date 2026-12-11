@@ -13,7 +13,7 @@ export const DROPZONE_CRT=Object.freeze({
   bytes:82144,sha256:"0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7",
   url:"/emulator/c64/media/cartridge-replacements/dropzone.crt"
 });
-const CSS_URL = "/resources/css/ccg-high-score-arena-dropzone.css?ccg_rev=20261210_arena_entry_v1";
+const CSS_URL = "/resources/css/ccg-high-score-arena-dropzone.css?ccg_rev=20261211_arena_entry_v5";
 
 export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto?.subtle) {
   if (!entry || !bytes || !(bytes instanceof Uint8Array) ||
@@ -60,7 +60,7 @@ export async function mountDropzoneArenaPreview({
   const intro=doc.createElement("div");
   intro.className="ccg-arena-preview__intro";
   const title=doc.createElement("h2");
-  title.textContent="DROPZONE · HIGH SCORE ARENA";
+  title.textContent=scoreRequested?"DROPZONE · COMMUNITY SCORES":"DROPZONE · HIGH SCORE ARENA";
   const notice=doc.createElement("p");
   notice.textContent=scoreRequested
     ?COMMUNITY_BOARD_LABEL
@@ -77,16 +77,17 @@ export async function mountDropzoneArenaPreview({
   modes.setAttribute("aria-label","Leaderboard view");
   const alltime=doc.createElement("button");
   alltime.type="button";alltime.textContent="TOP 5";alltime.setAttribute("aria-pressed","true");
-  modes.append(alltime);
+  // The feature-on entry panel is the sole normal play/sign-in control surface.
+  if(!scoreRequested)modes.append(alltime);else modes.hidden=true;
   let nameInput=null,rankedStart=null,statusCheck=null,cancel=null;
   if(scoreRequested){
-    const signIn=doc.createElement("a");signIn.href="/auth/login.html";signIn.target="_blank";signIn.rel="noopener";signIn.textContent="SIGN IN TO CCG";signIn.setAttribute("data-ccg-sierra-member-signin","");
+    // Detached name/ready state is shared with the prominent entry panel.
     nameInput=doc.createElement("input");nameInput.type="text";nameInput.maxLength=128;nameInput.placeholder="CCG display name";nameInput.setAttribute("aria-label","Website display name to publish");
     rankedStart=doc.createElement("button");rankedStart.type="button";rankedStart.textContent="ARM NEXT GAME";rankedStart.disabled=true;
     cancel=doc.createElement("button");cancel.type="button";cancel.textContent="CANCEL RANKED START";cancel.hidden=true;
     statusCheck=doc.createElement("button");statusCheck.type="button";statusCheck.textContent="CHECK SCORE STATUS";statusCheck.hidden=true;
-    const consent=doc.createElement("p");consent.textContent="Community scores are not independently verified. Arming consents to publishing your CCG display name and qualifying score. Wait for READY before starting a fresh game.";
-    modes.append(signIn,nameInput,rankedStart,cancel,statusCheck,consent);
+    // Only exceptional recovery remains available under the game (including mobile SCORE).
+    modes.append(cancel,statusCheck);
   }
 
   const display=doc.createElement("div");
@@ -155,7 +156,7 @@ export async function mountDropzoneArenaPreview({
   const updateStatus=v=>{if(disposed)return;statusRevision++;
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
     diagnosticButton.hidden=v.phase!=="running";
-    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,Boolean(v.diagnostic));};
+    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,Boolean(v.diagnostic));};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{

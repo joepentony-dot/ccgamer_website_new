@@ -352,3 +352,7 @@
  }
  .ccg-c64-console.is-mobile-playing > .ccg-arena-entry[data-ccg-arena-playing="true"]{display:none!important}
 }
+
+/* Feature-on lower score panel contains only conditional receipt recovery. */
+.ccg-arena-preview[data-ccg-arena-online="requested"] .ccg-arena-preview__modes[hidden],
+.ccg-arena-preview[data-ccg-arena-online="requested"] .ccg-arena-preview__modes [hidden]{display:none!important}
