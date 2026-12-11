@@ -30,6 +30,24 @@ test("rewrites only original soundtrack references to portable local MP3 URLs",(
     assert.equal(result.split(local).length-1,2);
   }
 });
+const localBase="assets/audio/music/ccg-originals/";
+const localSource=name=>localBase+name.replace(/^\d+-\d+-/,"");
+test("rewrites complete R283 local catalogue to portable MP3 URLs",()=>{
+  const sample=TRACKS.flatMap(([,name])=>[localSource(name),localSource(name)]).join("\n");
+  const result=remapMusicUrls(sample);
+  assert.ok(!result.includes(localBase));
+  for(const [category,name] of TRACKS){
+    assert.equal(result.split("assets/audio/music/originals/"+category+"/"+name).length-1,2);
+  }
+});
+test("rejects incomplete local and mixed canonical inventories",()=>{
+  const partial=TRACKS.slice(1).map(([,name])=>localSource(name)).join("\n");
+  assert.throws(()=>remapMusicUrls(partial),/Canonical soundtrack URL missing/);
+  const mixed=TRACKS.map(([category,name],i)=>i===0?base+category+"/"+name:localSource(name)).join("\n");
+  assert.throws(()=>remapMusicUrls(mixed),/Mixed canonical soundtrack routes/);
+  const both=TRACKS.flatMap(([category,name])=>[base+category+"/"+name,localSource(name)]).join("\n");
+  assert.throws(()=>remapMusicUrls(both),/Mixed canonical soundtrack routes/);
+});
 test("rejects partial soundtrack recovery and stale/misidentified sources",()=>{
   const sample=TRACKS.slice(1).map(([category,name])=>base+category+"/"+name).join("\n");
   assert.throws(()=>remapMusicUrls(sample),/Canonical soundtrack URL missing/);
@@ -58,6 +76,9 @@ test("real game asset catalogue remaps every original track without remote playb
   const patched=remapMusicUrls(actual);
   assert.ok(patched!==actual,"Expected real owner soundtrack to be remapped");
   assert.ok(!patched.includes(base),"No remaining Supabase original-music URLs");
+  assert.ok(!patched.includes(localBase),"No remaining website-local original-music URLs");
+  assert.ok(!patched.includes("if(window.CCGDungeonCarnageItchPackage===true){"),"Verified original music must own standalone playback");
+  assert.match(patched,/verified original MP3 tracks now own offline playback/);
   for(const [category,name] of TRACKS){
     assert.ok(patched.includes("assets/audio/music/originals/"+category+"/"+name),
       "Original must have an actual local runtime reference: "+name);
