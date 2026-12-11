@@ -371,6 +371,78 @@ try{
     const output=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);
     fs.mkdirSync(output,{recursive:true});
     const samples=[];
+    // R284: all-floor screenshots show starting rooms. Capture the actual
+    // generated sanctuary on both devices and compare the exact R283 renderer.
+    const sanctuarySamples=[];
+    const sanctuaryPath="arcade/lost-sizzler/js/v10-41-sanctuary-azalea.js";
+    const previousRef="bb9146d41c4a2437b6441edab01f9e432e25d9a1";
+    const previousBlob="163b8b7094063142cbc0d90dd42acc352176fe60";
+    const currentBlob="aa80cb84658aedf28cb79d903edf358111529a2a";
+    const {createHash}=await import("node:crypto");
+    const hashBlob=bytes=>createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+    const isR284=hashBlob(fs.readFileSync(path.join(repo,sanctuaryPath)))===currentBlob;
+    let previousSanctuary=null;
+    if(isR284){
+      const {execFileSync}=await import("node:child_process");
+      previousSanctuary=execFileSync("git",["show",previousRef+":"+sanctuaryPath],{cwd:repo,maxBuffer:1024*1024});
+      assert.equal(hashBlob(previousSanctuary),previousBlob,"Before renderer must be the exact R283 source");
+    }
+    const captureSanctuary=async(page,label,target=null)=>{
+      const result=await page.evaluate(({target,candidate})=>{
+        const scenes=host?.sanctuaryScenes||[];
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage"),cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]);
+        const state=()=>JSON.stringify({map:world.map,scenes:host.sanctuaryScenes||[],blocking:host.blockingDecor,items:host.items});
+        const before=state(),blocked=new Set((host.blockingDecor||[]).map(q=>q.x+","+q.y));
+        const names=["sanctuary-nature-r237.png","fish-r245.png","water-r262.png","tree-r247.png"];
+        let chosen=null;
+        try{
+          for(const scene of scenes){
+            if(target&&scene.roomId!==target.roomId)continue;
+            if(scene.lake.length<6||!scene.trees.length)continue;
+            const room=world.rooms[scene.roomId],points=target?[target.position]:[scene.regen,...scene.trees];
+            if(!target)for(let y=room.y+1;y<room.y+room.h-1;y++)for(let x=room.x+1;x<room.x+room.w-1;x++)points.push({x,y});
+            for(const q of points){
+              if(!q||world.map[q.y]?.[q.x]!==0||blocked.has(q.x+","+q.y))continue;
+              Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});
+              if(!scene.lake.every(cell=>visibleTo(p1,cell.x,cell.y))||!scene.trees.some(cell=>visibleTo(p1,cell.x,cell.y)))continue;
+              chosen={scene,position:{x:q.x,y:q.y}};break;
+            }
+            if(chosen)break;
+          }
+          if(!chosen)return null;
+          const calls=[],viewport={x:0,y:0,w:canvas.width,h:canvas.height};
+          dungeonRenderPerformance.quality="rich";
+          ctx.drawImage=function(image,...args){
+            const name=names.find(n=>String(image?.src||"").split("?")[0].endsWith("/"+n));
+            if(name&&args.length===8){
+              const t=ctx.getTransform(),x=args[4]+args[6]/2,y=args[5]+args[7]/2;
+              const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({name,source:args.slice(0,4),dimensions:[image.naturalWidth,image.naturalHeight]});
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          renderView(p1,viewport);
+          const visibleCalls=calls.slice(),reducedMotion=dungeonReducedMotion();
+          if(candidate&&!names.every(name=>visibleCalls.some(call=>call.name===name)))return null;
+          const pixels=canvas.toDataURL("image/png"),times=[];
+          for(let i=0;i<7;i++){calls.length=0;const started=performance.now();renderView(p1,viewport);times.push(performance.now()-started)}
+          times.sort((a,b)=>a-b);
+          return{floor:run.floor,seed:String(PGR.floorSeed(run)),roomId:chosen.scene.roomId,position:chosen.position,
+            scene:JSON.stringify(chosen.scene),viewport:{width:innerWidth,height:innerHeight},canvas:{width:canvas.width,height:canvas.height},
+            reducedMotion,visibleCalls,cpuMedianMs:times[3],cpuMaxMs:times[6],pixels};
+        }finally{
+          Object.assign(p1,saved);dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(state()!==before)throw Error("R284 sanctuary rendering mutated gameplay geometry");
+        }
+      },{target,candidate:!target});
+      if(!result)return null;
+      const {pixels,...metrics}=result;
+      fs.writeFileSync(path.join(output,label+"-sanctuary.png"),Buffer.from(pixels.split(",")[1],"base64"));
+      return metrics;
+    };
     const capture=async(capturePage,label)=>{
       const fixedSeed="ccg-premium-visual-baseline-2026-10-09";
       const launch=await capturePage.evaluate(seed=>{
@@ -459,6 +531,51 @@ try{
         samples.push({device:label,...sample});
         await capturePage.locator("#game").screenshot({path:path.join(output,`${label}-floor-${floor}-canvas.png`)});
         await capturePage.screenshot({path:path.join(output,`${label}-floor-${floor}-hud.png`)});
+        if(isR284&&!sanctuarySamples.some(row=>row.device===label)){
+          const candidate=await captureSanctuary(capturePage,label+"-r284");
+          if(candidate){
+            assert.equal(candidate.reducedMotion,label.includes("reduced-motion"));
+            const expected={"sanctuary-nature-r237.png":[80,96],"fish-r245.png":[32,48],"water-r262.png":[64,16],"tree-r247.png":[48,48]};
+            for(const call of candidate.visibleCalls){
+              assert.deepEqual(call.dimensions,expected[call.name]);
+              if(candidate.reducedMotion&&(call.name==="sanctuary-nature-r237.png"||call.name==="fish-r245.png"))assert.equal(call.source[0],0,"R284 reduced-motion animation must use the stable first frame");
+            }
+            sanctuarySamples.push({device:label,candidate});
+          }
+        }
+      }
+      if(isR284){
+        const row=sanctuarySamples.find(row=>row.device===label);
+        assert.ok(row,label+" must capture all four decoded artist atlases in a real generated sanctuary");
+        const opts=label==="desktop"?{viewport:{width:1600,height:900},reducedMotion:"no-preference"}:
+          {viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:"reduce"};
+        const baseline=await browser.newContext(opts);
+        try{
+          await baseline.route("https://*.supabase.co/**",route=>route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+          await baseline.route(url=>url.origin===origin&&url.pathname.endsWith("/js/v10-41-sanctuary-azalea.js"),
+            route=>route.fulfill({status:200,contentType:"text/javascript; charset=utf-8",body:previousSanctuary}));
+          await baseline.addInitScript(()=>{
+            localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
+            localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true");
+          });
+          const beforePage=await baseline.newPage();
+          beforePage.on("pageerror",error=>errors.push(String(error?.stack||error)));
+          await beforePage.goto(origin+"/arcade/lost-sizzler/?r284-sanctuary-before=1",{waitUntil:"domcontentloaded"});
+          await beforePage.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(window.CCGLostSizzlerV142Bootstrap?.ready),null,{timeout:90000});
+          await beforePage.locator("#solo-btn").click({noWaitAfter:true});
+          await beforePage.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing",null,{timeout:20000});
+          await beforePage.evaluate(({seed,floor})=>{
+            if(!beginRun({seed}))throw Error("R284 baseline seed launch failed");
+            run.floor=floor;run.deepest=Math.max(Number(run.deepest||1),floor);run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+            startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+          },{seed:fixedSeed,floor:row.candidate.floor});
+          await beforePage.waitForFunction(()=>Boolean(host?.sanctuaryScenes?.length));
+          row.before=await captureSanctuary(beforePage,label+"-r283",row.candidate);
+          assert.ok(row.before,label+" must capture the same generated sanctuary with the old renderer");
+          for(const field of ["seed","floor","roomId","scene","position","reducedMotion"])assert.deepEqual(row.before[field],row.candidate[field],"matched sanctuary "+field);
+          assert.equal(row.before.visibleCalls.length,0,"old renderer must not draw the new atlases");
+          assert.ok(Number.isFinite(row.before.cpuMedianMs)&&Number.isFinite(row.candidate.cpuMedianMs),"paired CPU submission timings");
+        }finally{await baseline.close()}
       }
     };
     // The existing r51 contract's first-visit Desktop page is onboarding
@@ -513,6 +630,7 @@ try{
       cacheWork:stoneCacheWork,
       cases:samples
     },null,2));
+    if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
     console.log(`Visual baseline captured ${samples.length} floor/device samples in ${output}`);
   }
 
