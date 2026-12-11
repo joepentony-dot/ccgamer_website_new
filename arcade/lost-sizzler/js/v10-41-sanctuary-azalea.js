@@ -161,19 +161,147 @@
 
   function visible(q){try{return !focus||typeof visibleTo!=="function"||visibleTo(focus,q.x,q.y)}catch(_){return true}}
 
-  function drawLake(scene){
-    const time=performance.now();
-    for(const [index,q] of scene.lake.entries()){
-      if(!visible(q))continue;const s=ws(q.x,q.y),wave=Math.sin(time/420+index*1.7);
-      ctx.save();ctx.fillStyle="#092f49";ctx.fillRect(s.x+2,s.y+2,C.tile-4,C.tile-4);ctx.fillStyle="#0d5570";ctx.fillRect(s.x+4,s.y+5,C.tile-8,C.tile-10);ctx.globalAlpha=.48;ctx.strokeStyle="#6cecff";ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(s.x+6,s.y+12+wave*2);ctx.lineTo(s.x+C.tile-7,s.y+12-wave*2);ctx.moveTo(s.x+9,s.y+29-wave*2);ctx.lineTo(s.x+C.tile-10,s.y+29+wave*2);ctx.stroke();
-      const fishX=s.x+10+((time/22+index*13)%(Math.max(12,C.tile-20))),fishY=s.y+17+((index*9)%14)+Math.sin(time/330+index)*3;ctx.globalAlpha=.9;ctx.fillStyle=index%2?"#ffd85a":"#ff8b5e";ctx.fillRect(Math.round(fishX),Math.round(fishY),6,3);ctx.fillRect(Math.round(fishX)-3,Math.round(fishY)-1,3,5);ctx.restore();
+  // R237: authentic Pixel-boy art, decoded offline into a single local atlas.
+  const r237NatureAtlas=new Image();r237NatureAtlas.src="assets/pixel/visual-overhaul/pixel-boy/sanctuary-nature-r237.png";
+  const r237NatureFrames=Object.freeze({flower:[0,10,8,[0,1],200],plant:[1,16,16,[0,1,2,3],200],flag:[2,16,16,[0,1,2,3],140],start:[3,16,16,[0,1,2,3,4],115],middle:[4,16,16,[0,1,2,3,4],115],end:[5,16,16,[0,1,2],115]});
+  function r237Frame(kind,time,reduced=false,offset=0){const spec=r237NatureFrames[kind];if(!spec)return null;const elapsed=Math.max(0,Number(time)||0)+Math.max(0,Number(offset)||0);return {sx:spec[3][reduced?0:Math.floor(elapsed/spec[4])%spec[3].length]*16,sy:spec[0]*16,w:spec[1],h:spec[2]}}
+  function r237Motion(){try{return typeof dungeonReducedMotion==="function"?dungeonReducedMotion():Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)}catch(_){return false}}
+  function r237DrawNature(kind,x,y,w,h,time,offset=0){if(!r237NatureAtlas.complete||r237NatureAtlas.naturalWidth!==80||r237NatureAtlas.naturalHeight!==96)return false;const f=r237Frame(kind,time,r237Motion(),offset);if(!f)return false;ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(r237NatureAtlas,f.sx,f.sy,f.w,f.h,Math.round(x),Math.round(y),Math.round(w),Math.round(h));ctx.restore();return true}
+  // Derive a water feature entirely inside existing water collision cells; no world mutation.
+  function r237CascadeCells(lake){const cells=Array.isArray(lake)?lake:[],wet=new Set(cells.map(q=>cellKey(q.x,q.y)));if(!cells.length)return [];const top=Math.min(...cells.map(q=>q.y)),xs=cells.filter(q=>q.y===top).map(q=>q.x).sort((a,b)=>a-b),x=xs[Math.floor(xs.length/2)];return [0,1,2].map(i=>({x,y:top+i})).filter(q=>wet.has(cellKey(q.x,q.y)))}
+  // R245: genuine artist frames. Cache immutable scene geometry; no collision,
+  // objective, pickup or RNG ownership changes. One clip per visible pond.
+  const r245FishAtlas=new Image();r245FishAtlas.src="assets/pixel/visual-overhaul/dawnlike/fish-r245.png";
+  const r245FishGeometry=new WeakMap();
+  function r245FishLanes(lake,cascade){
+    if(!Array.isArray(lake)||!lake.length)return [];
+    const cached=r245FishGeometry.get(lake);if(cached)return cached;
+    const falls=new Set(cascade.map(q=>cellKey(q.x,q.y))),rows=new Map();
+    let available=0;
+    for(const q of lake){if(falls.has(cellKey(q.x,q.y)))continue;let row=rows.get(q.y);if(!row){row=[];rows.set(q.y,row)}row.push(q.x);available++}
+    const lanes=[];
+    for(const [y,row] of rows){const xs=[...new Set(row)].sort((a,b)=>a-b);if(!xs.length)continue;let start=xs[0],end=start,best=null;
+      for(const x of [...xs.slice(1),Infinity]){if(x===end+1){end=x;continue}const lane={x:start,y,length:end-start+1};if(!best||lane.length>best.length)best=lane;start=end=x}
+      if(best)lanes.push(best);
     }
+    lanes.sort((a,b)=>b.length-a.length||a.y-b.y);
+    const result=lanes.slice(0,Math.min(3,Math.ceil(available/4)));r245FishGeometry.set(lake,result);return result;
+  }
+  function r245FishPose(lane,index,time,reduced){
+    const elapsed=reduced?0:Math.max(0,Number(time)||0),phase=elapsed/(950+index*155)+index*2.07+.34;
+    const amplitude=Math.max(0,(lane.length/2)-.38),x=lane.x+lane.length*.5+Math.cos(phase)*amplitude,y=lane.y+.5+Math.sin(phase)*.10;
+    const dx=-Math.sin(phase)*amplitude,dy=Math.cos(phase)*.10;
+    // Artist sprites face south-west. Quantise rotation to 45 degrees, using
+    // actual direction of travel rather than flipping at a teleport boundary.
+    const angle=Math.round((Math.atan2(dy,dx)-Math.PI*.75)/(Math.PI*.25))*Math.PI*.25;
+    return {x,y,angle,frame:reduced?0:Math.floor((elapsed+index*110)/180)%2,kind:index%3};
+  }
+  function r245DrawFish(scene,cascade,time,reduced){
+    if(!r245FishAtlas.complete||r245FishAtlas.naturalWidth!==32||r245FishAtlas.naturalHeight!==48)return;
+    const lanes=r245FishLanes(scene.lake,cascade);if(!lanes.length)return;
+    const falls=new Set(cascade.map(q=>cellKey(q.x,q.y))),t=C.tile;
+    const wet=scene.lake.filter(q=>!falls.has(cellKey(q.x,q.y))&&visible(q));if(!wet.length)return;
+    ctx.save();try{
+      ctx.beginPath();for(const q of wet){const p=ws(q.x,q.y);ctx.rect(p.x,p.y,t,t)}ctx.clip();ctx.imageSmoothingEnabled=false;
+      for(const [index,lane] of lanes.entries()){
+        const pose=r245FishPose(lane,index,time,reduced);
+        if(!visible({x:Math.floor(pose.x),y:Math.floor(pose.y)}))continue;
+        const p=ws(pose.x,pose.y),size=Math.max(8,Math.round(t*.51));
+        if(!reduced&&(typeof dungeonRenderQuality!=="function"||dungeonRenderQuality()==="rich")){
+          const heading=pose.angle+Math.PI*.75;
+          ctx.save();try{ctx.globalAlpha=.24;ctx.strokeStyle="#b3e9df";ctx.lineWidth=1;ctx.translate(p.x,p.y);ctx.rotate(heading);ctx.beginPath();ctx.moveTo(-size*.24,-size*.09);ctx.lineTo(-size*.57,-size*.23);ctx.moveTo(-size*.24,size*.09);ctx.lineTo(-size*.57,size*.23);ctx.stroke()}finally{ctx.restore()}
+        }
+        ctx.save();try{ctx.globalAlpha=.86;ctx.translate(Math.round(p.x),Math.round(p.y));ctx.rotate(pose.angle);ctx.drawImage(r245FishAtlas,pose.frame*16,pose.kind*16,16,16,-size/2,-size/2,size,size)}finally{ctx.restore()}
+      }
+    }finally{ctx.restore()}
+  }
+  // R262: continuous, world-aligned surface with authored water and pebble textures.
+  const r262WaterAtlas=new Image();r262WaterAtlas.src="assets/pixel/visual-overhaul/dawnlike/water-r262.png";
+  const r262WaterGeometry=new WeakMap();
+  function r262WaterCells(lake){
+    if(!Array.isArray(lake)||!lake.length)return [];
+    const prior=r262WaterGeometry.get(lake);if(prior)return prior;
+    const wet=new Set(lake.map(q=>cellKey(q.x,q.y)));
+    const cells=lake.map(q=>({q,edges:[[-1,0],[1,0],[0,-1],[0,1]].map(([dx,dy])=>!wet.has(cellKey(q.x+dx,q.y+dy)))}));
+    r262WaterGeometry.set(lake,cells);return cells;
+  }
+  function r262SurfaceModel(q,t,time,reduced,rich){
+    const elapsed=reduced?0:Math.max(0,Number(time)||0),phase=elapsed/1100;
+    const lines=[];for(let j=0;j<(rich?3:1);j++){
+      const u=.21+j*.29,seed=q.x*.83+q.y*.56+j*2.17,w=Math.sin(phase+seed),length=t*(.22+.12*(w+1)/2);
+      lines.push({x:t*(.16+.13*j)+w*t*.045,y:t*u+Math.cos(phase+seed)*t*.045,length,alpha:.13+.13*(w+1)/2});
+    }return {lines,shore:Math.max(1,Math.round(t*.15)),phase};
+  }
+  function r262WaterReady(){return r262WaterAtlas.complete&&r262WaterAtlas.naturalWidth===64&&r262WaterAtlas.naturalHeight===16}
+  function r262DrawSurface(cell,t,time,reduced,rich){
+    const {q,edges}=cell;if(!visible(q))return false;
+    const p=ws(q.x,q.y),m=r262SurfaceModel(q,t,time,reduced,rich),ready=r262WaterReady();
+    ctx.save();try{
+      ctx.beginPath();ctx.rect(p.x,p.y,t,t);ctx.clip();ctx.imageSmoothingEnabled=false;
+      ctx.globalAlpha=1;ctx.fillStyle="#12475e";ctx.fillRect(p.x,p.y,t,t);
+      if(ready){ // Crop off the dark source perimeter: no repeating square borders.
+        ctx.globalAlpha=.38;ctx.drawImage(r262WaterAtlas,2,2,12,12,p.x,p.y,t,t);
+      }
+      // Shallow shelves only on true exterior banks; clip each strip independently.
+      const b=m.shore,rects=[[p.x,p.y,b,t],[p.x+t-b,p.y,b,t],[p.x,p.y,t,b],[p.x,p.y+t-b,t,b]];
+      for(let i=0;i<4;i++)if(edges[i]){
+        const [x,y,w,h]=rects[i];ctx.save();try{
+          ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.globalAlpha=.72;ctx.fillStyle="#376d70";ctx.fillRect(x,y,w,h);
+          if(ready){ctx.globalAlpha=.56;ctx.drawImage(r262WaterAtlas,18,2,12,12,p.x,p.y,t,t);ctx.globalAlpha=.66;ctx.drawImage(r262WaterAtlas,(2+((q.x+q.y+i)&1))*16,0,16,16,x,y,w,h)}
+          // A very thin darker bank rim, contained entirely inside the lake.
+          ctx.globalAlpha=.8;ctx.fillStyle="#304b49";
+          const rim=Math.max(1,Math.round(t*.035));if(i===0)ctx.fillRect(x,y,rim,h);if(i===1)ctx.fillRect(x+w-rim,y,rim,h);if(i===2)ctx.fillRect(x,y,w,rim);if(i===3)ctx.fillRect(x,y+h-rim,w,rim);
+        }finally{ctx.restore()}
+      }
+      for(const l of m.lines){ctx.globalAlpha=l.alpha;ctx.fillStyle="#b0e5de";ctx.fillRect(Math.round(p.x+l.x),Math.round(p.y+l.y),Math.max(1,Math.round(l.length)),1)}
+    }finally{ctx.restore()}return true;
+  }
+  function drawLake(scene,time=performance.now()){
+    const reduced=r237Motion(),t=C.tile,rich=typeof dungeonRenderQuality!=="function"||dungeonRenderQuality()==="rich";
+    for(const cell of r262WaterCells(scene.lake))r262DrawSurface(cell,t,time,reduced,rich);
+    const cascade=r237CascadeCells(scene.lake);r245DrawFish(scene,cascade,time,reduced);if(cascade.length>=2)for(const [i,q] of cascade.entries()){if(!visible(q))continue;const p=ws(q.x,q.y),kind=i===0?"start":i===cascade.length-1?"end":"middle";r237DrawNature(kind,p.x+t*.15,p.y,t*.7,t,time)}
   }
 
-  function drawTree(q,index){
-    if(!visible(q))return;const s=ws(q.x,q.y),sway=Math.round(Math.sin(performance.now()/700+index)*2),cx=s.x+C.tile/2;
-    ctx.save();ctx.fillStyle="#6e4527";ctx.fillRect(cx-4,s.y+21,8,20);ctx.fillStyle="#184c32";ctx.fillRect(cx-15+sway,s.y+7,30,17);ctx.fillStyle="#257044";ctx.fillRect(cx-10-sway,s.y+2,22,15);ctx.fillStyle="#55a85c";ctx.fillRect(cx-5+sway,s.y+5,9,7);ctx.restore();
+  // R247: authored 48x48 tree sprite. Keep the root on its original tile;
+  // only the visible, dry sanctuary floor can receive canopy pixels.
+  const r247TreeArt=new Image();r247TreeArt.src="assets/pixel/visual-overhaul/overcrafted/tree-r247.png";
+  function r247TreeCells(scene,q,onlyVisible=true){
+    const room=(world?.rooms||[]).find(r=>r?.sanctuary&&Number(r.id)===Number(scene?.roomId));
+    if(!room||!q)return [];
+    const wet=new Set((scene.lake||[]).map(p=>cellKey(p.x,p.y))),cells=[];
+    for(let y=q.y-1;y<=q.y;y++)for(let x=q.x-1;x<=q.x+1;x++){
+      if(floorCell(room,x,y)&&!wet.has(cellKey(x,y))&&(!onlyVisible||visible({x,y})))cells.push({x,y});
+    }
+    return cells;
+  }
+  function r247TreePose(q,index,t,time,reduced,cells){
+    const above=cells.some(p=>p.x===q.x&&p.y===q.y-1),size=Math.max(1,Math.round(t*(above?1.65:.94)));
+    // A small root-anchored shear, not translation of the whole tree.
+    const elapsed=Math.max(0,Number(time)||0),shear=reduced?0:Math.sin(elapsed/920+index*1.73)*.027+Math.sin(elapsed/1540+index)*.013;
+    return {size,shear};
+  }
+  function r247DrawTreeSprite(scene,q,index,time){
+    if(!r247TreeArt.complete||r247TreeArt.naturalWidth!==48||r247TreeArt.naturalHeight!==48)return false;
+    const cells=r247TreeCells(scene,q);if(!cells.some(p=>p.x===q.x&&p.y===q.y))return false;
+    const t=C.tile,s=ws(q.x,q.y),pose=r247TreePose(q,index,t,time,r237Motion(),r247TreeCells(scene,q,false));
+    const cx=Math.round(s.x+t*.5),bottom=Math.round(s.y+t*.92);
+    ctx.save();try{
+      ctx.beginPath();for(const p of cells){const a=ws(p.x,p.y);ctx.rect(a.x,a.y,t,t)}ctx.clip();
+      ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=.30;ctx.fillStyle="#102319";
+      ctx.beginPath();ctx.ellipse(cx,bottom-2,t*.22,t*.075,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha/=.30;
+      ctx.translate(cx,bottom);ctx.transform(1,0,pose.shear,1,0,0);
+      ctx.drawImage(r247TreeArt,Math.round(-pose.size/2),-pose.size,pose.size,pose.size);
+      return true;
+    }finally{ctx.restore()}
+  }
+  function drawTree(q,index,scene){
+    if(!visible(q))return;const s=ws(q.x,q.y),t=C.tile,time=performance.now();
+    // Retain the old decorative fallback only if the verified local asset fails to load.
+    if(!r247DrawTreeSprite(scene,q,index,time)){
+      const sway=r237Motion()?0:Math.round(Math.sin(time/700+index)*2),cx=s.x+t/2;
+      ctx.save();ctx.fillStyle="#6e4527";ctx.fillRect(cx-4,s.y+21,8,20);ctx.fillStyle="#184c32";ctx.fillRect(cx-15+sway,s.y+7,30,17);ctx.fillStyle="#257044";ctx.fillRect(cx-10-sway,s.y+2,22,15);ctx.fillStyle="#55a85c";ctx.fillRect(cx-5+sway,s.y+5,9,7);ctx.restore();
+    }
+    r237DrawNature(index%2?"flower":"plant",s.x+t*.04,s.y+t*.66,t*.37,t*.33,time,index*110);if(index===0)r237DrawNature("flag",s.x+t*.66,s.y+t*.24,t*.34,t*.47,time);
   }
 
   function drawDancer(q){
@@ -192,7 +320,7 @@
   }
 
   function drawScenes(){
-    for(const scene of host?.sanctuaryScenes||[]){drawSunlight(scene);drawLake(scene);scene.trees.forEach(drawTree);scene.dancers.forEach(drawDancer)}
+    for(const scene of host?.sanctuaryScenes||[]){drawSunlight(scene);drawLake(scene);scene.trees.forEach((q,i)=>drawTree(q,i,scene));scene.dancers.forEach(drawDancer)}
     try{window.CCGLostSizzlerQualityV135?.drawRegenTiles?.()}catch(_){}
   }
 

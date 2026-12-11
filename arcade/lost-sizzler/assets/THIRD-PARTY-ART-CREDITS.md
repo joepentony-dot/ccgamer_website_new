@@ -42,3 +42,17 @@ The updated sprite files have exact SHA-256/source-frame provenance in `assets/p
 | **Will Tice** | Original 32×32 dark-outline `chest_large` frames `frame0000`, `frame0003`, `frame0007` from the free Super Pixel Objects Sample; unchanged PNG bytes, three renderer slots | [Super Pixel Objects Sample](https://untiedgames.itch.io/super-pixel-objects-sample) | Free commercial game use with creator credit; **not CC0**, and no standalone asset-pack redistribution. |
 
 R135 includes only the original no-cost free commercial-use sample with the required creator attribution. Original 0x72 and V10.34 assets remain available as fallback. Exact-frame original-source fingerprint details: `assets/pixel/user-r135/PROVENANCE.md`.
+
+
+## R237 nature animation
+
+Pixel-boy / Sparklin Labs — original Superpowers Ninja Adventure flower, plant, flag and three waterfall animations. CC0; [publisher repository](https://github.com/sparklinlabs/superpowers-asset-packs). Source frames are losslessly assembled into a local PNG atlas. See `assets/pixel/visual-overhaul/pixel-boy/PROVENANCE.md`.
+
+## R245 sanctuary fish
+DawnLike v1.81 by DragonDePlatino, DawnBringer (palette); individual named tiles extracted by tommyettinger. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Original pack: https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v10 ; extracted tiles: https://github.com/tommyettinger/DawnLikeAtlas . Two original frames each for catfish, red snapper and fighting fish; renderer supplies direction and swimming movement. Only fish atlas included in this website batch; the original provenance also records carpet art, which is not installed here.
+
+## R247 sanctuary tree
+“Pixel Art Tree 48x48px” by overcrafted, published 3 May 2017. https://opengameart.org/content/pixel-art-tree-48x48px — OGA-BY 3.0 https://opengameart.org/content/oga-by-30 . Original PNG recovered from https://github.com/sharya2/valleyday-game/blob/main/assets/texture/tree.png ; 561 bytes, git blob 1c62ea5a061f4784462ec5f4f7d47f385c4881ba. Source pixels unchanged. Runtime scaling, anchored wind shear and shadow are adaptations; no claim of artist-authored animation frames.
+
+## R262 sanctuary water
+DawnLike v1.81 by DragonDePlatino, DawnBringer (palette), tommyettinger (extraction). CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Source https://github.com/tommyettinger/DawnLikeAtlas at b5898187c2253d9213e4ae02d7228e81cdace302 . Deep and shallow water textures and two pebble tiles packed unchanged into one atlas; rendered ripples and bank clipping are adaptations. See provenance-r262.json.
