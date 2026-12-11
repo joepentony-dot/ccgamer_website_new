@@ -133,3 +133,35 @@ test("Dropzone original-ROM terminal screen requires stable video and a real zer
   for(let n=0;n<30;n++)assert.notEqual(resetBeforeOver.observe(byName("no-input-2750")).phase,"completed");
   assert.equal(load("dropzone").rollout.publicSubmissionEnabled,false);
 });
+
+test("Dropzone exact RAM terminal fallback requires both lines, live HUD, fresh start and 25 stable frames",async()=>{
+ const {dropzoneGameOverInRam,DropzoneLocalRunObserver}=await import("../js/ccg-c64/arena/games/dropzone/run-observer.mjs");
+ const evidence=JSON.parse(readFileSync(new URL("./fixtures/high-score-arena/dropzone/terminal-ram-evidence.json",import.meta.url),"utf8"));
+ const frame=name=>{
+  const s=evidence.samples.find(x=>x.name===name),ram=new Uint8Array(65536);
+  ram.set(Buffer.from(s.hud,"hex"),0xBB20);
+  ram.set(Buffer.from(s.line1,"hex"),0x44D0);
+  ram.set(Buffer.from(s.line2,"hex"),0x4520);
+  return {ram,screenBase:s.screenBase,frameBuffer:new Uint8Array(384*272*4)};
+ };
+ for(const s of evidence.samples)assert.equal(dropzoneGameOverInRam(frame(s.name).ram,s.screenBase),s.over,s.name);
+ const active=()=>frame("fire2-edge3-350f"),positive=()=>frame("no-input-2600"),terminal=()=>frame("no-input-2750");
+ const fresh=()=>{const o=new DropzoneLocalRunObserver();o.observe(active());o.observe(positive());return o;};
+ let o=fresh(),v;
+ for(let i=0;i<24;i++)assert.equal(o.observe(terminal()).phase,"terminal");
+ v=o.observe(terminal());assert.deepEqual(v,{phase:"completed",score:280,justCompleted:true,localOnly:true});
+ assert.equal(o.observe(terminal()).justCompleted,false);
+ assert.equal(o.observe(frame("no-input-3425")).score,280);
+ assert.equal(o.observe(active()).score,0);
+ // Either text line alone, wrong VIC bank, missing HUD, score change or
+ // an intervening active frame must never manufacture a completed run.
+ for(const mutate of [f=>f.ram[0x44D4]^=1,f=>f.ram[0x4526]^=1,f=>f.screenBase=0xF000,f=>f.ram[0xBB27]=0]){
+  o=fresh();const f=terminal();mutate(f);
+  for(let i=0;i<30;i++)assert.notEqual(o.observe(f).phase,"completed");
+ }
+ o=fresh();for(let i=0;i<24;i++)o.observe(terminal());o.observe(positive());
+ assert.equal(o.observe(terminal()).phase,"terminal");assert.equal(o.terminalCount,1);
+ o=fresh();for(let i=0;i<24;i++)o.observe(terminal());const changed=terminal();changed.ram[0xBB26]=1;
+ assert.equal(o.observe(changed).phase,"terminal");assert.equal(o.terminalCount,1);
+ o=new DropzoneLocalRunObserver();for(let i=0;i<30;i++)assert.notEqual(o.observe(terminal()).phase,"completed");
+});

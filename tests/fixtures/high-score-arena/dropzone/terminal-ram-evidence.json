@@ -1,0 +1,90 @@
+{
+  "originalWorkflowRun": 48694510874,
+  "artifactId": 16478351569,
+  "zipSha256": "3d280842a6aa87da54ba795eea770635af2160577e577c27c293368ff85ca370",
+  "exactCrtSha256": "0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7",
+  "description": "Exact slices of raw artifact RAM at 0xBB20 (16 bytes), 0x44D0 and 0x4520 (24 bytes each), with full original RAM SHA-256. Nine terminal and forty nonterminal captures were independently checked. Representative positive and negative slices retained here.",
+  "samples": [
+    {
+      "name": "fire2-edge3-350f",
+      "screenBase": 47104,
+      "hud": "0a0a0a0a0a0a0015161718191a1b1c1d",
+      "line1": "000000000000000000000000000000000000000000000000",
+      "line2": "000000000000000000000000000000000000000000000000",
+      "ramSha256": "5b3bee6716b44328196200436206de789a6cc7f49625856ab172dd63872ca3f6",
+      "over": false
+    },
+    {
+      "name": "fire2-edge3-800f",
+      "screenBase": 47104,
+      "hud": "0a0a0a0a0a010015161718191a1b1c1d",
+      "line1": "868c1c2400002000238c0000000000009300000000000000",
+      "line2": "00001f0000001d2400008687242b0020009200002b232700",
+      "ramSha256": "a59788a5ef573a6e8b48106f204e8680fdcc69168784df352baaa4d175483c0e",
+      "over": false
+    },
+    {
+      "name": "no-input-2600",
+      "screenBase": 47104,
+      "hud": "0a0a0a0a02080015161718191a1b1c1d",
+      "line1": "00001d202800008f0028000020fc00002700272000002a8e",
+      "line2": "001c001e200000241c220000fe0000891c0000002b002300",
+      "ramSha256": "6841c4ba83fa8f3e90494bacde8f5382065b12d7b6e065f8d1b6eb732004d2d1",
+      "over": false
+    },
+    {
+      "name": "no-input-2675",
+      "screenBase": 47104,
+      "hud": "0a0a0a0a02080015161718191a1b1c1d",
+      "line1": "0000000000000000fc000000000000000000000000000000",
+      "line2": "000000000000000000000000000000000000000000000000",
+      "ramSha256": "383cfefb355dda885ee0df2d8c8add11a729ab50ed688875363a9d7a20891972",
+      "over": false
+    },
+    {
+      "name": "no-input-2750",
+      "screenBase": 47104,
+      "hud": "0a0a0a0a02080015161718191a1b1c1d",
+      "line1": "7c7c7c7c677c617c6d7c657c7c6f7c767c657c727c7c7c7c",
+      "line2": "7c7c7c7c7c7c796f75727c72616e6b7c69737c7c7c7c7c7c",
+      "ramSha256": "2fa7d020322b7d262a04ad47f2f613e00560ea5edb9a46ae1ef54932a3916ad4",
+      "over": true
+    },
+    {
+      "name": "no-input-2825",
+      "screenBase": 47104,
+      "hud": "0a0a0a0a02080015161718191a1b1c1d",
+      "line1": "7c7c7c7c677c617c6d7c657c7c6f7c767c657c727c7c7c7c",
+      "line2": "7c7c7c7c7c7c796f75727c72616e6b7c69737c7c7c7c7c7c",
+      "ramSha256": "3780ed44ab4eadee60ae7b6a85dcf4383b700e9d611def0efbd3cb5d71f007db",
+      "over": true
+    },
+    {
+      "name": "no-input-3350",
+      "screenBase": 47104,
+      "hud": "0a0a0a0a02080015161718191a1b1c1d",
+      "line1": "7c7c7c7c677c617c6d7c657c7c6f7c767c657c727c7c7c7c",
+      "line2": "7c7c7c7c7c7c796f75727c72616e6b7c69737c7c7c7c7c7c",
+      "ramSha256": "80413889a7c42021e2321543a9144700b8709ca9ec04d7cc028bfebbcc8dd4c3",
+      "over": true
+    },
+    {
+      "name": "no-input-3425",
+      "screenBase": 61440,
+      "hud": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+      "line1": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+      "line2": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+      "ramSha256": "7f0656cea30c97965f639f1f9e392ff7d11faefeb1466199fc06f62b29159ece",
+      "over": false
+    },
+    {
+      "name": "no-input-6600",
+      "screenBase": 61440,
+      "hud": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+      "line1": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+      "line2": "7c7c7c7c7c7c7c7cbc8a7c7c7c7c7c7c7c7c7c7c7cc2c37c",
+      "ramSha256": "f346a7a3085514fd57f394910b2353ebc5cf49d78af6e9260d1158edd6f483b8",
+      "over": false
+    }
+  ]
+}

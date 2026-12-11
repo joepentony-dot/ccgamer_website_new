@@ -1,5 +1,5 @@
 /* Dropzone-specific frame. Crossfire's original rules/assets are untouched. */
-@import url("/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_refresh_v7");
+@import url("/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_terminal_v8");
 @media (min-width: 761px) {
   .ccg-c64-console:not(.is-mobile-playing, :fullscreen)
     .ccg-c64-screen-stage[data-ccg-arena-frame="dropzone"]:not(:fullscreen) {

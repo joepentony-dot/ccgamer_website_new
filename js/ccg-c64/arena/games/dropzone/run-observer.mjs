@@ -36,6 +36,22 @@ export function dropzoneGameOverVisible(frame) {
   return true;
 }
 
+// Exact original-cartridge text work area, recovered from the raw RAM in
+// artifact 16478351569 (run 48694510874). Both complete padded lines matched
+// 9/9 terminal captures and 0/40 other captures. Unlike RGB sampling this
+// route is independent of renderer/palette. Never use a score alone.
+const RAM_LINES=Object.freeze([
+ Object.freeze({address:0x44d0,text:"||||g|a|m|e||o|v|e|r||||"}),
+ Object.freeze({address:0x4520,text:"||||||your|rank|is||||||"})
+]);
+export function dropzoneGameOverInRam(ram,screenBase){
+ if(!(ram instanceof Uint8Array)||ram.length!==65536||screenBase!==0xB800)return false;
+ return RAM_LINES.every(({address,text})=>{
+  for(let i=0;i<text.length;i++)if(ram[address+i]!==text.charCodeAt(i))return false;
+  return true;
+ });
+}
+
 export class DropzoneLocalRunObserver {
   constructor({terminalFrames=DROPZONE_TERMINAL_STABLE_FRAMES}={}){
     if(!Number.isSafeInteger(terminalFrames)||terminalFrames<2||terminalFrames>100)
@@ -52,7 +68,7 @@ export class DropzoneLocalRunObserver {
   }
   observe({ram,screenBase,frameBuffer}={}){
     const score=readDropzoneHudScore(ram,{screenBase});
-    const gameOver=dropzoneGameOverVisible(frameBuffer);
+    const gameOver=dropzoneGameOverVisible(frameBuffer)||dropzoneGameOverInRam(ram,screenBase);
     if(this.completed){
       if(score===0&&!gameOver)this.reset();
       else return Object.freeze({phase:"completed",score:this.completed.score,
@@ -65,8 +81,9 @@ export class DropzoneLocalRunObserver {
     if(this.lastScore!==null&&score<this.lastScore)this.reset();
     if(score===0)this.sawZero=true;
     if(this.sawZero&&this.lastScore!==null&&score>this.lastScore)this.sawIncrease=true;
+    // Confirm a stable final score as well as a stable terminal signature.
+    this.terminalCount=gameOver?(score===this.lastScore?this.terminalCount+1:1):0;
     this.lastScore=score;
-    this.terminalCount=gameOver?this.terminalCount+1:0;
     if(gameOver&&this.terminalCount>=this.terminalFrames&&
        this.sawZero&&this.sawIncrease&&score>0){
       this.completed=Object.freeze({score,trust:"local-display-only"});
