@@ -1,3 +1,4 @@
+import {createArenaCabinetBoard} from "./arena/view/arena-cabinet-board.mjs?ccg_rev=20261211_arena_refresh_v7";
 import {createArenaBoardRefresh} from "./arena/view/arena-board-refresh.mjs?ccg_rev=20261211_arena_refresh_v7";
 import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_refresh_v7";
 /**
@@ -117,6 +118,7 @@ export async function mountCrossfirePreview({
   hint.textContent="CRT SCORE DETECTION NOT YET VERIFIED";
   run.append(local,hint);
   const cabinet=createArenaCabinetScore({doc,stage,source:local});
+  const cabinetBoard=createArenaCabinetBoard({doc,stage,online:scoreRequested});
   const remoteHint=doc.createElement("p");
   remoteHint.className="ccg-arena-preview__submission";
   remoteHint.setAttribute("role","status");
@@ -151,7 +153,7 @@ export async function mountCrossfirePreview({
     if(mobileToggle)mobileToggle.hidden=Boolean(phoneMedia?.matches && !styleReady);
   };
   const onPhoneChange=()=>{setMobileOpen(false);syncPhoneToggle();};
-  const onStyleLoad=()=>{styleReady=true;cabinet.reveal();syncPhoneToggle();};
+  const onStyleLoad=()=>{styleReady=true;cabinet.reveal();cabinetBoard.reveal();syncPhoneToggle();};
   // Install the handler before inserting the link, including cached loads.
   link.addEventListener("load",onStyleLoad);
   phoneMedia?.addEventListener?.("change",onPhoneChange);
@@ -165,7 +167,7 @@ export async function mountCrossfirePreview({
   let disposed=false,top5=null,rankedStarter=null,bootingHost=false,entryPanel=null;
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:999999};
   const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent()}):null;
-  const showRows=rows=>{if(disposed)return;renderArenaBoard(board,normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected),{mode:"alltime",community:true,refreshButton:boardRefresh?.button});};
+  const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE DID NOT IMPROVE TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
@@ -287,6 +289,7 @@ export async function mountCrossfirePreview({
         mobileToggle.textContent="SCORE";
       }
       boardRefresh?.dispose();
+      cabinetBoard.dispose();
       cabinet.dispose();
       stage.removeAttribute("data-ccg-arena-frame");
       section.remove();

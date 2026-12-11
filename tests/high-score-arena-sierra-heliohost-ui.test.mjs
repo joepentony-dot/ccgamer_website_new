@@ -373,3 +373,26 @@ test('both community boards offer a guest-only read refresh with bounded duplica
   c.dispose();assert(!refresh.events.has('click'));
  }
 });
+
+test('both cabinet leaderboards mirror the same public board rows and refresh without extra requests',async()=>{
+ for(const game of ['crossfire','dropzone']){
+  const rows=[{displayName:'First Pilot',score:930,achievedAt:'2026-12-11T01:00:00Z'}];
+  const x=setup({guest:true,initialRows:rows}),f=game==='dropzone'?dropFixture(x):null;
+  const c=f?await f.mount():await mountCrossfirePreview(options(x));assert(c);
+  const panel=x.stage.find(el=>el.className==='ccg-arena-cabinet-board');assert(panel&&panel.hidden);
+  assert.equal(panel.attributes['aria-hidden'],'true');
+  x.doc.head.find(el=>el.tag==='link').events.get('load')();assert(!panel.hidden);
+  await until(()=>panel.find(el=>el.textContent==='1. First Pilot'),'initial mirrored board');
+  assert(panel.find(el=>el.tag==='strong'&&el.textContent==='930'));
+  assert.equal(panel.find(el=>el.tag==='ol').children.length,5);
+  rows.unshift({displayName:'New Pilot',score:1200,achievedAt:'2026-12-11T02:00:00Z'});
+  click(x,'REFRESH TOP 5');
+  await until(()=>panel.find(el=>el.textContent==='1. New Pilot'),'refreshed mirrored board');
+  assert(panel.find(el=>el.tag==='strong'&&el.textContent==='1,200'));
+  assert(x.stage.after.find(el=>el.textContent==='#1 New Pilot'));
+  assert.deepEqual(actions(x),['board','board']);c.dispose();assert(panel.removed);
+ }
+ const x=setup({enabled:false}),c=await mountCrossfirePreview(options(x));assert(c);
+ assert(x.stage.find(el=>el.textContent==='SCORING OFFLINE'));assert(!button(x,'REFRESH TOP 5'));
+ await turn();assert.deepEqual(actions(x),[]);c.dispose();
+});
