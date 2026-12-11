@@ -469,8 +469,17 @@ try{
         const before=geometry(),blocked=new Set((host.blockingDecor||[]).map(q=>q.x+","+q.y)),names={carpet:"carpet-r245.png",masonry:"masonry-r246.png","masonry-wall":"masonry-r246.png",embers:"hazards-r248.png",arrows:"hazards-r248.png"};
         const hazardKind=kind==="embers"||kind==="arrows";
         const possible=target?[target]:hazardKind?(host.hazardRooms||[]).filter(h=>h.type===kind).flatMap(h=>h.cells.map(q=>({roomId:h.roomId,position:{x:q.x,y:q.y}}))):
-          world.rooms.filter(r=>kind==="carpet"?r.grandHall:!r.grandHall&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&["IRON_KEEP","MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL","SPIDER_NEST"].includes(r.theme)).flatMap(r=>{
+          world.rooms.filter(r=>kind==="carpet"?r.grandHall&&!(host.hazardRooms||[]).some(h=>h.roomId===r.id):!r.grandHall&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&["IRON_KEEP","MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL","SPIDER_NEST"].includes(r.theme)).flatMap(r=>{
             const x=Math.floor(r.x+r.w/2),y=Math.floor(r.y+r.h/2);
+            if(kind==="carpet"){
+              const points=[];
+              for(let d=0;d<=Math.max(r.w,r.h);d++)for(const sign of d===0?[1]:[1,-1]){
+                const q=r.grandHallAxis==="horizontal"?{x:x+d*sign,y}:{x,y:y+d*sign};
+                if(q.x<r.x||q.x>=r.x+r.w||q.y<r.y||q.y>=r.y+r.h)continue;
+                if(world.map[q.y]?.[q.x]===0&&W.roomAt(world,q.x,q.y)===r.id)points.push({roomId:r.id,position:q});
+              }
+              return points;
+            }
             if(kind==="masonry-wall"){
               const points=[];
               for(let yy=r.y;yy<r.y+r.h;yy++)for(let xx=r.x;xx<r.x+r.w;xx++){
@@ -516,7 +525,7 @@ try{
             const pixels=canvas.toDataURL("image/png"),times=[];
             for(let n=0;n<7;n++){calls=[];const started=performance.now();renderView(p1,viewport);times.push(performance.now()-started)}
             times.sort((a,b)=>a-b);
-            return{kind,roomId:point.roomId,position:q,elapsed,floor:run.floor,seed:String(PGR.floorSeed(run)),room:JSON.stringify(room),hazard:JSON.stringify((host.hazardRooms||[]).find(h=>h.roomId===point.roomId)||null),reducedMotion:dungeonReducedMotion(),visibleCalls,cpuMedianMs:times[3],cpuMaxMs:times[6],pixels};
+            return{kind,roomId:point.roomId,position:q,elapsed,floor:run.floor,runSeed:String(run.seed),seed:String(PGR.floorSeed(run)),room:JSON.stringify(room),hazard:JSON.stringify((host.hazardRooms||[]).find(h=>h.roomId===point.roomId)||null),reducedMotion:dungeonReducedMotion(),visibleCalls,cpuMedianMs:times[3],cpuMaxMs:times[6],pixels};
           }
           return null;
         }finally{
@@ -630,6 +639,7 @@ try{
           if(kind==="embers")assert.ok(candidate.visibleCalls.some(c=>c.source[0]===0||c.source[0]===16),"Active flame uses artist frame");
           if(kind==="arrows")assert.ok(candidate.visibleCalls.some(c=>c.source[0]===64),"Active arrows use artist bolt");
           if(kind==="embers"&&candidate.reducedMotion)assert.ok(candidate.visibleCalls.every(c=>c.source[0]===0||c.source[0]===32),"Reduced motion uses static flame frames");
+          if(kind==="carpet")assert.equal(candidate.hazard,"null","Carpet evidence must not be obscured by dedicated hazard");
           r285Samples.push({device:label,kind,candidate});
         }
 
@@ -648,6 +658,23 @@ try{
       }
 
       if(isR285){
+        // The full runtime has late decorators; a source-only seed audit cannot
+        // guarantee the hall is free of hazards. Search a bounded alternative
+        // set ONLY if the normal 15-floor run yielded no unobstructed carpet.
+        if(!r285Samples.some(row=>row.device===label&&row.kind==="carpet")){
+          for(const [suffix,floor] of [[1,3],[1,9],[1,12],[2,3],[2,9],[2,12],[3,3],[3,9],[3,12],[4,3],[4,9],[4,12]]){
+            await capturePage.evaluate(({seed,floor})=>{
+              if(!beginRun({seed}))throw Error("R285 alternative seed launch failed");
+              run.floor=floor;run.deepest=Math.max(Number(run.deepest||1),floor);run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+              startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+            },{seed:fixedSeed+"-carpet-"+suffix,floor});
+            const candidate=await captureR285(capturePage,label+"-r285","carpet");
+            if(!candidate)continue;
+            assert.equal(candidate.hazard,"null","Carpet evidence must not be obscured by dedicated hazard");
+            for(const call of candidate.visibleCalls)assert.deepEqual(call.dimensions,[48,48]);
+            r285Samples.push({device:label,kind:"carpet",candidate});break;
+          }
+        }
         const rows=r285Samples.filter(row=>row.device===label);
         assert.equal(rows.length,r285Kinds.length,label+" must capture each R285 artist material and trap in actual generated rooms");
         const opts=label==="desktop"?{viewport:{width:1600,height:900},reducedMotion:"no-preference"}:{viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:"reduce"};
@@ -667,10 +694,10 @@ try{
               if(!beginRun({seed}))throw Error("R285 baseline seed launch failed");
               run.floor=floor;run.deepest=Math.max(Number(run.deepest||1),floor);run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
               startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
-            },{seed:fixedSeed,floor:row.candidate.floor});
+            },{seed:row.candidate.runSeed,floor:row.candidate.floor});
             row.before=await captureR285(beforePage,label+"-r284",row.kind,row.candidate);
             assert.ok(row.before,label+" old renderer must capture matched room");
-            for(const field of ["kind","floor","seed","roomId","room","hazard","position","elapsed","reducedMotion"])assert.deepEqual(row.before[field],row.candidate[field],"Matched R285 "+field);
+            for(const field of ["kind","floor","runSeed","seed","roomId","room","hazard","position","elapsed","reducedMotion"])assert.deepEqual(row.before[field],row.candidate[field],"Matched R285 "+field);
             assert.equal(row.before.visibleCalls.length,0,"Old renderer must not draw new atlas");
             assert.ok(Number.isFinite(row.before.cpuMedianMs)&&Number.isFinite(row.candidate.cpuMedianMs),"Paired CPU submission timing");
           }
