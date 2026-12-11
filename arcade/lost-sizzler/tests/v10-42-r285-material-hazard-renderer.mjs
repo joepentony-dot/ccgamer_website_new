@@ -111,3 +111,21 @@ function checkWallPriority(src){
  return count;
 }
 console.log(checkWallPriority(src)+' actual-source rich-wall priority cases passed');
+
+function checkPerformancePriority(src,instantiate){
+ const i=src.indexOf("function drawTilePerformance("),j=src.indexOf("// R201: original",i);
+ if(i<0||j<=i)throw Error("Missing performance renderer");
+ const code=src.slice(i,j);let count=0;
+ for(const floor of [undefined,1,2,6,15])for(const wall of [false,true])for(const ready of [false,true])for(const originalReady of [false,true])for(const protectedRoom of [false,true]){
+   const calls=[],room={theme:"IRON_KEEP",x:1,y:1,w:7,h:7,...(protectedRoom?{sanctuary:true}:{})},owner=room;
+   const ctx={globalAlpha:.7,fillRect(){},drawImage(art){calls.push(art.id)}};
+   const fallback={id:"legacy",complete:originalReady,naturalWidth:16},world={rooms:[room],map:Array.from({length:10},()=>Array(10).fill(0))};world.map[4][4]=wall?1:0;
+   const env={run:{floor},C:{tile:42},ctx,world,W:{roomAt:()=>0,themeAt:()=>({wall:"#000",floor:"#000",alt:"#000"})},ws:(x,y)=>({x:x*42,y:y*42}),tileHash:()=>1,lostSizzlerPixelAssets:{wallTiles:{mid:fallback},floorTiles:[fallback]},r285WallMaterialRoom:(x,y,r)=>{if(x!==4||y!==4||r!==room)throw Error("bad wall owner");calls.push("owner");return owner},drawR246Stone:(s,r,isWall)=>{if(r!==room||isWall!==wall)throw Error("bad material owner");calls.push("artist");if(ready&&!protectedRoom){calls.push("new");return true}return false},applyFloorTilePalette:(s,isWall)=>{if(isWall!==wall)throw Error("palette lost");calls.push("palette")},drawR240Carpet:()=>calls.push("carpet")};
+   const {drawTilePerformance}=instantiate(code,env,["drawTilePerformance"]);drawTilePerformance(4,4);
+   const eligible=Number(floor||1)!==1,expected=[...(eligible?(wall?["owner","artist"]:["artist"]):[]),...(eligible&&ready&&!protectedRoom?["new"]:originalReady?["legacy"]:[]),"palette",...(!wall?["carpet"]:[])];
+   if(JSON.stringify(calls)!==JSON.stringify(expected)||ctx.globalAlpha!==.7)throw Error("Performance material precedence "+JSON.stringify({floor,wall,ready,originalReady,protectedRoom,calls,expected}));
+   count++;
+ }
+ return count;
+}
+console.log(checkPerformancePriority(src,(code,env,names)=>vm.runInNewContext(code+'\n({'+names.join(',')+'})',env,{timeout:5000}))+' actual-source performance material priority cases passed');
