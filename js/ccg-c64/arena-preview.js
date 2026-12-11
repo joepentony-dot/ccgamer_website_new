@@ -1,3 +1,4 @@
+import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_cabinet_v6";
 /**
  * Crossfire Arena for the checksum-verified Sierra Online CRT.
  * The public board is independent of the opt-in member score flow.
@@ -13,7 +14,7 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
 
 import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v4";
-const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_entry_v5";
+const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_cabinet_v6";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
 
@@ -114,6 +115,7 @@ export async function mountCrossfirePreview({
   const hint=doc.createElement("p");
   hint.textContent="CRT SCORE DETECTION NOT YET VERIFIED";
   run.append(local,hint);
+  const cabinet=createArenaCabinetScore({doc,stage,source:local});
   const remoteHint=doc.createElement("p");
   remoteHint.className="ccg-arena-preview__submission";
   remoteHint.setAttribute("role","status");
@@ -148,7 +150,7 @@ export async function mountCrossfirePreview({
     if(mobileToggle)mobileToggle.hidden=Boolean(phoneMedia?.matches && !styleReady);
   };
   const onPhoneChange=()=>{setMobileOpen(false);syncPhoneToggle();};
-  const onStyleLoad=()=>{styleReady=true;syncPhoneToggle();};
+  const onStyleLoad=()=>{styleReady=true;cabinet.reveal();syncPhoneToggle();};
   // Install the handler before inserting the link, including cached loads.
   link.addEventListener("load",onStyleLoad);
   phoneMedia?.addEventListener?.("change",onPhoneChange);
@@ -245,12 +247,12 @@ export async function mountCrossfirePreview({
       syncRunState();
       if(candidate && candidate.score!==lastVisibleScore) {
         lastVisibleScore=candidate.score;
-        local.textContent=String(candidate.score).padStart(6,"0");
+        cabinet.set(String(candidate.score).padStart(6,"0"));
         hint.textContent="LIVE LOCAL SCORE · NOT VERIFIED OR SUBMITTED";
       }
       if(completed) {
         entryPanel?.finish(completed.score);
-        local.textContent=String(completed.score).padStart(6,"0");
+        cabinet.set(String(completed.score).padStart(6,"0"));
         hint.textContent=scoreRequested?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS":"GAME OVER · LOCAL FINAL · NOT SUBMITTED";
       }
     },
@@ -263,7 +265,7 @@ export async function mountCrossfirePreview({
       entryPanel?.reset();
       syncRunState();
       lastVisibleScore=null;
-      local.textContent="—";
+      cabinet.set("—");
       hint.textContent="SESSION ENDED · NO SCORE RECORDED";
     },
     dispose() {
@@ -282,6 +284,7 @@ export async function mountCrossfirePreview({
         mobileToggle.setAttribute("aria-expanded","false");
         mobileToggle.textContent="SCORE";
       }
+      cabinet.dispose();
       stage.removeAttribute("data-ccg-arena-frame");
       section.remove();
       link.remove();
