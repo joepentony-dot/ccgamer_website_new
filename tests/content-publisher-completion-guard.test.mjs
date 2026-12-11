@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 
 const completionGuard = fs.readFileSync('admin/js/content-publisher-completion-guard.js', 'utf8');
 
-test('publisher completion guard recognises string-array and object Lemon retry queues', () => {
-  assert.match(completionGuard, /typeof row === 'string' \? row/);
-  assert.match(completionGuard, /row\?\.slug \|\| row\?\.gameSlug \|\| row\?\.id/);
-  assert.match(completionGuard, /Magazine reviews unresolved/);
+test('optional enrichment leaves a verified release live', () => {
+  const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
+  assert.doesNotMatch(completionGuard, /setPipelineStep\('live'|fetchPendingLemonSlugs/);
+  assert.match(reconciler, /publisher-enrichment-pending\.json/);
+  assert.match(reconciler, /Deployed live\. Optional enrichment pending/);
 });

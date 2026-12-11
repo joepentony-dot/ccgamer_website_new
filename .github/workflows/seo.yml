@@ -24,6 +24,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -98,6 +99,20 @@ jobs:
               fi
             done <<< "$PUBLISH_PATHS"
           done <<< "$FILES"
+
+      - name: Delegate scheduled pending game enrichment to its publisher
+        id: pending_games
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          queue=data/publisher-enrichment-pending.json
+          if [ -f "$queue" ] && jq -e '.entries | length > 0' "$queue" > /dev/null; then
+            echo "delegated=true" >> "$GITHUB_OUTPUT"
+            if [ "$(gh run list --workflow games-publishing.yml --branch main --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')" -eq 0 ]; then
+              gh workflow run games-publishing.yml --ref main
+            fi
+          fi
 
       - name: Setup Node
         if: github.event_name != 'push' || steps.publish_scope.outputs.authoritative_game_publish != 'true'
@@ -231,7 +246,7 @@ jobs:
 
       - name: Commit generated SEO artifacts
         id: seo_output
-        if: github.event_name != 'pull_request' && steps.publish_scope.outputs.authoritative_game_publish != 'true'
+        if: github.event_name != 'pull_request' && steps.publish_scope.outputs.authoritative_game_publish != 'true' && steps.pending_games.outputs.delegated != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -281,7 +296,7 @@ jobs:
           echo "branch=$OUTPUT_BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Open draft generated SEO pull request (no automatic merge)
-        if: github.event_name != 'pull_request' && steps.publish_scope.outputs.authoritative_game_publish != 'true' && steps.seo_output.outputs.changed == 'true'
+        if: github.event_name != 'pull_request' && steps.publish_scope.outputs.authoritative_game_publish != 'true' && steps.pending_games.outputs.delegated != 'true' && steps.seo_output.outputs.changed == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

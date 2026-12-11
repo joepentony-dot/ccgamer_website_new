@@ -72,15 +72,14 @@ test('game publisher presents magazine reviews as automatic with Lemon as an opt
   assert.doesNotMatch(html, /Zzap!64 review URL \(optional\)/i);
 });
 
-test('publisher refuses to claim a game is complete until magazine and UTA enrichment are reconciled', () => {
-  assert.match(js, /verifyGameArchiveEnrichment/);
-  assert.match(js, /data\/lemon-source-pending\.json/);
-  assert.match(js, /data\/magazine-review-records\/\$\{magazineRecordChunk\(slug\)\}\.json/);
-  assert.match(js, /data\/magazine-review-records\/supplements\/\$\{slug\}\.json/);
-  assert.match(js, /data\/uta-game-matches\.json/);
-  assert.match(js, /data\/uta-manual-review\.json/);
-  assert.match(js, /Archive enrichment incomplete/);
-  assert.match(js, /Game archive enrichment verified/);
+test('new game source is staged and optional enrichment does not block live confirmation', () => {
+  const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
+  assert.match(js, /refs\/heads\/admin\/intake-/);
+  assert.match(js, /ccg:game-intake-saved/);
+  assert.match(reconciler, /inputs: \{ intake \}/);
+  assert.match(reconciler, /verifyPublishedGameRevision/);
+  assert.match(reconciler, /Enrichment pending/);
+  assert.doesNotMatch(js, /enrichment\.complete && await waitForLiveUrl/);
 });
 
 test('publisher loads source preflight automation through the image optimiser bootstrap', () => {

@@ -61,6 +61,8 @@ function activatedCartridges() {
     return {
       id: "owner-crt-more-" + filename.slice(0, -4),
       title, format: "crt", approved: true, source: "owner-crt",
+      url: "/emulator/c64/media/cartridge-replacements/" + filename,
+      sha256: digest, bytes, hardwareType,
     };
   });
 }
@@ -110,7 +112,8 @@ function packedEntries(relative, markerRequired = false) {
       throw new Error("Invalid packed game in " + relative + ": " + String(id));
     }
     ids.add(id);
-    return { id, title, format, source: relative };
+    return { id, title, format, source: relative, sha256: digest,
+      packFile: relative + "/" + pack.file, offset, length };
   });
 }
 
@@ -150,6 +153,12 @@ for (const entry of [...validMedia, ...additionalCRT, ...packed, ...activatedArc
 // emulator catalogue titles. Never use fuzzy matching for autoplay/editions.
 // The source game titles, original media and existing stable IDs stay intact.
 const verifiedPageTitleAliases = new Map([
+  ["stalag-1", ["Stalag I", "owner-crt-more-stalag-i", {
+    pageTitle: "Stalag 1",
+    sha256: "dd054d35628deb8d9df09d54b6a0221518cff89b0b91c241b1b668a1b7f6f308",
+    bytes: 65728,
+    hardwareType: 19,
+  }]],
   ["bcs-quest-for-tires",["BC's Quest For Tires","owner-crt-more-bcsquestfortires-e801a4272e1d"]],
   ["bc2-grogs-revenge",["BC II - Grog's Revenge","owner-crt-more-bc-ii-grogs-revenge"]],
   ["beach-head-2",["Beach-head 2","blast-0180"]],
@@ -216,9 +225,19 @@ function emulatorMatch(game) {
   const title = normalise(game.title);
   const literalMatches = mediaByTitle.get(title) || [];
   const auditedAlias = verifiedPageTitleAliases.get(game.slug);
-  const matches = literalMatches.length ? literalMatches :
-    (auditedAlias ? (mediaByTitle.get(normalise(auditedAlias[0])) || [])
-      .filter(entry => entry.id === auditedAlias[1]) : []);
+  const aliasMatches = auditedAlias ? (mediaByTitle.get(normalise(auditedAlias[0])) || [])
+    .filter(entry => entry.id === auditedAlias[1]) : [];
+  const pinned = auditedAlias?.[2];
+  if (pinned) {
+    if (title !== normalise(pinned.pageTitle) || gameCounts.get(title) !== 1) return null;
+    const activated = aliasMatches.filter(entry => entry.source === "owner-crt" &&
+      entry.format === "crt" && entry.sha256 === pinned.sha256 &&
+      entry.bytes === pinned.bytes && entry.hardwareType === pinned.hardwareType);
+    if (activated.length !== 1 || aliasMatches.some(entry =>
+      entry.format !== "crt" || entry.sha256 !== pinned.sha256 || entry.url !== activated[0].url)) return null;
+    return activated[0];
+  }
+  const matches = literalMatches.length ? literalMatches : aliasMatches;
   if (!title || !matches.length) return null;
   // Duplicate archive titles require an exact slug identity; never guess.
   if (gameCounts.get(title) !== 1) {
@@ -252,6 +271,24 @@ function emulatorMatch(game) {
   return null;
 }
 
+function verifyMedia(entry) {
+  let bytes;
+  if (entry.packFile) {
+    const descriptor = fs.openSync(path.join(mediaRoot, entry.packFile), "r");
+    try {
+      bytes = Buffer.alloc(entry.length);
+      if (fs.readSync(descriptor, bytes, 0, entry.length, entry.offset) !== entry.length) {
+        throw Error("Incomplete packed emulator media: " + entry.id);
+      }
+    } finally {
+      fs.closeSync(descriptor);
+    }
+  } else {
+    bytes = fs.readFileSync(path.join(root, entry.url.slice(1)));
+  }
+  if (sha256(bytes) !== entry.sha256.toLowerCase()) throw Error("Emulator media hash mismatch: " + entry.id);
+}
+
 const playAnchor = id => [
   '<a class="ccg-btn ccg-btn--emulator-play" data-ccg-play-in-emulator="true"',
   ' href="/emulator/c64/?game=' + encodeURIComponent(id) + '&amp;autoplay=1"',
@@ -263,21 +300,26 @@ const anchorPattern = /\s*<a\b(?=[^>]*\bdata-ccg-play-in-emulator="true")[^>]*>[
 const actionsPattern = /(<div class="game-hero__actions ccg-share" data-ccg-share>)([\s\S]*?)(<\/div>)/i;
 let changed = 0;
 let linked = 0;
-let missing = 0;
+const pending = [];
 for (const game of validGames) {
   const file = path.join(root, "games", game.slug, "index.html");
   if (!fs.existsSync(file)) {
-    missing++;
     throw new Error("Generated C64 game page missing; cannot verify emulator link: " + game.slug);
   }
   const before = fs.readFileSync(file, "utf8");
   const expected = emulatorMatch(game);
   let updated = before.replace(anchorPattern, "");
   if (expected) {
+    verifyMedia(expected);
     if (!actionsPattern.test(updated)) throw Error("Game hero actions missing: " + game.slug);
     updated = updated.replace(actionsPattern, (_all, start, body, end) =>
       start + body.trimEnd() + "\n                        " + playAnchor(expected.id) + "\n                    " + end);
     linked++;
+  } else {
+    const requiresPinnedMedia = Boolean(verifiedPageTitleAliases.get(game.slug)?.[2]);
+    const hasCandidates = mediaByTitle.has(normalise(game.title)) || verifiedPageTitleAliases.has(game.slug);
+    pending.push({ slug: game.slug, reason: requiresPinnedMedia ? "approved-edition-unavailable"
+      : hasCandidates ? "edition-unresolved" : "no-approved-match" });
   }
   if (updated !== before) {
     changed++;
@@ -285,5 +327,14 @@ for (const game of validGames) {
     fs.writeFileSync(file, updated, "utf8");
   }
 }
-console.log("[c64-emulator-links] "+ linked +" C64 game-page links (CRT > PRG > D64; direct/active/packed); "+changed+
-  (check ? " unexpected differences" : " pages updated") + "; "+missing+" pages absent.");
+// A media-only catalogue update runs the same resolver again and clears a row
+// once a verified match is available. Unresolved games never get an autoplay link.
+const report = path.join(root, "data/c64-emulator-links-pending.json");
+const reportText = JSON.stringify({ version: 1, entries: pending.sort((a, b) => a.slug.localeCompare(b.slug, "en")) }, null, 2) + "\n";
+if (!fs.existsSync(report) || fs.readFileSync(report, "utf8") !== reportText) {
+  if (check) throw Error("C64 emulator verification report is out of date");
+  fs.mkdirSync(path.dirname(report), { recursive: true });
+  fs.writeFileSync(report, reportText);
+}
+console.log("[c64-emulator-links] " + linked + " verified C64 links; " + changed +
+  (check ? " unexpected differences" : " pages updated") + "; " + pending.length + " pending matches.");

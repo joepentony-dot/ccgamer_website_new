@@ -78,9 +78,10 @@
   <link rel="stylesheet" href="/resources/css/ccg-community.css" data-ccg-static-shell-style="true">
   <script src="/js/ccg-nav-fit.js" defer data-ccg-static-shell-script="true"></script>
   <script src="/js/ccg-header-auth-loader.js" defer data-ccg-static-shell-script="true"></script>
+  <link rel="stylesheet" href="/resources/css/ccg-archive-directory.css" data-ccg-archive-directory-style="true">
 </head>
 
-<body class="ccg-body" data-ccg-mode="c64" data-genre="Role Playing Games" data-mode="c64" id="top">
+<body class="ccg-body" data-ccg-mode="c64" data-genre="Role Playing Games" data-mode="c64" id="top" data-ccg-category-theme="rpg" data-ccg-category-kind="genre" data-ccg-directory="genre-record">
 
     <!-- BACKGROUND -->
     <div class="ccg-bg" aria-hidden="true">
@@ -264,7 +265,7 @@
         <main class="ccg-main">
 
             <!-- HERO -->
-            <section class="ccg-genre-hero">
+            <section class="ccg-genre-hero ccg-category-omega__hero" data-ccg-category-icon="RPG">
                 <div class="ccg-genre-hero__bg">
                     <img src="../../resources/images/genres/banners/role-playing-games-banner.png"
                          alt="Role Playing Games Hero Artwork"
@@ -273,6 +274,7 @@
                 </div>
 
                 <div class="ccg-genre-hero__inner">
+                    <p class="ccg-category-omega__kicker">C64 &amp; Amiga Role-Playing archive</p>
 
                     <h1 class="ccg-genre-hero__title">Role-Playing Games on Commodore 64 &amp; Amiga</h1>
 
@@ -299,6 +301,19 @@
             </section>
 
             <!-- GRID -->
+            <section class="ccg-category-omega__discovery" data-ccg-category-discovery="true">
+                <div class="ccg-category-omega__discovery-heading"><span class="ccg-category-omega__eyebrow">Explore the Commodore archive</span><h2>Browse C64 &amp; Amiga Role-Playing Games</h2><p>Browse C64 and Amiga role-playing games, including dungeon crawlers, fantasy RPGs, party adventures and character-driven Commodore classics.</p></div>
+                <nav class="ccg-category-omega__links" aria-label="Related archive categories">
+                    <a href="/games/" class="ccg-category-omega__link ccg-category-omega__link--core">All C64 &amp; Amiga Games</a>
+                    <a href="/games/genres/" class="ccg-category-omega__link ccg-category-omega__link--core">All Game Genres</a>
+                    <a href="/games/collections/" class="ccg-category-omega__link ccg-category-omega__link--core">Curated Collections</a>
+                    <a href="/games/genres/adventure-games.html" class="ccg-category-omega__link">Adventure</a>
+                    <a href="/games/genres/strategy-games.html" class="ccg-category-omega__link">Strategy Games</a>
+                    <a href="/games/genres/action-adventure-games.html" class="ccg-category-omega__link">Action Adventure</a>
+                    <a href="/games/genres/horror-games.html" class="ccg-category-omega__link">Horror Games</a>
+                </nav>
+            </section>
+
             <section class="ccg-genre-main">
                 <div id="genreGamesGrid" class="ccg-genre-grid">
                     <!-- CCG STATIC GENRE FALLBACK START -->

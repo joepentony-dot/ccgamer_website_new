@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`/admin/content-publisher.html` is the preferred front end for adding new C64/Amiga games and new CCG video features. It writes only authoritative source data plus an optional game thumbnail. Existing repository automation remains responsible for generated pages, archives, structured data, the Video Library and sitemap output.
+`/admin/content-publisher.html` is the preferred front end for adding new C64/Amiga games and new CCG video features. It saves authoritative game data and approved artwork to a per-game intake branch. Existing repository automation remains responsible for generated pages, archives, structured data, the Video Library and sitemap output.
 
 The legacy Game Builder and Retro Video Builder remain available as fallbacks.
 
@@ -27,7 +27,7 @@ The game form collects the authoritative fields used by `games/games.json`:
 - optional direct Lemon64/Lemon Amiga source override for magazine-review recovery
 - publisher/developer/programmer/graphics/musician/producer/re-release credits
 
-Lemon64 and Lemon Amiga are not required publishing inputs. For a new C64 or Amiga game, Reliable Games Publishing tries verified live/archive source candidates and imports available magazine-review records. C64 games also refresh the Ultimate Tape Archive mapping using title, publisher/re-release and release-year evidence. External source outages remain retryable, but a new or enrichment-relevant changed game is not allowed to be marked complete while a known magazine source or a known UTA title match is unresolved. Curated magazine records and official Zzap!64 sources remain supported independently in the repository.
+Lemon64 and Lemon Amiga are not required publishing inputs. For a new C64 or Amiga game, Reliable Games Publishing tries verified live/archive source candidates and imports available magazine-review records. C64 games also refresh the Ultimate Tape Archive mapping using title, publisher/re-release and release-year evidence. External source outages and unverified YouTube metadata leave optional enrichment pending. The scheduled SEO workflow hands pending enrichment back to Reliable Games Publishing for another attempt. Curated magazine records and official Zzap!64 sources remain supported independently in the repository.
 
 The publisher refreshes the current GitHub `games/games.json` immediately before writing, rejects duplicate slug/ID values, rejects thumbnail path collisions and creates an atomic Git commit containing:
 
@@ -38,7 +38,7 @@ It does **not** write generated game pages or sitemap files itself.
 
 The game form deliberately does **not** expose a game-music uploader. Game audio remains outside `games.json` and is managed separately until a production upload path is available and verified end to end.
 
-After a direct main commit, the existing workflows handle the rest:
+For a new game, the publisher dispatches Reliable Games Publishing on main with the saved intake identity. The workflow validates the intake, builds the catalogue and dependent output together, and opens one reviewable release snapshot. The existing game-edit and video-feature paths retain their existing source workflow.
 
 1. Reliable Games Publishing refreshes verified magazine metadata and, for C64 games, the Ultimate Tape Archive mapping.
 2. A completion gate checks new/enrichment-relevant changed games and stops publication from being marked complete if known magazine or UTA enrichment is unresolved.

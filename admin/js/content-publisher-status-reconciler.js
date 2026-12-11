@@ -1,4 +1,4 @@
-import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition } from './content-publisher-recovery-state.mjs';
+import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
 
@@ -53,6 +53,78 @@ if (gameForm) {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshOnReturn();
   });
+}
+
+document.addEventListener('ccg:game-intake-saved', (event) => {
+  const job = { ...event.detail, intake: true, branch: 'main', status: 'pending', updatedAt: new Date().toISOString() };
+  saveStoredJob(job);
+  void resumeGameIntake(job, true);
+});
+
+async function resumeGameIntake(job, retry = false) {
+  if (recoveryState.monitorBusy || !isCurrentPublication(job, readStoredJob())) return;
+  recoveryState.monitorBusy = true;
+  try {
+    const config = getGithubConfig();
+    if (config.branch !== 'main') throw new Error('Select main in the publishing connection to resume this game.');
+    const intake = `${job.slug}:${job.sourceSha}`;
+    const title = `Game intake ${intake}`;
+    await refreshStoredLivePublication(job, config);
+    if (!isCurrentPublication(job, readStoredJob()) || readStoredJob().status === 'live') return;
+    setPublisherPipelineStep('source', 'ok', 'Source saved');
+    const lookup = async () => {
+      const payload = await githubRequest(config, '/actions/workflows/games-publishing.yml/runs?branch=main&event=workflow_dispatch&per_page=100');
+      return payload.workflow_runs.find(run => run.display_title === title);
+    };
+    let run = await lookup();
+    if (retry && run?.status === 'completed' && run.conclusion !== 'success') {
+      const existingOutput = await lookupGeneratedOutputPr(config, run);
+      if (existingOutput?.state === 'open' || existingOutput?.merged_at) {
+        await monitorWorkflowRun(config, run.id, job);
+        return;
+      }
+    }
+    const retryable = run?.status === 'completed' && run.conclusion !== 'success';
+    if (!run || (retry && retryable)) {
+      const priorId = run?.id;
+      const ref = await githubRequest(config, `/git/ref/heads/admin/intake-${encodeURIComponent(job.slug)}`);
+      if (ref?.object?.sha !== job.sourceSha) throw new Error('The saved intake reference no longer matches this game.');
+      await githubRequest(config, '/actions/workflows/games-publishing.yml/dispatches', {
+        method: 'POST', body: { ref: 'main', inputs: { intake } }
+      });
+      setPublisherPipelineStep('pages', 'running', 'Build queued');
+      writePublisherLog('Build queued from the saved game source.');
+      const deadline = Date.now() + 120000;
+      do {
+        await sleep(3000);
+        run = await lookup();
+        if (run && run.id !== priorId) break;
+      } while (Date.now() < deadline);
+      if (!run || run.id === priorId) {
+        setRecoveryMessage('Source saved. GitHub has not listed the queued build yet. Use Resume to check again.', false);
+        return;
+      }
+    }
+    await monitorWorkflowRun(config, run.id, job);
+  } catch (error) {
+    setRecoveryMessage(`Source saved. Publication status could not be confirmed: ${error.message}`, true);
+  } finally {
+    recoveryState.monitorBusy = false;
+  }
+}
+
+async function refreshEnrichmentStatus(job) {
+  try {
+    const response = await fetch('/data/publisher-enrichment-pending.json', { cache: 'no-store' });
+    if (!response.ok) return;
+    const report = await response.json();
+    if (report.version !== 1 || !Array.isArray(report.entries)) return;
+    const entry = report.entries.find(item => item.key === 'c64:' + job.slug || item.key === 'amiga:' + job.slug);
+    setPublisherPipelineStep('metadata', entry ? 'running' : 'ok', entry ? 'Enrichment pending' : 'Enrichment checked');
+    if (entry) setRecoveryMessage(`Deployed live. Optional enrichment pending · ${entry.reasons.join(' · ')}`, false);
+  } catch (_error) {
+    // The verified deployment state survives a temporary status lookup failure.
+  }
 }
 
 function installPublishingStatusReconciler(logNode) {
@@ -203,6 +275,12 @@ function installGameEditControls(form) {
 
 function installGameSubmitGuard(form) {
   form.addEventListener('submit', (event) => {
+    if (recoveryState.monitorBusy || recoveryState.retryBusy) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      renderGameValidation(['A saved game is being monitored. Use the Status tab to follow its release before submitting another game.']);
+      return;
+    }
     if (recoveryState.mode === 'edit') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -541,9 +619,11 @@ async function resumeStoredPublication() {
     setRecoveryMessage('No saved source commit is available in this browser. Recovery requires the original committed game record; do not add it again.', true);
     return;
   }
+  if (job.intake && job.status !== 'live') return resumeGameIntake(job);
   if (job.status === 'live') {
     setPublisherPipelineStep('live', 'ok', 'Verified live');
     setRecoveryMessage(`The saved game ${job.title || job.slug} is already confirmed live. No rebuilding is necessary.`, false);
+    await refreshEnrichmentStatus(job);
     return;
   }
   try {
@@ -566,6 +646,8 @@ async function resumeStoredPublication() {
 
 async function retryCurrentGamesPublishing() {
   if (recoveryState.monitorBusy || recoveryState.retryBusy) return;
+  const saved = readStoredJob();
+  if (saved?.intake && saved.status !== 'live') return resumeGameIntake(saved, true);
   recoveryState.retryBusy = true;
   const button = document.querySelector('[data-action="retry-games-publishing"]');
   try {
@@ -644,8 +726,9 @@ async function monitorWorkflowRun(config, runId, job) {
   const run = await waitForRunCompletion(config, runId);
   // Deployment may have finished in another tab while GitHub status was
   // being polled. Never replace verified live state with an older failure.
-  if (readStoredJob()?.status === 'live' && readStoredJob()?.sourceSha === job?.sourceSha) return;
+  if (!isCurrentPublication(job, readStoredJob()) || readStoredJob().status === 'live') return;
   const payload = await githubRequest(config, `/actions/runs/${runId}/jobs?per_page=100`);
+  if (!isCurrentPublication(job, readStoredJob())) return;
   const steps = (payload?.jobs || []).flatMap((item) => item?.steps || []);
   const metadata = steps.find((step) => step?.name === 'Sync verified YouTube metadata');
   const publish = steps.find((step) => step?.name === 'Run authoritative publishing command');
@@ -655,9 +738,10 @@ async function monitorWorkflowRun(config, runId, job) {
 
   if (metadata?.conclusion === 'success') {
     const verified = job?.videoId ? await fetchVerifiedVideo(job.videoId) : null;
-    setPublisherPipelineStep('metadata', verified ? 'ok' : 'running', verified ? 'Verified' : 'Sync complete · video unverified');
+    if (!isCurrentPublication(job, readStoredJob())) return;
+    setPublisherPipelineStep('metadata', verified ? 'ok' : 'running', verified ? 'Verified' : 'Enrichment pending');
   } else {
-    applyWorkflowStepResult('metadata', metadata, 'Sync complete', 'Sync failed');
+    setPublisherPipelineStep('metadata', 'running', 'Enrichment pending');
   }
 
   if (publish?.conclusion === 'failure') {
@@ -665,7 +749,7 @@ async function monitorWorkflowRun(config, runId, job) {
     setLaterStagesNotConfirmed();
     setPublisherPipelineStep('live', 'running', 'Source saved');
     updateStoredJob({ status: 'failed', runId, updatedAt: new Date().toISOString() });
-    setRecoveryMessage('Source is saved, but the build failed. Fix the build issue and use Retry; do not add the game again.', true);
+    setRecoveryMessage('Source is saved. The authoritative publishing command failed. Check the GitHub Actions log for the build step before retrying.', true);
     return;
   }
 
@@ -685,6 +769,7 @@ async function monitorWorkflowRun(config, runId, job) {
       try { generatedPr = await lookupGeneratedOutputPr(config, run); }
       catch (_error) { /* Unknown merge state must not be guessed. */ }
     }
+    if (!isCurrentPublication(job, readStoredJob())) return;
     const diagnosis = classifyGeneratedOutputFailure({
       failedStep: failedStep?.name || '',
       pullRequest: generatedPr,
@@ -708,12 +793,14 @@ async function monitorWorkflowRun(config, runId, job) {
   updateStoredJob({ status: 'published', runId, updatedAt: new Date().toISOString() });
   if (job?.slug) {
     const live = await waitForLiveUrl(`${SITE_ORIGIN}/games/${job.slug}/`, config, job);
+    if (!isCurrentPublication(job, readStoredJob())) return;
     setPublisherPipelineStep('live', live ? 'ok' : 'running', live ? 'Live' : 'Deploy pending');
     if (live) updateStoredJob({ status: 'live', updatedAt: new Date().toISOString() });
   } else {
     setPublisherPipelineStep('live', 'running', 'Check live site');
   }
-  setRecoveryMessage('Publishing rebuild completed from the existing source record.', false);
+  setRecoveryMessage('Build complete. Publication is confirmed after the live page check.', false);
+  if (job?.slug && readStoredJob()?.status === 'live') await refreshEnrichmentStatus(job);
 }
 
 async function lookupGeneratedOutputPr(config, run) {
@@ -812,6 +899,7 @@ async function refreshStoredLivePublication(job, config = null) {
     setPublisherPipelineStep('pages', 'ok', 'Deployed');
     setPublisherPipelineStep('live', 'ok', 'Verified live');
     writePublisherLog(`Live canonical game page confirmed from a previously saved publication: ${SITE_ORIGIN}/games/${job.slug}/`);
+    await refreshEnrichmentStatus(job);
   } catch (_error) {
     // A temporary network error must not erase the original recovery state.
   }
@@ -826,7 +914,10 @@ function restoreStoredPublication() {
     setPublisherPipelineStep('pages', 'error', 'Previous build failed');
     setLaterStagesNotConfirmed();
   }
-  if (job.status === 'live') setPublisherPipelineStep('live', 'ok', 'Live');
+  if (job.status === 'live') {
+    setPublisherPipelineStep('live', 'ok', 'Live');
+    void refreshEnrichmentStatus(job);
+  }
   else {
     let config = null;
     try { config = getGithubConfig(); } catch (_error) { /* token may not be hydrated yet */ }

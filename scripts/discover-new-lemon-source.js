@@ -257,6 +257,12 @@ async function main() {
   const previousGames = readGamesAtRef(requestedBaseRef(args));
   const currentIdentities = new Set(currentGames.map(gameIdentity).filter(Boolean));
   const pending = new Set(readPendingIdentities().filter((identity) => currentIdentities.has(identity)));
+  const { readPendingReport, missingCanonical, key } = await import('./publication-enrichment-state.mjs');
+  const report = readPendingReport(ROOT);
+  const magazineKeys = new Set(report.filter(row => row.reasons.some(reason => /magazine|lemon/i.test(reason))).map(row => row.key));
+  for (const game of currentGames) {
+    if (missingCanonical(game, ROOT) || magazineKeys.has(key(game))) pending.add(gameIdentity(game));
+  }
   const selected = gamesForDiscovery(previousGames, currentGames, [...pending]);
 
   if (!selected.length) {

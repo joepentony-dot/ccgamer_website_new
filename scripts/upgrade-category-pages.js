@@ -125,7 +125,7 @@ function canonicalFromHtml(html, fallback) {
   return match?.[1] || fallback;
 }
 
-// First-paint parity for the two Aliens genre routes. Runtime profiles remain authoritative.
+// First-paint parity for measured genre routes. Runtime profiles remain authoritative.
 function readStaticGenreProfiles() {
   const runtime = fs.readFileSync(path.join(ROOT, "js/ccg-category-omega.js"), "utf8");
   const block = runtime.match(/const GENRES = Object\.freeze\(\{([\s\S]*?)\n    \}\);/);
@@ -138,7 +138,7 @@ function readStaticGenreProfiles() {
 }
 
 function renderStaticGenreLayout(html, filename, tuple) {
-  if (!["action-adventure-games.html","horror-games.html"].includes(filename)) return html;
+  if (!["action-adventure-games.html","horror-games.html","role-playing-games.html"].includes(filename)) return html;
   const profiles = readStaticGenreProfiles();
   const [name, theme, icon, tagline, description, , related] = profiles[filename] || [];
   if (name !== tuple[0] || description !== tuple[1] || tagline !== tuple[2] || !theme || !icon || !Array.isArray(related)) throw new Error(filename + ": static genre profile disagrees with runtime.");

@@ -761,7 +761,11 @@ async function publishGame(event) {
   writeLog(`Preparing new game: ${entry.title} (${entry.slug})`);
 
   try {
-    const latestGames = await fetchGithubJsonFile(config, SOURCE_PATHS.games);
+    if (config.branch !== 'main') throw new Error('Select main in the publishing connection for a new game.');
+    const ref = await githubRequest(config, '/git/ref/heads/main');
+    const sourceBase = ref?.object?.sha;
+    if (!sourceBase) throw new Error('Could not resolve the game catalogue revision.');
+    const latestGames = await fetchGithubJsonFile({ ...config, branch: sourceBase }, SOURCE_PATHS.games);
     if (!Array.isArray(latestGames)) throw new Error('GitHub games/games.json is not an array.');
 
     const liveDuplicate = latestGames.find((game) =>
@@ -801,26 +805,13 @@ async function publishGame(event) {
       // Optional: existing slug-based box artwork is discovered by the public page.
       await validateRepositoryArtwork(config, boxPath, NEW_GAME_BOX3D_MAX_BYTES, '3D box', false);
     }
-    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug);
+    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { sourceBase });
     state.lastPublish = { type: 'game', entry, result };
-    setPipelineStep('source', 'ok', result.mode === 'direct' ? 'Committed' : 'PR opened');
-    writeLog(result.mode === 'direct'
-      ? `Source commit created: ${result.commitSha}`
-      : `Direct main update was unavailable. Pull request created: ${result.prUrl}`);
-
-    if (result.mode === 'pr') {
-      markPipelineWaitingForMerge();
-      return;
-    }
-
-    void monitorPublish(config, {
-      type: 'game',
-      sourceSha: result.commitSha,
-      liveUrl: `${SITE_ORIGIN}/games/${entry.slug}/`,
-      videoId: entry.videoid,
-      slug: entry.slug,
-      system: entry.system
-    });
+    setPipelineStep('source', 'ok', 'Source saved');
+    writeLog(`Game source saved for build: ${result.commitSha}`);
+    document.dispatchEvent(new CustomEvent('ccg:game-intake-saved', {
+      detail: { title: entry.title, slug: entry.slug, videoId: entry.videoid, sourceSha: result.commitSha }
+    }));
   } catch (error) {
     setPipelineStep('source', 'error', 'Failed');
     writeLog(`Game publish failed: ${error.message}`, true);
@@ -1159,10 +1150,9 @@ async function validateRepositoryArtwork(config, path, maxBytes, label, required
   writeLog(`Existing ${label.toLowerCase()} verified in GitHub: ${result.width}×${result.height}, ${Math.ceil(result.byteLength / 1024)} KB; no duplicate upload needed.`);
 }
 
-async function commitFiles(config, files, message, slugHint) {
+async function commitFiles(config, files, message, slugHint, { sourceBase } = {}) {
   const branchPath = config.branch.split('/').map(encodeURIComponent).join('/');
-  const ref = await githubRequest(config, `/git/ref/heads/${branchPath}`);
-  const headSha = ref?.object?.sha;
+  const headSha = sourceBase || (await githubRequest(config, `/git/ref/heads/${branchPath}`))?.object?.sha;
   if (!headSha) throw new Error(`Could not resolve ${config.branch} head commit.`);
 
   const headCommit = await githubRequest(config, `/git/commits/${headSha}`);
@@ -1190,6 +1180,22 @@ async function commitFiles(config, files, message, slugHint) {
     body: { message, tree: tree.sha, parents: [headSha] }
   });
 
+  if (sourceBase) {
+    const intakeRef = `refs/heads/admin/intake-${slugHint}`;
+    try {
+      await githubRequest(config, '/git/refs', { method: 'POST', body: { ref: intakeRef, sha: commit.sha } });
+    } catch (error) {
+      if (error.status !== 422) throw error;
+      const existing = await githubRequest(config, `/git/ref/heads/admin/intake-${slugHint}`);
+      const savedSha = existing?.object?.sha;
+      const saved = await githubRequest(config, `/git/commits/${savedSha}`);
+      if (saved?.tree?.sha !== tree.sha) {
+        throw new Error('A different submission with this slug is already saved. Resume its build from the status tab.');
+      }
+      return { mode: 'intake', commitSha: savedSha };
+    }
+    return { mode: 'intake', commitSha: commit.sha };
+  }
   try {
     await githubRequest(config, `/git/refs/heads/${branchPath}`, {
       method: 'PATCH',
@@ -1277,35 +1283,12 @@ async function monitorPublish(config, job) {
     setPipelineStep('library', 'ok', 'Updated');
     setPipelineStep('sitemaps', 'ok', 'Updated');
 
-    let enrichment = { complete: true, messages: [] };
-    if (job.type === 'game') {
-      setPipelineStep('validation', 'running', 'Checking reviews & tape archive');
-      enrichment = await verifyGameArchiveEnrichment(config, job);
-      if (enrichment.complete) {
-        setPipelineStep('validation', 'ok', 'Passed + archive enrichment');
-        writeLog(`Game archive enrichment verified: ${enrichment.messages.join(' · ') || 'no applicable external archive records'}.`);
-      } else {
-        setPipelineStep('validation', 'error', 'Archive enrichment incomplete');
-        writeLog(`Game publishing is not complete: ${enrichment.messages.join('; ')}.`, true);
-      }
-    } else {
-      setPipelineStep('validation', 'ok', 'Passed');
-    }
-
-    if (enrichment.complete) {
-      writeLog('Automated metadata, page, library, sitemap and validation workflows completed successfully.');
-    }
-
+    setPipelineStep('validation', 'ok', 'Build checks passed');
+    writeLog('Automated metadata, page, library, sitemap and validation workflows completed successfully.');
     await sleep(8000);
-    const live = enrichment.complete && await waitForLiveUrl(job.liveUrl, job, config);
-    if (live) {
-      setPipelineStep('live', 'ok', 'Live');
-      writeLog(`Live page confirmed: ${job.liveUrl}`);
-    } else {
-      setPipelineStep('live', 'running', enrichment.complete ? 'Deploy pending' : 'Enrichment pending');
-      writeLog(`Publication is not verified: ${job.liveUrl}. The source is saved; do not submit it again.`);
-    }
-
+    const live = await waitForLiveUrl(job.liveUrl, job, config);
+    setPipelineStep('live', live ? 'ok' : 'running', live ? 'Live' : 'Deploy pending');
+    if (live) writeLog(`Live page confirmed: ${job.liveUrl}`);
     await refreshLiveData();
     const metadata = state.videoMetadata[job.videoId];
     if (metadata) {
@@ -1321,84 +1304,6 @@ async function monitorPublish(config, job) {
     });
     writeLog(`Automated publishing check failed: ${error.message}`, true);
   }
-}
-
-function magazineRecordChunk(slug) {
-  const first = String(slug || '').charAt(0).toLowerCase();
-  if (!first || /\d/.test(first) || first < 'e') return '0-d';
-  if (first < 'i') return 'e-h';
-  if (first < 'm') return 'i-l';
-  if (first < 'q') return 'm-p';
-  if (first < 'u') return 'q-t';
-  return 'u-z';
-}
-
-async function fetchGithubJsonOptional(config, path, fallback) {
-  try {
-    return await fetchGithubJsonFile(config, path);
-  } catch (_error) {
-    return fallback;
-  }
-}
-
-async function verifyGameArchiveEnrichment(config, job) {
-  const slug = String(job.slug || '').trim();
-  if (!slug) return { complete: false, messages: ['published game slug is unavailable for enrichment verification'] };
-
-  const keyPrefix = String(job.system || '').toUpperCase() === 'AMIGA' ? 'amiga' : 'c64';
-  const [games, pendingPayload, reviews, reviewSupplement, uta, utaReview] = await Promise.all([
-    fetchGithubJsonOptional(config, SOURCE_PATHS.games, []),
-    fetchGithubJsonOptional(config, 'data/lemon-source-pending.json', []),
-    fetchGithubJsonOptional(config, `data/magazine-review-records/${magazineRecordChunk(slug)}.json`, { games: {} }),
-    fetchGithubJsonOptional(config, `data/magazine-review-records/supplements/${slug}.json`, { games: {} }),
-    fetchGithubJsonOptional(config, 'data/uta-game-matches.json', { games: {} }),
-    fetchGithubJsonOptional(config, 'data/uta-manual-review.json', { entries: [] })
-  ]);
-
-  const game = Array.isArray(games) ? games.find((item) => String(item?.slug || '') === slug) : null;
-  const pendingRows = Array.isArray(pendingPayload) ? pendingPayload : [];
-  const pending = pendingRows.map((item) => slugify(item?.slug || item?.gameSlug || item)).filter(Boolean);
-  const recordKey = `${keyPrefix}:${slug}`;
-  const reviewRows = [
-    ...(Array.isArray(reviews?.games?.[recordKey]) ? reviews.games[recordKey] : []),
-    ...(Array.isArray(reviewSupplement?.games?.[recordKey]) ? reviewSupplement.games[recordKey] : [])
-  ];
-  const utaReleases = uta?.games?.[slug]?.releases || [];
-  const utaManual = Array.isArray(utaReview?.entries)
-    ? utaReview.entries.find((entry) => String(entry?.gameSlug || '') === slug)
-    : null;
-
-  const problems = [];
-  const messages = [];
-
-  if (pending.includes(slug)) {
-    problems.push('automatic magazine-review source discovery is still unresolved');
-  } else if (Array.isArray(reviewRows) && reviewRows.length) {
-    messages.push(`${reviewRows.length} magazine review${reviewRows.length === 1 ? '' : 's'}`);
-  } else if (Array.isArray(game?.lemon) && game.lemon.length) {
-    problems.push('the verified Lemon source is present but no magazine review rows were materialised');
-  } else {
-    messages.push('no verified magazine reviews found');
-  }
-
-  if (String(job.system || '').toUpperCase() === 'C64') {
-    if (Array.isArray(utaReleases) && utaReleases.length) {
-      messages.push(`${utaReleases.length} Ultimate Tape Archive release${utaReleases.length === 1 ? '' : 's'}`);
-    } else {
-      const publisherMatched = Array.isArray(utaManual?.excludedCandidates)
-        && utaManual.excludedCandidates.some((candidate) => candidate?.publisherMatched);
-      if (publisherMatched) {
-        problems.push('Ultimate Tape Archive has a matching publisher/title candidate that was excluded by release metadata and needs correction');
-      } else {
-        messages.push('no confident Ultimate Tape Archive release found');
-      }
-    }
-  }
-
-  return {
-    complete: problems.length === 0,
-    messages: problems.length ? problems : messages
-  };
 }
 
 async function waitForWorkflow(config, workflowFile, sourceSha) {

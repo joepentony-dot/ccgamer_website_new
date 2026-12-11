@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition } from '../admin/js/content-publisher-recovery-state.mjs';
@@ -66,4 +67,16 @@ test('a new unpublished game is not marked live from a previous game log event',
   const next = old + '\\n[19:44] Preparing new game: Another Game (another-game)';
   assert.equal(latestPublicationLogTransition(next), null);
   assert.equal(latestPublicationLogTransition(''), null);
+});
+
+test('a completion may update only the saved publication with its exact source and slug', async () => {
+  const { isCurrentPublication } = await import('../admin/js/content-publisher-recovery-state.mjs');
+  const job = { slug: 'stalag-1', sourceSha: 'a'.repeat(40) };
+  assert.equal(isCurrentPublication(job, { ...job, status: 'published' }), true);
+  assert.equal(isCurrentPublication(job, { ...job, sourceSha: 'b'.repeat(40) }), false);
+  assert.equal(isCurrentPublication(job, { ...job, slug: 'next-game' }), false);
+  assert.equal(isCurrentPublication(job, null), false);
+  const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
+  assert.match(reconciler, /function installGameSubmitGuard[\s\S]*?monitorBusy[\s\S]*?stopImmediatePropagation/);
+  assert.match(reconciler, /function monitorWorkflowRun[\s\S]*?isCurrentPublication\(job, readStoredJob\(\)\)/);
 });
