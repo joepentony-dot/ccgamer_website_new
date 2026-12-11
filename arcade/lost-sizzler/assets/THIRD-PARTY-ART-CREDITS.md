@@ -48,11 +48,19 @@ R135 includes only the original no-cost free commercial-use sample with the requ
 
 Pixel-boy / Sparklin Labs — original Superpowers Ninja Adventure flower, plant, flag and three waterfall animations. CC0; [publisher repository](https://github.com/sparklinlabs/superpowers-asset-packs). Source frames are losslessly assembled into a local PNG atlas. See `assets/pixel/visual-overhaul/pixel-boy/PROVENANCE.md`.
 
-## R245 sanctuary fish
-DawnLike v1.81 by DragonDePlatino, DawnBringer (palette); individual named tiles extracted by tommyettinger. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Original pack: https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v10 ; extracted tiles: https://github.com/tommyettinger/DawnLikeAtlas . Two original frames each for catfish, red snapper and fighting fish; renderer supplies direction and swimming movement. Only fish atlas included in this website batch; the original provenance also records carpet art, which is not installed here.
+## R245 sanctuary fish and red carpet
+DawnLike v1.81 by DragonDePlatino, DawnBringer (palette); individual named tiles extracted by tommyettinger. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Original pack: https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v10 ; extracted tiles: https://github.com/tommyettinger/DawnLikeAtlas . Two original frames each for catfish, red snapper and fighting fish; renderer supplies direction and swimming movement. R284 included the fish atlas; R285 adds nine original red carpet tiles packed unchanged into a transparent local atlas. The existing provenance-r245.json records both sets. Runtime room-aware selection and scaling are adaptations.
 
 ## R247 sanctuary tree
 “Pixel Art Tree 48x48px” by overcrafted, published 3 May 2017. https://opengameart.org/content/pixel-art-tree-48x48px — OGA-BY 3.0 https://opengameart.org/content/oga-by-30 . Original PNG recovered from https://github.com/sharya2/valleyday-game/blob/main/assets/texture/tree.png ; 561 bytes, git blob 1c62ea5a061f4784462ec5f4f7d47f385c4881ba. Source pixels unchanged. Runtime scaling, anchored wind shear and shadow are adaptations; no claim of artist-authored animation frames.
 
 ## R262 sanctuary water
 DawnLike v1.81 by DragonDePlatino, DawnBringer (palette), tommyettinger (extraction). CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Source https://github.com/tommyettinger/DawnLikeAtlas at b5898187c2253d9213e4ae02d7228e81cdace302 . Deep and shallow water textures and two pebble tiles packed unchanged into one atlas; rendered ripples and bank clipping are adaptations. See provenance-r262.json.
+
+## R246 stone and masonry artwork
+
+Eight original DawnLike v1.81 tiles by DragonDePlatino (art) and DawnBringer (palette), named/extracted by tommyettinger: https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v181 ; CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Individual originals: https://github.com/tommyettinger/DawnLikeAtlas/tree/master/renamed . Source pixel values unchanged; packed into a local two-row atlas. Runtime scaling, material selection and existing floor colour tinting are adaptations. Exact filenames and hashes in provenance-r246.json.
+
+## R248 animated hazard artwork
+
+DawnLike by DragonDePlatino (art), DawnBringer (palette), tommyettinger (individual named tile extraction), under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Source: https://github.com/tommyettinger/DawnLikeAtlas/tree/master/renamed . Four original flame frames and one crossbow bolt packed unchanged into a local 80x16 atlas; timing, clipping and rendering are adaptations. Exact source files and hashes in provenance-r248.json. Existing blade artwork uses reduced-motion-aware rotation; no new blade sprite is claimed.

@@ -19,7 +19,7 @@ assert.match(render,/hazardHole:make\(selected\("hazardHole","assets\/pixel\/vis
   "dedicated blade traps must retain visible floor housing");
 assert.match(render,/hazard\.type==="blade"[\s\S]*blade\?\.complete&&blade\.naturalWidth[\s\S]*ctx\.drawImage\(blade/,
   "blade hazard renderer must prefer the imported asset while keeping a fallback");
-assert.match(render,/const spin=active\?\(now\/54[\s\S]*warning\?\(Math\.sin/,
+assert.match(render,/const spin=reduced\?0:active\?\(now\/54[\s\S]*warning\?\(Math\.sin/,
   "blade hardware must animate distinctly in warning and active phases");
 assert.match(render,/if\(active\)\{ctx\.save\(\);ctx\.globalCompositeOperation="lighter"[\s\S]*ctx\.fillRect/,
   "active blade hardware must add impact/spark motion without altering damage ownership");

@@ -20,7 +20,7 @@ for(const floor of [1,2,3,4,5,16,6.5,NaN]){run.floor=floor;assert.equal(box.draw
 run.floor=6;art.complete=false;assert.equal(box.drawDungeonBiomeFloorR207({x:0,y:0},0,null),false);art.complete=true;art.naturalHeight=42;assert.equal(box.drawDungeonBiomeFloorR207({x:0,y:0},0,null),false);art.naturalHeight=420;ctx.drawImage=()=>{throw Error("decode")};assert.equal(box.drawDungeonBiomeFloorR207({x:0,y:0},0,null),false);assert.equal(ctx.globalAlpha,.62);
 const nextArt={complete:true,naturalWidth:168,naturalHeight:420};box.lostSizzlerPixelAssets.premiumBiomeFloorsR207=nextArt;
 rasterFailure=true;assert.equal(box.drawDungeonBiomeFloorR207({x:0,y:0},0,null),false);assert.equal(canvases[0].width,0);assert.equal(canvases[0].height,0);assert.equal(canvases.length,2);assert.equal(box.drawDungeonBiomeFloorR207({x:0,y:0},0,null),false);assert.equal(canvases.length,2);assert.equal(ctx.globalAlpha,.62);
-assert.match(source,/const premiumBiomeFloor=drawDungeonBiomeFloorR205\(s,h,room\)\|\|drawDungeonBiomeFloorR207\(s,h,room\)/);assert.match(source,/floorArt\.naturalWidth>=16&&!premiumBiomeFloor/);
+assert.match(source,/const premiumBiomeFloor=artistStone\|\|drawDungeonBiomeFloorR205\(s,h,room\)\|\|drawDungeonBiomeFloorR207\(s,h,room\)/);assert.match(source,/floorArt\.naturalWidth>=16&&!premiumBiomeFloor/);
 assert.doesNotMatch(source.slice(source.indexOf("function drawTilePerformance"),source.indexOf("// R201: original")),/drawDungeonBiomeFloorR207/);
 assert.match(source,/get premiumBiomeFloorsR207\(\)\{return deepFloorAtlas\|\|\(deepFloorAtlas=make\(/);
 console.log("R207 ten original deep campaign floor sets, cached raster, variant selection, protected rooms and fallback PASS");
