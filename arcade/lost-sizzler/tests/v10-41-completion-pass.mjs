@@ -39,7 +39,13 @@ assert.match(sanctuary,/host\.sanctuaryScenes=scenes/,"sanctuary scenic variants
 assert.match(sanctuary,/reserveLane\(reserved,doorway,centre,1\)/,"every sanctuary exit must retain a protected traversal lane");
 assert.match(sanctuary,/sanctuaryRegeneration/,"sanctuary scene placement must protect regeneration tiles");
 assert.match(sanctuary,/type:"sanctuaryLake"/,"lake water must have dedicated collision ownership");
-assert.match(sanctuary,/fishX=/,"sanctuary lakes must contain animated fish");
+// R284 replaces procedural fish pixels with artist-created, animated atlas frames.
+// Keep the active completion contract and verify its actual new render path.
+assert.match(sanctuary,/r245FishAtlas\.src="assets\/pixel\/visual-overhaul\/dawnlike\/fish-r245\.png"/,"sanctuary lakes must use the local artist-created fish atlas");
+assert.match(sanctuary,/function r245FishPose\(lane,index,time,reduced\)[\s\S]*?frame:reduced\?0:Math\.floor\(\(elapsed\+index\*110\)\/180\)%2/,"fish must animate over time and hold a stable frame in reduced-motion mode");
+assert.match(sanctuary,/const pose=r245FishPose\(lane,index,time,reduced\)/,"fish drawing must consume the animated pose");
+assert.match(sanctuary,/ctx\.drawImage\(r245FishAtlas,pose\.frame\*16,pose\.kind\*16,16,16,/,"fish drawing must select artist animation frames");
+assert.match(sanctuary,/function drawLake\(scene,time=performance\.now\(\)\)[\s\S]*?r245DrawFish\(scene,cascade,time,reduced\)/,"the active lake renderer must call the animated fish renderer");
 assert.match(sanctuary,/drawSunlight/,"sanctuary scenes must include overhead sunlight");
 assert.match(sanctuary,/function drawTree/,"sanctuary scenes must include trees");
 assert.match(sanctuary,/function drawDancer/,"sanctuary scenes must include non-interactive pixel pin-up dancers");
