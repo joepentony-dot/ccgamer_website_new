@@ -164,10 +164,11 @@ test('Retro Specials paints its Omega hero and archive discovery before deferred
   assert.match(page, /href="\/retro-specials\/50-commodore-64-sid-tunes-zzap64\//);
 });
 
-test('Aliens genre routes render established Omega layout before deferred enhancement', () => {
+test('Qualified genre routes render established Omega layout before deferred enhancement', () => {
   for (const [file, theme, icon, related] of [
     ['action-adventure-games.html', 'action-adventure', 'A', ['adventure-games.html', 'platform-games.html', 'role-playing-games.html', 'shooting-games.html']],
-    ['horror-games.html', 'horror', 'X', ['adventure-games.html', 'action-adventure-games.html', 'shooting-games.html', 'role-playing-games.html']]
+    ['horror-games.html', 'horror', 'X', ['adventure-games.html', 'action-adventure-games.html', 'shooting-games.html', 'role-playing-games.html']],
+    ['role-playing-games.html', 'rpg', 'RPG', ['adventure-games.html', 'strategy-games.html', 'action-adventure-games.html', 'horror-games.html']]
   ]) {
     const page = fs.readFileSync('games/genres/' + file, 'utf8');
     assert.ok(page.includes('data-ccg-category-theme="' + theme + '"'));
