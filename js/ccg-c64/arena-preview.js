@@ -1,4 +1,5 @@
-import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_cabinet_v6";
+import {createArenaBoardRefresh} from "./arena/view/arena-board-refresh.mjs?ccg_rev=20261211_arena_refresh_v7";
+import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_refresh_v7";
 /**
  * Crossfire Arena for the checksum-verified Sierra Online CRT.
  * The public board is independent of the opt-in member score flow.
@@ -6,7 +7,7 @@ import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_
  */
 import { identifyArenaMedia } from "./arena/arena-game-profiles.mjs";
 import { isVerifiedSierraCrossfireCrt } from "./game-catalog.js";
-import { renderArenaBoard, normaliseArenaBoard } from "./arena/view/arena-board.mjs?ccg_rev=20261210_top5_v4";
+import { renderArenaBoard, normaliseArenaBoard } from "./arena/view/arena-board.mjs?ccg_rev=20261211_arena_refresh_v7";
 import { readSierraCrossfireScreenScores } from "./arena/read-sierra-crossfire-screen-score.mjs";
 import { SierraCrossfireLocalRunObserver } from "./arena/observe-sierra-crossfire-run.mjs";
 import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sierra-one-click-launch.mjs";
@@ -14,7 +15,7 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
 
 import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v4";
-const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_cabinet_v6";
+const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_refresh_v7";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
 
@@ -163,7 +164,8 @@ export async function mountCrossfirePreview({
 
   let disposed=false,top5=null,rankedStarter=null,bootingHost=false,entryPanel=null;
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:999999};
-  const showRows=rows=>{if(disposed)return;renderArenaBoard(board,normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected),{mode:"alltime",community:true});};
+  const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent()}):null;
+  const showRows=rows=>{if(disposed)return;renderArenaBoard(board,normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected),{mode:"alltime",community:true,refreshButton:boardRefresh?.button});};
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE DID NOT IMPROVE TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
@@ -284,6 +286,7 @@ export async function mountCrossfirePreview({
         mobileToggle.setAttribute("aria-expanded","false");
         mobileToggle.textContent="SCORE";
       }
+      boardRefresh?.dispose();
       cabinet.dispose();
       stage.removeAttribute("data-ccg-arena-frame");
       section.remove();

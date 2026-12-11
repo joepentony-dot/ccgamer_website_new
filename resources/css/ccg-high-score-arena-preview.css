@@ -392,3 +392,10 @@
    text-shadow:0 0 4px #0c9dff,0 0 9px #137bd2;
  }
 }
+
+/* Explicit read-only refresh, separate from play and receipt controls. */
+.ccg-arena-board-refresh{flex:none;align-self:center;min-height:32px;padding:4px 12px;border:1px solid #3673a8;border-radius:5px;color:#c4ebff;background:#102a59;font:700 11px Arial,sans-serif;cursor:pointer}
+.ccg-arena-board-refresh:disabled{opacity:.55;cursor:default}
+.ccg-arena-board-refresh:focus-visible{outline:2px solid #ffbd53;outline-offset:2px}
+.ccg-arena-preview[data-ccg-arena-online="requested"] .ccg-arena-preview__board{min-height:300px}
+@media(pointer:coarse){.ccg-arena-board-refresh{min-height:44px}}

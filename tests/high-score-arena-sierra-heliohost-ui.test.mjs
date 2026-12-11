@@ -359,3 +359,17 @@ test('cabinet scores mirror initial, live, final and reset values; default-off s
   await turn();assert.deepEqual(actions(x),[]);
  }
 });
+
+test('both community boards offer a guest-only read refresh with bounded duplicate clicks',async()=>{
+ for(const game of ['crossfire','dropzone']){
+  const x=setup({guest:true}),f=game==='dropzone'?dropFixture(x):null;
+  const c=f?await f.mount():await mountCrossfirePreview(options(x));assert(c);
+  await until(()=>actions(x).length===1,'initial board');await turn();
+  const refresh=button(x,'REFRESH TOP 5');assert(refresh&&!refresh.disabled);
+  refresh.events.get('click')();refresh.events.get('click')();
+  await until(()=>actions(x).length===2,'one explicit board read');await turn();
+  assert.deepEqual(actions(x),['board','board']);assert(refresh.disabled);
+  refresh.events.get('click')();await turn();assert.equal(actions(x).length,2);
+  c.dispose();assert(!refresh.events.has('click'));
+ }
+});
