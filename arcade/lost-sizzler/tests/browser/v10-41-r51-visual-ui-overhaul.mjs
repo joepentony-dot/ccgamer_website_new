@@ -451,11 +451,11 @@ try{
     // R285: capture the same generated room and actual renderer in both revisions.
     // Historical renderer is a pinned local test fixture, never a production override.
     const r285RendererPath="arcade/lost-sizzler/js/game-render.js";
-    const r285CurrentBlob="635e0a3e0cd5c8bcc71fa3750ea721e488a4adf7";
+    const r285CurrentBlob="cb4a31c9f2b265c87d8c9687e2cc528dadc76b18";
     const r285PreviousBlob="847dd43b8ba370e8d5460ac003a90cc8cd8db2ad";
     const isR285=hashBlob(fs.readFileSync(path.join(repo,r285RendererPath)))===r285CurrentBlob;
     const r285Samples=[];
-    const r285Kinds=["carpet","masonry","embers","arrows"];
+    const r285Kinds=["carpet","masonry","masonry-wall","embers","arrows"];
     let r285PreviousRenderer=null;
     if(isR285){
       r285PreviousRenderer=fs.readFileSync(path.resolve(here,"../fixtures/r284-game-render.js.txt"));
@@ -466,18 +466,28 @@ try{
         const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldElapsed=host.floorElapsed,oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
         const originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage"),cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]);
         const geometry=()=>JSON.stringify({map:world.map,rooms:world.rooms,hazards:host.hazardRooms,blocking:host.blockingDecor});
-        const before=geometry(),blocked=new Set((host.blockingDecor||[]).map(q=>q.x+","+q.y)),names={carpet:"carpet-r245.png",masonry:"masonry-r246.png",embers:"hazards-r248.png",arrows:"hazards-r248.png"};
+        const before=geometry(),blocked=new Set((host.blockingDecor||[]).map(q=>q.x+","+q.y)),names={carpet:"carpet-r245.png",masonry:"masonry-r246.png","masonry-wall":"masonry-r246.png",embers:"hazards-r248.png",arrows:"hazards-r248.png"};
         const hazardKind=kind==="embers"||kind==="arrows";
         const possible=target?[target]:hazardKind?(host.hazardRooms||[]).filter(h=>h.type===kind).flatMap(h=>h.cells.map(q=>({roomId:h.roomId,position:{x:q.x,y:q.y}}))):
           world.rooms.filter(r=>kind==="carpet"?r.grandHall:!r.grandHall&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&["IRON_KEEP","MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL","SPIDER_NEST"].includes(r.theme)).flatMap(r=>{
-            const x=Math.floor(r.x+r.w/2),y=Math.floor(r.y+r.h/2);return [{roomId:r.id,position:{x,y}},{roomId:r.id,position:{x:x+1,y}},{roomId:r.id,position:{x,y:y+1}}];
+            const x=Math.floor(r.x+r.w/2),y=Math.floor(r.y+r.h/2);
+            if(kind==="masonry-wall"){
+              const points=[];
+              for(let yy=r.y;yy<r.y+r.h;yy++)for(let xx=r.x;xx<r.x+r.w;xx++){
+                if(world.map[yy]?.[xx]!==0||W.roomAt(world,xx,yy)!==r.id)continue;
+                if([[0,-1],[1,0],[0,1],[-1,0]].some(([dx,dy])=>world.map[yy+dy]?.[xx+dx]===1))
+                  points.push({roomId:r.id,position:{x:xx,y:yy}});
+              }
+              return points;
+            }
+            return [{roomId:r.id,position:{x,y}},{roomId:r.id,position:{x:x+1,y}},{roomId:r.id,position:{x,y:y+1}}];
           });
         let calls=[];
         try{
           dungeonRenderPerformance.quality="rich";
           ctx.drawImage=function(image,...args){
             const name=String(image?.src||"").split("?")[0].split("/").pop();
-            if(name===names[kind]&&args.length===8&&(!hazardKind||(kind==="arrows"?args[0]===64:args[0]<64))){
+            if(name===names[kind]&&args.length===8&&(!hazardKind||(kind==="arrows"?args[0]===64:args[0]<64))&&(kind!=="masonry-wall"||args[1]===16)&&(kind!=="masonry"||args[1]===0)){
               const dest=args.slice(4),t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2;
               const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
               if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)
@@ -615,7 +625,7 @@ try{
           if(r285Samples.some(row=>row.device===label&&row.kind===kind))continue;
           const candidate=await captureR285(capturePage,label+"-r285",kind);
           if(!candidate)continue;
-          const dimensions=kind==="carpet"?[48,48]:kind==="masonry"?[64,32]:[80,16];
+          const dimensions=kind==="carpet"?[48,48]:kind.startsWith("masonry")?[64,32]:[80,16];
           for(const call of candidate.visibleCalls)assert.deepEqual(call.dimensions,dimensions);
           if(kind==="embers")assert.ok(candidate.visibleCalls.some(c=>c.source[0]===0||c.source[0]===16),"Active flame uses artist frame");
           if(kind==="arrows")assert.ok(candidate.visibleCalls.some(c=>c.source[0]===64),"Active arrows use artist bolt");
@@ -754,7 +764,7 @@ try{
       cases:samples
     },null,2));
     if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
-    if(isR285){assert.equal(r285Samples.length,8);fs.writeFileSync(path.join(output,"r285-material-hazard-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousBlob:r285PreviousBlob,currentBlob:r285CurrentBlob,samples:r285Samples},null,2));}
+    if(isR285){assert.equal(r285Samples.length,10);fs.writeFileSync(path.join(output,"r285-material-hazard-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousBlob:r285PreviousBlob,currentBlob:r285CurrentBlob,samples:r285Samples},null,2));}
     console.log(`Visual baseline captured ${samples.length} floor/device samples in ${output}`);
   }
 

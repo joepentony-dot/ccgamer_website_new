@@ -38,10 +38,45 @@ function verifyR285(src,instantiate) {
     hidden=true;ops=[];const count=calls;a.drawDedicatedHazards();eq(calls,count);eq(ops.length,0);hidden=false;
   }
   for(const type of ["embers","crossbow"]){host.hazardRooms[0].type=type;state={active:true,warning:false};assets.hazardsR248.complete=false;ops=[];a.drawDedicatedHazards();ok(ops.some(x=>x[0]==="fillRect"));ok(!ops.some(x=>x[0]==="image"));restored();assets.hazardsR248.complete=true;failDraw=true;ops=[];a.drawDedicatedHazards();ok(ops.some(x=>x[0]==="fillRect"));ok(!ops.some(x=>x[0]==="image"));restored();failDraw=false}
-  for(const range of [["function drawTilePerformance","function drawDungeonPremiumFlagstone"],["function drawTile(x,y)","function secretWallTheme"]]){const t=segment(...range);eq((t.match(/drawR246Stone\(s,room,true\)/g)||[]).length,1);eq((t.match(/drawR246Stone\(s,room,false\)/g)||[]).length,1);ok(t.includes("drawR240Carpet(s,x,y,room,roomId)"))}
+  for(const range of [["function drawTilePerformance","function drawDungeonPremiumFlagstone"],["function drawTile(x,y)","function secretWallTheme"]]){const t=segment(...range);eq((t.match(/drawR246Stone\(s,r285WallMaterialRoom\(x,y,room\),true\)/g)||[]).length,1);eq((t.match(/drawR246Stone\(s,room,false\)/g)||[]).length,1);ok(t.includes("drawR240Carpet(s,x,y,room,roomId)"))}
   for(const p of ["carpet-r245.png","masonry-r246.png","hazards-r248.png"])ok(src.includes(p),"Missing atlas "+p);
   return checks;
 }
 const src=fs.readFileSync('arcade/lost-sizzler/js/game-render.js','utf8');
 const count=verifyR285(src,(code,env,names)=>vm.runInNewContext(code+'\n({'+names.join(',')+'})',env,{timeout:5000}));
 console.log(count+' R285 material/hazard renderer assertions passed (simulated Canvas).');
+
+function verifyWallOwnership(src,game,instantiate){
+ const W=game.CCGWorld,SYS=game.CCGSystems,PGR=game.CCGProgression;
+ const start=src.indexOf("const R246_STONE_MATERIALS="),end=src.indexOf("function drawR246Stone",start);
+ if(start<0||end<=start)throw Error("wall helper source missing");
+ const eligible=r=>Boolean(r&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&!r.grandHall&&["IRON_KEEP","MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL","SPIDER_NEST"].includes(r.theme));
+ let tested=0,painted=0,protectedCount=0,sharedCount=0,counts=[];
+ const seed="ccg-premium-visual-baseline-2026-10-09";
+ for(let floor=1;floor<=15;floor++){
+   const run=PGR.makeRun({difficulty:"ARCADE",seed});run.floor=floor;run.modifier=PGR.chooseFloorModifier(run);
+   const world=W.generate(PGR.floorSeed(run)),host=W.createHostState(world);SYS.decorate(world,host,run);
+   const {r285WallMaterialRoom:resolve}=instantiate(src.slice(start,end),{world,W},["r285WallMaterialRoom"]);
+   const geometry=JSON.stringify(world.map);let floorPainted=0;
+   for(let y=0;y<world.map.length;y++)for(let x=0;x<world.map[y].length;x++){
+     if(world.map[y][x]!==1||W.roomAt(world,x,y)!==-1)continue;
+     const neighbors=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>({x:x+dx,y:y+dy})).filter(q=>world.map[q.y]?.[q.x]===0);
+     if(!neighbors.length)continue;
+     const ids=neighbors.map(q=>W.roomAt(world,q.x,q.y)),unique=[...new Set(ids)];
+     const expected=unique.length===1&&eligible(world.rooms[unique[0]])?world.rooms[unique[0]]:null;
+     const actual=resolve(x,y,undefined);if(actual!==expected)throw Error("wall owner mismatch "+[floor,x,y]);
+     tested++;if(actual){painted++;floorPainted++}
+     if(unique.some(id=>id>=0&&!eligible(world.rooms[id])))protectedCount++;
+     if(unique.length>1||unique.includes(-1))sharedCount++;
+   }
+   if(JSON.stringify(world.map)!==geometry)throw Error("material resolver changed world map");
+   counts.push(floorPainted);
+ }
+ if(!painted||!protectedCount||!sharedCount||counts.some(n=>!n))throw Error("missing real generated wall coverage "+JSON.stringify(counts));
+ return {tested,painted,protectedCount,sharedCount,counts};
+}
+const gameContext={window:{},console,Math,Date};
+vm.createContext(gameContext);
+for(const file of ['config.js','progression.js','world.js','systems.js'])vm.runInContext(fs.readFileSync('arcade/lost-sizzler/js/'+file,'utf8'),gameContext,{filename:file});
+const wallResult=verifyWallOwnership(src,gameContext.window,(code,env,names)=>vm.runInNewContext(code+'\n({'+names.join(',')+'})',env,{timeout:5000}));
+console.log('R285 real generated wall ownership: '+JSON.stringify(wallResult));
