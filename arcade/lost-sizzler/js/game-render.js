@@ -737,9 +737,10 @@ function drawTile(x,y){
   }
   const h=tileHash(x,y,variant+roomId),theme=room?.theme||"WARP_GALLERY";ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
-  const artistStone=drawR246Stone(s,room,false);
+  // Retain the original R201 rich Floor 1 flagstone pilot; R285 replaces eligible later-floor materials.
+  const artistStone=Number(run?.floor||1)!==1&&drawR246Stone(s,room,false);
   const premiumBiomeFloor=artistStone||drawDungeonBiomeFloorR205(s,h,room)||drawDungeonBiomeFloorR207(s,h,room);
-  if(!artistStone&&!drawDungeonPremiumFlagstone(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16&&!premiumBiomeFloor){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
+  if(!drawDungeonPremiumFlagstone(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16&&!premiumBiomeFloor){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
   applyFloorTilePalette(s,false);
   // Layered flagstone fallback; R205 has its seams and grain baked in.
   if(!premiumBiomeFloor){

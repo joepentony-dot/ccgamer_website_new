@@ -451,7 +451,7 @@ try{
     // R285: capture the same generated room and actual renderer in both revisions.
     // Historical renderer is a pinned local test fixture, never a production override.
     const r285RendererPath="arcade/lost-sizzler/js/game-render.js";
-    const r285CurrentBlob="cb4a31c9f2b265c87d8c9687e2cc528dadc76b18";
+    const r285CurrentBlob="aa42068d018b5b31a0ea6e41fe360146b8dbbdae";
     const r285PreviousBlob="847dd43b8ba370e8d5460ac003a90cc8cd8db2ad";
     const isR285=hashBlob(fs.readFileSync(path.join(repo,r285RendererPath)))===r285CurrentBlob;
     const r285Samples=[];

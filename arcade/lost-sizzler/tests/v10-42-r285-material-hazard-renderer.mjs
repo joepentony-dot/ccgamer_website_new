@@ -80,3 +80,20 @@ vm.createContext(gameContext);
 for(const file of ['config.js','progression.js','world.js','systems.js'])vm.runInContext(fs.readFileSync('arcade/lost-sizzler/js/'+file,'utf8'),gameContext,{filename:file});
 const wallResult=verifyWallOwnership(src,gameContext.window,(code,env,names)=>vm.runInNewContext(code+'\n({'+names.join(',')+'})',env,{timeout:5000}));
 console.log('R285 real generated wall ownership: '+JSON.stringify(wallResult));
+
+function checkFloorPriority(src){
+ const start=src.indexOf("const artistStone=Number(run?.floor||1)"),end=src.indexOf("applyFloorTilePalette(s,false);",start);
+ if(start<0||end<=start)throw Error("Missing actual floor selection");
+ const code=src.slice(start,end);
+ let count=0;
+ for(const floor of [1,2,6,15])for(const available of [false,true])for(const prior of [false,true]){
+ const calls=[],art=()=>{calls.push("artist");return available},biome=()=>{calls.push("biome");return prior},deep=()=>{calls.push("deep");return prior},flag=()=>{calls.push("flag");return floor===1},fallback={complete:true,naturalWidth:16};
+ const env={run:{floor},s:{x:0,y:0},room:{},h:0,drawR246Stone:art,drawDungeonBiomeFloorR205:biome,drawDungeonBiomeFloorR207:deep,drawDungeonPremiumFlagstone:flag,floorArt:fallback,C:{tile:42},ctx:{globalAlpha:1,drawImage(){calls.push("fallback")}}};
+ Function(...Object.keys(env),code)(...Object.values(env));
+ if(floor===1&&(calls.includes("artist")||!calls.includes("flag")||calls.includes("fallback")))throw Error("R201 priority regression");
+ if(floor!==1&&(!calls.includes("artist")||available&&(calls.includes("biome")||calls.includes("deep")||calls.includes("fallback"))||!available&&!calls.includes("biome")||!available&&!prior&&!calls.includes("fallback")))throw Error("R285 material fallback regression");
+ count++;
+ }
+ return count;
+}
+console.log(checkFloorPriority(src)+' actual-source rich-floor priority cases passed');
