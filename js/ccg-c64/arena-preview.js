@@ -13,7 +13,7 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
 
 import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v4";
-const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261210_arena_entry_v1";
+const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_entry_v5";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
 
@@ -72,7 +72,7 @@ export async function mountCrossfirePreview({
   const intro=doc.createElement("div");
   intro.className="ccg-arena-preview__intro";
   const title=doc.createElement("h2");
-  title.textContent="CROSSFIRE · HIGH SCORE ARENA";
+  title.textContent=scoreRequested?"CROSSFIRE · COMMUNITY SCORES":"CROSSFIRE · HIGH SCORE ARENA";
   const notice=doc.createElement("p");
   notice.textContent=scoreRequested
     ? COMMUNITY_BOARD_LABEL
@@ -90,15 +90,16 @@ export async function mountCrossfirePreview({
   alltime.type="button";alltime.textContent="TOP 5";
   const challenge=doc.createElement("button");
   challenge.type="button";challenge.textContent="CHALLENGE";
-  modes.append(alltime);
-  let scoreSignIn=null, nameInput=null, rankedStart=null, statusCheck=null;
+  // The feature-on entry panel is the sole normal play/sign-in control surface.
+  if(!scoreRequested)modes.append(alltime);else modes.hidden=true;
+  let nameInput=null, rankedStart=null, statusCheck=null;
   if(scoreRequested){
-    scoreSignIn=doc.createElement("a");scoreSignIn.href="/auth/login.html";scoreSignIn.target="_blank";scoreSignIn.rel="noopener";scoreSignIn.setAttribute("data-ccg-sierra-member-signin","");scoreSignIn.textContent="SIGN IN TO CCG";
+    // Detached name/ready state is shared with the prominent entry panel.
     nameInput=doc.createElement("input");nameInput.type="text";nameInput.maxLength=128;nameInput.placeholder="CCG display name";nameInput.setAttribute("aria-label","Website display name to publish");
     rankedStart=doc.createElement("button");rankedStart.type="button";rankedStart.textContent="START RANKED GAME";rankedStart.disabled=true;
     statusCheck=doc.createElement("button");statusCheck.type="button";statusCheck.textContent="CHECK SCORE STATUS";statusCheck.hidden=true;
-    const consent=doc.createElement("p");consent.textContent="Community scores are not independently verified. Starting a ranked game consents to publishing your CCG display name and qualifying score.";
-    modes.append(scoreSignIn,nameInput,rankedStart,statusCheck,consent);
+    // Keep exceptional receipt recovery available from the mobile SCORE panel.
+    modes.append(statusCheck);
   }
 
   const display=doc.createElement("div");
@@ -164,7 +165,7 @@ export async function mountCrossfirePreview({
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE DID NOT IMPROVE TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
+  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
   async function initialiseTop5(){
     if(!scoreRequested||bootingHost)return;bootingHost=true;
     try{
