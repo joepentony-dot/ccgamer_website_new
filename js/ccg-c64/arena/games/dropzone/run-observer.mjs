@@ -75,6 +75,9 @@ export class DropzoneLocalRunObserver {
         justCompleted:false,localOnly:true});
     }
     if(score===null){
+      // Every pending terminal frame must have a readable HUD. A retained
+      // terminal marker cannot bridge an interruption in score evidence.
+      this.terminalCount=0;
       if(!gameOver)this.reset();
       return Object.freeze({phase:"inactive",score:null,justCompleted:false,localOnly:true});
     }

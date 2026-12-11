@@ -119,6 +119,12 @@ test("Dropzone original-ROM terminal screen requires stable video and a real zer
   assert.equal(observer.observe(byName("fire2-edge3-800f")).score,10);
   assert.equal(observer.observe(byName("no-input-2600")).score,280);
   for(let i=0;i<24;i++)assert.equal(observer.observe(byName("no-input-2750")).phase,"terminal");
+  const interrupted=byName("no-input-2750");
+  interrupted.ram[0xBB27]=0;
+  assert.equal(dropzoneGameOverVisible(interrupted.frameBuffer),true);
+  assert.equal(observer.observe(interrupted).phase,"inactive");
+  assert.equal(observer.terminalCount,0);
+  for(let i=0;i<24;i++)assert.equal(observer.observe(byName("no-input-2750")).phase,"terminal");
   const completed=observer.observe(byName("no-input-2825"));
   assert.deepEqual(completed,{phase:"completed",score:280,justCompleted:true,localOnly:true});
   assert.equal(observer.observe(byName("no-input-3350")).justCompleted,false);
@@ -159,6 +165,14 @@ test("Dropzone exact RAM terminal fallback requires both lines, live HUD, fresh 
   o=fresh();const f=terminal();mutate(f);
   for(let i=0;i<30;i++)assert.notEqual(o.observe(f).phase,"completed");
  }
+ // A matching RAM terminal marker with one invalid HUD frame cannot
+ // bridge two otherwise valid streaks, even when the score is unchanged.
+ o=fresh();for(let i=0;i<24;i++)o.observe(terminal());
+ const interrupted=terminal();interrupted.ram[0xBB27]=0;
+ assert.equal(dropzoneGameOverInRam(interrupted.ram,interrupted.screenBase),true);
+ assert.equal(o.observe(interrupted).phase,"inactive");assert.equal(o.terminalCount,0);
+ for(let i=1;i<=24;i++){assert.equal(o.observe(terminal()).phase,"terminal");assert.equal(o.terminalCount,i);}
+ assert.deepEqual(o.observe(terminal()),{phase:"completed",score:280,justCompleted:true,localOnly:true});
  o=fresh();for(let i=0;i<24;i++)o.observe(terminal());o.observe(positive());
  assert.equal(o.observe(terminal()).phase,"terminal");assert.equal(o.terminalCount,1);
  o=fresh();for(let i=0;i<24;i++)o.observe(terminal());const changed=terminal();changed.ram[0xBB26]=1;

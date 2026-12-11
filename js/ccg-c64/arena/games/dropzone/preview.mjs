@@ -1,13 +1,13 @@
-import {createArenaCabinetBoard} from "../../view/arena-cabinet-board.mjs?ccg_rev=20261211_arena_terminal_v8";
-import {createArenaBoardRefresh} from "../../view/arena-board-refresh.mjs?ccg_rev=20261211_arena_terminal_v8";
-import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_terminal_v8";
+import {createArenaCabinetBoard} from "../../view/arena-cabinet-board.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {createArenaBoardRefresh} from "../../view/arena-board-refresh.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_terminal_v9";
 /**
  * Dropzone CRT-only high-score Arena VISUAL stage.
  * The original CRT HUD reader and GAME OVER detector are retained.
  * Community scores are not independently replay-verified.
  */
-import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v8";
-import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261211_arena_terminal_v8";
+import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261211_arena_terminal_v9";
 import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v6";
 import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v4";
 const GAME_KEY="c64-dropzone";
@@ -16,7 +16,7 @@ export const DROPZONE_CRT=Object.freeze({
   bytes:82144,sha256:"0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7",
   url:"/emulator/c64/media/cartridge-replacements/dropzone.crt"
 });
-const CSS_URL = "/resources/css/ccg-high-score-arena-dropzone.css?ccg_rev=20261211_arena_terminal_v8";
+const CSS_URL = "/resources/css/ccg-high-score-arena-dropzone.css?ccg_rev=20261211_arena_terminal_v9";
 
 export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto?.subtle) {
   if (!entry || !bytes || !(bytes instanceof Uint8Array) ||

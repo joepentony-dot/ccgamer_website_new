@@ -261,9 +261,10 @@ function dropFixture(x){
  function tick(c,score=null,over=false,n=1){
   ram.fill(0);frameBuffer.fill(0);
   if(score!==null){ram.set([...String(score).padStart(7,'0')].map(Number),0xbb20);ram.set([21,22,23,24,25,26,27,28,29],0xbb27);}
-  if(over==='ram'){
+  if(over==='ram'||over==='ram-invalid-hud'){
    ram.set(Buffer.from('||||g|a|m|e||o|v|e|r||||','ascii'),0x44d0);
    ram.set(Buffer.from('||||||your|rank|is||||||','ascii'),0x4520);
+   if(over==='ram-invalid-hud')ram[0xbb27]=0;
   }
   if(over===true)for(const [x0,x1,y0,y1,hex] of bands){const mask=Buffer.from(hex,'hex');let i=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x+=2,i++){if(mask[i>>3]&(128>>(i&7))){const p=(y*384+x)*4;frameBuffer.fill(255,p,p+3);}}}
   for(let i=0;i<n;i++)c.observe(ram,meta);
@@ -415,5 +416,20 @@ test('Dropzone RAM terminal fallback completes genuine-shaped mounted run with n
  assert(panel.find(el=>el.tag==='strong'&&el.textContent==='1,080'));
  assert.equal(actions(x).filter(a=>a==='finish').length,1);
  f.tick(c,1080,'ram',30);assert.equal(actions(x).filter(a=>a==='finish').length,1);
+ c.dispose();
+});
+
+test('Dropzone unreadable HUD interrupts local terminal confirmation and cancels ranked receipt even if RAM marker remains',async()=>{
+ const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'initial board');f.tick(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'ranked control ready');
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'PRESS FIRE TO START · 90 SECONDS'),'receipt accepted');
+ f.tick(c,0);f.tick(c,1080);f.tick(c,1080,'ram',24);
+ assert(!actions(x).includes('finish'));
+ f.tick(c,1080,'ram-invalid-hud');
+ await until(()=>actions(x).includes('cancel'),'unreadable HUD cancels ranked receipt');
+ f.tick(c,1080,'ram',24);await turn();assert(!actions(x).includes('finish'));
+ f.tick(c,1080,'ram',1);await turn();assert(!actions(x).includes('finish'));
+ assert.equal(actions(x).filter(a=>a==='cancel').length,1);
  c.dispose();
 });
