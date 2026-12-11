@@ -92,15 +92,31 @@ try{
 
   const audioState=await page.evaluate(()=>window.CCGLostSizzlerPlaylistAudio?.getState?.());
   assert.ok(audioState,'Playlist diagnostics must remain available in the canonical run.');
-  assert.equal(audioState.customSoundtrackOwned,false,'Headless runs must not own production Supabase music, even when URLs are pinned in asset-overrides.js.');
+  // R283 pins the original recordings to local static files. Custom
+  // ownership now means the verified local override, not remote playback.
+  const originalRoot='assets/audio/music/ccg-originals/';
+  const catalogue=JSON.parse(fs.readFileSync(path.join(repo,'arcade/lost-sizzler',originalRoot,'catalog.json'),'utf8'));
+  assert.equal(catalogue.tracks.length,16,'All sixteen original tracks must be available.');
+  const playlists=await page.evaluate(()=>Object.fromEntries(
+    ['normal','danger','sanctuary','named','stalker'].map(mood=>[mood,window.CCGLostSizzlerPlaylistAudio.getPlaylist(mood)])
+  ));
+  for(const mood of ['normal','danger','sanctuary','named','stalker']){
+    const expected=catalogue.tracks.filter(track=>track.category===mood).map(track=>originalRoot+track.filename);
+    assert.ok(expected.length>0,'Expected original tracks for '+mood);
+    assert.equal(playlists[mood].length,expected.length,'Original playlist count for '+mood);
+    assert.deepEqual([...playlists[mood]].sort(),expected.sort(),'Only verified local original tracks may own '+mood);
+  }
+  assert.equal(audioState.customSoundtrackOwned,true,'Headless runs must retain the local original soundtrack override.');
   assert.equal(audioState.soundtrackOwned,true,'Headless runs must retain an authored local soundtrack for gameplay tests.');
   assert.equal(audioState.fallbackActive,false,'Headless runs must not start generated legacy music.');
-  assert.ok(String(audioState.url||'').startsWith('assets/audio/music/'),`Headless test must use bundled music, got ${audioState.url}`);
+  const activeUrl=String(audioState.url||'');
+  assert.ok(catalogue.tracks.some(track=>activeUrl===originalRoot+track.filename),`Headless test must use a verified local original track, got ${activeUrl}`);
+  assert.ok(Object.values(audioState.slots).every(slot=>!slot.meteredRemote),'No headless soundtrack slot may own metered remote audio.');
   assert.equal(remoteMusicRequests.length,0,'Automated Chromium must request zero production Supabase music.');
   assert.equal(attemptedProductionStorage,0,'Blocked Supabase Storage route must never be reached.');
   assert.equal(attemptedSupabaseRequests.length,0,'Headless gameplay must make zero production Supabase REST/Auth/Storage requests.');
 
-  console.log('Dungeon canonical headless Chromium test passed: bundled soundtrack and zero production Supabase requests on the homepage and during gameplay.');
+  console.log('Dungeon canonical headless Chromium test passed: verified local original soundtrack and zero production Supabase requests on the homepage and during gameplay.');
   await context.close();
 }finally{
   await browser.close();
