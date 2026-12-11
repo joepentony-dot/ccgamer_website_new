@@ -99,9 +99,8 @@
       ]
     },
     "aliens-the-computer-game": {
-      "description": "Aliens: The Computer Game (UK Version) is a 1987 C64 survival horror game from Electric Dreams: explore LV-426 and hunt the Alien Queen. Developed by Software Studios and designed by Mark Eyles, it puts you in command of six characters exploring a 255-room complex from their first-person viewpoints. Switch between Ripley, Gorman, Hicks, Bishop, Vasquez and Burke, monitor ammunition and stamina, and confront xenomorphs using the motion tracker. Your objective is to destroy the Alien Queen and her nest, rather than complete the separate missions of the American adaptation.",
+      "description": "️ Aliens: The Computer Game (1987) – Commodore 64 European Version | First-Person Survival Horror Long before Alien: Isolation, Electric Dreams managed to make exploring an abandoned space colony genuinely frightening on the Commodore 64. Developed by Software Studios and designed by Mark Eyles, Aliens: The Computer Game was completely different from Activision's American version. Combining first-person shooting, tactical squad management and survival horror across 255 rooms, this adaptation of James Cameron's 1986 film was remarkably ambitious for an 8-bit computer. Taking command of Ripley, Hicks, Gorman, Bishop, Vasquez and Burke, you must navigate the infested colony on LV-426, conserve ammunition, manage exhaustion, rescue captured crew members and ultimately reach the Alien Queen's chamber before attempting to escape. You can issue movement orders, seal doors and switch between characters using their helmet-mounted cameras, but even killing an alien in the wrong place can leave your escape route blocked by acid blood.",
       "sources": [
-        "https://www.lemon64.com/game/aliens-electric-dreams",
         "https://www.youtube.com/watch?v=eAVu0EhHPAE"
       ]
     },
@@ -3335,8 +3334,10 @@
       ]
     },
     "stalag-1": {
-      "description": "Stalag 1 (Stalag I) is a 1984 Commodore 64 arcade action game published by Rabbit Software and programmed by Kevin A. Moughtin. Taking control of a prisoner-of-war camp commandant, you must intercept prisoners tunnelling towards the perimeter fence, close completed escape tunnels and avoid troublesome camp dogs. With selectable starting difficulties, increasingly frequent escape attempts and progressively faster prisoners, the gameplay becomes increasingly frantic. Allow six prisoners to escape and it's game over. Its unusual premise and gameplay share some similarities with Jeff Minter's Hover Bovver.",
-      "sources": []
+      "description": "️ Stalag 1 (1984) – Commodore 64 Gameplay & Review | Rabbit Software Imagine The Great Escape, but instead of attempting to escape from a prisoner-of-war camp, you're responsible for preventing the escape! Released by Rabbit Software in 1984 and programmed by Kevin A. Moughtin, Stalag 1 (also known as Stalag I) is a rather unusual Commodore 64 arcade action game that turns the traditional prison escape formula completely on its head. Playing as the camp commandant, you must patrol the compound and intercept prisoners as they tunnel towards the perimeter fence. Once a tunnel is completed, other prisoners can use it to escape, and allowing six prisoners to get away results in your replacement. With selectable starting difficulties, increasingly frantic escape attempts and some rather questionable collision detection, keeping everybody inside becomes progressively more difficult.",
+      "sources": [
+        "https://www.youtube.com/watch?v=PYF8WYMkdXo"
+      ]
     },
     "star-wars": {
       "description": "️ Star Wars (1988) – Commodore 64 Arcade-Inspired Rail Shooter Released in 1988 by Domark and developed by Vektor Grafix, Star Wars for the Commodore 64 brings the legendary Battle of Yavin to home computers. Inspired by Atari’s iconic arcade machine, this version reimagines the experience within the limits of the C64 while aiming to preserve the feel and structure of the original. The game is split into three distinct sequences. First, you engage in a space battle against swarms of TIE Fighters defending the Death Star. This is followed by a surface assault, flying low across the station while avoiding obstacles and targeting defensive emplacements. The final and most memorable section is the trench run, where precision flying and sharp reflexes are required to survive enemy fire and line up the decisive shot into the exhaust port.",

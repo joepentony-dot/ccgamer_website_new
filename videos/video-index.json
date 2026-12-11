@@ -9,6 +9,32 @@
   },
   "items": [
     {
+      "id": "PYF8WYMkdXo",
+      "kind": "game",
+      "filter": "c64",
+      "badge": "C64 Game",
+      "title": "Stalag 1 (C64) – The WWII Prison Escape Game in Reverse!",
+      "description": "Stalag 1 (Stalag I) is a 1984 Commodore 64 arcade action game published by Rabbit Software and programmed by Kevin A. Moughtin. Taking control of a prisoner-of-war camp commandant, you must…",
+      "url": "/games/stalag-1/",
+      "thumbnail": "https://i.ytimg.com/vi/PYF8WYMkdXo/mqdefault.jpg",
+      "platform": "Commodore 64",
+      "year": 1984,
+      "publisher": "Rabbit Software"
+    },
+    {
+      "id": "eAVu0EhHPAE",
+      "kind": "game",
+      "filter": "c64",
+      "badge": "C64 Game",
+      "title": "Aliens: The Computer Game (C64 UK Version) – 255 Rooms of Absolute Terror",
+      "description": "Aliens: The Computer Game (UK Version) is a 1987 C64 survival horror game from Electric Dreams: explore LV-426 and hunt the Alien Queen. Developed by Software Studios and designed by Mark E…",
+      "url": "/games/aliens-the-computer-game/",
+      "thumbnail": "https://i.ytimg.com/vi/eAVu0EhHPAE/mqdefault.jpg",
+      "platform": "Commodore 64",
+      "year": 1987,
+      "publisher": "Electric Dreams"
+    },
+    {
       "id": "FJZ9srp91vQ",
       "kind": "game",
       "filter": "amiga",
@@ -9308,32 +9334,6 @@
       "year": "",
       "publisher": "",
       "collectionLabel": "Amiga Demo Music"
-    },
-    {
-      "id": "eAVu0EhHPAE",
-      "kind": "game",
-      "filter": "c64",
-      "badge": "C64 Game",
-      "title": "Aliens: The Computer Game",
-      "description": "Aliens: The Computer Game (UK Version) is a 1987 C64 survival horror game from Electric Dreams: explore LV-426 and hunt the Alien Queen. Developed by Software Studios and designed by Mark E…",
-      "url": "/games/aliens-the-computer-game/",
-      "thumbnail": "https://i.ytimg.com/vi/eAVu0EhHPAE/mqdefault.jpg",
-      "platform": "Commodore 64",
-      "year": 1987,
-      "publisher": "Electric Dreams"
-    },
-    {
-      "id": "PYF8WYMkdXo",
-      "kind": "game",
-      "filter": "c64",
-      "badge": "C64 Game",
-      "title": "Stalag 1",
-      "description": "Stalag 1 (Stalag I) is a 1984 Commodore 64 arcade action game published by Rabbit Software and programmed by Kevin A. Moughtin. Taking control of a prisoner-of-war camp commandant, you must…",
-      "url": "/games/stalag-1/",
-      "thumbnail": "https://i.ytimg.com/vi/PYF8WYMkdXo/mqdefault.jpg",
-      "platform": "Commodore 64",
-      "year": 1984,
-      "publisher": "Rabbit Software"
     }
   ]
 }
