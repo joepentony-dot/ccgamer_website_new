@@ -383,8 +383,9 @@ try{
     const isR284=hashBlob(fs.readFileSync(path.join(repo,sanctuaryPath)))===currentBlob;
     let previousSanctuary=null;
     if(isR284){
-      const {execFileSync}=await import("node:child_process");
-      previousSanctuary=execFileSync("git",["show",previousRef+":"+sanctuaryPath],{cwd:repo,maxBuffer:1024*1024});
+      // Keep the exact historical renderer as a hash-pinned test-only fixture.
+      // A shallow Actions checkout does not necessarily contain the R283 tree.
+      previousSanctuary=fs.readFileSync(path.resolve(here,"../fixtures/r283-sanctuary-renderer.js.txt"));
       assert.equal(hashBlob(previousSanctuary),previousBlob,"Before renderer must be the exact R283 source");
     }
     const captureSanctuary=async(page,label,target=null)=>{
@@ -415,10 +416,13 @@ try{
           dungeonRenderPerformance.quality="rich";
           ctx.drawImage=function(image,...args){
             const name=names.find(n=>String(image?.src||"").split("?")[0].endsWith("/"+n));
-            if(name&&args.length===8){
-              const t=ctx.getTransform(),x=args[4]+args[6]/2,y=args[5]+args[7]/2;
+            if(name&&(args.length===8||args.length===4||args.length===2)){
+              const dimensions=[image.naturalWidth,image.naturalHeight];
+              const source=args.length===8?args.slice(0,4):[0,0,...dimensions];
+              const dest=args.length===8?args.slice(4):args.length===4?args:[...args,...dimensions];
+              const t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2;
               const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
-              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({name,source:args.slice(0,4),dimensions:[image.naturalWidth,image.naturalHeight]});
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({name,source,dimensions});
             }
             return originalDraw.call(this,image,...args);
           };
