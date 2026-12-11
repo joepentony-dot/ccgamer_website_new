@@ -1,0 +1,12 @@
+{
+  "artist": "overcrafted",
+  "title": "Pixel Art Tree 48x48px",
+  "published": "2017-05-03",
+  "license": "OGA-BY 3.0",
+  "licenseURL": "https://opengameart.org/content/oga-by-30",
+  "originalPage": "https://opengameart.org/content/pixel-art-tree-48x48px",
+  "mirror": "https://github.com/sharya2/valleyday-game/blob/main/assets/texture/tree.png",
+  "gitBlobSHA1": "1c62ea5a061f4784462ec5f4f7d47f385c4881ba",
+  "sha256": "b6a39552dd171cfdb08af1cd2d41632c74a844a31d2f93f655f7ea0cdb671494",
+  "adaptation": "Unmodified PNG. Runtime scaling, contact shadow and anchored subtle wind shear; not artist-authored animation frames."
+}
