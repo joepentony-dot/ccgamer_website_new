@@ -1,4 +1,4 @@
-import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition } from './content-publisher-recovery-state.mjs';
+import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
 
@@ -62,7 +62,7 @@ document.addEventListener('ccg:game-intake-saved', (event) => {
 });
 
 async function resumeGameIntake(job, retry = false) {
-  if (recoveryState.monitorBusy) return;
+  if (recoveryState.monitorBusy || !isCurrentPublication(job, readStoredJob())) return;
   recoveryState.monitorBusy = true;
   try {
     const config = getGithubConfig();
@@ -70,7 +70,7 @@ async function resumeGameIntake(job, retry = false) {
     const intake = `${job.slug}:${job.sourceSha}`;
     const title = `Game intake ${intake}`;
     await refreshStoredLivePublication(job, config);
-    if (readStoredJob()?.status === 'live') return;
+    if (!isCurrentPublication(job, readStoredJob()) || readStoredJob().status === 'live') return;
     setPublisherPipelineStep('source', 'ok', 'Source saved');
     const lookup = async () => {
       const payload = await githubRequest(config, '/actions/workflows/games-publishing.yml/runs?branch=main&event=workflow_dispatch&per_page=100');
@@ -275,6 +275,12 @@ function installGameEditControls(form) {
 
 function installGameSubmitGuard(form) {
   form.addEventListener('submit', (event) => {
+    if (recoveryState.monitorBusy || recoveryState.retryBusy) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      renderGameValidation(['A saved game is being monitored. Use the Status tab to follow its release before submitting another game.']);
+      return;
+    }
     if (recoveryState.mode === 'edit') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -720,8 +726,9 @@ async function monitorWorkflowRun(config, runId, job) {
   const run = await waitForRunCompletion(config, runId);
   // Deployment may have finished in another tab while GitHub status was
   // being polled. Never replace verified live state with an older failure.
-  if (readStoredJob()?.status === 'live' && readStoredJob()?.sourceSha === job?.sourceSha) return;
+  if (!isCurrentPublication(job, readStoredJob()) || readStoredJob().status === 'live') return;
   const payload = await githubRequest(config, `/actions/runs/${runId}/jobs?per_page=100`);
+  if (!isCurrentPublication(job, readStoredJob())) return;
   const steps = (payload?.jobs || []).flatMap((item) => item?.steps || []);
   const metadata = steps.find((step) => step?.name === 'Sync verified YouTube metadata');
   const publish = steps.find((step) => step?.name === 'Run authoritative publishing command');
@@ -731,6 +738,7 @@ async function monitorWorkflowRun(config, runId, job) {
 
   if (metadata?.conclusion === 'success') {
     const verified = job?.videoId ? await fetchVerifiedVideo(job.videoId) : null;
+    if (!isCurrentPublication(job, readStoredJob())) return;
     setPublisherPipelineStep('metadata', verified ? 'ok' : 'running', verified ? 'Verified' : 'Enrichment pending');
   } else {
     setPublisherPipelineStep('metadata', 'running', 'Enrichment pending');
@@ -761,6 +769,7 @@ async function monitorWorkflowRun(config, runId, job) {
       try { generatedPr = await lookupGeneratedOutputPr(config, run); }
       catch (_error) { /* Unknown merge state must not be guessed. */ }
     }
+    if (!isCurrentPublication(job, readStoredJob())) return;
     const diagnosis = classifyGeneratedOutputFailure({
       failedStep: failedStep?.name || '',
       pullRequest: generatedPr,
@@ -784,6 +793,7 @@ async function monitorWorkflowRun(config, runId, job) {
   updateStoredJob({ status: 'published', runId, updatedAt: new Date().toISOString() });
   if (job?.slug) {
     const live = await waitForLiveUrl(`${SITE_ORIGIN}/games/${job.slug}/`, config, job);
+    if (!isCurrentPublication(job, readStoredJob())) return;
     setPublisherPipelineStep('live', live ? 'ok' : 'running', live ? 'Live' : 'Deploy pending');
     if (live) updateStoredJob({ status: 'live', updatedAt: new Date().toISOString() });
   } else {
