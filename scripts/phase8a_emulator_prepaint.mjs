@@ -16,6 +16,22 @@ const changed=['emulator/c64/index.html','js/ccg-c64/app.js','js/ccg-c64/coi-boo
 const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:4*1024*1024});
 const base=git('rev-parse','origin/main').trim(),head=git('rev-parse','HEAD').trim();
 const baseline=new Map(changed.map(f=>[f,Buffer.from(git('show','origin/main:'+f))]));
+// The prepaint feature has already shipped on main. Keep the original
+// improvement gate for older baselines and require parity on newer ones.
+const baselinePrepaint=baseline.get('emulator/c64/index.html').toString().includes('data-ccg-library-prepaint-bootstrap');
+const candidatePrepaint=fs.readFileSync(path.join(root,'emulator/c64/index.html'),'utf8').includes('data-ccg-library-prepaint-bootstrap');
+assert(candidatePrepaint,'candidate must retain desktop library prepaint');
+const stalagMarker='(entry.id === "blast-1512" && entry.title.trim().toLocaleLowerCase() === "stalag")';
+const retiringStalag=!baseline.get('js/ccg-c64/app.js').toString().includes(stalagMarker) &&
+  fs.readFileSync(path.join(root,'js/ccg-c64/app.js'),'utf8').includes(stalagMarker);
+if(retiringStalag){
+  const blast=JSON.parse(fs.readFileSync(path.join(root,'emulator/c64/media/blast/catalog.json'),'utf8'));
+  assert.equal(blast.games.filter(e=>e[0]==='blast-1512'&&e[1]==='Stalag'&&e[2]==='prg').length,1);
+}
+function compareReadyCount(a,b){
+  const count=v=>{assert.match(v,/^[0-9,]+ READY$/);return Number(v.replace(/[^0-9]/g,''));};
+  assert.equal(count(b),count(a)-(retiringStalag?1:0),'Only the approved Stalag PRG retirement may change the ready count');
+}
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.woff':'font/woff','.ico':'image/x-icon'};
 function server(arm,cacheStatic=false){return http.createServer((req,res)=>{
   try{
@@ -75,8 +91,9 @@ async function run(arm,viewport,touch,repetition,pass){
     const row={arm,viewport,touch,repetition,pass,before,after,controlsMove:Math.abs(after.controls.y-before.controls.y),vaultMove:Math.abs(after.vault.y-before.vault.y),cls:largestSessionWindow(timing.shifts),lcp:timing.lcp};
     rows.push(row);console.log('EMULATOR_PREPAINT_ROW '+JSON.stringify(row));
     const desktop=viewport.width>=960&&!touch;
-    assert.equal(before.marked,arm==='candidate'&&desktop,'prepaint scope');
-    if(arm==='candidate'&&desktop){assert(before.shown&&before.disabled&&before.busy==='true','visible inert loading panel');}
+    const expectsPrepaint=desktop&&(arm==='candidate'||baselinePrepaint);
+    assert.equal(before.marked,expectsPrepaint,'prepaint scope');
+    if(expectsPrepaint){assert(before.shown&&before.disabled&&before.busy==='true','visible inert loading panel');}
     else assert(!before.shown&&!before.marked,'original initial hidden panel');
     assert(after.shown&&!after.marked&&!after.busy&&!after.disabled,'settled usable library');
     if(touch)assert(after.inConsole,'mobile arrangement preserved');
@@ -246,7 +263,7 @@ async function verifyHttpWarmCache(){
       for(const arm of repetition%2?['baseline','candidate']:['candidate','baseline'])pair[arm]=await visit(arm,{width,height},touch,repetition);
       const a=pair.baseline,b=pair.candidate;
       for(const key of ['controls','vault','bezel'])for(const prop of ['x','y','w','h'])assert(Math.abs(a.after[key][prop]-b.after[key][prop])<=3,'warm settled geometry changed '+width+' '+key+' '+prop);
-      assert.equal(b.after.status,a.after.status,'warm library count changed');
+      compareReadyCount(a.after.status,b.after.status);
       // Existing programme target envelope. Relative medians are logged for
       // independent review; no claim about real-user field measurements.
       assert(b.cls<=0.10,'candidate warm CLS exceeds programme target');
@@ -269,10 +286,16 @@ try{
     for(const arm of rep%2?['baseline','candidate']:['candidate','baseline'])pair[arm]=await run(arm,{width,height},touch,rep,'controlled-cold');
     const a=pair.baseline,b=pair.candidate;
     for(const key of ['controls','vault','bezel'])for(const prop of ['x','y','w','h'])assert(Math.abs(a.after[key][prop]-b.after[key][prop])<=3,'settled geometry changed '+width+' '+key+' '+prop);
+    compareReadyCount(a.after.status,b.after.status);
     if(!touch){
-      assert(a.controlsMove>=80,'baseline did not reproduce meaningful control movement');
-      assert(b.controlsMove<=Math.max(15,a.controlsMove*.25),'candidate did not substantially reduce control movement');
-      assert(b.vaultMove<=Math.max(15,a.vaultMove*.25),'candidate did not substantially reduce vault movement');
+      if(!baselinePrepaint){
+        assert(a.controlsMove>=80,'baseline did not reproduce meaningful control movement');
+        assert(b.controlsMove<=Math.max(15,a.controlsMove*.25),'candidate did not substantially reduce control movement');
+        assert(b.vaultMove<=Math.max(15,a.vaultMove*.25),'candidate did not substantially reduce vault movement');
+      }else{
+        assert(a.controlsMove<=15&&a.vaultMove<=15,'shipped prepaint baseline lost stability');
+        assert(b.controlsMove<=15&&b.vaultMove<=15,'candidate regressed shipped prepaint geometry');
+      }
     }
   }
   for(const kind of ['no-js','module','import','empty'])await failure(kind);

@@ -15,7 +15,7 @@ class Element {
  append(...items){for(const item of items){item.parentNode=this;this.children.push(item);}}
  insertBefore(item,before){const i=this.children.indexOf(before);if(i<0)throw Error('missing reference');item.parentNode=this;this.children.splice(i,0,item);}
  replaceChildren(...items){this.children=[...items];}
- insertAdjacentElement(_,node){this.after=node;}
+ insertAdjacentElement(where,node){if(where==='beforebegin')this.before=node;else if(where==='afterend')this.after=node;else throw Error('unexpected position');}
  addEventListener(e,cb){this.events.set(e,cb);}
  removeEventListener(e){this.events.delete(e);}
  closest(){return null;}
@@ -46,249 +46,120 @@ function ram(score=0,gameOver=false){
  return b;
 }
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
-function reply(data){
- return {ok:true,headers:{get:()=>'application/json'},text:async()=>JSON.stringify(data)};
-}
-test('actual Sierra HUD F1/gameover drives two authenticated HelioHost POSTs only, with pending receipt',async()=>{
- const requests=[];
- const fetchImpl=async (url,options)=>{
-  const json=options.body?JSON.parse(options.body):null;
-  requests.push({url,method:options.method,headers:options.headers,body:json});
-  if(url.endsWith('/v1/member/me'))return reply({account:{id:'01234567-89ab-4abc-8def-0123456789ab'}});
-  if(url.endsWith('/v1/member/csrf'))return reply({csrf:'b'.repeat(64)});
-  if(url.includes('/leaderboard'))return reply({ok:true,gameKey:'c64-crossfire-sierra-online',board:'alltime',challengeSlug:null,status:'available',records:[]});
-  if(json?.action==='start')return reply({
-   ok:true,status:'started',attemptId:'01234567-89ab-4abc-8def-0123456789ab',
-   nonce:'a'.repeat(64),publicRankingUpdated:false,reviewRequired:true
-  });
-  if(json?.action==='finish')return reply({
-   ok:true,status:'pending-review',scoreReceived:170,
-   publicRankingUpdated:false,reviewRequired:true
-  });
-  throw Error('Unexpected HTTP request: '+url);
- };
- const doc=fakeDocument(),stage=doc.createElement('div');
- const controller=await mountCrossfirePreview({
-  entry,bytes,stage,doc,subtle,
-  launchQuery:link,scoreQuery:link,websiteOrigin:ORIGIN,scoreFetchImpl:fetchImpl
- });
- assert(controller);
- const panel=stage.after;
- assert(panel.find(x=>x.tag==='p'&&x.textContent==='SIERRA ONLINE CRT · HELIOHOST SUBMISSION REQUESTED'));
- // The happy-path driver must wait on the explicit bridge readiness promise,
- // then yield once so the dynamic import/status update is observable before
- // any synthetic F1/game-over frames are delivered.
- const ready=await controller.whenHelioHostReady();
- await turn();
- assert.equal(ready,true);
- const liveStatus=panel.children.find(x=>x.attributes.role==='status');
- assert(liveStatus,'Live status must be a direct panel child');
- assert.equal(panel.attributes['data-ccg-arena-online'],'requested');
- assert.equal(liveStatus.textContent,'SIGNED IN · START A NEW GAME TO REQUEST SCORE');
- controller.observe(ram(0,true));
- assert.equal(controller.armFromUserF1(),true);
- controller.observe(ram(0));
- await turn();await turn();
- assert.equal(liveStatus.textContent,'ONLINE ATTEMPT ACCEPTED · PLAY FOR SCORE');
- controller.observe(ram(10));
- controller.observe(ram(170));
- for(let i=0;i<25;i++)controller.observe(ram(170,true));
- await turn();await turn();
- const writes=requests.filter(x=>x.method==='POST');
- assert.deepEqual(writes.map(x=>x.body.action),['start','finish']);
- assert.equal(writes[0].body.gameKey,'c64-crossfire-sierra-online');
- assert.equal(writes[1].body.score,170);
- assert.equal(writes[1].body.diagnostic.stableGameOverFrames,25);
- assert.equal(writes[1].headers['X-CCG-CSRF'],'b'.repeat(64));
- assert(!writes.some(x=>x.body.accountId||x.body.email));
- assert(panel.find(x=>x.tag==='p'&&x.textContent==='SCORE 000170 RECEIVED · PENDING REVIEW'));
- assert(panel.find(x=>x.tag==='p'&&x.textContent==='GAME OVER · SCORE SUBMITTED FOR REVIEW'));
- controller.dispose();
-});
-test('regular Sierra game launch renders moderated public scores without member login',async()=>{
- const requests=[],doc=fakeDocument(),stage=doc.createElement('div');
- const regularLink='?game='+entry.id+'&autoplay=1&start=1';
- const controller=await mountCrossfirePreview({
-  entry,bytes,stage,doc,subtle,scoreQuery:regularLink,websiteOrigin:ORIGIN,
-  scoreFetchImpl:async(url,options)=>{
-   requests.push({url,method:options.method,credentials:options.credentials});
-   if(url.includes('/leaderboard'))return reply({
-    ok:true,gameKey:'c64-crossfire-sierra-online',board:'alltime',
-    challengeSlug:null,status:'available',
-    records:[{playerName:'Approved Player',score:170}]
-   });
-   throw Error('Member handshake forbidden without scores=1');
-  }
- });
- assert.equal(await controller.whenHelioHostReady(),false);
- await turn();await turn();
- const panel=stage.after;
- assert.equal(panel.attributes['data-ccg-arena-online'],undefined);
- assert(!panel.children.some(x=>x.attributes.role==='status'));
- assert(panel.find(x=>x.tag==='p'&&x.textContent==='SIERRA ONLINE CRT · SCORE SUBMISSIONS DISABLED'));
- assert(panel.find(x=>x.tag==='span'&&x.textContent==='#1 Approved Player'));
- assert(panel.find(x=>x.tag==='span'&&x.textContent==='Approved Player, 170 points'));
- assert.equal(requests.length,1,'Normal game launch should only read public rankings');
- assert(requests[0].url.includes('/sierra-crossfire/leaderboard'));
- assert.equal(requests[0].method,'GET');
- assert.equal(requests[0].credentials,'omit');
- controller.dispose();
-});
-test('no score opt-in or wrong origin never authenticates or submits a score',async()=>{
- for(const [query,origin] of [
-  ['',ORIGIN],['?game='+entry.id+'&autoplay=1&start=1',ORIGIN],
-  [link,'https://example.invalid'],['?game='+entry.id+'&scores=0',ORIGIN],
-  ['?game='+entry.id+'&scores=1&scores=1',ORIGIN]
- ]){
-  const calls=[];
-  const doc=fakeDocument(),stage=doc.createElement('div');
-  const controller=await mountCrossfirePreview({
-   entry,bytes,stage,doc,subtle,scoreQuery:query,
-   websiteOrigin:origin,scoreFetchImpl:async(url,options)=>{
-    calls.push({url,method:options.method,credentials:options.credentials});
-    if(url.includes('/leaderboard'))return reply({
-     ok:true,gameKey:'c64-crossfire-sierra-online',board:'alltime',
-     challengeSlug:null,status:'available',records:[]
-    });
-    throw Error('Member handshake forbidden without score opt-in');
-   }
-  });
-  assert.equal(await controller.whenHelioHostReady(),false);
-  controller.observe(ram(0,true));
-  controller.armFromUserF1();
-  controller.observe(ram(0));
-  controller.observe(ram(170));
-  for(let i=0;i<25;i++)controller.observe(ram(170,true));
-  await turn();await turn();
-  assert(!calls.some(c=>c.method==='POST'||c.url.includes('/v1/member/')),
-   'No auth or score write without explicit opt-in: '+query);
-  const reads=calls.filter(c=>c.url.includes('/leaderboard'));
-  assert.equal(reads.length,origin===ORIGIN?1:0,
-   'Only the official verified Sierra preview may read public ranks: '+query);
-  assert(reads.every(c=>c.method==='GET'&&c.credentials==='omit'));
-  controller.dispose();
+
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {C64Machine} from '../js/ccg-c64/core/machine.js';
+import {KEY_MAP} from '../js/ccg-c64/core/cia.js';
+import {DROPZONE_CRT,mountDropzoneArenaPreview} from '../js/ccg-c64/arena/games/dropzone/preview.mjs';
+const SOURCE='https://lcslgxpgmttaexsorxik.supabase.co';
+const ID='11111111-1111-4111-8111-111111111111',SID='22222222-2222-4222-8222-222222222222',AID='33333333-3333-4333-8333-333333333333';
+const TRUST='community-unverified';
+const jwt=v=>'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture';
+const json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
+function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false,deferFinish=null,deferStart=null}={}){
+ const doc=fakeDocument(),stage=doc.createElement('div'),win=new EventTarget(),requests=[];
+ let current=guest?null:{user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
+ let recorded=null;
+ Object.assign(win,{location:{origin},CCG_ARENA_TOP5_ENABLED:enabled,CCG_ARENA_TOP5_DROPZONE_ENABLED:drop,CCG_SUPABASE_URL:SOURCE,CCG_SUPABASE_ANON_KEY:'sb_publishable_fixture',ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:current}})}})},ccgCommunityAuth:{getProfile:()=>({display_name:'Fixture Player'})}});
+ doc.defaultView=win;
+ async function scoreFetchImpl(url,options){
+  assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
+  const body=JSON.parse(options.body),action=body.p_request?.action??'board';
+  assert.equal(url,SOURCE+'/rest/v1/rpc/'+(action==='board'?'ccg_arena_top5_board':'ccg_arena_top5_attempt'));
+  requests.push({action,body,headers:options.headers});
+  if(action==='board'){assert.equal(body.p_limit,5);assert.equal(options.headers.Authorization,undefined);return json(recorded?[recorded]:initialRows);}
+  assert(current);assert.equal(options.headers.Authorization,'Bearer '+current.access_token);
+  if(action==='start'){assert.equal(body.p_request.publishName,'Fixture Player');assert.equal(Object.keys(body.p_request).length,8);if(deferStart)await deferStart;return json({status:'started',attemptId:AID,nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString(),verification:TRUST,publicRankingUpdated:false});}
+  if(action==='cancel')return json({status:'cancelled',publicRankingUpdated:false});
+  assert.equal(action,'finish');assert.equal(body.p_request.attemptId,AID);assert.equal(body.p_request.nonce,'a'.repeat(64));assert.equal(Object.keys(body.p_request).length,5);assert.equal(body.p_request.diagnostic.stableGameOverFrames,25);
+  if(finishBusy)return json({status:'busy'});
+  if(deferFinish)await deferFinish;
+  recorded={displayName:'Fixture Player',score:body.p_request.score,achievedAt:new Date().toISOString()};
+  return json({status:'recorded',attemptId:AID,verification:TRUST,publicRankingUpdated:true});
  }
+ return {doc,stage,win,requests,scoreFetchImpl,logout(){current=null;win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_OUT'}}));}};
+}
+const options=x=>({entry,bytes,stage:x.stage,doc:x.doc,subtle,websiteOrigin:x.win.location.origin,scoreFetchImpl:x.scoreFetchImpl});
+const button=(x,label)=>x.stage.after.find(el=>el.tag==='button'&&el.textContent===label);
+const click=(x,label)=>{const el=button(x,label);assert(el&&!el.disabled,label+' must be enabled');el.events.get('click')();};
+async function until(fn,label){for(let i=0;i<100;i++){if(fn())return;await turn();}assert(fn(),label);}
+const actions=x=>x.requests.map(r=>r.action);
+const entryControl=(x,label)=>x.stage.before?.find(el=>el.textContent===label);
+const entryClick=(x,label)=>{const el=entryControl(x,label);assert(el&&!el.disabled&&!el.hidden,label+' must be visible and enabled');el.events.get('click')();};
+const status=(x,v)=>x.stage.after.find(el=>el.textContent===v);
+const meta={ran:true,mask:0};
+test('default-off and wrong-origin overlays never access Supabase, even via old scores URL',async()=>{
+ for(const cfg of [{enabled:false},{origin:'https://wrong.example'}]){
+  const x=setup(cfg),c=await mountCrossfirePreview({...options(x),scoreQuery:link});
+  assert(c);for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+  await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'START RANKED GAME'),null);assert(!x.stage.before);assert(button(x,'TOP 5'));c.dispose();
+ }
+ const x=setup({drop:false}),c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl});
+ assert(c);await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'ARM NEXT GAME'),null);assert(!x.stage.before);c.dispose();
 });
-test('authenticated session failure does not forge submitted receipt or alter local score',async()=>{
- const calls=[];const doc=fakeDocument(),stage=doc.createElement('div');
- const controller=await mountCrossfirePreview({
-  entry,bytes,stage,doc,subtle,scoreQuery:link,websiteOrigin:ORIGIN,
-  scoreFetchImpl:async(url,options)=>{
-   calls.push({url,method:options.method});
-   return {ok:false,headers:{get:()=> 'application/json'},text:async()=>''};
-  }
- });
- assert.equal(await controller.whenHelioHostReady(),false);
- controller.observe(ram(0,true));
- controller.armFromUserF1();
- controller.observe(ram(0));
- controller.observe(ram(150));
- for(let i=0;i<25;i++)controller.observe(ram(150,true));
- await turn();await turn();
- const p=stage.after;
- assert(p.find(x=>x.tag==='strong'&&x.textContent==='000150'));
- assert.equal(calls.filter(c=>c.method==='POST').length,0);
- assert(p.find(x=>x.tag==='p'&&x.textContent.includes('SCORE LOCAL ONLY')));
- assert(!p.find(x=>x.tag==='p'&&x.textContent.includes('RECEIVED · PENDING REVIEW')));
- controller.dispose();
+test('standard CCG guest gets read-only Top Five and cannot start a receipt',async()=>{
+ const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>actions(x).length===1,'guest public board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ await until(()=>entryControl(x,'SIGN IN TO COMPETE')?.hidden===false,'guest sign-in');
+ const signIn=entryControl(x,'SIGN IN TO COMPETE');assert.equal(signIn.href,'/auth/login.html');
+ assert(entryControl(x,'PLAY & COMPETE').hidden);assert.equal(button(x,'START RANKED GAME'),null);assert.equal(button(x,'TOP 5'),null);
+ assert(!x.stage.after.find(el=>el.tag==='a'&&el.textContent==='SIGN IN TO CCG'));assert(!x.stage.after.find(el=>el.tag==='input'));
+ entryControl(x,'PLAY & COMPETE').events.get('click')();await turn();await turn();assert.deepEqual(actions(x),['board']);c.dispose();
 });
-
-test('score-enabled Sierra displays approved public ranking without member sign-in or score POST',async()=>{
- const requests=[];const doc=fakeDocument(),stage=doc.createElement('div');
- const controller=await mountCrossfirePreview({
-  entry,bytes,stage,doc,subtle,scoreQuery:link,websiteOrigin:ORIGIN,
-  scoreFetchImpl:async(url,options)=>{
-   requests.push({url,method:options.method,credentials:options.credentials});
-   if(url.includes('/leaderboard'))return reply({
-    ok:true,gameKey:'c64-crossfire-sierra-online',board:'alltime',
-    challengeSlug:null,status:'available',
-    records:[{playerName:'Approved Player',score:170}]
-   });
-   return {ok:false,headers:{get:()=> 'application/json'},text:async()=>''};
-  }
- });
- assert.equal(await controller.whenHelioHostReady(),false);
- await turn();
- const panel=stage.after;
- assert(panel.find(x=>x.tag==='span'&&x.textContent==='#1 Approved Player'));
- assert(panel.find(x=>x.tag==='span'&&x.textContent==='Approved Player, 170 points'));
- assert(requests.some(x=>x.url.includes('/leaderboard') &&
-   x.method==='GET' && x.credentials==='omit'));
- assert(requests.some(x=>x.url.endsWith('/v1/member/me')&&x.method==='GET'));
- assert(!requests.some(x=>x.method==='POST'));
- controller.dispose();
+test('ordinary Sierra mount accepts explicit ranked start, never retroactively submits a local game',async()=>{
+ const x=setup(),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ assert(c.armFromUserF1());c.observe(ram(0),meta);c.observe(ram(170),meta);
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ await turn();assert.deepEqual(actions(x),['board']);c.dispose();
 });
-
-test('one-click F1 starts while member auth is pending and arms only while the run is at zero',async()=>{
- let releaseMember;
- const keys=[],posts=[];
- const transport=async(url,options)=>{
-  if(url.endsWith('/v1/member/me'))return new Promise(resolve=>{releaseMember=resolve;});
-  if(url.endsWith('/v1/member/csrf'))return reply({csrf:'b'.repeat(64)});
-  if(url.includes('/leaderboard'))return reply({ok:true,gameKey:'c64-crossfire-sierra-online',board:'alltime',status:'available',challengeSlug:null,records:[]});
-  const body=JSON.parse(options.body);posts.push(body);
-  if(body.action==='start')return reply({ok:true,status:'started',attemptId:'01234567-89ab-4abc-8def-0123456789ab',nonce:'a'.repeat(64),reviewRequired:true,publicRankingUpdated:false});
-  if(body.action==='finish')return reply({ok:true,status:'pending-review',scoreReceived:10,reviewRequired:true,publicRankingUpdated:false});
-  throw Error('Unexpected score operation');
- };
- const doc=fakeDocument(),stage=doc.createElement('div');
- const player=await mountCrossfirePreview({entry,bytes,stage,doc,subtle,launchQuery:link,scoreQuery:link,websiteOrigin:ORIGIN,scoreFetchImpl:transport,
-  startF1:()=>{keys.push('press');return true;},releaseF1:()=>keys.push('release')});
- for(let i=0;i<100&&!releaseMember;i++)await turn();
- assert.equal(typeof releaseMember,'function');
- for(let i=0;i<33;i++)player.observe(ram(0,true));
- assert.deepEqual(keys,['press','release']);
- player.observe(ram(0));
- assert.deepEqual(posts,[]);
- releaseMember(reply({account:{id:'01234567-89ab-4abc-8def-0123456789ab'}}));
- assert.equal(await player.whenHelioHostReady(),true);
- player.observe(ram(0));await turn();
- player.observe(ram(10));
- for(let i=0;i<25;i++)player.observe(ram(10,true));
- await turn();await turn();
- assert.deepEqual(posts.map(p=>p.action),['start','finish']);
- assert(stage.after.find(n=>n.tag==='p'&&n.textContent.includes('RECEIVED · PENDING REVIEW')));
- player.dispose();
+function realMachine(file,expected,expectedBytes){
+ const crt=new Uint8Array(readFileSync(new URL('../emulator/c64/media/cartridge-replacements/'+file,import.meta.url)));
+ assert.equal(crt.length,expectedBytes);assert.equal(createHash('sha256').update(crt).digest('hex'),expected);
+ const roms=Object.fromEntries(Object.entries({kernal:'kernal-901227-03.bin',basic:'basic-901226-01.bin',charRom:'chargen-901225-01.bin'}).map(([k,n])=>[k,new Uint8Array(readFileSync(new URL('../emulator/c64/firmware/'+n,import.meta.url)))]));
+ const machine=new C64Machine();machine.loadROMs(roms);assert.equal(machine.loadCartridge(crt).hwType,19);
+ return {machine,crt};
+}
+function frame(machine,controller){
+ const mask=(~machine.joyPort2)&31;assert.equal(machine.runFrame(),true);controller.observe(machine.mem.ram,{ran:true,mask});
+}
+test('actual Sierra CRT and integrated mounted Top Five UI complete one genuine ranked run with mocked RPC',async()=>{
+ const x=setup(),{machine,crt}=realMachine('crossfiresierraonline-0c60e852f438.crt',entry.sha256,entry.bytes);
+ const key=KEY_MAP.F1;let presses=0,releases=0;
+ const c=await mountCrossfirePreview({...options(x),bytes:crt,subtle:globalThis.crypto.subtle,startF1:()=>{machine.cia1.setKey(...key,true);presses++;return true;},releaseF1:()=>{machine.cia1.setKey(...key,false);releases++;}});
+ assert(c);await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<3600&&entryControl(x,'PLAY & COMPETE').disabled;i++)frame(machine,c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')&&!entryControl(x,'PLAY & COMPETE').disabled,'prominent ranked button ready');
+ entryClick(x,'PLAY & COMPETE');
+ await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'receipt accepted before F1');
+ for(let i=0;i<3600&&!status(x,'RECORDING SCORE');i++){
+  frame(machine,c);
+  if(releases===1&&x.stage.after.attributes['data-local-run-phase']==='running')machine.joyPort2=0xee;
+ }
+ machine.joyPort2=0xff;
+ await until(()=>actions(x).includes('finish'),'actual Sierra terminal submits');
+ await until(()=>actions(x).filter(a=>a==='board').length===2,'one fresh board');
+ assert.deepEqual(actions(x),['board','start','finish','board']);assert.equal(presses,1);assert.equal(releases,1);
+ assert(x.requests[2].body.p_request.score>0);assert.equal(x.requests[2].body.p_game_key,'c64-crossfire-sierra-online');
+ assert(status(x,'SCORE ACCEPTED · SEE TOP FIVE'));c.dispose();
 });
-
-test('offline handshake permits local one-click F1 with zero HelioHost POSTs',async()=>{
- const keys=[],calls=[];
- const doc=fakeDocument(),stage=doc.createElement('div');
- const player=await mountCrossfirePreview({entry,bytes,stage,doc,subtle,launchQuery:link,scoreQuery:link,websiteOrigin:ORIGIN,
-  scoreFetchImpl:async(url,options)=>{calls.push(options.method);return {ok:false};},
-  startF1:()=>{keys.push('press');return true;},releaseF1:()=>keys.push('release')});
- assert.equal(await player.whenHelioHostReady(),false);
- for(let i=0;i<34;i++)player.observe(ram(0,true));
- assert.deepEqual(keys,['press','release']);
- player.observe(ram(0));player.observe(ram(30));
- for(let i=0;i<25;i++)player.observe(ram(30,true));
- assert(!calls.includes('POST'));
- assert(!stage.after.find(n=>n.tag==='p'&&n.textContent.includes('RECEIVED · PENDING REVIEW')));
- player.dispose();
-});
-
-test('late authentication cannot submit a game that has already earned points',async()=>{
- let late;const keys=[],calls=[];
- const doc=fakeDocument(),stage=doc.createElement('div');
- const player=await mountCrossfirePreview({entry,bytes,stage,doc,subtle,launchQuery:link,scoreQuery:link,websiteOrigin:ORIGIN,
-  scoreFetchImpl:async(url,options)=>{
-   calls.push(options.method);
-   if(url.endsWith('/v1/member/me'))return new Promise(resolve=>{late=resolve});
-   if(url.endsWith('/v1/member/csrf'))return reply({csrf:'b'.repeat(64)});
-   return {ok:false};
-  },
-  startF1:()=>{keys.push('press');return true;},releaseF1:()=>keys.push('release')});
- for(let i=0;i<100&&!late;i++)await turn();
- assert.equal(typeof late,'function');
- for(let i=0;i<33;i++)player.observe(ram(0,true));
- assert.deepEqual(keys,['press','release']);
- player.observe(ram(0));player.observe(ram(20));
- late(reply({account:{id:'01234567-89ab-4abc-8def-0123456789ab'}}));
- assert.equal(await player.whenHelioHostReady(),true);
- for(let i=0;i<25;i++)player.observe(ram(20,true));
- assert(!calls.includes('POST'));
- assert(stage.after.find(n=>n.tag==='p'&&String(n.textContent).includes('HELIOHOST WAS NOT READY')));
- player.dispose();
+test('actual Dropzone CRT and integrated mounted Top Five UI complete genuine zero-to-terminal run with mocked RPC',async()=>{
+ const x=setup(),{machine,crt}=realMachine('dropzone.crt',DROPZONE_CRT.sha256,DROPZONE_CRT.bytes);
+ const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:crt,stage:x.stage,doc:x.doc,subtle:globalThis.crypto.subtle,websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});assert(c);
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<1850;i++)frame(machine,c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')&&!entryControl(x,'PLAY & COMPETE').disabled,'prominent Dropzone ranked action ready');
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'PRESS FIRE TO START · 90 SECONDS'),'admission before fire');
+ assert(entryControl(x,'PRESS FIRE TO START · 90 SECONDS'));
+ machine.joyPort2=0xef;for(let i=0;i<3;i++)frame(machine,c);machine.joyPort2=0xff;
+ for(let i=0;i<4400;i++){frame(machine,c);if(status(x,'RECORDING SCORE'))break;}
+ await until(()=>actions(x).includes('finish'),'actual Dropzone terminal submits');
+ await until(()=>actions(x).filter(a=>a==='board').length===2,'one fresh board');
+ assert.deepEqual(actions(x),['board','start','finish','board']);assert.equal(x.requests[2].body.p_game_key,'c64-dropzone');assert.equal(x.requests[2].body.p_request.score,280);
+ assert(status(x,'SCORE ACCEPTED · SEE TOP FIVE'));c.dispose();
 });
 
 test('mobile Arena keeps a compact score strip and an independently scrolling expanded panel',async()=>{
@@ -314,92 +185,6 @@ test('mobile Arena keeps a compact score strip and an independently scrolling ex
  controller.dispose();
 });
 
-test('Dropzone captured frames submit only an opted-in completed CRT run to its own route',async()=>{
- const {readFile}=await import('node:fs/promises');
- const {DROPZONE_CRT,mountDropzoneArenaPreview}=await import('../js/ccg-c64/arena/games/dropzone/preview.mjs');
- const evidence=JSON.parse(await readFile(new URL('./fixtures/high-score-arena/dropzone/terminal-video-evidence.json',import.meta.url),'utf8'));
- const dropzoneDigest=Buffer.from(DROPZONE_CRT.sha256,'hex');
- const dropzoneSubtle={digest:async()=>dropzoneDigest.buffer.slice(dropzoneDigest.byteOffset,dropzoneDigest.byteOffset+dropzoneDigest.byteLength)};
- const doc=fakeDocument(),stage=doc.createElement('div');
- const machine={cia2:{vicBank:0x8000},vic2:{regs:new Uint8Array(64)},mem:{}};
- machine.vic2.regs[0x18]=0xe0;
- const writes=[];
- let reads=0,memberReads=0;
- const fetchImpl=async(url,options)=>{
-  if(url.endsWith('/v1/member/me')){
-   memberReads++;
-   return reply({account:{id:'01234567-89ab-4abc-8def-0123456789ab'}});
-  }
-  if(url.endsWith('/v1/member/csrf'))return reply({csrf:'b'.repeat(64)});
-  if(url.includes('/leaderboard')){
-   assert.match(url,/\/v1\/arena\/dropzone\/leaderboard/);
-   assert.equal(options.credentials,'omit');
-   reads++;
-   return reply({ok:true,gameKey:'c64-dropzone',board:'alltime',challengeSlug:null,
-    status:'available',records:[{playerName:'Fixture Player',score:1234560}]});
-  }
-  assert.match(url,/\/v1\/arena\/dropzone\/attempt$/);
-  const payload=JSON.parse(options.body);
-  writes.push(payload);
-  return payload.action==='start'?reply({
-   ok:true,status:'started',attemptId:'01234567-89ab-4abc-8def-0123456789ab',
-   nonce:'a'.repeat(64),publicRankingUpdated:false,reviewRequired:true
-  }):reply({
-   ok:true,status:'pending-review',scoreReceived:payload.score,
-   publicRankingUpdated:false,reviewRequired:true
-  });
- };
- const dropzoneOptions={
-  entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),
-  stage,doc,subtle:dropzoneSubtle,websiteOrigin:ORIGIN,scoreFetchImpl:fetchImpl,
-  getMachine:()=>machine
- };
- const guest=await mountDropzoneArenaPreview(dropzoneOptions);
- await turn();
- assert.equal(memberReads,0);
- assert.equal(reads,1);
- assert(stage.after.find(el=>el.textContent==='Fixture Player, 1,234,560 points'));
- guest.dispose();
-
- const player=await mountDropzoneArenaPreview({...dropzoneOptions,
-  scoreQuery:'?game='+DROPZONE_CRT.id+'&scores=1'});
- await turn();
- assert.equal(memberReads,1);
- function observe(name,count=1){
-  const sample=evidence.samples.find(item=>item.name===name);
-  const ram=new Uint8Array(65536);
-  ram.set(sample.hud,0xBB20);
-  machine.mem.ram=ram;
-  const pixels=new Uint8ClampedArray(384*272*4);
-  evidence.bands.forEach((band,g)=>{
-   const mask=Buffer.from(sample.bands[g],'hex');
-   let index=0;
-   for(let y=band.y0;y<band.y1;y++)for(let x=band.x0;x<band.x1;x+=2){
-    if(mask[index>>3]&(128>>(index&7)))pixels.fill(255,(y*384+x)*4,(y*384+x)*4+3);
-    index++;
-   }
-  });
-  machine.vic2.frameBuffer=pixels;
-  for(let i=0;i<count;i++)player.observe(ram);
- }
- for(let run=0;run<2;run++){
-  observe('fire2-edge3-350f');
-  await turn();
-  observe('fire2-edge3-800f');
-  observe('no-input-2600');
-  observe('no-input-2750',24);
-  assert.equal(writes.length,run*2+1);
-  observe('no-input-2825',2);
-  await turn();
-  assert.equal(writes.length,run*2+2);
- }
- assert.deepEqual(writes.map(body=>body.action),['start','finish','start','finish']);
- assert.equal(writes[0].gameKey,'c64-dropzone');
- assert.equal(writes[1].score,280);
- assert.equal(writes[1].diagnostic.kind,'dropzone-crt-local-final-candidate');
- assert(stage.after.find(el=>el.textContent==='SCORE 0000280 RECEIVED · PENDING REVIEW'));
- player.dispose();
-});
 
 test('phone scoring status and sign-in are not hidden by guest-only presentation',async()=>{
  const css=await (await import('node:fs/promises')).readFile(new URL('../resources/css/ccg-high-score-arena-preview.css',import.meta.url),'utf8');
@@ -409,44 +194,168 @@ test('phone scoring status and sign-in are not hidden by guest-only presentation
 });
 
 
-test('ordinary verified Sierra launch recognizes standard CCG login without reset or scores URL',async()=>{
- const doc=fakeDocument(),stage=doc.createElement('div'),requests=[];
- const user='11111111-1111-4111-8111-111111111111';
- let session=null;
- const win=new EventTarget();
- win.location={origin:ORIGIN};win.setTimeout=setTimeout;
- win.CCG_SUPABASE_URL='https://lcslgxpgmttaexsorxik.supabase.co';
- win.ccgSupabase={getClient:async()=>({auth:{getSession:async()=>({data:{session}})}})};
- doc.defaultView=win;
- const controller=await mountCrossfirePreview({
-  entry,bytes,stage,doc,subtle,scoreQuery:'?game='+entry.id+'&autoplay=1',websiteOrigin:ORIGIN,
-  scoreFetchImpl:async(url,options)=>{
-   const body=options.body?JSON.parse(options.body):null;requests.push({url,options,body});
-   if(url.includes('/leaderboard'))return reply({ok:true,gameKey:'c64-crossfire-sierra-online',board:'alltime',status:'available',challengeSlug:null,records:[]});
-   if(url.endsWith('/v1/member/csrf'))return reply({csrf:'b'.repeat(64),websiteScores:{version:1,games:['c64-crossfire-sierra-online']}});
-   if(body?.action==='start')return reply({ok:true,status:'started',attemptId:user,nonce:'a'.repeat(64),reviewRequired:true,publicRankingUpdated:false});
-   if(body?.action==='finish')return reply({ok:true,status:'pending-review',scoreReceived:170,reviewRequired:true,publicRankingUpdated:false});
-   throw Error('Unexpected request');
+
+test('mounted community board retains valid rows including 64 supplementary characters',async()=>{
+ const when=new Date().toISOString(),long='🎮'.repeat(64);
+ const x=setup({guest:true,initialRows:[{displayName:'Valid Pilot',score:300,achievedAt:when},{displayName:'Invalid@Name',score:200,achievedAt:when},{displayName:long,score:100,achievedAt:when}]});
+ const c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>status(x,'Valid Pilot, 300 points'),'first valid score rendered');
+ assert(status(x,long+', 100 points'),'Unicode scalar length preserved through renderer');
+ assert(!status(x,'Invalid@Name, 200 points'));assert(status(x,'ALL-TIME RECORDS'));
+ c.dispose();
+});
+test('mounted Sierra all-busy finish cancels the bound receipt and allows another ranked start',async()=>{
+ const x=setup({finishBusy:true});let presses=0;
+ const c=await mountCrossfirePreview({...options(x),startF1:()=>{presses++;return true;},releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'upper ranked control ready');entryClick(x,'PLAY & COMPETE');
+ await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'ranked receipt accepted');
+ for(let i=0;i<33;i++)c.observe(ram(0,true),meta);
+ assert.equal(presses,1);c.observe(ram(0),meta);c.observe(ram(170),meta);
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ const end=Date.now()+6000;
+ while(!status(x,'SCORE NOT SAVED · SERVER BUSY · START AGAIN')&&Date.now()<end)await new Promise(r=>setTimeout(r,25));
+ assert(status(x,'SCORE NOT SAVED · SERVER BUSY · START AGAIN'));
+ assert.deepEqual(actions(x),['board','start','finish','finish','finish','cancel']);
+ assert.deepEqual(x.requests.at(-1).body.p_request,{action:'cancel',attemptId:AID,nonce:'a'.repeat(64)});
+ c.observe(ram(170,true),meta);assert(!entryControl(x,'PLAY & COMPETE').disabled);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'upper ranked control ready');entryClick(x,'PLAY & COMPETE');await until(()=>actions(x).filter(a=>a==='start').length===2,'new ranked start');
+ c.dispose();
+});
+
+test('prominent guest invitation appears above game; local completion invites next run without creating a receipt',async()=>{
+ const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>entryControl(x,'SIGN IN TO COMPETE')?.hidden===false,'guest entry');
+ assert.equal(x.stage.before.attributes['data-ccg-arena-entry'],'Crossfire');
+ assert.equal(entryControl(x,'SIGN IN TO COMPETE').href,'/auth/login.html');
+ assert.equal(entryControl(x,'REGISTRATION UPDATE').href,'/auth/register.html');
+ assert(entryControl(x,'PLAY & COMPETE').hidden);
+ entryClick(x,'JUST PLAY');assert(x.stage.before.hidden);
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ assert(c.armFromUserF1());c.observe(ram(0),meta);c.observe(ram(170),meta);
+ assert(x.stage.before.hidden,'dismissed casual invitation must not reappear mid-game');
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ await turn();assert(!x.stage.before.hidden);
+ assert(entryControl(x,'GAME OVER · CROSSFIRE · 170 POINTS'));
+ assert(entryControl(x,'Sign in to compete on your next game. This local score cannot be submitted afterwards.'));
+ assert.deepEqual(actions(x),['board']);c.dispose();assert(x.stage.before.removed);
+});
+test('member entry syncs exact display name and sign-out does not initiate a ranked attempt',async()=>{
+ const x=setup(),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false,'member entry');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ assert(!entryControl(x,'PLAY & COMPETE').disabled);
+ const top=x.stage.before.find(el=>el.tag==='input');
+ assert.equal(top.value,'Fixture Player');assert(!x.stage.after.find(el=>el.tag==='input'));
+ top.value='Edited';top.events.get('input')();assert.equal(top.value,'Edited');
+ x.logout();assert(entryControl(x,'PLAY & COMPETE').hidden);assert(!entryControl(x,'SIGN IN TO COMPETE').hidden);
+ assert.deepEqual(actions(x),['board']);c.dispose();
+});
+
+function dropFixture(x){
+ const ram=new Uint8Array(65536),frameBuffer=new Uint8Array(384*272*4);
+ const machine={mem:{ram},cia2:{vicBank:0x8000},vic2:{regs:new Uint8Array(64),frameBuffer}};
+ machine.vic2.regs[0x18]=0xe0;
+ const bands=[[135,262,77,84,"f070b0f00f0b0f0e9050f080090b080a8050f080090b080ab0f0f0f00b0b0f0fb0d0b0c00b0b0c0fb0d0b0c00b060c0ff0d0b0f00f060f0f"],[151,246,93,100,"bfbe0e7ba0ffb9ba0a5fa068b9ba0a5fa06ffbbf0ffbf0616bbf0fdbb06d6bbf0fdbb06d6fff0fdbb0ff"]];
+ function tick(c,score=null,over=false,n=1){
+  ram.fill(0);frameBuffer.fill(0);
+  if(score!==null){ram.set([...String(score).padStart(7,'0')].map(Number),0xbb20);ram.set([21,22,23,24,25,26,27,28,29],0xbb27);}
+  if(over)for(const [x0,x1,y0,y1,hex] of bands){const mask=Buffer.from(hex,'hex');let i=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x+=2,i++){if(mask[i>>3]&(128>>(i&7))){const p=(y*384+x)*4;frameBuffer.fill(255,p,p+3);}}}
+  for(let i=0;i<n;i++)c.observe(ram,meta);
+ }
+ const mount=()=>mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});
+ return {mount,tick};
+}
+test('mounted Dropzone delayed ranked result identifies previous run, never labels a later casual score saved',async()=>{
+ let release;const x=setup({deferFinish:new Promise(r=>release=r)}),f=dropFixture(x),c=await f.mount();
+ assert(c);await until(()=>actions(x).length===1,'board');f.tick(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')&&!entryControl(x,'PLAY & COMPETE').disabled,'ready');
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'PRESS FIRE TO START · 90 SECONDS'),'armed');
+ f.tick(c,0);f.tick(c,280);f.tick(c,280,true,25);
+ await until(()=>actions(x).includes('finish'),'finish pending');
+ f.tick(c,0);f.tick(c,930);f.tick(c,930,true,25);
+ assert(entryControl(x,'GAME OVER · DROPZONE · 930 POINTS'));
+ release();await until(()=>status(x,'PREVIOUS RANKED GAME · 280 POINTS · SCORE ACCEPTED · SEE TOP FIVE'),'previous receipt completed');
+ assert(entryControl(x,'GAME OVER · DROPZONE · 930 POINTS'));
+ assert(!entryControl(x,'Your score is saved. See the Community Top 5 below.'));
+ assert(entryControl(x,'PREVIOUS RANKED GAME · 280 POINTS · SCORE ACCEPTED · SEE TOP FIVE'));
+ assert.equal(x.requests.filter(a=>a.action==='finish').length,1);assert.equal(x.requests.find(a=>a.action==='finish').body.p_request.score,280);
+ c.dispose();
+});
+test('mounted Crossfire keeps prior pending result recoverable and distinguishes even equal casual score',async()=>{
+ let release;const x=setup({deferFinish:new Promise(r=>release=r)}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'board');for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'upper ranked control ready');entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'armed');
+ for(let i=0;i<33;i++)c.observe(ram(0,true),meta);c.observe(ram(0),meta);c.observe(ram(170),meta);
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ await until(()=>actions(x).includes('finish'),'finish pending');
+ c.cancelOneClick();assert(c.armFromUserF1());c.observe(ram(0),meta);c.observe(ram(170),meta);
+ for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
+ release();await until(()=>status(x,'PREVIOUS RANKED GAME · 170 POINTS · SCORE ACCEPTED · SEE TOP FIVE'),'previous receipt completed');
+ assert(entryControl(x,'GAME OVER · CROSSFIRE · 170 POINTS'));assert(!entryControl(x,'Your score is saved. See the Community Top 5 below.'));
+ assert(entryControl(x,'PREVIOUS RANKED GAME · 170 POINTS · SCORE ACCEPTED · SEE TOP FIVE'));
+ assert.equal(x.requests.filter(a=>a.action==='finish').length,1);c.dispose();
+});
+test('mounted Dropzone readable HUD without terminal match offers local summary and preserves it on disposal',async()=>{
+ const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'board');f.tick(c);await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'upper ranked control ready');entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'PRESS FIRE TO START · 90 SECONDS'),'armed');
+ f.tick(c,0);f.tick(c,930,false,80);click(x,'CHECK RUN DIAGNOSTIC');
+ let d=JSON.parse(x.stage.attributes['data-ccg-dropzone-last-diagnostic']);assert.equal(d.reason,'no-terminal-match-observed');assert.equal(d.lastScore,930);assert.equal(d.maxTerminalFrames,0);
+ assert(status(x,'NO TERMINAL MATCH OBSERVED · 930 POINTS · MAX TERMINAL MATCH 0/25 FRAMES · HUD ACTIVE'));
+ c.dispose();await until(()=>actions(x).includes('cancel'),'cancelled on teardown');
+ d=JSON.parse(x.stage.attributes['data-ccg-dropzone-last-diagnostic']);assert.equal(d.reason,'no-terminal-match-observed-on-exit');assert.equal(d.lastScore,930);
+ assert(!actions(x).includes('finish'));
+});
+test('mounted Dropzone delayed admission cancellation reason is not overwritten by stale start promise',async()=>{
+ let release;const x=setup({deferStart:new Promise(r=>release=r)}),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'board');f.tick(c);await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'upper ranked control ready');entryClick(x,'PLAY & COMPETE');await until(()=>actions(x).includes('start'),'pending admission');
+ f.tick(c,0);assert(status(x,'RANKED RUN ENDED · SCORE NOT SAVED · GAME STARTED BEFORE RECEIPT'));
+ release();await until(()=>actions(x).includes('cancel'),'late acknowledgement cancelled');await turn();
+ assert(status(x,'RANKED RUN ENDED · SCORE NOT SAVED · GAME STARTED BEFORE RECEIPT'));assert(!actions(x).includes('finish'));c.dispose();
+});
+
+test('feature-on Dropzone has one play and sign-in surface, with lower scores and conditional recovery retained',async()=>{
+ const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'board');f.tick(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'upper control ready');
+ const lower=x.stage.after,modes=lower.find(el=>el.className==='ccg-arena-preview__modes');
+ assert(modes.hidden);assert(!button(x,'TOP 5'));assert(!button(x,'ARM NEXT GAME'));assert(!lower.find(el=>el.tag==='input'||el.textContent==='SIGN IN TO CCG'));
+ assert(lower.find(el=>el.className==='ccg-arena-preview__board'));
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'PRESS FIRE TO START · 90 SECONDS'),'armed');
+ assert(!modes.hidden);assert(!button(x,'CANCEL RANKED START').hidden);assert(button(x,'CHECK SCORE STATUS').hidden);
+ f.tick(c,0);f.tick(c,930);assert(modes.hidden);assert(!button(x,'CHECK RUN DIAGNOSTIC').hidden);
+ c.dispose();
+});
+
+// The duplicate is local-only and follows the existing score formatter exactly.
+test('cabinet scores mirror initial, live, final and reset values; default-off stays offline',async()=>{
+ for(const game of ['crossfire','dropzone']){
+  const x=setup({enabled:false}),f=game==='dropzone'?dropFixture(x):null;
+  const c=f?await f.mount():await mountCrossfirePreview(options(x));
+  assert(c);
+  const cabinet=x.stage.find(el=>el.className==='ccg-arena-cabinet-score');
+  assert(cabinet&&cabinet.hidden);
+  assert.equal(cabinet.attributes['aria-hidden'],'true');
+  const number=cabinet.find(el=>el.tag==='strong');
+  const local=x.stage.after.find(el=>el.className==='ccg-arena-preview__run').find(el=>el.tag==='strong');
+  const parity=value=>{assert.equal(number.textContent,value);assert.equal(local.textContent,value);};
+  parity('—');
+  x.doc.head.find(el=>el.tag==='link').events.get('load')();
+  assert.equal(cabinet.hidden,false);
+  if(f){
+   f.tick(c,0);parity('0');
+   f.tick(c,12340);parity('12,340');
+   f.tick(c,12340,true,25);parity('12,340');
+  }else{
+   for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+   assert(c.armFromUserF1());c.observe(ram(0),meta);parity('000000');
+   c.observe(ram(12340),meta);parity('012340');
+   for(let i=0;i<25;i++)c.observe(ram(12340,true),meta);
+   parity('012340');
   }
- });
- const panel=stage.after;
- for(let i=0;i<100&&!panel.find(x=>x.textContent==='SIGN IN TO CCG · PLAY LOCALLY UNTIL SIGNED IN');i++)await turn();
- const link=panel.find(x=>x.tag==='a'&&x.textContent==='SIGN IN TO CCG');
- assert(link);assert.equal(link.href,'/auth/login.html');assert.equal(link.target,'_blank');
- controller.observe(ram(0,true));assert(controller.armFromUserF1());controller.observe(ram(0));
- session={user:{id:user},access_token:'aaa.bbb.ccc'};
- win.dispatchEvent(new Event('focus'));
- for(let i=0;i<100&&!panel.find(x=>x.textContent.includes('CURRENT RUN LOCAL ONLY · START A NEW GAME'));i++)await turn();
- assert.equal(link.hidden,true);
- controller.observe(ram(170));for(let i=0;i<25;i++)controller.observe(ram(170,true));
- await turn();assert.equal(requests.filter(x=>x.body).length,0,'no retroactive start or finish');
- assert(controller.armFromUserF1());controller.observe(ram(0));await turn();await turn();
- controller.observe(ram(170));for(let i=0;i<25;i++)controller.observe(ram(170,true));
- await turn();await turn();
- const writes=requests.filter(x=>x.body);
- assert.deepEqual(writes.map(x=>x.body.action),['start','finish']);
- assert(writes.every(x=>x.options.headers.Authorization==='Bearer aaa.bbb.ccc'));
- assert(!requests.some(x=>x.url.endsWith('/v1/member/me')));
- assert(panel.find(x=>x.textContent==='SCORE 000170 RECEIVED · PENDING REVIEW'));
- controller.dispose();
+  c.invalidate();parity('—');
+  c.dispose();assert(cabinet.removed);
+  await turn();assert.deepEqual(actions(x),[]);
+ }
 });

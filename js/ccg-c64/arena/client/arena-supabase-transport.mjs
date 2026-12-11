@@ -1,0 +1,118 @@
+/** Staged community top-five transport for the existing Arena client. No auto-activation, new auth
+ * client, service credentials or direct table writes. SQL remains authoritative.
+ * Caller must obtain explicit name consent and await start BEFORE cold boot.
+ */
+import {validArenaCommunityName as validName} from '../arena-community-name.mjs?ccg_rev=20261210_top5_v4';
+const SITE='https://www.cheekycommodoregamer.co.uk';
+const SOURCE='https://lcslgxpgmttaexsorxik.supabase.co';
+const CROSS='c64-crossfire-sierra-online', DROP='c64-dropzone';
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const NONCE=/^[a-f0-9]{64}$/;
+const JWT=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const encoder=new TextEncoder();
+const TRUST='community-unverified';
+const terminal=new Set(['recorded','not-ranked','review-required','expired','cancelled']);
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const exact=(v,keys)=>object(v)&&Object.keys(v).sort().join(',')===keys.slice().sort().join(',');
+
+function claims(token){
+ if(typeof token!=='string'||token.length>8192||!JWT.test(token))return null;
+ try{const p=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(atob(p));}catch{return null;}
+}
+function publicKey(key){
+ if(typeof key!=='string'||key.length>8192)return false;
+ if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return true;
+ const p=claims(key);return p?.role==='anon'&&p?.ref==='lcslgxpgmttaexsorxik';
+}
+function sessionBinding(s){
+ const p=claims(s?.access_token),id=s?.user?.id;
+ if(!UUID.test(id||'')||p?.sub!==id||!UUID.test(p?.session_id||'')||p.role!=='authenticated'||p.aud!=='authenticated'||p.iss!==SOURCE+'/auth/v1'||!Number.isInteger(p.exp)||p.exp*1000<=Date.now())return null;
+ return {id,sid:p.session_id,token:s.access_token};
+}
+// Profiles are existing pinned website objects; refuse unsupported profiles.
+function profileOK(p){return p?.gameKey===CROSS&&p.catalogId==='owner-crt-more-crossfiresierraonline-0c60e852f438'&&p.mediaSha256==='0c60e852f438ab9b6b325a1ecedb69ae1bbff9d1519584e52d6bb31df26c14ab'&&p.mediaBytes===65728&&p.finalKind==='sierra-crt-local-final-candidate'&&p.minScore===0&&p.maxScore===999999&&p.maxFrames===120 || p?.gameKey===DROP&&p.catalogId==='owner-crt-more-dropzone'&&p.mediaSha256==='0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7'&&p.mediaBytes===82144&&p.finalKind==='dropzone-crt-local-final-candidate'&&p.minScore===1&&p.maxScore===9999999&&p.maxFrames===100;}
+async function boundedJSON(response,cap){
+ if(!response?.ok||!/^application\/json(?:;|$)/i.test(response.headers?.get('content-type')||''))return null;
+ const len=response.headers.get('content-length');if(len!==null&&(!/^\d+$/.test(len)||Number(len)>cap))return null;
+ if(!response.body?.getReader)return null;
+ const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
+ try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap){await reader.cancel();return null;}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch{return null;}finally{reader.releaseLock();}
+}
+export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null}={}){
+ if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!profileOK(profile)||typeof fetchImpl!=='function')return null;
+ const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,requestInFlight=false,abort=null,lastStatusAt=0;
+ async function rpc(name,body,{auth=true,cap=4096}={}){
+  if(closed)return null;
+  const raw=JSON.stringify(body);if(encoder.encode(raw).length>3072)return null;
+  const controller=new AbortController();abort=controller;const timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const headers={'Content-Type':'application/json','apikey':key};
+   if(auth){const shared=client??await win.ccgSupabase?.getClient?.();const result=await shared?.auth?.getSession?.();const s=!result?.error&&sessionBinding(result?.data?.session);if(!s||closed||controller.signal.aborted){if(!s&&binding)close();return null;}if(binding&&(binding.id!==s.id||binding.sid!==s.sid)){close();return null;}binding??={id:s.id,sid:s.sid};headers.Authorization='Bearer '+s.token;}else if(JWT.test(key)){headers.Authorization='Bearer '+key;}
+   if(closed||controller.signal.aborted)return null;
+   const result=await fetchImpl(SOURCE+'/rest/v1/rpc/'+name,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',headers,body:raw,signal:controller.signal});
+   const v=await boundedJSON(result,cap);return closed||controller.signal.aborted?null:v;
+  }catch{return null;}finally{clearTimeout(timer);if(abort===controller)abort=null;}
+ }
+ async function attempt(body){
+  if(requestInFlight||closed)return null;requestInFlight=true;
+  try{
+   // Only a definitive database busy receipt proves no mutation occurred.
+   // Never retry a timeout, malformed reply, null, or ambiguous network error.
+   for(let i=0;i<3;i++){
+    const r=await rpc('ccg_arena_top5_attempt',{p_game_key:p.gameKey,p_request:body});
+    if(closed||!exact(r,['status'])||r.status!=='busy'||i===2||body.action==='status')return r;
+    await new Promise(resolve=>setTimeout(resolve,150*(i+1)+Math.floor(Math.random()*75)));
+    if(closed)return null;
+   }
+  }finally{requestInFlight=false;}
+  return null;
+ }
+ function close(){closed=true;receipt=null;binding=null;phase='closed';abort?.abort();}
+ const validReceipt=(r,status)=>object(r)&&r.status===status&&r.publicRankingUpdated===false;
+ const trusted=r=>r?.verification===TRUST;
+ const finalReply=r=>r?.attemptId===receipt?.attemptId&&trusted(r)&&['recorded','not-ranked','review-required'].includes(r.status)&&r.publicRankingUpdated===(r.status==='recorded')&&exact(r,['status','attemptId','verification','publicRankingUpdated']);
+ const simple=r=>Object.freeze({status:r.status,verification:TRUST,publicRankingUpdated:r.publicRankingUpdated});
+ return Object.freeze({
+  get enabled(){return !closed;},get phase(){return phase;},
+  async start({publishName,consent=false,board='alltime',challengeSlug=null}={}){
+   if(closed||requestInFlight||phase!=='idle'||consent!==true||!validName(publishName)||board!=='alltime'||challengeSlug!==null)return null;
+   phase='starting';const r=await attempt({action:'start',gameKey:p.gameKey,catalogId:p.catalogId,mediaSha256:p.mediaSha256,mediaBytes:p.mediaBytes,rulesVersion:1,board,publishName});
+   if(closed)return null;
+   if(!validReceipt(r,'started')||!trusted(r)||!UUID.test(r.attemptId||'')||!NONCE.test(r.nonce||'')||!Number.isFinite(Date.parse(r.expiresAt))||Date.parse(r.expiresAt)<=Date.now()){phase='unavailable';return null;}
+   receipt={attemptId:r.attemptId,nonce:r.nonce};phase='started';return simple(r);
+  },
+  async finish(final){
+   if(arguments.length!==1||closed||requestInFlight||phase!=='started'||!receipt||final?.kind!==p.finalKind||final.verified!==false||final.eligibleForSubmission!==false||!Number.isInteger(final.score)||final.score<p.minScore||final.score>p.maxScore||final.stableFrames!==25)return null;
+   phase='finishing';const r=await attempt({action:'finish',...receipt,score:final.score,diagnostic:{kind:p.finalKind,gameId:p.catalogId,mediaSha256:p.mediaSha256,score:final.score,stableGameOverFrames:25,trust:'unverified-client-session'}});
+   if(closed)return null;
+   if(exact(r,['status'])&&r.status==='busy'){finishBusy=true;phase='busy';return Object.freeze({status:'busy',verification:TRUST,publicRankingUpdated:false});}
+   if(!finalReply(r)){phase='unknown';return null;}
+   phase=r.status;receipt=null;return simple(r);
+  },
+  async status(){
+   if(closed||!receipt||phase!=='unknown'||requestInFlight||Date.now()-lastStatusAt<5000)return null;
+   lastStatusAt=Date.now();const r=await attempt({action:'status',...receipt});
+   if(closed||!r||r.attemptId!==receipt.attemptId||!trusted(r)||r.publicRankingUpdated!==false||!exact(r,['status','attemptId','verification','publicRankingUpdated']))return null;
+   // Only a definitive failed finish permits nonce-bound cancellation.
+   // A possibly committed finish stays status-only even if status is started.
+   if(r.status==='started'&&finishBusy){phase='busy';return simple(r);}
+   if(!terminal.has(r.status))return null;
+   phase=r.status;receipt=null;return simple(r);
+  },
+  async cancel(){
+   if(closed||requestInFlight||!['started','busy'].includes(phase)||!receipt)return false;
+   phase='cancelling';const r=await attempt({action:'cancel',...receipt});if(closed)return false;
+   if(validReceipt(r,'cancelled')&&exact(r,['status','publicRankingUpdated'])){receipt=null;phase='cancelled';return true;}
+   // Keep the private receipt for status recovery after a definitive busy finish.
+   if(finishBusy){phase='unknown';return false;}
+   receipt=null;phase='cancelled';return false;
+  },
+  async board(limit=5){
+   if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>5)return null;
+   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:false,cap:4096});}finally{requestInFlight=false;}
+   if(closed||!Array.isArray(r)||r.length>limit)return null;const rows=[];let last=Infinity,lastTime=-Infinity;
+   for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;if(validName(v.displayName))rows.push(Object.freeze({...v}));}return Object.freeze(rows);
+  },
+  close,invalidate:close
+ });
+}

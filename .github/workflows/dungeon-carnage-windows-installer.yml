@@ -6,15 +6,17 @@ on:
       - 'desktop/dungeon-carnage/windows/**'
       - '.github/workflows/dungeon-carnage-windows-installer.yml'
       - 'scripts/build-c64-dungeon-carnage-itch-package.mjs'
-      - 'arcade/lost-sizzler/**'
-  # Recheck packaged Windows runtime on main when Windows tests or this gate change.
-  # Normal gameplay commits remain PR-qualified; this is not a per-commit build.
+      - 'scripts/verify-c64-dungeon-carnage-itch-browser.mjs'
+  # Full installer builds when packaging inputs change or for an explicit
+  # release candidate; routine gameplay retains staged browser qualification.
   push:
     branches:
       - main
     paths:
       - 'desktop/dungeon-carnage/windows/**'
       - '.github/workflows/dungeon-carnage-windows-installer.yml'
+      - 'scripts/build-c64-dungeon-carnage-itch-package.mjs'
+      - 'scripts/verify-c64-dungeon-carnage-itch-browser.mjs'
   workflow_dispatch:
 
 permissions:

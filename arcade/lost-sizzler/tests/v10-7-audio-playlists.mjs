@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
@@ -43,11 +44,42 @@ assert(!patch.includes('original.startMusic?.()'),'The advanced soundtrack owner
 assert(baseAudio.includes('productionMusicExclusive=()=>Boolean(window.__CCG_LOST_SIZZLER_PLAYLIST_AUDIO__||window.CCGLostSizzlerPlaylistAudio)'),'Base audio must yield dynamically once the playlist owner is installed.');
 assert(baseAudio.includes('if(productionMusicExclusive())return true'),'Base start must yield to the installed playlist owner.');
 assert(baseAudio.includes('if(!started||productionMusicExclusive())return'),'Base startMusic must stop owning music after playlist takeover.');
-assert(owner.includes('ccg-arcade-assets/music/lostSizzlerExploration'),'R110 must pin the approved uploaded Exploration soundtrack into the release manifest.');
-assert(owner.includes('ccg-arcade-assets/music/lostSizzlerDanger'),'R110 must pin the approved uploaded Danger soundtrack into the release manifest.');
-assert(owner.includes('ccg-arcade-assets/music/lostSizzlerSanctuary'),'R110 must pin the approved uploaded Sanctuary soundtrack into the release manifest.');
-assert(owner.includes('ccg-arcade-assets/music/lostSizzlerNamed'),'R110 must pin the approved uploaded Named soundtrack into the release manifest.');
-assert(owner.includes('ccg-arcade-assets/music/lostSizzlerStalker'),'R111 must preserve the R110 approved uploaded Stalker soundtrack in the release manifest.');
+// R283 public soundtrack routing: replace obsolete remote-pin assertions with
+// an exact catalogue, local-file integrity and actual admin hydration contract.
+const originalTrackMap=[["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411626645-5-exploration-01.mp3","assets/audio/music/ccg-originals/exploration-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerDanger/1787411621547-0-combat-01.mp3","assets/audio/music/ccg-originals/combat-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerSanctuary/1787411634411-12-sanctuary-01.mp3","assets/audio/music/ccg-originals/sanctuary-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerNamed/1787411632588-10-named-01.mp3","assets/audio/music/ccg-originals/named-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerStalker/1787411624060-2-count-loadula-01.mp3","assets/audio/music/ccg-originals/count-loadula-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411628149-6-exploration-02.mp3","assets/audio/music/ccg-originals/exploration-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411629062-7-exploration-03.mp3","assets/audio/music/ccg-originals/exploration-03.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411630429-8-exploration-04.mp3","assets/audio/music/ccg-originals/exploration-04.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411631439-9-exploration-05.mp3","assets/audio/music/ccg-originals/exploration-05.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerDanger/1787411622953-1-combat-03.mp3","assets/audio/music/ccg-originals/combat-03.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerDanger/1787411636390-14-combat-02.mp3","assets/audio/music/ccg-originals/combat-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerSanctuary/1787411635463-13-sanctuary-02.mp3","assets/audio/music/ccg-originals/sanctuary-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerNamed/1787411633643-11-named-02.mp3","assets/audio/music/ccg-originals/named-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerNamed/1787411637581-15-named-03.mp3","assets/audio/music/ccg-originals/named-03.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerStalker/1787411624977-3-count-loadula-02.mp3","assets/audio/music/ccg-originals/count-loadula-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerStalker/1787411625578-4-count-loadula-03.mp3","assets/audio/music/ccg-originals/count-loadula-03.mp3"]];
+const originalCatalog=JSON.parse(read('arcade/lost-sizzler/assets/audio/music/ccg-originals/catalog.json'));
+assert(originalCatalog.tracks.length===16&&originalCatalog.totalBytes===72233137,'All sixteen original tracks must be present.');
+const originalCounts={normal:5,danger:3,sanctuary:2,named:3,stalker:3};
+const originalPinned={};
+const ownerPrefix=owner.slice(0,owner.indexOf('/* Offline packages must play bundled tracks'));
+vm.runInNewContext(ownerPrefix,{window:originalPinned});
+const pinnedMusic=originalPinned.CCG_ASSET_OVERRIDES.audio.music;
+for(const [state,count] of Object.entries(originalCounts)){
+  const list=Array.from(pinnedMusic.playlists[state]);
+  assert(list.length===count&&new Set(list).size===count,state+' original playlist must preserve its full distinct track count.');
+  assert(list.every(url=>url.startsWith('assets/audio/music/ccg-originals/')&&originalCatalog.tracks.some(t=>t.category===state&&url.endsWith('/'+t.filename))),state+' must pin the right local original tracks.');
+}
+for(const [oldUrl,localUrl] of originalTrackMap){
+  assert(!owner.includes(oldUrl)&&owner.includes(localUrl),'Original music pin must use its verified same-origin route.');
+  const track=originalCatalog.tracks.find(t=>localUrl.endsWith('/'+t.filename));
+  const bytes=fs.readFileSync(path.join(repo,'arcade/lost-sizzler',localUrl));
+  assert(bytes.length===track.sizeBytes&&createHash('sha256').update(bytes).digest('hex')===track.sha256,'Original track bytes must match the release catalogue: '+localUrl);
+}
+const originalRows=originalTrackMap.map(([public_url,local])=>({asset_group:'music',asset_key:public_url.split('/').at(-2)+'--'+local.split('/').at(-1),public_url}));
+const originalVoice={asset_group:'voice',asset_key:'lostSizzlerVoice--welcome--01',public_url:'https://voice.example.test/voice.ogg'};
+const newTrack={asset_group:'music',asset_key:'lostSizzlerDanger--new',public_url:'https://owner.example.test/extra.mp3'};
+const lookalike={asset_group:'music',asset_key:'lostSizzlerNamed--new',public_url:originalRows[0].public_url+'?changed=1'};
+let originalFetchCount=0;
+const originalWindow={CCG_ASSET_OVERRIDES:{audio:{music:{playlists:{}},voice:{}}},CCG_SUPABASE_URL:'https://mock.invalid',CCG_SUPABASE_ANON_KEY:'mock',dispatchEvent(){}};
+vm.runInNewContext(overrides,{window:originalWindow,location:{hostname:'www.cheekycommodoregamer.co.uk',protocol:'https:'},navigator:{webdriver:false,userAgent:'test'},URL,URLSearchParams,CustomEvent:class{},AbortController,setTimeout,clearTimeout,console,fetch:async()=>{originalFetchCount++;return{ok:true,json:async()=>[...originalRows,originalVoice,newTrack,lookalike,originalRows[0]]}}});
+const originalHydration=await originalWindow.CCG_ADMIN_AUDIO_READY_PROMISE;
+assert(originalWindow.CCG_ADMIN_AUDIO_READY&&originalFetchCount===1,'Original catalogue must hydrate once.');
+const originalHydrated=Object.values(originalHydration.playlists).flat();
+for(const [oldUrl,localUrl] of originalTrackMap)assert(originalHydrated.includes(localUrl)&&!originalHydrated.includes(oldUrl),'Hydrated original track must remain same-origin.');
+assert(originalHydrated.filter(x=>x===originalTrackMap[0][1]).length===1,'Duplicate original catalogue rows must not duplicate playback.');
+assert(originalHydration.voice.welcome[0]===originalVoice.public_url,'Unrelated recorded voices must retain their URL.');
+assert(originalHydration.playlists.danger.includes(newTrack.public_url)&&originalHydration.playlists.named.includes(lookalike.public_url),'Unrelated uploads and unknown URL variants must be unchanged.');
+assert(originalHydration.appliedMusic===19,'Catalogue row accounting must remain unchanged.');
 assert(assets.includes('deflect:"assets/audio/sfx/blade-hit.wav"'),'Sword projectile deflection must have an authored SFX route.');
 assert(baseAudio.includes('deflect:()=>{tone(1180'),'Sword projectile deflection must retain a dedicated metallic fallback SFX.');
 for(const html of [index,publicIndex]){

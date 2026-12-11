@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = process.env.CCG_REPO_ROOT ? path.resolve(process.env.CCG_REPO_ROOT) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const jsonPath = path.join(root, "emulator/c64/catalogue-metadata.json");
 const gamesPath = path.join(root, "games/games.json");
 const checkOnly = process.argv.includes("--check");

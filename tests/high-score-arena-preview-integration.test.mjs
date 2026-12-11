@@ -85,11 +85,11 @@ test('Sierra CRT gets neon frame and empty rankings, never an invented score',as
   assert.equal(slots.children.length,5);
   const buttons=[];
   (function visit(n){if(n.tag==='button')buttons.push(n);for(const child of n.children)visit(child);})(panel);
-  assert.equal(buttons.length,2);
+  assert.equal(buttons.length,1,'Top Five only; no unsupported challenge board');
+  assert.equal(buttons[0].textContent,'TOP 5');
   assert.equal(buttons[0].attributes['aria-pressed'],'true');
-  buttons[1].click();
-  assert.equal(buttons[1].attributes['aria-pressed'],'true');
-  assert(panel.find(x=>x.tag==='p'&&x.textContent==='NO PUBLISHED CHALLENGE'));
+  buttons[0].click();
+  assert(panel.find(x=>x.tag==='p'&&x.textContent==='LEADERBOARD NOT AVAILABLE'));
   candidate.observe(new Uint8Array(65536));
   assert(panel.find(x=>x.tag==='p'&&x.textContent==='CRT SCORE DETECTION NOT YET VERIFIED'));
   candidate.invalidate();

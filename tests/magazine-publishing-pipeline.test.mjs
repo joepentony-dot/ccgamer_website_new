@@ -51,13 +51,13 @@ test("missing Lemon sources retry through live/archive fallback before the enric
   assert.match(discovery, /fetchLemonHtml/);
   assert.match(refresh, /fetchLemonHtml/);
   assert.doesNotMatch(workflow, /refresh-lemon-game-cache\.js --check/);
-  const completionIndex = workflow.indexOf("node scripts/validate-new-game-enrichment.mjs --base HEAD^");
+  const completionIndex = workflow.indexOf("node scripts/validate-new-game-enrichment.mjs --base \"$CCG_PUBLISH_BASE\"");
   assert.ok(
     completionIndex > importIndex,
     "new-game enrichment completion validation must run after best-effort Lemon refresh and magazine import"
   );
-  assert.match(workflow, /Require new or changed game enrichment completion/);
-  assert.match(workflow, /node scripts\/validate-new-game-enrichment\.mjs --base HEAD\^/);
+  assert.match(workflow, /Record pending enrichment without blocking core publication/);
+  assert.match(workflow, /node scripts\/validate-new-game-enrichment\.mjs --base "\$CCG_PUBLISH_BASE" --allow-pending/);
   assert.match(workflow, /External Lemon64\/Lemon Amiga availability is optional and cannot block publishing/);
 });
 

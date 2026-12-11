@@ -690,7 +690,9 @@
         "Electric Dreams"
       ],
       "producer": "Software Studios",
-      "design": ["Mark Eyles"],
+      "design": [
+        "Mark Eyles"
+      ],
       "coder": [
         "Alan Steel",
         "Edwin Rayner",
@@ -22227,6 +22229,51 @@
       ],
       "musician": [
         "Fred Gray"
+      ],
+      "re_releaser": [],
+      "developer": ""
+    },
+    "developer": "",
+    "_ccg_enforced": false,
+    "_ccg_migrated": false
+  },
+  {
+    "system": "C64",
+    "id": "stalag_1",
+    "slug": "stalag-1",
+    "title": "Stalag 1",
+    "sorttitle": "Stalag 1",
+    "year": 1984,
+    "genres": [
+      "arcade",
+      "miscellaneous"
+    ],
+    "collections": [
+      "bpjs"
+    ],
+    "videoid": "PYF8WYMkdXo",
+    "thumbnail": "resources/images/thumbnails/all/stalag-1.webp",
+    "pdf": "https://drive.google.com/file/d/1D3K8v6hkBUzjlqEvfS6lA0qj5G-B4NZs/view?usp=drive_link",
+    "disk": [],
+    "download_status": "",
+    "lemon": [],
+    "zzap": [],
+    "description": "Stalag 1 (Stalag I) is a 1984 Commodore 64 arcade action game published by Rabbit Software and programmed by Kevin A. Moughtin. Taking control of a prisoner-of-war camp commandant, you must intercept prisoners tunnelling towards the perimeter fence, close completed escape tunnels and avoid troublesome camp dogs. With selectable starting difficulties, increasingly frequent escape attempts and progressively faster prisoners, the gameplay becomes increasingly frantic. Allow six prisoners to escape and it's game over. Its unusual premise and gameplay share some similarities with Jeff Minter's Hover Bovver.",
+    "ccg_rating": 5,
+    "ccg_rating_reason": "An unusual concept with some entertaining moments, but inconsistent collision detection, repetitive gameplay and a lack of variety prevent it from having much lasting appeal.",
+    "credits": {
+      "publisher": [
+        "Rabbit Software"
+      ],
+      "producer": "",
+      "coder": [
+        "Kevin A. Moughtin"
+      ],
+      "graphics": [
+        "Kevin A. Moughtin"
+      ],
+      "musician": [
+        "Kevin A. Moughtin"
       ],
       "re_releaser": [],
       "developer": ""
