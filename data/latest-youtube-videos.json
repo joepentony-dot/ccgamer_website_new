@@ -2,8 +2,14 @@
   "version": 1,
   "channelId": "UCHROCLVcatA449Gg-PoqlKw",
   "source": "youtube-atom-feed",
-  "syncedAt": "2026-12-10T03:07:49.039Z",
+  "syncedAt": "2026-12-12T03:25:20.390Z",
   "videos": [
+    {
+      "id": "PYF8WYMkdXo",
+      "title": "Stalag 1 (C64) – The WWII Prison Escape Game in Reverse!",
+      "publishedAt": "2026-12-11T18:30:36.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/PYF8WYMkdXo/mqdefault.jpg"
+    },
     {
       "id": "4E41_Wfz_ps",
       "title": "CHRISTMAS LEMMINGS (Amiga) – Can We Save Santa's Little Idiots? | LIVE CHRISTMAS SPECIAL",
@@ -33,12 +39,6 @@
       "title": "Dungeon Master Amiga (1988) – The RPG That Changed Dungeon Crawling Forever",
       "publishedAt": "2026-12-02T18:30:24.000Z",
       "thumbnail": "https://i.ytimg.com/vi/FJZ9srp91vQ/mqdefault.jpg"
-    },
-    {
-      "id": "i6vIprxO13c",
-      "title": "Endorfun (1995) – The PC Game with 100 Subliminal Messages! #Shorts",
-      "publishedAt": "2026-11-29T14:30:29.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/i6vIprxO13c/mqdefault.jpg"
     }
   ]
 }
