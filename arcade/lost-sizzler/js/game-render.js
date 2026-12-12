@@ -1142,14 +1142,14 @@ function drawAnimatedChestFallback(c,s,col,now,anim,pulse){
   ctx.restore();
 }
 // R236: persistent emptied chest art; the canonical owner still controls rewards.
-function r236ChestVisual(c,now,reduced=dungeonReducedMotion()){
-  const opened=Boolean(c.opened||c.openedAt);
-  if(!opened)return {opened:false,progress:0,phase:0,burst:false};
-  const stamp=Number(c.openedAt),elapsed=now-stamp;
-  const progress=!reduced&&Number.isFinite(stamp)&&stamp>0&&elapsed>=0?Math.min(1,elapsed/650):1;
-  return {opened:true,progress,phase:progress<.15?0:progress<.38?1:progress<.67?2:3,burst:progress>0&&progress<1};
-}
 function drawChests(){
+  function r236ChestVisual(c,now,reduced=typeof dungeonReducedMotion==="function"&&dungeonReducedMotion()){
+    const opened=Boolean(c.opened||c.openedAt);
+    if(!opened)return {opened:false,progress:0,phase:0,burst:false};
+    const stamp=Number(c.openedAt),elapsed=now-stamp;
+    const progress=!reduced&&Number.isFinite(stamp)&&stamp>0&&elapsed>=0?Math.min(1,elapsed/650):1;
+    return {opened:true,progress,phase:progress<.15?0:progress<.38?1:progress<.67?2:3,burst:progress>0&&progress<1};
+  }
   const now=performance.now(),customSheet=lostSizzlerPixelAssets.chestReplacement,frameSet=lostSizzlerPixelAssets.chestFrames||[],frameArtReady=frameSet.length===3&&frameSet.every(image=>image?.complete&&image.naturalWidth>=16&&image.naturalHeight>=16),pixelSheet=customSheet?.complete&&customSheet.naturalWidth>=160?customSheet:lostSizzlerPixelAssets.chests;
   for(const c of host.chests||[]){
     const visual=r236ChestVisual(c,now),anim=visual.progress;if(!c.active&&!visual.opened)continue;

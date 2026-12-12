@@ -46,7 +46,7 @@ assert.match(render,/const opened=Boolean\(c\.opened\|\|c\.openedAt\)/,"Visual o
 assert.match(render,/index=visual\.opened\?Math\.min\(2,Math\.floor\(anim\*3\)\):0/,"Original frame sequence remains state-driven");
 assert.ok(render.includes("drawAnimatedChestFallback"),"Rich Canvas chest fallback must remain present");
 
-const from=render.indexOf("function r236ChestVisual(");
+const from=render.indexOf("function drawChests(){");
 const to=render.indexOf("\nfunction label(",from);
 assert.ok(from>0 && to>from,"Real chest renderer must remain accessible");
 const drawSource=render.slice(from,to)+"\ndrawChests();";

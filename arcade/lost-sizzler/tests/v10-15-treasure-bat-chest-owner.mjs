@@ -23,7 +23,7 @@ const batSource=[
 const knockSource=section(play,"function tryKnockPosition(ent,dx,dy){","function collideWithEnemy(p,e,fromX,fromY){");
 const chestSource=section(play,"function tryChest(p,x,y){","function diagonalClear(");
 const contactSource=section(play,"function collideWithEnemy(p,e,fromX,fromY){","function d1(){");
-const chestRenderSource=section(render,"function r236ChestVisual(","function label(");
+const chestRenderSource=section(render,"function drawChests(){","function label(");
 
 function testRareBat(){
   const messages=[];
