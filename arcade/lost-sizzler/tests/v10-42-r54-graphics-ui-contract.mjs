@@ -75,9 +75,26 @@ assert.match(render,/function drawCorridorDetail\(s,x,y,h,th\)/,"corridor detail
 assert.ok(render.includes("const max=Math.max(1,Number(C.maxFloors)||15)"),"corridor presentation must follow the fifteen-floor campaign cap");
 assert.ok(render.includes("palette=currentFloorTilePalette()"),"corridor presentation must derive its accent from the current floor palette");
 assert.ok(render.includes("if(floor===1){"),"corridor presentation must retain the dedicated Threshold corridor treatment");
-assert.ok(render.includes('const alpha=floor===max?"88":"52"'),"intermediate and final-floor corridors must share the scalable palette-driven renderer");
+assert.ok(render.includes('const alpha=floor===max?"46":"2c"'),"intermediate and final-floor corridors must share the scalable, subdued palette-driven renderer");
 assert.ok(render.includes("if(floor===max&&h%5===0)"),"Floor 15 corridors must retain the explicit Blood Citadel danger treatment");
 assert.match(render,/if\(roomId<0\)drawCorridorDetail\(s,x,y,h,th\)/,"corridor detail must apply only outside generated rooms and remain presentation-only");
+
+ // R286: verify actual corridor colour, geometry, floor identity and final danger cue.
+ {
+ const start=render.indexOf("const FLOOR_TILE_PALETTES="),end=render.indexOf("// R128: zero-allocation",start);
+ assert.ok(start>=0&&end>start);
+ const corridor=render.slice(start,end),C={tile:42,maxFloors:15},run={floor:1},world={map:[]},ops=[];
+ const stack=[],ctx={save(){stack.push({strokeStyle:this.strokeStyle,fillStyle:this.fillStyle,lineWidth:this.lineWidth,lineCap:this.lineCap})},restore(){Object.assign(this,stack.pop())},beginPath(){},moveTo(x,y){ops.push(["move",x,y])},lineTo(x,y){ops.push(["line",x,y])},stroke(){ops.push(["stroke",this.strokeStyle,this.lineWidth])},strokeRect(){ops.push(["strokeRect",this.strokeStyle])},fillRect(){ops.push(["fill",this.fillStyle])},ellipse(){},fill(){ops.push(["fill",this.fillStyle])},translate(){},rotate(){}};
+ const api=new Function("C","run","world","ctx","P",corridor+"\nreturn {currentFloorTilePalette,r286DungeonTint,applyFloorTilePalette,drawCorridorDetail}")(C,run,world,ctx,{cyan:"#00ffff"});
+ const ids=new Set();
+ for(let floor=1;floor<=15;floor++){run.floor=floor;const palette=api.currentFloorTilePalette(),tint=api.r286DungeonTint(floor);ids.add(palette.id);
+   for(const wall of [false,true]){ops.length=0;api.applyFloorTilePalette({x:10,y:20},wall);assert.equal(ops[0][1],tint?tint[wall?1:0]:palette[wall?"wall":"floor"]);assert.equal(stack.length,0);}
+   if(floor>1){assert.ok(tint);for(let i=0;i<2;i++){const opacity=v=>Number(v.slice(v.lastIndexOf(",")+1,-1));assert.ok(opacity(tint[i])<opacity(palette[i?"wall":"floor"]),"muted overlays must not obscure stone textures");}}
+   for(const [horizontal,vertical] of [[true,false],[false,true],[true,true],[false,false]]){world.map=[[1,vertical?0:1,1],[horizontal?0:1,0,horizontal?0:1],[1,vertical?0:1,1]];const snapshot=JSON.stringify(world.map);ops.length=0;api.drawCorridorDetail({x:10,y:20},1,1,0,{});const strokes=ops.filter(o=>o[0]==="stroke");const expected=floor===1?"rgba(121,164,171,.28)":tint[2]+(floor===15?"46":"2c");assert.equal(strokes.some(o=>o[1]===expected),horizontal||vertical);assert.equal(strokes.some(o=>o[1]==="rgba(255,75,87,.62)"),floor===15);assert.equal(ops.some(o=>o[0]==="strokeRect"&&o[1]===(floor===1?palette.accent+"70":tint[2]+"38")),horizontal&&vertical);assert.equal(JSON.stringify(world.map),snapshot);assert.equal(stack.length,0);}
+ }
+ assert.equal(ids.size,15);
+ }
+
 assert.match(render,/function drawMerchantNpc\(t,s,col\)/,"shops must render merchant characters");
 assert.match(render,/quartermaster_bex/,"Bex Harrow must receive a distinct merchant visual");
 assert.match(render,/collector_nix/,"Nix Calder must receive a distinct merchant visual");
