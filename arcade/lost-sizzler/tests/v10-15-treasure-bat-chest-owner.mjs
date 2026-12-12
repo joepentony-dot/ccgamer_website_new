@@ -23,7 +23,7 @@ const batSource=[
 const knockSource=section(play,"function tryKnockPosition(ent,dx,dy){","function collideWithEnemy(p,e,fromX,fromY){");
 const chestSource=section(play,"function tryChest(p,x,y){","function diagonalClear(");
 const contactSource=section(play,"function collideWithEnemy(p,e,fromX,fromY){","function d1(){");
-const chestRenderSource=section(render,"function drawChests(){","function label(");
+const chestRenderSource=section(render,"function r236ChestVisual(","function label(");
 
 function testRareBat(){
   const messages=[];
@@ -135,6 +135,7 @@ function testAdjacentChestRendering(){
     C:{tile:32},ctx:pixels,Math,performance:{now:()=>1000},
     md:(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),
     tileInRenderView:()=>true,
+    dungeonReducedMotion:()=>false,
     visibleTo:()=>false,
     ws:(x,y)=>({x:x*32,y:y*32}),label:()=>{}
   };
