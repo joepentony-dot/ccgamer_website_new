@@ -38,10 +38,18 @@ jobs:
         timeout-minutes: 10
         env:
           CCG_DUNGEON_VISUAL_BASELINE_DIR: ${{ runner.temp }}/dungeon-r125-visual-before
+          BASE_RENDERER_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           renderer=arcade/lost-sizzler/js/game-render.js
-          git show "${{ github.event.pull_request.base.sha }}:$renderer" > "$RUNNER_TEMP/base-renderer.js"
+          # The synthetic PR merge and a depth-2 checkout need not include the exact event base.
+          [[ "$BASE_RENDERER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if ! git cat-file -e "$BASE_RENDERER_SHA:$renderer" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASE_RENDERER_SHA"
+          fi
+          git cat-file -e "$BASE_RENDERER_SHA:$renderer"
+          git show "$BASE_RENDERER_SHA:$renderer" > "$RUNNER_TEMP/base-renderer.js"
+          test -s "$RUNNER_TEMP/base-renderer.js"
           cp "$renderer" "$RUNNER_TEMP/candidate-renderer.js"
           trap 'cp "$RUNNER_TEMP/candidate-renderer.js" "$renderer"' EXIT
           cp "$RUNNER_TEMP/base-renderer.js" "$renderer"
