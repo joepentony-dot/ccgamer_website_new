@@ -1113,10 +1113,10 @@ function drawItem(i){
   if(md(i,focus)<=3)label(groundItemLabel(i),{x:s.x,y:s.y-1},col)
 }
 function drawAnimatedChestFallback(c,s,col,now,anim,pulse){
-  const cx=s.x+C.tile/2,cy=s.y+C.tile/2,bob=Math.round(Math.sin(now/210+c.x*1.7+c.y)*1.4),open=Math.max(0,Math.min(1,anim||0)),locked=Boolean(c.locked);
+  const cx=s.x+C.tile/2,cy=s.y+C.tile/2,bob=c.active&&!dungeonReducedMotion()?Math.round(Math.sin(now/210+c.x*1.7+c.y)*1.4):0,open=Math.max(0,Math.min(1,anim||0)),locked=Boolean(c.locked);
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(cx),Math.round(cy+bob));
   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(0,17,16,5,0,0,Math.PI*2);ctx.fill();
-  const aura=locked?P.gold:col;ctx.shadowColor=aura;ctx.shadowBlur=8+pulse*8;
+  const aura=locked?P.gold:col;ctx.shadowColor=aura;ctx.shadowBlur=c.active?8+pulse*8:open>0&&open<1?6:0;
   ctx.fillStyle="#201522";ctx.fillRect(-15,-4,30,18);
   ctx.fillStyle="#6d4525";ctx.fillRect(-13,-2,26,14);
   ctx.fillStyle="#986136";ctx.fillRect(-11,0,22,4);ctx.fillRect(-11,7,22,3);
@@ -1130,12 +1130,12 @@ function drawAnimatedChestFallback(c,s,col,now,anim,pulse){
   ctx.fillStyle="#b97b3c";ctx.fillRect(-11,-9,22,2);
   ctx.fillStyle="#d2a35a";ctx.fillRect(-12,-10,2,7);ctx.fillRect(10,-10,2,7);
   ctx.restore();
-  ctx.globalAlpha=.45+.35*pulse;ctx.strokeStyle=aura;ctx.lineWidth=2;ctx.strokeRect(-17,-13-open*7,34,30+open*7);
+  if(c.active){ctx.globalAlpha=.45+.35*pulse;ctx.strokeStyle=aura;ctx.lineWidth=2;ctx.strokeRect(-17,-13-open*7,34,30+open*7)}
   ctx.globalAlpha=1;
   if(c.active){
     for(let n=0;n<6;n++){const a=now/260+n*1.17,r=18+(n%2)*3;ctx.fillStyle=n%2?P.gold:aura;ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(Math.sin(a)*8)-6,2,2)}
   }
-  if(open>0){
+  if(open>0&&open<1&&!dungeonReducedMotion()){
     ctx.globalAlpha=Math.max(.25,1-open*.6);
     for(let n=0;n<10;n++){const a=n*.9+now/180,r=5+open*(10+n%3*4);ctx.fillStyle=n%3?P.gold:P.cyan;ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(-8+Math.sin(a)*r*.5),2,2)}
   }
@@ -1143,7 +1143,7 @@ function drawAnimatedChestFallback(c,s,col,now,anim,pulse){
 }
 // R236: persistent emptied chest art; the canonical owner still controls rewards.
 function r236ChestVisual(c,now,reduced=dungeonReducedMotion()){
-  const opened=Boolean(c.opened||(!c.active&&c.openedAt));
+  const opened=Boolean(c.opened||c.openedAt);
   if(!opened)return {opened:false,progress:0,phase:0,burst:false};
   const stamp=Number(c.openedAt),elapsed=now-stamp;
   const progress=!reduced&&Number.isFinite(stamp)&&stamp>0&&elapsed>=0?Math.min(1,elapsed/650):1;
