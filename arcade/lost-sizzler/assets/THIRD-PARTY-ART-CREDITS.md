@@ -64,3 +64,23 @@ Eight original DawnLike v1.81 tiles by DragonDePlatino (art) and DawnBringer (pa
 ## R248 animated hazard artwork
 
 DawnLike by DragonDePlatino (art), DawnBringer (palette), tommyettinger (individual named tile extraction), under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Source: https://github.com/tommyettinger/DawnLikeAtlas/tree/master/renamed . Four original flame frames and one crossbow bolt packed unchanged into a local 80x16 atlas; timing, clipping and rendering are adaptations. Exact source files and hashes in provenance-r248.json. Existing blade artwork uses reduced-motion-aware rotation; no new blade sprite is claimed.
+
+## R242 rolling stone
+
+Pixel-boy / Sparklin Labs, Superpowers Ninja Adventure, CC0: https://github.com/sparklinlabs/superpowers-asset-packs/blob/master/LICENSE.txt . Original sheet: https://github.com/sparklinlabs/superpowers-asset-packs/blob/master/ninja-adventure/background-elements/tileset.png . Exact 29x27 stone crop; rotation, shadow and dust are renderer adaptations. See pixel-boy/PROVENANCE.md.
+
+## R269 decorative fixtures
+
+DragonDePlatino (DawnLike), DawnBringer (palette), tommyettinger (extraction). CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Original named tiles from https://github.com/tommyettinger/DawnLikeAtlas at b5898187c2253d9213e4ae02d7228e81cdace302 . Five web tiles, two ornate candle frames and a brass lantern packed unchanged. Scaling, glow and placement are runtime adaptations; see provenance-r269.json.
+
+## R241 stone monuments
+Pixel-boy / Sparklin Labs, two original CC0 Ninja Adventure temple monument sprites; see pixel-boy/PROVENANCE.md. Rendered overhang adapted to room visibility and space.
+
+## R236 empty chest frames
+0x72, DungeonTileset II v1.7, CC0: https://0x72.itch.io/dungeontileset-ii . Three unchanged 16x16 original empty chest frames; provenance in 0x72/PROVENANCE.md.
+
+## R286 destructible ceramics and barrel wreckage
+DawnLike by DragonDePlatino, DawnBringer (palette), tommyettinger (named tile extraction), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Six original 16x16 sprites from https://github.com/tommyettinger/DawnLikeAtlas/tree/b5898187c2253d9213e4ae02d7228e81cdace302/renamed ; unchanged PNG files in dawnlike/scenery-r286, see provenance.json. Position, scaling and broken-state presentation are runtime adaptations.
+
+## R286 hazard mechanism artwork
+DawnLike by DragonDePlatino, DawnBringer (palette), tommyettinger (named tile extraction), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Original crossbow, spikes and bear trap PNGs from pinned DawnLikeAtlas b5898187c2253d9213e4ae02d7228e81cdace302. Opposing crossbow fixtures are composed by the renderer; spikes and bear trap are reserved artwork, not enabled traps. See dawnlike/hardware-r286/provenance.json.

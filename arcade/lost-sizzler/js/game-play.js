@@ -888,7 +888,7 @@ function damageFurnitureAt(x,y,power=1,attacker=null){
   if(blocker.structural){S.sfx("wall");floatText(blocker.x,blocker.y,"SOLID",P.grey);return true}
   blocker.hp=Math.max(0,Number(blocker.hp??2)-Math.max(1,Number(power)||1));const decor=(world.decor||[]).find(d=>d.id===blocker.id);if(decor)decor.hp=blocker.hp;
   if(blocker.hp>0){S.sfx("woodhit");burst(blocker.x,blocker.y,"#c49355",10,1);floatText(blocker.x,blocker.y,"CRACK!",P.gold);host.revision++;return true}
-  host.blockingDecor=host.blockingDecor.filter(d=>d!==blocker);if(decor)decor.destroyed=true;S.sfx("woodbreak");shake=Math.max(shake,5);const fx={type:"furniture",x:blocker.x,y:blocker.y,color:"#c89052"};onFX(fx);if(!furnitureAmbush(blocker,attacker))furnitureItem(blocker);host.revision++;return true
+  host.blockingDecor=host.blockingDecor.filter(d=>d!==blocker);if(decor)decor.destroyed=true;S.sfx("woodbreak");shake=Math.max(shake,5);const fx={type:"furniture",x:blocker.x,y:blocker.y,color:"#c89052"};onFX(fx);if(!blocker.v286SceneryOnly&&!furnitureAmbush(blocker,attacker))furnitureItem(blocker);host.revision++;return true
 }
 function projectileImpactFxAllowed(){return particles.length<620&&rings.length<96&&floaters.length<72}
 function activeMeleeDeflection(p,now=performance.now()){

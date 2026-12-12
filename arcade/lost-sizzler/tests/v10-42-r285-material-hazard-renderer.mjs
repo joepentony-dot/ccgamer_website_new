@@ -12,7 +12,7 @@ function verifyR285(src,instantiate) {
   for(const k of ["fillRect","strokeRect","beginPath","rect","clip","moveTo","lineTo","stroke","translate","rotate","arc","fill","closePath","setLineDash"])ctx[k]=(...v)=>ops.push([k,...v]);
   const room={grandHall:true,x:1,y:1,w:7,h:7,grandHallAxis:"horizontal"},world={map:Array.from({length:10},()=>Array(10).fill(0))};
   const host={floorElapsed:123,hazardRooms:[{type:"embers",cells:[{x:2,y:2,group:1}]}]};
-  const env={ctx,C:{tile:42},world,W:{roomAt:()=>owner},lostSizzlerPixelAssets:assets,host,run:{elapsed:55},focus:{},P:{red:"red",gold:"gold",orange:"orange"},dungeonReducedMotion:()=>reduced,performance:{now:()=>now},visibleTo:()=>!hidden,SYS:{hazardCellState(h,x,y,t){eq([x,y,t],[2,2,123]);calls++;return state}},ws:(x,y)=>({x:x*42,y:y*42})};
+  const env={ctx,C:{tile:42},world,W:{roomAt:()=>owner},lostSizzlerPixelAssets:assets,host,run:{elapsed:55},focus:{},P:{red:"red",gold:"gold",orange:"orange"},dungeonReducedMotion:()=>reduced,performance:{now:()=>now},visibleTo:()=>!hidden,tileInRenderView:()=>true,SYS:{hazardCellState(h,x,y,t){eq([x,y,t],[2,2,123]);calls++;return state}},ws:(x,y)=>({x:x*42,y:y*42})};
   const code=segment("const R246_STONE_MATERIALS=","function drawTilePerformance")+segment("function r248WebHazardFrame","function drawWindyCorridor");
   const a=instantiate(code,env,["drawR240Carpet","r240CarpetCell","r246StoneMaterial","drawR246Stone","r248WebHazardFrame","r248WebDrawHazardArt","r248WebDrawBolt","drawDedicatedHazards"]);
   function restored(){eq(stack.length,0);eq(ctx.globalAlpha,.7);eq(ctx.imageSmoothingEnabled,true);eq(ctx.shadowBlur,3)}
@@ -37,6 +37,9 @@ function verifyR285(src,instantiate) {
     if(phase==="warning")ok(ops.some(x=>x[0]==="setLineDash"));
     hidden=true;ops=[];const count=calls;a.drawDedicatedHazards();eq(calls,count);eq(ops.length,0);hidden=false;
   }
+  assets.hazardCrossbowR286=art("crossbow",16,16);host.hazardRooms[0].type="crossbow";
+  for(const phase of ["idle","warning","active"]){state={active:phase==="active",warning:phase==="warning"};ops=[];a.drawDedicatedHazards();eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,state.active?3:0);restored()}
+  delete assets.hazardCrossbowR286;
   for(const type of ["embers","crossbow"]){host.hazardRooms[0].type=type;state={active:true,warning:false};assets.hazardsR248.complete=false;ops=[];a.drawDedicatedHazards();ok(ops.some(x=>x[0]==="fillRect"));ok(!ops.some(x=>x[0]==="image"));restored();assets.hazardsR248.complete=true;failDraw=true;ops=[];a.drawDedicatedHazards();ok(ops.some(x=>x[0]==="fillRect"));ok(!ops.some(x=>x[0]==="image"));restored();failDraw=false}
   for(const range of [["function drawTilePerformance","function drawDungeonPremiumFlagstone"],["function drawTile(x,y)","function secretWallTheme"]]){const t=segment(...range);eq((t.match(/drawR246Stone\(s,r285WallMaterialRoom\(x,y,room\),true\)/g)||[]).length,1);eq((t.match(/drawR246Stone\(s,room,false\)/g)||[]).length,1);ok(t.includes("drawR240Carpet(s,x,y,room,roomId)"))}
   for(const p of ["carpet-r245.png","masonry-r246.png","hazards-r248.png"])ok(src.includes(p),"Missing atlas "+p);
