@@ -12,6 +12,7 @@ import { deflateSync } from "node:zlib";
 import { C64Machine } from "../../js/ccg-c64/core/machine.js";
 import { KEY_MAP } from "../../js/ccg-c64/core/cia.js";
 import { readDropzoneHudScore } from "../../js/ccg-c64/arena/games/dropzone/score-reader.mjs";
+import {dropzoneGameOverInRam,DropzoneLocalRunObserver} from "../../js/ccg-c64/arena/games/dropzone/run-observer.mjs";
 const root=resolve(import.meta.dirname,"../..");
 const game=Object.freeze({
   title:"Dropzone",file:"dropzone.crt",bytes:82144,hardware:19,
@@ -66,11 +67,12 @@ function png(){
    pngChunk("IHDR",ihdr),pngChunk("IDAT",deflateSync(data)),pngChunk("IEND",Buffer.alloc(0))
  ]);
 }
-let frames=0;
+let frames=0,observeFrame=null;
 function advance(count){
   for(let j=0;j<count;j++){
     assert.equal(machine.runFrame(),true,"C64 PAL emulation stopped");
     frames++;
+    observeFrame?.();
   }
 }
 function yellow(x,y){
@@ -105,8 +107,11 @@ function capture(name){
  const screen=screenText();
  const screenBase=parseInt(screen.base,16);
  const localHudScore=readDropzoneHudScore(mem,{screenBase});
+ const ramTerminal=dropzoneGameOverInRam(mem,screenBase);
+ const expectedTerminal=/^no-input-(2750|2825|2900|2975|3050|3125|3200|3275|3350)$/.test(name);
+ assert.equal(ramTerminal,expectedTerminal,name+' exact RAM terminal classification');
  const status={name,frame:frames,pc:machine.cpu.pc,
-  sha256:digest(mem),screen,localHudScore,scoreYellowRows:yellowHud(),
+  sha256:digest(mem),screen,localHudScore,ramTerminal,scoreYellowRows:yellowHud(),
   vic:{d011:machine.vic2.regs[0x11],d016:machine.vic2.regs[0x16],
     d018:machine.vic2.regs[0x18]}};
  const ram=Buffer.from(mem);
@@ -181,6 +186,18 @@ for(const name of ["fire2-edge3","fire2-edge8"]){
 // Continue a real game without joystick input, observing natural score,
 // life and terminal-video evolution. NO game RAM or scores are fabricated.
 machine.restoreState(titleState);
+// Observe every actual PAL frame through natural completion, independently
+// with the raw video and without RGB evidence. The latter exercises the
+// recovered terminal path even on a renderer that never matches the mask.
+const observers=[new DropzoneLocalRunObserver(),new DropzoneLocalRunObserver()];
+const completions=[[],[]];
+observeFrame=()=>{
+ const screenBase=(machine.cia2.vicBank+((machine.vic2.regs[0x18]>>>4)&15)*1024)&65535;
+ for(let i=0;i<observers.length;i++){
+  const u=observers[i].observe({ram:machine.mem.ram,screenBase,frameBuffer:i===0?machine.vic2.frameBuffer:undefined});
+  if(u.justCompleted)completions[i].push({score:u.score,stableFrames:observers[i].terminalCount});
+ }
+};
 machine.joyPort1=0xff;machine.joyPort2=0xef;
 advance(3);
 machine.joyPort1=0xff;machine.joyPort2=0xff;
@@ -194,13 +211,16 @@ for(let elapsed=2675;elapsed<=4400;elapsed+=75){
  capture("no-input-"+String(elapsed).padStart(4,"0"));
 }
 advance(2200);capture("no-input-6600");
+observeFrame=null;
+for(const result of completions)assert.deepEqual(result,[{score:280,stableFrames:25}],"exact CRT continuous observer completes once");
+console.log("DROPZONE_CONTINUOUS_TERMINAL_PASS",JSON.stringify(completions));
 writeFileSync(resolve(output,"manifest.json"),JSON.stringify({
  kind:"dropzone-exact-crt-start-edge-diagnostic",
  exactMediaSha256:game.sha256,originalGameBytes:game.bytes,
  snapshots,observedStartTrials:observed,
- verifiedScoreRamAddresses:[],gameOverRamSignatureVerified:false,
+ verifiedScoreRamAddresses:[],gameOverRamSignatureVerified:true,continuousTerminalCompletions:completions,
  publicSubmissionEnabled:false,
- note:"Exact CRT score HUD 0-to-10 tested on untouched emulator RAM. Natural terminal states still to be interpreted; no server submission."
+ note:"Exact CRT score HUD 0-to-10 tested on untouched emulator RAM. Continuous real-ROM terminal confirmation with and without raw RGB evidence; no server submission."
 },null,2));
 console.log("DROPZONE_FORENSICS_COMPLETE",JSON.stringify({
  mediaSha256:game.sha256,snapshots:snapshots.length,

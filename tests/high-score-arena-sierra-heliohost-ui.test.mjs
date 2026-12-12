@@ -261,7 +261,12 @@ function dropFixture(x){
  function tick(c,score=null,over=false,n=1){
   ram.fill(0);frameBuffer.fill(0);
   if(score!==null){ram.set([...String(score).padStart(7,'0')].map(Number),0xbb20);ram.set([21,22,23,24,25,26,27,28,29],0xbb27);}
-  if(over)for(const [x0,x1,y0,y1,hex] of bands){const mask=Buffer.from(hex,'hex');let i=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x+=2,i++){if(mask[i>>3]&(128>>(i&7))){const p=(y*384+x)*4;frameBuffer.fill(255,p,p+3);}}}
+  if(over==='ram'||over==='ram-invalid-hud'){
+   ram.set(Buffer.from('||||g|a|m|e||o|v|e|r||||','ascii'),0x44d0);
+   ram.set(Buffer.from('||||||your|rank|is||||||','ascii'),0x4520);
+   if(over==='ram-invalid-hud')ram[0xbb27]=0;
+  }
+  if(over===true)for(const [x0,x1,y0,y1,hex] of bands){const mask=Buffer.from(hex,'hex');let i=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x+=2,i++){if(mask[i>>3]&(128>>(i&7))){const p=(y*384+x)*4;frameBuffer.fill(255,p,p+3);}}}
   for(let i=0;i<n;i++)c.observe(ram,meta);
  }
  const mount=()=>mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});
@@ -358,4 +363,73 @@ test('cabinet scores mirror initial, live, final and reset values; default-off s
   c.dispose();assert(cabinet.removed);
   await turn();assert.deepEqual(actions(x),[]);
  }
+});
+
+test('both community boards offer a guest-only read refresh with bounded duplicate clicks',async()=>{
+ for(const game of ['crossfire','dropzone']){
+  const x=setup({guest:true}),f=game==='dropzone'?dropFixture(x):null;
+  const c=f?await f.mount():await mountCrossfirePreview(options(x));assert(c);
+  await until(()=>actions(x).length===1,'initial board');await turn();
+  const refresh=button(x,'REFRESH TOP 5');assert(refresh&&!refresh.disabled);
+  refresh.events.get('click')();refresh.events.get('click')();
+  await until(()=>actions(x).length===2,'one explicit board read');await turn();
+  assert.deepEqual(actions(x),['board','board']);assert(refresh.disabled);
+  refresh.events.get('click')();await turn();assert.equal(actions(x).length,2);
+  c.dispose();assert(!refresh.events.has('click'));
+ }
+});
+
+test('both cabinet leaderboards mirror the same public board rows and refresh without extra requests',async()=>{
+ for(const game of ['crossfire','dropzone']){
+  const rows=[{displayName:'First Pilot',score:930,achievedAt:'2026-12-11T01:00:00Z'}];
+  const x=setup({guest:true,initialRows:rows}),f=game==='dropzone'?dropFixture(x):null;
+  const c=f?await f.mount():await mountCrossfirePreview(options(x));assert(c);
+  const panel=x.stage.find(el=>el.className==='ccg-arena-cabinet-board');assert(panel&&panel.hidden);
+  assert.equal(panel.attributes['aria-hidden'],'true');
+  x.doc.head.find(el=>el.tag==='link').events.get('load')();assert(!panel.hidden);
+  await until(()=>panel.find(el=>el.textContent==='1. First Pilot'),'initial mirrored board');
+  assert(panel.find(el=>el.tag==='strong'&&el.textContent==='930'));
+  assert.equal(panel.find(el=>el.tag==='ol').children.length,5);
+  rows.unshift({displayName:'New Pilot',score:1200,achievedAt:'2026-12-11T02:00:00Z'});
+  click(x,'REFRESH TOP 5');
+  await until(()=>panel.find(el=>el.textContent==='1. New Pilot'),'refreshed mirrored board');
+  assert(panel.find(el=>el.tag==='strong'&&el.textContent==='1,200'));
+  assert(x.stage.after.find(el=>el.textContent==='#1 New Pilot'));
+  assert.deepEqual(actions(x),['board','board']);c.dispose();assert(panel.removed);
+ }
+ const x=setup({enabled:false}),c=await mountCrossfirePreview(options(x));assert(c);
+ assert(x.stage.find(el=>el.textContent==='SCORING OFFLINE'));assert(!button(x,'REFRESH TOP 5'));
+ await turn();assert.deepEqual(actions(x),[]);c.dispose();
+});
+
+test('Dropzone RAM terminal fallback completes genuine-shaped mounted run with no RGB match',async()=>{
+ const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'initial board');f.tick(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'ranked control ready');
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'PRESS FIRE TO START · 90 SECONDS'),'receipt accepted');
+ f.tick(c,0);f.tick(c,1080);f.tick(c,1080,'ram',24);
+ assert(!actions(x).includes('finish'));
+ f.tick(c,1080,'ram',1);
+ await until(()=>actions(x).includes('finish'),'RAM terminal submitted through mocked RPC');
+ await until(()=>status(x,'SCORE ACCEPTED · SEE TOP FIVE'),'accepted score status');
+ const panel=x.stage.find(el=>el.className==='ccg-arena-cabinet-board');
+ assert(panel.find(el=>el.tag==='strong'&&el.textContent==='1,080'));
+ assert.equal(actions(x).filter(a=>a==='finish').length,1);
+ f.tick(c,1080,'ram',30);assert.equal(actions(x).filter(a=>a==='finish').length,1);
+ c.dispose();
+});
+
+test('Dropzone unreadable HUD interrupts local terminal confirmation and cancels ranked receipt even if RAM marker remains',async()=>{
+ const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
+ await until(()=>actions(x).length===1,'initial board');f.tick(c);
+ await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'ranked control ready');
+ entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'PRESS FIRE TO START · 90 SECONDS'),'receipt accepted');
+ f.tick(c,0);f.tick(c,1080);f.tick(c,1080,'ram',24);
+ assert(!actions(x).includes('finish'));
+ f.tick(c,1080,'ram-invalid-hud');
+ await until(()=>actions(x).includes('cancel'),'unreadable HUD cancels ranked receipt');
+ f.tick(c,1080,'ram',24);await turn();assert(!actions(x).includes('finish'));
+ f.tick(c,1080,'ram',1);await turn();assert(!actions(x).includes('finish'));
+ assert.equal(actions(x).filter(a=>a==='cancel').length,1);
+ c.dispose();
 });

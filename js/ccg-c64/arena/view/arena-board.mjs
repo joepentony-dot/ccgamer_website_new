@@ -61,7 +61,7 @@ export function sevenSegmentDigits(documentRef, text) {
   return svg;
 }
 
-export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,community=false}={}) {
+export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,community=false,refreshButton=null}={}) {
   if(!container||!container.ownerDocument)throw new TypeError('DOM container required');
   if(mode!=='alltime'&&mode!=='challenge')throw new RangeError('mode');
   const documentRef=container.ownerDocument;
@@ -104,5 +104,6 @@ export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,com
   };
   status.textContent=words[model.status]||words.unavailable;
   section.append(status);
+  if(community&&refreshButton)section.append(refreshButton);
   container.replaceChildren(section);
 }
