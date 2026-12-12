@@ -1835,8 +1835,10 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
 }
 function drawFurniture(){
   for(const d of world.decor||[]){
-    if(d.destroyed){if(d.v286SceneryOnly&&tileInRenderView(d.x,d.y,2)&&visibleTo(focus,d.x,d.y))drawR286SceneryArt(d,ws(d.x,d.y),tileHash(d.x,d.y,d.variant||0));continue}
-    if(d.blocking&&!d.structural&&!(host.blockingDecor||[]).some(b=>b.id===d.id))continue;if(!tileInRenderView(d.x,d.y,2)||!visibleTo(focus,d.x,d.y))continue;const q=ws(d.x,d.y),th=W.themeAt(world,d.x,d.y),dark="#241c2c",wood="#6f482b",woodHi="#a66a37",metal="#65707a",glow=th.accent,h=tileHash(d.x,d.y,d.variant||0),pulse=dungeonReducedMotion()?.82:.65+.35*Math.sin(performance.now()/240+(h%19));ctx.save();ctx.globalAlpha=.98;ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.34)";ctx.beginPath();ctx.ellipse(q.x+C.tile/2,q.y+C.tile-4,d.blocking?17:13,4,0,0,Math.PI*2);ctx.fill();
+    if(d.destroyed||d.blocking&&!d.structural&&!(host.blockingDecor||[]).some(b=>b.id===d.id)){
+      if(d.destroyed&&d.v286SceneryOnly&&tileInRenderView(d.x,d.y,2)&&visibleTo(focus,d.x,d.y))drawR286SceneryArt(d,ws(d.x,d.y),tileHash(d.x,d.y,d.variant||0));
+      continue
+    }if(!tileInRenderView(d.x,d.y,2)||!visibleTo(focus,d.x,d.y))continue;const q=ws(d.x,d.y),th=W.themeAt(world,d.x,d.y),dark="#241c2c",wood="#6f482b",woodHi="#a66a37",metal="#65707a",glow=th.accent,h=tileHash(d.x,d.y,d.variant||0),pulse=dungeonReducedMotion()?.82:.65+.35*Math.sin(performance.now()/240+(h%19));ctx.save();ctx.globalAlpha=.98;ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.34)";ctx.beginPath();ctx.ellipse(q.x+C.tile/2,q.y+C.tile-4,d.blocking?17:13,4,0,0,Math.PI*2);ctx.fill();
     const propArt=d.type==="crate"?lostSizzlerPixelAssets.propCrate
       :d.type==="barrel"?lostSizzlerPixelAssets.propBarrel
       :["bookcase","shelf"].includes(d.type)?lostSizzlerPixelAssets.propBookcase

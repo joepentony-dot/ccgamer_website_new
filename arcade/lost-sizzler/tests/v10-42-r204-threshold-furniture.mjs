@@ -29,7 +29,17 @@ art.complete=false;assert.equal(box.drawDungeonPremiumFurniture(d,q,0),false);ar
 box.ctx.drawImage=()=>{throw Error("decode failure")};assert.equal(box.drawDungeonPremiumFurniture(d,q,0),false);
 const furniture=source.slice(j,source.indexOf("function drawGenerators()",j));
 assert.match(furniture,/if\(d\.destroyed\|\|d\.blocking&&!d\.structural/);
-assert.match(furniture,/const premiumFurniture=drawDungeonPremiumFurniture\(d,q,h\)/);
+assert.match(furniture,/const premiumFurniture=drawR286SceneryArt\(d,q,h\)\|\|drawR239Pillar\(d,q,propArt\)\|\|drawR241Monument\(d,q,h\)[^;]*\|\|drawDungeonPremiumFurniture\(d,q,h\)/);
+const guardStart=furniture.indexOf("    if(d.destroyed||"),guardEnd=furniture.indexOf("if(!tileInRenderView",guardStart);
+assert.ok(guardStart>=0&&guardEnd>guardStart,"Actual furniture guard must remain executable");
+const guard=furniture.slice(guardStart,guardEnd);
+const guardProbe=new Function("world","host","tileInRenderView","visibleTo","drawR286SceneryArt","ws","tileHash","focus","const result=[];for(const d of world.decor){"+guard+"result.push(d.id)}return result");
+for(const [destroyed,adopted,blocking,structural,hasBlocker,inView,visible] of Array.from({length:128},(_,i)=>Array.from({length:7},(_,j)=>Boolean(i&(1<<j))))){
+ const d={id:"one",x:1,y:2,destroyed,v286SceneryOnly:adopted,blocking,structural},debris=[];
+ const result=guardProbe({decor:[d]},{blockingDecor:hasBlocker?[{id:"one"}]:[]},()=>inView,()=>visible,(obj)=>debris.push(obj.id),()=>({x:42,y:84}),()=>0,{});
+ assert.deepEqual(result,destroyed||blocking&&!structural&&!hasBlocker?[]:["one"],"Original collision/destroyed guard");
+ assert.deepEqual(debris,destroyed&&adopted&&inView&&visible?["one"]:[],"Only discovered adopted debris may survive destruction");
+}
 assert.match(furniture,/else if\(propArt\?\.complete&&propArt\.naturalWidth\)/);
 assert.match(furniture,/blocker\.hp<blocker\.maxHp/);
 console.log("R204 original furniture variants, single bitmap, protected rooms, severe/decode fallback and damage owner PASS");
