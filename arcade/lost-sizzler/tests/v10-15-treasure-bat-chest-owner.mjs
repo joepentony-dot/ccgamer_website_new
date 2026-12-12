@@ -135,6 +135,7 @@ function testAdjacentChestRendering(){
     C:{tile:32},ctx:pixels,Math,performance:{now:()=>1000},
     md:(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),
     tileInRenderView:()=>true,
+    dungeonReducedMotion:()=>false,
     visibleTo:()=>false,
     ws:(x,y)=>({x:x*32,y:y*32}),label:()=>{}
   };

@@ -150,7 +150,8 @@
     if(typeof ctx==="undefined")return;
     const s=screenFor(x,y);if(!s)return;
     const tile=tileSize(),entries=propsAt(x,y);
-    for(const {prop} of entries){silhouette(ctx,s,tile,prop,styleFor(prop));state.propsDrawn+=1}
+    const adopted=currentHost()?.v286NativeSceneryProps;
+    for(const {prop} of entries){if(adopted?.has(prop))continue;silhouette(ctx,s,tile,prop,styleFor(prop));state.propsDrawn+=1}
     drawFxForTile(ctx,s,tile,x,y);state.tileFrames+=1;
   }
 

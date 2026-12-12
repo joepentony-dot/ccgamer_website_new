@@ -82,3 +82,9 @@ These unmodified CC0 files are used by the R69 dedicated blade-hazard presentati
 | frames/hole.png | hole.png | c7b828f79cf4c411032e858004d66f73a60330f0 | no |
 
 The destination Git blob SHAs match the source Git blob SHAs exactly.
+
+## R236 depleted chest frames
+0x72, DungeonTileset II v1.7, CC0 1.0, https://0x72.itch.io/dungeontileset-ii . Original unchanged 16x16 PNGs from the named public mirror. Exact blobs and SHA256:
+- [chest_empty_open_anim_f0.png](https://github.com/marceloferreira357/bun-crawler-client/blob/main/public/sprites/0x72_DungeonTilesetII_v1.7/frames/chest_empty_open_anim_f0.png) → `chest-empty-f0.png`; Git blob `b9da79e106e9ea48e3558502574e52abbf273d23`; SHA256 `5b79317a3c5914d3dfcbd7592d3b763a7db060fff5496f06eda7261b258f4d96`.
+- [chest_empty_open_anim_f1.png](https://github.com/marceloferreira357/bun-crawler-client/blob/main/public/sprites/0x72_DungeonTilesetII_v1.7/frames/chest_empty_open_anim_f1.png) → `chest-empty-f1.png`; Git blob `683b62d8199d0cd9d0e9caf03ca349a6d6b1e6dd`; SHA256 `7b42ce1730314553ffbcc34e27eeb95f9bbe8e9e138d73ad0a32dcab4fcd2118`.
+- [chest_empty_open_anim_f2.png](https://github.com/marceloferreira357/bun-crawler-client/blob/main/public/sprites/0x72_DungeonTilesetII_v1.7/frames/chest_empty_open_anim_f2.png) → `chest-empty-f2.png`; Git blob `5c01c9f51f0b83c1182241afb4b5ca52121501a7`; SHA256 `7af7cdce270c3892ff3222d06b1bf30114b4adef89841fb9e08deae89b8e35ab`.

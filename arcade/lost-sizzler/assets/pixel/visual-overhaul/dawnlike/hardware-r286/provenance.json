@@ -1,0 +1,25 @@
+{
+  "creator": "DragonDePlatino; DawnBringer (palette); tommyettinger (extraction)",
+  "license": "CC BY 4.0",
+  "licenseURL": "https://creativecommons.org/licenses/by/4.0/",
+  "repository": "https://github.com/tommyettinger/DawnLikeAtlas",
+  "commit": "b5898187c2253d9213e4ae02d7228e81cdace302",
+  "adaptation": "Original PNGs unchanged; rendered mechanism composition is an adaptation. Spikes and bear trap reserved for future design, not activated in gameplay.",
+  "files": [
+    {
+      "source": "renamed/crossbow.png",
+      "local": "crossbow.png",
+      "gitBlob": "06dbc39b52a183cc112ed215b477a26329bfde49"
+    },
+    {
+      "source": "renamed/spikes.png",
+      "local": "spikes.png",
+      "gitBlob": "71fe4dcdf60218eb74cb6dff00cfc59164f6dfad"
+    },
+    {
+      "source": "renamed/bear trap.png",
+      "local": "bear-trap.png",
+      "gitBlob": "146cf6d95ccfc2b41b2c190b9fa4a1409b903204"
+    }
+  ]
+}
