@@ -83,12 +83,15 @@
   // Ordinary room-objective props can share R286's licensed presentation,
   // but never join its collision, HP or reward ownership. Retain distinctive
   // webbed, hazardous, arcane and slag silhouettes.
-  function drawR286ObjectiveScenery(prop,s){
-    if(!prop||prop.hazardous||prop.webbed||typeof drawR286SceneryArt!=="function")return false;
+  function objectiveSceneryType(prop){
+    if(!prop||prop.hazardous||prop.webbed)return null;
     const kind=String(prop.kind||"");
-    if(/rune|sigil|crystal|archive|slag|ember/.test(kind))return false;
-    const type=/(?:^|-)(?:crate|box)$/.test(kind)?"crate":/(?:^|-)(?:barrel|cask)$/.test(kind)?"barrel":/(?:^|-)(?:pot|urn|vase)$/.test(kind)?"pot":null;
-    if(!type)return false;
+    if(/rune|sigil|crystal|archive|slag|ember/.test(kind))return null;
+    return /(?:^|-)(?:crate|box)$/.test(kind)?"crate":/(?:^|-)(?:barrel|cask)$/.test(kind)?"barrel":/(?:^|-)(?:pot|urn|vase)$/.test(kind)?"pot":null;
+  }
+  function drawR286ObjectiveScenery(prop,s){
+    const type=objectiveSceneryType(prop);
+    if(!type||typeof drawR286SceneryArt!=="function")return false;
     const hash=(Math.imul(Math.floor(prop.x)||0,73856093)^Math.imul(Math.floor(prop.y)||0,19349663))>>>0;
     try{return drawR286SceneryArt({type,destroyed:Boolean(prop.destroyed),v286SceneryOnly:true},s,hash)===true}catch(_){return false}
   }
@@ -148,6 +151,19 @@
     state.fx.push({...fx,at:now()});state.impacts+=1;if(/burst/.test(String(fx.kind||"")))state.destructions+=1;pruneFx();return true;
   }
 
+  function objectiveFragmentShape(x,y){
+    const current=currentHost(),entries=propsAt(x,y,current);
+    if(entries.length!==1||current?.v286NativeSceneryProps?.has(entries[0].prop))return null;
+    const type=objectiveSceneryType(entries[0].prop);
+    return type==="pot"?"ceramic":type==="crate"||type==="barrel"?"splinter":null;
+  }
+  function drawObjectiveFragment(ctx,shape,x,y,angle,size,index){
+    if(!shape||typeof r286DrawMaterialFragment!=="function")return false;
+    ctx.save();try{
+      ctx.translate(Math.round(x),Math.round(y));ctx.rotate(angle);
+      return r286DrawMaterialFragment({shape,size,fragment:index},"rich")===true;
+    }catch(_){return false}finally{ctx.restore()}
+  }
   function drawFxForTile(ctx,s,tile,x,y){
     const time=now();pruneFx(time);
     for(const fx of state.fx){
@@ -155,10 +171,11 @@
       const age=Math.max(0,time-fx.at),life=Math.max(0,1-age/700);if(life<=0)continue;
       const count=constrained()?3:reduced()?2:6,seed=Number(fx.seed)||1,cx=s.x+tile*.5,cy=s.y+tile*.55;
       ctx.save();ctx.globalAlpha=life;
-      const kind=String(fx.kind||"");ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
+      const kind=String(fx.kind||""),shape=kind==="debris-burst"&&!constrained()&&!reduced()?objectiveFragmentShape(x,y):null;ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
       for(let i=0;i<count;i++){
         const a=((seed>>>((i%4)*5))&31)/31*Math.PI*2,r=(1-life)*tile*(.16+i*.045),px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r-age*.012;
-        ctx.fillRect(px,py,Math.max(1,tile*.045),Math.max(1,tile*.045));
+        if(!drawObjectiveFragment(ctx,shape,px,py,a+age*.003,Math.max(2,tile*.09),i+(seed>>>0)%6))
+          ctx.fillRect(px,py,Math.max(1,tile*.045),Math.max(1,tile*.045));
       }
       ctx.restore();state.fxDrawn+=1;
     }
