@@ -1832,6 +1832,7 @@ function r286SceneryArtKey(d,h){
   if(!d?.v286SceneryOnly)return null;
   if(d.type==="pot")return d.destroyed?((h>>>0)%2?"shards-a":"shards-b"):((h>>>0)%2?"pot":"ornate-pot");
   if(d.type==="barrel")return d.destroyed?"broken-barrel":"closed-barrel";
+  if(d.type==="crate")return d.destroyed?"crate-wreckage":"crate-original";
   return null;
 }
 function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
@@ -1840,10 +1841,42 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
     if(d.destroyed)ctx.globalAlpha*=.82;
+    // The original CC0 0x72 crate has a 16x24 source rectangle at (288,408).
+    // Draw it foot-aligned, with a full-cell blocking footprint already owned by
+    // the native scenery record. Never modify collision or interaction state here.
+    if(key==="crate-original"){
+      const sheet=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets.npcArtistR286:null;
+      if(sheet?.complete&&sheet.naturalWidth===512&&sheet.naturalHeight===512){
+        try{const width=Math.max(1,Math.round(t*.82)),height=Math.round(width*1.5);ctx.drawImage(sheet,288,408,16,24,Math.round(q.x+(t-width)/2),Math.round(q.y+t-height-2),width,height);return true}catch(_){}
+      }
+      return false; // Existing intact crate artwork remains the fallback.
+    }
+    if(key==="crate-wreckage"){
+      // Reuse timber fragments of the licensed DawnLike wreckage, not its
+      // entire barrel silhouette. A low debris footprint remains non-solid.
+      const timber=assets?.["broken-barrel"],cx=q.x+t/2,base=q.y+t-4;
+      if(timber?.complete&&timber.naturalWidth===16&&timber.naturalHeight===16){
+        try{
+          const pieces=[[2,5,3,6,-.29,-.19,.24,.32],[7,10,4,4,-.05,-.13,.35,.19],[10,6,3,5,.17,-.24,.19,.33]];
+          for(const [sx,sy,sw,sh,dx,dy,dw,dh] of pieces)ctx.drawImage(timber,sx,sy,sw,sh,Math.round(cx+t*dx),Math.round(base+t*dy),Math.max(1,Math.round(t*dw)),Math.max(1,Math.round(t*dh)));
+          return true
+        }catch(_){}
+      }
+    }
     if(art?.complete&&art.naturalWidth===16&&art.naturalHeight===16){
       try{ctx.drawImage(art,Math.round(q.x+(t-size)/2),Math.round(q.y+t-size-2),size,size);return true}catch(_){}
     }
-    if(d.destroyed||d.type!=="pot")return false;
+    if(d.destroyed){
+      // Visible non-solid remains even if original sprites fail to decode.
+      const cx=q.x+t/2,base=q.y+t-4;
+      ctx.fillStyle=d.type==="pot"?"#795441":"#65452e";
+      ctx.fillRect(Math.round(cx-t*.25),Math.round(base-t*.12),Math.max(1,Math.round(t*.43)),Math.max(1,Math.round(t*.09)));
+      ctx.fillStyle=d.type==="pot"?"#b48b63":"#a7794c";
+      ctx.fillRect(Math.round(cx-t*.15),Math.round(base-t*.25),Math.max(1,Math.round(t*.11)),Math.max(1,Math.round(t*.16)));
+      ctx.fillRect(Math.round(cx+t*.13),Math.round(base-t*.18),Math.max(1,Math.round(t*.12)),Math.max(1,Math.round(t*.08)));
+      return true
+    }
+    if(d.type!=="pot")return false;
     // An unloaded/failed ceramic must remain visibly solid.
     const cx=q.x+t/2,base=q.y+t-4;ctx.fillStyle="#795441";ctx.beginPath();ctx.ellipse(cx,base-t*.28,t*.26,t*.29,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#b48b63";ctx.beginPath();ctx.ellipse(cx,base-t*.51,t*.17,t*.06,0,0,Math.PI*2);ctx.fill();return true;
