@@ -8,7 +8,7 @@ const source=readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8"
 function renderer(){
   const calls=[];
   const methods=["save","restore","translate","beginPath","ellipse","fill","rotate","strokeRect","arc",
-    "stroke","moveTo","lineTo","closePath","fillRect","fillText"];
+    "stroke","moveTo","lineTo","quadraticCurveTo","closePath","fillRect","fillText"];
   const ctx=new Proxy({
     ...Object.fromEntries(methods.map(method=>[method,(...args)=>calls.push([method,...args])])),
     measureText:text=>({width:text.length*7})
@@ -63,8 +63,11 @@ test("reduced motion freezes the complete drawing and responds to preference cha
   const r=renderer();
   const reference=r.frame(0);
   r.motion.matches=true;
-  assert.deepEqual(r.frame(520),reference);
-  assert.deepEqual(r.frame(1300),reference);
+  const staticFrame=r.frame(0);
+  assert.deepEqual(r.frame(520),staticFrame);
+  assert.deepEqual(r.frame(1300),staticFrame);
+  assert.ok(!staticFrame.some(([op,value])=>op==="shadowBlur"&&value>0));
+  assert.notDeepEqual(staticFrame,reference);
   r.motion.matches=false;
   assert.notDeepEqual(r.frame(1300),reference);
 });
@@ -89,7 +92,11 @@ test("severe quality removes decorative operations and keeps the vulnerable heal
   r.motion.matches=true;
   assert.deepEqual(r.frame(1300),severe);
   r.quality.quality="rich";
-  assert.deepEqual(r.frame(1300),rich);
+  const staticRich=r.frame(0);
+  assert.deepEqual(r.frame(1300),staticRich);
+  assert.ok(!staticRich.some(([op,value])=>op==="shadowBlur"&&value>0));
+  r.motion.matches=false;
+  assert.deepEqual(r.frame(0),rich);
 });
 
 test("visibility, ward state and health-bar timing remain authoritative in every mode",()=>{
