@@ -1346,8 +1346,8 @@ function drawEnemyDefeatVisuals(){
   for(let i=enemyDefeatVisuals.length-1;i>=0;i--){
     const q=enemyDefeatVisuals[i],age=now-Number(q.startedAt??now);if(age>=duration){enemyDefeatVisuals.splice(i,1);continue}
     if(age<0||(typeof tileInRenderView==="function"&&!tileInRenderView(q.x,q.y,3))||!visibleTo(focus,q.x,q.y))continue;
-    const elapsedProgress=Math.max(0,Math.min(.999999,age/duration)),progress=reduced?0:elapsedProgress,frame=Math.min(5,Math.floor(elapsedProgress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
-    ctx.save();ctx.globalAlpha=alpha;if(!reduced){ctx.translate(cx,cy+12*progress);ctx.rotate(lean);ctx.scale(scaleX,scaleY);ctx.translate(-cx,-cy)}ghost.__defeatProgress=progress;if(!drawPunyEnemySprite(ghost,cx,cy)&&!drawAuthoredDungeonEnemySprite(ghost,cx,cy))drawPixelEnemySprite(ghost,cx,cy);ctx.restore();
+    const elapsedProgress=Math.max(0,Math.min(.999999,age/duration)),progress=reduced||quality!=="rich"?0:elapsedProgress,frame=Math.min(5,Math.floor(elapsedProgress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
+    ctx.save();ctx.globalAlpha=alpha;if(!reduced&&quality==="rich"){ctx.translate(cx,cy+12*progress);ctx.rotate(lean);ctx.scale(scaleX,scaleY);ctx.translate(-cx,-cy)}ghost.__defeatProgress=progress;if(!drawPunyEnemySprite(ghost,cx,cy)&&!drawAuthoredDungeonEnemySprite(ghost,cx,cy))drawPixelEnemySprite(ghost,cx,cy);ctx.restore();
     if(frame>=3&&!reduced&&quality==="rich"){ctx.save();ctx.globalAlpha=(1-progress)*.7;ctx.fillStyle=q.color||P.pink;for(let n=0;n<4;n++){const a=n*Math.PI/2+now/130,r=8+progress*12;ctx.fillRect(cx+Math.cos(a)*r-1,cy+Math.sin(a)*r-1,3,3)}ctx.restore()}
   }
 }
@@ -1401,16 +1401,36 @@ function punyEnemyAnimationFrame(e,now=performance.now()){
   const index=(Math.floor(now/260)+(enemySpriteSeed(e)%PUNY_ENEMY_IDLE_COLUMNS.length))%PUNY_ENEMY_IDLE_COLUMNS.length;
   return{state:"idle",column:PUNY_ENEMY_IDLE_COLUMNS[index],frame:index}
 }
+// Reuse the artist's actual action cells. Motion-limited settings retain
+// state cues without looping or adding camera-relative movement.
+function r286PunyPresentation(e,now,still){
+  const pose=punyEnemyAnimationFrame(e,now);
+  if(still){
+    const column=pose.state==="death"?23:pose.state==="hurt"?19:pose.state==="attack"?pose.column-pose.frame+2:pose.state==="move"?2:0;
+    return {...pose,column,x:0,y:0};
+  }
+  const d=e?.facing||{},x=Math.sign(Number(d.x)||0),y=Math.sign(Number(d.y)||0);
+  let offset=0,bob=0;
+  if(pose.state==="attack"){
+    // Ranged enemies brace rather than lunge towards their target.
+    offset=PUNY_ENEMY_FAMILY[e?.kind]==="archer"?[0,-1,0,0][pose.frame]:[-1,0,3,1][pose.frame];
+    bob=[0,-1,-1,0][pose.frame];
+  }else if(pose.state==="hurt"){offset=[-2,-1,0][pose.frame]}
+  else if(pose.state==="move"){bob=pose.frame===1?-1:0}
+  return {...pose,x:x*offset,y:y*offset+bob};
+}
 function drawPunyEnemySprite(e,cx,cy){
   const sheet=punyEnemySheet(e);
   if(!sheet?.complete||sheet.naturalWidth<PUNY_ENEMY_CELL||sheet.naturalHeight<PUNY_ENEMY_CELL||sheet.naturalWidth%PUNY_ENEMY_CELL!==0||sheet.naturalHeight%PUNY_ENEMY_CELL!==0){punyEnemyDiagnostics.fallbacks++;return false}
-  const pose=punyEnemyAnimationFrame(e),row=punyEnemyDirectionRow(e),cols=sheet.naturalWidth/PUNY_ENEMY_CELL,rows=sheet.naturalHeight/PUNY_ENEMY_CELL;
+  const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
+  const pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e),cols=sheet.naturalWidth/PUNY_ENEMY_CELL,rows=sheet.naturalHeight/PUNY_ENEMY_CELL;
   if(pose.column>=cols||row>=rows){punyEnemyDiagnostics.fallbacks++;return false}
-  const elite=Boolean(e?.champion||e?.guardian||e?.exitWarden),size=Math.round((elite?72:64)*(e?.kind==="charger"?1.08:1)),dx=Math.round(cx-size/2),dy=Math.round(cy-size*.61);
-  ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor=e?.guardian?P.red:e?.champion?P.cyan:"rgba(0,0,0,.72)";ctx.shadowBlur=elite?12:5;
-  if((e?.flash||0)>0){ctx.globalAlpha=.72;ctx.filter="brightness(1.8)"}
-  ctx.drawImage(sheet,pose.column*PUNY_ENEMY_CELL,row*PUNY_ENEMY_CELL,PUNY_ENEMY_CELL,PUNY_ENEMY_CELL,dx,dy,size,size);
-  ctx.restore();
+  const elite=Boolean(e?.champion||e?.guardian||e?.exitWarden),size=Math.round((elite?72:64)*(e?.kind==="charger"?1.08:1)),dx=Math.round(cx-size/2+pose.x),dy=Math.round(cy-size*.61+pose.y);
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowColor=e?.guardian?P.red:e?.champion?P.cyan:"rgba(0,0,0,.72)";ctx.shadowBlur=still?0:elite?12:5;
+    if((e?.flash||0)>0&&!still){ctx.globalAlpha*=.72;ctx.filter="brightness(1.8)"}
+    ctx.drawImage(sheet,pose.column*PUNY_ENEMY_CELL,row*PUNY_ENEMY_CELL,PUNY_ENEMY_CELL,PUNY_ENEMY_CELL,dx,dy,size,size);
+  }catch(_){punyEnemyDiagnostics.fallbacks++;return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;punyEnemyDiagnostics.last={kind:e?.kind||"",state:pose.state,column:pose.column,row,size};
   return true
 }
