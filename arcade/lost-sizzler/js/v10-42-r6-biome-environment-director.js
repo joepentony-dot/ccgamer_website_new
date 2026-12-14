@@ -103,6 +103,18 @@
 
   function screenFor(x,y){try{return typeof ws==="function"?ws(x,y):null}catch(_){return null}}
   function profileAt(x,y){try{const worldState=currentWorld(),roomId=W.roomAt(worldState,x,y),room=worldState?.rooms?.[roomId];return room?.v142Environment||null}catch(_){return null}}
+  // Same CC BY 4.0 original atlas as R262 Sanctuary water; never modify it.
+  // Load lazily so environments that never show shallow water pay no cost.
+  let r286PuddleAtlas=null;
+  function r286PuddleWaterArt(){
+    if(!r286PuddleAtlas&&typeof Image==="function"){
+      const root=window.CCGDungeonCarnageItchPackage===true?"":"/arcade/lost-sizzler/";
+      r286PuddleAtlas=new Image();r286PuddleAtlas.decoding="async";
+      const cache=String(document.querySelector('meta[name="ccg-lost-sizzler-cache"]')?.content||"latest");
+      r286PuddleAtlas.src=root+"assets/pixel/visual-overhaul/dawnlike/water-r262.png?v="+encodeURIComponent(cache);
+    }
+    return r286PuddleAtlas;
+  }
   // Shallow rainwater is a surface detail, never a new lake or collision cell.
   // Preserve Sanctuary's separate artist-water owner and all special room art.
   function drawThresholdPuddle(s,tile,h,now,animate){
@@ -111,6 +123,16 @@
       ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
       ctx.fillStyle="rgba(9,19,23,.38)";ctx.beginPath();ctx.ellipse(cx,cy+.8,rx+1,ry+1,0,0,Math.PI*2);ctx.fill();
       ctx.fillStyle="rgba(65,100,104,.32)";ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.fill();
+      // Crop only the shallow-water interior (column 1); keep the dark
+      // source borders out of the puddle, and preserve underlying flagstone.
+      const art=r286PuddleWaterArt();
+      if(art?.complete&&art.naturalWidth===64&&art.naturalHeight===16){
+        ctx.save();try{
+          ctx.beginPath();ctx.ellipse(cx,cy,rx*.93,ry*.90,0,0,Math.PI*2);ctx.clip();
+          ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=.43;
+          ctx.drawImage(art,18,2,12,12,Math.round(cx-rx),Math.round(cy-ry),Math.max(1,Math.round(rx*2)),Math.max(1,Math.round(ry*2)));
+        }catch(_){/* Existing surface is the fallback. */}finally{ctx.restore()}
+      }
       ctx.strokeStyle="rgba(150,182,182,.27)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(cx,cy,rx*.85,ry*.82,0,Math.PI*1.1,Math.PI*1.83);ctx.stroke();
       ctx.strokeStyle="rgba(132,169,172,.22)";ctx.beginPath();ctx.moveTo(cx-rx*.6,cy-ry*.25);ctx.lineTo(cx+rx*.38,cy-ry*.25);ctx.stroke();
       if(animate){
