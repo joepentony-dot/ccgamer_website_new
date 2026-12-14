@@ -1507,6 +1507,26 @@ function r286BossPresentation(e,now,still){
   const phase=Math.max(0,now)/260+enemySpriteSeed(e)%19,breath=Math.sin(phase);
   return {...base,breath,scaleX:1+breath*.018,scaleY:1-breath*.012};
 }
+// Original 0x72 v1.7 monster rectangles, from the pinned tile_list_v1.7.
+// The sheet supplies idle and run, not attack frames; combat motion remains
+// a bounded transform of the original art driven by authoritative timestamps.
+function r286BossArtistCell(floor,pose,now,still){
+  const row=floor>=15?428:floor>=10?380:332;
+  const moving=pose.state==="attack";
+  const frame=still?(moving?2:0):Math.floor(Math.max(0,Number(now)||0)/(moving?95:180))%4;
+  return {x:(moving?144:16)+frame*32,y:row,w:32,h:36};
+}
+function r286DrawBossArtist(e,floor,pose,now,still){
+  const art=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets.npcArtistR286:null;
+  if(!art?.complete||art.naturalWidth!==512||art.naturalHeight!==512)return false;
+  const cell=r286BossArtistCell(floor,pose,now,still),face=Number(e?.facing?.x)<0?-1:1;
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.scale(face,1);
+    if(Number(e?.flash||0)>0&&!still)ctx.filter="brightness(1.35)";
+    ctx.drawImage(art,cell.x,cell.y,cell.w,cell.h,-44,-72,88,99);
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawGrotesqueBossSprite(e,cx,cy){
   if(!e?.r114GrotesqueBoss)return false;
   const floor=Math.max(1,Number(e.r114BossFloor||run?.floor||1)),late=floor>=15,mid=floor>=10,scale=late?1.18:mid?1.08:1;
@@ -1516,6 +1536,7 @@ function drawGrotesqueBossSprite(e,cx,cy){
   ctx.translate(0,27);ctx.rotate(pose.lean);ctx.scale(pose.scaleX,pose.scaleY);ctx.translate(0,-27);
   ctx.shadowColor=glow;ctx.shadowBlur=still?0:24;ctx.globalAlpha=still?.24:.29+pose.breath*.05;ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(0,4,42,34,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;
   ctx.fillStyle="rgba(0,0,0,.6)";ctx.beginPath();ctx.ellipse(0,27,38,9,0,0,Math.PI*2);ctx.fill();
+  if(!r286DrawBossArtist(e,floor,pose,performance.now(),still)){
   ctx.fillStyle=dark;ctx.fillRect(-31,-12,62,39);ctx.fillRect(-39,-3,12,27);ctx.fillRect(27,-3,12,27);
   ctx.fillStyle=body;ctx.fillRect(-34,-19,68,40);ctx.fillRect(-26,-29,52,16);ctx.fillRect(-42,-2,16,20);ctx.fillRect(26,-2,16,20);
   ctx.fillStyle=flesh;ctx.fillRect(-25,-24,50,12);ctx.fillRect(-30,-8,60,21);ctx.fillRect(-36,1,12,17);ctx.fillRect(24,1,12,17);
@@ -1539,6 +1560,7 @@ function drawGrotesqueBossSprite(e,cx,cy){
     ctx.fillStyle=P.red;ctx.fillRect(-5,14,10,8)
   }
   if((e.flash||0)>0&&!still){ctx.globalAlpha=.18;ctx.fillStyle="#ffffff";ctx.fillRect(-42,-34,84,68)}
+  }
   ctx.restore();
   const pct=Math.max(0,Math.min(1,Number(e.hp||0)/Math.max(1,Number(e.maxHp||1)))),w=96,x=Math.round(cx-w/2),y=Math.round(cy-48*scale);
   ctx.save();ctx.fillStyle="#13070c";ctx.fillRect(x,y,w,7);ctx.strokeStyle=glow;ctx.lineWidth=1;ctx.strokeRect(x,y,w,7);ctx.fillStyle=glow;ctx.fillRect(x+1,y+1,Math.round((w-2)*pct),5);ctx.restore();
