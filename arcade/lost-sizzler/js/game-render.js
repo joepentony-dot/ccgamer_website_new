@@ -1488,18 +1488,48 @@ function drawAuthoredDungeonEnemySprite(e,cx,cy){
 }
 window.CCGDungeonEnemyArt={mapping:DUNGEON_ENEMY_ART,draw:drawAuthoredDungeonEnemySprite};
 
+// R286: boss motion is exclusively a cosmetic interpretation of the
+// existing attack clock. The collision cell, health bar and warning stay put.
+function r286BossPresentation(e,now,still){
+  const base={x:0,y:0,scaleX:1,scaleY:1,lean:0,breath:0,jaw:0,state:"idle"};
+  const age=now-Number(e?._attackAnimAt||-Infinity),duration=Math.max(180,Number(e?._attackAnimMs||360));
+  const d=e?.facing||{},dx=Math.sign(Number(d.x)||0),dy=Math.sign(Number(d.y)||0);
+  if(Number(e?.hitStunMs||0)>0){
+    const index=Math.floor(Math.max(0,Number(e.hitStunMs))/70)%4,offset=still?0:[-3,-1,1,0][index];
+    return {...base,state:"hurt",x:dx*offset,y:dy*offset,scaleX:still?1:1.035,scaleY:still?1:.965};
+  }
+  if(age>=0&&age<duration){
+    if(still)return {...base,state:"attack",jaw:2};
+    const frame=Math.min(5,Math.floor(age/duration*6)),p=ENEMY_ATTACK_RENDER_FRAMES[frame],lunge=p.lunge*1.5;
+    return {...base,state:"attack",x:dx*lunge,y:dy*lunge+p.bob,scaleX:p.scaleX,scaleY:p.scaleY,lean:p.lean*dx,jaw:[0,1,3,5,3,0][frame]};
+  }
+  if(still)return base;
+  const phase=Math.max(0,now)/260+enemySpriteSeed(e)%19,breath=Math.sin(phase);
+  return {...base,breath,scaleX:1+breath*.018,scaleY:1-breath*.012};
+}
 function drawGrotesqueBossSprite(e,cx,cy){
   if(!e?.r114GrotesqueBoss)return false;
   const floor=Math.max(1,Number(e.r114BossFloor||run?.floor||1)),late=floor>=15,mid=floor>=10,scale=late?1.18:mid?1.08:1;
   const body=late?"#54162d":mid?"#5b2630":"#3f4b35",flesh=late?"#a33a52":mid?"#a64f39":"#71864c",dark=late?"#260814":mid?"#28100f":"#172014",glow=late?P.red:mid?P.orange:P.green;
-  ctx.save();ctx.translate(Math.round(cx),Math.round(cy+4));ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;
-  ctx.shadowColor=glow;ctx.shadowBlur=24;ctx.globalAlpha=.34;ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(0,4,42,34,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;
+  const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286BossPresentation(e,performance.now(),still);
+  ctx.save();ctx.translate(Math.round(cx+pose.x),Math.round(cy+4+pose.y));ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;
+  ctx.translate(0,27);ctx.rotate(pose.lean);ctx.scale(pose.scaleX,pose.scaleY);ctx.translate(0,-27);
+  ctx.shadowColor=glow;ctx.shadowBlur=still?0:24;ctx.globalAlpha=still?.24:.29+pose.breath*.05;ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(0,4,42,34,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;
   ctx.fillStyle="rgba(0,0,0,.6)";ctx.beginPath();ctx.ellipse(0,27,38,9,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle=dark;ctx.fillRect(-31,-12,62,39);ctx.fillRect(-39,-3,12,27);ctx.fillRect(27,-3,12,27);
   ctx.fillStyle=body;ctx.fillRect(-34,-19,68,40);ctx.fillRect(-26,-29,52,16);ctx.fillRect(-42,-2,16,20);ctx.fillRect(26,-2,16,20);
   ctx.fillStyle=flesh;ctx.fillRect(-25,-24,50,12);ctx.fillRect(-30,-8,60,21);ctx.fillRect(-36,1,12,17);ctx.fillRect(24,1,12,17);
-  ctx.fillStyle=dark;ctx.fillRect(-20,-7,40,15);ctx.fillStyle="#080709";ctx.fillRect(-17,-3,34,11);
-  ctx.fillStyle="#efe7c8";for(let x=-14;x<=10;x+=8){ctx.fillRect(x,-2,4,5);ctx.fillRect(x+3,4,4,4)}
+  // Layered plates and folds retain the original silhouette and palette.
+  ctx.fillStyle=dark;ctx.fillRect(-30,-17,60,3);ctx.fillRect(-30,15,60,4);
+  ctx.strokeStyle=flesh;ctx.lineWidth=2;
+  for(const dir of [-1,1]){
+    ctx.beginPath();ctx.moveTo(dir*9,-26);ctx.lineTo(dir*22,-20);ctx.lineTo(dir*29,-10);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(dir*22,9);ctx.lineTo(dir*31,15);ctx.lineTo(dir*35,8);ctx.stroke();
+    ctx.fillStyle=dark;ctx.fillRect(dir<0?-37:31,5,6,3);
+  }
+  ctx.fillStyle=dark;ctx.fillRect(-20,-7,40,15+pose.jaw);ctx.fillStyle="#080709";ctx.fillRect(-17,-3,34,11+pose.jaw);
+  ctx.fillStyle="#efe7c8";for(let x=-14;x<=10;x+=8){ctx.fillRect(x,-2,4,5);ctx.fillRect(x+3,4+pose.jaw,4,4)}
+  ctx.fillStyle=flesh;ctx.fillRect(-16,8+pose.jaw,32,2);
   ctx.fillStyle=glow;ctx.fillRect(-18,-20,8,6);ctx.fillRect(10,-20,8,6);ctx.fillStyle="#fff4cf";ctx.fillRect(-16,-19,3,3);ctx.fillRect(12,-19,3,3);
   ctx.fillStyle=dark;
   for(const x of [-37,-27,27,37]){ctx.fillRect(x,-28,6,14);ctx.fillRect(x+(x<0?-4:4),-34,4,10)}
@@ -1508,7 +1538,7 @@ function drawGrotesqueBossSprite(e,cx,cy){
     ctx.strokeStyle=glow;ctx.lineWidth=4;for(const dir of [-1,1]){ctx.beginPath();ctx.moveTo(dir*28,12);ctx.lineTo(dir*46,22);ctx.lineTo(dir*52,8);ctx.stroke();ctx.beginPath();ctx.moveTo(dir*22,17);ctx.lineTo(dir*39,34);ctx.stroke()}
     ctx.fillStyle=P.red;ctx.fillRect(-5,14,10,8)
   }
-  if((e.flash||0)>0){ctx.globalAlpha=.28;ctx.fillStyle="#ffffff";ctx.fillRect(-42,-34,84,68)}
+  if((e.flash||0)>0&&!still){ctx.globalAlpha=.18;ctx.fillStyle="#ffffff";ctx.fillRect(-42,-34,84,68)}
   ctx.restore();
   const pct=Math.max(0,Math.min(1,Number(e.hp||0)/Math.max(1,Number(e.maxHp||1)))),w=96,x=Math.round(cx-w/2),y=Math.round(cy-48*scale);
   ctx.save();ctx.fillStyle="#13070c";ctx.fillRect(x,y,w,7);ctx.strokeStyle=glow;ctx.lineWidth=1;ctx.strokeRect(x,y,w,7);ctx.fillStyle=glow;ctx.fillRect(x+1,y+1,Math.round((w-2)*pct),5);ctx.restore();
@@ -1575,19 +1605,21 @@ function drawStalker(){
   const s=host.stalker;
   if(!s?.awake||!visibleTo(focus,s.x,s.y))return;
   const severe=dungeonRenderSevere();
-  const t=severe||dungeonReducedMotion()?0:performance.now()/260;
-  const pulse=.68+.32*Math.sin(t);
+  const still=severe||dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
+  const t=still?0:performance.now()/260;
+  const pulse=.68+.32*Math.sin(t),hem=still?0:Math.sin(t*.85)*2,fold=still?0:Math.sin(t*.65+1)*1.5;
   const q=ws(s.x,s.y),cx=q.x+C.tile/2,cy=q.y+C.tile/2;
   const v=s.vulnerableMs>0||Boolean(s.v142WardBroken&&s.v142WardState!=="defeated");
   const col=v?P.purple:"#ff314f";
   ctx.save();ctx.translate(cx,cy+Math.sin(t*.55)*2);ctx.imageSmoothingEnabled=false;
-  ctx.fillStyle="rgba(0,0,0,.58)";ctx.beginPath();ctx.ellipse(0,18,21,6,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=col;ctx.shadowBlur=severe?0:v?30:23;
+  ctx.fillStyle="rgba(0,0,0,.58)";ctx.beginPath();ctx.ellipse(0,18,21,6,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=col;ctx.shadowBlur=still?0:v?30:23;
   // Orbiting clock fragments reinforce Count Loadula's unnatural persistence.
   if(!severe){
     ctx.save();ctx.globalAlpha=.45+.2*pulse;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.rotate(t*.16);for(let n=0;n<8;n++){ctx.rotate(Math.PI/4);ctx.strokeRect(22,-2,5,4)}ctx.beginPath();ctx.arc(0,0,25,0,Math.PI*2);ctx.stroke();ctx.restore();
   }
   // High-collared cloak with split tails and armoured shoulders.
-  ctx.fillStyle="#09050c";ctx.beginPath();ctx.moveTo(-18,17);ctx.lineTo(-15,-5);ctx.lineTo(-10,-15);ctx.lineTo(0,-9);ctx.lineTo(10,-15);ctx.lineTo(15,-5);ctx.lineTo(18,17);ctx.lineTo(10,12);ctx.lineTo(5,20);ctx.lineTo(0,13);ctx.lineTo(-6,21);ctx.lineTo(-11,12);ctx.closePath();ctx.fill();ctx.strokeStyle=v?"#9651d5":"#5c172c";ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle="#09050c";ctx.beginPath();ctx.moveTo(-18,17);ctx.lineTo(-15,-5);ctx.lineTo(-10,-15);ctx.lineTo(0,-9);ctx.lineTo(10,-15);ctx.lineTo(15,-5);ctx.lineTo(18,17+hem);ctx.lineTo(10,12+fold);ctx.lineTo(5,20-hem);ctx.lineTo(0,13);ctx.lineTo(-6,21+hem);ctx.lineTo(-11,12-fold);ctx.closePath();ctx.fill();ctx.strokeStyle=v?"#9651d5":"#5c172c";ctx.lineWidth=3;ctx.stroke();
+  ctx.strokeStyle=v?"#513364":"#35192a";ctx.lineWidth=2;for(const dir of [-1,1]){ctx.beginPath();ctx.moveTo(dir*9,-4);ctx.quadraticCurveTo(dir*(13+fold),7,dir*8,17+dir*hem);ctx.stroke()}
   px(0,0,-20,-5,8,10,"#2b1324");px(0,0,12,-5,8,10,"#2b1324");px(0,0,-18,-7,6,4,col);px(0,0,12,-7,6,4,col);px(0,0,-12,-16,24,8,"#160a16");px(0,0,-9,-20,18,12,"#eee6ef");px(0,0,-7,-17,14,6,"#b8aebb");px(0,0,-6,-15,4,3,col);px(0,0,2,-15,4,3,col);px(0,0,-5,-14,2,1,"#fff");px(0,0,3,-14,2,1,"#fff");
   // Crown and chest hourglass.
   ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle=col;ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);
