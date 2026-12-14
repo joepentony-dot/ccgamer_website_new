@@ -1863,7 +1863,8 @@ function drawPlayer(p,kind="p1"){
 }
 // R208: reuse the existing licensed, owner-selectable R118 torch frames.
 function drawDungeonWallTorchR208(s,h,now,animateFx,severe){
-  if(severe)return false;
+  // Preserve original artist silhouettes on slower devices; only animation is reduced.
+  if(severe)animateFx=false;
   const frames=lostSizzlerPixelAssets.torchSconceFrames;
   if(!frames||frames.length!==4||!frames.every(image=>image?.complete&&image.naturalWidth>0&&image.naturalHeight>0))return false;
   const phase=(h>>>0)%4,frame=frames[animateFx?(Math.floor(Math.max(0,now)/120)+phase)%4:phase];
@@ -1887,7 +1888,10 @@ function drawDungeonWallLightsR208(){
     const lightHash=tileHash(l.x,l.y,0),lightRoom=world.rooms?.[W.roomAt(world,l.x,l.y)];
     const lantern=(lightHash>>>0)%3===0&&["IRON_KEEP","MOSS_CRYPT","BLOOD_CITADEL","SPIDER_NEST","ZZAP_LIBRARY"].includes(lightRoom?.theme);
     const lanternDrawn=lantern&&r269DrawDecorLight(s,lightHash,now,animateFx,richFx,true,true);
-    if(!lanternDrawn&&!drawDungeonWallTorchR208(s,lightHash,now,animateFx,severe)){
+    const torchDrawn=!lanternDrawn&&drawDungeonWallTorchR208(s,lightHash,now,animateFx,severe);
+    // A licensed ornate candle is preferable to a geometric flame if torch art is unavailable.
+    const candleDrawn=!lanternDrawn&&!torchDrawn&&r269DrawDecorLight(s,lightHash,now,animateFx,richFx,false,true);
+    if(!lanternDrawn&&!torchDrawn&&!candleDrawn){
     ctx.fillStyle="#241712";ctx.fillRect(cx-7,s.y+13,14,4);ctx.fillRect(cx-3,s.y+10,6,17);
     ctx.fillStyle="#8b6031";ctx.fillRect(cx-5,s.y+14,10,2);ctx.fillRect(cx-2,s.y+11,4,14);
     ctx.fillStyle="#d2a35a";ctx.fillRect(cx-1,s.y+12,2,10);
@@ -1897,7 +1901,7 @@ function drawDungeonWallLightsR208(){
     ctx.fillStyle=P.gold;ctx.fillRect(cx-1,s.y+1,2,6);
     }
     ctx.shadowBlur=0;
-    if(!lanternDrawn&&animateFx)for(let n=0;n<3;n++){const a=phase*.34+n*1.8,r=7+n*2;ctx.globalAlpha=.3+n*.12;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx+Math.sin(a)*r,s.y-4-((n*5+now/70)%18),2,2)}
+    if(!lanternDrawn&&!candleDrawn&&animateFx)for(let n=0;n<3;n++){const a=phase*.34+n*1.8,r=7+n*2;ctx.globalAlpha=.3+n*.12;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx+Math.sin(a)*r,s.y-4-((n*5+now/70)%18),2,2)}
     ctx.restore();
   }
 }
