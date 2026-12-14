@@ -838,6 +838,25 @@ function drawDungeonBiomeMasonryR209(s,h,room){
     return true
   }catch(_){return false}finally{ctx.globalAlpha=alpha}
 }
+// Use original artist stone wear for ordinary room signatures, instead of
+// a repeated luminous nine-tile stamp. Special rooms retain their own art.
+function r286RoomStoneSignature(s,x,y,room,floor,tiles=lostSizzlerPixelAssets.floorTiles){
+  if(!room||floor<2||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall)return false;
+  const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),dx=x-cx,dy=y-cy;
+  const sig=(Number(room.signature??room.id)||0)>>>0,axis=sig%2;
+  if(Math.abs(dx)+Math.abs(dy)>1)return true;
+  if((dx||dy)&&(axis===0?dy!==0:dx!==0))return true;
+  // The central slab and at most two adjacent worn slabs share a room seed.
+  const index=dx===0&&dy===0?1+sig%3:5+((sig>>>3)%3),art=tiles?.[index];
+  if(!art?.complete||art.naturalWidth<16||art.naturalHeight<16)return true;
+  const left=Math.round(s.x),top=Math.round(s.y),w=Math.round(s.x+C.tile)-left,h=Math.round(s.y+C.tile)-top;
+  if(w<=0||h<=0)return true;
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.globalAlpha*=dx===0&&dy===0?.40:.23;
+    ctx.drawImage(art,left,top,w,h);
+  }catch(_){/* An undecoded optional slab must never obscure the base floor. */}finally{ctx.restore()}
+  return true;
+}
 function drawTile(x,y){
   const s=ws(x,y),th=W.themeAt(world,x,y),wall=world.map[y][x]!==0,roomId=W.roomAt(world,x,y),room=world.rooms[roomId],variant=room?.variant||0;
   if(wall){
@@ -933,8 +952,8 @@ function drawTile(x,y){
     }
   }
   drawCampaignSurfaceWear(s,h,false,room,theme);
-  // Every room gets a deterministic floor signature so even rooms sharing a theme are visually distinct.
-  if(room){
+  // Ordinary later rooms use artist stone wear, while special rooms retain their established signature.
+  if(room&&!r286RoomStoneSignature(s,x,y,room,Number(run?.floor||1))){
     const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),sig=room.signature??room.id;
     const dx=x-cx,dy=y-cy;
     if(Math.abs(dx)<=1&&Math.abs(dy)<=1){
