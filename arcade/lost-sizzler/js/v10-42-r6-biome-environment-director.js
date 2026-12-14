@@ -103,9 +103,58 @@
 
   function screenFor(x,y){try{return typeof ws==="function"?ws(x,y):null}catch(_){return null}}
   function profileAt(x,y){try{const worldState=currentWorld(),roomId=W.roomAt(worldState,x,y),room=worldState?.rooms?.[roomId];return room?.v142Environment||null}catch(_){return null}}
+  // Same CC BY 4.0 original atlas as R262 Sanctuary water; never modify it.
+  // Load lazily so environments that never show shallow water pay no cost.
+  let r286PuddleAtlas=null;
+  function r286PuddleWaterArt(){
+    if(!r286PuddleAtlas&&typeof Image==="function"){
+      const root=window.CCGDungeonCarnageItchPackage===true?"":"/arcade/lost-sizzler/";
+      r286PuddleAtlas=new Image();r286PuddleAtlas.decoding="async";
+      const cache=String(document.querySelector('meta[name="ccg-lost-sizzler-cache"]')?.content||"latest");
+      r286PuddleAtlas.src=root+"assets/pixel/visual-overhaul/dawnlike/water-r262.png?v="+encodeURIComponent(cache);
+    }
+    return r286PuddleAtlas;
+  }
+  // Shallow rainwater is a surface detail, never a new lake or collision cell.
+  // Preserve Sanctuary's separate artist-water owner and all special room art.
+  function drawThresholdPuddle(s,tile,h,now,animate){
+    const cx=s.x+tile*(.35+((h>>>3)%7)*.045),cy=s.y+tile*(.40+((h>>>6)%5)*.055),rx=tile*(.22+(h%4)*.025),ry=tile*(.11+((h>>>9)%3)*.025);
+    ctx.save();try{
+      ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
+      ctx.fillStyle="rgba(9,19,23,.38)";ctx.beginPath();ctx.ellipse(cx,cy+.8,rx+1,ry+1,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="rgba(65,100,104,.32)";ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.fill();
+      // Crop only the shallow-water interior (column 1); keep the dark
+      // source borders out of the puddle, and preserve underlying flagstone.
+      const art=r286PuddleWaterArt();
+      if(art?.complete&&art.naturalWidth===64&&art.naturalHeight===16){
+        ctx.save();try{
+          ctx.beginPath();ctx.ellipse(cx,cy,rx*.93,ry*.90,0,0,Math.PI*2);ctx.clip();
+          // A slow drift in the original water texture, clipped to the
+          // shallow surface. Overscan prevents exposed edges during movement.
+          const drift=animate?Math.sin(Math.max(0,now)/620+(h>>>0)%31):0;
+          const driftY=animate?Math.cos(Math.max(0,now)/870+(h>>>0)%19):0;
+          ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=.52;
+          ctx.drawImage(art,18,2,12,12,Math.round(cx-rx*1.14+drift*rx*.11),Math.round(cy-ry*1.14+driftY*ry*.11),Math.max(1,Math.round(rx*2.28)),Math.max(1,Math.round(ry*2.28)));
+        }catch(_){/* Existing surface is the fallback. */}finally{ctx.restore()}
+      }
+      ctx.strokeStyle="rgba(150,182,182,.27)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(cx,cy,rx*.85,ry*.82,0,Math.PI*1.1,Math.PI*1.83);ctx.stroke();
+      ctx.strokeStyle="rgba(132,169,172,.22)";ctx.beginPath();ctx.moveTo(cx-rx*.6,cy-ry*.25);ctx.lineTo(cx+rx*.38,cy-ry*.25);ctx.stroke();
+      if(animate){
+        // Two small, independently staggered raindrop rings grow and
+        // fade, never pulse the complete pool. Their extent remains local.
+        for(let n=0;n<2;n++){
+          const period=n===0?1800:2300,phase=((Math.max(0,now)+(h>>>0)%period+n*970)%period)/period;
+          const ripple=rx*(.09+phase*.49),ox=cx+(n===0?-.19:.22)*rx,oy=cy+(n===0?-.11:.17)*ry;
+          ctx.strokeStyle="rgba(169,206,207,"+(.25*Math.sin(Math.PI*phase)*(1-phase*.45)).toFixed(3)+")";ctx.beginPath();ctx.ellipse(ox,oy,ripple,ripple*ry/rx,0,0,Math.PI*2);ctx.stroke();
+        }
+      }
+    }finally{ctx.restore()}
+  }
   function drawFloorDressing(x,y,profile,h,s){
     if(typeof ctx==="undefined"||!s||!profile)return;
-    const tile=num(C.tile,42),wall=currentWorld()?.map?.[y]?.[x]!==0,t=performance.now()/1000+profile.animationPhase;
+    const w=currentWorld(),room=w?.rooms?.[W.roomAt(w,x,y)];
+    if(room?.sanctuary||profile.role==="sanctuary")return;
+    const tile=num(C.tile,42),wall=w?.map?.[y]?.[x]!==0,now=performance.now(),animate=!reduced()&&!constrained()&&(typeof dungeonRenderQuality!=="function"||dungeonRenderQuality()==="rich"),t=(animate?now/1000:0)+profile.animationPhase;
     ctx.save();
     if(wall){
       if(profile.biome==="iron"&&h%7===0){ctx.strokeStyle="rgba(216,166,100,.30)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(s.x+8,s.y+5);ctx.lineTo(s.x+8,s.y+tile-6);ctx.moveTo(s.x+tile-9,s.y+5);ctx.lineTo(s.x+tile-9,s.y+tile-6);ctx.stroke();ctx.fillStyle="rgba(230,190,120,.38)";ctx.fillRect(s.x+6,s.y+8,4,4);ctx.fillRect(s.x+tile-11,s.y+tile-12,4,4)}
@@ -116,11 +165,14 @@
       ctx.restore();return;
     }
     if(profile.biome==="threshold"){
-      if(h%7===0){ctx.fillStyle="rgba(80,136,122,.15)";ctx.beginPath();ctx.ellipse(s.x+8+(h%22),s.y+9+((h>>>6)%18),7+(h%5),3+(h%3),0,0,Math.PI*2);ctx.fill()}
+      if(h%7===0&&!room?.traderRoom&&!room?.sigilRoom&&!room?.voidRoom&&!room?.grandHall)drawThresholdPuddle(s,tile,h,now,animate);
       if(h%11===0){ctx.strokeStyle="rgba(174,219,214,.17)";ctx.beginPath();ctx.moveTo(s.x+5,s.y+tile-8);ctx.lineTo(s.x+tile-6,s.y+tile-10);ctx.stroke()}
     }else if(profile.biome==="iron"){
       if(h%6===0){ctx.strokeStyle="rgba(208,151,87,.22)";ctx.lineWidth=1;ctx.strokeRect(s.x+6,s.y+6,tile-12,tile-12);ctx.fillStyle="rgba(232,191,126,.28)";for(const [dx,dy] of [[7,7],[tile-10,7],[7,tile-10],[tile-10,tile-10]])ctx.fillRect(s.x+dx,s.y+dy,2,2)}
     }else if(profile.biome==="bone"){
+      // Damp limestone may carry the same shallow rainwater as the entry
+      // floor, but much less frequently. Never alter special chambers.
+      if(h%17===0&&!room?.traderRoom&&!room?.sigilRoom&&!room?.voidRoom&&!room?.grandHall)drawThresholdPuddle(s,tile,h,now,animate);
       if(h%5===0){ctx.fillStyle="rgba(179,194,151,.13)";ctx.beginPath();ctx.ellipse(s.x+tile*.5,s.y+tile*.58,12+(h%6),5+(h%3),((h>>>4)%5)*.2,0,Math.PI*2);ctx.fill()}
       if((profile.role==="ossuary"||h%13===0)){ctx.strokeStyle="rgba(231,220,178,.25)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x+9,s.y+tile*.5);ctx.lineTo(s.x+tile-9,s.y+tile*.5);ctx.stroke();ctx.fillStyle="rgba(231,220,178,.28)";ctx.beginPath();ctx.arc(s.x+9,s.y+tile*.5,3,0,Math.PI*2);ctx.arc(s.x+tile-9,s.y+tile*.5,3,0,Math.PI*2);ctx.fill()}
     }else if(profile.biome==="ash"){

@@ -193,6 +193,17 @@
       elapsed:`${minutes}:${String(seconds).padStart(2,"0")}`
     };
   }
+  // The campaign result has already been resolved. Read the canonical
+  // floor catalogue without changing the live run or allocating rewards.
+  function r286CampaignChronicle(highlights){
+    const count=Math.max(1,Math.min(15,Math.floor(Number(highlights?.floor)||15)));
+    return Array.from({length:count},(_,index)=>{
+      const floor=index+1;
+      let name="";
+      try{name=String(PGR.floorInfo?.({floor})?.name||"")}catch(_){}
+      return {floor,name:name||"Floor "+floor,final:floor===count};
+    });
+  }
   // Share the earned Floor 15 result, not the generic game introduction.
   // This is presentation-only: it never changes score, save or completion state.
   function completionShareUrl(){
@@ -231,6 +242,7 @@
     // restart music, replace DOM or restart the ceremony when it finishes.
     if(existing)return;
     const highlights=finalRunHighlights(),crimson=awardCrimsonReward();
+    const chronicle=r286CampaignChronicle(highlights).map(row=>`<li class="${row.final?"r286-final-depth":""}"><span class="r286-depth-seal" aria-hidden="true">${String(row.floor).padStart(2,"0")}</span><span class="r286-depth-copy"><b>${esc(row.name)}</b><small>${row.final?"CITADEL CLEARED":"FLOOR CLEARED"}</small></span><span class="r286-depth-check" aria-hidden="true">✓</span></li>`).join("");
     updateCrimsonMenu();
     UI.endText.insertAdjacentHTML("afterbegin",`<section id="v108-completion-credits" class="v104-retro-credits v108-completion-credits v130-finale" aria-labelledby="v130-victory-heading">
       <div class="v130-cinematic-header">
@@ -244,6 +256,10 @@
         <article class="v130-final-chapter"><b>02</b><div><strong>THE LAST GUARDIAN</strong><span>The Citadel's final keeper has fallen. The path out is yours.</span></div></article>
         <article class="v130-final-chapter"><b>03</b><div><strong>THE RECORD REMAINS</strong><span>Your defeated enemies and recovered Commodore classics are listed below.</span></div></article>
       </div>
+      <section class="r286-campaign-chronicle" aria-labelledby="r286-chronicle-title">
+        <div class="r286-chronicle-heading"><div><span>THE DUNGEON CONQUERED</span><h4 id="r286-chronicle-title">The fifteen-floor journey</h4></div><strong>${highlights.floor}/${highlights.floor}</strong></div>
+        <ol class="r286-depth-list">${chronicle}</ol>
+      </section>
       <div class="v155-crimson-reward" role="status"><strong>CRIMSON DUNGEONHEART</strong><span>${crimson?"PERMANENT TITLE — "+esc(crimson.title):"Victory recorded, but permanent reward could not be saved on this device."}</span></div>
       <div class="v130-victory-scoreboard" aria-label="Final run highlights">
         <div><strong>${highlights.score.toLocaleString("en-GB")}</strong><span>FINAL SCORE</span></div>
@@ -366,6 +382,19 @@
     .v130-credits-navigation{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 20px}
     .v130-credits-navigation button{min-height:40px;padding:8px 12px;background:rgba(255,216,90,.1);border:1px solid rgba(255,216,90,.45);color:#ffdfa0;font:bold 11px/1.3 Consolas,'Courier New',monospace;cursor:pointer}
     .v130-credits-navigation button:hover,.v130-credits-navigation button:focus-visible{background:rgba(255,216,90,.22);outline:2px solid #ffd85a;outline-offset:2px}
+    .r286-campaign-chronicle{position:relative;margin:22px 0;padding:16px;border:1px solid #98734e;background:linear-gradient(155deg,#2a221c,#17161a 48%,#231b19);box-shadow:inset 0 0 0 3px #100e10}
+    .r286-chronicle-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #6b5741;text-align:left}
+    .r286-chronicle-heading span{font-size:9px;font-weight:bold;letter-spacing:1.4px;color:#d5b488}
+    .r286-chronicle-heading h4{margin:4px 0 0;font-size:clamp(14px,2.4vw,20px);color:#f2dfb8}
+    .r286-chronicle-heading>strong{font:bold 23px/1 Consolas,'Courier New',monospace;color:#f0d39a}
+    .r286-depth-list{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0;margin:12px 0 0}
+    .r286-depth-list li{display:flex;align-items:center;gap:7px;min-width:0;padding:8px 6px;background:#1b191a;border:1px solid #574b3c;animation:v130-ceremony-enter .55s ease-out both}
+    .r286-depth-seal{display:grid;place-items:center;flex:0 0 29px;height:29px;font:bold 13px/1 Consolas,'Courier New',monospace;color:#ecd0a0;border:1px solid #987650;background:linear-gradient(140deg,#584235,#292320)}
+    .r286-depth-copy{display:grid;gap:3px;flex:1;min-width:0}.r286-depth-copy b{font-size:10px;line-height:1.3;color:#ece0cd;overflow-wrap:anywhere}.r286-depth-copy small{margin:0!important;font-size:8px!important;letter-spacing:.3px;color:#b3a28b!important}
+    .r286-depth-check{font-size:13px;color:#b4c89c}.r286-depth-list li.r286-final-depth{border-color:#c38b51;background:linear-gradient(125deg,#4a2227,#2a2020)}.r286-final-depth .r286-depth-seal{border-color:#e3bc77;color:#fff0c7}
+    @media(max-width:680px){.r286-depth-list{grid-template-columns:repeat(2,minmax(0,1fr))}.r286-campaign-chronicle{padding:10px}.r286-depth-list li.r286-final-depth{grid-column:1/-1}}
+    @media(max-width:340px){.r286-depth-list{grid-template-columns:1fr}}
+    @media(prefers-reduced-motion:reduce){.r286-depth-list li{animation:none!important;transform:none!important}}
     @keyframes v130-ceremony-enter{from{opacity:.1;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
     @media(max-width:680px){.v130-victory-scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}.v130-victory-scoreboard>div:last-child{grid-column:span 2}.v130-victory-kicker{letter-spacing:1.1px}.v130-final-chapter{padding:10px 8px}}
     @media(prefers-reduced-motion:reduce){.v130-final-chapter{animation:none!important;transform:none!important}}

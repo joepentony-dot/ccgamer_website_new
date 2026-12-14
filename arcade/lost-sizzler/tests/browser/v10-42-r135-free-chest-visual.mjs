@@ -27,7 +27,7 @@ const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage"]});
 try{
   for(const profile of [{name:"desktop",width:1280,height:900,isMobile:false},{name:"portrait",width:390,height:844,isMobile:true}]){
-    const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.isMobile,hasTouch:profile.isMobile,deviceScaleFactor:1});
+    const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.isMobile,hasTouch:profile.isMobile,deviceScaleFactor:1,reducedMotion:"no-preference"});
     try{
       await context.addInitScript(()=>{
         localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
@@ -45,38 +45,67 @@ try{
         try{return Boolean(globalThis.eval("(lostSizzlerPixelAssets.chestFrames||[]).length===3&&(lostSizzlerPixelAssets.chestFrames||[]).every(image=>image?.complete&&image?.naturalWidth===32)"))}
         catch{return false}
       },null,{timeout:45000});
-      const result=await page.evaluate(()=>globalThis.eval("("+(()=>{
-        const frames=lostSizzlerPixelAssets.chestFrames;
+      await page.waitForFunction(()=>{
+        try{return Boolean(globalThis.eval("(lostSizzlerPixelAssets.chestEmptyFrames||[]).length===3&&(lostSizzlerPixelAssets.chestEmptyFrames||[]).every(image=>image?.complete&&image.naturalWidth===16&&image.naturalHeight===16)"))}
+        catch{return false}
+      },null,{timeout:45000});
+      await page.waitForFunction(()=>performance.now()>1500);
+      const capture=()=>page.evaluate(()=>globalThis.eval("("+(()=>{
+        const frames=lostSizzlerPixelAssets.chestFrames,empty=lostSizzlerPixelAssets.chestEmptyFrames;
         const chest={x:Math.round(p1.x),y:Math.round(p1.y),active:true,openedAt:0,locked:false,loot:{rarity:"COMMON"}};
-        const previous=host.chests;
+        const previous=host.chests,previousFocus=focus;
         const saved=ctx.drawImage;
-        const result={frames:frames.map(image=>({src:String(image.src),width:image.naturalWidth,height:image.naturalHeight})),states:[]};
+        const describe=image=>({src:String(image.src),width:image.naturalWidth,height:image.naturalHeight});
+        const result={frames:frames.map(describe),emptyFrames:empty.map(describe),reduced:dungeonReducedMotion(),states:[]};
         host.chests=[chest];
         const seen=[];
         ctx.drawImage=function(image,...args){seen.push(String(image?.src||""));return saved.call(this,image,...args)};
         try{
           focus=p1;
-          for(const [label,offset] of [["closed",0],["opening",350],["open",1200]]){
+          for(const [label,offset,opened,active,useEmpty] of [
+            ["closed",0,false,true,true],["early-opening",150,true,false,true],
+            ["opening",350,true,false,true],["open",1200,true,false,true],
+            ["restored",0,true,false,true],["missing-empty-fallback",1200,true,false,false],
+            ["inactive-unopened",0,false,false,true]
+          ]){
             chest.openedAt=offset?performance.now()-offset:0;
+            chest.opened=opened;chest.active=active;
+            lostSizzlerPixelAssets.chestEmptyFrames=useEmpty?empty:[];
             seen.length=0;
             drawChests();
-            result.states.push({label,drawn:seen.filter(x=>x.includes("/user-r135/will-tice-chest-"))});
+            result.states.push({label,drawn:seen.filter(x=>x.includes("/user-r135/will-tice-chest-")||x.includes("/0x72/chest-empty-f"))});
           }
-        }finally{ctx.drawImage=saved;host.chests=previous}
+        }finally{ctx.drawImage=saved;host.chests=previous;focus=previousFocus;lostSizzlerPixelAssets.chestEmptyFrames=empty}
         return result;
       }).toString()+")()"));
+      const result=await capture();
+      assert.equal(result.reduced,false,profile.name+" starts with standard motion");
       assert.equal(result.frames.length,3,profile.name+" must decode three chest sprites");
       result.frames.forEach((row,i)=>{
         assert.ok(row.src.includes("/assets/pixel/user-r135/will-tice-chest-"+i+".png"),profile.name+" chest source "+i+" must match approved free pack");
         assert.equal(row.width,32);
         assert.equal(row.height,32);
       });
-      result.states.forEach((row,i)=>{
-        assert.equal(row.drawn.length,1,profile.name+" "+row.label+" must draw exactly one R135 chest sprite: "+JSON.stringify(result));
-        assert.ok(row.drawn[0].includes("will-tice-chest-"+i+".png"),profile.name+" "+row.label+" should draw the correct frame: "+JSON.stringify(result));
+      assert.equal(result.emptyFrames.length,3);
+      result.emptyFrames.forEach((row,i)=>{
+        assert.ok(row.src.includes("/assets/pixel/visual-overhaul/0x72/chest-empty-f"+i+".png"));
+        assert.equal(row.width,16);assert.equal(row.height,16);
       });
+      const verifyStates=(sample,reduced)=>{
+        assert.equal(sample.reduced,reduced);
+        const expected=["will-tice-chest-0.png",reduced?"chest-empty-f2.png":"will-tice-chest-0.png",reduced?"chest-empty-f2.png":"chest-empty-f1.png","chest-empty-f2.png","chest-empty-f2.png","will-tice-chest-2.png",null];
+        assert.equal(sample.states.length,expected.length);
+        sample.states.forEach((row,i)=>{
+          assert.equal(row.drawn.length,expected[i]?1:0,profile.name+" "+row.label+" must draw exactly the intended chest artwork: "+JSON.stringify(sample));
+          if(expected[i])assert.ok(row.drawn[0].includes(expected[i]),profile.name+" "+row.label+" should draw the correct frame: "+JSON.stringify(sample));
+        });
+      };
+      verifyStates(result,false);
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await page.waitForFunction(()=>globalThis.eval("dungeonReducedMotion()"));
+      verifyStates(await capture(),true);
       assert.deepEqual(errors,[],profile.name+" must not produce a page exception");
-      console.log("PASS R135 "+profile.name+" real Chromium closed/opening/open chest artwork");
+      console.log("PASS R135 "+profile.name+" real Chromium original/depleted chest artwork, restored state, reduced motion and missing-art fallback");
     }finally{await context.close()}
   }
 }finally{

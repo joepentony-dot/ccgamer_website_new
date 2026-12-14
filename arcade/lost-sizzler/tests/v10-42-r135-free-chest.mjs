@@ -42,7 +42,8 @@ for(let i=0;i<3;i++){
 assert.match(render,/chestFrames:\s*\[/,"Original frame-based chest renderer must remain");
 assert.ok(render.includes('chestReplacement:make(selected("chestSheet"))'),"Explicit owner chest-sheet precedence must remain");
 assert.ok(render.includes("frameArtReady=frameSet.length===3"),"Fallback remains when any chest frame does not load");
-assert.ok(render.includes("const index=c.openedAt?Math.min(2,Math.floor(anim*3)):0"),"Visual opening phase must derive from actual chest state");
+assert.match(render,/const opened=Boolean\(c\.opened\|\|c\.openedAt\)/,"Visual opening phase must derive from actual chest state");
+assert.match(render,/index=visual\.opened\?Math\.min\(2,Math\.floor\(anim\*3\)\):0/,"Original frame sequence remains state-driven");
 assert.ok(render.includes("drawAnimatedChestFallback"),"Rich Canvas chest fallback must remain present");
 
 const from=render.indexOf("function drawChests(){");
@@ -50,14 +51,15 @@ const to=render.indexOf("\nfunction label(",from);
 assert.ok(from>0 && to>from,"Real chest renderer must remain accessible");
 const drawSource=render.slice(from,to)+"\ndrawChests();";
 const approvedFrames=[0,1,2].map(i=>({name:"r135-"+i,complete:true,naturalWidth:32,naturalHeight:32}));
-function probeDraw({now=2000,openedAt=0,active=true,locked=false,visible=true,inView=true,rarity="COMMON",near=false,frames=approvedFrames,custom=null,legacy={name:"legacy",complete:true,naturalWidth:160,naturalHeight:96}}={}){
+function probeDraw({now=2000,openedAt=0,opened=false,active=true,reduced=false,emptyFrames=[],locked=false,visible=true,inView=true,rarity="COMMON",near=false,frames=approvedFrames,custom=null,legacy={name:"legacy",complete:true,naturalWidth:160,naturalHeight:96}}={}){
   const drawn=[],rects=[],labels=[],rarities=[];
   let richFallback=0;
   const ctx={save(){},restore(){},beginPath(){},ellipse(){},fill(){},strokeRect(){},fillRect(x,y,w,h){rects.push({x,y,w,h,fill:this.fillStyle});},drawImage(image){drawn.push(image?.name||"unknown");}};
   const context={
     ctx,performance:{now:()=>now},
-    lostSizzlerPixelAssets:{chestFrames:frames,chestReplacement:custom,chests:legacy},
-    host:{chests:[{x:4,y:4,active,locked,openedAt,loot:{rarity}}]},
+    lostSizzlerPixelAssets:{chestFrames:frames,chestReplacement:custom,chests:legacy,chestEmptyFrames:emptyFrames},
+    dungeonReducedMotion:()=>reduced,
+    host:{chests:[{x:4,y:4,active,locked,opened,openedAt,loot:{rarity}}]},
     focus:{},PGR:{colourForRarity(x){rarities.push(x);return "#fff";}},P:{gold:"#ffa"},C:{tile:42},
     ws:(x,y)=>({x:x*42,y:y*42}),tileInRenderView:()=>inView,visibleTo:()=>visible,
     md:()=>near?1:999,label(...args){labels.push(args);},drawAnimatedChestFallback(){richFallback++;},
@@ -87,4 +89,11 @@ assert.deepEqual(probeDraw({rarity:"GOLD",near:true}).drawn,["r135-0"],"Rare che
 assert.equal(probeDraw({locked:true,near:true}).labels[0]?.[0],"LOCKED DUNGEON CHEST","Locked chest retains its interaction label");
 assert.equal(probeDraw({active:false,openedAt:1800,near:true}).labels[0]?.[0],"CHEST OPENED","Opened chest retains its completion label");
 
-console.log("R135 free-commercial chest source, 32x32 PNGs, animation, lock, rarity, visibility and fallbacks PASS");
+const emptyFrames=[0,1,2].map(i=>({name:"empty-"+i,complete:true,naturalWidth:16,naturalHeight:16}));
+assert.deepEqual(probeDraw({active:false,opened:true,openedAt:1350,emptyFrames}).drawn,["empty-2"],"Depleted chest stays visible");
+assert.deepEqual(probeDraw({active:false,opened:true,emptyFrames}).drawn,["empty-2"],"Restored opened state does not require a timestamp");
+assert.deepEqual(probeDraw({active:false,opened:true,openedAt:1990,reduced:true,emptyFrames}).drawn,["empty-2"],"Reduced-motion chest settles immediately");
+assert.equal(probeDraw({active:false,opened:true,openedAt:1000,emptyFrames}).rects.length,0,"Depleted chest does not continually emit rewards");
+assert.deepEqual(probeDraw({active:false,opened:true,openedAt:1000,emptyFrames:[...emptyFrames.slice(0,2)]}).drawn,["r135-2"],"Missing empty sprites preserve approved original frames");
+assert.deepEqual(probeDraw({active:false,opened:true,openedAt:1000,emptyFrames,custom:{name:"owner-custom",complete:true,naturalWidth:160,naturalHeight:96}}).drawn,["owner-custom"],"Owner override retains precedence after opening");
+console.log("R135/R286 free-commercial chest source, original animation, depleted state, lock, rarity, visibility and fallbacks PASS");

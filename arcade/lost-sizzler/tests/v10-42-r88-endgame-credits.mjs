@@ -61,7 +61,7 @@ function exerciseFinale({floor=15,exitCleared=true,xpGameOver=false,dailyFailed=
     stats:{kills:27,secrets:4},enemyDefeats:[],bankedGames:[],floorGames:[]};
   const ctx={run:runState,playMode:"solo",mode:exitCleared?"floorcomplete":"playing",C:{maxFloors:15},
     UI:{endText,endTitle:{},end:{classList:{remove(){},contains(){return false}}}},p1:{level:9},score:1234,esc:x=>String(x),pad:String,
-    S:{setStalkerNear(){},stopMusic(){}},PGR:{clearCheckpoint(){},persistentCollection:()=>[]},
+    S:{setStalkerNear(){},stopMusic(){}},PGR:{clearCheckpoint(){},persistentCollection:()=>[],floorInfo:({floor})=>({name:"Canonical floor "+floor})},
     updateSavedRunButton(){},refreshCollection(){},
     window:{CCG_CONFIG:{maxFloors:15},CCGEndCreditsMusic:{play(arg){music.push(arg)}}},
     document:{getElementById:id=>nodes.get(id)||null,querySelector:()=>null,querySelectorAll:()=>[],dispatchEvent(){},
@@ -102,6 +102,10 @@ const ceremony=victory.inserts.filter(x=>x.html.includes('id="v108-completion-cr
 assert.equal(ceremony.length,1,"one victory ceremony must be inserted per run");
 assert.equal(ceremony[0].where,"afterbegin","cinematic finale must appear before long credits");
 assert.match(ceremony[0].html,/1,234/,"finale must show authoritative score");
+assert.equal((ceremony[0].html.match(/class="r286-depth-seal"/g)||[]).length,15,"all cleared floors appear exactly once");
+assert.equal((ceremony[0].html.match(/class="r286-final-depth"/g)||[]).length,1,"one final depth");
+assert.match(ceremony[0].html,/id="r286-chronicle-title"/,"accessible chronicle heading");
+for(let floor=1;floor<=15;floor++)assert.ok(ceremony[0].html.includes(">Canonical floor "+floor+"</b>"),"canonical floor name "+floor);
 assert.match(ceremony[0].html,/HERO LEVEL[\s\S]*?9|>9<\/strong><span>HERO LEVEL/,"finale must show actual hero level");
 assert.match(ceremony[0].html,/27<\/strong><span>ENEMIES DEFEATED/,"kills must come from run stats");
 assert.match(ceremony[0].html,/2:03<\/strong><span>RUN TIME/,"elapsed time must come from run");

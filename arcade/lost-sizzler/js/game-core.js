@@ -125,6 +125,53 @@ function followerLightVisibleTo(p,x,y){
 function visibleTo(p,x,y){const r=effectiveSight(p);return permanentLightVisibleTo(p,x,y)||followerLightVisibleTo(p,x,y)||(Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host))}
 function reveal(p){let ex=explored.get(p.id);if(!ex){ex=new Set();explored.set(p.id,ex)}const r=effectiveSight(p),y0=Math.max(0,Math.floor(p.y-r)),y1=Math.min(C.worldHeight-1,Math.ceil(p.y+r)),x0=Math.max(0,Math.floor(p.x-r)),x1=Math.min(C.worldWidth-1,Math.ceil(p.x+r));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host))ex.add(`${x},${y}`);for(const l of world.wallLights||[])if(md(p,l)<=l.radius+2)for(let y=Math.max(0,Math.floor(l.y-l.radius));y<=Math.min(C.worldHeight-1,Math.ceil(l.y+l.radius));y++)for(let x=Math.max(0,Math.floor(l.x-l.radius));x<=Math.min(C.worldWidth-1,Math.ceil(l.x+l.radius));x++)if(W.roomAt(world,x,y)===l.roomId)ex.add(`${x},${y}`)}
 function markRoomVisit(p){const id=W.roomAt(world,p.x,p.y);if(id<0)return;host.enteredRoomIds=host.enteredRoomIds||[];if(!host.enteredRoomIds.includes(id))host.enteredRoomIds.push(id);let set=roomVisits.get(p.id);if(!set){set=new Set();roomVisits.set(p.id,set)}if(!set.has(id)){set.add(id);const ex=explored.get(p.id)||new Set(),room=world.rooms[id],cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);ex.add(`${cx},${cy}`);explored.set(p.id,ex);run.stats.rooms++;checkMapRewards(p)}}
+// Adopt only safe ordinary decorative crates/barrels; leave R8 objectives and rewards separate.
+function r286AdoptScenery(w,h,r,profile){
+  if(!w||!h||!r||profile!=="solo"||r.daily||r.v142ObjectiveLayout||h.v286NativeSceneryProps)return 0;
+  const plans=h.v142RoomObjectives?.plans||[],rooms=h.v142BreakableInteractions?.rooms||[];
+  if(!Array.isArray(w.decor)||!Array.isArray(h.blockingDecor)||!rooms.length)return 0;
+  const adopted=new Set(),occupied=new Set(),blocked=new Set(),near=(x,y,q)=>q&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&Math.abs(x-q.x)+Math.abs(y-q.y)<=2,key=(x,y)=>x+","+y;
+  for(const d of w.decor)if(d&&!d.destroyed)occupied.add(key(d.x,d.y));
+  for(const d of h.blockingDecor)blocked.add(key(d.x,d.y));
+  const fixed=[w.start,w.exit,h.rescue,h.trader,h.memoryPuzzle,h.boulderTrap,...(w.wallLights||[]),...(h.doors||[]),...(h.items||[]),...(h.chests||[]),...(h.enemies||[]),...(h.generators||[]),...(h.shrines||[]),...(h.switches||[]),...(h.traps||[]),...(h.hazardRooms||[]).flatMap(v=>v.cells||[])];
+  const busy=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,h.rescue?.roomId,h.trader?.roomId,h.memoryPuzzle?.roomId,h.boulderTrap?.roomId,...(h.generators||[]).map(v=>v.roomId),...(h.arenas||[]).map(v=>v.roomId),...(h.timedRooms||[]).map(v=>v.roomId),...(h.hazardRooms||[]).map(v=>v.roomId)]);
+  const seen=new Map();
+  for(const rr of rooms)for(const p of rr.props?.values?.()||[]){const k=key(p.x,p.y);seen.set(k,(seen.get(k)||0)+1)}
+  for(const rr of rooms){
+    const room=w.rooms?.[rr.roomId],plan=plans.find(p=>p.roomId===rr.roomId);
+    if(!room||!plan||busy.has(rr.roomId)||room.optional||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall||room.dedicatedHazard||room.dangerous||room.memoryPuzzleRoom||room.sequenceTorchRoom||room.weightBridgeRoom||room.spiderNest||["cut-web-anchors","break-bone-totems"].includes(plan.objective?.type))continue;
+    for(const p of rr.props?.values?.()||[]){
+      const type=typeof p.kind==="string"&&/(?:^|[-_])(?:crate|box)$/.test(p.kind)?"crate":typeof p.kind==="string"&&/(?:^|[-_])(?:barrel|cask)$/.test(p.kind)?"barrel":typeof p.kind==="string"&&/(?:^|[-_])(?:pot|urn|vase)$/.test(p.kind)?"pot":null;let x=p.x,y=p.y,k=key(x,y);
+      if(!type||p.destroyed||p.hazardous||p.webbed||!Number.isInteger(x)||!Number.isInteger(y)||seen.get(k)!==1)continue;
+      const originalKey=k;
+      const safeCell=(cx,cy)=>{
+        const ck=key(cx,cy);
+        if(occupied.has(ck)||blocked.has(ck)||(ck!==originalKey&&seen.has(ck))||fixed.some(q=>near(cx,cy,q)))return false;
+        // The full free eight-cell ring preserves cardinal paths around the obstacle.
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+          const nx=cx+dx,ny=cy+dy,nk=key(nx,ny);
+          if(w.map?.[ny]?.[nx]!==0||W.roomAt(w,nx,ny)!==rr.roomId||blocked.has(nk)||occupied.has(nk)||(nk!==originalKey&&seen.has(nk)))return false;
+        }
+        return true;
+      };
+      // Relocate only ordinary scenery within two steps of its original tile.
+      // R8 identity/coordinates remain unchanged; the native owner owns its new position.
+      if(!safeCell(x,y)){
+        const candidates=[];
+        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(Math.abs(dx)+Math.abs(dy)<=2&&(dx||dy))candidates.push({x:x+dx,y:y+dy,d:Math.abs(dx)+Math.abs(dy)});
+        candidates.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
+        const chosen=candidates.find(q=>safeCell(q.x,q.y));if(!chosen)continue;
+        x=chosen.x;y=chosen.y;k=key(x,y);
+      }
+      const id="r286-scenery-"+rr.roomId+"-"+p.id;
+      if(w.decor.some(d=>d.id===id)||h.blockingDecor.some(d=>d.id===id))continue;
+      const hp=type==="pot"?1:Math.max(1,Math.min(3,Math.floor(Number(p.maxHp)||2))),record={id,x,y,type,roomId:rr.roomId,hp,maxHp:hp,structural:false,v286SceneryOnly:true};
+      w.decor.push({...record,variant:0,blocking:true});h.blockingDecor.push({...record});
+      adopted.add(p);blocked.add(k);occupied.add(k);break;
+    }
+  }
+  h.v286NativeSceneryProps=adopted;return adopted.size;
+}
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
   try{window.CCGLostSizzlerV142R58AuthoritativeTrapCore?.reset?.()}catch(_){}
@@ -214,6 +261,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
     if(missingBlockers)host.revision=(host.revision||0)+1;
   }
 
+  if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),world.start.x,world.start.y);p2=null;
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);

@@ -4,11 +4,13 @@ import vm from "node:vm";
 const source=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8");
 const calls=[];
 class Image{constructor(){this.complete=true;this.naturalWidth=320;this.naturalHeight=320}set src(value){this.url=value;if(/shade-puny/.test(value)){this.naturalWidth=768;this.naturalHeight=256}}}
-const ctx={save(){},restore(){},translate(){},scale(){},drawImage(...args){calls.push(args)},globalAlpha:1};
+const ctx={save(){},restore(){},translate(){},scale(){},rotate(){},drawImage(...args){calls.push(args)},globalAlpha:1};
 const sandbox={window:{},document:{querySelector:()=>({content:"r97-test"})},Image,ctx,performance:{now:()=>1000},P:{red:"#f00",cyan:"#0ff"},enemySpriteSeed:()=>0};
 const setup=source.slice(0,source.indexOf("const chestRenderDiagnostics"));
 const routes=source.slice(source.indexOf("const PUNY_ENEMY_CELL="),source.indexOf("function drawEnemy(e)"));
-vm.runInNewContext(setup+"\n"+routes,sandbox);
+const attackFrames=source.slice(source.indexOf("const ENEMY_ATTACK_RENDER_FRAMES="),source.indexOf("function enemyAnimationPose("));
+assert.ok(attackFrames.startsWith("const ENEMY_ATTACK_RENDER_FRAMES="));
+vm.runInNewContext(setup+"\n"+attackFrames+"\n"+routes,sandbox);
 const puny=sandbox.window.CCGPunyEnemyVisuals,atlas=sandbox.window.CCGDungeonEnemyArt;
 for(const [kind,file] of Object.entries({scout:"archer-green",guard:"soldier-red",charger:"orc-grunt",cook:"orc-peon-red"})){
   for(const [state,extra,columns] of [
