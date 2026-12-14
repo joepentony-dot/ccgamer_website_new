@@ -1630,21 +1630,58 @@ function drawStalker(){
   if(v){ctx.save();ctx.globalAlpha=.45+.3*pulse;ctx.strokeStyle=P.purple;ctx.lineWidth=2;ctx.rotate(-t*.3);ctx.strokeRect(-17,-17,34,34);ctx.rotate(Math.PI/4);ctx.strokeRect(-12,-12,24,24);ctx.restore()}ctx.restore();label(v?`${C.stalker.name.toUpperCase()} — VULNERABLE`:C.stalker.name.toUpperCase(),q,v?P.purple:P.red);if(v)drawTransientHealth(s,q,P.purple)
 }
 function drawPlayerResources(p,s,col,kind){if(kind==="remote"||!p||!(p.ammoFlashMs>0))return;ctx.save();ctx.font='bold 13px Consolas, "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.gold;ctx.shadowColor="#000";ctx.shadowBlur=4;ctx.fillText(`AMMO ${Math.max(0,p.mana)}`,s.x+C.tile/2,s.y-30);ctx.restore()}
+// Visual identity follows the existing firearm evolution and named variants.
+// This renderer never modifies ammo, damage, tier, attack timing or inventory.
+function r286WeaponPresentation(p,now){
+  const w=p?.weapon||{},tier=Math.max(1,Math.min(6,Math.floor(Number(w.evolutionTier||p?.weaponEvolutionTier)||1))),raw=String(w.patternOverride||w.id||"pulse"),pattern=["pulse","spread","fire","shock","pierce","repeater"].includes(raw)?raw:"pulse";
+  const meleeAge=now-Number(p?._meleeSwingAt||-Infinity),melee=meleeAge>=0&&meleeAge<Math.max(1,Number(p?._meleeSwingMs||260));
+  const age=now-Number(p?._fireAnimAt||-Infinity),duration=Math.max(120,Number(p?._fireAnimMs||180)),firing=age>=0&&age<duration,frame=firing?Math.min(4,Math.floor(age/duration*5)):4;
+  const gun=Boolean(!melee&&p?.firearmUnlocked&&p?.weapon&&(Number(p?.mana||0)>0||firing));
+  return {gun,melee,firing,frame,tier,pattern,refinement:Math.max(0,Math.min(3,Math.floor(Number(w.refinement)||0))),accent:pattern==="fire"?"#e98d4c":pattern==="shock"?"#9bdcff":pattern==="pierce"?"#c4b8ef":pattern==="repeater"?"#d0bb91":tier>=6?"#e5c96e":tier>=4?"#cf86ab":"#83ced2"};
+}
+function r286DrawFirearm(p,cx,cy,d,visual,still){
+  const dx=Math.sign(Number(d?.x)||0),dy=Math.sign(Number(d?.y)||0),angle=Math.atan2(dy,dx||(!dy?1:0)),{tier,pattern,accent,refinement,frame,firing}=visual;
+  const recoil=still?0:firing?[0,3,2,1,0][frame]:0,reach=pattern==="pierce"?17:pattern==="fire"?15:pattern==="repeater"?14:12+(tier>=3?2:0);
+  ctx.save();try{
+    ctx.translate(Math.round(cx),Math.round(cy));ctx.rotate(angle);ctx.translate(5-recoil,0);ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
+    // Dark metal outline, raised receiver, grip, chamber and tier-specific fittings.
+    ctx.fillStyle="#24262b";ctx.fillRect(-4,-4,reach+5,8);ctx.fillRect(-2,2,5,6);
+    ctx.fillStyle="#68737c";ctx.fillRect(-2,-3,reach-1,6);
+    ctx.fillStyle="#a5adb0";ctx.fillRect(-1,-3,reach-3,1);
+    ctx.fillStyle="#353a42";ctx.fillRect(1,2,Math.max(4,reach-4),2);
+    ctx.fillStyle="#49392b";ctx.fillRect(-1,3,3,4);
+    ctx.fillStyle=accent;ctx.fillRect(2,-1,Math.max(3,reach-7),2);
+    ctx.fillStyle="#d1d7d6";ctx.fillRect(reach-2,-2,3,4);
+    if(pattern==="spread"){
+      ctx.fillStyle="#343840";ctx.fillRect(5,-5,reach-4,2);ctx.fillRect(5,3,reach-4,2);ctx.fillStyle=accent;ctx.fillRect(reach-2,-5,2,2);ctx.fillRect(reach-2,3,2,2);
+    }else if(pattern==="shock"){
+      ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.strokeRect(5,-4,6,8);ctx.strokeRect(7,-5,3,10);
+    }else if(pattern==="fire"){
+      ctx.fillStyle="#b58a54";ctx.fillRect(5,-4,7,1);ctx.fillRect(5,3,7,1);
+    }else if(pattern==="pierce"){
+      ctx.fillStyle="#bac4d0";ctx.fillRect(7,-2,reach-7,1);
+    }else if(pattern==="repeater"){
+      ctx.fillStyle="#8d8274";ctx.fillRect(3,4,4,4);
+    }
+    if(tier>=3){ctx.fillStyle="#b1b4ad";ctx.fillRect(0,-5,5,2)}
+    for(let i=0;i<refinement;i++){ctx.fillStyle=accent;ctx.fillRect(1+i*2,-4,1,1)}
+    if(firing&&frame<=2){
+      ctx.fillStyle=still?"#d9b66a":frame===0?"#fff0b4":accent;
+      if(!still){ctx.shadowColor=accent;ctx.shadowBlur=6}
+      ctx.beginPath();ctx.moveTo(reach+1,-2);ctx.lineTo(reach+5,-4);ctx.lineTo(reach+9,0);ctx.lineTo(reach+5,4);ctx.lineTo(reach+1,2);ctx.closePath();ctx.fill();
+    }
+  }finally{ctx.restore()}
+}
 function drawPlayerWeapon(p,cx,cy,d){
-  const hasLiveGun=Boolean(p?.firearmUnlocked&&p?.weapon&&Number(p?.mana||0)>0);
-  if(hasLiveGun){
-    const now=performance.now(),fireMs=Math.max(120,Number(p?._fireAnimMs||180)),fireAge=now-Number(p?._fireAnimAt||-Infinity),fireActive=fireAge>=0&&fireAge<fireMs,frame=fireActive?Math.min(4,Math.floor((fireAge/fireMs)*5)):4,recoil=fireActive?[0,3,2,1,0][frame]:0,gx=d.x?d.x*(10-recoil):0,gy=d.y?d.y*(10-recoil):0;
-    ctx.fillStyle=P.cyan;ctx.fillRect(cx+gx-3-(d.x<0?5:0),cy+gy-2-(d.y<0?5:0),d.x?8:5,d.y?8:5);ctx.fillStyle="#dcefff";ctx.fillRect(cx+gx+(d.x>0?4:d.x<0?-5:-1),cy+gy+(d.y>0?4:d.y<0?-5:-1),2,2);
-    if(fireActive&&frame<=2){const mx=cx+(d.x?d.x*17:0),my=cy+(d.y?d.y*17:0);ctx.save();ctx.shadowColor=P.gold;ctx.shadowBlur=10;ctx.fillStyle=frame===0?"#fff7c4":P.gold;ctx.fillRect(mx-2,my-2,5,5);ctx.fillStyle=P.orange;ctx.fillRect(mx+(d.x*3)-1,my+(d.y*3)-1,3,3);ctx.restore()}
-    return;
-  }
-  const now=performance.now(),swingMs=Math.max(1,Number(p?._meleeSwingMs||260)),age=now-Number(p?._meleeSwingAt||-Infinity),active=age>=0&&age<swingMs,dir=active&&p?._meleeSwingDir?p._meleeSwingDir:d,base=Math.atan2(dir.y||0,dir.x||1),progress=active?Math.max(0,Math.min(1,age/swingMs)):1,eased=1-Math.pow(1-progress,3),swing=active?(-1.02+eased*1.92):-.08,angle=base+swing,bladeCol=p?._meleeSwingColour||p?.meleeWeapon?.colour||P.gold;
+  const clock=performance.now(),still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),visual=r286WeaponPresentation(p,clock);
+  if(visual.gun){r286DrawFirearm(p,cx,cy,d,visual,still);return}
+  const now=clock,swingMs=Math.max(1,Number(p?._meleeSwingMs||260)),age=now-Number(p?._meleeSwingAt||-Infinity),active=age>=0&&age<swingMs,dir=active&&p?._meleeSwingDir?p._meleeSwingDir:d,base=Math.atan2(dir.y||0,dir.x||1),progress=active?Math.max(0,Math.min(1,age/swingMs)):1,eased=1-Math.pow(1-progress,3),swing=active?(still?.15:-1.02+eased*1.92):-.08,angle=base+swing,bladeCol=p?._meleeSwingColour||p?.meleeWeapon?.colour||P.gold;
   const handX=cx+(dir.x||0)*6-(dir.y||0)*3,handY=cy+(dir.y||0)*6+(dir.x||0)*3;
   ctx.save();ctx.translate(handX,handY);
-  if(active){
+  if(active&&!still){
     ctx.save();ctx.globalAlpha=.18+.22*(1-progress);ctx.strokeStyle=bladeCol;ctx.shadowColor=bladeCol;ctx.shadowBlur=12;ctx.lineWidth=5;ctx.lineCap="round";ctx.beginPath();ctx.arc(0,0,23,base-1.02,angle,false);ctx.stroke();ctx.restore();
   }
-  ctx.rotate(angle);ctx.shadowColor=bladeCol;ctx.shadowBlur=active?12:5;
+  ctx.rotate(angle);ctx.shadowColor=bladeCol;ctx.shadowBlur=still?0:active?12:5;
   ctx.fillStyle="#4d2e1f";ctx.fillRect(-6,-2,8,4);
   ctx.fillStyle="#c99a42";ctx.fillRect(0,-6,3,12);ctx.fillStyle="#f0c85c";ctx.fillRect(1,-5,1,10);
   const grad=ctx.createLinearGradient(3,-4,24,4);grad.addColorStop(0,"#7e8795");grad.addColorStop(.35,"#f7fbff");grad.addColorStop(.72,bladeCol);grad.addColorStop(1,"#c8d2dd");ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(3,-4);ctx.lineTo(21,-3);ctx.lineTo(27,0);ctx.lineTo(21,3);ctx.lineTo(3,4);ctx.closePath();ctx.fill();
@@ -1771,8 +1808,8 @@ function r286DrawCarriedTorch(p,cx,cy,d,now,still){
 function drawPlayer(p,kind="p1"){
   const now=performance.now(),s=ws(p.rx,p.ry),col=kind==="p2"?P.green:kind==="remote"?P.cyan:P.gold,moving=Math.abs((p.x??p.rx)-p.rx)+Math.abs((p.y??p.ry)-p.ry)>.025,still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PlayerPresentationPose(p,moving,now,still),phase=now/105+(String(p.id||kind).length%7),step=moving&&!still?Math.sin(phase)*3:0,bob=Number(pose.y||0),cx=s.x+C.tile/2+Number(pose.x||0),cy=s.y+C.tile/2+bob,d=p.dir||{x:1,y:0};ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(s.x+C.tile/2,s.y+C.tile-2,13,4,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=col;ctx.shadowBlur=p.torchMs>0?13:6;
-  const replacement=lostSizzlerPixelAssets.playerReplacement,punyReady=replacement?.complete&&replacement.naturalWidth>=768&&replacement.naturalHeight>=256,sheet=punyReady?replacement:lostSizzlerPixelAssets.explorer,swingActive=pose.state==="melee",hasGun=Boolean(p?.firearmUnlocked&&p?.weapon&&Number(p?.mana||0)>0),hurt=pose.state==="hurt";
-  if(punyReady){const cell=punyPlayerCell(pose,d,still?0:now);ctx.drawImage(sheet,cell.column*32,cell.row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&(!swingActive||hasGun))drawPlayerWeapon(p,cx,cy,d);}else if(sheet?.complete&&sheet.naturalWidth>=192){const row=d.y>0?0:d.x>0?1:d.y<0?2:3,column=Math.max(0,Math.min(5,Number(pose.column)||0));ctx.drawImage(sheet,column*32,row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&(!swingActive||hasGun))drawPlayerWeapon(p,cx,cy,d);}else{
+  const replacement=lostSizzlerPixelAssets.playerReplacement,punyReady=replacement?.complete&&replacement.naturalWidth>=768&&replacement.naturalHeight>=256,sheet=punyReady?replacement:lostSizzlerPixelAssets.explorer,swingActive=pose.state==="melee",hurt=pose.state==="hurt";
+  if(punyReady){const cell=punyPlayerCell(pose,d,still?0:now);ctx.drawImage(sheet,cell.column*32,cell.row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else if(sheet?.complete&&sheet.naturalWidth>=192){const row=d.y>0?0:d.x>0?1:d.y<0?2:3,column=Math.max(0,Math.min(5,Number(pose.column)||0));ctx.drawImage(sheet,column*32,row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else{
     // Fallback uses the same eight-stage movement/attack offsets as the sheet.
     px(cx,cy,-8,-15,16,3,"#21182a");px(cx,cy,-7,-12,14,7,"#c49372");px(cx,cy,-6,-13,12,3,"#392641");px(cx,cy,-5,-9,2,2,"#1a111b");px(cx,cy,3,-9,2,2,"#1a111b");
     px(cx,cy,-11,-6-step*.25,4,15,"#32233d");px(cx,cy,7,-6+step*.25,4,15,"#32233d");px(cx,cy,-9,-6,18,17,"#56366e");px(cx,cy,-8,-5,4,13,"#79509b");px(cx,cy,4,-5,4,13,"#79509b");
