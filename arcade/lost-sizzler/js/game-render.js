@@ -1727,6 +1727,13 @@ function r286DrawCountArtist(now,still){
     return true;
   }catch(_){return false}finally{ctx.restore()}
 }
+// The artist silhouette is enlarged around its original ground contact.
+function r286CountCaptionAnchors(q,bounds,tile){
+  const cy=q.y+tile/2,below=cy+53,above=cy-77;
+  const top=Number(bounds?.y),bottom=top+Number(bounds?.h);
+  const useAbove=Number.isFinite(bottom)&&below>bottom-3&&above-21>=top+3;
+  return {name:{x:q.x,y:useAbove?above:below},health:{x:q.x,y:useAbove?cy+75:cy-47}};
+}
 function drawStalker(){
   const s=host.stalker;
   if(!s?.awake||!visibleTo(focus,s.x,s.y))return;
@@ -1738,14 +1745,14 @@ function drawStalker(){
   const v=s.vulnerableMs>0||Boolean(s.v142WardBroken&&s.v142WardState!=="defeated");
   const col=v?P.purple:"#ff314f";
   ctx.save();ctx.translate(cx,cy+Math.sin(t*.55)*2);ctx.imageSmoothingEnabled=false;
-  ctx.fillStyle="rgba(0,0,0,.58)";ctx.beginPath();ctx.ellipse(0,18,21,6,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=col;ctx.shadowBlur=still?0:v?30:23;
+  ctx.fillStyle="rgba(0,0,0,.58)";ctx.beginPath();ctx.ellipse(0,18,21,6,0,0,Math.PI*2);ctx.fill();ctx.translate(0,21);ctx.scale(1.4,1.4);ctx.translate(0,-21);ctx.shadowColor=col;ctx.shadowBlur=still?0:v?14:8;
   // Orbiting clock fragments reinforce Count Loadula's unnatural persistence.
   if(!severe){
-    ctx.save();ctx.globalAlpha=.45+.2*pulse;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.rotate(t*.16);for(let n=0;n<8;n++){ctx.rotate(Math.PI/4);ctx.strokeRect(22,-2,5,4)}ctx.beginPath();ctx.arc(0,0,25,0,Math.PI*2);ctx.stroke();ctx.restore();
+    ctx.save();ctx.globalAlpha=.36+.12*pulse;ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.shadowBlur=0;ctx.translate(0,15);ctx.scale(1,.36);ctx.rotate(t*.12);for(let n=0;n<8;n++){ctx.rotate(Math.PI/4);ctx.strokeRect(22,-2,5,4)}ctx.beginPath();ctx.arc(0,0,25,0,Math.PI*2);ctx.stroke();ctx.restore();
   }
   // High-collared cloak with split tails and armoured shoulders.
-  ctx.fillStyle="#09050c";ctx.beginPath();ctx.moveTo(-18,17);ctx.lineTo(-15,-5);ctx.lineTo(-10,-15);ctx.lineTo(0,-9);ctx.lineTo(10,-15);ctx.lineTo(15,-5);ctx.lineTo(18,17+hem);ctx.lineTo(10,12+fold);ctx.lineTo(5,20-hem);ctx.lineTo(0,13);ctx.lineTo(-6,21+hem);ctx.lineTo(-11,12-fold);ctx.closePath();ctx.fill();ctx.strokeStyle=v?"#9651d5":"#5c172c";ctx.lineWidth=3;ctx.stroke();
-  ctx.strokeStyle=v?"#513364":"#35192a";ctx.lineWidth=2;for(const dir of [-1,1]){ctx.beginPath();ctx.moveTo(dir*9,-4);ctx.quadraticCurveTo(dir*(13+fold),7,dir*8,17+dir*hem);ctx.stroke()}
+  ctx.fillStyle="#100d17";ctx.beginPath();ctx.moveTo(-18,17);ctx.lineTo(-15,-5);ctx.lineTo(-10,-15);ctx.lineTo(0,-9);ctx.lineTo(10,-15);ctx.lineTo(15,-5);ctx.lineTo(18,17+hem);ctx.lineTo(10,12+fold);ctx.lineTo(5,20-hem);ctx.lineTo(0,13);ctx.lineTo(-6,21+hem);ctx.lineTo(-11,12-fold);ctx.closePath();ctx.fill();ctx.strokeStyle=v?"#9651d5":"#783b53";ctx.lineWidth=2;ctx.stroke();
+  ctx.strokeStyle=v?"#66507a":"#55394b";ctx.lineWidth=2;for(const dir of [-1,1]){ctx.beginPath();ctx.moveTo(dir*9,-4);ctx.quadraticCurveTo(dir*(13+fold),7,dir*8,17+dir*hem);ctx.stroke()}
   const artistDrawn=r286DrawCountArtist(still?0:t*260,still);
   if(!artistDrawn){
   px(0,0,-20,-5,8,10,"#2b1324");px(0,0,12,-5,8,10,"#2b1324");px(0,0,-18,-7,6,4,col);px(0,0,12,-7,6,4,col);px(0,0,-12,-16,24,8,"#160a16");px(0,0,-9,-20,18,12,"#eee6ef");px(0,0,-7,-17,14,6,"#b8aebb");px(0,0,-6,-15,4,3,col);px(0,0,2,-15,4,3,col);px(0,0,-5,-14,2,1,"#fff");px(0,0,3,-14,2,1,"#fff");
@@ -1754,10 +1761,15 @@ function drawStalker(){
   ctx.save();if(artistDrawn)ctx.translate(0,-14);
   ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();ctx.restore();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle=col;ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);
   if(!severe){
-    for(let n=0;n<8;n++){const a=t*.45+n*.91,r=19+n%3*3;ctx.globalAlpha=.35+.45*((n+Math.floor(t))%3)/2;px(0,0,Math.cos(a)*r,Math.sin(a*1.2)*14,2+n%2,2+n%2,n%2?col:"#d9c3f0")}
+    for(let n=0;n<8;n++){const a=t*.45+n*.91,r=23+n%3*2;ctx.globalAlpha=.22+.28*((n+Math.floor(t))%3)/2;px(0,0,Math.cos(a)*r,13+Math.sin(a*1.2)*7,1+n%2,1+n%2,n%2?col:"#d9c3f0")}
     ctx.globalAlpha=1;
   }
-  if(v){ctx.save();ctx.globalAlpha=.45+.3*pulse;ctx.strokeStyle=P.purple;ctx.lineWidth=2;ctx.rotate(-t*.3);ctx.strokeRect(-17,-17,34,34);ctx.rotate(Math.PI/4);ctx.strokeRect(-12,-12,24,24);ctx.restore()}ctx.restore();label(v?`${C.stalker.name.toUpperCase()} — VULNERABLE`:C.stalker.name.toUpperCase(),q,v?P.purple:P.red);if(v)drawTransientHealth(s,q,P.purple)
+  if(v){ctx.save();ctx.globalAlpha=.45+.3*pulse;ctx.strokeStyle=P.purple;ctx.lineWidth=2;ctx.rotate(-t*.3);ctx.beginPath();ctx.ellipse(0,15,25,8,0,Math.PI*2);ctx.stroke();ctx.restore()}ctx.restore();
+  // Keep the name and transient health clear of the expanded artist silhouette.
+  const anchors=r286CountCaptionAnchors(q,typeof view==="undefined"?null:view,C.tile);
+  if(typeof r286ReserveMobileLabel==="function")r286ReserveMobileLabel({x:cx-36,y:cy-74,w:72,h:100});
+  label(v?`${C.stalker.name.toUpperCase()} — VULNERABLE`:C.stalker.name.toUpperCase(),anchors.name,v?P.purple:P.red);
+  if(v)drawTransientHealth(s,anchors.health,P.purple)
 }
 function drawPlayerResources(p,s,col,kind){if(kind==="remote"||!p||!(p.ammoFlashMs>0))return;ctx.save();ctx.font='bold 13px Consolas, "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.gold;ctx.shadowColor="#000";ctx.shadowBlur=4;ctx.fillText(`AMMO ${Math.max(0,p.mana)}`,s.x+C.tile/2,s.y-30);ctx.restore()}
 // Visual identity follows the existing firearm evolution and named variants.
