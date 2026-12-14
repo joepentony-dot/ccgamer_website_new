@@ -2396,18 +2396,27 @@ function drawHostileShotHead(x,y,r,col){
 }
 function drawShots(){const rich=typeof dungeonRenderRichFx!=="function"||dungeonRenderRichFx();ctx.save();ctx.lineCap="round";ctx.globalCompositeOperation="lighter";for(const b of bullets){const s=ws(b.x,b.y),x=s.x+C.tile/2,y=s.y+C.tile/2,col=b.element==="fire"?P.orange:b.element==="shock"?P.cyan:b.element==="physical"?P.white:P.gold,len=b.style==="shock"?18:15;ctx.shadowColor=col;ctx.shadowBlur=rich?18:0;ctx.strokeStyle=col;ctx.globalAlpha=.32;ctx.lineWidth=b.style==="shock"?10:8;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*5,y+b.dy*5);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=b.style==="shock"?4:3;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*5,y+b.dy*5);ctx.stroke();ctx.fillStyle="#fffbd7";ctx.beginPath();ctx.arc(x+b.dx*4,y+b.dy*4,b.style==="shock"?3.5:2.5,0,Math.PI*2);ctx.fill()}for(const b of enemyBullets){const s=ws(b.x,b.y),x=s.x+C.tile/2,y=s.y+C.tile/2,col=b.style==="food"?P.orange:b.style==="root"?P.green:b.style==="fire"?P.gold:b.style==="shock"?P.cyan:P.red,len=b.style==="fire"?18:13;ctx.shadowColor=col;ctx.shadowBlur=rich?19:0;ctx.strokeStyle=col;ctx.globalAlpha=.3;ctx.lineWidth=b.style==="fire"?13:9;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*4,y+b.dy*4);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=b.style==="fire"?6:3;ctx.beginPath();ctx.moveTo(x-b.dx*len,y-b.dy*len);ctx.lineTo(x+b.dx*4,y+b.dy*4);ctx.stroke();drawHostileShotHead(x+b.dx*3,y+b.dy*3,b.style==="fire"?6:5,col)}ctx.restore()}
 function drawAmbientMotes(){
-  if(!focus||matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||!dungeonRenderRichFx())return;
-  const theme=W.themeAt(world,focus.x,focus.y),motif=String(theme?.motif||""),t=performance.now()/1000;
-  const paper=["bins","books","tapes","shelves"].includes(motif),spark=["drives","terminals","reactor","forge","screens"].includes(motif),colour=spark?(theme?.accent||P.cyan):paper?(theme?.accent||P.gold):P.purple,count=spark?7:paper?6:4;
-  ctx.save();ctx.globalCompositeOperation="lighter";ctx.fillStyle=colour;ctx.strokeStyle=colour;
-  for(let i=0;i<count;i++){
-    const speed=spark?18+i%3*7:5+i%3*2,x=view.x+((i*173+t*speed)%(view.w+40))-20,y=view.y+((i*97+t*(paper?8:3)*(i%2?1:-1)+view.h*2)%(view.h+30))-15,alpha=spark ? 0.13+0.12*Math.abs(Math.sin(t*2+i)) : 0.07+0.08*Math.abs(Math.sin(t*.7+i));
-    ctx.globalAlpha=alpha;
-    if(spark){ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4-(i%3),y+2);ctx.stroke()}
-    else if(paper)ctx.fillRect(x,y,2+i%2,1+i%3);
-    else{ctx.beginPath();ctx.arc(x,y,1+i%2*.5,0,Math.PI*2);ctx.fill()}
-  }
-  ctx.restore();
+  if(!focus||dungeonReducedMotion()||!dungeonRenderRichFx())return;
+  const roomId=W.roomAt(world,Math.round(focus.x),Math.round(focus.y)),room=world.rooms?.[roomId];
+  if(!room||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom)return;
+  const theme=W.themeAt(world,focus.x,focus.y),motif=String(theme?.motif||""),weather=room.v142Environment?.weather||"",t=performance.now()/1000;
+  const paper=["bins","books","tapes","shelves"].includes(motif),spark=weather==="ashfall"||["drives","terminals","reactor","forge","screens"].includes(motif),damp=weather==="crypt-mist"||weather==="rain",colour=spark?"#dba36d":paper?"#c4b396":damp?"#a6bdb1":"#b9b4a6",count=spark?8:paper?6:5;
+  const tw=C.tile,seed=tileHash(room.x,room.y,0),rw=Math.max(1,room.w)*tw,rh=Math.max(1,room.h)*tw;
+  ctx.save();try{
+    ctx.globalCompositeOperation="lighter";ctx.fillStyle=colour;ctx.strokeStyle=colour;ctx.shadowBlur=0;
+    for(let i=0;i<count;i++){
+      const speed=spark?18+i%3*7:5+i%3*2,wx=room.x*tw+((seed%997+i*173+t*speed)%rw),wy=room.y*tw+((seed%541+i*97+t*(spark?rh-9:paper?8:3))%rh);
+      const tx=Math.floor(wx/tw),ty=Math.floor(wy/tw);
+      if(world.map?.[ty]?.[tx]!==0||W.roomAt(world,tx,ty)!==roomId||!tileInRenderView(tx,ty,0)||!visibleTo(focus,tx,ty))continue;
+      const cell=ws(tx,ty),x=cell.x+wx-tx*tw,y=cell.y+wy-ty*tw,alpha=spark?.14+.10*Math.abs(Math.sin(t*2+i)):.07+.07*Math.abs(Math.sin(t*.7+i));
+      ctx.save();try{
+        ctx.beginPath();ctx.rect(cell.x,cell.y,tw,tw);ctx.clip();ctx.globalAlpha=alpha;
+        if(spark){ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-3-(i%3),y+3);ctx.stroke()}
+        else if(paper){ctx.fillRect(Math.round(x),Math.round(y),2+i%2,1+i%2)}
+        else{ctx.beginPath();ctx.arc(x,y,1+i%2*.5,0,Math.PI*2);ctx.fill()}
+      }finally{ctx.restore()}
+    }
+  }finally{ctx.restore()}
 }
 function drawThreatEdgeIndicators(p){
   if(!p||!enemyBullets.length)return;
