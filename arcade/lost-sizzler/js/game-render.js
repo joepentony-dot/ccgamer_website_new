@@ -1234,9 +1234,9 @@ function r286MobileLabelRect(row,bounds,occupied){
   const w=Math.min(236,Math.max(1,Math.ceil(row.w)),right-left),h=18;
   if(w<24||bottom-top<h||row.cx<bounds.x-C.tile||row.cx>bounds.x+bounds.w+C.tile||row.y<bounds.y-C.tile||row.y>bounds.y+bounds.h+C.tile)return null;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),x=clamp(Math.round(row.cx-w/2),left,right-w),y=clamp(Math.round(row.y-21),top,bottom-h);
-  for(const dy of [0,-20,20,-40,40,-60,60]){
-    const yy=y+dy;if(yy<top||yy+h>bottom)continue;
-    const rect={x,y:yy,w,h};
+  for(const dx of [0,-24,24,-48,48])for(const dy of [0,-20,20,-40,40,-60,60]){
+    const xx=clamp(x+dx,left,right-w),yy=y+dy;if(yy<top||yy+h>bottom)continue;
+    const rect={x:xx,y:yy,w,h};
     if(!occupied.some(o=>rect.x<o.x+o.w+2&&rect.x+rect.w+2>o.x&&rect.y<o.y+o.h+2&&rect.y+rect.h+2>o.y))return rect;
   }
   return null;
@@ -3025,6 +3025,11 @@ function renderView(p,v){
   window.__ccgDungeonCamera={zoom,viewportWidth:v.w,viewportHeight:v.h,logicalWidth:logical.w,logicalHeight:logical.h,tile:C.tile};
   ctx.save();
   try{
+    if(r286MobileLabels){
+      // Reserve the external orientation notice and the local player's sprite before allocating names.
+      try{const notice=window.CCGLostSizzlerV142R46FinalVisualPolish?.entryNoticeBounds?.(p,v,zoom);if(notice)r286ReserveMobileLabel(notice)}catch(_){}
+      const q=ws(Number.isFinite(p.rx)?p.rx:p.x,Number.isFinite(p.ry)?p.ry:p.y);r286ReserveMobileLabel({x:q.x+4,y:q.y-5,w:C.tile-8,h:C.tile+7});
+    }
     ctx.beginPath();ctx.rect(v.x,v.y,v.w,v.h);ctx.clip();ctx.fillStyle=P.black;ctx.fillRect(v.x,v.y,v.w,v.h);
     if(zoom>1){ctx.translate(v.x,v.y);ctx.scale(zoom,zoom);ctx.translate(-v.x,-v.y)}
     const x0=Math.max(0,Math.floor(cam.x/C.tile)-1),x1=Math.min(C.worldWidth-1,Math.ceil((cam.x+logical.w)/C.tile)+1),y0=Math.max(0,Math.floor(cam.y/C.tile)-1),y1=Math.min(C.worldHeight-1,Math.ceil((cam.y+logical.h)/C.tile)+1),quality=dungeonRenderQuality(),severe=quality==="severe",richFx=quality==="rich";
