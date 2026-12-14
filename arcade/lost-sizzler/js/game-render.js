@@ -379,6 +379,10 @@ function drawCorridorDetail(s,x,y,h,th){
     // Sparse worn inlays preserve the campaign theme without continuous neon
     // rails or large red crosses. Every mark is contained in its own tile.
     const k=h>>>0;
+    if(floor===max&&k%17===0){
+      const r=Math.max(2,Math.round(t*.08));
+      ctx.fillStyle="rgba(91,31,38,.35)";ctx.fillRect(cx-r,cy-r,r*2,r*2);
+    }
     if(k%17===0){
       const side=Math.round(t*.19),length=Math.round(t*.30);
       ctx.fillStyle="rgba(17,14,18,.45)";
@@ -1269,7 +1273,7 @@ function drawChests(){
 // priority, and keep text clear of existing health/status rectangles.
 let r286MobileLabels=null;
 function r286MobileLabelPriority(text){
-  return /^(FLOOR EXIT|FINAL EXIT)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
+  return /^(FLOOR EXIT|FINAL EXIT|COUNT LOADULA)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
 }
 function r286MobileLabelRect(row,bounds,occupied){
   const pad=3,left=bounds.x+pad,top=bounds.y+pad,right=bounds.x+bounds.w-pad,bottom=bounds.y+bounds.h-pad;
@@ -1800,8 +1804,11 @@ function drawStalker(){
   px(0,0,-20,-5,8,10,"#2b1324");px(0,0,12,-5,8,10,"#2b1324");px(0,0,-18,-7,6,4,col);px(0,0,12,-7,6,4,col);px(0,0,-12,-16,24,8,"#160a16");px(0,0,-9,-20,18,12,"#eee6ef");px(0,0,-7,-17,14,6,"#b8aebb");px(0,0,-6,-15,4,3,col);px(0,0,2,-15,4,3,col);px(0,0,-5,-14,2,1,"#fff");px(0,0,3,-14,2,1,"#fff");
   }
   // Crown and chest hourglass.
-  ctx.save();if(artistDrawn)ctx.translate(0,-14);
-  ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();ctx.restore();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle=col;ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);
+  ctx.save();if(artistDrawn)ctx.translate(0,6);
+  ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();ctx.restore();// Place the timepiece beside the cloak, not across the artist's body.
+  const emblemX=artistDrawn?20:0;
+  ctx.save();ctx.translate(emblemX,artistDrawn?5:0);if(artistDrawn)ctx.scale(.62,.62);
+  px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle=col;ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);ctx.restore();
   if(!severe){
     for(let n=0;n<8;n++){const a=t*.45+n*.91,r=23+n%3*2;ctx.globalAlpha=.22+.28*((n+Math.floor(t))%3)/2;px(0,0,Math.cos(a)*r,13+Math.sin(a*1.2)*7,1+n%2,1+n%2,n%2?col:"#d9c3f0")}
     ctx.globalAlpha=1;

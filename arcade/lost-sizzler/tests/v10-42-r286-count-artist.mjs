@@ -17,3 +17,10 @@ console.log("R286 Count Loadula original artist frames PASS",n);
  if(!s.includes("ctx.translate(0,21);ctx.scale(1.4,1.4);ctx.translate(0,-21)"))throw Error("ground contact lost");
  console.log("R286 Count caption anchors PASS",checks);
 }
+
+{
+ const part=s.slice(s.indexOf("function drawStalker("),s.indexOf("function drawPlayerResources("));
+ if(!part.includes("if(artistDrawn)ctx.translate(0,6)")||!part.includes("const emblemX=artistDrawn?20:0")||!part.includes("if(artistDrawn)ctx.scale(.62,.62)"))throw Error("Count artist emblem placement missing");
+ if(!s.includes("FINAL EXIT|COUNT LOADULA"))throw Error("Count mobile identity priority missing");
+ console.log("R286 Count artist crown and lateral emblem contract PASS");
+}
