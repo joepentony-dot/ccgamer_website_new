@@ -2004,17 +2004,56 @@ function drawShrinesSwitches(){
     if(md(sw,focus)<3)label(spent?"SWITCH TOGGLED":sw.revealSecret?"REMOTE SECRET SWITCH — ACTIVATE":"WALL SWITCH — ACTIVATE",{x:s.x,y:s.y-2},col)
   }
 }
+// R286: use the existing trap clock and its exact active window. The source
+// frames show the mechanism retracted, rising, extended and fully extended.
+function r286SpikeFrame(t,now,active,still){
+  if(!active)return 0;
+  if(still)return 3;
+  const period=Number(t.period),phase=Number(t.phase)||0;
+  if(!Number.isFinite(period)||period<=0)return 3;
+  const progress=(((now+phase)%period+period)%period)/(period*.46);
+  return progress<.16?1:progress<.28?2:3;
+}
+function r286DrawElementTrap(t,s,active,still,now,col){
+  if(t.kind!=="fire"&&t.kind!=="shock")return false;
+  const art=lostSizzlerPixelAssets.hazardHole,tile=C.tile,cx=s.x+tile/2,cy=s.y+tile/2;
+  if(!art?.complete||!art.naturalWidth)return false;
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.drawImage(art,Math.round(s.x+tile*.12),Math.round(s.y+tile*.12),Math.round(tile*.76),Math.round(tile*.76));
+    if(active&&t.kind==="fire"){
+      const frame=r248WebHazardFrame(true,still?0:now,0,still);
+      if(!r248WebDrawHazardArt(frame,cx,cy-tile*.12,tile*.92))return false;
+    }else if(active){
+      // Electrical arc, distinct from the flame and the old anonymous X.
+      ctx.strokeStyle="rgba(87,205,255,.42)";ctx.lineWidth=Math.max(2,tile*.12);
+      const bend=still?0:Math.sin(now/145+Number(t.phase||0))*.08;
+      for(const sign of [-1,1]){
+        ctx.beginPath();ctx.moveTo(cx+sign*tile*.29,cy+tile*.26);
+        ctx.lineTo(cx+sign*tile*.13,cy-tile*.04);
+        ctx.lineTo(cx+sign*tile*(.22+bend),cy-tile*.11);
+        ctx.lineTo(cx+sign*tile*.05,cy-tile*.34);ctx.stroke();
+        ctx.strokeStyle="#d6f5ff";ctx.lineWidth=Math.max(1,tile*.035);ctx.stroke();
+        ctx.strokeStyle="rgba(87,205,255,.42)";ctx.lineWidth=Math.max(2,tile*.12);
+      }
+    }
+    // Keep an explicit state border and existing text warning; no colour-only cue.
+    ctx.strokeStyle=active?col:P.green;ctx.lineWidth=active?2:1;
+    ctx.strokeRect(s.x+2,s.y+2,tile-4,tile-4);return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawTraps(){
-  const now=performance.now(),spikeFrames=lostSizzlerPixelAssets.spikeTrapFrames||[],spikeArtReady=spikeFrames.length===4&&spikeFrames.every(image=>image?.complete&&image.naturalWidth>0);
+  const now=performance.now(),still=dungeonReducedMotion()||dungeonRenderQuality()!=="rich",spikeFrames=lostSizzlerPixelAssets.spikeTrapFrames||[],spikeArtReady=spikeFrames.length===4&&spikeFrames.every(image=>image?.complete&&image.naturalWidth>0);
   for(const t of host.traps||[]){
     if(!visibleTo(focus,t.x,t.y))continue;
     const s=ws(t.x,t.y),active=SYS.trapActive(t,now),col=t.kind==="fire"?P.orange:t.kind==="shock"?P.cyan:P.red;
     if(t.kind==="spike"&&spikeArtReady){
-      const frame=active?1+(Math.floor(now/110+Number(t.phase||0)/110)%3):0,image=spikeFrames[frame];
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=active?1:.62;ctx.shadowColor=active?P.red:P.green;ctx.shadowBlur=active?10:3;
+      const frame=r286SpikeFrame(t,now,active,still),image=spikeFrames[frame];
+      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=active?1:.62;ctx.shadowColor=active?P.red:P.green;ctx.shadowBlur=still?0:active?6:0;
       ctx.drawImage(image,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
       ctx.globalAlpha=.8;ctx.strokeStyle=active?P.red:P.green;ctx.lineWidth=active?2:1;ctx.strokeRect(s.x+2,s.y+2,C.tile-4,C.tile-4);ctx.restore();
-    }else{
+    }else if(r286DrawElementTrap(t,s,active,still,now,col)){/* Element-specific hardware and active effect. */}
+    else{
       ctx.save();ctx.globalAlpha=active?1:.38;ctx.strokeStyle=active?col:P.green;ctx.fillStyle=active?col:P.green;ctx.lineWidth=active?3:1.5;
       if(t.kind==="spike"){for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(s.x+5+i*7,s.y+C.tile-5);ctx.lineTo(s.x+9+i*7,s.y+8);ctx.lineTo(s.x+13+i*7,s.y+C.tile-5);ctx.stroke()}}
       else{ctx.strokeRect(s.x+5,s.y+5,C.tile-10,C.tile-10);ctx.beginPath();ctx.moveTo(s.x+6,s.y+6);ctx.lineTo(s.x+C.tile-6,s.y+C.tile-6);ctx.moveTo(s.x+C.tile-6,s.y+6);ctx.lineTo(s.x+6,s.y+C.tile-6);ctx.stroke()}
@@ -2334,7 +2373,34 @@ function drawDedicatedHazards(){
     ctx.restore()
   }
 }
-function drawWindyCorridor(){const nest=host.spiderNest;if(!nest)return;const now=performance.now();for(const q of nest.corridorCells||[]){if(!visibleTo(focus,q.x,q.y)&&md(focus,q)>7)continue;const s=ws(q.x,q.y);ctx.save();ctx.strokeStyle="rgba(188,216,235,.45)";ctx.lineWidth=1.5;for(let n=0;n<3;n++){const drift=(now/8+n*17+q.x*9)%C.tile;ctx.beginPath();ctx.moveTo(s.x+drift-18,s.y+10+n*9);ctx.bezierCurveTo(s.x+drift-8,s.y+5+n*9,s.x+drift+4,s.y+16+n*9,s.x+drift+16,s.y+9+n*9);ctx.stroke()}ctx.restore()}}
+// Wind presentation is cosmetic. Keep the original corridor ownership and
+// near-player visibility rule, but clip the streaks to their own floor tile.
+// A deterministic phase avoids per-frame random sparkle and hard flashing.
+function drawWindyCorridor(){
+  const nest=host.spiderNest;if(!nest)return;
+  const quality=dungeonRenderQuality(),still=dungeonReducedMotion()||quality!=="rich",now=still?0:performance.now(),tile=C.tile;
+  for(const q of nest.corridorCells||[]){
+    if(!tileInRenderView(q.x,q.y,2)||(!visibleTo(focus,q.x,q.y)&&md(focus,q)>7))continue;
+    if(world.map?.[q.y]?.[q.x]!==0)continue;
+    const s=ws(q.x,q.y),horizontal=world.map?.[q.y]?.[q.x-1]===0&&world.map?.[q.y]?.[q.x+1]===0;
+    ctx.save();try{
+      ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
+      ctx.translate(s.x+tile/2,s.y+tile/2);if(!horizontal)ctx.rotate(Math.PI/2);
+      const count=quality==="rich"&&!still?3:1;
+      for(let n=0;n<count;n++){
+        const phase=((now/(11+n*3)+(q.x*13+q.y*7+n*19))%(tile*1.8))/(tile*1.8);
+        const x=(phase-.5)*tile*1.8,y=(n-(count-1)/2)*tile*.24;
+        const opacity=still?.16:.06+.24*Math.sin(Math.PI*phase);
+        ctx.strokeStyle="rgba(188,216,235,"+opacity+")";ctx.lineWidth=Math.max(1,tile*.035);
+        ctx.beginPath();ctx.moveTo(x-tile*.34,y);ctx.bezierCurveTo(x-tile*.18,y-tile*.08,x+tile*.12,y+tile*.08,x+tile*.34,y);ctx.stroke();
+        if(!still&&quality==="rich"){
+          ctx.fillStyle="rgba(213,225,219,"+(opacity*.55)+")";
+          ctx.fillRect(Math.round(x+tile*.21),Math.round(y-tile*.05),Math.max(1,Math.round(tile*.045)),Math.max(1,Math.round(tile*.025)));
+        }
+      }
+    }finally{ctx.restore()}
+  }
+}
 function lightPool(x,y,r,rgb,strength=.22,core=8,edgeRgb=rgb,midRgb=rgb){if(x+r<view.x||y+r<view.y||x-r>view.x+view.w||y-r>view.y+view.h)return;const g=ctx.createRadialGradient(x,y,core,x,y,r);g.addColorStop(0,`rgba(${rgb},${strength})`);g.addColorStop(.25,`rgba(${midRgb},${strength*.62})`);g.addColorStop(.68,`rgba(${edgeRgb},${strength*.18})`);g.addColorStop(1,`rgba(${edgeRgb},0)`);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
 // R286: bounded directional torch spill on connected visible floor cells.
 // Decorative only: never expands LOS, discovery, collision or light radius.

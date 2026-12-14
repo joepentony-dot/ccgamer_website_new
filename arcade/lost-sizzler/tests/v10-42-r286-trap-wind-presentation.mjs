@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const src=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8");
+const segment=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0&&j>i);return src.slice(i,j)};
+let q="rich",reduced=false,now=0,ops=[],depth=0,visible=true,distance=1,inView=true;
+const art={complete:true,naturalWidth:16,naturalHeight:16};
+const ctx=new Proxy({save(){depth++},restore(){depth--}}, {get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v]);return true}});
+const world={map:Array.from({length:9},()=>Array(9).fill(1))},host={spiderNest:{corridorCells:[{x:4,y:4}]}},C={tile:42},focus={};
+world.map[4][3]=world.map[4][4]=world.map[4][5]=0;
+const scope={ctx,C,world,host,focus,lostSizzlerPixelAssets:{hazardHole:art},P:{green:"#0f0"},dungeonRenderQuality:()=>q,dungeonReducedMotion:()=>reduced,performance:{now:()=>now},visibleTo:()=>visible,md:()=>distance,tileInRenderView:()=>inView,ws:(x,y)=>({x:x*C.tile,y:y*C.tile}),r248WebHazardFrame:()=>1,r248WebDrawHazardArt:(...v)=>{ops.push(["flame",...v]);return true}};
+vm.createContext(scope);vm.runInContext(segment("function r286SpikeFrame(","function drawTraps(")+segment("function drawWindyCorridor(","function lightPool("),scope);
+for(const period of [400,1200,3000])for(const phase of [0,37,311])for(let t=0;t<period*2;t+=7){const trap={period,phase},active=(t+phase)%period<period*.46,before=JSON.stringify(trap),frame=scope.r286SpikeFrame(trap,t,active,false);assert.ok(active?frame>=1&&frame<=3:frame===0);assert.equal(scope.r286SpikeFrame(trap,t,active,true),active?3:0);assert.equal(JSON.stringify(trap),before)}
+for(const kind of ["fire","shock","spike"])for(const active of [false,true])for(const still of [false,true]){
+ ops=[];const ok=scope.r286DrawElementTrap({kind,phase:0},{x:0,y:0},active,still,300,"#f00");assert.equal(ok,kind!=="spike");assert.equal(depth,0);assert.equal(ops.filter(v=>v[0]==="flame").length,kind==="fire"&&active?1:0);assert.equal(ops.filter(v=>v[0]==="drawImage").length,kind==="spike"?0:1);
+}
+art.complete=false;assert.equal(scope.r286DrawElementTrap({kind:"fire"},{x:0,y:0},true,false,0,"#f00"),false);art.complete=true;
+function wind(t){now=t;ops=[];const before=JSON.stringify(world);scope.drawWindyCorridor();assert.equal(depth,0);assert.equal(JSON.stringify(world),before);return JSON.stringify(ops)}
+for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(q==="rich"&&!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));assert.equal(JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length,q==="rich"&&!rm?3:1)}
+visible=false;distance=8;assert.equal(wind(0),"[]");visible=true;inView=false;assert.equal(wind(0),"[]");inView=true;world.map[4][4]=1;assert.equal(wind(0),"[]");world.map[4][4]=0;world.map[4][3]=world.map[4][5]=1;world.map[3][4]=world.map[5][4]=0;assert.ok(wind(0).includes("rotate"));
+assert.ok(src.includes("SYS.trapActive(t,now)"));assert.ok(src.includes("r286SpikeFrame(t,now,active,still)"));assert.ok(src.includes('TRAP — ${active?"ACTIVE":"SAFE CYCLE"}'));
+console.log("R286 spike timing, element-specific traps, reduced motion, clipped wind and visibility PASS");
