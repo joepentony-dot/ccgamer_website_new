@@ -359,16 +359,40 @@ function drawCorridorDetail(s,x,y,h,th){
     ctx.strokeStyle="rgba(121,164,171,.28)";if(horizontal){ctx.beginPath();ctx.moveTo(s.x+3,cy);ctx.lineTo(s.x+C.tile-3,cy);ctx.stroke()}else if(vertical){ctx.beginPath();ctx.moveTo(cx,s.y+3);ctx.lineTo(cx,s.y+C.tile-3);ctx.stroke()}
     if(h%7===0){ctx.fillStyle="rgba(103,151,166,.18)";ctx.beginPath();ctx.ellipse(cx+((h>>>5)%9)-4,cy+((h>>>9)%7)-3,8,3,.2,0,Math.PI*2);ctx.fill()}
   }else{
-    const alpha=floor===max?"46":"2c",soft=floor===max?"22":"16";
-    ctx.strokeStyle=accent+alpha;ctx.lineWidth=floor===max?2:1.35;
-    if(horizontal){ctx.beginPath();ctx.moveTo(s.x+3,cy-5);ctx.lineTo(s.x+C.tile-3,cy-5);ctx.moveTo(s.x+3,cy+5);ctx.lineTo(s.x+C.tile-3,cy+5);ctx.stroke()}
-    else if(vertical){ctx.beginPath();ctx.moveTo(cx-5,s.y+3);ctx.lineTo(cx-5,s.y+C.tile-3);ctx.moveTo(cx+5,s.y+3);ctx.lineTo(cx+5,s.y+C.tile-3);ctx.stroke()}
-    if(h%(6+(floor%5))===0){ctx.fillStyle=accent+soft;ctx.fillRect(cx-3,cy-3,6,6)}
-    if(h%(13+(floor%7))===0){ctx.save();ctx.translate(cx,cy);ctx.rotate(((floor%4)+1)*Math.PI/8);ctx.strokeStyle=accent+"32";ctx.strokeRect(-6,-6,12,12);ctx.restore()}
-    if(floor===max&&h%5===0){ctx.strokeStyle="rgba(255,75,87,.62)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x+6,s.y+6);ctx.lineTo(s.x+C.tile-6,s.y+C.tile-6);ctx.moveTo(s.x+C.tile-6,s.y+6);ctx.lineTo(s.x+6,s.y+C.tile-6);ctx.stroke()}
+    // Later passages retain the artist floor texture beneath worn masonry
+    // edges. Use the actual open neighbours, never an invented wall or path.
+    const t=C.tile,lip=Math.max(2,Math.round(t*.10)),inset=Math.max(1,Math.round(t*.025));
+    const north=!open(0,-1),south=!open(0,1),west=!open(-1,0),east=!open(1,0);
+    const edge=(x,y,w,h,vertical,far)=>{
+      ctx.fillStyle="rgba(9,8,12,.30)";ctx.fillRect(x,y,w,h);
+      ctx.fillStyle="rgba(166,149,127,.19)";
+      if(vertical)ctx.fillRect(x+(far?0:w-inset),y,inset,h);
+      else ctx.fillRect(x,y+(far?0:h-inset),w,inset);
+      ctx.fillStyle="rgba(16,13,17,.26)";
+      if(vertical)ctx.fillRect(x,y+Math.round(t*.48),w,inset);
+      else ctx.fillRect(x+Math.round(t*.48),y,inset,h);
+    };
+    if(north)edge(s.x,s.y,t,lip,false,false);
+    if(south)edge(s.x,s.y+t-lip,t,lip,false,true);
+    if(west)edge(s.x,s.y,lip,t,true,false);
+    if(east)edge(s.x+t-lip,s.y,lip,t,true,true);
+    // Sparse worn inlays preserve the campaign theme without continuous neon
+    // rails or large red crosses. Every mark is contained in its own tile.
+    const k=h>>>0;
+    if(k%17===0){
+      const side=Math.round(t*.19),length=Math.round(t*.30);
+      ctx.fillStyle="rgba(17,14,18,.45)";
+      if(horizontal&&!vertical){ctx.fillRect(cx-length/2,cy-side/2,length,side);ctx.fillStyle=accent+"26";ctx.fillRect(cx-length/2+inset,cy-side/2+inset,length-inset*2,inset)}
+      else if(vertical&&!horizontal){ctx.fillRect(cx-side/2,cy-length/2,side,length);ctx.fillStyle=accent+"26";ctx.fillRect(cx-side/2+inset,cy-length/2+inset,inset,length-inset*2)}
+    }
   }
   const exits=[open(-1,0),open(1,0),open(0,-1),open(0,1)].filter(Boolean).length;
-  if(exits>=3&&h%3===0){ctx.strokeStyle=accent+(floor===1?"70":"38");ctx.lineWidth=2;ctx.strokeRect(s.x+6,s.y+6,C.tile-12,C.tile-12);ctx.fillStyle=accent+(floor===1?"45":"22");ctx.fillRect(cx-3,cy-3,6,6)}
+  if(exits>=3&&h%3===0&&floor===1){ctx.strokeStyle=accent+"70";ctx.lineWidth=2;ctx.strokeRect(s.x+6,s.y+6,C.tile-12,C.tile-12);ctx.fillStyle=accent+"45";ctx.fillRect(cx-3,cy-3,6,6)}
+  else if(exits>=3&&floor>1&&(h>>>0)%19===0){
+    const r=Math.max(2,Math.round(C.tile*.12));
+    ctx.fillStyle="rgba(22,18,19,.36)";ctx.fillRect(cx-r,cy-r,r*2,r*2);
+    ctx.fillStyle=accent+"24";ctx.fillRect(cx-r+1,cy-r+1,r*2-2,1);
+  }
   ctx.restore()
 }
 // R128: zero-allocation floor-specific surface wear in the existing rich tile pass.

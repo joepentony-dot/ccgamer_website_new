@@ -30,3 +30,24 @@ assert.ok(source.includes("richFx&&directionalSpills<6&&r286DrawWallLightSpill")
 assert.ok(source.includes("r286DrawMaterialFragment(q,quality)"));
 assert.ok(local.includes('shape:"ceramic",fragment:i%6'));assert.ok(local.includes('shape:"splinter",fragment:i%6'));
 console.log("R286 actual material fragments, bounded directional spill and fog safety PASS");
+
+
+{
+ const start=source.indexOf("function drawCorridorDetail("),end=source.indexOf("// R128:",start);
+ assert.ok(start>=0&&end>start);
+ const C={tile:42,maxFloors:15},run={floor:2},world={map:Array.from({length:5},()=>Array(5).fill(1))};
+ const ops=[];let depth=0;
+ const ctx={save(){depth++},restore(){depth--},fillRect(...a){ops.push(["rect",...a])},strokeRect(...a){ops.push(["strokeRect",...a])},beginPath(){},moveTo(){},lineTo(){},stroke(){},ellipse(){},fill(){}};
+ const scope=new Function("C","run","world","ctx","P","currentFloorTilePalette","r286DungeonTint",source.slice(start,end)+"\nreturn drawCorridorDetail")(C,run,world,ctx,{cyan:"#00ffff"},()=>({accent:"#998877"}),()=>null);
+ let cases=0;
+ for(const tile of [32,42,64])for(let floor=2;floor<=15;floor++)for(let mask=0;mask<16;mask++)for(const hash of [0,1,17,19,57,323]){
+   C.tile=tile;run.floor=floor;
+   world.map[1][2]=mask&1?0:1;world.map[2][3]=mask&2?0:1;world.map[3][2]=mask&4?0:1;world.map[2][1]=mask&8?0:1;
+   const before=JSON.stringify(world);ops.length=0;scope({x:5,y:7},2,2,hash,{accent:"#998877"});assert.equal(depth,0);
+   assert.equal(JSON.stringify(world),before);
+   assert.ok(ops.every(([op,x,y,w,h])=>op==="rect"&&x>=5&&y>=7&&w>0&&h>0&&x+w<=5+tile&&y+h<=7+tile));
+   if(hash===1)assert.equal(ops.length,3*(4-[1,2,4,8].filter(bit=>mask&bit).length));
+   cases++;
+ }
+ console.log("R286 natural corridor geometry and topology PASS",cases);
+}
