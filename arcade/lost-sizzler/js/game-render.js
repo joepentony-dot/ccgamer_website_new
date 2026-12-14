@@ -636,6 +636,27 @@ function r269DrawDecorLight(s,h,now,animate,rich,lantern,wall=false,art=lostSizz
   const col=r269LightColumn(h,now,animate,lantern),tile=C.tile,size=Math.max(1,Math.round(tile*(wall?.83:.90))),x=Math.round(s.x+(tile-size)/2),y=Math.round(s.y+(wall?-.04:.02)*tile);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(rich){ctx.shadowColor="rgba(239,161,63,.62)";ctx.shadowBlur=animate?5+Math.sin(now/240+(h>>>0)%7)*1.5:5}ctx.drawImage(art,col*16,0,16,16,x,y,size,size);return true}catch(_){return false}finally{ctx.restore()}
 }
+// R286 visual review: original RPG stone replaces dense repeating technology panels.
+// Keep occasional original themed inlays, not a patterned board across the room.
+function r286QuietTechFloorIndex(floor,h,room){
+  if((floor!==10&&floor!==14)||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return -1;
+  const k=h>>>0;
+  if(k%23===0)return -1; // rare original biome inlay in the rich path
+  if(k%19===0)return 1+((k>>>8)%3);
+  if(k%19===1)return 5+((k>>>8)%3);
+  return (k>>>5)%5===0?4:0;
+}
+function r286DrawQuietTechFloor(s,h,room){
+  const index=r286QuietTechFloorIndex(Number(run?.floor||1),h,room);
+  if(index<0)return false;
+  const tiles=lostSizzlerPixelAssets.floorTiles||[],ready=a=>a?.complete&&a.naturalWidth>=16&&a.naturalHeight>=16;
+  const art=ready(tiles[index])?tiles[index]:tiles[0];
+  if(!ready(art))return false;
+  const x=Math.round(s.x),y=Math.round(s.y),w=Math.round(s.x+C.tile)-x,height=Math.round(s.y+C.tile)-y;
+  if(w<=0||height<=0)return false;
+  const alpha=ctx.globalAlpha,smooth=ctx.imageSmoothingEnabled;
+  try{ctx.imageSmoothingEnabled=false;ctx.drawImage(art,x,y,w,height);return true}catch(_){return false}finally{ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=smooth}
+}
 function drawTilePerformance(x,y){
   const s=ws(x,y),th=W.themeAt(world,x,y),wall=world.map[y][x]!==0,roomId=W.roomAt(world,x,y),room=world.rooms[roomId],variant=room?.variant||0,h=tileHash(x,y,variant+roomId);
   if(wall){
@@ -651,7 +672,7 @@ function drawTilePerformance(x,y){
   }
   ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
-  if(!(Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h))&&floorArt?.complete&&floorArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.82;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
+  if(!(Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h))&&!r286DrawQuietTechFloor(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.82;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
   applyFloorTilePalette(s,false);
   if(room){
     const tint=room.sigilRoom?"rgba(185,120,255,.08)":room.voidRoom?"rgba(22,12,34,.16)":room.traderRoom?"rgba(255,216,90,.055)":room.sanctuary?"rgba(114,255,155,.05)":room.dangerous?"rgba(255,104,104,.045)":room.verminRoom?"rgba(155,97,52,.045)":null;
@@ -808,7 +829,7 @@ function drawTile(x,y){
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
   // Retain the original R201 rich Floor 1 flagstone pilot; R285 replaces eligible later-floor materials.
   const artistStone=Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h);
-  const premiumBiomeFloor=artistStone||drawDungeonBiomeFloorR205(s,h,room)||drawDungeonBiomeFloorR207(s,h,room);
+  const premiumBiomeFloor=artistStone||r286DrawQuietTechFloor(s,h,room)||drawDungeonBiomeFloorR205(s,h,room)||drawDungeonBiomeFloorR207(s,h,room);
   if(!drawDungeonPremiumFlagstone(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16&&!premiumBiomeFloor){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
   applyFloorTilePalette(s,false);
   // Layered flagstone fallback; R205 has its seams and grain baked in.
@@ -1616,11 +1637,42 @@ function drawGuardianBurstWarning(e,cx,cy){
   ctx.strokeStyle=colour;ctx.lineWidth=3;ctx.stroke();
   ctx.restore();return true;
 }
+// Large bosses have a different silhouette from one-tile enemies. Place
+// identity outside the body, and keep it inside the logical camera bounds.
+function r286BossNameRect(cx,cy,width,bounds,scale){
+  const pad=3,w=Math.min(236,Math.max(1,Math.floor(width)),Math.max(1,bounds.w-pad*2)),h=20;
+  const left=bounds.x+pad,right=bounds.x+bounds.w-pad,top=bounds.y+pad,bottom=bounds.y+bounds.h-pad;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const x=clamp(Math.round(cx-w/2),left,Math.max(left,right-w));
+  const below=Math.round(cy+48*scale),above=Math.round(cy-101*scale-h);
+  if(below+h<=bottom&&below>=top)return {x,y:below,w,h};
+  if(above>=top&&above+h<=bottom)return {x,y:above,w,h};
+  const sideY=clamp(Math.round(cy-h/2),top,Math.max(top,bottom-h));
+  const rightSide=Math.round(cx+62*scale),leftSide=Math.round(cx-62*scale-w);
+  if(rightSide>=left&&rightSide+w<=right)return {x:rightSide,y:sideY,w,h};
+  if(leftSide>=left&&leftSide+w<=right)return {x:leftSide,y:sideY,w,h};
+  return null; // do not cover the boss if the camera cannot fit an unobscured name
+}
+function r286DrawBossName(e,s,name,col){
+  const floor=Math.max(1,Number(e.r114BossFloor||run?.floor||1)),scale=floor>=15?1.18:floor>=10?1.08:1;
+  const cx=s.x+C.tile/2,cy=s.y+C.tile/2;
+  const status=e.hitStunMs>0?" — STUNNED":e.aiState==="chase"?" !":e.aiState==="search"?" ?":"";
+  ctx.save();try{
+    ctx.font='bold 13px Consolas, "Courier New"';
+    const text=String(name)+status,rect=r286BossNameRect(cx,cy,ctx.measureText(text).width+16,view,scale);
+    if(!rect)return false;
+    ctx.shadowBlur=0;ctx.fillStyle="rgba(5,3,8,.92)";ctx.fillRect(rect.x,rect.y,rect.w,rect.h);
+    ctx.strokeStyle=col;ctx.lineWidth=1;ctx.strokeRect(rect.x+.5,rect.y+.5,rect.w-1,rect.h-1);
+    ctx.fillStyle=col;ctx.textAlign="center";ctx.fillText(text,rect.x+rect.w/2,rect.y+14,Math.max(1,rect.w-8));
+    return true;
+  }finally{ctx.restore()}
+}
 function drawEnemy(e){
   if(!e.alive||!tileInRenderView(e.x,e.y,3)||!visibleTo(focus,e.x,e.y))return;const s=enemyScreen(e),f=e.follower,isDeathStalker=Boolean(e.deathStalker&&e.voidStalker),wardBroken=Boolean(e.v142WardBroken&&e.v142WardState!=="defeated"),cx=s.x+C.tile/2,cy=s.y+C.tile/2;
   if(f){const r=(C.enemy.followerLightRadius||5)*C.tile,g=ctx.createRadialGradient(cx,cy,8,cx,cy,r);g.addColorStop(0,"rgba(255,213,112,.13)");g.addColorStop(.45,"rgba(255,160,70,.05)");g.addColorStop(1,"rgba(255,140,50,0)");ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2)}
   if(isDeathStalker){const aura=ctx.createRadialGradient(cx,cy,5,cx,cy,C.tile*.85);aura.addColorStop(0,"rgba(255,25,62,.22)");aura.addColorStop(1,"rgba(255,25,62,0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,isDeathStalker?19:13,isDeathStalker?6:4,0,0,Math.PI*2);ctx.fill();if(!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
   const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Tape Scout",hunter:"Joystick Hunter",ambusher:"Raster Ambusher",guard:"1541 Guard",ghost:"Ghost Byte",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"CPU Cook",firebreather:"Firebreather"}[e.kind]||"Enemy"));
+  if(e.r114GrotesqueBoss){r286DrawBossName(e,s,name,P.red);return}
   label(isDeathStalker?`${name} — ${wardBroken?"VULNERABLE":"INDESTRUCTIBLE"}`:name,s,isDeathStalker?(wardBroken?P.purple:P.red):e.exitWarden?P.gold:e.guardian?P.red:e.champion?P.cyan:f?P.gold:P.white);if(!isDeathStalker||wardBroken)drawTransientHealth(e,s,wardBroken?P.purple:f?P.gold:P.white);
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
   if(e.champion||e.guardian){const pct=Math.max(0,e.hp/e.maxHp);ctx.fillStyle="#1a0b12";ctx.fillRect(s.x+3,s.y+C.tile+2,C.tile-6,3);ctx.fillStyle=e.guardian?P.red:P.cyan;ctx.fillRect(s.x+3,s.y+C.tile+2,(C.tile-6)*pct,3)}
