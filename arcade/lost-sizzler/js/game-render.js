@@ -2898,6 +2898,17 @@ function drawDedicatedHazards(){
 // Wind presentation is cosmetic. Keep the original corridor ownership and
 // near-player visibility rule, but clip the streaks to their own floor tile.
 // A deterministic phase avoids per-frame random sparkle and hard flashing.
+function r286WindLane(axis,lane,tile,clock,still){
+  // World-space streamlines continue across tile boundaries. The trailing
+  // ribbon fades at its ends, instead of restarting at every tile centre.
+  const span=tile*2.6,speed=.075+lane*.013;
+  const travel=still?0:Math.max(0,clock)*speed;
+  const offset=((axis*tile-travel+lane*span*.37)%span+span)%span;
+  const phase=offset/span;
+  return {x:(.5-phase)*span,y:(lane-1)*tile*.23,
+    opacity:still?.14:.08+.19*Math.sin(Math.PI*phase),
+    bend:still?0:Math.sin(travel/(tile*2)+lane*1.7)*tile*.045};
+}
 function drawWindyCorridor(){
   const nest=host.spiderNest;if(!nest)return;
   const quality=dungeonRenderQuality(),still=dungeonReducedMotion()||quality!=="rich",now=still?0:performance.now(),tile=C.tile;
@@ -2908,16 +2919,28 @@ function drawWindyCorridor(){
     ctx.save();try{
       ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
       ctx.translate(s.x+tile/2,s.y+tile/2);if(!horizontal)ctx.rotate(Math.PI/2);
-      const count=quality==="rich"&&!still?3:1;
+      const count=quality==="rich"&&!still?3:1,axis=horizontal?q.x:q.y;
       for(let n=0;n<count;n++){
-        const phase=((now/(11+n*3)+(q.x*13+q.y*7+n*19))%(tile*1.8))/(tile*1.8);
-        const x=(phase-.5)*tile*1.8,y=(n-(count-1)/2)*tile*.24;
-        const opacity=still?.16:.06+.24*Math.sin(Math.PI*phase);
-        ctx.strokeStyle="rgba(188,216,235,"+opacity+")";ctx.lineWidth=Math.max(1,tile*.035);
-        ctx.beginPath();ctx.moveTo(x-tile*.34,y);ctx.bezierCurveTo(x-tile*.18,y-tile*.08,x+tile*.12,y+tile*.08,x+tile*.34,y);ctx.stroke();
+        const lane=r286WindLane(axis,count===1?1:n,tile,now,still),x=lane.x,y=lane.y,bend=lane.bend,opacity=lane.opacity;
+        const reach=tile*.76;
+        // Soft tapered wisp: a thin centre, low-opacity ends and a wider
+        // translucent shoulder. No flash or opacity pulse across the room.
+        if(typeof ctx.createLinearGradient==="function"){
+          const g=ctx.createLinearGradient(x-reach,y,x+reach,y);
+          if(g?.addColorStop){
+            g.addColorStop(0,"rgba(160,186,201,0)");
+            g.addColorStop(.30,"rgba(160,186,201,"+(opacity*.42)+")");
+            g.addColorStop(.61,"rgba(203,222,232,"+opacity+")");
+            g.addColorStop(1,"rgba(160,186,201,0)");
+            ctx.strokeStyle=g;
+          }else ctx.strokeStyle="rgba(188,216,235,"+opacity+")";
+        }else ctx.strokeStyle="rgba(188,216,235,"+opacity+")";
+        ctx.lineWidth=Math.max(1,tile*.045);ctx.lineCap="round";
+        ctx.beginPath();ctx.moveTo(x-reach,y-bend);ctx.bezierCurveTo(x-tile*.30,y-tile*.055,x+tile*.24,y+tile*.055+bend,x+reach,y+bend);ctx.stroke();
         if(!still&&quality==="rich"){
-          ctx.fillStyle="rgba(213,225,219,"+(opacity*.55)+")";
-          ctx.fillRect(Math.round(x+tile*.21),Math.round(y-tile*.05),Math.max(1,Math.round(tile*.045)),Math.max(1,Math.round(tile*.025)));
+          const dust=x+tile*.24;
+          ctx.fillStyle="rgba(213,225,219,"+(opacity*.47)+")";
+          ctx.fillRect(Math.round(dust),Math.round(y+bend-tile*.04),Math.max(1,Math.round(tile*.045)),Math.max(1,Math.round(tile*.025)));
         }
       }
     }finally{ctx.restore()}
