@@ -210,9 +210,27 @@ function retireDungeonStoneReliefWorld(){
     dungeonStoneReliefBytes=0;dungeonStoneReliefUnavailable=false;
   }
 }
+// Later campaign rooms share the established bounded stone-face raster.
+function r286ReliefRoom(x,y){
+  if(world.map?.[y]?.[x]!==1||typeof W.roomAt!=="function")return null;
+  let owner=-1,room=null;
+  for(const [dx,dy] of [[0,1],[0,-1],[-1,0],[1,0]]){
+    const xx=x+dx,yy=y+dy;if(world.map?.[yy]?.[xx]!==0)continue;
+    const id=W.roomAt(world,xx,yy),candidate=world.rooms?.[id];
+    if(!candidate||candidate.sanctuary||candidate.traderRoom||candidate.sigilRoom||candidate.voidRoom||candidate.grandHall)return null;
+    if(room&&owner!==id)return null;
+    owner=id;room=candidate;
+  }
+  return room;
+}
 function drawDungeonStoneRelief(s,x,y,h){
   retireDungeonStoneReliefWorld();
-  if(Number(run?.floor||1)!==1)return false;
+  const floor=Number(run?.floor||1);
+  if(!Number.isInteger(floor)||floor<1||floor>15)return false;
+  // On later floors, only exposed masonry owned by one ordinary room
+  // receives the original architectural relief. Shared walls, corridors
+  // and authored special chambers retain their existing material.
+  if(floor>1&&!r286ReliefRoom(x,y))return false;
   const north=world.map[y-1]?.[x]===0,east=world.map[y]?.[x+1]===0,
     south=world.map[y+1]?.[x]===0,west=world.map[y]?.[x-1]===0,
     mask=(north?1:0)|(east?2:0)|(south?4:0)|(west?8:0);
