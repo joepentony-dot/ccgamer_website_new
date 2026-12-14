@@ -2405,7 +2405,7 @@ function drawAmbientMotes(){
   ctx.save();try{
     ctx.globalCompositeOperation="lighter";ctx.fillStyle=colour;ctx.strokeStyle=colour;ctx.shadowBlur=0;
     for(let i=0;i<count;i++){
-      const speed=spark?18+i%3*7:5+i%3*2,wx=room.x*tw+((seed%997+i*173+t*speed)%rw),wy=room.y*tw+((seed%541+i*97+t*(spark?rh-9:paper?8:3))%rh);
+      const speed=spark?18+i%3*7:5+i%3*2,wx=room.x*tw+((seed%997+i*173+t*speed)%rw),wy=room.y*tw+(((seed%541+i*97+t*(spark?-9:paper?8:3))%rh+rh)%rh);
       const tx=Math.floor(wx/tw),ty=Math.floor(wy/tw);
       if(world.map?.[ty]?.[tx]!==0||W.roomAt(world,tx,ty)!==roomId||!tileInRenderView(tx,ty,0)||!visibleTo(focus,tx,ty))continue;
       const cell=ws(tx,ty),x=cell.x+wx-tx*tw,y=cell.y+wy-ty*tw,alpha=spark?.14+.10*Math.abs(Math.sin(t*2+i)):.07+.07*Math.abs(Math.sin(t*.7+i));
