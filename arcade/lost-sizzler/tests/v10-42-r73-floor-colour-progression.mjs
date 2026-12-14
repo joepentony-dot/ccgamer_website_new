@@ -26,7 +26,7 @@ assert.match(render,/7:Object\.freeze\(\{id:"crypt-moss".*rgba\(66,99,57,/s,"Flo
 assert.match(render,/11:Object\.freeze\(\{id:"ember-orange".*rgba\(139,70,32,/s,"Floor 11 must retain the Ember Depths orange identity");
 assert.match(render,/15:Object\.freeze\(\{id:"blood-citadel".*rgba\(145,29,48,/s,"Floor 15 must finish in Blood Citadel danger red");
 assert.ok(render.includes("const max=Math.max(1,Number(C.maxFloors)||15)"),"floor palette selection must follow the fifteen-floor campaign cap");
-assert.ok(render.includes("if(floor===max&&h%5===0)"),"final-floor corridors must reinforce the Blood Citadel danger identity");
+assert.ok(render.includes("if(floor===max&&k%17===0)")&&render.includes("rgba(91,31,38,.35)"),"final-floor corridors must reinforce the Blood Citadel danger identity with restrained stone inlay");
 
 const biomeIds=["threshold","driveworks","iron","budget","cartridge","tapes","bone","demo","modem","sid","ash","foundry","scores","crt","citadel"];
 for(const id of biomeIds)assert.ok(biome.includes(`${id}:{id:"${id}"`),`missing biome identity ${id}`);
