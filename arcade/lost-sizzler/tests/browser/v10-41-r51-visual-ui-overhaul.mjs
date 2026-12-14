@@ -658,6 +658,71 @@ try{
       fs.writeFileSync(path.join(output,label+"-r286-room-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));
       r286RoomSamples.push({device:label,...metrics});
     };
+    // Destruction evidence uses disposable browser contexts after their
+    // campaign captures. Actual generated furniture, canonical damage owner,
+    // real decoded art, matching camera; no fabricated records.
+    const r286ScenerySamples=[];
+    const captureR286Scenery=async(page,label)=>{
+      const supported=await page.evaluate(()=>typeof drawR286SceneryArt==="function"&&typeof r286AdoptScenery==="function");
+      if(!supported)return;
+      const result=await page.evaluate(()=>{
+        const wanted=new Set(["pot","crate","barrel"]),samples=[];
+        const assets=lostSizzlerPixelAssets.sceneryR286;
+        const ready=a=>a?.complete&&a.naturalWidth>0;
+        if(!["pot","ornate-pot","shards-a","shards-b","closed-barrel","broken-barrel"].every(k=>ready(assets?.[k])))throw Error("R286 scenery atlas not decoded");
+        for(const floor of [2,3,4,5,6,7,8,9,10,11,12,13,14,15]){
+          if(!wanted.size)break;
+          for(let attempt=0;attempt<3&&wanted.size;attempt++){
+            if(!beginRun({seed:"r286-props-"+attempt}))throw Error("R286 scenery seed launch failed");
+            run.floor=floor;run.deepest=Math.max(floor,Number(run.deepest||1));run.modifier=PGR.chooseFloorModifier(run);
+            startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+            dungeonRenderPerformance.quality="rich";
+            for(const type of [...wanted]){
+              const prop=(host.blockingDecor||[]).find(d=>d.v286SceneryOnly&&d.type===type&&[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dy])=>W.walkable(world.map,d.x+dx,d.y+dy,host)&&!host.enemies.some(e=>e.alive&&e.x===d.x+dx&&e.y===d.y+dy)));
+              if(!prop)continue;
+              const pos=[[-1,0],[1,0],[0,-1],[0,1]].map(([dx,dy])=>({x:prop.x+dx,y:prop.y+dy})).find(q=>W.walkable(world.map,q.x,q.y,host)&&!host.enemies.some(e=>e.alive&&e.x===q.x&&e.y===q.y));
+              Object.assign(p1,{x:pos.x,y:pos.y,rx:pos.x,ry:pos.y});
+              if(!visibleTo(p1,prop.x,prop.y))continue;
+              const decor=world.decor.find(d=>d.id===prop.id),balance=()=>JSON.stringify({score,gold:p1.gold,xp:p1.xp,items:host.items.length,enemies:host.enemies.length});
+              if(!decor||decor.destroyed||W.walkable(world.map,prop.x,prop.y,host))throw Error("R286 scenery intact ownership");
+              const beforeBalance=balance(),id=prop.id,originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+              const keys=new Map(Object.entries(assets).map(([k,v])=>[v,k]));let calls=[];
+              const camera={x:0,y:0,w:canvas.width,h:canvas.height};
+              const snap=()=>{cameras.clear();calls=[];renderView(p1,camera);return {png:canvas.toDataURL("image/png"),calls:[...calls]}};
+              try{
+                ctx.drawImage=function(image,...args){
+                  const key=keys.get(image)||(image===lostSizzlerPixelAssets.npcArtistR286&&args.length===8&&args[0]===288&&args[1]===408?"crate-original":null);
+                  if(key){const d=args.length===8?args.slice(4):args.length===4?args:null;if(d){
+                    const tr=ctx.getTransform(),x=d[0]+d[2]/2,y=d[1]+d[3]/2,screen={x:tr.a*x+tr.c*y+tr.e,y:tr.b*x+tr.d*y+tr.f};
+                    if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({key,source:args.length===8?args.slice(0,4):null,screen});
+                  }}
+                  return originalDraw.call(this,image,...args);
+                };
+                const before=snap(),intact=type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original"]:["closed-barrel"];
+                if(!before.calls.some(c=>intact.includes(c.key)))throw Error("R286 intact artist pixels not visible: "+type);
+                if(!damageFurnitureAt(prop.x,prop.y,Math.max(1,Number(prop.hp)||1),p1))throw Error("R286 real damage rejected");
+                if(host.blockingDecor.some(d=>d.id===id)||!decor.destroyed||!W.walkable(world.map,prop.x,prop.y,host)||balance()!==beforeBalance)throw Error("R286 destroyed scenery changed collision/economy incorrectly");
+                // Separate persistent wreckage from temporary particle overlays.
+                const impact=snap();particles.length=0;rings.length=0;floaters.length=0;shake=0;
+                const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:["broken-barrel"];
+                if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type);
+                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
+                wanted.delete(type);
+              }finally{if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage}
+            }
+          }
+        }
+        if(wanted.size)throw Error("Missing native generated scenery: "+[...wanted].join(","));
+        return samples;
+      });
+      for(const sample of result){
+        for(const phase of ["before","impact","after"]){
+          const {png,...metrics}=sample[phase];sample[phase]=metrics;
+          fs.writeFileSync(path.join(output,label+"-r286-scenery-"+sample.type+"-"+phase+".png"),Buffer.from(png.split(",")[1],"base64"));
+        }
+        r286ScenerySamples.push({device:label,...sample});
+      }
+    };
     const capture=async(capturePage,label)=>{
       const fixedSeed="ccg-premium-visual-baseline-2026-10-09";
       const launch=await capturePage.evaluate(seed=>{
@@ -881,6 +946,7 @@ try{
       await desktopPage.waitForFunction(()=>document.body.dataset.runActive==="true"&&
         mode==="playing"&&document.body.dataset.tutorialActive!=="true",null,{timeout:20000});
       await capture(desktopPage,"desktop");
+      await captureR286Scenery(desktopPage,"desktop");
     }finally{
       await desktopContext.close();
     }
@@ -901,6 +967,7 @@ try{
       await mobilePage.locator("#solo-btn").click({noWaitAfter:true});
       await mobilePage.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing",null,{timeout:20000});
       await capture(mobilePage,"mobile-reduced-motion");
+      await captureR286Scenery(mobilePage,"mobile-reduced-motion");
     }finally{
       await mobileContext.close();
     }
@@ -910,6 +977,7 @@ try{
       cacheWork:stoneCacheWork,
       cases:samples
     },null,2));
+    if(r286ScenerySamples.length){assert.equal(r286ScenerySamples.length,6,"native pot, crate and barrel before/impact/after on both devices");fs.writeFileSync(path.join(output,"r286-scenery-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286ScenerySamples},null,2));}
     if(r286RoomSamples.length){assert.equal(r286RoomSamples.length,8,"Count and all three dedicated hazard types on both devices");fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));}
     if(bossSamples.length){assert.equal(bossSamples.length,6,"all three generated bosses on desktop and mobile");fs.writeFileSync(path.join(output,"r286-boss-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:bossSamples},null,2));}
     if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
