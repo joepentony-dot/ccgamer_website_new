@@ -15,6 +15,21 @@ for(const kind of ["fire","shock","spike"])for(const active of [false,true])for(
  ops=[];const ok=scope.r286DrawElementTrap({kind,phase:0},{x:0,y:0},active,still,300,"#f00");assert.equal(ok,kind!=="spike");assert.equal(depth,0);assert.equal(ops.filter(v=>v[0]==="flame").length,kind==="fire"&&active?1:0);assert.equal(ops.filter(v=>v[0]==="drawImage").length,kind==="spike"?0:1);
 }
 art.complete=false;assert.equal(scope.r286DrawElementTrap({kind:"fire"},{x:0,y:0},true,false,0,"#f00"),false);art.complete=true;
+const spikes={...art,id:"raised-spikes"};scope.lostSizzlerPixelAssets.hazardSpikesR286=spikes;
+for(const active of [false,true])for(const still of [false,true]){
+ ops=[];assert.equal(scope.r286DrawSpikeBackup({x:10,y:20},active,still),true);
+ assert.equal(depth,0);assert.ok(ops.some(v=>v[0]==="clip"));
+ const draws=ops.filter(v=>v[0]==="drawImage");
+ assert.equal(draws.length,1);assert.equal(draws[0][1],active?spikes:art);
+ assert.ok(draws[0][2]>=10&&draws[0][3]>=20&&draws[0][2]+draws[0][4]<=52&&draws[0][3]+draws[0][5]<=62);
+}
+spikes.complete=false;assert.equal(scope.r286DrawSpikeBackup({x:0,y:0},true,false),false);
+assert.equal(scope.r286DrawSpikeBackup({x:0,y:0},false,false),true);spikes.complete=true;
+art.complete=false;assert.equal(scope.r286DrawSpikeBackup({x:0,y:0},false,false),false);
+assert.equal(scope.r286DrawSpikeBackup({x:0,y:0},true,false),true);art.complete=true;
+assert.ok(src.includes('t.kind==="spike"&&r286DrawSpikeBackup(s,active,still)'));
+assert.ok(src.includes('hazardSpikesR286:make("assets/pixel/visual-overhaul/dawnlike/hardware-r286/spikes.png")'));
+
 
 const beds=[{...art,id:"idle"},{...art,id:"active"}];scope.lostSizzlerPixelAssets.emberBedsR286=beds;
 function element(kind,active,still,clock){
