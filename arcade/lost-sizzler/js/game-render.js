@@ -77,6 +77,7 @@ const lostSizzlerPixelAssets=(()=>{
     boulderR242:make("assets/pixel/visual-overhaul/pixel-boy/boulder-r242.png"),
     hazardsR248:make("assets/pixel/visual-overhaul/dawnlike/hazards-r248.png"),
     hazardCrossbowR286:make("assets/pixel/visual-overhaul/dawnlike/hardware-r286/crossbow.png"),
+    emberBedsR286:[0,1].map(i=>make(`assets/pixel/visual-overhaul/dawnlike/hardware-r286/ember-bed-${i}.png`)),
     premiumThresholdFurniture:make("assets/pixel/visual-overhaul/r204/threshold-furniture.svg"),
     premiumThresholdMasonry:make("assets/pixel/visual-overhaul/r202/threshold-masonry.svg"),
     premiumBiomeFloorsR205:make("assets/pixel/visual-overhaul/r205/ironforge-keep-vault-catacomb-floors.svg"),
@@ -2307,8 +2308,20 @@ function r286DrawCrossbowHardware(s,active,warning,art=lostSizzlerPixelAssets.ha
     return true;
   }catch(_){return false}finally{ctx.restore()}
 }
+// R286: actual artist-created ember deposits and state-specific hardware.
+// No new hazard cells or damage rules. Keep the original warning outline.
+function r286DrawEmberBed(s,active,warning,now,still){
+  const frames=lostSizzlerPixelAssets.emberBedsR286||[];
+  if(frames.length!==2||!frames.every(a=>a?.complete&&a.naturalWidth===16&&a.naturalHeight===16))return false;
+  const index=active?(still?1:Math.floor(now/190)%2):0,art=frames[index],tile=C.tile;
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.globalAlpha*=active?1:warning?.78:.40;
+    ctx.drawImage(art,Math.round(s.x),Math.round(s.y),tile,tile);return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawDedicatedHazards(){
-  const elapsed=host.floorElapsed||run.elapsed||0,reduced=dungeonReducedMotion(),now=reduced?0:performance.now();
+  const elapsed=host.floorElapsed||run.elapsed||0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
   for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[]){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
@@ -2317,12 +2330,17 @@ function drawDedicatedHazards(){
 
     // Hardware remains visible throughout the complete cycle so the player can
     // identify a dangerous room before the warning phase starts.
-    ctx.fillStyle="rgba(9,7,12,.82)";ctx.fillRect(s.x+2,s.y+2,C.tile-4,C.tile-4);
-    ctx.strokeStyle="#514958";ctx.lineWidth=2;ctx.strokeRect(s.x+3,s.y+3,C.tile-6,C.tile-6);
-    ctx.fillStyle="#27222c";for(const [rx,ry] of [[5,5],[C.tile-8,5],[5,C.tile-8],[C.tile-8,C.tile-8]])ctx.fillRect(s.x+rx,s.y+ry,3,3);
+    const bladeArt=lostSizzlerPixelAssets.bladeHazard,holeArt=lostSizzlerPixelAssets.hazardHole,crossbowArt=lostSizzlerPixelAssets.hazardCrossbowR286;
+    const emberBed=hazard.type==="embers"&&r286DrawEmberBed(s,active,warning,now,reduced);
+    const artistHardware=emberBed||(hazard.type==="blade"?Boolean(bladeArt?.complete&&bladeArt.naturalWidth&&holeArt?.complete&&holeArt.naturalWidth):hazard.type!=="embers"&&Boolean(crossbowArt?.complete&&crossbowArt.naturalWidth===16&&crossbowArt.naturalHeight===16));
+    if(!artistHardware){
+      ctx.fillStyle="rgba(9,7,12,.82)";ctx.fillRect(s.x+2,s.y+2,C.tile-4,C.tile-4);
+      ctx.strokeStyle="#514958";ctx.lineWidth=2;ctx.strokeRect(s.x+3,s.y+3,C.tile-6,C.tile-6);
+      ctx.fillStyle="#27222c";for(const [rx,ry] of [[5,5],[C.tile-8,5],[5,C.tile-8],[C.tile-8,C.tile-8]])ctx.fillRect(s.x+rx,s.y+ry,3,3);
+    }
 
     if(warning||active){
-      ctx.globalAlpha=active?.32:.12+.12*pulse;ctx.fillStyle=col;ctx.fillRect(s.x+4,s.y+4,C.tile-8,C.tile-8);ctx.globalAlpha=1;
+      if(!artistHardware){ctx.globalAlpha=active?.32:.12+.12*pulse;ctx.fillStyle=col;ctx.fillRect(s.x+4,s.y+4,C.tile-8,C.tile-8);ctx.globalAlpha=1;}
       ctx.strokeStyle=col;ctx.lineWidth=active?3:2;ctx.strokeRect(s.x+5,s.y+5,C.tile-10,C.tile-10)
     }
 
@@ -2335,27 +2353,28 @@ function drawDedicatedHazards(){
       if(blade?.complete&&blade.naturalWidth){
         // Idle blade hardware must recede rather than cover whole rooms with pale glyphs.
         const size=active?C.tile*.78:warning?C.tile*.68:C.tile*.54;
-        ctx.fillStyle="#141a23";ctx.fillRect(-C.tile*.30,-C.tile*.30,C.tile*.60,C.tile*.60);
-        ctx.strokeStyle=active?P.red:warning?P.gold:"#555e6c";ctx.lineWidth=2;
-        ctx.strokeRect(-C.tile*.28,-C.tile*.28,C.tile*.56,C.tile*.56);
-        ctx.shadowColor=active?P.red:warning?P.gold:"rgba(145,154,166,.35)";ctx.shadowBlur=active?14:warning?9:4;
+        if(!artistHardware){ctx.fillStyle="#141a23";ctx.fillRect(-C.tile*.30,-C.tile*.30,C.tile*.60,C.tile*.60);
+          ctx.strokeStyle=active?P.red:warning?P.gold:"#555e6c";ctx.lineWidth=2;ctx.strokeRect(-C.tile*.28,-C.tile*.28,C.tile*.56,C.tile*.56);}
+        ctx.shadowColor=active?P.red:warning?P.gold:"rgba(145,154,166,.35)";ctx.shadowBlur=reduced?0:active?7:warning?4:0;
         ctx.drawImage(blade,-size/2,-size/2,size,size)
       }else{
         ctx.fillStyle=active?"#e6edf4":"#9aa3ad";ctx.strokeStyle=active?"#ffffff":"#c0c7ce";ctx.lineWidth=1.5;
         for(const rot of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.save();ctx.rotate(rot);ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(18,-7);ctx.lineTo(15,0);ctx.lineTo(18,7);ctx.lineTo(-2,3);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
       }
       ctx.restore();
-      ctx.save();ctx.shadowColor=active?P.red:warning?P.gold:"#63606a";ctx.shadowBlur=active?12:warning?8:2;ctx.fillStyle=active?P.red:warning?P.gold:"#4f4b55";ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fill();ctx.restore();
-      if(active){ctx.save();ctx.globalCompositeOperation="lighter";for(let n=0;n<4;n++){const a=now/95+n*Math.PI/2+cell.group,x=cx+Math.cos(a)*14,y=cy+Math.sin(a)*14;ctx.fillStyle=n%2?P.gold:"#fff3cf";ctx.fillRect(Math.round(x),Math.round(y),2,2)}ctx.restore()}
+      ctx.save();ctx.shadowColor=active?P.red:warning?P.gold:"#63606a";ctx.shadowBlur=reduced?0:active?6:warning?4:0;ctx.fillStyle=active?P.red:warning?P.gold:"#4f4b55";ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fill();ctx.restore();
+      if(active&&!reduced){ctx.save();ctx.globalCompositeOperation="lighter";for(let n=0;n<4;n++){const a=now/95+n*Math.PI/2+cell.group,x=cx+Math.cos(a)*14,y=cy+Math.sin(a)*14;ctx.fillStyle=n%2?P.gold:"#fff3cf";ctx.fillRect(Math.round(x),Math.round(y),2,2)}ctx.restore()}
     }else if(hazard.type==="embers"){
-      ctx.fillStyle="#2d2522";ctx.fillRect(s.x+6,s.y+6,C.tile-12,C.tile-12);ctx.strokeStyle="#6b5543";ctx.strokeRect(s.x+6,s.y+6,C.tile-12,C.tile-12);
-      ctx.strokeStyle=active?P.gold:warning?P.orange:"#62493a";ctx.lineWidth=2;
-      for(let n=0;n<4;n++){ctx.beginPath();ctx.moveTo(s.x+7+n*7,s.y+8);ctx.lineTo(s.x+12+n*5,s.y+18);ctx.lineTo(s.x+8+n*7,s.y+31);ctx.stroke()}
+      if(!emberBed){
+        ctx.fillStyle="#2d2522";ctx.fillRect(s.x+6,s.y+6,C.tile-12,C.tile-12);ctx.strokeStyle="#6b5543";ctx.strokeRect(s.x+6,s.y+6,C.tile-12,C.tile-12);
+        ctx.strokeStyle=active?P.gold:warning?P.orange:"#62493a";ctx.lineWidth=2;
+        for(let n=0;n<4;n++){ctx.beginPath();ctx.moveTo(s.x+7+n*7,s.y+8);ctx.lineTo(s.x+12+n*5,s.y+18);ctx.lineTo(s.x+8+n*7,s.y+31);ctx.stroke()}
+      }
       if((warning||active)&&!r248WebDrawHazardArt(r248WebHazardFrame(active,now,(cell.x+cell.y)*37,reduced),s.x+C.tile/2,s.y+C.tile/2,C.tile*(active?.88:.64))){
         const count=active?7:3;
         for(let n=0;n<count;n++){ctx.fillStyle=n%2?P.orange:P.gold;const lift=(now/(active?42:80)+n*6)%18;ctx.fillRect(s.x+7+(n*5)%28,s.y+27-lift,active?3:2,active?4:2)}
       }
-      if(active){ctx.globalAlpha=.35+.2*pulse;ctx.fillStyle=P.red;ctx.fillRect(s.x+8,s.y+8,C.tile-16,C.tile-16);ctx.globalAlpha=1}
+      if(active&&!emberBed){ctx.globalAlpha=.35+.2*pulse;ctx.fillStyle=P.red;ctx.fillRect(s.x+8,s.y+8,C.tile-16,C.tile-16);ctx.globalAlpha=1}
     }else{
       // Arrow hall hardware: visible wall slots with travelling bolts only in
       // the warning/active phases.
@@ -2365,7 +2384,7 @@ function drawDedicatedHazards(){
       }
       if(warning){ctx.fillStyle=P.gold;for(const y of [10,20,30])ctx.fillRect(s.x+10,s.y+y,6,2)}
       if(active){
-        for(let n=0;n<3;n++){const travel=(now/2.6+n*17)%C.tile,y=s.y+9+n*10;if(!r248WebDrawBolt(s,travel,y)){ctx.save();try{ctx.beginPath();ctx.rect(s.x,s.y,C.tile,C.tile);ctx.clip();ctx.fillStyle="#d9dde2";ctx.fillRect(s.x+travel-5,y,12,2);ctx.fillStyle=P.red;ctx.fillRect(s.x+travel+5,y-1,3,4)}finally{ctx.restore()}}}
+        for(let n=0;n<3;n++){const travel=(now/2.6+n*C.tile*.40)%C.tile,y=s.y+C.tile*(.23+n*.25);if(!r248WebDrawBolt(s,travel,y)){ctx.save();try{ctx.beginPath();ctx.rect(s.x,s.y,C.tile,C.tile);ctx.clip();ctx.fillStyle="#d9dde2";ctx.fillRect(s.x+travel-5,y,12,2);ctx.fillStyle=P.red;ctx.fillRect(s.x+travel+5,y-1,3,4)}finally{ctx.restore()}}}
       }
     }
 

@@ -88,3 +88,7 @@ DawnLike by DragonDePlatino, DawnBringer (palette), tommyettinger (named tile ex
 ## R286 original animated merchant and Scout sheet
 
 0x72, DungeonTileset II v1.7, CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/); official creator page https://0x72.itch.io/dungeontileset-ii . Original unmodified 512x512 PNG from pinned mirror https://github.com/marceloferreira357/bun-crawler-client/blob/2a00fd56341cb2278bc66350d5f71f4abfadef32/public/sprites/0x72_DungeonTilesetII_v1.7/0x72_DungeonTilesetII_v1.7.png ; Git blob `54201200af9d1ce3be3208e2a9aeadc908cc7594`. Source rectangles from the accompanying tile_list_v1.7: knight_f (Bex), dwarf_m (Nix), wizzard_m (Orin), wizzard_f (Alchemist), dwarf_f (generic merchant), elf_m (Scout). Frame selection, direction, scaling and shadow are renderer adaptations; existing procedural fallback retained.
+
+## R286 dedicated ember-bed artwork
+
+DawnLike by DragonDePlatino and DawnBringer (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), atlas extraction by tommyettinger. Original unmodified lava spatter frames from https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v181 ; pinned atlas source https://github.com/tommyettinger/DawnLikeAtlas/tree/b5898187c2253d9213e4ae02d7228e81cdace302/renamed . `ember-bed-0.png` ← lava spatter_0.png (Git blob 22c962fca82053c01894c77d94c515077c75a56a); `ember-bed-1.png` ← lava spatter_1.png (Git blob f8f48eb9af0e2255f8bf59c5e9dd467797b2515f). Renderer scales and fades these source images; no gameplay changes.
