@@ -412,7 +412,7 @@ try{
             if(chosen)break;
           }
           if(!chosen)return null;
-          const calls=[],viewport={x:0,y:0,w:canvas.width,h:canvas.height};
+          const calls=[],otherWaterCalls=[],viewport={x:0,y:0,w:canvas.width,h:canvas.height};
           dungeonRenderPerformance.quality="rich";
           ctx.drawImage=function(image,...args){
             const name=names.find(n=>String(image?.src||"").split("?")[0].endsWith("/"+n));
@@ -422,7 +422,13 @@ try{
               const dest=args.length===8?args.slice(4):args.length===4?args:[...args,...dimensions];
               const t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2;
               const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
-              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({name,source,dimensions});
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height){
+                // R286 uses the same licensed shallow-water crop for non-Sanctuary
+                // rain puddles. Its sub-tile destination is not a Sanctuary lake
+                // surface or shoreline strip (both have at least one full tile axis).
+                const otherWater=name==="water-r262.png"&&dest[2]<C.tile&&dest[3]<C.tile;
+                (otherWater?otherWaterCalls:calls).push({name,source,dimensions,dest});
+              }
             }
             return originalDraw.call(this,image,...args);
           };
@@ -434,7 +440,7 @@ try{
           times.sort((a,b)=>a-b);
           return{floor:run.floor,seed:String(PGR.floorSeed(run)),roomId:chosen.scene.roomId,position:chosen.position,
             scene:JSON.stringify(chosen.scene),viewport:{width:innerWidth,height:innerHeight},canvas:{width:canvas.width,height:canvas.height},
-            reducedMotion,visibleCalls,cpuMedianMs:times[3],cpuMaxMs:times[6],pixels};
+            reducedMotion,visibleCalls,otherWaterCalls:otherWaterCalls.slice(),cpuMedianMs:times[3],cpuMaxMs:times[6],pixels};
         }finally{
           Object.assign(p1,saved);dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
           cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
