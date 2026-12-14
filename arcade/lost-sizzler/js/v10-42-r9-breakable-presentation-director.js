@@ -79,14 +79,31 @@
     try{return drawDungeonPremiumFurniture({type,x:prop.x,y:prop.y},s,hash)===true}catch(_){return false}
   }
 
+  // Ordinary room-objective props can share R286's licensed presentation,
+  // but never join its collision, HP or reward ownership. Retain distinctive
+  // webbed, hazardous, arcane and slag silhouettes.
+  function drawR286ObjectiveScenery(prop,s){
+    if(!prop||prop.hazardous||prop.webbed||typeof drawR286SceneryArt!=="function")return false;
+    const kind=String(prop.kind||"");
+    if(/rune|sigil|crystal|archive|slag|ember/.test(kind))return false;
+    const type=/(?:^|-)(?:crate|box)$/.test(kind)?"crate":/(?:^|-)(?:barrel|cask)$/.test(kind)?"barrel":/(?:^|-)(?:pot|urn|vase)$/.test(kind)?"pot":null;
+    if(!type)return false;
+    const hash=(Math.imul(Math.floor(prop.x)||0,73856093)^Math.imul(Math.floor(prop.y)||0,19349663))>>>0;
+    try{return drawR286SceneryArt({type,destroyed:Boolean(prop.destroyed),v286SceneryOnly:true},s,hash)===true}catch(_){return false}
+  }
+
   function silhouette(ctx,s,tile,prop,style){
     const cx=s.x+tile*.5,base=s.y+tile*.80,w=tile*.54,h=tile*.52,p=style.palette;
     ctx.save();
     ctx.globalAlpha=prop.destroyed?.28:1;
+    // Artist wreckage is already subdued and foot-aligned; avoid ghosting an intact prop.
+    if(prop.destroyed)ctx.globalAlpha=1;
     ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(cx,base+tile*.07,w*.58,tile*.105,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=`rgba(${p.body},.92)`;ctx.strokeStyle=`rgba(${p.edge},.82)`;ctx.lineWidth=Math.max(1,tile*.035);
     const kind=String(prop.kind||"");
-    const premium=drawThresholdBreakableArt(prop,s);
+    const artist=drawR286ObjectiveScenery(prop,s);
+    if(prop.destroyed&&!artist)ctx.globalAlpha=.28;
+    const premium=artist||drawThresholdBreakableArt(prop,s);
     if(premium){/* Keep the shared contact shadow and live HP crack below. */}
     else if(style.material==="web"){
       ctx.beginPath();ctx.ellipse(cx,base-h*.42,w*.48,h*.52,0,0,Math.PI*2);ctx.fill();ctx.stroke();
