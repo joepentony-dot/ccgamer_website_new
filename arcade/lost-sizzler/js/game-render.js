@@ -2050,25 +2050,40 @@ function r286SpikeFrame(t,now,active,still){
 }
 function r286DrawElementTrap(t,s,active,still,now,col){
   if(t.kind!=="fire"&&t.kind!=="shock")return false;
-  const art=lostSizzlerPixelAssets.hazardHole,tile=C.tile,cx=s.x+tile/2,cy=s.y+tile/2;
+  const tile=C.tile,cx=s.x+tile/2,cy=s.y+tile/2;
+  const beds=lostSizzlerPixelAssets.emberBedsR286||[];
+  const bedReady=t.kind==="fire"&&beds.length===2&&beds.every(a=>a?.complete&&a.naturalWidth===16&&a.naturalHeight===16);
+  const art=bedReady?beds[active?(still?1:Math.floor(now/190)%2):0]:lostSizzlerPixelAssets.hazardHole;
   if(!art?.complete||!art.naturalWidth)return false;
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
     ctx.drawImage(art,Math.round(s.x+tile*.12),Math.round(s.y+tile*.12),Math.round(tile*.76),Math.round(tile*.76));
     if(active&&t.kind==="fire"){
       const frame=r248WebHazardFrame(true,still?0:now,0,still);
       if(!r248WebDrawHazardArt(frame,cx,cy-tile*.12,tile*.92))return false;
-    }else if(active){
-      // Electrical arc, distinct from the flame and the old anonymous X.
-      ctx.strokeStyle="rgba(87,205,255,.42)";ctx.lineWidth=Math.max(2,tile*.12);
-      const bend=still?0:Math.sin(now/145+Number(t.phase||0))*.08;
-      for(const sign of [-1,1]){
-        ctx.beginPath();ctx.moveTo(cx+sign*tile*.29,cy+tile*.26);
-        ctx.lineTo(cx+sign*tile*.13,cy-tile*.04);
-        ctx.lineTo(cx+sign*tile*(.22+bend),cy-tile*.11);
-        ctx.lineTo(cx+sign*tile*.05,cy-tile*.34);ctx.stroke();
-        ctx.strokeStyle="#d6f5ff";ctx.lineWidth=Math.max(1,tile*.035);ctx.stroke();
-        ctx.strokeStyle="rgba(87,205,255,.42)";ctx.lineWidth=Math.max(2,tile*.12);
+    }else if(t.kind==="shock"){
+      // Four inset metal terminals make the mechanism recognisable even at rest.
+      // Draw each arc twice from the same path; no random flicker or gameplay changes.
+      const phase=still?0:now/145+(Number(t.phase)||0);
+      for(let i=0;i<4;i++){
+        ctx.save();try{
+          ctx.translate(cx,cy);ctx.rotate(i*Math.PI/2);
+          ctx.fillStyle="#242a31";ctx.fillRect(-tile*.105,tile*.23,tile*.21,tile*.14);
+          ctx.fillStyle="#87949b";ctx.fillRect(-tile*.075,tile*.24,tile*.15,tile*.045);
+          ctx.fillStyle=active?"#a8e8ff":"#485661";ctx.fillRect(-tile*.045,tile*.28,tile*.09,tile*.05);
+          if(active){
+            const bend=still?0:Math.sin(phase+i*Math.PI*.5)*tile*.045;
+            ctx.beginPath();ctx.moveTo(0,tile*.25);ctx.lineTo(-tile*.09+bend,tile*.13);
+            ctx.lineTo(tile*.065-bend,tile*.06);ctx.lineTo(0,0);
+            ctx.strokeStyle="rgba(70,161,224,.5)";ctx.lineWidth=Math.max(2,tile*.105);ctx.stroke();
+            ctx.strokeStyle="#d6f5ff";ctx.lineWidth=Math.max(1,tile*.033);ctx.stroke();
+          }
+        }finally{ctx.restore()}
+      }
+      if(active){
+        ctx.fillStyle="#8bdfff";ctx.beginPath();ctx.arc(cx,cy,tile*.085,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle="#eefbff";ctx.beginPath();ctx.arc(cx,cy,tile*.035,0,Math.PI*2);ctx.fill();
       }
     }
     // Keep an explicit state border and existing text warning; no colour-only cue.
