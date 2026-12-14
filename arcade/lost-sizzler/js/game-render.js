@@ -2384,6 +2384,23 @@ function r286DrawEmberBed(s,active,warning,now,still){
     ctx.drawImage(art,Math.round(s.x),Math.round(s.y),tile,tile);return true;
   }catch(_){return false}finally{ctx.restore()}
 }
+// Recessed mechanical housing under the original artist blade. The rim
+// is decorative and cannot enlarge the actual hazard or alter its cycle.
+function r286DrawBladeHousing(s,active,warning){
+  const t=C.tile,cx=s.x+t/2,cy=s.y+t/2;
+  ctx.save();try{
+    ctx.shadowBlur=0;
+    ctx.fillStyle="rgba(15,13,17,.62)";ctx.beginPath();ctx.arc(cx,cy+t*.035,t*.43,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#4d4948";ctx.lineWidth=Math.max(1,t*.055);ctx.beginPath();ctx.arc(cx,cy,t*.39,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle="#a19787";ctx.lineWidth=Math.max(1,t*.025);ctx.beginPath();ctx.arc(cx,cy,t*.40,Math.PI,Math.PI*1.72);ctx.stroke();
+    ctx.strokeStyle="#272327";ctx.beginPath();ctx.arc(cx,cy,t*.40,0,Math.PI*.76);ctx.stroke();
+    for(const [dx,dy] of [[-.29,-.29],[.29,-.29],[-.29,.29],[.29,.29]]){
+      const x=Math.round(cx+t*dx),y=Math.round(cy+t*dy),r=Math.max(1,t*.035);
+      ctx.fillStyle="#25232a";ctx.beginPath();ctx.arc(x,y,r*1.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=warning?"#bca16c":active?"#ba8974":"#827d73";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    }
+  }finally{ctx.restore()}
+}
 function drawDedicatedHazards(){
   const elapsed=host.floorElapsed||run.elapsed||0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
   for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[]){
@@ -2410,13 +2427,14 @@ function drawDedicatedHazards(){
 
     if(hazard.type==="blade"){
       const cx=s.x+C.tile/2,cy=s.y+C.tile/2,hole=lostSizzlerPixelAssets.hazardHole,blade=lostSizzlerPixelAssets.bladeHazard;
+      r286DrawBladeHousing(s,active,warning);
       if(hole?.complete&&hole.naturalWidth){ctx.globalAlpha=.92;ctx.drawImage(hole,s.x+5,s.y+5,C.tile-10,C.tile-10);ctx.globalAlpha=1}
       else{ctx.fillStyle="#17151a";ctx.beginPath();ctx.arc(cx,cy,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#5f5966";ctx.lineWidth=2;ctx.stroke()}
       const spin=reduced?0:active?(now/54+cell.group*.7):warning?(Math.sin(now/105+cell.group)*.42):0;
       ctx.save();ctx.translate(cx,cy);ctx.rotate(spin);
       if(blade?.complete&&blade.naturalWidth){
         // Idle blade hardware must recede rather than cover whole rooms with pale glyphs.
-        const size=active?C.tile*.78:warning?C.tile*.68:C.tile*.54;
+        const size=active?C.tile*.78:warning?C.tile*.68:C.tile*.48;
         if(!artistHardware){ctx.fillStyle="#141a23";ctx.fillRect(-C.tile*.30,-C.tile*.30,C.tile*.60,C.tile*.60);
           ctx.strokeStyle=active?P.red:warning?P.gold:"#555e6c";ctx.lineWidth=2;ctx.strokeRect(-C.tile*.28,-C.tile*.28,C.tile*.56,C.tile*.56);}
         ctx.shadowColor=active?P.red:warning?P.gold:"rgba(145,154,166,.35)";ctx.shadowBlur=reduced?0:active?7:warning?4:0;
