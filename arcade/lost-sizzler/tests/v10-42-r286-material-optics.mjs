@@ -51,3 +51,28 @@ console.log("R286 actual material fragments, bounded directional spill and fog s
  }
  console.log("R286 natural corridor geometry and topology PASS",cases);
 }
+
+{
+ const start=source.indexOf("function r286QuietTechFloorIndex("),end=source.indexOf("function drawTilePerformance(",start);
+ assert.ok(start>=0&&end>start);
+ const C={tile:42},run={floor:2},tiles=Array.from({length:8},(_,i)=>({id:i,complete:true,naturalWidth:16,naturalHeight:16}));
+ const calls=[];let fail=false;
+ const ctx={globalAlpha:.72,imageSmoothingEnabled:true,drawImage(...args){if(fail)throw Error("decode");calls.push(args)}};
+ const {r286QuietTechFloorIndex:index,r286DrawQuietTechFloor:draw}=new Function("C","run","ctx","lostSizzlerPixelAssets",source.slice(start,end)+"\nreturn {r286QuietTechFloorIndex,r286DrawQuietTechFloor}")(C,run,ctx,{floorTiles:tiles});
+ for(let floor=1;floor<=15;floor++){
+   run.floor=floor;let count=0,plain=0;
+   for(let h=0;h<1024;h++){
+     const selected=index(floor,h,null),eligible=[2,4,10,14].includes(floor)&&h%23!==0;
+     assert.equal(selected>=0,eligible);
+     calls.length=0;
+     assert.equal(draw({x:2.4,y:4.6},h,null),eligible);
+     assert.equal(ctx.globalAlpha,.72);assert.equal(ctx.imageSmoothingEnabled,true);
+     if(eligible){count++;if(selected===0||selected===4)plain++;assert.equal(calls.length,1);assert.equal(calls[0][0],tiles[selected]);assert.deepEqual(calls[0].slice(1),[2,5,42,42])}
+     else assert.equal(calls.length,0);
+   }
+   if([2,4,10,14].includes(floor)){assert.ok(count>970);assert.ok(plain/count>.85)}
+   for(const key of ["sanctuary","traderRoom","sigilRoom","voidRoom","grandHall"]){assert.equal(index(floor,1,{[key]:true}),-1);assert.equal(draw({x:0,y:0},1,{[key]:true}),false)}
+ }
+ run.floor=4;tiles[4].complete=false;const hash=Array.from({length:1024},(_,i)=>i).find(i=>index(4,i,null)===4);calls.length=0;assert.equal(draw({x:0,y:0},hash,null),true);assert.equal(calls[0][0],tiles[0]);tiles[0].complete=false;assert.equal(draw({x:0,y:0},hash,null),false);tiles[0].complete=true;fail=true;assert.equal(draw({x:0,y:0},hash,null),false);assert.equal(ctx.globalAlpha,.72);assert.equal(ctx.imageSmoothingEnabled,true);
+ console.log("R287 floor 2/4 artist stone, sparse inlay, quality parity and protected rooms PASS");
+}

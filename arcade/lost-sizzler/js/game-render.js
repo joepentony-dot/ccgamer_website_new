@@ -685,9 +685,9 @@ function r269DrawDecorLight(s,h,now,animate,rich,lantern,wall=false,art=lostSizz
 // R286 visual review: original RPG stone replaces dense repeating technology panels.
 // Keep occasional original themed inlays, not a patterned board across the room.
 function r286QuietTechFloorIndex(floor,h,room){
-  if((floor!==10&&floor!==14)||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return -1;
+  if((floor!==2&&floor!==4&&floor!==10&&floor!==14)||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return -1;
   const k=h>>>0;
-  if(k%23===0)return -1; // rare original biome inlay in the rich path
+  if(k%23===0)return -1; // retain sparse original biome inlays in the rich path
   if(k%19===0)return 1+((k>>>8)%3);
   if(k%19===1)return 5+((k>>>8)%3);
   return (k>>>5)%5===0?4:0;
