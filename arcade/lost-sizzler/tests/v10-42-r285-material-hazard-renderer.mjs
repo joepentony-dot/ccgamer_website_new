@@ -130,12 +130,12 @@ function checkFloorPriority(src){
  if(start<0||end<=start)throw Error("Missing actual floor selection");
  const code=src.slice(start,end);
  let count=0;
- for(const floor of [1,2,6,15])for(const available of [false,true])for(const prior of [false,true]){
+ for(const floor of [1,2,6,10,14,15])for(const available of [false,true])for(const prior of [false,true])for(const quiet of [false,true]){
  const calls=[],art=()=>{calls.push("artist");return available},biome=()=>{calls.push("biome");return prior},deep=()=>{calls.push("deep");return prior},flag=()=>{calls.push("flag");return floor===1},fallback={complete:true,naturalWidth:16};
- const env={run:{floor},s:{x:0,y:0},room:{},h:0,drawR246Stone:art,drawDungeonBiomeFloorR205:biome,drawDungeonBiomeFloorR207:deep,drawDungeonPremiumFlagstone:flag,floorArt:fallback,C:{tile:42},ctx:{globalAlpha:1,drawImage(){calls.push("fallback")}}};
+ const env={run:{floor},s:{x:0,y:0},room:{},h:0,drawR246Stone:art,r286DrawQuietTechFloor:()=>{calls.push("quiet");return quiet&&(floor===10||floor===14)},drawDungeonBiomeFloorR205:biome,drawDungeonBiomeFloorR207:deep,drawDungeonPremiumFlagstone:flag,floorArt:fallback,C:{tile:42},ctx:{globalAlpha:1,drawImage(){calls.push("fallback")}}};
  Function(...Object.keys(env),code)(...Object.values(env));
  if(floor===1&&(calls.includes("artist")||!calls.includes("flag")||calls.includes("fallback")))throw Error("R201 priority regression");
- if(floor!==1&&(!calls.includes("artist")||available&&(calls.includes("biome")||calls.includes("deep")||calls.includes("fallback"))||!available&&!calls.includes("biome")||!available&&!prior&&!calls.includes("fallback")))throw Error("R285 material fallback regression");
+ if(floor!==1){const expected=available?["artist","flag"]:quiet&&(floor===10||floor===14)?["artist","quiet","flag"]:prior?["artist","quiet","biome","flag"]:["artist","quiet","biome","deep","flag","fallback"];if(JSON.stringify(calls)!==JSON.stringify(expected))throw Error("R285 material fallback regression "+JSON.stringify({floor,available,prior,quiet,calls,expected}))}
  count++;
  }
  return count;

@@ -1223,11 +1223,46 @@ function drawChests(){
     if(md(c,focus)<=2)label(c.active?(c.locked?"LOCKED DUNGEON CHEST":`${rar||"COMMON"} CHEST`):"CHEST OPENED",{x:s.x,y:s.y-1},c.locked?P.gold:col)
   }
 }
-function label(text,s,col=P.white){ctx.save();ctx.font='bold 14px Consolas, "Courier New"';const w=Math.min(260,ctx.measureText(text).width+16);ctx.fillStyle="rgba(5,3,8,.94)";ctx.fillRect(s.x+C.tile/2-w/2,s.y-21,w,20);ctx.fillStyle=col;ctx.textAlign="center";ctx.fillText(text,s.x+C.tile/2,s.y-6);ctx.restore()}
+// Per-view mobile placards: allocate only visible labels, preserve objective
+// priority, and keep text clear of existing health/status rectangles.
+let r286MobileLabels=null;
+function r286MobileLabelPriority(text){
+  return /^(FLOOR EXIT|FINAL EXIT)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
+}
+function r286MobileLabelRect(row,bounds,occupied){
+  const pad=3,left=bounds.x+pad,top=bounds.y+pad,right=bounds.x+bounds.w-pad,bottom=bounds.y+bounds.h-pad;
+  const w=Math.min(236,Math.max(1,Math.ceil(row.w)),right-left),h=18;
+  if(w<24||bottom-top<h||row.cx<bounds.x-C.tile||row.cx>bounds.x+bounds.w+C.tile||row.y<bounds.y-C.tile||row.y>bounds.y+bounds.h+C.tile)return null;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),x=clamp(Math.round(row.cx-w/2),left,right-w),y=clamp(Math.round(row.y-21),top,bottom-h);
+  for(const dy of [0,-20,20,-40,40,-60,60]){
+    const yy=y+dy;if(yy<top||yy+h>bottom)continue;
+    const rect={x,y:yy,w,h};
+    if(!occupied.some(o=>rect.x<o.x+o.w+2&&rect.x+rect.w+2>o.x&&rect.y<o.y+o.h+2&&rect.y+rect.h+2>o.y))return rect;
+  }
+  return null;
+}
+function r286ReserveMobileLabel(rect){
+  if(r286MobileLabels&&r286MobileLabels.occupied.length<128)r286MobileLabels.occupied.push(rect);
+}
+function r286FlushMobileLabels(){
+  const state=r286MobileLabels;if(!state)return;
+  const rows=state.rows.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
+  ctx.save();try{
+    ctx.font='bold 12px Consolas, "Courier New"';ctx.textAlign="center";ctx.shadowBlur=0;
+    for(const row of rows){
+      const rect=r286MobileLabelRect(row,state.bounds,state.occupied);if(!rect)continue;
+      state.occupied.push(rect);
+      ctx.fillStyle="rgba(5,3,8,.94)";ctx.fillRect(rect.x,rect.y,rect.w,rect.h);
+      ctx.fillStyle=row.col;ctx.fillText(row.text,rect.x+rect.w/2,rect.y+13,Math.max(1,rect.w-8));
+    }
+  }finally{ctx.restore()}
+}
+function label(text,s,col=P.white){if(r286MobileLabels){const state=r286MobileLabels;if(state.rows.length<96){const cx=s.x+C.tile/2;ctx.save();try{ctx.font='bold 12px Consolas, "Courier New"';state.rows.push({text:String(text),col,cx,y:s.y,w:ctx.measureText(text).width+12,priority:r286MobileLabelPriority(text),distance:Math.hypot(cx-state.centerX,s.y-state.centerY)})}finally{ctx.restore()}}return}ctx.save();ctx.font='bold 14px Consolas, "Courier New"';const w=Math.min(260,ctx.measureText(text).width+16);ctx.fillStyle="rgba(5,3,8,.94)";ctx.fillRect(s.x+C.tile/2-w/2,s.y-21,w,20);ctx.fillStyle=col;ctx.textAlign="center";ctx.fillText(text,s.x+C.tile/2,s.y-6);ctx.restore()}
 function drawTransientHealth(ent,s,col=P.green){
   if(!(ent?.hpBarMs>0))return;
   const hp=Number(ent.health??ent.hp),max=Number(ent.maxHealth??ent.maxHp);if(!(max>0))return;
   const pct=Math.max(0,Math.min(1,hp/max)),arm=Number(ent.armor||0),maxArm=Number(ent.maxArmor||0),hasArm=maxArm>0,w=Math.max(C.tile,48),x=s.x+C.tile/2-w/2,y=s.y-(hasArm?36:28);
+  if(typeof r286ReserveMobileLabel==="function")r286ReserveMobileLabel({x:x-2,y:y-12,w:w+4,h:hasArm?48:22});
   ctx.save();ctx.fillStyle="rgba(4,2,8,.94)";ctx.fillRect(x-2,y-12,w+4,hasArm?31:22);ctx.strokeStyle="#efe6ff";ctx.lineWidth=1;ctx.strokeRect(x,y,w,8);
   ctx.fillStyle=pct>.5?P.green:pct>.25?P.gold:P.red;ctx.fillRect(x+1,y+1,(w-2)*pct,6);
   ctx.fillStyle=col;ctx.font='bold 10px Consolas, "Courier New"';ctx.textAlign="center";ctx.fillText(`${Math.max(0,Math.ceil(hp))}/${Math.ceil(max)} HP`,s.x+C.tile/2,y-3);
@@ -1661,6 +1696,7 @@ function r286DrawBossName(e,s,name,col){
     ctx.font='bold 13px Consolas, "Courier New"';
     const text=String(name)+status,rect=r286BossNameRect(cx,cy,ctx.measureText(text).width+16,view,scale);
     if(!rect)return false;
+    if(typeof r286ReserveMobileLabel==="function")r286ReserveMobileLabel(rect);
     ctx.shadowBlur=0;ctx.fillStyle="rgba(5,3,8,.92)";ctx.fillRect(rect.x,rect.y,rect.w,rect.h);
     ctx.strokeStyle=col;ctx.lineWidth=1;ctx.strokeRect(rect.x+.5,rect.y+.5,rect.w-1,rect.h-1);
     ctx.fillStyle=col;ctx.textAlign="center";ctx.fillText(text,rect.x+rect.w/2,rect.y+14,Math.max(1,rect.w-8));
@@ -2984,6 +3020,8 @@ function renderView(p,v){
   retireDungeonStoneReliefWorld(); // Also retire old resources in severe quality.
   const zoom=dungeonCameraZoom(v,p),logical=zoom>1?{x:v.x,y:v.y,w:v.w/zoom,h:v.h/zoom}:v;
   view=logical;focus=p;cam=camFor(p,logical);
+  const priorMobileLabels=r286MobileLabels;
+  r286MobileLabels=zoom>=1.6?{bounds:logical,rows:[],occupied:[],centerX:logical.x+logical.w/2,centerY:logical.y+logical.h/2}:null;
   window.__ccgDungeonCamera={zoom,viewportWidth:v.w,viewportHeight:v.h,logicalWidth:logical.w,logicalHeight:logical.h,tile:C.tile};
   ctx.save();
   try{
@@ -2999,8 +3037,8 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();drawChests();drawSpecialObjects();host.items.forEach(drawItem);host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
-  }finally{ctx.restore()}
+    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();drawChests();drawSpecialObjects();host.items.forEach(drawItem);host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+  }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){
   try{ctx.setTransform(1,0,0,1,0,0)}catch(_){try{ctx.resetTransform?.()}catch(__){}}

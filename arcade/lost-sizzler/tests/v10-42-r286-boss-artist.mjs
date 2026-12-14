@@ -27,3 +27,24 @@ console.log("R286 original boss art PASS",n);
  check(s.includes("if(e.r114GrotesqueBoss){r286DrawBossName(e,s,name,P.red);return}"),"single name route");
  console.log("R286 bounded boss name placard PASS",checks);
 }
+
+
+{
+ const start=s.indexOf("let r286MobileLabels=null;"),end=s.indexOf("function label(",start);
+ if(start<0||end<=start)throw Error("Missing mobile label layout");
+ const C={tile:42},ctx={},api=new Function("C","ctx",s.slice(start,end)+"\nreturn {r286MobileLabelPriority,r286MobileLabelRect}")(C,ctx);
+ let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++};
+ const bounds={x:0,y:0,w:240,h:360};
+ check(api.r286MobileLabelPriority("FLOOR EXIT — OBJECTIVE REQUIRED")===0,"exit priority");check(api.r286MobileLabelPriority("SPIKE TRAP")===1,"trap priority");check(api.r286MobileLabelPriority("Crypt Skeleton")===2,"enemy priority");
+ for(let x=-80;x<320;x+=11)for(let y=-80;y<440;y+=13){
+  const occupied=[{x:40,y:100,w:120,h:30},{x:60,y:200,w:140,h:40}];
+  const rect=api.r286MobileLabelRect({cx:x,y,w:280},bounds,occupied);
+  if(!rect)continue;
+  check(rect.x>=3&&rect.y>=3&&rect.x+rect.w<=237&&rect.y+rect.h<=357,"bounded");
+  check(!occupied.some(o=>rect.x<o.x+o.w+2&&rect.x+rect.w+2>o.x&&rect.y<o.y+o.h+2&&rect.y+rect.h+2>o.y),"no collision");
+ }
+ const occupied=[];for(let i=0;i<12;i++){const rect=api.r286MobileLabelRect({cx:120,y:180,w:210},bounds,occupied);if(rect)occupied.push(rect)}
+ check(occupied.length>1&&occupied.length<=7,"bounded crowded placement");
+ check(api.r286MobileLabelRect({cx:-1000,y:180,w:200},bounds,[])===null,"offscreen rejected");
+ console.log("R286 mobile placard geometry PASS",n);
+}
