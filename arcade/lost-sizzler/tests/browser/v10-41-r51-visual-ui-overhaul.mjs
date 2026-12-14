@@ -547,6 +547,52 @@ try{
       return metrics;
     };
 
+    // R286: the standard floor view starts far from the boss. Capture
+    // original monster art from actual generated encounters, not mock actors.
+    const bossSamples=[];
+    const captureR286Boss=async(page,label,floor)=>{
+      const result=await page.evaluate(floor=>{
+        const boss=host.enemies.find(e=>e.alive&&e.r114GrotesqueBoss&&Number(e.r114BossFloor)===floor);
+        if(!boss)throw Error("Generated boss missing on floor "+floor);
+        const sheet=lostSizzlerPixelAssets.npcArtistR286;
+        if(!sheet?.complete||sheet.naturalWidth!==512||sheet.naturalHeight!==512)throw Error("Original 0x72 atlas not decoded");
+        const row=floor===5?332:floor===10?380:428;
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+        const before=JSON.stringify(boss),calls=[];
+        try{
+          const positions=[];
+          for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+            if(Math.abs(dx)+Math.abs(dy)<1||Math.abs(dx)+Math.abs(dy)>3)continue;
+            const x=boss.x+dx,y=boss.y+dy;
+            if(W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))positions.push({x,y});
+          }
+          const q=positions.find(q=>{Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});return visibleTo(p1,boss.x,boss.y)});
+          if(!q)throw Error("No visible boss vantage on floor "+floor);
+          dungeonRenderPerformance.quality="rich";
+          ctx.drawImage=function(image,...args){
+            if(image===sheet&&args.length===8&&args[1]===row&&args[2]===32&&args[3]===36){
+              const t=ctx.getTransform(),x=args[4]+args[6]/2,y=args[5]+args[7]/2;
+              const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({source:args.slice(0,4),dest:args.slice(4),screen});
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+          if(!calls.length)throw Error("Actual boss sprite not visible on floor "+floor);
+          return {floor,name:boss.r114BossName,seed:String(PGR.floorSeed(run)),position:q,sourceRow:row,reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+        }finally{
+          Object.assign(p1,saved);dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(JSON.stringify(boss)!==before)throw Error("Boss capture mutated combat actor");
+        }
+      },floor);
+      const {pixels,...metrics}=result;
+      assert.ok(metrics.calls.every(c=>c.source[1]===metrics.sourceRow&&c.dest[2]===88&&c.dest[3]===99),"Original boss cell geometry");
+      fs.writeFileSync(path.join(output,label+"-r286-boss-floor-"+floor+".png"),Buffer.from(pixels.split(",")[1],"base64"));
+      bossSamples.push({device:label,...metrics});
+    };
     const capture=async(capturePage,label)=>{
       const fixedSeed="ccg-premium-visual-baseline-2026-10-09";
       const launch=await capturePage.evaluate(seed=>{
@@ -635,6 +681,8 @@ try{
         samples.push({device:label,...sample});
         await capturePage.locator("#game").screenshot({path:path.join(output,`${label}-floor-${floor}-canvas.png`)});
         await capturePage.screenshot({path:path.join(output,`${label}-floor-${floor}-hud.png`)});
+
+        if([5,10,15].includes(floor)&&await capturePage.evaluate(()=>typeof r286BossArtistCell==="function"))await captureR286Boss(capturePage,label,floor);
 
         if(isR285)for(const kind of r285Kinds){
           if(r285Samples.some(row=>row.device===label&&row.kind===kind))continue;
@@ -796,6 +844,7 @@ try{
       cacheWork:stoneCacheWork,
       cases:samples
     },null,2));
+    if(bossSamples.length){assert.equal(bossSamples.length,6,"all three generated bosses on desktop and mobile");fs.writeFileSync(path.join(output,"r286-boss-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:bossSamples},null,2));}
     if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
     if(isR285){assert.equal(r285Samples.length,10);fs.writeFileSync(path.join(output,"r285-material-hazard-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousBlob:r285PreviousBlob,currentBlob:r285CurrentBlob,samples:r285Samples},null,2));}
     console.log(`Visual baseline captured ${samples.length} floor/device samples in ${output}`);
