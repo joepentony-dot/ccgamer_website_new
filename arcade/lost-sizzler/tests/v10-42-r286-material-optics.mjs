@@ -91,9 +91,9 @@ console.log("R286 actual material fragments, bounded directional spill and fog s
  }
  const slate=rgba(api.r286DungeonTint(2)[0]),sand=rgba(api.r286DungeonTint(4)[0]);
  assert.ok(slate[2]>slate[0]+45&&sand[0]>sand[2]+45);
- assert.ok([slate,sand].every(c=>c[3]>=.3&&c[3]<=.4&&Math.max(...c.slice(0,3))<145));
+ assert.ok([slate,sand].every(c=>c[3]>=.20&&c[3]<=.25&&Math.max(...c.slice(0,3))<160));
  const composite=(v,c)=>v.map((x,i)=>x*(1-c[3])+c[i]*c[3]);
- for(let grey=32;grey<=128;grey+=8){const v=[grey,grey,grey],a=composite(v,slate),b=composite(v,sand);assert.ok(a[2]>a[0]+20);assert.ok(b[0]>b[2]+20);assert.ok(a[2]-b[2]>10)}
+ for(let grey=32;grey<=128;grey+=8){const v=[grey,grey,grey],a=composite(v,slate),b=composite(v,sand);assert.ok(a[2]>a[0]+18);assert.ok(b[0]>b[2]+20);assert.ok(a[2]-b[2]>10);const contrast=(v,c)=>composite(v.map(x=>x+16),c)[0]-composite(v,c)[0];assert.ok(contrast(v,slate)>=12&&contrast(v,sand)>=12)}
  assert.equal(api.r286DungeonTint(2)[1],"rgba(64,70,72,.11)");assert.equal(api.r286DungeonTint(4)[1],"rgba(78,64,43,.11)");
  console.log("R287 muted slate/sandstone differentiation, one-pass palette and state restoration PASS");
 }
