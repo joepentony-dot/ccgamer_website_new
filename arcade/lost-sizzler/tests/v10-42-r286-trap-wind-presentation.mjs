@@ -15,6 +15,27 @@ for(const kind of ["fire","shock","spike"])for(const active of [false,true])for(
  ops=[];const ok=scope.r286DrawElementTrap({kind,phase:0},{x:0,y:0},active,still,300,"#f00");assert.equal(ok,kind!=="spike");assert.equal(depth,0);assert.equal(ops.filter(v=>v[0]==="flame").length,kind==="fire"&&active?1:0);assert.equal(ops.filter(v=>v[0]==="drawImage").length,kind==="spike"?0:1);
 }
 art.complete=false;assert.equal(scope.r286DrawElementTrap({kind:"fire"},{x:0,y:0},true,false,0,"#f00"),false);art.complete=true;
+
+const beds=[{...art,id:"idle"},{...art,id:"active"}];scope.lostSizzlerPixelAssets.emberBedsR286=beds;
+function element(kind,active,still,clock){
+ ops=[];const trap={kind,phase:17},before=JSON.stringify(trap);
+ assert.equal(scope.r286DrawElementTrap(trap,{x:10,y:20},active,still,clock,"#f00"),true);
+ assert.equal(depth,0);assert.equal(JSON.stringify(trap),before);
+ assert.ok(ops.some(v=>v[0]==="rect"&&v[1]===10&&v[2]===20&&v[3]===42&&v[4]===42));
+ assert.ok(ops.some(v=>v[0]==="clip"));
+ return ops.slice();
+}
+const picked=(active,still,clock)=>element("fire",active,still,clock).find(v=>v[0]==="drawImage")[1];
+assert.equal(picked(false,false,300),beds[0]);assert.equal(picked(true,false,0),beds[0]);assert.equal(picked(true,false,190),beds[1]);assert.equal(picked(true,true,0),beds[1]);
+beds[1].complete=false;assert.equal(picked(true,false,190),art);beds[1].complete=true;
+const inactive=element("shock",false,false,0),live=element("shock",true,false,0),later=element("shock",true,false,120);
+assert.equal(inactive.filter(v=>v[0]==="fillRect").length,12);
+assert.equal(inactive.filter(v=>v[0]==="stroke").length,0);
+assert.equal(live.filter(v=>v[0]==="stroke").length,8);
+assert.equal(live.filter(v=>v[0]==="arc").length,2);
+assert.notDeepEqual(live,later);
+assert.deepEqual(element("shock",true,true,0),element("shock",true,true,120));
+
 function wind(t){now=t;ops=[];const before=JSON.stringify(world);scope.drawWindyCorridor();assert.equal(depth,0);assert.equal(JSON.stringify(world),before);return JSON.stringify(ops)}
 for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(q==="rich"&&!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));assert.equal(JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length,q==="rich"&&!rm?3:1)}
 visible=false;distance=8;assert.equal(wind(0),"[]");visible=true;inView=false;assert.equal(wind(0),"[]");inView=true;world.map[4][4]=1;assert.equal(wind(0),"[]");world.map[4][4]=0;world.map[4][3]=world.map[4][5]=1;world.map[3][4]=world.map[5][4]=0;assert.ok(wind(0).includes("rotate"));
