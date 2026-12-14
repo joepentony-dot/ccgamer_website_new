@@ -83,7 +83,7 @@ Pixel-boy / Sparklin Labs, two original CC0 Ninja Adventure temple monument spri
 DawnLike by DragonDePlatino, DawnBringer (palette), tommyettinger (named tile extraction), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Six original 16x16 sprites from https://github.com/tommyettinger/DawnLikeAtlas/tree/b5898187c2253d9213e4ae02d7228e81cdace302/renamed ; unchanged PNG files in dawnlike/scenery-r286, see provenance.json. Position, scaling and broken-state presentation are runtime adaptations.
 
 ## R286 hazard mechanism artwork
-DawnLike by DragonDePlatino, DawnBringer (palette), tommyettinger (named tile extraction), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Original crossbow, spikes and bear trap PNGs from pinned DawnLikeAtlas b5898187c2253d9213e4ae02d7228e81cdace302. Opposing crossbow fixtures are composed by the renderer; spikes and bear trap are reserved artwork, not enabled traps. See dawnlike/hardware-r286/provenance.json.
+DawnLike by DragonDePlatino, DawnBringer (palette), tommyettinger (named tile extraction), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Original crossbow, spikes and bear trap PNGs from pinned DawnLikeAtlas b5898187c2253d9213e4ae02d7228e81cdace302. Opposing crossbow fixtures are composed by the renderer; static spikes provide an active-only visual fallback for existing animated spike traps. Bear trap remains reserved artwork, not an enabled trap. See dawnlike/hardware-r286/provenance.json.
 
 ## R286 original animated merchant and Scout sheet
 
