@@ -10,7 +10,7 @@ function renderer(){
   const methods=["save","restore","translate","scale","beginPath","ellipse","fill","rotate","strokeRect","arc",
     "stroke","moveTo","lineTo","quadraticCurveTo","closePath","fillRect","fillText"];
   const ctx=new Proxy({
-    ...Object.fromEntries(methods.map(method=>[method,(...args)=>calls.push([method,...args])])),
+    ...Object.fromEntries(methods.map(method=>[method,(...args)=>{if(method==="ellipse")assert.ok(args.length>=7&&args.slice(0,7).every(Number.isFinite),"Canvas ellipse requires seven finite arguments");calls.push([method,...args])}])),
     measureText:text=>({width:text.length*7})
   },{
     set(target,key,value){
@@ -81,7 +81,7 @@ test("severe quality removes decorative operations and keeps the vulnerable heal
   assert.ok(severe.length<rich.length);
   assert.ok(!severe.some(([op,value])=>op==="arc"||(op==="shadowBlur"&&value>0)));
   for(const expected of [
-    ["ellipse",0,15,25,8,0,Math.PI*2],
+    ["ellipse",0,15,25,8,0,0,Math.PI*2],
     ["fillText","COUNT LOADULA — VULNERABLE",105,194],
     ["fillText","75/100 HP",105,69]
   ]){
