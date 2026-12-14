@@ -2196,7 +2196,7 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
   const art=assets?.[key],t=C.tile,size=Math.max(1,Math.round(t*(d.destroyed?.64:.92)));
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
-    if(d.destroyed)ctx.globalAlpha*=.82;
+    if(d.destroyed)ctx.globalAlpha*=key==="crate-wreckage"?.98:.82;
     // The original CC0 0x72 crate has a 16x24 source rectangle at (288,408).
     // Draw it foot-aligned, with a full-cell blocking footprint already owned by
     // the native scenery record. Never modify collision or interaction state here.
@@ -2213,7 +2213,7 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
       const timber=assets?.["broken-barrel"],cx=q.x+t/2,base=q.y+t-4;
       if(timber?.complete&&timber.naturalWidth===16&&timber.naturalHeight===16){
         try{
-          const pieces=[[2,5,3,6,-.29,-.19,.24,.32],[7,10,4,4,-.05,-.13,.35,.19],[10,6,3,5,.17,-.24,.19,.33]];
+          const pieces=[[2,5,3,6,-.43,-.42,.34,.40],[7,10,4,4,-.19,-.22,.44,.22],[10,6,3,5,.15,-.38,.30,.35]];
           for(const [sx,sy,sw,sh,dx,dy,dw,dh] of pieces)ctx.drawImage(timber,sx,sy,sw,sh,Math.round(cx+t*dx),Math.round(base+t*dy),Math.max(1,Math.round(t*dw)),Math.max(1,Math.round(t*dh)));
           return true
         }catch(_){}
