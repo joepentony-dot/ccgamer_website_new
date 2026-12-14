@@ -723,6 +723,91 @@ try{
         r286ScenerySamples.push({device:label,...sample});
       }
     };
+    // R287: actual generated wet stone and wind, using the native render pipeline.
+    // Record only matching draw operations, not whole-frame differences caused by actors.
+    const r287EnvironmentSamples=[];
+    const captureR287Environment=async(page,label)=>{
+      const result=await page.evaluate(async()=>{
+        if(typeof r286WindLane!=="function"||!window.CCGLostSizzlerV142R6BiomeEnvironmentDirector)return [];
+        const hash32=value=>{let h=2166136261>>>0;for(const ch of String(value||"")){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}h+=h<<13;h^=h>>>7;h+=h<<3;h^=h>>>17;h+=h<<5;return h>>>0};
+        const out=[],t=C.tile,viewport={x:0,y:0,w:canvas.width,h:canvas.height};
+        const oldNow=Object.getOwnPropertyDescriptor(performance,"now"),oldTier=document.body.dataset.v141R47PerformanceTier;
+        const savedMethods=new Map(["drawImage","bezierCurveTo"].map(k=>[k,{fn:ctx[k],own:Object.hasOwn(ctx,k)}]));
+        let calls=[],kind="";
+        const show=(x,y)=>{const m=ctx.getTransform();return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}};
+        const onScreen=q=>q.x>=0&&q.x<canvas.width&&q.y>=0&&q.y<canvas.height;
+        const open=(x,y)=>W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y);
+        const position=cell=>[[-1,0],[1,0],[0,-1],[0,1],[0,0]].map(([dx,dy])=>({x:cell.x+dx,y:cell.y+dy})).find(q=>open(q.x,q.y));
+        const launch=(floor,attempt)=>{if(!beginRun({seed:"r287-environment-"+attempt}))throw Error("R287 environment seed launch failed");run.floor=floor;run.deepest=Math.max(floor,Number(run.deepest||1));run.modifier=PGR.chooseFloorModifier(run);startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);p1.health=p1.maxHealth=5000;};
+        const place=q=>{Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});cameras.clear();};
+        const frame=time=>{
+          Object.defineProperty(performance,"now",{configurable:true,value:()=>time});
+          document.body.dataset.v141R47PerformanceTier="normal";dungeonRenderPerformance.quality="rich";
+          cameras.clear();calls=[];renderView(p1,viewport);
+          return {time,calls:calls.slice(),png:canvas.toDataURL("image/png")};
+        };
+        try{
+          ctx.drawImage=function(image,...a){
+            if(kind==="water"&&a.length===8&&a[0]===18&&a[1]===2&&a[2]===12&&a[3]===12&&String(image?.src||"").split("?")[0].endsWith("/water-r262.png")){
+              const screen=show(a[4]+a[6]/2,a[5]+a[7]/2);if(onScreen(screen))calls.push({source:a.slice(0,4),dest:a.slice(4),screen,alpha:ctx.globalAlpha});
+            }
+            return savedMethods.get("drawImage").fn.call(this,image,...a);
+          };
+          ctx.bezierCurveTo=function(...a){
+            if(kind==="wind"&&a.length===6&&Math.abs(a[2]-a[0]-.54*t)<.001&&Math.abs(a[4]-a[2]-.52*t)<.001&&Math.abs(ctx.lineWidth-Math.max(1,t*.045))<.001){
+              const screen=show(0,0);if(onScreen(screen))calls.push({curve:a.slice(),screen});
+            }
+            return savedMethods.get("bezierCurveTo").fn.apply(this,a);
+          };
+          for(const wanted of ["water","wind"]){
+            kind=wanted;let found=false;
+            for(const floor of wanted==="water"?[1,7]:[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]){
+              if(found)break;
+              for(let attempt=0;attempt<3&&!found;attempt++){
+                launch(floor,attempt);
+                const cells=wanted==="wind"?(host.spiderNest?.corridorCells||[]):world.rooms.flatMap(room=>{
+                  const profile=room.v142Environment;if(!profile||!["threshold","bone"].includes(profile.biome)||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall)return [];
+                  const points=[];for(let y=room.y+1;y<room.y+room.h-1;y++)for(let x=room.x+1;x<room.x+room.w-1;x++){
+                    const h=hash32(profile.dressingSeed+"|"+x+","+y);
+                    if(world.map[y]?.[x]===0&&h%(profile.biome==="threshold"?7:17)===0&&hash32(h+"|draw")/4294967296<=profile.density+.22)points.push({x,y});
+                  }return points;
+                });
+                for(const cell of cells.slice(0,24)){
+                  const q=position(cell);if(!q)continue;place(q);if(!visibleTo(p1,cell.x,cell.y))continue;
+                  // Warm the lazily loaded licensed water sprite, then restore the real clock while decoding.
+                  if(wanted==="water"){
+                    frame(0);if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;
+                    const art=new Image();art.src="/arcade/lost-sizzler/assets/pixel/visual-overhaul/dawnlike/water-r262.png?v="+encodeURIComponent(String(document.querySelector('meta[name="ccg-lost-sizzler-cache"]')?.content||"latest"));
+                    await art.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));place(q);
+                  }
+                  const geometry=()=>JSON.stringify({map:world.map,decor:world.decor,blocking:host.blockingDecor,nest:host.spiderNest?.corridorCells}),before=geometry();
+                  const first=frame(0),second=frame(650);
+                  if(!first.calls.length||!second.calls.length)continue;
+                  if(geometry()!==before)throw Error("R287 environment rendering altered generated geometry");
+                  out.push({kind:wanted,floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,reduced:dungeonReducedMotion(),first,second});found=true;break;
+                }
+              }
+            }
+            if(!found)throw Error("No authentic R287 generated "+wanted+" evidence");
+          }
+          return out;
+        }finally{
+          if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;
+          if(oldTier===undefined)delete document.body.dataset.v141R47PerformanceTier;else document.body.dataset.v141R47PerformanceTier=oldTier;
+          for(const [k,v] of savedMethods){if(v.own)ctx[k]=v.fn;else delete ctx[k]}
+        }
+      });
+      for(const sample of result){
+        assert.equal(sample.reduced,label.includes("reduced-motion"));
+        assert.ok(sample.first.calls.length&&sample.second.calls.length);
+        // Animation must vary on desktop, but reduced-motion source geometry is invariant.
+        const geometry=frame=>frame.calls.map(c=>c.source?{source:c.source,dest:c.dest,alpha:c.alpha}:{curve:c.curve});
+        if(sample.reduced)assert.deepEqual(geometry(sample.first),geometry(sample.second),"reduced-motion "+sample.kind+" remains static");
+        else assert.notDeepEqual(geometry(sample.first),geometry(sample.second),"normal "+sample.kind+" animates");
+        for(const phase of ["first","second"]){const {png,...metrics}=sample[phase];sample[phase]=metrics;fs.writeFileSync(path.join(output,label+"-r287-"+sample.kind+"-"+phase+".png"),Buffer.from(png.split(",")[1],"base64"))}
+        r287EnvironmentSamples.push({device:label,...sample});
+      }
+    };
     const capture=async(capturePage,label)=>{
       const fixedSeed="ccg-premium-visual-baseline-2026-10-09";
       const launch=await capturePage.evaluate(seed=>{
@@ -947,6 +1032,7 @@ try{
         mode==="playing"&&document.body.dataset.tutorialActive!=="true",null,{timeout:20000});
       await capture(desktopPage,"desktop");
       await captureR286Scenery(desktopPage,"desktop");
+      await captureR287Environment(desktopPage,"desktop");
     }finally{
       await desktopContext.close();
     }
@@ -968,6 +1054,7 @@ try{
       await mobilePage.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing",null,{timeout:20000});
       await capture(mobilePage,"mobile-reduced-motion");
       await captureR286Scenery(mobilePage,"mobile-reduced-motion");
+      await captureR287Environment(mobilePage,"mobile-reduced-motion");
     }finally{
       await mobileContext.close();
     }
@@ -977,6 +1064,7 @@ try{
       cacheWork:stoneCacheWork,
       cases:samples
     },null,2));
+    if(r287EnvironmentSamples.length){assert.equal(r287EnvironmentSamples.length,4,"actual generated water and wind on both devices");fs.writeFileSync(path.join(output,"r287-environment-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r287EnvironmentSamples},null,2));}
     if(r286ScenerySamples.length){assert.equal(r286ScenerySamples.length,6,"native pot, crate and barrel before/impact/after on both devices");fs.writeFileSync(path.join(output,"r286-scenery-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286ScenerySamples},null,2));}
     if(r286RoomSamples.length){assert.equal(r286RoomSamples.length,8,"Count and all three dedicated hazard types on both devices");fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));}
     if(bossSamples.length){assert.equal(bossSamples.length,6,"all three generated bosses on desktop and mobile");fs.writeFileSync(path.join(output,"r286-boss-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:bossSamples},null,2));}
