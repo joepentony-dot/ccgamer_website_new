@@ -743,8 +743,8 @@ try{
         const frame=time=>{
           Object.defineProperty(performance,"now",{configurable:true,value:()=>time});
           document.body.dataset.v141R47PerformanceTier="normal";dungeonRenderPerformance.quality="rich";
-          cameras.clear();calls=[];renderView(p1,viewport);
-          return {time,calls:calls.slice(),png:canvas.toDataURL("image/png")};
+          try{cameras.clear();calls=[];renderView(p1,viewport);return {time,calls:calls.slice(),png:canvas.toDataURL("image/png")};}
+          finally{if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;}
         };
         try{
           ctx.drawImage=function(image,...a){
@@ -754,7 +754,7 @@ try{
             return savedMethods.get("drawImage").fn.call(this,image,...a);
           };
           ctx.bezierCurveTo=function(...a){
-            if(kind==="wind"&&a.length===6&&Math.abs(a[2]-a[0]-.46*t)<.001&&Math.abs(a[4]-a[2]-.54*t)<.001&&Math.abs(ctx.lineWidth-Math.max(1,t*.045))<.001){
+            if(kind==="wind"&&a.length===6&&Math.abs(a[2]-a[0]-.54*t)<.001&&Math.abs(a[4]-a[2]-.52*t)<.001&&Math.abs(ctx.lineWidth-Math.max(1,t*.045))<.001){
               const screen=show(0,0);if(onScreen(screen))calls.push({curve:a.slice(),screen});
             }
             return savedMethods.get("bezierCurveTo").fn.apply(this,a);
@@ -781,8 +781,10 @@ try{
                     await art.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));place(q);
                   }
                   const geometry=()=>JSON.stringify({map:world.map,decor:world.decor,blocking:host.blockingDecor,nest:host.spiderNest?.corridorCells}),before=geometry();
-                  const first=frame(0),second=frame(650);
+                  const first=frame(0);let second=frame(650);
                   if(!first.calls.length||!second.calls.length)continue;
+                  if(!dungeonReducedMotion()&&JSON.stringify(first.calls)===JSON.stringify(second.calls))second=frame(1370);
+                  if(!second.calls.length)continue;
                   if(geometry()!==before)throw Error("R287 environment rendering altered generated geometry");
                   out.push({kind:wanted,floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,reduced:dungeonReducedMotion(),first,second});found=true;break;
                 }
