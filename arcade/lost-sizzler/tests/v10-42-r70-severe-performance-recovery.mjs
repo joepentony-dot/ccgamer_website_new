@@ -54,7 +54,10 @@ for(const name of [wallOwner,"drawDynamicLighting"]){
 }
 const wallStart=render.indexOf("function "+wallOwner+"()"),wallEnd=render.indexOf("\nfunction ",wallStart+1),wallSource=render.slice(wallStart,wallEnd);
 assert.match(wallSource,/richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion\(\),severe=quality==="severe"/,"wall-light owner must retain independent motion and quality guards");
-assert.match(wallSource,/if\(!drawDungeonWallTorchR208\(s,tileHash\(l.x,l.y,0\),now,animateFx,severe\)\)\{/,"wall-light owner must retain the procedural fallback");
+assert.match(wallSource,/const lanternDrawn=lantern&&r269DrawDecorLight\(s,lightHash,now,animateFx,richFx,true,true\)/,"wall-light owner must try the licensed lantern only where selected");
+assert.match(wallSource,/if\(!lanternDrawn&&!drawDungeonWallTorchR208\(s,lightHash,now,animateFx,severe\)\)\{/,"wall-light owner must retain the procedural fallback if neither artist lantern nor torch draws");
+assert.match(wallSource,/ctx\.shadowBlur=richFx\?18:severe\?0:7/,"severe recovery must avoid fallback glow cost");
+assert.match(wallSource,/if\(!lanternDrawn&&animateFx\)for/,"wall-light sparks must remain restricted to animated non-lantern fixtures");
 // Executable all-tier lighting/motion behaviour lives in the existing R69
 // contract; retain the R70 ownership guard without freezing declaration order.
 assert.match(render,/if\(!severe\)drawFog\(\);else drawDynamicLighting\(\)/,"severe mode must keep essential torch lighting instead of dropping the lighting pass entirely");
