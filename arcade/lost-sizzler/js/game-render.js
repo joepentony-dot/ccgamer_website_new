@@ -552,14 +552,28 @@ function r285WallMaterialRoom(x,y,room){
   }
   return owner;
 }
-function drawR246Stone(s,room,wall){
+// R286 visual review: reuse original 0x72 RPG stone tiles in the three overly busy
+// cobblestone biomes. Stable world-cell hash, no additional per-tile draws.
+function r286QuietStoneIndex(theme,h){
+  if(!["MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL"].includes(theme)||!Number.isFinite(h))return -1;
+  const k=h>>>0,rare=k%19;
+  if(rare===0)return 1+((k>>>8)%3); // sparse cracks / wear
+  if(rare===1)return 5+((k>>>8)%3);
+  return (k>>>5)%5===0?4:0;
+}
+function drawR246Stone(s,room,wall,h){
   const material=r246StoneMaterial(room);if(!material)return false;
+  const x=Math.round(s.x),y=Math.round(s.y),w=Math.round(s.x+C.tile)-x,height=Math.round(s.y+C.tile)-y;
+  if(w<=0||height<=0)return false;
+  const alpha=ctx.globalAlpha,smooth=ctx.imageSmoothingEnabled;
+  const index=wall?-1:r286QuietStoneIndex(room.theme,h),tiles=lostSizzlerPixelAssets.floorTiles||[];
+  const quiet=index>=0?(tiles[index]?.complete&&tiles[index].naturalWidth>=16&&tiles[index].naturalHeight>=16?tiles[index]:tiles[0]):null;
+  if(quiet?.complete&&quiet.naturalWidth>=16&&quiet.naturalHeight>=16){
+    try{ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;ctx.drawImage(quiet,x,y,w,height);return true}catch(_){/* Preserve previous licensed masonry fallback. */}finally{ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=smooth}
+  }
   const art=lostSizzlerPixelAssets.masonryR246;
   if(!art?.complete||art.naturalWidth!==64||art.naturalHeight!==32)return false;
-  const x=Math.round(s.x),y=Math.round(s.y),w=Math.round(s.x+C.tile)-x,h=Math.round(s.y+C.tile)-y;
-  if(w<=0||h<=0)return false;
-  const alpha=ctx.globalAlpha,smooth=ctx.imageSmoothingEnabled;
-  try{ctx.globalAlpha=alpha*.86;ctx.imageSmoothingEnabled=false;ctx.drawImage(art,material[wall?1:0]*16,wall?16:0,16,16,x,y,w,h);return true}
+  try{ctx.globalAlpha=alpha*.86;ctx.imageSmoothingEnabled=false;ctx.drawImage(art,material[wall?1:0]*16,wall?16:0,16,16,x,y,w,height);return true}
   catch(_){return false}finally{ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=smooth}
 }
 function r240CarpetCell(x,y,room,id){
@@ -634,7 +648,7 @@ function drawTilePerformance(x,y){
   }
   ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
-  if(!(Number(run?.floor||1)!==1&&drawR246Stone(s,room,false))&&floorArt?.complete&&floorArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.82;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
+  if(!(Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h))&&floorArt?.complete&&floorArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.82;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
   applyFloorTilePalette(s,false);
   if(room){
     const tint=room.sigilRoom?"rgba(185,120,255,.08)":room.voidRoom?"rgba(22,12,34,.16)":room.traderRoom?"rgba(255,216,90,.055)":room.sanctuary?"rgba(114,255,155,.05)":room.dangerous?"rgba(255,104,104,.045)":room.verminRoom?"rgba(155,97,52,.045)":null;
@@ -790,7 +804,7 @@ function drawTile(x,y){
   const h=tileHash(x,y,variant+roomId),theme=room?.theme||"WARP_GALLERY";ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
   // Retain the original R201 rich Floor 1 flagstone pilot; R285 replaces eligible later-floor materials.
-  const artistStone=Number(run?.floor||1)!==1&&drawR246Stone(s,room,false);
+  const artistStone=Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h);
   const premiumBiomeFloor=artistStone||drawDungeonBiomeFloorR205(s,h,room)||drawDungeonBiomeFloorR207(s,h,room);
   if(!drawDungeonPremiumFlagstone(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16&&!premiumBiomeFloor){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
   applyFloorTilePalette(s,false);

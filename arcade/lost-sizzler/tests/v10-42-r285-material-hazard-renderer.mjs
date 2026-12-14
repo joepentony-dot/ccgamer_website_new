@@ -14,7 +14,7 @@ function verifyR285(src,instantiate) {
   const host={floorElapsed:123,hazardRooms:[{type:"embers",cells:[{x:2,y:2,group:1}]}]};
   const env={ctx,C:{tile:42},world,W:{roomAt:()=>owner},lostSizzlerPixelAssets:assets,host,run:{elapsed:55},focus:{},P:{red:"red",gold:"gold",orange:"orange"},dungeonReducedMotion:()=>reduced,performance:{now:()=>now},visibleTo:()=>!hidden,tileInRenderView:()=>true,SYS:{hazardCellState(h,x,y,t){eq([x,y,t],[2,2,123]);calls++;return state}},ws:(x,y)=>({x:x*42,y:y*42})};
   const code=segment("const R246_STONE_MATERIALS=","function drawTilePerformance")+segment("function r248WebHazardFrame","function drawWindyCorridor");
-  const a=instantiate(code,env,["drawR240Carpet","r240CarpetCell","r246StoneMaterial","drawR246Stone","r248WebHazardFrame","r248WebDrawHazardArt","r248WebDrawBolt","drawDedicatedHazards"]);
+  const a=instantiate(code,env,["drawR240Carpet","r240CarpetCell","r246StoneMaterial","r286QuietStoneIndex","drawR246Stone","r248WebHazardFrame","r248WebDrawHazardArt","r248WebDrawBolt","drawDedicatedHazards"]);
   function restored(){eq(stack.length,0);eq(ctx.globalAlpha,.7);eq(ctx.imageSmoothingEnabled,true);eq(ctx.shadowBlur,3)}
   for(const axis of ["horizontal","vertical"]){room.grandHallAxis=axis;for(let y=0;y<10;y++)for(let x=0;x<10;x++){ops=[];const inside=x>=1&&x<8&&y>=1&&y<8&&(axis==="horizontal"?Math.abs(y-4)<=1:Math.abs(x-4)<=1);eq(a.drawR240Carpet({x:x*42+.3,y:y*42+.7},x,y,room,0),inside);restored();if(!inside){eq(ops.length,0);continue}const n=!a.r240CarpetCell(x,y-1,room,0),e=!a.r240CarpetCell(x+1,y,room,0),s=!a.r240CarpetCell(x,y+1,room,0),w=!a.r240CarpetCell(x-1,y,room,0);eq(ops,[["image","carpet",w?0:e?32:16,n?0:s?32:16,16,16,x*42,y*42+1,42,42]])}}
   owner=1;ops=[];eq(a.drawR240Carpet({x:168,y:168},4,4,room,0),false);eq(ops.length,0);owner=0;
@@ -22,6 +22,23 @@ function verifyR285(src,instantiate) {
   failDraw=false;assets.carpetR245.complete=true;world.map[4][3]=world.map[4][5]=0;
   for(const [theme,mat] of Object.entries({IRON_KEEP:[3,1],MOSS_CRYPT:[0,3],EMBER_DUNGEON:[1,2],BLOOD_CITADEL:[1,0],SPIDER_NEST:[2,3]})){eq(a.r246StoneMaterial({theme}),mat);for(const wall of [true,false])for(const x of [-.7,.3,21.5,100.8])for(const y of [-.4,12.6,48.9]){ops=[];eq(a.drawR246Stone({x,y},{theme},wall),true);eq(ops,[["image","masonry",mat[wall?1:0]*16,wall?16:0,16,16,Math.round(x),Math.round(y),42,42]]);restored()}for(const f of ["sanctuary","traderRoom","sigilRoom","voidRoom","grandHall"]){ops=[];eq(a.drawR246Stone({x:0,y:0},{theme,[f]:true},false),false);eq(ops.length,0)}}
   for(const theme of ["constructor","1541_WORKSHOP","WARP_GALLERY","SID_REACTOR"]){ops=[];eq(a.drawR246Stone({x:0,y:0},{theme},false),false);eq(ops.length,0)}
+
+  // Actual R286 visual review: original 0x72 flagstones take precedence only in noisy biomes.
+  const quietTiles=Array.from({length:8},(_,i)=>art("quiet"+i,16,16));assets.floorTiles=quietTiles;
+  for(const theme of ["MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL"]){
+    const counts=Array(8).fill(0);
+    for(let h=0;h<1024;h++){
+      const idx=a.r286QuietStoneIndex(theme,h);ok(idx>=0&&idx<8);counts[idx]++;
+      ops=[];ok(a.drawR246Stone({x:10.4,y:20.6},{theme},false,h));eq(ops,[["image","quiet"+idx,10,21,42,42]]);restored();
+    }
+    ok(counts[0]>650&&counts.slice(1,4).reduce((a,b)=>a+b,0)<100&&counts.slice(5).reduce((a,b)=>a+b,0)<100);
+    for(const flag of ["sanctuary","traderRoom","sigilRoom","voidRoom","grandHall"]){ops=[];eq(a.drawR246Stone({x:0,y:0},{theme,[flag]:true},false,4),false);eq(ops.length,0)}
+    ops=[];ok(a.drawR246Stone({x:0,y:0},{theme},true,4));eq(ops[0][1],"masonry");restored();
+  }
+  for(const theme of ["IRON_KEEP","SPIDER_NEST"]){ops=[];ok(a.drawR246Stone({x:0,y:0},{theme},false,4));eq(ops[0][1],"masonry");restored()}
+  for(const tile of quietTiles)tile.complete=false;ops=[];ok(a.drawR246Stone({x:0,y:0},{theme:"MOSS_CRYPT"},false,4));eq(ops[0][1],"masonry");restored();
+  quietTiles[0].complete=true;ops=[];ok(a.drawR246Stone({x:0,y:0},{theme:"MOSS_CRYPT"},false,0));eq(ops[0][1],"quiet0");restored();
+  delete assets.floorTiles;
   failDraw=true;eq(a.drawR246Stone({x:0,y:0},{theme:"IRON_KEEP"},true),false);restored();failDraw=false;
   for(let t=0;t<3000;t+=19)for(const active of [false,true])for(const phase of [0,37,74,111]){const f=a.r248WebHazardFrame(active,t,phase,false);ok(active?f===0||f===1:f===2||f===3);eq(a.r248WebHazardFrame(active,t,phase,true),active?0:2)}
   for(let f=0;f<5;f++){ops=[];ok(a.r248WebDrawHazardArt(f,12,10,24));eq(ops.filter(x=>x[0]==="image"),[["image","hazard",f*16,0,16,16,-12,-12,24,24]]);restored()}
@@ -41,7 +58,7 @@ function verifyR285(src,instantiate) {
   for(const phase of ["idle","warning","active"]){state={active:phase==="active",warning:phase==="warning"};ops=[];a.drawDedicatedHazards();eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,state.active?3:0);restored()}
   delete assets.hazardCrossbowR286;
   for(const type of ["embers","crossbow"]){host.hazardRooms[0].type=type;state={active:true,warning:false};assets.hazardsR248.complete=false;ops=[];a.drawDedicatedHazards();ok(ops.some(x=>x[0]==="fillRect"));ok(!ops.some(x=>x[0]==="image"));restored();assets.hazardsR248.complete=true;failDraw=true;ops=[];a.drawDedicatedHazards();ok(ops.some(x=>x[0]==="fillRect"));ok(!ops.some(x=>x[0]==="image"));restored();failDraw=false}
-  for(const range of [["function drawTilePerformance","function drawDungeonPremiumFlagstone"],["function drawTile(x,y)","function secretWallTheme"]]){const t=segment(...range);eq((t.match(/drawR246Stone\(s,r285WallMaterialRoom\(x,y,room\),true\)/g)||[]).length,1);eq((t.match(/drawR246Stone\(s,room,false\)/g)||[]).length,1);ok(t.includes("drawR240Carpet(s,x,y,room,roomId)"))}
+  for(const range of [["function drawTilePerformance","function drawDungeonPremiumFlagstone"],["function drawTile(x,y)","function secretWallTheme"]]){const t=segment(...range);eq((t.match(/drawR246Stone\(s,r285WallMaterialRoom\(x,y,room\),true\)/g)||[]).length,1);eq((t.match(/drawR246Stone\(s,room,false,h\)/g)||[]).length,1);ok(t.includes("drawR240Carpet(s,x,y,room,roomId)"))}
   for(const p of ["carpet-r245.png","masonry-r246.png","hazards-r248.png"])ok(src.includes(p),"Missing atlas "+p);
   return checks;
 }
