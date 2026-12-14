@@ -24,6 +24,7 @@ const lostSizzlerPixelAssets=(()=>{
     enemyOrcGrunt:make("assets/pixel/visual-overhaul/shade-puny-enemies/orc-grunt.png"),
     enemyOrcPeon:make("assets/pixel/visual-overhaul/shade-puny-enemies/orc-peon-red.png"),
     enemyCreatureAtlas:make("assets/pixel/enemy-atlas-horde-v10-35.png"),
+    npcArtistR286:make("assets/pixel/visual-overhaul/0x72/npc-original-v1.7.png"),
     chestReplacement:make(selected("chestSheet")),
     chestFrames:[
       make(selected("chestFrame0","assets/pixel/visual-overhaul/0x72/chest-full-f0.png")),
@@ -2060,7 +2061,42 @@ function merchantInteractionLabel(t){
   const merchant=t.stage7NpcName?String(t.stage7NpcName).toUpperCase():"MERCHANT",isAlchemist=Boolean(t.v142Alchemist||String(t.title||"").includes("ALCHEMIST"));
   return isAlchemist?"ALCHEMIST — STEP ON":`${merchant} — STEP ON`;
 }
+// R286: original 0x72 DungeonTileset II v1.7 sprite sheet (CC0).
+// Source coordinates are the artist's tile_list_v1.7 entries. No entity state,
+// interactions, collision, animation timers or world generation are changed.
+function r286NpcArtistRole(t){
+  if(t?.v142Alchemist||String(t?.title||"").includes("ALCHEMIST"))return "alchemist";
+  switch(String(t?.stage7NpcId||"")){
+    case "quartermaster_bex":return "bex";
+    case "collector_nix":return "nix";
+    case "archivist_orin":return "orin";
+    default:return "merchant";
+  }
+}
+function drawR286NpcArtist(t,s,col,role,walking=false){
+  const art=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets.npcArtistR286:null;
+  if(!art?.complete||art.naturalWidth!==512||art.naturalHeight!==512)return false;
+  const rows={bex:68,nix:292,orin:164,alchemist:132,merchant:260,scout:36};
+  if(!Object.hasOwn(rows,role))return false;
+  const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
+  const now=performance.now(),cadence=walking?130:280,phase=String(t.id||t.stage7NpcId||role).length%4;
+  const frame=still?0:(Math.floor(Math.max(0,now)/cadence)+phase)%4;
+  const sx=(walking?192:128)+16*frame,sy=rows[role],height=Math.max(1,Math.round(C.tile*1.45)),width=Math.max(1,Math.round(height*16/28));
+  const x=Math.round(s.x+(C.tile-width)/2),y=Math.round(s.y+C.tile-2-height),cx=s.x+C.tile/2;
+  const target=typeof focus!=="undefined"?focus:null;
+  const flip=Number.isFinite(target?.x)&&Number.isFinite(t.x)&&target.x<t.x;
+  ctx.save();
+  try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-3,12,4,0,0,Math.PI*2);ctx.fill();
+    ctx.shadowColor=col;ctx.shadowBlur=still?0:3;
+    if(flip){ctx.translate(x+width,y);ctx.scale(-1,1);ctx.drawImage(art,sx,sy,16,28,0,0,width,height)}
+    else ctx.drawImage(art,sx,sy,16,28,x,y,width,height);
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawMerchantNpc(t,s,col){
+  if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(t,s,col,r286NpcArtistRole(t)))return;
   const v=merchantVisual(t),still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),phase=still?0:performance.now()/420+(String(t.id||t.stage7NpcId||"shop").length*.7),bob=Math.round(Math.sin(phase)*.6),cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-3,12,4,0,0,Math.PI*2);ctx.fill();ctx.translate(cx,cy);ctx.shadowColor=col;ctx.shadowBlur=still?0:8;
   // boots and legs
@@ -2111,7 +2147,9 @@ function drawSpecialObjects(){
   const wb=host.weightBridge;if(wb){for(const q of wb.pitTiles||[]){if(!visibleTo(focus,q.x,q.y))continue;const s=ws(q.x,q.y);ctx.fillStyle="#020104";ctx.fillRect(s.x,s.y,C.tile,C.tile);ctx.strokeStyle="rgba(95,73,112,.32)";ctx.strokeRect(s.x+1,s.y+1,C.tile-2,C.tile-2)}if(!wb.collapsed||wb.rebuilt)for(const q of wb.bridgeTiles||[]){if(!visibleTo(focus,q.x,q.y))continue;const s=ws(q.x,q.y);ctx.fillStyle=wb.rebuilt?"#765d42":wb.stabilized?"#725337":"#5c402d";ctx.fillRect(s.x+2,s.y+5,C.tile-4,C.tile-10);ctx.strokeStyle=wb.rebuilt?P.cyan:wb.stabilized?P.green:"#9d7449";ctx.lineWidth=1.5;ctx.strokeRect(s.x+2,s.y+5,C.tile-4,C.tile-10);ctx.strokeStyle="rgba(20,10,7,.7)";for(let n=9;n<C.tile-6;n+=8){ctx.beginPath();ctx.moveTo(s.x+4,s.y+n);ctx.lineTo(s.x+C.tile-4,s.y+n);ctx.stroke()}}if(W.roomAt(world,focus.x,focus.y)===wb.roomId){const q=(wb.bridgeTiles||[])[1]||(wb.bridgeTiles||[])[0];if(wb.collapsed&&!wb.rebuilt&&q)label("BRIDGE COLLAPSED — SHOOT THE SWITCH",ws(q.x,q.y),P.red);else if(!wb.crossed&&q)label("ROTTEN BRIDGE — EMPTY INVENTORY ONLY",ws(q.x,q.y),P.gold);else if(wb.rebuilt&&!wb.thiefDefeated&&q)label("BRIDGE RESTORED — HUNT THE THIEF",ws(q.x,q.y),P.cyan);if(wb.switchPos&&visibleTo(focus,wb.switchPos.x,wb.switchPos.y)&&wb.collapsed&&!wb.rebuilt)label("BRIDGE SWITCH — SHOOT",ws(wb.switchPos.x,wb.switchPos.y),P.cyan)}}
 }
 function drawRescue(){
-  const r=host.rescue;if(!r||r.rescued||!visibleTo(focus,r.x,r.y))return;const s=ws(r.x,r.y),phase=performance.now()/120+(r.x+r.y),walking=Boolean(r.following),step=walking?Math.sin(phase)*3:0,bob=walking?-Math.abs(Math.sin(phase))*2:Math.sin(phase*.2)*.5,cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
+  const r=host.rescue;if(!r||r.rescued||!visibleTo(focus,r.x,r.y))return;const s=ws(r.x,r.y);
+  if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(r,s,P.green,"scout",Boolean(r.following))){label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green);return}
+  const phase=performance.now()/120+(r.x+r.y),walking=Boolean(r.following),step=walking?Math.sin(phase)*3:0,bob=walking?-Math.abs(Math.sin(phase))*2:Math.sin(phase*.2)*.5,cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,12,4,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=P.green;ctx.shadowBlur=walking?11:6;
   px(cx,cy,-7,-14,14,4,"#2a1d2c");px(cx,cy,-6,-10,12,6,"#bd8e6c");px(cx,cy,-8,-4,16,14,"#285b52");px(cx,cy,-7,-3,14,12,"#38a878");px(cx,cy,-11,-3-step*.25,4,12,"#22483f");px(cx,cy,7,-3+step*.25,4,12,"#22483f");px(cx,cy,-7+step,10,5,7,"#28232e");px(cx,cy,2-step,10,5,7,"#28232e");px(cx,cy,-8+step,15,6,3,"#111015");px(cx,cy,2-step,15,6,3,"#111015");
   ctx.fillStyle="#101719";ctx.fillRect(cx-5,cy-1,10,7);ctx.strokeStyle=P.green;ctx.strokeRect(cx-5,cy-1,10,7);ctx.fillStyle=P.green;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);ctx.restore();label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green)
