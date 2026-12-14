@@ -105,3 +105,7 @@ The existing unmodified `npc-original-v1.7.png` (Git blob `54201200af9d1ce3be320
 | Blood Citadel | big_demon | 428 | 16, 48, 80, 112 | 144, 176, 208, 240 | 32×36 |
 
 Original idle/run cells only; the existing combat timestamps drive presentation transforms, not an invented artist attack sequence. Sprite bytes, licence, and gameplay ownership are unchanged. Procedural fallback is retained if decoding fails. Count Loadula remains a separate renderer.
+
+### R286 Count Loadula body
+
+The same pinned `tile_list_v1.7` identifies `necromancer_anim_f0` through `f3` at X 368, 384, 400, 416, Y 225, each 16×23. Count Loadula now draws these original frames from the unmodified CC0 atlas, scaled with the source aspect ratio intact. Existing procedural cloak backing, crown, timepiece, ward indicator, health and name remain separate presentation elements. The old body is retained as decode fallback. No additional asset bytes, gameplay or licence changes.
