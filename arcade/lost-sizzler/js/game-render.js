@@ -77,6 +77,7 @@ const lostSizzlerPixelAssets=(()=>{
     boulderR242:make("assets/pixel/visual-overhaul/pixel-boy/boulder-r242.png"),
     hazardsR248:make("assets/pixel/visual-overhaul/dawnlike/hazards-r248.png"),
     hazardCrossbowR286:make("assets/pixel/visual-overhaul/dawnlike/hardware-r286/crossbow.png"),
+    hazardSpikesR286:make("assets/pixel/visual-overhaul/dawnlike/hardware-r286/spikes.png"),
     emberBedsR286:[0,1].map(i=>make(`assets/pixel/visual-overhaul/dawnlike/hardware-r286/ember-bed-${i}.png`)),
     premiumThresholdFurniture:make("assets/pixel/visual-overhaul/r204/threshold-furniture.svg"),
     premiumThresholdMasonry:make("assets/pixel/visual-overhaul/r202/threshold-masonry.svg"),
@@ -2274,6 +2275,22 @@ function r286DrawElementTrap(t,s,active,still,now,col){
     ctx.strokeRect(s.x+2,s.y+2,tile-4,tile-4);return true;
   }catch(_){return false}finally{ctx.restore()}
 }
+// R286: retain readable artist hardware when an animated spike frame is unavailable.
+// The static raised spikes are never shown during the safe cycle.
+function r286DrawSpikeBackup(s,active,still){
+  const art=active?lostSizzlerPixelAssets.hazardSpikesR286:lostSizzlerPixelAssets.hazardHole;
+  if(!art?.complete||!art.naturalWidth||!art.naturalHeight)return false;
+  const t=C.tile;
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();
+    ctx.globalAlpha=1;
+    ctx.drawImage(art,Math.round(s.x+t*.08),Math.round(s.y+t*.08),Math.round(t*.84),Math.round(t*.84));
+    ctx.strokeStyle=active?P.red:P.green;ctx.lineWidth=active?2:1;
+    ctx.strokeRect(s.x+2,s.y+2,t-4,t-4);
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawTraps(){
   const now=performance.now(),still=dungeonReducedMotion()||dungeonRenderQuality()!=="rich",spikeFrames=lostSizzlerPixelAssets.spikeTrapFrames||[],spikeArtReady=spikeFrames.length===4&&spikeFrames.every(image=>image?.complete&&image.naturalWidth>0);
   for(const t of host.traps||[]){
@@ -2281,10 +2298,11 @@ function drawTraps(){
     const s=ws(t.x,t.y),active=SYS.trapActive(t,now),col=t.kind==="fire"?P.orange:t.kind==="shock"?P.cyan:P.red;
     if(t.kind==="spike"&&spikeArtReady){
       const frame=r286SpikeFrame(t,now,active,still),image=spikeFrames[frame];
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=active?1:.62;ctx.shadowColor=active?P.red:P.green;ctx.shadowBlur=still?0:active?6:0;
+      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;ctx.shadowColor=active?P.red:P.green;ctx.shadowBlur=still?0:active?6:0;
       ctx.drawImage(image,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
       ctx.globalAlpha=.8;ctx.strokeStyle=active?P.red:P.green;ctx.lineWidth=active?2:1;ctx.strokeRect(s.x+2,s.y+2,C.tile-4,C.tile-4);ctx.restore();
-    }else if(r286DrawElementTrap(t,s,active,still,now,col)){/* Element-specific hardware and active effect. */}
+    }else if(t.kind==="spike"&&r286DrawSpikeBackup(s,active,still)){/* Artist backup, same authoritative cycle. */}
+    else if(r286DrawElementTrap(t,s,active,still,now,col)){/* Element-specific hardware and active effect. */}
     else{
       ctx.save();ctx.globalAlpha=active?1:.38;ctx.strokeStyle=active?col:P.green;ctx.fillStyle=active?col:P.green;ctx.lineWidth=active?3:1.5;
       if(t.kind==="spike"){for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(s.x+5+i*7,s.y+C.tile-5);ctx.lineTo(s.x+9+i*7,s.y+8);ctx.lineTo(s.x+13+i*7,s.y+C.tile-5);ctx.stroke()}}
