@@ -103,9 +103,28 @@
 
   function screenFor(x,y){try{return typeof ws==="function"?ws(x,y):null}catch(_){return null}}
   function profileAt(x,y){try{const worldState=currentWorld(),roomId=W.roomAt(worldState,x,y),room=worldState?.rooms?.[roomId];return room?.v142Environment||null}catch(_){return null}}
+  // Shallow rainwater is a surface detail, never a new lake or collision cell.
+  // Preserve Sanctuary's separate artist-water owner and all special room art.
+  function drawThresholdPuddle(s,tile,h,now,animate){
+    const cx=s.x+tile*(.35+((h>>>3)%7)*.045),cy=s.y+tile*(.40+((h>>>6)%5)*.055),rx=tile*(.22+(h%4)*.025),ry=tile*(.11+((h>>>9)%3)*.025);
+    ctx.save();try{
+      ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
+      ctx.fillStyle="rgba(9,19,23,.38)";ctx.beginPath();ctx.ellipse(cx,cy+.8,rx+1,ry+1,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="rgba(65,100,104,.32)";ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="rgba(150,182,182,.27)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(cx,cy,rx*.85,ry*.82,0,Math.PI*1.1,Math.PI*1.83);ctx.stroke();
+      ctx.strokeStyle="rgba(132,169,172,.22)";ctx.beginPath();ctx.moveTo(cx-rx*.6,cy-ry*.25);ctx.lineTo(cx+rx*.38,cy-ry*.25);ctx.stroke();
+      if(animate){
+        const phase=((Math.max(0,now)+(h>>>0)%1500)%1500)/1500;
+        const ripple=rx*(.12+phase*.68);
+        ctx.strokeStyle="rgba(169,206,207,"+(.22*(1-phase)).toFixed(3)+")";ctx.beginPath();ctx.ellipse(cx,cy,ripple,ripple*ry/rx,0,0,Math.PI*2);ctx.stroke();
+      }
+    }finally{ctx.restore()}
+  }
   function drawFloorDressing(x,y,profile,h,s){
     if(typeof ctx==="undefined"||!s||!profile)return;
-    const tile=num(C.tile,42),wall=currentWorld()?.map?.[y]?.[x]!==0,t=performance.now()/1000+profile.animationPhase;
+    const w=currentWorld(),room=w?.rooms?.[W.roomAt(w,x,y)];
+    if(room?.sanctuary||profile.role==="sanctuary")return;
+    const tile=num(C.tile,42),wall=w?.map?.[y]?.[x]!==0,now=performance.now(),animate=!reduced()&&!constrained()&&(typeof dungeonRenderQuality!=="function"||dungeonRenderQuality()==="rich"),t=(animate?now/1000:0)+profile.animationPhase;
     ctx.save();
     if(wall){
       if(profile.biome==="iron"&&h%7===0){ctx.strokeStyle="rgba(216,166,100,.30)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(s.x+8,s.y+5);ctx.lineTo(s.x+8,s.y+tile-6);ctx.moveTo(s.x+tile-9,s.y+5);ctx.lineTo(s.x+tile-9,s.y+tile-6);ctx.stroke();ctx.fillStyle="rgba(230,190,120,.38)";ctx.fillRect(s.x+6,s.y+8,4,4);ctx.fillRect(s.x+tile-11,s.y+tile-12,4,4)}
@@ -116,7 +135,7 @@
       ctx.restore();return;
     }
     if(profile.biome==="threshold"){
-      if(h%7===0){ctx.fillStyle="rgba(80,136,122,.15)";ctx.beginPath();ctx.ellipse(s.x+8+(h%22),s.y+9+((h>>>6)%18),7+(h%5),3+(h%3),0,0,Math.PI*2);ctx.fill()}
+      if(h%7===0&&!room?.traderRoom&&!room?.sigilRoom&&!room?.voidRoom&&!room?.grandHall)drawThresholdPuddle(s,tile,h,now,animate);
       if(h%11===0){ctx.strokeStyle="rgba(174,219,214,.17)";ctx.beginPath();ctx.moveTo(s.x+5,s.y+tile-8);ctx.lineTo(s.x+tile-6,s.y+tile-10);ctx.stroke()}
     }else if(profile.biome==="iron"){
       if(h%6===0){ctx.strokeStyle="rgba(208,151,87,.22)";ctx.lineWidth=1;ctx.strokeRect(s.x+6,s.y+6,tile-12,tile-12);ctx.fillStyle="rgba(232,191,126,.28)";for(const [dx,dy] of [[7,7],[tile-10,7],[7,tile-10],[tile-10,tile-10]])ctx.fillRect(s.x+dx,s.y+dy,2,2)}
