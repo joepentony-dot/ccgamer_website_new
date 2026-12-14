@@ -13,6 +13,7 @@
 
   const state={installed:false,tileFrames:0,propsDrawn:0,fxDrawn:0,impacts:0,destructions:0,fx:[]};
   const hostIndexes=new WeakMap();
+  let deferTileOverlay=false;
   const now=()=>{try{return performance.now()}catch(_){return Date.now()}};
   const currentHost=()=>{try{return typeof host!=="undefined"?host:null}catch(_){return null}};
   const reduced=()=>document.body?.classList?.contains("ccg-reduced-motion")||(()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(_){return false}})();
@@ -172,9 +173,31 @@
     drawFxForTile(ctx,s,tile,x,y);state.tileFrames+=1;
   }
 
+  // The canonical renderView owns a complete terrain pass. Draw furnishings
+  // afterwards so overhanging sprites cannot be erased by later terrain draws.
+  // Iterate only indexed visible prop/FX cells, including on the fast renderer.
+  function beginFrameOverlay(){deferTileOverlay=true}
+  function endFrameOverlay(){deferTileOverlay=false}
+  function drawFrameOverlay(x0,y0,x1,y1){
+    const current=currentHost();if(!current)return;
+    const cells=new Map();
+    const add=(x,y)=>{
+      if(!Number.isInteger(x)||!Number.isInteger(y)||x<x0||x>x1||y<y0||y>y1)return;
+      if(typeof visibleTo==="function"&&typeof focus!=="undefined"&&!visibleTo(focus,x,y))return;
+      cells.set(x+","+y,{x,y});
+    };
+    const index=indexFor(current);
+    for(const entries of index?.map?.values()||[]){
+      const entry=entries[0];if(entry)add(Math.floor(Number(entry.prop.x)||0),Math.floor(Number(entry.prop.y)||0));
+    }
+    pruneFx();
+    for(const fx of state.fx)add(Math.floor(Number(fx.x)),Math.floor(Number(fx.y)));
+    for(const cell of [...cells.values()].sort((a,b)=>a.y-b.y||a.x-b.x))drawTileOverlay(cell.x,cell.y);
+  }
+
   function installTileWrapper(){
     const base=window.drawTile;if(typeof base!=="function")return false;if(base.__ccgV142R9Breakables)return true;
-    const wrapped=function drawTileV142R9Breakables(x,y){const result=base.apply(this,arguments);try{drawTileOverlay(x,y)}catch(_){}return result};
+    const wrapped=function drawTileV142R9Breakables(x,y){const result=base.apply(this,arguments);try{if(!deferTileOverlay)drawTileOverlay(x,y)}catch(_){}return result};
     wrapped.__ccgV142R9Breakables=true;wrapped.__ccgOriginal=base;window.drawTile=wrapped;state.installed=true;return true;
   }
 
@@ -185,5 +208,5 @@
   function impactAt(roomOrKey,x,y,amount=1,radius=.72){return R8.strikeAt(roomOrKey,x,y,amount,radius)}
   installTileWrapper();
 
-  window.CCGLostSizzlerV142R9BreakablePresentationDirector={version:"V10.42-r9",state,MATERIALS,materialFor,styleFor,propsAt,impactAt,enqueueFx,installTileWrapper};
+  window.CCGLostSizzlerV142R9BreakablePresentationDirector={version:"V10.42-r9",state,MATERIALS,materialFor,styleFor,propsAt,impactAt,enqueueFx,installTileWrapper,beginFrameOverlay,endFrameOverlay,drawFrameOverlay};
 })();
