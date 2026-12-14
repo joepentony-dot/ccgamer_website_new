@@ -21,8 +21,31 @@ assert.match(render,/hazard\.type==="blade"[\s\S]*blade\?\.complete&&blade\.natu
   "blade hazard renderer must prefer the imported asset while keeping a fallback");
 assert.match(render,/const spin=reduced\?0:active\?\(now\/54[\s\S]*warning\?\(Math\.sin/,
   "blade hardware must animate distinctly in warning and active phases");
-assert.match(render,/if\(active\)\{ctx\.save\(\);ctx\.globalCompositeOperation="lighter"[\s\S]*ctx\.fillRect/,
-  "active blade hardware must add impact/spark motion without altering damage ownership");
+assert.match(render,/if\(active&&!reduced\)\{ctx\.save\(\);ctx\.globalCompositeOperation="lighter"[\s\S]*ctx\.fillRect/,
+  "active blade hardware must add sparks only when decorative motion is enabled, without altering damage ownership");
+
+ // Execute actual blade owner under all quality/motion/phase combinations.
+ const bladeStart=render.indexOf("function drawDedicatedHazards(){"),bladeEnd=render.indexOf("// Wind presentation",bladeStart);
+ assert.ok(bladeStart>=0&&bladeEnd>bladeStart);
+ let depth=0,clock=0,quality="rich",motionEnabled=true,phase="idle",ops=[],stateCalls=0;
+ const art={complete:true,naturalWidth:16,naturalHeight:16};
+ const bladeCtx=new Proxy({save(){depth++},restore(){depth--}},{get(t,k){return t[k]??((...args)=>ops.push([k,...args]))},set(t,k,v){ops.push([k,v]);t[k]=v;return true}});
+ const host={floorElapsed:731,hazardRooms:[{type:"blade",cells:[{x:3,y:4,group:2}]}]};
+ const scope={host,run:{elapsed:1},ctx:bladeCtx,C:{tile:42},P:{red:"#f00",gold:"#fc0"},focus:{},performance:{now:()=>clock},dungeonReducedMotion:()=>!motionEnabled,dungeonRenderQuality:()=>quality,tileInRenderView:()=>true,visibleTo:()=>true,ws:(x,y)=>({x:x*42,y:y*42}),lostSizzlerPixelAssets:{bladeHazard:art,hazardHole:art},SYS:{hazardCellState(h,x,y,elapsed){stateCalls++;assert.deepEqual([h.type,x,y,elapsed],["blade",3,4,731]);return {active:phase==="active",warning:phase==="warning"}}}};
+ const paint=new Function(...Object.keys(scope),render.slice(bladeStart,bladeEnd)+"\nreturn drawDedicatedHazards;")(...Object.values(scope));
+ function sample(time){clock=time;ops=[];const before=stateCalls,original=JSON.stringify(host);paint();assert.equal(depth,0);assert.equal(stateCalls,before+1);assert.equal(JSON.stringify(host),original);return ops.slice()}
+ for(const q of ["rich","reduced","severe"])for(const motion of [false,true])for(const state of ["idle","warning","active"]){
+   quality=q;motionEnabled=motion;phase=state;
+   const a=sample(100),b=sample(625),animated=q==="rich"&&motion;
+   assert.equal(a.filter(v=>v[0]==="drawImage").length,2);
+   assert.equal(a.filter(v=>v[0]==="globalCompositeOperation"&&v[1]==="lighter").length,animated&&state==="active"?1:0);
+   assert.equal(a.filter(v=>v[0]==="rotate").length,1);
+   if(!animated||state==="idle")assert.equal(a.find(v=>v[0]==="rotate")[1],0);
+   if(!animated)assert.deepEqual(a,b);
+   if(animated&&state!=="idle")assert.notEqual(a.find(v=>v[0]==="rotate")[1],b.find(v=>v[0]==="rotate")[1]);
+   if(state==="warning")assert.ok(a.some(v=>v[0]==="setLineDash"&&v[1].length===2));
+ }
+
 assert.match(render,/drawAmbientMotes\(\)[\s\S]*!dungeonRenderRichFx\(\)/,
   "ambient decoration must shed itself outside the hysteretic R70 rich-quality state");
 // Execute the actual renderer. Accessibility motion and graphics quality are
