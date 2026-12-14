@@ -1536,7 +1536,8 @@ function drawGrotesqueBossSprite(e,cx,cy){
   ctx.translate(0,27);ctx.rotate(pose.lean);ctx.scale(pose.scaleX,pose.scaleY);ctx.translate(0,-27);
   ctx.shadowColor=glow;ctx.shadowBlur=still?0:24;ctx.globalAlpha=still?.24:.29+pose.breath*.05;ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(0,4,42,34,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;
   ctx.fillStyle="rgba(0,0,0,.6)";ctx.beginPath();ctx.ellipse(0,27,38,9,0,0,Math.PI*2);ctx.fill();
-  if(!r286DrawBossArtist(e,floor,pose,performance.now(),still)){
+  const artistDrawn=r286DrawBossArtist(e,floor,pose,performance.now(),still);
+  if(!artistDrawn){
   ctx.fillStyle=dark;ctx.fillRect(-31,-12,62,39);ctx.fillRect(-39,-3,12,27);ctx.fillRect(27,-3,12,27);
   ctx.fillStyle=body;ctx.fillRect(-34,-19,68,40);ctx.fillRect(-26,-29,52,16);ctx.fillRect(-42,-2,16,20);ctx.fillRect(26,-2,16,20);
   ctx.fillStyle=flesh;ctx.fillRect(-25,-24,50,12);ctx.fillRect(-30,-8,60,21);ctx.fillRect(-36,1,12,17);ctx.fillRect(24,1,12,17);
@@ -1562,7 +1563,7 @@ function drawGrotesqueBossSprite(e,cx,cy){
   if((e.flash||0)>0&&!still){ctx.globalAlpha=.18;ctx.fillStyle="#ffffff";ctx.fillRect(-42,-34,84,68)}
   }
   ctx.restore();
-  const pct=Math.max(0,Math.min(1,Number(e.hp||0)/Math.max(1,Number(e.maxHp||1)))),w=96,x=Math.round(cx-w/2),y=Math.round(cy-48*scale);
+  const pct=Math.max(0,Math.min(1,Number(e.hp||0)/Math.max(1,Number(e.maxHp||1)))),w=96,x=Math.round(cx-w/2),y=Math.round(cy-(artistDrawn?83:48)*scale);
   ctx.save();ctx.fillStyle="#13070c";ctx.fillRect(x,y,w,7);ctx.strokeStyle=glow;ctx.lineWidth=1;ctx.strokeRect(x,y,w,7);ctx.fillStyle=glow;ctx.fillRect(x+1,y+1,Math.round((w-2)*pct),5);ctx.restore();
   return true
 }
