@@ -17,7 +17,17 @@
   const statValue=(player,id)=>Math.max(5,Math.floor(Number(player?.rpgStats?.[id])||5));
   const armourTier=value=>value>=10?4:value>=7?3:value>=4?2:value>0?1:0;
   const armourName=tier=>["UNARMOURED","PATCHED ARMOUR","PLATED ARMOUR","REINFORCED PLATE","WARDEN PLATE"][Math.max(0,Math.min(4,tier))];
-  const playerSheetSource=()=>String(window.CCG_ASSET_OVERRIDES?.images?.visuals?.playerSheet||"../assets/pixel/explorer-sheet-v10-34.png");
+  function playerSheetSource(){
+    // Match the decoded gameplay sprite rather than a relative CSS URL.
+    try{
+      const assets=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets:null;
+      for(const image of [assets?.playerReplacement,assets?.explorer]){
+        if(image?.complete&&image.naturalWidth>=192&&image.naturalHeight>=128&&image.src)return String(image.src);
+      }
+    }catch(_){}
+    const root=window.CCGDungeonCarnageItchPackage===true?"":"/arcade/lost-sizzler/";
+    return root+"assets/pixel/explorer-sheet-v10-34.png";
+  }
 
   function ensureLayout(){
     const panel=document.querySelector("#inventory-panel .inventory-panel");if(!panel)return null;
@@ -42,9 +52,14 @@
     const weapon=player?.weapon;
     const unlocked=player?.firearmUnlocked!==false&&weapon;
     if(!unlocked)return{name:"ARCHIVE SWORD",sub:"MELEE · NO AMMO REQUIRED",tier:0};
-    let tier=Math.max(1,Number(player?.weaponLevel||weapon?.rating||1));
-    try{tier=Math.max(tier,Number(window.CCGLostSizzlerV142R47FirearmEvolution?.deriveTier?.(player)||0))}catch(_){}
-    return{name:String(weapon.displayName||weapon.name||"FIELD PULSE").toUpperCase(),sub:`TIER ${tier} · POWER ${Math.max(1,Number(weapon.power||1)+Number(player.damageBonus||0))}`,tier};
+    const valid=value=>Number.isInteger(Number(value))&&Number(value)>=1&&Number(value)<=6?Number(value):0;
+    let tier=0;
+    try{tier=valid(window.CCGLostSizzlerV142R47FirearmEvolution?.deriveTier?.(player))}catch(_){}
+    tier=tier||valid(player.weaponEvolutionTier)||valid(weapon.evolutionTier)||valid(player.weaponLevel)||1;
+    const name=String(weapon.displayName||weapon.name||"FIELD PULSE").replace(/^TIER\s+\d+\s*[·:\-]\s*/i,"").toUpperCase();
+    const power=Math.max(1,Number(weapon.power||1)+Number(player.damageBonus||0));
+    const shots=Math.max(1,Number(weapon.shots)||1);
+    return{name,sub:`TIER ${tier}/6 · POWER ${power} · SHOTS ${shots}`,tier};
   }
 
   function sigilPowers(player){
