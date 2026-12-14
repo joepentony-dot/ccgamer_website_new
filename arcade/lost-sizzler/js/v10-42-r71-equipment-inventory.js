@@ -25,8 +25,12 @@
         if(image?.complete&&image.naturalWidth>=192&&image.naturalHeight>=128&&image.src)return String(image.src);
       }
     }catch(_){}
-    const root=window.CCGDungeonCarnageItchPackage===true?"":"/arcade/lost-sizzler/";
-    return root+"assets/pixel/explorer-sheet-v10-34.png";
+    if(window.CCGDungeonCarnageItchPackage===true){
+      // CSS custom properties can resolve relative URLs in the consuming
+      // stylesheet, so resolve from the packaged document before substitution.
+      try{return new URL("assets/pixel/explorer-sheet-v10-34.png",document.baseURI).href}catch(_){return "../assets/pixel/explorer-sheet-v10-34.png"}
+    }
+    return "/arcade/lost-sizzler/assets/pixel/explorer-sheet-v10-34.png";
   }
 
   function ensureLayout(){
