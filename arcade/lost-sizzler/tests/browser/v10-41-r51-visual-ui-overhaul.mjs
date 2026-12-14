@@ -730,7 +730,7 @@ try{
       const result=await page.evaluate(async()=>{
         if(typeof r286WindLane!=="function"||!window.CCGLostSizzlerV142R6BiomeEnvironmentDirector)return [];
         const hash32=value=>{let h=2166136261>>>0;for(const ch of String(value||"")){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}h+=h<<13;h^=h>>>7;h+=h<<3;h^=h>>>17;h+=h<<5;return h>>>0};
-        const out=[],t=C.tile,viewport={x:0,y:0,w:canvas.width,h:canvas.height};
+        const out=[],t=C.tile;
         const oldNow=Object.getOwnPropertyDescriptor(performance,"now"),oldTier=document.body.dataset.v141R47PerformanceTier;
         const savedMethods=new Map(["drawImage","bezierCurveTo"].map(k=>[k,{fn:ctx[k],own:Object.hasOwn(ctx,k)}]));
         let calls=[],kind="";
@@ -743,7 +743,23 @@ try{
         const frame=time=>{
           Object.defineProperty(performance,"now",{configurable:true,value:()=>time});
           document.body.dataset.v141R47PerformanceTier="normal";dungeonRenderPerformance.quality="rich";
-          try{cameras.clear();calls=[];renderView(p1,viewport);return {time,calls:calls.slice(),png:canvas.toDataURL("image/png")};}
+          try{
+            cameras.clear();calls=[];shake=0;
+            // Use the same complete frame owner as the gameplay loop. A viewport
+            // retained across floor transitions can have stale backing-store dimensions.
+            const width=canvas.width,height=canvas.height;
+            const marker=[1,253,123,255],isMarker=(pixels,i)=>pixels[i]===marker[0]&&pixels[i+1]===marker[1]&&pixels[i+2]===marker[2]&&pixels[i+3]===marker[3];
+            ctx.save();try{resetFrameContext();ctx.fillStyle="rgb(1,253,123)";ctx.fillRect(0,0,width,height)}finally{ctx.restore()}
+            const marked=ctx.getImageData(0,0,width,height).data;
+            for(let i=0;i<marked.length;i+=4)if(!isMarker(marked,i))throw Error("R287 frame probe could not cover the backing store; possible leaked clip");
+            render();
+            if(canvas.width!==width||canvas.height!==height)throw Error("R287 canvas resized during synchronous frame");
+            const pixels=ctx.getImageData(0,0,width,height).data;
+            let stalePixels=0,transparentPixels=0;
+            for(let i=0;i<pixels.length;i+=4){if(isMarker(pixels,i))stalePixels++;if(pixels[i+3]!==255)transparentPixels++}
+            if(stalePixels||transparentPixels)throw Error("R287 incomplete native frame: "+stalePixels+" stale, "+transparentPixels+" nonopaque pixels");
+            return {time,calls:calls.slice(),frameCoverage:{width,height,stalePixels,transparentPixels},png:canvas.toDataURL("image/png")};
+          }
           finally{if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;}
         };
         try{
@@ -802,6 +818,7 @@ try{
       for(const sample of result){
         assert.equal(sample.reduced,label.includes("reduced-motion"));
         assert.ok(sample.first.calls.length&&sample.second.calls.length);
+        for(const frame of [sample.first,sample.second]){assert.ok(frame.frameCoverage.width>0&&frame.frameCoverage.height>0);assert.equal(frame.frameCoverage.stalePixels,0);assert.equal(frame.frameCoverage.transparentPixels,0)}
         // Animation must vary on desktop, but reduced-motion source geometry is invariant.
         const geometry=frame=>frame.calls.map(c=>c.source?{source:c.source,dest:c.dest,alpha:c.alpha}:{curve:c.curve});
         if(sample.reduced)assert.deepEqual(geometry(sample.first),geometry(sample.second),"reduced-motion "+sample.kind+" remains static");
