@@ -1624,6 +1624,20 @@ function drawEnemy(e){
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
   if(e.champion||e.guardian){const pct=Math.max(0,e.hp/e.maxHp);ctx.fillStyle="#1a0b12";ctx.fillRect(s.x+3,s.y+C.tile+2,C.tile-6,3);ctx.fillStyle=e.guardian?P.red:P.cyan;ctx.fillRect(s.x+3,s.y+C.tile+2,(C.tile-6)*pct,3)}
 }
+// Original 0x72 necromancer frames beneath Count Loadula's own emblems.
+function r286CountArtistCell(now,still){
+  return {x:368+(still?0:Math.floor(Math.max(0,Number(now)||0)/180)%4)*16,y:225,w:16,h:23};
+}
+function r286DrawCountArtist(now,still){
+  const art=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets.npcArtistR286:null;
+  if(!art?.complete||art.naturalWidth!==512||art.naturalHeight!==512)return false;
+  const cell=r286CountArtistCell(now,still);
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.drawImage(art,cell.x,cell.y,cell.w,cell.h,-20,-36,40,57.5);
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawStalker(){
   const s=host.stalker;
   if(!s?.awake||!visibleTo(focus,s.x,s.y))return;
@@ -1643,9 +1657,13 @@ function drawStalker(){
   // High-collared cloak with split tails and armoured shoulders.
   ctx.fillStyle="#09050c";ctx.beginPath();ctx.moveTo(-18,17);ctx.lineTo(-15,-5);ctx.lineTo(-10,-15);ctx.lineTo(0,-9);ctx.lineTo(10,-15);ctx.lineTo(15,-5);ctx.lineTo(18,17+hem);ctx.lineTo(10,12+fold);ctx.lineTo(5,20-hem);ctx.lineTo(0,13);ctx.lineTo(-6,21+hem);ctx.lineTo(-11,12-fold);ctx.closePath();ctx.fill();ctx.strokeStyle=v?"#9651d5":"#5c172c";ctx.lineWidth=3;ctx.stroke();
   ctx.strokeStyle=v?"#513364":"#35192a";ctx.lineWidth=2;for(const dir of [-1,1]){ctx.beginPath();ctx.moveTo(dir*9,-4);ctx.quadraticCurveTo(dir*(13+fold),7,dir*8,17+dir*hem);ctx.stroke()}
+  const artistDrawn=r286DrawCountArtist(still?0:t*260,still);
+  if(!artistDrawn){
   px(0,0,-20,-5,8,10,"#2b1324");px(0,0,12,-5,8,10,"#2b1324");px(0,0,-18,-7,6,4,col);px(0,0,12,-7,6,4,col);px(0,0,-12,-16,24,8,"#160a16");px(0,0,-9,-20,18,12,"#eee6ef");px(0,0,-7,-17,14,6,"#b8aebb");px(0,0,-6,-15,4,3,col);px(0,0,2,-15,4,3,col);px(0,0,-5,-14,2,1,"#fff");px(0,0,3,-14,2,1,"#fff");
+  }
   // Crown and chest hourglass.
-  ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle=col;ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);
+  ctx.save();if(artistDrawn)ctx.translate(0,-14);
+  ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();ctx.restore();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle=col;ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);
   if(!severe){
     for(let n=0;n<8;n++){const a=t*.45+n*.91,r=19+n%3*3;ctx.globalAlpha=.35+.45*((n+Math.floor(t))%3)/2;px(0,0,Math.cos(a)*r,Math.sin(a*1.2)*14,2+n%2,2+n%2,n%2?col:"#d9c3f0")}
     ctx.globalAlpha=1;
