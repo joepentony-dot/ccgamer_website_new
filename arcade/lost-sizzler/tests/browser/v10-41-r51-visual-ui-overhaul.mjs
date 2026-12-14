@@ -601,6 +601,63 @@ try{
       fs.writeFileSync(path.join(output,label+"-r286-boss-floor-"+floor+".png"),Buffer.from(pixels.split(",")[1],"base64"));
       bossSamples.push({device:label,...metrics});
     };
+
+    // R286: capture the actual generated Count and dedicated hazard cells,
+    // irrespective of the historical R285 renderer blob. Test-only activation
+    // and camera relocation are restored synchronously before the next frame.
+    const r286RoomSamples=[];
+    const captureR286Room=async(page,label,kind)=>{
+      const result=await page.evaluate(kind=>{
+        const count=kind==="count",actor=count?host.stalker:null;
+        if(count&&!actor)return null;
+        const hazards=count?[]:(host.hazardRooms||[]).filter(h=>h.type===kind);
+        if(!count&&!hazards.length)return null;
+        const before=JSON.stringify({actor:host.stalker,hazards:host.hazardRooms,map:world.map,decor:world.decor});
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldAwake=actor?.awake,oldElapsed=host.floorElapsed,oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+        const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?[assets.bladeHazard,assets.hazardHole]:kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
+        if(expected.some(a=>!a?.complete||!a.naturalWidth))return null;
+        const targets=count?[{cell:actor,hazard:null}]:hazards.flatMap(h=>(h.cells||[]).map(cell=>({cell,hazard:h})));
+        let calls=[];
+        try{
+          dungeonRenderPerformance.quality="rich";
+          if(actor)actor.awake=true;
+          ctx.drawImage=function(image,...args){
+            if(expected.includes(image)&&(!count||args.length===8&&args[1]===225&&args[2]===16&&args[3]===23)){
+              const dest=args.length===8?args.slice(4):args.length===4?args:null;
+              if(dest){const t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2,screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+                if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({asset:expected.indexOf(image),name:String(image.src||"").split("?")[0].split("/").pop(),source:args.length===8?args.slice(0,4):null,screen});}
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          for(const {cell,hazard} of targets){
+            let elapsed=oldElapsed;
+            if(hazard){elapsed=-1;for(let t=50;t<=24000;t+=50)if(SYS.hazardCellState(hazard,cell.x,cell.y,t).active){elapsed=t;break}if(elapsed<0)continue}
+            const candidates=[];
+            for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(Math.abs(dx)+Math.abs(dy)<1||Math.abs(dx)+Math.abs(dy)>3)continue;const x=cell.x+dx,y=cell.y+dy;if(W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))candidates.push({x,y})}
+            for(const q of candidates){
+              Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});host.floorElapsed=elapsed;
+              if(!visibleTo(p1,cell.x,cell.y))continue;
+              cameras.clear();calls=[];renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+              if(!calls.length||!calls.some(c=>c.asset===0))continue;
+              return{kind,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+            }
+          }
+          return null;
+        }finally{
+          if(actor)actor.awake=oldAwake;Object.assign(p1,saved);host.floorElapsed=oldElapsed;dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(JSON.stringify({actor:host.stalker,hazards:host.hazardRooms,map:world.map,decor:world.decor})!==before)throw Error("R286 room capture mutated generated state");
+        }
+      },kind);
+      if(!result)return;
+      const {pixels,...metrics}=result;
+      assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
+      if(kind==="count")assert.ok(metrics.calls.every(c=>c.source?.[1]===225&&c.source?.[2]===16&&c.source?.[3]===23));
+      fs.writeFileSync(path.join(output,label+"-r286-room-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));
+      r286RoomSamples.push({device:label,...metrics});
+    };
     const capture=async(capturePage,label)=>{
       const fixedSeed="ccg-premium-visual-baseline-2026-10-09";
       const launch=await capturePage.evaluate(seed=>{
@@ -691,6 +748,7 @@ try{
         await capturePage.screenshot({path:path.join(output,`${label}-floor-${floor}-hud.png`)});
 
         if([5,10,15].includes(floor)&&await capturePage.evaluate(()=>typeof r286BossArtistCell==="function"))await captureR286Boss(capturePage,label,floor);
+        if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function"))for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await captureR286Room(capturePage,label,kind)}
 
         if(isR285)for(const kind of r285Kinds){
           if(r285Samples.some(row=>row.device===label&&row.kind===kind))continue;
@@ -852,6 +910,7 @@ try{
       cacheWork:stoneCacheWork,
       cases:samples
     },null,2));
+    if(r286RoomSamples.length){assert.equal(r286RoomSamples.length,8,"Count and all three dedicated hazard types on both devices");fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));}
     if(bossSamples.length){assert.equal(bossSamples.length,6,"all three generated bosses on desktop and mobile");fs.writeFileSync(path.join(output,"r286-boss-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:bossSamples},null,2));}
     if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
     if(isR285){assert.equal(r285Samples.length,10);fs.writeFileSync(path.join(output,"r285-material-hazard-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousBlob:r285PreviousBlob,currentBlob:r285CurrentBlob,samples:r285Samples},null,2));}
