@@ -231,6 +231,7 @@ try{
     await page.waitForFunction(()=>window.CCGLostSizzlerEnvironmentAtlasFix?.state?.installed===true&&window.__CCG_LOST_SIZZLER_QUALITY_V135__===true);
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.waitForFunction(()=>dungeonReducedMotion());
+    const beforeRenderer=path.basename(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR||"")==="dungeon-r125-visual-before";
     const focused=await page.evaluate(()=>{
       const state=()=>JSON.stringify({floor:run.floor,player:[p1.x,p1.y,p1.health],score:typeof score==="number"?score:null,gold:run.gold,map:world.map,decor:world.decor,lights:world.wallLights});
       const before=state(),quality=dungeonRenderPerformance.quality,originalLights=world.wallLights,originalCam=cam,originalView=view,originalFocus=focus;
@@ -269,10 +270,13 @@ try{
         if(!inView||!near)throw Error('R208 wall-light fixture outside its real camera/visibility guards: '+JSON.stringify({x,y,cam,view,inView,near}));
         const phase=tileHash(x,y,0)%4;
         const n=calls.length;drawWallLights();drawWallLights();const reduced=calls.slice(n).filter(c=>c.kind==="torch").map(c=>c.frame);
-        dungeonRenderPerformance.quality="severe";const severeStart=calls.length;drawWallLights();
-        const severeAssetDraws=calls.slice(severeStart).filter(c=>c.kind==="torch").length;
+        dungeonRenderPerformance.quality="severe";const severeStart=calls.length;drawWallLights();drawWallLights();
+        const severeFrames=calls.slice(severeStart).filter(c=>c.kind==="torch").map(c=>c.frame);
+        const severeProbe=[];for(const clock of [0,120,360]){const start=calls.length;const drawn=drawDungeonWallTorchR208({x:0,y:C.tile*1.25},0,clock,true,true);severeProbe.push({drawn,frames:calls.slice(start).filter(c=>c.kind==="torch").map(c=>c.frame)})}
+        const severeAssetDraws=severeFrames.length;
+        const staticSevereSource=/if\(severe\)animateFx=false;/.test(String(drawDungeonWallTorchR208));
         const severeLandmark=drawDungeonLandmarkR208({type:"pool",...tile},{x:0,y:0});
-        return{landmarks,torchFrames,reduced,phase,inView,near,severeAssetDraws,severeLandmark,reducedMotion:dungeonReducedMotion(),sheet:sheet.toDataURL("image/png"),before};
+        return{landmarks,torchFrames,reduced,phase,inView,near,severeAssetDraws,severeFrames,severeProbe,staticSevereSource,severeLandmark,reducedMotion:dungeonReducedMotion(),sheet:sheet.toDataURL("image/png"),before};
       }finally{
         world.wallLights=originalLights;dungeonRenderPerformance.quality=quality;cam=originalCam;view=originalView;focus=originalFocus;
         if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
@@ -286,13 +290,17 @@ try{
     assert.deepEqual(focused.torchFrames.map(row=>row.result),[true,true,true,true]);
     assert.deepEqual(focused.torchFrames.map(row=>row.frame),[0,1,2,3]);
     assert.equal(focused.inView,true);assert.equal(focused.near,true);assert.equal(focused.reducedMotion,true);assert.deepEqual(focused.reduced,[focused.phase,focused.phase],"actual wall-light owner must use a stable licensed frame in reduced motion");
-    assert.equal(focused.severeAssetDraws,0);assert.equal(focused.severeLandmark,false);
+    // The comparison-only historical renderer may intentionally omit torch art under load.
+    // The current candidate must paint a stable decoded frame, without animation or landmarks.
+    if(beforeRenderer&&!focused.staticSevereSource){assert.equal(focused.severeAssetDraws,0);assert.deepEqual(focused.severeProbe.map(row=>row.drawn),[false,false,false]);assert.ok(focused.severeProbe.every(row=>row.frames.length===0))}
+    else{assert.equal(focused.severeAssetDraws,2);assert.deepEqual(focused.severeFrames,[focused.phase,focused.phase]);assert.deepEqual(focused.severeProbe.map(row=>row.drawn),[true,true,true]);assert.deepEqual(focused.severeProbe.map(row=>row.frames),[[0],[0],[0]])}
+    assert.equal(focused.severeLandmark,false);
     if(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR){
       const dir=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);fs.mkdirSync(dir,{recursive:true});
       fs.writeFileSync(path.join(dir,"r208-focused-landmarks-torches.png"),Buffer.from(focused.sheet.split(",")[1],"base64"));
       const {sheet,before,...metrics}=focused;fs.writeFileSync(path.join(dir,"r208-focused-landmarks-torches.json"),JSON.stringify(metrics,null,2));
     }
-    console.log("R208 actual decoded Canvas landmark pixels, wall-light owner, animation frames, reduced motion and severe fallback PASS");
+    console.log("R208 actual decoded Canvas landmark pixels, wall-light owner, animation frames, reduced motion and severe presentation PASS");
   }
 
   // R210: prove all 140 material cells on the actual decoded Canvas path.
