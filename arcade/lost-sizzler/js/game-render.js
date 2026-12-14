@@ -1425,19 +1425,46 @@ const DUNGEON_ENEMY_ART=Object.freeze({
   ranger:{sheet:"enemyAtlasB",row:0},root:{sheet:"enemyAtlasB",row:2},
   firebreather:{sheet:"enemyAtlasB",row:4}
 });
+// R286: animate the existing artist atlas using authoritative combat timestamps.
+// No invented sprite columns and no changes to movement or attack simulation.
+function r286AuthoredEnemyPose(e,now,still){
+  const seed=enemySpriteSeed(e),moving=e?.aiState==="chase"||e?.aiState==="search";
+  const base={column:0,x:0,y:0,scaleX:1,scaleY:1,lean:0};
+  if(Number.isFinite(Number(e?.__defeatProgress)))return {...base,state:"death"};
+  if(Number(e?.hitStunMs||0)>0){
+    const index=still?0:Math.floor(Math.max(0,Number(e.hitStunMs))/70)%4;
+    return {...base,state:"hurt",column:0,x:still?0:[-2,2,-1,0][index],y:still?0:[0,-1,0,0][index],scaleX:still?1:1.03,scaleY:still?1:.97};
+  }
+  const age=now-Number(e?._attackAnimAt||-Infinity),duration=Math.max(180,Number(e?._attackAnimMs||360));
+  if(age>=0&&age<duration){
+    const frame=Math.min(5,Math.floor(age/duration*6)),pose=ENEMY_ATTACK_RENDER_FRAMES[frame];
+    if(still)return {...base,state:"attack",column:4};
+    return {...base,state:"attack",column:frame===0?0:frame===5?0:4,x:pose.lunge,y:pose.bob,scaleX:pose.scaleX,scaleY:pose.scaleY,lean:pose.lean};
+  }
+  if(moving){
+    const frame=still?0:(Math.floor(now/105)+seed%4)%4;
+    return {...base,state:"move",column:2+frame%2,y:still?0:[0,-1,-2,-1][frame]};
+  }
+  return {...base,state:"idle",column:still?0:(Math.floor(now/280)+seed%2)%2};
+}
 function drawAuthoredDungeonEnemySprite(e,cx,cy){
   if(e?.follower||e?.treasureGoblin||e?.deathStalker||e?.voidStalker)return false;
   const art=DUNGEON_ENEMY_ART[e?.kind],sheet=art&&lostSizzlerPixelAssets[art.sheet];
   if(!sheet?.complete||sheet.naturalWidth!==320||sheet.naturalHeight!==320)return false;
-  const now=performance.now(),moving=e?.aiState==="chase"||e?.aiState==="search";
-  const attackAge=now-Number(e?._attackAnimAt||-Infinity);
-  const column=Number.isFinite(Number(e?.__defeatProgress))?0:attackAge>=0&&attackAge<Math.max(180,Number(e?._attackAnimMs||360))?4:(moving?2:0)+(Math.floor(now/(moving?150:280))%2);
-  const size=e?.champion||e?.guardian?60:52;
-  ctx.save();ctx.imageSmoothingEnabled=false;
-  if((e?.flash||0)>0){ctx.globalAlpha*=.72;ctx.filter="brightness(1.8)"}
-  if(Number(e?.facing?.x)<0){ctx.translate(cx,cy);ctx.scale(-1,1);cx=0;cy=0}
-  ctx.drawImage(sheet,column*64+1,art.row*64+1,62,62,Math.round(cx-size/2),Math.round(cy-size*.61),size,size);
-  ctx.restore();return true
+  const now=performance.now(),still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
+  const pose=r286AuthoredEnemyPose(e,now,still),size=e?.champion||e?.guardian?60:52;
+  const direction=e?.facing||{},dx=Math.sign(Number(direction.x)||0),dy=Math.sign(Number(direction.y)||0),facing=dx<0?-1:1;
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;
+    if((e?.flash||0)>0){ctx.globalAlpha*=.72;ctx.filter="brightness(1.8)"}
+    // Keep the body grounded at its existing feet; vertical facing also gets
+    // a short cosmetic lunge rather than a horizontal slide.
+    ctx.translate(Math.round(cx+(dx||(!dy?1:0))*pose.x),Math.round(cy+dy*pose.x+pose.y));
+    ctx.scale(facing,1);
+    ctx.translate(0,size*.39);ctx.rotate(pose.lean);ctx.scale(pose.scaleX,pose.scaleY);ctx.translate(0,-size*.39);
+    ctx.drawImage(sheet,pose.column*64+1,art.row*64+1,62,62,Math.round(-size/2),Math.round(-size*.61),size,size);
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
 }
 window.CCGDungeonEnemyArt={mapping:DUNGEON_ENEMY_ART,draw:drawAuthoredDungeonEnemySprite};
 
