@@ -331,10 +331,12 @@ function currentFloorTilePalette(){
 }
 // Presentation only: keep floor identity in gameplay/UI, but subdue coloured
 // overlays on stone so the artwork, rather than neon colour, defines the room.
+// R287: stronger muted mineral tints for floors 2/4 retain distinct slate
+// and sandstone identities on their shared licensed base art, in one existing pass.
 const r286DungeonTints=Object.freeze([
-  null,null,["rgba(95,101,103,.09)","rgba(64,70,72,.11)","#939b9a"],
+  null,null,["rgba(49,88,111,.36)","rgba(64,70,72,.11)","#939b9a"],
   ["rgba(92,65,49,.10)","rgba(72,48,39,.12)","#b49a77"],
-  ["rgba(119,98,65,.09)","rgba(78,64,43,.11)","#b9a47b"],
+  ["rgba(137,111,64,.34)","rgba(78,64,43,.11)","#b9a47b"],
   ["rgba(69,83,66,.10)","rgba(48,61,45,.12)","#889c79"],
   ["rgba(83,75,91,.09)","rgba(56,50,67,.11)","#9e91aa"],
   ["rgba(66,99,57,.11)","rgba(49,79,43,.13)","#99ad82"],
