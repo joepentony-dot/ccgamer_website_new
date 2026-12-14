@@ -25,7 +25,7 @@ assert.match(render,/if\(active&&!reduced\)\{ctx\.save\(\);ctx\.globalCompositeO
   "active blade hardware must add sparks only when decorative motion is enabled, without altering damage ownership");
 
  // Execute actual blade owner under all quality/motion/phase combinations.
- const bladeStart=render.indexOf("function drawDedicatedHazards(){"),bladeEnd=render.indexOf("// Wind presentation",bladeStart);
+ const bladeStart=render.indexOf("function r248WebHazardFrame("),bladeEnd=render.indexOf("// Wind presentation",bladeStart);
  assert.ok(bladeStart>=0&&bladeEnd>bladeStart);
  let depth=0,clock=0,quality="rich",motionEnabled=true,phase="idle",ops=[],stateCalls=0;
  const art={complete:true,naturalWidth:16,naturalHeight:16};
@@ -117,5 +117,5 @@ assert.match(play,/S\.sfx\("hazardwarn"\)[\s\S]*hazardWarning/,
 assert.match(play,/S\.sfx\(hazard\.type==="blade"\?"bladehit":"trap"\)/,
   "dedicated blade contact must use its impact SFX without changing hazard damage ownership");
 
-assert.match(render,/const size=active\?C\.tile\*\.78:warning\?C\.tile\*\.68:C\.tile\*\.54/,"blade trap art must distinguish idle, warning and active sizes");
+assert.match(render,/const size=active\?C\.tile\*\.78:warning\?C\.tile\*\.68:C\.tile\*\.48/,"blade trap art must distinguish idle, warning and active sizes");
 console.log("Dungeon R69 hazard presentation contract remains compatible with R70 hysteretic performance recovery.");
