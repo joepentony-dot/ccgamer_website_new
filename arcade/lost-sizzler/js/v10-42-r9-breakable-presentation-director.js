@@ -96,11 +96,11 @@
     const cx=s.x+tile*.5,base=s.y+tile*.80,w=tile*.54,h=tile*.52,p=style.palette;
     ctx.save();
     ctx.globalAlpha=prop.destroyed?.28:1;
-    // Artist wreckage is already subdued and foot-aligned; avoid ghosting an intact prop.
-    if(prop.destroyed)ctx.globalAlpha=1;
     ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(cx,base+tile*.07,w*.58,tile*.105,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=`rgba(${p.body},.92)`;ctx.strokeStyle=`rgba(${p.edge},.82)`;ctx.lineWidth=Math.max(1,tile*.035);
     const kind=String(prop.kind||"");
+    // Artist wreckage is already subdued; preserve the original shadow and fallback alpha.
+    if(prop.destroyed)ctx.globalAlpha=1;
     const artist=drawR286ObjectiveScenery(prop,s);
     if(prop.destroyed&&!artist)ctx.globalAlpha=.28;
     const premium=artist||drawThresholdBreakableArt(prop,s);
