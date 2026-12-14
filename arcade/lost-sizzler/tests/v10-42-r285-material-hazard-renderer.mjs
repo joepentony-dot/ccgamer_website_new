@@ -68,7 +68,7 @@ function verifyR285(src,instantiate) {
     eq(beds.length,1);eq(beds[0][1],state.active&&(rm||q!=="rich")?"embers1":"embers0");
     eq(ops.filter(x=>x[0]==="fillRect").length,0);
     eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,phase==="idle"?0:1);
-    if(phase!=="idle")ok(ops.some(x=>x[0]==="strokeRect"));
+    if(phase!=="idle"){ok(ops.some(x=>x[0]==="stroke"));eq(ops.filter(x=>x[0]==="strokeRect").length,0,"Decoded embers must not paint a full warning square")}
     if(phase==="warning")ok(ops.some(x=>x[0]==="setLineDash"));
   }
   quality="rich";reduced=false;state={active:true,warning:false};
@@ -82,6 +82,22 @@ function verifyR285(src,instantiate) {
     env.C.tile=size;reduced=rm;ops=[];a.drawDedicatedHazards();eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,3);restored()
   }
   env.C.tile=42;delete assets.hazardCrossbowR286;reduced=false;
+
+  // R286 screenshot review: decoded mechanical hazards keep local danger
+  // marks but do not blanket each tile in an illuminated square.
+  assets.hazardCrossbowR286=art("crossbow",16,16);
+  assets.emberBedsR286=[art("embers0",16,16),art("embers1",16,16)];
+  for(const type of ["blade","embers","arrows"])for(const q of ["rich","reduced","severe"])for(const rm of [false,true])for(const phase of ["idle","warning","active"]){
+    host.hazardRooms[0].type=type;quality=q;reduced=rm;state={active:phase==="active",warning:phase==="warning"};ops=[];const before=calls;
+    a.drawDedicatedHazards();eq(calls,before+1);restored();
+    eq(ops.filter(x=>x[0]==="strokeRect").length,0,"Decoded mechanical art must not have full-square border");
+    if(phase==="warning")ok(ops.some(x=>x[0]==="setLineDash"&&x[1].length===2));
+    if(phase==="active")ok(ops.some(x=>x[0]==="stroke"));
+    if(type==="embers"){const bed=ops.find(x=>x[0]==="image"&&x[1].startsWith("embers"));ok(bed);eq(bed.slice(2),[87,87,36,36]);}
+    if(type==="arrows"){eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,phase==="active"?3:0);}
+  }
+  delete assets.hazardCrossbowR286;delete assets.emberBedsR286;
+  quality="rich";reduced=false;
   for(const range of [["function drawTilePerformance","function drawDungeonPremiumFlagstone"],["function drawTile(x,y)","function secretWallTheme"]]){const t=segment(...range);eq((t.match(/drawR246Stone\(s,r285WallMaterialRoom\(x,y,room\),true\)/g)||[]).length,1);eq((t.match(/drawR246Stone\(s,room,false,h\)/g)||[]).length,1);ok(t.includes("drawR240Carpet(s,x,y,room,roomId)"))}
   for(const p of ["carpet-r245.png","masonry-r246.png","hazards-r248.png"])ok(src.includes(p),"Missing atlas "+p);
   return checks;

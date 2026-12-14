@@ -2662,7 +2662,14 @@ function r286DrawCrossbowHardware(s,active,warning,art=lostSizzlerPixelAssets.ha
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;
     ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();
-    ctx.shadowBlur=0;ctx.globalAlpha=active||warning?1:.78;
+    ctx.shadowBlur=0;
+    // Dark recessed channels and worn metal lips behind the actual artist
+    // mechanisms. Keep the central stone lane visible even while firing.
+    ctx.strokeStyle="#302b28";ctx.lineWidth=Math.max(2,t*.105);ctx.beginPath();
+    for(const dir of [-1,1]){const x=s.x+t/2+dir*t*.34;ctx.moveTo(x,s.y+t*.19);ctx.lineTo(x,s.y+t*.81)}
+    ctx.stroke();ctx.strokeStyle="#837667";ctx.lineWidth=Math.max(1,t*.025);ctx.beginPath();
+    for(const dir of [-1,1]){const x=s.x+t/2+dir*t*.29;ctx.moveTo(x,s.y+t*.23);ctx.lineTo(x,s.y+t*.77)}
+    ctx.stroke();ctx.globalAlpha=active||warning?1:.72;
     // Opposing visible mechanisms; the bolts still use the original authoritative lanes.
     for(const dir of [1,-1]){
       ctx.save();try{
@@ -2682,8 +2689,11 @@ function r286DrawEmberBed(s,active,warning,now,still){
   const index=active?(still?1:Math.floor(now/190)%2):0,art=frames[index],tile=C.tile;
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
-    ctx.globalAlpha*=active?1:warning?.78:.40;
-    ctx.drawImage(art,Math.round(s.x),Math.round(s.y),tile,tile);return true;
+    // Leave a stone lip around the original coal pixels; idle embers are
+    // deposits in the ground rather than an opaque square floor replacement.
+    const inset=Math.max(1,Math.round(tile*.075)),size=tile-inset*2;
+    ctx.globalAlpha*=active?.94:warning?.76:.38;
+    ctx.drawImage(art,Math.round(s.x)+inset,Math.round(s.y)+inset,size,size);return true;
   }catch(_){return false}finally{ctx.restore()}
 }
 // Recessed mechanical housing under the original artist blade. The rim
@@ -2701,6 +2711,34 @@ function r286DrawBladeHousing(s,active,warning){
       ctx.fillStyle="#25232a";ctx.beginPath();ctx.arc(x,y,r*1.5,0,Math.PI*2);ctx.fill();
       ctx.fillStyle=warning?"#bca16c":active?"#ba8974":"#827d73";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     }
+  }finally{ctx.restore()}
+}
+// R286: local warning marks belong to the mechanism rather than a
+// glowing square around every stone. Active is solid; warning is dashed.
+// No change to cell ownership, active timing, damage, or projectile lanes.
+function r286DrawIntegratedHazardCue(s,kind,active,warning,still){
+  if(!active&&!warning)return;
+  const t=C.tile,cx=s.x+t/2,cy=s.y+t/2,r=t*.43,m=t*.10;
+  ctx.save();try{
+    ctx.shadowBlur=0;ctx.globalAlpha=active?1:.88;
+    ctx.strokeStyle=active?P.red:P.gold;ctx.lineWidth=Math.max(1,t*(active?.057:.043));
+    if(!active)ctx.setLineDash([Math.max(2,t*.075),Math.max(2,t*.065)]);
+    ctx.beginPath();
+    if(kind==="blade"){
+      // Four short rim sectors on the recessed circular saw housing.
+      for(let n=0;n<4;n++){const a=n*Math.PI/2+.30;ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.arc(cx,cy,r,a,a+.56)}
+    }else if(kind==="embers"){
+      // Heat fissures along the two exposed edges of the coal bed.
+      for(const dir of [-1,1]){
+        const y=cy+dir*t*.40;ctx.moveTo(cx-t*.24,y);ctx.lineTo(cx-t*.08,y-dir*m*.25);ctx.lineTo(cx+t*.08,y);ctx.lineTo(cx+t*.24,y-dir*m*.25);
+      }
+    }else{
+      // Two compact indicators beside each opposing launcher.
+      for(const dir of [-1,1]){
+        const x=cx+dir*t*.42;ctx.moveTo(x,cy-t*.27);ctx.lineTo(x-dir*m,cy-t*.27);ctx.moveTo(x,cy+t*.27);ctx.lineTo(x-dir*m,cy+t*.27);
+      }
+    }
+    ctx.stroke();if(!active)ctx.setLineDash([]);
   }finally{ctx.restore()}
 }
 function drawDedicatedHazards(){
@@ -2722,8 +2760,8 @@ function drawDedicatedHazards(){
       ctx.fillStyle="#27222c";for(const [rx,ry] of [[5,5],[C.tile-8,5],[5,C.tile-8],[C.tile-8,C.tile-8]])ctx.fillRect(s.x+rx,s.y+ry,3,3);
     }
 
-    if(warning||active){
-      if(!artistHardware){ctx.globalAlpha=active?.32:.12+.12*pulse;ctx.fillStyle=col;ctx.fillRect(s.x+4,s.y+4,C.tile-8,C.tile-8);ctx.globalAlpha=1;}
+    if((warning||active)&&!artistHardware){
+      ctx.globalAlpha=active?.32:.12+.12*pulse;ctx.fillStyle=col;ctx.fillRect(s.x+4,s.y+4,C.tile-8,C.tile-8);ctx.globalAlpha=1;
       ctx.strokeStyle=col;ctx.lineWidth=active?3:2;ctx.strokeRect(s.x+5,s.y+5,C.tile-10,C.tile-10)
     }
 
@@ -2739,7 +2777,7 @@ function drawDedicatedHazards(){
         const size=active?C.tile*.78:warning?C.tile*.68:C.tile*.48;
         if(!artistHardware){ctx.fillStyle="#141a23";ctx.fillRect(-C.tile*.30,-C.tile*.30,C.tile*.60,C.tile*.60);
           ctx.strokeStyle=active?P.red:warning?P.gold:"#555e6c";ctx.lineWidth=2;ctx.strokeRect(-C.tile*.28,-C.tile*.28,C.tile*.56,C.tile*.56);}
-        ctx.shadowColor=active?P.red:warning?P.gold:"rgba(145,154,166,.35)";ctx.shadowBlur=reduced?0:active?7:warning?4:0;
+        ctx.shadowColor=active?P.red:warning?P.gold:"rgba(145,154,166,.35)";ctx.shadowBlur=reduced?0:active?3:warning?2:0;
         ctx.drawImage(blade,-size/2,-size/2,size,size)
       }else{
         ctx.fillStyle=active?"#e6edf4":"#9aa3ad";ctx.strokeStyle=active?"#ffffff":"#c0c7ce";ctx.lineWidth=1.5;
@@ -2772,7 +2810,8 @@ function drawDedicatedHazards(){
       }
     }
 
-    if(warning&&!active){ctx.globalAlpha=.55+.3*pulse;ctx.strokeStyle=P.gold;ctx.setLineDash([3,3]);ctx.strokeRect(s.x+7,s.y+7,C.tile-14,C.tile-14);ctx.setLineDash([]);ctx.globalAlpha=1}
+    if(artistHardware)r286DrawIntegratedHazardCue(s,hazard.type,active,warning,reduced);
+    else if(warning&&!active){ctx.globalAlpha=.55+.3*pulse;ctx.strokeStyle=P.gold;ctx.setLineDash([3,3]);ctx.strokeRect(s.x+7,s.y+7,C.tile-14,C.tile-14);ctx.setLineDash([]);ctx.globalAlpha=1}
     ctx.restore()
   }
 }
