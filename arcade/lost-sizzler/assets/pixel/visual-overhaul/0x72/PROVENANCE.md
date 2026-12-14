@@ -92,3 +92,16 @@ The destination Git blob SHAs match the source Git blob SHAs exactly.
 ## R286 original animated merchant and Scout sheet
 
 0x72, DungeonTileset II v1.7, CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/); official creator page https://0x72.itch.io/dungeontileset-ii . Original unmodified 512x512 PNG from pinned mirror https://github.com/marceloferreira357/bun-crawler-client/blob/2a00fd56341cb2278bc66350d5f71f4abfadef32/public/sprites/0x72_DungeonTilesetII_v1.7/0x72_DungeonTilesetII_v1.7.png ; Git blob `54201200af9d1ce3be3208e2a9aeadc908cc7594`. Source rectangles from the accompanying tile_list_v1.7: knight_f (Bex), dwarf_m (Nix), wizzard_m (Orin), wizzard_f (Alchemist), dwarf_f (generic merchant), elf_m (Scout). Frame selection, direction, scaling and shadow are renderer adaptations; existing procedural fallback retained.
+
+
+## R286 large animated boss reuse — 14 December 2026
+
+The existing unmodified `npc-original-v1.7.png` (Git blob `54201200af9d1ce3be3208e2a9aeadc908cc7594`, 512×512) also contains the original 0x72 CC0 large monster families. Verified source coordinates from the [pinned tile_list_v1.7](https://github.com/marceloferreira357/bun-crawler-client/blob/2a00fd56341cb2278bc66350d5f71f4abfadef32/public/sprites/0x72_DungeonTilesetII_v1.7/tile_list_v1.7), Git blob `9a99125cf5d47511e7579b0d409529eef6c56c03`:
+
+| Boss stage | Original family | Row Y | Idle X | Run X | Cell |
+| --- | --- | --- | --- | --- | --- |
+| Early | big_zombie | 332 | 16, 48, 80, 112 | 144, 176, 208, 240 | 32×36 |
+| Middle | ogre | 380 | 16, 48, 80, 112 | 144, 176, 208, 240 | 32×36 |
+| Blood Citadel | big_demon | 428 | 16, 48, 80, 112 | 144, 176, 208, 240 | 32×36 |
+
+Original idle/run cells only; the existing combat timestamps drive presentation transforms, not an invented artist attack sequence. Sprite bytes, licence, and gameplay ownership are unchanged. Procedural fallback is retained if decoding fails. Count Loadula remains a separate renderer.
