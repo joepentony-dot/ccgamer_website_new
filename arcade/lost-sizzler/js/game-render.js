@@ -2333,8 +2333,24 @@ function r248WebDrawHazardArt(frame,x,y,size,rotation=0){
   if(!art?.complete||art.naturalWidth!==80||art.naturalHeight!==16||!Number.isInteger(frame)||frame<0||frame>4)return false;
   ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.translate(x,y);ctx.rotate(rotation);ctx.drawImage(art,frame*16,0,16,16,-size/2,-size/2,size,size);return true}catch(_){return false}finally{ctx.restore()}
 }
-function r248WebDrawBolt(s,travel,y){
-  ctx.save();try{ctx.beginPath();ctx.rect(s.x,s.y,C.tile,C.tile);ctx.clip();return r248WebDrawHazardArt(4,s.x+travel,y,C.tile*.55,Math.PI/4)}finally{ctx.restore()}
+function r248WebDrawBolt(s,travel,y,dir=1){
+  ctx.save();try{ctx.beginPath();ctx.rect(s.x,s.y,C.tile,C.tile);ctx.clip();return r248WebDrawHazardArt(4,s.x+travel,y,C.tile*.55,Math.PI/4+(dir<0?Math.PI:0))}finally{ctx.restore()}
+}
+// Opposing mechanisms use alternating lanes; positions remain cosmetic and
+// bounded by the same authoritative active hazard cell.
+function r286ArrowLane(n,tile,now,still){
+  const dir=n%2===0?1:-1,phase=still?(.24+n*.24):((Math.max(0,now)/2.6/tile+n*.40)%1);
+  return {dir,travel:tile*(dir===1?phase:1-phase),offset:tile*(.23+n*.25)};
+}
+function r286DrawArrowLane(s,n,now,still){
+  const lane=r286ArrowLane(n,C.tile,now,still),x=s.x+lane.travel,y=s.y+lane.offset;
+  if(r248WebDrawBolt(s,lane.travel,y,lane.dir))return;
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,C.tile,C.tile);ctx.clip();
+    ctx.translate(x,y);if(lane.dir<0)ctx.rotate(Math.PI);
+    ctx.fillStyle="#d9dde2";ctx.fillRect(-5,0,12,2);ctx.fillStyle="#b6a286";ctx.fillRect(-7,-1,3,4);
+    ctx.fillStyle="#e8cfad";ctx.beginPath();ctx.moveTo(7,-2);ctx.lineTo(11,1);ctx.lineTo(7,3);ctx.closePath();ctx.fill();
+  }finally{ctx.restore()}
 }
 // R286: authentic crossbow fixtures replace the old anonymous rectangular slots.
 // The existing authoritative hazard clock remains the sole timing/damage owner.
@@ -2432,7 +2448,7 @@ function drawDedicatedHazards(){
       }
       if(warning){ctx.fillStyle=P.gold;for(const y of [10,20,30])ctx.fillRect(s.x+10,s.y+y,6,2)}
       if(active){
-        for(let n=0;n<3;n++){const travel=(now/2.6+n*C.tile*.40)%C.tile,y=s.y+C.tile*(.23+n*.25);if(!r248WebDrawBolt(s,travel,y)){ctx.save();try{ctx.beginPath();ctx.rect(s.x,s.y,C.tile,C.tile);ctx.clip();ctx.fillStyle="#d9dde2";ctx.fillRect(s.x+travel-5,y,12,2);ctx.fillStyle=P.red;ctx.fillRect(s.x+travel+5,y-1,3,4)}finally{ctx.restore()}}}
+        for(let n=0;n<3;n++)r286DrawArrowLane(s,n,now,reduced);
       }
     }
 
