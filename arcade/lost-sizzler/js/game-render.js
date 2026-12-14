@@ -2222,7 +2222,21 @@ function combatEffectIntersectsView(x,y,padX,padY=padX){
   const right=view.x+view.w,bottom=view.y+view.h;
   return x+padX>=view.x&&x-padX<=right&&y+padY>=view.y&&y-padY<=bottom;
 }
-function drawEffects(){const quality=typeof dungeonRenderQuality==="function"?dungeonRenderQuality():"rich",crowded=particles.length>=240||rings.length>=48,fullGlow=quality==="rich"&&!crowded,glowLimit=fullGlow?Infinity:quality==="rich"?4:0;ctx.save();ctx.globalCompositeOperation="lighter";for(const q of particles){const alpha=Math.max(0,Math.min(1,q.life/360)),x=view.x+q.x-cam.x,y=view.y+q.y-cam.y,glow=Math.min(glowLimit,Math.max(0,Number(q.glow)||0)),pad=2+Math.max(2,Number(q.size)||0)*2+glow*3;if(!combatEffectIntersectsView(x,y,pad+(fullGlow?Math.abs(Number(q.vx)||0)*2:0),pad+(fullGlow?Math.abs(Number(q.vy)||0)*2:0)))continue;ctx.globalAlpha=alpha;ctx.fillStyle=q.col;if(glow){ctx.shadowColor=q.col;ctx.shadowBlur=glow}if(q.shape){ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(q.angle||0);if(q.shape==="bone"){ctx.fillRect(-q.size*.7,-1,q.size*1.4,3);ctx.beginPath();ctx.arc(-q.size*.7,0,2,0,Math.PI*2);ctx.arc(q.size*.7,0,2,0,Math.PI*2);ctx.fill()}else if(q.shape==="ceramic"){ctx.beginPath();ctx.moveTo(-q.size*.68,q.size*.35);ctx.lineTo(q.size*.22,-q.size*.66);ctx.lineTo(q.size*.62,q.size*.38);ctx.closePath();ctx.fill()}else{ctx.fillRect(-q.size*.9,-1,q.size*1.8,Math.max(2,q.size*.35))}ctx.restore()}else{ctx.fillRect(Math.round(x),Math.round(y),q.size,q.size);if(fullGlow&&q.size>2.5){ctx.globalAlpha=alpha*.45;ctx.fillRect(Math.round(x-q.vx*2),Math.round(y-q.vy*2),Math.max(1,q.size*.65),Math.max(1,q.size*.65))}}ctx.shadowBlur=0}ctx.globalAlpha=1;for(const r of rings){const x=view.x+r.x-cam.x,y=view.y+r.y-cam.y,glow=Math.min(8,glowLimit),pad=Math.max(0,Number(r.r)||0)+2+glow*3;if(!combatEffectIntersectsView(x,y,pad))continue;ctx.globalAlpha=Math.max(0,r.life/340);ctx.strokeStyle=r.col;ctx.shadowColor=r.col;ctx.shadowBlur=glow;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r.r,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.globalAlpha=1;const occupiedLabels=[],owners=localPlayers();for(const f of floaters){const owner=f.ownerId?owners.find(p=>p.id===f.ownerId):null,age=1-Math.max(0,f.life)/Math.max(1,f.maxLife||720),scale=f.pickup?(f.startScale+(f.endScale-f.startScale)*Math.min(1,age/.62)):1,x=owner?owner.rx*C.tile+C.tile/2:f.x,y=owner?owner.ry*C.tile-11-age*18:f.y;ctx.save();ctx.globalAlpha=f.pickup?Math.min(1,age*7)*Math.min(1,f.life/300):Math.max(0,f.life/420);ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';const sx=view.x+x-cam.x,sy=view.y+y-cam.y,fontSize=f.pickup?15:12,measured=ctx.measureText?.(String(f.text))?.width,halfWidth=(Number.isFinite(measured)?measured:String(f.text).length*fontSize*.65)*scale/2+5;const labelY=placeCombatFloater(sx,sy,halfWidth,fontSize*scale+4,occupiedLabels);ctx.translate(sx,labelY);ctx.scale(scale,scale);ctx.fillStyle=f.col;ctx.strokeStyle="rgba(5,2,9,.92)";ctx.lineWidth=f.pickup?4:2;ctx.shadowColor=f.col;ctx.shadowBlur=f.pickup?18:5;ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';ctx.textAlign="center";ctx.textBaseline="bottom";ctx.strokeText(f.text,0,0);ctx.fillText(f.text,0,0);ctx.restore()}ctx.globalAlpha=1}
+// R286: sample real DawnLike wreckage pixels, rather than drawing luminous
+// geometric splinters. Use the existing bounded particle list and lifetime.
+const r286MaterialFragments=Object.freeze({
+  ceramic:Object.freeze([["shards-a",5,9,4,4],["shards-a",9,10,4,3],["shards-a",1,11,3,3],["shards-b",3,7,3,4],["shards-b",6,9,5,4],["shards-b",11,11,4,3]]),
+  splinter:Object.freeze([["broken-barrel",2,5,3,6],["broken-barrel",4,7,4,5],["broken-barrel",10,6,3,5],["broken-barrel",7,10,4,4],["broken-barrel",4,11,4,3],["broken-barrel",8,7,3,4]])
+});
+function r286DrawMaterialFragment(q,quality){
+  if(!Object.hasOwn(r286MaterialFragments,q.shape)||quality==="severe")return false;
+  const choices=r286MaterialFragments[q.shape],pick=choices[((Number(q.fragment)||0)>>>0)%choices.length]||choices[0];
+  const [key,sx,sy,sw,sh]=pick,art=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets.sceneryR286?.[key]:null;
+  if(!art?.complete||art.naturalWidth!==16||art.naturalHeight!==16)return false;
+  const size=Math.max(2,Math.round((Number(q.size)||3)*1.65)),scale=size/Math.max(sw,sh),w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
+  ctx.save();try{ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;ctx.drawImage(art,sx,sy,sw,sh,-Math.round(w/2),-Math.round(h/2),w,h);return true}catch(_){return false}finally{ctx.restore()}
+}
+function drawEffects(){const quality=typeof dungeonRenderQuality==="function"?dungeonRenderQuality():"rich",crowded=particles.length>=240||rings.length>=48,fullGlow=quality==="rich"&&!crowded,glowLimit=fullGlow?Infinity:quality==="rich"?4:0;ctx.save();ctx.globalCompositeOperation="lighter";for(const q of particles){const alpha=Math.max(0,Math.min(1,q.life/360)),x=view.x+q.x-cam.x,y=view.y+q.y-cam.y,glow=Math.min(glowLimit,Math.max(0,Number(q.glow)||0)),pad=2+Math.max(2,Number(q.size)||0)*2+glow*3;if(!combatEffectIntersectsView(x,y,pad+(fullGlow?Math.abs(Number(q.vx)||0)*2:0),pad+(fullGlow?Math.abs(Number(q.vy)||0)*2:0)))continue;ctx.globalAlpha=alpha;ctx.fillStyle=q.col;if(glow){ctx.shadowColor=q.col;ctx.shadowBlur=glow}if(q.shape){ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(q.angle||0);if((q.shape==="ceramic"||q.shape==="splinter")&&typeof r286DrawMaterialFragment==="function"&&r286DrawMaterialFragment(q,quality)){/* Original artist material fragments. */}else if(q.shape==="bone"){ctx.fillRect(-q.size*.7,-1,q.size*1.4,3);ctx.beginPath();ctx.arc(-q.size*.7,0,2,0,Math.PI*2);ctx.arc(q.size*.7,0,2,0,Math.PI*2);ctx.fill()}else if(q.shape==="ceramic"){ctx.beginPath();ctx.moveTo(-q.size*.68,q.size*.35);ctx.lineTo(q.size*.22,-q.size*.66);ctx.lineTo(q.size*.62,q.size*.38);ctx.closePath();ctx.fill()}else{ctx.fillRect(-q.size*.9,-1,q.size*1.8,Math.max(2,q.size*.35))}ctx.restore()}else{ctx.fillRect(Math.round(x),Math.round(y),q.size,q.size);if(fullGlow&&q.size>2.5){ctx.globalAlpha=alpha*.45;ctx.fillRect(Math.round(x-q.vx*2),Math.round(y-q.vy*2),Math.max(1,q.size*.65),Math.max(1,q.size*.65))}}ctx.shadowBlur=0}ctx.globalAlpha=1;for(const r of rings){const x=view.x+r.x-cam.x,y=view.y+r.y-cam.y,glow=Math.min(8,glowLimit),pad=Math.max(0,Number(r.r)||0)+2+glow*3;if(!combatEffectIntersectsView(x,y,pad))continue;ctx.globalAlpha=Math.max(0,r.life/340);ctx.strokeStyle=r.col;ctx.shadowColor=r.col;ctx.shadowBlur=glow;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r.r,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.globalAlpha=1;const occupiedLabels=[],owners=localPlayers();for(const f of floaters){const owner=f.ownerId?owners.find(p=>p.id===f.ownerId):null,age=1-Math.max(0,f.life)/Math.max(1,f.maxLife||720),scale=f.pickup?(f.startScale+(f.endScale-f.startScale)*Math.min(1,age/.62)):1,x=owner?owner.rx*C.tile+C.tile/2:f.x,y=owner?owner.ry*C.tile-11-age*18:f.y;ctx.save();ctx.globalAlpha=f.pickup?Math.min(1,age*7)*Math.min(1,f.life/300):Math.max(0,f.life/420);ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';const sx=view.x+x-cam.x,sy=view.y+y-cam.y,fontSize=f.pickup?15:12,measured=ctx.measureText?.(String(f.text))?.width,halfWidth=(Number.isFinite(measured)?measured:String(f.text).length*fontSize*.65)*scale/2+5;const labelY=placeCombatFloater(sx,sy,halfWidth,fontSize*scale+4,occupiedLabels);ctx.translate(sx,labelY);ctx.scale(scale,scale);ctx.fillStyle=f.col;ctx.strokeStyle="rgba(5,2,9,.92)";ctx.lineWidth=f.pickup?4:2;ctx.shadowColor=f.col;ctx.shadowBlur=f.pickup?18:5;ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';ctx.textAlign="center";ctx.textBaseline="bottom";ctx.strokeText(f.text,0,0);ctx.fillText(f.text,0,0);ctx.restore()}ctx.globalAlpha=1}
 function drawHazards(){for(const h of hazards){const s=ws(h.x,h.y),t=Math.max(0,h.life/h.maxLife);ctx.globalAlpha=.45+.4*Math.abs(Math.sin(performance.now()/70));ctx.strokeStyle=P.red;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x+C.tile/2,s.y+C.tile/2,8+(1-t)*8,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}}
 // Recovered R248 original artist art, adapted to the public hazard renderer.
 function r248WebHazardFrame(active,now,phase,reduced){return (active?0:2)+(reduced?0:Math.floor((Math.max(0,Number(now)||0)+Math.max(0,Number(phase)||0))/145)%2)}
@@ -2322,6 +2336,42 @@ function drawDedicatedHazards(){
 }
 function drawWindyCorridor(){const nest=host.spiderNest;if(!nest)return;const now=performance.now();for(const q of nest.corridorCells||[]){if(!visibleTo(focus,q.x,q.y)&&md(focus,q)>7)continue;const s=ws(q.x,q.y);ctx.save();ctx.strokeStyle="rgba(188,216,235,.45)";ctx.lineWidth=1.5;for(let n=0;n<3;n++){const drift=(now/8+n*17+q.x*9)%C.tile;ctx.beginPath();ctx.moveTo(s.x+drift-18,s.y+10+n*9);ctx.bezierCurveTo(s.x+drift-8,s.y+5+n*9,s.x+drift+4,s.y+16+n*9,s.x+drift+16,s.y+9+n*9);ctx.stroke()}ctx.restore()}}
 function lightPool(x,y,r,rgb,strength=.22,core=8,edgeRgb=rgb,midRgb=rgb){if(x+r<view.x||y+r<view.y||x-r>view.x+view.w||y-r>view.y+view.h)return;const g=ctx.createRadialGradient(x,y,core,x,y,r);g.addColorStop(0,`rgba(${rgb},${strength})`);g.addColorStop(.25,`rgba(${midRgb},${strength*.62})`);g.addColorStop(.68,`rgba(${edgeRgb},${strength*.18})`);g.addColorStop(1,`rgba(${edgeRgb},0)`);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
+// R286: bounded directional torch spill on connected visible floor cells.
+// Decorative only: never expands LOS, discovery, collision or light radius.
+// No gradient or clipping work on low-quality frames, ambiguous wall faces or
+// fixtures without a connected visible floor. Reduced motion is time invariant.
+function r286DrawWallLightSpill(l,now,animate){
+  if(!world.map||typeof visibleTo!=="function"||typeof ctx.createLinearGradient!=="function")return false;
+  const dirs=[[0,1],[0,-1],[1,0],[-1,0]],walk=(x,y)=>world.map?.[y]?.[x]===0;
+  const adjacent=dirs.filter(([dx,dy])=>walk(l.x+dx,l.y+dy));
+  // A fixture on a wall with exactly one open face has an unambiguous direction.
+  // A fixture on floor uses the sole backing wall if available.
+  let dir=null;
+  if(!walk(l.x,l.y)&&adjacent.length===1)dir=adjacent[0];
+  else if(walk(l.x,l.y)){const backs=dirs.filter(([dx,dy])=>world.map?.[l.y+dy]?.[l.x+dx]===1);if(backs.length===1&&walk(l.x-backs[0][0],l.y-backs[0][1]))dir=[-backs[0][0],-backs[0][1]]}
+  if(!dir)return false;
+  const [dx,dy]=dir,t=C.tile,side=[-dy,dx],cells=[];
+  // Three forward tiles, with one side tile on each side at depths 2/3.
+  // Stop at obstructions; never illuminate around a corner or across fog.
+  for(let d=1;d<=3;d++){
+    const x=l.x+dx*d,y=l.y+dy*d;if(!walk(x,y)||!visibleTo(focus,x,y))break;
+    cells.push([x,y]);
+    if(d>1)for(const sign of [-1,1]){
+      const sx=x+side[0]*sign,sy=y+side[1]*sign;
+      if(walk(sx,sy)&&walk(sx-dx,sy-dy)&&visibleTo(focus,sx,sy)&&visibleTo(focus,sx-dx,sy-dy))cells.push([sx,sy]);
+    }
+  }
+  if(!cells.length)return false;
+  const s=ws(l.x,l.y),cx=s.x+t/2,cy=s.y+t/2,length=t*3.7,spread=t*1.7,
+    strength=animate?.095+Math.sin(now/420+l.x*.7+l.y*.4)*.012:.095;
+  ctx.save();try{
+    ctx.beginPath();for(const [x,y] of cells){const p=ws(x,y);ctx.rect(p.x,p.y,t,t)}ctx.clip();
+    const g=ctx.createLinearGradient(cx,cy,cx+dx*length,cy+dy*length);
+    g.addColorStop(0,"rgba(255,215,142,"+strength+")");g.addColorStop(.38,"rgba(238,166,86,"+(strength*.72)+")");g.addColorStop(1,"rgba(165,91,48,0)");
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(cx+side[0]*t*.18,cy+side[1]*t*.18);ctx.lineTo(cx+dx*length+side[0]*spread,cy+dy*length+side[1]*spread);ctx.lineTo(cx+dx*length-side[0]*spread,cy+dy*length-side[1]*spread);ctx.lineTo(cx-side[0]*t*.18,cy-side[1]*t*.18);ctx.closePath();ctx.fill();
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawDynamicLighting(){
   const now=performance.now(),quality=dungeonRenderQuality(),richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion(),severe=quality==="severe";ctx.save();ctx.globalCompositeOperation="lighter";
   if(focus.torchMs>0){
@@ -2335,10 +2385,12 @@ function drawDynamicLighting(){
     lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*(severe?4.2:6)*flicker,"255,125,42",severe?.16:.22,8,severe?"255,125,42":"197,61,25",severe?"255,125,42":"255,154,68");
     if(richFx)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*2.5,"255,221,128",.18,4)
   }
+  let directionalSpills=0;
   for(const l of world.wallLights||[]){
     if(!tileInRenderView(l.x,l.y,8))continue;
     const s=ws(l.x,l.y),flicker=animateFx?(.97+Math.sin(now/115+l.x*4)*.025):1;
-    lightPool(s.x+C.tile/2,s.y+7,(l.radius||5)*C.tile*flicker,"255,157,54",severe?.11:.15,5,severe?"255,157,54":"184,85,34",severe?"255,157,54":"255,185,83")
+    lightPool(s.x+C.tile/2,s.y+7,(l.radius||5)*C.tile*flicker,"255,157,54",severe?.11:.15,5,severe?"255,157,54":"184,85,34",severe?"255,157,54":"255,185,83");
+    if(richFx&&directionalSpills<6&&r286DrawWallLightSpill(l,now,animateFx))directionalSpills++;
   }
   if(!severe)for(const e of host.enemies||[])if(e.alive&&e.follower&&tileInRenderView(e.x,e.y,10)){const visual=enemyVisuals.get(e.id),s=ws(visual?.rx??e.x,visual?.ry??e.y),r=(C.enemy.followerLightRadius||10)*C.tile,flicker=animateFx?(.97+Math.sin(now/120+enemySpriteSeed(e)%17)*.025):1;lightPool(s.x+C.tile/2,s.y+C.tile/2,r*flicker,"255,142,48",.2,9)}
   if(host.exitOpen){const s=ws(world.exit.x,world.exit.y);lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*4.5,"164,94,255",.18,10);if(!severe)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*2.2,"108,236,255",.16,5)}
