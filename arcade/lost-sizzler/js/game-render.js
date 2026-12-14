@@ -2660,14 +2660,18 @@ function r286DrawWallLightSpill(l,now,animate){
   else if(walk(l.x,l.y)){const backs=dirs.filter(([dx,dy])=>world.map?.[l.y+dy]?.[l.x+dx]===1);if(backs.length===1&&walk(l.x-backs[0][0],l.y-backs[0][1]))dir=[-backs[0][0],-backs[0][1]]}
   if(!dir)return false;
   const [dx,dy]=dir,t=C.tile,side=[-dy,dx],cells=[];
+  const roomAt=(x,y)=>typeof W!=="undefined"&&typeof W.roomAt==="function"?world.rooms?.[W.roomAt(world,x,y)]:null;
+  const blocked=(x,y)=>typeof host!=="undefined"&&(host?.doors||[]).some(d=>d.x===x&&d.y===y&&!d.open);
+  const lit=(x,y)=>walk(x,y)&&!blocked(x,y)&&!roomAt(x,y)?.sanctuary&&visibleTo(focus,x,y);
+  if(roomAt(l.x,l.y)?.sanctuary||blocked(l.x,l.y))return false;
   // Three forward tiles, with one side tile on each side at depths 2/3.
   // Stop at obstructions; never illuminate around a corner or across fog.
   for(let d=1;d<=3;d++){
-    const x=l.x+dx*d,y=l.y+dy*d;if(!walk(x,y)||!visibleTo(focus,x,y))break;
+    const x=l.x+dx*d,y=l.y+dy*d;if(!lit(x,y))break;
     cells.push([x,y]);
     if(d>1)for(const sign of [-1,1]){
       const sx=x+side[0]*sign,sy=y+side[1]*sign;
-      if(walk(sx,sy)&&walk(sx-dx,sy-dy)&&visibleTo(focus,sx,sy)&&visibleTo(focus,sx-dx,sy-dy))cells.push([sx,sy]);
+      if(lit(sx,sy)&&lit(sx-dx,sy-dy))cells.push([sx,sy]);
     }
   }
   if(!cells.length)return false;
@@ -2675,9 +2679,20 @@ function r286DrawWallLightSpill(l,now,animate){
     strength=animate?.095+Math.sin(now/420+l.x*.7+l.y*.4)*.012:.095;
   ctx.save();try{
     ctx.beginPath();for(const [x,y] of cells){const p=ws(x,y);ctx.rect(p.x,p.y,t,t)}ctx.clip();
-    const g=ctx.createLinearGradient(cx,cy,cx+dx*length,cy+dy*length);
-    g.addColorStop(0,"rgba(255,215,142,"+strength+")");g.addColorStop(.38,"rgba(238,166,86,"+(strength*.72)+")");g.addColorStop(1,"rgba(165,91,48,0)");
-    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(cx+side[0]*t*.18,cy+side[1]*t*.18);ctx.lineTo(cx+dx*length+side[0]*spread,cy+dy*length+side[1]*spread);ctx.lineTo(cx+dx*length-side[0]*spread,cy+dy*length-side[1]*spread);ctx.lineTo(cx-side[0]*t*.18,cy-side[1]*t*.18);ctx.closePath();ctx.fill();
+    // Feathered outer spill plus a warm narrow core. Each layer has its
+    // own longitudinal falloff; no full-tile wash or hard bright edge.
+    for(const [width,reach,alpha] of [[1,.99,.20],[.78,.92,.26],[.54,.80,.36],[.30,.64,.44]]){
+      const far=length*reach,half=spread*width,near=t*.16*width;
+      const g=ctx.createLinearGradient(cx,cy,cx+dx*far,cy+dy*far);
+      g.addColorStop(0,"rgba(255,222,159,"+(strength*alpha)+")");
+      g.addColorStop(.24,"rgba(255,196,112,"+(strength*alpha*.88)+")");
+      g.addColorStop(.63,"rgba(213,133,64,"+(strength*alpha*.28)+")");
+      g.addColorStop(1,"rgba(165,91,48,0)");
+      ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(cx+side[0]*near,cy+side[1]*near);
+      ctx.lineTo(cx+dx*far+side[0]*half,cy+dy*far+side[1]*half);
+      ctx.lineTo(cx+dx*far-side[0]*half,cy+dy*far-side[1]*half);
+      ctx.lineTo(cx-side[0]*near,cy-side[1]*near);ctx.closePath();ctx.fill();
+    }
     return true;
   }catch(_){return false}finally{ctx.restore()}
 }
