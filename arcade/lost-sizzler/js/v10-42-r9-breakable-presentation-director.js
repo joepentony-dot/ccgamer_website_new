@@ -169,9 +169,10 @@
     for(const fx of state.fx){
       if(Math.floor(Number(fx.x))!==Math.floor(Number(x))||Math.floor(Number(fx.y))!==Math.floor(Number(y)))continue;
       const age=Math.max(0,time-fx.at),life=Math.max(0,1-age/700);if(life<=0)continue;
-      const count=constrained()?3:reduced()?2:6,seed=Number(fx.seed)||1,cx=s.x+tile*.5,cy=s.y+tile*.55;
+      const budgetLimited=constrained()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),still=reduced();
+      const count=budgetLimited?3:still?2:6,seed=Number(fx.seed)||1,cx=s.x+tile*.5,cy=s.y+tile*.55;
       ctx.save();ctx.globalAlpha=life;
-      const kind=String(fx.kind||""),shape=kind==="debris-burst"&&!constrained()&&!reduced()?objectiveFragmentShape(x,y):null;ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
+      const kind=String(fx.kind||""),shape=kind==="debris-burst"&&!budgetLimited&&!still?objectiveFragmentShape(x,y):null;ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
       for(let i=0;i<count;i++){
         const a=((seed>>>((i%4)*5))&31)/31*Math.PI*2,r=(1-life)*tile*(.16+i*.045),px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r-age*.012;
         if(!drawObjectiveFragment(ctx,shape,px,py,a+age*.003,Math.max(2,tile*.09),i+(seed>>>0)%6))
