@@ -3919,12 +3919,12 @@ function r286WindLane(axis,lane,tile,clock,still){
   const reach=tile*1.04;
   const x=offset>span*.5?span-offset:-offset;
   return {x,span,reach,y:(lane-1)*tile*.23,
-    opacity:still?.24:.38+lane*.045,
+    opacity:still?.50:.68+lane*.045,
     bend:still?0:Math.sin(travel/(tile*2)+lane*1.7)*tile*.075};
 }
 function drawWindyCorridor(){
   const nest=host.spiderNest;if(!nest)return;
-  const quality=dungeonRenderQuality(),still=dungeonReducedMotion()||quality!=="rich",now=still?0:performance.now(),tile=C.tile;
+  const quality=dungeonRenderQuality(),still=dungeonReducedMotion(),now=still?0:performance.now(),tile=C.tile;
   for(const q of nest.corridorCells||[]){
     if(!tileInRenderView(q.x,q.y,2)||(!visibleTo(focus,q.x,q.y)&&md(focus,q)>7))continue;
     if(world.map?.[q.y]?.[q.x]!==0)continue;
@@ -3932,7 +3932,7 @@ function drawWindyCorridor(){
     ctx.save();try{
       ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
       ctx.translate(s.x+tile/2,s.y+tile/2);if(!horizontal)ctx.rotate(Math.PI/2);
-      const count=still?1:3,axis=horizontal?q.x:q.y;
+      const count=still?2:quality==="severe"?1:quality==="reduced"?2:3,axis=horizontal?q.x:q.y;
       for(let n=0;n<count;n++){
         const lane=r286WindLane(axis,count===1?1:n,tile,now,still),{y,bend,opacity,reach,span}=lane;
         for(let k=-1;k<=1;k++){
@@ -3956,7 +3956,7 @@ function drawWindyCorridor(){
           if(!still){
             ctx.save();try{ctx.globalAlpha*=.22;ctx.lineWidth=Math.max(2,tile*.13);ribbon()}finally{ctx.restore()}
           }
-          ctx.lineWidth=Math.max(1,tile*.052);ribbon();
+          ctx.lineWidth=Math.max(1.5,tile*.075);ribbon();
           if(!still){
             ctx.save();try{ctx.globalAlpha*=.46;ctx.lineWidth=Math.max(1,tile*.028);ribbon(-tile*.115)}finally{ctx.restore()}
             // Short tapered dust streaks follow the same world-space stream

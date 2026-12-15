@@ -165,9 +165,9 @@
   try{
     if(typeof applyLoot==="function"&&!applyLoot.__ccgV142R1ChestTracking){
       const baseApplyLoot=applyLoot;
-      applyLoot=function(loot,player){
+      applyLoot=function(loot,player,...rest){
         if(loot&&typeof loot==="object")appliedChestLoot.add(loot);
-        return baseApplyLoot(loot,player);
+        return baseApplyLoot(loot,player,...rest);
       };
       applyLoot.__ccgV142R1ChestTracking=true;applyLoot.__ccgOriginal=baseApplyLoot;
     }

@@ -1,0 +1,33 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const src=fs.readFileSync(new URL("../js/v10-42-r115-floor-trials.js",import.meta.url),"utf8");
+const segment=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0&&j>i);return src.slice(i,j)};
+let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++};
+const world={rooms:[{id:0,x:0,y:0,w:7,h:7,fireplace:true},{id:1,x:8,y:0,w:7,h:7,fireplace:true}],map:Array.from({length:8},()=>Array(16).fill(0)),wallLights:[{x:2,y:2,roomId:0},{x:10,y:2,roomId:1}],fireplaces:[{x:3,y:3,roomId:0},{x:11,y:3,roomId:1}],decor:[{id:"fire",type:"fireplace",x:3,y:3,roomId:0,blocking:true,hp:5},{id:"lamp",type:"candleSconce",x:2,y:2,roomId:0},{id:"light",type:"lightBar",x:4,y:2,roomId:0},{id:"crate",type:"crate",x:5,y:5,roomId:0,blocking:true},{id:"outside",type:"candleSconce",x:10,y:2,roomId:1}]};
+const host={blockingDecor:[{...world.decor[0]},{...world.decor[3]}],floorTrial:{kind:"crypt-braziers",nodes:[{x:4,y:4,roomId:0,index:0,lit:false}]}};
+let depth=0,ops=[],clock=0,reduced=false,quality="rich";
+const ctx=new Proxy({save(){depth++},restore(){depth--},globalAlpha:1},{get(t,k){return t[k]??((...v)=>ops.push([k,...v]))}});
+const focus={x:2,y:2,torchMs:0},C={tile:42,player:{torchRadius:8}},roomAt=(w,x,y)=>x<8?0:1;
+const env={world,host,roomAt,ctx,focus,C,ws:(x,y)=>({x:x*42,y:y*42}),tileInRenderView:()=>true,visibleTo:()=>true,performance:{now:()=>clock},dungeonRenderQuality:()=>quality,dungeonReducedMotion:()=>reduced,r291FlamePulse:()=>1,lightPool:(...v)=>ops.push(["pool",...v]),md:(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),label:(...v)=>ops.push(["label",...v]),P:{gold:"gold",cyan:"cyan"},permanentLightVisibleTo:()=>true};
+const code=segment("  function r297CryptRoomLights(","  function installCryptBraziers(")+segment("  function r297BrazierRoomState(","  if(typeof drawDynamicLighting");
+const api=new Function(...Object.keys(env),code+"return {r297CryptRoomLights,r297BrazierRoomState,r297DrawCryptLighting,r297DrawCryptBrazier,visible:permanentLightVisibleTo}")(...Object.values(env));
+const trial=host.floorTrial;
+api.r297CryptRoomLights(world,host,trial);
+ok(world.wallLights.length===1&&world.wallLights[0].roomId===1,"wall light exclusion");
+ok(world.fireplaces.length===1&&world.fireplaces[0].roomId===1,"hearth exclusion");
+ok(world.decor.map(d=>d.id).join(",")==="fire,crate,outside","only competing nonblocking decor removed");
+ok(world.decor[0].type==="pillar"&&host.blockingDecor[0].type==="pillar"&&host.blockingDecor[0].hp===5,"blocking identity preserved");
+ok(world.rooms[0].r297CryptBrazier&&!world.rooms[0].fireplace&&world.rooms[1].fireplace,"room ownership");
+const snapshot=JSON.stringify({world,blocking:host.blockingDecor});api.r297CryptRoomLights(world,host,trial);
+ok(JSON.stringify({world,blocking:host.blockingDecor})===snapshot,"idempotent exclusion");
+for(const q of ["rich","reduced","severe"])for(const rm of [false,true])for(const torch of [0,5000]){
+ quality=q;reduced=rm;focus.torchMs=torch;trial.nodes[0].lit=false;ops=[];
+ api.r297DrawCryptLighting(trial);ok(ops.filter(v=>v[0]==="fillRect").length===36,"dark room mask");ok(!ops.some(v=>v[0]==="pool"),"no unlit light pool");
+ ok(!api.visible(focus,4,4)&&api.visible(focus,10,2),"no ordinary light in dark room");
+ ops=[];api.r297DrawCryptBrazier(trial.nodes[0]);ok(ops.some(v=>v[0]==="label"&&v[1]==="UNLIT CRYPT BRAZIER"),"unlit objective label");
+ trial.nodes[0].lit=true;ops=[];api.r297DrawCryptLighting(trial);
+ ok(ops.filter(v=>v[0]==="pool").length===1&&ops.some(v=>v[0]==="clip"),"lit room clipped illumination");ok(api.visible(focus,4,4),"lit room visible");
+ ok(depth===0,"canvas restored");
+}
+ok(api.r297BrazierRoomState(trial,1)===null,"other room unchanged");ops=[];api.r297DrawCryptLighting({kind:"other"});ok(ops.length===0,"other trial unchanged");
+console.log("R297 crypt darkness and brazier presentation PASS",checks);
