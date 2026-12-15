@@ -166,7 +166,7 @@ window.CCGProgression=(()=>{
   function applySkill(player,id){const s=skills.find(x=>x.id===id);if(!s)return null;s.apply(player);player.pendingLevels=Math.max(0,(player.pendingLevels||1)-1);player.skills=player.skills||[];player.skills.push(id);return s}
   function removeLastSkill(player){player.skills=player.skills||[];const id=player.skills.pop();if(!id)return null;const s=skills.find(x=>x.id===id);s?.undo?.(player);return s||null}
 
-  const stackableKinds=new Set(["potion","torch","teleport","banishment","mapReveal","artefact","repairKit","ammoPouch"]);
+  const stackableKinds=new Set(["potion","torch","teleport","banishment","mapReveal","artefact","repairKit","ammoPouch","greaterPotion","guardianCharm"]);
   function itemQty(item){return Math.max(1,Math.floor(Number(item?.qty)||1))}
   function stackKey(item){if(!item||!stackableKinds.has(item.kind))return null;return item.kind}
   // Capacity revision 2 adds two starting slots without removing purchased upgrades.
@@ -190,7 +190,7 @@ window.CCGProgression=(()=>{
   function stackLimit(item,player=null){
     if(item?.kind==="artefact")return Number.POSITIVE_INFINITY;
     if(item?.kind==="banishment")return 1;
-    const base=({potion:5,torch:3,teleport:5,mapReveal:2,repairKit:3,ammoPouch:3})[item?.kind];
+    const base=({potion:5,torch:3,teleport:5,mapReveal:2,repairKit:3,ammoPouch:3,greaterPotion:2,guardianCharm:2})[item?.kind];
     return base==null?Number.POSITIVE_INFINITY:base+magicSackTier(player)
   }
   function compactInventory(player){
@@ -236,7 +236,7 @@ window.CCGProgression=(()=>{
     }
     // Standard supply begins at 2 Gold; one Gold resale can never profit
     // against the current price ladder. Map stock costs 5 Gold.
-    return ({potion:1,torch:1,teleport:1,mapReveal:2,repairKit:1,ammoPouch:1})[item.kind]||0;
+    return ({potion:1,torch:1,teleport:1,mapReveal:2,repairKit:1,ammoPouch:1,greaterPotion:1,guardianCharm:1})[item.kind]||0;
   }
   function merchantSaleQuote(player,index,amount=1){
     if(!player||!Number.isSafeInteger(index)||index<0||!Number.isSafeInteger(amount)||amount<=0)return null;
@@ -274,7 +274,9 @@ window.CCGProgression=(()=>{
   // R313: portable supplies, shared by merchant, pack and use owners.
   const portableSupplies=Object.freeze({
     repairKit:Object.freeze({kind:"repairKit",name:"Field Repair Kit",short:"REPAIR",amount:3}),
-    ammoPouch:Object.freeze({kind:"ammoPouch",name:"Reserve Ammo Pouch",short:"AMMO POUCH",amount:30})
+    ammoPouch:Object.freeze({kind:"ammoPouch",name:"Reserve Ammo Pouch",short:"AMMO POUCH",amount:30}),
+    greaterPotion:Object.freeze({kind:"greaterPotion",name:"Greater Restoration Potion",short:"GREATER POTION",amount:8}),
+    guardianCharm:Object.freeze({kind:"guardianCharm",name:"Guardian’s Charm",short:"CHARM",amount:1})
   });
   function portableSupply(kind){return Object.hasOwn(portableSupplies,kind)?portableSupplies[kind]:null}
   function buyPortableSupply(run,player,shop,kind){
@@ -288,10 +290,20 @@ window.CCGProgression=(()=>{
   function usePortableSupply(player,index){
     const item=player?.inventory?.[index],def=portableSupply(item?.kind);
     if(!def||!Number.isFinite(player.health)||player.health<=0)return null;
-    const key=def.kind==="repairKit"?"armor":"mana",cap=def.kind==="repairKit"?armourCap(player):player.maxMana;
+    if(def.kind==="guardianCharm"){
+      if(player.r314GuardianCharm===true||!inventoryRemove(player,index,1))return null;
+      player.r314GuardianCharm=true;return {kind:def.kind,name:def.name,amount:1};
+    }
+    const key=def.kind==="repairKit"?"armor":def.kind==="greaterPotion"?"health":"mana",cap=def.kind==="repairKit"?armourCap(player):def.kind==="greaterPotion"?player.maxHealth:player.maxMana;
     const before=Number(player[key]);if(!Number.isFinite(before)||!Number.isFinite(cap)||before<0||cap<=before)return null;
     const amount=Math.min(def.amount,cap-before);if(amount<=0||!inventoryRemove(player,index,1))return null;
     player[key]=before+amount;return {kind:def.kind,name:def.name,amount};
+  }
+  // A charm absorbs one valid ordinary hostile hit, never environmental
+  // damage, friendly fire or mandatory ward-dependent hunter attacks.
+  function absorbGuardianCharm(player,damage,friendly,source,environment){
+    if(player?.r314GuardianCharm!==true||!Number.isFinite(damage)||damage<=0||friendly||environment||/death stalker|count loadula|ward[- ]?break|boulder|lava|poison|burn|hazard/i.test(String(source||"")))return false;
+    player.r314GuardianCharm=false;return true;
   }
   function firstInventory(player,kind){return (player.inventory||[]).findIndex(x=>x.kind===kind)}
   function inventoryCount(player){return (player?.inventory||[]).reduce((n,it)=>n+itemQty(it),0)}
@@ -401,5 +413,5 @@ window.CCGProgression=(()=>{
     if(!world?.rooms?.length)return 0;let seen=0;for(const room of world.rooms.filter(r=>!r.optional)){const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);if(explored.has(`${cx},${cy}`))seen++}return seen/Math.max(1,world.rooms.filter(r=>!r.optional).length);
   }
 
-  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,merchantGoldBalance,merchantSaleUnit,merchantQuote,merchantSell,merchantSackPrice,merchantBuySack,portableSupply,buyPortableSupply,usePortableSupply,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
+  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,merchantGoldBalance,merchantSaleUnit,merchantQuote,merchantSell,merchantSackPrice,merchantBuySack,portableSupply,buyPortableSupply,usePortableSupply,absorbGuardianCharm,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
 })();

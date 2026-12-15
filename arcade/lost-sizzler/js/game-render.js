@@ -1274,7 +1274,7 @@ function drawExit(){
   ctx.restore();
   if(md(world.exit,focus)<5){const text=ready?(run.floor<C.maxFloors?"FLOOR EXIT READY — ENTER PORTAL":"FINAL EXIT READY — ENTER PORTAL"):hasObjective&&!hasSigil?"FLOOR EXIT — NEEDS EXIT SIGIL":!hasObjective?"FLOOR EXIT — OBJECTIVE REQUIRED":"FLOOR EXIT — POWERING UP";label(text,{x:s.x,y:s.y-36},ready?P.cyan:P.gold)}
 }
-function itemInfo(i){if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
+function itemInfo(i){if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{greaterPotion:["P+",P.green],guardianCharm:["CHARM",P.gold],repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
 function drawPickupGlyph(i,col){
   ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineJoin="round";ctx.lineCap="round";
   const k=i.kind,custom=pickupOverrideImages.get(k);
@@ -1302,6 +1302,15 @@ function drawPickupGlyph(i,col){
 
   // R54 fallback icons are deliberately illustrated at pickup scale rather than
   // generic letters/boxes. Owner-provided image overrides still take priority.
+  if(k==="guardianCharm"){
+    ctx.fillStyle="#5d4826";ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(11,-6);ctx.lineTo(9,7);ctx.lineTo(0,13);ctx.lineTo(-9,7);ctx.lineTo(-11,-6);ctx.closePath();ctx.fill();ctx.strokeStyle="#d3b96e";ctx.stroke();
+    ctx.fillStyle="#f5df99";ctx.fillRect(-2,-6,4,13);ctx.fillRect(-6,-2,12,4);ctx.restore();return
+  }
+  if(k==="greaterPotion"){
+    ctx.fillStyle="#9ca994";ctx.fillRect(-4,-13,8,5);ctx.fillStyle="#e4dfbd";ctx.fillRect(-3,-15,6,3);
+    ctx.fillStyle="#376b46";ctx.beginPath();ctx.moveTo(-5,-8);ctx.lineTo(5,-8);ctx.lineTo(11,5);ctx.lineTo(8,12);ctx.lineTo(-8,12);ctx.lineTo(-11,5);ctx.closePath();ctx.fill();ctx.strokeStyle="#b8e5ba";ctx.stroke();
+    ctx.fillStyle="#e1f9ce";ctx.fillRect(-2,-2,4,10);ctx.fillRect(-5,1,10,4);ctx.restore();return
+  }
   if(k==="repairKit"||k==="ammoPouch"){
     ctx.fillStyle="#352b26";ctx.fillRect(-11,-7,22,17);ctx.fillStyle=k==="repairKit"?"#657987":"#8a6037";ctx.fillRect(-9,-5,18,13);
     ctx.fillStyle="#b7a68b";ctx.fillRect(-9,-7,18,3);ctx.fillRect(-9,6,18,2);
@@ -1380,7 +1389,7 @@ function drawPickupGlyph(i,col){
   ctx.restore()
 }
 function groundItemLabel(i){
-  if(i.kind==="repairKit"||i.kind==="ammoPouch")return i.title||PGR.portableSupply(i.kind).name.toUpperCase();
+  if(PGR.portableSupply(i.kind))return i.title||PGR.portableSupply(i.kind).name.toUpperCase();
   if(i.kind==="xpOrb")return `+${pickupXP("xpOrb")} XP`;
   if(i.kind==="loot")return i.loot?.weapon?.displayName||i.loot?.name||"LOOT";
   if(i.kind==="game")return i.title||"C64 GAME";
