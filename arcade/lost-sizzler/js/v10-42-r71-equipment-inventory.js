@@ -140,12 +140,24 @@
     target.innerHTML=`<div class="r71-objective-copy"><small>CURRENT OBJECTIVE</small><b>${escHtml(objective)}</b></div><div class="r71-quest-strip">${quest}</div>`;
   }
 
-  function compactInventoryList(){
+  function compactInventoryList(player){
     const list=document.getElementById("inventory-list");if(!list)return;
-    list.setAttribute("aria-label","Carried inventory slots");
+    const pack=PGR.inventoryOverview(player),notice=document.getElementById("inventory-mobile-notice");
+    const summary=pack.used+"/"+pack.capacity+" SLOTS USED · "+pack.free+" FREE · "+pack.locked+" LOCKED · MAGIC SACKS "+pack.sacks+"/3";
+    list.setAttribute("aria-label","Carried inventory slots. "+summary);
+    if(notice){notice.dataset.r318PackFull=String(pack.full);notice.textContent=summary+" — "+(pack.full?"Matching stacks can still accept items; sell or drop surplus.":"USE activates supplies · INFO shows details.");}
+
     list.querySelectorAll(".inventory-slot").forEach((slot,index)=>{
       slot.dataset.r71Slot=String(index+1);
-      const copy=slot.querySelector(".inventory-slot-copy>b");if(copy)copy.textContent=slot.classList.contains("locked")?`SLOT ${index+1} · LOCKED`:`SLOT ${index+1}`;
+      const item=index<pack.capacity?player.inventory?.[index]:null,stack=PGR.inventoryStackDisplay(player,item),status=PGR.portableSupplyStatus(player,item);
+      const copy=slot.querySelector(".inventory-slot-copy>b");
+      if(copy){
+        copy.textContent=slot.classList.contains("locked")?"SLOT "+(index+1)+" · LOCKED":"SLOT "+(index+1)+(stack?.limit!=null?" · "+stack.quantity+"/"+stack.limit:"");
+        if(stack?.limit!=null){copy.classList.add("r318-stack");copy.style.setProperty("--r318-stack-fill",stack.fill+"%");copy.dataset.r318StackFull=String(stack.spare===0);copy.title=stack.spare+" additional items fit in this stack"}
+      }
+      const use=slot.querySelector("[data-use]"),drop=slot.querySelector("[data-drop]");
+      if(use&&status){use.dataset.r318Readiness=status;use.title=status==="CHECK ROUTE"?"Requires a known reachable route":status;use.setAttribute("aria-label","Use "+item.name+". "+use.title);}
+      if(drop&&stack?.quantity>1){drop.textContent="DROP 1";drop.title="Drop one item from this stack";drop.setAttribute("aria-label","Drop one "+(item.name||item.kind));}
       slot.querySelectorAll(".inventory-slot-copy>small").forEach(node=>node.classList.add("r71-long-copy"));
     });
   }
@@ -153,7 +165,7 @@
   function renderR71(){
     const player=currentPlayer();if(!player)return;
     const panel=ensureLayout();if(!panel)return;
-    renderObjective(player);renderLoadout(player);compactInventoryList();
+    renderObjective(player);renderLoadout(player);compactInventoryList(player);
   }
 
   const baseRenderInventoryPanel=renderInventoryPanel;

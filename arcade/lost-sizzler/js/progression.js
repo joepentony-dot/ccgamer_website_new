@@ -339,6 +339,27 @@ window.CCGProgression=(()=>{
   }
   function tacticalShotBonus(player){return Number(player?.r315ElixirMs)>0?1:0}
   function breakSmoke(player){if(Number(player?.r315SmokeMs)>0)player.r315SmokeMs=0}
+  // R318: read-only pack presentation. The canonical render owner has
+  // already normalised capacity; never compact or reorder in a UI query.
+  function inventoryOverview(player){
+    const inv=Array.isArray(player?.inventory)?player.inventory:[],max=Math.max(0,Number(C.player.inventorySlots)||0),raw=Number(player?.inventorySlots),capacity=Math.max(0,Math.min(max,Number.isFinite(raw)?Math.floor(raw):Number(C.player.startingInventorySlots)||0));
+    const used=inv.filter(Boolean).length;
+    return {used,capacity,free:Math.max(0,capacity-used),locked:Math.max(0,max-capacity),sacks:magicSackTier(player),full:used>=capacity};
+  }
+  function inventoryStackDisplay(player,item){
+    if(!item)return null;
+    const quantity=itemQty(item),limit=stackLimit(item,player),stackable=Boolean(stackKey(item)&&Number.isFinite(limit));
+    return {quantity,limit:stackable?limit:null,spare:stackable?Math.max(0,limit-quantity):0,fill:stackable?Math.min(100,Math.round(quantity*100/limit)):0};
+  }
+  function portableSupplyStatus(player,item){
+    const def=portableSupply(item?.kind);if(!def)return "";
+    if(Number(player?.health)<=0)return "UNAVAILABLE";
+    if(item.kind==="guardianCharm")return player.r314GuardianCharm===true?"ALREADY ACTIVE":"READY";
+    const timer=({smokeBomb:"r315SmokeMs",berserkerElixir:"r315ElixirMs",explorerCompass:"r316CompassMs"})[item.kind];
+    if(timer)return Number(player[timer])>0?"ALREADY ACTIVE":item.kind==="explorerCompass"?"CHECK ROUTE":"READY";
+    const key=item.kind==="repairKit"?"armor":item.kind==="greaterPotion"?"health":"mana",cap=item.kind==="repairKit"?armourCap(player):item.kind==="greaterPotion"?player.maxHealth:player.maxMana;
+    return Number(player[key])>=Number(cap)?"RESOURCE FULL":"READY";
+  }
   function firstInventory(player,kind){return (player.inventory||[]).findIndex(x=>x.kind===kind)}
   function inventoryCount(player){return (player?.inventory||[]).reduce((n,it)=>n+itemQty(it),0)}
   function inventoryKindCount(player,kind){return (player?.inventory||[]).filter(it=>it.kind===kind).reduce((n,it)=>n+itemQty(it),0)}
@@ -447,5 +468,5 @@ window.CCGProgression=(()=>{
     if(!world?.rooms?.length)return 0;let seen=0;for(const room of world.rooms.filter(r=>!r.optional)){const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);if(explored.has(`${cx},${cy}`))seen++}return seen/Math.max(1,world.rooms.filter(r=>!r.optional).length);
   }
 
-  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,merchantGoldBalance,merchantSaleUnit,merchantQuote,merchantSell,merchantSackPrice,merchantBuySack,portableSupply,portableSupplyPool,portableSupplyHash,portableLootForFloor,buyPortableSupply,usePortableSupply,absorbGuardianCharm,tickTacticalSupplies,tacticalShotBonus,breakSmoke,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
+  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,merchantGoldBalance,merchantSaleUnit,merchantQuote,merchantSell,merchantSackPrice,merchantBuySack,portableSupply,portableSupplyPool,portableSupplyHash,portableLootForFloor,buyPortableSupply,usePortableSupply,absorbGuardianCharm,tickTacticalSupplies,tacticalShotBonus,breakSmoke,inventoryOverview,inventoryStackDisplay,portableSupplyStatus,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
 })();
