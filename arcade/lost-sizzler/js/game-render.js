@@ -2788,9 +2788,9 @@ function r286DrawArrowLane(s,n,now,still){
 }
 // R286: authentic crossbow fixtures replace the old anonymous rectangular slots.
 // The existing authoritative hazard clock remains the sole timing/damage owner.
-function r286DrawCrossbowHardware(s,active,warning,art=lostSizzlerPixelAssets.hazardCrossbowR286){
+function r286DrawCrossbowHardware(s,active,warning,art=lostSizzlerPixelAssets.hazardCrossbowR286,now=0,still=true){
   if(!art?.complete||art.naturalWidth!==16||art.naturalHeight!==16)return false;
-  const t=C.tile,size=Math.max(1,Math.round(t*.48)),cy=s.y+t/2,offset=t*.19;
+  const t=C.tile,size=Math.max(1,Math.round(t*.51)),cy=s.y+t/2,offset=t*.21;
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;
     ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();
@@ -2801,11 +2801,22 @@ function r286DrawCrossbowHardware(s,active,warning,art=lostSizzlerPixelAssets.ha
     for(const dir of [-1,1]){const x=s.x+t/2+dir*t*.34;ctx.moveTo(x,s.y+t*.19);ctx.lineTo(x,s.y+t*.81)}
     ctx.stroke();ctx.strokeStyle="#837667";ctx.lineWidth=Math.max(1,t*.025);ctx.beginPath();
     for(const dir of [-1,1]){const x=s.x+t/2+dir*t*.29;ctx.moveTo(x,s.y+t*.23);ctx.lineTo(x,s.y+t*.77)}
-    ctx.stroke();ctx.globalAlpha=active||warning?1:.72;
+    ctx.stroke();
+    // Recessed mounts and worn retaining bolts.
+    for(const dir of [-1,1]){
+      const x=s.x+t/2+dir*t*.34;
+      for(const dy of [.17,.78]){
+        ctx.fillStyle="#201d20";ctx.fillRect(Math.round(x-t*.045),Math.round(s.y+t*dy),Math.max(2,Math.round(t*.09)),Math.max(2,Math.round(t*.075)));
+        ctx.fillStyle=active?"#b69a7b":warning?"#d4b66f":"#82786b";ctx.fillRect(Math.round(x-t*.035),Math.round(s.y+t*dy),Math.max(1,Math.round(t*.07)),Math.max(1,Math.round(t*.027)));
+      }
+    }
+    ctx.globalAlpha*=active||warning?1:.82;
     // Opposing visible mechanisms; the bolts still use the original authoritative lanes.
     for(const dir of [1,-1]){
       ctx.save();try{
-        ctx.translate(Math.round(s.x+t/2-dir*(t/2-offset)),Math.round(cy));
+        const phase=still?0:((Math.max(0,Number(now)||0)+(dir<0?170:0))%340)/340;
+        const kick=active&&!still?Math.max(0,1-phase*3)*t*.055:0;
+        ctx.translate(Math.round(s.x+t/2-dir*(t/2-offset+kick)),Math.round(cy));
         ctx.rotate(dir===1?Math.PI/4:-3*Math.PI/4);
         ctx.drawImage(art,-size/2,-size/2,size,size);
       }finally{ctx.restore()}
@@ -2917,7 +2928,7 @@ function drawDedicatedHazards(){
       }
       ctx.restore();
       ctx.save();ctx.shadowColor=active?P.red:warning?P.gold:"#63606a";ctx.shadowBlur=reduced?0:active?6:warning?4:0;ctx.fillStyle=active?P.red:warning?P.gold:"#4f4b55";ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fill();ctx.restore();
-      if(active&&!reduced){ctx.save();ctx.globalCompositeOperation="lighter";for(let n=0;n<4;n++){const a=now/95+n*Math.PI/2+cell.group,x=cx+Math.cos(a)*14,y=cy+Math.sin(a)*14;ctx.fillStyle=n%2?P.gold:"#fff3cf";ctx.fillRect(Math.round(x),Math.round(y),2,2)}ctx.restore()}
+      if(active&&!reduced){ctx.save();ctx.globalCompositeOperation="lighter";for(let n=0;n<4;n++){const a=now/95+n*Math.PI/2+cell.group,radius=C.tile*(.31+.045*Math.sin(now/210+n)),x=cx+Math.cos(a)*radius,y=cy+Math.sin(a)*radius;ctx.fillStyle=n%2?P.gold:"#fff3cf";const spark=Math.max(1,Math.round(C.tile*.045));ctx.fillRect(Math.round(x),Math.round(y),spark,spark)}ctx.restore()}
     }else if(hazard.type==="embers"){
       if(!emberBed){
         ctx.fillStyle="#2d2522";ctx.fillRect(s.x+6,s.y+6,C.tile-12,C.tile-12);ctx.strokeStyle="#6b5543";ctx.strokeRect(s.x+6,s.y+6,C.tile-12,C.tile-12);
@@ -2932,7 +2943,7 @@ function drawDedicatedHazards(){
     }else{
       // Arrow hall hardware: visible wall slots with travelling bolts only in
       // the warning/active phases.
-      if(!r286DrawCrossbowHardware(s,active,warning)){
+      if(!r286DrawCrossbowHardware(s,active,warning,crossbowArt,now,reduced)){
         ctx.fillStyle="#343944";ctx.fillRect(s.x+3,s.y+5,6,C.tile-10);ctx.fillRect(s.x+C.tile-9,s.y+5,6,C.tile-10);
         ctx.fillStyle="#0f1217";for(const y of [9,19,29]){ctx.fillRect(s.x+5,s.y+y,5,3);ctx.fillRect(s.x+C.tile-10,s.y+y,5,3)}
       }

@@ -97,3 +97,51 @@ console.log("R286 actual material fragments, bounded directional spill and fog s
  assert.equal(api.r286DungeonTint(2)[1],"rgba(64,70,72,.11)");assert.equal(api.r286DungeonTint(4)[1],"rgba(78,64,43,.11)");
  console.log("R287 muted slate/sandstone differentiation, one-pass palette and state restoration PASS");
 }
+
+/* R288 actual source contracts. Simulated Canvas is not visual acceptance. */
+{
+ const director=read("v10-42-r6-biome-environment-director.js");
+ const segment=(src,a,b)=>{const start=src.indexOf(a),end=src.indexOf(b,start+1);assert.ok(start>=0&&end>start,a);return src.slice(start,end)};
+ const C={tile:42},P={red:"#ff4549",green:"#55b777"};
+ const art=(id,w=16,h=16)=>({id,complete:true,naturalWidth:w,naturalHeight:h});
+ const assets={hazardCrossbowR286:art("crossbow"),hazardHole:art("hole"),emberBedsR286:[art("bed0"),art("bed1")],hazardsR248:art("hazard",80,16)};
+ let ops=[],stack=[],fail=false,atlas=art("water",64,16);
+ const raw={globalAlpha:.83,imageSmoothingEnabled:true,shadowBlur:4,save(){stack.push([this.globalAlpha,this.imageSmoothingEnabled,this.shadowBlur]);ops.push(["save"])},restore(){assert.ok(stack.length);[this.globalAlpha,this.imageSmoothingEnabled,this.shadowBlur]=stack.pop();ops.push(["restore"])},drawImage(a,...v){if(fail)throw Error("decode");ops.push(["image",a.id,...v])}};
+ const ctx=new Proxy(raw,{get(t,k){if(k in t)return t[k];return (...a)=>ops.push([k,...a])},set(t,k,v){t[k]=v;ops.push(["set",k,v]);return true}});
+ const scope={C,P,ctx,lostSizzlerPixelAssets:assets,r286PuddleWaterArt:()=>atlas};
+ vm.createContext(scope);
+ vm.runInContext(segment(source,"function r286SpikeFrame(","function drawTraps(")+segment(source,"function r248WebHazardFrame(","function r248WebDrawBolt(")+segment(source,"function r286DrawCrossbowHardware(","// R286: actual artist-created ember deposits")+segment(source,"function r286WindLane(","function drawWindyCorridor(")+segment(director,"function r288PuddleShore(","function drawFloorDressing("),scope);
+ function capture(fn){ops=[];const ok=fn();assert.equal(stack.length,0);assert.equal(ctx.globalAlpha,.83);assert.equal(ctx.imageSmoothingEnabled,true);assert.equal(ctx.shadowBlur,4);return {ok,ops:structuredClone(ops)}}
+ for(const tile of [16,24,42,64]){
+   C.tile=tile;
+   for(let seed=0;seed<128;seed++){
+     const h=Math.imul(seed+1,2654435761)>>>0,cx=tile*(.39+((h>>>3)%7)*.032),cy=tile*(.43+((h>>>6)%5)*.045),rx=tile*(.24+(h%4)*.025),ry=tile*(.14+((h>>>9)%3)*.025);
+     const pts=scope.r288PuddleShore(cx,cy,rx,ry,h);
+     assert.ok(pts.every(([x,y])=>x>=0&&y>=0&&x<=tile&&y<=tile));
+     assert.deepEqual(pts,scope.r288PuddleShore(cx,cy,rx,ry,h));
+     for(const lane of [0,1,2]){const l=scope.r286WindLane(seed,lane,tile,487,false),r=scope.r286WindLane(seed+1,lane,tile,487,false);assert.equal(l.opacity,r.opacity);assert.equal(l.bend,r.bend);const delta=(l.x-r.x-tile)/l.span;assert.ok(Math.abs(delta-Math.round(delta))<1e-7)}
+   }
+   const s={x:10,y:20};
+   assert.deepEqual(capture(()=>scope.drawThresholdPuddle(s,tile,72,0,false)),capture(()=>scope.drawThresholdPuddle(s,tile,72,487,false)));
+   assert.notDeepEqual(capture(()=>scope.drawThresholdPuddle(s,tile,72,0,true)),capture(()=>scope.drawThresholdPuddle(s,tile,72,487,true)));
+   for(const active of [false,true])for(const still of [false,true]){
+     const frame=scope.r286SpikeFrame({period:1000,phase:0},200,active,still);
+     assert.equal(active?frame>=1&&frame<=3:frame===0,true);
+     const spike=capture(()=>scope.r288DrawSpikeMechanism(s,art("spike"+frame),active,still,frame));
+     assert.equal(spike.ok,true);assert.equal(spike.ops.filter(x=>x[0]==="image").length,1);assert.equal(spike.ops.filter(x=>x[0]==="strokeRect").length,0);
+     for(const kind of ["fire","shock"]){
+       const t={kind,phase:17},before=JSON.stringify(t);
+       const f=capture(()=>scope.r286DrawElementTrap(t,s,active,still,0,"#ff7d52")),later=capture(()=>scope.r286DrawElementTrap(t,s,active,still,487,"#ff7d52"));
+       assert.equal(f.ok,true);assert.equal(JSON.stringify(t),before);
+       if(!active||still)assert.deepEqual(f,later);else assert.notDeepEqual(f,later);
+       assert.equal(f.ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,active&&kind==="fire"?1:0);
+     }
+     const bow=capture(()=>scope.r286DrawCrossbowHardware(s,active,false,assets.hazardCrossbowR286,0,still)),later=capture(()=>scope.r286DrawCrossbowHardware(s,active,false,assets.hazardCrossbowR286,150,still));
+     assert.equal(bow.ok,true);assert.equal(bow.ops.filter(x=>x[0]==="image").length,2);
+     if(!active||still)assert.deepEqual(bow,later);else assert.notDeepEqual(bow,later);
+   }
+   fail=true;assert.equal(capture(()=>scope.r288DrawSpikeMechanism(s,art("spike"),true,false,3)).ok,false);assert.equal(capture(()=>scope.r286DrawCrossbowHardware(s,true,false)).ok,false);assert.equal(capture(()=>scope.r286DrawElementTrap({kind:"fire"},s,true,false,0,"red")).ok,false);capture(()=>scope.drawThresholdPuddle(s,tile,72,0,true));fail=false;
+   atlas=null;capture(()=>scope.drawThresholdPuddle(s,tile,72,0,true));atlas=art("water",64,16);
+ }
+ console.log("R288 actual water, wind continuity, spike, element trap and crossbow source contracts PASS");
+}
