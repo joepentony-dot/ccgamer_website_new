@@ -60,7 +60,7 @@ visible=false;distance=8;assert.equal(wind(0),"[]");visible=true;inView=false;as
 
 for(const tile of [32,42,64])for(const axis of [-5,0,1,7,80])for(const lane of [0,1,2])for(const clock of [0,120,750,1000000]){
  const p=scope.r286WindLane(axis,lane,tile,clock,false),next=scope.r286WindLane(axis+1,lane,tile,clock,false),still=scope.r286WindLane(axis,lane,tile,clock,true);
- assert.ok(Math.abs(p.x)<=tile*1.3+.001&&Math.abs(p.y)<=tile*.23+.001&&p.opacity>=.38&&p.opacity<=.47+.001);
+ assert.ok(Math.abs(p.x)<=tile*1.3+.001&&Math.abs(p.y)<=tile*.23+.001&&p.opacity>=.68&&p.opacity<=.77+.001&&still.opacity===.50);
  // Adjacent cells share the same world-space phase modulo one wavelength.
  const span=tile*2.6,delta=next.x-p.x+tile;
  assert.ok(Math.abs(delta)<.0001||Math.abs(Math.abs(delta)-span)<.0001);
