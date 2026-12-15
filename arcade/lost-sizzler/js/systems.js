@@ -851,7 +851,7 @@ window.CCGSystems=(()=>{
     const outsideBoss=Boolean(bossRoom&&!inside(bossRoom,start));
     let sanctuary=null;if(!allowSanctuary){sanctuary=new Uint8Array(total);for(const id of world.sanctuaryRooms||[]){const r=world.rooms[id];if(!r)continue;for(let y=r.y;y<=r.y+r.h;y++)for(let x=r.x;x<=r.x+r.w;x++)sanctuary[y*width+x]=1}}
     const startSafe=sanctuary?Boolean(sanctuary[si]):false;prev[si]=-1;q[tail++]=si;
-    while(head<tail){const idx=q[head++];if(idx===gi)break;const x=idx%width,y=(idx/width)|0;for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=width||ny>=height)continue;const ni=ny*width+nx;if(prev[ni]!==-2||world.map[ny][nx]!==0||locked.has(ni))continue;if(outsideBoss&&inside(bossRoom,{x:nx,y:ny}))continue;if(sanctuary&&sanctuary[ni]&&!startSafe)continue;prev[ni]=idx;q[tail++]=ni}}
+    while(head<tail){const idx=q[head++];if(idx===gi)break;const x=idx%width,y=(idx/width)|0;for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=width||ny>=height)continue;const ni=ny*width+nx;if(prev[ni]!==-2||world.map[ny][nx]!==0||locked.has(ni)||!W.walkable(world.map,nx,ny,host))continue;if(outsideBoss&&inside(bossRoom,{x:nx,y:ny}))continue;if(sanctuary&&sanctuary[ni]&&!startSafe)continue;prev[ni]=idx;q[tail++]=ni}}
     if(prev[gi]===-2)return null;let cur=gi,parent=prev[cur];while(parent!==-1&&parent!==si){cur=parent;parent=prev[cur]}return{x:cur%width,y:(cur/width)|0};
   }
   function objectiveBaseText(host,run,explorePct=0){

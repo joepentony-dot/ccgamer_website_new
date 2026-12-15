@@ -37,14 +37,13 @@
     return document.body?.dataset?.runActive==="true";
   };
 
-  // R215: anchored eight-way movement. One captured thumb owns the entire
+  // R293: anchored four-direction movement. One captured thumb owns the entire
   // pad, rather than a button. The original arrows remain deliberate tap targets.
   const movementKeys=Object.keys(movementVectors);
   function keysForPoint(pad,event){
     const rect=pad.getBoundingClientRect(),rx=(event.clientX-rect.left-rect.width/2)/(Math.max(1,rect.width)/2),ry=(event.clientY-rect.top-rect.height/2)/(Math.max(1,rect.height)/2);
     if(!Number.isFinite(rx)||!Number.isFinite(ry)||Math.hypot(rx,ry)<.28)return [];
-    const octant=((Math.round(Math.atan2(ry,rx)/(Math.PI/4))%8)+8)%8;
-    return [["KeyD"],["KeyD","KeyS"],["KeyS"],["KeyA","KeyS"],["KeyA"],["KeyA","KeyW"],["KeyW"],["KeyD","KeyW"]][octant];
+    return Math.abs(rx)>=Math.abs(ry)?[rx>=0?"KeyD":"KeyA"]:[ry>=0?"KeyS":"KeyW"];
   }
   function applyMovement(record,keys){
     if(stale(record)){pruneStalePointers();return;}
@@ -237,7 +236,7 @@
     root.setAttribute("aria-label","Touch game controls");
     root.setAttribute("aria-hidden","true");
     root.innerHTML=`
-      <div class="v104-touch-pad" aria-label="Eight-direction movement pad — drag continuously or tap arrows">
+      <div class="v104-touch-pad" aria-label="Four-direction movement pad — drag continuously or tap arrows">
         <button class="v104-touch-btn" data-dir="up" data-key="KeyW" aria-label="Move up">▲</button>
         <button class="v104-touch-btn" data-dir="left" data-key="KeyA" aria-label="Move left">◀</button>
         <button class="v104-touch-btn" data-dir="right" data-key="KeyD" aria-label="Move right">▶</button>

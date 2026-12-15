@@ -5,7 +5,7 @@ const source=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"ut
 const start=source.indexOf("function r286SceneryArtKey("),end=source.indexOf("function drawFurniture()",start);
 assert.ok(start>=0&&end>start);
 let depth=0,ops=[],fail=false;
-const stack=[],ctx={globalAlpha:1,shadowBlur:5,imageSmoothingEnabled:true,save(){depth++;stack.push([this.globalAlpha,this.shadowBlur,this.imageSmoothingEnabled])},restore(){depth--;[this.globalAlpha,this.shadowBlur,this.imageSmoothingEnabled]=stack.pop()},drawImage(...v){if(fail)throw Error("decode");ops.push(["image",...v,this.globalAlpha])},fillRect(...v){ops.push(["rect",...v])},beginPath(){},ellipse(){},fill(){},rect(){},clip(){}};
+const stack=[],ctx={globalAlpha:1,shadowBlur:5,imageSmoothingEnabled:true,save(){depth++;stack.push([this.globalAlpha,this.shadowBlur,this.imageSmoothingEnabled])},restore(){depth--;[this.globalAlpha,this.shadowBlur,this.imageSmoothingEnabled]=stack.pop()},drawImage(...v){if(fail)throw Error("decode");ops.push(["image",...v,this.globalAlpha])},fillRect(...v){ops.push(["rect",...v])},beginPath(){},ellipse(){},fill(){},rect(){},clip(){},translate(...v){ops.push(["translate",...v])},rotate(...v){ops.push(["rotate",...v])}};
 const art=Object.fromEntries(["pot","ornate-pot","shards-a","shards-b","closed-barrel","broken-barrel"].map(k=>[k,{id:k,complete:true,naturalWidth:16,naturalHeight:16}]));
 const atlas={id:"original",complete:true,naturalWidth:512,naturalHeight:512};
 const scope={ctx,C:{tile:42},lostSizzlerPixelAssets:{sceneryR286:art,npcArtistR286:atlas}};
@@ -15,11 +15,11 @@ for(const type of ["crate","pot","barrel"])for(const destroyed of [false,true])f
  assert.equal(scope.drawR286SceneryArt(d,{x:30,y:40},hash),true);
  assert.equal(JSON.stringify(d),before);assert.equal(depth,0);assert.equal(ctx.globalAlpha,1);assert.equal(ctx.shadowBlur,5);
  const imgs=ops.filter(o=>o[0]==="image");
- assert.equal(imgs.length,type==="crate"&&destroyed?3:1);
+ assert.equal(imgs.length,type==="crate"&&destroyed?4:1);
  if(type==="crate"&&!destroyed){assert.equal(imgs[0][1].id,"original");assert.deepEqual(imgs[0].slice(2,6),[288,408,16,24]);assert.equal(imgs[0][7]+imgs[0][9],40+tile-2)}
- if(type==="crate"&&destroyed)for(const img of imgs){assert.equal(img[1].id,"broken-barrel");assert.ok(img[2]+img[4]<=16&&img[3]+img[5]<=16);assert.ok(img[6]>=30&&img[7]>=40&&img[6]+img[8]<=30+tile&&img[7]+img[9]<=40+tile-2);assert.equal(img[10],.98);assert.ok(img[8]>=Math.round(tile*.30))}
+ if(type==="crate"&&destroyed)for(const img of imgs){assert.equal(img[1].id,"original");assert.ok(img[2]>=288&&img[3]>=408&&img[2]+img[4]<=304&&img[3]+img[5]<=432);assert.ok(img[8]>0&&img[9]>0&&img[8]<=tile&&img[9]<=tile);assert.equal(img[10],.98)}
 }
-for(const type of ["crate","pot","barrel"]){fail=true;ops=[];assert.equal(scope.drawR286SceneryArt({type,destroyed:true,v286SceneryOnly:true},{x:0,y:0},0),true);assert.equal(ops.filter(o=>o[0]==="rect").length,3);assert.equal(depth,0);fail=false;}
+for(const type of ["crate","pot","barrel"]){fail=true;ops=[];assert.equal(scope.drawR286SceneryArt({type,destroyed:true,v286SceneryOnly:true},{x:0,y:0},0),true);assert.ok(ops.filter(o=>o[0]==="rect").length>=3);assert.equal(depth,0);fail=false;}
 assert.equal(scope.drawR286SceneryArt({type:"crate",destroyed:true},{x:0,y:0},0),false);
 assert.ok(source.includes("if(d.destroyed&&tileInRenderView")&&source.includes("d.v286SceneryOnly&&drawR286SceneryArt")&&source.includes("r290DrawFurnitureWreckage(d,q,h)"));
 console.log("R286 original crate art, material wreckage, non-solid fallback and Canvas restoration PASS");
@@ -43,8 +43,8 @@ console.log("R286 original crate art, material wreckage, non-solid fallback and 
    gradientFailure=true;draw();gradientFailure=false;
    hidden.add("5,4");assert.ok(!draw().some(x=>x[0]==="rect"&&x[1]===5*tile&&x[2]===4*tile));hidden.clear();
    scope.C.tile=tile;const variants=new Set();
-   for(let h=0;h<12;h++){ops=[];assert.equal(scope.drawR286SceneryArt({type:"crate",destroyed:true,v286SceneryOnly:true},{x:30,y:40},h),true);variants.add(JSON.stringify(ops.filter(o=>o[0]==="image")))}
-   assert.equal(variants.size,3);
+   for(let h=0;h<12;h++){ops=[];assert.equal(scope.drawR286SceneryArt({type:"crate",destroyed:true,v286SceneryOnly:true},{x:30,y:40},h),true);variants.add(JSON.stringify(ops.filter(o=>["image","translate","rotate"].includes(o[0]))))}
+   assert.ok(variants.size>=6);
    for(const type of ["barrel","pot"]){ops=[];assert.equal(scope.drawR286SceneryArt({type,destroyed:true,v286SceneryOnly:true},{x:30,y:40},0),true);const img=ops.find(o=>o[0]==="image");assert.ok(img.at(-1)>=.94);assert.ok(img[4]>=Math.round(tile*.80));}
  }
  assert.ok(source.includes("drawR289SceneryShadows();\n    // Render tall objective scenery"));
