@@ -55,7 +55,9 @@ test("normal Count Loadula keeps bobbing, rotating and glowing",()=>{
   for(const op of ["translate","rotate"]){
     assert.notDeepEqual(next.find(([name])=>name===op),first.find(([name])=>name===op));
   }
-  assert.ok(first.some(([op,value])=>op==="shadowBlur"&&value===14));
+  assert.ok(first.some(([op,value])=>op==="shadowBlur"&&value===4),"localized vulnerable ring glow");
+  assert.ok(!first.some(([op,value])=>op==="shadowBlur"&&value>4),"no broad sprite glow");
+  assert.equal(first.filter(([op])=>op==="arc").length,4,"segmented clock ring");
   assert.ok(first.some(([op])=>op==="arc"));
 });
 

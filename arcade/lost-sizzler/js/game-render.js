@@ -2122,7 +2122,7 @@ function drawStalker(){
     for(let n=0;n<8;n++){const a=t*.45+n*.91,r=23+n%3*2;ctx.globalAlpha=.22+.28*((n+Math.floor(t))%3)/2;px(0,0,Math.cos(a)*r,13+Math.sin(a*1.2)*7,1+n%2,1+n%2,n%2?col:"#d9c3f0")}
     ctx.globalAlpha=1;
   }
-  if(v){ctx.save();ctx.globalAlpha=.45+.3*pulse;ctx.strokeStyle=P.purple;ctx.lineWidth=2;ctx.rotate(-t*.3);ctx.beginPath();ctx.ellipse(0,15,25,8,0,0,Math.PI*2);ctx.stroke();ctx.restore()}ctx.restore();
+  if(v){ctx.save();try{ctx.globalAlpha=.45+.3*pulse;ctx.strokeStyle=P.purple;ctx.shadowColor=P.purple;ctx.shadowBlur=still?0:4;ctx.lineWidth=2;ctx.rotate(-t*.3);ctx.beginPath();ctx.ellipse(0,15,25,8,0,0,Math.PI*2);ctx.stroke()}finally{ctx.restore()}}ctx.restore();
   // Keep the name and transient health clear of the expanded artist silhouette.
   const anchors=r286CountCaptionAnchors(q,typeof view==="undefined"?null:view,C.tile);
   if(typeof r286ReserveMobileLabel==="function")r286ReserveMobileLabel({x:cx-36,y:cy-74,w:72,h:100});
