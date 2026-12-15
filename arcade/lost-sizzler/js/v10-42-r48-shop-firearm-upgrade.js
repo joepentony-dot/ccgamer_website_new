@@ -88,15 +88,14 @@
 
     const beforeTier=offer.tier,beforeScore=currentScore();
     try{if(useGold)run.gold=beforeGold-cost;else score=beforeScore-cost}catch(_){return false}
-    const target=evolution.stageWeapon(offer.nextTier);
-    try{equipWeapon(player,target)}catch(error){
+    try{const target=evolution.stageWeapon(offer.nextTier);equipWeapon(player,target)}catch(error){
       try{if(useGold)run.gold=beforeGold;else score=beforeScore}catch(_){}
       throw error
     }
     const afterTier=evolution.deriveTier(player);
     if(afterTier<=beforeTier){
       try{if(useGold)run.gold=beforeGold;else score=beforeScore}catch(_){}
-      try{showToast("FIREARM UPGRADE FAILED","No firearm tier was gained, so your score was refunded.","red",6500)}catch(_){}
+      try{showToast("FIREARM UPGRADE FAILED",`No firearm tier was gained, so your ${useGold?"Gold":"score"} was refunded.`,"red",6500)}catch(_){}
       return false
     }
 
