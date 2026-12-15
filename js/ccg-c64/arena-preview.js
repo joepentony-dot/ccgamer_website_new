@@ -15,7 +15,7 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
 
-import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261210_arena_entry_v4";
+import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261215_arena_entry_v5";
 const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_terminal_v9";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
@@ -83,7 +83,7 @@ export async function mountCrossfirePreview({
   intro.append(title,notice);
   const startHint=doc.createElement("p");
   startHint.className="ccg-arena-preview__start";
-  startHint.textContent="PRESS F1 TO START";
+  startHint.textContent=scoreRequested?"F1 = LOCAL PLAY · USE PLAY & COMPETE ABOVE FOR TOP FIVE":"PRESS F1 TO START";
 
   const modes=doc.createElement("div");
   modes.className="ccg-arena-preview__modes";
@@ -126,7 +126,7 @@ export async function mountCrossfirePreview({
   // Only display a submission status if explicitly requested on the official
   // website for this checksum-verified Sierra cartridge.
   if(scoreRequested){
-    remoteHint.textContent="COMMUNITY TOP 5 · PLAY LOCALLY OR START RANKED GAME";
+    remoteHint.textContent="CHOOSE PLAY & COMPETE ABOVE FOR A LEADERBOARD ATTEMPT";
   }
   display.append(board,run);
   section.append(intro,startHint,modes);
@@ -170,8 +170,8 @@ export async function mountCrossfirePreview({
   const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
-  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE DID NOT IMPROVE TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
+  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
+  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.phase==="local-only"&&Number.isSafeInteger(v.localScore)?"LOCAL GAME OVER · "+v.localScore.toLocaleString("en-GB")+" POINTS · NOT SUBMITTED":v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
   async function initialiseTop5(){
     if(!scoreRequested||bootingHost)return;bootingHost=true;
     try{
@@ -191,7 +191,7 @@ export async function mountCrossfirePreview({
   const pendingReceipt=()=>["submitting","submission-unknown"].includes(top5?.phase);
   const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled)return;rankedStart.disabled=true;autoStarter?.cancel();void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});};
   rankedStart?.addEventListener("click",beginRanked);
-  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Crossfire",win,sourceName:nameInput,start:beginRanked,onReceiptStatus:text=>{remoteHint.textContent=text;},checkStatus:()=>void top5?.checkStatus(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Press F1 for a local game.",rankedHint:"Play & compete starts a fresh ranked game automatically."});
+  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Crossfire",win,sourceName:nameInput,start:beginRanked,onReceiptStatus:text=>{remoteHint.textContent=text==="LOCAL PLAY ONLY"?"LOCAL PLAY ONLY · USE PLAY & COMPETE FOR YOUR NEXT ATTEMPT":text;},checkStatus:()=>void top5?.checkStatus(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Press F1 for a local game.",rankedHint:"Play & compete starts a fresh ranked game automatically."});
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   let lastVisibleScore=null;
   const localRun=new SierraCrossfireLocalRunObserver();
@@ -249,12 +249,14 @@ export async function mountCrossfirePreview({
       if(rankedStart)rankedStart.disabled=!top5||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase)||["starting","booting","running","submitting","submission-unknown"].includes(top5.phase);
       entryPanel?.sync(Boolean(rankedStart&&!rankedStart.disabled),["armed","running"].includes(localRun.phase));
       syncRunState();
-      if(candidate && candidate.score!==lastVisibleScore) {
+      if(candidate && !["armed","completed"].includes(localRun.phase) && candidate.score!==lastVisibleScore) {
         lastVisibleScore=candidate.score;
         cabinet.set(String(candidate.score).padStart(6,"0"));
         hint.textContent="LIVE LOCAL SCORE · NOT VERIFIED OR SUBMITTED";
       }
       if(completed) {
+        lastVisibleScore=completed.score;
+        if(scoreRequested&&!pendingReceipt()&&["idle","local-only","closed"].includes(top5?.phase??"idle"))updateStatus({phase:"local-only",localScore:completed.score});
         entryPanel?.finish(completed.score);
         cabinet.set(String(completed.score).padStart(6,"0"));
         hint.textContent=scoreRequested?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS":"GAME OVER · LOCAL FINAL · NOT SUBMITTED";
