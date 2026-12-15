@@ -12,6 +12,9 @@ import {createLocalScoreReader} from "../../js/ccg-c64/arena/view/future-local-s
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 const root=resolve(import.meta.dirname,"../..");
 const output=process.argv[2];
+const requireTerminal=process.argv.includes("--terminal");
+// Optional next-stage qualification: obtain a genuine nonzero terminal score
+// without changing the existing positive-display gate or any runtime rule.
 assert.ok(output,"Explicit output directory required");
 mkdirSync(output,{recursive:true});
 const media=resolve(root,"emulator/c64/media/cartridge-replacements");
@@ -88,12 +91,19 @@ function save(name,m,data){
  writeFileSync(resolve(output,name+".ppm"),Buffer.concat([Buffer.from("P6\n384 272\n255\n"),rgb]));
  writeFileSync(resolve(output,name+".json"),JSON.stringify({...data,ramSha256:hash(ram),rgbaSha256:hash(rgba)},null,2));
 }
-function run(tactic,replay){
+function run(tactic,replay,afterScore="idle"){
  const m=createMachine(),reader=createLocalScoreReader("paradroid");
- const trace=[];let lastMask=-1,mask=0,zero=false,positive=null,maxScore=0,replayIndex=0,terminal=null;
- for(let frame=1;frame<=6500;frame++){
+ const trace=[];let lastMask=-1,mask=0,zero=false,positive=null,maxScore=0,replayIndex=0,terminal=null,scoreRegressed=false;
+ for(let frame=1;frame<=(requireTerminal?18000:6500);frame++){
   if(replay){
    if(replay[replayIndex]?.frame===frame)mask=replay[replayIndex++].mask;
+  }else if(requireTerminal&&positive){
+   // Normal joystick input only. Try allowing nearby enemies to attack,
+   // then traversing the ship without firing if the stationary route stalls.
+   const elapsed=frame-positive.frame;
+   if(afterScore==="idle")mask=0;
+   else if(afterScore==="approach"){const target=elapsed%30===1?aim(m):null;if(target)mask=direction(target.dx,target.dy);else if(elapsed%30===0)mask=0;}
+   else mask=tactic.patrol[Math.floor(elapsed/90)%tactic.patrol.length];
   }else if(frame<1250){mask=frame>=950&&frame<958?16:0;}
   else if(frame<tactic.start)mask=0;
   else if((frame-tactic.start)%tactic.cycle===0){
@@ -111,33 +121,40 @@ function run(tactic,replay){
   assert.equal(m.runFrame(),true,"PAL frame "+frame);
   const seen=sample(m,reader);
   if(seen?.score===0&&seen.kind==="displayed")zero=true;
+  if(requireTerminal&&positive&&seen&&seen.score<maxScore)scoreRegressed=true;
   if(seen&&zero)maxScore=Math.max(maxScore,seen.score);
-  if(seen?.score>0&&zero&&seen.stableFrames>=25){
+  if(!positive&&seen?.score>0&&zero&&(!requireTerminal||seen.kind==="displayed")&&seen.stableFrames>=25){
    positive={frame,score:seen.score,kind:seen.kind,stableFrames:seen.stableFrames};
-   save(tactic.name+(replay?"-replay":"-positive"),m,{...positive,mediaSha256:expected,trace});
-   return {name:tactic.name,positive,maxScore,trace,terminal};
+   save(tactic.name+(requireTerminal?"-"+afterScore:"")+(replay?"-replay":"-positive"),m,{...positive,mediaSha256:expected,trace});
+   if(!requireTerminal)return {name:tactic.name,positive,maxScore,trace,terminal};
   }
   if(seen?.terminalDisplayStable){
-   terminal={frame,score:seen.score};
-   save(tactic.name+"-terminal",m,{...terminal,mediaSha256:expected,trace});
+   terminal={frame,score:seen.score,stableFrames:seen.stableFrames,ramSha256:hash(m.mem.ram),rgbaSha256:hash(m.vic2.frameBuffer),scoreRegressed};
+   save(tactic.name+"-"+afterScore+(replay?"-replay":"")+"-terminal",m,{...terminal,mediaSha256:expected,trace});
    break;
   }
  }
  return {name:tactic.name,positive,maxScore,trace,terminal};
 }
 let accepted=null;
-for(const tactic of tactics){
- const result=run(tactic);
- results.push(result);
- console.log("PARADROID_TRIAL",JSON.stringify({name:result.name,positive:result.positive,maxScore:result.maxScore,terminal:result.terminal}));
- if(result.positive){
-  const replay=run(tactic,result.trace);
-  results.push({...replay,name:tactic.name+"-cold-replay"});
+const plans=requireTerminal?["idle","approach","patrol"].map(afterScore=>({tactic:tactics[0],afterScore})):tactics.map(tactic=>({tactic,afterScore:"idle"}));
+for(const {tactic,afterScore} of plans){
+ const result=run(tactic,null,afterScore);
+ results.push({...result,afterScore});
+ console.log("PARADROID_TRIAL",JSON.stringify({name:result.name,afterScore,positive:result.positive,maxScore:result.maxScore,terminal:result.terminal}));
+ const candidate=requireTerminal?result.positive&&result.terminal?.score>=result.positive.score&&result.terminal.stableFrames===25&&!result.terminal.scoreRegressed:result.positive;
+ if(candidate){
+  const replay=run(tactic,result.trace,afterScore);
+  results.push({...replay,name:tactic.name+"-cold-replay",afterScore});
   assert.deepEqual(replay.positive,result.positive,"Same original cold boot and normal input must reproduce the score");
-  accepted=result.positive;
+  if(requireTerminal){
+   assert.deepEqual(replay.terminal,result.terminal,"Same original input must reproduce positive terminal score and frame");
+   assert.deepEqual(replay.trace,result.trace,"Terminal replay must consume the exact input trace");
+  }
+  accepted=requireTerminal?result.terminal:result.positive;
   break;
  }
 }
-writeFileSync(resolve(output,"manifest.json"),JSON.stringify({mediaSha256:expected,accepted,results,localOnly:true},null,2));
-assert.ok(accepted,"No genuine positive Paradroid score; local release gate remains open");
-console.log("PARADROID_GENUINE_POSITIVE",JSON.stringify(accepted));
+writeFileSync(resolve(output,"manifest.json"),JSON.stringify({mediaSha256:expected,accepted,results,localOnly:true,requireTerminal},null,2));
+assert.ok(accepted,requireTerminal?"No genuine positive Paradroid terminal score; ranking qualification remains open":"No genuine positive Paradroid score; local release gate remains open");
+console.log(requireTerminal?"PARADROID_GENUINE_TERMINAL":"PARADROID_GENUINE_POSITIVE",JSON.stringify(accepted));

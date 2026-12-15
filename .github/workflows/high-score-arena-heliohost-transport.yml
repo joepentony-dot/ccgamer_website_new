@@ -139,3 +139,22 @@ jobs:
           path: ${{ runner.temp }}/paradroid-positive/
           if-no-files-found: ignore
           retention-days: 7
+
+  paradroid-original-terminal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Obtain and reproduce a genuine positive terminal score through normal input only
+        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal
+      - name: Preserve terminal qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paradroid-original-terminal-evidence
+          path: ${{ runner.temp }}/paradroid-terminal/
+          if-no-files-found: ignore
+          retention-days: 7
