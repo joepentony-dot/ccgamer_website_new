@@ -29,3 +29,31 @@ for(let x=-100;x<=100;x+=5)for(let y=-100;y<=100;y+=5){
  else assert.deepEqual(keys,Math.abs(x/80)>=Math.abs(y/50)?[x>=0?"KeyD":"KeyA"]:[y>=0?"KeyS":"KeyW"]);
 }
 assert.ok(touch.includes("Four-direction movement pad"));
+
+// The bootstrap replaces the legacy stepProjectiles: exercise the installed
+// owner through a real enemy impact, not just the shared direction helper.
+const lifecycle=read("v10-42-projectile-lifecycle.js");
+function runProjectileImpact(source,mobile,dx,dy,dir,blocked,deflected){
+ const window={},lp={x:5,y:5,dir},bullets=[],enemyBullets=[{x:5-dx,y:5-dy,dx,dy,ttl:5,power:2}];
+ const state={hits:0,checks:[]},map=[],host={};
+ const walk=(kind,m,x,y,h)=>{assert.equal(m,map);assert.equal(h,host);state.checks.push({kind,x,y});return !blocked};
+ const worldApi={mobileCardinalOnly:()=>mobile,movementDirection:(x,y,previous)=>W.movementDirection(x,y,previous),walkable:(...a)=>walk("ordinary",...a),playerWalkable:(...a)=>walk("player",...a)};
+ new Function("window","bullets","enemyBullets","projectilePathClear","localPlayers","deflectEnemyProjectile","hurtPlayer","W","world","host",source)(window,bullets,enemyBullets,()=>true,()=>[lp],()=>deflected,()=>state.hits++,worldApi,{map},host);
+ assert.ok(window.CCGLostSizzlerV142ProjectileLifecycle.ownsBoundary());
+ window.stepProjectiles();
+ return {lp,enemyBullets,state,diagnostics:window.CCGLostSizzlerV142ProjectileLifecycle.diagnostics};
+}
+for(mobile of [true,false])for(const dx of [-1,0,1])for(const dy of [-1,0,1]){
+ if(!dx&&!dy)continue;
+ for(const dir of [{x:1,y:0},{x:0,y:dy},{x:0,y:-dy}])for(const blocked of [false,true])for(const deflected of [false,true]){
+  const r=runProjectileImpact(lifecycle,mobile,dx,dy,dir,blocked,deflected);
+  const push=mobile?W.movementDirection(dx,dy,dir):{x:dx,y:dy};
+  assert.equal(r.state.hits,deflected?0:1);
+  assert.equal(r.enemyBullets.length,deflected?1:0);
+  assert.deepEqual(r.state.checks,deflected?[]:[{kind:mobile?"player":"ordinary",x:5+push.x,y:5+push.y}]);
+  assert.equal(r.lp.x,5+(blocked||deflected?0:push.x));
+  assert.equal(r.lp.y,5+(blocked||deflected?0:push.y));
+  if(mobile)assert.ok(r.lp.x===5||r.lp.y===5,"active projectile knockback is cardinal");
+ }
+}
+console.log("R293 active projectile lifecycle cardinal knockback PASS");
