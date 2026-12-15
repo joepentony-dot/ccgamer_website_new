@@ -28,7 +28,30 @@ hidden.add("4,4");assert.equal(spill(0,false).ok,false);hidden.clear();
 world.map[3][3]=0;ops=[];assert.equal(scope.r286DrawWallLightSpill(fixture,0,false),false);assert.equal(ops.length,0);
 assert.ok(source.includes("richFx&&directionalSpills<6&&r286DrawWallLightSpill"));
 assert.ok(source.includes("r286DrawMaterialFragment(q,quality)"));
-assert.ok(local.includes('shape:"ceramic",fragment:i%6'));assert.ok(local.includes('shape:"splinter",fragment:i%6'));
+/* R290: exercise the actual burst owner rather than matching obsolete literals. */
+{
+ const start=local.indexOf("function r290FurnitureBurst("),end=local.indexOf("function onFX(",start);
+ assert.ok(start>=0&&end>start);
+ const C={tile:42},P={gold:"#fc0"},particles=[],rings=[],labels=[];
+ let reduced=false,quality="rich";
+ const burst=new Function("C","P","particles","rings","ring","floatText","dungeonReducedMotion","dungeonRenderQuality",local.slice(start,end)+"\nreturn r290FurnitureBurst")(C,P,particles,rings,(...a)=>rings.push(a),(...a)=>labels.push(a),()=>reduced,()=>quality);
+ for(const tile of [16,24,42,64])for(const material of ["wood","ceramic"])for(const motion of [false,true])for(const tier of ["rich","reduced","severe"])for(const initial of [0,235,240]){
+   C.tile=tile;reduced=motion;quality=tier;particles.length=0;rings.length=0;labels.length=0;
+   for(let n=0;n<initial;n++)particles.push({existing:true});
+   const p={x:5,y:7,material,color:"#b98c53"},before=JSON.stringify(p);
+   burst(p);
+   const fresh=particles.slice(initial),fragments=fresh.filter(q=>q.shape!=="furniture-dust"),dust=fresh.filter(q=>q.shape==="furniture-dust"),limited=motion||tier!=="rich";
+   assert.ok(particles.length<=240);assert.equal(JSON.stringify(p),before);assert.equal(labels.length,1);
+   assert.equal(fragments.length,Math.min(240-initial,limited?6:material==="ceramic"?16:22));
+   assert.ok(fragments.every(q=>q.shape===(material==="ceramic"?"ceramic":"splinter")&&Number.isInteger(q.fragment)&&q.fragment>=0&&q.fragment<6));
+   assert.ok(dust.length<=(limited?0:4));assert.ok(fresh.every(q=>Number.isFinite(q.vx)&&Number.isFinite(q.vy)&&q.life>0&&q.maxLife===q.life));
+   assert.equal(rings.length,motion?0:1);if(motion)assert.ok(fragments.every(q=>q.spin===0));
+   const snapshot=JSON.stringify(fresh);particles.length=initial;rings.length=0;burst(p);
+   assert.equal(JSON.stringify(particles.slice(initial)),snapshot);
+ }
+ assert.ok(source.includes('q.shape==="furniture-dust"'));
+ console.log("R290 material fragment identity, deterministic spread, quality and bounded dust PASS");
+}
 console.log("R286 actual material fragments, bounded directional spill and fog safety PASS");
 
 
