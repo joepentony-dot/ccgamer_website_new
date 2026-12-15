@@ -450,6 +450,9 @@ test('Crossfire consecutive ranked games keep personal best and retain latest lo
  }
  await play(150,0,'SCORE ACCEPTED · SEE TOP FIVE');
  await until(()=>actions(x).filter(a=>a==='board').length===2,'first saved score board');
+ // The actual emulator continues ticking after the asynchronous receipt.
+ // Advance a genuine-shaped GAME OVER observation to update admission readiness.
+ c.observe(ram(150,true),meta);
  await play(80,150,'SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE');
  assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),[150,80]);
  assert.equal(actions(x).filter(a=>a==='start').length,2);
