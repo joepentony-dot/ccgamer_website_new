@@ -4216,8 +4216,42 @@ function r296DrawArrowEnd(s,dir,active,warning,now,still,art){
     if(warning||active){ctx.fillStyle=active?"#e07c65":"#d4ad63";ctx.fillRect(t*.075,-t*.23,Math.max(1,t*.045),Math.max(1,t*.07))}
   }finally{ctx.restore()}
 }
+// R325: physical crossbow animation uses the same progress as the damaging bolt.
+function r325CrossbowPose(state,still=false){
+  const p=Number(state?.progress);
+  const flight=Boolean(state?.firing)&&Number.isFinite(p)&&p>=0&&p<1;
+  return {draw:state?.warning?1:flight?0:.2,recoil:flight&&!still?Math.max(0,1-p*8):0,
+    loaded:Boolean(state?.warning),flash:flight&&p<.10};
+}
+function r325DrawCrossbowLauncher(s,dir,state,still){
+  const t=C.tile,pose=r325CrossbowPose(state,still),x=s.x+t*(dir>0?.32:.68),y=s.y+t*.5;
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();ctx.translate(x,y);ctx.scale(dir,1);
+    ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
+    const rect=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x*t,y*t,w*t,h*t)};
+    // Chiselled alcove with a bolted iron mounting plate and two timber braces.
+    rect("#272528",-.31,-.43,.53,.86);rect("#777068",-.29,-.41,.48,.075);
+    rect("#4a4542",-.29,.34,.48,.07);rect("#171619",-.25,-.32,.39,.64);
+    for(const dy of [-.27,.24]){rect("#615747",-.23,dy,.16,.07);rect("#b4a285",-.21,dy+.015,.035,.035)}
+    rect("#34383a",-.20,-.26,.22,.52);rect("#716e65",-.19,-.25,.04,.50);
+    const k=pose.recoil*.065;
+    // Crossbow stock, rail, steel nose and brass trigger housing.
+    rect("#39291e",-.22-k,-.075,.59,.15);rect("#8b6741",-.20-k,-.065,.53,.09);
+    rect("#b9935e",-.18-k,-.060,.42,.025);rect("#55585a",-.04-k,-.04,.38,.075);
+    rect("#b0a89a",.27-k,-.033,.09,.045);rect("#b29967",-.16-k,.045,.12,.06);
+    // Limbs and string: drawn while warning, released when authoritative flight starts.
+    const tip=.20-k,mid=.32-k,draw=.22-k-.28*pose.draw;
+    ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#272629";ctx.lineWidth=Math.max(2,t*.11);
+    ctx.beginPath();ctx.moveTo(tip*t,-.32*t);ctx.lineTo(mid*t,-.19*t);ctx.lineTo(mid*t,.19*t);ctx.lineTo(tip*t,.32*t);ctx.stroke();
+    ctx.strokeStyle="#8b8f8e";ctx.lineWidth=Math.max(1,t*.052);ctx.stroke();
+    ctx.strokeStyle="#d2bda1";ctx.lineWidth=Math.max(1,t*.027);
+    ctx.beginPath();ctx.moveTo(tip*t,-.32*t);ctx.lineTo(draw*t,0);ctx.lineTo(tip*t,.32*t);ctx.stroke();
+    if(pose.loaded){rect("#c29b61",-.12,-.018,.45,.035);rect("#eee1cc",.31,-.038,.07,.075)}
+    if(pose.flash){rect("#e7b477",.38,-.035,.08,.07)}
+  }finally{ctx.restore()}
+}
 function r298DrawMechanicalArrowCrossing(hazard,elapsed,now,still){
-  const t=C.tile,art=lostSizzlerPixelAssets.hazardCrossbowR286;
+  const t=C.tile;
   for(const cell of hazard.cells||[]){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
@@ -4233,7 +4267,7 @@ function r298DrawMechanicalArrowCrossing(hazard,elapsed,now,still){
         ctx.fillStyle=state.active?"#bd5746":"#b79a5e";
         for(const dx of [.19,.68])ctx.fillRect(s.x+t*dx,s.y+t*.36,t*.13,Math.max(1,t*.035));
       }
-      if(source)r296DrawArrowEnd(s,cell.direction,state.firing,state.warning,now,still,art);
+      if(source)r325DrawCrossbowLauncher(s,cell.direction,state,still);
       if(receiver){ctx.fillStyle="#27242a";ctx.fillRect(s.x+t*(cell.direction>0?.78:.04),s.y+t*.31,t*.18,t*.38);ctx.fillStyle="#100f14";ctx.fillRect(s.x+t*(cell.direction>0?.83:.08),s.y+t*.40,t*.09,t*.20)}
       if(state.firing){
         const worldX=cell.direction>0?cell.laneStart+state.bolt:cell.laneEnd+1-state.bolt;

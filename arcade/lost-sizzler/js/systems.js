@@ -240,13 +240,13 @@ window.CCGSystems=(()=>{
     }
   }
   function installBoulderTrap(world,host,run){
-    host.boulderTrap=null;const floor=Number(run?.floor||1);if(!new Set([C.dungeon.boulderFloor||4,6,9,12,14]).has(floor))return null;
+    host.boulderTrap=null;const floor=Number(run?.floor||1);if(!new Set([C.dungeon.boulderFloor||4,6,8,9,11,12,13,14,15]).has(floor))return null;
     const busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
     if(host.bloodClue)busy.add(host.bloodClue.roomId);if(host.memoryPuzzle)busy.add(host.memoryPuzzle.roomId);if(host.sequenceTorchPuzzle)busy.add(host.sequenceTorchPuzzle.roomId);if(host.weightBridge)busy.add(host.weightBridge.roomId);
     const occupied=(x,y)=>world.map[y]?.[x]!==0||(host.blockingDecor||[]).some(d=>d.x===x&&d.y===y)||(host.doors||[]).some(d=>d.x===x&&d.y===y)||(host.items||[]).some(i=>i.active&&i.x===x&&i.y===y)||(host.chests||[]).some(c=>c.active&&c.x===x&&c.y===y)||(host.enemies||[]).some(e=>e.alive&&e.x===x&&e.y===y);
     if(floor!==(C.dungeon.boulderFloor||4)){for(const h of host.hazardRooms||[])busy.add(h.roomId);for(const h of [host.spiderNest,host.skeletonHorde,host.alchemist])if(h?.roomId!=null)busy.add(h.roomId)}
-    const candidates=[...world.rooms].filter(r=>!busy.has(r.id)&&!r.sanctuary&&!r.sigilRoom&&(floor===(C.dungeon.boulderFloor||4)||!r.dedicatedHazard&&!r.spiderNest&&!r.voidRoom&&!r.dedicatedHazardReserved)).sort((a,b)=>Number(b.optional)-Number(a.optional)||(b.w*b.h-a.w*a.h));
+    const candidates=[...world.rooms].filter(r=>!busy.has(r.id)&&!r.sanctuary&&!r.sigilRoom&&(floor===(C.dungeon.boulderFloor||4)||!r.dedicatedHazard&&!r.spiderNest&&!r.voidRoom&&!r.dedicatedHazardReserved&&!r.dangerous&&!r.boulderRoom)).sort((a,b)=>Number(b.optional)-Number(a.optional)||(b.w*b.h-a.w*a.h));
     for(const room of candidates){
       const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),lanes=[];
       if(room.w>=10)for(const y of [cy,cy-1,cy+1])lanes.push({axis:'horizontal',start:{x:room.x+2,y},end:{x:room.x+room.w-2,y}});
