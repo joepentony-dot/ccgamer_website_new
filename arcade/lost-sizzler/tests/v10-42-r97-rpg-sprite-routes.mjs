@@ -5,7 +5,7 @@ const source=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"ut
 const calls=[];
 class Image{constructor(){this.complete=true;this.naturalWidth=320;this.naturalHeight=320}set src(value){this.url=value;if(/shade-puny/.test(value)){this.naturalWidth=768;this.naturalHeight=256}}}
 const ctx={save(){},restore(){},translate(){},scale(){},rotate(){},drawImage(...args){calls.push(args)},globalAlpha:1};
-const sandbox={window:{},document:{querySelector:()=>({content:"r97-test"})},Image,ctx,performance:{now:()=>1000},P:{red:"#f00",cyan:"#0ff"},enemySpriteSeed:()=>0};
+const sandbox={C:{tile:42},window:{},document:{querySelector:()=>({content:"r97-test"})},Image,ctx,performance:{now:()=>1000},P:{red:"#f00",cyan:"#0ff"},enemySpriteSeed:()=>0};
 const setup=source.slice(0,source.indexOf("const chestRenderDiagnostics"));
 const routes=source.slice(source.indexOf("const PUNY_ENEMY_CELL="),source.indexOf("function drawEnemy(e)"));
 const attackFrames=source.slice(source.indexOf("const ENEMY_ATTACK_RENDER_FRAMES="),source.indexOf("function enemyAnimationPose("));
@@ -23,6 +23,7 @@ for(const [kind,file] of Object.entries({scout:"archer-green",guard:"soldier-red
     assert.ok(draw[0].url.includes(file),kind+" must use matching art");
     assert.ok(columns.includes(draw[1]/32),kind+" must use "+state+" frames");
     assert.equal(draw[2],64,"right-facing row must be authored row 2");
+    for(const tile of [24,64]){sandbox.C.tile=tile;assert.equal(puny.drawPunyEnemySprite(entity,32,34),true);assert.equal(calls.at(-1)[7],Math.round(tile/42*64*(kind==="charger"?1.08:1)));}sandbox.C.tile=42;
   }
 }
 for(const [kind,expected] of Object.entries({spider:["horde",0],skeleton:["horde",1],knight:["horde",2],ambusher:["standard-a",1],hunter:["standard-a",2],ghost:["standard-a",4],ranger:["standard-b",0],root:["standard-b",2],firebreather:["standard-b",4]})){
