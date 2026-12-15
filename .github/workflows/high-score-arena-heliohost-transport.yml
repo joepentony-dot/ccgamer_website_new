@@ -107,11 +107,15 @@ jobs:
           if grep -Ei 'supabase|service_role|anon_key|auth.users' js/ccg-c64/arena/client/heliohost-attempt.mjs js/ccg-c64/arena/client/heliohost-board.mjs js/ccg-c64/arena/client/auto-run-controller.mjs js/ccg-c64/arena/client/heliohost-member-session.mjs; then
             echo "Legacy transport must remain isolated from Supabase"; exit 1
           fi
-      - name: Verify default-off community flags and absence of legacy networking in active overlays
+      - name: Verify Crossfire-only community release scope and absence of legacy networking in active overlays
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'window.CCG_ARENA_TOP5_ENABLED = false;' emulator/c64/index.html
+          test "$(grep -Fc 'window.CCG_ARENA_TOP5_ENABLED = true;' emulator/c64/index.html)" = 1
+          test "$(grep -Fc 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html)" = 1
+          if grep -Eq 'window\.CCG_ARENA_TOP5_ENABLED\s*=\s*false|window\.CCG_ARENA_TOP5_DROPZONE_ENABLED\s*=\s*true' emulator/c64/index.html; then
+            echo 'Unexpected Arena release flag'; exit 1
+          fi
           grep -Fq 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html
           if grep -E 'readHelioHostCrtBoard|SierraHelioHostScoreBridge|watchWebsiteScoreMode|heliohost-score-login' js/ccg-c64/arena-preview.js js/ccg-c64/arena/games/dropzone/preview.mjs; then
             echo "Legacy network route must not be active in community overlays"; exit 1
