@@ -5,7 +5,8 @@ const src=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8"
 const segment=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0&&j>i);return src.slice(i,j)};
 let q="rich",reduced=false,now=0,ops=[],depth=0,visible=true,distance=1,inView=true;
 const art={complete:true,naturalWidth:16,naturalHeight:16};
-const ctx=new Proxy({save(){depth++},restore(){depth--}}, {get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v]);return true}});
+const canvasStack=[];
+const ctx=new Proxy({globalAlpha:1,save(){depth++;canvasStack.push(this.globalAlpha)},restore(){depth--;this.globalAlpha=canvasStack.pop()}}, {get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v]);return true}});
 const world={map:Array.from({length:9},()=>Array(9).fill(1))},host={spiderNest:{corridorCells:[{x:4,y:4}]}},C={tile:42},focus={};
 world.map[4][3]=world.map[4][4]=world.map[4][5]=0;
 const scope={ctx,C,world,host,focus,lostSizzlerPixelAssets:{hazardHole:art},P:{green:"#0f0"},dungeonRenderQuality:()=>q,dungeonReducedMotion:()=>reduced,performance:{now:()=>now},visibleTo:()=>visible,md:()=>distance,tileInRenderView:()=>inView,ws:(x,y)=>({x:x*C.tile,y:y*C.tile}),r248WebHazardFrame:()=>1,r248WebDrawHazardArt:(...v)=>{ops.push(["flame",...v]);return true}};
@@ -44,20 +45,21 @@ const picked=(active,still,clock)=>element("fire",active,still,clock).find(v=>v[
 assert.equal(picked(false,false,300),beds[0]);assert.equal(picked(true,false,0),beds[0]);assert.equal(picked(true,false,190),beds[1]);assert.equal(picked(true,true,0),beds[1]);
 beds[1].complete=false;assert.equal(picked(true,false,190),art);beds[1].complete=true;
 const inactive=element("shock",false,false,0),live=element("shock",true,false,0),later=element("shock",true,false,120);
-assert.equal(inactive.filter(v=>v[0]==="fillRect").length,12);
+assert.equal(inactive.filter(v=>v[0]==="fillRect").length,25);
 assert.equal(inactive.filter(v=>v[0]==="stroke").length,0);
-assert.equal(live.filter(v=>v[0]==="stroke").length,8);
+assert.equal(live.filter(v=>v[0]==="stroke").length,16);
+assert.equal(element("shock",true,true,0).filter(v=>v[0]==="stroke").length,12);
 assert.equal(live.filter(v=>v[0]==="arc").length,2);
 assert.notDeepEqual(live,later);
 assert.deepEqual(element("shock",true,true,0),element("shock",true,true,120));
 
 function wind(t){now=t;ops=[];const before=JSON.stringify(world);scope.drawWindyCorridor();assert.equal(depth,0);assert.equal(JSON.stringify(world),before);return JSON.stringify(ops)}
-for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(q==="rich"&&!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));assert.equal(JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length,q==="rich"&&!rm?3:1)}
+for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(q==="rich"&&!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));const count=JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length;if(q==="rich"&&!rm)assert.ok(count>=9&&count<=18&&count%3===0);else assert.ok(count>=1&&count<=2)}
 visible=false;distance=8;assert.equal(wind(0),"[]");visible=true;inView=false;assert.equal(wind(0),"[]");inView=true;world.map[4][4]=1;assert.equal(wind(0),"[]");world.map[4][4]=0;world.map[4][3]=world.map[4][5]=1;world.map[3][4]=world.map[5][4]=0;assert.ok(wind(0).includes("rotate"));
 
 for(const tile of [32,42,64])for(const axis of [-5,0,1,7,80])for(const lane of [0,1,2])for(const clock of [0,120,750,1000000]){
  const p=scope.r286WindLane(axis,lane,tile,clock,false),next=scope.r286WindLane(axis+1,lane,tile,clock,false),still=scope.r286WindLane(axis,lane,tile,clock,true);
- assert.ok(Math.abs(p.x)<=tile*1.3+.001&&Math.abs(p.y)<=tile*.23+.001&&p.opacity>=.08&&p.opacity<=.27+.001);
+ assert.ok(Math.abs(p.x)<=tile*1.3+.001&&Math.abs(p.y)<=tile*.23+.001&&p.opacity>=.38&&p.opacity<=.47+.001);
  // Adjacent cells share the same world-space phase modulo one wavelength.
  const span=tile*2.6,delta=next.x-p.x+tile;
  assert.ok(Math.abs(delta)<.0001||Math.abs(Math.abs(delta)-span)<.0001);

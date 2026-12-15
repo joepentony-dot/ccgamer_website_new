@@ -732,8 +732,9 @@ try{
         const hash32=value=>{let h=2166136261>>>0;for(const ch of String(value||"")){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}h+=h<<13;h^=h>>>7;h+=h<<3;h^=h>>>17;h+=h<<5;return h>>>0};
         const out=[],t=C.tile;
         const oldNow=Object.getOwnPropertyDescriptor(performance,"now"),oldTier=document.body.dataset.v141R47PerformanceTier;
-        const savedMethods=new Map(["drawImage","bezierCurveTo"].map(k=>[k,{fn:ctx[k],own:Object.hasOwn(ctx,k)}]));
-        let calls=[],kind="";
+        const savedMethods=new Map(["drawImage","bezierCurveTo","stroke"].map(k=>[k,{fn:ctx[k],own:Object.hasOwn(ctx,k)}]));
+        const originalWind=drawWindyCorridor;
+        let calls=[],kind="",insideWind=false,pendingCurve=null,windOwners=0;
         const show=(x,y)=>{const m=ctx.getTransform();return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}};
         const onScreen=q=>q.x>=0&&q.x<canvas.width&&q.y>=0&&q.y<canvas.height;
         const open=(x,y)=>W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y);
@@ -744,7 +745,7 @@ try{
           Object.defineProperty(performance,"now",{configurable:true,value:()=>time});
           document.body.dataset.v141R47PerformanceTier="normal";dungeonRenderPerformance.quality="rich";
           try{
-            cameras.clear();calls=[];shake=0;
+            cameras.clear();calls=[];windOwners=0;pendingCurve=null;shake=0;
             // Use the same complete frame owner as the gameplay loop. A viewport
             // retained across floor transitions can have stale backing-store dimensions.
             const width=canvas.width,height=canvas.height;
@@ -758,7 +759,7 @@ try{
             let stalePixels=0,transparentPixels=0;
             for(let i=0;i<pixels.length;i+=4){if(isMarker(pixels,i))stalePixels++;if(pixels[i+3]!==255)transparentPixels++}
             if(stalePixels||transparentPixels)throw Error("R287 incomplete native frame: "+stalePixels+" stale, "+transparentPixels+" nonopaque pixels");
-            return {time,calls:calls.slice(),frameCoverage:{width,height,stalePixels,transparentPixels},png:canvas.toDataURL("image/png")};
+            return {time,calls:calls.slice(),windOwners,frameCoverage:{width,height,stalePixels,transparentPixels},png:canvas.toDataURL("image/png")};
           }
           finally{if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;}
         };
@@ -769,11 +770,20 @@ try{
             }
             return savedMethods.get("drawImage").fn.call(this,image,...a);
           };
+          // Attribute actual native strokes to their wind owner, not a fixed curve signature.
+          drawWindyCorridor=function(...args){
+            if(kind!=="wind")return originalWind.apply(this,args);
+            windOwners++;insideWind=true;
+            try{return originalWind.apply(this,args)}finally{insideWind=false;pendingCurve=null}
+          };
           ctx.bezierCurveTo=function(...a){
-            if(kind==="wind"&&a.length===6&&Math.abs(a[2]-a[0]-.78*t)<.001&&Math.abs(a[4]-a[2]-.72*t)<.001&&Math.abs(ctx.lineWidth-Math.max(1,t*.052))<.001){
-              const screen=show(0,0);if(onScreen(screen))calls.push({curve:a.slice(),screen});
-            }
+            if(insideWind&&a.length===6){const screen=show(0,0);pendingCurve=onScreen(screen)?{curve:a.slice(),screen,width:ctx.lineWidth}:null;}
             return savedMethods.get("bezierCurveTo").fn.apply(this,a);
+          };
+          ctx.stroke=function(...a){
+            const result=savedMethods.get("stroke").fn.apply(this,a);
+            if(insideWind&&pendingCurve){calls.push(pendingCurve);pendingCurve=null}
+            return result;
           };
           for(const wanted of ["water","wind"]){
             kind=wanted;let found=false;
@@ -806,18 +816,20 @@ try{
                 }
               }
             }
-            if(!found)throw Error("No authentic R287 generated "+wanted+" evidence");
+            if(!found)throw Error("No authentic R288 generated "+wanted+" evidence (last wind owner invocations "+windOwners+")");
           }
           return out;
         }finally{
           if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;
           if(oldTier===undefined)delete document.body.dataset.v141R47PerformanceTier;else document.body.dataset.v141R47PerformanceTier=oldTier;
+          drawWindyCorridor=originalWind;
           for(const [k,v] of savedMethods){if(v.own)ctx[k]=v.fn;else delete ctx[k]}
         }
       });
       for(const sample of result){
         assert.equal(sample.reduced,label.includes("reduced-motion"));
         assert.ok(sample.first.calls.length&&sample.second.calls.length);
+        if(sample.kind==="wind")for(const frame of [sample.first,sample.second]){assert.ok(frame.windOwners>0,"native wind owner called");assert.ok(frame.calls.every(c=>c.curve.length===6&&c.curve.every(Number.isFinite)&&c.width>0));}
         for(const frame of [sample.first,sample.second]){assert.ok(frame.frameCoverage.width>0&&frame.frameCoverage.height>0);assert.equal(frame.frameCoverage.stalePixels,0);assert.equal(frame.frameCoverage.transparentPixels,0)}
         // Animation must vary on desktop, but reduced-motion source geometry is invariant.
         const geometry=frame=>frame.calls.map(c=>c.source?{source:c.source,dest:c.dest,alpha:c.alpha}:{curve:c.curve});
