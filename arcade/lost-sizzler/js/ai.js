@@ -67,7 +67,7 @@ window.CCGAI=(()=>{
     // sleep outside the player's room neighbourhood and wake before they can interact.
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief)return true;
     // A spotted Goblin's escape countdown remains live after the player leaves.
-    if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0||e.r320FuseMs>0)return true;
+    if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0||e.r320FuseMs>0||e.r327BlinkMs>0)return true;
     const roomId=W.roomAt(world,e.x,e.y);if(roomId>=0&&activeRooms.has(roomId))return true;
     let nearest=Infinity;for(const p of players||[])nearest=Math.min(nearest,dist(e,p));
     const wakeRange=Math.max(8,Number(C.enemy?.lineOfSightRange||14)+2);if(nearest<=wakeRange)return true;
@@ -76,7 +76,7 @@ window.CCGAI=(()=>{
   }
   function crowdPriority(e){
     if(!e?.alive)return true;
-    if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0||e.r320FuseMs>0)return true;
+    if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0||e.r320FuseMs>0||e.r327BlinkMs>0)return true;
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId)return true;
     let nearest=Infinity;for(const p of activePlayers)nearest=Math.min(nearest,dist(e,p));
     if(nearest<=7)return true;
@@ -407,13 +407,32 @@ window.CCGAI=(()=>{
     e.r320Target=target;e.r320Cells=cells;e.r320FuseMs=1200;e.facing=shotDirection(e,seen);e.coverTarget=null;e.flankTarget=null;e.moveCooldown=Math.max(e.moveCooldown,1200);
     markAttackAnimation(e,"cast",1200);hooks.notice?.("<strong>BOMBARDIER — INCOMING!</strong> Leave the marked blast area or interrupt the throw.","alert",e);return true;
   }
+  // R327: a marked, interruptible same-room blink, not a damage teleport.
+  function r327WraithStep(e,seen,players,dt,host,map,world,hooks){
+    if(kind(e)!=="ghost"||e.r299Role!=="wraith"||!r299Ordinary(e))return false;
+    const room=W.roomAt(world,e.x,e.y);
+    const safe=q=>q&&room>=0&&W.roomAt(world,q.x,q.y)===room&&man(e,q)>=2&&man(e,q)<=8&&passable(e,host,map,q.x,q.y,world)&&!window.CCGSystems?.inSanctuary?.(world,q.x,q.y)&&!players.some(p=>p?.health>0&&p.x===q.x&&p.y===q.y)&&lineOfSight(map,e,q,8,host);
+    if(e.r327BlinkMs>0){
+      e.r327BlinkMs=Math.max(0,e.r327BlinkMs-dt);if(e.r327BlinkMs>0)return true;
+      const q=e.r327BlinkTarget;e.r327BlinkTarget=null;e.attackCooldown=1600;e.r327BlinkCooldown=5500;e.moveCooldown=Math.max(e.moveCooldown,650);
+      if(safe(q)){e.facing=shotDirection(e,q);e.x=q.x;e.y=q.y;markAttackAnimation(e,"cast",350)}
+      return true;
+    }
+    e.r327BlinkCooldown=Math.max(0,(Number(e.r327BlinkCooldown)||0)-dt);
+    if(!seen||seen.health<=0||e.r327BlinkCooldown>0||e.attackCooldown>0||man(e,seen)<3||man(e,seen)>7||W.roomAt(world,seen.x,seen.y)!==room||window.CCGSystems?.inSanctuary?.(world,seen.x,seen.y)||!lineOfSight(map,e,seen,7,host))return false;
+    const choices=DIRS.map(([dx,dy])=>({x:seen.x+dx,y:seen.y+dy})).filter(safe).sort((a,b)=>man(b,e)-man(a,e));
+    if(!choices.length)return false;
+    e.r327BlinkTarget=choices[0];e.r327BlinkMs=1100;e.moveCooldown=Math.max(e.moveCooldown,1100);e.coverTarget=null;e.flankTarget=null;
+    markAttackAnimation(e,"cast",1100);hooks.notice?.("<strong>WRAITH — PHASE SHIFT!</strong> Watch the marked destination or interrupt its cast.","alert",e);return true;
+  }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
-    if((e.hitStunMs||0)>0){if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
+    if((e.hitStunMs||0)>0){if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
     let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(r327WraithStep(e,seen,players,dt,host,map,world,hooks))return true;
     if(r320BombardierStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r303MageStep(e,seen,dt,host,map,hooks,world))return true;
     if(r306BerserkerStep(e,seen,players,dt,host,map,hooks,world))return true;

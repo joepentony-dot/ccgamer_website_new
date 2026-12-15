@@ -446,6 +446,7 @@ window.CCGWorld=(()=>{
     if(f>=6&&kind==="scout"&&(index+f)%3!==0)role="alarm";
     if(f>=8&&kind==="hunter"&&(index+f)%2===0)role="vanguard";
     if(f>=10&&kind==="ranger"&&(index+f)%2===0)role="skirmisher";
+    if([8,11,13,15].includes(f)&&kind==="ghost"&&(index+f)%3!==0)role="wraith";
     return role?{kind,role}:{kind};
   }
   function createHostState(w){
