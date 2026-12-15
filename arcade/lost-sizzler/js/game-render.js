@@ -3295,14 +3295,15 @@ function r295RecordScoutMotion(scout,fromX,fromY,toX,toY,now){
   if(!scout||typeof scout!=="object"||![fromX,fromY,toX,toY,now].every(Number.isFinite))return false;
   const dx=toX-fromX,dy=toY-fromY;
   if(!dx&&!dy)return false;
-  r295ScoutMotion.set(scout,{dx,dy,at:now});return true;
+  const previous=r295ScoutMotion.get(scout),continuous=previous&&now>=previous.at&&now-previous.at<240;
+  r295ScoutMotion.set(scout,{dx,dy,at:now,gaitAt:continuous?previous.gaitAt:now});return true;
 }
 if(typeof window!=="undefined")window.CCGRecordScoutMotion=r295RecordScoutMotion;
 function r295NpcPose(t,role,following,now,still,target){
   const time=Math.max(0,Number(now)||0),seed=String(t.id||t.stage7NpcId||role).length%4;
   const last=role==="scout"&&following?r295ScoutMotion.get(t):null;
   const age=last?time-last.at:Infinity,moving=Boolean(last&&age>=0&&age<240);
-  const frame=still?0:moving?Math.min(3,Math.floor(age/60)):(Math.floor(time/280)+seed)%4;
+  const frame=still?0:moving?Math.floor(Math.max(0,time-last.gaitAt)/60)%4:(Math.floor(time/280)+seed)%4;
   const flip=moving&&last.dx!==0?last.dx<0:Number.isFinite(target?.x)&&Number.isFinite(t.x)&&target.x<t.x;
   // Keep the sprite in its canonical cell; movement changes gait, not collision.
   return {moving,frame,flip,bob:still||!moving?0:[0,-1,-2,-1][frame]};

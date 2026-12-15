@@ -24,6 +24,27 @@ for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]])for(const still o
  ok(!pose(scout,"scout",true,2200,still,target).moving,"stopped scout");
  ok(Object.keys(scout).length===4,"no mutation");
 }
+// A new movement event extends the active window without restarting gait.
+for(const cadence of [16,33,60,138,144,239,240,300])for(const still of [false,true]){
+ const scout=Object.freeze({id:"continuous",x:5,y:6}),frames=new Set(),start=3000;
+ let last=-Infinity,gait=start;
+ for(let elapsed=0;elapsed<2400;elapsed++){
+  const now=start+elapsed;
+  if(elapsed%cadence===0){
+   if(now-last>=240)gait=now;
+   last=now;ok(window.CCGRecordScoutMotion(scout,4,6,5,6,now),"continuous step");
+  }
+  const p=pose(scout,"scout",true,now,still,{x:0}),active=now-last<240;
+  ok(p.moving===active,"moving window extends");
+  if(active){ok(p.frame===(still?0:Math.floor((now-gait)/60)%4),"independent gait clock");frames.add(p.frame);}
+ }
+ ok(frames.size===(still?1:4),"all authored walk frames appear");
+ const stop=last+240;
+ ok(!pose(scout,"scout",true,stop,still,null).moving,"idle after last step");
+ ok(window.CCGRecordScoutMotion(scout,6,6,5,6,stop+30),"resume after rest");
+ const resumed=pose(scout,"scout",true,stop+30,still,null);
+ ok(resumed.moving&&resumed.frame===0&&resumed.flip,"new gait cycle after rest");
+}
 ok(!window.CCGRecordScoutMotion(null,1,2,2,2,0),"missing scout");
 ok(!window.CCGRecordScoutMotion({},1,2,NaN,2,0),"invalid coordinate");
 ok(play.includes("window.CCGRecordScoutMotion?.(r,fromX,fromY,r.x,r.y,now)"),"canonical movement owner");
