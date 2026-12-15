@@ -20,6 +20,24 @@ document.body.dataset.tutorialActive="true";ok(!api.r297AutoTorchPickup({kind:"t
 api.r297IgniteCollectedTorch(p);ok(p.torchMs===57000&&run.alert===10&&effects===1,"first light");
 p.torchMs=12345;api.r297IgniteCollectedTorch(p);ok(p.torchMs===69345&&run.alert===20&&effects===2,"full extension");
 run.alert=98;api.r297IgniteCollectedTorch(p);ok(run.alert===100,"alert cap");
+// Exercise the actual chest preflight with the same runtime torch predicate.
+const stability=read("v10-42-r1-stability.js");
+const ci=stability.indexOf("function chestInventoryCanTake("),cj=stability.indexOf("function chestPlayerStillActive(",ci);
+assert.ok(ci>=0&&cj>ci);
+let capacityChecks=0,hasCapacity=false;
+const canTake=new Function("CARRIED_CHEST_LOOT","PGR","r297AutoTorchPickup",stability.slice(ci,cj)+"return chestInventoryCanTake")(
+ new Set(["potion","torch","teleport","banishment","artefact"]),
+ {inventoryCanAdd(){capacityChecks++;return hasCapacity}},api.r297AutoTorchPickup);
+ok(canTake(p,{kind:"torch"})&&capacityChecks===0,"ordinary torch chest bypasses full backpack");
+ok(!canTake(p,{kind:"torch",r115TrialSupply:true})&&capacityChecks===1,"reserve chest still blocked");
+document.body.dataset.tutorialActive="true";
+ok(!canTake(p,{kind:"torch"})&&capacityChecks===2,"tutorial chest still blocked");
+hasCapacity=true;
+ok(canTake(p,{kind:"torch"})&&capacityChecks===3,"tutorial torch can be carried");
+delete document.body.dataset.tutorialActive;
+hasCapacity=false;
+ok(!canTake(p,{kind:"potion"})&&capacityChecks===4,"other carried loot still blocked");
+ok(canTake(p,{kind:"armour"})&&capacityChecks===4,"non-carried loot unaffected");
 const box={window:{},Math,Date,console};vm.createContext(box);
 for(const name of ["config.js","progression.js"])vm.runInContext(read(name),box);
 const P=box.window.CCGProgression;
