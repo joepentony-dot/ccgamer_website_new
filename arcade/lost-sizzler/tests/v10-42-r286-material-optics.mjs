@@ -131,11 +131,11 @@ console.log("R286 actual material fragments, bounded directional spill and fog s
  const art=(id,w=16,h=16)=>({id,complete:true,naturalWidth:w,naturalHeight:h});
  const assets={hazardCrossbowR286:art("crossbow"),hazardHole:art("hole"),emberBedsR286:[art("bed0"),art("bed1")],hazardsR248:art("hazard",80,16)};
  let ops=[],stack=[],fail=false,atlas=art("water",64,16);
- const raw={globalAlpha:.83,imageSmoothingEnabled:true,shadowBlur:4,save(){stack.push([this.globalAlpha,this.imageSmoothingEnabled,this.shadowBlur]);ops.push(["save"])},restore(){assert.ok(stack.length);[this.globalAlpha,this.imageSmoothingEnabled,this.shadowBlur]=stack.pop();ops.push(["restore"])},drawImage(a,...v){if(fail)throw Error("decode");ops.push(["image",a.id,...v])}};
+ const raw={globalAlpha:.83,imageSmoothingEnabled:true,shadowBlur:4,createRadialGradient(...v){ops.push(["gradient",...v]);return {addColorStop(...a){ops.push(["stop",...a])}}},save(){stack.push([this.globalAlpha,this.imageSmoothingEnabled,this.shadowBlur]);ops.push(["save"])},restore(){assert.ok(stack.length);[this.globalAlpha,this.imageSmoothingEnabled,this.shadowBlur]=stack.pop();ops.push(["restore"])},drawImage(a,...v){if(fail)throw Error("decode");ops.push(["image",a.id,...v])}};
  const ctx=new Proxy(raw,{get(t,k){if(k in t)return t[k];return (...a)=>ops.push([k,...a])},set(t,k,v){t[k]=v;ops.push(["set",k,v]);return true}});
  const scope={C,P,ctx,lostSizzlerPixelAssets:assets,r286PuddleWaterArt:()=>atlas};
  vm.createContext(scope);
- vm.runInContext(segment(source,"function r286SpikeFrame(","function drawTraps(")+segment(source,"function r248WebHazardFrame(","function r248WebDrawBolt(")+segment(source,"function r286DrawCrossbowHardware(","// R286: actual artist-created ember deposits")+segment(source,"function r286WindLane(","function drawWindyCorridor(")+segment(director,"function r288PuddleShore(","function drawFloorDressing("),scope);
+ vm.runInContext(segment(source,"function r286SpikeFrame(","function drawTraps(")+segment(source,"function r248WebHazardFrame(","function r248WebDrawBolt(")+segment(source,"function r292CrossbowCycle(","// R286: actual artist-created ember deposits")+segment(source,"function r292HazardMotion(","function r292DrawBoulderDust(")+segment(source,"function r286WindLane(","function drawWindyCorridor(")+segment(director,"function r288PuddleShore(","function drawFloorDressing("),scope);
  function capture(fn){ops=[];const ok=fn();assert.equal(stack.length,0);assert.equal(ctx.globalAlpha,.83);assert.equal(ctx.imageSmoothingEnabled,true);assert.equal(ctx.shadowBlur,4);return {ok,ops:structuredClone(ops)}}
  for(const tile of [16,24,42,64]){
    C.tile=tile;
