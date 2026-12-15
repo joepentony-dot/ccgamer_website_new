@@ -770,7 +770,7 @@ try{
             return savedMethods.get("drawImage").fn.call(this,image,...a);
           };
           ctx.bezierCurveTo=function(...a){
-            if(kind==="wind"&&a.length===6&&Math.abs(a[2]-a[0]-.54*t)<.001&&Math.abs(a[4]-a[2]-.52*t)<.001&&Math.abs(ctx.lineWidth-Math.max(1,t*.045))<.001){
+            if(kind==="wind"&&a.length===6&&Math.abs(a[2]-a[0]-.78*t)<.001&&Math.abs(a[4]-a[2]-.72*t)<.001&&Math.abs(ctx.lineWidth-Math.max(1,t*.052))<.001){
               const screen=show(0,0);if(onScreen(screen))calls.push({curve:a.slice(),screen});
             }
             return savedMethods.get("bezierCurveTo").fn.apply(this,a);
