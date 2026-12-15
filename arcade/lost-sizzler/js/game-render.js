@@ -679,9 +679,21 @@ function r269DrawWeb(s,h,wall,edgeMask,art=lostSizzlerPixelAssets.fixturesR269){
   ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=wall?(col===0?.48:.57):.30;ctx.drawImage(art,col*16,0,16,16,Math.round(s.x+dx),Math.round(s.y+dy),size,size);return true}catch(_){return false}finally{ctx.restore()}
 }
 function r269LightColumn(h,now,animate,lantern){return lantern?7:5+(animate?(Math.floor(Math.max(0,Number(now)||0)/240)+(h>>>0))%2:(h>>>0)%2)}
-function r290FixtureGlow(cx,cy,t,phase,animate,strength){
+function r291FlamePulse(now,seed,animate,kind="torch"){
+  if(!animate)return 1;
+  const t=Number.isFinite(now)?Math.max(0,now):0,phase=((seed>>>0)%997)/997*Math.PI*2;
+  const slow=Math.sin(t/380+phase),middle=Math.sin(t/147+phase*1.73),fast=Math.sin(t/87+phase*2.19);
+  const amplitude=kind==="lantern"?.40:kind==="hearth"?1.12:1;
+  return 1+amplitude*(.043*slow+.023*middle+.009*fast);
+}
+function r291WallEmber(now,seed,index,tile){
+  const t=Number.isFinite(now)?Math.max(0,now):0,phase=((seed>>>0)%113)/113,life=1030+index*137;
+  const p=((t+index*311+phase*life)%life)/life;
+  return {x:tile*(Math.sin(p*4+index+phase*3)*(.045+p*.09)+(index-1)*.058),y:tile*(.04-p*.43),alpha:Math.sin(p*Math.PI)*(.34-index*.055),size:Math.max(1,Math.round(tile*.039))};
+}
+function r290FixtureGlow(cx,cy,t,phase,animate,strength,sharedPulse=null){
   if(typeof ctx.createRadialGradient!=="function")return;
-  const flicker=animate?.88+.12*Math.sin(phase):1;
+  const flicker=Number.isFinite(sharedPulse)&&sharedPulse!==null?sharedPulse:animate?.88+.12*Math.sin(phase):1;
   ctx.save();try{
     const radius=t*.48,gradient=ctx.createRadialGradient(cx,cy,0,cx,cy,radius);
     if(!gradient?.addColorStop)return;
@@ -693,7 +705,7 @@ function r290FixtureGlow(cx,cy,t,phase,animate,strength){
     ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
   }catch(_){}finally{ctx.restore()}
 }
-function r290DrawHearth(q,h,now,animate,rich,frames){
+function r290DrawHearth(q,h,now,animate,rich,frames,lightSeed=h){
   if(frames?.length!==5||!frames.every(i=>i?.complete&&i.naturalWidth>0&&i.naturalHeight>0))return false;
   const t=C.tile,seed=(h>>>0)%5,still=!animate||!rich;
   const frame=frames[still?seed:(Math.floor(Math.max(0,now)/115)+seed)%5];
@@ -703,7 +715,7 @@ function r290DrawHearth(q,h,now,animate,rich,frames){
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
     ctx.fillStyle="rgba(12,8,10,.39)";ctx.beginPath();ctx.ellipse(cx,q.y+t*.91,t*.43,t*.075,0,0,Math.PI*2);ctx.fill();
     ctx.drawImage(frame,Math.round(q.x),Math.round(q.y),t,t);
-    if(rich)r290FixtureGlow(cx,cy,t,now/125+seed,!still,.65);
+    if(rich)r290FixtureGlow(cx,cy,t,now/125+seed,!still,.65,r291FlamePulse(now,lightSeed,!still,"hearth"));
     if(!still){
       for(let n=0;n<4;n++){
         const progress=((Math.max(0,now)+n*273+seed*57)%1092)/1092;
@@ -725,7 +737,7 @@ function r269DrawDecorLight(s,h,now,animate,rich,lantern,wall=false,art=lostSizz
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
     // Retain the original frame/silhouette, add a warm glass/candle core.
     ctx.drawImage(art,col*16,0,16,16,x,y,size,size);
-    if(rich)r290FixtureGlow(s.x+tile*.5,y+size*(lantern?.49:.30),tile,now/240+(h>>>0)%7,animate,lantern?.60:.43);
+    if(rich)r290FixtureGlow(s.x+tile*.5,y+size*(lantern?.49:.30),tile,now/240+(h>>>0)%7,animate,lantern?.60:.43,r291FlamePulse(now,h,animate,lantern?"lantern":"torch"));
     return true;
   }catch(_){return false}finally{ctx.restore()}
 }
@@ -1461,11 +1473,49 @@ const ENEMY_ATTACK_RENDER_FRAMES=Object.freeze([
   Object.freeze({lunge:2,bob:0,lean:.06,scaleX:1.03,scaleY:.98}),
   Object.freeze({lunge:0,bob:0,lean:0,scaleX:1,scaleY:1})
 ]);
+function r291EnemyAttackMotion(e,progress,still=false){
+  const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+  const action=String(e?._attackAnimKind||"attack"),kind=String(e?.follower?.kind||e?.kind||"");
+  const profile=action==="breath"?"breath":action==="cast"?"cast":action==="ranged"?"ranged":action==="charge-melee"||kind==="charger"?"charge":kind==="spider"?"pounce":kind==="ghost"?"phase":kind==="knight"||kind==="guardian"||e?.guardian?"heavy":kind==="ambusher"?"quick":"strike";
+  if(still)return {profile,lunge:0,bob:0,lean:0,scaleX:1,scaleY:1};
+  const wind=p<.30?Math.sin(Math.PI*p/.30):0;
+  const strike=p>.25?Math.sin(Math.PI*(p-.25)/.75):0;
+  const pulse=p>.30?Math.sin(Math.PI*(p-.30)/.70):0;
+  let lunge=0,bob=0,lean=0,scaleX=1,scaleY=1;
+  switch(profile){
+    case "ranged":lunge=-1.7*pulse;bob=-.5*wind;lean=-.045*pulse;scaleX-=.025*pulse;scaleY+=.025*pulse;break;
+    case "cast":bob=-2.6*strike;scaleX+=.035*wind;scaleY+=.055*strike;break;
+    case "breath":lunge=-1.6*wind+1.6*strike;bob=-.6*strike;lean=.045*strike;scaleX+=.07*strike;scaleY-=.025*strike;break;
+    case "charge":lunge=-1.8*wind+5*strike;bob=.6*wind-.8*strike;lean=.13*strike;scaleX+=.08*strike;scaleY-=.06*strike;break;
+    case "pounce":lunge=-1.2*wind+4.4*strike;bob=1.2*wind-3.3*strike;scaleX+=.075*strike;scaleY-=.10*wind;break;
+    case "phase":lunge=2.2*strike;bob=-2.8*strike;scaleX-=.025*strike;scaleY+=.04*strike;break;
+    case "heavy":lunge=-2.1*wind+3.2*strike;bob=-1.4*wind+.5*strike;lean=-.09*wind+.12*strike;scaleX+=.05*strike;scaleY-=.035*strike;break;
+    case "quick":lunge=-.9*wind+4.1*pulse;bob=-1.7*pulse;lean=.1*pulse;scaleX+=.045*pulse;break;
+    default:lunge=-1.3*wind+3.1*strike;bob=-1.2*strike;lean=-.045*wind+.075*strike;scaleX+=.045*strike;scaleY-=.025*strike;
+  }
+  return {profile,lunge,bob,lean,scaleX,scaleY};
+}
+function r291EnemyWalking(e){
+  if(typeof enemyVisuals!=="undefined"&&enemyVisuals?.get){
+    const v=enemyVisuals.get(e?.id);
+    if(v&&[e?.x,e?.y,v.rx,v.ry].every(Number.isFinite))return Math.abs(e.x-v.rx)+Math.abs(e.y-v.ry)>.035;
+  }
+  return e?.aiState==="chase"||e?.aiState==="search";
+}
+function r291ActorContact(s,t,elite=false,hover=false){
+  const cx=s.x+t*.5,cy=s.y+t-.06*t,w=t*(elite?.43:.32),h=t*(elite?.12:.085);
+  ctx.save();try{
+    ctx.shadowBlur=0;ctx.globalCompositeOperation="source-over";
+    ctx.fillStyle=hover?"rgba(5,4,8,.23)":"rgba(5,4,8,.34)";
+    ctx.beginPath();ctx.ellipse(cx,cy,w,h,0,0,Math.PI*2);ctx.fill();
+    if(!hover){ctx.fillStyle="rgba(5,4,8,.20)";ctx.beginPath();ctx.ellipse(cx,cy-t*.018,w*.71,h*.57,0,0,Math.PI*2);ctx.fill()}
+  }finally{ctx.restore()}
+}
 function enemyAnimationPose(e,time=performance.now()){
-  const seed=enemySpriteSeed(e),walking=e.aiState==="chase"||e.aiState==="search",hit=Number(e.hitStunMs||0)>0;
+  const seed=enemySpriteSeed(e),walking=r291EnemyWalking(e),hit=Number(e.hitStunMs||0)>0;
   if(hit){const frame=Math.floor(Math.max(0,Number(e.hitStunMs||0))/70)%4,jolt=[-2,2,-1,0][frame];return{state:"hit",frame,stride:0,bob:frame===1?-1:0,lunge:jolt,lean:jolt*.025,scaleX:1.04,scaleY:.96}}
   const attackMs=Math.max(180,Number(e._attackAnimMs||360)),attackAge=time-Number(e._attackAnimAt||-Infinity);
-  if(attackAge>=0&&attackAge<attackMs){const progress=Math.max(0,Math.min(.999999,attackAge/attackMs)),frame=Math.min(ENEMY_ATTACK_RENDER_FRAMES.length-1,Math.floor(progress*ENEMY_ATTACK_RENDER_FRAMES.length)),pose=ENEMY_ATTACK_RENDER_FRAMES[frame];return{state:String(e._attackAnimKind||"attack"),frame,stride:frame<3?-1:frame===3?2:0,...pose}}
+  if(attackAge>=0&&attackAge<attackMs){const progress=Math.max(0,Math.min(.999999,attackAge/attackMs)),frame=Math.min(ENEMY_ATTACK_RENDER_FRAMES.length-1,Math.floor(progress*ENEMY_ATTACK_RENDER_FRAMES.length)),pose=r291EnemyAttackMotion(e,progress,(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"));return{state:String(e._attackAnimKind||"attack"),frame,stride:frame<3?-1:frame===3?2:0,...pose}}
   if(walking){const frame=(Math.floor(time/78)+(seed%ENEMY_WALK_RENDER_FRAMES.length))%ENEMY_WALK_RENDER_FRAMES.length,stride=ENEMY_WALK_RENDER_FRAMES[frame];return{state:"move",frame,stride,bob:[0,-1,-2,-1,0,-1,-2,-1][frame],lunge:0,lean:stride*.008,scaleX:1,scaleY:1}}
   const frame=(Math.floor(time/180)+(seed%6))%6;return{state:"idle",frame,stride:0,bob:[0,0,-1,0,0,1][frame],lunge:0,lean:[0,-.01,0,.01,0,0][frame],scaleX:1,scaleY:1}
 }
@@ -1620,7 +1670,7 @@ function punyEnemyAnimationFrame(e,now=performance.now()){
     const progress=Math.max(0,Math.min(.999999,attackAge/attackMs)),index=Math.min(PUNY_ENEMY_ATTACK_COLUMNS.length-1,Math.floor(progress*PUNY_ENEMY_ATTACK_COLUMNS.length));
     return{state:"attack",column:(PUNY_ENEMY_FAMILY[e?.kind]==="archer"?8:PUNY_ENEMY_FAMILY[e?.kind]==="mage"?12:4)+index,frame:index}
   }
-  if(e?.aiState==="chase"||e?.aiState==="search"){
+  if(r291EnemyWalking(e)){
     const index=(Math.floor(now/110)+(enemySpriteSeed(e)%PUNY_ENEMY_WALK_COLUMNS.length))%PUNY_ENEMY_WALK_COLUMNS.length;
     return{state:"move",column:PUNY_ENEMY_WALK_COLUMNS[index],frame:index}
   }
@@ -1638,9 +1688,8 @@ function r286PunyPresentation(e,now,still){
   const d=e?.facing||{},x=Math.sign(Number(d.x)||0),y=Math.sign(Number(d.y)||0);
   let offset=0,bob=0;
   if(pose.state==="attack"){
-    // Ranged enemies brace rather than lunge towards their target.
-    offset=PUNY_ENEMY_FAMILY[e?.kind]==="archer"?[0,-1,0,0][pose.frame]:[-1,0,3,1][pose.frame];
-    bob=[0,-1,-1,0][pose.frame];
+    const age=now-Number(e?._attackAnimAt||-Infinity),duration=Math.max(180,Number(e?._attackAnimMs||360));
+    const motion=r291EnemyAttackMotion(e,age/duration,false);offset=motion.lunge;bob=motion.bob;
   }else if(pose.state==="hurt"){offset=[-2,-1,0][pose.frame]}
   else if(pose.state==="move"){bob=pose.frame===1?-1:0}
   return {...pose,x:x*offset,y:y*offset+bob};
@@ -1651,7 +1700,7 @@ function drawPunyEnemySprite(e,cx,cy){
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
   const pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e),cols=sheet.naturalWidth/PUNY_ENEMY_CELL,rows=sheet.naturalHeight/PUNY_ENEMY_CELL;
   if(pose.column>=cols||row>=rows){punyEnemyDiagnostics.fallbacks++;return false}
-  const elite=Boolean(e?.champion||e?.guardian||e?.exitWarden),size=Math.round((elite?72:64)*(e?.kind==="charger"?1.08:1)),dx=Math.round(cx-size/2+pose.x),dy=Math.round(cy-size*.61+pose.y);
+  const elite=Boolean(e?.champion||e?.guardian||e?.exitWarden),size=Math.round(C.tile/42*(elite?72:64)*(e?.kind==="charger"?1.08:1)),dx=Math.round(cx-size/2+pose.x*C.tile/42),dy=Math.round(cy-size*.61+pose.y*C.tile/42);
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowColor=e?.guardian?P.red:e?.champion?P.cyan:"rgba(0,0,0,.72)";ctx.shadowBlur=still?0:elite?12:5;
     if((e?.flash||0)>0&&!still){ctx.globalAlpha*=.72;ctx.filter="brightness(1.8)"}
@@ -1674,7 +1723,7 @@ const DUNGEON_ENEMY_ART=Object.freeze({
 // R286: animate the existing artist atlas using authoritative combat timestamps.
 // No invented sprite columns and no changes to movement or attack simulation.
 function r286AuthoredEnemyPose(e,now,still){
-  const seed=enemySpriteSeed(e),moving=e?.aiState==="chase"||e?.aiState==="search";
+  const seed=enemySpriteSeed(e),moving=r291EnemyWalking(e);
   const base={column:0,x:0,y:0,scaleX:1,scaleY:1,lean:0};
   if(Number.isFinite(Number(e?.__defeatProgress)))return {...base,state:"death"};
   if(Number(e?.hitStunMs||0)>0){
@@ -1683,7 +1732,7 @@ function r286AuthoredEnemyPose(e,now,still){
   }
   const age=now-Number(e?._attackAnimAt||-Infinity),duration=Math.max(180,Number(e?._attackAnimMs||360));
   if(age>=0&&age<duration){
-    const frame=Math.min(5,Math.floor(age/duration*6)),pose=ENEMY_ATTACK_RENDER_FRAMES[frame];
+    const frame=Math.min(5,Math.floor(age/duration*6)),pose=r291EnemyAttackMotion(e,age/duration,still);
     if(still)return {...base,state:"attack",column:4};
     return {...base,state:"attack",column:frame===0?0:frame===5?0:4,x:pose.lunge,y:pose.bob,scaleX:pose.scaleX,scaleY:pose.scaleY,lean:pose.lean};
   }
@@ -1698,14 +1747,14 @@ function drawAuthoredDungeonEnemySprite(e,cx,cy){
   const art=DUNGEON_ENEMY_ART[e?.kind],sheet=art&&lostSizzlerPixelAssets[art.sheet];
   if(!sheet?.complete||sheet.naturalWidth!==320||sheet.naturalHeight!==320)return false;
   const now=performance.now(),still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
-  const pose=r286AuthoredEnemyPose(e,now,still),size=e?.champion||e?.guardian?60:52;
+  const pose=r286AuthoredEnemyPose(e,now,still),size=Math.round(C.tile/42*(e?.champion||e?.guardian?60:52));
   const direction=e?.facing||{},dx=Math.sign(Number(direction.x)||0),dy=Math.sign(Number(direction.y)||0),facing=dx<0?-1:1;
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;
     if((e?.flash||0)>0){ctx.globalAlpha*=.72;ctx.filter="brightness(1.8)"}
     // Keep the body grounded at its existing feet; vertical facing also gets
     // a short cosmetic lunge rather than a horizontal slide.
-    ctx.translate(Math.round(cx+(dx||(!dy?1:0))*pose.x),Math.round(cy+dy*pose.x+pose.y));
+    ctx.translate(Math.round(cx+(dx||(!dy?1:0))*pose.x*C.tile/42),Math.round(cy+(dy*pose.x+pose.y)*C.tile/42));
     ctx.scale(facing,1);
     ctx.translate(0,size*.39);ctx.rotate(pose.lean);ctx.scale(pose.scaleX,pose.scaleY);ctx.translate(0,-size*.39);
     ctx.drawImage(sheet,pose.column*64+1,art.row*64+1,62,62,Math.round(-size/2),Math.round(-size*.61),size,size);
@@ -1875,7 +1924,7 @@ function r286DrawBossName(e,s,name,col){
 function drawEnemy(e){
   if(!e.alive||!tileInRenderView(e.x,e.y,3)||!visibleTo(focus,e.x,e.y))return;const s=enemyScreen(e),f=e.follower,isDeathStalker=Boolean(e.deathStalker&&e.voidStalker),wardBroken=Boolean(e.v142WardBroken&&e.v142WardState!=="defeated"),cx=s.x+C.tile/2,cy=s.y+C.tile/2;
   if(f){const r=(C.enemy.followerLightRadius||5)*C.tile,g=ctx.createRadialGradient(cx,cy,8,cx,cy,r);g.addColorStop(0,"rgba(255,213,112,.13)");g.addColorStop(.45,"rgba(255,160,70,.05)");g.addColorStop(1,"rgba(255,140,50,0)");ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2)}
-  if(isDeathStalker){const aura=ctx.createRadialGradient(cx,cy,5,cx,cy,C.tile*.85);aura.addColorStop(0,"rgba(255,25,62,.22)");aura.addColorStop(1,"rgba(255,25,62,0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,isDeathStalker?19:13,isDeathStalker?6:4,0,0,Math.PI*2);ctx.fill();if(!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
+  if(isDeathStalker){const aura=ctx.createRadialGradient(cx,cy,5,cx,cy,C.tile*.85);aura.addColorStop(0,"rgba(255,25,62,.22)");aura.addColorStop(1,"rgba(255,25,62,0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}r291ActorContact(s,C.tile,Boolean(isDeathStalker||e.champion||e.guardian||e.exitWarden),e.kind==="ghost");if(!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
   const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Tape Scout",hunter:"Joystick Hunter",ambusher:"Raster Ambusher",guard:"1541 Guard",ghost:"Ghost Byte",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"CPU Cook",firebreather:"Firebreather"}[e.kind]||"Enemy"));
   if(e.r114GrotesqueBoss){r286DrawBossName(e,s,name,P.red);return}
   label(isDeathStalker?`${name} — ${wardBroken?"VULNERABLE":"INDESTRUCTIBLE"}`:name,s,isDeathStalker?(wardBroken?P.purple:P.red):e.exitWarden?P.gold:e.guardian?P.red:e.champion?P.cyan:f?P.gold:P.white);if(!isDeathStalker||wardBroken)drawTransientHealth(e,s,wardBroken?P.purple:f?P.gold:P.white);
@@ -1953,11 +2002,36 @@ function r286WeaponPresentation(p,now){
   const gun=Boolean(!melee&&p?.firearmUnlocked&&p?.weapon&&(Number(p?.mana||0)>0||firing));
   return {gun,melee,firing,frame,tier,pattern,refinement:Math.max(0,Math.min(3,Math.floor(Number(w.refinement)||0))),accent:pattern==="fire"?"#e98d4c":pattern==="shock"?"#9bdcff":pattern==="pierce"?"#c4b8ef":pattern==="repeater"?"#d0bb91":tier>=6?"#e5c96e":tier>=4?"#cf86ab":"#83ced2"};
 }
+function r291MuzzleFx(reach,visual,still){
+  if(!visual.firing||visual.frame>2)return false;
+  const {pattern,accent,frame}=visual,x=reach+1,extent=[7,5,3][frame],spread=pattern==="spread"?1.5:pattern==="pierce"?.55:1;
+  ctx.save();try{
+    const inherited=ctx.globalAlpha;
+    ctx.shadowBlur=0;ctx.globalCompositeOperation="source-over";
+    if(still){
+      ctx.fillStyle=accent;ctx.fillRect(x,-1,3,2);return true;
+    }
+    // Short, tile-relative muzzle signature. Never creates a gameplay projectile.
+    const alpha=[.92,.66,.35][frame];
+    ctx.globalAlpha=inherited*alpha;ctx.fillStyle=accent;
+    if(pattern==="shock"){
+      ctx.strokeStyle=accent;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+2,-3);ctx.lineTo(x+4,2);ctx.lineTo(x+extent,0);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x,-1);ctx.lineTo(x+3,-5+frame);ctx.moveTo(x,1);ctx.lineTo(x+3,5-frame);ctx.stroke();
+    }else{
+      const height=(pattern==="fire"?3.9:2.7)*spread*(1-frame*.19);
+      ctx.beginPath();ctx.moveTo(x,-1.2);ctx.lineTo(x+extent*.40,-height);ctx.lineTo(x+extent,0);ctx.lineTo(x+extent*.40,height);ctx.lineTo(x,1.2);ctx.closePath();ctx.fill();
+      if(pattern==="spread")for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(x,side*2);ctx.lineTo(x+extent*.75,side*(height+2));ctx.lineTo(x+extent*.42,side*2);ctx.closePath();ctx.fill()}
+    }
+    ctx.globalAlpha=inherited*alpha*.95;ctx.fillStyle="#fff0c7";ctx.fillRect(x,-.8,Math.max(1,extent*.46),1.6);
+    if(frame===2&&pattern!=="shock"){ctx.globalAlpha=inherited*.18;ctx.fillStyle=pattern==="fire"?"#c38e60":"#968c80";ctx.beginPath();ctx.ellipse(x+extent+1,-1,2.5,1.5,0,0,Math.PI*2);ctx.fill()}
+    return true;
+  }finally{ctx.restore()}
+}
 function r286DrawFirearm(p,cx,cy,d,visual,still){
   const dx=Math.sign(Number(d?.x)||0),dy=Math.sign(Number(d?.y)||0),angle=Math.atan2(dy,dx||(!dy?1:0)),{tier,pattern,accent,refinement,frame,firing}=visual;
   const recoil=still?0:firing?[0,3,2,1,0][frame]:0,reach=pattern==="pierce"?17:pattern==="fire"?15:pattern==="repeater"?14:12+(tier>=3?2:0);
   ctx.save();try{
-    ctx.translate(Math.round(cx),Math.round(cy));ctx.rotate(angle);ctx.translate(5-recoil,0);ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
+    ctx.translate(Math.round(cx),Math.round(cy));ctx.rotate(angle);ctx.scale(C.tile/42,C.tile/42);ctx.translate(5-recoil,0);ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
     // Dark metal outline, raised receiver, grip, chamber and tier-specific fittings.
     ctx.fillStyle="#24262b";ctx.fillRect(-4,-4,reach+5,8);ctx.fillRect(-2,2,5,6);
     ctx.fillStyle="#68737c";ctx.fillRect(-2,-3,reach-1,6);
@@ -1979,17 +2053,35 @@ function r286DrawFirearm(p,cx,cy,d,visual,still){
     }
     if(tier>=3){ctx.fillStyle="#b1b4ad";ctx.fillRect(0,-5,5,2)}
     for(let i=0;i<refinement;i++){ctx.fillStyle=accent;ctx.fillRect(1+i*2,-4,1,1)}
-    if(firing&&frame<=2){
-      ctx.fillStyle=still?"#d9b66a":frame===0?"#fff0b4":accent;
-      if(!still){ctx.shadowColor=accent;ctx.shadowBlur=6}
-      ctx.beginPath();ctx.moveTo(reach+1,-2);ctx.lineTo(reach+5,-4);ctx.lineTo(reach+9,0);ctx.lineTo(reach+5,4);ctx.lineTo(reach+1,2);ctx.closePath();ctx.fill();
+    r291MuzzleFx(reach,visual,still);
+  }finally{ctx.restore()}
+}
+function r291MeleePresentation(p,now,still){
+  const age=now-Number(p?._meleeSwingAt||-Infinity),duration=Math.max(1,Number(p?._meleeSwingMs||260));
+  if(!(age>=0&&age<duration)||Number(p?.hitStunMs||0)>0)return null;
+  const dir=p?._meleeSwingDir||p?.dir||{},dx=Number(dir.x)||0,dy=Number(dir.y)||0,base=Math.atan2(dy,dx||(!dy?1:0));
+  const progress=age/duration,ease=1-Math.pow(1-progress,3);
+  return {base,progress,angle:base+(still?.15:-1.02+ease*1.92),active:!still&&progress>=.12&&progress<=.84};
+}
+function r291DrawAuthoredMeleeSweep(p,cx,cy,now,still){
+  const v=r291MeleePresentation(p,now,still);if(!v?.active)return false;
+  const t=C.tile,r=t*.53,tail=Math.max(v.base-1.02,v.angle-.83),head=v.angle;
+  if(head<=tail)return false;
+  const strength=Math.sin(Math.PI*v.progress),col=p?._meleeSwingColour||p?.meleeWeapon?.colour||P.gold;
+  ctx.save();try{
+    ctx.shadowBlur=0;ctx.lineCap="round";ctx.globalCompositeOperation="source-over";
+    const inherited=ctx.globalAlpha;
+    for(const [width,alpha,colour,rad] of [[.10,.18,col,r],[.047,.64,col,r],[.023,.65,"#eee8d9",r+t*.012]]){
+      ctx.globalAlpha=inherited*strength*alpha;ctx.strokeStyle=colour;ctx.lineWidth=Math.max(1,t*width);
+      ctx.beginPath();ctx.arc(cx,cy,rad,tail,head);ctx.stroke();
     }
+    return true;
   }finally{ctx.restore()}
 }
 function drawPlayerWeapon(p,cx,cy,d){
   const clock=performance.now(),still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),visual=r286WeaponPresentation(p,clock);
   if(visual.gun){r286DrawFirearm(p,cx,cy,d,visual,still);return}
-  const now=clock,swingMs=Math.max(1,Number(p?._meleeSwingMs||260)),age=now-Number(p?._meleeSwingAt||-Infinity),active=age>=0&&age<swingMs,dir=active&&p?._meleeSwingDir?p._meleeSwingDir:d,base=Math.atan2(dir.y||0,dir.x||1),progress=active?Math.max(0,Math.min(1,age/swingMs)):1,eased=1-Math.pow(1-progress,3),swing=active?(still?.15:-1.02+eased*1.92):-.08,angle=base+swing,bladeCol=p?._meleeSwingColour||p?.meleeWeapon?.colour||P.gold;
+  const now=clock,swingMs=Math.max(1,Number(p?._meleeSwingMs||260)),age=now-Number(p?._meleeSwingAt||-Infinity),active=age>=0&&age<swingMs,dir=active&&p?._meleeSwingDir?p._meleeSwingDir:d,base=Math.atan2(Number(dir.y)||0,Number(dir.x)||(!(Number(dir.y)||0)?1:0)),progress=active?Math.max(0,Math.min(1,age/swingMs)):1,eased=1-Math.pow(1-progress,3),swing=active?(still?.15:-1.02+eased*1.92):-.08,angle=base+swing,bladeCol=p?._meleeSwingColour||p?.meleeWeapon?.colour||P.gold;
   const handX=cx+(dir.x||0)*6-(dir.y||0)*3,handY=cy+(dir.y||0)*6+(dir.x||0)*3;
   ctx.save();ctx.translate(handX,handY);
   if(active&&!still){
@@ -2101,27 +2193,37 @@ function r286PlayerPresentationPose(p,moving,now,still){
   const fixed=pose.state==="melee"?{...PLAYER_MELEE_RENDER_SEQUENCE[4],frame:4}:pose.state==="hurt"?{column:5,frame:1}:pose.state==="move"?{column:1,frame:0}:{column:0,frame:0};
   return {...pose,...fixed,x:0,y:0};
 }
+function r291CarriedTorchOrigin(cx,cy,d,tile){
+ const dx=Math.sign(Number(d?.x)||0),dy=Math.sign(Number(d?.y)||0),scale=tile/42;
+ const x=Math.round(cx+(-dy*12-dx*5)*scale),y=Math.round(cy+(dx*12-dy*5)*scale);
+ return {x,y,flameX:x,flameY:y-7*scale,scale};
+}
+function r291TorchSeed(p){
+ const id=String(p?.id??"player");let hash=2166136261;
+ for(let i=0;i<id.length;i++)hash=Math.imul(hash^id.charCodeAt(i),16777619);
+ return hash>>>0;
+}
 function r286DrawCarriedTorch(p,cx,cy,d,now,still){
   if(!(p?.torchMs>0))return false;
-  const dx=Math.sign(Number(d?.x)||0),dy=Math.sign(Number(d?.y)||0);
-  const tx=Math.round(cx-dy*12-dx*5),ty=Math.round(cy+dx*12-dy*5);
+  const origin=r291CarriedTorchOrigin(cx,cy,d,C.tile),tx=origin.x,ty=origin.y;
   ctx.save();try{
+    ctx.translate(tx,ty);ctx.scale(origin.scale,origin.scale);
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
-    ctx.fillStyle="#39291c";ctx.fillRect(tx-2,ty-1,4,13);
-    ctx.fillStyle="#956738";ctx.fillRect(tx-1,ty,2,11);
-    ctx.fillStyle="#c9a16a";ctx.fillRect(tx-2,ty-2,4,3);
+    ctx.fillStyle="#39291c";ctx.fillRect(-2,-1,4,13);
+    ctx.fillStyle="#956738";ctx.fillRect(-1,0,2,11);
+    ctx.fillStyle="#c9a16a";ctx.fillRect(-2,-2,4,3);
     const frame=r248WebHazardFrame(true,still?0:now,0,still);
-    if(!r248WebDrawHazardArt(frame,tx,ty-7,17)){
+    if(!r248WebDrawHazardArt(frame,0,-7,17)){
       const sway=still?0:Math.round(Math.sin(now/95));
-      ctx.fillStyle="#bc4827";ctx.beginPath();ctx.moveTo(tx-4,ty-2);ctx.quadraticCurveTo(tx-6,ty-8,tx+sway,ty-15);ctx.quadraticCurveTo(tx+6,ty-8,tx+4,ty-2);ctx.closePath();ctx.fill();
-      ctx.fillStyle="#ffd36a";ctx.fillRect(tx-1,ty-9,3,7);
+      ctx.fillStyle="#bc4827";ctx.beginPath();ctx.moveTo(-4,-2);ctx.quadraticCurveTo(-6,-8,sway,-15);ctx.quadraticCurveTo(6,-8,4,-2);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#ffd36a";ctx.fillRect(-1,-9,3,7);
     }
     return true;
   }finally{ctx.restore()}
 }
 function drawPlayer(p,kind="p1"){
   const now=performance.now(),s=ws(p.rx,p.ry),col=kind==="p2"?P.green:kind==="remote"?P.cyan:P.gold,moving=Math.abs((p.x??p.rx)-p.rx)+Math.abs((p.y??p.ry)-p.ry)>.025,still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PlayerPresentationPose(p,moving,now,still),phase=now/105+(String(p.id||kind).length%7),step=moving&&!still?Math.sin(phase)*3:0,bob=Number(pose.y||0),cx=s.x+C.tile/2+Number(pose.x||0),cy=s.y+C.tile/2+bob,d=p.dir||{x:1,y:0};ctx.save();ctx.imageSmoothingEnabled=false;
-  ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(s.x+C.tile/2,s.y+C.tile-2,13,4,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=col;ctx.shadowBlur=p.torchMs>0?13:6;
+  r291ActorContact(s,C.tile);ctx.shadowColor=col;ctx.shadowBlur=p.torchMs>0?13:6;
   const replacement=lostSizzlerPixelAssets.playerReplacement,punyReady=replacement?.complete&&replacement.naturalWidth>=768&&replacement.naturalHeight>=256,sheet=punyReady?replacement:lostSizzlerPixelAssets.explorer,swingActive=pose.state==="melee",hurt=pose.state==="hurt";
   if(punyReady){const cell=punyPlayerCell(pose,d,still?0:now);ctx.drawImage(sheet,cell.column*32,cell.row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else if(sheet?.complete&&sheet.naturalWidth>=192){const row=d.y>0?0:d.x>0?1:d.y<0?2:3,column=Math.max(0,Math.min(5,Number(pose.column)||0));ctx.drawImage(sheet,column*32,row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else{
     // Fallback uses the same eight-stage movement/attack offsets as the sheet.
@@ -2129,6 +2231,7 @@ function drawPlayer(p,kind="p1"){
     px(cx,cy,-11,-6-step*.25,4,15,"#32233d");px(cx,cy,7,-6+step*.25,4,15,"#32233d");px(cx,cy,-9,-6,18,17,"#56366e");px(cx,cy,-8,-5,4,13,"#79509b");px(cx,cy,4,-5,4,13,"#79509b");
     px(cx,cy,-12,-4-step*.25,4,7,"#a5863d");px(cx,cy,8,-4+step*.25,4,7,"#a5863d");px(cx,cy,-8+step,10,6,7,"#25202b");px(cx,cy,2-step,10,6,7,"#25202b");px(cx,cy,-9+step,15,7,3,"#111015");px(cx,cy,2-step,15,7,3,"#111015");px(cx,cy,-5,-2,10,8,"#17101e");ctx.strokeStyle=col;ctx.lineWidth=1;ctx.strokeRect(cx-5,cy-2,10,8);ctx.fillStyle=col;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);drawPlayerWeapon(p,cx,cy,d);
   }
+  if(swingActive&&!hurt&&(punyReady||sheet?.complete&&sheet.naturalWidth>=192))r291DrawAuthoredMeleeSweep(p,cx,cy,now,still);
   drawPlayerEquipmentOverlay(p,cx,cy,d);
   r286DrawCarriedTorch(p,cx,cy,d,now,still);
   if(hurt){ctx.fillStyle=P.cyan;ctx.fillRect(cx-12,cy-19,4,3);ctx.fillRect(cx+8,cy-18,4,3)}ctx.restore();if(kind==="remote")label(p.name,{x:s.x,y:s.y-2},col);drawTransientHealth(p,s,col);drawPlayerResources(p,s,col,kind)
@@ -2174,8 +2277,8 @@ function drawDungeonWallLightsR208(){
     ctx.fillStyle=P.gold;ctx.fillRect(cx-1,s.y+1,2,6);
     }
     ctx.shadowBlur=0;
-    if(torchDrawn&&richFx)r290FixtureGlow(cx,s.y+C.tile*.11,C.tile,phase,animateFx,.52);
-    if(!lanternDrawn&&!candleDrawn&&animateFx)for(let n=0;n<3;n++){const a=phase*.34+n*1.8,r=7+n*2;ctx.globalAlpha=.3+n*.12;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx+Math.sin(a)*r,s.y-4-((n*5+now/70)%18),2,2)}
+    if(torchDrawn&&richFx)r290FixtureGlow(cx,s.y+C.tile*.11,C.tile,phase,animateFx,.52,r291FlamePulse(now,lightHash,animateFx));
+    if(!lanternDrawn&&!candleDrawn&&animateFx)for(let n=0;n<3;n++){const e=r291WallEmber(now,lightHash,n,C.tile);ctx.globalAlpha=e.alpha;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(Math.round(cx+e.x),Math.round(s.y+e.y),e.size,e.size)}
     ctx.restore();
   }
 }
@@ -2492,7 +2595,7 @@ function drawFurniture(){
         ctx.fillStyle="#a99789";ctx.fillRect(q.x+5,q.y+C.tile-9,C.tile-10,2);ctx.restore();
       }
       const fit=dungeonAssetFitRect(propArt,q.x+1,q.y+1,C.tile-2,C.tile-2,true);if(fit)ctx.drawImage(propArt,fit.x,fit.y,fit.w,fit.h);ctx.restore();
-    }else if(d.type==="fireplace"&&r290DrawHearth(q,h,performance.now(),!dungeonReducedMotion(),dungeonRenderRichFx(),fireplaceFrames)){
+    }else if(d.type==="fireplace"&&r290DrawHearth(q,h,performance.now(),!dungeonReducedMotion(),dungeonRenderRichFx(),fireplaceFrames,tileHash(d.x,d.y,0))){
       // Original artist hearth frames with a local illuminated opening.
     }else if(d.type==="fireplace"){
       const animateFire=dungeonRenderQuality()==="rich"&&!dungeonReducedMotion(),now=animateFire?performance.now():0,flicker=animateFire?Math.sin(now/67+d.x)*2:0,cx=q.x+C.tile/2;ctx.fillStyle="#2a2423";ctx.fillRect(q.x+2,q.y+3,C.tile-4,C.tile-4);ctx.fillStyle="#7f614b";ctx.fillRect(q.x+3,q.y+3,C.tile-6,6);ctx.fillRect(q.x+3,q.y+3,6,C.tile-6);ctx.fillRect(q.x+C.tile-9,q.y+3,6,C.tile-6);ctx.fillStyle="#0b0808";ctx.fillRect(q.x+9,q.y+12,C.tile-18,C.tile-12);ctx.fillStyle="#5c341d";ctx.fillRect(q.x+9,q.y+C.tile-10,C.tile-18,5);ctx.shadowColor=P.orange;ctx.shadowBlur=22;ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx-10,q.y+C.tile-9);ctx.quadraticCurveTo(cx-12+flicker,q.y+13,cx-3,q.y+8);ctx.quadraticCurveTo(cx+2,q.y+16,cx+9,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-6,q.y+C.tile-9);ctx.quadraticCurveTo(cx-4-flicker,q.y+16,cx+1,q.y+12);ctx.quadraticCurveTo(cx+7,q.y+18,cx+6,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.gold;ctx.fillRect(cx-2,q.y+18,4,10);if(animateFire)for(let n=0;n<5;n++){ctx.globalAlpha=.35+n*.1;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx-9+n*4+Math.sin(now/90+n)*3,q.y+10-((now/35+n*7)%18),2,2)}ctx.globalAlpha=1;ctx.shadowBlur=0
@@ -3255,7 +3358,7 @@ function lightPool(x,y,r,rgb,strength=.22,core=8,edgeRgb=rgb,midRgb=rgb){if(x+r<
 // Decorative only: never expands LOS, discovery, collision or light radius.
 // No gradient or clipping work on low-quality frames, ambiguous wall faces or
 // fixtures without a connected visible floor. Reduced motion is time invariant.
-function r286DrawWallLightSpill(l,now,animate){
+function r286DrawWallLightSpill(l,now,animate,sharedPulse=null){
   if(!world.map||typeof visibleTo!=="function"||typeof ctx.createLinearGradient!=="function")return false;
   const dirs=[[0,1],[0,-1],[1,0],[-1,0]],walk=(x,y)=>world.map?.[y]?.[x]===0;
   const adjacent=dirs.filter(([dx,dy])=>walk(l.x+dx,l.y+dy));
@@ -3281,7 +3384,7 @@ function r286DrawWallLightSpill(l,now,animate){
   const s=ws(l.x,l.y),cx=s.x+t/2+dx*t*.36,cy=s.y+t/2+dy*t*.36,length=t*3.18,spread=t*1.47;
   // Slow bounded flicker keeps light coherent and reduced motion stationary.
   const phase=Number.isFinite(now)?Math.max(0,now):0;
-  const flicker=animate?1+.045*Math.sin(phase/380+l.x*.7+l.y*.4)+.025*Math.sin(phase/147+l.y*.61):1;
+  const flicker=sharedPulse!==null&&Number.isFinite(sharedPulse)?sharedPulse:r291FlamePulse(phase,tileHash(l.x,l.y,0),animate);
   ctx.save();try{
     ctx.beginPath();for(const [x,y] of cells){const p=ws(x,y);ctx.rect(p.x,p.y,t,t)}ctx.clip();
     // Broad amber bounce, warmer inner cone and concentrated pale source.
@@ -3314,22 +3417,24 @@ function r286DrawWallLightSpill(l,now,animate){
 function drawDynamicLighting(){
   const now=performance.now(),quality=dungeonRenderQuality(),richFx=quality==="rich",animateFx=richFx&&!dungeonReducedMotion(),severe=quality==="severe";ctx.save();ctx.globalCompositeOperation="lighter";
   if(focus.torchMs>0){
-    const s=ws(focus.rx,focus.ry),flicker=animateFx?(.96+Math.sin(now/110)*.025):1;
-    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.player.torchRadius*C.tile*flicker,"255,177,67",severe?.15:.21,14,severe?"255,177,67":"180,95,37",severe?"255,177,67":"255,197,100");
-    if(!severe)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*3.2,"255,229,139",.18,6)
+    const s=ws(focus.rx,focus.ry),pulse=r291FlamePulse(now,r291TorchSeed(focus),animateFx),flicker=animateFx?.96+.35*(pulse-1):1;
+    const moving=Math.abs((focus.x??focus.rx)-focus.rx)+Math.abs((focus.y??focus.ry)-focus.ry)>.025;
+    const pose=r286PlayerPresentationPose(focus,moving,now,!animateFx),origin=r291CarriedTorchOrigin(s.x+C.tile/2+Number(pose.x||0),s.y+C.tile/2+Number(pose.y||0),focus.dir||{x:1,y:0},C.tile);
+    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.player.torchRadius*C.tile*flicker,"255,177,67",severe?.15:.21*pulse,14,severe?"255,177,67":"180,95,37",severe?"255,177,67":"255,197,100");
+    if(!severe)lightPool(origin.flameX,origin.flameY,C.tile*3.2,"255,229,139",.18*pulse,6)
   }
   for(const fire of world.fireplaces||[]){
     if(!tileInRenderView(fire.x,fire.y,8))continue;
-    const s=ws(fire.x,fire.y),flicker=animateFx?(.96+Math.sin(now/105+fire.x)*.035):1;
-    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*(severe?4.2:6)*flicker,"255,125,42",severe?.16:.22,8,severe?"255,125,42":"197,61,25",severe?"255,125,42":"255,154,68");
-    if(richFx)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*2.5,"255,221,128",.18,4)
+    const s=ws(fire.x,fire.y),pulse=r291FlamePulse(now,tileHash(fire.x,fire.y,0),animateFx,"hearth"),flicker=animateFx?.96+.35*(pulse-1):1;
+    lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*(severe?4.2:6)*flicker,"255,125,42",severe?.16:.22*pulse,8,severe?"255,125,42":"197,61,25",severe?"255,125,42":"255,154,68");
+    if(richFx)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*2.5,"255,221,128",.18*pulse,4)
   }
   let directionalSpills=0;
   for(const l of world.wallLights||[]){
     if(!tileInRenderView(l.x,l.y,8))continue;
-    const s=ws(l.x,l.y),flicker=animateFx?(.97+Math.sin(now/115+l.x*4)*.025):1;
-    lightPool(s.x+C.tile/2,s.y+7,(l.radius||5)*C.tile*flicker,"255,157,54",severe?.11:.15,5,severe?"255,157,54":"184,85,34",severe?"255,157,54":"255,185,83");
-    if(richFx&&directionalSpills<6&&r286DrawWallLightSpill(l,now,animateFx))directionalSpills++;
+    const s=ws(l.x,l.y),hash=tileHash(l.x,l.y,0),lightRoom=world.rooms?.[W.roomAt(world,l.x,l.y)],lantern=(hash>>>0)%3===0&&["IRON_KEEP","MOSS_CRYPT","BLOOD_CITADEL","SPIDER_NEST","ZZAP_LIBRARY"].includes(lightRoom?.theme),pulse=r291FlamePulse(now,hash,animateFx,lantern?"lantern":"torch"),flicker=animateFx?.97+.30*(pulse-1):1;
+    lightPool(s.x+C.tile/2,s.y+7,(l.radius||5)*C.tile*flicker,"255,157,54",severe?.11:.15*pulse,5,severe?"255,157,54":"184,85,34",severe?"255,157,54":"255,185,83");
+    if(richFx&&directionalSpills<6&&r286DrawWallLightSpill(l,now,animateFx,pulse))directionalSpills++;
   }
   if(!severe)for(const e of host.enemies||[])if(e.alive&&e.follower&&tileInRenderView(e.x,e.y,10)){const visual=enemyVisuals.get(e.id),s=ws(visual?.rx??e.x,visual?.ry??e.y),r=(C.enemy.followerLightRadius||10)*C.tile,flicker=animateFx?(.97+Math.sin(now/120+enemySpriteSeed(e)%17)*.025):1;lightPool(s.x+C.tile/2,s.y+C.tile/2,r*flicker,"255,142,48",.2,9)}
   if(host.exitOpen){const s=ws(world.exit.x,world.exit.y);lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*4.5,"164,94,255",.18,10);if(!severe)lightPool(s.x+C.tile/2,s.y+C.tile/2,C.tile*2.2,"108,236,255",.16,5)}
