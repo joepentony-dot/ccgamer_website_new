@@ -1862,7 +1862,114 @@ function r286PunyPresentation(e,now,still){
   }
   return {...pose,x:x*offset,y:y*offset+bob};
 }
+// R322: original, pixel-grid character art for the three new combat classes.
+// Paint each directional/action cell once; normal render only blits the cache.
+// All dimensions are integer source pixels; no filtered vector art in gameplay.
+const r322EnemyPalettes=Object.freeze({
+  hexMage:["#171521","#29233c","#423454","#655078","#8a70a2","#c6a2d1","#ead0e9"],
+  berserker:["#211b19","#3d2928","#6a3932","#a1513a","#c98552","#ead1a0","#f8e4bf"],
+  bombardier:["#1b1c19","#303830","#4f5942","#78805a","#a7a477","#d3b376","#f7d391"]
+});
+function r322EnemyCell(kind,row,state,frame){
+  const pal=r322EnemyPalettes[kind];if(!pal)return null;
+  const width=28,height=30,pixels=new Uint8Array(width*height),colours=["",...pal,"#15161b","#333943","#606c74","#a8b1b3","#d5b389","#9d795e","#f2d5a2","#d76136","#f7af4c","#e6e7d1","#575148","#a38c61"];
+  const put=(x,y,c)=>{if(x>=0&&x<width&&y>=0&&y<height)pixels[y*width+x]=c};
+  const rect=(x,y,w,h,c)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)put(i,j,c)};
+  const poly=(pts,c)=>{for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+      const a=pts[i],b=pts[j];if((a[1]>y+.5)!==(b[1]>y+.5)&&x+.5<(b[0]-a[0])*(y+.5-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+    }if(inside)put(x,y,c);
+  }};
+  const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
+  const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // In defeat frames the whole pose settles, keeping a recognisable body.
+  if(death&&f>=2){
+    poly([[3,21],[8,19],[19,19],[25,23],[25,27],[4,27]],1);rect(6,23,15,3,3);rect(8,23,5,1,4);
+    if(kind==="hexMage"){rect(5,20,5,4,4);rect(19,19,2,7,19)}
+    if(kind==="berserker"){rect(19,20,6,3,11);rect(4,24,3,3,12)}
+    if(kind==="bombardier"){rect(20,20,5,5,9);rect(21,19,2,2,18)}
+    return {width,height,pixels,colours};
+  }
+  const oy=bob+(hurt?1:death?3:0),headY=3+oy,bodyY=11+oy,face=side?2:0;
+  // Boots and gait are separate from the torso.
+  rect(8,22+step+oy,5,5,1);rect(15,22-step+oy,5,5,1);
+  rect(9,23+step+oy,3,3,3);rect(16,23-step+oy,3,3,3);
+  rect(7,26+step+oy,6,2,2);rect(15,26-step+oy,6,2,2);
+  if(kind==="hexMage"){
+    // Tall hood, layered robe, split hem and a pointed crystal staff.
+    poly([[13,headY-2],[20,headY+4],[21,headY+8],[18,headY+10],[9,headY+10],[6,headY+6],[8,headY+2]],1);
+    poly([[13,headY],[18,headY+4],[19,headY+8],[9,headY+8],[8,headY+5]],3);
+    poly([[13,headY],[11,headY+4],[10,headY+7],[8,headY+5]],4);
+    if(!back){rect(10+face,headY+5,8-face,4,1);rect(11+face,headY+6,2,1,6);if(!side)rect(15,headY+6,2,1,6)}
+    poly([[9,bodyY],[18,bodyY],[22,bodyY+7],[20,26],[14,25],[7,26],[5,bodyY+8]],1);
+    poly([[10,bodyY],[17,bodyY],[19,24],[14,26],[9,24]],3);rect(11,bodyY+2,2,11,4);rect(15,bodyY+3,2,10,2);
+    rect(10,bodyY+7,8,2,19);rect(13,bodyY+7,2,2,13);
+    poly([[8,bodyY],[5,bodyY+2],[4,bodyY+8],[8,bodyY+9],[10,bodyY+4]],2);
+    rect(6,bodyY+7,3,2,12);
+    const staffX=21,staffY=Math.max(1,6+arm+oy);
+    rect(staffX,staffY+5,2,19,1);rect(staffX,staffY+6,1,17,19);
+    poly([[22,staffY-2],[25,staffY+2],[23,staffY+7],[19,staffY+3]],1);
+    poly([[22,staffY],[24,staffY+2],[22,staffY+5],[20,staffY+2]],attack?7:6);put(22,staffY+1,7);
+    rect(18,bodyY+3+Math.floor(arm/2),4,4,3);rect(20,bodyY+4+Math.floor(arm/2),2,2,12);
+  }else if(kind==="berserker"){
+    // Wide iron pauldrons, copper armour, exposed face and a double-bit axe.
+    rect(8,headY,12,9,1);rect(9,headY+1,10,5,9);rect(10,headY+1,7,2,11);
+    rect(8,headY+4,2,4,10);rect(18,headY+4,2,4,10);
+    if(!back){rect(10+face,headY+5,8-face,4,13);rect(11+face,headY+6,2,1,1);if(!side)rect(16,headY+6,2,1,1);rect(13+face,headY+8,3,1,2)}
+    else rect(11,headY+5,6,4,10);
+    poly([[6,bodyY],[22,bodyY],[23,bodyY+8],[20,bodyY+13],[8,bodyY+13],[5,bodyY+8]],1);
+    rect(8,bodyY+1,12,9,3);rect(9,bodyY+1,10,2,4);rect(10,bodyY+4,8,2,2);rect(12,bodyY+3,4,6,9);
+    rect(5,bodyY+1,5,5,10);rect(18,bodyY+1,5,5,10);rect(6,bodyY+1,3,1,11);rect(19,bodyY+1,3,1,11);
+    rect(5,bodyY+6,3,5,13);rect(20,bodyY+6+Math.floor(arm/2),3,5,13);
+    rect(8,bodyY+10,12,2,1);rect(12,bodyY+10,4,2,19);
+    rect(9,bodyY+12,4,3,9);rect(15,bodyY+12,4,3,9);
+    const ax=attack&&f===2?3:23,ay=Math.max(1,7+arm+oy);
+    rect(ax,ay+4,2,18,19);rect(ax,ay+5,1,16,12);
+    poly([[ax-4,ay],[ax+5,ay],[ax+6,ay+5],[ax+4,ay+9],[ax-3,ay+8],[ax-5,ay+4]],8);
+    rect(ax-3,ay+1,7,6,10);rect(ax-3,ay+1,2,5,11);rect(ax+3,ay+2,1,4,11);rect(ax,ay+3,2,3,19);
+  }else{
+    // Soot-stained leather coat, brass goggles, bomb harness and visible fuse.
+    poly([[8,headY],[19,headY],[21,headY+5],[18,headY+9],[10,headY+9],[7,headY+5]],1);
+    rect(9,headY+1,10,4,3);rect(10,headY+1,7,1,4);
+    if(!back){rect(9+face,headY+4,10-face,3,19);rect(10+face,headY+4,3,2,6);if(!side)rect(16,headY+4,3,2,6);rect(11,headY+7,6,2,2)}
+    else rect(10,headY+5,8,3,3);
+    poly([[7,bodyY],[20,bodyY],[22,bodyY+7],[21,bodyY+12],[7,bodyY+12],[5,bodyY+7]],1);
+    rect(8,bodyY+1,12,9,3);rect(9,bodyY+1,10,2,4);rect(8,bodyY+10,12,2,19);
+    for(let j=0;j<9;j++)rect(9+j,bodyY+1+j,2,1,12);
+    rect(12,bodyY+7,3,2,6);rect(6,bodyY+3,3,5,2);rect(5,bodyY+7,3,2,12);
+    rect(18,bodyY+6,5,6,2);rect(19,bodyY+6,3,1,5);rect(20,bodyY+8,1,2,6);
+    const bx=side?22:4,by=Math.max(1,bodyY+3+arm);
+    poly([[bx-3,by],[bx+3,by],[bx+5,by+3],[bx+4,by+7],[bx-4,by+7],[bx-5,by+3]],8);
+    rect(bx-3,by+1,6,5,9);rect(bx-2,by+1,2,2,10);rect(bx-1,by-2,3,2,19);
+    rect(bx+1,by-4,1,3,12);put(bx+2,by-4,attack?16:15);if(attack){put(bx+3,by-5,16);put(bx+1,by-5,14)}
+  }
+  if(back){rect(11,bodyY+2,6,4,2);rect(12,bodyY+2,4,1,4)}
+  if(row===6)for(let y=0;y<height;y++)for(let x=0;x<width/2;x++){const i=y*width+x,j=y*width+width-1-x,v=pixels[i];pixels[i]=pixels[j];pixels[j]=v}
+  return {width,height,pixels,colours};
+}
+const r322EnemyCells=new Map();
+function r322EnemyCanvas(kind,row,state,frame){
+  const key=[kind,row,state,frame].join(":");if(r322EnemyCells.has(key))return r322EnemyCells.get(key);
+  const cell=r322EnemyCell(kind,row,state,frame);if(!cell||typeof document==="undefined")return null;
+  const canvas=document.createElement("canvas");canvas.width=cell.width;canvas.height=cell.height;
+  const c=canvas.getContext("2d");if(!c)return null;
+  for(let y=0;y<cell.height;y++)for(let x=0;x<cell.width;x++){
+    const value=cell.pixels[y*cell.width+x];if(value){c.fillStyle=cell.colours[value];c.fillRect(x,y,1,1)}
+  }
+  r322EnemyCells.set(key,canvas);return canvas;
+}
+function r322DrawEnemy(e,cx,cy){
+  if(!r322EnemyPalettes[e?.kind]||e.follower||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
+  const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
+  const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
+  const image=r322EnemyCanvas(e.kind,row,pose.state,frame);if(!image)return false;
+  const size=Math.round(C.tile*(e.kind==="berserker"?1.26:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
+  punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
+  punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
+}
 function drawPunyEnemySprite(e,cx,cy){
+  if(r322DrawEnemy(e,cx,cy))return true;
   const sheet=punyEnemySheet(e);
   if(!sheet?.complete||sheet.naturalWidth<PUNY_ENEMY_CELL||sheet.naturalHeight<PUNY_ENEMY_CELL||sheet.naturalWidth%PUNY_ENEMY_CELL!==0||sheet.naturalHeight%PUNY_ENEMY_CELL!==0){punyEnemyDiagnostics.fallbacks++;return false}
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
