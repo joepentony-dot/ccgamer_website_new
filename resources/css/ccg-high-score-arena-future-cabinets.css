@@ -115,3 +115,21 @@
  }
 }
 .ccg-future-local-score>strong{white-space:normal;overflow-wrap:anywhere;text-align:center}
+
+/* Native phone SCORE control: no layout footprint while closed. */
+.ccg-future-phone-score,.ccg-future-phone-score[hidden]{display:none!important}
+@media (pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:599px){
+ .ccg-c64-console.is-mobile-playing:has(.ccg-future-phone-score) .ccg-c64-mobile-arena-toggle:not([hidden]){
+  color:#d9ecff;background:#102a59;border:1px solid #63bdff;border-radius:5px;
+ }
+ .ccg-c64-console.is-mobile-playing .ccg-c64-screen-stage:has(>.ccg-future-phone-score){position:relative}
+ .ccg-c64-console.is-mobile-playing .ccg-c64-screen-stage>.ccg-future-phone-score:not([hidden]){
+  display:flex!important;position:absolute;inset:4%;z-index:25;
+  flex-direction:column;justify-content:center;align-items:center;gap:.35rem;
+  overflow:auto;box-sizing:border-box;padding:.6rem;text-align:center;
+  color:#a9dcff;background:#050d1a;border:1px solid #63bdff;border-radius:8px;
+ }
+ .ccg-future-phone-score h2,.ccg-future-phone-score p{margin:0;font-size:clamp(11px,3vw,16px)}
+ .ccg-future-phone-score>strong{color:#72d7ff;font:700 clamp(20px,6vw,36px)/1.15 monospace;text-shadow:0 0 8px #0c9dff}
+ .ccg-future-phone-score>span,.ccg-future-phone-score>small{font-size:clamp(10px,2.8vw,14px)}
+}

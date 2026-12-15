@@ -420,6 +420,7 @@ function setMobilePlaying(active, label = "") {
   mobilePlayConsole?.classList.toggle("is-mobile-playing", enabled);
   document.body?.classList.toggle("is-mobile-playing", enabled);
   activeArenaPreview?.syncMobileVisibility?.();
+  activeVisualArenaCabinet?.syncMobileVisibility?.();
   if (mobilePlaybar) mobilePlaybar.hidden = !enabled;
   if (mobileGameActions) mobileGameActions.hidden = !enabled;
   if (enabled && typeof setControlState === "function" && typeof vault !== "undefined") {

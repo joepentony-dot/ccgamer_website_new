@@ -44,3 +44,22 @@ test('local score updates only from readable frames and retains last read withou
  c.dispose();assert.equal(panel.removed,true);assert.equal(board.removed,true);
  c.observe(ram,{ran:true});assert.equal(f.stage.hasAttribute('data-ccg-arena-frame'),false);
 });
+
+test('Paradroid score glyph pairs and terminal confirmation are fail-closed (synthetic fixture)',async()=>{
+ const {readParadroidDisplay,createLocalScoreReader}=await import('../js/ccg-c64/arena/view/future-local-score.mjs');
+ const ram=new Uint8Array(65536),screenBase=0x4800,vic={d011:0x10,d016:0xc8,d018:0x2d};
+ const put=(row,col,hex)=>ram.set(Buffer.from(hex,'hex'),screenBase+row*40+col);
+ put(2,15,'313233323433353637');put(3,15,'b1b2b3b2b4b3b5b6b7');
+ for(let i=24;i<=37;i++){ram[screenBase+80+i]=0x30;ram[screenBase+120+i]=0xb0;}
+ for(const [i,d] of [[35,1],[36,2],[37,5]]){ram[screenBase+80+i]=d;ram[screenBase+120+i]=d+0x80;}
+ put(2,38,'307c');put(3,38,'b0fc');
+ assert.deepEqual(readParadroidDisplay(ram,screenBase,vic),{kind:'displayed',score:125});
+ for(const [row,col,hex] of [[2,2,'40600a42620e30181f0e1b'],[3,2,'c0e08ac2e28eb0989f8e9b'],[10,13,'4d6d1b0a171c4262121c1c121817'],[11,13,'cded9b8a979cc2e2929c9c929897'],[22,14,'4d6d0e1b426212170a1d0e0d'],[23,14,'cded8e9bc2e292978a9d8e8d']])put(row,col,hex);
+ const reader=createLocalScoreReader('paradroid'),frame={ram,screenBase,vic,ran:true};
+ for(let i=0;i<24;i++)assert.equal(reader.observe(frame).terminalDisplayStable,false);
+ assert.equal(reader.observe(frame).terminalDisplayStable,true);
+ assert.equal(reader.observe({...frame,ran:false}),null);
+ assert.equal(reader.observe(frame).stableFrames,1);
+ ram[screenBase+120+37]=0;
+ assert.equal(reader.observe(frame),null);
+});

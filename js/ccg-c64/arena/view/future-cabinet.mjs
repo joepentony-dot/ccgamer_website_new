@@ -51,6 +51,38 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   const pending=doc.createElement('span');pending.textContent='LEADERBOARD PENDING';
   board.append(heading,pending);
   stage.append(panel,board);
+  const mobileConsole=stage.closest?.('.ccg-c64-console');
+  const mobileToggle=mobileConsole?.querySelector('[data-mobile-arena-toggle]');
+  const phoneMedia=doc.defaultView?.matchMedia?.('(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 599px)');
+  let phonePanel=null,phoneLabel=null,phoneValue=null,phoneStatus=null,phoneOpen=false;
+  if(mobileToggle&&phoneMedia){
+    phonePanel=doc.createElement('section');
+    phonePanel.id='ccg-mobile-arena-panel';phonePanel.className='ccg-future-phone-score';phonePanel.hidden=true;
+    phonePanel.setAttribute('aria-label',profile.title+' local score and leaderboard status');
+    const title=doc.createElement('h2');title.textContent=profile.title;
+    phoneLabel=doc.createElement('span');phoneLabel.textContent=label.textContent;
+    phoneValue=doc.createElement('strong');phoneValue.textContent=value.textContent;
+    phoneStatus=doc.createElement('small');phoneStatus.textContent=status.textContent;
+    const offline=doc.createElement('p');offline.textContent='COMMUNITY TOP 5 · LEADERBOARD PENDING';
+    phonePanel.append(title,phoneLabel,phoneValue,phoneStatus,offline);
+    stage.append(phonePanel);
+  }
+  function setPhoneOpen(requested){
+    if(!phonePanel)return;
+    const available=phoneMedia.matches&&mobileConsole.classList.contains('is-mobile-playing');
+    phoneOpen=Boolean(requested&&available);
+    phonePanel.hidden=!phoneOpen;
+    mobileToggle.hidden=!available;
+    mobileToggle.setAttribute('aria-expanded',String(phoneOpen));
+    mobileToggle.textContent=phoneOpen?'CLOSE SCORE':'SCORE';
+  }
+  const onPhoneToggle=()=>setPhoneOpen(!phoneOpen);
+  const onPhoneChange=()=>setPhoneOpen(false);
+  if(phonePanel){
+    mobileToggle.addEventListener('click',onPhoneToggle);
+    phoneMedia.addEventListener?.('change',onPhoneChange);
+    setPhoneOpen(false);
+  }
   let disposed=false,last=null,lastText='';
   function show(observation){
     let name='CURRENT SCORE',score='—',note='WAITING FOR SCORE';
@@ -67,10 +99,10 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       if(!last || last.stableFrames<2)note='LAST READ · NOT SUBMITTED';
     }
     const text=[name,score,note].join('|');
-    if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;lastText=text;}
+    if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
   }
   let retained=null;
-  return Object.freeze({observe(ram,frameMeta){
+  return Object.freeze({syncMobileVisibility(){if(!disposed)setPhoneOpen(phoneOpen);},observe(ram,frameMeta){
     if(disposed||!isCurrent())return;
     const machine=getMachine();
     if(!machine||machine.mem?.ram!==ram||!machine.vic2?.regs||!Number.isInteger(machine.cia2?.vicBank))return;
@@ -82,6 +114,12 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     show(retained);
   },dispose(){
     if(disposed)return; disposed=true;reader.reset();panel.remove();board.remove();
+    if(phonePanel){
+      setPhoneOpen(false);mobileToggle.hidden=true;
+      mobileToggle.removeEventListener('click',onPhoneToggle);
+      phoneMedia.removeEventListener?.('change',onPhoneChange);
+      phonePanel.remove();
+    }
     if(stage.getAttribute('data-ccg-arena-frame')===profile.key)stage.removeAttribute('data-ccg-arena-frame');
     link.remove();
   }});
