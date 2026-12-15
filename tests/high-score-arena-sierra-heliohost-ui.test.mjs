@@ -57,7 +57,7 @@ const ID='11111111-1111-4111-8111-111111111111',SID='22222222-2222-4222-8222-222
 const TRUST='community-unverified';
 const jwt=v=>'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture';
 const json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
-function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false,deferFinish=null,deferStart=null}={}){
+function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false,deferFinish=null,deferStart=null,personalBest=false}={}){
  const doc=fakeDocument(),stage=doc.createElement('div'),win=new EventTarget(),requests=[];
  let current=guest?null:{user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
  let recorded=null;
@@ -75,6 +75,7 @@ function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],
   assert.equal(action,'finish');assert.equal(body.p_request.attemptId,AID);assert.equal(body.p_request.nonce,'a'.repeat(64));assert.equal(Object.keys(body.p_request).length,5);assert.equal(body.p_request.diagnostic.stableGameOverFrames,25);
   if(finishBusy)return json({status:'busy'});
   if(deferFinish)await deferFinish;
+  if(personalBest&&recorded&&body.p_request.score<=recorded.score)return json({status:'not-ranked',attemptId:AID,verification:TRUST,publicRankingUpdated:false});
   recorded={displayName:'Fixture Player',score:body.p_request.score,achievedAt:new Date().toISOString()};
   return json({status:'recorded',attemptId:AID,verification:TRUST,publicRankingUpdated:true});
  }
@@ -431,5 +432,38 @@ test('Dropzone unreadable HUD interrupts local terminal confirmation and cancels
  f.tick(c,1080,'ram',24);await turn();assert(!actions(x).includes('finish'));
  f.tick(c,1080,'ram',1);await turn();assert(!actions(x).includes('finish'));
  assert.equal(actions(x).filter(a=>a==='cancel').length,1);
+ c.dispose();
+});
+
+test('Crossfire consecutive ranked games keep personal best and retain latest local final until next run',async()=>{
+ const x=setup({personalBest:true}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ assert(status(x,'F1 = LOCAL PLAY · USE PLAY & COMPETE ABOVE FOR TOP FIVE'));
+ async function play(score,previous,expected){
+  await until(()=>entryControl(x,'PLAY & COMPETE')?.hidden===false&&!entryControl(x,'PLAY & COMPETE').disabled,'new explicit competition admission');
+  entryClick(x,'PLAY & COMPETE');await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'fresh receipt');
+  for(let i=0;i<33;i++)c.observe(ram(previous,true),meta);
+  c.observe(ram(0),meta);c.observe(ram(score),meta);
+  for(let i=0;i<25;i++)c.observe(ram(score,true),meta);
+  await until(()=>status(x,expected),'final receipt outcome');
+ }
+ await play(150,0,'SCORE ACCEPTED · SEE TOP FIVE');
+ await until(()=>actions(x).filter(a=>a==='board').length===2,'first saved score board');
+ // The actual emulator continues ticking after the asynchronous receipt.
+ // Advance a genuine-shaped GAME OVER observation to update admission readiness.
+ c.observe(ram(150,true),meta);
+ await play(80,150,'SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE');
+ assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),[150,80]);
+ assert.equal(actions(x).filter(a=>a==='start').length,2);
+ assert.equal(actions(x).filter(a=>a==='board').length,2);
+ assert(entryControl(x,'Your score was received but did not improve the Community Top 5. Only your best qualifying score can appear on the board.'));
+ const number=x.stage.find(el=>el.className==='ccg-arena-cabinet-score').find(el=>el.tag==='strong');
+ assert.equal(number.textContent,'000080');
+ c.observe(ram(0,true),meta);assert.equal(number.textContent,'000080','attract score must not replace final');
+ c.cancelOneClick();assert(c.armFromUserF1());c.observe(ram(0),meta);assert.equal(number.textContent,'000000');
+ c.observe(ram(90),meta);for(let i=0;i<25;i++)c.observe(ram(90,true),meta);
+ assert(status(x,'LOCAL GAME OVER · 90 POINTS · NOT SUBMITTED'));
+ assert.equal(actions(x).filter(a=>a==='finish').length,2);
  c.dispose();
 });
