@@ -23,7 +23,7 @@ const batSource=[
 const knockSource=section(play,"function tryKnockPosition(ent,dx,dy){","function collideWithEnemy(p,e,fromX,fromY){");
 const chestSource=section(play,"function tryChest(p,x,y){","function diagonalClear(");
 const contactSource=section(play,"function collideWithEnemy(p,e,fromX,fromY){","function d1(){");
-const chestRenderSource=section(render,"function drawChests(){","function label(");
+const chestRenderSource=section(render,"function r290DrawChestPresentation(","function label(");
 
 function testRareBat(){
   const messages=[];
@@ -117,10 +117,11 @@ function testChestCollision(){
 }
 
 function testAdjacentChestRendering(){
-  const calls=[],images=Array.from({length:3},()=>({complete:true,naturalWidth:32,naturalHeight:32}));
+  const calls=[],images=Array.from({length:3},(_,id)=>({id:"full"+id,complete:true,naturalWidth:32,naturalHeight:32})),empty=Array.from({length:3},(_,id)=>({id:"empty"+id,complete:true,naturalWidth:16,naturalHeight:16}));
+  let now=1000,still=false,rich=true;
   const pixels=new Proxy({},{
     get(_,key){
-      if(key==="drawImage")return()=>calls.push("chest-image");
+      if(key==="drawImage")return image=>calls.push(image.id);
       return()=>{};
     },
     set(){return true}
@@ -129,13 +130,14 @@ function testAdjacentChestRendering(){
   const env={
     host:{chests:[chest]},
     focus:{x:6,y:8},
-    lostSizzlerPixelAssets:{chestReplacement:null,chestFrames:images,chests:null},
+    lostSizzlerPixelAssets:{chestReplacement:null,chestFrames:images,chestEmptyFrames:empty,chests:null},
     chestRenderDiagnostics:{assetFrames:0,richFallbackFrames:0,lastMode:"",lastAt:0},
     PGR:{colourForRarity:()=>"#fc0"},P:{gold:"#fc0"},
-    C:{tile:32},ctx:pixels,Math,performance:{now:()=>1000},
+    C:{tile:32},ctx:pixels,Math,performance:{now:()=>now},
     md:(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),
     tileInRenderView:()=>true,
-    dungeonReducedMotion:()=>false,
+    dungeonReducedMotion:()=>still,
+    dungeonRenderRichFx:()=>rich,
     visibleTo:()=>false,
     ws:(x,y)=>({x:x*32,y:y*32}),label:()=>{}
   };
@@ -151,6 +153,14 @@ function testAdjacentChestRendering(){
   env.visibleTo=()=>true;
   env.drawChests();
   assert.equal(calls.length,1,"Normal discovered chest rendering must be unchanged");
+  assert.equal(calls[0],"full0");
+  chest.active=false;chest.opened=true;chest.openedAt=1000;
+  for(const [time,frame] of [[1000,"full0"],[1150,"full1"],[1325,"empty1"],[1700,"empty2"]]){
+    now=time;calls.length=0;env.drawChests();assert.deepEqual(calls,[frame],"Authored phase "+time);
+  }
+  now=1150;still=true;calls.length=0;env.drawChests();assert.deepEqual(calls,["empty2"],"Reduced motion final pose");
+  still=false;rich=false;calls.length=0;env.drawChests();assert.deepEqual(calls,["empty2"],"Reduced quality final pose");
+  rich=true;env.lostSizzlerPixelAssets.chestEmptyFrames=[];now=1700;calls.length=0;env.drawChests();assert.deepEqual(calls,["full2"],"Missing depleted asset fallback");
 }
 
 function testRecognisableBatSprite(){
