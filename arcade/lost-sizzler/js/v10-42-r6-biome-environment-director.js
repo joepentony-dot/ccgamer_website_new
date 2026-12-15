@@ -117,37 +117,46 @@
   }
   // Shallow rainwater is a surface detail, never a new lake or collision cell.
   // Preserve Sanctuary's separate artist-water owner and all special room art.
+  function r288PuddleShore(cx,cy,rx,ry,h){
+    const outline=[[-1,-.18],[-.82,-.64],[-.48,-.64],[-.27,-1],[.18,-.87],[.44,-.57],[.82,-.67],[1,-.17],[.76,.31],[.54,.73],[.13,.92],[-.22,.66],[-.61,.83],[-.93,.34]];
+    return outline.map(([x,y],i)=>{
+      const v=(Math.imul((h^Math.imul(i+1,0x9e3779b9))>>>0,0x85ebca6b)>>>0);
+      return [Math.round(cx+rx*x*(.84+(v&15)*.016)),Math.round(cy+ry*y*(.84+((v>>>8)&15)*.016))];
+    });
+  }
   function drawThresholdPuddle(s,tile,h,now,animate){
-    const cx=s.x+tile*(.35+((h>>>3)%7)*.045),cy=s.y+tile*(.40+((h>>>6)%5)*.055),rx=tile*(.22+(h%4)*.025),ry=tile*(.11+((h>>>9)%3)*.025);
+    const cx=s.x+tile*(.39+((h>>>3)%7)*.032),cy=s.y+tile*(.43+((h>>>6)%5)*.045),rx=tile*(.24+(h%4)*.025),ry=tile*(.14+((h>>>9)%3)*.025);
+    const points=r288PuddleShore(cx,cy,rx,ry,h);
+    const path=(dy=0)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y+dy):ctx.moveTo(x,y+dy));ctx.closePath()};
     ctx.save();try{
       ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
-      ctx.fillStyle="rgba(9,19,23,.38)";ctx.beginPath();ctx.ellipse(cx,cy+.8,rx+1,ry+1,0,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle="rgba(65,100,104,.32)";ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.fill();
-      // Crop only the shallow-water interior (column 1); keep the dark
-      // source borders out of the puddle, and preserve underlying flagstone.
-      const art=r286PuddleWaterArt();
-      if(art?.complete&&art.naturalWidth===64&&art.naturalHeight===16){
-        ctx.save();try{
-          ctx.beginPath();ctx.ellipse(cx,cy,rx*.93,ry*.90,0,0,Math.PI*2);ctx.clip();
-          // A slow drift in the original water texture, clipped to the
-          // shallow surface. Overscan prevents exposed edges during movement.
-          const drift=animate?Math.sin(Math.max(0,now)/620+(h>>>0)%31):0;
-          const driftY=animate?Math.cos(Math.max(0,now)/870+(h>>>0)%19):0;
-          ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=.52;
-          ctx.drawImage(art,18,2,12,12,Math.round(cx-rx*1.14+drift*rx*.11),Math.round(cy-ry*1.14+driftY*ry*.11),Math.max(1,Math.round(rx*2.28)),Math.max(1,Math.round(ry*2.28)));
-        }catch(_){/* Existing surface is the fallback. */}finally{ctx.restore()}
-      }
-      ctx.strokeStyle="rgba(150,182,182,.27)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(cx,cy,rx*.85,ry*.82,0,Math.PI*1.1,Math.PI*1.83);ctx.stroke();
-      ctx.strokeStyle="rgba(132,169,172,.22)";ctx.beginPath();ctx.moveTo(cx-rx*.6,cy-ry*.25);ctx.lineTo(cx+rx*.38,cy-ry*.25);ctx.stroke();
-      if(animate){
-        // Two small, independently staggered raindrop rings grow and
-        // fade, never pulse the complete pool. Their extent remains local.
-        for(let n=0;n<2;n++){
-          const period=n===0?1800:2300,phase=((Math.max(0,now)+(h>>>0)%period+n*970)%period)/period;
-          const ripple=rx*(.09+phase*.49),ox=cx+(n===0?-.19:.22)*rx,oy=cy+(n===0?-.11:.17)*ry;
-          ctx.strokeStyle="rgba(169,206,207,"+(.25*Math.sin(Math.PI*phase)*(1-phase*.45)).toFixed(3)+")";ctx.beginPath();ctx.ellipse(ox,oy,ripple,ripple*ry/rx,0,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle="rgba(9,19,23,.48)";path(1);ctx.fill();
+      ctx.strokeStyle="rgba(18,32,31,.34)";ctx.lineWidth=Math.max(1,tile*.055);path();ctx.stroke();
+      ctx.fillStyle="rgba(50,85,90,.54)";path();ctx.fill();
+      ctx.save();try{
+        path();ctx.clip();
+        const art=r286PuddleWaterArt();
+        if(art?.complete&&art.naturalWidth===64&&art.naturalHeight===16){
+          ctx.save();try{
+            const dx=animate?Math.sin(Math.max(0,now)/620+(h>>>0)%31):0,dy=animate?Math.cos(Math.max(0,now)/870+(h>>>0)%19):0;
+            ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=.64;
+            ctx.drawImage(art,18,2,12,12,Math.floor(cx-rx*1.34+dx*rx*.10),Math.floor(cy-ry*1.34+dy*ry*.10),Math.ceil(rx*2.68),Math.ceil(ry*2.68));
+          }catch(_){}finally{ctx.restore()}
         }
-      }
+        ctx.lineWidth=1;
+        ctx.strokeStyle="rgba(177,206,199,.43)";ctx.beginPath();ctx.moveTo(...points[1]);ctx.lineTo(...points[2]);ctx.lineTo(...points[3]);ctx.lineTo(...points[4]);ctx.stroke();
+        for(let i=0;i<3;i++){
+          const phase=animate?Math.sin(now/760+i*2+(h&15)):0;
+          const x=cx+rx*(-.56+i*.34)+phase*rx*.08,y=cy+ry*(-.25+i*.22);
+          ctx.strokeStyle="rgba(154,197,196,.31)";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rx*(.24+(i%2)*.12),y);ctx.stroke();
+        }
+        if(animate)for(let n=0;n<2;n++){
+          const period=n===0?1800:2300,phase=((Math.max(0,now)+(h>>>0)%period+n*970)%period)/period;
+          const ripple=rx*(.09+phase*.56),ox=cx+(n===0?-.19:.22)*rx,oy=cy+(n===0?-.11:.17)*ry;
+          ctx.strokeStyle="rgba(169,206,207,"+(.43*Math.sin(Math.PI*phase)*(1-phase*.45)).toFixed(3)+")";
+          ctx.beginPath();ctx.ellipse(ox,oy,ripple,ripple*ry/rx,0,0,Math.PI*2);ctx.stroke();
+        }
+      }finally{ctx.restore()}
     }finally{ctx.restore()}
   }
   function drawFloorDressing(x,y,profile,h,s){
