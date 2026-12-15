@@ -57,13 +57,13 @@
         map.get(key).push({room,prop});
       }
     }
-    const index={rooms:hostState?.v142BreakableInteractions?.rooms||[],map};hostIndexes.set(hostState,index);return index;
+    const index={rooms:hostState?.v142BreakableInteractions?.rooms||[],placement:hostState?.v293WoodenObjectiveCells,map};hostIndexes.set(hostState,index);return index;
   }
 
   function indexFor(hostState=currentHost()){
     if(!hostState)return null;
     const current=hostIndexes.get(hostState),rooms=hostState?.v142BreakableInteractions?.rooms||[];
-    return current&&current.rooms===rooms?current:buildIndex(hostState);
+    return current&&current.rooms===rooms&&current.placement===hostState.v293WoodenObjectiveCells?current:buildIndex(hostState);
   }
 
   function propsAt(x,y,hostState=currentHost()){
@@ -187,7 +187,7 @@
     const s=screenFor(x,y);if(!s)return;
     const tile=tileSize(),entries=propsAt(x,y);
     const adopted=currentHost()?.v286NativeSceneryProps;
-    for(const {prop} of entries){if(adopted?.has(prop))continue;silhouette(ctx,s,tile,prop,styleFor(prop));state.propsDrawn+=1}
+    for(const {prop} of entries){if(adopted?.has(prop)||prop.v293UnplacedWood)continue;silhouette(ctx,s,tile,prop,styleFor(prop));state.propsDrawn+=1}
     drawFxForTile(ctx,s,tile,x,y);state.tileFrames+=1;
   }
 

@@ -152,14 +152,22 @@ window.CCGAI=(()=>{
     }
     return null;
   }
-  function moveToward(e,host,map,target,world=window.__CCG_WORLD){
-    const p=nextStep(e,host,map,target,world);if(!p)return false;e.facing={x:Math.sign(p.x-e.x),y:Math.sign(p.y-e.y)};
+  function moveToward(e,host,map,target,world=window.__CCG_WORLD,axis=null){
+    const p=nextStep(e,host,map,target,world);if(!p||(axis==="x"&&p.y!==e.y)||(axis==="y"&&p.x!==e.x))return false;e.facing={x:Math.sign(p.x-e.x),y:Math.sign(p.y-e.y)};
     if(p.x===target.x&&p.y===target.y&&occupiedByPlayer(p.x,p.y))return false;
     const door=stalkerDoor(e,host,p.x,p.y);
     if(door&&!door.open){const leaves=door.groupId?(host.doors||[]).filter(d=>d.groupId===door.groupId):[door];for(const leaf of leaves){leaf.open=true;leaf.opening=false;leaf.openingStart=0;leaf.openAt=0;leaf.openSoundDone=true}host.revision=(host.revision||0)+1;return true}
     e.x=p.x;e.y=p.y;return true
   }
-  function moveBurst(e,host,map,target,world,steps=1){let moved=false;for(let i=0;i<steps;i++){if(!moveToward(e,host,map,target,world))break;moved=true;if(e.x===target.x&&e.y===target.y)break}return moved}
+  function moveBurst(e,host,map,target,world,steps=1){
+    const cardinal=Boolean(W.mobileCardinalOnly?.());let moved=false,axis=null;
+    for(let i=0;i<steps;i++){
+      const x=e.x,y=e.y;if(!moveToward(e,host,map,target,world,axis))break;
+      moved=true;if(cardinal&&!axis)axis=e.x!==x?"x":e.y!==y?"y":null;
+      if(e.x===target.x&&e.y===target.y)break;
+    }
+    return moved;
+  }
   function coverPoint(e,p,host,map,world){
     const options=[];for(const d of host?.blockingDecor||[]){if(man(e,d)>8||man(p,d)<2)continue;for(const [dx,dy] of DIRS){const q={x:d.x+dx,y:d.y+dy};if(!passable(e,host,map,q.x,q.y,world)||man(p,q)<3||man(e,q)>9)continue;if(lineOfSight(map,p,q,C.enemy.torchSightRange,host))continue;options.push({...q,score:man(e,q)+Math.abs(6-man(p,q))*.35})}}
     options.sort((a,b)=>a.score-b.score);return options[0]||null
@@ -190,10 +198,12 @@ window.CCGAI=(()=>{
   function shootAt(e,p,style,power,ttl,hooks){const d=shotDirection(e,p);e.facing=d;markAttackAnimation(e,style==="fire"?"breath":"ranged",style==="fire"?560:360);hooks.shoot?.({x:e.x,y:e.y,dx:d.x,dy:d.y,power,style,ttl,source:e.follower?.name||e.kind,enemyId:e.id,damageScale:e.namedDamageScale||1})}
 
   function executeCharge(e,p,host,map,hooks){
-    const target=e.chargeTarget||p;let moved=false;
+    const target=e.chargeTarget||p,cardinal=Boolean(W.mobileCardinalOnly?.());let moved=false,axis=null;
     for(let i=0;i<3;i++){
       if(man(e,p)<=1){markAttackAnimation(e,"charge-melee",420);hooks.melee?.(e,p,2);break}
-      if(!moveToward(e,host,map,target,window.__CCG_WORLD)&&!moveToward(e,host,map,p,window.__CCG_WORLD))break;moved=true;
+      const x=e.x,y=e.y;
+      if(!moveToward(e,host,map,target,window.__CCG_WORLD,axis)&&!moveToward(e,host,map,p,window.__CCG_WORLD,axis))break;
+      moved=true;if(cardinal&&!axis)axis=e.x!==x?"x":e.y!==y?"y":null;
       if(man(e,p)<=1){markAttackAnimation(e,"charge-melee",420);hooks.melee?.(e,p,2);break}
     }
     e.chargeTarget=null;return moved;

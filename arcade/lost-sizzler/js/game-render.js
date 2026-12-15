@@ -1526,7 +1526,7 @@ function drawTransientHealth(ent,s,col=P.green){
   ctx.fillStyle=col;ctx.font='bold 10px Consolas, "Courier New"';ctx.textAlign="center";ctx.fillText(`${Math.max(0,Math.ceil(hp))}/${Math.ceil(max)} HP`,s.x+C.tile/2,y-3);
   if(hasArm){const ap=Math.max(0,Math.min(1,arm/maxArm));ctx.strokeStyle=P.cyan;ctx.strokeRect(x,y+12,w,6);ctx.fillStyle=P.blue;ctx.fillRect(x+1,y+13,(w-2)*ap,4);ctx.fillStyle=P.cyan;ctx.fillText(`ARM ${Math.ceil(arm)}`,s.x+C.tile/2,y+29)}ctx.restore();
 }
-function enemyScreen(e){let v=enemyVisuals.get(e.id);if(!v){v={rx:e.x,ry:e.y};enemyVisuals.set(e.id,v)}const rate=e.aiState==="chase"?.26:.14;v.rx+=(e.x-v.rx)*rate;v.ry+=(e.y-v.ry)*rate;return ws(v.rx,v.ry)}
+function enemyScreen(e){let v=enemyVisuals.get(e.id);if(!v){v={rx:e.x,ry:e.y};enemyVisuals.set(e.id,v)}const rate=e.aiState==="chase"?.26:.14;if(typeof W!=="undefined"&&W.interpolateMovement)W.interpolateMovement(v,e,rate);else{v.rx+=(e.x-v.rx)*rate;v.ry+=(e.y-v.ry)*rate}return ws(v.rx,v.ry)}
 function px(cx,cy,x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(Math.round(cx+x),Math.round(cy+y),w,h)}
 function enemySpriteSeed(e){let h=2166136261;for(const ch of String(e?.id||e?.kind||"enemy")){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function enemyPalette(k,e){
@@ -2564,6 +2564,38 @@ function r286SceneryArtKey(d,h){
   if(d.type==="crate")return d.destroyed?"crate-wreckage":"crate-original";
   return null;
 }
+// R293: collapsed boards from the already licensed original crate rectangle.
+// Render on the original debris cell only; collision/loot remain authoritative.
+function r293DrawCrateBoards(q,h,sheet){
+  if(!sheet?.complete||sheet.naturalWidth!==512||sheet.naturalHeight!==512)return false;
+  const t=C.tile,cx=q.x+t*.5,cy=q.y+t*.79,flip=(h>>>0)%2?-1:1,variant=((h>>>0)>>>1)%3;
+  const panels=[
+    [-.17,-.10,.52,.19,-.20,2,7,12,5],
+    [.18,-.04,.40,.15,.32,2,13,12,5],
+    [-.22,.08,.34,.13,.18,1,18,11,5],
+    [.10,-.25,.28,.14,-.62,3,3,10,5]
+  ];
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(q.x,q.y,t,t);ctx.clip();ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
+    for(const [dx,dy,dw,dh,angle,sx,sy,sw,sh] of panels){
+      const x=cx+flip*t*(dx+(variant-1)*.018),y=cy+t*dy,w=Math.max(2,Math.round(t*dw)),height=Math.max(2,Math.round(t*dh));
+      ctx.save();try{
+        ctx.translate(Math.round(x),Math.round(y));ctx.rotate(flip*(angle+(variant-1)*.045));
+        ctx.fillStyle="rgba(8,6,9,.35)";ctx.fillRect(-w/2+1,-height/2+2,w,height);
+        ctx.drawImage(sheet,288+sx,408+sy,sw,sh,-w/2,-height/2,w,height);
+        ctx.fillStyle="rgba(199,159,103,.50)";ctx.fillRect(-w/2,-height/2,w,Math.max(1,Math.round(t*.024)));
+        ctx.fillStyle="#343137";ctx.fillRect(-w/2+1,-height/2+1,1,1);
+        ctx.fillRect(w/2-2,-height/2+1,1,1);
+      }finally{ctx.restore()}
+    }
+    // Stable chips scattered around the collapsed boards.
+    for(let n=0;n<5;n++){
+      const u=((h>>>0)+n*43)%89/89,x=cx+flip*t*(u-.5)*.71,y=cy+t*(.13+(n%2)*.045);
+      ctx.fillStyle=n%2?"#9b774f":"#55402f";ctx.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(t*.055)),Math.max(1,Math.round(t*.025)));
+    }
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
   const key=r286SceneryArtKey(d,h);if(!key)return false;
   const art=assets?.[key],t=C.tile,size=Math.max(1,Math.round(t*(d.destroyed?(d.type==="barrel"?.84:.80):.92)));
@@ -2586,6 +2618,8 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
       return false; // Existing intact crate artwork remains the fallback.
     }
     if(key==="crate-wreckage"){
+      const original=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets.npcArtistR286:null;
+      if(r293DrawCrateBoards(q,h,original))return true;
       // Reuse timber fragments of the licensed DawnLike wreckage, not its
       // entire barrel silhouette. A low debris footprint remains non-solid.
       const timber=assets?.["broken-barrel"],cx=q.x+t/2,base=q.y+t-4;
