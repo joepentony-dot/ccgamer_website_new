@@ -3788,9 +3788,11 @@ function r296DrawArrowEnd(s,dir,active,warning,now,still,art){
     ctx.fillStyle="#151419";ctx.fillRect(-t*.065,-t*.24,t*.16,t*.48);
     ctx.fillStyle="#9c8c72";for(const dy of [-.29,.28])ctx.fillRect(-t*.04,t*dy,Math.max(1,t*.04),Math.max(1,t*.04));
     ctx.globalAlpha*=active||warning?1:.75;
+    let drawn=false;
     if(art?.complete&&art.naturalWidth===16&&art.naturalHeight===16){
-      ctx.save();try{ctx.translate(t*.025-cycle.recoil,0);ctx.rotate(Math.PI/4);const size=Math.max(1,Math.round(t*.40));ctx.drawImage(art,-size/2,-size/2,size,size)}finally{ctx.restore()}
-    }else{
+      ctx.save();try{ctx.translate(t*.025-cycle.recoil,0);ctx.rotate(Math.PI/4);const size=Math.max(1,Math.round(t*.40));ctx.drawImage(art,-size/2,-size/2,size,size);drawn=true}catch(_){}finally{ctx.restore()}
+    }
+    if(!drawn){
       ctx.fillStyle="#55402f";ctx.fillRect(-t*.08,-t*.035,t*.25,t*.07);
       ctx.strokeStyle="#9c9a90";ctx.lineWidth=Math.max(1,t*.032);ctx.beginPath();ctx.moveTo(t*.07,-t*.18);ctx.lineTo(t*.15,0);ctx.lineTo(t*.07,t*.18);ctx.stroke();
     }

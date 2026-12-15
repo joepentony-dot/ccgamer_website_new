@@ -80,8 +80,15 @@ function verifyR285(src,instantiate) {
   // Actual generated arrow owner uses "arrows", not the legacy fixture name.
   assets.hazardCrossbowR286=art("crossbow",16,16);host.hazardRooms[0].type="arrows";
   for(const size of [28,42,64])for(const rm of [false,true]){
-    env.C.tile=size;reduced=rm;ops=[];a.drawDedicatedHazards();eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,3);restored()
+    env.C.tile=size;reduced=rm;ops=[];a.drawDedicatedHazards();eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);const bolts=ops.filter(x=>x[0]==="image"&&x[1]==="hazard");eq(bolts.length,1);eq(bolts[0][2],64);restored()
   }
+  // Actual generated arrow owner: missing/throwing original art must leave the
+  // recessed mechanism, active guide stripes and a clipped fallback bolt.
+  for(const missing of [true,false]){
+    assets.hazardCrossbowR286.complete=!missing;assets.hazardsR248.complete=!missing;failDraw=!missing;ops=[];
+    a.drawDedicatedHazards();ok(ops.some(x=>x[0]==="fillRect"));ok(!ops.some(x=>x[0]==="image"));ok(ops.some(x=>x[0]==="clip"));restored()
+  }
+  assets.hazardCrossbowR286.complete=true;assets.hazardsR248.complete=true;failDraw=false;
   env.C.tile=42;delete assets.hazardCrossbowR286;reduced=false;
 
   // R286 screenshot review: decoded mechanical hazards keep local danger
@@ -92,10 +99,16 @@ function verifyR285(src,instantiate) {
     host.hazardRooms[0].type=type;quality=q;reduced=rm;state={active:phase==="active",warning:phase==="warning"};ops=[];const before=calls;
     a.drawDedicatedHazards();eq(calls,before+1);restored();
     eq(ops.filter(x=>x[0]==="strokeRect").length,0,"Decoded mechanical art must not have full-square border");
-    if(phase==="warning")ok(ops.some(x=>x[0]==="setLineDash"&&x[1].length===2));
-    if(phase==="active")ok(ops.some(x=>x[0]==="stroke"));
+    if(type!=="arrows"&&phase==="warning")ok(ops.some(x=>x[0]==="setLineDash"&&x[1].length===2));
+    if(type!=="arrows"&&phase==="active")ok(ops.some(x=>x[0]==="stroke"));
     if(type==="embers"){const bed=ops.find(x=>x[0]==="image"&&x[1].startsWith("embers"));ok(bed);eq(bed.slice(2),[87,87,36,36]);}
-    if(type==="arrows"){eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,phase==="active"?3:0);}
+    if(type==="arrows"){
+      eq(ops.filter(x=>x[0]==="image"&&x[1]==="crossbow").length,2);
+      eq(ops.filter(x=>x[0]==="image"&&x[1]==="hazard").length,phase==="active"?1:0);
+      const width=phase==="active"?42*.84:42*.38;
+      const stripes=ops.filter(x=>x[0]==="fillRect"&&Math.abs(x[3]-width)<1e-7&&Math.abs(x[4]-42*.035)<1e-7);
+      eq(stripes.length,phase==="idle"?0:2,"Local phase cue on each hazardous tile");
+    }
   }
   delete assets.hazardCrossbowR286;delete assets.emberBedsR286;
   quality="rich";reduced=false;
