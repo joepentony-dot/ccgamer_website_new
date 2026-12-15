@@ -66,7 +66,10 @@ assert.equal(
 
 assert.equal(config.homepageSpotlight.end, "2026-12-14T23:59:59.999Z");
 assert.equal(config.products.thea1200.releaseDate, "2026-12-15T00:00:00Z");
-assert.equal(config.products.thea1200.badge, "EXPECTED - 15 DEC 2026");
+assert.equal(config.products.thea1200.badge, "AMIGA HARDWARE PICK");
+assert.equal(config.homepageSpotlight.enabled, false);
+assert.equal(config.homepageRetroShop.enabled, false);
+assert.doesNotMatch(config.products.thea1200.description, /currently expected|retailer estimate|pre-order/i);
 assert.match(config.homepageSpotlight.headline, /15 DECEMBER 2026/);
 assert.match(config.homepageSpotlight.copy, /15 December 2026/);
 assert.equal(config.homepageRetroShop.start, "2026-12-15T00:00:00Z");
@@ -82,7 +85,7 @@ assert.match(sharedCss, /\.ccg-home-retro-shop__links/);
 // The shop must list every unique game-page affiliate product with the same
 // live URL, ASIN and original CCG Associates tracking ID.
 const products = Object.entries(config.products);
-const productCards = [...html.matchAll(/<article class="ccg-retro-shop__pick" data-ccg-game-pick="([^"]+)">([\s\S]*?)<\/article>/g)];
+const productCards = [...html.matchAll(/<article class="ccg-retro-shop__pick"(?: id="thea1200")? data-ccg-game-pick="([^"]+)">([\s\S]*?)<\/article>/g)];
 assert.equal(products.length, 10);
 assert.equal(productCards.length, products.length);
 assert.deepEqual(productCards.map((match) => match[1]), products.map(([id]) => id));
@@ -105,6 +108,7 @@ class TestClock extends Date {
 }
 let currentSpotlight = null;
 let canonicalFeature = null;
+let canonicalShop = null;
 const timerQueue = [];
 const listeners = {};
 const element = (tag) => ({
@@ -135,6 +139,7 @@ const documentMock = {
     if (selector === "[data-ccg-home-affiliate-spotlight]") return currentSpotlight;
     if (selector === ".home-hero") return hero;
     if (selector === "section.ccg-thea1200-home") return canonicalFeature;
+    if (selector === "section.ccg-amazon-home-promo") return canonicalShop;
     return null;
   },
   addEventListener(name, callback) { listeners[name] = callback; }
@@ -149,9 +154,13 @@ const windowMock = {
   clearTimeout(id) { if (timerQueue[id - 1]) timerQueue[id - 1].cancelled = true; },
   addEventListener(name, callback) { listeners[name] = callback; }
 };
+// Exercise the historic enabled campaign as a fixture without changing live config.
+const historicalConfig = JSON.parse(JSON.stringify(config));
+historicalConfig.homepageSpotlight.enabled = true;
+historicalConfig.homepageRetroShop.enabled = true;
 runInNewContext(game, {
   document: documentMock, window: windowMock, URL, Date: TestClock,
-  fetch: async () => ({ ok: true, json: async () => config }),
+  fetch: async () => ({ ok: true, json: async () => historicalConfig }),
   requestAnimationFrame: (callback) => callback()
 }, { filename: "js/affiliate-products.js" });
 assert.equal(timerQueue[0]?.delay, 0, "Home render should be scheduled at startup");
@@ -195,12 +204,35 @@ assert.equal(canonicalFeature.tagName, "section", "Canonical hardware panel rema
 clock = Date.parse("2026-12-15T00:00:00Z");
 listeners.pageshow();
 assert.equal(currentSpotlight, null, "Legacy shop switch cannot insert another banner on the canonical home");
-const canonicalPanel = home.match(/<section class="ccg-thea1200-home"[\s\S]*?<\/section>/)?.[0];
-assert.ok(canonicalPanel, "Canonical static hardware panel exists");
-assert.equal((home.match(/<section class="ccg-thea1200-home"/g) || []).length, 1);
-assert.ok(canonicalPanel.includes(config.products.thea1200.url.replaceAll("&", "&amp;")), "Exact affiliate URL retained");
-assert.match(canonicalPanel, /As an Amazon Associate I earn from qualifying purchases\./);
-assert.doesNotMatch(canonicalPanel, /MORE FROM AMAZON/);
-assert.match(homeAffiliateLoader, /document\.querySelector\("section\.ccg-thea1200-home"\)\) return;/);
-console.log("[retro-shop] Legacy fallback, canonical single feature, original URLs, disclosures and deadline behaviour validated.");
-
+// The retired canonical home suppresses stale cached campaigns even when they
+// are enabled in the historical fixture, on sleep/resume and page restoration.
+canonicalFeature = null;
+canonicalShop = element("section");
+clock = Date.parse("2026-12-14T23:59:59.999Z");
+listeners.visibilitychange();
+assert.equal(currentSpotlight, null, "Canonical shop suppresses stale launch banner");
+clock = Date.parse("2026-12-15T00:00:00Z");
+listeners.pageshow();
+assert.equal(currentSpotlight, null, "Canonical shop suppresses replacement advertising banner");
+// Live disabled flags also prevent both campaigns without any static guard.
+canonicalShop = null;
+historicalConfig.homepageSpotlight.enabled = config.homepageSpotlight.enabled;
+historicalConfig.homepageRetroShop.enabled = config.homepageRetroShop.enabled;
+clock = Date.parse("2026-12-14T23:59:59.999Z");
+listeners.visibilitychange();
+assert.equal(currentSpotlight, null);
+clock = Date.parse("2026-12-15T00:00:00Z");
+listeners.pageshow();
+assert.equal(currentSpotlight, null);
+assert.doesNotMatch(home, /ccg-thea1200-home|home-thea1200\.css/);
+assert.match(home, /section class="ccg-amazon-home-promo"/);
+assert.ok(homeAffiliateLoader.includes('document.querySelector("section.ccg-amazon-home-promo")'));
+const thea = productCards.find(match => match[1] === "thea1200")[2];
+assert.ok(thea.includes('href="https://www.amazon.com/dp/B0G2T59RMN"'));
+assert.ok(thea.includes('non-affiliate link'));
+assert.ok(thea.includes('href="/thea1200/"'));
+assert.ok(html.includes('id="thea1200"'));
+const guide = read("thea1200/index.html");
+assert.ok(guide.includes('href="/retro-shop.html#thea1200"'));
+assert.doesNotMatch(guide, /pre-order|currently expected|pre-release/i);
+console.log("[retro-shop] Retired home campaign, historical handover, original UK tracking, and regional links validated.");

@@ -89,9 +89,9 @@
       "title": "THEA1200",
       "asin": "B0G1L9Q7WK",
       "category": "Amiga hardware",
-      "badge": "EXPECTED - 15 DEC 2026",
+      "badge": "AMIGA HARDWARE PICK",
       "url": "https://www.amazon.co.uk/Retro-Games-THE-A1200/dp/B0G1L9Q7WK?linkCode=ll2&tag=cheekycomm00d-21&linkId=215a465179e39bed0c29211064133c3c&ref_=as_li_ss_tl",
-      "description": "Retro Games' new A1200-inspired system, currently expected in the UK around 15 December 2026 (retailer estimate).",
+      "description": "Retro Games' full-size Amiga 1200 recreation, released on 15 December 2026, with a working keyboard, Workbench and 25 included games. Check regional stock and delivery before buying.",
       "releaseDate": "2026-12-15T00:00:00Z",
       "preReleaseButtonText": "Pre-order on Amazon",
       "buttonText": "View on Amazon"
@@ -172,7 +172,7 @@
     "Amiga": "amiga-default"
   },
   "homepageSpotlight": {
-    "enabled": true,
+    "enabled": false,
     "product": "thea1200",
     "start": "2026-09-01T00:00:00Z",
     "end": "2026-12-14T23:59:59.999Z",
@@ -182,7 +182,7 @@
     "releaseLabel": "Expected UK availability: 15 December 2026 (retailer estimate)"
   },
   "homepageRetroShop": {
-    "enabled": true,
+    "enabled": false,
     "start": "2026-12-15T00:00:00Z",
     "activeTag": "joepentony-20",
     "collections": [
