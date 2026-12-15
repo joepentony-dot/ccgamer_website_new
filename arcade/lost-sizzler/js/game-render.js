@@ -3742,8 +3742,68 @@ function r294DrawBoulderChips(cx,cy,t,b,still,rich){
     return true;
   }finally{ctx.restore()}
 }
+// R326: the physical boulder corridor is derived only from its canonical lane.
+function r326BoulderRoute(b){
+  if(!b?.start||!b?.end)return [];
+  const {x,y}=b.start,ex=b.end.x,ey=b.end.y;
+  if(![x,y,ex,ey].every(Number.isSafeInteger))return [];
+  const dx=Math.sign(ex-x),dy=Math.sign(ey-y),length=Math.abs(ex-x)+Math.abs(ey-y);
+  if((dx&&dy)||length<1||length>64)return [];
+  return Array.from({length:length+1},(_,i)=>({x:x+dx*i,y:y+dy*i,dx,dy,endpoint:i===0?-1:i===length?1:0,
+    impact:Boolean(b.cleared&&b.target?.x===x+dx*i&&b.target?.y===y+dy*i)}));
+}
+function r326DrawBoulderRouteCell(s,q,b){
+  const t=C.tile;
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();
+    ctx.translate(s.x+t*.5,s.y+t*.5);if(q.dy)ctx.rotate(Math.PI/2);
+    ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;
+    const rect=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x*t,y*t,w*t,h*t)};
+    // Broad worn flagstone strip and paired recessed rails, not a new walkable surface.
+    rect("rgba(34,29,26,.40)",-.5,-.26,1,.52);
+    for(const side of [-1,1]){
+      const y=side*.22;
+      rect("#302b28",-.5,y-.045,1,.09);
+      rect("#796b58",-.5,y-.027,1,.032);
+      rect("#211f20",-.5,y+.020,1,.025);
+      rect("#a6987e",-.06,y-.022,.05,.028);
+    }
+    for(const i of [-1,0,1]){
+      const x=i*.26;
+      rect("rgba(131,114,90,.35)",x,-.07,.10,.035);
+      rect("rgba(20,19,19,.35)",x+.05,.09,.08,.025);
+    }
+    if(q.endpoint){
+      // Both ends are equivalent: triggerBoulder chooses the far end at runtime.
+      ctx.scale(q.endpoint===-1?1:-1,1);
+      rect("#2a2828",-.48,-.46,.36,.92);
+      rect("#70675b",-.46,-.44,.31,.09);
+      rect("#4b4540",-.46,.35,.31,.09);
+      rect("#141318",-.43,-.29,.23,.58);
+      for(const y of [-.32,.27]){
+        rect("#77746d",-.44,y,.32,.055);rect("#b1a18a",-.37,y+.01,.04,.035);
+      }
+      rect("#57514b",-.16,-.35,.06,.70);
+      if(b.warningMs>0&&b.x===q.x&&b.y===q.y){
+        rect("#b88c42",-.13,-.30,.055,.10);rect("#b88c42",-.13,.20,.055,.10);
+      }
+      if(q.impact){
+        // Settled rubble remains visual-only so cleared routes remain traversable.
+        for(const [x,y,w,h] of [[-.19,-.20,.14,.13],[-.08,.06,.16,.10],[.07,-.10,.12,.12],[-.29,.16,.12,.10]]){
+          rect("#4d4841",x,y,w,h);rect("#928678",x,y,w*.72,h*.31);
+        }
+      }
+    }
+  }finally{ctx.restore()}
+}
+function r326DrawBoulderRoute(b){
+  for(const q of r326BoulderRoute(b)){
+    if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+    r326DrawBoulderRouteCell(ws(q.x,q.y),q,b);
+  }
+}
 function drawBoulderTrap(){
-  const b=host.boulderTrap;if(!b||b.cleared||(!b.active&&!b.triggered)||!tileInRenderView(b.x,b.y,2)||!visibleTo(focus,b.x,b.y))return;
+  const b=host.boulderTrap;if(!b)return;r326DrawBoulderRoute(b);if(b.cleared||(!b.active&&!b.triggered)||!tileInRenderView(b.x,b.y,2)||!visibleTo(focus,b.x,b.y))return;
   const s=ws(b.x,b.y),tile=C.tile,cx=s.x+tile/2,cy=s.y+tile/2,warning=b.warningMs>0,reduced=dungeonReducedMotion(),rich=dungeonRenderQuality()==="rich",art=lostSizzlerPixelAssets.boulderR242;
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(cx,cy+tile*.27,tile*.37,tile*.12,0,0,Math.PI*2);ctx.fill();
