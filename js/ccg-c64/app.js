@@ -161,8 +161,11 @@ function clearArenaPreview() {
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
 }
 function observeArenaPreviewFrame(frameMeta) {
-  if (!activeArenaPreview || !machine?.mem?.ram) return;
-  try { activeArenaPreview.observe(machine.mem.ram,frameMeta); }
+  if ((!activeArenaPreview && !activeVisualArenaCabinet) || !machine?.mem?.ram) return;
+  try {
+    activeArenaPreview?.observe(machine.mem.ram,frameMeta);
+    activeVisualArenaCabinet?.observe(machine.mem.ram,frameMeta);
+  }
   catch (error) {
     console.warn("[ccg-arena] Diagnostic preview stopped:", error);
     clearArenaPreview();
@@ -203,10 +206,10 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261215_cabinets_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261215_local_scores_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
-        entry, bytes, stage: screenStage, isCurrent
+        entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine
       });
       if (!isCurrent()) {
         controller?.dispose();

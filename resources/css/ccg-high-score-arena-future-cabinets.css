@@ -64,3 +64,54 @@
     height: calc(var(--ccg-tablet-art-width) * var(--ccg-cabinet-width) * 3 / 4);
   }
 }
+
+/* Local-only score panels. Keep them outside the 4:3 opening and noninteractive. */
+.ccg-future-local-score,.ccg-future-local-board{display:none;pointer-events:none}
+@media(min-width:761px){
+ .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"],[data-ccg-arena-frame="paradroid"]):not(:fullscreen){position:relative}
+ .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"],[data-ccg-arena-frame="paradroid"]):not(:fullscreen)>:is(.ccg-future-local-score,.ccg-future-local-board){
+  position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:17%;height:12%;bottom:12%;z-index:2;box-sizing:border-box;container-type:size;
+  padding:.5%;overflow:hidden;border:1px solid #7d9db5;border-radius:6px;
+  background:linear-gradient(180deg,#172b40,#030a14 20%,#02050a 76%,#142337);
+  box-shadow:inset 0 0 0 2px #243d55,inset 0 0 12px #000;
+ }
+ .ccg-future-local-score{left:3%}.ccg-future-local-board{right:3%}
+ .ccg-future-local-score>span,.ccg-future-local-score>small,.ccg-future-local-board>span{color:#a9dcff;font:700 clamp(5px,5.5cqw,11px)/1.2 Arial,sans-serif;white-space:nowrap}
+ .ccg-future-local-score>strong{color:#72d7ff;font:700 clamp(8px,12cqw,25px)/1.15 monospace;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 8px #0c9dff;max-width:100%;overflow:hidden}
+ .ccg-future-local-board>strong{color:#72d7ff;font:700 clamp(6px,8cqw,15px)/1.2 Arial,sans-serif;white-space:nowrap}
+}
+
+/* Art-specific panels: normalized against the actual 1672×941 artwork.
+   Paradroid's display apertures are above the robots, not at the bottom. */
+.ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"]{
+ --score-x:.049;--score-y:.777;--score-w:.154;--score-h:.126;
+ --board-x:.791;--board-y:.777;--board-w:.157;--board-h:.126;
+}
+.ccg-c64-screen-stage[data-ccg-arena-frame="paradroid"]{
+ --score-x:.03;--score-y:.23;--score-w:.165;--score-h:.192;
+ --board-x:.804;--board-y:.234;--board-w:.165;--board-h:.29;
+}
+@media(min-width:761px){
+ .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"],[data-ccg-arena-frame="paradroid"]):not(:fullscreen)>.ccg-future-local-score{
+  left:calc(var(--score-x)*100%);top:calc(var(--score-y)*100%);width:calc(var(--score-w)*100%);height:calc(var(--score-h)*100%);bottom:auto;
+ }
+ .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"],[data-ccg-arena-frame="paradroid"]):not(:fullscreen)>.ccg-future-local-board{
+  right:auto;left:calc(var(--board-x)*100%);top:calc(var(--board-y)*100%);width:calc(var(--board-w)*100%);height:calc(var(--board-h)*100%);bottom:auto;
+ }
+}
+@media(min-width:761px) and (min-height:600px){
+ .ccg-c64-console.is-mobile-playing:not(:fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"],[data-ccg-arena-frame="paradroid"]):not(:fullscreen)>:is(.ccg-future-local-score,.ccg-future-local-board){
+  --aw:min(100cqw,100cqh * 1672 / 941);--ah:calc(var(--aw)*941/1672);
+  position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:2;box-sizing:border-box;container-type:size;padding:2px;overflow:hidden;
+  background:#030a14;border:1px solid #7d9db5;border-radius:4px;
+ }
+ .ccg-c64-console.is-mobile-playing:not(:fullscreen) .ccg-c64-screen-stage:not(:fullscreen)>.ccg-future-local-score{
+  left:calc(50% + var(--aw)*(var(--score-x) - .5));top:calc(50% + var(--ah)*(var(--score-y) - .5));width:calc(var(--aw)*var(--score-w));height:calc(var(--ah)*var(--score-h));bottom:auto;
+ }
+ .ccg-c64-console.is-mobile-playing:not(:fullscreen) .ccg-c64-screen-stage:not(:fullscreen)>.ccg-future-local-board{
+  left:calc(50% + var(--aw)*(var(--board-x) - .5));top:calc(50% + var(--ah)*(var(--board-y) - .5));width:calc(var(--aw)*var(--board-w));height:calc(var(--ah)*var(--board-h));right:auto;bottom:auto;
+ }
+}
+.ccg-future-local-score>strong{white-space:normal;overflow-wrap:anywhere;text-align:center}

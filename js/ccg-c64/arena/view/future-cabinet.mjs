@@ -1,5 +1,6 @@
-// Visual-only cabinet for exactly the two approved hosted cartridges.
-// No score reader, score transport, ranked session, or new input handlers.
+// Read-only local cabinet for exactly the two approved hosted cartridges.
+// No score transport, ranked session, or new input handlers.
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261215_local_scores_v1";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })
@@ -19,7 +20,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261215_cabinets_v1';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261215_local_scores_v1';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -28,7 +29,7 @@ function loadStyle(doc){
     doc.head.append(link);
   });
 }
-export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle}) {
+export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
@@ -36,9 +37,51 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   if (!link) return null;
   if (!isCurrent() || stage.hasAttribute('data-ccg-arena-frame')) {link.remove();return null;}
   stage.setAttribute('data-ccg-arena-frame',profile.key);
-  let disposed=false;
-  return Object.freeze({observe(){},dispose(){
-    if(disposed)return; disposed=true;
+  const reader=createLocalScoreReader(profile.key);
+  const panel=doc.createElement('div');
+  panel.className='ccg-future-local-score';
+  panel.setAttribute('role','group');
+  panel.setAttribute('aria-label',profile.title+' local score');
+  const label=doc.createElement('span'),value=doc.createElement('strong');
+  const status=doc.createElement('small');
+  label.textContent='CURRENT SCORE';value.textContent='—';status.textContent='WAITING FOR SCORE';
+  panel.append(label,value,status);
+  const board=doc.createElement('div');board.className='ccg-future-local-board';
+  const heading=doc.createElement('strong');heading.textContent='COMMUNITY TOP 5';
+  const pending=doc.createElement('span');pending.textContent='LEADERBOARD PENDING';
+  board.append(heading,pending);
+  stage.append(panel,board);
+  let disposed=false,last=null,lastText='';
+  function show(observation){
+    let name='CURRENT SCORE',score='—',note='WAITING FOR SCORE';
+    if(observation){
+      if(observation.kind==='scorecard'){
+        name=observation.selectedPlayers===2?'PLAYER 1 / PLAYER 2':'LAST SCORECARD';
+        score=observation.players.map(p=>p.score.toLocaleString('en-GB')).join(' / ');
+        note='LOCAL · NOT SUBMITTED';
+      }else{
+        name=observation.terminalDisplayStable?'GAME OVER SCORE':'DISPLAYED SCORE';
+        score=observation.score.toLocaleString('en-GB');
+        note='LOCAL · NOT SUBMITTED';
+      }
+      if(!last || last.stableFrames<2)note='LAST READ · NOT SUBMITTED';
+    }
+    const text=[name,score,note].join('|');
+    if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;lastText=text;}
+  }
+  let retained=null;
+  return Object.freeze({observe(ram,frameMeta){
+    if(disposed||!isCurrent())return;
+    const machine=getMachine();
+    if(!machine||machine.mem?.ram!==ram||!machine.vic2?.regs||!Number.isInteger(machine.cia2?.vicBank))return;
+    const regs=machine.vic2.regs;
+    const screenBase=(machine.cia2.vicBank+(((regs[0x18]>>>4)&15)*1024))&65535;
+    const observation=reader.observe({ram,screenBase,vic:{d011:regs[0x11],d016:regs[0x16],d018:regs[0x18]},ran:frameMeta?.ran});
+    last=observation;
+    if(observation?.stableFrames>=2)retained=observation;
+    show(retained);
+  },dispose(){
+    if(disposed)return; disposed=true;reader.reset();panel.remove();board.remove();
     if(stage.getAttribute('data-ccg-arena-frame')===profile.key)stage.removeAttribute('data-ccg-arena-frame');
     link.remove();
   }});
