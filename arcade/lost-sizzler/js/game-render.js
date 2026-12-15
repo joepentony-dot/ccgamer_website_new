@@ -1414,8 +1414,10 @@ function r290DrawChestPresentation(c,s,visual,frames,emptyFrames,col,now,still){
     // Empty chests retain their unlit authored appearance.
     if(!still&&visual.burst&&anim>0&&anim<1&&typeof ctx.createRadialGradient==="function"){
       const g=ctx.createRadialGradient(cx,s.y+t*.42,0,cx,s.y+t*.42,t*.30);
-      g.addColorStop(0,"rgba(255,229,160,.31)");g.addColorStop(.48,"rgba(237,168,70,.10)");g.addColorStop(1,"rgba(237,168,70,0)");
-      ctx.save();try{ctx.globalAlpha*=Math.sin(anim*Math.PI);ctx.fillStyle=g;ctx.fillRect(s.x+t*.17,s.y+t*.12,t*.66,t*.55)}finally{ctx.restore()}
+      if(g?.addColorStop){
+        g.addColorStop(0,"rgba(255,229,160,.31)");g.addColorStop(.48,"rgba(237,168,70,.10)");g.addColorStop(1,"rgba(237,168,70,0)");
+        ctx.save();try{ctx.globalAlpha*=Math.sin(anim*Math.PI);ctx.fillStyle=g;ctx.fillRect(s.x+t*.17,s.y+t*.12,t*.66,t*.55)}finally{ctx.restore()}
+      }
     }
     if(c.active&&c.locked&&!visual.opened){
       ctx.fillStyle="#2d211a";ctx.fillRect(Math.round(cx-t*.085),Math.round(s.y+t*.65),Math.max(3,Math.round(t*.17)),Math.max(4,Math.round(t*.19)));
