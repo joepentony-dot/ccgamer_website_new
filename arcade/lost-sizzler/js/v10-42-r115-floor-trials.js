@@ -599,9 +599,31 @@
     return {solved:v.phase==="solved",lit:[0,1,2,3].filter(i=>v.bits&(1<<i)).length};
   }
 
+  // Extra seeded supplies; never replace existing floor resources.
+  function r317PlaceSupplies(w,h,r){
+    const pool=PGR.portableSupplyPool(r);
+    if(!pool.length||h.r317SuppliesPlaced)return 0;
+    const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const o of [...(h.switches||[]),...(h.chests||[])])if(o.r300Expedition||o.r300ExpeditionCache||o.r305VaultPad||o.r305VaultCache||o.r309Rune||o.r309RuneCache)busy.add(W.roomAt(w,o.x,o.y));
+    if(h.r307Merchant)busy.add(h.r307Merchant.roomId);
+    for(const o of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shops||[]),...(h.enemies||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[])])if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y))reserved.add(cellKey(o.x,o.y));
+    const hash=s=>PGR.portableSupplyHash(String(r.seed)+"|"+r.floor+"|"+s);
+    const rooms=(w.rooms||[]).filter(q=>q&&!q.optional&&!q.sanctuary&&!q.sigilRoom&&!q.dedicatedHazard&&!q.voidRoom&&!q.traderRoom&&!busy.has(q.id)&&q.w>=5&&q.h>=5).sort((a,b)=>hash("room"+a.id)-hash("room"+b.id)||a.id-b.id);
+    const limit=Number(r.floor)>=7?2:1;let placed=0;
+    for(const room of rooms){
+      if(placed>=limit)break;
+      const cells=roomCells(w,h,room).filter(q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y))&&W.playerWalkable(w.map,q.x,q.y,h)).sort((a,b)=>hash(cellKey(a.x,a.y))-hash(cellKey(b.x,b.y)));
+      if(!cells.length)continue;
+      const q=cells[0],loot=PGR.portableLootForFloor(r,"room-supply-"+placed);if(!loot)break;
+      h.items.push({id:"r317-supply-f"+r.floor+"-"+placed,...q,kind:loot.kind,title:loot.name,active:true,r317Supply:true});reserved.add(cellKey(q.x,q.y));placed++;
+    }
+    h.r317SuppliesPlaced=true;return placed;
+  }
   const baseDecorate=SYS.decorate.bind(SYS);
   SYS.decorate=function r115Decorate(worldState,hostState,runState){
-    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);return resolved
+    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);return resolved
   };
   const baseUpdateObjective=SYS.updateObjective.bind(SYS);
   SYS.updateObjective=function r115UpdateObjective(hostState,runState,explorePct=0){

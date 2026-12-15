@@ -217,14 +217,20 @@ function r310ClaimAdventureCache(p,chest,inventory){
 }
 function openChest(p,chest){
   if(!chest?.active)return true;const roomKeyPaid=chestBronzeDoorAlreadyPaid(chest);if(chest.locked&&!roomKeyPaid&&p.bronzeKeys<=0){const now=performance.now();if(!chest._lockedFeedbackAt||now-chest._lockedFeedbackAt>=1200){chest._lockedFeedbackAt=now;S.sfx("locked");showToast("LOCKED CHEST","A bronze key opens it. Come back after finding one.","red",4200,{dropIfBusy:true})}return false}
-  const adventureClaim=r310ClaimAdventureCache(p,chest,PGR);
+  if(!chest.loot&&!chest.weightBridgeReward)chest.loot=PGR.lootForChest(chest,run,Math.random);
+  const def=PGR.portableSupply(chest.loot?.kind);
+  let adventureClaim=r310ClaimAdventureCache(p,chest,PGR);
+  if(def&&adventureClaim===null){
+    adventureClaim=Boolean(!chest.opened&&chest.loot.qty===1&&PGR.inventoryAdd(p,{kind:def.kind,name:def.name,short:def.short,qty:1}));
+    if(adventureClaim)chest.r317PortableLootDelivered=true;
+  }
   if(adventureClaim===false){
     const now=performance.now();
     if(!Number.isFinite(chest._r310FullAt)||now-chest._r310FullAt>=1200){chest._r310FullAt=now;showToast("INVENTORY FULL","Free enough space for the complete cache reward. The chest has not been claimed.","red",4500,{dropIfBusy:true})}
     return false;
   }
   // The late R1 confirmation owner must not recover loot already delivered here.
-  if(adventureClaim===true)chest.r312AdventureLootDelivered=true;
+  if(adventureClaim===true&&(chest.r305VaultCache||chest.r309RuneCache))chest.r312AdventureLootDelivered=true;
   const paidBronzeKey=Boolean(chest.locked&&!roomKeyPaid);if(chest.locked&&!roomKeyPaid)p.bronzeKeys--;if(paidBronzeKey)try{window.CCGLostSizzlerVoice?.say?.("chestUnlocked",{cooldown:0})}catch(_){}chest.locked=false;
   chest.opened=true;chest.openedAt=performance.now();chest.active=false;host.revision++;run.stats.chests++;S.sfx("chest");shake=4;
   const loot=chest.loot||(chest.weightBridgeReward?(PGR.magicSackTier?.(p)||0)<3?{kind:"magicSack",rarity:"GOLD MEDAL",name:"Magic Sack"}:{kind:"mapReveal",rarity:"GOLD MEDAL",name:"Cartographer's Eye"}:PGR.lootForChest(chest,run,Math.random)),evolvingWeapon=loot.kind==="weaponLoot"&&Boolean(window.CCGLostSizzlerV142R47FirearmEvolution),name=evolvingWeapon?"WEAPON CACHE":loot.weapon?.displayName||loot.name||loot.kind.toUpperCase(),col=loot.rarity==="GOLD MEDAL"?P.gold:loot.rarity==="ZZAP! 97%"?P.pink:P.cyan,scoreReward=chestScoreReward(chest);
