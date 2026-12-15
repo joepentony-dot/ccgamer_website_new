@@ -1,0 +1,21 @@
+/* Visual-only scoped cabinet artwork; ordinary mobile and fullscreen remain unchanged. */
+@media (min-width: 761px) {
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen) .ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"]:not(:fullscreen) {
+    --ccg-cabinet-left:23.6842105%; --ccg-cabinet-width:52.6315789%;
+    --ccg-cabinet-top:17.4282678%; --ccg-cabinet-bottom:12.4335813%;
+    background: #02050b url("/resources/images/high-score-arena/aztec-challenge/overlay.webp") center / 100% 100% no-repeat;
+  }
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen) .ccg-c64-screen-stage[data-ccg-arena-frame="paradroid"]:not(:fullscreen) {
+    --ccg-cabinet-left:22.7272727%; --ccg-cabinet-width:54.5454545%;
+    --ccg-cabinet-top:20.2975558%; --ccg-cabinet-bottom:7.0138151%;
+    background: #02050b url("/resources/images/high-score-arena/paradroid/overlay.webp") center / 100% 100% no-repeat;
+  }
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"],[data-ccg-arena-frame="paradroid"]):not(:fullscreen) {
+    aspect-ratio:1672 / 941; min-height:0; height:auto; padding:0;
+    grid-template:var(--ccg-cabinet-top) minmax(0,1fr) var(--ccg-cabinet-bottom) / var(--ccg-cabinet-left) var(--ccg-cabinet-width) minmax(0,1fr);
+  }
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"],[data-ccg-arena-frame="paradroid"]):not(:fullscreen) > .ccg-c64-screen-bezel {
+    grid-area:2 / 2; width:100%; max-width:100%; min-width:0; aspect-ratio:4 / 3;
+    border:0; border-radius:0; box-shadow:none; transition:none;
+  }
+}
