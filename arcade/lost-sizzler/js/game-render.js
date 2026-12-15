@@ -1793,7 +1793,7 @@ const PUNY_ENEMY_ATTACK_COLUMNS=Object.freeze([4,5,6,7]);
 const PUNY_ENEMY_HURT_COLUMNS=Object.freeze([18,19,20]);
 const PUNY_ENEMY_DEATH_COLUMNS=Object.freeze([21,22,23]);
 const PUNY_ENEMY_FAMILY=Object.freeze({
-  scout:"archer",guard:"soldier",charger:"orcGrunt",cook:"orcPeon",hexMage:"mage",berserker:"warrior"
+  scout:"archer",guard:"soldier",charger:"orcGrunt",cook:"orcPeon",hexMage:"mage",berserker:"warrior",bombardier:"orcPeon"
 });
 const punyEnemyDiagnostics=window.__CCG_PUNY_ENEMY_DIAGNOSTICS__=window.__CCG_PUNY_ENEMY_DIAGNOSTICS__||{draws:0,fallbacks:0,states:{idle:0,move:0,attack:0,hurt:0,death:0},last:null};
 function punyEnemySheet(e){
@@ -2181,6 +2181,20 @@ function r306DrawBerserkerWarning(e,cx,cy){
     ctx.fillStyle=rage?"#ff835c":"#e8ba72";ctx.fillRect(cx-t*.3,cy+t*.43,t*.6*Math.max(0,Math.min(1,1-e.r306SweepMs/e.r306SweepDuration)),Math.max(2,t*.055));
   }finally{ctx.restore()}
 }
+function r320DrawBombardierWarnings(){
+  const t=C.tile;
+  for(const e of host.enemies||[]){
+    if(!e.alive||e.kind!=="bombardier"||!(e.r320FuseMs>0))continue;
+    for(const q of e.r320Cells||[]){
+      if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+      const s=ws(q.x,q.y),center=q.x===e.r320Target?.x&&q.y===e.r320Target?.y,progress=Math.max(0,Math.min(1,1-e.r320FuseMs/1200));
+      ctx.save();ctx.fillStyle=center?"rgba(177,60,29,.40)":"rgba(174,99,36,.22)";ctx.fillRect(s.x+2,s.y+2,t-4,t-4);
+      ctx.strokeStyle=center?"#ffb472":"#bc884d";ctx.lineWidth=2;ctx.strokeRect(s.x+3,s.y+3,t-6,t-6);
+      ctx.beginPath();ctx.moveTo(s.x+t*.24,s.y+t*.24);ctx.lineTo(s.x+t*.76,s.y+t*.76);ctx.moveTo(s.x+t*.76,s.y+t*.24);ctx.lineTo(s.x+t*.24,s.y+t*.76);ctx.stroke();
+      ctx.fillStyle="#f9c784";ctx.fillRect(s.x+4,s.y+t-6,(t-8)*progress,3);ctx.restore();
+    }
+  }
+}
 function drawEnemy(e){
   if(!e.alive||!tileInRenderView(e.x,e.y,3)||!visibleTo(focus,e.x,e.y))return;const s=enemyScreen(e),f=e.follower,isDeathStalker=Boolean(e.deathStalker&&e.voidStalker),wardBroken=Boolean(e.v142WardBroken&&e.v142WardState!=="defeated"),cx=s.x+C.tile/2,cy=s.y+C.tile/2;
   if(f){const r=(C.enemy.followerLightRadius||5)*C.tile,g=ctx.createRadialGradient(cx,cy,8,cx,cy,r);g.addColorStop(0,"rgba(255,213,112,.13)");g.addColorStop(.45,"rgba(255,160,70,.05)");g.addColorStop(1,"rgba(255,140,50,0)");ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2)}
@@ -2192,7 +2206,7 @@ function drawEnemy(e){
       if(aura?.addColorStop){aura.addColorStop(0,"rgba("+rgb+",.19)");aura.addColorStop(.55,"rgba("+rgb+",.07)");aura.addColorStop(1,"rgba("+rgb+",0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}
     }
   }r291ActorContact(s,C.tile,Boolean(isDeathStalker||e.champion||e.guardian||e.exitWarden),e.kind==="ghost");if(!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);r302DrawShield(e,cx,cy);r303DrawMageWarning(e,cx,cy);r306DrawBerserkerWarning(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
-  const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||(e.kind==="berserker"&&!e.follower?"BERSERKER":null)||(e.kind==="hexMage"&&!e.follower?"HEX MAGE":null)||(r302ShieldActor(e)?"SHIELD KNIGHT":null)||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Tape Scout",hunter:"Joystick Hunter",ambusher:"Raster Ambusher",guard:"1541 Guard",ghost:"Ghost Byte",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"CPU Cook",firebreather:"Firebreather"}[e.kind]||"Enemy"));
+  const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||(e.kind==="bombardier"&&!e.follower?"BOMBARDIER":null)||(e.kind==="berserker"&&!e.follower?"BERSERKER":null)||(e.kind==="hexMage"&&!e.follower?"HEX MAGE":null)||(r302ShieldActor(e)?"SHIELD KNIGHT":null)||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Tape Scout",hunter:"Joystick Hunter",ambusher:"Raster Ambusher",guard:"1541 Guard",ghost:"Ghost Byte",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"CPU Cook",firebreather:"Firebreather"}[e.kind]||"Enemy"));
   if(e.r114GrotesqueBoss){r286DrawBossName(e,s,name,P.red);return}
   label(isDeathStalker?`${name} — ${wardBroken?"VULNERABLE":"INDESTRUCTIBLE"}`:name,s,isDeathStalker?(wardBroken?P.purple:P.red):e.exitWarden?P.gold:e.guardian?P.red:e.champion?P.cyan:f?P.gold:P.white);if(!isDeathStalker||wardBroken)drawTransientHealth(e,s,wardBroken?P.purple:f?P.gold:P.white);
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
@@ -4322,7 +4336,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();drawChests();drawSpecialObjects();host.items.forEach(drawItem);host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){

@@ -427,12 +427,12 @@ window.CCGWorld=(()=>{
     ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight"],
     ["skeleton","knight","cook","ranger","skeleton","ghost","hunter","hexMage"],
     ["ranger","root","guard","berserker","ranger","knight","scout","firebreather"],
-    ["firebreather","charger","knight","hunter","hexMage","cook","guard","scout"],
+    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout"],
     ["spider","ghost","root","berserker","skeleton","spider","hunter","ranger"],
-    ["hunter","charger","knight","guard","cook","ranger","hunter","hexMage"],
+    ["hunter","charger","knight","guard","bombardier","ranger","hunter","hexMage"],
     ["root","firebreather","ranger","guard","ghost","berserker","knight","scout"],
-    ["knight","skeleton","guard","cook","hunter","ranger","charger","hexMage"],
-    ["firebreather","ghost","berserker","knight","root","hunter","ranger","hexMage"]
+    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage"],
+    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage"]
   ];
   function r299EncounterRole(floor,index,roomId){
     const f=Math.max(1,Math.min(15,Math.floor(Number(floor)||1)));
@@ -457,7 +457,7 @@ window.CCGWorld=(()=>{
     for(const room of enemyRooms.slice(0,Math.min(34,enemyRooms.length))){
       const area=room.w*room.h,count=area>100&&w.random()<.48?3:area>65&&w.random()<.62?2:1;
       for(let n=0;n<count&&ei<standardTarget;n++,ei++){
-        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,room.id),kind=profile.kind,hp=kind==="berserker"?6:kind==="hexMage"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
+        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,room.id),kind=profile.kind,hp=kind==="berserker"?6:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
         enemies.push({id:`e${ei}`,...p,kind,hp,maxHp:hp,alive:true,...(profile.role?{r299Role:profile.role}:{}),...(profile.role==="shield"?{r302ShieldCharges:3}:{}),...aiFields(w)});
       }
     }
