@@ -3503,6 +3503,27 @@ function r321DrawStoneVault(){
     const s=ws(reset.x,reset.y);ctx.save();ctx.fillStyle="#3a3431";ctx.fillRect(s.x+t*.18,s.y+t*.18,t*.64,t*.64);ctx.strokeStyle="#b4a078";ctx.strokeRect(s.x+t*.20,s.y+t*.20,t*.60,t*.60);ctx.fillStyle="#c4a16b";ctx.fillRect(s.x+t*.44,s.y+t*.30,t*.12,t*.38);ctx.restore();if(md(reset,focus)<=2)label("RESET STONE — STEP ON",s,P.cyan);
   }
 }
+function r328DrawFieldStation(){
+  const v=host.r328Station;if(!v)return;
+  const t=C.tile;
+  for(const sw of host.switches||[]){
+    if(!sw.r328Station||!visibleTo(focus,sw.x,sw.y)||!tileInRenderView(sw.x,sw.y,1))continue;
+    const s=ws(sw.x,sw.y),medical=sw.r328Station==="medical",ready=v.phase==="ready"&&sw.active;
+    ctx.save();try{
+      const rect=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(s.x+x*t,s.y+y*t,w*t,h*t)};
+      rect("rgba(0,0,0,.35)",.1,.68,.8,.20);rect("#3b3129",.12,.18,.76,.65);rect("#8a7455",.12,.12,.76,.12);
+      rect("#655441",.16,.24,.68,.45);rect("#332c25",.16,.68,.68,.10);
+      for(const x of [.19,.76]){rect("#46474a",x,.21,.055,.55);rect("#aaa08a",x,.24,.035,.04)}
+      if(ready){
+        rect(medical?"#d3c5ad":"#9c865c",.29,.29,.42,.30);
+        if(medical){rect("#9b3c3b",.46,.33,.08,.22);rect("#9b3c3b",.37,.40,.26,.08)}
+        else for(const x of [.34,.46,.58]){rect("#514a40",x,.32,.055,.24);rect("#e0b774",x,.32,.055,.08)}
+        rect("#7da36c",.45,.73,.10,.055);
+      }else{rect("#242322",.28,.30,.44,.28);rect("#716658",.30,.32,.40,.045)}
+    }finally{ctx.restore()}
+    if(md(sw,focus)<=2)label(ready?(medical?"MEDICAL +5 — STEP ON":"AMMO +45 — STEP ON"):"FIELD STATION EMPTY",s,ready?P.gold:P.white);
+  }
+}
 function drawShrinesSwitches(){
   for(const sh of host.shrines||[]){
     if(!sh.active||!visibleTo(focus,sh.x,sh.y))continue;
@@ -3521,7 +3542,7 @@ function drawShrinesSwitches(){
     ctx.restore();if(md(sh,focus)<2)label("RUNIC SHRINE",s,P.purple)
   }
   for(const sw of host.switches||[]){
-    if(sw.r309Rune||sw.r321Reset||!visibleTo(focus,sw.x,sw.y))continue;
+    if(sw.r309Rune||sw.r321Reset||sw.r328Station||!visibleTo(focus,sw.x,sw.y))continue;
     const s=ws(sw.x,sw.y),spent=!sw.active,col=spent?P.green:(sw.revealSecret?P.purple:P.cyan);
     drawSwitchVisual(sw,s,performance.now());
     if(md(sw,focus)<3)label(spent?"SWITCH TOGGLED":sw.revealSecret?"REMOTE SECRET SWITCH — ACTIVATE":"WALL SWITCH — ACTIVATE",{x:s.x,y:s.y-2},col)
@@ -4787,7 +4808,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){

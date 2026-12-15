@@ -674,9 +674,47 @@
     if(!r321StoneCanMove(w,h,origin,players))return false;
     v.block={...origin};v.moves=0;v.phase="ready";h.revision=(h.revision||0)+1;return true;
   }
+  // R328: a shared abandoned field station. Choose one useful resupply;
+  // full resources never consume it, and neither reward occupies inventory.
+  function r328InstallStation(w,h,r){
+    const f=floorOf(r);
+    if(![5,8,12,14].includes(f)||!PGR.portableSupplyPool(r).length||h.r328Station||(r.r328StationFloor!=null&&r.r328StationFloor!==f))return null;
+    const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const q of h.floorTrial?.nodes||[])busy.add(q.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const q of [h.r307Merchant,h.r321Stone,h.r309Runes,h.r305Vault])if(q?.roomId!=null)busy.add(q.roomId);
+    for(const q of [...(h.switches||[]),...(h.chests||[])])if(q.r300Expedition||q.r300ExpeditionCache||q.r305VaultPad||q.r305VaultCache||q.r309Rune||q.r309RuneCache)busy.add(W.roomAt(w,q.x,q.y));
+    for(const q of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shrines||[]),...(h.shops||[]),...(h.enemies||[]),...(h.doors||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[])])if(Number.isFinite(q?.x)&&Number.isFinite(q?.y))reserved.add(cellKey(q.x,q.y));
+    const choices=[];
+    for(const room of w.rooms||[]){
+      if(!room||busy.has(room.id)||room.optional||room.sanctuary||room.sigilRoom||room.dedicatedHazard||room.voidRoom||room.traderRoom||room.dangerous||room.w<5||room.h<5)continue;
+      const cells=new Set(roomCells(w,h,room).filter(q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y))&&W.playerWalkable(w.map,q.x,q.y,h)).map(q=>cellKey(q.x,q.y)));
+      for(let y=room.y+1;y+1<room.y+room.h;y++)for(let x=room.x+1;x+2<room.x+room.w;x++){
+        if([0,1,2].every(i=>cells.has(cellKey(x+i,y))&&cells.has(cellKey(x+i,y+1))))choices.push({x,y,roomId:room.id});
+      }
+    }
+    if(!choices.length)return null;
+    const q=choices[PGR.portableSupplyHash(String(r.seed)+"|"+f+"|field-station")%choices.length],id="r328-station-f"+f;
+    h.switches.push({id:id+"-medical",x:q.x,y:q.y,roomId:q.roomId,active:true,r328Station:"medical"},{id:id+"-ammo",x:q.x+2,y:q.y,roomId:q.roomId,active:true,r328Station:"ammo"});
+    h.r328Station={id,roomId:q.roomId,phase:"ready",choice:null};r.r328StationFloor=f;return h.r328Station;
+  }
+  function r328ClaimStation(h,p,sw,shot=false){
+    const v=h?.r328Station;
+    if(!v||v.phase!=="ready"||!p||!(p.health>0)||shot||!sw?.active||p.x!==sw.x||p.y!==sw.y)return null;
+    const rows=(h.switches||[]).filter(s=>s.id===v.id+"-medical"||s.id===v.id+"-ammo");
+    if(rows.length!==2||!rows.includes(sw)||rows.some(s=>!s.active)||!["medical","ammo"].includes(sw.r328Station)||sw.id!==v.id+"-"+sw.r328Station)return null;
+    const medical=sw.r328Station==="medical",key=medical?"health":"mana",cap=medical?"maxHealth":"maxMana";
+    if(!Number.isFinite(p[key])||!Number.isFinite(p[cap])||p[key]<0||p[cap]<p[key])return null;
+    const amount=Math.min(medical?5:45,p[cap]-p[key]);
+    if(!(amount>0))return {full:true,choice:sw.r328Station,amount:0};
+    p[key]+=amount;if(medical)p.hpBarMs=3200;else p.ammoFlashMs=C.player.ammoFlashMs;
+    v.phase="claimed";v.choice=sw.r328Station;
+    for(const row of rows){row.active=false;row.toggled=row===sw}
+    h.revision=(h.revision||0)+1;return {choice:v.choice,amount};
+  }
   const baseDecorate=SYS.decorate.bind(SYS);
   SYS.decorate=function r115Decorate(worldState,hostState,runState){
-    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);return resolved
+    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);r328InstallStation(worldState,resolved,runState);return resolved
   };
   const baseUpdateObjective=SYS.updateObjective.bind(SYS);
   SYS.updateObjective=function r115UpdateObjective(hostState,runState,explorePct=0){
@@ -695,6 +733,7 @@
   if(typeof activateSwitch==="function"){
     const baseActivateSwitch=activateSwitch;
     activateSwitch=function r115ActivateSwitch(sw,player,shot=false){
+      if(sw?.r328Station){const result=r328ClaimStation(host,player,sw,shot);if(!result)return false;if(result.full){showToast("FIELD STATION",result.choice==="medical"?"Health is full. Medical supplies remain available.":"Ammo is full. Ammunition remains available.","cyan",3200);return false}S.sfx("pickup");showToast("FIELD STATION RESUPPLIED","+"+result.amount+(result.choice==="medical"?" HEALTH":" AMMO")+". Shared supplies exhausted.","green",5200);updateQuests();return true}
       if(sw?.r309Rune){
         const result=r309PressRune(host,sw,player,shot);if(!result)return false;
         try{S.sfx(result.solved?"open":"switch");showToast(result.solved?"RUNE CACHE UNSEALED":"RUNE CIRCUIT — "+result.lit+"/4",result.solved?"All four runes are lit. Collect the cache.":"Each rune flips itself and both adjacent runes. Light all four.","gold",4500);updateQuests?.()}catch(_){}
@@ -877,5 +916,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone});
+  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation});
 })();
