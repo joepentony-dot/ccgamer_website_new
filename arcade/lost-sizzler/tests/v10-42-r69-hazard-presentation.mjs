@@ -19,7 +19,7 @@ assert.match(render,/hazardHole:make\(selected\("hazardHole","assets\/pixel\/vis
   "dedicated blade traps must retain visible floor housing");
 assert.match(render,/hazard\.type==="blade"[\s\S]*blade\?\.complete&&blade\.naturalWidth[\s\S]*ctx\.drawImage\(blade/,
   "blade hazard renderer must prefer the imported asset while keeping a fallback");
-assert.match(render,/const spin=reduced\?0:active\?\(now\/54[\s\S]*warning\?\(Math\.sin/,
+assert.match(render,/spin:still\?0:active\?time\/54[\s\S]*warning\?Math\.sin/,
   "blade hardware must animate distinctly in warning and active phases");
 assert.match(render,/if\(active&&!reduced\)\{ctx\.save\(\);ctx\.globalCompositeOperation="lighter"[\s\S]*ctx\.fillRect/,
   "active blade hardware must add sparks only when decorative motion is enabled, without altering damage ownership");
@@ -117,5 +117,5 @@ assert.match(play,/S\.sfx\("hazardwarn"\)[\s\S]*hazardWarning/,
 assert.match(play,/S\.sfx\(hazard\.type==="blade"\?"bladehit":"trap"\)/,
   "dedicated blade contact must use its impact SFX without changing hazard damage ownership");
 
-assert.match(render,/const size=active\?C\.tile\*\.78:warning\?C\.tile\*\.68:C\.tile\*\.48/,"blade trap art must distinguish idle, warning and active sizes");
+assert.match(render,/lift:active\?\.78:warning\?\.68:\.48/,"blade trap art must distinguish idle, warning and active sizes");
 console.log("Dungeon R69 hazard presentation contract remains compatible with R70 hysteretic performance recovery.");

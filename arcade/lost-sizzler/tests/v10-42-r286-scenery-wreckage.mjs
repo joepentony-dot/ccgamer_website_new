@@ -54,8 +54,8 @@ console.log("R286 original crate art, material wreckage, non-solid fallback and 
 /* R290: original timber fragments remain visible after ordinary furniture breaks. */
 for(const type of ["rack","display","bookcase","shelf","tapeStack","slotRack","cabinet","table","desk","readingDesk","driveBench","bench","counter","roundChair","crate","barrel","bin","chestPile"])for(const tile of [16,24,42,64]){
  scope.C.tile=tile;const d={type,destroyed:true,blocking:true,structural:false},before=JSON.stringify(d),variants=new Set();
- for(let h=0;h<4;h++){ops=[];assert.equal(scope.r290DrawFurnitureWreckage(d,{x:30,y:40},h),true);assert.equal(JSON.stringify(d),before);assert.equal(depth,0);const imgs=ops.filter(o=>o[0]==="image");assert.ok(imgs.length>=3&&imgs.length<=4);for(const i of imgs){assert.ok(i[2]+i[4]<=16&&i[3]+i[5]<=16);assert.ok(i[6]>=30&&i[7]>=40&&i[6]+i[8]<=30+tile&&i[7]+i[9]<=40+tile)}variants.add(JSON.stringify(imgs))}
- assert.equal(variants.size,2);fail=true;ops=[];assert.equal(scope.r290DrawFurnitureWreckage(d,{x:0,y:0},0),true);assert.ok(ops.filter(o=>o[0]==="rect").length>=6);assert.equal(depth,0);fail=false;
+ for(const h of [0,1,8,9,16,17]){ops=[];assert.equal(scope.r290DrawFurnitureWreckage(d,{x:30,y:40},h),true);assert.equal(JSON.stringify(d),before);assert.equal(depth,0);const imgs=ops.filter(o=>o[0]==="image");assert.ok(imgs.length>=6&&imgs.length<=7);for(const i of imgs){assert.ok(i[2]+i[4]<=16&&i[3]+i[5]<=16);assert.ok(i[6]>=30&&i[7]>=40&&i[6]+i[8]<=30+tile&&i[7]+i[9]<=40+tile)}variants.add(JSON.stringify(imgs))}
+ assert.ok(variants.size>=2&&variants.size<=6);if(tile>=42)assert.equal(variants.size,6);fail=true;ops=[];assert.equal(scope.r290DrawFurnitureWreckage(d,{x:0,y:0},0),true);assert.ok(ops.filter(o=>o[0]==="rect").length>=6);assert.equal(depth,0);fail=false;
 }
 for(const d of [{type:"pillar",destroyed:true,blocking:true,structural:true},{type:"rack",destroyed:false,blocking:true},{type:"rack",destroyed:true,blocking:false}]){ops=[];assert.equal(scope.r290DrawFurnitureWreckage(d,{x:0,y:0},0),false);assert.equal(ops.length,0)}
 console.log("R290 permanent original-art furniture wreckage contracts PASS");

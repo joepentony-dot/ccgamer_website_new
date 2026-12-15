@@ -6,11 +6,11 @@ const segment=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0
 let q="rich",reduced=false,now=0,ops=[],depth=0,visible=true,distance=1,inView=true;
 const art={complete:true,naturalWidth:16,naturalHeight:16};
 const canvasStack=[];
-const ctx=new Proxy({globalAlpha:1,save(){depth++;canvasStack.push(this.globalAlpha)},restore(){depth--;this.globalAlpha=canvasStack.pop()}}, {get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v]);return true}});
+const ctx=new Proxy({globalAlpha:1,createRadialGradient(...v){ops.push(["radial",...v]);return {addColorStop(...a){ops.push(["stop",...a])}}},save(){depth++;canvasStack.push(this.globalAlpha)},restore(){depth--;this.globalAlpha=canvasStack.pop()}}, {get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v&&typeof v.addColorStop==="function"?"radial-gradient":v]);return true}});
 const world={map:Array.from({length:9},()=>Array(9).fill(1))},host={spiderNest:{corridorCells:[{x:4,y:4}]}},C={tile:42},focus={};
 world.map[4][3]=world.map[4][4]=world.map[4][5]=0;
 const scope={ctx,C,world,host,focus,lostSizzlerPixelAssets:{hazardHole:art},P:{green:"#0f0"},dungeonRenderQuality:()=>q,dungeonReducedMotion:()=>reduced,performance:{now:()=>now},visibleTo:()=>visible,md:()=>distance,tileInRenderView:()=>inView,ws:(x,y)=>({x:x*C.tile,y:y*C.tile}),r248WebHazardFrame:()=>1,r248WebDrawHazardArt:(...v)=>{ops.push(["flame",...v]);return true}};
-vm.createContext(scope);vm.runInContext(segment("function r286SpikeFrame(","function drawTraps(")+segment("function r286WindLane(","function lightPool("),scope);
+vm.createContext(scope);vm.runInContext(segment("function r286SpikeFrame(","function drawTraps(")+segment("function r286WindLane(","function lightPool(")+segment("function r292HazardMotion(","function r292DrawBoulderDust("),scope);
 for(const period of [400,1200,3000])for(const phase of [0,37,311])for(let t=0;t<period*2;t+=7){const trap={period,phase},active=(t+phase)%period<period*.46,before=JSON.stringify(trap),frame=scope.r286SpikeFrame(trap,t,active,false);assert.ok(active?frame>=1&&frame<=3:frame===0);assert.equal(scope.r286SpikeFrame(trap,t,active,true),active?3:0);assert.equal(JSON.stringify(trap),before)}
 for(const kind of ["fire","shock","spike"])for(const active of [false,true])for(const still of [false,true]){
  ops=[];const ok=scope.r286DrawElementTrap({kind,phase:0},{x:0,y:0},active,still,300,"#f00");assert.equal(ok,kind!=="spike");assert.equal(depth,0);assert.equal(ops.filter(v=>v[0]==="flame").length,kind==="fire"&&active?1:0);assert.equal(ops.filter(v=>v[0]==="drawImage").length,kind==="spike"?0:1);
@@ -46,10 +46,11 @@ assert.equal(picked(false,false,300),beds[0]);assert.equal(picked(true,false,0),
 beds[1].complete=false;assert.equal(picked(true,false,190),art);beds[1].complete=true;
 const inactive=element("shock",false,false,0),live=element("shock",true,false,0),later=element("shock",true,false,120);
 assert.equal(inactive.filter(v=>v[0]==="fillRect").length,25);
-assert.equal(inactive.filter(v=>v[0]==="stroke").length,0);
-assert.equal(live.filter(v=>v[0]==="stroke").length,16);
-assert.equal(element("shock",true,true,0).filter(v=>v[0]==="stroke").length,12);
-assert.equal(live.filter(v=>v[0]==="arc").length,2);
+assert.equal(inactive.filter(v=>v[0]==="stroke").length,3);
+assert.equal(live.filter(v=>v[0]==="stroke").length,19);
+assert.equal(element("shock",true,true,0).filter(v=>v[0]==="stroke").length,15);
+assert.equal(live.filter(v=>v[0]==="arc").length,5);
+assert.equal(inactive.filter(v=>v[0]==="radial").length,0);assert.equal(live.filter(v=>v[0]==="radial").length,1);
 assert.notDeepEqual(live,later);
 assert.deepEqual(element("shock",true,true,0),element("shock",true,true,120));
 
