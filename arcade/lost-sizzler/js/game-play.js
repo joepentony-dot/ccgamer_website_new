@@ -563,6 +563,7 @@ function bossBurst(fight,boss,phase){
   const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
   const style=phase>=3&&fight.floor===15?(Math.floor(performance.now()/900)%2?"fire":"shock"):fight.style||"shock",power=phase>=3?3:2,ttl=phase>=3?12:10;
   for(const [dx,dy] of dirs)spawnEnemyShot({x:boss.x,y:boss.y,dx,dy,power,style,ttl,source:fight.name,enemyId:boss.id,damageScale:1});
+  try{window.CCGRecordBossBurst?.(boss,phase,performance.now())}catch(_){}
   S.sfx(style==="fire"?"flame":"enemy");shake=Math.max(shake,phase>=3?10:6)
 }
 function bossRewardCell(fight){
@@ -1162,7 +1163,7 @@ function updateRescue(){
     r._ccgSanctuaryVoice=true;
     try{window.CCGLostSizzlerVoice?.say?.("scoutSanctuaryNear",{cooldown:0})}catch(_){}
   }
-  if(distance>1){const next=SYS.pathStep(world,host,r,target,true);if(next){r.x=next.x;r.y=next.y}}
+  if(distance>1){const next=SYS.pathStep(world,host,r,target,true);if(next){const fromX=r.x,fromY=r.y;r.x=next.x;r.y=next.y;try{window.CCGRecordScoutMotion?.(r,fromX,fromY,r.x,r.y,now)}catch(_){}}}
   if(SYS.inSanctuary(world,r.x,r.y)){
     r.rescued=true;r.following=false;
     // The rescue state changes here (not in triggerRescue): give the scout,
@@ -1186,6 +1187,7 @@ function updateStalker(dt){
     const elapsed=Number.isFinite(dt)?Math.max(0,Math.min(dt,5000)):0;
     const due=remaining-elapsed,ticks=Math.min(5,Math.max(0,Math.ceil((1-due)/1000))),residual=due+ticks*1000;
     s.drainTimer=ticks===5&&residual<=0?1000:Math.max(1,Math.min(1000,residual));
+    if(ticks>0)try{window.CCGRecordCountDrain?.(s,performance.now())}catch(_){}
     for(let i=0;i<ticks;i++){
       const drain=C.stalker.drainPerSecond||10;
       score=Math.max(0,score-drain);target.totalXp=Math.max(0,(target.totalXp||0)-drain);

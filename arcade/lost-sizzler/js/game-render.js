@@ -1867,6 +1867,26 @@ window.CCGDungeonEnemyArt={mapping:DUNGEON_ENEMY_ART,draw:drawAuthoredDungeonEne
 
 // R286: boss motion is exclusively a cosmetic interpretation of the
 // existing attack clock. The collision cell, health bar and warning stay put.
+// R295: actual radial attacks drive a separate, short recoil animation.
+// No timers or transient rendering state are written into saved encounters.
+const r295BossBurstMotion=new WeakMap();
+function r295RecordBossBurst(boss,phase,now){
+  if(!boss||typeof boss!=="object"||!Number.isFinite(now))return false;
+  const tier=Math.max(1,Math.min(3,Math.floor(Number(phase)||1)));
+  r295BossBurstMotion.set(boss,{at:now,duration:360+tier*60,tier});return true;
+}
+if(typeof window!=="undefined")window.CCGRecordBossBurst=r295RecordBossBurst;
+function r295BossBurstPose(e,now,still){
+  const event=r295BossBurstMotion.get(e);if(!event)return null;
+  const age=now-event.at;if(age<0||age>=event.duration)return null;
+  const progress=age/event.duration;
+  // Radial attacks expand from the centre, never lunge in one direction.
+  const recoil=progress<.20?progress/.20:Math.max(0,1-(progress-.20)/.80);
+  const strength=.045+event.tier*.018;
+  return {state:"attack",progress:still?.5:progress,x:0,y:still?0:-recoil*event.tier,
+    scaleX:still?1:1+strength*recoil,scaleY:still?1:1-strength*recoil*.75,
+    lean:0,breath:0,jaw:still?2:Math.round(recoil*(2+event.tier))};
+}
 function r286BossPresentation(e,now,still){
   const base={x:0,y:0,scaleX:1,scaleY:1,lean:0,breath:0,jaw:0,state:"idle"};
   const age=now-Number(e?._attackAnimAt||-Infinity),duration=Math.max(180,Number(e?._attackAnimMs||360));
@@ -1875,6 +1895,8 @@ function r286BossPresentation(e,now,still){
     const index=Math.floor(Math.max(0,Number(e.hitStunMs))/70)%4,offset=still?0:[-3,-1,1,0][index];
     return {...base,state:"hurt",x:dx*offset,y:dy*offset,scaleX:still?1:1.035,scaleY:still?1:.965};
   }
+  const burst=typeof r295BossBurstPose==="function"?r295BossBurstPose(e,now,still):null;
+  if(burst)return {...base,...burst};
   if(age>=0&&age<duration){
     const progress=Math.max(0,Math.min(1,age/duration));
     if(still)return {...base,state:"attack",jaw:2,progress:.5};
@@ -2060,6 +2082,38 @@ function drawEnemy(e){
   if(e.champion||e.guardian){const pct=Math.max(0,e.hp/e.maxHp);ctx.fillStyle="#1a0b12";ctx.fillRect(s.x+3,s.y+C.tile+2,C.tile-6,3);ctx.fillStyle=e.guardian?P.red:P.cyan;ctx.fillRect(s.x+3,s.y+C.tile+2,(C.tile-6)*pct,3)}
 }
 // Original 0x72 necromancer frames beneath Count Loadula's own emblems.
+// R295 Count Loadula: drain animation follows the real score/XP drain event.
+// Keep this state cosmetic and independent of saved encounters.
+const r295CountDrainMotion=new WeakMap();
+function r295RecordCountDrain(count,now){
+  if(!count||typeof count!=="object"||!Number.isFinite(now))return false;
+  r295CountDrainMotion.set(count,now);return true;
+}
+if(typeof window!=="undefined")window.CCGRecordCountDrain=r295RecordCountDrain;
+function r295CountDrainPose(count,now,still){
+  const at=r295CountDrainMotion.get(count),age=now-at;
+  if(!Number.isFinite(age)||age<0||age>=460)return null;
+  const p=age/460,energy=p<.18?p/.18:Math.max(0,1-(p-.18)/.82);
+  return {progress:p,energy:still?.66:energy,radius:still?23:18+p*13,scale:still?1:1+energy*.045};
+}
+function r295DrawCountDrain(ctx,pose,col,still){
+  if(!pose)return false;
+  ctx.save();try{
+    ctx.shadowBlur=0;ctx.strokeStyle=col;ctx.lineWidth=1.4;
+    ctx.globalAlpha=.22+.56*pose.energy;
+    // Broken hourglass arcs, not a filled flash obscuring the original sprite.
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+.18+(still?0:pose.progress*.32);
+      ctx.beginPath();ctx.ellipse(0,14,pose.radius,pose.radius*.33,0,a,a+.82);ctx.stroke();
+    }
+    if(!still)for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+pose.progress*.72;
+      const x=Math.cos(a)*pose.radius,y=14+Math.sin(a)*pose.radius*.33;
+      ctx.fillStyle=col;ctx.fillRect(Math.round(x),Math.round(y),2,2);
+    }
+    return true;
+  }finally{ctx.restore()}
+}
 function r286CountArtistCell(now,still){
   return {x:368+(still?0:Math.floor(Math.max(0,Number(now)||0)/180)%4)*16,y:225,w:16,h:23};
 }
@@ -2089,10 +2143,11 @@ function drawStalker(){
   const pulse=.68+.32*Math.sin(t),hem=still?0:Math.sin(t*.85)*2,fold=still?0:Math.sin(t*.65+1)*1.5;
   const q=ws(s.x,s.y),cx=q.x+C.tile/2,cy=q.y+C.tile/2;
   const v=s.vulnerableMs>0||Boolean(s.v142WardBroken&&s.v142WardState!=="defeated");
-  const col=v?P.purple:"#ff314f";
+  const col=v?P.purple:"#ff314f",drain=typeof r295CountDrainPose==="function"?r295CountDrainPose(s,performance.now(),still):null;
   ctx.save();ctx.translate(cx,cy+Math.sin(t*.55)*2);ctx.imageSmoothingEnabled=false;
   ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(0,18,25,8,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(0,18,18,4,0,0,Math.PI*2);ctx.fill();ctx.translate(0,21);ctx.scale(1.4,1.4);ctx.translate(0,-21);ctx.shadowColor=col;ctx.shadowBlur=0;
+  ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(0,18,18,4,0,0,Math.PI*2);ctx.fill();ctx.translate(0,21);ctx.scale(1.4*(drain?.scale||1),1.4*(drain?.scale||1));ctx.translate(0,-21);ctx.shadowColor=col;ctx.shadowBlur=0;
+  if(drain&&!severe)r295DrawCountDrain(ctx,drain,col,still);
   // Orbiting clock fragments reinforce Count Loadula's unnatural persistence.
   if(!severe){
     ctx.save();try{
@@ -3234,18 +3289,35 @@ function r286NpcArtistRole(t){
     default:return "merchant";
   }
 }
+// R295: presentation-only scout motion, kept outside saved gameplay state.
+const r295ScoutMotion=new WeakMap();
+function r295RecordScoutMotion(scout,fromX,fromY,toX,toY,now){
+  if(!scout||typeof scout!=="object"||![fromX,fromY,toX,toY,now].every(Number.isFinite))return false;
+  const dx=toX-fromX,dy=toY-fromY;
+  if(!dx&&!dy)return false;
+  const previous=r295ScoutMotion.get(scout),continuous=previous&&now>=previous.at&&now-previous.at<240;
+  r295ScoutMotion.set(scout,{dx,dy,at:now,gaitAt:continuous?previous.gaitAt:now});return true;
+}
+if(typeof window!=="undefined")window.CCGRecordScoutMotion=r295RecordScoutMotion;
+function r295NpcPose(t,role,following,now,still,target){
+  const time=Math.max(0,Number(now)||0),seed=String(t.id||t.stage7NpcId||role).length%4;
+  const last=role==="scout"&&following?r295ScoutMotion.get(t):null;
+  const age=last?time-last.at:Infinity,moving=Boolean(last&&age>=0&&age<240);
+  const frame=still?0:moving?Math.floor(Math.max(0,time-last.gaitAt)/60)%4:(Math.floor(time/280)+seed)%4;
+  const flip=moving&&last.dx!==0?last.dx<0:Number.isFinite(target?.x)&&Number.isFinite(t.x)&&target.x<t.x;
+  // Keep the sprite in its canonical cell; movement changes gait, not collision.
+  return {moving,frame,flip,bob:still||!moving?0:[0,-1,-2,-1][frame]};
+}
 function drawR286NpcArtist(t,s,col,role,walking=false){
   const art=typeof lostSizzlerPixelAssets!=="undefined"?lostSizzlerPixelAssets.npcArtistR286:null;
   if(!art?.complete||art.naturalWidth!==512||art.naturalHeight!==512)return false;
   const rows={bex:68,nix:292,orin:164,alchemist:132,merchant:260,scout:36};
   if(!Object.hasOwn(rows,role))return false;
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
-  const now=performance.now(),cadence=walking?130:280,phase=String(t.id||t.stage7NpcId||role).length%4;
-  const frame=still?0:(Math.floor(Math.max(0,now)/cadence)+phase)%4;
-  const sx=(walking?192:128)+16*frame,sy=rows[role],height=Math.max(1,Math.round(C.tile*1.45)),width=Math.max(1,Math.round(height*16/28));
-  const x=Math.round(s.x+(C.tile-width)/2),y=Math.round(s.y+C.tile-2-height),cx=s.x+C.tile/2;
-  const target=typeof focus!=="undefined"?focus:null;
-  const flip=Number.isFinite(target?.x)&&Number.isFinite(t.x)&&target.x<t.x;
+  const target=typeof focus!=="undefined"?focus:null,pose=r295NpcPose(t,role,walking,performance.now(),still,target);
+  const sx=(pose.moving?192:128)+16*pose.frame,sy=rows[role],height=Math.max(1,Math.round(C.tile*1.45)),width=Math.max(1,Math.round(height*16/28));
+  const x=Math.round(s.x+(C.tile-width)/2),y=Math.round(s.y+C.tile-2-height+pose.bob*C.tile/42),cx=s.x+C.tile/2;
+  const flip=pose.flip;
   ctx.save();
   try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
