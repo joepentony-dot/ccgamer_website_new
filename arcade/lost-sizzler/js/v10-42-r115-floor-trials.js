@@ -621,9 +621,62 @@
     }
     h.r317SuppliesPlaced=true;return placed;
   }
+  // R321: optional stone track, confined to an unobstructed interior.
+  function r321InstallStone(w,h,r){
+    const f=floorOf(r);
+    if(![6,9,11,13,15].includes(f)||!PGR.portableSupplyPool(r).length||h.r321Stone||(r.r321StoneFloor!=null&&r.r321StoneFloor!==f))return null;
+    const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const o of [...(h.switches||[]),...(h.chests||[])])if(o.r300Expedition||o.r300ExpeditionCache||o.r305VaultPad||o.r305VaultCache||o.r309Rune||o.r309RuneCache)busy.add(roomAt(w,o.x,o.y));
+    if(h.r307Merchant)busy.add(h.r307Merchant.roomId);
+    for(const o of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shrines||[]),...(h.shops||[]),...(h.enemies||[]),...(h.doors||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[])])if(Number.isFinite(o?.x)&&Number.isFinite(o?.y))reserved.add(cellKey(o.x,o.y));
+    const rooms=(w.rooms||[]).filter(q=>q&&!q.optional&&!q.sanctuary&&!q.sigilRoom&&!q.dedicatedHazard&&!q.voidRoom&&!q.traderRoom&&!busy.has(q.id)&&q.w>=5&&q.h>=5);
+    const choices=[];
+    for(const room of rooms){
+      const cells=new Set(roomCells(w,h,room).filter(q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y))).map(q=>cellKey(q.x,q.y)));
+      for(let y=room.y+1;y+2<room.y+room.h;y++)for(let x=room.x+1;x+2<room.x+room.w;x++){
+        if(!Array.from({length:9},(_,i)=>cellKey(x+i%3,y+Math.floor(i/3))).every(k=>cells.has(k)))continue;
+        if(x+2>=room.x+room.w-1||y+2>=room.y+room.h-1)continue;
+        choices.push({x,y,roomId:room.id});
+      }
+    }
+    if(!choices.length)return null;
+    const q=choices[PGR.portableSupplyHash(String(r.seed)+"|"+f+"|stone-vault")%choices.length],id="r321-stone-f"+f;
+    const track=[{x:q.x+1,y:q.y+1},{x:q.x+2,y:q.y+1},{x:q.x+2,y:q.y+2}],reset={x:q.x,y:q.y+2},cache={x:q.x,y:q.y};
+    const loot=PGR.portableLootForFloor(r,"stone-vault");if(!loot)return null;
+    h.switches.push({id:id+"-reset",...reset,roomId:q.roomId,active:true,r321Reset:true});
+    h.chests.push({id:id+"-cache",...cache,roomId:q.roomId,active:false,locked:false,depth:7,r321StoneCache:true,loot});
+    h.r321Stone={id,roomId:q.roomId,track,block:{...track[0]},plate:{...track[2]},resetId:id+"-reset",cacheId:id+"-cache",phase:"ready",moves:0};
+    r.r321StoneFloor=f;return h.r321Stone;
+  }
+  function r321StoneCanMove(w,h,q,players){
+    if(!W.playerWalkable(w.map,q.x,q.y,h)||SYS.inSanctuary(w,q.x,q.y)||occupied(h,q.x,q.y))return false;
+    if((players||[]).some(p=>p?.health>0&&p.x===q.x&&p.y===q.y))return false;
+    if((h.traps||[]).some(p=>p.x===q.x&&p.y===q.y)||(h.chests||[]).some(p=>p.x===q.x&&p.y===q.y))return false;
+    if([h.rescue,h.r307Merchant,h.stalker,h.deathCache].some(p=>p&&p.active!==false&&p.x===q.x&&p.y===q.y))return false;
+    return true;
+  }
+  function r321PushStone(w,h,p,dx,dy,players=[]){
+    const v=h?.r321Stone;if(!v||!p||v.block.x!==p.x+dx||v.block.y!==p.y+dy)return null;
+    if(v.phase==="solved"||p.health<=0||Math.abs(dx)+Math.abs(dy)!==1||!Number.isInteger(dx)||!Number.isInteger(dy))return false;
+    const next={x:v.block.x+dx,y:v.block.y+dy};
+    if(!v.track.some(q=>q.x===next.x&&q.y===next.y)||!r321StoneCanMove(w,h,next,players))return false;
+    const solved=next.x===v.plate.x&&next.y===v.plate.y,cache=h.chests.find(q=>q.id===v.cacheId&&q.r321StoneCache);
+    if(solved&&(!cache||cache.opened))return false;
+    v.block=next;v.moves++;v.phase=solved?"solved":"active";
+    if(solved){cache.active=true;const reset=h.switches.find(q=>q.id===v.resetId);if(reset)reset.active=false}
+    h.revision=(h.revision||0)+1;return solved?"solved":"moved";
+  }
+  function r321ResetStone(w,h,p,sw,shot,players=[]){
+    const v=h?.r321Stone;if(!v||!p||v.phase==="solved"||!sw?.r321Reset||sw.id!==v.resetId||!sw.active||shot||p.health<=0||p.x!==sw.x||p.y!==sw.y)return false;
+    const origin=v.track[0];if(v.block.x===origin.x&&v.block.y===origin.y)return false;
+    if(!r321StoneCanMove(w,h,origin,players))return false;
+    v.block={...origin};v.moves=0;v.phase="ready";h.revision=(h.revision||0)+1;return true;
+  }
   const baseDecorate=SYS.decorate.bind(SYS);
   SYS.decorate=function r115Decorate(worldState,hostState,runState){
-    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);return resolved
+    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);return resolved
   };
   const baseUpdateObjective=SYS.updateObjective.bind(SYS);
   SYS.updateObjective=function r115UpdateObjective(hostState,runState,explorePct=0){
@@ -824,5 +877,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint});
+  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone});
 })();

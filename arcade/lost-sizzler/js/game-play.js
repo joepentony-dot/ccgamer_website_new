@@ -264,6 +264,11 @@ function tryChest(p,x,y){
 function diagonalClear(dx,dy,p){if(!dx||!dy)return true;return W.playerWalkable(world.map,p.x+dx,p.y,host)&&W.playerWalkable(world.map,p.x,p.y+dy,host)}
 function activateSwitch(s,p,shot=false){
   if(!s?.active)return false;
+  if(s.r321Reset){
+    const reset=window.CCGLostSizzlerV142R115FloorTrials?.resetStone?.(world,host,p,s,shot,localPlayers());
+    if(reset){S.sfx("door");showToast("STONEWORK RESET","The stone returned to its starting position.","cyan",4500);updateQuests()}
+    return Boolean(reset);
+  }
   if(s.weightBridgeSwitch){
     const b=host.weightBridge;
     if(!shot){if(b?.collapsed)showToast("BRIDGE SWITCH — SHOOT IT","The mechanism is mounted out of reach. Fire one shot into the switch to deploy the replacement bridge.","cyan",6500);return false}
@@ -738,6 +743,12 @@ function movePlayer(p,dx,dy,dash=false){
       break
     }
     if(weightBridgeBlocks(p,nx,ny)||!tryDoor(p,nx,ny)||!tryChest(p,nx,ny))break;
+    if(host.r321Stone?.block?.x===nx&&host.r321Stone.block.y===ny){
+      const result=dash?false:window.CCGLostSizzlerV142R115FloorTrials?.pushStone?.(world,host,p,dx,dy,localPlayers());
+      if(!result){if(n===0)S.sfx("wall");break}
+      S.sfx(result==="solved"?"door":"wall");
+      if(result==="solved"){showToast("STONEWORK VAULT OPEN","The pressure plate releases the supply chest.","gold",6000);updateQuests()}
+    }
     if(!W.playerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
     p.x=nx;p.y=ny;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
     const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)r302PlayerImpact(collision,p.dashDamage,"physical",p,{x:-dx,y:-dy});collideWithEnemy(p,collision,ox,oy);break}

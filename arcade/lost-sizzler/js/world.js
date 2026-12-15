@@ -610,6 +610,7 @@ window.CCGWorld=(()=>{
   }
   function walkable(map,x,y,host=null){
     if(x<0||y<0||x>=C.worldWidth||y>=C.worldHeight||map[y][x]!==0)return false;
+    if(host?.r321Stone?.block?.x===x&&host.r321Stone.block.y===y)return false;
     if(host?.blockingDecor?.some(q=>q.x===x&&q.y===y)||woodenObjectiveAt(host,x,y))return false;
     const d=doorAt(host,x,y);if(!d)return true;
     return Boolean(d.open)&&!d.locked;

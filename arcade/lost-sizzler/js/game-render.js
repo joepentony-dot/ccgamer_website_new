@@ -3146,6 +3146,30 @@ function drawSwitchVisual(sw,s,now=performance.now()){
   ctx.restore();
   return authoredReady
 }
+function r321DrawStoneVault(){
+  const v=host.r321Stone;if(!v)return;const t=C.tile;
+  for(const q of v.track){
+    if(!visibleTo(focus,q.x,q.y)||!tileInRenderView(q.x,q.y,1))continue;
+    const s=ws(q.x,q.y),plate=q.x===v.plate.x&&q.y===v.plate.y;ctx.save();
+    ctx.fillStyle=plate?(v.phase==="solved"?"#416348":"#605038"):"#373233";ctx.fillRect(s.x+t*.12,s.y+t*.12,t*.76,t*.76);
+    ctx.strokeStyle=plate?"#c7b67e":"#7b7065";ctx.lineWidth=2;ctx.strokeRect(s.x+t*.14,s.y+t*.14,t*.72,t*.72);
+    ctx.fillStyle=plate?"#d4c18a":"#81766c";for(const f of [.23,.73])ctx.fillRect(s.x+t*f,s.y+t*.23,t*.045,t*.54);
+    ctx.restore();if(plate&&md(q,focus)<=2&&v.phase!=="solved")label("PRESSURE PLATE",s,P.gold);
+  }
+  const b=v.block;
+  if(visibleTo(focus,b.x,b.y)&&tileInRenderView(b.x,b.y,1)){
+    const s=ws(b.x,b.y);ctx.save();ctx.fillStyle="rgba(0,0,0,.45)";ctx.fillRect(s.x+t*.17,s.y+t*.34,t*.75,t*.61);
+    ctx.fillStyle="#4c4744";ctx.fillRect(s.x+t*.10,s.y+t*.18,t*.80,t*.66);
+    ctx.fillStyle="#847c70";ctx.beginPath();ctx.moveTo(s.x+t*.10,s.y+t*.18);ctx.lineTo(s.x+t*.27,s.y+t*.04);ctx.lineTo(s.x+t*.88,s.y+t*.04);ctx.lineTo(s.x+t*.90,s.y+t*.18);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#b1a99a";ctx.fillRect(s.x+t*.16,s.y+t*.22,t*.65,t*.06);ctx.fillStyle="#353230";ctx.fillRect(s.x+t*.14,s.y+t*.68,t*.72,t*.10);
+    ctx.strokeStyle="#c6b58a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x+t*.36,s.y+t*.36);ctx.lineTo(s.x+t*.64,s.y+t*.36);ctx.lineTo(s.x+t*.64,s.y+t*.58);ctx.lineTo(s.x+t*.36,s.y+t*.58);ctx.closePath();ctx.stroke();ctx.restore();
+    if(md(b,focus)<=2)label(v.phase==="solved"?"STONE LOCKED":"STONE BLOCK — PUSH",s,P.gold);
+  }
+  const reset=(host.switches||[]).find(q=>q.id===v.resetId);
+  if(reset?.active&&visibleTo(focus,reset.x,reset.y)&&tileInRenderView(reset.x,reset.y,1)){
+    const s=ws(reset.x,reset.y);ctx.save();ctx.fillStyle="#3a3431";ctx.fillRect(s.x+t*.18,s.y+t*.18,t*.64,t*.64);ctx.strokeStyle="#b4a078";ctx.strokeRect(s.x+t*.20,s.y+t*.20,t*.60,t*.60);ctx.fillStyle="#c4a16b";ctx.fillRect(s.x+t*.44,s.y+t*.30,t*.12,t*.38);ctx.restore();if(md(reset,focus)<=2)label("RESET STONE — STEP ON",s,P.cyan);
+  }
+}
 function drawShrinesSwitches(){
   for(const sh of host.shrines||[]){
     if(!sh.active||!visibleTo(focus,sh.x,sh.y))continue;
@@ -3164,7 +3188,7 @@ function drawShrinesSwitches(){
     ctx.restore();if(md(sh,focus)<2)label("RUNIC SHRINE",s,P.purple)
   }
   for(const sw of host.switches||[]){
-    if(sw.r309Rune||!visibleTo(focus,sw.x,sw.y))continue;
+    if(sw.r309Rune||sw.r321Reset||!visibleTo(focus,sw.x,sw.y))continue;
     const s=ws(sw.x,sw.y),spent=!sw.active,col=spent?P.green:(sw.revealSecret?P.purple:P.cyan);
     drawSwitchVisual(sw,s,performance.now());
     if(md(sw,focus)<3)label(spent?"SWITCH TOGGLED":sw.revealSecret?"REMOTE SECRET SWITCH — ACTIVATE":"WALL SWITCH — ACTIVATE",{x:s.x,y:s.y-2},col)
@@ -4336,7 +4360,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){
