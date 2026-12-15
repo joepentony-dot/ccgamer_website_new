@@ -184,12 +184,15 @@ window.CCGSystems=(()=>{
     world.decor=[];world.fireplaces=[];host.blockingDecor=[];const reserved=new Set((world.wallLights||[]).map(x=>cell(x.x,x.y))),doors=host.doors||[],grand=chooseGrandHall(world,host,run);
     const tooCloseToDoor=q=>doors.some(d=>md(d,q)<=2);
     const tooCloseToUsed=q=>used.has(cell(q.x,q.y))||used.has(cell(q.x-1,q.y))||used.has(cell(q.x+1,q.y))||used.has(cell(q.x,q.y-1))||used.has(cell(q.x,q.y+1));
+    let monumentCount=0;
     const addDecor=(room,q,type,variant=0,blocking=decorBlocking(type))=>{
       if(!q||world.map[q.y]?.[q.x]!==0||used.has(cell(q.x,q.y))||reserved.has(cell(q.x,q.y)))return false;
       if(blocking&&(tooCloseToDoor(q)||tooCloseToUsed(q)))return false;
+      if(type==="statue"&&(monumentCount>=4||world.decor.some(d=>d.roomId===room.id&&d.type==="statue")))return false;
+      if(type==="candleSconce"&&(room.sanctuary||room.sigilRoom||room.voidRoom||room.dedicatedHazard||room.w<8||room.h<6||tooCloseToDoor(q)||world.wallLights?.some(l=>l.roomId===room.id)||world.fireplaces.some(l=>l.roomId===room.id)||world.decor.some(d=>d.roomId===room.id&&d.type==="candleSconce")))return false;
       const id=`decor-${room.id}-${world.decor.length}`,structural=type==="fireplace"||type==="pillar",hp=structural?999:2;
       if(blocking){used.add(cell(q.x,q.y));host.blockingDecor.push({id,x:q.x,y:q.y,type,roomId:room.id,hp,maxHp:hp,structural})}
-      reserved.add(cell(q.x,q.y));world.decor.push({id,x:q.x,y:q.y,roomId:room.id,type,variant,blocking,structural,hp,maxHp:hp});return true
+      reserved.add(cell(q.x,q.y));world.decor.push({id,x:q.x,y:q.y,roomId:room.id,type,variant,blocking,structural,hp,maxHp:hp});if(type==="statue")monumentCount++;return true
     };
     // Two occupied rooms on every floor receive a wall-backed hearth. They are
     // installed before loose furniture so the fire never blocks a door or a
@@ -206,7 +209,7 @@ window.CCGSystems=(()=>{
       for(let x=room.x+2;x<=room.x+room.w-2;x++){spots.push({x,y:room.y+1},{x,y:room.y+room.h-1})}
       for(let y=room.y+2;y<=room.y+room.h-2;y++){spots.push({x:room.x+1,y},{x:room.x+room.w-1,y})}
       let placed=0;
-      for(let tries=0;tries<spots.length*3&&placed<target;tries++){const q=spots[(room.id*11+tries*7+room.variant*3)%spots.length];if(!q)continue;const type=list[(placed+room.variant+tries)%list.length];if(addDecor(room,q,type,(placed+room.id)%4)){placed++}}
+      for(let tries=0;tries<spots.length*3&&placed<target;tries++){const q=spots[(room.id*11+tries*7+room.variant*3)%spots.length];if(!q)continue;const type=list[(placed+room.variant+tries)%list.length];if(type==="candleSconce")continue;if(addDecor(room,q,type,(placed+room.id)%4)){placed++}}
       // A few recognisable interior objects make rooms read as places rather than empty boxes.
       if(!room.optional&&!room.sigilRoom&&!room.dedicatedHazard&&room.w>=9&&room.h>=7){
         const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),interiors=[
@@ -215,8 +218,17 @@ window.CCGSystems=(()=>{
         ];
         for(const q of interiors)if((room.id+q.x+q.y)%3===0)addDecor(room,q,q.type,(room.id+q.x)%4,true)
       }
-      // Wall candle sconces are non-blocking light-detail and can sit close to the perimeter.
-      if(room.w>=8){const cy=Math.floor(room.y+room.h/2);addDecor(room,{x:room.x+1,y:cy},"candleSconce",room.id%3,false)}
+      // One deliberate wall-backed lantern, near a doorway or central wall
+      // bay; never add a second fixture to an already-lit room.
+      if(room.w>=8&&room.h>=6){
+        const localDoors=doors.filter(d=>d.roomId===room.id||d.x>=room.x&&d.x<=room.x+room.w&&d.y>=room.y&&d.y<=room.y+room.h);
+        const distance=q=>localDoors.length?Math.min(...localDoors.map(d=>md(d,q))):4;
+        const cx=room.x+room.w/2,cy=room.y+room.h/2;
+        const score=q=>Math.abs(distance(q)-4)*4+Math.min(Math.abs(q.x-cx),Math.abs(q.y-cy));
+        for(const q of spots.filter(q=>[[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>world.map[q.y+dy]?.[q.x+dx]===1)).sort((a,b)=>score(a)-score(b))){
+          if(addDecor(room,q,"candleSconce",room.id%3,false))break;
+        }
+      }
     }
     if(grand){
       const cx=Math.floor(grand.x+grand.w/2),cy=Math.floor(grand.y+grand.h/2),pillars=[];
