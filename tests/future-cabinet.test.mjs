@@ -8,7 +8,7 @@ const a=entry('aztec-challenge','Aztec Challenge',aztec),p=entry('paradroid','Pa
 const bytes=new Uint8Array(65728);
 // Digest stubs test control flow; original cartridge execution is not tested here.
 const digest=hex=>({digest:async()=>Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer});
-function fake(){const attrs=new Map();let removes=0;const doc={};return {stage:{ownerDocument:doc,hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)},load:async()=>({remove(){removes++;}}),get removes(){return removes;}};}
+function fake(){const attrs=new Map();let removes=0;const panels=[];const node=()=>({textContent:"",children:[],removed:false,append(...items){this.children.push(...items)},remove(){this.removed=true},setAttribute(){}});const doc={createElement:node};return {panels,stage:{append(...items){panels.push(...items)},ownerDocument:doc,hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)},load:async()=>({remove(){removes++;}}),get removes(){return removes;}};}
 test('only the two exact catalogue identities match',()=>{assert.equal(getFutureCabinetProfile(a).key,'aztec-challenge');assert.equal(getFutureCabinetProfile(p).key,'paradroid');for(const field of Object.keys(a))assert.equal(getFutureCabinetProfile({...a,[field]:null}),null,field);assert.equal(getFutureCabinetProfile({...p,title:'Paradroid - Competition Edition'}),null);});
 test('both expected digests pass, incorrect digests and sizes fail',async()=>{assert.equal((await verifyFutureCabinetMedia(a,bytes,digest(aztec))).key,'aztec-challenge');assert.equal((await verifyFutureCabinetMedia(p,bytes,digest(paradroid))).key,'paradroid');assert.equal(await verifyFutureCabinetMedia(p,bytes,digest(aztec)),null);assert.equal(await verifyFutureCabinetMedia(a,new Uint8Array(1),digest(aztec)),null);assert.equal(await verifyFutureCabinetMedia(a,bytes,globalThis.crypto.subtle),null);});
 test('missing or throwing crypto fails closed',async()=>{assert.equal(await verifyFutureCabinetMedia(a,bytes,null),null);assert.equal(await verifyFutureCabinetMedia(a,bytes,{digest(){throw Error('failure');}}),null);});
@@ -16,3 +16,65 @@ test('mount and idempotent cleanup for both cabinets',async()=>{for(const e of [
 test('stale mount after verification does not load styles',async()=>{const f=fake();let current=true;let loads=0;const c=await mountFutureCabinet({...f,entry:a,bytes,isCurrent:()=>current,subtle:{digest:async()=>{current=false;return digest(aztec).digest();}},load:async()=>{loads++;}});assert.equal(c,null);assert.equal(loads,0);});
 test('stale mount after stylesheet load removes its own style',async()=>{const f=fake();let current=true;const c=await mountFutureCabinet({...f,entry:a,bytes,isCurrent:()=>current,subtle:digest(aztec),load:async()=>{current=false;return f.load();}});assert.equal(c,null);assert.equal(f.removes,1);assert.equal(f.stage.hasAttribute('data-ccg-arena-frame'),false);});
 test('existing cabinet untouched and stylesheet failure safe',async()=>{const f=fake();f.stage.setAttribute('data-ccg-arena-frame','dropzone');assert.equal(await mountFutureCabinet({...f,entry:a,bytes,subtle:digest(aztec),isCurrent:()=>true}),null);assert.equal(f.stage.getAttribute('data-ccg-arena-frame'),'dropzone');assert.equal(f.removes,1);const g=fake();assert.equal(await mountFutureCabinet({...g,entry:p,bytes,subtle:digest(paradroid),isCurrent:()=>true,load:async()=>null}),null);assert.equal(g.stage.hasAttribute('data-ccg-arena-frame'),false);});
+
+// Synthetic screen fixtures check the decoder and display contract only.
+// Original cartridge evidence is qualified separately; no submitted scores.
+function aztecFrame(score=80,players=1,p2=0){
+ const ram=new Uint8Array(65536);ram[8]=players;
+ const put=(row,col,str)=>{for(let i=0;i<str.length;i++){const n=str.charCodeAt(i);ram[0x400+row*40+col+i]=n>=65&&n<=90?n-64:n;}};
+ for(const [slot,col,value] of [[1,2,score],[2,28,p2]]){
+  put(3,col,"PLAYER "+slot);put(5,col,"LEVEL    1");put(7,col,"PHASE    1");put(10,col,"SCORE");put(12,col,String(value).padStart(8,"0"));
+ }
+ return ram;
+}
+test('local score updates only from readable frames and retains last read without ranked submission',async()=>{
+ const f=fake(),ram=aztecFrame(),regs=new Uint8Array(64);
+ regs[0x11]=0x1b;regs[0x16]=0xc8;regs[0x18]=0x14;
+ const machine={mem:{ram},vic2:{regs},cia2:{vicBank:0}};
+ const c=await mountFutureCabinet({...f,entry:a,bytes,subtle:digest(aztec),isCurrent:()=>true,getMachine:()=>machine});
+ const [panel,board]=f.panels;assert.equal(panel.children[1].textContent,"—");
+ c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"—");
+ c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
+ assert.equal(panel.children[0].textContent,"LAST SCORECARD");
+ assert.equal(board.children[1].textContent,"LEADERBOARD PENDING");
+ regs[0x18]=0x1e;c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
+ assert.equal(panel.children[2].textContent,"LAST READ · NOT SUBMITTED");
+ regs[0x18]=0x14;ram.set(aztecFrame(40,2,60));c.observe(ram,{ran:true});c.observe(ram,{ran:true});
+ assert.equal(panel.children[1].textContent,"40 / 60");assert.equal(panel.children[0].textContent,"PLAYER 1 / PLAYER 2");
+ c.dispose();assert.equal(panel.removed,true);assert.equal(board.removed,true);
+ c.observe(ram,{ran:true});assert.equal(f.stage.hasAttribute('data-ccg-arena-frame'),false);
+});
+
+test('Paradroid score glyph pairs and terminal confirmation are fail-closed (synthetic fixture)',async()=>{
+ const {readParadroidDisplay,createLocalScoreReader}=await import('../js/ccg-c64/arena/view/future-local-score.mjs');
+ const ram=new Uint8Array(65536),screenBase=0x4800,vic={d011:0x10,d016:0xc8,d018:0x2d};
+ const put=(row,col,hex)=>ram.set(Buffer.from(hex,'hex'),screenBase+row*40+col);
+ put(2,15,'313233323433353637');put(3,15,'b1b2b3b2b4b3b5b6b7');
+ for(let i=24;i<=37;i++){ram[screenBase+80+i]=0x30;ram[screenBase+120+i]=0xb0;}
+ for(const [i,d] of [[35,1],[36,2],[37,5]]){ram[screenBase+80+i]=d;ram[screenBase+120+i]=d+0x80;}
+ put(2,38,'307c');put(3,38,'b0fc');
+ assert.deepEqual(readParadroidDisplay(ram,screenBase,vic),{kind:'displayed',score:125});
+ for(const [row,col,hex] of [[2,2,'40600a42620e30181f0e1b'],[3,2,'c0e08ac2e28eb0989f8e9b'],[10,13,'4d6d1b0a171c4262121c1c121817'],[11,13,'cded9b8a979cc2e2929c9c929897'],[22,14,'4d6d0e1b426212170a1d0e0d'],[23,14,'cded8e9bc2e292978a9d8e8d']])put(row,col,hex);
+ const reader=createLocalScoreReader('paradroid'),frame={ram,screenBase,vic,ran:true};
+ for(let i=0;i<24;i++)assert.equal(reader.observe(frame).terminalDisplayStable,false);
+ assert.equal(reader.observe(frame).terminalDisplayStable,true);
+ assert.equal(reader.observe({...frame,ran:false}),null);
+ assert.equal(reader.observe(frame).stableFrames,1);
+ ram[screenBase+120+37]=0;
+ assert.equal(reader.observe(frame),null);
+});
+
+test('Aztec live packed-decimal fields require original score routines and qualified VIC mode',async()=>{
+ const {readAztecLocalScore}=await import('../js/ccg-c64/arena/view/future-local-score.mjs');
+ const ram=new Uint8Array(65536);ram[8]=2;
+ ram.set(Buffer.from('a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10','hex'),0x11ba);
+ ram.set(Buffer.from('f818b56069109560b56169009561b56269009562b56369009563','hex'),0x1456);
+ ram.set([0x90,0x78,0x56,0x34,0x40,0,0,0],0x60);
+ const vic={d011:0x1b,d016:0xd8,d018:0x1e};
+ assert.deepEqual(readAztecLocalScore(ram,0x400,vic),{kind:'live-ram',selectedPlayers:2,players:[{slot:1,score:34567890},{slot:2,score:40}]});
+ assert.equal(readAztecLocalScore(ram,0x400,{...vic,d018:0x14}),null);
+ ram[8]=1;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+ ram[0x64]=0;assert.equal(readAztecLocalScore(ram,0x400,vic).players.length,1);
+ ram[0x60]=0xfa;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+ ram[0x60]=0x90;ram[0x1456]=0;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+});

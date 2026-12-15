@@ -680,9 +680,15 @@ try {
       assert.equal(await evaluate(session, `
         return getComputedStyle(document.querySelector(${stageQuery})).backgroundImage.includes('/overlay.webp');
       `), false, `${id} keeps unobstructed phone gameplay in both orientations`);
+      const scoreQuery='[data-mobile-arena-toggle]';
+      await waitFor(`return !document.querySelector('${scoreQuery}').hidden && document.querySelector('.ccg-future-phone-score').hidden`, `${id} phone SCORE available and closed`);
+      await tap(scoreQuery);
+      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes('LEADERBOARD PENDING')`),true,`${id} SCORE opens local-only display`);
+      await tap(scoreQuery);
+      assert.equal(await evaluate(session, `return document.querySelector('.ccg-future-phone-score').hidden && document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='false'`),true,`${id} SCORE closes without leaving gameplay`);
     }
     await tap("[data-mobile-exit-game]");
-    await waitFor(`return !document.querySelector(${stageQuery})`, `${id} cabinet must clear on exit`);
+    await waitFor(`return !document.querySelector(${stageQuery}) && !document.querySelector('.ccg-future-phone-score') && document.querySelector('[data-mobile-arena-toggle]').hidden`, `${id} cabinet and score controls must clear on exit`);
   }
   await emulate(session, 1440, 900, false);
   console.log("PASS Aztec Challenge and Paradroid touch tablet, phone and exit isolation");
