@@ -33,7 +33,7 @@ console.log("R207 ten original deep campaign floor sets, cached raster, variant 
  let fail=false;
  const ctx={globalAlpha:.62,imageSmoothingEnabled:true,drawImage(...v){if(fail)throw Error("decode");draws.push(v)}};
  const api=new Function("run","C","ctx","lostSizzlerPixelAssets",source.slice(start,end)+"\nreturn {r286QuietTechFloorIndex,r286DrawQuietTechFloor}")(run,{tile:42},ctx,{floorTiles:tiles});
- for(const floor of [10,14]){
+ for(const floor of [2,4,10,14]){
   run.floor=floor;let stone=0,plain=0,inlay=0;
   for(let h=0;h<1024;h++){const index=api.r286QuietTechFloorIndex(floor,h,null);draws.length=0;
    assert.equal(api.r286DrawQuietTechFloor({x:10.4,y:20.6},h,null),index>=0);
@@ -43,7 +43,7 @@ console.log("R207 ten original deep campaign floor sets, cached raster, variant 
   assert.ok(stone>950&&plain>850&&inlay>30&&inlay<60);
   for(const key of ["sanctuary","traderRoom","sigilRoom","voidRoom","grandHall"]){draws.length=0;assert.equal(api.r286DrawQuietTechFloor({x:0,y:0},2,{[key]:true}),false);assert.equal(draws.length,0)}
  }
- for(const floor of [1,2,3,4,5,6,7,8,9,11,12,13,15,16]){run.floor=floor;assert.equal(api.r286QuietTechFloorIndex(floor,2,null),-1)}
+ for(const floor of [1,3,5,6,7,8,9,11,12,13,15,16]){run.floor=floor;assert.equal(api.r286QuietTechFloorIndex(floor,2,null),-1)}
  run.floor=10;tiles[4].complete=false;let h=2;while(api.r286QuietTechFloorIndex(10,h,null)!==4)h++;draws.length=0;
  assert.equal(api.r286DrawQuietTechFloor({x:0,y:0},h,null),true);assert.equal(draws[0][0],tiles[0]);tiles[0].complete=false;
  assert.equal(api.r286DrawQuietTechFloor({x:0,y:0},h,null),false);tiles[0].complete=true;fail=true;

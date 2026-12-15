@@ -331,10 +331,12 @@ function currentFloorTilePalette(){
 }
 // Presentation only: keep floor identity in gameplay/UI, but subdue coloured
 // overlays on stone so the artwork, rather than neon colour, defines the room.
+// R287: stronger muted mineral tints for floors 2/4 retain distinct slate
+// and sandstone identities on their shared licensed base art, in one existing pass.
 const r286DungeonTints=Object.freeze([
-  null,null,["rgba(95,101,103,.09)","rgba(64,70,72,.11)","#939b9a"],
+  null,null,["rgba(43,86,124,.24)","rgba(64,70,72,.11)","#939b9a"],
   ["rgba(92,65,49,.10)","rgba(72,48,39,.12)","#b49a77"],
-  ["rgba(119,98,65,.09)","rgba(78,64,43,.11)","#b9a47b"],
+  ["rgba(151,111,59,.24)","rgba(78,64,43,.11)","#b9a47b"],
   ["rgba(69,83,66,.10)","rgba(48,61,45,.12)","#889c79"],
   ["rgba(83,75,91,.09)","rgba(56,50,67,.11)","#9e91aa"],
   ["rgba(66,99,57,.11)","rgba(49,79,43,.13)","#99ad82"],
@@ -685,9 +687,9 @@ function r269DrawDecorLight(s,h,now,animate,rich,lantern,wall=false,art=lostSizz
 // R286 visual review: original RPG stone replaces dense repeating technology panels.
 // Keep occasional original themed inlays, not a patterned board across the room.
 function r286QuietTechFloorIndex(floor,h,room){
-  if((floor!==10&&floor!==14)||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return -1;
+  if((floor!==2&&floor!==4&&floor!==10&&floor!==14)||room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return -1;
   const k=h>>>0;
-  if(k%23===0)return -1; // rare original biome inlay in the rich path
+  if(k%23===0)return -1; // retain sparse original biome inlays in the rich path
   if(k%19===0)return 1+((k>>>8)%3);
   if(k%19===1)return 5+((k>>>8)%3);
   return (k>>>5)%5===0?4:0;
@@ -2196,7 +2198,7 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
   const art=assets?.[key],t=C.tile,size=Math.max(1,Math.round(t*(d.destroyed?.64:.92)));
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
-    if(d.destroyed)ctx.globalAlpha*=.82;
+    if(d.destroyed)ctx.globalAlpha*=key==="crate-wreckage"?.98:.82;
     // The original CC0 0x72 crate has a 16x24 source rectangle at (288,408).
     // Draw it foot-aligned, with a full-cell blocking footprint already owned by
     // the native scenery record. Never modify collision or interaction state here.
@@ -2213,7 +2215,7 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
       const timber=assets?.["broken-barrel"],cx=q.x+t/2,base=q.y+t-4;
       if(timber?.complete&&timber.naturalWidth===16&&timber.naturalHeight===16){
         try{
-          const pieces=[[2,5,3,6,-.29,-.19,.24,.32],[7,10,4,4,-.05,-.13,.35,.19],[10,6,3,5,.17,-.24,.19,.33]];
+          const pieces=[[2,5,3,6,-.43,-.42,.34,.40],[7,10,4,4,-.19,-.22,.44,.22],[10,6,3,5,.15,-.38,.30,.35]];
           for(const [sx,sy,sw,sh,dx,dy,dw,dh] of pieces)ctx.drawImage(timber,sx,sy,sw,sh,Math.round(cx+t*dx),Math.round(base+t*dy),Math.max(1,Math.round(t*dw)),Math.max(1,Math.round(t*dh)));
           return true
         }catch(_){}

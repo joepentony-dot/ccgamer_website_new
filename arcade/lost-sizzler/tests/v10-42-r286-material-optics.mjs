@@ -51,3 +51,49 @@ console.log("R286 actual material fragments, bounded directional spill and fog s
  }
  console.log("R286 natural corridor geometry and topology PASS",cases);
 }
+
+{
+ const start=source.indexOf("function r286QuietTechFloorIndex("),end=source.indexOf("function drawTilePerformance(",start);
+ assert.ok(start>=0&&end>start);
+ const C={tile:42},run={floor:2},tiles=Array.from({length:8},(_,i)=>({id:i,complete:true,naturalWidth:16,naturalHeight:16}));
+ const calls=[];let fail=false;
+ const ctx={globalAlpha:.72,imageSmoothingEnabled:true,drawImage(...args){if(fail)throw Error("decode");calls.push(args)}};
+ const {r286QuietTechFloorIndex:index,r286DrawQuietTechFloor:draw}=new Function("C","run","ctx","lostSizzlerPixelAssets",source.slice(start,end)+"\nreturn {r286QuietTechFloorIndex,r286DrawQuietTechFloor}")(C,run,ctx,{floorTiles:tiles});
+ for(let floor=1;floor<=15;floor++){
+   run.floor=floor;let count=0,plain=0;
+   for(let h=0;h<1024;h++){
+     const selected=index(floor,h,null),eligible=[2,4,10,14].includes(floor)&&h%23!==0;
+     assert.equal(selected>=0,eligible);
+     calls.length=0;
+     assert.equal(draw({x:2.4,y:4.6},h,null),eligible);
+     assert.equal(ctx.globalAlpha,.72);assert.equal(ctx.imageSmoothingEnabled,true);
+     if(eligible){count++;if(selected===0||selected===4)plain++;assert.equal(calls.length,1);assert.equal(calls[0][0],tiles[selected]);assert.deepEqual(calls[0].slice(1),[2,5,42,42])}
+     else assert.equal(calls.length,0);
+   }
+   if([2,4,10,14].includes(floor)){assert.ok(count>970);assert.ok(plain/count>.85)}
+   for(const key of ["sanctuary","traderRoom","sigilRoom","voidRoom","grandHall"]){assert.equal(index(floor,1,{[key]:true}),-1);assert.equal(draw({x:0,y:0},1,{[key]:true}),false)}
+ }
+ run.floor=4;tiles[4].complete=false;const hash=Array.from({length:1024},(_,i)=>i).find(i=>index(4,i,null)===4);calls.length=0;assert.equal(draw({x:0,y:0},hash,null),true);assert.equal(calls[0][0],tiles[0]);tiles[0].complete=false;assert.equal(draw({x:0,y:0},hash,null),false);tiles[0].complete=true;fail=true;assert.equal(draw({x:0,y:0},hash,null),false);assert.equal(ctx.globalAlpha,.72);assert.equal(ctx.imageSmoothingEnabled,true);
+ console.log("R287 floor 2/4 artist stone, sparse inlay, quality parity and protected rooms PASS");
+}
+
+{
+ const start=source.indexOf("const r286DungeonTints="),end=source.indexOf("function drawCorridorDetail(",start);
+ assert.ok(start>=0&&end>start);
+ const run={floor:2},C={tile:42},ops=[],stack=[];
+ const ctx={fillStyle:"#fff",save(){stack.push(this.fillStyle)},restore(){this.fillStyle=stack.pop()},fillRect(...a){ops.push({style:this.fillStyle,rect:a})}};
+ const api=new Function("run","C","ctx","currentFloorTilePalette",source.slice(start,end)+"\nreturn {r286DungeonTint,applyFloorTilePalette}")(run,C,ctx,()=>({floor:"#123456",wall:"#654321"}));
+ const rgba=value=>value.match(/rgba\((\d+),(\d+),(\d+),([.\d]+)\)/).slice(1).map(Number);
+ for(let floor=1;floor<=15;floor++)for(const wall of [true,false]){
+   run.floor=floor;ops.length=0;api.applyFloorTilePalette({x:12,y:9},wall);
+   assert.equal(stack.length,0);assert.equal(ctx.fillStyle,"#fff");assert.equal(ops.length,1);assert.deepEqual(ops[0].rect,[12,9,42,42]);
+   const tint=api.r286DungeonTint(floor);assert.equal(ops[0].style,tint?tint[wall?1:0]:wall?"#654321":"#123456");
+ }
+ const slate=rgba(api.r286DungeonTint(2)[0]),sand=rgba(api.r286DungeonTint(4)[0]);
+ assert.ok(slate[2]>slate[0]+45&&sand[0]>sand[2]+45);
+ assert.ok([slate,sand].every(c=>c[3]>=.20&&c[3]<=.25&&Math.max(...c.slice(0,3))<160));
+ const composite=(v,c)=>v.map((x,i)=>x*(1-c[3])+c[i]*c[3]);
+ for(let grey=32;grey<=128;grey+=8){const v=[grey,grey,grey],a=composite(v,slate),b=composite(v,sand);assert.ok(a[2]>a[0]+18);assert.ok(b[0]>b[2]+20);assert.ok(a[2]-b[2]>10);const contrast=(v,c)=>composite(v.map(x=>x+16),c)[0]-composite(v,c)[0];assert.ok(contrast(v,slate)>=12&&contrast(v,sand)>=12)}
+ assert.equal(api.r286DungeonTint(2)[1],"rgba(64,70,72,.11)");assert.equal(api.r286DungeonTint(4)[1],"rgba(78,64,43,.11)");
+ console.log("R287 muted slate/sandstone differentiation, one-pass palette and state restoration PASS");
+}
