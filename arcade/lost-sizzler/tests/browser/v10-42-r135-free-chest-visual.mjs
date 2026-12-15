@@ -50,35 +50,37 @@ try{
         catch{return false}
       },null,{timeout:45000});
       await page.waitForFunction(()=>performance.now()>1500);
-      const capture=()=>page.evaluate(()=>globalThis.eval("("+(()=>{
+      const capture=quality=>page.evaluate(quality=>globalThis.eval("("+((quality)=>{
         const frames=lostSizzlerPixelAssets.chestFrames,empty=lostSizzlerPixelAssets.chestEmptyFrames;
         const chest={x:Math.round(p1.x),y:Math.round(p1.y),active:true,openedAt:0,locked:false,loot:{rarity:"COMMON"}};
         const previous=host.chests,previousFocus=focus;
-        const saved=ctx.drawImage;
+        const saved=ctx.drawImage,previousQuality=dungeonRenderPerformance.quality;
+        const clockDescriptor=Object.getOwnPropertyDescriptor(performance,"now"),fixedNow=performance.now();
         const describe=image=>({src:String(image.src),width:image.naturalWidth,height:image.naturalHeight});
-        const result={frames:frames.map(describe),emptyFrames:empty.map(describe),reduced:dungeonReducedMotion(),states:[]};
+        const result={frames:frames.map(describe),emptyFrames:empty.map(describe),reduced:dungeonReducedMotion(),quality,states:[]};
         host.chests=[chest];
         const seen=[];
         ctx.drawImage=function(image,...args){seen.push(String(image?.src||""));return saved.call(this,image,...args)};
         try{
-          focus=p1;
+          focus=p1;dungeonRenderPerformance.quality=quality;
+          Object.defineProperty(performance,"now",{configurable:true,value:()=>fixedNow});
           for(const [label,offset,opened,active,useEmpty] of [
             ["closed",0,false,true,true],["initial-opening",30,true,false,true],["early-opening",150,true,false,true],
             ["opening",350,true,false,true],["open",1200,true,false,true],
             ["restored",0,true,false,true],["missing-empty-fallback",1200,true,false,false],
             ["inactive-unopened",0,false,false,true]
           ]){
-            chest.openedAt=offset?performance.now()-offset:0;
+            chest.openedAt=offset?fixedNow-offset:0;
             chest.opened=opened;chest.active=active;
             lostSizzlerPixelAssets.chestEmptyFrames=useEmpty?empty:[];
             seen.length=0;
             drawChests();
             result.states.push({label,drawn:seen.filter(x=>x.includes("/user-r135/will-tice-chest-")||x.includes("/0x72/chest-empty-f"))});
           }
-        }finally{ctx.drawImage=saved;host.chests=previous;focus=previousFocus;lostSizzlerPixelAssets.chestEmptyFrames=empty}
+        }finally{ctx.drawImage=saved;host.chests=previous;focus=previousFocus;lostSizzlerPixelAssets.chestEmptyFrames=empty;dungeonRenderPerformance.quality=previousQuality;if(clockDescriptor)Object.defineProperty(performance,"now",clockDescriptor);else delete performance.now}
         return result;
-      }).toString()+")()"));
-      const result=await capture();
+      }).toString()+")("+JSON.stringify(quality)+")"),quality);
+      const result=await capture("rich");
       assert.equal(result.reduced,false,profile.name+" starts with standard motion");
       assert.equal(result.frames.length,3,profile.name+" must decode three chest sprites");
       result.frames.forEach((row,i)=>{
@@ -102,9 +104,11 @@ try{
         });
       };
       verifyStates(result,false);
+      verifyStates(await capture("adaptive"),false);
       await page.emulateMedia({reducedMotion:"reduce"});
       await page.waitForFunction(()=>globalThis.eval("dungeonReducedMotion()"));
-      verifyStates(await capture(),true);
+      verifyStates(await capture("rich"),true);
+      verifyStates(await capture("adaptive"),true);
       assert.deepEqual(errors,[],profile.name+" must not produce a page exception");
       console.log("PASS R135 "+profile.name+" real Chromium original/depleted chest artwork, restored state, reduced motion and missing-art fallback");
     }finally{await context.close()}
