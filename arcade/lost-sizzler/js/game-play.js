@@ -892,6 +892,26 @@ function damageFurnitureAt(x,y,power=1,attacker=null){
     if(!target||typeof owner?.damageBreakable!=="function")return false;
     const result=owner.damageBreakable(target.room,target.prop.id,Math.max(1,Number(power)||1));
     if(!result?.changed)return false;
+    // R293: deliver the R8 outcome via the existing collectible item owner.
+    // Stable room/prop identity prevents duplicate drops; full inventories
+    // and full resources remain governed by the ordinary pickup guards.
+    if(result.destroyed&&result.reward){
+      const reward=result.reward,tier=Math.max(1,Math.min(4,Math.floor(Number(reward.tier)||1)));
+      const id="r293-wood-"+String(reward.roomKey)+"-"+String(reward.propId);
+      const item={id,x:target.prop.x,y:target.prop.y,active:true,r293WoodReward:true};
+      if(reward.kind==="equipment-cache"){
+        Object.assign(item,{kind:"loot",title:"Recovered Armour",loot:{kind:"armour",name:"Recovered Armour",amount:Math.min(4,tier+1)}});
+      }else if(reward.kind==="artefact-fragment"||reward.kind==="dossier-fragment"){
+        const name=reward.kind==="dossier-fragment"?"Recovered Dossier Artefact":"Recovered CCG Artefact";
+        Object.assign(item,{kind:"loot",title:name,loot:{kind:"artefact",name,rarity:tier>=3?"SIZZLER":"BUDGET"}});
+      }else if(reward.kind==="field-supplies"){
+        Object.assign(item,tier>=3?{kind:"potion",title:"Hidden Restoration Potion"}:{kind:"ammo",title:"Hidden Ammo Pack"});
+      }else{
+        Object.assign(item,{kind:"credits",title:"Hidden Gold Score Coin"});
+      }
+      host.items=host.items||[];
+      if(!host.items.some(row=>row.id===id))host.items.push(item);
+    }
     S.sfx(result.destroyed?"woodbreak":"woodhit");host.revision=(host.revision||0)+1;return true;
   }
   if(blocker.structural){S.sfx("wall");floatText(blocker.x,blocker.y,"SOLID",P.grey);return true}

@@ -33,4 +33,23 @@ console.log("R293 wooden container topology and destruction PASS",JSON.stringify
  assert.equal(damage(4,4,1),false);assert.equal(room.destroyedCount,1);assert.equal(R8.state.rewards,1);
  assert.equal(host.revision,2);assert.deepEqual(sounds,["woodhit","woodbreak"]);
  assert.equal(host.blockingDecor.length,0,"No duplicate HP owner");
+ assert.equal(host.items.length,1,"R8 reward delivered as a real pickup");
+ assert.equal(host.items[0].kind,"ammo");
+ assert.equal(host.items[0].active,true);
+ assert.deepEqual([host.items[0].x,host.items[0].y],[4,4]);
+ // Test all five native reward focus mappings, including duplicate protection.
+ const cases=[["equipment","loot","armour"],["artefact","loot","artefact"],["dossier","loot","artefact"],["supplies","potion",null],["coins","credits",null]];
+ for(const [focus,kind,lootKind] of cases){
+   const rr=R8.materializePlan({roomId:1,saveKey:"r293-reward-"+focus,objective:{rewardFocus:focus,rewardTier:3},breakables:[{id:"box",kind:"storage-box",x:5,y:5,durability:1,lootChance:1}]});
+   const p=rr.props.get("box");host.v293WoodenObjectiveCells.set("5,5",[{room:rr,prop:p}]);
+   const before=host.items.length;assert.equal(damage(5,5,1),true);
+   assert.equal(host.items.length,before+1);const item=host.items.at(-1);
+   assert.equal(item.kind,kind);assert.equal(item.loot?.kind||null,lootKind);
+   assert.deepEqual([item.x,item.y],[5,5]);assert.equal(item.active,true);
+   assert.equal(damage(5,5,1),false);assert.equal(host.items.length,before+1);
+ }
+ const empty=R8.materializePlan({roomId:1,saveKey:"r293-no-reward",breakables:[{id:"box",kind:"crate",x:6,y:5,durability:1,lootChance:0}]});
+ host.v293WoodenObjectiveCells.set("6,5",[{room:empty,prop:empty.props.get("box")}]);
+ const count=host.items.length;assert.equal(damage(6,5,1),true);assert.equal(host.items.length,count);
+
 }
