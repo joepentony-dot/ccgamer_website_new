@@ -1875,7 +1875,7 @@ function r295RecordBossBurst(boss,phase,now){
   const tier=Math.max(1,Math.min(3,Math.floor(Number(phase)||1)));
   r295BossBurstMotion.set(boss,{at:now,duration:360+tier*60,tier});return true;
 }
-window.CCGRecordBossBurst=r295RecordBossBurst;
+if(typeof window!=="undefined")window.CCGRecordBossBurst=r295RecordBossBurst;
 function r295BossBurstPose(e,now,still){
   const event=r295BossBurstMotion.get(e);if(!event)return null;
   const age=now-event.at;if(age<0||age>=event.duration)return null;
@@ -2089,7 +2089,7 @@ function r295RecordCountDrain(count,now){
   if(!count||typeof count!=="object"||!Number.isFinite(now))return false;
   r295CountDrainMotion.set(count,now);return true;
 }
-window.CCGRecordCountDrain=r295RecordCountDrain;
+if(typeof window!=="undefined")window.CCGRecordCountDrain=r295RecordCountDrain;
 function r295CountDrainPose(count,now,still){
   const at=r295CountDrainMotion.get(count),age=now-at;
   if(!Number.isFinite(age)||age<0||age>=460)return null;
@@ -3297,7 +3297,7 @@ function r295RecordScoutMotion(scout,fromX,fromY,toX,toY,now){
   if(!dx&&!dy)return false;
   r295ScoutMotion.set(scout,{dx,dy,at:now});return true;
 }
-window.CCGRecordScoutMotion=r295RecordScoutMotion;
+if(typeof window!=="undefined")window.CCGRecordScoutMotion=r295RecordScoutMotion;
 function r295NpcPose(t,role,following,now,still,target){
   const time=Math.max(0,Number(now)||0),seed=String(t.id||t.stage7NpcId||role).length%4;
   const last=role==="scout"&&following?r295ScoutMotion.get(t):null;
