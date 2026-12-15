@@ -10,3 +10,26 @@ assert.equal(result.unplaced,0,JSON.stringify(result.failures));
 assert.equal(result.lost,0,JSON.stringify(result.failures));
 assert.ok(result.placed>=3429);
 console.log("R293 wooden container topology and destruction PASS",JSON.stringify(result));
+
+
+/* Canonical weapon damage owner must use the same room prop, not a duplicate HP record. */
+{
+ const browser={CCG_CONFIG:{worldWidth:12,worldHeight:12}};
+ new Function("window",read("world.js"))(browser);
+ browser.CCGLostSizzlerV142R7RoomObjectiveDirector={hash32:()=>0};
+ new Function("window",read("v10-42-r8-breakable-interaction-director.js"))(browser);
+ const W=browser.CCGWorld,R8=browser.CCGLostSizzlerV142R8BreakableInteractionDirector;
+ const room=R8.materializePlan({roomId:0,saveKey:"r293-real-damage",breakables:[{id:"box",kind:"storage-box",x:4,y:4,durability:2,lootChance:1}]});
+ const prop=room.props.get("box"),world={map:Array.from({length:12},()=>Array(12).fill(0)),decor:[]};
+ const host={blockingDecor:[],doors:[],v293WoodenObjectiveCells:new Map([["4,4",[{room,prop}]]]),revision:0};
+ const play=read("game-play.js"),i=play.indexOf("function damageFurnitureAt("),j=play.indexOf("function projectileImpactFxAllowed(",i);
+ assert.ok(i>=0&&j>i);
+ const sounds=[],damage=new Function("W","window","world","host","S",play.slice(i,j)+"return damageFurnitureAt")(W,browser,world,host,{sfx:s=>sounds.push(s)});
+ assert.equal(W.walkable(world.map,4,4,host),false);
+ assert.equal(damage(4,4,1),true);assert.equal(prop.hp,1);assert.equal(W.walkable(world.map,4,4,host),false);
+ assert.equal(damage(4,4,1),true);assert.equal(prop.destroyed,true);assert.equal(W.walkable(world.map,4,4,host),true);
+ assert.equal(room.destroyedCount,1);assert.equal(R8.state.rewards,1);
+ assert.equal(damage(4,4,1),false);assert.equal(room.destroyedCount,1);assert.equal(R8.state.rewards,1);
+ assert.equal(host.revision,2);assert.deepEqual(sounds,["woodhit","woodbreak"]);
+ assert.equal(host.blockingDecor.length,0,"No duplicate HP owner");
+}

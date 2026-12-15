@@ -691,7 +691,8 @@ try{
               const snap=()=>{cameras.clear();calls=[];renderView(p1,camera);return {png:canvas.toDataURL("image/png"),calls:[...calls]}};
               try{
                 ctx.drawImage=function(image,...args){
-                  const key=keys.get(image)||(image===lostSizzlerPixelAssets.npcArtistR286&&args.length===8&&args[0]===288&&args[1]===408?"crate-original":null);
+                  const originalCrate=image===lostSizzlerPixelAssets.npcArtistR286&&args.length===8&&args[0]>=288&&args[1]>=408&&args[0]+args[2]<=304&&args[1]+args[3]<=432;
+                  const key=keys.get(image)||(originalCrate?(args[0]===288&&args[1]===408&&args[2]===16&&args[3]===24?"crate-original":"crate-boards"):null);
                   if(key){const d=args.length===8?args.slice(4):args.length===4?args:null;if(d){
                     const tr=ctx.getTransform(),x=d[0]+d[2]/2,y=d[1]+d[3]/2,screen={x:tr.a*x+tr.c*y+tr.e,y:tr.b*x+tr.d*y+tr.f};
                     if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({key,source:args.length===8?args.slice(0,4):null,screen});
@@ -704,7 +705,7 @@ try{
                 if(host.blockingDecor.some(d=>d.id===id)||!decor.destroyed||!W.walkable(world.map,prop.x,prop.y,host)||balance()!==beforeBalance)throw Error("R286 destroyed scenery changed collision/economy incorrectly");
                 // Separate persistent wreckage from temporary particle overlays.
                 const impact=snap();particles.length=0;rings.length=0;floaters.length=0;shake=0;
-                const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:["broken-barrel"];
+                const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:type==="crate"?["crate-boards"]:["broken-barrel"];
                 if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type);
                 samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
                 wanted.delete(type);
