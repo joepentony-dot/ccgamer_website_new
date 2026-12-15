@@ -1987,7 +1987,7 @@ function drawEnemyDefeatVisuals(){
   for(let i=enemyDefeatVisuals.length-1;i>=0;i--){
     const q=enemyDefeatVisuals[i],age=now-Number(q.startedAt??now);if(age>=duration){enemyDefeatVisuals.splice(i,1);continue}
     if(age<0||(typeof tileInRenderView==="function"&&!tileInRenderView(q.x,q.y,3))||!visibleTo(focus,q.x,q.y))continue;
-    const elapsedProgress=Math.max(0,Math.min(.999999,age/duration)),progress=reduced?0:elapsedProgress,frame=Math.min(5,Math.floor(elapsedProgress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",r299Role:q.r299Role,follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
+    const elapsedProgress=Math.max(0,Math.min(.999999,age/duration)),progress=reduced?0:elapsedProgress,frame=Math.min(5,Math.floor(elapsedProgress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",r299Role:q.r299Role,r302ShieldCharges:q.r302ShieldCharges,follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
     ctx.save();ctx.globalAlpha=alpha;if(!reduced){ctx.translate(cx,cy+12*progress);ctx.rotate(lean);ctx.scale(scaleX,scaleY);ctx.translate(-cx,-cy)}ghost.__defeatProgress=progress;if(!drawPunyEnemySprite(ghost,cx,cy)&&!drawAuthoredDungeonEnemySprite(ghost,cx,cy))drawPixelEnemySprite(ghost,cx,cy);ctx.restore();
     if(frame>=3&&!reduced&&quality==="rich"){ctx.save();ctx.globalAlpha=(1-progress)*.7;ctx.fillStyle=q.color||P.pink;for(let n=0;n<4;n++){const a=n*Math.PI/2+now/130,r=8+progress*12;ctx.fillRect(cx+Math.cos(a)*r-1,cy+Math.sin(a)*r-1,3,3)}ctx.restore()}
   }
@@ -2076,7 +2076,9 @@ const r322EnemyPalettes=Object.freeze({
   hexMage:["#171521","#29233c","#423454","#655078","#8a70a2","#c6a2d1","#ead0e9"],
   berserker:["#211b19","#3d2928","#6a3932","#a1513a","#c98552","#ead1a0","#f8e4bf"],
   bombardier:["#1b1c19","#303830","#4f5942","#78805a","#a7a477","#d3b376","#f7d391"],
-  wraith:["#171727","#29253e","#43385d","#64517f","#9679ad","#c3a5d7","#f0dbff"]
+  wraith:["#171727","#29253e","#43385d","#64517f","#9679ad","#c3a5d7","#f0dbff"],
+  shieldKnight:["#192027","#323b43","#52616a","#788b90","#a4b6b7","#c7d4d1","#e5e9d8"],
+  shieldKnightBroken:["#192027","#323b43","#52616a","#788b90","#a4b6b7","#c7d4d1","#e5e9d8"]
 });
 function r322EnemyCell(kind,row,state,frame){
   const pal=r322EnemyPalettes[kind];if(!pal)return null;
@@ -2090,6 +2092,40 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  if(kind==="shieldKnight"||kind==="shieldKnightBroken"){
+    const broken=kind==="shieldKnightBroken",y=bob+(hurt?1:death?3:0),fy=side?2:0;
+    if(death&&f>=2){
+      poly([[3,22],[9,19],[18,20],[25,23],[25,27],[4,27]],1);
+      rect(7,22,13,4,3);rect(8,22,7,1,5);rect(5,20,5,4,4);
+      if(!broken){rect(17,19,7,6,19);rect(18,20,5,4,3)}
+      else{rect(18,20,3,4,19);rect(23,24,2,2,3)}
+      return {width,height,pixels,colours};
+    }
+    // Riveted plate harness, slit visor, mail skirt and separate gait.
+    rect(8,22+step+y,5,5,1);rect(15,22-step+y,5,5,1);
+    rect(9,23+step+y,3,3,4);rect(16,23-step+y,3,3,4);
+    rect(7,26+step+y,6,2,2);rect(15,26-step+y,6,2,2);
+    poly([[9,3+y],[12,1+y],[17,1+y],[20,4+y],[20,10+y],[17,12+y],[9,11+y],[7,7+y]],1);
+    rect(10,3+y,8,7,3);rect(11,3+y,6,2,5);rect(9,5+y,2,4,4);
+    if(!back){rect(10+fy,6+y,8-fy,3,1);rect(11+fy,7+y,2,1,7);if(!side)rect(16,7+y,2,1,6);rect(13,9+y,4,1,4)}
+    else{rect(11,6+y,6,4,4);rect(13,6+y,2,4,2)}
+    poly([[7,11+y],[20,11+y],[23,16+y],[20,22+y],[8,22+y],[5,16+y]],1);
+    rect(9,12+y,10,8,3);rect(10,12+y,8,2,5);rect(10,16+y,8,2,2);
+    rect(6,12+y,4,5,4);rect(18,12+y,4,5,4);rect(7,12+y,2,1,6);rect(19,12+y,2,1,6);
+    rect(9,20+y,10,2,19);rect(13,20+y,2,2,13);rect(10,22+y,8,2,2);
+    // Short sword in the weapon hand, changing angle during the attack.
+    const sy=Math.max(1,8+y+arm),sx=23;
+    rect(sx,sy,2,11,1);rect(sx,sy,1,10,11);rect(sx-2,sy+9,6,2,19);rect(sx,sy+11,2,3,12);
+    // The exhausted shield remains physically present but visibly fractured.
+    const shieldY=12+y+(attack&&f===2?-2:0),shieldX=back?9:2;
+    poly([[shieldX,shieldY],[shieldX+10,shieldY],[shieldX+11,shieldY+7],[shieldX+6,shieldY+13],[shieldX+1,shieldY+9]],1);
+    poly([[shieldX+1,shieldY+1],[shieldX+9,shieldY+1],[shieldX+9,shieldY+7],[shieldX+6,shieldY+11],[shieldX+2,shieldY+8]],broken?2:4);
+    rect(shieldX+2,shieldY+2,7,1,19);rect(shieldX+2,shieldY+3,1,5,19);
+    if(broken){for(let i=0;i<7;i++)put(shieldX+5+(i%2),shieldY+3+i,1);rect(shieldX+7,shieldY+6,3,3,1)}
+    else{rect(shieldX+5,shieldY+3,2,6,19);rect(shieldX+3,shieldY+5,6,2,19);put(shieldX+5,shieldY+5,7)}
+    if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}
+    return {width,height,pixels,colours};
+  }
   if(kind==="wraith"){
     // Original spectral silhouette: hollow mask, torn floating robes,
     // antique crown, hooked claws and a phase-shift sigil.
@@ -2202,14 +2238,14 @@ function r322EnemyCanvas(kind,row,state,frame){
   }
   r322EnemyCells.set(key,canvas);return canvas;
 }
-function r329EnemyArtKind(e){return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
+function r329EnemyArtKind(e){if(e?.kind==="knight"&&e.r299Role==="shield")return e.r302ShieldCharges>0?"shieldKnight":"shieldKnightBroken";return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
 function r322DrawEnemy(e,cx,cy){
   const artKind=r329EnemyArtKind(e);
   if(!r322EnemyPalettes[artKind]||e.follower||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*(e.kind==="berserker"?1.26:artKind==="wraith"?1.20:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*(e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
