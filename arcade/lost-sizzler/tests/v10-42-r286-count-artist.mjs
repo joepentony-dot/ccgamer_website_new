@@ -14,7 +14,12 @@ console.log("R286 Count Loadula original artist frames PASS",n);
    else{if(a.name.y!==cy-77||a.name.y-21<box.y+3||a.health.y-40<cy+26)throw Error("above caption invalid")}
    checks++;
  }
- if(!s.includes("ctx.translate(0,21);ctx.scale(1.4,1.4);ctx.translate(0,-21)"))throw Error("ground contact lost");
+ const transform=s.match(/ctx\.translate\(0,21\);ctx\.scale\((1\.4\*\(drain\?\.scale\|\|1\)),\1\);ctx\.translate\(0,-21\)/);
+ if(!transform)throw Error("ground contact lost");
+ const scale=new Function("drain","return "+transform[1]);
+ for(const drain of [null,{scale:1},{scale:1.045}]){
+   const k=scale(drain);if(Math.abs(21+k*(21-21)-21)>1e-9||k<1.4||k>1.464)throw Error("ground contact transform");
+ }
  console.log("R286 Count caption anchors PASS",checks);
 }
 
