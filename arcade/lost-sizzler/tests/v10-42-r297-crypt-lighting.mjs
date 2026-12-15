@@ -24,7 +24,7 @@ for(const q of ["rich","reduced","severe"])for(const rm of [false,true])for(cons
  quality=q;reduced=rm;focus.torchMs=torch;trial.nodes[0].lit=false;ops=[];
  api.r297DrawCryptLighting(trial);ok(ops.filter(v=>v[0]==="fillRect").length===36,"dark room mask");ok(!ops.some(v=>v[0]==="pool"),"no unlit light pool");
  ok(!api.visible(focus,4,4)&&api.visible(focus,10,2),"no ordinary light in dark room");
- ops=[];api.r297DrawCryptBrazier(trial.nodes[0]);ok(ops.some(v=>v[0]==="label"&&v[1]==="UNLIT CRYPT BRAZIER"),"unlit objective label");
+ ops=[];api.r297DrawCryptBrazier(trial.nodes[0]);ok(ops.some(v=>v[0]==="label"&&v[1]==="UNLIT CRYPT BRAZIER — ACTIVE TORCH REQUIRED"),"unlit objective label");
  trial.nodes[0].lit=true;ops=[];api.r297DrawCryptLighting(trial);
  ok(ops.filter(v=>v[0]==="pool").length===1&&ops.some(v=>v[0]==="clip"),"lit room clipped illumination");ok(api.visible(focus,4,4),"lit room visible");
  ok(depth===0,"canvas restored");
