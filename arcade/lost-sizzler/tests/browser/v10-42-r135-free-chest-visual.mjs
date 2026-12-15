@@ -63,7 +63,7 @@ try{
         try{
           focus=p1;
           for(const [label,offset,opened,active,useEmpty] of [
-            ["closed",0,false,true,true],["early-opening",150,true,false,true],
+            ["closed",0,false,true,true],["initial-opening",30,true,false,true],["early-opening",150,true,false,true],
             ["opening",350,true,false,true],["open",1200,true,false,true],
             ["restored",0,true,false,true],["missing-empty-fallback",1200,true,false,false],
             ["inactive-unopened",0,false,false,true]
@@ -93,7 +93,8 @@ try{
       });
       const verifyStates=(sample,reduced)=>{
         assert.equal(sample.reduced,reduced);
-        const expected=["will-tice-chest-0.png",reduced?"chest-empty-f2.png":"will-tice-chest-0.png",reduced?"chest-empty-f2.png":"chest-empty-f1.png","chest-empty-f2.png","chest-empty-f2.png","will-tice-chest-2.png",null];
+        // The R290 timeline uses 650ms: initial <15%, early <38%, opening <67%, then depleted.
+        const expected=["will-tice-chest-0.png",reduced?"chest-empty-f2.png":"will-tice-chest-0.png",reduced?"chest-empty-f2.png":"will-tice-chest-1.png",reduced?"chest-empty-f2.png":"chest-empty-f1.png","chest-empty-f2.png","chest-empty-f2.png","will-tice-chest-2.png",null];
         assert.equal(sample.states.length,expected.length);
         sample.states.forEach((row,i)=>{
           assert.equal(row.drawn.length,expected[i]?1:0,profile.name+" "+row.label+" must draw exactly the intended chest artwork: "+JSON.stringify(sample));
