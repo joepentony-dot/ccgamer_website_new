@@ -2195,10 +2195,15 @@ function r286SceneryArtKey(d,h){
 }
 function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
   const key=r286SceneryArtKey(d,h);if(!key)return false;
-  const art=assets?.[key],t=C.tile,size=Math.max(1,Math.round(t*(d.destroyed?.64:.92)));
+  const art=assets?.[key],t=C.tile,size=Math.max(1,Math.round(t*(d.destroyed?(d.type==="barrel"?.84:.80):.92)));
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
-    if(d.destroyed)ctx.globalAlpha*=key==="crate-wreckage"?.98:.82;
+    if(d.destroyed){
+      // Preserve the artist fragments at near-full opacity over a low contact shadow.
+      // No tall silhouette or collision state is restored by this debris pass.
+      ctx.fillStyle="rgba(9,7,12,.29)";ctx.beginPath();ctx.ellipse(q.x+t*.5,q.y+t*.85,t*.34,t*.085,0,0,Math.PI*2);ctx.fill();
+      ctx.globalAlpha*=key==="crate-wreckage"?.98:.94;
+    }
     // The original CC0 0x72 crate has a 16x24 source rectangle at (288,408).
     // Draw it foot-aligned, with a full-cell blocking footprint already owned by
     // the native scenery record. Never modify collision or interaction state here.
@@ -2215,7 +2220,13 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
       const timber=assets?.["broken-barrel"],cx=q.x+t/2,base=q.y+t-4;
       if(timber?.complete&&timber.naturalWidth===16&&timber.naturalHeight===16){
         try{
-          const pieces=[[2,5,3,6,-.43,-.42,.34,.40],[7,10,4,4,-.19,-.22,.44,.22],[10,6,3,5,.15,-.38,.30,.35]];
+          // Three stable arrangements, from the same original timber pixels.
+          const patterns=[
+            [[2,5,3,6,-.43,-.42,.34,.40],[7,10,4,4,-.19,-.22,.44,.22],[10,6,3,5,.15,-.38,.30,.35]],
+            [[2,5,3,6,.06,-.43,.34,.40],[7,10,4,4,-.39,-.23,.44,.22],[10,6,3,5,-.32,-.45,.30,.35]],
+            [[2,5,3,6,-.37,-.41,.34,.40],[7,10,4,4,-.10,-.24,.44,.22],[10,6,3,5,.13,-.45,.30,.35]]
+          ];
+          const pieces=patterns[(h>>>0)%patterns.length];
           for(const [sx,sy,sw,sh,dx,dy,dw,dh] of pieces)ctx.drawImage(timber,sx,sy,sw,sh,Math.round(cx+t*dx),Math.round(base+t*dy),Math.max(1,Math.round(t*dw)),Math.max(1,Math.round(t*dh)));
           return true
         }catch(_){}
@@ -2239,6 +2250,76 @@ function drawR286SceneryArt(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
     const cx=q.x+t/2,base=q.y+t-4;ctx.fillStyle="#795441";ctx.beginPath();ctx.ellipse(cx,base-t*.28,t*.26,t*.29,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#b48b63";ctx.beginPath();ctx.ellipse(cx,base-t*.51,t*.17,t*.06,0,0,Math.PI*2);ctx.fill();return true;
   }finally{ctx.restore()}
+}
+function r289ShadowRay(x0,y0,x1,y1,open){
+  const steps=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*4;
+  let px=x0,py=y0;
+  for(let n=1;n<=steps;n++){
+    const x=Math.round(x0+(x1-x0)*n/steps),y=Math.round(y0+(y1-y0)*n/steps);
+    if(x!==px&&y!==py&&(!open(x,py)||!open(px,y)))return false;
+    if(!open(x,y))return false;
+    px=x;py=y;
+  }
+  return true;
+}
+function r289ShadowPlan(d,lights,open,sourceOpen){
+  const tall=["pillar","statue","obelisk","bookcase","shelf","rack"].includes(d.type);
+  const short=["crate","barrel","table","desk","bench","counter","readingDesk"].includes(d.type);
+  if(!tall&&!short)return null;
+  let source=null,best=Infinity;
+  for(const l of lights){
+    const dx=d.x-l.x,dy=d.y-l.y,dist=dx*dx+dy*dy;
+    if(dist<1||dist>25||dist>=best)continue;
+    // A wall-mounted fixture is allowed to occupy its own solid source tile only.
+    if(!r289ShadowRay(l.x,l.y,d.x,d.y,(x,y)=>(x===l.x&&y===l.y)||(x===d.x&&y===d.y)||sourceOpen(x,y)))continue;
+    best=dist;source=l;
+  }
+  if(!source)return null;
+  const distance=Math.sqrt(best),dx=(d.x-source.x)/distance,dy=(d.y-source.y)/distance;
+  const length=Math.min(tall?1.78:.94,(tall?1.16:.66)+distance*.095);
+  const cells=[];
+  for(let y=d.y-2;y<=d.y+2;y++)for(let x=d.x-2;x<=d.x+2;x++){
+    const a=x-d.x,b=y-d.y,forward=a*dx+b*dy,side=Math.abs(a*dy-b*dx);
+    if(forward<-.55||forward>length+.66||side>.88||!open(x,y))continue;
+    if(!r289ShadowRay(d.x,d.y,x,y,open))continue;
+    cells.push([x,y]);
+  }
+  return cells.length?{dx,dy,length,width:tall?.27:.30,alpha:tall?.30:.23,cells}:null;
+}
+function drawR289SceneryShadows(){
+  if(dungeonRenderQuality()!=="rich"||typeof ctx.createLinearGradient!=="function")return;
+  const lights=[...(world.wallLights||[]),...(world.fireplaces||[])].filter(l=>tileInRenderView(l.x,l.y,7)&&visibleTo(focus,l.x,l.y));
+  if(!lights.length)return;
+  const doors=new Set((host.doors||[]).filter(d=>!d.open).map(d=>d.x+","+d.y));
+  const active=new Set((host.blockingDecor||[]).map(d=>d.id));
+  const blocked=new Set((world.decor||[]).filter(d=>d.blocking&&!d.destroyed&&(d.structural||active.has(d.id))).map(d=>d.x+","+d.y));
+  const roomId=(x,y)=>W.roomAt(world,x,y);
+  let drawn=0;
+  for(const d of world.decor||[]){
+    if(drawn>=12)break;
+    if(!d.blocking||d.destroyed||(!d.structural&&!active.has(d.id))||!tileInRenderView(d.x,d.y,2)||!visibleTo(focus,d.x,d.y))continue;
+    const id=roomId(d.x,d.y),room=world.rooms?.[id];
+    if(!room||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall)continue;
+    const floor=(x,y)=>world.map?.[y]?.[x]===0&&!doors.has(x+","+y)&&visibleTo(focus,x,y)&&roomId(x,y)===id;
+    const open=(x,y)=>floor(x,y)&&(!blocked.has(x+","+y)||(x===d.x&&y===d.y));
+    const plan=r289ShadowPlan(d,lights,open,open);
+    if(!plan)continue;
+    const t=C.tile,q=ws(d.x,d.y),cx=q.x+t*.5,cy=q.y+t*.68,dx=plan.dx,dy=plan.dy,px=-dy,py=dx;
+    const length=plan.length*t,ex=cx+dx*length,ey=cy+dy*length;
+    ctx.save();try{
+      ctx.beginPath();for(const [x,y] of plan.cells){const s=ws(x,y);ctx.rect(s.x,s.y,t,t)}ctx.clip();
+      ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;
+      const gradient=ctx.createLinearGradient(cx,cy,ex,ey);
+      gradient.addColorStop(0,"rgba(9,8,13,"+plan.alpha+")");gradient.addColorStop(.45,"rgba(9,8,13,"+plan.alpha*.65+")");gradient.addColorStop(1,"rgba(9,8,13,0)");
+      ctx.fillStyle=gradient;
+      // A broad, fading footprint, under terrain objects and actors.
+      for(const scale of [1,.66]){
+        const w=t*plan.width*scale,tip=w*.55;
+        ctx.beginPath();ctx.moveTo(cx+px*w,cy+py*w);ctx.lineTo(ex+px*tip,ey+py*tip);ctx.lineTo(ex-px*tip,ey-py*tip);ctx.lineTo(cx-px*w,cy-py*w);ctx.closePath();ctx.fill();
+      }
+      drawn++;
+    }catch(_){}finally{ctx.restore()}
+  }
 }
 function drawFurniture(){
   for(const d of world.decor||[]){
@@ -3266,6 +3347,7 @@ function renderView(p,v){
     try{
       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)(severe?drawTilePerformance:drawTile)(x,y);
     }finally{objectiveArt?.endFrameOverlay?.()}
+    drawR289SceneryShadows();
     // Render tall objective scenery only after every terrain tile has settled.
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
