@@ -13,6 +13,7 @@
 
   const state={installed:false,tileFrames:0,propsDrawn:0,fxDrawn:0,impacts:0,destructions:0,fx:[]};
   const hostIndexes=new WeakMap();
+  let deferTileOverlay=false;
   const now=()=>{try{return performance.now()}catch(_){return Date.now()}};
   const currentHost=()=>{try{return typeof host!=="undefined"?host:null}catch(_){return null}};
   const reduced=()=>document.body?.classList?.contains("ccg-reduced-motion")||(()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(_){return false}})();
@@ -56,13 +57,13 @@
         map.get(key).push({room,prop});
       }
     }
-    const index={rooms:hostState?.v142BreakableInteractions?.rooms||[],map};hostIndexes.set(hostState,index);return index;
+    const index={rooms:hostState?.v142BreakableInteractions?.rooms||[],placement:hostState?.v293WoodenObjectiveCells,map};hostIndexes.set(hostState,index);return index;
   }
 
   function indexFor(hostState=currentHost()){
     if(!hostState)return null;
     const current=hostIndexes.get(hostState),rooms=hostState?.v142BreakableInteractions?.rooms||[];
-    return current&&current.rooms===rooms?current:buildIndex(hostState);
+    return current&&current.rooms===rooms&&current.placement===hostState.v293WoodenObjectiveCells?current:buildIndex(hostState);
   }
 
   function propsAt(x,y,hostState=currentHost()){
@@ -79,6 +80,45 @@
     try{return drawDungeonPremiumFurniture({type,x:prop.x,y:prop.y},s,hash)===true}catch(_){return false}
   }
 
+  // Ordinary room-objective props can share R286's licensed presentation,
+  // but never join its collision, HP or reward ownership. Retain distinctive
+  // webbed, hazardous, arcane and slag silhouettes.
+  function objectiveSceneryType(prop){
+    if(!prop||prop.hazardous||prop.webbed)return null;
+    const kind=String(prop.kind||"");
+    if(/rune|sigil|crystal|archive|slag|ember/.test(kind))return null;
+    return /(?:^|-)(?:crate|box)$/.test(kind)?"crate":/(?:^|-)(?:barrel|cask)$/.test(kind)?"barrel":/(?:^|-)(?:pot|urn|vase)$/.test(kind)?"pot":null;
+  }
+  function drawR286ObjectiveScenery(prop,s){
+    const type=objectiveSceneryType(prop);
+    if(!type||typeof drawR286SceneryArt!=="function")return false;
+    const hash=(Math.imul(Math.floor(prop.x)||0,73856093)^Math.imul(Math.floor(prop.y)||0,19349663))>>>0;
+    try{return drawR286SceneryArt({type,destroyed:Boolean(prop.destroyed),v286SceneryOnly:true},s,hash)===true}catch(_){return false}
+  }
+
+  // R294: webbed wooden containers retain their actual licensed material art.
+  // The web is a separate overlay, not a substitute for a crate/barrel.
+  function drawR294WebbedWood(ctx,s,tile,prop){
+    if(!prop?.webbed||prop.hazardous||typeof drawR286SceneryArt!=="function")return false;
+    const kind=String(prop.kind||""),type=/(?:^|[-_])(?:crate|box)$/.test(kind)?"crate":/(?:^|[-_])(?:barrel|cask)$/.test(kind)?"barrel":null;
+    if(!type)return false;
+    const hash=(Math.imul(Math.floor(prop.x)||0,73856093)^Math.imul(Math.floor(prop.y)||0,19349663))>>>0;
+    ctx.save();try{
+      if(!drawR286SceneryArt({type,destroyed:Boolean(prop.destroyed),v286SceneryOnly:true},s,hash))return false;
+      const cx=s.x+tile*.5,base=s.y+tile*.79,half=tile*(prop.destroyed?.26:.36),height=tile*(prop.destroyed?.12:.45);
+      ctx.globalAlpha*=prop.destroyed?.28:.69;ctx.strokeStyle="#d3d4cc";ctx.lineWidth=Math.max(.7,tile*.019);
+      // Broken webbing lies flat on the debris; intact strands hug the wood.
+      const points=[[-1,-.12],[-.65,-.8],[.1,-1],[.78,-.65],[1,.1],[.4,.54],[-.55,.45]];
+      const pos=([x,y],r)=>[cx+x*half*r,base+y*height*r];
+      for(const p of points){const [x,y]=pos(p,1);ctx.beginPath();ctx.moveTo(cx,base);ctx.lineTo(x,y);ctx.stroke()}
+      for(const radius of [.46,.79]){
+        ctx.beginPath();points.forEach((p,i)=>{const [x,y]=pos(p,radius);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});
+        if(!prop.destroyed)ctx.closePath();ctx.stroke();
+      }
+      return true;
+    }catch(_){return false}finally{ctx.restore()}
+  }
+
   function silhouette(ctx,s,tile,prop,style){
     const cx=s.x+tile*.5,base=s.y+tile*.80,w=tile*.54,h=tile*.52,p=style.palette;
     ctx.save();
@@ -86,7 +126,11 @@
     ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(cx,base+tile*.07,w*.58,tile*.105,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=`rgba(${p.body},.92)`;ctx.strokeStyle=`rgba(${p.edge},.82)`;ctx.lineWidth=Math.max(1,tile*.035);
     const kind=String(prop.kind||"");
-    const premium=drawThresholdBreakableArt(prop,s);
+    // Artist wreckage is already subdued; preserve the original shadow and fallback alpha.
+    if(prop.destroyed)ctx.globalAlpha=1;
+    const artist=drawR286ObjectiveScenery(prop,s)||drawR294WebbedWood(ctx,s,tile,prop);
+    if(prop.destroyed&&!artist)ctx.globalAlpha=.28;
+    const premium=artist||drawThresholdBreakableArt(prop,s);
     if(premium){/* Keep the shared contact shadow and live HP crack below. */}
     else if(style.material==="web"){
       ctx.beginPath();ctx.ellipse(cx,base-h*.42,w*.48,h*.52,0,0,Math.PI*2);ctx.fill();ctx.stroke();
@@ -130,17 +174,39 @@
     state.fx.push({...fx,at:now()});state.impacts+=1;if(/burst/.test(String(fx.kind||"")))state.destructions+=1;pruneFx();return true;
   }
 
+  function objectiveFragmentShape(x,y){
+    const current=currentHost(),entries=propsAt(x,y,current);
+    if(entries.length!==1||current?.v286NativeSceneryProps?.has(entries[0].prop))return null;
+    const prop=entries[0].prop,kind=String(prop.kind||"");
+    if(!prop.hazardous&&/(?:^|[-_])(?:crate|box)$/.test(kind))return "crate-splinter";
+    if(!prop.hazardous&&/(?:^|[-_])(?:barrel|cask)$/.test(kind))return "splinter";
+    const type=objectiveSceneryType(prop);
+    return type==="pot"?"ceramic":null;
+  }
+  function drawObjectiveFragment(ctx,shape,x,y,angle,size,index){
+    if(!shape||typeof r286DrawMaterialFragment!=="function")return false;
+    ctx.save();try{
+      ctx.translate(Math.round(x),Math.round(y));ctx.rotate(angle);
+      return r286DrawMaterialFragment({shape,size,fragment:index},"rich")===true;
+    }catch(_){return false}finally{ctx.restore()}
+  }
   function drawFxForTile(ctx,s,tile,x,y){
     const time=now();pruneFx(time);
     for(const fx of state.fx){
       if(Math.floor(Number(fx.x))!==Math.floor(Number(x))||Math.floor(Number(fx.y))!==Math.floor(Number(y)))continue;
       const age=Math.max(0,time-fx.at),life=Math.max(0,1-age/700);if(life<=0)continue;
-      const count=constrained()?3:reduced()?2:6,seed=Number(fx.seed)||1,cx=s.x+tile*.5,cy=s.y+tile*.55;
+      const budgetLimited=constrained()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),still=reduced();
+      const count=budgetLimited?3:still?2:6,seed=Number(fx.seed)||1,cx=s.x+tile*.5,cy=s.y+tile*.55;
       ctx.save();ctx.globalAlpha=life;
-      const kind=String(fx.kind||"");ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
+      const kind=String(fx.kind||""),shape=(kind==="debris-burst"||kind==="web-burst"||kind==="prop-hit")&&!budgetLimited&&!still?objectiveFragmentShape(x,y):null;ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
       for(let i=0;i<count;i++){
         const a=((seed>>>((i%4)*5))&31)/31*Math.PI*2,r=(1-life)*tile*(.16+i*.045),px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r-age*.012;
-        ctx.fillRect(px,py,Math.max(1,tile*.045),Math.max(1,tile*.045));
+        const webStrand=kind==="web-burst"&&shape&&(i%3===2);
+        if(webStrand){
+          ctx.strokeStyle="rgba(224,230,225,.78)";ctx.lineWidth=Math.max(.6,tile*.018);
+          ctx.beginPath();ctx.moveTo(px,py);ctx.quadraticCurveTo(px+tile*.06,py-tile*.04,px+tile*.10,py+tile*.02);ctx.stroke();
+        }else if(!drawObjectiveFragment(ctx,shape,px,py,a+age*.003,Math.max(2,tile*(kind==="prop-hit"?.055:.09)),i+(seed>>>0)%6))
+          ctx.fillRect(px,py,Math.max(1,tile*.045),Math.max(1,tile*.045));
       }
       ctx.restore();state.fxDrawn+=1;
     }
@@ -150,13 +216,36 @@
     if(typeof ctx==="undefined")return;
     const s=screenFor(x,y);if(!s)return;
     const tile=tileSize(),entries=propsAt(x,y);
-    for(const {prop} of entries){silhouette(ctx,s,tile,prop,styleFor(prop));state.propsDrawn+=1}
+    const adopted=currentHost()?.v286NativeSceneryProps;
+    for(const {prop} of entries){if(adopted?.has(prop)||prop.v293UnplacedWood)continue;silhouette(ctx,s,tile,prop,styleFor(prop));state.propsDrawn+=1}
     drawFxForTile(ctx,s,tile,x,y);state.tileFrames+=1;
+  }
+
+  // The canonical renderView owns a complete terrain pass. Draw furnishings
+  // afterwards so overhanging sprites cannot be erased by later terrain draws.
+  // Iterate only indexed visible prop/FX cells, including on the fast renderer.
+  function beginFrameOverlay(){deferTileOverlay=true}
+  function endFrameOverlay(){deferTileOverlay=false}
+  function drawFrameOverlay(x0,y0,x1,y1){
+    const current=currentHost();if(!current)return;
+    const cells=new Map();
+    const add=(x,y)=>{
+      if(!Number.isInteger(x)||!Number.isInteger(y)||x<x0||x>x1||y<y0||y>y1)return;
+      if(typeof visibleTo==="function"&&typeof focus!=="undefined"&&!visibleTo(focus,x,y))return;
+      cells.set(x+","+y,{x,y});
+    };
+    const index=indexFor(current);
+    for(const entries of index?.map?.values()||[]){
+      const entry=entries[0];if(entry)add(Math.floor(Number(entry.prop.x)||0),Math.floor(Number(entry.prop.y)||0));
+    }
+    pruneFx();
+    for(const fx of state.fx)add(Math.floor(Number(fx.x)),Math.floor(Number(fx.y)));
+    for(const cell of [...cells.values()].sort((a,b)=>a.y-b.y||a.x-b.x))drawTileOverlay(cell.x,cell.y);
   }
 
   function installTileWrapper(){
     const base=window.drawTile;if(typeof base!=="function")return false;if(base.__ccgV142R9Breakables)return true;
-    const wrapped=function drawTileV142R9Breakables(x,y){const result=base.apply(this,arguments);try{drawTileOverlay(x,y)}catch(_){}return result};
+    const wrapped=function drawTileV142R9Breakables(x,y){const result=base.apply(this,arguments);try{if(!deferTileOverlay)drawTileOverlay(x,y)}catch(_){}return result};
     wrapped.__ccgV142R9Breakables=true;wrapped.__ccgOriginal=base;window.drawTile=wrapped;state.installed=true;return true;
   }
 
@@ -167,5 +256,5 @@
   function impactAt(roomOrKey,x,y,amount=1,radius=.72){return R8.strikeAt(roomOrKey,x,y,amount,radius)}
   installTileWrapper();
 
-  window.CCGLostSizzlerV142R9BreakablePresentationDirector={version:"V10.42-r9",state,MATERIALS,materialFor,styleFor,propsAt,impactAt,enqueueFx,installTileWrapper};
+  window.CCGLostSizzlerV142R9BreakablePresentationDirector={version:"V10.42-r9",state,MATERIALS,materialFor,styleFor,propsAt,impactAt,enqueueFx,installTileWrapper,beginFrameOverlay,endFrameOverlay,drawFrameOverlay};
 })();

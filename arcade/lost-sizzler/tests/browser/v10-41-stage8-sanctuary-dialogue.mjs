@@ -37,6 +37,15 @@ try{
   await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing"&&playMode==="solo"&&Boolean(world)&&Boolean(host)&&Boolean(p1),null,{timeout:20000});
   await page.waitForFunction(()=>window.CCGLostSizzlerStage8NpcDialogue?.state?.sanctuaryInstalled===true,null,{timeout:10000});
 
+  // Allow the separate major-notification owner to complete its real startup
+  // alert and deferred replay before entering the Sanctuary. Never disable it.
+  await page.waitForFunction(async()=>{
+    const state=window.CCGLostSizzlerV141LandingNotificationPolish?.state;
+    if(state&&(state.majorTimer||state.majorUntil>performance.now()||state.pendingImportant))return false;
+    await new Promise(resolve=>setTimeout(resolve,180)); // existing replay delay is 120 ms
+    return !state||(!state.majorTimer&&!state.pendingImportant&&state.majorUntil<=performance.now());
+  },null,{timeout:20000});
+
   const result=await page.evaluate(()=>{
     const api=window.CCGLostSizzlerStage8NpcDialogue;
     const depth=(source,marker)=>{const seen=new Set();let current=source,count=0;while(typeof current==="function"&&!seen.has(current)){if(current[marker])count++;seen.add(current);current=current.__ccgOriginal}return count};
@@ -45,7 +54,7 @@ try{
     if(!room)return{missingSanctuary:true};
     if(missingRegen.length)return{missingRegen,sanctuaryCount:sanctuaryRooms.length,regenCount:regenTiles.length};
     let tile=null;
-    for(let y=room.y;y<=room.y+room.h&&!tile;y++)for(let x=room.x;x<=room.x+room.w;x++)if(W.walkable(world.map,x,y,host)){tile={x,y};break}
+    for(let y=room.y;y<=room.y+room.h&&!tile;y++)for(let x=room.x;x<=room.x+room.w;x++)if(W.roomAt(world,x,y)===room.id&&W.walkable(world.map,x,y,host)){tile={x,y};break}
     if(!tile)return{missingTile:true,roomId:room.id};
 
     // An unrelated start-of-run IMPORTANT INFORMATION notice may still own
@@ -55,10 +64,14 @@ try{
     // fresh room entry; never bypass or weaken the Sanctuary dialogue checks.
     const retainedBefore=Boolean(retainedToast&&toastTimer>0);
     const retainedTitleBefore=retainedBefore?String(UI.toastTitle.textContent||""):"";
-    if(retainedBefore){
+    let expiredStartupNotices=0;
+    while(retainedToast&&toastTimer>0&&expiredStartupNotices<16){
       updateToast(Number(toastTimer)+1);
-      if(retainedToast)throw Error("Retained notification did not release through updateToast");
+      expiredStartupNotices++;
     }
+    if(retainedToast&&toastTimer>0)throw Error("Retained startup notification queue did not release through updateToast");
+    const majorState=window.CCGLostSizzlerV141LandingNotificationPolish?.state;
+    if(majorState?.majorUntil>performance.now())throw Error("Major notification still owns the banner before Sanctuary entry");
 
     p1.x=tile.x;p1.y=tile.y;p1.rx=tile.x;p1.ry=tile.y;p1.lastRoom=-999;
     const before={score:Number(score||0),health:Number(p1.health||0),maxHealth:Number(p1.maxHealth||0),inventory:JSON.stringify(p1.inventory||[]),revision:Number(host.revision||0),presentations:Number(api.state.presentations||0),suppressed:Number(api.state.suppressed||0)};
@@ -78,7 +91,7 @@ try{
     const isolatedArgs=api.augmentSanctuaryToast(["SANCTUARY — ISOLATION TEST","Canonical sanctuary text.","green",1000]);
     if(priorSpecial)document.body.dataset.specialMode=priorSpecial;else delete document.body.dataset.specialMode;
 
-    return{roomId:room.id,retainedBefore,retainedTitleBefore,before,first,second,after,injuredHint,missingGearHint,fullyEquippedHint,isolated:String(isolatedArgs[1]||""),toastDepth:depth(window.showToast,"__ccgStage8ScoutToastBridge"),sanctuaryDepth:depth(window.showToast,"__ccgStage8SanctuaryDialogue"),controller:window.CCGLostSizzlerModeRuntime?.detect?.()||""};
+    return{roomId:room.id,retainedBefore,retainedTitleBefore,expiredStartupNotices,before,first,second,after,injuredHint,missingGearHint,fullyEquippedHint,isolated:String(isolatedArgs[1]||""),toastDepth:depth(window.showToast,"__ccgStage8ScoutToastBridge"),sanctuaryDepth:depth(window.showToast,"__ccgStage8SanctuaryDialogue"),controller:window.CCGLostSizzlerModeRuntime?.detect?.()||""};
   });
 
   assert.notEqual(result.missingSanctuary,true,"generated Solo floor must expose the existing sanctuary-room contract");

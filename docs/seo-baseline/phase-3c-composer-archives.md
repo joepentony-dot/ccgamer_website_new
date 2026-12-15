@@ -4,7 +4,7 @@
 
 | Check | Count |
 |---|---:|
-| Game records scanned | **668** |
+| Game records scanned | **669** |
 | Credited composer entities | **277** |
 | Existing dedicated composer pages preserved | **20** |
 | Credited composers with an existing page | **20** |
@@ -36,9 +36,9 @@
 - Jonathan Dunn: **11** games
 - Jeroen Tel: **9** games
 - Mark Cooksey: **9** games
-- Russell Lieblich: **8** games
 - Barry Leitch: **7** games
 - Neil Brennan: **7** games
+- Russell Lieblich: **7** games
 - Chris Hülsbeck: **6** games
 - Dave Thomas: **6** games
 

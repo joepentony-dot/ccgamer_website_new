@@ -163,7 +163,7 @@ assert.equal(e.run.stats.chests,1,"An already-opened chest cannot award a second
 
 // Execute the actual canvas chest loop: diagonal movement is allowed, so a
 // diagonal next-step chest must be drawn even if fog visibility lags one tick.
-const drawSource=between(render,"function drawChests(){","function label(");
+const drawSource=between(render,"function r290DrawChestPresentation(","function label(");
 let drawn=0;
 const canvasEnv={
   Math,performance:{now:()=>6000},host:{chests:[{x:5,y:5,active:true,locked:true}]},
@@ -172,6 +172,7 @@ const canvasEnv={
   chestRenderDiagnostics:{richFallbackFrames:0,lastMode:"",lastAt:0},
   ws:()=>({x:0,y:0}),md:(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),
   visibleTo:()=>false,tileInRenderView:()=>true,
+  dungeonReducedMotion:()=>false,dungeonRenderRichFx:()=>true,
   drawAnimatedChestFallback(){drawn++},label(){}
 };
 vm.createContext(canvasEnv);

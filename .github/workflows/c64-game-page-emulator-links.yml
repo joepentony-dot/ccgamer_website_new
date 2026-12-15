@@ -5,6 +5,7 @@ on:
     paths:
       - "scripts/link-c64-emulator-games.js"
       - "scripts/rebuild-games.js"
+      - "games/games.json"
       - "emulator/c64/library.json"
       - "emulator/c64/media/cartridge-replacements/active.json"
       - "emulator/c64/media/blast/catalog.json"
@@ -60,6 +61,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -71,7 +74,9 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
       - name: Verify desktop, mobile and JavaScript-disabled redirects
-        run: python scripts/c64-play-links/browser-test.py
+        run: |
+          python scripts/c64-play-links/browser-test.py
+          python scripts/c64-play-links/verify-browser-launch.py --base HEAD^
 
   youtube-public-metadata:
     name: Read fresh public YouTube metadata (no writes)

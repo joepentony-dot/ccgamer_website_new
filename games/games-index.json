@@ -3318,6 +3318,12 @@
     "thumbnail": "resources/images/thumbnails/all/stairways_new.png"
   },
   {
+    "slug": "stalag-1",
+    "title": "Stalag 1",
+    "year": 1984,
+    "thumbnail": "resources/images/thumbnails/all/stalag-1.webp"
+  },
+  {
     "slug": "star-wars",
     "title": "Star Wars",
     "year": 1988,

@@ -35,7 +35,9 @@ test("new game publisher uses the permanent image-performance budget", () => {
 
 test("authoritative game publishing cannot bypass the Lighthouse contract", () => {
   assert.match(rebuild, /validate-game-performance-contract\.mjs/);
-  assert.match(publishingWorkflow, /validate-game-performance-contract\.mjs --base HEAD\^ --require-generated/);
+  assert.match(publishingWorkflow, /validate-game-performance-contract\.mjs --base "\$CCG_PUBLISH_BASE" --require-generated/);
+  assert.match(publishingWorkflow, /CCG_PUBLISH_BASE=HEAD"/);
+  assert.match(publishingWorkflow, /CCG_PUBLISH_BASE=HEAD\^"/);
   assert.match(publishingWorkflow, /scripts\/validate-game-performance-contract\.mjs/);
   assert.match(validator, /video iframe must remain lazy/);
   assert.match(validator, /video iframe must reserve width and height/);

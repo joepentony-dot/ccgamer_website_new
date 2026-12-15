@@ -11,6 +11,7 @@ const repoRoot = process.env.CCG_REPO_ROOT
 
 const steps = [
   ["validate-games-source.js"],
+  ["c64/rebuild-catalogue-metadata.mjs"],
   ["build-game-description-enrichments.js"],
   ["audit-game-manuals.js"],
   ["build-magazine-review-chunks.js"],
@@ -71,6 +72,7 @@ const steps = [
   ["validate-seo-genre-links.js", "--root", "."],
   ["validate-year-platform-discovery.js"],
   ["upgrade-games-index.js", "--check"],
+  ["c64/rebuild-catalogue-metadata.mjs", "--check"],
   ["upgrade-category-pages.js", "--check"],
   ["enforce-manual-only-game-pages.js", "--check"],
   ["ensure-magazine-review-runtime.js", "--check"],

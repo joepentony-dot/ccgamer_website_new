@@ -82,3 +82,30 @@ These unmodified CC0 files are used by the R69 dedicated blade-hazard presentati
 | frames/hole.png | hole.png | c7b828f79cf4c411032e858004d66f73a60330f0 | no |
 
 The destination Git blob SHAs match the source Git blob SHAs exactly.
+
+## R236 depleted chest frames
+0x72, DungeonTileset II v1.7, CC0 1.0, https://0x72.itch.io/dungeontileset-ii . Original unchanged 16x16 PNGs from the named public mirror. Exact blobs and SHA256:
+- [chest_empty_open_anim_f0.png](https://github.com/marceloferreira357/bun-crawler-client/blob/main/public/sprites/0x72_DungeonTilesetII_v1.7/frames/chest_empty_open_anim_f0.png) → `chest-empty-f0.png`; Git blob `b9da79e106e9ea48e3558502574e52abbf273d23`; SHA256 `5b79317a3c5914d3dfcbd7592d3b763a7db060fff5496f06eda7261b258f4d96`.
+- [chest_empty_open_anim_f1.png](https://github.com/marceloferreira357/bun-crawler-client/blob/main/public/sprites/0x72_DungeonTilesetII_v1.7/frames/chest_empty_open_anim_f1.png) → `chest-empty-f1.png`; Git blob `683b62d8199d0cd9d0e9caf03ca349a6d6b1e6dd`; SHA256 `7b42ce1730314553ffbcc34e27eeb95f9bbe8e9e138d73ad0a32dcab4fcd2118`.
+- [chest_empty_open_anim_f2.png](https://github.com/marceloferreira357/bun-crawler-client/blob/main/public/sprites/0x72_DungeonTilesetII_v1.7/frames/chest_empty_open_anim_f2.png) → `chest-empty-f2.png`; Git blob `5c01c9f51f0b83c1182241afb4b5ca52121501a7`; SHA256 `7af7cdce270c3892ff3222d06b1bf30114b4adef89841fb9e08deae89b8e35ab`.
+
+## R286 original animated merchant and Scout sheet
+
+0x72, DungeonTileset II v1.7, CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/); official creator page https://0x72.itch.io/dungeontileset-ii . Original unmodified 512x512 PNG from pinned mirror https://github.com/marceloferreira357/bun-crawler-client/blob/2a00fd56341cb2278bc66350d5f71f4abfadef32/public/sprites/0x72_DungeonTilesetII_v1.7/0x72_DungeonTilesetII_v1.7.png ; Git blob `54201200af9d1ce3be3208e2a9aeadc908cc7594`. Source rectangles from the accompanying tile_list_v1.7: knight_f (Bex), dwarf_m (Nix), wizzard_m (Orin), wizzard_f (Alchemist), dwarf_f (generic merchant), elf_m (Scout). Frame selection, direction, scaling and shadow are renderer adaptations; existing procedural fallback retained.
+
+
+## R286 large animated boss reuse — 14 December 2026
+
+The existing unmodified `npc-original-v1.7.png` (Git blob `54201200af9d1ce3be3208e2a9aeadc908cc7594`, 512×512) also contains the original 0x72 CC0 large monster families. Verified source coordinates from the [pinned tile_list_v1.7](https://github.com/marceloferreira357/bun-crawler-client/blob/2a00fd56341cb2278bc66350d5f71f4abfadef32/public/sprites/0x72_DungeonTilesetII_v1.7/tile_list_v1.7), Git blob `9a99125cf5d47511e7579b0d409529eef6c56c03`:
+
+| Boss stage | Original family | Row Y | Idle X | Run X | Cell |
+| --- | --- | --- | --- | --- | --- |
+| Early | big_zombie | 332 | 16, 48, 80, 112 | 144, 176, 208, 240 | 32×36 |
+| Middle | ogre | 380 | 16, 48, 80, 112 | 144, 176, 208, 240 | 32×36 |
+| Blood Citadel | big_demon | 428 | 16, 48, 80, 112 | 144, 176, 208, 240 | 32×36 |
+
+Original idle/run cells only; the existing combat timestamps drive presentation transforms, not an invented artist attack sequence. Sprite bytes, licence, and gameplay ownership are unchanged. Procedural fallback is retained if decoding fails. Count Loadula remains a separate renderer.
+
+### R286 Count Loadula body
+
+The same pinned `tile_list_v1.7` identifies `necromancer_anim_f0` through `f3` at X 368, 384, 400, 416, Y 225, each 16×23. Count Loadula now draws these original frames from the unmodified CC0 atlas, scaled with the source aspect ratio intact. Existing procedural cloak backing, crown, timepiece, ward indicator, health and name remain separate presentation elements. The old body is retained as decode fallback. No additional asset bytes, gameplay or licence changes.

@@ -463,9 +463,122 @@ window.CCGWorld=(()=>{
 
   function doorAt(host,x,y){return host?.doors?.find(d=>d.x===x&&d.y===y)||null}
   function chestAt(host,x,y){return host?.chests?.find(c=>c.active&&c.x===x&&c.y===y)||null}
+  // R293: phone/touch locomotion uses a single cardinal axis. Preserve
+  // desktop keyboard and controller diagonals. Previous facing resolves a tie.
+  function mobileCardinalOnly(){
+    try{return window.navigator?.userAgentData?.mobile===true||window.matchMedia?.("(pointer: coarse)")?.matches===true}catch(_){return false}
+  }
+  function movementDirection(dx,dy,previous=null){
+    const x=Math.sign(Number(dx)||0),y=Math.sign(Number(dy)||0);
+    if(!x||!y||!mobileCardinalOnly())return {x,y};
+    return previous?.x===0&&Math.sign(Number(previous?.y)||0)===y?{x:0,y}:{x,y:0};
+  }
+  // Visual interpolation obeys the same cardinal rule as tile movement.
+  // Finish the active axis before easing into a turn. Desktop easing is unchanged.
+  function interpolateMovement(visual,target,rate){
+    if(!mobileCardinalOnly()){visual.rx+=(target.x-visual.rx)*rate;visual.ry+=(target.y-visual.ry)*rate;return}
+    if(!Number.isFinite(visual.rx)||!Number.isFinite(visual.ry)){visual.rx=target.x;visual.ry=target.y;visual.v293VisualAxis=null;return}
+    const dx=target.x-visual.rx,dy=target.y-visual.ry;
+    let axis=visual.v293VisualAxis;
+    if((axis==="x"&&Math.abs(dx)<.001)||(axis==="y"&&Math.abs(dy)<.001))axis=null;
+    if(!axis)axis=Math.abs(dx)>=Math.abs(dy)?"x":"y";
+    const k=axis==="x"?"rx":"ry",delta=axis==="x"?dx:dy;
+    visual[k]+=Math.abs(delta)<.035?delta:delta*rate;
+    visual.v293VisualAxis=Math.abs(delta)<.035?null:axis;
+  }
+  function woodenObjectiveProp(p){
+    return Boolean(p&&!p.destroyed&&/(?:^|[-_])(?:crate|box|barrel|cask)$/.test(String(p.kind||"")));
+  }
+  function woodenObjectiveAt(host,x,y){
+    const entries=host?.v293WoodenObjectiveCells?.get(x+","+y)||[];
+    return entries.find(({prop})=>woodenObjectiveProp(prop)&&!host.v286NativeSceneryProps?.has(prop))||null;
+  }
+  // Layout the existing R8 props, without adding independent HP/reward owners.
+  // Keep them off reserved gameplay cells and out of corridors and doorways.
+  // The eight-cell ring leaves a route around each solid container.
+  function placeWoodenObjectives(world,host){
+    if(!world||!host)return 0;
+    const index=new Map(),occupied=new Set(),reserved=new Set(),physical=new Set(),key=(x,y)=>x+","+y;
+    const rooms=host.v142BreakableInteractions?.rooms||[];
+    for(const d of [...(world.decor||[]),...(host.blockingDecor||[])])if(d&&!d.destroyed)occupied.add(key(d.x,d.y));
+    for(const d of host.blockingDecor||[])if(d&&!d.destroyed)physical.add(key(d.x,d.y));
+    for(const room of rooms)for(const prop of room.props?.values?.()||[])if(!woodenObjectiveProp(prop)&&!prop.destroyed)occupied.add(key(prop.x,prop.y));
+    const fixed=[world.start,world.exit,host.rescue,host.trader,host.startShop,host.memoryPuzzle,host.stalker,host.boulderTrap?.start,host.boulderTrap?.end,...(world.wallLights||[]),...(host.doors||[]),...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.generators||[]),...(host.shrines||[]),...(host.switches||[]),...(host.traps||[]),...(host.shops||[]),...(host.hazardRooms||[]).flatMap(v=>v.cells||[]),...(host.spiderNest?.corridorCells||[]),...(host.memoryPuzzle?.tiles||[]),host.memoryPuzzle?.activator];
+    for(const p of fixed)if(Number.isInteger(p?.x)&&Number.isInteger(p?.y))reserved.add(key(p.x,p.y));
+    let placed=0,unplaced=0,relocated=0;
+    const steps=[[1,0],[-1,0],[0,1],[0,-1]],plans=host.v142RoomObjectives?.plans||[];
+    const suitable=r=>r&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&!r.grandHall&&!r.dedicatedHazard&&!r.dangerous&&!r.memoryPuzzleRoom&&!r.sequenceTorchRoom&&!r.weightBridgeRoom&&!r.spiderNest&&r.id!==world.startRoomId&&r.id!==world.exitRoomId;
+    const eligible=(world.rooms||[]).filter(suitable);
+    function findCell(room,prop){
+      if(!room)return null;
+      const open=(x,y)=>world.map?.[y]?.[x]===0&&!physical.has(key(x,y));
+      const local=(x,y)=>open(x,y)&&roomAt(world,x,y)===room.id;
+      const floor=(x,y)=>local(x,y)&&!occupied.has(key(x,y));
+      const safe=(x,y)=>{
+        if(!floor(x,y)||reserved.has(key(x,y)))return false;
+        // Webbed furnishings in overlapping legacy room roles may occupy
+        // the perimeter only. Preserve the grand hall centre and memory
+        // puzzle approaches as well as all explicitly reserved cells.
+        if(room.grandHall){
+          const edge=room.grandHallAxis==="horizontal"?Math.min(y-room.y,room.y+room.h-y):Math.min(x-room.x,room.x+room.w-x);
+          if(edge>2)return false;
+        }
+        if(room.memoryPuzzleRoom){
+          const edge=Math.min(x-room.x,room.x+room.w-x,y-room.y,room.y+room.h-y);
+          if(edge>2)return false;
+          if([...(host.memoryPuzzle?.tiles||[]),host.memoryPuzzle?.activator].some(p=>p&&Math.abs(p.x-x)+Math.abs(p.y-y)<=1))return false;
+        }
+        // Distinguish physical collision from a merely occupied decoration.
+        // Every previously reachable cardinal neighbour must stay connected.
+        const near=steps.map(([dx,dy])=>[x+dx,y+dy]).filter(([nx,ny])=>open(nx,ny));
+        if(near.length<2||near.some(([nx,ny])=>!local(nx,ny)))return false;
+        const visited=new Set([key(x,y),key(...near[0])]),queue=[near[0]];
+        for(let i=0;i<queue.length;i++){
+          const [px,py]=queue[i];
+          for(const [dx,dy] of steps){
+            const nx=px+dx,ny=py+dy,k=key(nx,ny);
+            if(!visited.has(k)&&local(nx,ny)){visited.add(k);queue.push([nx,ny])}
+          }
+        }
+        return near.every(([nx,ny])=>visited.has(key(nx,ny)));
+      };
+      const candidates=[];
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(floor(x,y)&&!reserved.has(key(x,y)))candidates.push({x,y,d:Math.abs(x-prop.x)+Math.abs(y-prop.y)});
+      candidates.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
+      return candidates.find(q=>safe(q.x,q.y))||null;
+    }
+    // First retain original room ownership/position wherever safe. Queue
+    // non-objective containers from protected rooms for a second placement pass.
+    const pending=[];
+    for(const rr of rooms){
+      const room=world.rooms?.[rr.roomId];if(!room)continue;
+      for(const prop of rr.props?.values?.()||[]){
+        if(!woodenObjectiveProp(prop)||host.v286NativeSceneryProps?.has(prop))continue;
+        const webRoom=Boolean(prop.webbed&&!room.dedicatedHazard&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.sequenceTorchRoom&&!room.weightBridgeRoom&&room.id!==world.startRoomId&&room.id!==world.exitRoomId);
+        const cell=suitable(room)||webRoom?findCell(room,prop):null;
+        if(cell)assign(rr,prop,room,cell);
+        else pending.push({rr,prop,room});
+      }
+    }
+    function assign(rr,prop,room,cell){
+      if(room.id!==rr.roomId)relocated++;
+      prop.x=cell.x;prop.y=cell.y;prop.v293PlacementRoomId=room.id;delete prop.v293UnplacedWood;
+      const k=key(cell.x,cell.y);index.set(k,[{room:rr,prop}]);occupied.add(k);physical.add(k);placed++;
+    }
+    for(const {rr,prop,room} of pending){
+      const plan=plans.find(p=>p.roomId===rr.roomId),type=plan?.objective?.type;
+      // Do not transfer a required break-objective prop out of its own room.
+      const canRelocate=Boolean(type)&&!["cut-web-anchors","break-bone-totems","purge-brood","rescue-cocooned-scout"].includes(type)&&!prop.webbed&&!prop.hazardous;
+      const options=canRelocate?eligible.filter(r=>r.id!==room.id).sort((a,b)=>Math.abs(a.x+a.w/2-prop.x)+Math.abs(a.y+a.h/2-prop.y)-Math.abs(b.x+b.w/2-prop.x)-Math.abs(b.y+b.h/2-prop.y)||a.id-b.id):[];
+      let done=false;
+      for(const dest of options){const cell=findCell(dest,prop);if(cell){assign(rr,prop,dest,cell);done=true;break}}
+      if(!done){prop.v293UnplacedWood=true;unplaced++}
+    }
+    host.v293WoodenObjectiveCells=index;host.v293UnplacedWoodCount=unplaced;host.v293RelocatedWoodCount=relocated;return placed;
+  }
   function walkable(map,x,y,host=null){
     if(x<0||y<0||x>=C.worldWidth||y>=C.worldHeight||map[y][x]!==0)return false;
-    if(host?.blockingDecor?.some(q=>q.x===x&&q.y===y))return false;
+    if(host?.blockingDecor?.some(q=>q.x===x&&q.y===y)||woodenObjectiveAt(host,x,y))return false;
     const d=doorAt(host,x,y);if(!d)return true;
     return Boolean(d.open)&&!d.locked;
   }
@@ -507,5 +620,5 @@ window.CCGWorld=(()=>{
   function sameRoom(w,a,b){const ra=roomAt(w,a.x,a.y),rb=roomAt(w,b.x,b.y);return ra>=0&&ra===rb}
   function themeAt(w,x,y){const id=roomAt(w,x,y),r=id>=0?w.rooms[id]:null;return r?(THEMES[r.theme]||THEMES.C64_ARCHIVE):THEMES.WARP_GALLERY}
 
-  return{hashString:hash,generate,createHostState,walkable,playerWalkable,generatorAt,reconcileSolidFurniture,tunnelDestination,roomAt,sameRoom,themeAt,doorAt,chestAt,themes:THEMES};
+  return{hashString:hash,generate,createHostState,walkable,playerWalkable,generatorAt,reconcileSolidFurniture,woodenObjectiveAt,placeWoodenObjectives,mobileCardinalOnly,movementDirection,interpolateMovement,tunnelDestination,roomAt,sameRoom,themeAt,doorAt,chestAt,themes:THEMES};
 })();

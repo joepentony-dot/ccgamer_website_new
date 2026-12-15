@@ -14,6 +14,7 @@ const RECORDS_PATH = path.join(ROOT, "data", "magazine-review-records");
 const RECORD_CHUNKS = ["0-d", "e-h", "i-l", "m-p", "q-t", "u-z"];
 const OVERRIDES_PATH = path.join(ROOT, "data", "magazine-review-overrides.json");
 const CACHE_IMPORT_EXCLUSIONS = new Set([
+  "c64:aliens-the-computer-game", // The curated UK supplement owns this edition.
   "amiga:arcade-pool" // The legacy Lemon ID resolves to the separate CD32 edition.
 ]);
 

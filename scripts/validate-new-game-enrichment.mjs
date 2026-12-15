@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { selectPublicationTargets, readPendingReport, buildPendingEntries, writePendingReport, key } from './publication-enrichment-state.mjs';
 
 const GAMES_PATH = 'games/games.json';
 const PENDING_PATH = 'data/lemon-source-pending.json';
@@ -23,8 +24,8 @@ function readJsonAtRef(ref, filePath) {
       stdio: ['ignore', 'pipe', 'pipe']
     });
     return JSON.parse(text);
-  } catch {
-    return [];
+  } catch (error) {
+    throw new Error(`Unable to read enrichment base ${ref}: ${error.message}`);
   }
 }
 
@@ -240,7 +241,22 @@ function main(argv = process.argv.slice(2)) {
   }
 
   const previous = readJsonAtRef(baseRef, GAMES_PATH);
-  const targets = changedGamesForEnrichment(previous, current);
+  const targets = selectPublicationTargets(current, changedGamesForEnrichment(previous, current), readPendingReport(), state.pending);
+  const allowPending = argv.includes('--allow-pending');
+  const verifiedVideos = allowPending ? readJson('data/video-metadata.json', {}).videos || {} : {};
+  const entries = buildPendingEntries(targets, game => assessGameEnrichment(game, state), {
+    lemonUnavailable: process.env.CCG_LEMON_LOOKUP_UNAVAILABLE === 'true',
+    utaUnavailable: process.env.CCG_UTA_LOOKUP_UNAVAILABLE === 'true',
+    hasReview: game => state.reviewKeys.has(key(game)),
+    videoPending: game => allowPending && Boolean(game.videoid) &&
+      verifiedVideos[game.videoid]?.verifiedBy !== 'youtube-data-api-v3'
+  });
+  if (allowPending) {
+    writePendingReport(entries);
+    for (const row of entries) console.log(`[publisher-enrichment] PENDING ${row.key}: ${row.reasons.join('; ')}`);
+    console.log(`[publisher-enrichment] ${entries.length} game(s) require later enrichment. Core publication still requires the complete authoritative rebuild and every structural check.`);
+    return 0;
+  }
 
   if (!targets.length) {
     console.log('[publisher-enrichment] No new or enrichment-relevant game records changed in this revision.');
@@ -250,6 +266,7 @@ function main(argv = process.argv.slice(2)) {
   const failures = [];
   targets.forEach((game) => {
     const result = assessGameEnrichment(game, state);
+    result.issues = entries.find(row => row.key === key(game))?.reasons || [];
     result.warnings.forEach((warning) => {
       console.log(`[publisher-enrichment] WARN ${result.slug}: ${warning}.`);
     });

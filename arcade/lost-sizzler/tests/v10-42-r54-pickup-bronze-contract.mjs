@@ -55,8 +55,9 @@ assert.match(render,/if\(roomId<0\)drawCorridorDetail\(s,x,y,h,th\)/,"corridor t
 assert.ok(render.includes("const max=Math.max(1,Number(C.maxFloors)||15)"),"corridor presentation must follow the fifteen-floor campaign cap");
 assert.ok(render.includes("palette=currentFloorTilePalette()"),"corridor presentation must derive its accent from the current floor palette");
 assert.ok(render.includes("if(floor===1){"),"corridor presentation must retain the dedicated Threshold corridor treatment");
-assert.ok(render.includes('const alpha=floor===max?"88":"52"'),"corridor presentation must scale across intermediate and final floors");
-assert.ok(render.includes("if(floor===max&&h%5===0)"),"corridor presentation must retain the explicit Floor 15 Blood Citadel treatment");
+assert.ok(render.includes('const t=C.tile,lip=Math.max(2,Math.round(t*.10))'),"topology-aware stone lips must scale across intermediate and final floors");
+assert.ok(render.includes("accent=r286DungeonTint(floor)?.[2]||palette.accent||th.accent||P.cyan"),"corridors must preserve palette fallback while using the muted RPG accent");
+assert.ok(render.includes("if(floor===max&&k%17===0)")&&render.includes("rgba(91,31,38,.35)"),"corridor presentation must retain the subdued Floor 15 Blood Citadel treatment");
 assert.match(render,/quartermaster_bex/,"Bex Harrow must retain a distinct merchant visual");
 assert.match(render,/collector_nix/,"Nix Calder must retain a distinct merchant visual");
 assert.match(render,/archivist_orin/,"Orin Vale must retain a distinct merchant visual");

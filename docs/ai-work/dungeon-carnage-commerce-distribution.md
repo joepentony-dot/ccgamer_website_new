@@ -1,3 +1,7 @@
+## 11 December 2026 — Owner-approved distribution cadence candidate (not merged)
+
+- Master Control formal slot handover 7613970361. Stalag canonical page accepted by owner; remaining publisher runner and fallback hardening parked, not completed. On base `33069b2f9fc945de5338701b93a5dddb86f5765f`, narrow the full itch.io ZIP and Windows installer triggers to package/verifier/workflow and Windows wrapper changes plus explicit dispatch. Existing job bodies and permissions unchanged; existing PR temporary package/browser qualification retained. Prior detached v74/v75 routing fixture passed 44 assertions; actual GitHub qualification and required-context verification pending. No runtime or commerce publication. Full final release builds mandatory on the accepted exact revision; no paid expenditure. Next existing soundtrack PR #3284 after this bounded cadence change is qualified and merged.
+
 # Dungeon Carnage commerce and distribution
 
 ## Scope

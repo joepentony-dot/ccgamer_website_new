@@ -1,0 +1,40 @@
+{
+  "creator": "DragonDePlatino; DawnBringer (palette); tommyettinger (extraction)",
+  "license": "CC BY 4.0",
+  "licenseURL": "https://creativecommons.org/licenses/by/4.0/",
+  "repository": "https://github.com/tommyettinger/DawnLikeAtlas",
+  "commit": "b5898187c2253d9213e4ae02d7228e81cdace302",
+  "adaptation": "Unmodified individual 16x16 PNGs; placement, scaling and broken-state rendering are runtime adaptations.",
+  "files": [
+    {
+      "source": "renamed/pot.png",
+      "local": "pot.png",
+      "gitBlob": "467f371d980b6e731df02350f55e81b0e482f03d"
+    },
+    {
+      "source": "renamed/ornate pot.png",
+      "local": "ornate-pot.png",
+      "gitBlob": "0e604bdc483058cb3fdf595dea144388812e267f"
+    },
+    {
+      "source": "renamed/shards a.png",
+      "local": "shards-a.png",
+      "gitBlob": "a4cf7f8812a9e0b556922eafdfc8869edf518b7b"
+    },
+    {
+      "source": "renamed/shards b.png",
+      "local": "shards-b.png",
+      "gitBlob": "918927ac855ab6d4f9af236457acb749d802a8aa"
+    },
+    {
+      "source": "renamed/closed barrel.png",
+      "local": "closed-barrel.png",
+      "gitBlob": "8b0573f51450d68a67aaea767be8c0733c333043"
+    },
+    {
+      "source": "renamed/broken barrel.png",
+      "local": "broken-barrel.png",
+      "gitBlob": "69b2866839cdf228a75cfcad564a477989efd702"
+    }
+  ]
+}

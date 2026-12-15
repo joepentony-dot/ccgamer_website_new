@@ -74,7 +74,7 @@
     },
     {
       "slug": "aliens-the-computer-game",
-      "videoId": "sCn0FCZBbAU",
+      "videoId": "eAVu0EhHPAE",
       "status": "play",
       "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/aliens-the-computer-game/",
       "target": "/emulator/c64/?game=archive-00360&amp;autoplay=1",
@@ -2839,6 +2839,14 @@
       "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/stairways/",
       "target": "/emulator/c64/?game=owner-crt-more-stairways&amp;autoplay=1",
       "fallback": "/games/stairways/"
+    },
+    {
+      "slug": "stalag-1",
+      "videoId": "PYF8WYMkdXo",
+      "status": "play",
+      "shortUrl": "https://www.cheekycommodoregamer.co.uk/play/stalag-1/",
+      "target": "/emulator/c64/?game=owner-crt-more-stalag-i&amp;autoplay=1",
+      "fallback": "/games/stalag-1/"
     },
     {
       "slug": "star-wars",

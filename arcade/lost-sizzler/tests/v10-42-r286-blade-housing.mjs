@@ -1,0 +1,5 @@
+import fs from "node:fs";
+const s=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8"),a=s.indexOf("function r286DrawBladeHousing("),b=s.indexOf("function drawDedicatedHazards()",a);
+if(a<0||b<=a)throw Error("Missing housing");
+const n=new Function("let n=0,depth=0,ops=[];const C={tile:42};const ctx=new Proxy({save(){depth++},restore(){depth--}},{get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v]);return true}});function check(v){if(!v)throw Error(\"blade assertion \"+n);n++}"+s.slice(a,b)+"for(const tile of [28,42,64])for(const active of [false,true])for(const warning of [false,true]){C.tile=tile;ops=[];r286DrawBladeHousing({x:10,y:20},active,warning);check(depth===0);check(ops.filter(v=>v[0]===\"arc\").length===12);check(ops.filter(v=>v[0]===\"fillStyle\"&&v[1]===(warning?\"#bca16c\":active?\"#ba8974\":\"#827d73\")).length===4);check(ops.filter(v=>v[0]===\"arc\").every(v=>v[1]-v[3]>=10&&v[1]+v[3]<=10+tile&&v[2]-v[3]>=20&&v[2]+v[3]<=20+tile));}return n;")();
+console.log("R286 blade housing PASS",n);

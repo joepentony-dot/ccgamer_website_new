@@ -67,7 +67,18 @@ player={x:3,y:4,rx:3,ry:4,dir:{x:1,y:0},hitStunMs:0};
 vm.runInContext(part(play,"function knockPlayerAway(p,from){","function collideWithEnemy(")+";this.knock=knockPlayerAway;",gameplay);
 gameplay.knock(player,{x:2,y:4});
 assert.deepEqual([player.x,player.y],[3,4],"Enemy knockback cannot force player into generator");
-assert.match(play,/const px=lp\.x\+b\.dx,py=lp\.y\+b\.dy;if\(W\.playerWalkable\(world\.map,px,py,host\)\)/,
+ctx.window.matchMedia=()=>({matches:true});
+player={x:3,y:3,rx:3,ry:3,dir:{x:0,y:1},hitStunMs:0};
+gameplay.move(player,1,1);
+assert.deepEqual([player.x,player.y],[3,4],"Phone diagonal intent resolves to one axis");
+gameplay.knock(player,{x:2,y:3});
+assert.deepEqual([player.x,player.y],[3,5],"Phone diagonal knockback remains cardinal");
+player={x:3,y:4,rx:3,ry:4,dir:{x:1,y:0},hitStunMs:0};
+gameplay.move(player,1,1);
+assert.deepEqual([player.x,player.y],[3,4],"Phone axis choice cannot bypass a live generator");
+delete ctx.window.matchMedia;
+
+assert.match(play,/const push=W\.movementDirection\?\.\(b\.dx,b\.dy,lp\.dir\)\|\|\{x:b\.dx,y:b\.dy\},px=lp\.x\+push\.x,py=lp\.y\+push\.y;if\(W\.playerWalkable\(world\.map,px,py,host\)\)/,
   "Enemy projectile knockback must use solid-generator player collision");
 assert.match(play,/if\(!W\.playerWalkable\(world\.map,warp\.x,warp\.y,host\)\)/,
   "Tunnel travel must not place a player on a live generator");

@@ -3,21 +3,17 @@ name: C64 Dungeon Carnage itch.io Package
 on:
   pull_request:
     paths:
-      - 'arcade/lost-sizzler/**'
       - 'scripts/build-c64-dungeon-carnage-itch-package.mjs'
       - 'scripts/verify-c64-dungeon-carnage-itch-browser.mjs'
       - '.github/workflows/c64-dungeon-carnage-itch-package.yml'
-      - 'docs/AI-CONTINUATION-STATE.md'
-      - 'docs/ai-work/dungeon-carnage-runtime.md'
-      - 'docs/ai-work/dungeon-carnage-commerce-distribution.md'
   push:
     branches:
       - main
     paths:
-      - 'arcade/lost-sizzler/**'
       - 'scripts/build-c64-dungeon-carnage-itch-package.mjs'
       - 'scripts/verify-c64-dungeon-carnage-itch-browser.mjs'
       - '.github/workflows/c64-dungeon-carnage-itch-package.yml'
+  # Explicit exact-revision distribution qualification.
   workflow_dispatch:
 
 permissions:

@@ -83,3 +83,7 @@ export function latestPublicationLogTransition(logText) {
   if (index < 0 || index < latestStart) return null;
   return { index, status: live > failure ? 'live' : 'failed' };
 }
+
+export function isCurrentPublication(job, current) {
+  return Boolean(job?.sourceSha && job.sourceSha === current?.sourceSha && job.slug === current.slug);
+}

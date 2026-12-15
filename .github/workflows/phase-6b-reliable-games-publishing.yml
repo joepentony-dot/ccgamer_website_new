@@ -28,6 +28,8 @@ on:
       - scripts/refresh-lemon-game-cache.js
       - scripts/discover-new-lemon-source.js
       - scripts/validate-new-game-enrichment.mjs
+      - scripts/publication-enrichment-state.mjs
+      - tests/publication-enrichment-state.test.mjs
       - js/magazine-game-reviews-runtime.js
       - tests/magazine-publishing-pipeline.test.mjs
       - tests/lemon-source-discovery.test.mjs
@@ -173,7 +175,7 @@ jobs:
         run: node --test tests/games-editor-package.test.mjs
 
       - name: Run magazine publishing regression
-        run: node --test tests/magazine-publishing-pipeline.test.mjs tests/lemon-source-discovery.test.mjs tests/new-game-enrichment-validation.test.mjs
+        run: node --test tests/magazine-publishing-pipeline.test.mjs tests/lemon-source-discovery.test.mjs tests/new-game-enrichment-validation.test.mjs tests/publication-enrichment-state.test.mjs
 
       - name: Verify curated game SEO source remains authoritative after YouTube refresh
         run: node --test tests/game-description-enrichment-fallback.test.mjs tests/game-seo-snippet-quality.test.mjs
@@ -185,6 +187,12 @@ jobs:
         run: |
           node scripts/rebuild-games.js
           rm -f seo-audit-report.md
+
+      - name: Verify regenerated C64 and compact catalogue parity
+        run: |
+          node tests/c64-catalogue-publisher-year.mjs
+          node --test tests/games-library-compact-data.test.mjs
+          node scripts/audit-games-archive-index-parity.mjs
 
       - name: Verify deterministic current-catalogue output
         shell: bash

@@ -12,7 +12,7 @@ const begin=source.indexOf("function drawDungeonPremiumMasonry("),end=source.ind
 assert.ok(begin>=0&&end>begin);
 const fast=source.slice(source.indexOf("function drawTilePerformance"),source.indexOf("// R201: original"));
 assert.doesNotMatch(fast,/drawDungeonPremiumMasonry/);
-assert.match(source,/const premiumMasonry=drawDungeonPremiumMasonry\(s,h,room\)\|\|drawDungeonBiomeMasonryR209\(s,h,room\);\s*if\(!premiumMasonry&&wallArt/);
+assert.match(source,/const premiumMasonry=artistMasonry\|\|drawDungeonPremiumMasonry\(s,h,room\)\|\|drawDungeonBiomeMasonryR209\(s,h,room\);\s*if\(!premiumMasonry&&wallArt/);
 assert.match(source,/if\(!premiumMasonry\)\{\s*\/\/ Deep blockwork/);
 assert.match(source,/\}\s*\/\/ Theme-specific wall hardware keeps rooms materially distinct/);
 const art={complete:true,naturalWidth:252,naturalHeight:42},calls=[];

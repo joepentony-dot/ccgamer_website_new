@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -186,6 +186,48 @@ test("a missing generated C64 page fails the build instead of silently omitting 
     });
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /Generated C64 game page missing/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Stalag 1 pins the approved Stalag I CRT even when a literal PRG match exists", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccg-stalag-alias-"));
+  try {
+    const media = "emulator/c64/media/";
+    const cartridge = fs.readFileSync(path.join(repository, media, "cartridge-replacements/stalag-i.crt"));
+    const approved = JSON.parse(fs.readFileSync(path.join(repository, "emulator/c64/library.json")))
+      .entries.find(entry => entry.id === "owner-crt-more-stalag-i");
+    const prg = Buffer.from([1, 8, 0, 0]);
+    write(root, media + "literal.prg", prg);
+    write(root, media + "cartridge-replacements/stalag-i.crt", cartridge);
+    json(root, "emulator/c64/library.json", { entries: [approved, {
+      id: "literal", title: "Stalag 1", approved: true, format: "prg",
+      url: "/" + media + "literal.prg", sha256: digest(prg), bytes: prg.length, license: "test",
+    }] });
+    const activate = games => json(root, media + "cartridge-replacements/active.json", {
+      version: 1, recordCount: games.length, ownerRedistributionAttested: true,
+      originalFormatsPreserved: true, games,
+    });
+    const page = "games/stalag-1/index.html";
+    json(root, "games/games.json", [{ slug: "stalag-1", title: "Stalag 1", system: "C64" }]);
+    write(root, page, '<div class="game-hero__actions ccg-share" data-ccg-share><a href="/manual/">Manual</a></div>');
+    const run = () => execFileSync(process.execPath, [linker], {
+      env: { ...process.env, CCG_REPO_ROOT: root }, encoding: "utf8",
+    });
+    const html = () => fs.readFileSync(path.join(root, page), "utf8");
+    activate([["Stalag I", "stalag-i.crt", cartridge.length, digest(cartridge), 19]]);
+    run();
+    assert.match(html(), /game=owner-crt-more-stalag-i&amp;autoplay=1/);
+    const before = html();
+    run();
+    assert.equal(html(), before);
+    activate([]);
+    run();
+    assert.doesNotMatch(html(), /data-ccg-play-in-emulator/);
+    assert.match(html(), /href="\/manual\/"/);
+    assert.match(fs.readFileSync(path.join(root, "data/c64-emulator-links-pending.json"), "utf8"),
+      /approved-edition-unavailable/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

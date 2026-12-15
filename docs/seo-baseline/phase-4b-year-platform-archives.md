@@ -4,14 +4,14 @@
 
 | Check | Count |
 |---|---:|
-| Game records scanned | **668** |
+| Game records scanned | **669** |
 | Year hub pages | **1** |
 | Platform hub pages | **1** |
 | Static year routes | **15** |
 | Indexable year routes | **15** |
 | No-credit noindex year routes | **0** |
 | Static platform routes | **2** |
-| C64 games | **563** |
+| C64 games | **564** |
 | Amiga games | **105** |
 
 ## Routes created
@@ -19,10 +19,10 @@
 - `/games/years/`
 - `/games/years/1982/` — 10 games — `index,follow`
 - `/games/years/1983/` — 43 games — `index,follow`
-- `/games/years/1984/` — 96 games — `index,follow`
+- `/games/years/1984/` — 97 games — `index,follow`
 - `/games/years/1985/` — 97 games — `index,follow`
-- `/games/years/1986/` — 81 games — `index,follow`
-- `/games/years/1987/` — 90 games — `index,follow`
+- `/games/years/1986/` — 80 games — `index,follow`
+- `/games/years/1987/` — 91 games — `index,follow`
 - `/games/years/1988/` — 52 games — `index,follow`
 - `/games/years/1989/` — 52 games — `index,follow`
 - `/games/years/1990/` — 44 games — `index,follow`
@@ -33,7 +33,7 @@
 - `/games/years/1995/` — 5 games — `index,follow`
 - `/games/years/2023/` — 1 game — `index,follow`
 - `/games/platforms/`
-- `/games/platforms/c64/` — 563 games
+- `/games/platforms/c64/` — 564 games
 - `/games/platforms/amiga/` — 105 games
 
 ## Generated features

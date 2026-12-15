@@ -1,0 +1,58 @@
+{
+  "creator": "DragonDePlatino; DawnBringer (palette); tommyettinger (extraction)",
+  "license": "CC BY 4.0",
+  "licenseURL": "https://creativecommons.org/licenses/by/4.0/",
+  "repository": "https://github.com/tommyettinger/DawnLikeAtlas",
+  "commit": "b5898187c2253d9213e4ae02d7228e81cdace302",
+  "adaptation": "Unchanged pixels packed into atlas; position, opacity and glow renderer-driven.",
+  "frames": [
+    {
+      "source": "renamed/webbing a.png",
+      "gitBlob": "aa2f00f6e848b71984d8c407acf1198f0121aec8",
+      "sha256": "9ba2e21259e31f27a84f1842a0ca7ec3f66f922dbe57be472d4fba55e792c143",
+      "column": 0
+    },
+    {
+      "source": "renamed/webbing b.png",
+      "gitBlob": "539375ae51ba70e117eee500bcdc2fce23032d0d",
+      "sha256": "07b27ec6c49c79430b3a3d4d4604d3b2a17cade48b37dcebf0e47ddb30abe1ed",
+      "column": 1
+    },
+    {
+      "source": "renamed/webbing c.png",
+      "gitBlob": "75efd2d5be17884f2ad35aebd0fc7b9e54312843",
+      "sha256": "37b8d5937cae039452472ac61a62cbee840913081e9a3cf5b983eeb8f1d7fcfc",
+      "column": 2
+    },
+    {
+      "source": "renamed/webbing d.png",
+      "gitBlob": "d7a277f3c4ef7ae5f3bb9cc9582c52c8ff4f9fe7",
+      "sha256": "08f6087c80a7b3b4ba934175741b283963b5cc9bccd709d4d7372162763cda59",
+      "column": 3
+    },
+    {
+      "source": "renamed/webbing e.png",
+      "gitBlob": "bf8ba600434438931c93a08c77ccf07689390c90",
+      "sha256": "a9c4cb9e86d972663da689a7caea74734ba2b45b2c629470247673157e1e3a4a",
+      "column": 4
+    },
+    {
+      "source": "renamed/ornate candle_0.png",
+      "gitBlob": "d370a32f7d1b72b5505c943abb2c4642d0f6beaa",
+      "sha256": "210d099e22e7438bd4599e86b6f09d7e8d661d0de955d3f1dc094c8a6afa4552",
+      "column": 5
+    },
+    {
+      "source": "renamed/ornate candle_1.png",
+      "gitBlob": "a04ad48c385eb31e59ec28d05eb07746b1d2006b",
+      "sha256": "8f5a036e13c1a16928ff7ebde29da89305251ca51481bd943cef4285576bd00e",
+      "column": 6
+    },
+    {
+      "source": "renamed/brass lantern.png",
+      "gitBlob": "aea72064cd11e5da234b7a40ece7a026f94b574e",
+      "sha256": "d59237f8af31e50093a17cbe8838afc6c6b833241da201c9be68d34eb157397b",
+      "column": 7
+    }
+  ]
+}

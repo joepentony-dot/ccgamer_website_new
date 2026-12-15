@@ -3082,8 +3082,8 @@
   {
     "name": "Russell Lieblich",
     "slug": "russell-lieblich",
-    "count": 8,
-    "c64Count": 8,
+    "count": 7,
+    "c64Count": 7,
     "amigaCount": 0,
     "firstYear": 1984,
     "lastYear": 1988,
@@ -3095,7 +3095,6 @@
       "Russell Lieblich"
     ],
     "games": [
-      "aliens-the-computer-game",
       "the-activision-decathlon",
       "ghostbusters",
       "little-computer-people",
@@ -3725,8 +3724,8 @@
   {
     "name": "Kevin A. Moughtin",
     "slug": "kevin-a-moughtin",
-    "count": 2,
-    "c64Count": 2,
+    "count": 3,
+    "c64Count": 3,
     "amigaCount": 0,
     "firstYear": 1984,
     "lastYear": 1985,
@@ -3739,6 +3738,7 @@
     ],
     "games": [
       "booty",
+      "stalag-1",
       "thunderbirds"
     ]
   },

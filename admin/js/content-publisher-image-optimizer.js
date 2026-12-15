@@ -1,7 +1,7 @@
 import './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
 import './content-publisher-existing-game-update.js?v=publisher-20261202-canonical-verification';
-import './content-publisher-status-reconciler.js?v=publisher-20261202-canonical-verification';
-import './content-publisher-completion-guard.js?v=publisher-20261202-image-automation';
+import './content-publisher-status-reconciler.js?v=publisher-20261211-intake-status';
+import './content-publisher-completion-guard.js?v=publisher-20261211-source-preflight';
 
 const MAX_WIDTH = 1280;
 const MAX_HEIGHT = 960;

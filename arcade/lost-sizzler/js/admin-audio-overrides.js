@@ -10,6 +10,9 @@
     lostSizzlerNamed:"named",
     lostSizzlerStalker:"stalker"
   };
+  // Exact original catalogue rows are served from verified same-origin files.
+  // Unrelated owner-uploaded music and voice rows retain their existing behaviour.
+  const ORIGINAL_TRACKS=new Map([["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411626645-5-exploration-01.mp3","assets/audio/music/ccg-originals/exploration-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerDanger/1787411621547-0-combat-01.mp3","assets/audio/music/ccg-originals/combat-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerSanctuary/1787411634411-12-sanctuary-01.mp3","assets/audio/music/ccg-originals/sanctuary-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerNamed/1787411632588-10-named-01.mp3","assets/audio/music/ccg-originals/named-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerStalker/1787411624060-2-count-loadula-01.mp3","assets/audio/music/ccg-originals/count-loadula-01.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411628149-6-exploration-02.mp3","assets/audio/music/ccg-originals/exploration-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411629062-7-exploration-03.mp3","assets/audio/music/ccg-originals/exploration-03.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411630429-8-exploration-04.mp3","assets/audio/music/ccg-originals/exploration-04.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerExploration/1787411631439-9-exploration-05.mp3","assets/audio/music/ccg-originals/exploration-05.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerDanger/1787411622953-1-combat-03.mp3","assets/audio/music/ccg-originals/combat-03.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerDanger/1787411636390-14-combat-02.mp3","assets/audio/music/ccg-originals/combat-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerSanctuary/1787411635463-13-sanctuary-02.mp3","assets/audio/music/ccg-originals/sanctuary-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerNamed/1787411633643-11-named-02.mp3","assets/audio/music/ccg-originals/named-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerNamed/1787411637581-15-named-03.mp3","assets/audio/music/ccg-originals/named-03.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerStalker/1787411624977-3-count-loadula-02.mp3","assets/audio/music/ccg-originals/count-loadula-02.mp3"],["https://lcslgxpgmttaexsorxik.supabase.co/storage/v1/object/public/ccg-arcade-assets/music/lostSizzlerStalker/1787411625578-4-count-loadula-03.mp3","assets/audio/music/ccg-originals/count-loadula-03.mp3"]]);
   const REST_SELECT="asset_group,asset_key,public_url,enabled,created_at,asset_meta";
   let resolveReady;
   window.CCG_ADMIN_AUDIO_READY=false;
@@ -71,15 +74,20 @@
     const target=audioRoot();
     const playlists={normal:[],danger:[],sanctuary:[],named:[],stalker:[]};
     const voicePlaylists={};
+    const offline=window.CCGDungeonCarnageItchPackage===true;
     for(const state of Object.keys(playlists)){
-      // Asset overrides already selected the bundled soundtrack before this
-      // admin catalogue initialiser ran. Skipping remote media may clear
-      // website/automation catalogue values, but must not erase local music
-      // from the authorised offline game.
+      // Keep the existing offline WAV guard. Website automation may retain
+      // only the exact verified local originals for this category; never
+      // retain a remote or unknown upload when remote media is disabled.
       const existing=target.music.playlists[state];
-      if(window.CCGDungeonCarnageItchPackage===true&&Array.isArray(existing)){
+      if(offline&&Array.isArray(existing)){
         playlists[state]=existing.filter(url=>typeof url==="string"&&
           /^assets\/audio\/music\/[a-z0-9-]+\.wav(?:\?[^?#]*)?$/i.test(url));
+      }else if(!offline){
+        const allowed=new Set([...ORIGINAL_TRACKS].filter(([remote])=>
+          categoryForKey(remote.split("/").at(-2))?.state===state).map(([,local])=>local));
+        playlists[state]=Array.isArray(existing)?[...new Set(existing.filter(url=>allowed.has(url)))]:[];
+        target.music[state==="normal"?"exploration":state]=playlists[state][0]||null;
       }
       target.music.playlists[state]=playlists[state];
     }
@@ -156,7 +164,8 @@
           if(row.asset_group==="music"){
             const category=categoryForKey(row.asset_key);
             if(!category)continue;
-            if(!playlists[category.state].includes(row.public_url))playlists[category.state].push(row.public_url);
+            const musicUrl=ORIGINAL_TRACKS.get(row.public_url)||row.public_url;
+            if(!playlists[category.state].includes(musicUrl))playlists[category.state].push(musicUrl);
             appliedMusic++;
             continue;
           }

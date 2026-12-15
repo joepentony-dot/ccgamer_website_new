@@ -7,10 +7,10 @@ const source=readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8"
 
 function renderer(){
   const calls=[];
-  const methods=["save","restore","translate","beginPath","ellipse","fill","rotate","strokeRect","arc",
-    "stroke","moveTo","lineTo","closePath","fillRect","fillText"];
+  const methods=["save","restore","translate","scale","beginPath","ellipse","fill","rotate","strokeRect","arc",
+    "stroke","moveTo","lineTo","quadraticCurveTo","closePath","fillRect","fillText"];
   const ctx=new Proxy({
-    ...Object.fromEntries(methods.map(method=>[method,(...args)=>calls.push([method,...args])])),
+    ...Object.fromEntries(methods.map(method=>[method,(...args)=>{if(method==="ellipse")assert.ok(args.length>=7&&args.slice(0,7).every(Number.isFinite),"Canvas ellipse requires seven finite arguments");calls.push([method,...args])}])),
     measureText:text=>({width:text.length*7})
   },{
     set(target,key,value){
@@ -55,7 +55,9 @@ test("normal Count Loadula keeps bobbing, rotating and glowing",()=>{
   for(const op of ["translate","rotate"]){
     assert.notDeepEqual(next.find(([name])=>name===op),first.find(([name])=>name===op));
   }
-  assert.ok(first.some(([op,value])=>op==="shadowBlur"&&value===30));
+  assert.ok(first.some(([op,value])=>op==="shadowBlur"&&value===4),"localized vulnerable ring glow");
+  assert.ok(!first.some(([op,value])=>op==="shadowBlur"&&value>4),"no broad sprite glow");
+  assert.equal(first.filter(([op])=>op==="arc").length,4,"segmented clock ring");
   assert.ok(first.some(([op])=>op==="arc"));
 });
 
@@ -63,8 +65,11 @@ test("reduced motion freezes the complete drawing and responds to preference cha
   const r=renderer();
   const reference=r.frame(0);
   r.motion.matches=true;
-  assert.deepEqual(r.frame(520),reference);
-  assert.deepEqual(r.frame(1300),reference);
+  const staticFrame=r.frame(0);
+  assert.deepEqual(r.frame(520),staticFrame);
+  assert.deepEqual(r.frame(1300),staticFrame);
+  assert.ok(!staticFrame.some(([op,value])=>op==="shadowBlur"&&value>0));
+  assert.notDeepEqual(staticFrame,reference);
   r.motion.matches=false;
   assert.notDeepEqual(r.frame(1300),reference);
 });
@@ -78,18 +83,22 @@ test("severe quality removes decorative operations and keeps the vulnerable heal
   assert.ok(severe.length<rich.length);
   assert.ok(!severe.some(([op,value])=>op==="arc"||(op==="shadowBlur"&&value>0)));
   for(const expected of [
-    ["strokeRect",-17,-17,34,34],
-    ["fillText","COUNT LOADULA — VULNERABLE",105,120],
-    ["fillText","75/100 HP",105,95]
+    ["ellipse",0,15,25,8,0,0,Math.PI*2],
+    ["fillText","COUNT LOADULA — VULNERABLE",105,194],
+    ["fillText","75/100 HP",105,69]
   ]){
     assert.ok(severe.some(call=>JSON.stringify(call)===JSON.stringify(expected)));
   }
   assert.ok(severe.some(([op,value])=>op==="fillStyle"&&value==="#7e6432"),"crown remains");
-  assert.ok(severe.some(([op,value])=>op==="fillStyle"&&value==="#09050c"),"cloak remains");
+  assert.ok(severe.some(([op,value])=>op==="fillStyle"&&value==="#100d17"),"cloak remains");
   r.motion.matches=true;
   assert.deepEqual(r.frame(1300),severe);
   r.quality.quality="rich";
-  assert.deepEqual(r.frame(1300),rich);
+  const staticRich=r.frame(0);
+  assert.deepEqual(r.frame(1300),staticRich);
+  assert.ok(!staticRich.some(([op,value])=>op==="shadowBlur"&&value>0));
+  r.motion.matches=false;
+  assert.deepEqual(r.frame(0),rich);
 });
 
 test("visibility, ward state and health-bar timing remain authoritative in every mode",()=>{
