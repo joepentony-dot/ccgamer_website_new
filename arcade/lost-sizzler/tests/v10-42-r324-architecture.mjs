@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const src=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8");
+const a=src.indexOf("const r323RegionalStone="),b=src.indexOf("function drawTilePerformance(",a);
+const api=new Function(src.slice(a,b)+"return {cell:r324ArchitectureCell,kind:r324ArchitecturalKind,secret:r324SecretWallOwner}")();
+let cells=0;
+for(let floor=2;floor<=15;floor++)for(const kind of ["frame","pilaster","niche"]){
+ const c=api.cell(floor,kind);cells++;
+ assert.equal(c.width,32);assert.equal(c.height,32);
+ assert.ok(c.data.some((v,i)=>i%4===3&&v===255));
+ assert.ok(c.data.some((v,i)=>i%4===3&&v===0));
+ assert.equal(Array.from(c.data).join(","),Array.from(api.cell(floor,kind).data).join(","));
+ if(kind==="frame")for(let y=6;y<32;y++)for(let x=5;x<27;x++)assert.equal(c.data[(y*32+x)*4+3],0);
+}
+assert.equal(api.cell(1,"frame"),null);
+const room={id:0,x:1,y:1,w:9,h:6},w={map:Array.from({length:10},()=>Array(13).fill(1)),rooms:[room]};
+for(let y=2;y<=6;y++)for(let x=2;x<=9;x++)w.map[y][x]=0;
+const at=(w,x,y)=>w.map?.[y]?.[x]===0?0:-1,door=()=>null;
+assert.equal(api.kind(w,2,1,null,at,door),"pilaster");
+assert.equal(api.kind(w,5,1,null,at,door),"niche");
+assert.equal(api.kind(w,4,1,null,at,door),"");
+assert.equal(api.kind(w,5,1,null,at,()=>true),"");
+room.sanctuary=true;assert.equal(api.kind(w,5,1,null,at,door),"");room.sanctuary=false;
+w.map[1][5]=0;const d={type:"secret",x:5,y:1,orientation:"horizontal",hidden:true};
+assert.equal(api.secret(w,d,at),room);assert.equal(api.secret(w,{...d,open:true},at),null);
+assert.equal(api.secret(w,{...d,type:"room"},at),null);
+w.map[1][4]=0;assert.equal(api.secret(w,d,at),null);
+assert.equal((src.match(/if\(regional\)r324DrawArchitecture\(s,x,y,room\)/g)||[]).length,2);
+assert.ok(src.includes("const owner=r324SecretWallOwner(world,d,W.roomAt)"));
+console.log("R324 regional architecture, transparent door aperture and protected walls PASS",cells);

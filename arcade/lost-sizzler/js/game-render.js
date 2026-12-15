@@ -916,6 +916,92 @@ function r323DrawRegionalStone(s,h,room,wall){
   if(w<=0||height<=0)return false;
   ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.drawImage(art,x,y,w,height);return true}catch(_){return false}finally{ctx.restore()}
 }
+// R324: original architectural relief confined to existing solid wall cells.
+// No extra furniture, collision objects, hidden-door cues or gameplay state.
+function r324ArchitecturalKind(w,x,y,room,roomAt,doorAt){
+  const owner=r323WallOwner(w,x,y,room,roomAt);
+  if(!owner||owner.optional||owner.memoryPuzzleRoom||owner.sequenceTorchRoom||owner.weightBridgeRoom||owner.bossArena||owner.arenaRoom)return "";
+  // Only the inward-facing north wall of a regular room. Shared walls and
+  // boundaries of special rooms are rejected by the same material owner.
+  if(w.map?.[y]?.[x]!==1||w.map?.[y+1]?.[x]!==0||roomAt(w,x,y+1)!==owner.id)return "";
+  if(w.map?.[y-1]?.[x]===0||w.map?.[y]?.[x-1]===0||w.map?.[y]?.[x+1]===0)return "";
+  if(doorAt(x,y))return "";
+  const width=Number(owner.w),offset=x-owner.x;
+  if(width<6||offset<1||offset>=width-1)return "";
+  // Deliberately no checks for nearby hidden doors: ornament rhythm does
+  // not disclose a hidden passage by leaving a distinctive gap around it.
+  if(offset===1||offset===width-2)return "pilaster";
+  if(offset===Math.floor(width/2)&&width>=8)return "niche";
+  return "";
+}
+function r324SecretWallOwner(w,d,roomAt){
+  if(!d||d.type!=="secret"||d.open||d.opening)return null;
+  const horizontal=d.orientation==="horizontal",axis=horizontal?[[1,0],[-1,0]]:[[0,1],[0,-1]];
+  const owners=[];
+  for(const [dx,dy] of axis){
+    const x=d.x+dx,y=d.y+dy;
+    if(w.map?.[y]?.[x]!==1)continue;
+    const id=roomAt(w,x,y),room=w.rooms?.[id],owner=r323WallOwner(w,x,y,room,roomAt);
+    if(owner)owners.push(owner);
+  }
+  // Both ends of the wall run must use regional masonry. If the seam is
+  // mixed/protected, retain the pre-existing secret-wall fallback.
+  return owners.length===2?owners[0]:null;
+}
+function r324ArchitectureCell(floor,kind){
+  const spec=r323RegionalStone[floor];if(!spec||!["frame","pilaster","niche"].includes(kind))return null;
+  const size=32,data=new Uint8ClampedArray(size*size*4),shade=(base,d)=>base.map(c=>Math.max(16,Math.min(170,c+d)));
+  const put=(x,y,c)=>{if(x<0||x>=size||y<0||y>=size)return;const i=(y*size+x)*4;data[i]=c[0];data[i+1]=c[1];data[i+2]=c[2];data[i+3]=255};
+  const rect=(x,y,w,h,c)=>{for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)put(xx,yy,c)};
+  const base=spec.rgb,dark=shade(base,-29),deep=shade(base,-42),light=shade(base,17),mid=shade(base,1),accent=shade(spec.accent,2);
+  const block=(x,y,w,h)=>{rect(x,y,w,h,dark);rect(x+1,y+1,w-2,h-2,mid);rect(x+1,y+1,w-2,1,light);rect(x+1,y+2,1,h-3,light);rect(x+2,y+h-2,w-3,1,shade(base,-12))};
+  if(kind==="frame"){
+    // Frame paint stays strictly within jamb/lintel footprint. Leave the
+    // opening transparent for the authoritative animated door leaf.
+    for(const x of [0,27])for(let y=6;y<32;y+=7)block(x,y,5,Math.min(7,32-y));
+    rect(0,0,32,6,dark);
+    for(let x=0;x<32;x+=8)block(x,0,8,6);
+    rect(13,1,6,5,accent);rect(14,1,4,1,light);rect(14,5,4,1,dark);
+    if(spec.style==="iron")for(const x of [2,29])for(const y of [8,19,27]){rect(x-1,y,2,2,accent);put(x-1,y,light)}
+  }else if(kind==="pilaster"){
+    rect(9,0,14,32,deep);
+    block(7,0,18,5);block(9,5,14,4);
+    for(let y=9;y<26;y+=6)block(11,y,10,Math.min(6,26-y));
+    rect(12,10,2,15,shade(base,8));rect(17,10,2,15,shade(base,-10));
+    block(9,26,14,3);block(6,29,20,3);
+  }else{
+    // A recessed arched alcove with an inert carved inset, not a new
+    // switch, loot container or interactable object.
+    for(let y=3;y<29;y++)for(let x=4;x<28;x++){
+      const top=10-Math.floor(Math.sqrt(Math.max(0,64-(x-15.5)**2)));
+      if(y>=top&&y<29)put(x,y,dark);
+    }
+    for(let y=6;y<26;y++)for(let x=7;x<25;x++){
+      const top=12-Math.floor(Math.sqrt(Math.max(0,49-(x-15.5)**2)));
+      if(y>=top)put(x,y,deep);
+    }
+    for(let x=6;x<26;x++){const y=11-Math.floor(Math.sqrt(Math.max(0,81-(x-15.5)**2)));put(x,y,light);put(x,y+1,mid)}
+    block(4,13,4,13);block(24,13,4,13);block(4,26,24,4);
+    // Inset plaque with no letters, glowing symbols or interactive cue.
+    rect(12,13,8,9,shade(base,-19));rect(13,14,6,1,accent);rect(14,16,4,4,shade(base,-5));
+  }
+  return {width:size,height:size,data};
+}
+let r324ArchitectureFloor=0;const r324ArchitectureCache=new Map();
+function r324ArchitectureCanvas(floor,kind){
+  if(r324ArchitectureFloor!==floor){for(const q of r324ArchitectureCache.values()){q.width=0;q.height=0}r324ArchitectureCache.clear();r324ArchitectureFloor=floor}
+  if(r324ArchitectureCache.has(kind))return r324ArchitectureCache.get(kind);
+  const cell=r324ArchitectureCell(floor,kind);if(!cell||typeof document==="undefined")return null;
+  try{const canvas=document.createElement("canvas");canvas.width=canvas.height=32;const g=canvas.getContext("2d");if(!g)return null;
+    const img=g.createImageData(32,32);img.data.set(cell.data);g.putImageData(img,0,0);r324ArchitectureCache.set(kind,canvas);return canvas
+  }catch(_){return null}
+}
+function r324DrawArchitecture(s,x,y,room){
+  const floor=Number(run?.floor||1);if(!r323RegionalStone[floor])return false;
+  const kind=r324ArchitecturalKind(world,x,y,room,W.roomAt,(x,y)=>W.doorAt(host,x,y)),art=kind&&r324ArchitectureCanvas(floor,kind);
+  if(!art)return false;
+  ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.drawImage(art,Math.round(s.x),Math.round(s.y),C.tile,C.tile);return true}catch(_){return false}finally{ctx.restore()}
+}
 function drawTilePerformance(x,y){
   const s=ws(x,y),th=W.themeAt(world,x,y),wall=world.map[y][x]!==0,roomId=W.roomAt(world,x,y),room=world.rooms[roomId],variant=room?.variant||0,h=tileHash(x,y,variant+roomId);
   if(wall){
@@ -928,6 +1014,7 @@ function drawTilePerformance(x,y){
     ctx.fillStyle="rgba(255,255,255,.035)";ctx.fillRect(s.x+2,s.y+2,C.tile-4,2);
     ctx.fillStyle="rgba(0,0,0,.24)";ctx.fillRect(s.x,s.y+C.tile-4,C.tile,4);
     if(room?.theme==="SPIDER_NEST")r269DrawWeb(s,h,true,0);
+    if(regional)r324DrawArchitecture(s,x,y,room);
     return
   }
   ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
@@ -1124,6 +1211,7 @@ function drawTile(x,y){
     drawCampaignSurfaceWear(s,h,true,room,theme);
     }else if(theme==="SPIDER_NEST")r269DrawWeb(s,h,true,0);
     drawDungeonStoneRelief(s,x,y,h);
+    if(regional)r324DrawArchitecture(s,x,y,room);
     return;
   }
   const h=tileHash(x,y,variant+roomId),theme=room?.theme||"WARP_GALLERY";ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
@@ -1222,9 +1310,11 @@ function drawSecretWall(d,s){
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.fillStyle="#08060b";ctx.fillRect(s.x,s.y,C.tile,C.tile);
   ctx.fillStyle=th.wall;ctx.fillRect(s.x+1,s.y+1,C.tile-2,C.tile-2);
+  const owner=r324SecretWallOwner(world,d,W.roomAt),regional=r323DrawRegionalStone(s,tileHash(d.x,d.y,-1),owner,true);
   const wallArt=lostSizzlerPixelAssets.wallTiles?.mid;
-  if(wallArt?.complete&&wallArt.naturalWidth>=16){ctx.globalAlpha=.76;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=1}
-  applyFloorTilePalette(s,true);
+  if(!regional&&wallArt?.complete&&wallArt.naturalWidth>=16){ctx.globalAlpha=.76;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=1}
+  if(!regional)applyFloorTilePalette(s,true);
+  if(!regional){
   // Build the same block rhythm as surrounding masonry so a hidden passage
   // cannot read as a painted square sitting in the room.
   const rows=4,brickH=Math.max(5,Math.floor((C.tile-4)/rows));
@@ -1235,6 +1325,7 @@ function drawSecretWall(d,s){
     for(let x=s.x+5-offset;x<s.x+C.tile-3;x+=Math.max(10,Math.floor(C.tile*.42))){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,Math.min(s.y+C.tile-2,y+brickH));ctx.stroke()}
   }
   ctx.fillStyle="rgba(255,255,255,.08)";ctx.fillRect(s.x+3,s.y+3,C.tile-6,1);
+  }
   // While truly hidden the wall is visually identical to ordinary masonry.
   // Once discovered but not yet open, restrained cracks give the player useful
   // feedback without turning the secret into an obvious purple door.
@@ -1311,6 +1402,9 @@ function drawDoorAsset(d,s,eased,lockedCol,now){
   ctx.fillStyle="rgba(196,184,160,.32)";ctx.fillRect(-half+jamb,half-unit*4,size-jamb*2,unit);
   ctx.fillStyle="#171219";ctx.fillRect(-half+jamb,half-4,size-jamb*2,4);
   ctx.fillStyle=th.hi;ctx.globalAlpha=.48;ctx.fillRect(-half+jamb+2,half-5,size-jamb*2-4,1);ctx.globalAlpha=1;
+  // Use carved regional jambs without covering the moving leaf or lock cue.
+  const frame=d.type==="room"&&!d.sigilGate&&!d.hidden&&r323StoneEligible(world.rooms?.[d.roomId])?r324ArchitectureCanvas(Number(run?.floor||1),"frame"):null;
+  if(frame){ctx.globalAlpha=inheritedAlpha;ctx.drawImage(frame,-half,-half,size,size)}
   if(d.locked){
     ctx.strokeStyle=lockedCol;ctx.lineWidth=2;ctx.globalAlpha=.82;ctx.strokeRect(-half+jamb+2,-half+lintel+2,size-jamb*2-4,size-lintel-8);ctx.globalAlpha=1;
     ctx.fillStyle=lockedCol;ctx.fillRect(-3,-2,6,8);ctx.fillStyle="#21171d";ctx.fillRect(-1,1,2,4);
