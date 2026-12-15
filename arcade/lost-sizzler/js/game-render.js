@@ -1274,7 +1274,7 @@ function drawExit(){
   ctx.restore();
   if(md(world.exit,focus)<5){const text=ready?(run.floor<C.maxFloors?"FLOOR EXIT READY — ENTER PORTAL":"FINAL EXIT READY — ENTER PORTAL"):hasObjective&&!hasSigil?"FLOOR EXIT — NEEDS EXIT SIGIL":!hasObjective?"FLOOR EXIT — OBJECTIVE REQUIRED":"FLOOR EXIT — POWERING UP";label(text,{x:s.x,y:s.y-36},ready?P.cyan:P.gold)}
 }
-function itemInfo(i){if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{smokeBomb:["SMOKE",P.white],berserkerElixir:["ELIXIR",P.orange],greaterPotion:["P+",P.green],guardianCharm:["CHARM",P.gold],repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
+function itemInfo(i){if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{explorerCompass:["COMPASS",P.gold],smokeBomb:["SMOKE",P.white],berserkerElixir:["ELIXIR",P.orange],greaterPotion:["P+",P.green],guardianCharm:["CHARM",P.gold],repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
 function drawPickupGlyph(i,col){
   ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineJoin="round";ctx.lineCap="round";
   const k=i.kind,custom=pickupOverrideImages.get(k);
@@ -1302,6 +1302,12 @@ function drawPickupGlyph(i,col){
 
   // R54 fallback icons are deliberately illustrated at pickup scale rather than
   // generic letters/boxes. Owner-provided image overrides still take priority.
+  if(k==="explorerCompass"){
+    ctx.fillStyle="#54452f";ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#d5b777";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#ddd0a7";ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#9d4234";ctx.beginPath();ctx.moveTo(4,-8);ctx.lineTo(2,2);ctx.lineTo(-3,3);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#394a56";ctx.beginPath();ctx.moveTo(-4,8);ctx.lineTo(-2,-2);ctx.lineTo(3,-3);ctx.closePath();ctx.fill();ctx.restore();return
+  }
   if(k==="smokeBomb"){
     ctx.fillStyle="#292b30";ctx.beginPath();ctx.arc(0,2,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b8b7ac";ctx.stroke();
     ctx.fillStyle="#766c58";ctx.fillRect(-3,-11,6,4);ctx.strokeStyle="#d5c4a7";ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(5,-15);ctx.lineTo(9,-14);ctx.stroke();ctx.restore();return

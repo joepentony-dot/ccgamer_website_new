@@ -263,7 +263,7 @@
   // R304: conservative cardinal access from the entrance, allowing only
   // ordinary unlocked doors to be opened. No reliance on breaking furniture,
   // a secret door, a generator, a teleporter or an unfinished trial.
-  function r304ExpeditionReachable(w,h,origin=w.start,distances=null){
+  function r304ExpeditionReachable(w,h,origin=w.start,distances=null,known=null,firstSteps=null){
     const map=w.map||[],start=origin,seen=new Set(),queue=[];
     const blocked=new Set([...(h.blockingDecor||[]),...(h.generators||[]).filter(g=>g.alive)].map(o=>cellKey(o.x,o.y)));
     const bridge=h.weightBridge;
@@ -271,7 +271,7 @@
     const doors=new Map((h.doors||[]).map(d=>[cellKey(d.x,d.y),d]));
     const pass=(x,y)=>{
       const key=cellKey(x,y),d=doors.get(key);
-      if(map[y]?.[x]!==0||blocked.has(key))return false;
+      if(map[y]?.[x]!==0||blocked.has(key)||(known&&(!known.has(key)||d?.hidden)))return false;
       if(W.playerWalkable(map,x,y,h))return true;
       return Boolean(d&&!d.locked&&!d.hidden&&d.type==="room"&&!W.woodenObjectiveAt?.(h,x,y));
     };
@@ -282,7 +282,7 @@
       for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
         const x=p.x+dx,y=p.y+dy,k=cellKey(x,y);
         if(seen.has(k)||!pass(x,y))continue;
-        seen.add(k);distances?.set(k,p.steps+1);queue.push({x,y,steps:p.steps+1});
+        seen.add(k);distances?.set(k,p.steps+1);if(firstSteps)firstSteps.set(k,p.steps===0?{x,y}:firstSteps.get(cellKey(p.x,p.y)));queue.push({x,y,steps:p.steps+1});
       }
     }
     return seen;
@@ -406,6 +406,53 @@
       return (openable?"OPEN DOOR ":"")+name+" · "+distance+" STEPS";
     }
     return "ROUTE BLOCKED";
+  }
+  // R316: only already charted cells may enter the route search.
+  // Select reachable objective approach cells, then a known sanctuary.
+  const r316CompassCache=new WeakMap();
+  function r316CompassHint(w,h,p,known,now,preflight=false){
+    if(!w||!h||!p||!known?.has||!Number.isFinite(now)||(!preflight&&!(p.r316CompassMs>0)))return "";
+    const prior=r316CompassCache.get(p);
+    if(prior&&prior.h===h&&prior.w===w&&prior.known===known&&prior.x===p.x&&prior.y===p.y&&prior.revision===h.revision&&prior.size===known.size&&now>=prior.at&&now-prior.at<500){
+      if(!prior.step)return prior.text;
+      const q=prior.step,d=W.doorAt(h,q.x,q.y),bridge=h.weightBridge,unsafe=bridge&&((bridge.pitTiles||[]).some(v=>v.x===q.x&&v.y===q.y)||(!bridge.rebuilt&&!bridge.stabilized&&(bridge.bridgeTiles||[]).some(v=>v.x===q.x&&v.y===q.y)));
+      if(!unsafe&&!d?.hidden&&(W.playerWalkable(w.map,q.x,q.y,h)||(d&&!d.locked&&d.type==="room"&&!W.woodenObjectiveAt?.(h,q.x,q.y))))return prior.text;
+    }
+    const distances=new Map(),steps=new Map();
+    r304ExpeditionReachable(w,h,p,distances,known,steps);
+    const candidates=[],add=(q,label,priority,adjacent=false)=>{
+      if(!q||!known.has(cellKey(q.x,q.y)))return;
+      const cells=adjacent?[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:q.x+dx,y:q.y+dy})):[q];
+      for(const v of cells){const key=cellKey(v.x,v.y),distance=distances.get(key);if(Number.isFinite(distance))candidates.push({label,priority,distance,step:steps.get(key)||null})}
+    };
+    if(h.exitOpen&&h.exitSigilCollected)add(w.exit,"EXIT",0);
+    else if(h.objective?.complete){
+      for(const q of h.items||[])if(q.active&&q.kind==="exitSigil")add(q,"EXIT SIGIL",0);
+    }else{
+      const type=h.objective?.type;
+      if(type==="keys")for(const q of h.items||[])if(q.active&&q.kind==="key")add(q,"MAIN KEY",0);
+      if(type==="generators")for(const q of h.generators||[])if(q.alive)add(q,"GENERATOR",0,true);
+      if(type==="rescue"&&h.rescue&&!h.rescue.rescued)add(h.rescue,"SCOUT",0,true);
+      if(["guardian","explore_guardian"].includes(type)&&h.guardian?.alive)add(h.guardian,"GUARDIAN",0,true);
+    }
+    // A sanctuary's known walkable interior is a valid fallback. Avoid
+    // routing back to the current sanctuary when a reachable other exists.
+    for(const room of w.rooms||[])if((w.sanctuaryRooms||[]).includes(room.id)){
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(x===p.x&&y===p.y)continue;
+        if(SYS.inSanctuary(w,x,y))add({x,y},"SANCTUARY",SYS.inSanctuary(w,p.x,p.y)?2:1);
+      }
+    }
+    candidates.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
+    const best=candidates[0],step=best?.step;
+    let text="";
+    if(best){
+      if(!step)text=best.label+" · HERE";
+      else{const d=W.doorAt(h,step.x,step.y),direction=step.x>p.x?"EAST":step.x<p.x?"WEST":step.y>p.y?"SOUTH":"NORTH";
+        text=best.label+" · "+(d&&!d.open?"OPEN DOOR ":"")+direction+" · "+best.distance+" STEPS"}
+    }
+    r316CompassCache.set(p,{h,w,known,size:known.size,x:p.x,y:p.y,revision:h.revision,at:now,text,step});
+    return text;
   }
   function r305VaultGuidance(h,p,w=null,now=0){
     const v=h?.r305Vault;if(!v||v.phase!=="running"||!p)return "";
@@ -755,5 +802,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial});
+  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint});
 })();
