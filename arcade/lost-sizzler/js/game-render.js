@@ -4486,6 +4486,42 @@ function r296DrawArrowCrossing(hazard,elapsed,now,still){
     }finally{ctx.restore()}
   }
 }
+// R333: physical iron cassette with inset channels, toothed drive collar and
+// three-state mechanical warning lamps. Preserve the approved saw and hole art.
+function r333DrawBladeCassette(s,active,warning){
+  const t=C.tile,cx=s.x+t*.5,cy=s.y+t*.5;
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();ctx.shadowBlur=0;
+    const rect=(col,x,y,w,h)=>{ctx.fillStyle=col;ctx.fillRect(s.x+x*t,s.y+y*t,w*t,h*t)};
+    rect("#29282a",.035,.035,.93,.93);rect("#777064",.055,.055,.89,.035);rect("#5a544c",.055,.09,.035,.82);
+    rect("#18191b",.055,.91,.89,.035);rect("#343236",.91,.09,.035,.82);
+    for(const y of [.105,.815]){
+      rect("#17181b",.10,y,.80,.08);rect("#58554f",.13,y+.015,.74,.018);
+      for(const x of [.16,.31,.65,.80])rect("#a29881",x,y+.039,.028,.024);
+    }
+    for(const x of [.105,.815]){
+      rect("#17181b",x,.235,.08,.53);rect("#5d584f",x+.016,.26,.018,.48);
+    }
+    ctx.fillStyle="#101115";ctx.beginPath();ctx.arc(cx,cy,t*.385,0,Math.PI*2);ctx.fill();
+    // Small external warning lenses are readable even at low quality.
+    const col=active?"#d96e53":warning?"#e5be70":"#565951";
+    for(const x of [.105,.795]){rect("#151618",x,.455,.10,.09);rect(col,x+.023,.475,.054,.05);rect(active||warning?"#f3d5a0":"#78796a",x+.027,.479,.026,.013)}
+  }finally{ctx.restore()}
+}
+function r333DrawBladeDrive(s,active,warning,still,now,seed){
+  const t=C.tile,cx=s.x+t*.5,cy=s.y+t*.5,m=r292HazardMotion(now,seed,active,warning,still);
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();ctx.shadowBlur=0;
+    // Exposed transmission teeth encircle the saw; the actual blade rotates
+    // separately, leaving the outer iron race readable in every phase.
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6+(active?m.spin*.25:warning?m.spin*.12:0),r=t*.32;
+      ctx.strokeStyle=i%2?"#706b61":"#a49a86";ctx.lineWidth=Math.max(1,t*.029);
+      ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.lineTo(cx+Math.cos(a)*t*.367,cy+Math.sin(a)*t*.367);ctx.stroke();
+    }
+    ctx.strokeStyle="#332e2b";ctx.lineWidth=Math.max(1,t*.025);ctx.beginPath();ctx.arc(cx,cy,t*.314,0,Math.PI*2);ctx.stroke();
+  }finally{ctx.restore()}
+}
 function drawDedicatedHazards(){
   const elapsed=host.floorElapsed||run.elapsed||0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
   for(const hazard of host.hazardRooms||[]){
@@ -4514,10 +4550,12 @@ function drawDedicatedHazards(){
 
     if(hazard.type==="blade"){
       const cx=s.x+C.tile/2,cy=s.y+C.tile/2,hole=lostSizzlerPixelAssets.hazardHole,blade=lostSizzlerPixelAssets.bladeHazard;
+      r333DrawBladeCassette(s,active,warning);
       r286DrawBladeHousing(s,active,warning);
       if(hole?.complete&&hole.naturalWidth){ctx.globalAlpha=.92;ctx.drawImage(hole,s.x+5,s.y+5,C.tile-10,C.tile-10);ctx.globalAlpha=1}
       else{ctx.fillStyle="#17151a";ctx.beginPath();ctx.arc(cx,cy,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#5f5966";ctx.lineWidth=2;ctx.stroke()}
       r292DrawBladeMechanism(s,active,warning,reduced,now,cell.group);
+      r333DrawBladeDrive(s,active,warning,reduced,now,cell.group);
       const bladeMotion=r292HazardMotion(now,cell.group,active,warning,reduced),spin=bladeMotion.spin;
       ctx.save();ctx.translate(cx,cy);ctx.rotate(spin);
       if(blade?.complete&&blade.naturalWidth){
