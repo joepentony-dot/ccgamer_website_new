@@ -812,14 +812,119 @@ function r286DrawQuietTechFloor(s,h,room){
   const alpha=ctx.globalAlpha,smooth=ctx.imageSmoothingEnabled;
   try{ctx.imageSmoothingEnabled=false;ctx.drawImage(art,x,y,w,height);return true}catch(_){return false}finally{ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=smooth}
 }
+// R323: original opaque regional masonry, cached once per floor and cell.
+// No changes to collision, world generation or authored protected chambers.
+const r323RegionalStone=Object.freeze({
+  2:{style:"slate",rgb:[79,87,91],accent:[106,111,106]},
+  3:{style:"ashlar",rgb:[91,78,66],accent:[119,99,78]},
+  4:{style:"sandstone",rgb:[112,97,73],accent:[136,117,83]},
+  5:{style:"brick",rgb:[78,88,77],accent:[103,112,86]},
+  6:{style:"slate",rgb:[81,75,91],accent:[103,94,112]},
+  7:{style:"moss",rgb:[79,86,67],accent:[100,119,72]},
+  8:{style:"ashlar",rgb:[91,77,86],accent:[115,98,105]},
+  9:{style:"slate",rgb:[72,87,89],accent:[97,111,112]},
+  10:{style:"iron",rgb:[77,70,68],accent:[126,96,78]},
+  11:{style:"basalt",rgb:[83,66,57],accent:[118,84,59]},
+  12:{style:"iron",rgb:[93,76,63],accent:[136,105,72]},
+  13:{style:"sandstone",rgb:[100,91,69],accent:[142,121,77]},
+  14:{style:"brick",rgb:[73,83,76],accent:[99,112,93]},
+  15:{style:"basalt",rgb:[82,61,61],accent:[118,78,73]}
+});
+function r323StoneEligible(room){
+  return Boolean(room&&!room.sanctuary&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.grandHall&&!room.dedicatedHazard&&!room.bossRoom);
+}
+function r323WallOwner(w,x,y,room,roomAt){
+  if(room)return r323StoneEligible(room)?room:null;
+  if(w.map?.[y]?.[x]!==1)return null;
+  let owner=null;
+  for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
+    const nx=x+dx,ny=y+dy;if(w.map?.[ny]?.[nx]!==0)continue;
+    const q=w.rooms?.[roomAt(w,nx,ny)];
+    if(!r323StoneEligible(q)||(owner&&owner!==q))return null;
+    owner=q;
+  }
+  return owner;
+}
+function r323RegionalCell(floor,wall,variant){
+  const spec=r323RegionalStone[floor];if(!spec)return null;
+  const size=32,data=new Uint8ClampedArray(size*size*4),v=Math.max(0,Math.min(4,Math.floor(Number(variant)||0)));
+  let seed=(Math.imul(floor+1,0x9e3779b1)^Math.imul(v+2,0x85ebca6b)^(wall?0x52da:0))>>>0;
+  const rand=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
+  const shade=(base,d)=>base.map(c=>Math.max(16,Math.min(170,Math.round(c+d))));
+  const put=(x,y,c)=>{if(x<0||x>=size||y<0||y>=size)return;const i=(y*size+x)*4;data[i]=c[0];data[i+1]=c[1];data[i+2]=c[2];data[i+3]=255};
+  const rect=(x,y,w,h,c)=>{for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)put(xx,yy,c)};
+  const base=shade(spec.rgb,wall?-9:0),mortar=shade(base,-29);
+  rect(0,0,size,size,mortar);
+  // Course geometry is fixed across variants; only surface grain changes.
+  const slab=(x,y,w,h,offset=0)=>{
+    const tone=shade(base,offset+Math.floor(rand()*9)-4);
+    for(let yy=y+1;yy<y+h;yy++)for(let xx=x+1;xx<x+w;xx++){
+      const grain=Math.floor(rand()*9)-4,edge=yy===y+1||xx===x+1?9:yy===y+h-1||xx===x+w-1?-9:0;
+      put(xx,yy,shade(tone,grain+edge));
+    }
+    for(let k=0;k<Math.max(1,Math.floor(w*h/150));k++){
+      const xx=x+2+Math.floor(rand()*Math.max(1,w-4)),yy=y+2+Math.floor(rand()*Math.max(1,h-4));
+      put(xx,yy,shade(tone,-12));put(xx+1,yy,shade(tone,6));
+    }
+  };
+  if(wall){
+    const courses=spec.style==="basalt"||spec.style==="ashlar"?2:4,hh=32/courses;
+    for(let row=0;row<courses;row++){
+      const bw=spec.style==="iron"?32:16,offset=row%2?bw/2:0;
+      for(let x=-offset;x<32;x+=bw)slab(x,row*hh,bw,hh,((row+x)&2)?-2:2);
+    }
+    if(spec.style==="iron"){
+      rect(1,2,30,2,shade(base,8));rect(1,29,30,2,shade(base,-15));
+      for(const x of [3,27])for(const y of [4,26]){rect(x,y,2,2,shade(spec.accent,-13));put(x,y,shade(spec.accent,8))}
+    }
+    if(v===4&&spec.style!=="iron"){rect(10,8,12,15,shade(base,-24));rect(11,9,10,13,shade(base,-37));rect(10,23,12,2,shade(base,12))}
+  }else if(spec.style==="slate"){
+    slab(0,0,32,16,1);slab(0,16,16,16,-3);slab(16,16,16,16,2);
+  }else if(spec.style==="brick"){
+    for(let y=0;y<32;y+=8)for(let x=-(y/8%2)*8;x<32;x+=16)slab(x,y,16,8);
+  }else if(spec.style==="sandstone"){
+    for(let y=0;y<32;y+=16)for(let x=0;x<32;x+=16)slab(x,y,16,16,(x+y)%32?-3:3);
+  }else if(spec.style==="basalt"){
+    slab(0,0,16,16,-3);slab(16,0,16,16,1);slab(0,16,32,16,2);
+  }else if(spec.style==="iron"){
+    slab(0,0,32,32);rect(3,3,26,1,shade(base,10));rect(3,28,26,1,shade(base,-12));
+    for(const x of [4,26])for(const y of [4,26]){rect(x,y,2,2,shade(spec.accent,-10));put(x,y,shade(spec.accent,8))}
+  }else{
+    slab(0,0,32,32);
+    if(spec.style==="moss")for(let k=0;k<5;k++){const x=2+Math.floor(rand()*27),y=2+Math.floor(rand()*27);if(x<5||y<5||x>26||y>26){rect(x,y,2,2,shade(spec.accent,-15));put(x,y,shade(spec.accent,-4))}}
+  }
+  if(!wall&&v===4&&spec.style!=="iron"){
+    const x=7+Math.floor(rand()*8);for(let y=5;y<14;y++){const xx=x+Math.floor((y-5)/3)+(y%3===0?1:0);put(xx,y,shade(base,-20));put(xx+1,y,shade(base,5))}
+  }
+  return {width:size,height:size,data};
+}
+let r323StoneAtlasFloor=0;const r323StoneAtlas=new Map();
+function r323RegionalCanvas(floor,wall,v){
+  if(r323StoneAtlasFloor!==floor){for(const image of r323StoneAtlas.values()){image.width=0;image.height=0}r323StoneAtlas.clear();r323StoneAtlasFloor=floor}
+  const key=(wall?5:0)+v;if(r323StoneAtlas.has(key))return r323StoneAtlas.get(key);
+  const cell=r323RegionalCell(floor,wall,v);if(!cell||typeof document==="undefined")return null;
+  try{
+    const canvas=document.createElement("canvas");canvas.width=canvas.height=32;
+    const g=canvas.getContext("2d");if(!g)return null;
+    const img=g.createImageData(32,32);img.data.set(cell.data);g.putImageData(img,0,0);r323StoneAtlas.set(key,canvas);return canvas;
+  }catch(_){return null}
+}
+function r323DrawRegionalStone(s,h,room,wall){
+  const floor=Number(run?.floor||1);if(!r323StoneEligible(room)||!r323RegionalStone[floor])return false;
+  const k=h>>>0,v=k%23===0?4:(k>>>5)%4,art=r323RegionalCanvas(floor,wall,v);if(!art)return false;
+  const x=Math.round(s.x),y=Math.round(s.y),w=Math.round(s.x+C.tile)-x,height=Math.round(s.y+C.tile)-y;
+  if(w<=0||height<=0)return false;
+  ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.drawImage(art,x,y,w,height);return true}catch(_){return false}finally{ctx.restore()}
+}
 function drawTilePerformance(x,y){
   const s=ws(x,y),th=W.themeAt(world,x,y),wall=world.map[y][x]!==0,roomId=W.roomAt(world,x,y),room=world.rooms[roomId],variant=room?.variant||0,h=tileHash(x,y,variant+roomId);
   if(wall){
     ctx.fillStyle="#08060b";ctx.fillRect(s.x,s.y,C.tile,C.tile);
     ctx.fillStyle=th.wall;ctx.fillRect(s.x+1,s.y+1,C.tile-2,C.tile-2);
     const wallArt=h%31===0?lostSizzlerPixelAssets.wallTiles?.hole2:h%23===0?lostSizzlerPixelAssets.wallTiles?.hole1:lostSizzlerPixelAssets.wallTiles?.mid;
-    if(!(Number(run?.floor||1)!==1&&drawR246Stone(s,r285WallMaterialRoom(x,y,room),true))&&wallArt?.complete&&wallArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.76;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
-    applyFloorTilePalette(s,true);
+    const regional=r323DrawRegionalStone(s,h,r323WallOwner(world,x,y,room,W.roomAt),true);
+    if(!regional&&!(Number(run?.floor||1)!==1&&drawR246Stone(s,r285WallMaterialRoom(x,y,room),true))&&wallArt?.complete&&wallArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.76;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
+    if(!regional)applyFloorTilePalette(s,true);
     ctx.fillStyle="rgba(255,255,255,.035)";ctx.fillRect(s.x+2,s.y+2,C.tile-4,2);
     ctx.fillStyle="rgba(0,0,0,.24)";ctx.fillRect(s.x,s.y+C.tile-4,C.tile,4);
     if(room?.theme==="SPIDER_NEST")r269DrawWeb(s,h,true,0);
@@ -827,8 +932,9 @@ function drawTilePerformance(x,y){
   }
   ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
-  if(!(Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h))&&!r286DrawQuietTechFloor(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.82;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
-  applyFloorTilePalette(s,false);
+  const regional=r323DrawRegionalStone(s,h,room,false);
+  if(!regional&&!(Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h))&&!r286DrawQuietTechFloor(s,h,room)&&floorArt?.complete&&floorArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.82;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
+  if(!regional)applyFloorTilePalette(s,false);
   if(room){
     const tint=room.sigilRoom?"rgba(185,120,255,.08)":room.voidRoom?"rgba(22,12,34,.16)":room.traderRoom?"rgba(255,216,90,.055)":room.sanctuary?"rgba(114,255,155,.05)":room.dangerous?"rgba(255,104,104,.045)":room.verminRoom?"rgba(155,97,52,.045)":null;
     if(tint){ctx.fillStyle=tint;ctx.fillRect(s.x,s.y,C.tile,C.tile)}
@@ -989,10 +1095,11 @@ function drawTile(x,y){
   if(wall){
     const h=tileHash(x,y,variant),course=(y+h%2)%2,theme=room?.theme||"WARP_GALLERY";ctx.fillStyle="#08060b";ctx.fillRect(s.x,s.y,C.tile,C.tile);ctx.fillStyle=th.wall;ctx.fillRect(s.x+1,s.y+1,C.tile-2,C.tile-2);
     const wallArt=h%31===0?lostSizzlerPixelAssets.wallTiles?.hole2:h%23===0?lostSizzlerPixelAssets.wallTiles?.hole1:lostSizzlerPixelAssets.wallTiles?.mid;
-    const artistMasonry=Number(run?.floor||1)!==1&&drawR246Stone(s,r285WallMaterialRoom(x,y,room),true);
+    const regional=r323DrawRegionalStone(s,h,r323WallOwner(world,x,y,room,W.roomAt),true);
+    const artistMasonry=regional||Number(run?.floor||1)!==1&&drawR246Stone(s,r285WallMaterialRoom(x,y,room),true);
     const premiumMasonry=artistMasonry||drawDungeonPremiumMasonry(s,h,room)||drawDungeonBiomeMasonryR209(s,h,room);
     if(!premiumMasonry&&wallArt?.complete&&wallArt.naturalWidth>=16){const alpha=ctx.globalAlpha;ctx.globalAlpha=.72;ctx.drawImage(wallArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
-    applyFloorTilePalette(s,true);
+    if(!regional)applyFloorTilePalette(s,true);
     if(!premiumMasonry){
     // Deep blockwork: inset courses, mortar, chipped corners and directional bevels.
     ctx.fillStyle="rgba(255,255,255,.075)";ctx.fillRect(s.x+2,s.y+2,C.tile-4,3);ctx.fillRect(s.x+2,s.y+5,2,C.tile-9);ctx.fillStyle="rgba(0,0,0,.34)";ctx.fillRect(s.x+C.tile-5,s.y+5,4,C.tile-6);ctx.fillRect(s.x+5,s.y+C.tile-5,C.tile-9,4);
@@ -1007,6 +1114,7 @@ function drawTile(x,y){
     if(h%11===0){ctx.strokeStyle="rgba(8,4,12,.68)";ctx.lineWidth=1.4;ctx.beginPath();const sx=s.x+7+(h%25),sy=s.y+5+((h>>>7)%18);ctx.moveTo(sx,sy);ctx.lineTo(sx-3,sy+7);ctx.lineTo(sx+2,sy+12);ctx.lineTo(sx-2,sy+19);ctx.stroke()}
     }
     // Theme-specific wall hardware keeps rooms materially distinct.
+    if(!regional){
     if(theme==="SID_REACTOR"||theme==="1541_WORKSHOP"){ctx.fillStyle="#77818d";for(const [rx,ry] of [[6,7],[C.tile-9,7],[6,C.tile-10],[C.tile-9,C.tile-10]])ctx.fillRect(s.x+rx,s.y+ry,3,3);ctx.strokeStyle=th.accent+"70";ctx.beginPath();ctx.moveTo(s.x+8,s.y+C.tile/2);ctx.lineTo(s.x+C.tile-8,s.y+C.tile/2);ctx.stroke()}
     else if(theme==="C64_ARCHIVE"||theme==="TAPE_STORE"){ctx.fillStyle="rgba(11,8,16,.5)";ctx.fillRect(s.x+8,s.y+12,C.tile-16,14);ctx.strokeStyle=th.accent+"62";ctx.strokeRect(s.x+9,s.y+13,C.tile-18,12);ctx.fillStyle=th.accent+"75";ctx.fillRect(s.x+13,s.y+17,5,4);ctx.fillRect(s.x+C.tile-18,s.y+17,5,4)}
     else if(theme==="ZZAP_LIBRARY"){for(let bx=7;bx<C.tile-6;bx+=6){ctx.fillStyle=["#6c2f3d","#345e78","#8a6930","#4e7041"][(bx+h)%4];ctx.fillRect(s.x+bx,s.y+11,4,18-(bx%3)*2)}ctx.fillStyle="#a47736";ctx.fillRect(s.x+5,s.y+28,C.tile-10,3)}
@@ -1014,17 +1122,19 @@ function drawTile(x,y){
     else if(["IRON_KEEP","MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL"].includes(theme)){ctx.strokeStyle="rgba(20,12,10,.72)";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(s.x+6,s.y+8);ctx.lineTo(s.x+C.tile-6,s.y+C.tile-8);ctx.stroke();ctx.fillStyle="#332821";ctx.fillRect(s.x+5,s.y+5,5,5);ctx.fillRect(s.x+C.tile-10,s.y+C.tile-10,5,5);ctx.fillStyle=th.accent+"70";ctx.fillRect(s.x+7,s.y+7,2,2);ctx.fillRect(s.x+C.tile-9,s.y+C.tile-9,2,2)}
     else if(theme==="SPIDER_NEST"&&!r269DrawWeb(s,h,true,0)){ctx.strokeStyle="rgba(225,232,244,.34)";ctx.lineWidth=1;const cx=s.x+C.tile/2,cy=s.y+C.tile/2;for(let n=0;n<5;n++){const a=n*Math.PI/4;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*22,cy+Math.sin(a)*22);ctx.stroke()}ctx.beginPath();ctx.arc(cx,cy,8,0,Math.PI*2);ctx.arc(cx,cy,15,0,Math.PI*2);ctx.stroke()}
     drawCampaignSurfaceWear(s,h,true,room,theme);
+    }else if(theme==="SPIDER_NEST")r269DrawWeb(s,h,true,0);
     drawDungeonStoneRelief(s,x,y,h);
     return;
   }
   const h=tileHash(x,y,variant+roomId),theme=room?.theme||"WARP_GALLERY";ctx.fillStyle=(x+y+variant)%2?th.floor:th.alt;ctx.fillRect(s.x,s.y,C.tile,C.tile);
   const floorSet=lostSizzlerPixelAssets.floorTiles||[],floorArt=floorSet.length?floorSet[h%floorSet.length]:null;
   // Retain the original R201 rich Floor 1 flagstone pilot; R285 replaces eligible later-floor materials.
-  const artistStone=Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h);
+  const regional=r323DrawRegionalStone(s,h,room,false);
+  const artistStone=regional||Number(run?.floor||1)!==1&&drawR246Stone(s,room,false,h);
   const premiumBiomeFloor=artistStone||r286DrawQuietTechFloor(s,h,room)||drawDungeonBiomeFloorR205(s,h,room)||drawDungeonBiomeFloorR207(s,h,room);
   const thresholdFlagstone=drawDungeonPremiumFlagstone(s,h,room);
   if(!thresholdFlagstone&&floorArt?.complete&&floorArt.naturalWidth>=16&&!premiumBiomeFloor){const alpha=ctx.globalAlpha;ctx.globalAlpha=.78;ctx.drawImage(floorArt,Math.round(s.x),Math.round(s.y),C.tile,C.tile);ctx.globalAlpha=alpha}
-  applyFloorTilePalette(s,false);
+  if(!regional)applyFloorTilePalette(s,false);
   // R296: both R201 and later artist atlases have seams and grain baked in.
   // Do not redraw the eight legacy bevel/grain operations per authored tile.
   if(!premiumBiomeFloor&&!thresholdFlagstone){
@@ -1032,11 +1142,12 @@ function drawTile(x,y){
   for(let grain=0;grain<3;grain++){const gx=4+((h>>>(grain*5))%(C.tile-9)),gy=5+((h>>>(grain*7+3))%(C.tile-10));ctx.fillStyle=grain===0?"rgba(255,255,255,.035)":"rgba(0,0,0,.07)";ctx.fillRect(s.x+gx,s.y+gy,1+(h>>grain)%3,1)}
   }
   if(roomId<0)drawCorridorDetail(s,x,y,h,th);
-  if(h%9===0){ctx.strokeStyle="rgba(7,4,10,.38)";ctx.beginPath();ctx.moveTo(s.x+5+(h%8),s.y+9);ctx.lineTo(s.x+17,s.y+18);ctx.lineTo(s.x+13+(h%11),s.y+30);ctx.stroke();ctx.strokeStyle=th.hi+"22";ctx.beginPath();ctx.moveTo(s.x+6+(h%8),s.y+9);ctx.lineTo(s.x+18,s.y+18);ctx.stroke()}
-  if(h%13===0){ctx.fillStyle="rgba(8,4,12,.16)";ctx.beginPath();ctx.ellipse(s.x+10+(h%22),s.y+9+((h>>>6)%20),6+(h%4),3+(h%3),0,0,Math.PI*2);ctx.fill()}
+  if(!regional&&h%9===0){ctx.strokeStyle="rgba(7,4,10,.38)";ctx.beginPath();ctx.moveTo(s.x+5+(h%8),s.y+9);ctx.lineTo(s.x+17,s.y+18);ctx.lineTo(s.x+13+(h%11),s.y+30);ctx.stroke();ctx.strokeStyle=th.hi+"22";ctx.beginPath();ctx.moveTo(s.x+6+(h%8),s.y+9);ctx.lineTo(s.x+18,s.y+18);ctx.stroke()}
+  if(!regional&&h%13===0){ctx.fillStyle="rgba(8,4,12,.16)";ctx.beginPath();ctx.ellipse(s.x+10+(h%22),s.y+9+((h>>>6)%20),6+(h%4),3+(h%3),0,0,Math.PI*2);ctx.fill()}
   if(!artistStone&&["IRON_KEEP","MOSS_CRYPT","EMBER_DUNGEON"].includes(theme)){ctx.strokeStyle="rgba(14,8,7,.44)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x+3,s.y+C.tile/2);ctx.lineTo(s.x+C.tile-3,s.y+C.tile/2);ctx.moveTo(s.x+C.tile/2,s.y+3);ctx.lineTo(s.x+C.tile/2,s.y+C.tile-3);ctx.stroke();ctx.fillStyle=th.hi+"28";ctx.fillRect(s.x+4,s.y+4,C.tile/2-7,C.tile/2-7);ctx.fillRect(s.x+C.tile/2+2,s.y+C.tile/2+2,C.tile/2-6,C.tile/2-6)}
   if(theme==="SPIDER_NEST"&&!r269DrawWeb(s,h,false,r269WebEdges(world.map,x,y))){ctx.fillStyle="rgba(2,2,4,.30)";ctx.beginPath();ctx.ellipse(s.x+C.tile/2,s.y+C.tile/2,12+(h%7),5+(h%4),(h%6)*.25,0,Math.PI*2);ctx.fill();ctx.strokeStyle="rgba(225,232,244,.19)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(s.x+2,s.y+4);ctx.quadraticCurveTo(s.x+C.tile/2,s.y+C.tile/2,s.x+C.tile-3,s.y+7);ctx.moveTo(s.x+5,s.y+C.tile-3);ctx.quadraticCurveTo(s.x+C.tile/2,s.y+C.tile/2,s.x+C.tile-4,s.y+8);ctx.stroke()}
   ctx.fillStyle=th.accent+"18";const code=(x*31+y*17+roomId*7+variant*11)%41;
+  if(!regional){
   if(theme==="SID_REACTOR"&&code%5===0){ctx.strokeStyle=th.accent+"55";ctx.beginPath();ctx.moveTo(s.x+5,s.y+7);ctx.lineTo(s.x+18,s.y+7);ctx.lineTo(s.x+18,s.y+18);ctx.lineTo(s.x+34,s.y+18);ctx.stroke();ctx.fillStyle=th.accent+"88";ctx.fillRect(s.x+16,s.y+16,4,4)}
   else if(theme==="ARMOURY"&&code%6===0){ctx.strokeStyle="rgba(180,190,205,.2)";ctx.strokeRect(s.x+6,s.y+6,C.tile-12,C.tile-12);ctx.fillStyle="#8a6a35";for(const [rx,ry] of [[7,7],[C.tile-9,7],[7,C.tile-9],[C.tile-9,C.tile-9]])ctx.fillRect(s.x+rx,s.y+ry,2,2)}
   else if(theme==="WARP_GALLERY"&&code%4===0){ctx.strokeStyle=th.accent+"48";ctx.beginPath();ctx.arc(s.x+C.tile/2,s.y+C.tile/2,10+(h%5),0,Math.PI*2);ctx.stroke()}
@@ -1047,6 +1158,7 @@ function drawTile(x,y){
   if(variant===4&&code%8===0){ctx.beginPath();ctx.arc(s.x+C.tile/2,s.y+C.tile/2,5,0,Math.PI*2);ctx.fill()}
   if(variant===5&&code%10===0){ctx.fillRect(s.x+C.tile/2-1,s.y+4,2,C.tile-8);ctx.fillRect(s.x+4,s.y+C.tile/2-1,C.tile-8,2)}
   if(variant===6&&code%12===0){ctx.fillRect(s.x+5,s.y+5,4,4);ctx.fillRect(s.x+C.tile-9,s.y+5,4,4)}
+  }
   if(room){
     const tint=room.sigilRoom?"rgba(185,120,255,.105)":room.voidRoom?"rgba(22,12,34,.22)":room.traderRoom?"rgba(255,216,90,.075)":room.sanctuary?"rgba(114,255,155,.065)":room.dangerous?"rgba(255,104,104,.055)":room.verminRoom?"rgba(155,97,52,.06)":null;if(tint){ctx.fillStyle=tint;ctx.fillRect(s.x,s.y,C.tile,C.tile)}
     const edge=x<=room.x+1||x>=room.x+room.w-2||y<=room.y+1||y>=room.y+room.h-2;if(edge){ctx.fillStyle="rgba(0,0,0,.12)";ctx.fillRect(s.x,s.y,C.tile,C.tile)}
@@ -1080,9 +1192,9 @@ function drawTile(x,y){
       }
     }
   }
-  drawCampaignSurfaceWear(s,h,false,room,theme);
+  if(!regional)drawCampaignSurfaceWear(s,h,false,room,theme);
   // Ordinary later rooms use artist stone wear, while special rooms retain their established signature.
-  if(room&&!r286RoomStoneSignature(s,x,y,room,Number(run?.floor||1))){
+  if(!regional&&room&&!r286RoomStoneSignature(s,x,y,room,Number(run?.floor||1))){
     const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),sig=room.signature??room.id;
     const dx=x-cx,dy=y-cy;
     if(Math.abs(dx)<=1&&Math.abs(dy)<=1){
