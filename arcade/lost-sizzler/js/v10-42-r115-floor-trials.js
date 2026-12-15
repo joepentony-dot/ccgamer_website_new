@@ -621,10 +621,19 @@
     }
     h.r317SuppliesPlaced=true;return placed;
   }
+  // R330: optional encounters vary their first eligible floor by campaign seed.
+  // Existing recorded floors win (including restored floor-entry checkpoints).
+  // If no safe room exists on the chosen floor, later eligible floors can retry.
+  function r330EncounterFloor(r,f,eligible,key,prior){
+    if(!eligible.includes(f))return false;
+    if(prior!=null)return prior===f;
+    const planned=eligible[PGR.portableSupplyHash(String(r.seed)+"|encounter-floor|"+key)%eligible.length];
+    return f>=planned;
+  }
   // R321: optional stone track, confined to an unobstructed interior.
   function r321InstallStone(w,h,r){
     const f=floorOf(r);
-    if(![6,9,11,13,15].includes(f)||!PGR.portableSupplyPool(r).length||h.r321Stone||(r.r321StoneFloor!=null&&r.r321StoneFloor!==f))return null;
+    if(!r330EncounterFloor(r,f,[6,9,11,13,15],"stone",r.r321StoneFloor)||!PGR.portableSupplyPool(r).length||h.r321Stone)return null;
     const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
     for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
     for(const id of h.floorTrial?.roomIds||[])busy.add(id);
@@ -678,7 +687,7 @@
   // full resources never consume it, and neither reward occupies inventory.
   function r328InstallStation(w,h,r){
     const f=floorOf(r);
-    if(![5,8,12,14].includes(f)||!PGR.portableSupplyPool(r).length||h.r328Station||(r.r328StationFloor!=null&&r.r328StationFloor!==f))return null;
+    if(!r330EncounterFloor(r,f,[5,8,12,14],"station",r.r328StationFloor)||!PGR.portableSupplyPool(r).length||h.r328Station)return null;
     const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
     for(const q of h.floorTrial?.nodes||[])busy.add(q.roomId);
     for(const id of h.floorTrial?.roomIds||[])busy.add(id);
