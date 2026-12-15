@@ -37,7 +37,7 @@
 
   function inventoryBlocked(id){
     const p=player();if(!p||typeof PGR?.inventoryCanAdd!=="function")return false;
-    const kind={banishment:"banishment",banishmentScore:"banishment",potion:"potion",torch:"torch",teleport:"teleport"}[String(id)];
+    const kind={banishment:"banishment",banishmentScore:"banishment",potion:"potion",torch:"torch",teleport:"teleport",repairKit:"repairKit",ammoPouch:"ammoPouch"}[String(id)];
     if(!kind)return false;
     try{return !PGR.inventoryCanAdd(p,{kind})}catch(_){return false}
   }
