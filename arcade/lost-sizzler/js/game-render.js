@@ -1986,7 +1986,7 @@ function drawEnemyDefeatVisuals(){
   for(let i=enemyDefeatVisuals.length-1;i>=0;i--){
     const q=enemyDefeatVisuals[i],age=now-Number(q.startedAt??now);if(age>=duration){enemyDefeatVisuals.splice(i,1);continue}
     if(age<0||(typeof tileInRenderView==="function"&&!tileInRenderView(q.x,q.y,3))||!visibleTo(focus,q.x,q.y))continue;
-    const elapsedProgress=Math.max(0,Math.min(.999999,age/duration)),progress=reduced?0:elapsedProgress,frame=Math.min(5,Math.floor(elapsedProgress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
+    const elapsedProgress=Math.max(0,Math.min(.999999,age/duration)),progress=reduced?0:elapsedProgress,frame=Math.min(5,Math.floor(elapsedProgress*6)),s=ws(q.x,q.y),cx=s.x+C.tile/2,cy=s.y+C.tile/2,lean=[0,.12,.28,.48,.72,.9][frame]*(q.facing?.x<0?-1:1),scaleY=[1,.98,.9,.72,.48,.2][frame],scaleX=[1,1.03,1.08,1.12,1.16,1.2][frame],alpha=[1,.94,.8,.62,.4,.16][frame],ghost={id:`defeat-${i}`,kind:q.kind||"guardian",r299Role:q.r299Role,follower:q.followerKind?{kind:q.followerKind}:null,champion:Boolean(q.champion),guardian:Boolean(q.guardian),exitWarden:Boolean(q.exitWarden),deathStalker:Boolean(q.deathStalker),voidStalker:Boolean(q.voidStalker),facing:q.facing||{x:1,y:0},aiState:"idle",hitStunMs:0,flash:0,armor:0};
     ctx.save();ctx.globalAlpha=alpha;if(!reduced){ctx.translate(cx,cy+12*progress);ctx.rotate(lean);ctx.scale(scaleX,scaleY);ctx.translate(-cx,-cy)}ghost.__defeatProgress=progress;if(!drawPunyEnemySprite(ghost,cx,cy)&&!drawAuthoredDungeonEnemySprite(ghost,cx,cy))drawPixelEnemySprite(ghost,cx,cy);ctx.restore();
     if(frame>=3&&!reduced&&quality==="rich"){ctx.save();ctx.globalAlpha=(1-progress)*.7;ctx.fillStyle=q.color||P.pink;for(let n=0;n<4;n++){const a=n*Math.PI/2+now/130,r=8+progress*12;ctx.fillRect(cx+Math.cos(a)*r-1,cy+Math.sin(a)*r-1,3,3)}ctx.restore()}
   }
@@ -2074,7 +2074,8 @@ function r286PunyPresentation(e,now,still){
 const r322EnemyPalettes=Object.freeze({
   hexMage:["#171521","#29233c","#423454","#655078","#8a70a2","#c6a2d1","#ead0e9"],
   berserker:["#211b19","#3d2928","#6a3932","#a1513a","#c98552","#ead1a0","#f8e4bf"],
-  bombardier:["#1b1c19","#303830","#4f5942","#78805a","#a7a477","#d3b376","#f7d391"]
+  bombardier:["#1b1c19","#303830","#4f5942","#78805a","#a7a477","#d3b376","#f7d391"],
+  wraith:["#171727","#29253e","#43385d","#64517f","#9679ad","#c3a5d7","#f0dbff"]
 });
 function r322EnemyCell(kind,row,state,frame){
   const pal=r322EnemyPalettes[kind];if(!pal)return null;
@@ -2088,6 +2089,42 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  if(kind==="wraith"){
+    // Original spectral silhouette: hollow mask, torn floating robes,
+    // antique crown, hooked claws and a phase-shift sigil.
+    if(death&&f>=2){
+      poly([[4,22],[9,20],[14,23],[19,20],[25,25],[22,28],[5,28]],1);
+      poly([[6,23],[12,22],[14,25],[20,23],[22,26],[10,27]],3);
+      rect(9,24,3,2,5);rect(17,25,3,1,6);put(4,20,4);put(24,19,5);
+      return {width,height,pixels,colours};
+    }
+    const y=bob+(hurt?2:death?4:0),faceX=side?2:0;
+    poly([[14,1+y],[19,3+y],[22,8+y],[20,12+y],[23,16+y],[25,21+y],[22,25+y],[24,28],[18,26],[15,29],[12,26],[7,28],[8,24+y],[3,22+y],[5,16+y],[8,12+y],[6,8+y],[9,3+y]],1);
+    poly([[14,3+y],[19,5+y],[20,9+y],[17,13+y],[10,13+y],[8,9+y],[10,5+y]],3);
+    poly([[14,3+y],[11,5+y],[9,8+y],[11,9+y],[13,6+y]],5);
+    poly([[9,12+y],[19,12+y],[21,19+y],[20,24],[16,22],[14,27],[11,23],[7,25],[8,19+y]],3);
+    poly([[12,13+y],[15,14+y],[15,22],[12,24],[11,19+y]],4);
+    poly([[17,14+y],[19,19+y],[18,24],[16,20+y]],2);
+    rect(10,11+y,8,2,19);rect(12,11+y,4,1,6);
+    // Crown is a broken, tarnished circlet rather than a generic ghost hood.
+    rect(10,3+y,8,1,19);rect(10,1+y,1,3,19);rect(14,0+y,1,3,19);rect(17,1+y,1,3,19);
+    if(!back){
+      poly([[10+faceX,7+y],[18,7+y],[17,11+y],[12+faceX,11+y]],1);
+      rect(11+faceX,8+y,2,1,7);if(!side)rect(16,8+y,2,1,7);
+      rect(13+faceX,10+y,2,1,5);
+    }else{rect(12,7+y,4,3,4);rect(13,8+y,2,2,6)}
+    const reach=attack?[0,2,4,1][f]:walk?f:0;
+    poly([[8,14+y],[4,15+y-reach],[2,19+y-reach],[5,21+y-reach],[9,18+y]],2);
+    poly([[20,14+y],[24,14+y-reach],[26,18+y-reach],[23,21+y-reach],[19,18+y]],2);
+    rect(3,18+y-reach,3,2,5);rect(23,17+y-reach,3,2,5);
+    put(2,19+y-reach,6);put(26,18+y-reach,6);
+    if(attack){
+      const r=3+(f%3);for(let i=-r;i<=r;i++){put(14+i,17+y,6);put(14,17+y+i,7)}
+      put(10,15+y,6);put(18,19+y,6);
+    }else{rect(13,16+y,2,3,5);put(14,17+y,7)}
+    if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}
+    return {width,height,pixels,colours};
+  }
   // In defeat frames the whole pose settles, keeping a recognisable body.
   if(death&&f>=2){
     poly([[3,21],[8,19],[19,19],[25,23],[25,27],[4,27]],1);rect(6,23,15,3,3);rect(8,23,5,1,4);
@@ -2164,12 +2201,14 @@ function r322EnemyCanvas(kind,row,state,frame){
   }
   r322EnemyCells.set(key,canvas);return canvas;
 }
+function r329EnemyArtKind(e){return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
 function r322DrawEnemy(e,cx,cy){
-  if(!r322EnemyPalettes[e?.kind]||e.follower||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
+  const artKind=r329EnemyArtKind(e);
+  if(!r322EnemyPalettes[artKind]||e.follower||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
-  const image=r322EnemyCanvas(e.kind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*(e.kind==="berserker"?1.26:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
+  const size=Math.round(C.tile*(e.kind==="berserker"?1.26:artKind==="wraith"?1.20:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;

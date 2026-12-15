@@ -3,7 +3,7 @@ import fs from "node:fs";
 const source=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"utf8");
 const a=source.indexOf("const r322EnemyPalettes="),b=source.indexOf("function drawPunyEnemySprite(",a);
 assert.ok(a>=0&&b>a);
-const api=new Function(source.slice(a,b)+"return {cell:r322EnemyCell,palettes:r322EnemyPalettes}")();
+const api=new Function(source.slice(a,b)+"return {cell:r322EnemyCell,palettes:r322EnemyPalettes,artKind:r329EnemyArtKind}")();
 const kinds=Object.keys(api.palettes),hash=cell=>Array.from(cell.pixels).join(",");
 const identities=new Set(),states=["idle","move","attack","hurt","death"];
 let frames=0;
@@ -22,7 +22,12 @@ for(const kind of kinds){
  const right=api.cell(kind,2,"idle",0),left=api.cell(kind,6,"idle",0);
  for(let y=0;y<30;y++)for(let x=0;x<28;x++)assert.equal(right.pixels[y*28+x],left.pixels[y*28+27-x]);
 }
-assert.equal(identities.size,3);assert.equal(api.cell("scout",0,"idle",0),null);
+assert.equal(identities.size,4);assert.equal(api.cell("scout",0,"idle",0),null);
+assert.equal(api.artKind({kind:"ghost",r299Role:"wraith"}),"wraith");
+assert.equal(api.artKind({kind:"ghost"}),"ghost");
+assert.equal(api.artKind({kind:"hexMage"}),"hexMage");
+assert.ok(source.includes("r299Role:q.r299Role"));
+assert.ok(fs.readFileSync(new URL("../js/game-local-runtime.js",import.meta.url),"utf8").includes("r299Role:e.r299Role,followerKind:"));
 assert.ok(source.includes("if(r322DrawEnemy(e,cx,cy))return true;"));
 assert.ok(source.includes('source:"r322-original"'));
 console.log("R322 original pixel cell geometry, directional/animation variants PASS",frames);
