@@ -55,7 +55,7 @@ assert.notDeepEqual(live,later);
 assert.deepEqual(element("shock",true,true,0),element("shock",true,true,120));
 
 function wind(t){now=t;ops=[];const before=JSON.stringify(world);scope.drawWindyCorridor();assert.equal(depth,0);assert.equal(JSON.stringify(world),before);return JSON.stringify(ops)}
-for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(q==="rich"&&!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));const count=JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length;if(q==="rich"&&!rm)assert.ok(count>=9&&count<=18&&count%3===0);else assert.ok(count>=1&&count<=2)}
+for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));const count=JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length,lanes=rm?2:quality==="severe"?1:quality==="reduced"?2:3;if(!rm)assert.ok(count>=lanes*3&&count<=lanes*6&&count%3===0);else assert.ok(count>=1&&count<=4)}
 visible=false;distance=8;assert.equal(wind(0),"[]");visible=true;inView=false;assert.equal(wind(0),"[]");inView=true;world.map[4][4]=1;assert.equal(wind(0),"[]");world.map[4][4]=0;world.map[4][3]=world.map[4][5]=1;world.map[3][4]=world.map[5][4]=0;assert.ok(wind(0).includes("rotate"));
 
 for(const tile of [32,42,64])for(const axis of [-5,0,1,7,80])for(const lane of [0,1,2])for(const clock of [0,120,750,1000000]){
