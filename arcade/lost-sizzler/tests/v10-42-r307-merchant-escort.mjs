@@ -23,7 +23,7 @@ assert.ok(placed>=16);
 const src=read("v10-42-r115-floor-trials.js"),i=src.indexOf("  function r307Recruit("),j=src.indexOf("  const baseDecorate=",i);
 assert.ok(i>=0&&j>i);
 const api=new Function(src.slice(i,j)+"return {recruit:r307Recruit,tick:r307EscortTick}")();
-const h={r307Merchant:{x:0,y:0,phase:"waiting",reward:5}},r={gold:8},p={x:1,y:0,health:5},adapter={inSanctuary:(w,x,y)=>x>=3,pathStep:(w,h,m)=>({x:m.x+1,y:m.y}),walkable:()=>true,goldBalance:r=>r.gold};
+const h={r307Merchant:{x:0,y:0,phase:"waiting",reward:5}},r={gold:8},p={x:1,y:0,health:5},adapter={inSanctuary:(w,x,y)=>x>=3,roomAt:(w,x,y)=>x>=3?1:0,pathStep:(w,h,m)=>({x:m.x+1,y:m.y}),walkable:()=>true,goldBalance:r=>r.gold};
 assert.equal(api.recruit(h,{x:2,y:0,health:5}),false);
 assert.equal(api.recruit(h,p),true);assert.equal(api.recruit(h,p),false);
 p.x=4;assert.equal(api.tick({},h,r,[p],16,adapter),null);assert.equal(h.r307Merchant.x,1);

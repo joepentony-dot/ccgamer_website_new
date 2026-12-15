@@ -15,7 +15,7 @@ h.weightBridge={pitTiles:[{x:2,y:2}]};assert.equal(api.hint(w,h,p,t,1800),"ROUTE
 delete h.weightBridge;h.generators=[{x:2,y:2,alive:true}];assert.equal(api.hint(w,h,p,t,2400),"ROUTE BLOCKED");
 h.generators[0].alive=false;assert.equal(api.hint(w,h,p,t,3000),"SOUTH · 4 STEPS");
 let routeHost;const host={r307Merchant:{phase:"following",x:0,y:0,stepMs:0,reward:5},enemies:[{alive:true,x:1,y:0}],traps:[{active:true,x:2,y:0}],generators:[{alive:true,x:3,y:1}]};
-api.tick({},host,{gold:0},[{x:3,y:0,health:5}],16,{inSanctuary:()=>false,pathStep:(w,h)=>{routeHost=h;return {x:0,y:1}},walkable:()=>true,goldBalance:r=>r.gold});
+api.tick({},host,{gold:0},[{x:3,y:0,health:5}],16,{inSanctuary:()=>false,roomAt:()=>0,pathStep:(w,h)=>{routeHost=h;return {x:0,y:1}},walkable:()=>true,goldBalance:r=>r.gold});
 assert.equal(routeHost.blockingDecor.length,3);assert.equal(host.r307Merchant.y,1);assert.equal(host.blockingDecor,undefined);
 const e={switches:[0,1,2].map(i=>({r300Expedition:true,r300CacheId:"c",toggled:i===0,active:i!==0})),chests:[{id:"c",r300ExpeditionCache:true}]};
 assert.equal(api.status(e).done,1);assert.equal(api.status(e).unlocked,false);

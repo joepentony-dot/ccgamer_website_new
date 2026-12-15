@@ -464,20 +464,34 @@
     if(!live.length)return null;
     const target=live.slice().sort((a,b)=>Math.abs(a.x-m.x)+Math.abs(a.y-m.y)-Math.abs(b.x-m.x)-Math.abs(b.y-m.y))[0];
     const finish=()=>{
-      if(!api.inSanctuary(w,m.x,m.y)||!live.some(p=>api.inSanctuary(w,p.x,p.y)))return false;
+      if(!api.inSanctuary(w,m.x,m.y)||!live.some(p=>api.inSanctuary(w,p.x,p.y)&&api.roomAt(w,p.x,p.y)===api.roomAt(w,m.x,m.y)))return false;
       const balance=api.goldBalance(r),next=balance+m.reward;if(!Number.isSafeInteger(next))return false;
       m.phase="rescued";r.gold=next;h.revision=(h.revision||0)+1;return true;
     };
     if(finish())return "rescued";
     m.stepMs=Math.max(0,m.stepMs-dt);if(m.stepMs>0)return null;
     m.stepMs=280;
-    if(Math.abs(target.x-m.x)+Math.abs(target.y-m.y)<=1)return null;
+    const targetSafe=api.inSanctuary(w,target.x,target.y),sameSafe=targetSafe&&api.inSanctuary(w,m.x,m.y)&&api.roomAt(w,m.x,m.y)===api.roomAt(w,target.x,target.y);
+    if(!targetSafe&&Math.abs(target.x-m.x)+Math.abs(target.y-m.y)<=1)return null;
     const blocked=[...(h.blockingDecor||[]),...(h.generators||[]).filter(g=>g.alive),...(h.traps||[]).filter(t=>t.active),...(h.enemies||[]).filter(e=>e.alive),...live.filter(p=>p!==target)];
     const bridge=h.weightBridge;
     if(bridge){blocked.push(...(bridge.pitTiles||[]));if(!bridge.rebuilt&&!bridge.stabilized)blocked.push(...(bridge.bridgeTiles||[]))}
     const routeHost={...h,blockingDecor:blocked.filter(o=>!(o.x===m.x&&o.y===m.y)&&!(o.x===target.x&&o.y===target.y))};
-    const next=api.pathStep(w,routeHost,m,target,true);
-    if(!next||Math.abs(next.x-m.x)+Math.abs(next.y-m.y)!==1||!api.walkable(w.map,next.x,next.y,h)||(h.enemies||[]).some(e=>e.alive&&e.x===next.x&&e.y===next.y)||live.some(p=>p.x===next.x&&p.y===next.y)||(h.traps||[]).some(t=>t.active&&t.x===next.x&&t.y===next.y))return null;
+    // If the leader is safely inside, aim for an unoccupied tile in
+    // that same room rather than stopping outside an adjacent threshold.
+    const safeStep=q=>q&&api.walkable(w.map,q.x,q.y,h)&&!blocked.some(o=>o.x===q.x&&o.y===q.y)&&!live.some(p=>p.x===q.x&&p.y===q.y);
+    let next=null;
+    if(targetSafe&&!sameSafe&&Math.abs(target.x-m.x)+Math.abs(target.y-m.y)<=1){
+      const roomId=api.roomAt(w,target.x,target.y),room=w.rooms?.find(r=>r.id===roomId);
+      const candidates=[];
+      if(room)for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        const q={x,y};if(api.roomAt(w,x,y)===roomId&&safeStep(q))candidates.push(q);
+      }
+      candidates.sort((a,b)=>Math.abs(a.x-m.x)+Math.abs(a.y-m.y)-Math.abs(b.x-m.x)-Math.abs(b.y-m.y)||a.y-b.y||a.x-b.x);
+      const safeRoute={...routeHost,blockingDecor:[...routeHost.blockingDecor,...live]};
+      for(const q of candidates){const step=api.pathStep(w,safeRoute,m,q,true);if(step&&Math.abs(step.x-m.x)+Math.abs(step.y-m.y)===1&&safeStep(step)){next=step;break}}
+    }else next=api.pathStep(w,routeHost,m,target,true);
+    if(!next||Math.abs(next.x-m.x)+Math.abs(next.y-m.y)!==1||!safeStep(next))return null;
     const from={x:m.x,y:m.y};m.x=next.x;m.y=next.y;h.revision=(h.revision||0)+1;
     api.motion?.(m,from,next);
     return finish()?"rescued":null;
@@ -618,7 +632,7 @@
     movementTriggers=function r115MovementTriggers(player,...args){const result=baseMovementTriggers(player,...args);if(r307Recruit(host,player)){try{showToast("STRANDED MERCHANT","Escort me to a lit sanctuary. I will pay you 5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const trial=host?.floorTrial;if(trial){introduceTrial(trial);noticeForRoom(player);lightBrazierAt(player);refreshTrial(host)}return result}
   }
   if(typeof updateTimed==="function"){
-    const baseUpdateTimed=updateTimed;updateTimed=function r115UpdateTimed(...args){const result=baseUpdateTimed(...args);refreshTrial(host);const merchantResult=r307EscortTick(world,host,run,localPlayers(),args[0],{inSanctuary:SYS.inSanctuary,pathStep:SYS.pathStep,walkable:W.playerWalkable,goldBalance:PGR.merchantGoldBalance,motion:(m,a,b)=>{window.CCGRecordScoutMotion?.(m,a.x,a.y,b.x,b.y,performance.now())}});if(merchantResult==="rescued"){try{showToast("MERCHANT RESCUED","Safe at last. +5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const state=r305VaultTick(host,args[0]);if(state){try{showToast(state==="won"?"VAULT CLAIMED":"VAULT SEALED",state==="won"?"You reached the supplies in time.":"Time expired. Your main floor objective is unaffected.",state==="won"?"green":"cyan",5000);updateQuests?.()}catch(_){}}return result}
+    const baseUpdateTimed=updateTimed;updateTimed=function r115UpdateTimed(...args){const result=baseUpdateTimed(...args);refreshTrial(host);const merchantResult=r307EscortTick(world,host,run,localPlayers(),args[0],{inSanctuary:SYS.inSanctuary,roomAt:W.roomAt,pathStep:SYS.pathStep,walkable:W.playerWalkable,goldBalance:PGR.merchantGoldBalance,motion:(m,a,b)=>{window.CCGRecordScoutMotion?.(m,a.x,a.y,b.x,b.y,performance.now())}});if(merchantResult==="rescued"){try{showToast("MERCHANT RESCUED","Safe at last. +5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const state=r305VaultTick(host,args[0]);if(state){try{showToast(state==="won"?"VAULT CLAIMED":"VAULT SEALED",state==="won"?"You reached the supplies in time.":"Time expired. Your main floor objective is unaffected.",state==="won"?"green":"cyan",5000);updateQuests?.()}catch(_){}}return result}
   }
 
   if(typeof drawShrinesSwitches==="function"){
