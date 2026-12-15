@@ -206,15 +206,30 @@ function tryDoor(p,x,y){
 }
 function chestScoreReward(chest){if(chest?.weightBridgeReward)return 1500;return 100+Math.min(400,Math.max(0,Math.floor(Number(chest?.depth)||0))*25)}
 function chestBronzeDoorAlreadyPaid(chest){const roomId=Number(chest?.roomId);if(!Number.isFinite(roomId))return false;return(host.doors||[]).some(d=>d.type==="bronze"&&Number(d.roomId)===roomId&&!d.locked)}
+// R310: the two fixed adventure caches use the canonical atomic inventory
+// writer before committing chest score or opening. A full bag cannot eat
+// a prize, and the vault's two potions are a single all-or-nothing claim.
+function r310ClaimAdventureCache(p,chest,inventory){
+  if(!chest?.r305VaultCache&&!chest?.r309RuneCache)return null;
+  const loot=chest.loot,kind=chest.r305VaultCache?"potion":"mapReveal",qty=chest.r305VaultCache?2:1;
+  if(!chest.active||chest.opened||!p||loot?.kind!==kind||loot.qty!==qty)return false;
+  return inventory.inventoryAdd(p,{kind,name:loot.name,short:kind==="potion"?"POTION":"MAP",qty});
+}
 function openChest(p,chest){
   if(!chest?.active)return true;const roomKeyPaid=chestBronzeDoorAlreadyPaid(chest);if(chest.locked&&!roomKeyPaid&&p.bronzeKeys<=0){const now=performance.now();if(!chest._lockedFeedbackAt||now-chest._lockedFeedbackAt>=1200){chest._lockedFeedbackAt=now;S.sfx("locked");showToast("LOCKED CHEST","A bronze key opens it. Come back after finding one.","red",4200,{dropIfBusy:true})}return false}
+  const adventureClaim=r310ClaimAdventureCache(p,chest,PGR);
+  if(adventureClaim===false){
+    const now=performance.now();
+    if(!Number.isFinite(chest._r310FullAt)||now-chest._r310FullAt>=1200){chest._r310FullAt=now;showToast("INVENTORY FULL","Free enough space for the complete cache reward. The chest has not been claimed.","red",4500,{dropIfBusy:true})}
+    return false;
+  }
   const paidBronzeKey=Boolean(chest.locked&&!roomKeyPaid);if(chest.locked&&!roomKeyPaid)p.bronzeKeys--;if(paidBronzeKey)try{window.CCGLostSizzlerVoice?.say?.("chestUnlocked",{cooldown:0})}catch(_){}chest.locked=false;
   chest.opened=true;chest.openedAt=performance.now();chest.active=false;host.revision++;run.stats.chests++;S.sfx("chest");shake=4;
   const loot=chest.loot||(chest.weightBridgeReward?(PGR.magicSackTier?.(p)||0)<3?{kind:"magicSack",rarity:"GOLD MEDAL",name:"Magic Sack"}:{kind:"mapReveal",rarity:"GOLD MEDAL",name:"Cartographer's Eye"}:PGR.lootForChest(chest,run,Math.random)),evolvingWeapon=loot.kind==="weaponLoot"&&Boolean(window.CCGLostSizzlerV142R47FirearmEvolution),name=evolvingWeapon?"WEAPON CACHE":loot.weapon?.displayName||loot.name||loot.kind.toUpperCase(),col=loot.rarity==="GOLD MEDAL"?P.gold:loot.rarity==="ZZAP! 97%"?P.pink:P.cyan,scoreReward=chestScoreReward(chest);
   chest.rewardScore=scoreReward;score+=scoreReward;
   showToast(chest.weightBridgeReward?"TRICKSTER CACHE OPENED":"CHEST OPENED",chest.weightBridgeReward?`The far-side prize pays off: ${name}, +${scoreReward.toLocaleString()} score and a high-tier bridge reward.`:`Inside: ${name}. +${scoreReward.toLocaleString()} score.`,loot.rarity==="GOLD MEDAL"?"gold":loot.rarity==="ZZAP! 97%"?"red":"cyan",chest.weightBridgeReward?9000:7000);
   floatText(chest.x,chest.y,`+${scoreReward.toLocaleString()} SCORE`,P.gold,{life:2600});
-  setTimeout(()=>{if(["playing","inventory"].includes(mode)){floatPickupText(p,name,col);applyLoot(loot,p)}},500);
+  setTimeout(()=>{if(["playing","inventory"].includes(mode)){floatPickupText(p,name,col);if(adventureClaim!==true)applyLoot(loot,p)}},500);
   return true
 }
 function tryChest(p,x,y){
