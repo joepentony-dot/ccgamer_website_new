@@ -6,7 +6,7 @@ const segment=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0
 let q="rich",reduced=false,now=0,ops=[],depth=0,visible=true,distance=1,inView=true;
 const art={complete:true,naturalWidth:16,naturalHeight:16};
 const canvasStack=[];
-const ctx=new Proxy({globalAlpha:1,createRadialGradient(...v){ops.push(["radial",...v]);return {addColorStop(...a){ops.push(["stop",...a])}}},save(){depth++;canvasStack.push(this.globalAlpha)},restore(){depth--;this.globalAlpha=canvasStack.pop()}}, {get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v]);return true}});
+const ctx=new Proxy({globalAlpha:1,createRadialGradient(...v){ops.push(["radial",...v]);return {addColorStop(...a){ops.push(["stop",...a])}}},save(){depth++;canvasStack.push(this.globalAlpha)},restore(){depth--;this.globalAlpha=canvasStack.pop()}}, {get(t,k){return t[k]??((...v)=>ops.push([k,...v]))},set(t,k,v){t[k]=v;ops.push([k,v&&typeof v.addColorStop==="function"?"radial-gradient":v]);return true}});
 const world={map:Array.from({length:9},()=>Array(9).fill(1))},host={spiderNest:{corridorCells:[{x:4,y:4}]}},C={tile:42},focus={};
 world.map[4][3]=world.map[4][4]=world.map[4][5]=0;
 const scope={ctx,C,world,host,focus,lostSizzlerPixelAssets:{hazardHole:art},P:{green:"#0f0"},dungeonRenderQuality:()=>q,dungeonReducedMotion:()=>reduced,performance:{now:()=>now},visibleTo:()=>visible,md:()=>distance,tileInRenderView:()=>inView,ws:(x,y)=>({x:x*C.tile,y:y*C.tile}),r248WebHazardFrame:()=>1,r248WebDrawHazardArt:(...v)=>{ops.push(["flame",...v]);return true}};
