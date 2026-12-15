@@ -9,7 +9,9 @@ assert.ok(atlas.includes('width="168" height="42"')&&atlas.includes('shape-rende
 assert.doesNotMatch(atlas,/<script|<foreignObject|\bhref\s*=/i);
 assert.equal(manifest.images.visualOverhaul.r201ThresholdFlagstoneAtlas.asset,"assets/pixel/visual-overhaul/r201/threshold-flagstones.svg");
 assert.ok(source.includes('premiumThresholdFlagstones:make("assets/pixel/visual-overhaul/r201/threshold-flagstones.svg")'));
-assert.ok(source.includes("if(!drawDungeonPremiumFlagstone(s,h,room)&&floorArt?.complete"));
+assert.ok(source.includes("const thresholdFlagstone=drawDungeonPremiumFlagstone(s,h,room);"));
+assert.ok(source.includes("if(!thresholdFlagstone&&floorArt?.complete"));
+assert.ok(source.includes("if(!premiumBiomeFloor&&!thresholdFlagstone){"));
 const fast=source.slice(source.indexOf("function drawTilePerformance"),source.indexOf("// R201: original"));
 assert.doesNotMatch(fast,/drawDungeonPremiumFlagstone/);
 const begin=source.indexOf("function drawDungeonPremiumFlagstone("),end=source.indexOf("function drawTile(x,y)",begin);
