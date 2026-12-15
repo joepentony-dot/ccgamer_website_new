@@ -191,7 +191,7 @@
           setTimeout(()=>{
             try{
               if(!loot||typeof loot!=="object")return;
-              if(!appliedChestLoot.has(loot)&&chestPlayerStillActive(player)){
+              if(!(chest.r312AdventureLootDelivered===true&&(chest.r305VaultCache||chest.r309RuneCache))&&!appliedChestLoot.has(loot)&&chestPlayerStillActive(player)){
                 applyLoot(loot,player);diagnostics.chestLootRecoveries++;
                 try{floatPickupText(player,name,loot.rarity==="GOLD MEDAL"?P.gold:loot.rarity==="ZZAP! 97%"?P.pink:P.cyan)}catch(_){}
               }
