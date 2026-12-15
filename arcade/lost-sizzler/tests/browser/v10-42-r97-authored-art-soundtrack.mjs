@@ -8,6 +8,8 @@ const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../../.
 const source=fs.readFileSync(path.join(repo,"arcade/lost-sizzler/js/game-render.js"),"utf8");
 const setup=source.slice(0,source.indexOf("const chestRenderDiagnostics"));
 const routes=source.slice(source.indexOf("const PUNY_ENEMY_CELL="),source.indexOf("function drawEnemy(e)"));
+const attackFrames=source.slice(source.indexOf("const ENEMY_ATTACK_RENDER_FRAMES="),source.indexOf("function enemyAnimationPose("));
+assert.ok(attackFrames.startsWith("const ENEMY_ATTACK_RENDER_FRAMES="));
 const playlist=fs.readFileSync(path.join(repo,"arcade/lost-sizzler/js/lost-sizzler-playlist-audio.js"),"utf8");
 const admin=fs.readFileSync(path.join(repo,"arcade/lost-sizzler/js/admin-audio-overrides.js"),"utf8");
 const sockets=new Set();
@@ -37,7 +39,7 @@ try{
     });
     await page.goto(website+"/arcade/lost-sizzler/version.json");
     await page.setContent('<meta name="ccg-lost-sizzler-cache" content="20261002r97"><style>body{margin:0;background:#09040f;color:#eddbb8;font:12px Georgia}canvas{image-rendering:pixelated;max-width:100%}</style><canvas id="proof" width="780" height="420"></canvas>');
-    await page.addScriptTag({content:'const canvas=document.getElementById("proof"),ctx=canvas.getContext("2d"),P={red:"#f00",cyan:"#0ff"};function enemySpriteSeed(){return 0}\n'+setup+"\n"+routes});
+    await page.addScriptTag({content:'const canvas=document.getElementById("proof"),ctx=canvas.getContext("2d"),C={tile:42},P={red:"#f00",cyan:"#0ff"};function enemySpriteSeed(){return 0}\n'+setup+"\n"+attackFrames+"\n"+routes});
     await page.waitForFunction(()=>Object.values(lostSizzlerPixelAssets).filter(x=>x instanceof Image).every(x=>x.complete));
     const result=await page.evaluate(()=>{
       const kinds=["spider","skeleton","knight","scout","hunter","ambusher","guard","charger","ranger","root","cook","firebreather","ghost"],rows=[];

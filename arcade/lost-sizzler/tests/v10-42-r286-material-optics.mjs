@@ -9,7 +9,9 @@ let ops=[],depth=0,failed=false,hidden=new Set();
 const ctx={globalCompositeOperation:"lighter",globalAlpha:.7,shadowBlur:5,imageSmoothingEnabled:true,save(){depth++},restore(){depth--},beginPath(){ops.push(["begin"])},rect(...v){ops.push(["rect",...v])},clip(){ops.push(["clip"])},moveTo(...v){ops.push(["move",...v])},lineTo(...v){ops.push(["line",...v])},closePath(){},fill(){ops.push(["fill"])},drawImage(...v){if(failed)throw Error("decode");ops.push(["image",...v])},createLinearGradient(...v){ops.push(["gradient",...v]);return{addColorStop(...v){ops.push(["stop",...v])}}}};
 const art=Object.fromEntries(["shards-a","shards-b","broken-barrel"].map(k=>[k,{id:k,complete:true,naturalWidth:16,naturalHeight:16}]));
 const world={map:Array.from({length:9},()=>Array(9).fill(1))},C={tile:42},focus={x:4,y:4},scope={ctx,C,world,focus,visibleTo:(_p,x,y)=>!hidden.has(x+","+y),ws:(x,y)=>({x:x*C.tile,y:y*C.tile}),lostSizzlerPixelAssets:{sceneryR286:art}};
-vm.createContext(scope);vm.runInContext(source.slice(start,end)+source.slice(ls,le),scope);
+const flameStart=source.indexOf("function r291FlamePulse("),flameEnd=source.indexOf("function r291WallEmber(",flameStart),hashSource=source.split("\n").find(line=>line.startsWith("function tileHash("));
+assert.ok(flameStart>=0&&flameEnd>flameStart&&hashSource);
+vm.createContext(scope);vm.runInContext(hashSource+"\n"+source.slice(flameStart,flameEnd)+source.slice(start,end)+source.slice(ls,le),scope);
 for(const shape of ["ceramic","splinter"])for(const quality of ["rich","reduced","severe"])for(const size of [2,4,7])for(let fragment=0;fragment<18;fragment++){
   ops=[];const q={shape,size,fragment},before=JSON.stringify(q),ok=scope.r286DrawMaterialFragment(q,quality);assert.equal(ok,quality!=="severe");assert.equal(depth,0);assert.equal(JSON.stringify(q),before);
   if(ok){const images=ops.filter(v=>v[0]==="image");assert.equal(images.length,1);const [_,image,x,y,w,h,dx,dy,dw,dh]=images[0];assert.ok(shape==="ceramic"?image.id.startsWith("shards"):image.id==="broken-barrel");assert.ok(x>=0&&y>=0&&x+w<=16&&y+h<=16&&dw>0&&dh>0);assert.ok(Math.abs(dx)<=dw&&Math.abs(dy)<=dh)}
