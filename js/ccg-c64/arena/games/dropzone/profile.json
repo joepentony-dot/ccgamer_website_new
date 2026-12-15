@@ -62,11 +62,34 @@
       ],
       "requireConsecutiveFrames": 25,
       "requireActiveZeroAndPositiveScoreTransition": true,
-      "trust": "local-unverified-display-only"
+      "trust": "local-unverified-display-only",
+      "memoryAlternative": {
+        "format": "Exact padded text work area in unmodified 64 KiB RAM",
+        "evidenceWorkflowRun": 48694510874,
+        "evidenceArtifact": 16478351569,
+        "evidenceZipSha256": "3d280842a6aa87da54ba795eea770635af2160577e577c27c293368ff85ca370",
+        "screenBase": "0xB800",
+        "lines": [
+          {
+            "address": "0x44D0",
+            "text": "||||g|a|m|e||o|v|e|r||||"
+          },
+          {
+            "address": "0x4520",
+            "text": "||||||your|rank|is||||||"
+          }
+        ],
+        "observedTerminalMatches": 9,
+        "observedOtherMatches": 0,
+        "observedOtherCaptures": 40,
+        "requireValidHud": true,
+        "requireStableFinalScore": true,
+        "requireConsecutiveFrames": 25
+      }
     },
     "reader": "./score-reader.mjs",
     "runObserver": "./run-observer.mjs",
-    "notes": "Exact CRT real PAL capture recorded active score 0, 10, 280; GAME OVER white text visible at diagnostic relative frames 2750..3350, absent at 2600 and 3425. Local video observer requires 25 consecutive matching frames plus zero-to-positive score transition. Native in-game ranking varies; only first two text lines are matched. Server admission and publication require explicit release.",
+    "notes": "Exact CRT real PAL capture recorded active score 0, 10, 280; GAME OVER white text visible at diagnostic relative frames 2750..3350, absent at 2600 and 3425. Local video observer requires 25 consecutive matching frames plus zero-to-positive score transition. Native in-game ranking varies; only first two text lines are matched. Server admission and publication require explicit release. A second terminal path matches both exact RAM text lines; same valid HUD, fresh zero, positive score, stable final score and 25 consecutive frames required. No new trust claim; live acceptance pending.",
     "screenDigitLayout": {
       "startX": 26,
       "topY": 162,
