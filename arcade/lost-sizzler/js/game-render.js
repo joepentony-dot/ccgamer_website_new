@@ -679,10 +679,55 @@ function r269DrawWeb(s,h,wall,edgeMask,art=lostSizzlerPixelAssets.fixturesR269){
   ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=wall?(col===0?.48:.57):.30;ctx.drawImage(art,col*16,0,16,16,Math.round(s.x+dx),Math.round(s.y+dy),size,size);return true}catch(_){return false}finally{ctx.restore()}
 }
 function r269LightColumn(h,now,animate,lantern){return lantern?7:5+(animate?(Math.floor(Math.max(0,Number(now)||0)/240)+(h>>>0))%2:(h>>>0)%2)}
+function r290FixtureGlow(cx,cy,t,phase,animate,strength){
+  if(typeof ctx.createRadialGradient!=="function")return;
+  const flicker=animate?.88+.12*Math.sin(phase):1;
+  ctx.save();try{
+    const radius=t*.48,gradient=ctx.createRadialGradient(cx,cy,0,cx,cy,radius);
+    if(!gradient?.addColorStop)return;
+    gradient.addColorStop(0,"rgba(255,216,142,.35)");
+    gradient.addColorStop(.38,"rgba(235,140,54,.21)");
+    gradient.addColorStop(.74,"rgba(184,73,31,.06)");
+    gradient.addColorStop(1,"rgba(184,73,31,0)");
+    ctx.globalAlpha*=strength*flicker;ctx.shadowBlur=0;ctx.fillStyle=gradient;
+    ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
+  }catch(_){}finally{ctx.restore()}
+}
+function r290DrawHearth(q,h,now,animate,rich,frames){
+  if(frames?.length!==5||!frames.every(i=>i?.complete&&i.naturalWidth>0&&i.naturalHeight>0))return false;
+  const t=C.tile,seed=(h>>>0)%5,still=!animate||!rich;
+  const frame=frames[still?seed:(Math.floor(Math.max(0,now)/115)+seed)%5];
+  const cx=q.x+t*.5,cy=q.y+t*.54,unit=Math.max(1,Math.round(t*.034));
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(q.x,q.y,t,t);ctx.clip();
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.fillStyle="rgba(12,8,10,.39)";ctx.beginPath();ctx.ellipse(cx,q.y+t*.91,t*.43,t*.075,0,0,Math.PI*2);ctx.fill();
+    ctx.drawImage(frame,Math.round(q.x),Math.round(q.y),t,t);
+    if(rich)r290FixtureGlow(cx,cy,t,now/125+seed,!still,.65);
+    if(!still){
+      for(let n=0;n<4;n++){
+        const progress=((Math.max(0,now)+n*273+seed*57)%1092)/1092;
+        const x=cx+(n-1.5)*t*.095+Math.sin(progress*4+n)*t*.037;
+        const y=q.y+t*(.72-progress*.34);
+        ctx.save();try{
+          ctx.globalAlpha*=Math.sin(progress*Math.PI)*.75;
+          ctx.fillStyle=n%2?"#f9cf88":"#d77839";ctx.fillRect(Math.round(x),Math.round(y),unit,unit);
+        }finally{ctx.restore()}
+      }
+    }
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function r269DrawDecorLight(s,h,now,animate,rich,lantern,wall=false,art=lostSizzlerPixelAssets.fixturesR269){
   if(!r269FixtureReady(art))return false;
   const col=r269LightColumn(h,now,animate,lantern),tile=C.tile,size=Math.max(1,Math.round(tile*(wall?.83:.90))),x=Math.round(s.x+(tile-size)/2),y=Math.round(s.y+(wall?-.04:.02)*tile);
-  ctx.save();try{ctx.imageSmoothingEnabled=false;if(rich){ctx.shadowColor="rgba(239,161,63,.62)";ctx.shadowBlur=animate?5+Math.sin(now/240+(h>>>0)%7)*1.5:5}ctx.drawImage(art,col*16,0,16,16,x,y,size,size);return true}catch(_){return false}finally{ctx.restore()}
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    // Retain the original frame/silhouette, add a warm glass/candle core.
+    ctx.drawImage(art,col*16,0,16,16,x,y,size,size);
+    if(rich)r290FixtureGlow(s.x+tile*.5,y+size*(lantern?.49:.30),tile,now/240+(h>>>0)%7,animate,lantern?.60:.43);
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
 }
 // R286 visual review: original RPG stone replaces dense repeating technology panels.
 // Keep occasional original themed inlays, not a patterned board across the room.
@@ -1010,45 +1055,65 @@ function drawSecretWall(d,s){
 function drawDoorAsset(d,s,eased,lockedCol,now){
   const closed=lostSizzlerPixelAssets.doorLeafClosed,open=lostSizzlerPixelAssets.doorLeafOpen;
   const ready=closed?.complete&&closed.naturalWidth>=16&&closed.naturalHeight>=16&&open?.complete&&open.naturalWidth>=16&&open.naturalHeight>=16;
-  if(!ready)return false;
+  if(!ready||d.type==="secret")return false;
   const horizontal=d.orientation==="horizontal",state=d.open?"open":d.opening?"opening":"closed",cx=s.x+C.tile/2,cy=s.y+C.tile/2,size=C.tile,th=secretWallTheme(d);
-  ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(cx),Math.round(cy));
+  ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(cx),Math.round(cy));
   // Normalise every doorway to the same local orientation, then rotate the
   // complete masonry/leaf assembly for east-west walls.
   if(!horizontal)ctx.rotate(Math.PI/2);
-  const half=size/2,jamb=Math.max(5,Math.round(size*.14)),lintel=Math.max(6,Math.round(size*.16));
+  const half=size/2,jamb=Math.max(3,Math.round(size*.17)),lintel=Math.max(4,Math.round(size*.19)),unit=Math.max(1,Math.round(size*.038));
+  ctx.beginPath();ctx.rect(-half,-half,size,size);ctx.clip();
+  const inheritedAlpha=ctx.globalAlpha;
   // Deep threshold and recess: even an open door remains visibly cut through a wall.
   ctx.fillStyle="#050408";ctx.fillRect(-half+2,-half+3,size-4,size-6);
   ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect(-half+jamb,-half+lintel,size-jamb*2,size-lintel-3);
   ctx.shadowColor=d.locked?lockedCol:"rgba(214,157,82,.38)";ctx.shadowBlur=d.locked?11:6;
-  if(state==="open"){
+  // Slide the original closed leaf behind the masonry in the existing opening
+  // interval. The authored open image remains the revealed passage surface.
+  // Reduced motion uses a stable halfway pose until the authoritative open flag.
+  const still=dungeonReducedMotion()||!dungeonRenderRichFx();
+  const travel=state==="opening"?(still?.5:Math.max(0,Math.min(1,eased))):state==="open"?1:0;
+  if(state==="closed")ctx.drawImage(closed,-half,-half,size,size);
+  else{
     ctx.drawImage(open,-half,-half,size,size);
-  }else if(state==="opening"){
-    ctx.globalAlpha=Math.min(1,.2+eased);ctx.drawImage(open,-half,-half,size,size);
-    ctx.globalAlpha=Math.max(0,1-eased);ctx.drawImage(closed,-half,-half,size,size);
-  }else{
-    ctx.drawImage(closed,-half,-half,size,size);
+    if(state==="opening"&&travel<1){
+      ctx.save();try{
+        ctx.beginPath();ctx.rect(-half+jamb,-half+lintel,size-jamb*2,size-lintel-unit*2);ctx.clip();
+        const shift=Math.round(travel*(size-jamb));
+        ctx.drawImage(closed,-half-shift,-half,size,size);
+      }finally{ctx.restore()}
+    }
   }
-  ctx.globalAlpha=1;ctx.shadowBlur=0;
+  ctx.globalAlpha=inheritedAlpha;ctx.shadowBlur=0;
   // Masonry jambs and lintel make the sprite read as architecture rather than
   // an object placed on the floor. Their palette is sampled from the adjoining wall.
   ctx.fillStyle=th.wall;ctx.fillRect(-half,-half,jamb,size);ctx.fillRect(half-jamb,-half,jamb,size);ctx.fillRect(-half,-half,size,lintel);
   ctx.fillStyle=th.hi;ctx.fillRect(-half+jamb-2,-half+2,2,size-5);ctx.fillRect(half-jamb,-half+2,2,size-5);ctx.fillRect(-half+2,-half+lintel-2,size-4,2);
   ctx.fillStyle="rgba(0,0,0,.34)";ctx.fillRect(-half+jamb,-half+lintel,3,size-lintel-3);ctx.fillRect(half-jamb-3,-half+lintel,3,size-lintel-3);
-  ctx.fillStyle="rgba(210,185,145,.34)";
-  for(const y of [-half+5,-4,half-10]){ctx.fillRect(-half+2,y,jamb-4,2);ctx.fillRect(half-jamb+2,y,jamb-4,2)}
+  // Existing masonry palette and tile-scaled mortar seams, with a stepped
+  // lintel/keystone rather than a featureless horizontal strip.
+  ctx.fillStyle="rgba(14,12,17,.44)";
+  for(const y of [-half+size*.36,-half+size*.68]){
+    ctx.fillRect(-half,Math.round(y),jamb,unit);ctx.fillRect(half-jamb,Math.round(y),jamb,unit);
+  }
+  ctx.fillStyle=th.hi;
+  for(const x of [-half+jamb,half-jamb*2])ctx.fillRect(Math.round(x),-half+lintel-unit,jamb,unit);
+  ctx.fillStyle="rgba(194,174,142,.40)";
+  ctx.beginPath();ctx.moveTo(-size*.11,-half+unit);ctx.lineTo(size*.11,-half+unit);ctx.lineTo(size*.075,-half+lintel+unit);ctx.lineTo(-size*.075,-half+lintel+unit);ctx.closePath();ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,.30)";ctx.fillRect(-half+jamb,half-unit*5,size-jamb*2,unit);
+  ctx.fillStyle="rgba(196,184,160,.32)";ctx.fillRect(-half+jamb,half-unit*4,size-jamb*2,unit);
   ctx.fillStyle="#171219";ctx.fillRect(-half+jamb,half-4,size-jamb*2,4);
   ctx.fillStyle=th.hi;ctx.globalAlpha=.48;ctx.fillRect(-half+jamb+2,half-5,size-jamb*2-4,1);ctx.globalAlpha=1;
   if(d.locked){
     ctx.strokeStyle=lockedCol;ctx.lineWidth=2;ctx.globalAlpha=.82;ctx.strokeRect(-half+jamb+2,-half+lintel+2,size-jamb*2-4,size-lintel-8);ctx.globalAlpha=1;
     ctx.fillStyle=lockedCol;ctx.fillRect(-3,-2,6,8);ctx.fillStyle="#21171d";ctx.fillRect(-1,1,2,4);
   }
-  if(state==="opening"&&dungeonRenderRichFx()){
+  if(state==="opening"&&!still){
     ctx.globalAlpha=.34*(1-eased);ctx.fillStyle=th.hi;
     for(let n=0;n<5;n++){const px=-half+jamb+4+((n*11+d.x*3)%Math.max(6,size-jamb*2-8)),py=half-7-Math.round(eased*(5+n%3)*5);ctx.fillRect(px,py,2,2)}
     ctx.globalAlpha=1
   }
-  ctx.restore();
+  }catch(_){return false}finally{ctx.restore()}
   doorRenderDiagnostics.assetFrames++;doorRenderDiagnostics.lastMode="r84-framed-door";doorRenderDiagnostics.lastOrientation=horizontal?"horizontal":"vertical";doorRenderDiagnostics.lastState=state;doorRenderDiagnostics.lastAt=now;
   return true
 }
@@ -1247,6 +1312,49 @@ function drawAnimatedChestFallback(c,s,col,now,anim,pulse){
   ctx.restore();
 }
 // R236: persistent emptied chest art; the canonical owner still controls rewards.
+function r290DrawChestPresentation(c,s,visual,frames,emptyFrames,col,now,still){
+  const t=C.tile,anim=visual.progress,cx=s.x+t*.5,cy=s.y+t*.45,base=s.y+t-2,unit=Math.max(1,Math.round(t*.035));
+  const ready=(set)=>set?.length===3&&set.every(image=>image?.complete&&image.naturalWidth>=16&&image.naturalHeight>=16);
+  if(!ready(frames))return false;
+  const emptyReady=ready(emptyFrames),phase=visual.opened?visual.phase:0;
+  const index=phase===0?0:phase===1?1:2;
+  const image=emptyReady&&phase>=2?emptyFrames[phase===2?1:2]:frames[index];
+  const pulse=still?.74:.64+.36*Math.sin(now/180+c.x*3);
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.fillStyle="rgba(6,5,9,.43)";ctx.beginPath();ctx.ellipse(cx,base,t*.35,t*.10,0,0,Math.PI*2);ctx.fill();
+    // Light is local to the chest mouth rather than a floating square outline.
+    if(c.active||(!still&&visual.burst)){
+      const g=typeof ctx.createRadialGradient==="function"?ctx.createRadialGradient(cx,cy,0,cx,cy,t*.47):null;
+      if(g?.addColorStop){
+        g.addColorStop(0,"rgba(240,193,100,.30)");g.addColorStop(.52,"rgba(207,147,64,.12)");g.addColorStop(1,"rgba(207,147,64,0)");
+        ctx.save();try{ctx.globalAlpha*=c.active?.48+pulse*.24:Math.sin(anim*Math.PI)*.9;ctx.fillStyle=g;ctx.fillRect(s.x,s.y,t,t)}finally{ctx.restore()}
+      }
+    }
+    ctx.shadowColor=c.locked?P.gold:col;ctx.shadowBlur=c.active?t*(.07+pulse*.09):0;
+    ctx.drawImage(image,Math.round(s.x),Math.round(s.y),t,t);ctx.shadowBlur=0;
+    if(c.active&&c.locked&&!visual.opened){
+      ctx.fillStyle="#2d211a";ctx.fillRect(Math.round(cx-t*.085),Math.round(s.y+t*.65),Math.max(3,Math.round(t*.17)),Math.max(4,Math.round(t*.19)));
+      ctx.fillStyle=P.gold;ctx.fillRect(Math.round(cx-t*.06),Math.round(s.y+t*.68),Math.max(2,Math.round(t*.12)),Math.max(3,Math.round(t*.13)));
+      ctx.fillStyle="#4b3214";ctx.fillRect(Math.round(cx-unit*.5),Math.round(s.y+t*.71),unit,unit*2);
+    }
+    if(!still&&visual.burst){
+      // Short-lived light motes only; no simulated or duplicated loot entities.
+      ctx.save();try{
+        ctx.globalAlpha*=Math.sin(anim*Math.PI)*.88;
+        for(let n=0;n<9;n++){
+          const angle=n*2.39996+c.x*.31+c.y*.19,spread=t*(.055+anim*(.17+n%3*.035));
+          const x=Math.round(cx+Math.cos(angle)*spread),y=Math.round(cy+Math.sin(angle)*spread*.48-t*anim*.18);
+          ctx.fillStyle=n%3===0?"#fff0c1":n%3===1?P.gold:col;
+          ctx.fillRect(x,y,unit,unit);
+          if(n%3===0){ctx.fillRect(x-unit,y,unit*3,unit);ctx.fillRect(x,y-unit,unit,unit*3)}
+        }
+      }finally{ctx.restore()}
+    }
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawChests(){
   function r236ChestVisual(c,now,reduced=typeof dungeonReducedMotion==="function"&&dungeonReducedMotion()){
     const opened=Boolean(c.opened||c.openedAt);
@@ -1257,7 +1365,7 @@ function drawChests(){
   }
   const now=performance.now(),customSheet=lostSizzlerPixelAssets.chestReplacement,frameSet=lostSizzlerPixelAssets.chestFrames||[],frameArtReady=frameSet.length===3&&frameSet.every(image=>image?.complete&&image.naturalWidth>=16&&image.naturalHeight>=16),pixelSheet=customSheet?.complete&&customSheet.naturalWidth>=160?customSheet:lostSizzlerPixelAssets.chests;
   for(const c of host.chests||[]){
-    const visual=r236ChestVisual(c,now),anim=visual.progress;if(!c.active&&!visual.opened)continue;
+    const visual=r236ChestVisual(c,now,dungeonReducedMotion()||!dungeonRenderRichFx()),anim=visual.progress;if(!c.active&&!visual.opened)continue;
     // A chest immediately in front of the player must remain drawable whenever
     // their next movement step would trigger its lock. Fog/LOS may lag behind
     // the exact movement boundary, otherwise the key prompt appears on an
@@ -1268,14 +1376,8 @@ function drawChests(){
     // Stage-1 CC0 chest frames are the default live presentation. Explicit
     // custom sheets can still override them; V10.34 and canvas art remain safe
     // fallbacks if the new frame set has not decoded.
-    if(frameArtReady&&!(customSheet?.complete&&customSheet.naturalWidth>=160)){
-      const emptySet=lostSizzlerPixelAssets.chestEmptyFrames||[],emptyReady=emptySet.length===3&&emptySet.every(image=>image?.complete&&image.naturalWidth===16&&image.naturalHeight===16),index=visual.opened?Math.min(2,Math.floor(anim*3)):0,image=emptyReady&&visual.phase>=2?emptySet[visual.phase===2?1:2]:frameSet[index];
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,14,4,0,0,Math.PI*2);ctx.fill();
-      ctx.shadowColor=c.locked?P.gold:col;ctx.shadowBlur=c.active?8+pulse*7:visual.burst?6:0;ctx.drawImage(image,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
-      if(c.active){ctx.globalAlpha=.34+pulse*.3;ctx.strokeStyle=c.locked?P.gold:col;ctx.lineWidth=2;ctx.strokeRect(s.x+2,s.y+2,C.tile-4,C.tile-4)}
-      if(c.locked){ctx.globalAlpha=1;ctx.fillStyle=P.gold;ctx.fillRect(cx-2,s.y+C.tile-13,4,6);ctx.fillStyle="#4b3214";ctx.fillRect(cx-1,s.y+C.tile-12,2,3)}
-      if(visual.burst){ctx.globalAlpha=1-anim*.25;ctx.fillStyle=c.locked?P.gold:col;for(let n=0;n<8;n++){const a=n*1.7+now/180,rad=5+anim*(8+n%3*3);ctx.fillRect(cx+Math.cos(a)*rad,s.y+10+Math.sin(a)*rad*.5,2,2)}}
-      ctx.restore();chestRenderDiagnostics.assetFrames++;chestRenderDiagnostics.lastMode="cc0-frames";chestRenderDiagnostics.lastAt=now;
+    if(frameArtReady&&!(customSheet?.complete&&customSheet.naturalWidth>=160)&&r290DrawChestPresentation(c,s,visual,frameSet,lostSizzlerPixelAssets.chestEmptyFrames||[],col,now,dungeonReducedMotion()||!dungeonRenderRichFx())){
+      chestRenderDiagnostics.assetFrames++;chestRenderDiagnostics.lastMode="cc0-frames";chestRenderDiagnostics.lastAt=now;
       if(md(c,focus)<=2)label(c.active?(c.locked?"LOCKED DUNGEON CHEST":`${rar||"COMMON"} CHEST`):"CHEST OPENED",{x:s.x,y:s.y-1},c.locked?P.gold:col);continue
     }
     if(pixelSheet?.complete&&pixelSheet.naturalWidth>=160){
@@ -2053,8 +2155,9 @@ function drawDungeonWallLightsR208(){
     ctx.save();ctx.imageSmoothingEnabled=false;
     // A static soot-darkened stone niche and warm mortar glint add depth.
     // Both are fixed pixels so reduced-motion players retain the same detail.
-    ctx.fillStyle="rgba(18,10,14,.33)";ctx.fillRect(cx-11,s.y+5,22,17);
-    ctx.fillStyle="rgba(146,79,42,.24)";ctx.fillRect(cx-8,s.y+7,16,3);
+    const niche=C.tile;
+    ctx.fillStyle="rgba(18,10,14,.33)";ctx.fillRect(cx-niche*.26,s.y+niche*.12,niche*.52,niche*.41);
+    ctx.fillStyle="rgba(146,79,42,.24)";ctx.fillRect(cx-niche*.19,s.y+niche*.17,niche*.38,Math.max(1,Math.round(niche*.07)));
     const lightHash=tileHash(l.x,l.y,0),lightRoom=world.rooms?.[W.roomAt(world,l.x,l.y)];
     const lantern=(lightHash>>>0)%3===0&&["IRON_KEEP","MOSS_CRYPT","BLOOD_CITADEL","SPIDER_NEST","ZZAP_LIBRARY"].includes(lightRoom?.theme);
     const lanternDrawn=lantern&&r269DrawDecorLight(s,lightHash,now,animateFx,richFx,true,true);
@@ -2071,6 +2174,7 @@ function drawDungeonWallLightsR208(){
     ctx.fillStyle=P.gold;ctx.fillRect(cx-1,s.y+1,2,6);
     }
     ctx.shadowBlur=0;
+    if(torchDrawn&&richFx)r290FixtureGlow(cx,s.y+C.tile*.11,C.tile,phase,animateFx,.52);
     if(!lanternDrawn&&!candleDrawn&&animateFx)for(let n=0;n<3;n++){const a=phase*.34+n*1.8,r=7+n*2;ctx.globalAlpha=.3+n*.12;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx+Math.sin(a)*r,s.y-4-((n*5+now/70)%18),2,2)}
     ctx.restore();
   }
@@ -2150,6 +2254,26 @@ function drawDungeonBiomeFurnitureR210(d,q,h){
   try{ctx.drawImage(atlas,cell*42,(floor-2)*42,42,42,Math.round(q.x),Math.round(q.y),C.tile,C.tile);return true}catch(_){return false}
 }
 // R241: larger artist-created monuments where the visible room can accommodate them.
+function r290ArchitectureFootprint(d,dx,dy,room){
+  const x=d.x+dx,y=d.y+dy;
+  if(room<0||world.map?.[y]?.[x]!==0||W.roomAt(world,x,y)!==room||!visibleTo(focus,x,y)||!tileInRenderView(x,y,2))return false;
+  if((world.decor||[]).some(o=>o!==d&&!o.destroyed&&o.x===x&&o.y===y))return false;
+  if((host.doors||[]).some(o=>o.x===x&&o.y===y))return false;
+  if((host.blockingDecor||[]).some(o=>o.id!==d.id&&o.x===x&&o.y===y))return false;
+  return true;
+}
+function r290DrawStonePlinth(q,t,large,kind){
+  const cx=q.x+t*.5,base=q.y+t-2,w=t*(large?.43:.33),depth=t*.12;
+  ctx.save();try{
+    ctx.shadowBlur=0;
+    ctx.fillStyle="rgba(11,8,12,.32)";ctx.beginPath();ctx.ellipse(cx,base-t*.025,w+t*.05,depth,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=kind==="pillar"?"#4a4340":"#45474a";
+    ctx.fillRect(Math.round(cx-w),Math.round(base-depth),Math.round(w*2),Math.max(2,Math.round(depth)));
+    ctx.fillStyle=kind==="pillar"?"#978a79":"#81878a";
+    ctx.fillRect(Math.round(cx-w),Math.round(base-depth),Math.round(w*2),Math.max(1,Math.round(t*.035)));
+    ctx.fillStyle="#29272b";ctx.fillRect(Math.round(cx-w),Math.round(base-t*.045),Math.round(w*2),Math.max(1,Math.round(t*.035)));
+  }finally{ctx.restore()}
+}
 function r241MonumentRect(q,t,large){
   const size=Math.max(1,Math.round(t*(large?1.55:.94)));
   return {x:Math.round(q.x+(t-size)/2),y:Math.round(q.y+t-2-size),w:size,h:size};
@@ -2159,12 +2283,10 @@ function drawR241Monument(d,q,h,art=lostSizzlerPixelAssets.monumentsR241){
   const room=W.roomAt(world,d.x,d.y);let large=room>=0;
   for(let dy=-1;dy<=0&&large;dy++)for(let dx=-1;dx<=1;dx++){
     if(dx===0&&dy===0)continue;
-    const x=d.x+dx,y=d.y+dy;
-    if(world.map?.[y]?.[x]!==0||W.roomAt(world,x,y)!==room||!visibleTo(focus,x,y)||!tileInRenderView(x,y,2)||
-       (world.decor||[]).some(other=>other!==d&&!other.destroyed&&other.x===x&&other.y===y)){large=false;break}
+    if(!r290ArchitectureFootprint(d,dx,dy,room)){large=false;break}
   }
   const rect=r241MonumentRect(q,C.tile,large);
-  ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.drawImage(art,((h>>>0)%2)*32,0,32,32,rect.x,rect.y,rect.w,rect.h);return true}catch(_){return false}finally{ctx.restore()}
+  ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;r290DrawStonePlinth(q,C.tile,large,"statue");ctx.drawImage(art,((h>>>0)%2)*32,0,32,32,rect.x,rect.y,rect.w,rect.h);return true}catch(_){return false}finally{ctx.restore()}
 }
 // R239: preserve original artist column proportions and its one-tile footprint.
 function r239PillarRect(q,t,tall){
@@ -2173,15 +2295,12 @@ function r239PillarRect(q,t,tall){
 }
 function drawR239Pillar(d,q,art){
   if(d.type!=="pillar"||!art?.complete||art.naturalWidth!==16||art.naturalHeight!==48)return false;
-  const t=C.tile,room=W.roomAt(world,d.x,d.y),above=d.y-1;
-  const tall=room>=0&&world.map?.[above]?.[d.x]===0&&W.roomAt(world,d.x,above)===room&&visibleTo(focus,d.x,above)&&tileInRenderView(d.x,above,2)&&
-    !(world.decor||[]).some(other=>other!==d&&!other.destroyed&&other.x===d.x&&other.y===above)&&
-    !(host.doors||[]).some(other=>other.x===d.x&&other.y===above);
+  const t=C.tile,room=W.roomAt(world,d.x,d.y);
+  const tall=r290ArchitectureFootprint(d,0,-1,room);
   const rect=r239PillarRect(q,t,tall);
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
-    ctx.fillStyle="#493d41";ctx.fillRect(q.x+4,q.y+t-9,t-8,7);
-    ctx.fillStyle="#a99789";ctx.fillRect(q.x+5,q.y+t-9,t-10,2);
+    r290DrawStonePlinth(q,t,tall,"pillar");
     ctx.drawImage(art,0,4,16,35,rect.x,rect.y,rect.w,rect.h);return true;
   }catch(_){return false}finally{ctx.restore()}
 }
@@ -2321,10 +2440,39 @@ function drawR289SceneryShadows(){
     }catch(_){}finally{ctx.restore()}
   }
 }
+function r290DrawFurnitureWreckage(d,q,h,assets=lostSizzlerPixelAssets.sceneryR286){
+  if(!d?.destroyed||!d.blocking||d.structural)return false;
+  const types=["rack","display","bookcase","shelf","tapeStack","slotRack","cabinet","table","desk","readingDesk","driveBench","bench","counter","roundChair","crate","barrel","bin","chestPile"];
+  if(!types.includes(d.type))return false;
+  const t=C.tile,art=assets?.["broken-barrel"],cx=q.x+t*.5,cy=q.y+t*.86;
+  const tall=["rack","bookcase","shelf","tapeStack","slotRack","cabinet","display"].includes(d.type);
+  const flip=(h>>>0)%2?-1:1;
+  const px=v=>Math.max(1,Math.round(t*v));
+  ctx.save();try{
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    ctx.beginPath();ctx.rect(q.x,q.y,t,t);ctx.clip();
+    ctx.fillStyle="rgba(9,7,12,.30)";ctx.beginPath();ctx.ellipse(cx,cy,t*.39,t*.09,0,0,Math.PI*2);ctx.fill();
+    // Broad broken rails plus short fragments, all from licensed timber.
+    const pieces=tall?[[7,10,4,4,-.40,-.26,.48,.20],[2,5,3,6,.08,-.46,.29,.37],[10,6,3,5,-.30,-.43,.27,.30],[7,10,4,4,.04,-.15,.34,.14]]:
+      [[7,10,4,4,-.39,-.24,.46,.19],[2,5,3,6,.12,-.34,.26,.29],[10,6,3,5,-.25,-.39,.23,.25]];
+    const ready=art?.complete&&art.naturalWidth===16&&art.naturalHeight===16;
+    for(const [sx,sy,sw,sh,dx,dy,dw,dh] of pieces){
+      const x=Math.round(cx+t*(flip>0?dx:-dx-dw)),y=Math.round(cy+t*dy),w=px(dw),height=px(dh);
+      if(ready)try{ctx.drawImage(art,sx,sy,sw,sh,x,y,w,height);continue}catch(_){}
+      ctx.fillStyle="#735033";ctx.fillRect(x,y,w,height);
+      ctx.fillStyle="#b78a5a";ctx.fillRect(x,y,w,Math.min(height,px(.035)));
+    }
+    return true;
+  }finally{ctx.restore()}
+}
 function drawFurniture(){
   for(const d of world.decor||[]){
     if(d.destroyed||d.blocking&&!d.structural&&!(host.blockingDecor||[]).some(b=>b.id===d.id)){
-      if(d.destroyed&&d.v286SceneryOnly&&tileInRenderView(d.x,d.y,2)&&visibleTo(focus,d.x,d.y))drawR286SceneryArt(d,ws(d.x,d.y),tileHash(d.x,d.y,d.variant||0));
+      if(d.destroyed&&tileInRenderView(d.x,d.y,2)&&visibleTo(focus,d.x,d.y)){
+        const q=ws(d.x,d.y),h=tileHash(d.x,d.y,d.variant||0),room=world.rooms?.[W.roomAt(world,d.x,d.y)];
+        if(d.v286SceneryOnly&&drawR286SceneryArt(d,q,h)){}
+        else if(room&&!room.sanctuary&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.grandHall&&!room.dedicatedHazard&&!room.memoryPuzzleRoom&&!room.sequenceTorchRoom&&!room.weightBridgeRoom)r290DrawFurnitureWreckage(d,q,h);
+      }
       continue
     }if(!tileInRenderView(d.x,d.y,2)||!visibleTo(focus,d.x,d.y))continue;const q=ws(d.x,d.y),th=W.themeAt(world,d.x,d.y),dark="#241c2c",wood="#6f482b",woodHi="#a66a37",metal="#65707a",glow=th.accent,h=tileHash(d.x,d.y,d.variant||0),pulse=dungeonReducedMotion()?.82:.65+.35*Math.sin(performance.now()/240+(h%19));ctx.save();ctx.globalAlpha=.98;ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.34)";ctx.beginPath();ctx.ellipse(q.x+C.tile/2,q.y+C.tile-4,d.blocking?17:13,4,0,0,Math.PI*2);ctx.fill();
     const propArt=d.type==="crate"?lostSizzlerPixelAssets.propCrate
@@ -2344,10 +2492,8 @@ function drawFurniture(){
         ctx.fillStyle="#a99789";ctx.fillRect(q.x+5,q.y+C.tile-9,C.tile-10,2);ctx.restore();
       }
       const fit=dungeonAssetFitRect(propArt,q.x+1,q.y+1,C.tile-2,C.tile-2,true);if(fit)ctx.drawImage(propArt,fit.x,fit.y,fit.w,fit.h);ctx.restore();
-    }else if(d.type==="fireplace"&&fireplaceFrames.length===5&&fireplaceFrames.every(image=>image?.complete&&image.naturalWidth>0)){
-      const frame=fireplaceFrames[dungeonReducedMotion()||dungeonRenderQuality()!=="rich"?(h>>>0)%5:Math.floor(performance.now()/115+(h%5))%fireplaceFrames.length];
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor=P.orange;ctx.shadowBlur=18;
-      ctx.drawImage(frame,Math.round(q.x),Math.round(q.y),C.tile,C.tile);ctx.restore();
+    }else if(d.type==="fireplace"&&r290DrawHearth(q,h,performance.now(),!dungeonReducedMotion(),dungeonRenderRichFx(),fireplaceFrames)){
+      // Original artist hearth frames with a local illuminated opening.
     }else if(d.type==="fireplace"){
       const animateFire=dungeonRenderQuality()==="rich"&&!dungeonReducedMotion(),now=animateFire?performance.now():0,flicker=animateFire?Math.sin(now/67+d.x)*2:0,cx=q.x+C.tile/2;ctx.fillStyle="#2a2423";ctx.fillRect(q.x+2,q.y+3,C.tile-4,C.tile-4);ctx.fillStyle="#7f614b";ctx.fillRect(q.x+3,q.y+3,C.tile-6,6);ctx.fillRect(q.x+3,q.y+3,6,C.tile-6);ctx.fillRect(q.x+C.tile-9,q.y+3,6,C.tile-6);ctx.fillStyle="#0b0808";ctx.fillRect(q.x+9,q.y+12,C.tile-18,C.tile-12);ctx.fillStyle="#5c341d";ctx.fillRect(q.x+9,q.y+C.tile-10,C.tile-18,5);ctx.shadowColor=P.orange;ctx.shadowBlur=22;ctx.fillStyle="#d54b27";ctx.beginPath();ctx.moveTo(cx-10,q.y+C.tile-9);ctx.quadraticCurveTo(cx-12+flicker,q.y+13,cx-3,q.y+8);ctx.quadraticCurveTo(cx+2,q.y+16,cx+9,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx-6,q.y+C.tile-9);ctx.quadraticCurveTo(cx-4-flicker,q.y+16,cx+1,q.y+12);ctx.quadraticCurveTo(cx+7,q.y+18,cx+6,q.y+C.tile-9);ctx.fill();ctx.fillStyle=P.gold;ctx.fillRect(cx-2,q.y+18,4,10);if(animateFire)for(let n=0;n<5;n++){ctx.globalAlpha=.35+n*.1;ctx.fillStyle=n%2?P.gold:P.orange;ctx.fillRect(cx-9+n*4+Math.sin(now/90+n)*3,q.y+10-((now/35+n*7)%18),2,2)}ctx.globalAlpha=1;ctx.shadowBlur=0
     }else if(["shelf","bookcase","tapeStack","slotRack","rack"].includes(d.type)){
@@ -2839,7 +2985,7 @@ function r286DrawMaterialFragment(q,quality){
   const size=Math.max(2,Math.round((Number(q.size)||3)*1.65)),scale=size/Math.max(sw,sh),w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
   ctx.save();try{ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.imageSmoothingEnabled=false;ctx.drawImage(art,sx,sy,sw,sh,-Math.round(w/2),-Math.round(h/2),w,h);return true}catch(_){return false}finally{ctx.restore()}
 }
-function drawEffects(){const quality=typeof dungeonRenderQuality==="function"?dungeonRenderQuality():"rich",crowded=particles.length>=240||rings.length>=48,fullGlow=quality==="rich"&&!crowded,glowLimit=fullGlow?Infinity:quality==="rich"?4:0;ctx.save();ctx.globalCompositeOperation="lighter";for(const q of particles){const alpha=Math.max(0,Math.min(1,q.life/360)),x=view.x+q.x-cam.x,y=view.y+q.y-cam.y,glow=Math.min(glowLimit,Math.max(0,Number(q.glow)||0)),pad=2+Math.max(2,Number(q.size)||0)*2+glow*3;if(!combatEffectIntersectsView(x,y,pad+(fullGlow?Math.abs(Number(q.vx)||0)*2:0),pad+(fullGlow?Math.abs(Number(q.vy)||0)*2:0)))continue;ctx.globalAlpha=alpha;ctx.fillStyle=q.col;if(glow){ctx.shadowColor=q.col;ctx.shadowBlur=glow}if(q.shape){ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(q.angle||0);if((q.shape==="ceramic"||q.shape==="splinter")&&typeof r286DrawMaterialFragment==="function"&&r286DrawMaterialFragment(q,quality)){/* Original artist material fragments. */}else if(q.shape==="bone"){ctx.fillRect(-q.size*.7,-1,q.size*1.4,3);ctx.beginPath();ctx.arc(-q.size*.7,0,2,0,Math.PI*2);ctx.arc(q.size*.7,0,2,0,Math.PI*2);ctx.fill()}else if(q.shape==="ceramic"){ctx.beginPath();ctx.moveTo(-q.size*.68,q.size*.35);ctx.lineTo(q.size*.22,-q.size*.66);ctx.lineTo(q.size*.62,q.size*.38);ctx.closePath();ctx.fill()}else{ctx.fillRect(-q.size*.9,-1,q.size*1.8,Math.max(2,q.size*.35))}ctx.restore()}else{ctx.fillRect(Math.round(x),Math.round(y),q.size,q.size);if(fullGlow&&q.size>2.5){ctx.globalAlpha=alpha*.45;ctx.fillRect(Math.round(x-q.vx*2),Math.round(y-q.vy*2),Math.max(1,q.size*.65),Math.max(1,q.size*.65))}}ctx.shadowBlur=0}ctx.globalAlpha=1;for(const r of rings){const x=view.x+r.x-cam.x,y=view.y+r.y-cam.y,glow=Math.min(8,glowLimit),pad=Math.max(0,Number(r.r)||0)+2+glow*3;if(!combatEffectIntersectsView(x,y,pad))continue;ctx.globalAlpha=Math.max(0,r.life/340);ctx.strokeStyle=r.col;ctx.shadowColor=r.col;ctx.shadowBlur=glow;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r.r,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.globalAlpha=1;const occupiedLabels=[],owners=localPlayers();for(const f of floaters){const owner=f.ownerId?owners.find(p=>p.id===f.ownerId):null,age=1-Math.max(0,f.life)/Math.max(1,f.maxLife||720),scale=f.pickup?(f.startScale+(f.endScale-f.startScale)*Math.min(1,age/.62)):1,x=owner?owner.rx*C.tile+C.tile/2:f.x,y=owner?owner.ry*C.tile-11-age*18:f.y;ctx.save();ctx.globalAlpha=f.pickup?Math.min(1,age*7)*Math.min(1,f.life/300):Math.max(0,f.life/420);ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';const sx=view.x+x-cam.x,sy=view.y+y-cam.y,fontSize=f.pickup?15:12,measured=ctx.measureText?.(String(f.text))?.width,halfWidth=(Number.isFinite(measured)?measured:String(f.text).length*fontSize*.65)*scale/2+5;const labelY=placeCombatFloater(sx,sy,halfWidth,fontSize*scale+4,occupiedLabels);ctx.translate(sx,labelY);ctx.scale(scale,scale);ctx.fillStyle=f.col;ctx.strokeStyle="rgba(5,2,9,.92)";ctx.lineWidth=f.pickup?4:2;ctx.shadowColor=f.col;ctx.shadowBlur=f.pickup?18:5;ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';ctx.textAlign="center";ctx.textBaseline="bottom";ctx.strokeText(f.text,0,0);ctx.fillText(f.text,0,0);ctx.restore()}ctx.globalAlpha=1}
+function drawEffects(){const quality=typeof dungeonRenderQuality==="function"?dungeonRenderQuality():"rich",crowded=particles.length>=240||rings.length>=48,fullGlow=quality==="rich"&&!crowded,glowLimit=fullGlow?Infinity:quality==="rich"?4:0;ctx.save();ctx.globalCompositeOperation="lighter";for(const q of particles){const alpha=Math.max(0,Math.min(1,q.life/(q.maxLife?Math.min(360,q.maxLife):360))),x=view.x+q.x-cam.x,y=view.y+q.y-cam.y,glow=Math.min(glowLimit,Math.max(0,Number(q.glow)||0)),pad=2+Math.max(2,Number(q.size)||0)*2+glow*3;if(!combatEffectIntersectsView(x,y,pad+(fullGlow?Math.abs(Number(q.vx)||0)*2:0),pad+(fullGlow?Math.abs(Number(q.vy)||0)*2:0)))continue;ctx.globalAlpha=alpha;ctx.fillStyle=q.col;if(glow){ctx.shadowColor=q.col;ctx.shadowBlur=glow}if(q.shape){ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(q.angle||0);if(q.shape==="furniture-dust"){ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;const fade=Math.max(0,Math.min(1,q.life/Math.max(1,q.maxLife||360)));ctx.globalAlpha=fade*.24;ctx.beginPath();ctx.ellipse(0,0,q.size*(1.15-.45*fade),q.size*.58,0,0,Math.PI*2);ctx.fill()}else if((q.shape==="ceramic"||q.shape==="splinter")&&typeof r286DrawMaterialFragment==="function"&&r286DrawMaterialFragment(q,quality)){/* Original artist material fragments. */}else if(q.shape==="bone"){ctx.fillRect(-q.size*.7,-1,q.size*1.4,3);ctx.beginPath();ctx.arc(-q.size*.7,0,2,0,Math.PI*2);ctx.arc(q.size*.7,0,2,0,Math.PI*2);ctx.fill()}else if(q.shape==="ceramic"){ctx.beginPath();ctx.moveTo(-q.size*.68,q.size*.35);ctx.lineTo(q.size*.22,-q.size*.66);ctx.lineTo(q.size*.62,q.size*.38);ctx.closePath();ctx.fill()}else{ctx.fillRect(-q.size*.9,-1,q.size*1.8,Math.max(2,q.size*.35))}ctx.restore()}else{ctx.fillRect(Math.round(x),Math.round(y),q.size,q.size);if(fullGlow&&q.size>2.5){ctx.globalAlpha=alpha*.45;ctx.fillRect(Math.round(x-q.vx*2),Math.round(y-q.vy*2),Math.max(1,q.size*.65),Math.max(1,q.size*.65))}}ctx.shadowBlur=0}ctx.globalAlpha=1;for(const r of rings){const x=view.x+r.x-cam.x,y=view.y+r.y-cam.y,glow=Math.min(8,glowLimit),pad=Math.max(0,Number(r.r)||0)+2+glow*3;if(!combatEffectIntersectsView(x,y,pad))continue;ctx.globalAlpha=Math.max(0,r.life/340);ctx.strokeStyle=r.col;ctx.shadowColor=r.col;ctx.shadowBlur=glow;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r.r,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.globalAlpha=1;const occupiedLabels=[],owners=localPlayers();for(const f of floaters){const owner=f.ownerId?owners.find(p=>p.id===f.ownerId):null,age=1-Math.max(0,f.life)/Math.max(1,f.maxLife||720),scale=f.pickup?(f.startScale+(f.endScale-f.startScale)*Math.min(1,age/.62)):1,x=owner?owner.rx*C.tile+C.tile/2:f.x,y=owner?owner.ry*C.tile-11-age*18:f.y;ctx.save();ctx.globalAlpha=f.pickup?Math.min(1,age*7)*Math.min(1,f.life/300):Math.max(0,f.life/420);ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';const sx=view.x+x-cam.x,sy=view.y+y-cam.y,fontSize=f.pickup?15:12,measured=ctx.measureText?.(String(f.text))?.width,halfWidth=(Number.isFinite(measured)?measured:String(f.text).length*fontSize*.65)*scale/2+5;const labelY=placeCombatFloater(sx,sy,halfWidth,fontSize*scale+4,occupiedLabels);ctx.translate(sx,labelY);ctx.scale(scale,scale);ctx.fillStyle=f.col;ctx.strokeStyle="rgba(5,2,9,.92)";ctx.lineWidth=f.pickup?4:2;ctx.shadowColor=f.col;ctx.shadowBlur=f.pickup?18:5;ctx.font=f.pickup?'bold 15px Orbitron, Consolas, "Courier New"':'bold 12px Consolas, "Courier New"';ctx.textAlign="center";ctx.textBaseline="bottom";ctx.strokeText(f.text,0,0);ctx.fillText(f.text,0,0);ctx.restore()}ctx.globalAlpha=1}
 function drawHazards(){for(const h of hazards){const s=ws(h.x,h.y),t=Math.max(0,h.life/h.maxLife);ctx.globalAlpha=.45+.4*Math.abs(Math.sin(performance.now()/70));ctx.strokeStyle=P.red;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x+C.tile/2,s.y+C.tile/2,8+(1-t)*8,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}}
 // Recovered R248 original artist art, adapted to the public hazard renderer.
 function r248WebHazardFrame(active,now,phase,reduced){return (active?0:2)+(reduced?0:Math.floor((Math.max(0,Number(now)||0)+Math.max(0,Number(phase)||0))/145)%2)}
