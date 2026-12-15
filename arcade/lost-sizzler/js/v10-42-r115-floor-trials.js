@@ -388,7 +388,7 @@
         ctx.strokeStyle="#c4b894";ctx.lineWidth=Math.max(1,t*.035);ctx.beginPath();ctx.moveTo(cx,s.y+t*.56);ctx.lineTo(cx+t*.075,s.y+t*.65);ctx.lineTo(cx,s.y+t*.74);ctx.lineTo(cx-t*.075,s.y+t*.65);ctx.closePath();ctx.stroke();
       }
     }finally{ctx.restore()}
-    if(!lit||md(node,focus)<=2)label(lit?"CRYPT BRAZIER — LIT":"UNLIT CRYPT BRAZIER",{x:s.x,y:s.y-7},lit?P.gold:P.cyan);
+    if(!lit||md(node,focus)<=2)label(lit?"CRYPT BRAZIER — LIT":"UNLIT CRYPT BRAZIER — ACTIVE TORCH REQUIRED",{x:s.x,y:s.y-7},lit?P.gold:P.cyan);
   }
   if(typeof permanentLightVisibleTo==="function"){
     const basePermanentLightVisibleTo=permanentLightVisibleTo;
