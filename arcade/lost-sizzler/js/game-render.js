@@ -2408,45 +2408,65 @@ function r286SpikeFrame(t,now,active,still){
 }
 function r286DrawElementTrap(t,s,active,still,now,col){
   if(t.kind!=="fire"&&t.kind!=="shock")return false;
-  const tile=C.tile,cx=s.x+tile/2,cy=s.y+tile/2;
+  const tile=C.tile,cx=s.x+tile/2,cy=s.y+tile/2,clock=still?0:Math.max(0,Number(now)||0);
   const beds=lostSizzlerPixelAssets.emberBedsR286||[];
   const bedReady=t.kind==="fire"&&beds.length===2&&beds.every(a=>a?.complete&&a.naturalWidth===16&&a.naturalHeight===16);
-  const art=bedReady?beds[active?(still?1:Math.floor(now/190)%2):0]:lostSizzlerPixelAssets.hazardHole;
-  if(!art?.complete||!art.naturalWidth)return false;
+  const art=bedReady?beds[active?(still?1:Math.floor(clock/190)%2):0]:lostSizzlerPixelAssets.hazardHole;
+  if(!art?.complete||!art.naturalWidth||!art.naturalHeight)return false;
+  const px=n=>Math.max(1,Math.round(tile*n));
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
     ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
+    // Worn inset stone/iron surround shared by the two existing mechanisms.
+    ctx.fillStyle="rgba(14,13,17,.72)";ctx.fillRect(s.x+tile*.065,s.y+tile*.065,tile*.87,tile*.87);
+    ctx.fillStyle="#776a59";ctx.fillRect(s.x+tile*.09,s.y+tile*.09,tile*.82,px(.035));
+    ctx.fillStyle="#383035";ctx.fillRect(s.x+tile*.09,s.y+tile*.865,tile*.82,px(.035));
     ctx.drawImage(art,Math.round(s.x+tile*.12),Math.round(s.y+tile*.12),Math.round(tile*.76),Math.round(tile*.76));
     if(active&&t.kind==="fire"){
-      const frame=r248WebHazardFrame(true,still?0:now,0,still);
-      if(!r248WebDrawHazardArt(frame,cx,cy-tile*.12,tile*.92))return false;
+      const phase=Math.max(0,Number(t.phase)||0);
+      // Existing artist flame, foot-aligned above the ember bed. The
+      // additional heat highlights are strictly local and state dependent.
+      const frame=r248WebHazardFrame(true,clock,phase,still);
+      if(!r248WebDrawHazardArt(frame,cx,cy-tile*.11,tile*.86))return false;
+      if(!still)for(let i=0;i<5;i++){
+        const q=((clock+phase+i*197)%850)/850;
+        const x=cx+tile*((i-2)*.095+Math.sin(q*3+i)*.035),y=cy+tile*(.24-q*.62);
+        ctx.globalAlpha=(1-q)*.72;ctx.fillStyle=i%2?"#ffc77b":"#f7e4b1";
+        ctx.fillRect(Math.round(x),Math.round(y),px(.038),px(.05));
+      }
+      ctx.globalAlpha=1;
     }else if(t.kind==="shock"){
-      // Four inset metal terminals make the mechanism recognisable even at rest.
-      // Draw each arc twice from the same path; no random flicker or gameplay changes.
-      const phase=still?0:now/145+(Number(t.phase)||0);
+      // Four terminals, engraved housings and branched discharge paths.
+      // Keep every moving effect within the existing active tile.
+      const phase=still?0:clock/145+(Number(t.phase)||0);
       for(let i=0;i<4;i++){
         ctx.save();try{
           ctx.translate(cx,cy);ctx.rotate(i*Math.PI/2);
-          ctx.fillStyle="#242a31";ctx.fillRect(-tile*.105,tile*.23,tile*.21,tile*.14);
-          ctx.fillStyle="#87949b";ctx.fillRect(-tile*.075,tile*.24,tile*.15,tile*.045);
-          ctx.fillStyle=active?"#a8e8ff":"#485661";ctx.fillRect(-tile*.045,tile*.28,tile*.09,tile*.05);
+          ctx.fillStyle="#171b20";ctx.fillRect(-tile*.125,tile*.20,tile*.25,tile*.21);
+          ctx.fillStyle="#5e6262";ctx.fillRect(-tile*.105,tile*.22,tile*.21,tile*.14);
+          ctx.fillStyle="#b0a08a";ctx.fillRect(-tile*.085,tile*.23,tile*.17,px(.035));
+          ctx.fillStyle="#313a40";ctx.fillRect(-tile*.065,tile*.28,tile*.13,tile*.07);
+          ctx.fillStyle=active?"#b6edff":"#586268";ctx.fillRect(-tile*.042,tile*.29,tile*.084,px(.035));
           if(active){
-            const bend=still?0:Math.sin(phase+i*Math.PI*.5)*tile*.045;
-            ctx.beginPath();ctx.moveTo(0,tile*.25);ctx.lineTo(-tile*.09+bend,tile*.13);
-            ctx.lineTo(tile*.065-bend,tile*.06);ctx.lineTo(0,0);
-            ctx.strokeStyle="rgba(70,161,224,.5)";ctx.lineWidth=Math.max(2,tile*.105);ctx.stroke();
-            ctx.strokeStyle="#d6f5ff";ctx.lineWidth=Math.max(1,tile*.033);ctx.stroke();
+            const bend=still?0:Math.sin(phase+i*1.7)*tile*.06;
+            const arc=()=>{ctx.beginPath();ctx.moveTo(0,tile*.285);ctx.lineTo(-tile*.10+bend,tile*.19);ctx.lineTo(tile*.075-bend,tile*.115);ctx.lineTo(-tile*.025+bend*.5,tile*.04);ctx.lineTo(0,0)};
+            arc();ctx.strokeStyle="rgba(61,150,231,.30)";ctx.lineWidth=px(.15);ctx.stroke();
+            arc();ctx.strokeStyle="rgba(113,200,245,.70)";ctx.lineWidth=px(.07);ctx.stroke();
+            arc();ctx.strokeStyle="#e0f7ff";ctx.lineWidth=px(.025);ctx.stroke();
+            if(!still){ctx.beginPath();ctx.moveTo(-tile*.10+bend,tile*.19);ctx.lineTo(-tile*.19,tile*.12);ctx.lineTo(-tile*.16,tile*.045);ctx.strokeStyle="rgba(160,225,255,.68)";ctx.lineWidth=px(.025);ctx.stroke()}
           }
         }finally{ctx.restore()}
       }
       if(active){
-        ctx.fillStyle="#8bdfff";ctx.beginPath();ctx.arc(cx,cy,tile*.085,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle="#eefbff";ctx.beginPath();ctx.arc(cx,cy,tile*.035,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle="#79c7f4";ctx.beginPath();ctx.arc(cx,cy,tile*.075,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle="#ecfaff";ctx.beginPath();ctx.arc(cx,cy,tile*.028,0,Math.PI*2);ctx.fill();
       }
     }
-    // Keep an explicit state border and existing text warning; no colour-only cue.
-    ctx.strokeStyle=active?col:P.green;ctx.lineWidth=active?2:1;
-    ctx.strokeRect(s.x+2,s.y+2,tile-4,tile-4);return true;
+    // Same distinction as the staged spike mechanism: two safe dots,
+    // four active bars plus the unchanged near-player text warning.
+    ctx.fillStyle=active?col:P.green;
+    for(let i=0;i<(active?4:2);i++)ctx.fillRect(s.x+tile*(.34+i*.085),s.y+tile*.91,px(.05),px(active?.04:.025));
+    return true;
   }catch(_){return false}finally{ctx.restore()}
 }
 // R286: retain readable artist hardware when an animated spike frame is unavailable.
@@ -2465,17 +2485,47 @@ function r286DrawSpikeBackup(s,active,still){
     return true;
   }catch(_){return false}finally{ctx.restore()}
 }
+function r288DrawSpikeMechanism(s,image,active,still,frame){
+  if(!image?.complete||!image.naturalWidth||!image.naturalHeight)return false;
+  const t=C.tile,x=Math.round(s.x),y=Math.round(s.y),p=n=>Math.round(t*n);
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(x,y,t,t);ctx.clip();
+    ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.globalAlpha=1;
+    // Stone-cut recess and metal rim around the original artist animation.
+    ctx.fillStyle="rgba(13,12,16,.72)";ctx.fillRect(x+p(.06),y+p(.06),p(.88),p(.89));
+    ctx.fillStyle="#4f4942";ctx.fillRect(x+p(.08),y+p(.08),p(.84),Math.max(1,p(.055)));
+    ctx.fillRect(x+p(.08),y+p(.13),Math.max(1,p(.04)),p(.75));
+    ctx.fillStyle="#252329";ctx.fillRect(x+p(.08),y+p(.88),p(.84),Math.max(1,p(.045)));
+    const inset=p(.12),size=t-inset*2;
+    ctx.drawImage(image,x+inset,y+inset,size,size);
+    // Four rivets anchor the mechanism to the dungeon floor.
+    for(const [u,v] of [[.13,.13],[.82,.13],[.13,.82],[.82,.82]]){
+      const bx=x+p(u),by=y+p(v),w=Math.max(2,p(.055));
+      ctx.fillStyle="#24242a";ctx.fillRect(bx,by,w+1,w+1);
+      ctx.fillStyle="#978d7d";ctx.fillRect(bx,by,w,Math.max(1,p(.026)));
+    }
+    // State indicator is integrated into the metalwork, not a luminous
+    // full-square overlay. Active has four bars; safe has two dots.
+    ctx.fillStyle=active?P.red:P.green;
+    const count=active?4:2;
+    for(let n=0;n<count;n++)ctx.fillRect(x+p(.35+n*.08),y+p(.91),Math.max(1,p(.045)),Math.max(1,p(active?.04:.025)));
+    if(active&&!still&&frame>0){
+      // Bright stationary steel catch-light, only while the authored
+      // rising/extended frame is displayed. No invented damage timing.
+      ctx.globalAlpha=.22;ctx.fillStyle="#e8dac1";
+      ctx.fillRect(x+p(.09),y+p(.19),Math.max(1,p(.025)),p(.47));
+      ctx.globalAlpha=1;
+    }
+    return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawTraps(){
   const now=performance.now(),still=dungeonReducedMotion()||dungeonRenderQuality()!=="rich",spikeFrames=lostSizzlerPixelAssets.spikeTrapFrames||[],spikeArtReady=spikeFrames.length===4&&spikeFrames.every(image=>image?.complete&&image.naturalWidth>0);
   for(const t of host.traps||[]){
     if(!visibleTo(focus,t.x,t.y))continue;
     const s=ws(t.x,t.y),active=SYS.trapActive(t,now),col=t.kind==="fire"?P.orange:t.kind==="shock"?P.cyan:P.red;
-    if(t.kind==="spike"&&spikeArtReady){
-      const frame=r286SpikeFrame(t,now,active,still),image=spikeFrames[frame];
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;ctx.shadowColor=active?P.red:P.green;ctx.shadowBlur=still?0:active?6:0;
-      ctx.drawImage(image,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
-      ctx.globalAlpha=.8;ctx.strokeStyle=active?P.red:P.green;ctx.lineWidth=active?2:1;ctx.strokeRect(s.x+2,s.y+2,C.tile-4,C.tile-4);ctx.restore();
-    }else if(t.kind==="spike"&&r286DrawSpikeBackup(s,active,still)){/* Artist backup, same authoritative cycle. */}
+    if(t.kind==="spike"&&spikeArtReady&&r288DrawSpikeMechanism(s,spikeFrames[r286SpikeFrame(t,now,active,still)],active,still,r286SpikeFrame(t,now,active,still))){/* Original timed artist animation in recessed housing. */}
+    else if(t.kind==="spike"&&r286DrawSpikeBackup(s,active,still)){/* Artist backup, same authoritative cycle. */}
     else if(r286DrawElementTrap(t,s,active,still,now,col)){/* Element-specific hardware and active effect. */}
     else{
       ctx.save();ctx.globalAlpha=active?1:.38;ctx.strokeStyle=active?col:P.green;ctx.fillStyle=active?col:P.green;ctx.lineWidth=active?3:1.5;
@@ -2901,15 +2951,18 @@ function drawDedicatedHazards(){
 // near-player visibility rule, but clip the streaks to their own floor tile.
 // A deterministic phase avoids per-frame random sparkle and hard flashing.
 function r286WindLane(axis,lane,tile,clock,still){
-  // World-space streamlines continue across tile boundaries. The trailing
-  // ribbon fades at its ends, instead of restarting at every tile centre.
+  // One periodic world-space stream. Every intersecting segment is drawn
+  // on each neighbouring tile, with identical geometry and opacity.
   const span=tile*2.6,speed=.075+lane*.013;
   const travel=still?0:Math.max(0,clock)*speed;
-  const offset=((axis*tile-travel+lane*span*.37)%span+span)%span;
-  const phase=offset/span;
-  return {x:(.5-phase)*span,y:(lane-1)*tile*.23,
-    opacity:still?.14:.08+.19*Math.sin(Math.PI*phase),
-    bend:still?0:Math.sin(travel/(tile*2)+lane*1.7)*tile*.045};
+  const origin=travel-lane*span*.37+span*.5;
+  const cell=axis*tile;
+  const offset=((cell-origin)%span+span)%span;
+  const reach=tile*1.04;
+  const x=offset>span*.5?span-offset:-offset;
+  return {x,span,reach,y:(lane-1)*tile*.23,
+    opacity:still?.24:.38+lane*.045,
+    bend:still?0:Math.sin(travel/(tile*2)+lane*1.7)*tile*.075};
 }
 function drawWindyCorridor(){
   const nest=host.spiderNest;if(!nest)return;
@@ -2921,28 +2974,39 @@ function drawWindyCorridor(){
     ctx.save();try{
       ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
       ctx.translate(s.x+tile/2,s.y+tile/2);if(!horizontal)ctx.rotate(Math.PI/2);
-      const count=quality==="rich"&&!still?3:1,axis=horizontal?q.x:q.y;
+      const count=still?1:3,axis=horizontal?q.x:q.y;
       for(let n=0;n<count;n++){
-        const lane=r286WindLane(axis,count===1?1:n,tile,now,still),x=lane.x,y=lane.y,bend=lane.bend,opacity=lane.opacity;
-        const reach=tile*.76;
-        // Soft tapered wisp: a thin centre, low-opacity ends and a wider
-        // translucent shoulder. No flash or opacity pulse across the room.
-        if(typeof ctx.createLinearGradient==="function"){
-          const g=ctx.createLinearGradient(x-reach,y,x+reach,y);
-          if(g?.addColorStop){
-            g.addColorStop(0,"rgba(160,186,201,0)");
-            g.addColorStop(.30,"rgba(160,186,201,"+(opacity*.42)+")");
-            g.addColorStop(.61,"rgba(203,222,232,"+opacity+")");
-            g.addColorStop(1,"rgba(160,186,201,0)");
-            ctx.strokeStyle=g;
-          }else ctx.strokeStyle="rgba(188,216,235,"+opacity+")";
-        }else ctx.strokeStyle="rgba(188,216,235,"+opacity+")";
-        ctx.lineWidth=Math.max(1,tile*.045);ctx.lineCap="round";
-        ctx.beginPath();ctx.moveTo(x-reach,y-bend);ctx.bezierCurveTo(x-tile*.30,y-tile*.055,x+tile*.24,y+tile*.055+bend,x+reach,y+bend);ctx.stroke();
-        if(!still&&quality==="rich"){
-          const dust=x+tile*.24;
-          ctx.fillStyle="rgba(213,225,219,"+(opacity*.47)+")";
-          ctx.fillRect(Math.round(dust),Math.round(y+bend-tile*.04),Math.max(1,Math.round(tile*.045)),Math.max(1,Math.round(tile*.025)));
+        const lane=r286WindLane(axis,count===1?1:n,tile,now,still),{y,bend,opacity,reach,span}=lane;
+        for(let k=-1;k<=1;k++){
+          const x=lane.x+k*span;
+          if(x+reach<-tile*.5-2||x-reach>tile*.5+2)continue;
+          let gradient=null;
+          if(typeof ctx.createLinearGradient==="function"){
+            const g=ctx.createLinearGradient(x-reach,y,x+reach,y);
+            if(g?.addColorStop){
+              g.addColorStop(0,"rgba(160,186,201,0)");
+              g.addColorStop(.23,"rgba(160,186,201,"+(opacity*.27)+")");
+              g.addColorStop(.55,"rgba(191,213,225,"+(opacity*.82)+")");
+              g.addColorStop(.78,"rgba(224,235,237,"+opacity+")");
+              g.addColorStop(1,"rgba(160,186,201,0)");
+              gradient=g;
+            }
+          }
+          ctx.strokeStyle=gradient||"rgba(188,216,235,"+(opacity*.65)+")";
+          ctx.lineCap="round";
+          const ribbon=(dy=0)=>{ctx.beginPath();ctx.moveTo(x-reach,y-bend+dy);ctx.bezierCurveTo(x-tile*.46,y-tile*.11+dy,x+tile*.32,y+tile*.08+bend+dy,x+reach,y+bend+dy);ctx.stroke()};
+          if(!still){
+            ctx.save();try{ctx.globalAlpha*=.22;ctx.lineWidth=Math.max(2,tile*.13);ribbon()}finally{ctx.restore()}
+          }
+          ctx.lineWidth=Math.max(1,tile*.052);ribbon();
+          if(!still){
+            ctx.save();try{ctx.globalAlpha*=.46;ctx.lineWidth=Math.max(1,tile*.028);ribbon(-tile*.115)}finally{ctx.restore()}
+            for(let d=0;d<2;d++){
+              const dust=x+tile*(.14+d*.29),dy=y+bend+tile*(d===0?-.11:.065);
+              ctx.fillStyle="rgba(214,229,222,"+(opacity*(d===0?.84:.58))+")";
+              ctx.fillRect(Math.round(dust),Math.round(dy),Math.max(1,Math.round(tile*.065)),Math.max(1,Math.round(tile*.035)));
+            }
+          }
         }
       }
     }finally{ctx.restore()}
@@ -2957,8 +3021,6 @@ function r286DrawWallLightSpill(l,now,animate){
   if(!world.map||typeof visibleTo!=="function"||typeof ctx.createLinearGradient!=="function")return false;
   const dirs=[[0,1],[0,-1],[1,0],[-1,0]],walk=(x,y)=>world.map?.[y]?.[x]===0;
   const adjacent=dirs.filter(([dx,dy])=>walk(l.x+dx,l.y+dy));
-  // A fixture on a wall with exactly one open face has an unambiguous direction.
-  // A fixture on floor uses the sole backing wall if available.
   let dir=null;
   if(!walk(l.x,l.y)&&adjacent.length===1)dir=adjacent[0];
   else if(walk(l.x,l.y)){const backs=dirs.filter(([dx,dy])=>world.map?.[l.y+dy]?.[l.x+dx]===1);if(backs.length===1&&walk(l.x-backs[0][0],l.y-backs[0][1]))dir=[-backs[0][0],-backs[0][1]]}
@@ -2968,8 +3030,6 @@ function r286DrawWallLightSpill(l,now,animate){
   const blocked=(x,y)=>typeof host!=="undefined"&&(host?.doors||[]).some(d=>d.x===x&&d.y===y&&!d.open);
   const lit=(x,y)=>walk(x,y)&&!blocked(x,y)&&!roomAt(x,y)?.sanctuary&&visibleTo(focus,x,y);
   if(roomAt(l.x,l.y)?.sanctuary||blocked(l.x,l.y))return false;
-  // Three forward tiles, with one side tile on each side at depths 2/3.
-  // Stop at obstructions; never illuminate around a corner or across fog.
   for(let d=1;d<=3;d++){
     const x=l.x+dx*d,y=l.y+dy*d;if(!lit(x,y))break;
     cells.push([x,y]);
@@ -2979,22 +3039,35 @@ function r286DrawWallLightSpill(l,now,animate){
     }
   }
   if(!cells.length)return false;
-  const s=ws(l.x,l.y),cx=s.x+t/2,cy=s.y+t/2,length=t*3.7,spread=t*1.7,
-    strength=animate?.095+Math.sin(now/420+l.x*.7+l.y*.4)*.012:.095;
+  // The emitter begins at the open face of the fixture, not the wall centre.
+  const s=ws(l.x,l.y),cx=s.x+t/2+dx*t*.36,cy=s.y+t/2+dy*t*.36,length=t*3.18,spread=t*1.47;
+  // Slow bounded flicker keeps light coherent and reduced motion stationary.
+  const phase=Number.isFinite(now)?Math.max(0,now):0;
+  const flicker=animate?1+.045*Math.sin(phase/380+l.x*.7+l.y*.4)+.025*Math.sin(phase/147+l.y*.61):1;
   ctx.save();try{
     ctx.beginPath();for(const [x,y] of cells){const p=ws(x,y);ctx.rect(p.x,p.y,t,t)}ctx.clip();
-    // Feathered outer spill plus a warm narrow core. Each layer has its
-    // own longitudinal falloff; no full-tile wash or hard bright edge.
-    for(const [width,reach,alpha] of [[1,.99,.20],[.78,.92,.26],[.54,.80,.36],[.30,.64,.44]]){
-      const far=length*reach,half=spread*width,near=t*.16*width;
+    // Broad amber bounce, warmer inner cone and concentrated pale source.
+    // Nested layers feather the edge without per-tile gradients or extra
+    // illuminated cells. Far ends are transparent before the clip boundary.
+    for(const [width,reach,alpha,nearColour,midColour] of [
+      [1,1,.047,"221,154,83","176,106,58"],
+      [.79,.96,.061,"244,180,102","201,125,67"],
+      [.57,.83,.079,"255,210,137","236,158,86"],
+      [.35,.69,.090,"255,229,170","255,185,102"],
+      [.18,.43,.105,"255,241,197","255,214,151"]
+    ]){
+      const far=length*reach,half=spread*width,near=t*(.09+.14*width);
       const g=ctx.createLinearGradient(cx,cy,cx+dx*far,cy+dy*far);
-      g.addColorStop(0,"rgba(255,222,159,"+(strength*alpha)+")");
-      g.addColorStop(.24,"rgba(255,196,112,"+(strength*alpha*.88)+")");
-      g.addColorStop(.63,"rgba(213,133,64,"+(strength*alpha*.28)+")");
+      g.addColorStop(0,"rgba("+nearColour+","+(alpha*flicker)+")");
+      g.addColorStop(.18,"rgba("+nearColour+","+(alpha*flicker*.94)+")");
+      g.addColorStop(.48,"rgba("+midColour+","+(alpha*flicker*.57)+")");
+      g.addColorStop(.78,"rgba("+midColour+","+(alpha*flicker*.13)+")");
       g.addColorStop(1,"rgba(165,91,48,0)");
       ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(cx+side[0]*near,cy+side[1]*near);
+      ctx.lineTo(cx+dx*far*.38+side[0]*half*.53,cy+dy*far*.38+side[1]*half*.53);
       ctx.lineTo(cx+dx*far+side[0]*half,cy+dy*far+side[1]*half);
       ctx.lineTo(cx+dx*far-side[0]*half,cy+dy*far-side[1]*half);
+      ctx.lineTo(cx+dx*far*.38-side[0]*half*.53,cy+dy*far*.38-side[1]*half*.53);
       ctx.lineTo(cx-side[0]*near,cy-side[1]*near);ctx.closePath();ctx.fill();
     }
     return true;
