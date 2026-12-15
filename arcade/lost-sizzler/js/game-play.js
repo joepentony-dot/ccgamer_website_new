@@ -774,7 +774,7 @@ function firePlayer(p,d){
   const isP2=p===p2,cd=isP2?fire2:fire1;
   if(cd>0){traceAuthoritativeFire("rejection",p,{reason:"cooldown",cooldown:Number(cd)});return false}
   const meleeResult=canonicalMeleeAttackIfRequired(p,d);
-  if(meleeResult!==null)return meleeResult;
+  if(meleeResult!==null){if(meleeResult)PGR.breakSmoke(p);return meleeResult}
   const w=p.weapon||baseWeapon();
   const active=bullets.filter(b=>b.owner===p.id&&b.ttl>0).length;
   const max=C.player.maxProjectiles+Math.max(0,(w.shots||1)-1);
@@ -797,7 +797,7 @@ function firePlayer(p,d){
   const shotIds=[],beforeMana=Number(p.mana||0),beforeCount=bullets.filter(b=>b.owner===p.id&&b.ttl>0).length;
   try{
     for(const z of dirs){
-      const b={id:`${p.id}-${Date.now()}-${Math.random()}`,owner:p.id,ownerName:p.name,x:p.x,y:p.y,dx:z.x,dy:z.y,ttl:w.ttl||18,power:(w.power||1)+(p.damageBonus||0),pierce:w.pierce||0,element:w.element||"energy",style:w.id||"pulse"};
+      const b={id:`${p.id}-${Date.now()}-${Math.random()}`,owner:p.id,ownerName:p.name,x:p.x,y:p.y,dx:z.x,dy:z.y,ttl:w.ttl||18,power:(w.power||1)+(p.damageBonus||0)+PGR.tacticalShotBonus(p),pierce:w.pierce||0,element:w.element||"energy",style:w.id||"pulse"};
       shotIds.push(b.id);
       authoritativeLocalProjectileInsert(b,false);
     }
@@ -819,7 +819,7 @@ function firePlayer(p,d){
   traceAuthoritativeFire("projectiles-inserted",p,{beforeCount,afterCount,inserted:afterCount-beforeCount});
 
   p.dir=d;
-  p.mana=beforeMana-ammoCost;
+  p.mana=beforeMana-ammoCost;PGR.breakSmoke(p);
   traceAuthoritativeFire("ammo-committed",p,{beforeMana,afterMana:Number(p.mana||0),ammoCost});
   p.ammoFlashMs=C.player.ammoFlashMs;
   p._fireAnimAt=performance.now();
@@ -1017,7 +1017,7 @@ function hurtPlayer(p,n,friendly=false,source="enemy"){
   p.health-=left;p.hpBarMs=3000;run.stats.damageTaken+=left;if(friendly)run.stats.friendlyFire+=left;const damageGraceMs=Math.max(500,Number(PGR.difficulty(run)?.damageGraceMs||800));p.invuln=damageGraceMs;shake=10;damageFlash=.5;S.sfx("hurt");burst(p.x,p.y,P.red,16,1.4);ring(p.x,p.y,P.red,30);
   if(friendly){showToast("FRIENDLY FIRE",`${source} just shot a team-mate. The monsters are delighted.`,"red");say("<strong>FRIENDLY FIRE.</strong> Try pointing the dangerous end elsewhere.","red")}
   if(p.health<=0){
-    p.r314GuardianCharm=false;
+    p.r314GuardianCharm=false;p.r315SmokeMs=0;p.r315ElixirMs=0;
     if(/death stalker/i.test(String(source))){for(const stalker of host.enemies||[])if(stalker.alive&&stalker.deathStalker){stalker.x=Number(stalker.x0??stalker.x);stalker.y=Number(stalker.y0??stalker.y);stalker.aiState="idle";stalker.hunting=false;stalker.lastSeen=null;stalker.memoryMs=0;stalker.searchMs=0;stalker.moveCooldown=3200;stalker.attackCooldown=3200}}
     if(new RegExp(C.stalker.name,"i").test(String(source))&&host.stalker){host.stalker.x=Number(host.stalker.x0??host.stalker.x);host.stalker.y=Number(host.stalker.y0??host.stalker.y);host.stalker.moveCooldown=3200;host.stalker.near=false}
     S.sfx("playerDeath");if(run.daily){run.dailyFailed=true;p.health=0;showToast("WEEKLY VAULT — RUN OVER","Death is final in the Weekly High-Score Vault. Your score is being recorded; try again after the next weekly reset.","red",9000);endRun("Weekly High-Score Vault ended on death");return}
@@ -1380,7 +1380,7 @@ function update(dt){
   sendCD-=dt;worldCD-=dt;surroundCD-=dt;specialCD-=dt;move1-=dt;move2-=dt;fire1=Math.max(0,fire1-dt);fire2=Math.max(0,fire2-dt);fireBuffer1=Math.max(0,fireBuffer1-dt);fireBuffer2=Math.max(0,fireBuffer2-dt);lowHealthCD-=dt;updateToast(dt);updateDoors();updateGamepad();
   for(const p of localPlayers()){
     if(p.invuln>0)p.invuln-=dt;if(p.hitStunMs>0)p.hitStunMs=Math.max(0,p.hitStunMs-dt);if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(p.torchMs>0)p.torchMs=Math.max(0,p.torchMs-dt);if(p.rapidMs>0)p.rapidMs=Math.max(0,p.rapidMs-dt);if(p.ammoFlashMs>0)p.ammoFlashMs=Math.max(0,p.ammoFlashMs-dt);
-    updateEmergencyAmmo(p,dt);updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
+    PGR.tickTacticalSupplies(p,dt);updateEmergencyAmmo(p,dt);updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
   }
   for(const p of remote.values()){if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.28);else{p.rx+=(p.x-p.rx)*.28;p.ry+=(p.y-p.ry)*.28}}
   for(const e of host.enemies||[])if(e.hpBarMs>0)e.hpBarMs=Math.max(0,e.hpBarMs-dt);for(const g of host.generators||[])if(g.hpBarMs>0)g.hpBarMs=Math.max(0,g.hpBarMs-dt)

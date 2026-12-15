@@ -26,9 +26,16 @@ window.CCGAI=(()=>{
     return lineOfSight(map,e,p,range,host)?"sight":null;
   }
 
+  function smokeConceals(e,p){
+    if(!(Number(p?.r315SmokeMs)>0)||dist(e,p)<=2)return false;
+    // Never suppress scripted hunters, ward fights, boss/guardian or sigil
+    // encounters. Existing wind-ups/projectiles are not cancelled.
+    return !(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId||e.puzzleSpawn||/warden|boss|loadula|stalker/i.test(String(e.kind||"")));
+  }
   function visibleTarget(e,map,players,host,world){
     let best=null,bestD=Infinity,bestReason=null;
     for(const p of players.filter(p=>p&&p.health>0)){
+      if(smokeConceals(e,p))continue;
       const enemyRoom=W.roomAt(world,e.x,e.y),playerRoom=W.roomAt(world,p.x,p.y);
       if(enemyRoom>=0&&playerRoom<0&&!roomEntered(host,enemyRoom))continue;
       const same=W.sameRoom(world,e,p),range=p.torchMs>0?C.enemy.torchSightRange:C.enemy.lineOfSightRange;

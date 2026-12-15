@@ -1274,7 +1274,7 @@ function drawExit(){
   ctx.restore();
   if(md(world.exit,focus)<5){const text=ready?(run.floor<C.maxFloors?"FLOOR EXIT READY — ENTER PORTAL":"FINAL EXIT READY — ENTER PORTAL"):hasObjective&&!hasSigil?"FLOOR EXIT — NEEDS EXIT SIGIL":!hasObjective?"FLOOR EXIT — OBJECTIVE REQUIRED":"FLOOR EXIT — POWERING UP";label(text,{x:s.x,y:s.y-36},ready?P.cyan:P.gold)}
 }
-function itemInfo(i){if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{greaterPotion:["P+",P.green],guardianCharm:["CHARM",P.gold],repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
+function itemInfo(i){if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{smokeBomb:["SMOKE",P.white],berserkerElixir:["ELIXIR",P.orange],greaterPotion:["P+",P.green],guardianCharm:["CHARM",P.gold],repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
 function drawPickupGlyph(i,col){
   ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineJoin="round";ctx.lineCap="round";
   const k=i.kind,custom=pickupOverrideImages.get(k);
@@ -1302,6 +1302,14 @@ function drawPickupGlyph(i,col){
 
   // R54 fallback icons are deliberately illustrated at pickup scale rather than
   // generic letters/boxes. Owner-provided image overrides still take priority.
+  if(k==="smokeBomb"){
+    ctx.fillStyle="#292b30";ctx.beginPath();ctx.arc(0,2,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b8b7ac";ctx.stroke();
+    ctx.fillStyle="#766c58";ctx.fillRect(-3,-11,6,4);ctx.strokeStyle="#d5c4a7";ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(5,-15);ctx.lineTo(9,-14);ctx.stroke();ctx.restore();return
+  }
+  if(k==="berserkerElixir"){
+    ctx.fillStyle="#b8a18a";ctx.fillRect(-4,-13,8,5);ctx.fillStyle="#a94c2e";ctx.beginPath();ctx.moveTo(-5,-8);ctx.lineTo(5,-8);ctx.lineTo(10,5);ctx.lineTo(7,12);ctx.lineTo(-7,12);ctx.lineTo(-10,5);ctx.closePath();ctx.fill();ctx.strokeStyle="#e8b17d";ctx.stroke();
+    ctx.fillStyle="#ffe2a0";ctx.beginPath();ctx.moveTo(2,-5);ctx.lineTo(-5,4);ctx.lineTo(0,4);ctx.lineTo(-2,11);ctx.lineTo(6,1);ctx.lineTo(1,1);ctx.closePath();ctx.fill();ctx.restore();return
+  }
   if(k==="guardianCharm"){
     ctx.fillStyle="#5d4826";ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(11,-6);ctx.lineTo(9,7);ctx.lineTo(0,13);ctx.lineTo(-9,7);ctx.lineTo(-11,-6);ctx.closePath();ctx.fill();ctx.strokeStyle="#d3b96e";ctx.stroke();
     ctx.fillStyle="#f5df99";ctx.fillRect(-2,-6,4,13);ctx.fillRect(-6,-2,12,4);ctx.restore();return
@@ -2518,7 +2526,7 @@ function r286DrawCarriedTorch(p,cx,cy,d,now,still){
 }
 function drawPlayer(p,kind="p1"){
   const now=performance.now(),s=ws(p.rx,p.ry),col=kind==="p2"?P.green:kind==="remote"?P.cyan:P.gold,moving=Math.abs((p.x??p.rx)-p.rx)+Math.abs((p.y??p.ry)-p.ry)>.025,still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PlayerPresentationPose(p,moving,now,still),phase=now/105+(String(p.id||kind).length%7),step=moving&&!still?Math.sin(phase)*3:0,bob=Number(pose.y||0),cx=s.x+C.tile/2+Number(pose.x||0),cy=s.y+C.tile/2+bob,d=p.dir||{x:1,y:0};ctx.save();ctx.imageSmoothingEnabled=false;
-  r291ActorContact(s,C.tile);ctx.shadowColor=col;ctx.shadowBlur=p.torchMs>0?13:6;
+  r291ActorContact(s,C.tile);if(p.r315SmokeMs>0){ctx.save();ctx.fillStyle="rgba(163,169,174,.24)";for(const [x,y,r] of [[-.28,.12,.23],[.23,.16,.25],[0,-.13,.29]]){ctx.beginPath();ctx.arc(cx+x*C.tile,cy+y*C.tile,r*C.tile,0,Math.PI*2);ctx.fill()}ctx.restore()}ctx.shadowColor=col;ctx.shadowBlur=p.torchMs>0?13:6;
   const replacement=lostSizzlerPixelAssets.playerReplacement,punyReady=replacement?.complete&&replacement.naturalWidth>=768&&replacement.naturalHeight>=256,sheet=punyReady?replacement:lostSizzlerPixelAssets.explorer,swingActive=pose.state==="melee",hurt=pose.state==="hurt";
   if(punyReady){const cell=punyPlayerCell(pose,d,still?0:now);ctx.drawImage(sheet,cell.column*32,cell.row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else if(sheet?.complete&&sheet.naturalWidth>=192){const row=d.y>0?0:d.x>0?1:d.y<0?2:3,column=Math.max(0,Math.min(5,Number(pose.column)||0));ctx.drawImage(sheet,column*32,row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else{
     // Fallback uses the same eight-stage movement/attack offsets as the sheet.
