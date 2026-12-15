@@ -62,7 +62,7 @@
   function safeRooms(worldState,hostState){
     const busy=busyRooms(worldState,hostState);
     const primary=(worldState.rooms||[]).filter(room=>room&&room.id!==worldState.startRoomId&&room.id!==worldState.exitRoomId&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!busy.has(room.id)&&room.w>=5&&room.h>=5);
-    const fallback=(worldState.rooms||[]).filter(room=>room&&room.id!==worldState.startRoomId&&room.id!==worldState.exitRoomId&&!room.sanctuary&&!room.sigilRoom&&!primary.some(x=>x.id===room.id)&&room.w>=4&&room.h>=4);
+    const fallback=(worldState.rooms||[]).filter(room=>room&&room.id!==worldState.startRoomId&&room.id!==worldState.exitRoomId&&!room.sanctuary&&!room.sigilRoom&&room.id!==hostState.boulderTrap?.roomId&&!primary.some(x=>x.id===room.id)&&room.w>=4&&room.h>=4);
     return[...primary,...fallback].sort((a,b)=>(b.depth||0)-(a.depth||0)||a.id-b.id)
   }
   function takeCell(worldState,hostState,room,used){
@@ -252,9 +252,295 @@
     }catch(_){}
   }
 
+  // R300: optional exploration encounter. Three actual trail markers and a
+  // preplaced, initially inactive chest use the existing switch/chest owners.
+  // Never touch the mandatory trial, door state, score or exit conditions.
+  const r300ExpeditionClues=[
+    "A torn expedition map points towards the deeper chambers.",
+    "A discarded journal describes an expedition supply cache.",
+    "A rough sketch identifies the chamber where the supplies were abandoned."
+  ];
+  // R304: conservative cardinal access from the entrance, allowing only
+  // ordinary unlocked doors to be opened. No reliance on breaking furniture,
+  // a secret door, a generator, a teleporter or an unfinished trial.
+  function r304ExpeditionReachable(w,h,origin=w.start,distances=null){
+    const map=w.map||[],start=origin,seen=new Set(),queue=[];
+    const blocked=new Set([...(h.blockingDecor||[]),...(h.generators||[]).filter(g=>g.alive)].map(o=>cellKey(o.x,o.y)));
+    const bridge=h.weightBridge;
+    if(bridge){for(const q of bridge.pitTiles||[])blocked.add(cellKey(q.x,q.y));if(!bridge.rebuilt&&!bridge.stabilized)for(const q of bridge.bridgeTiles||[])blocked.add(cellKey(q.x,q.y))}
+    const doors=new Map((h.doors||[]).map(d=>[cellKey(d.x,d.y),d]));
+    const pass=(x,y)=>{
+      const key=cellKey(x,y),d=doors.get(key);
+      if(map[y]?.[x]!==0||blocked.has(key))return false;
+      if(W.playerWalkable(map,x,y,h))return true;
+      return Boolean(d&&!d.locked&&!d.hidden&&d.type==="room"&&!W.woodenObjectiveAt?.(h,x,y));
+    };
+    if(!start||!pass(start.x,start.y))return seen;
+    queue.push({...start,steps:0});seen.add(cellKey(start.x,start.y));distances?.set(cellKey(start.x,start.y),0);
+    for(let i=0;i<queue.length;i++){
+      const p=queue[i];
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const x=p.x+dx,y=p.y+dy,k=cellKey(x,y);
+        if(seen.has(k)||!pass(x,y))continue;
+        seen.add(k);distances?.set(k,p.steps+1);queue.push({x,y,steps:p.steps+1});
+      }
+    }
+    return seen;
+  }
+  function r300InstallExpedition(w,h,r){
+    const f=floorOf(r);
+    let campaignHash=2166136261;for(const ch of String(r?.seed||"CCG")+"|expedition-floor"){campaignHash^=ch.charCodeAt(0);campaignHash=Math.imul(campaignHash,16777619)}
+    // Earliest seed-selected floor, then try later eligible floors only when
+    // no encounter was installed. Floor-entry saves regenerate the same floor.
+    const earliest=[6,8,10][(campaignHash>>>0)%3],previous=r?.r300ExpeditionFloor;
+    if(![6,8,10,11,13,14].includes(f)||f<earliest||(previous!=null&&previous!==f)||h.switches?.some(s=>s.r300Expedition))return null;
+    const busy=busyRooms(w,h);
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    const reserved=new Set();
+    for(const o of [...(h.chests||[]),...(h.traps||[]),...(h.blockingDecor||[]),...(h.shops||[]),...(w.wallLights||[]),...(w.fireplaces||[]),...(w.decor||[]),h.stalker,h.guardian,h.alchemist,h.sanctuaryKeeper])if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y))reserved.add(cellKey(o.x,o.y));
+    const rooms=(w.rooms||[]).filter(q=>q&&!q.optional&&!q.sanctuary&&!q.sigilRoom&&!q.dedicatedHazard&&!q.voidRoom&&!q.traderRoom&&!busy.has(q.id)&&q.w>=5&&q.h>=5&&!(h.doors||[]).some(d=>d.roomId===q.id&&(d.locked||d.hidden||d.type!=="room")));
+    const salt=String(r?.seed||"CCG")+"|"+f+"|expedition";
+    let seed=2166136261;for(const ch of salt){seed^=ch.charCodeAt(0);seed=Math.imul(seed,16777619)}
+    const reachable=r304ExpeditionReachable(w,h);
+    const safe=q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y));
+    const candidates=rooms.filter(room=>{const cells=roomCells(w,h,room).filter(safe);return cells.some(q=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>cells.some(a=>a.x===q.x+dx&&a.y===q.y+dy)))});
+    candidates.sort((a,b)=>(a.depth||0)-(b.depth||0)||a.id-b.id);
+    if(candidates.length<3)return null;
+    const offset=(seed>>>0)%candidates.length,chosen=[...candidates.slice(offset),...candidates.slice(0,offset)].slice(0,3).sort((a,b)=>(a.depth||0)-(b.depth||0)||a.id-b.id);
+    const points=[];
+    for(const room of chosen){
+      const cells=roomCells(w,h,room).filter(safe);
+      const p=cells.find(q=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>cells.some(a=>a.x===q.x+dx&&a.y===q.y+dy)));
+      if(!p)return null;
+      points.push(p);reserved.add(cellKey(p.x,p.y));
+    }
+    const last=points[2],reward=roomCells(w,h,chosen[2]).filter(safe).find(q=>Math.abs(q.x-last.x)+Math.abs(q.y-last.y)===1);
+    if(!reward)return null;
+    const key="r300-expedition-f"+f,cacheId=key+"-cache";
+    const switches=points.map((q,i)=>({id:key+"-clue-"+i,...q,active:true,toggled:false,shotOnly:false,wallMounted:false,remote:false,r300Expedition:true,r300Index:i,r300CacheId:cacheId}));
+    h.switches=h.switches||[];h.chests=h.chests||[];
+    h.switches.push(...switches);h.chests.push({id:cacheId,...reward,active:false,locked:false,depth:(chosen[2].depth||0)+4,reward:"ammo",r300ExpeditionCache:true});
+    r.r300ExpeditionFloor=f;
+    return {key,cacheId,points};
+  }
+  function r300ReadExpedition(h,sw,p,shot,activate){
+    if(!sw?.r300Expedition||!sw.active||shot||p?.x!==sw.x||p?.y!==sw.y)return false;
+    const rows=(h.switches||[]).filter(x=>x.r300Expedition&&x.r300CacheId===sw.r300CacheId);
+    const cache=(h.chests||[]).find(x=>x.id===sw.r300CacheId&&x.r300ExpeditionCache);
+    if(rows.length!==3||!cache)return false;
+    const result=activate(sw,p,false);if(result===false||sw.active!==false||!sw.toggled)return false;
+    const done=rows.filter(x=>x.toggled&&!x.active).length;
+    if(done===rows.length){cache.active=true;h.revision=(h.revision||0)+1}
+    return {done,total:rows.length,clue:r300ExpeditionClues[sw.r300Index],unlocked:done===rows.length};
+  }
+
+  // R305 optional timed supply vault: a single trigger and a measured
+  // cross-room sprint. Expiry removes only the optional prize.
+  function r305InstallVault(w,h,r){
+    const f=floorOf(r),prior=r?.r305VaultFloor;
+    if(![5,7,9,11,12,14].includes(f)||(prior!=null&&prior!==f)||h.r305Vault)return null;
+    const busy=busyRooms(w,h);
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const row of [...(h.switches||[]),...(h.chests||[])])if(row.r300Expedition||row.r300ExpeditionCache)busy.add(row.roomId);
+    const reserved=new Set();
+    for(const o of [...(h.chests||[]),...(h.traps||[]),...(h.blockingDecor||[]),...(h.shops||[]),...(h.switches||[]),...(h.items||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[])])if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y))reserved.add(cellKey(o.x,o.y));
+    const access=r304ExpeditionReachable(w,h);
+    const rooms=(w.rooms||[]).filter(q=>q&&!q.optional&&!q.sanctuary&&!q.sigilRoom&&!q.dedicatedHazard&&!q.voidRoom&&!q.traderRoom&&!busy.has(q.id)&&q.w>=5&&q.h>=5);
+    const points=rooms.map(q=>roomCells(w,h,q).filter(p=>access.has(cellKey(p.x,p.y))&&!reserved.has(cellKey(p.x,p.y))).sort((a,b)=>Math.abs(a.x-q.x-q.w/2)+Math.abs(a.y-q.y-q.h/2)-Math.abs(b.x-q.x-q.w/2)-Math.abs(b.y-q.y-q.h/2))[0]).filter(Boolean);
+    let hash=2166136261;for(const ch of String(r.seed)+"|"+f+"|vault"){hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619)}
+    const offset=(hash>>>0)%Math.max(1,points.length),ordered=[...points.slice(offset),...points.slice(0,offset)];
+    for(const pad of ordered.slice(0,8)){
+      const steps=new Map();r304ExpeditionReachable(w,h,pad,steps);
+      const target=ordered.filter(q=>q.roomId!==pad.roomId&&steps.get(cellKey(q.x,q.y))>=12&&steps.get(cellKey(q.x,q.y))<=26).sort((a,b)=>Math.abs(19-steps.get(cellKey(a.x,a.y)))-Math.abs(19-steps.get(cellKey(b.x,b.y))))[0];
+      if(!target)continue;
+      const id="r305-vault-f"+f,routeSteps=steps.get(cellKey(target.x,target.y)),limit=15000+routeSteps*700;
+      h.switches=h.switches||[];h.chests=h.chests||[];
+      h.switches.push({id:id+"-pad",...pad,active:true,toggled:false,shotOnly:false,r305VaultPad:true});
+      h.chests.push({id:id+"-cache",...target,active:false,locked:false,depth:6,r305VaultCache:true,loot:{kind:"potion",qty:2,rarity:"GOLD MEDAL",name:"Vault Restoration Supplies"}});
+      h.r305Vault={id,padId:id+"-pad",cacheId:id+"-cache",phase:"ready",limit,remaining:limit,routeSteps};
+      r.r305VaultFloor=f;return h.r305Vault;
+    }
+    return null;
+  }
+  function r305VaultStart(h,sw,p,shot,activate){
+    const v=h?.r305Vault,cache=h?.chests?.find(c=>c.id===v?.cacheId);
+    if(!v||v.phase!=="ready"||!sw?.r305VaultPad||sw.id!==v.padId||!sw.active||shot||p?.x!==sw.x||p?.y!==sw.y||!cache)return false;
+    if(activate(sw,p,false)===false||sw.active||!sw.toggled)return false;
+    v.phase="running";v.remaining=v.limit;cache.active=true;h.revision=(h.revision||0)+1;return true;
+  }
+  function r305VaultTick(h,dt){
+    const v=h?.r305Vault;if(!v||v.phase!=="running")return null;
+    const cache=h.chests?.find(c=>c.id===v.cacheId);
+    if(cache?.opened){v.phase="won";h.revision=(h.revision||0)+1;return "won"}
+    if(!Number.isFinite(dt)||dt<=0)return null;
+    v.remaining=Math.max(0,v.remaining-dt);
+    if(v.remaining>0)return null;
+    v.phase="expired";if(cache)cache.active=false;h.revision=(h.revision||0)+1;return "expired";
+  }
+  // R308: cached actual cardinal directions, rather than a compass
+  // bearing which can point straight into a solid wall. The cache is
+  // transient per floor and refreshes independently of render frame rate.
+  const r308RouteCache=new WeakMap();
+  function r308RouteHint(w,h,p,target,now){
+    if(!w||!h||!p||!target||!Number.isFinite(now))return "";
+    if(p.x===target.x&&p.y===target.y)return "HERE";
+    let byTarget=r308RouteCache.get(h);if(!byTarget){byTarget=new Map();r308RouteCache.set(h,byTarget)}
+    const key=cellKey(target.x,target.y);
+    let row=byTarget.get(key);
+    if(!row||row.world!==w||now<row.at||now-row.at>=500){
+      const distances=new Map();r304ExpeditionReachable(w,h,target,distances);
+      row={world:w,at:now,distances};if(byTarget.size>=4&&!byTarget.has(key))byTarget.delete(byTarget.keys().next().value);
+      byTarget.set(key,row);
+    }
+    const distance=row.distances.get(cellKey(p.x,p.y));
+    if(!Number.isFinite(distance))return "ROUTE BLOCKED";
+    for(const [dx,dy,name] of [[0,-1,"NORTH"],[1,0,"EAST"],[0,1,"SOUTH"],[-1,0,"WEST"]]){
+      const x=p.x+dx,y=p.y+dy;if(row.distances.get(cellKey(x,y))!==distance-1)continue;
+      const bridge=h.weightBridge;
+      if(bridge&&((bridge.pitTiles||[]).some(q=>q.x===x&&q.y===y)||(!bridge.rebuilt&&!bridge.stabilized&&(bridge.bridgeTiles||[]).some(q=>q.x===x&&q.y===y))))continue;
+      const door=W.doorAt(h,x,y);
+      const openable=door&&!door.open&&!door.locked&&!door.hidden&&door.type==="room";
+      if(!W.playerWalkable(w.map,x,y,h)&&!openable)continue;
+      return (openable?"OPEN DOOR ":"")+name+" · "+distance+" STEPS";
+    }
+    return "ROUTE BLOCKED";
+  }
+  function r305VaultGuidance(h,p,w=null,now=0){
+    const v=h?.r305Vault;if(!v||v.phase!=="running"||!p)return "";
+    const c=h.chests?.find(x=>x.id===v.cacheId);if(!c)return "";
+    if(w)return r308RouteHint(w,h,p,c,now);
+    const x=c.x-p.x,y=c.y-p.y;
+    return [y<0?"NORTH":y>0?"SOUTH":"",x<0?"WEST":x>0?"EAST":""].filter(Boolean).join("-")||"HERE";
+  }
+  function r308ExpeditionStatus(h){
+    const notes=(h?.switches||[]).filter(s=>s.r300Expedition);
+    if(notes.length!==3)return null;
+    const cache=(h.chests||[]).find(c=>c.r300ExpeditionCache&&c.id===notes[0].r300CacheId);
+    if(!cache)return null;
+    const done=notes.filter(s=>s.toggled&&!s.active).length;
+    if(!done)return null;
+    return {done,cache,unlocked:done===3,claimed:Boolean(cache.opened)};
+  }
+
+  // R307: optional stranded merchant, separate from the mandatory scout
+  // and all shop, alchemist, floor-objective and exit ownership.
+  function r307InstallMerchant(w,h,r){
+    const f=floorOf(r),prior=r?.r307MerchantFloor;
+    if(![6,10,12,13,15].includes(f)||r?.daily||(prior!=null&&prior!==f)||h.r307Merchant)return null;
+    const busy=busyRooms(w,h);
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const o of [...(h.switches||[]),...(h.chests||[])])if(o.r300Expedition||o.r300ExpeditionCache||o.r305VaultPad||o.r305VaultCache)busy.add(o.roomId);
+    const reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const o of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shops||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[])])if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y))reserved.add(cellKey(o.x,o.y));
+    const sanctuaries=(w.sanctuaryRooms||[]).map(id=>w.rooms.find(q=>q.id===id)).filter(Boolean);
+    const safe=p=>reachable.has(cellKey(p.x,p.y))&&!reserved.has(cellKey(p.x,p.y));
+    const choices=[];
+    for(const sanctuary of sanctuaries){
+      const target=roomCells(w,h,sanctuary).find(safe);if(!target)continue;
+      const distances=new Map();r304ExpeditionReachable(w,h,target,distances);
+      for(const room of w.rooms||[]){
+        if(!room||room.optional||room.sanctuary||room.sigilRoom||room.dedicatedHazard||room.voidRoom||room.traderRoom||busy.has(room.id)||room.w<5||room.h<5)continue;
+        const point=roomCells(w,h,room).find(p=>safe(p)&&distances.get(cellKey(p.x,p.y))>=8&&distances.get(cellKey(p.x,p.y))<=28);
+        if(point)choices.push({...point,targetRoomId:sanctuary.id,distance:distances.get(cellKey(point.x,point.y))});
+      }
+    }
+    if(!choices.length)return null;
+    choices.sort((a,b)=>a.roomId-b.roomId||a.targetRoomId-b.targetRoomId||a.y-b.y||a.x-b.x);
+    let hash=2166136261;for(const ch of String(r.seed)+"|"+f+"|stranded-merchant"){hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619)}
+    const q=choices[(hash>>>0)%choices.length];
+    h.r307Merchant={id:"r307-merchant-f"+f,x:q.x,y:q.y,roomId:q.roomId,targetRoomId:q.targetRoomId,distance:q.distance,phase:"waiting",stepMs:0,reward:5};
+    r.r307MerchantFloor=f;return h.r307Merchant;
+  }
+  function r307Recruit(h,p){
+    const m=h?.r307Merchant;if(!m||m.phase!=="waiting"||!p||p.health<=0||Math.abs(m.x-p.x)+Math.abs(m.y-p.y)>1)return false;
+    m.phase="following";m.stepMs=0;h.revision=(h.revision||0)+1;return true;
+  }
+  function r307EscortTick(w,h,r,players,dt,api){
+    const m=h?.r307Merchant;if(!m||m.phase!=="following"||!Number.isFinite(dt)||dt<=0)return null;
+    const live=(players||[]).filter(p=>p&&p.health>0);
+    if(!live.length)return null;
+    const target=live.slice().sort((a,b)=>Math.abs(a.x-m.x)+Math.abs(a.y-m.y)-Math.abs(b.x-m.x)-Math.abs(b.y-m.y))[0];
+    const finish=()=>{
+      if(!api.inSanctuary(w,m.x,m.y)||!live.some(p=>api.inSanctuary(w,p.x,p.y)))return false;
+      const balance=api.goldBalance(r),next=balance+m.reward;if(!Number.isSafeInteger(next))return false;
+      m.phase="rescued";r.gold=next;h.revision=(h.revision||0)+1;return true;
+    };
+    if(finish())return "rescued";
+    m.stepMs=Math.max(0,m.stepMs-dt);if(m.stepMs>0)return null;
+    m.stepMs=280;
+    if(Math.abs(target.x-m.x)+Math.abs(target.y-m.y)<=1)return null;
+    const blocked=[...(h.blockingDecor||[]),...(h.generators||[]).filter(g=>g.alive),...(h.traps||[]).filter(t=>t.active),...(h.enemies||[]).filter(e=>e.alive),...live.filter(p=>p!==target)];
+    const bridge=h.weightBridge;
+    if(bridge){blocked.push(...(bridge.pitTiles||[]));if(!bridge.rebuilt&&!bridge.stabilized)blocked.push(...(bridge.bridgeTiles||[]))}
+    const routeHost={...h,blockingDecor:blocked.filter(o=>!(o.x===m.x&&o.y===m.y)&&!(o.x===target.x&&o.y===target.y))};
+    const next=api.pathStep(w,routeHost,m,target,true);
+    if(!next||Math.abs(next.x-m.x)+Math.abs(next.y-m.y)!==1||!api.walkable(w.map,next.x,next.y,h)||(h.enemies||[]).some(e=>e.alive&&e.x===next.x&&e.y===next.y)||live.some(p=>p.x===next.x&&p.y===next.y)||(h.traps||[]).some(t=>t.active&&t.x===next.x&&t.y===next.y))return null;
+    const from={x:m.x,y:m.y};m.x=next.x;m.y=next.y;h.revision=(h.revision||0)+1;
+    api.motion?.(m,from,next);
+    return finish()?"rescued":null;
+  }
+
+  // R309: four interconnected runes. Each footstep flips itself and
+  // its two orthogonal neighbours. The seeded starting pattern is
+  // reachable by construction, and the prize is entirely optional.
+  const r309RuneMasks=[7,11,13,14];
+  function r309RuneMove(bits,index){
+    return Number.isInteger(index)&&index>=0&&index<4?(bits^r309RuneMasks[index])&15:bits;
+  }
+  function r309RunePlan(seed){
+    let hash=2166136261;for(const ch of String(seed)+"|rune-vault"){hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619)}
+    const a=(hash>>>0)%4,b=(a+1+((hash>>>8)%3))%4;
+    const moves=[a,b];if((hash>>>16)&1)moves.push([0,1,2,3].find(i=>!moves.includes(i)));
+    return moves.reduce((bits,i)=>r309RuneMove(bits,i),15);
+  }
+  function r309InstallRunes(w,h,r){
+    const f=floorOf(r),prior=r?.r309RuneFloor;
+    if(![8,10,12,14,15].includes(f)||r?.daily||(prior!=null&&prior!==f)||h.r309Runes)return null;
+    const busy=busyRooms(w,h);
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const o of [...(h.switches||[]),...(h.chests||[])])if(o.r300Expedition||o.r300ExpeditionCache||o.r305VaultPad||o.r305VaultCache)busy.add(o.roomId);
+    if(h.r307Merchant)busy.add(h.r307Merchant.roomId);
+    const reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const o of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shops||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[])])if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y))reserved.add(cellKey(o.x,o.y));
+    const rooms=(w.rooms||[]).filter(q=>q&&!q.optional&&!q.sanctuary&&!q.sigilRoom&&!q.dedicatedHazard&&!q.voidRoom&&!q.traderRoom&&!busy.has(q.id)&&q.w>=6&&q.h>=6);
+    const choices=[];
+    for(const room of rooms){
+      const cells=roomCells(w,h,room).filter(q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y)));
+      const keys=new Set(cells.map(q=>cellKey(q.x,q.y)));
+      for(const q of cells){
+        const pads=[q,{x:q.x+1,y:q.y,roomId:q.roomId},{x:q.x,y:q.y+1,roomId:q.roomId},{x:q.x+1,y:q.y+1,roomId:q.roomId}];
+        if(!pads.every(p=>keys.has(cellKey(p.x,p.y))))continue;
+        const cache=cells.find(p=>!pads.some(a=>p.x===a.x&&p.y===a.y)&&pads.some(a=>Math.abs(a.x-p.x)+Math.abs(a.y-p.y)===1));
+        if(cache){choices.push({pads,cache,roomId:room.id});break}
+      }
+    }
+    if(!choices.length)return null;
+    const id="r309-runes-f"+f,initial=r309RunePlan(String(r.seed)+"|"+f);
+    const selected=choices[(initial+f)%choices.length];
+    h.switches=h.switches||[];h.chests=h.chests||[];
+    h.switches.push(...selected.pads.map((q,i)=>({id:id+"-"+i,...q,active:true,toggled:false,shotOnly:false,r309Rune:true,r309RuneIndex:i})));
+    h.chests.push({id:id+"-cache",...selected.cache,active:false,locked:false,depth:7,r309RuneCache:true,loot:{kind:"mapReveal",qty:1,rarity:"GOLD MEDAL",name:"Runic Cartographer's Eye"}});
+    h.r309Runes={id,cacheId:id+"-cache",roomId:selected.roomId,bits:initial,initial,phase:"ready",moves:0};
+    r.r309RuneFloor=f;return h.r309Runes;
+  }
+  function r309PressRune(h,sw,p,shot){
+    const v=h?.r309Runes;
+    if(!v||v.phase==="solved"||!sw?.r309Rune||!sw.active||shot||p?.x!==sw.x||p?.y!==sw.y||!Number.isInteger(sw.r309RuneIndex)||sw.r309RuneIndex<0||sw.r309RuneIndex>3)return null;
+    const rows=(h.switches||[]).filter(q=>q.r309Rune),cache=(h.chests||[]).find(q=>q.id===v.cacheId&&q.r309RuneCache);
+    if(rows.length!==4||!rows.includes(sw)||!cache)return null;
+    v.bits=r309RuneMove(v.bits,sw.r309RuneIndex);v.moves++;v.phase=v.bits===15?"solved":"active";
+    if(v.phase==="solved"){for(const row of rows){row.active=false;row.toggled=true}cache.active=true}
+    h.revision=(h.revision||0)+1;
+    return {solved:v.phase==="solved",lit:[0,1,2,3].filter(i=>v.bits&(1<<i)).length};
+  }
+
   const baseDecorate=SYS.decorate.bind(SYS);
   SYS.decorate=function r115Decorate(worldState,hostState,runState){
-    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);return resolved
+    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);return resolved
   };
   const baseUpdateObjective=SYS.updateObjective.bind(SYS);
   SYS.updateObjective=function r115UpdateObjective(hostState,runState,explorePct=0){
@@ -266,13 +552,29 @@
   };
   const baseObjectiveText=SYS.objectiveText.bind(SYS);
   SYS.objectiveText=function r115ObjectiveText(hostState,runState,explorePct=0){
-    const base=baseObjectiveText(hostState,runState,explorePct),trial=hostState?.floorTrial;if(!trial)return base;
+    const expedition=r308ExpeditionStatus(hostState),expeditionText=expedition?(expedition.claimed?" • EXPEDITION CACHE CLAIMED":expedition.unlocked?" • EXPEDITION CACHE UNLOCKED":` • EXPEDITION NOTES ${expedition.done}/3`):"",v=hostState?.r305Vault,suffix=v?.phase==="running"?` • OPTIONAL VAULT: ${Math.ceil(v.remaining/1000)}s`:v?.phase==="won"?" • VAULT CLAIMED":"",base=baseObjectiveText(hostState,runState,explorePct)+suffix+expeditionText+(hostState?.r307Merchant?.phase==="following"?" • OPTIONAL: ESCORT MERCHANT TO SANCTUARY":""),trial=hostState?.floorTrial;if(!trial)return base;
     const status=trialProgress(hostState);return status.complete?`${base} • ${trial.label} COMPLETE`:`${base} • FLOOR TRIAL: ${trialText(hostState)}`
   };
 
   if(typeof activateSwitch==="function"){
     const baseActivateSwitch=activateSwitch;
     activateSwitch=function r115ActivateSwitch(sw,player,shot=false){
+      if(sw?.r309Rune){
+        const result=r309PressRune(host,sw,player,shot);if(!result)return false;
+        try{S.sfx(result.solved?"open":"switch");showToast(result.solved?"RUNE CACHE UNSEALED":"RUNE CIRCUIT — "+result.lit+"/4",result.solved?"All four runes are lit. Collect the cache.":"Each rune flips itself and both adjacent runes. Light all four.","gold",4500);updateQuests?.()}catch(_){}
+        return true;
+      }
+      if(sw?.r305VaultPad){
+        if(!r305VaultStart(host,sw,player,shot,baseActivateSwitch))return false;
+        try{showToast("SUPPLY VAULT OPEN",Math.ceil(host.r305Vault.remaining/1000)+" seconds. Follow the direction indicator and reach the cache before it closes.","gold",5500);updateQuests?.()}catch(_){}
+        return true;
+      }
+      if(sw?.r300Expedition){
+        const info=r300ReadExpedition(host,sw,player,shot,baseActivateSwitch);
+        if(!info)return false;
+        try{showToast(info.unlocked?"EXPEDITION CACHE FOUND":"LOST EXPEDITION — "+info.done+"/"+info.total,info.clue+(info.unlocked?" The supply cache is now open. Follow the route indicator.":""),"gold",8500);updateQuests?.()}catch(_){}
+        return true;
+      }
       const trial=host?.floorTrial;
       if(!sw?.r115Trial||!trial||sw.r115TrialKind!==trial.kind)return baseActivateSwitch(sw,player,shot);
       introduceTrial(trial);
@@ -313,16 +615,41 @@
   }
   if(typeof movementTriggers==="function"){
     const baseMovementTriggers=movementTriggers;
-    movementTriggers=function r115MovementTriggers(player,...args){const result=baseMovementTriggers(player,...args);const trial=host?.floorTrial;if(trial){introduceTrial(trial);noticeForRoom(player);lightBrazierAt(player);refreshTrial(host)}return result}
+    movementTriggers=function r115MovementTriggers(player,...args){const result=baseMovementTriggers(player,...args);if(r307Recruit(host,player)){try{showToast("STRANDED MERCHANT","Escort me to a lit sanctuary. I will pay you 5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const trial=host?.floorTrial;if(trial){introduceTrial(trial);noticeForRoom(player);lightBrazierAt(player);refreshTrial(host)}return result}
   }
   if(typeof updateTimed==="function"){
-    const baseUpdateTimed=updateTimed;updateTimed=function r115UpdateTimed(...args){const result=baseUpdateTimed(...args);refreshTrial(host);return result}
+    const baseUpdateTimed=updateTimed;updateTimed=function r115UpdateTimed(...args){const result=baseUpdateTimed(...args);refreshTrial(host);const merchantResult=r307EscortTick(world,host,run,localPlayers(),args[0],{inSanctuary:SYS.inSanctuary,pathStep:SYS.pathStep,walkable:W.playerWalkable,goldBalance:PGR.merchantGoldBalance,motion:(m,a,b)=>{window.CCGRecordScoutMotion?.(m,a.x,a.y,b.x,b.y,performance.now())}});if(merchantResult==="rescued"){try{showToast("MERCHANT RESCUED","Safe at last. +5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const state=r305VaultTick(host,args[0]);if(state){try{showToast(state==="won"?"VAULT CLAIMED":"VAULT SEALED",state==="won"?"You reached the supplies in time.":"Time expired. Your main floor objective is unaffected.",state==="won"?"green":"cyan",5000);updateQuests?.()}catch(_){}}return result}
   }
 
   if(typeof drawShrinesSwitches==="function"){
     const baseDrawShrinesSwitches=drawShrinesSwitches;
     drawShrinesSwitches=function r115DrawShrinesSwitches(...args){
-      const result=baseDrawShrinesSwitches(...args),trial=host?.floorTrial;if(!trial)return result;
+      const result=baseDrawShrinesSwitches(...args),trial=host?.floorTrial;
+      for(const sw of host.switches||[])if(sw.r300Expedition&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3){
+        const p=ws(sw.x,sw.y);label(sw.toggled?"EXPEDITION NOTE — READ":"EXPEDITION NOTE — STEP ON",{x:p.x,y:p.y-9},sw.toggled?P.green:P.gold);
+      }
+      const circuit=host.r309Runes;
+      if(circuit)for(const sw of host.switches||[])if(sw.r309Rune&&visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,2)){
+        const p=ws(sw.x,sw.y),t=C.tile,lit=Boolean(circuit.bits&(1<<sw.r309RuneIndex));
+        ctx.save();try{ctx.shadowBlur=0;ctx.fillStyle=lit?"#295e56":"#292a32";ctx.strokeStyle=lit?"#9be1b8":"#76758a";ctx.lineWidth=2;ctx.fillRect(p.x+t*.14,p.y+t*.14,t*.72,t*.72);ctx.strokeRect(p.x+t*.14,p.y+t*.14,t*.72,t*.72);ctx.font=`bold ${Math.round(t*.43)}px serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=lit?"#bff7d4":"#a3a0ad";ctx.fillText(["I","II","III","IV"][sw.r309RuneIndex],p.x+t*.5,p.y+t*.5)}finally{ctx.restore()}
+        if(md(sw,focus)<=2)label(lit?"RUNE — LIT":"RUNE — DARK",{x:p.x,y:p.y-8},lit?P.green:P.gold);
+      }
+      const merchant=host.r307Merchant;
+      if(merchant&&merchant.phase!=="rescued"&&visibleTo(focus,merchant.x,merchant.y)&&tileInRenderView(merchant.x,merchant.y,2)){
+        const p=ws(merchant.x,merchant.y);if(!drawR286NpcArtist(merchant,p,P.gold,"merchant",merchant.phase==="following"))drawMerchantNpc(merchant,p,P.gold);label(merchant.phase==="following"?"MERCHANT FOLLOWING":"STRANDED MERCHANT — APPROACH",p,P.gold);
+      }
+      const v=host.r305Vault;
+      for(const sw of host.switches||[])if(sw.r305VaultPad&&sw.active&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3)label("OPTIONAL SUPPLY VAULT — STEP ON",{...ws(sw.x,sw.y)},P.gold);
+      if(v?.phase==="running"&&focus){
+        const p=ws(focus.x,focus.y),direction=r305VaultGuidance(host,focus,world,performance.now());
+        label("VAULT "+Math.ceil(v.remaining/1000)+"s — "+direction,{x:p.x,y:p.y+C.tile+18},P.gold);
+      }
+      const expedition=r308ExpeditionStatus(host);
+      if(expedition?.unlocked&&!expedition.claimed&&focus&&v?.phase!=="running"){
+        const p=ws(focus.x,focus.y),direction=r308RouteHint(world,host,focus,expedition.cache,performance.now());
+        label("EXPEDITION CACHE — "+direction,{x:p.x,y:p.y+C.tile+18},P.gold);
+      }
+      if(!trial)return result;
       for(const sw of host.switches||[])if(sw.r115Trial&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3){
         const s=ws(sw.x,sw.y),text=trial.kind==="crt-sequence"?`CRT RELAY ${sw.r115TrialIndex+1} — ${sw.toggled?"CALIBRATED":"SHOOT"}`:trial.kind==="coolant-valves"?`COOLANT VALVE ${sw.r115TrialIndex+1} — ${sw.toggled?"OPEN":"SHOOT"}`:`TAPE RELAY ${sw.r115TrialIndex+1} — ${sw.toggled?"ONLINE":"STEP ON"}`;
         label(text,{x:s.x,y:s.y-9},sw.toggled?P.green:P.cyan)

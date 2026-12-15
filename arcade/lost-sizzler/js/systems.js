@@ -240,17 +240,19 @@ window.CCGSystems=(()=>{
     }
   }
   function installBoulderTrap(world,host,run){
-    host.boulderTrap=null;if((run?.floor||1)!==(C.dungeon.boulderFloor||4))return null;
+    host.boulderTrap=null;const floor=Number(run?.floor||1);if(!new Set([C.dungeon.boulderFloor||4,6,9,12,14]).has(floor))return null;
     const busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
     if(host.bloodClue)busy.add(host.bloodClue.roomId);if(host.memoryPuzzle)busy.add(host.memoryPuzzle.roomId);if(host.sequenceTorchPuzzle)busy.add(host.sequenceTorchPuzzle.roomId);if(host.weightBridge)busy.add(host.weightBridge.roomId);
     const occupied=(x,y)=>world.map[y]?.[x]!==0||(host.blockingDecor||[]).some(d=>d.x===x&&d.y===y)||(host.doors||[]).some(d=>d.x===x&&d.y===y)||(host.items||[]).some(i=>i.active&&i.x===x&&i.y===y)||(host.chests||[]).some(c=>c.active&&c.x===x&&c.y===y)||(host.enemies||[]).some(e=>e.alive&&e.x===x&&e.y===y);
-    const candidates=[...world.rooms].filter(r=>!busy.has(r.id)&&!r.sanctuary&&!r.sigilRoom).sort((a,b)=>Number(b.optional)-Number(a.optional)||(b.w*b.h-a.w*a.h));
+    if(floor!==(C.dungeon.boulderFloor||4)){for(const h of host.hazardRooms||[])busy.add(h.roomId);for(const h of [host.spiderNest,host.skeletonHorde,host.alchemist])if(h?.roomId!=null)busy.add(h.roomId)}
+    const candidates=[...world.rooms].filter(r=>!busy.has(r.id)&&!r.sanctuary&&!r.sigilRoom&&(floor===(C.dungeon.boulderFloor||4)||!r.dedicatedHazard&&!r.spiderNest&&!r.voidRoom&&!r.dedicatedHazardReserved)).sort((a,b)=>Number(b.optional)-Number(a.optional)||(b.w*b.h-a.w*a.h));
     for(const room of candidates){
       const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),lanes=[];
       if(room.w>=10)for(const y of [cy,cy-1,cy+1])lanes.push({axis:'horizontal',start:{x:room.x+2,y},end:{x:room.x+room.w-2,y}});
       if(room.h>=10)for(const x of [cx,cx-1,cx+1])lanes.push({axis:'vertical',start:{x,y:room.y+2},end:{x,y:room.y+room.h-2}});
       for(const lane of lanes){const cells=[];if(lane.axis==='horizontal'){for(let x=lane.start.x;x<=lane.end.x;x++)cells.push({x,y:lane.start.y})}else{for(let y=lane.start.y;y<=lane.end.y;y++)cells.push({x:lane.start.x,y})}if(cells.length<7||cells.some(q=>occupied(q.x,q.y)))continue;
+        if(floor!==(C.dungeon.boulderFloor||4)&&!cells.every(q=>[1,-1].some(side=>!occupied(q.x+(lane.axis==='vertical'?side:0),q.y+(lane.axis==='horizontal'?side:0)))))continue;
         room.boulderRoom=true;host.boulderTrap={id:`boulder-floor-${run.floor}`,roomId:room.id,axis:lane.axis,start:{...lane.start},end:{...lane.end},x:lane.start.x,y:lane.start.y,dx:0,dy:0,target:{...lane.end},active:false,triggered:false,cleared:false,warningMs:0,moveMs:0,stepMs:155,damage:2};return host.boulderTrap
       }
     }
@@ -350,7 +352,32 @@ window.CCGSystems=(()=>{
     if(floor===C.dungeon.torchPuzzleFloor){for(const room of pool){const torches=torchSetForRoom(world,room,used);if(!torches)continue;for(const q of torches)used.add(cell(q.x,q.y));let reward=firstFreeCell(world,room,used,q=>torches.every(t=>md(t,q)>2));if(!reward)continue;used.add(cell(reward.x,reward.y));const chest={id:"sequence-torch-vault",...reward,locked:false,active:false,depth:(room.depth||0)+9,roomId:room.id,torchPuzzleReward:true};host.chests.push(chest);host.sequenceTorchPuzzle={id:"sequence-torch-puzzle",roomId:room.id,sequence:[...seq],torches:torches.map(q=>({...q,lit:false})),progress:0,solved:false,failures:0,rewardPos:{...reward},chestId:chest.id};room.sequenceTorchRoom=true;break}}
     if(floor===C.dungeon.weightBridgeFloor){const choices=world.rooms.filter(r=>r.optional&&r.id!==host.sigilRoomId&&r.id!==host.trader?.roomId).map(room=>({room,gate:(host.doors||[]).find(d=>d.roomId===room.id&&!d.sigilGate)})).filter(x=>x.gate).sort((a,b)=>(b.room.depth||0)-(a.room.depth||0));for(const x of choices){const b=makeWeightBridge(world,host,x.room,x.gate,used);if(b){host.weightBridge=b;break}}}
   }
+  function r298ArrowCellState(hazard,cell,elapsed){
+    const period=hazard.period||2050,time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period;
+    const order=[0,2,1,3],group=order[step%4],warningMs=hazard.warningMs||780,flight=hazard.activeMs||560;
+    const selected=cell.group===group,progress=(within-warningMs)/flight;
+    const length=Math.max(1,cell.laneEnd-cell.laneStart+1),offset=cell.direction>0?cell.x-cell.laneStart:cell.laneEnd-cell.x;
+    const bolt=progress*length,active=selected&&progress>=0&&progress<1&&bolt>=offset&&bolt<offset+1;
+    return{active,warning:selected&&within<warningMs,group,firing:selected&&progress>=0&&progress<1,progress,bolt,length,direction:cell.direction};
+  }
+  function r298ArrowCells(room,map){
+    const cells=[];let lane=0;
+    for(let y=room.y+2;y<room.y+room.h-1;y+=2){
+      let start=null;
+      for(let x=room.x+1;x<=room.x+room.w;x++){
+        const open=x<room.x+room.w&&map?.[y]?.[x]===0;
+        if(open&&start===null)start=x;
+        if(!open&&start!==null){
+          const end=x-1;
+          if(end-start>=2){const direction=lane%2? -1:1;for(let k=start;k<=end;k++)cells.push({x:k,y,group:lane%4,laneStart:start,laneEnd:end,direction});lane++}
+          start=null;
+        }
+      }
+    }
+    return cells;
+  }
   function hazardCellState(hazard,x,y,elapsed=0){
+    if(hazard?.r298ArrowMechanism&&hazard.type==="arrows"){const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(cell)return r298ArrowCellState(hazard,cell,elapsed);return{active:false,warning:false,group:-1}}
     if(!hazard||(hazard.cells||[]).every(q=>q.x!==x||q.y!==y))return{active:false,warning:false,group:-1};
     const period=hazard.period||2300,warningMs=hazard.warningMs||700,activeMs=hazard.activeMs||620,groups=Math.max(2,hazard.groups||2),time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period,seed=Math.max(0,Math.floor(Number(hazard.r114PatternSeed)||0)),group=hazard.r114Unpredictable?Math.abs((step*step+step*(3+seed%5)+seed)%groups):step%groups,cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y),selected=cell?.group===group;
     return{active:Boolean(selected&&within>=warningMs&&within<warningMs+activeMs),warning:Boolean(selected&&within<warningMs),group}
@@ -378,7 +405,8 @@ window.CCGSystems=(()=>{
         const group=type==="embers"?(x+y)%2:type==="blade"?(x-room.x)%3:(y-room.y)%4;cells.push({x,y,group})
       }
       if(type==="blade"&&!cells.length)continue;
-      const hazard={id:`hazard-${floor}-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
+      const mechanism=type==="arrows"?r298ArrowCells(room,world.map):[];if(mechanism.length)cells.splice(0,cells.length,...mechanism);
+      const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
       // Dedicated hazard rooms are the sole floor-hazard owner in R67.
       const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})
     }
@@ -422,7 +450,8 @@ window.CCGSystems=(()=>{
         cells.push({x,y,group});
       }
       if(!cells.length)cells.push({x:Math.max(room.x,Math.min(room.x+room.w,Math.floor(room.x+room.w/2))),y:Math.max(room.y,Math.min(room.y+room.h,Math.floor(room.y+room.h/2))),group:0});
-      const hazard={id:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
+      const mechanism=type==="arrows"?r298ArrowCells(room,world.map):[];if(mechanism.length)cells.splice(0,cells.length,...mechanism);
+      const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
       host.hazardRooms.push(hazard);
       room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
     }

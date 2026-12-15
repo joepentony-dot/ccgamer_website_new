@@ -717,7 +717,7 @@ function movePlayer(p,dx,dy,dash=false){
     if(weightBridgeBlocks(p,nx,ny)||!tryDoor(p,nx,ny)||!tryChest(p,nx,ny))break;
     if(!W.playerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
     p.x=nx;p.y=ny;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
-    const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)damageEnemy(collision,p.dashDamage,"physical",p);collideWithEnemy(p,collision,ox,oy);break}
+    const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)r302PlayerImpact(collision,p.dashDamage,"physical",p,{x:-dx,y:-dy});collideWithEnemy(p,collision,ox,oy);break}
     if(host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)hurtPlayer(p,C.stalker.hitDamage,false,C.stalker.name);
     if(nx===world.exit.x&&ny===world.exit.y){
       if(host.exitOpen){floorComplete(p.name);return}
@@ -946,7 +946,7 @@ function stepProjectiles(){
     if(hitStalker(b)){b.ttl=0;continue}
     const g=(host.generators||[]).find(g=>g.alive&&g.x===Math.round(nx)&&g.y===Math.round(ny));if(g){damageGenerator(g,b.power,findLocal(b.owner)||p1);if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
     // Projectile collision is authoritative and never checks visibleTo: blind fire can hit an enemy in darkness.
-    const e=host.enemies.find(e=>e.alive&&e.x===Math.round(nx)&&e.y===Math.round(ny));if(e){const impactCol=e.deathStalker&&e.voidStalker?P.purple:b.element==="shock"?P.cyan:b.element==="fire"?P.orange:P.gold;if(projectileImpactFxAllowed()){burst(e.x,e.y,impactCol,20,1.35);ring(e.x,e.y,impactCol,28)}const owner=findLocal(b.owner)||p1;if(owner)damageEnemy(e,b.power,b.element,owner);if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
+    const e=host.enemies.find(e=>e.alive&&e.x===Math.round(nx)&&e.y===Math.round(ny));if(e){const impactCol=e.deathStalker&&e.voidStalker?P.purple:b.element==="shock"?P.cyan:b.element==="fire"?P.orange:P.gold;if(projectileImpactFxAllowed()){burst(e.x,e.y,impactCol,20,1.35);ring(e.x,e.y,impactCol,28)}const owner=findLocal(b.owner)||p1;if(owner)r302PlayerImpact(e,b.power,b.element,owner,{x:-b.dx,y:-b.dy});if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
     for(const lp of localPlayers())if(lp.id!==b.owner&&Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,1,true,b.ownerName||"your co-op partner",b.owner);break}
   }
   for(const b of enemyBullets){if(Number.isFinite(Number(b?.__v142BornAt))&&projectileNow-Number(b.__v142BornAt)>MAX_PROJECTILE_WALL_MS)b.ttl=0;if(b.ttl<=0)continue;const nx=b.x+b.dx,ny=b.y+b.dy;if(!projectilePathClear(b,nx,ny)){b.ttl=0;continue}b.x=nx;b.y=ny;b.ttl--;if(b.style==="fire")burst(nx,ny,Math.random()<.5?P.orange:P.gold,3,.6);let deflected=false;for(const lp of localPlayers()){if(deflectEnemyProjectile(lp,b,nx,ny,projectileNow)){deflected=true;break}if(Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,Number(b.power||1),false,b.source||"enemy");const push=W.movementDirection?.(b.dx,b.dy,lp.dir)||{x:b.dx,y:b.dy},px=lp.x+push.x,py=lp.y+push.y;if(W.playerWalkable(world.map,px,py,host)){lp.x=px;lp.y=py}break}}if(deflected)continue}
@@ -1070,7 +1070,24 @@ function updateRoomMessage(p,force){
   try{window.CCGLostSizzlerStage8NpcDialogue?.onRoomEntered?.(p,r,room,{force:false})}catch(_){}
 }
 
-function updateDedicatedHazards(dt){for(const p of localPlayers()){p.hazardHitCooldown=Math.max(0,(p.hazardHitCooldown||0)-dt);let activeContactKey="";for(const hazard of host.hazardRooms||[]){if(W.roomAt(world,p.x,p.y)!==hazard.roomId)continue;const elapsed=host.floorElapsed||run.elapsed,state=SYS.hazardCellState(hazard,p.x,p.y,elapsed),period=Math.max(1,Number(hazard.period||2300)),cycle=Math.floor((Math.max(0,Number(elapsed||0))+Number(hazard.phase||0))/period),warningKey=`${hazard.id}:${cycle}:${state.group}`;if(state.warning&&p._ccgHazardWarningKey!==warningKey){p._ccgHazardWarningKey=warningKey;try{S.sfx("hazardwarn")}catch(_){}try{window.CCGLostSizzlerVoice?.say?.("hazardWarning")}catch(_){}}if(!state.active)continue;activeContactKey=`${hazard.id}:${Number(p.x)}:${Number(p.y)}:${cycle}`;if(p._ccgDedicatedHazardContactKey===activeContactKey)break;if(p.hazardHitCooldown>0)break;const contactX=Number(p.x),contactY=Number(p.y),damageBefore=Number(p.__ccgLastDamageAt||0);p._ccgDedicatedHazardContactKey=activeContactKey;p.hazardHitCooldown=1050;S.sfx(hazard.type==="blade"?"bladehit":"trap");burst(p.x,p.y,hazard.type==="embers"?P.orange:P.red,18,1.3);floatText(p.x,p.y,"HAZARD -1",P.red);authoritativeDamagePlayer(p,1,false,`${hazard.title||"hazard chamber"} trap`);const damageAfter=Number(p.__ccgLastDamageAt||0);if(damageAfter>damageBefore)try{dispatchEvent(new CustomEvent("ccg:hazard-damage",{detail:{playerId:String(p.id||p.name||"P1"),hazardId:String(hazard.id||""),type:String(hazard.type||"hazard"),x:contactX,y:contactY,at:damageAfter}}))}catch(_){}break}if(!activeContactKey)p._ccgDedicatedHazardContactKey=""}}
+// R298: a fast bolt can cross a stationary player's tile between simulation samples.
+// Only sweep a short, continuous interval at the same tile and on the same floor.
+const r298HazardSamples=new WeakMap();
+function r298SweptArrowCycle(hazard,x,y,previous,elapsed){
+  if(!hazard?.r298ArrowMechanism||hazard.type!=="arrows"||!Number.isFinite(previous)||!Number.isFinite(elapsed)||elapsed<=previous||elapsed-previous>250)return null;
+  const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(!cell)return null;
+  const period=Number(hazard.period||2050),warning=Number(hazard.warningMs||780),flight=Number(hazard.activeMs||560),phase=Number(hazard.phase||0);
+  const length=cell.laneEnd-cell.laneStart+1,offset=cell.direction>0?cell.x-cell.laneStart:cell.laneEnd-cell.x;
+  if(!(period>0&&flight>0&&length>0&&offset>=0&&offset<length))return null;
+  const from=Math.max(0,previous+phase),to=Math.max(0,elapsed+phase),order=[0,2,1,3];
+  for(let cycle=Math.floor(from/period);cycle<=Math.floor(to/period);cycle++){
+    if(order[cycle%4]!==cell.group)continue;
+    const start=cycle*period+warning+flight*offset/length,end=start+flight/length;
+    if(start<=to&&end>from)return cycle;
+  }
+  return null;
+}
+function updateDedicatedHazards(dt){for(const p of localPlayers()){const elapsedNow=Number(host.floorElapsed||run.elapsed||0),prior=r298HazardSamples.get(p);r298HazardSamples.set(p,{host,x:p.x,y:p.y,elapsed:elapsedNow});p.hazardHitCooldown=Math.max(0,(p.hazardHitCooldown||0)-dt);let activeContactKey="";for(const hazard of host.hazardRooms||[]){if(W.roomAt(world,p.x,p.y)!==hazard.roomId)continue;const elapsed=elapsedNow,state=SYS.hazardCellState(hazard,p.x,p.y,elapsed),period=Math.max(1,Number(hazard.period||2300)),cycle=Math.floor((Math.max(0,Number(elapsed||0))+Number(hazard.phase||0))/period),warningKey=`${hazard.id}:${cycle}:${state.group}`;if(state.warning&&p._ccgHazardWarningKey!==warningKey){p._ccgHazardWarningKey=warningKey;try{S.sfx("hazardwarn")}catch(_){}try{window.CCGLostSizzlerVoice?.say?.("hazardWarning")}catch(_){}}const sweptCycle=!state.active&&prior?.host===host&&prior.x===p.x&&prior.y===p.y?r298SweptArrowCycle(hazard,p.x,p.y,prior.elapsed,elapsed):null;if(!state.active&&sweptCycle===null)continue;activeContactKey=`${hazard.id}:${Number(p.x)}:${Number(p.y)}:${sweptCycle??cycle}`;if(p._ccgDedicatedHazardContactKey===activeContactKey)break;if(p.hazardHitCooldown>0)break;const contactX=Number(p.x),contactY=Number(p.y),damageBefore=Number(p.__ccgLastDamageAt||0);p._ccgDedicatedHazardContactKey=activeContactKey;p.hazardHitCooldown=1050;S.sfx(hazard.type==="blade"?"bladehit":"trap");burst(p.x,p.y,hazard.type==="embers"?P.orange:P.red,18,1.3);floatText(p.x,p.y,"HAZARD -1",P.red);authoritativeDamagePlayer(p,1,false,`${hazard.title||"hazard chamber"} trap`);const damageAfter=Number(p.__ccgLastDamageAt||0);if(damageAfter>damageBefore)try{dispatchEvent(new CustomEvent("ccg:hazard-damage",{detail:{playerId:String(p.id||p.name||"P1"),hazardId:String(hazard.id||""),type:String(hazard.type||"hazard"),x:contactX,y:contactY,at:damageAfter}}))}catch(_){}break}if(!activeContactKey)p._ccgDedicatedHazardContactKey=""}}
 function surroundingsTick(){
   if(!p1)return;const room=W.roomAt(world,p1.x,p1.y),hidden=host.enemies.filter(e=>e.alive&&W.roomAt(world,e.x,e.y)===room&&!visibleTo(p1,e.x,e.y)).length;
   if(hidden>0)try{window.CCGLostSizzlerVoice?.say?.("movementNearby")}catch(_){}

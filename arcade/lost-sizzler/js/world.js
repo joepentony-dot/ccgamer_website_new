@@ -416,17 +416,49 @@ window.CCGWorld=(()=>{
   function pickInRoom(w,room,used){const a=[];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){const p={x,y};if(w.map[y][x]===0&&!occupied(used,p))a.push(p)}const q=a[Math.floor(w.random()*a.length)]||centre(room);used.push(q);return{x:q.x,y:q.y}}
   function aiFields(w){return{aiState:"idle",facing:{x:w.random()<.5?1:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:C.enemy.idleStepMin+Math.floor(w.random()*(C.enemy.idleStepMax-C.enemy.idleStepMin)),attackCooldown:500+Math.floor(w.random()*800),chargeCooldown:900+Math.floor(w.random()*900),healCooldown:4200+Math.floor(w.random()*1600),flash:0,hpBarMs:0}}
 
+  // R299: floor-specific standard encounter composition. No extra random
+  // draws, actors or rewards; authored enemies and early tutorial stay intact.
+  const r299LegacyRoster=["scout","scout","ambusher","hunter","scout","guard","ghost","ranger","scout","charger","ambusher","hunter","scout","guard","ghost","root","scout","ranger","cook","firebreather"];
+  const r299FloorRosters=[
+    ["guard","scout","ranger","hunter","guard","ambusher","charger","scout"],
+    ["spider","ambusher","root","spider","hunter","ghost","scout","ranger"],
+    ["knight","ranger","guard","hunter","knight","scout","charger","cook"],
+    ["ghost","skeleton","root","ghost","ambusher","skeleton","ranger","scout"],
+    ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight"],
+    ["skeleton","knight","cook","ranger","skeleton","ghost","hunter","hexMage"],
+    ["ranger","root","guard","berserker","ranger","knight","scout","firebreather"],
+    ["firebreather","charger","knight","hunter","hexMage","cook","guard","scout"],
+    ["spider","ghost","root","berserker","skeleton","spider","hunter","ranger"],
+    ["hunter","charger","knight","guard","cook","ranger","hunter","hexMage"],
+    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout"],
+    ["knight","skeleton","guard","cook","hunter","ranger","charger","hexMage"],
+    ["firebreather","ghost","berserker","knight","root","hunter","ranger","hexMage"]
+  ];
+  function r299EncounterRole(floor,index,roomId){
+    const f=Math.max(1,Math.min(15,Math.floor(Number(floor)||1)));
+    if(f<=2)return {kind:r299LegacyRoster[index%r299LegacyRoster.length]};
+    const roster=r299FloorRosters[f-3],phase=(Math.max(0,Number(roomId)||0)+f)%roster.length;
+    // Each second actor in a room follows the same composition offset,
+    // allowing mixed groups rather than every room starting identically.
+    const kind=roster[(index+phase)%roster.length];
+    let role=null;
+    if(f>=5&&kind==="knight"&&(index+f)%2===0)role="shield";
+    if(f>=6&&kind==="scout"&&(index+f)%3!==0)role="alarm";
+    if(f>=8&&kind==="hunter"&&(index+f)%2===0)role="vanguard";
+    if(f>=10&&kind==="ranger"&&(index+f)%2===0)role="skirmisher";
+    return role?{kind,role}:{kind};
+  }
   function createHostState(w){
     const used=[w.start,w.exit,{x:1,y:w.tunnelY},{x:C.worldWidth-2,y:w.tunnelY}],enemies=[];
     const openRooms=w.rooms.filter(r=>!r.optional&&r.id!==w.startRoomId),enemyRooms=[...openRooms].sort(()=>w.random()-.5);
-    const kinds=["scout","scout","ambusher","hunter","scout","guard","ghost","ranger","scout","charger","ambusher","hunter","scout","guard","ghost","root","scout","ranger","cook","firebreather"];
+    const encounterFloor=Math.max(1,Math.min(C.maxFloors||15,Number(w.floor)||1));
     let ei=0;
     const standardTarget=C.dungeon.standardEnemyTarget||44;
     for(const room of enemyRooms.slice(0,Math.min(34,enemyRooms.length))){
       const area=room.w*room.h,count=area>100&&w.random()<.48?3:area>65&&w.random()<.62?2:1;
       for(let n=0;n<count&&ei<standardTarget;n++,ei++){
-        const p=pickInRoom(w,room,used),kind=kinds[ei%kinds.length],hp=kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
-        enemies.push({id:`e${ei}`,...p,kind,hp,maxHp:hp,alive:true,...aiFields(w)});
+        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,room.id),kind=profile.kind,hp=kind==="berserker"?6:kind==="hexMage"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
+        enemies.push({id:`e${ei}`,...p,kind,hp,maxHp:hp,alive:true,...(profile.role?{r299Role:profile.role}:{}),...(profile.role==="shield"?{r302ShieldCharges:3}:{}),...aiFields(w)});
       }
     }
     const eliteRooms=[...openRooms].sort((a,b)=>b.depth-a.depth);

@@ -106,8 +106,32 @@ function recoverBridgeThiefStash(e=null,attacker=p1){
   }
   return{totalQty:bridge.recoveredItemCount,recoveredQty:returned,dropped,pending:bridge.pendingStolenItemCount};
 }
+const r302ImpactOrigins=new WeakMap();
+function r302ShieldActor(e){
+  return Boolean(e?.alive&&e.r299Role==="shield"&&e.kind==="knight"&&/^e\d+$/.test(String(e.id||""))&&!e.follower&&!e.guardian&&!e.keyGuardian&&!e.champion&&!e.championName&&!e.ccgBoss&&!e.exitWarden&&!e.sigilDefender&&!e.r115TrialTarget&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.timedHunter&&!e.arenaId&&!e.treasureGoblin);
+}
+function r302ShieldBlock(e,power,element,origin){
+  if(!r302ShieldActor(e)||!origin||!["physical","energy","fire","shock","ice","poison"].includes(element)||!Number.isFinite(power)||power<=0||!(e.r302ShieldCharges>0)||Number(e.hitStunMs||0)>0)return false;
+  const dx=Number(origin.x),dy=Number(origin.y),fx=Number(e.facing?.x)||0,fy=Number(e.facing?.y)||0,len=Math.hypot(dx,dy)*Math.hypot(fx,fy);
+  return Number.isFinite(len)&&len>0&&(dx*fx+dy*fy)/len>=.7071067;
+}
+// Only verified direct player contact or projectile owners may supply an
+// impact vector. Consume it once inside damageEnemy; recursive hazard damage
+// and old wrappers using positional arguments cannot inherit it.
+function r302PlayerImpact(e,power,element,attacker,origin){
+  if(!e||!attacker)return damageEnemy(e,power,element,attacker);
+  r302ImpactOrigins.set(e,origin);
+  try{return damageEnemy(e,power,element,attacker)}finally{r302ImpactOrigins.delete(e)}
+}
 function damageEnemy(e,power,element="energy",attacker=p1){
   if(!e?.alive)return;
+  // A finite directional shield is an ordinary actor trait, not armour or
+  // an invulnerable named boss. Side/rear hits and non-player hazards bypass.
+  const impactOrigin=r302ImpactOrigins.get(e);r302ImpactOrigins.delete(e);
+  if(r302ShieldBlock(e,power,element,impactOrigin)){
+    e.r302ShieldCharges--;e.flash=120;e.hpBarMs=1300;host.revision++;
+    S.sfx("armour");ring(e.x,e.y,P.blue,15);floatText(e.x,e.y,e.r302ShieldCharges?"SHIELD BLOCK":"SHIELD BROKEN",P.cyan);return;
+  }
   if(isDeathStalkerEnemy(e)){
     // A sealed Warden still repels every real hit. Only the repeated advisory
     // audio/floater/toast is throttled; immunity, knockback and hit feedback

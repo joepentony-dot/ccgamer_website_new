@@ -60,7 +60,7 @@ window.CCGAI=(()=>{
     // sleep outside the player's room neighbourhood and wake before they can interact.
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief)return true;
     // A spotted Goblin's escape countdown remains live after the player leaves.
-    if(e.treasureGoblin&&e.treasureGoblinSpotted)return true;
+    if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0)return true;
     const roomId=W.roomAt(world,e.x,e.y);if(roomId>=0&&activeRooms.has(roomId))return true;
     let nearest=Infinity;for(const p of players||[])nearest=Math.min(nearest,dist(e,p));
     const wakeRange=Math.max(8,Number(C.enemy?.lineOfSightRange||14)+2);if(nearest<=wakeRange)return true;
@@ -69,7 +69,7 @@ window.CCGAI=(()=>{
   }
   function crowdPriority(e){
     if(!e?.alive)return true;
-    if(e.treasureGoblin&&e.treasureGoblinSpotted)return true;
+    if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0)return true;
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId)return true;
     let nearest=Infinity;for(const p of activePlayers)nearest=Math.min(nearest,dist(e,p));
     if(nearest<=7)return true;
@@ -293,13 +293,101 @@ window.CCGAI=(()=>{
     return moved;
   }
 
+  // R299: additional ordinary-enemy tactics. Preserve authored actor owners.
+  function r299Ordinary(e){
+    return Boolean(e?.alive&&/^e\d+$/.test(String(e.id||""))&&!e.follower&&!e.guardian&&!e.keyGuardian&&!e.exitWarden&&!e.sigilDefender&&!e.champion&&!e.championName&&!e.ccgBoss&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.timedHunter&&!e.arenaId&&!e.r115Trial&&!e.treasureGoblin);
+  }
+  function r299RoleStep(e,p,range,host,map,hooks,world){
+    if(!r299Ordinary(e)||!e.r299Role||!p||window.CCGSystems?.inSanctuary?.(world,p.x,p.y))return false;
+    if(e.r299Role==="alarm"&&kind(e)==="scout"&&!e.r299AlarmSpent&&range<=8){
+      const room=W.roomAt(world,e.x,e.y);
+      if(room<0||!roomEntered(host,room)||W.roomAt(world,p.x,p.y)!==room||!lineOfSight(map,e,p,8,host))return false;
+      e.r299AlarmSpent=true;
+      const allies=host.enemies.filter(a=>a!==e&&r299Ordinary(a)&&W.roomAt(world,a.x,a.y)===room&&man(a,e)<=7).sort((a,b)=>man(a,e)-man(b,e)).slice(0,3);
+      if(!allies.length)return false;
+      for(const a of allies){alertEnemy(a,p.x,p.y);a.moveCooldown=Math.min(Number(a.moveCooldown)||0,180)}
+      markAttackAnimation(e,"cast",520);e.moveCooldown=Math.max(e.moveCooldown,450);
+      hooks.notice?.("<strong>ALARM SCOUT!</strong> Nearby enemies rally to its call.","alert",e);return true;
+    }
+    if(e.r299Role==="vanguard"&&kind(e)==="hunter"&&e.moveCooldown<=0&&range>=2&&range<=8&&lineOfSight(map,e,p,8,host)){
+      if(charge(e,p,host,map,hooks)){e.moveCooldown=chaseInterval(e);return true}
+    }
+    if(e.r299Role==="skirmisher"&&kind(e)==="ranger"&&range<4&&e.moveCooldown<=0){
+      const options=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},p)})).filter(q=>q.d>range&&passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);
+      if(options[0]){
+        attack(e,map,p,range,host,hooks);
+        const q=options[0];e.x=q.x;e.y=q.y;e.facing={x:q.dx,y:q.dy};e.moveCooldown=Math.max(420,chaseInterval(e)*.72);e.tacticalMode="skirmish";e.coverTarget=null;e.flankTarget=null;return true;
+      }
+    }
+    return false;
+  }
+
+  // R303: a distinct ordinary caster. A visible, interruptible cast locks
+  // its cardinal heading; the three bolts never follow a moving target.
+  function r303MageStep(e,p,dt,host,map,hooks,world){
+    if(kind(e)!=="hexMage"||!r299Ordinary(e))return false;
+    const valid=p&&p.health>0&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y);
+    if(e.r303CastMs>0){
+      if(!valid){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,650);return false}
+      e.r303CastMs=Math.max(0,e.r303CastMs-dt);
+      if(e.r303CastMs>0)return true;
+      const d=e.r303CastDir;e.r303CastDir=null;e.attackCooldown=3000;e.moveCooldown=Math.max(e.moveCooldown,650);
+      if(!d||!Number.isInteger(d.x)||!Number.isInteger(d.y)||Math.abs(d.x)+Math.abs(d.y)!==1)return true;
+      const side={x:-d.y,y:d.x};
+      markAttackAnimation(e,"ranged",460);
+      for(const off of [-1,0,1])hooks.shoot?.({x:e.x,y:e.y,dx:d.x+side.x*off,dy:d.y+side.y*off,power:off===0?2:1,style:"shock",ttl:7,source:"Hex Mage",enemyId:e.id,damageScale:1});
+      return true;
+    }
+    if(!valid||e.attackCooldown>0||!lineOfSight(map,e,p,7,host))return false;
+    const dx=p.x-e.x,dy=p.y-e.y;
+    if((dx!==0&&dy!==0)||Math.abs(dx)+Math.abs(dy)<2)return false;
+    e.r303CastDir={x:Math.sign(dx),y:Math.sign(dy)};e.facing={...e.r303CastDir};e.r303CastMs=950;
+    e.coverTarget=null;e.flankTarget=null;e.moveCooldown=Math.max(e.moveCooldown,950);
+    markAttackAnimation(e,"cast",950);
+    hooks.notice?.("<strong>HEX MAGE CHARGING.</strong> Break the spell or step away from its firing arc.","alert",e);
+    return true;
+  }
+  // R306: heavy melee sweeps commit to three fixed cells. Wounded
+  // berserkers wind up faster, but always leave a recoverable opening.
+  function r306SweepCells(e,d){
+    if(!d||!Number.isInteger(d.x)||!Number.isInteger(d.y)||Math.abs(d.x)+Math.abs(d.y)!==1)return [];
+    const side={x:-d.y,y:d.x};
+    return [-1,0,1].map(n=>({x:e.x+d.x+n*side.x,y:e.y+d.y+n*side.y}));
+  }
+  function r306BerserkerStep(e,seen,players,dt,host,map,hooks,world){
+    if(kind(e)!=="berserker"||!r299Ordinary(e))return false;
+    const valid=p=>p&&p.health>0&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y);
+    if(e.r306SweepMs>0){
+      e.r306SweepMs=Math.max(0,e.r306SweepMs-dt);
+      if(e.r306SweepMs>0)return true;
+      const d=e.r306SweepDir,cells=r306SweepCells(e,d);e.r306SweepDir=null;
+      const rage=e.hp<=e.maxHp/2;
+      e.attackCooldown=rage?1450:2100;e.moveCooldown=Math.max(e.moveCooldown,700);
+      e.meleeSwingMs=400;markAttackAnimation(e,"melee",400);
+      for(const p of players||[])if(valid(p)&&cells.some(q=>q.x===p.x&&q.y===p.y)&&lineOfSight(map,e,p,1.5,host)){
+        // Prevent diagonal blows through blocked corner tiles.
+        if(p.x!==e.x&&p.y!==e.y&&(!W.walkable(map,p.x,e.y,host)||!W.walkable(map,e.x,p.y,host)))continue;
+        hooks.melee?.(e,p,rage?3:2);
+      }
+      return true;
+    }
+    if(!valid(seen)||e.attackCooldown>0||man(e,seen)!==1||!lineOfSight(map,e,seen,1.5,host))return false;
+    e.r306SweepDir={x:seen.x-e.x,y:seen.y-e.y};e.facing={...e.r306SweepDir};
+    e.r306SweepDuration=e.hp<=e.maxHp/2?560:900;e.r306SweepMs=e.r306SweepDuration;
+    e.coverTarget=null;e.flankTarget=null;e.moveCooldown=Math.max(e.moveCooldown,e.r306SweepMs);
+    markAttackAnimation(e,"melee",e.r306SweepMs);
+    hooks.notice?.("<strong>BERSERKER WIND-UP.</strong> Move behind it or interrupt the swing.","alert",e);
+    return true;
+  }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
-    if((e.hitStunMs||0)>0){e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
+    if((e.hitStunMs||0)>0){if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
     let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(r303MageStep(e,seen,dt,host,map,hooks,world))return true;
+    if(r306BerserkerStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(retreatAndRestore(e,seen,host,map,hooks,world))return true;
     let changed=support(e,host,dt,hooks);
     if(kind(e)==="treasure"){
@@ -337,6 +425,7 @@ window.CCGAI=(()=>{
     }
 
     if(seen){
+      if(r299RoleStep(e,seen,range,host,map,hooks,world))return true;
       changed=attack(e,map,seen,range,host,hooks)||changed;
       if(kind(e)==="charger"&&e.moveCooldown<=0&&charge(e,seen,host,map,hooks)){e.moveCooldown=chaseInterval(e);return true}
     }
@@ -352,7 +441,7 @@ window.CCGAI=(()=>{
         else{e.coverTarget=null;e.flankTarget=flankPoint(e,seen,host,map,world);e.tacticalMode="flank"}
       }
       if(!e.deathStalker&&!moved&&e.flankTarget){moved=moveBurst(e,host,map,e.flankTarget,world,burstSteps);if(e.x===e.flankTarget.x&&e.y===e.flankTarget.y)e.flankTarget=null}
-      if(!e.deathStalker&&!moved&&["ranger","root","cook"].includes(k)){
+      if(!e.deathStalker&&!moved&&["ranger","root","cook","hexMage"].includes(k)){
         if(range<4){const away={x:e.x+Math.sign(e.x-seen.x)*2,y:e.y+Math.sign(e.y-seen.y)*2};moved=passable(e,host,map,away.x,away.y,world)?moveToward(e,host,map,away,world):randomStep(e,host,map,world)}
         else if(range>7)moved=moveBurst(e,host,map,seen,world,Math.min(2,burstSteps));
         else moved=Math.random()<.65?randomStep(e,host,map,world):moveToward(e,host,map,flankPoint(e,seen,host,map,world),world);
