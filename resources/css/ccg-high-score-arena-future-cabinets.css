@@ -1,0 +1,66 @@
+/* Cabinet art is scoped to the approved CRTs. Keep phones and fullscreen on
+   the native play layout and fit tablets inside the existing touch deck. */
+@media (pointer: coarse) {
+  .ccg-c64-lab-body.is-mobile-playing:has(.ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"], [data-ccg-arena-frame="paradroid"]))
+    > :is(.ccg-c64-topbar, .ccg-c64-site-nav) {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  .ccg-c64-console:not(:fullscreen) .ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"]:not(:fullscreen) {
+    --ccg-cabinet-left: 0.236842105;
+    --ccg-cabinet-width: 0.526315789;
+    --ccg-cabinet-top: 0.174282678;
+    --ccg-cabinet-bottom: 0.124335813;
+    --ccg-cabinet-art: url("/resources/images/high-score-arena/aztec-challenge/overlay.webp");
+  }
+  .ccg-c64-console:not(:fullscreen) .ccg-c64-screen-stage[data-ccg-arena-frame="paradroid"]:not(:fullscreen) {
+    --ccg-cabinet-left: 0.227272727;
+    --ccg-cabinet-width: 0.545454545;
+    --ccg-cabinet-top: 0.202975558;
+    --ccg-cabinet-bottom: 0.070138151;
+    --ccg-cabinet-art: url("/resources/images/high-score-arena/paradroid/overlay.webp");
+  }
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"], [data-ccg-arena-frame="paradroid"]):not(:fullscreen) {
+    aspect-ratio: 1672 / 941;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    background: #02050b var(--ccg-cabinet-art) center / 100% 100% no-repeat;
+    grid-template: calc(100% * var(--ccg-cabinet-top)) minmax(0, 1fr) calc(100% * var(--ccg-cabinet-bottom))
+      / calc(100% * var(--ccg-cabinet-left)) calc(100% * var(--ccg-cabinet-width)) minmax(0, 1fr);
+  }
+  .ccg-c64-console:not(.is-mobile-playing, :fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"], [data-ccg-arena-frame="paradroid"]):not(:fullscreen) > .ccg-c64-screen-bezel {
+    aspect-ratio: 4 / 3;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    grid-area: 2 / 2;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    transition: none;
+  }
+}
+@media (min-width: 761px) and (min-height: 600px) {
+  .ccg-c64-console.is-mobile-playing:not(:fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"], [data-ccg-arena-frame="paradroid"]):not(:fullscreen) {
+    container-type: size;
+    background: #02050b var(--ccg-cabinet-art) center / contain no-repeat;
+  }
+  .ccg-c64-console.is-mobile-playing:not(:fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"], [data-ccg-arena-frame="paradroid"]):not(:fullscreen) > .ccg-c64-screen-bezel {
+    /* Match the contained artwork so the opening stays aligned as the touch
+       deck reserves a different amount of space in each orientation. */
+    --ccg-tablet-art-width: min(100cqw, 100cqh * 1672 / 941);
+    --ccg-tablet-art-height: calc(var(--ccg-tablet-art-width) * 941 / 1672);
+    position: absolute;
+    aspect-ratio: 4 / 3;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    top: calc(50% + var(--ccg-tablet-art-height) * (var(--ccg-cabinet-top) - 0.5));
+    left: calc(50% + var(--ccg-tablet-art-width) * (var(--ccg-cabinet-left) - 0.5));
+    /* Override the native PAL width written by the touch resize handler. */
+    width: calc(var(--ccg-tablet-art-width) * var(--ccg-cabinet-width)) !important;
+    height: calc(var(--ccg-tablet-art-width) * var(--ccg-cabinet-width) * 3 / 4);
+  }
+}
