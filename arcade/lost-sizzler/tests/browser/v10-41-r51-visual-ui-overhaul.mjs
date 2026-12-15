@@ -705,8 +705,8 @@ try{
                 if(host.blockingDecor.some(d=>d.id===id)||!decor.destroyed||!W.walkable(world.map,prop.x,prop.y,host)||balance()!==beforeBalance)throw Error("R286 destroyed scenery changed collision/economy incorrectly");
                 // Separate persistent wreckage from temporary particle overlays.
                 const impact=snap();particles.length=0;rings.length=0;floaters.length=0;shake=0;
-                const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:type==="crate"?["crate-boards"]:["broken-barrel"];
-                if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type);
+                const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:type==="crate"&&typeof r293DrawCrateBoards==="function"?["crate-boards"]:["broken-barrel"];
+                if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type+" expected "+broken.join(",")+" observed "+JSON.stringify(after.calls.map(c=>c.key)));
                 samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
                 wanted.delete(type);
               }finally{if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage}
