@@ -644,6 +644,55 @@ try {
   assert(dropzoneDesktop,"Dropzone desktop must retain the original framed artwork");
   console.log("PASS Dropzone phone leaderboard-only view and desktop artwork isolation");
 
+  // The two visual-only CRTs should show their art on a full-size touch
+  // tablet while keeping the phone layout and the original touch controls.
+  for (const id of ["aztec-challenge", "paradroid"]) {
+    await emulate(session, 900, 1024, true);
+    await wd("POST", "/session/"+session+"/url", {
+      url: `http://${host}:${port}/emulator/c64/?game=owner-crt-more-${id}&autoplay=1`
+    });
+    const stageQuery = JSON.stringify(`[data-ccg-arena-frame="${id}"]`);
+    await waitFor(`return document.querySelector('.ccg-c64-console.is-mobile-playing') &&
+      getComputedStyle(document.querySelector(${stageQuery}) || document.body).backgroundImage.includes(${JSON.stringify(id + "/overlay.webp")});`,
+      `${id} must mount its approved cabinet on the touch tablet`);
+    for (const [width, height] of [[900, 1024], [1024, 768]]) {
+      await emulate(session, width, height, true);
+      const layout = await evaluate(session, `
+        const stage=document.querySelector(${stageQuery});
+        const canvas=stage.querySelector('canvas').getBoundingClientRect();
+        const fire=document.querySelector('.ccg-c64-touch-fire').getBoundingClientRect();
+        const frame=stage.getBoundingClientRect();
+        return {
+          art:getComputedStyle(stage).backgroundImage,
+          ratio:canvas.width/canvas.height,
+          inside:canvas.left>=frame.left && canvas.top>=frame.top &&
+            canvas.right<=frame.right && canvas.bottom<=frame.bottom,
+          fire:fire.height>0 && fire.top>=frame.bottom-1,
+          sierraStartHidden:document.querySelector('.ccg-c64-touch-start').hidden
+        };
+      `);
+      assert(layout.art.includes(id+"/overlay.webp") && Math.abs(layout.ratio-4/3)<0.02 &&
+        layout.inside && layout.fire && layout.sierraStartHidden,
+        `${id} touch tablet ${width}×${height} cabinet or input geometry: ${JSON.stringify(layout)}`);
+    }
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      await emulate(session, width, height, true);
+      assert.equal(await evaluate(session, `
+        return getComputedStyle(document.querySelector(${stageQuery})).backgroundImage.includes('/overlay.webp');
+      `), false, `${id} keeps unobstructed phone gameplay in both orientations`);
+      const scoreQuery='[data-mobile-arena-toggle]';
+      await waitFor(`return !document.querySelector('${scoreQuery}').hidden && document.querySelector('.ccg-future-phone-score').hidden`, `${id} phone SCORE available and closed`);
+      await tap(scoreQuery);
+      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes('LEADERBOARD PENDING')`),true,`${id} SCORE opens local-only display`);
+      await tap(scoreQuery);
+      assert.equal(await evaluate(session, `return document.querySelector('.ccg-future-phone-score').hidden && document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='false'`),true,`${id} SCORE closes without leaving gameplay`);
+    }
+    await tap("[data-mobile-exit-game]");
+    await waitFor(`return !document.querySelector(${stageQuery}) && !document.querySelector('.ccg-future-phone-score') && document.querySelector('[data-mobile-arena-toggle]').hidden`, `${id} cabinet and score controls must clear on exit`);
+  }
+  await emulate(session, 1440, 900, false);
+  console.log("PASS Aztec Challenge and Paradroid touch tablet, phone and exit isolation");
+
   // Crossfire - Tron is a different PRG; keep its normal launch completely
   // separate, without a Sierra Arena panel, frame or any HelioHost score call.
   await wd("POST", "/session/"+session+"/url", {url:crossfireUrl.replace("archive-02121", "archive-02122")});

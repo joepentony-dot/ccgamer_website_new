@@ -146,6 +146,8 @@ const isDropzoneArenaEntry = entry => Boolean(entry &&
 // GAME OVER candidate. Network scores, rankings and member writes remain OFF.
 // Atlantis/Pantheon PRG observers/backend must never be used for this CRT.
 let activeArenaPreview = null;
+// Artwork-only controllers must not arm ranked score or joystick behaviour.
+let activeVisualArenaCabinet = null;
 let arenaPreviewGeneration = 0;
 // Start=1 is an explicit ONE-SHOT action on a newly opened deep link only.
 let sierraOneClickConsumed = false;
@@ -153,17 +155,25 @@ function clearArenaPreview() {
   arenaPreviewGeneration++;
   activeArenaPreview?.dispose();
   activeArenaPreview = null;
+  activeVisualArenaCabinet?.dispose();
+  activeVisualArenaCabinet = null;
   // Restore ordinary mobile JUMP on unmount; never leave START on another game.
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
 }
 function observeArenaPreviewFrame(frameMeta) {
-  if (!activeArenaPreview || !machine?.mem?.ram) return;
-  try { activeArenaPreview.observe(machine.mem.ram,frameMeta); }
+  if ((!activeArenaPreview && !activeVisualArenaCabinet) || !machine?.mem?.ram) return;
+  try {
+    activeArenaPreview?.observe(machine.mem.ram,frameMeta);
+    activeVisualArenaCabinet?.observe(machine.mem.ram,frameMeta);
+  }
   catch (error) {
     console.warn("[ccg-arena] Diagnostic preview stopped:", error);
     clearArenaPreview();
   }
 }
+// Visual-only cabinets are restricted again by their SHA-bound module.
+const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
+  (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
 async function mountSelectedArenaPreview(entry, bytes) {
   if (!screenStage) return;
   if (isDropzoneArenaEntry(entry)) {
@@ -188,6 +198,26 @@ async function mountSelectedArenaPreview(entry, bytes) {
       activeArenaPreview = controller;
     } catch (error) {
       console.warn("[ccg-arena] Dropzone local-only overlay unavailable:", error);
+    }
+    return;
+  }
+  if (isFutureArenaCabinetEntry(entry)) {
+    const generation = arenaPreviewGeneration;
+    const verifiedMachine = machine;
+    const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
+    try {
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261215_local_scores_v1");
+      if (!isCurrent()) return;
+      const controller = await module.mountFutureCabinet({
+        entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine
+      });
+      if (!isCurrent()) {
+        controller?.dispose();
+        return;
+      }
+      activeVisualArenaCabinet = controller;
+    } catch (error) {
+      console.warn("[ccg-arena] Visual cabinet unavailable:", error);
     }
     return;
   }
@@ -390,6 +420,7 @@ function setMobilePlaying(active, label = "") {
   mobilePlayConsole?.classList.toggle("is-mobile-playing", enabled);
   document.body?.classList.toggle("is-mobile-playing", enabled);
   activeArenaPreview?.syncMobileVisibility?.();
+  activeVisualArenaCabinet?.syncMobileVisibility?.();
   if (mobilePlaybar) mobilePlaybar.hidden = !enabled;
   if (mobileGameActions) mobileGameActions.hidden = !enabled;
   if (enabled && typeof setControlState === "function" && typeof vault !== "undefined") {
@@ -2960,6 +2991,9 @@ async function loadSelectedLibraryEntry() {
       void mountSelectedArenaPreview(entry, bytes);
     } else if (queued && isVerifiedSierraCrossfireCrt(entry)) {
       // Preserve Sierra Crossfire's existing mounting, F1 and score behavior.
+      void mountSelectedArenaPreview(entry, bytes);
+    } else if (queued && isFutureArenaCabinetEntry(entry)) {
+      // Visual only: no score observation or online session is enabled.
       void mountSelectedArenaPreview(entry, bytes);
     }
     if (!queued && !pendingMedia) activeLibraryEntryId = null;
