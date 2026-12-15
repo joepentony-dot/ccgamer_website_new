@@ -96,6 +96,29 @@
     try{return drawR286SceneryArt({type,destroyed:Boolean(prop.destroyed),v286SceneryOnly:true},s,hash)===true}catch(_){return false}
   }
 
+  // R294: webbed wooden containers retain their actual licensed material art.
+  // The web is a separate overlay, not a substitute for a crate/barrel.
+  function drawR294WebbedWood(ctx,s,tile,prop){
+    if(!prop?.webbed||prop.hazardous||typeof drawR286SceneryArt!=="function")return false;
+    const kind=String(prop.kind||""),type=/(?:^|[-_])(?:crate|box)$/.test(kind)?"crate":/(?:^|[-_])(?:barrel|cask)$/.test(kind)?"barrel":null;
+    if(!type)return false;
+    const hash=(Math.imul(Math.floor(prop.x)||0,73856093)^Math.imul(Math.floor(prop.y)||0,19349663))>>>0;
+    ctx.save();try{
+      if(!drawR286SceneryArt({type,destroyed:Boolean(prop.destroyed),v286SceneryOnly:true},s,hash))return false;
+      const cx=s.x+tile*.5,base=s.y+tile*.79,half=tile*(prop.destroyed?.26:.36),height=tile*(prop.destroyed?.12:.45);
+      ctx.globalAlpha*=prop.destroyed?.28:.69;ctx.strokeStyle="#d3d4cc";ctx.lineWidth=Math.max(.7,tile*.019);
+      // Broken webbing lies flat on the debris; intact strands hug the wood.
+      const points=[[-1,-.12],[-.65,-.8],[.1,-1],[.78,-.65],[1,.1],[.4,.54],[-.55,.45]];
+      const pos=([x,y],r)=>[cx+x*half*r,base+y*height*r];
+      for(const p of points){const [x,y]=pos(p,1);ctx.beginPath();ctx.moveTo(cx,base);ctx.lineTo(x,y);ctx.stroke()}
+      for(const radius of [.46,.79]){
+        ctx.beginPath();points.forEach((p,i)=>{const [x,y]=pos(p,radius);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});
+        if(!prop.destroyed)ctx.closePath();ctx.stroke();
+      }
+      return true;
+    }catch(_){return false}finally{ctx.restore()}
+  }
+
   function silhouette(ctx,s,tile,prop,style){
     const cx=s.x+tile*.5,base=s.y+tile*.80,w=tile*.54,h=tile*.52,p=style.palette;
     ctx.save();
@@ -105,7 +128,7 @@
     const kind=String(prop.kind||"");
     // Artist wreckage is already subdued; preserve the original shadow and fallback alpha.
     if(prop.destroyed)ctx.globalAlpha=1;
-    const artist=drawR286ObjectiveScenery(prop,s);
+    const artist=drawR286ObjectiveScenery(prop,s)||drawR294WebbedWood(ctx,s,tile,prop);
     if(prop.destroyed&&!artist)ctx.globalAlpha=.28;
     const premium=artist||drawThresholdBreakableArt(prop,s);
     if(premium){/* Keep the shared contact shadow and live HP crack below. */}
@@ -154,8 +177,11 @@
   function objectiveFragmentShape(x,y){
     const current=currentHost(),entries=propsAt(x,y,current);
     if(entries.length!==1||current?.v286NativeSceneryProps?.has(entries[0].prop))return null;
-    const type=objectiveSceneryType(entries[0].prop);
-    return type==="pot"?"ceramic":type==="crate"||type==="barrel"?"splinter":null;
+    const prop=entries[0].prop,kind=String(prop.kind||"");
+    if(!prop.hazardous&&/(?:^|[-_])(?:crate|box)$/.test(kind))return "crate-splinter";
+    if(!prop.hazardous&&/(?:^|[-_])(?:barrel|cask)$/.test(kind))return "splinter";
+    const type=objectiveSceneryType(prop);
+    return type==="pot"?"ceramic":null;
   }
   function drawObjectiveFragment(ctx,shape,x,y,angle,size,index){
     if(!shape||typeof r286DrawMaterialFragment!=="function")return false;
@@ -172,10 +198,14 @@
       const budgetLimited=constrained()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),still=reduced();
       const count=budgetLimited?3:still?2:6,seed=Number(fx.seed)||1,cx=s.x+tile*.5,cy=s.y+tile*.55;
       ctx.save();ctx.globalAlpha=life;
-      const kind=String(fx.kind||""),shape=kind==="debris-burst"&&!budgetLimited&&!still?objectiveFragmentShape(x,y):null;ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
+      const kind=String(fx.kind||""),shape=(kind==="debris-burst"||kind==="web-burst"||kind==="prop-hit")&&!budgetLimited&&!still?objectiveFragmentShape(x,y):null;ctx.fillStyle=kind==="web-burst"?"rgba(236,242,248,.86)":kind==="ember-burst"?"rgba(255,130,55,.90)":kind==="prop-hit"?"rgba(235,210,157,.72)":"rgba(190,166,126,.82)";
       for(let i=0;i<count;i++){
         const a=((seed>>>((i%4)*5))&31)/31*Math.PI*2,r=(1-life)*tile*(.16+i*.045),px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r-age*.012;
-        if(!drawObjectiveFragment(ctx,shape,px,py,a+age*.003,Math.max(2,tile*.09),i+(seed>>>0)%6))
+        const webStrand=kind==="web-burst"&&shape&&(i%3===2);
+        if(webStrand){
+          ctx.strokeStyle="rgba(224,230,225,.78)";ctx.lineWidth=Math.max(.6,tile*.018);
+          ctx.beginPath();ctx.moveTo(px,py);ctx.quadraticCurveTo(px+tile*.06,py-tile*.04,px+tile*.10,py+tile*.02);ctx.stroke();
+        }else if(!drawObjectiveFragment(ctx,shape,px,py,a+age*.003,Math.max(2,tile*(kind==="prop-hit"?.055:.09)),i+(seed>>>0)%6))
           ctx.fillRect(px,py,Math.max(1,tile*.045),Math.max(1,tile*.045));
       }
       ctx.restore();state.fxDrawn+=1;
