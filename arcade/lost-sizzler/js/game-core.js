@@ -140,8 +140,10 @@ function r286AdoptScenery(w,h,r,profile){
   for(const rr of rooms){
     const room=w.rooms?.[rr.roomId],plan=plans.find(p=>p.roomId===rr.roomId);
     if(!room||!plan||busy.has(rr.roomId)||room.optional||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall||room.dedicatedHazard||room.dangerous||room.memoryPuzzleRoom||room.sequenceTorchRoom||room.weightBridgeRoom||room.spiderNest||["cut-web-anchors","break-bone-totems"].includes(plan.objective?.type))continue;
-    for(const p of rr.props?.values?.()||[]){
-      const type=typeof p.kind==="string"&&/(?:^|[-_])(?:crate|box)$/.test(p.kind)?"crate":typeof p.kind==="string"&&/(?:^|[-_])(?:barrel|cask)$/.test(p.kind)?"barrel":typeof p.kind==="string"&&/(?:^|[-_])(?:pot|urn|vase)$/.test(p.kind)?"pot":null;let x=p.x,y=p.y,k=key(x,y);
+    // Preserve original crate/barrel/pot selection priority; only adopt an ordinary rack or stand if none fit.
+    const candidates=Array.from(rr.props?.values?.()||[]),extra=p=>typeof p.kind==="string"&&/(?:^|[-_])(?:rack|stand)$/.test(p.kind);
+    for(const p of [...candidates.filter(p=>!extra(p)),...candidates.filter(extra)]){
+      const type=typeof p.kind==="string"&&/(?:^|[-_])(?:crate|box)$/.test(p.kind)?"crate":typeof p.kind==="string"&&/(?:^|[-_])(?:barrel|cask)$/.test(p.kind)?"barrel":typeof p.kind==="string"&&/(?:^|[-_])(?:pot|urn|vase)$/.test(p.kind)?"pot":extra(p)?(/(?:^|[-_])rack$/.test(p.kind)?"rack":"display"):null;let x=p.x,y=p.y,k=key(x,y);
       if(!type||p.destroyed||p.hazardous||p.webbed||!Number.isInteger(x)||!Number.isInteger(y)||seen.get(k)!==1)continue;
       const originalKey=k;
       const safeCell=(cx,cy)=>{

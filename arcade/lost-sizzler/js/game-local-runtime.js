@@ -159,7 +159,31 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   if(attacker?.weapon?.vampiric){attacker.killsSinceHeal=(attacker.killsSinceHeal||0)+1;if(attacker.killsSinceHeal>=8){attacker.killsSinceHeal=0;attacker.health=Math.min(attacker.maxHealth,attacker.health+1);attacker.hpBarMs=2800;showToast("VAMPIRIC WEAPON","Eight kills return 1 health.","green")}}
   SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));updateQuests()
 }
-function onFX(p){if(!p)return;if(p.type==="death"||p.type==="bones")try{window.CCGQueueEnemyDefeatVisual?.(p)}catch(_){}if(p.type==="death"){burst(p.x,p.y,p.color||P.pink,p.elite?28:18,p.elite?1.8:1.35);ring(p.x,p.y,p.color||P.pink,p.elite?42:30);shake=Math.max(shake,p.elite?11:6);floatText(p.x,p.y,p.elite?"FREED!":"ZAPPED!",p.color||P.gold)}else if(p.type==="bones"){S.sfx("bones");for(let i=0;i<22;i++)particles.push({x:p.x*C.tile+C.tile/2,y:p.y*C.tile+C.tile/2,vx:(Math.random()-.5)*5.8,vy:(Math.random()-.5)*5.8-1.2,life:520+Math.random()*620,col:i%4?"#e8dfbf":"#9f9477",size:3+Math.random()*4,drag:.972,shape:"bone",spin:(Math.random()-.5)*.4,angle:Math.random()*6.28});ring(p.x,p.y,"#e8dfbf",34);shake=Math.max(shake,5)}else if(p.type==="furniture"&&p.material==="ceramic"){for(let i=0;i<16;i++)particles.push({x:p.x*C.tile+C.tile/2,y:p.y*C.tile+C.tile/2,vx:(Math.random()-.5)*5.2,vy:(Math.random()-.5)*5.2-1,life:320+Math.random()*450,col:["#b47c58","#795441","#d3b58d"][i%3],size:2+Math.random()*4,drag:.954,shape:"ceramic",fragment:i%6,spin:(Math.random()-.5)*.38,angle:Math.random()*6.28});ring(p.x,p.y,"#b47c58",22);floatText(p.x,p.y,"SMASH!",P.gold)}else if(p.type==="furniture"){for(let i=0;i<26;i++)particles.push({x:p.x*C.tile+C.tile/2,y:p.y*C.tile+C.tile/2,vx:(Math.random()-.5)*6.5,vy:(Math.random()-.5)*6.5-1,life:430+Math.random()*650,col:i%3?p.color||"#c89052":"#5b351f",size:3+Math.random()*5,drag:.966,shape:"splinter",fragment:i%6,spin:(Math.random()-.5)*.5,angle:Math.random()*6.28});ring(p.x,p.y,p.color||P.gold,32);floatText(p.x,p.y,"SMASH!",P.gold)}}
+function r290FurnitureBurst(p){
+  const ceramic=p.material==="ceramic",tile=C.tile;
+  const still=typeof dungeonReducedMotion==="function"&&dungeonReducedMotion();
+  const rich=typeof dungeonRenderQuality!=="function"||dungeonRenderQuality()==="rich";
+  const reduced=still||!rich,available=Math.max(0,240-particles.length);
+  const count=Math.min(available,reduced?6:ceramic?16:22);
+  const dustCount=reduced?0:Math.min(4,Math.max(0,available-count));
+  // Golden-angle spread avoids clumps, and uses a local seed so the
+  // presentation does not consume gameplay randomness.
+  const seed=(Math.imul(Math.round(p.x),73856093)^Math.imul(Math.round(p.y),19349663))>>>0;
+  const cx=p.x*tile+tile*.5,cy=p.y*tile+tile*.58;
+  const scale=Math.max(.65,Math.min(1.5,tile/42));
+  for(let i=0;i<count;i++){
+    const a=i*2.39996323+(seed%6283)/1000,speed=(reduced?.72:1.55+(i%5)*.40)*scale;
+    const life=reduced?230:ceramic?350+(i%5)*65:410+(i%6)*65;
+    particles.push({x:cx,y:cy,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed*.72-(reduced?.10:.65)*scale,life,maxLife:life,col:ceramic?["#b47c58","#795441","#d3b58d"][i%3]:i%3?p.color||"#c89052":"#5b351f",size:scale*(ceramic?2.2+(i%4)*.85:2.8+(i%5)*.9),drag:ceramic?.953:.961,shape:ceramic?"ceramic":"splinter",fragment:(seed+i)%6,spin:still?0:(i%2?1:-1)*(.07+(i%4)*.033),angle:a});
+  }
+  for(let i=0;i<dustCount;i++){
+    const life=260+i*45,a=(seed%6283)/1000+i*Math.PI/2;
+    particles.push({x:cx,y:cy,vx:Math.cos(a)*.68*scale,vy:Math.sin(a)*.52*scale-.28*scale,life,maxLife:life,col:ceramic?"#aa907b":"#9b8067",size:(3+i*.55)*scale,drag:.94,shape:"furniture-dust",spin:0,angle:0});
+  }
+  if(!still&&rings.length<48)ring(p.x,p.y,ceramic?"#b47c58":p.color||P.gold,Math.round(tile*(ceramic?.52:.76)));
+  floatText(p.x,p.y,"SMASH!",P.gold);
+}
+function onFX(p){if(!p)return;if(p.type==="death"||p.type==="bones")try{window.CCGQueueEnemyDefeatVisual?.(p)}catch(_){}if(p.type==="death"){burst(p.x,p.y,p.color||P.pink,p.elite?28:18,p.elite?1.8:1.35);ring(p.x,p.y,p.color||P.pink,p.elite?42:30);shake=Math.max(shake,p.elite?11:6);floatText(p.x,p.y,p.elite?"FREED!":"ZAPPED!",p.color||P.gold)}else if(p.type==="bones"){S.sfx("bones");for(let i=0;i<22;i++)particles.push({x:p.x*C.tile+C.tile/2,y:p.y*C.tile+C.tile/2,vx:(Math.random()-.5)*5.8,vy:(Math.random()-.5)*5.8-1.2,life:520+Math.random()*620,col:i%4?"#e8dfbf":"#9f9477",size:3+Math.random()*4,drag:.972,shape:"bone",spin:(Math.random()-.5)*.4,angle:Math.random()*6.28});ring(p.x,p.y,"#e8dfbf",34);shake=Math.max(shake,5)}else if(p.type==="furniture"){r290FurnitureBurst(p)}}
 function floorItemNeedsSlot(i){if(!i)return false;if(i.carriedItem)return true;if(["potion","torch","teleport","mapReveal","banishment"].includes(i.kind))return true;return i.kind==="loot"&&["potion","torch","teleport","mapReveal","banishment","artefact"].includes(i.loot?.kind)}
 function floorItemCarryCandidate(i){if(!i)return null;if(i.carriedItem)return{...i.carriedItem};if(["potion","torch","teleport","mapReveal","banishment"].includes(i.kind))return{kind:i.kind,name:i.title||i.kind,short:i.kind==="potion"?"POTION":i.kind==="torch"?"TORCH":i.kind==="teleport"?"WARP":i.kind==="mapReveal"?"MAP":"BANISH",qty:1};if(i.kind==="loot"&&["potion","torch","teleport","mapReveal","banishment","artefact"].includes(i.loot?.kind))return{kind:i.loot.kind,name:i.loot.name||i.title||i.loot.kind,short:i.loot.kind==="artefact"?"ARTEFACT":i.loot.kind==="teleport"?"WARP":i.loot.kind==="mapReveal"?"MAP":i.loot.kind.toUpperCase(),rarity:i.loot.rarity,qty:1};return null}
 function inventoryFullForPickup(i,p,snapshot=null){if(!floorItemNeedsSlot(i))return false;const candidate=floorItemCarryCandidate(i),holder=p||{inventory:Array.isArray(snapshot)?snapshot:[]};return !PGR.inventoryCanAdd(holder,candidate)}
