@@ -87,8 +87,8 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   function show(observation){
     let name='CURRENT SCORE',score='—',note='WAITING FOR SCORE';
     if(observation){
-      if(observation.kind==='scorecard'){
-        name=observation.selectedPlayers===2?'PLAYER 1 / PLAYER 2':'LAST SCORECARD';
+      if(observation.kind==='scorecard'||observation.kind==='live-ram'){
+        name=observation.selectedPlayers===2?'PLAYER 1 / PLAYER 2':observation.kind==='live-ram'?'CURRENT SCORE':'LAST SCORECARD';
         score=observation.players.map(p=>p.score.toLocaleString('en-GB')).join(' / ');
         note='LOCAL · NOT SUBMITTED';
       }else{

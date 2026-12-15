@@ -63,3 +63,18 @@ test('Paradroid score glyph pairs and terminal confirmation are fail-closed (syn
  ram[screenBase+120+37]=0;
  assert.equal(reader.observe(frame),null);
 });
+
+test('Aztec live packed-decimal fields require original score routines and qualified VIC mode',async()=>{
+ const {readAztecLocalScore}=await import('../js/ccg-c64/arena/view/future-local-score.mjs');
+ const ram=new Uint8Array(65536);ram[8]=2;
+ ram.set(Buffer.from('a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10','hex'),0x11ba);
+ ram.set(Buffer.from('f818b56069109560b56169009561b56269009562b56369009563','hex'),0x1456);
+ ram.set([0x90,0x78,0x56,0x34,0x40,0,0,0],0x60);
+ const vic={d011:0x1b,d016:0xd8,d018:0x1e};
+ assert.deepEqual(readAztecLocalScore(ram,0x400,vic),{kind:'live-ram',selectedPlayers:2,players:[{slot:1,score:34567890},{slot:2,score:40}]});
+ assert.equal(readAztecLocalScore(ram,0x400,{...vic,d018:0x14}),null);
+ ram[8]=1;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+ ram[0x64]=0;assert.equal(readAztecLocalScore(ram,0x400,vic).players.length,1);
+ ram[0x60]=0xfa;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+ ram[0x60]=0x90;ram[0x1456]=0;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+});

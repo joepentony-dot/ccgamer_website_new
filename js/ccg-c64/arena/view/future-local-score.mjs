@@ -21,6 +21,33 @@ export function readAztecScorecard(ram,base,vic){
   if(ram[8]===1&&players[1].score!==0)return null;
   return {kind:'scorecard',selectedPlayers:ram[8],players:players.slice(0,ram[8])};
 }
+// Original loaded scorecard loop at $11ba reads four packed-decimal bytes
+// per player, high byte first. The SED/ADC routine at $1456 carries through
+// the four bytes in little-endian order. Both signatures matched all 457
+// observed scorecards and 829 Gauntlet-mode frames in the original captures.
+// Other challenge display modes remain scorecard-only until qualified.
+const aztecScoreCode=[
+  [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
+  [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']
+].map(([address,hex])=>[address,Uint8Array.from(hex.match(/../g),x=>parseInt(x,16))]);
+function packedDecimal(ram,address){
+  let total=0,scale=1;
+  for(let i=0;i<4;i++){
+    const byte=ram[address+i],hi=byte>>>4,lo=byte&15;
+    if(hi>9||lo>9)return null;
+    total+=(hi*10+lo)*scale;scale*=100;
+  }
+  return total;
+}
+export function readAztecLocalScore(ram,base,vic){
+  const scorecard=readAztecScorecard(ram,base,vic);
+  if(scorecard)return scorecard;
+  if(!valid(ram,base,vic,0x0400,0x1b,0xd8,0x1e)||![1,2].includes(ram[8]))return null;
+  if(!aztecScoreCode.every(([address,bytes])=>bytes.every((byte,i)=>ram[address+i]===byte)))return null;
+  const first=packedDecimal(ram,0x60),second=packedDecimal(ram,0x64);
+  if(first===null||second===null||(ram[8]===1&&second!==0))return null;
+  return {kind:'live-ram',selectedPlayers:ram[8],players:[{slot:1,score:first},{slot:2,score:second}].slice(0,ram[8])};
+}
 const logo=[[2,15,'313233323433353637'],[3,15,'b1b2b3b2b4b3b5b6b7']];
 const terminal=[[2,2,'40600a42620e30181f0e1b'],[3,2,'c0e08ac2e28eb0989f8e9b'],[10,13,'4d6d1b0a171c4262121c1c121817'],[11,13,'cded9b8a979cc2e2929c9c929897'],[22,14,'4d6d0e1b426212170a1d0e0d'],[23,14,'cded8e9bc2e292978a9d8e8d']];
 function marked(ram,base,markers){return markers.every(([row,column,hex])=>{
@@ -44,7 +71,7 @@ export function readParadroidDisplay(ram,base,vic){
   return {kind:marked(ram,base,terminal)?'terminal-screen':'displayed',score};
 }
 export function createLocalScoreReader(key){
-  const read=key==='aztec-challenge'?readAztecScorecard:key==='paradroid'?readParadroidDisplay:null;
+  const read=key==='aztec-challenge'?readAztecLocalScore:key==='paradroid'?readParadroidDisplay:null;
   if(!read)throw new TypeError('Unsupported local score reader');
   let last=null,streak=0;
   return Object.freeze({
