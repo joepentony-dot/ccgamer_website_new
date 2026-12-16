@@ -73,3 +73,26 @@ function verifyCombatFixture(core){
 }
 verifyCombatFixture(read("game-core.js"));
 console.log("R355 explicit combat practice fixture PASS");
+
+
+async function verifyTrainingLaunchAndGeneratedWorld(read,assert){
+ const core=read("game-core.js");
+ const start=core.indexOf("let trainingLaunchPending=false;"),end=core.indexOf("function inventoryText(",start);assert(start>=0&&end>start);
+ const api=new Function('let mode="menu",calls=[],allowed=true;const window={CCGLostSizzlerV142Bootstrap:{ready:true},CCGLostSizzlerOnboardingV120:{state:{forceTutorial:false,choiceAccepted:false}}},trainingChamberPlan=id=>id==="combat-basics"?{}:null,S={start:()=>{calls.push("audio");return Promise.resolve(true)}},requestPlayFullscreen=()=>{calls.push("fullscreen");return Promise.resolve(allowed)},beginRun=opts=>{calls.push(opts.trainingChamber);mode="playing";return true};'+core.slice(start,end)+'return {start:startTrainingChamber,calls,window,setMode:v=>mode=v,setAllowed:v=>allowed=v}')();
+ assert.equal(await api.start("bad"),false);assert.equal(api.calls.length,0);api.window.CCGLostSizzlerV142Bootstrap.ready=false;assert.equal(await api.start("combat-basics"),false);
+ api.window.CCGLostSizzlerV142Bootstrap.ready=true;api.setAllowed(false);assert.equal(await api.start("combat-basics"),false);assert.equal(api.calls.join(","),"audio,fullscreen");assert.equal(api.window.CCGLostSizzlerOnboardingV120.state.choiceAccepted,false);
+ api.setAllowed(true);api.calls.length=0;const a=api.start("combat-basics"),d=api.start("combat-basics");assert.equal(await d,false);assert.equal(await a,true);assert.equal(api.calls.join(","),"audio,fullscreen,combat-basics");assert.equal(await api.start("combat-basics"),false);api.setMode("menu");api.window.CCGLostSizzlerOnboardingV120.state.active=true;assert.equal(await api.start("combat-basics"),false);api.window.CCGLostSizzlerOnboardingV120.state.active=false;assert.equal(await api.start("combat-basics"),true);
+ const i=core.indexOf("function trainingChamberPlan("),j=core.indexOf("function startWorld(",i);assert(i>=0&&j>i);
+ const real=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld;\n"+core.slice(i,j)+"\nreturn {W,PGR:window.CCGProgression,SYS:window.CCGSystems,prepareTrainingCombat}")({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const run=real.PGR.makeRun({difficulty,seed:"CCG-TRAINING-COMBAT-01"});run.tutorialSandbox=true;run.trainingChamber="combat-basics";
+  const world=real.W.generate(real.PGR.floorSeed(run));world.floor=run.floor;const host=real.W.createHostState(world);real.SYS.decorate(world,host,run);real.W.reconcileSolidFurniture(world,host);real.W.placeWoodenObjectives(world,host);
+  const pos=real.prepareTrainingCombat(world,host,run);assert(pos);const fixture=host.trainingFixture;assert.equal(fixture.itemIds.length,3);assert(real.W.playerWalkable(world.map,pos.x,pos.y,host));assert(!real.SYS.inSanctuary(world,pos.x,pos.y));assert.equal(host.enemies.find(e=>e.id===fixture.enemyId).kind,"scout");
+  for(const id of fixture.itemIds){const it=host.items.find(v=>v.id===id);assert(it.active);assert(real.W.playerWalkable(world.map,it.x,it.y,host))}
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('button.id="training-combat-btn"'));
+ assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("combat-basics")'));
+}
+
+await verifyTrainingLaunchAndGeneratedWorld(read,assert);
+console.log("R356 protected practice launch and generated worlds PASS");
