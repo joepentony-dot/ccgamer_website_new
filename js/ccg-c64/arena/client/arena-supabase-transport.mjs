@@ -11,7 +11,7 @@ const NONCE=/^[a-f0-9]{64}$/;
 const JWT=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encoder=new TextEncoder();
 const TRUST='community-unverified';
-const terminal=new Set(['recorded','not-ranked','review-required','expired','cancelled']);
+const terminal=new Set(['recorded','not-ranked','rejected','review-required','expired','cancelled']);
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>object(v)&&Object.keys(v).sort().join(',')===keys.slice().sort().join(',');
 
@@ -70,8 +70,9 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
  function close(){closed=true;receipt=null;binding=null;phase='closed';abort?.abort();}
  const validReceipt=(r,status)=>object(r)&&r.status===status&&r.publicRankingUpdated===false;
  const trusted=r=>r?.verification===TRUST;
- const finalReply=r=>r?.attemptId===receipt?.attemptId&&trusted(r)&&['recorded','not-ranked','review-required'].includes(r.status)&&r.publicRankingUpdated===(r.status==='recorded')&&exact(r,['status','attemptId','verification','publicRankingUpdated']);
- const simple=r=>Object.freeze({status:r.status,verification:TRUST,publicRankingUpdated:r.publicRankingUpdated});
+ const finalReply=r=>r?.attemptId===receipt?.attemptId&&trusted(r)&&['recorded','not-ranked','rejected','review-required'].includes(r.status)&&r.publicRankingUpdated===(r.status==='recorded')&&exact(r,['status','attemptId','verification','publicRankingUpdated']);
+ const outcome=r=>r.status==='review-required'?'rejected':r.status;
+ const simple=r=>Object.freeze({status:outcome(r),verification:TRUST,publicRankingUpdated:r.publicRankingUpdated});
  return Object.freeze({
   get enabled(){return !closed;},get phase(){return phase;},
   async start({publishName,consent=false,board='alltime',challengeSlug=null}={}){
@@ -87,7 +88,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(closed)return null;
    if(exact(r,['status'])&&r.status==='busy'){finishBusy=true;phase='busy';return Object.freeze({status:'busy',verification:TRUST,publicRankingUpdated:false});}
    if(!finalReply(r)){phase='unknown';return null;}
-   phase=r.status;receipt=null;return simple(r);
+   phase=outcome(r);receipt=null;return simple(r);
   },
   async status(){
    if(closed||!receipt||phase!=='unknown'||requestInFlight||Date.now()-lastStatusAt<5000)return null;
@@ -97,7 +98,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    // A possibly committed finish stays status-only even if status is started.
    if(r.status==='started'&&(finishBusy||cancelRecovery)){phase='busy';return simple(r);}
    if(!terminal.has(r.status))return null;
-   phase=r.status;receipt=null;return simple(r);
+   phase=outcome(r);receipt=null;return simple(r);
   },
   async cancel({recover=false}={}){
    if(closed||requestInFlight||!['started','busy'].includes(phase)||!receipt)return false;
