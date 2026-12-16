@@ -9,6 +9,7 @@ on:
       - "js/analytics.js"
       - "js/ccg-mode-engine.js"
       - "tests/game-mobile-mode-audio.test.mjs"
+      - "tests/game-mobile-mode-audio-browser.mjs"
       - "service-worker.js"
       - "tests/sitewide-performance-first-paint.test.mjs"
       - ".github/workflows/ccg-first-paint-performance.yml"
@@ -106,6 +107,25 @@ jobs:
           mkdir -p /tmp/ccg-mode-audio-lighthouse
           cd /tmp/ccg-mode-audio-lighthouse
           npm install --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+
+      - name: Exercise real mode cue playback with native Chromium gestures
+        if: steps.scope.outputs.measure == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ccg-audio-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-audio-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          mkdir -p game-audio-reports
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate > /tmp/ccg-audio-interactive.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/
+          node candidate/tests/game-mobile-mode-audio-browser.mjs
 
       - name: Measure balanced cold mobile and desktop navigations
         if: steps.scope.outputs.measure == 'true'
