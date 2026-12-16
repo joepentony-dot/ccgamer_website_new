@@ -344,6 +344,48 @@ window.CCGSystems=(()=>{
     room.weightBridgeRoom=true;
     return{id:"weight-bridge",roomId:room.id,entranceSide:side,pitTiles:pit,bridgeTiles:bridge,stabilized:false,collapsed:false,rebuilt:false,crossed:false,crossingPlayer:null,rewardPos:{...reward},chestId:chest.id,switchId,switchPos:{...bridgeSwitch},entryPos:{x:gate.x,y:gate.y},stolenItems:[],thiefId:null,thiefDefeated:false,rewardClaimed:false}
   }
+  // R366: native arrow-flight and boulder practice in a deliberately clear room.
+  function prepareTrainingHazard(world,host,run){
+    const arrows=run?.trainingChamber==="crossbow-basics";
+    if(!run?.tutorialSandbox||(!arrows&&run.trainingChamber!=="boulder-basics"))return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    const rooms=world.rooms.filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId&&!roomHasCoreFeature(host,r.id));
+    rooms.sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
+      if(arrows){
+        // Two actual mechanical arrow rows in opposite directions, with an
+        // intermediate recovery row and an entry/exit outside the mechanism.
+        for(let y=room.y+1;y+4<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+          const grid=Array.from({length:5},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
+          if(!grid.every(safe))continue;
+          const cells=[];for(const [offset,direction,group] of [[1,1,0],[3,-1,2]])for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
+          const hazard={id:"training-crossbow-gallery",roomId:room.id,type:"arrows",r298ArrowMechanism:true,cells,groups:4,period:2050,warningMs:780,activeMs:560,phase:0,title:"TRAINING CROSSBOW GALLERY"};
+          const spawn={x:x+2,y},goal={x:x+2,y:y+4};
+          host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType="arrows";room.dangerous=true;
+          const item={id:"training-crossbow-torch",...goal,kind:"torch",active:true};host.items.push(item);
+          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:[{x:x+2,y:y+1},{x:x+2,y:y+3}],crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
+          host.revision=(host.revision||0)+1;return spawn;
+        }
+      }else{
+        for(const [dx,dy] of [[1,0],[0,1]])for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+          const lane=Array.from({length:7},(_,i)=>({x:x+i*dx,y:y+i*dy}));if(!lane.every(safe))continue;
+          const spawn=lane[0],end=lane[6],escape=[1,-1].map(side=>({x:spawn.x+dy*side,y:spawn.y+dx*side})).find(safe);
+          if(!escape)continue;
+          const b={id:"training-boulder",roomId:room.id,axis:dx?"horizontal":"vertical",start:{...spawn},end:{...end},x:spawn.x,y:spawn.y,dx:0,dy:0,target:{...end},active:false,triggered:false,cleared:false,warningMs:0,moveMs:0,stepMs:155,damage:2};
+          host.boulderTrap=b;room.boulderRoom=true;
+          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,escape,boulderId:b.id,itemIds:[],collectedIds:[],failed:false,complete:false};
+          host.revision=(host.revision||0)+1;return spawn;
+        }
+      }
+    }
+    return null;
+  }
   // R365: use the campaign's weight bridge generator and real switch/thief owners.
   function prepareTrainingBridge(world,host,run){
     if(!run?.tutorialSandbox||run.trainingChamber!=="bridge-basics")return null;
@@ -1030,5 +1072,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
