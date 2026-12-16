@@ -103,7 +103,7 @@
     let hit=false;
     if(enemy){
       const damage=meleeDamageFor(p);
-      damageEnemy(enemy,damage,"physical",p);hit=true;
+      r302PlayerImpact(enemy,damage,"physical",p,{x:-dir.x,y:-dir.y});hit=true;
       try{floatText(tx,ty,melee.rarity==="STARTER"?"SLASH!":`${melee.short}!`,melee.colour||P.gold,{life:620})}catch(_){}
     }else if(generator){
       damageGenerator(generator,meleeDamageFor(p),p);hit=true;
