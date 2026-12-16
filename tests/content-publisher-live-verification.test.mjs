@@ -227,3 +227,55 @@ test('actual Pages staging output for 720 Degrees verifies against pinned catalo
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });
+
+test('two-page font pilot is strictly reversible without changing publication ancestry or editorial parity', async () => {
+  const {createRequire}=await import('node:module');
+  const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
+  const comparison={status:'ahead',behind_by:0,ahead_by:1};
+  for(const route of owner.GAME_FONT_PILOT_ROUTES){
+    const slug=route.split('/')[1];
+    const repositoryHtml=fs.readFileSync(route,'utf8');
+    const liveHtml=owner.applyGameFontPilot(repositoryHtml,route);
+    assert.notEqual(liveHtml,repositoryHtml);
+    const fixture={slug,repositoryHtml,comparison,pageCommitComparison:comparison};
+    const sourceGameForAbsent=JSON.parse(fs.readFileSync('games/games.json','utf8')).find(game=>game.slug===slug);
+    const absent=liveHtml.replace('data-ccg-prefilled="true"','data-ccg-prefilled="true" data-ccg-box3d-lookup="'+slug+':none"');
+    assert.notEqual(absent,liveHtml);
+    assert.equal(savedRevisionMatchesLive({...fixture,sourceGame:sourceGameForAbsent,liveHtml:absent}),true);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml:absent}),false);
+    assert.equal(normaliseDeployedGameHtml(liveHtml,slug),repositoryHtml);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml}),true);
+    for(const changed of [
+      liveHtml.replace(owner.GAME_FONT_COMBINED_LINK,owner.GAME_FONT_ORIGINAL_LINK),
+      liveHtml.replace(owner.GAME_FONT_PILOT_MASTER,'/resources/css/ccg-master.css'),
+      liveHtml.replace(owner.GAME_FONT_COMBINED_LINK,owner.GAME_FONT_COMBINED_LINK.replace(';800;900',';800')),
+      liveHtml.replace('</head>','<link rel="stylesheet" href="'+owner.GAME_FONT_PILOT_MASTER+'"></head>'),
+      liveHtml.replace(/(<h1\b[^>]*id="gameHeroTitle"[^>]*>)[^<]+/,'$1Edited game title'),
+      liveHtml.replace('rel="stylesheet"','rel="alternate stylesheet"')
+    ]){
+      assert.notEqual(changed,liveHtml);
+      assert.equal(savedRevisionMatchesLive({...fixture,liveHtml:changed}),false);
+    }
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:'gloom'}),false);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,pageCommitComparison:{status:'identical',behind_by:0,ahead_by:0}}),false);
+    // The existing strict box/credits staging reversal must still compose.
+    const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-publisher-'));
+    try{
+      const gameDir=path.join(temp,'games',slug);
+      const boxes=path.join(temp,'resources/images/games/boxes-3d');
+      fs.mkdirSync(gameDir,{recursive:true});fs.mkdirSync(boxes,{recursive:true});
+      const catalogue=fs.readFileSync('games/games.json','utf8');
+      const sourceGame=JSON.parse(catalogue).find(game=>game.slug===slug);
+      assert.ok(sourceGame);
+      fs.writeFileSync(path.join(temp,'games/games.json'),catalogue);
+      fs.writeFileSync(path.join(gameDir,'index.html'),liveHtml);
+      fs.writeFileSync(path.join(boxes,slug+'.webp'),'');
+      execFileSync(process.execPath,['scripts/prefill-canonical-game-boxes.mjs','--root',temp]);
+      const staged=fs.readFileSync(path.join(gameDir,'index.html'),'utf8');
+      assert.ok(staged.includes('data-ccg-box3d-lookup="'+slug+':'+slug+'.webp"'));
+      assert.equal(savedRevisionMatchesLive({...fixture,sourceGame,liveHtml:staged.replace(slug+':'+slug+'.webp',slug+':none')}),false);
+      assert.equal(savedRevisionMatchesLive({...fixture,sourceGame,liveHtml:staged}),true);
+      assert.equal(savedRevisionMatchesLive({...fixture,sourceGame,liveHtml:staged.replace('boxes-3d/'+slug+'.webp','boxes-3d/wrong.webp')}),false);
+    }finally{fs.rmSync(temp,{recursive:true,force:true});}
+  }
+});

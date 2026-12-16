@@ -154,8 +154,35 @@ export function creditsMarkup(game) {
 // for a game's 3D box and verified credits. Reverse only those known changes before
 // comparing the deployed HTML to the committed revision. Do not strip arbitrary
 // HTML or ignore changes to editorial content, ratings or navigation.
+// The two-page font pilot is the only allowed stylesheet substitution.
+// Normalise the exact pair of link hrefs, never remove other markup or
+// accept a partial/duplicate pilot. The caller still compares every byte.
+function reverseGameFontPilot(html, slug) {
+  const originalFont = 'https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap';
+  const combinedFont = 'https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
+  const master = '/resources/css/ccg-master.css';
+  const pilot = '/resources/css/ccg-master-game-font-pilot.css';
+  if (!html.includes(combinedFont) && !html.includes(pilot)) return html;
+  if (!['20-tons','zeewolf'].includes(slug)) return null;
+  const headEnd = html.indexOf('</head>');
+  if (headEnd < 0) return null;
+  const head = html.slice(0,headEnd);
+  const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(match => ({
+    tag:match[0], index:match.index,
+    href:match[0].match(/\bhref\s*=\s*(["'])(.*?)\1/i)?.[2] || '',
+    rel:match[0].match(/\brel\s*=\s*(["'])(.*?)\1/i)?.[2] || ''
+  }));
+  const fonts = links.filter(link=>link.rel==='stylesheet'&&[originalFont,combinedFont].includes(link.href));
+  const masters = links.filter(link=>link.rel==='stylesheet'&&[master,pilot].includes(link.href));
+  if (fonts.length!==1 || masters.length!==1 || fonts[0].href!==combinedFont || masters[0].href!==pilot ||
+      fonts[0].index>masters[0].index || html.split(combinedFont).length!==2 || html.split(pilot).length!==2) return null;
+  return head.replace(fonts[0].tag,fonts[0].tag.replace(combinedFont,originalFont))
+    .replace(masters[0].tag,masters[0].tag.replace(pilot,master))+html.slice(headEnd);
+}
+
 export function normaliseDeployedGameHtml(liveHtml, slug, sourceGame) {
-  let html = String(liveHtml || '');
+  let html = reverseGameFontPilot(String(liveHtml || ''), slug);
+  if (html === null) return null;
   // Reverse only the canonical staging marker, bound to the same catalogue
   // slug and the actual reserved image state. All other bytes still compare.
   if (html.includes('data-ccg-box3d-lookup=')) {
