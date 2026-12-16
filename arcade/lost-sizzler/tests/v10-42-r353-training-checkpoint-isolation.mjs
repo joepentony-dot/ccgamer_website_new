@@ -96,3 +96,18 @@ async function verifyTrainingLaunchAndGeneratedWorld(read,assert){
 
 await verifyTrainingLaunchAndGeneratedWorld(read,assert);
 console.log("R356 protected practice launch and generated worlds PASS");
+
+
+async function verifyPracticeProgressAndRestart(){
+ const core=read("game-core.js"),main=read("game-main.js"),local=read("game-local-runtime.js");
+ const a=core.indexOf("function noteTrainingPickup("),b=core.indexOf("function sync(){",a);assert(a>=0&&b>a);
+ const api=new Function(core.slice(a,b)+"return {noteTrainingPickup,noteTrainingDefeat,trainingObjective}")();
+ const run={tutorialSandbox:true,trainingChamber:"combat-basics"},h={trainingFixture:{spawn:{x:1,y:1},enemyId:"e",itemIds:["a","b","c"],collectedIds:[]}},p={id:"P1",x:1,y:1};
+ assert.equal(api.trainingObjective({},h,p),null);assert(api.trainingObjective(run,h,p).includes("Move 0/1"));assert(!api.noteTrainingPickup(run,h,{id:"a"},{id:"P2"}));assert(!api.noteTrainingPickup(run,h,{id:"other"},p));assert(api.noteTrainingPickup(run,h,{id:"a"},p));assert(!api.noteTrainingPickup(run,h,{id:"a"},p));assert(!api.noteTrainingDefeat(run,h,{id:"e",alive:true},p));assert(!api.noteTrainingDefeat(run,h,{id:"other",alive:false},p));assert(api.noteTrainingDefeat(run,h,{id:"e",alive:false},p));assert(api.noteTrainingPickup(run,h,{id:"b"},p));assert(api.noteTrainingPickup(run,h,{id:"c"},p));assert(!h.trainingFixture.complete);p.x=2;assert(api.trainingObjective(run,h,p).startsWith("TRAINING COMPLETE"));assert(h.trainingFixture.complete);assert(api.trainingObjective(run,h,p).startsWith("TRAINING COMPLETE"));
+ const c=main.indexOf("function syncTrainingRestartButton("),d=main.indexOf("function showRulebook(",c);assert(c>=0&&d>c);
+ const rapi=new Function('let run={tutorialSandbox:true,trainingChamber:"combat-basics"},mode="paused",calls=[],allowed=true;const document={fullscreenElement:null},trainingChamberPlan=x=>x==="combat-basics"?{}:null,requestPlayFullscreen=()=>Promise.resolve(allowed),quitToMenu=async()=>{calls.push("quit");run=null;mode="menu"},beginRun=o=>{calls.push(o.trainingChamber);mode="playing";return true},settlePauseAttackCadence=()=>calls.push("settle"),focusGameplayKeyboard=()=>calls.push("focus");'+main.slice(c,d)+'return {restart:restartTrainingChamber,calls,set:(r,m)=>{run=r;mode=m},allow:v=>allowed=v}')();
+ rapi.allow(false);assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.length,0);rapi.allow(true);const aa=rapi.restart(),bb=rapi.restart();assert.equal(await bb,false);assert.equal(await aa,true);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus");rapi.set({floor:1},"paused");assert.equal(await rapi.restart(),false);
+ assert(local.includes("noteTrainingDefeat(run,host,e,attacker)"));assert(local.includes("noteTrainingPickup(run,host,i,p)"));assert(core.includes("UI.mission.textContent=trainingText||"));
+}
+await verifyPracticeProgressAndRestart();
+console.log("R357 practice completion and restart PASS");
