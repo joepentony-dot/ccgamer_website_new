@@ -3949,8 +3949,42 @@ function r326DrawBoulderRoute(b){
     r326DrawBoulderRouteCell(ws(q.x,q.y),q,b);
   }
 }
+// R339: the live danger lane and nearby lateral exits use the actual
+// boulder heading, remaining route and canonical player walkability.
+function r339BoulderGuidance(b,w,h,p){
+  if(!b?.active||!b.triggered||b.cleared||!p||!w||!h)return {lane:[],exits:[]};
+  const dx=b.dx,dy=b.dy;if(!Number.isInteger(dx)||!Number.isInteger(dy)||Math.abs(dx)+Math.abs(dy)!==1)return {lane:[],exits:[]};
+  const lane=r326BoulderRoute(b).filter(q=>(q.x-b.x)*dx+(q.y-b.y)*dy>=0&&(b.target?.x-q.x)*dx+(b.target?.y-q.y)*dy>=0);
+  if(!lane.length||!lane.some(q=>q.x===b.x&&q.y===b.y))return {lane:[],exits:[]};
+  const onLane=lane.some(q=>q.x===p.x&&q.y===p.y);
+  if(!onLane)return {lane,exits:[]};
+  const occupied=(x,y)=>(h.enemies||[]).some(e=>e.alive&&e.x===x&&e.y===y)||(h.blockingDecor||[]).some(o=>!o.destroyed&&Number(o.hp??1)>0&&o.x===x&&o.y===y)||(h.traps||[]).some(o=>o.active!==false&&o.x===x&&o.y===y)||(h.chests||[]).some(o=>o.active&&o.x===x&&o.y===y)||(h.hazardRooms||[]).some(o=>(o.cells||[]).some(c=>c.x===x&&c.y===y));
+  const exits=[-1,1].map(n=>({x:p.x-dy*n,y:p.y+dx*n})).filter(q=>W.playerWalkable(w.map,q.x,q.y,h)&&!occupied(q.x,q.y)&&!lane.some(c=>c.x===q.x&&c.y===q.y));
+  return {lane,exits};
+}
+function r339DrawBoulderGuidance(b){
+  const {lane,exits}=r339BoulderGuidance(b,world,host,focus),t=C.tile;
+  if(!lane.length)return;
+  ctx.save();try{
+    ctx.shadowBlur=0;ctx.lineWidth=Math.max(1,t*.045);
+    for(const q of lane){
+      if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+      const s=ws(q.x,q.y),x=s.x+t*.5,y=s.y+t*.5,dx=b.dx,dy=b.dy;
+      ctx.strokeStyle=b.warningMs>0?"#d8a35e":"#b96c50";
+      ctx.beginPath();ctx.moveTo(x-dx*t*.18-dy*t*.12,y-dy*t*.18+dx*t*.12);ctx.lineTo(x+dx*t*.16,y+dy*t*.16);ctx.lineTo(x-dx*t*.18+dy*t*.12,y-dy*t*.18-dx*t*.12);ctx.stroke();
+    }
+    for(const q of exits){
+      if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+      const s=ws(q.x,q.y);ctx.strokeStyle="#99c5ba";ctx.strokeRect(s.x+t*.10,s.y+t*.10,t*.80,t*.80);
+    }
+  }finally{ctx.restore()}
+  if(lane.some(q=>q.x===focus.x&&q.y===focus.y)){
+    const s=ws(focus.x,focus.y),dir=exits.map(q=>q.x>focus.x?"EAST":q.x<focus.x?"WEST":q.y>focus.y?"SOUTH":"NORTH").join(" / ");
+    label(dir?"LEAVE LANE — "+dir:"BOULDER LANE — KEEP MOVING",{x:s.x,y:s.y+t+12},P.gold);
+  }
+}
 function drawBoulderTrap(){
-  const b=host.boulderTrap;if(!b)return;r326DrawBoulderRoute(b);if(b.cleared||(!b.active&&!b.triggered)||!tileInRenderView(b.x,b.y,2)||!visibleTo(focus,b.x,b.y))return;
+  const b=host.boulderTrap;if(!b)return;r326DrawBoulderRoute(b);r339DrawBoulderGuidance(b);if(b.cleared||(!b.active&&!b.triggered)||!tileInRenderView(b.x,b.y,2)||!visibleTo(focus,b.x,b.y))return;
   const s=ws(b.x,b.y),tile=C.tile,cx=s.x+tile/2,cy=s.y+tile/2,warning=b.warningMs>0,reduced=dungeonReducedMotion(),rich=dungeonRenderQuality()==="rich",art=lostSizzlerPixelAssets.boulderR242;
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(cx,cy+tile*.27,tile*.37,tile*.12,0,0,Math.PI*2);ctx.fill();
