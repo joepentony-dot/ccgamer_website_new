@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createParadroidRunObserver,classifyParadroidBoundary} from '../js/ccg-c64/arena/games/paradroid/ranked-observer.mjs';
 const display=(score,boundary='other')=>({kind:'displayed',score,boundary,stableFrames:1,terminalDisplayStable:false});
 const terminal=(score,n=25)=>({kind:'terminal-screen',score,boundary:'terminal',stableFrames:n,terminalDisplayStable:n===25});
-function ready(o,score=0){for(let n=0;n<25;n++)o.observe(display(score,'ready'));assert.equal(o.canArm,true);}
+function ready(o,score=0){for(let n=0;n<25;n++)o.observe(display(score,n%5===0?'ready':'briefing'));assert.equal(o.canArm,true);}
 test('only stable briefing prompt admits cold or consecutive attempts',()=>{
  const o=createParadroidRunObserver();
  o.observe(terminal(50));assert.equal(o.canArm,false);
@@ -38,4 +38,14 @@ test('original captured paired glyph signatures distinguish prompt, initials, st
  field(2,2,'40600a42620e30181725');field(3,2,'c0e08ac2e28eb09897a5');
  assert.equal(classifyParadroidBoundary(display(0),ram,0x4800,v).boundary,'game-on');
  assert.equal(classifyParadroidBoundary(display(0),ram,0x4800,{...v,d018:47}),null);
+});
+
+test('scrolling briefing stays ready but score changes or leaving briefing reset admission',()=>{
+ const o=createParadroidRunObserver();for(let n=0;n<24;n++)o.observe(display(0,'briefing'));assert.equal(o.canArm,false);
+ o.observe(display(0,'ready'));assert.equal(o.canArm,true);
+ o.observe(display(50,'briefing'));assert.equal(o.canArm,false);
+ for(let n=0;n<24;n++)o.observe(display(50,'briefing'));assert.equal(o.canArm,true);
+ o.observe(display(50,'game-over-other'));assert.equal(o.canArm,false);
+ ready(o,50);assert(o.arm());o.observe(display(50,'briefing'));assert.equal(o.phase,'armed');
+ o.observe(display(0,'game-on'));assert.equal(o.phase,'running');
 });

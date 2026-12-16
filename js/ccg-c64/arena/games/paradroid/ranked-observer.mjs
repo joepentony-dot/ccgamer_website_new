@@ -1,7 +1,10 @@
 /** Staged original Paradroid boundary adapter. No live admission is enabled.
  * Source: original CRT evidence run 49777719902, artifact 16988659229.
  * A zero score is displayed even before FIRE; GAME OVER initials retain the
- * prior score. Only the exact briefing prompt can reserve a fresh attempt.
+ * prior score. The prompt scrolls through the briefing; qualify the fixed
+ * paired briefing heading, not a transient position of the moving text.
+ * Native evidence run 49784725251 confirms the fixed-position prompt
+ * appears but does not remain at row 22 for 25 consecutive PAL frames.
  */
 const briefing=[[2,2,'3b5b1b120e0f121710'],[3,2,'bbdb9b928e8f929790']];
 const prompt=[[22,10,'49691b0e1c1c300f121b0e301d183019150a22'],[23,10,'c9e99b8e9c9cb08f929b8eb09d98b099958aa2']];
@@ -31,7 +34,7 @@ export function createParadroidRunObserver(){
    const valid=o&&['displayed','terminal-screen'].includes(o.kind)&&Number.isSafeInteger(o.score)&&o.score>=0&&o.score<=9999999;
    const stableTerminal=valid&&o.kind==='terminal-screen'&&o.boundary==='terminal'&&o.terminalDisplayStable===true&&o.stableFrames===25;
    if(['waiting','completed','invalid'].includes(phase)){
-    if(valid&&o.kind==='displayed'&&o.boundary==='ready'){
+    if(valid&&o.kind==='displayed'&&['ready','briefing'].includes(o.boundary)){
      readyCount=o.score===readyScore?Math.min(25,readyCount+1):1;readyScore=o.score;
     }else{readyCount=0;readyScore=null;}
     return null;

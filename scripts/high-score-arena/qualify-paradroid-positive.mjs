@@ -106,18 +106,20 @@ function boundarySample(m,observed,frame,mask){
 // Compare the exact cold-boot input path with a neutral control. Never
 // derive a ranked start from elapsed time or merely a visible zero score.
 function neutralControl(){
- const m=createMachine(),reader=createLocalScoreReader("paradroid"),samples=[];
- let firstDisplayed=null;
+ const m=createMachine(),reader=createLocalScoreReader("paradroid"),samples=[],observer=createParadroidRunObserver();
+ let firstDisplayed=null,firstReady=null;
  for(let frame=1;frame<=1587;frame++){
   m.joyPort2=255;assert.equal(m.runFrame(),true);
-  const seen=sample(m,reader);
+  const seen=sample(m,reader);observer.observe(rankedSample(m,seen),true);
+  if(observer.canArm&&firstReady===null)firstReady={frame,score:seen.score};
+  assert.equal(observer.phase,'waiting','Neutral control must never start a ranked game');
   if(!firstDisplayed&&seen?.kind==="displayed")firstDisplayed={frame,score:seen.score};
   if([949,958,1250,1587].includes(frame)){
    const v=m.vic2.regs,data={frame,mask:0,observed:seen,screenBase:(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,vic:{d011:v[0x11],d016:v[0x16],d018:v[0x18]}};
    save("boundary-neutral-"+frame,m,data);samples.push(data);
   }
  }
- return {firstDisplayed,samples};
+ return {firstDisplayed,firstReady,phase:observer.phase,samples};
 }
 function probeRestart(m,reader,terminal,terminalObservation,tag){
  const observer=createParadroidRunObserver(),trace=[],inputs=[];
@@ -130,7 +132,7 @@ function probeRestart(m,reader,terminal,terminalObservation,tag){
  }
  // Prior genuine evidence: five separated FIRE presses exit the record
  // initials flow. The sixth must occur at the independently detected
- // briefing prompt, never at a retained score or a blind frame deadline.
+ // stable briefing heading, never at initials entry or a blind frame deadline.
  const menuPulses=[1,300,600,900,1200];
  for(let offset=1;offset<=4800;offset++){
   if(!armed&&observer.canArm){
@@ -248,6 +250,7 @@ console.log(requireTerminal?"PARADROID_GENUINE_TERMINAL":"PARADROID_GENUINE_POSI
 
 if(requireBoundaries){
  console.log("PARADROID_NATIVE_BOUNDARIES",JSON.stringify(boundaryEvidence));
+ assert.ok(boundaryEvidence?.control?.firstReady&&boundaryEvidence.control.phase==='waiting','Neutral briefing control not established');
  assert.ok(boundaryEvidence?.original?.restart?.qualified,"Native restart boundary not qualified; inspect preserved evidence");
  assert.ok(boundaryEvidence?.original?.coldArmed&&boundaryEvidence.original.coldStarted?.score===0&&boundaryEvidence.original.coldFinal?.score===accepted.score,'Native cold start to final not qualified');
 }
