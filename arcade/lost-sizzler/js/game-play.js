@@ -426,6 +426,31 @@ function timedHunterSpawnCell(roomId,player,stalker){
     return da-db||a.y-b.y||a.x-b.x;
   })[0]||null;
 }
+// R349: optional campaign contracts, held in the run ledger rather than loot.
+function r349ContractSpec(floor){
+  const roles=[
+    {name:"MARA STONEWARD",role:"orin",title:"The Broken Patrol",stat:"kills",goal:6,task:"Defeat 6 enemies",gold:4},
+    {name:"ELARA QUILL",role:"nix",title:"The Lost Records",stat:"chests",goal:2,task:"Open 2 treasure chests",gold:4},
+    {name:"GARRICK ASH",role:"bex",title:"The Corrupted Guard",stat:"champions",goal:1,task:"Defeat 1 champion",gold:5}
+  ];
+  return roles[(floor-2)%roles.length];
+}
+function r349ContractProgress(runState,quest){
+  return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
+}
+function r349QuestgiverInteraction(p){
+  if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||run.floor<2)return;
+  const npc=host.r349Questgiver;if(!npc||md(p,npc)>1)return;
+  const key=String(run.floor),ledger=run.r349Contracts||(run.r349Contracts={});
+  const spec=r349ContractSpec(run.floor);let q=ledger[key];
+  if(!q){
+    q=ledger[key]={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
+    showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
+  }
+  if(q.claimed||r349ContractProgress(run,q)<q.goal)return;
+  q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
+  showToast("CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold.","green",6500);S.sfx("pickup");updateQuests();sync();
+}
 function triggerTrader(p){const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);const t=shops.find(x=>x.active&&x.x===p.x&&x.y===p.y);if(t)openShop(t,p)}
 function triggerDeathCache(p){for(const c of host.deathCaches||[])if(c.active&&c.x===p.x&&c.y===p.y){const r=PGR.recoverDeathCache(p,run,c);score+=r.score||0;S.sfx("pickup");host.revision++;const restored=r.progressionRecovered?(r.restoredSkill?` Level/stat restored: ${r.restoredSkill}.`:r.pendingLevelRestored?" Lost level entitlement restored.":r.restoredLevel?" Lost level restored.":""):"";showToast("DEATH CACHE RECOVERED",`${r.recovered} carried item${r.recovered===1?"":"s"}, ${r.games} rescued game${r.games===1?"":"s"}, ${Number(r.score||0).toLocaleString()} score and ${Number(r.xp||0).toLocaleString()} XP recovered.${restored}${r.remaining?` ${r.remaining} item${r.remaining===1?"":"s"} remain because your inventory is full.`:""}`,r.remaining?"cyan":"green",10000);if(r.levels?.length){S.sfx("level");if(Math.max(0,Number(p.pendingLevels)||0)>0)queueLevelChoice(p)}}}
 function triggerSigilRoom(p){
@@ -779,7 +804,7 @@ function movementTriggers(p,deliberate=false){
   // encounter/arena activation can mutate room state on the same movement step.
   if(trapBoundary)applyActiveTrapContact(p,trapBoundary,trapBoundaryAt);
   try{window.CCGLostSizzlerBugReporter?.observeMovementBoundary?.(p,"after",{deliberate:Boolean(deliberate)})}catch(_){}
-  triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
+  r349QuestgiverInteraction(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
 function movePlayer(p,dx,dy,dash=false){
