@@ -42,8 +42,13 @@
       const scoreNode=UI?.shopScore||document.getElementById("shop-score"),artefactNode=UI?.shopArtefacts||document.getElementById("shop-artefacts"),nextNode=UI?.shopNextPrice||document.getElementById("shop-next-price"),hudScore=UI?.score||document.getElementById("hud-score");
       const currentEconomy=typeof r297MerchantUsesGold==="function";
       const alchemist=currentEconomy&&!r297NormalMerchant(activeShop);
-      // The Alchemist's Essence UI is maintained by its own transaction owner.
-      if(alchemist){if(hudScore)hudScore.textContent=formatScore(score);state.shopWalletRefreshes++;return true}
+      // Keep the Alchemist's currency labels and pricing under its render owner,
+      // but refresh the Vessel balance after a successful or refused exchange.
+      if(alchemist){
+        if(artefactNode)artefactNode.textContent=String(Math.max(0,Math.floor(Number(p1.banishmentEssence)||0)));
+        if(hudScore)hudScore.textContent=formatScore(score);
+        state.shopWalletRefreshes++;return true
+      }
       const hasGold=currentEconomy?r297MerchantUsesGold():typeof PGR?.goldBalance==="function";
       if(scoreNode){const gold=hasGold?PGR.goldBalance(run):0;scoreNode.textContent=hasGold?String(gold):formatScore(score);const label=scoreNode.parentElement?.firstChild;if(label)label.textContent=hasGold?"GOLD ":"SCORE "}
       if(hudScore)hudScore.textContent=formatScore(score);
