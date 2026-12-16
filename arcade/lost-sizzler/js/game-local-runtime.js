@@ -274,7 +274,7 @@ function applyItem(i,p){
   else if(i.kind==="health"){p.health=Math.min(p.maxHealth,p.health+3);p.hpBarMs=2800;S.sfx("pickup");showToast("HEALTH POTION",`+3 HEALTH for ${who}.`,"green")}
   else if(i.kind==="mana"||i.kind==="ammo"){const n=Math.round(30*(1+(p.scavenger||0))*PGR.difficulty(run).ammo);p.mana=Math.min(p.maxMana,p.mana+n);p.ammoFlashMs=C.player.ammoFlashMs;S.sfx("pickup");showToast(`+${n} AMMO`,`${who} ammunition increased.`,"cyan")}
   else if(i.kind==="game"){score+=250;stats.games++;run.floorGames.push(i.title);S.sfx("pickup");showToast(`C64 RESCUED: ${i.title}`,"Unbanked until this floor is cleared or you extract. +250 score.","gold",6500)}
-  else if(i.kind==="credits"){score+=125;if(typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold()){run.gold=PGR.merchantGoldBalance(run)+1;S.sfx("pickup");showToast("GOLD COIN","+1 Gold and +125 score.","gold")}else{S.sfx("pickup");showToast("GOLD SCORE COIN","+125 score.","gold")}}
+  else if(i.kind==="credits"){score+=125;S.sfx("pickup");showToast("GOLD SCORE COIN","+125 score.","gold")}
   else if(i.kind==="xpOrb"){const n=pickupXP("xpOrb");S.sfx("pickup");showToast(`+${n} XP`,`Up to ${n} XP, limited by the current floor level cap.`,"cyan")}
   else if(i.kind==="torch"){
     if(r297AutoTorchPickup(i))r297IgniteCollectedTorch(p);
