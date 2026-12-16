@@ -42,7 +42,14 @@ try {
       await context.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort('blockedbyclient'));
     }
     const pending = new Set();
-    page.on('request', request => pending.add(request.url()));
+    const boxRequests = [];
+    page.on('request', request => {
+      pending.add(request.url());
+      const target = new URL(request.url());
+      if (target.origin === base && target.pathname.startsWith('/resources/images/games/boxes-3d/')) {
+        boxRequests.push({method: request.method(), path: target.pathname});
+      }
+    });
     page.on('requestfinished', request => pending.delete(request.url()));
     page.on('requestfailed', request => pending.delete(request.url()));
     const session = await context.newCDPSession(page);
@@ -62,6 +69,7 @@ try {
     page.on('requestfailed', request => failures.push({ url: request.url(), error: request.failure()?.errorText }));
     let previousPulseGames = [];
     for (const cache of ['cold', 'warm']) {
+      boxRequests.length = 0;
       try { await page.goto(base + url, { waitUntil: 'domcontentloaded' }); }
       catch (error) {
         fs.writeFileSync(path.join(reportDir, 'navigation-failure.json'), JSON.stringify({ url, mode, width, cache, pending: [...pending], message: error.message }, null, 2));
@@ -77,10 +85,27 @@ try {
       }
       const slug = url.includes('home') ? 'home' : url.split('/')[2];
       await page.screenshot({ path: path.join(reportDir, `${slug}-${mode}-${width}-${cache}.png`) });
-      const row = { url, mode, width, cache, unavailableExternalNetwork, cls, totalShift: evidence.shifts.reduce((sum, entry) => sum + entry.value, 0), failures: [...failures], ...evidence };
+      const boxLookup = url.includes('/games/') ? await page.evaluate(() => ({
+        marker: document.querySelector('.ccg-page--single-game')?.getAttribute('data-ccg-box3d-lookup'),
+        visible: !!document.querySelector('.game-hero--has-box3d'),
+        src: document.querySelector('.game-hero__box3d-img')?.getAttribute('src') || null
+      })) : null;
+      const row = { url, mode, width, cache, unavailableExternalNetwork, boxLookup, boxRequests: [...boxRequests], cls, totalShift: evidence.shifts.reduce((sum, entry) => sum + entry.value, 0), failures: [...failures], ...evidence };
       results.push(row);
       fs.writeFileSync(path.join(reportDir, 'measurements.json'), JSON.stringify(results, null, 2));
       console.log(`${url} ${mode} ${width} ${cache}: CLS ${cls.toFixed(5)}`);
+      if (url === '/games/20-tons/') {
+        assert.equal(boxLookup.marker, '20-tons:none', 'Missing art must be verified at staging');
+        assert.equal(boxLookup.visible, false, 'Missing artwork must not create a visible box');
+        assert.equal(boxLookup.src, null, 'Missing artwork must not acquire an image URL');
+        assert.equal(boxRequests.length, 0, 'Missing verified artwork must not cause network probes');
+      } else if (url === '/games/ace-of-aces/') {
+        assert.match(boxLookup.marker || '', /^ace-of-aces:ace-of-aces\.webp$/i);
+        assert.equal(boxLookup.visible, true, 'Existing artwork must remain visible');
+        assert.equal(boxLookup.src, '/resources/images/games/boxes-3d/' + boxLookup.marker.split(':')[1]);
+        assert(boxRequests.every(request => request.method !== 'HEAD'), 'Verified artwork must not need HEAD probes');
+        assert(boxRequests.every(request => request.path === boxLookup.src), 'Verified artwork must not request guessed case variants');
+      }
       assert(evidence.mainVisible, 'Main content must remain visible');
       assert.equal(evidence.mode, mode, 'Saved display mode must survive navigation');
       if (cls > 0.10) {
