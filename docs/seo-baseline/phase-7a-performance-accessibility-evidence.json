@@ -1,25 +1,25 @@
 {
-  "commit": "9c0ce5028cd1257cc221fb6bd3a37c3d72dbd5be",
+  "commit": "d38c552811e57c60e35a0743e91d0e65f51fe917",
   "summary": {
     "html_files": 3281,
     "public_html": 3241,
     "indexable_public_html": 1979,
     "client_redirect_shells": 1916,
-    "median_lighthouse_performance": 0.74,
+    "median_lighthouse_performance": 0.78,
     "median_lighthouse_accessibility": 1,
     "axe_violations": 0,
     "axe_serious_or_critical_nodes": 0
   },
   "static": {
-    "commit": "9c0ce5028cd1257cc221fb6bd3a37c3d72dbd5be",
+    "commit": "d38c552811e57c60e35a0743e91d0e65f51fe917",
     "root": "/home/runner/work/ccgamer_website_new/ccgamer_website_new",
     "html": {
       "totals": {
         "html_files": 3281,
         "public_html": 3241,
         "client_redirect_shells": 1916,
-        "links": 156772,
-        "stylesheet_references": 32469,
+        "links": 156778,
+        "stylesheet_references": 32475,
         "script_references": 33013,
         "head_blocking_scripts": 652,
         "indexable_public_html": 1979,
@@ -1579,7 +1579,7 @@
     "code_assets": {
       "css": {
         "files": 201,
-        "bytes": 2428012,
+        "bytes": 2428633,
         "imports": 10,
         "outline_suppression_rules": 112,
         "files_with_focus_visible": 101,
@@ -1588,7 +1588,7 @@
       },
       "javascript": {
         "files": 727,
-        "bytes": 10762076
+        "bytes": 10774959
       },
       "assets": {
         "files": 2404,
@@ -1770,7 +1770,7 @@
             },
             {
               "path": "js/ccg-c64/app.js",
-              "detail": "170123"
+              "detail": "171032"
             }
           ]
         }
@@ -2949,7 +2949,7 @@
     }
   },
   "live": {
-    "generated_at": "2026-12-16T12:10:03.953Z",
+    "generated_at": "2026-12-16T18:55:08.867Z",
     "chrome_path": "/usr/bin/google-chrome",
     "axe_version": "4.12.1",
     "routes": [
@@ -3082,20 +3082,20 @@
         "mode": "mobile",
         "requested_url": "https://www.cheekycommodoregamer.co.uk/home.html",
         "final_url": "https://www.cheekycommodoregamer.co.uk/home.html",
-        "performance_score": 0.71,
+        "performance_score": 0.63,
         "accessibility_score": 1,
-        "fcp_display": "2.6 s",
-        "lcp_display": "9.1 s",
-        "cls_display": "0",
-        "tbt_display": "70 ms",
-        "speed_index_display": "2.6 s",
-        "total_bytes_display": "Total size was 1,425 KiB",
+        "fcp_display": "2.7 s",
+        "lcp_display": "10.2 s",
+        "cls_display": "0.002",
+        "tbt_display": "320 ms",
+        "speed_index_display": "2.9 s",
+        "total_bytes_display": "Total size was 1,514 KiB",
         "numeric": {
-          "fcp_ms": 2641.0250000000005,
-          "lcp_ms": 9124.616500000004,
-          "cls": 3.643711556502629e-05,
-          "tbt_ms": 66,
-          "total_bytes": 1459187
+          "fcp_ms": 2675.9819999999995,
+          "lcp_ms": 10173.639,
+          "cls": 0.001946004124001519,
+          "tbt_ms": 320,
+          "total_bytes": 1550034
         },
         "opportunities": [
           {
@@ -3149,7 +3149,7 @@
           {
             "id": "mainthread-work-breakdown",
             "score": 0,
-            "displayValue": "2.1 s",
+            "displayValue": "2.9 s",
             "details": null
           }
         ],
@@ -3160,20 +3160,20 @@
         "mode": "mobile",
         "requested_url": "https://www.cheekycommodoregamer.co.uk/games/",
         "final_url": "https://www.cheekycommodoregamer.co.uk/games/",
-        "performance_score": 0.74,
+        "performance_score": 0.78,
         "accessibility_score": 1,
         "fcp_display": "2.6 s",
-        "lcp_display": "5.3 s",
-        "cls_display": "0.079",
-        "tbt_display": "150 ms",
+        "lcp_display": "4.7 s",
+        "cls_display": "0.044",
+        "tbt_display": "120 ms",
         "speed_index_display": "2.6 s",
-        "total_bytes_display": "Total size was 744 KiB",
+        "total_bytes_display": "Total size was 747 KiB",
         "numeric": {
-          "fcp_ms": 2589.7307000000005,
-          "lcp_ms": 5259.278850000001,
-          "cls": 0.07902705276724667,
-          "tbt_ms": 147.5,
-          "total_bytes": 762032
+          "fcp_ms": 2586.2358999999997,
+          "lcp_ms": 4660.708799999997,
+          "cls": 0.04355832191414573,
+          "tbt_ms": 122.5,
+          "total_bytes": 765359
         },
         "opportunities": [
           {
@@ -3227,7 +3227,7 @@
           {
             "id": "mainthread-work-breakdown",
             "score": 0,
-            "displayValue": "2.2 s",
+            "displayValue": "2.4 s",
             "details": null
           }
         ],
@@ -3238,20 +3238,20 @@
         "mode": "mobile",
         "requested_url": "https://www.cheekycommodoregamer.co.uk/games/zeewolf/",
         "final_url": "https://www.cheekycommodoregamer.co.uk/games/zeewolf/",
-        "performance_score": 0.68,
+        "performance_score": 0.7,
         "accessibility_score": 1,
-        "fcp_display": "3.5 s",
-        "lcp_display": "7.4 s",
-        "cls_display": "0.014",
-        "tbt_display": "90 ms",
-        "speed_index_display": "3.5 s",
-        "total_bytes_display": "Total size was 1,462 KiB",
+        "fcp_display": "3.1 s",
+        "lcp_display": "7.6 s",
+        "cls_display": "0",
+        "tbt_display": "70 ms",
+        "speed_index_display": "3.1 s",
+        "total_bytes_display": "Total size was 1,408 KiB",
         "numeric": {
-          "fcp_ms": 3534.3437000000004,
-          "lcp_ms": 7434.5309,
-          "cls": 0.013631870405487797,
-          "tbt_ms": 94.5,
-          "total_bytes": 1496870
+          "fcp_ms": 3085.1512250000005,
+          "lcp_ms": 7585.236724999999,
+          "cls": 0.0001588437855564791,
+          "tbt_ms": 74,
+          "total_bytes": 1442242
         },
         "opportunities": [
           {
@@ -3262,13 +3262,13 @@
           },
           {
             "id": "unused-css-rules",
-            "score": 0.5,
+            "score": 0,
             "displayValue": "Est savings of 17 KiB",
             "details": null
           },
           {
             "id": "unused-javascript",
-            "score": 0.5,
+            "score": 0,
             "displayValue": "Est savings of 28 KiB",
             "details": null
           },
@@ -3305,7 +3305,7 @@
           {
             "id": "mainthread-work-breakdown",
             "score": 0,
-            "displayValue": "3.1 s",
+            "displayValue": "2.9 s",
             "details": null
           }
         ],
@@ -3316,20 +3316,20 @@
         "mode": "mobile",
         "requested_url": "https://www.cheekycommodoregamer.co.uk/games/genres/",
         "final_url": "https://www.cheekycommodoregamer.co.uk/games/genres/",
-        "performance_score": 0.72,
+        "performance_score": 0.63,
         "accessibility_score": 1,
-        "fcp_display": "2.4 s",
-        "lcp_display": "8.3 s",
-        "cls_display": "0.053",
-        "tbt_display": "50 ms",
-        "speed_index_display": "2.4 s",
-        "total_bytes_display": "Total size was 2,504 KiB",
+        "fcp_display": "2.6 s",
+        "lcp_display": "6.8 s",
+        "cls_display": "0.207",
+        "tbt_display": "10 ms",
+        "speed_index_display": "2.6 s",
+        "total_bytes_display": "Total size was 2,421 KiB",
         "numeric": {
-          "fcp_ms": 2436.29035,
-          "lcp_ms": 8349.943125000002,
-          "cls": 0.052869897234263434,
-          "tbt_ms": 47,
-          "total_bytes": 2563964
+          "fcp_ms": 2634.4908000000005,
+          "lcp_ms": 6770.666800000001,
+          "cls": 0.20654458286981814,
+          "tbt_ms": 8,
+          "total_bytes": 2479241
         },
         "opportunities": [
           {
@@ -3346,7 +3346,7 @@
           },
           {
             "id": "unused-javascript",
-            "score": 0,
+            "score": 0.5,
             "displayValue": "Est savings of 29 KiB",
             "details": null
           },
@@ -3383,7 +3383,7 @@
           {
             "id": "mainthread-work-breakdown",
             "score": 1,
-            "displayValue": "1.7 s",
+            "displayValue": "1.8 s",
             "details": null
           }
         ],
@@ -3394,20 +3394,20 @@
         "mode": "mobile",
         "requested_url": "https://www.cheekycommodoregamer.co.uk/quiz/quiz.html",
         "final_url": "https://www.cheekycommodoregamer.co.uk/quiz/quiz.html",
-        "performance_score": 0.81,
+        "performance_score": 0.8,
         "accessibility_score": 1,
         "fcp_display": "2.6 s",
-        "lcp_display": "3.8 s",
-        "cls_display": "0.127",
-        "tbt_display": "0 ms",
+        "lcp_display": "4.4 s",
+        "cls_display": "0.083",
+        "tbt_display": "40 ms",
         "speed_index_display": "2.6 s",
-        "total_bytes_display": "Total size was 592 KiB",
+        "total_bytes_display": "Total size was 693 KiB",
         "numeric": {
-          "fcp_ms": 2579.9161000000004,
-          "lcp_ms": 3758.0173000000004,
-          "cls": 0.12685929234447837,
-          "tbt_ms": 0.5,
-          "total_bytes": 606110
+          "fcp_ms": 2583.4211000000005,
+          "lcp_ms": 4358.526100000001,
+          "cls": 0.08313600496747742,
+          "tbt_ms": 35.5,
+          "total_bytes": 709772
         },
         "opportunities": [
           {
@@ -3461,7 +3461,7 @@
           {
             "id": "mainthread-work-breakdown",
             "score": 1,
-            "displayValue": "1.3 s",
+            "displayValue": "1.6 s",
             "details": null
           }
         ],
@@ -3472,20 +3472,20 @@
         "mode": "desktop",
         "requested_url": "https://www.cheekycommodoregamer.co.uk/home.html",
         "final_url": "https://www.cheekycommodoregamer.co.uk/home.html",
-        "performance_score": 0.91,
+        "performance_score": 0.95,
         "accessibility_score": 1,
         "fcp_display": "0.7 s",
-        "lcp_display": "1.9 s",
-        "cls_display": "0",
+        "lcp_display": "1.5 s",
+        "cls_display": "0.018",
         "tbt_display": "0 ms",
-        "speed_index_display": "1.1 s",
-        "total_bytes_display": "Total size was 1,470 KiB",
+        "speed_index_display": "0.9 s",
+        "total_bytes_display": "Total size was 1,536 KiB",
         "numeric": {
-          "fcp_ms": 710.4485999999999,
-          "lcp_ms": 1909.3446500000007,
-          "cls": 0.0003484348042851794,
+          "fcp_ms": 721.8703,
+          "lcp_ms": 1451.1364,
+          "cls": 0.017990166366756582,
           "tbt_ms": 0,
-          "total_bytes": 1505420
+          "total_bytes": 1572407
         },
         "opportunities": [
           {
@@ -3502,7 +3502,7 @@
           },
           {
             "id": "unused-javascript",
-            "score": 0,
+            "score": 0.5,
             "displayValue": "Est savings of 28 KiB",
             "details": null
           },
@@ -3539,7 +3539,7 @@
           {
             "id": "mainthread-work-breakdown",
             "score": 1,
-            "displayValue": "0.8 s",
+            "displayValue": "1.1 s",
             "details": null
           }
         ],
@@ -3550,20 +3550,20 @@
         "mode": "desktop",
         "requested_url": "https://www.cheekycommodoregamer.co.uk/games/",
         "final_url": "https://www.cheekycommodoregamer.co.uk/games/",
-        "performance_score": 0.96,
+        "performance_score": 0.95,
         "accessibility_score": 1,
-        "fcp_display": "0.8 s",
+        "fcp_display": "0.7 s",
         "lcp_display": "1.4 s",
-        "cls_display": "0.03",
+        "cls_display": "0.064",
         "tbt_display": "0 ms",
-        "speed_index_display": "0.8 s",
-        "total_bytes_display": "Total size was 821 KiB",
+        "speed_index_display": "0.9 s",
+        "total_bytes_display": "Total size was 802 KiB",
         "numeric": {
-          "fcp_ms": 753.0935,
-          "lcp_ms": 1387.77445,
-          "cls": 0.029810484530447368,
-          "tbt_ms": 0,
-          "total_bytes": 840481
+          "fcp_ms": 725.73575,
+          "lcp_ms": 1389.9750000000001,
+          "cls": 0.0637782866123763,
+          "tbt_ms": 2,
+          "total_bytes": 821448
         },
         "opportunities": [
           {
@@ -3580,7 +3580,7 @@
           },
           {
             "id": "unused-javascript",
-            "score": 0,
+            "score": 0.5,
             "displayValue": "Est savings of 29 KiB",
             "details": null
           },
@@ -3617,7 +3617,7 @@
           {
             "id": "mainthread-work-breakdown",
             "score": 1,
-            "displayValue": "0.8 s",
+            "displayValue": "0.9 s",
             "details": null
           }
         ],

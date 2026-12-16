@@ -1,7 +1,7 @@
 # Phase 7A Performance and Accessibility Audit
 
 **Audit type:** repository-wide static analysis plus representative live browser checks
-**Audited commit:** `9c0ce5028cd1257cc221fb6bd3a37c3d72dbd5be`
+**Audited commit:** `d38c552811e57c60e35a0743e91d0e65f51fe917`
 **Standard target:** WCAG 2.2 Level AA
 **Performance reference:** Core Web Vitals good thresholds are LCP ≤ 2.5 s, INP ≤ 200 ms and CLS ≤ 0.1 at the 75th percentile. Lighthouse is lab data and does not supply field INP.
 
@@ -16,7 +16,7 @@ The site already contains focus styling, reduced-motion handling, semantic landm
 - Indexable public HTML files: **1979**
 - Client-side redirect shells: **1916**
 - Repository assets scanned: **2404**
-- Median Lighthouse performance score: **74**
+- Median Lighthouse performance score: **78**
 - Median Lighthouse accessibility score: **100**
 - Live axe violations across representative routes: **0**
 
@@ -50,13 +50,13 @@ The site already contains focus styling, reduced-motion handling, semantic landm
 
 | Route | Mode | Performance | Accessibility | LCP | CLS | TBT | Transfer size |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Home | mobile | 71 | 100 | 9.1 s | 0 | 70 ms | Total size was 1,425 KiB |
-| Games | mobile | 74 | 100 | 5.3 s | 0.079 | 150 ms | Total size was 744 KiB |
-| Game: Zeewolf | mobile | 68 | 100 | 7.4 s | 0.014 | 90 ms | Total size was 1,462 KiB |
-| Genres | mobile | 72 | 100 | 8.3 s | 0.053 | 50 ms | Total size was 2,504 KiB |
-| Quiz | mobile | 81 | 100 | 3.8 s | 0.127 | 0 ms | Total size was 592 KiB |
-| Home | desktop | 91 | 100 | 1.9 s | 0 | 0 ms | Total size was 1,470 KiB |
-| Games | desktop | 96 | 100 | 1.4 s | 0.03 | 0 ms | Total size was 821 KiB |
+| Home | mobile | 63 | 100 | 10.2 s | 0.002 | 320 ms | Total size was 1,514 KiB |
+| Games | mobile | 78 | 100 | 4.7 s | 0.044 | 120 ms | Total size was 747 KiB |
+| Game: Zeewolf | mobile | 70 | 100 | 7.6 s | 0 | 70 ms | Total size was 1,408 KiB |
+| Genres | mobile | 63 | 100 | 6.8 s | 0.207 | 10 ms | Total size was 2,421 KiB |
+| Quiz | mobile | 80 | 100 | 4.4 s | 0.083 | 40 ms | Total size was 693 KiB |
+| Home | desktop | 95 | 100 | 1.5 s | 0.018 | 0 ms | Total size was 1,536 KiB |
+| Games | desktop | 95 | 100 | 1.4 s | 0.064 | 0 ms | Total size was 802 KiB |
 
 ## Live axe results
 
