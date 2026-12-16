@@ -34,3 +34,24 @@ function verify(main,prog,assert){
 }
 verify(read("game-main.js"),read("progression.js"),assert);
 console.log("R353 training checkpoint storage and final owner isolation PASS");
+
+
+async function verifyCompetition(core,prog){
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const storage=new Map(),localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+ const api=new Function("localStorage",'const window={},C={maxFloors:15},localDailyKey=()=>"test";'+cut(prog,"  function isTrainingSandbox(","  function bankFloor(")+cut(prog,"  function dailyResultKey(","  const checkpointStorageKey=")+"return {recordDailyResult,claimDailyAttempt,window}")(localStorage);
+ assert.equal(api.recordDailyResult({daily:true,tutorialSandbox:true},999,{level:1}),null);assert.equal(storage.size,0);
+ api.window.CCGLostSizzlerOnboardingV120={state:{active:true}};
+ assert.equal(api.recordDailyResult({daily:true},999,{level:1}),null);assert.equal(api.claimDailyAttempt(),false);assert.equal(storage.size,0);
+ api.window.CCGLostSizzlerOnboardingV120.state={tutorialRequested:true};assert.equal(api.claimDailyAttempt(),false);
+ api.window.CCGLostSizzlerOnboardingV120.state={};assert(api.claimDailyAttempt());assert(!api.claimDailyAttempt());
+ assert.equal(api.recordDailyResult({daily:true},100,{level:1}).score,100);
+ assert.equal(api.recordDailyResult({daily:true,tutorialSandbox:true},900,{level:1}),null);assert.equal(JSON.parse(storage.get("ccg-daily-result-test")).score,100);
+ const lines=core.split("\n").filter(l=>/^function weeklyResultPayload\(|^async function submitWeeklyResultOnce\(/.test(l));assert.equal(lines.length,2);
+ const weekly=new Function('let run={daily:true,tutorialSandbox:true},score=100,p1={level:1},calls=0;const window={CCGWeeklyChallenge:{finish:()=>++calls}};'+lines.join("\n")+"return {submit:submitWeeklyResultOnce,run:()=>run,set:r=>run=r,window,calls:()=>calls}")();
+ assert.equal(await weekly.submit(),null);assert(!weekly.run().weeklySubmitted);weekly.set({daily:true});
+ weekly.window.CCGLostSizzlerOnboardingV120={state:{active:true}};assert.equal(await weekly.submit(),null);assert.equal(weekly.calls(),0);
+ weekly.window.CCGLostSizzlerOnboardingV120.state={};assert.equal(await weekly.submit(),1);assert.equal(await weekly.submit(),null);assert.equal(weekly.calls(),1);
+}
+await verifyCompetition(read("game-core.js"),read("progression.js"));
+console.log("R354 practice daily and weekly isolation PASS");
