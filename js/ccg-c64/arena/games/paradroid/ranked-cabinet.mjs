@@ -12,7 +12,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
  const current=()=>!disposed&&isCurrent();
  const participation=createArenaParticipation({win,onChange:()=>entry?.paint(),onInvalidate:()=>controller?.participationChanged()});
  const status=(phase,words,score)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score);};
- const phaseWords={starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIVE',submitting:'RECORDING SCORE','settling-zero':'ZERO SCORE · GETTING NEXT GAME READY','zero-score':'ZERO SCORE · NOT RANKED',recorded:'SCORE ACCEPTED · SEE TOP FIVE','not-ranked':'SCORE RECEIVED · DID NOT IMPROVE TOP FIVE','submission-unknown':'CHECKING SCORE RECEIPT AUTOMATICALLY','local-only':'LOCAL PLAY ONLY',cancelled:'LOCAL PLAY ONLY',expired:'SCORE RECEIPT EXPIRED','review-required':'SCORE NOT RECORDED · CONTACT ADMIN'};
+ const phaseWords={starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIVE',submitting:'RECORDING SCORE','settling-zero':'ZERO SCORE · GETTING NEXT GAME READY','zero-score':'ZERO SCORE · NOT RANKED',recorded:'SCORE ACCEPTED · SEE TOP FIVE','not-ranked':'SCORE RECEIVED · DID NOT IMPROVE TOP FIVE','submission-unknown':'CHECKING SCORE RECEIPT AUTOMATICALLY','local-only':'LOCAL PLAY ONLY',cancelled:'LOCAL PLAY ONLY',expired:'SCORE RECEIPT EXPIRED',rejected:'SCORE NOT ACCEPTED · AUTOMATIC CHECK','review-required':'SCORE NOT ACCEPTED · AUTOMATIC CHECK'};
  function showRows(rows){
   if(!current())return;
   const model=normaliseArenaBoard({ok:true,gameKey:expected.gameKey,board:'alltime',status:Array.isArray(rows)?'available':'unavailable',records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
@@ -37,7 +37,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
   if(!current()||!o)return null;
   if(controller.observerPhase==='running'&&receiptPhase==='running'&&!o.terminalDisplayStable)return 'AUTOMATIC SCORING ACTIVE';
   if(!receiptCurrent||controller.observerPhase!=='completed'||!o.terminalDisplayStable||receiptScore!==o.score)return null;
-  return {submitting:'SUBMITTING SCORE',recorded:'SCORE ACCEPTED', 'not-ranked':'SCORE RECEIVED · TOP FIVE UNCHANGED','settling-zero':'SETTLING ZERO SCORE','zero-score':'ZERO SCORE · NOT RANKED','submission-unknown':'CHECKING SCORE RECEIPT','review-required':'SCORE NOT RECORDED',expired:'SCORE RECEIPT EXPIRED','busy-cancelled':'SCORE NOT SAVED',cancelled:'SCORE NOT SAVED','status-window-ended':'SCORE NOT CONFIRMED'}[receiptPhase]??null;
+  return {submitting:'SUBMITTING SCORE',recorded:'SCORE ACCEPTED', 'not-ranked':'SCORE RECEIVED · TOP FIVE UNCHANGED','settling-zero':'SETTLING ZERO SCORE','zero-score':'ZERO SCORE · NOT RANKED','submission-unknown':'CHECKING SCORE RECEIPT',rejected:'SCORE NOT ACCEPTED','review-required':'SCORE NOT ACCEPTED',expired:'SCORE RECEIPT EXPIRED','busy-cancelled':'SCORE NOT SAVED',cancelled:'SCORE NOT SAVED','status-window-ended':'SCORE NOT CONFIRMED'}[receiptPhase]??null;
  }
  return Object.freeze({filterNativeFire:controller.filterNativeFire,scoreNote,observe(frame){
   if(!current())return null;
