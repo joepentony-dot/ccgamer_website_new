@@ -193,6 +193,17 @@ test('actual Pages staging output for 720 Degrees verifies against pinned catalo
     const comparison = { status: 'ahead', behind_by: 0, ahead_by: 1 };
     const verified = { slug, sourceGame, repositoryHtml, comparison, pageCommitComparison: comparison };
     assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml }), true);
+    assert.match(liveHtml, /data-ccg-box3d-lookup="720-degrees:720-degrees\.webp"/);
+    for (const invalid of [
+      liveHtml.replace('720-degrees:720-degrees.webp', 'other:720-degrees.webp'),
+      liveHtml.replace('720-degrees:720-degrees.webp', '720-degrees:none'),
+      liveHtml.replace('720-degrees:720-degrees.webp', '720-degrees:../720-degrees.webp'),
+      liveHtml.replace('data-ccg-box3d-lookup=', 'data-ccg-box3d-lookup="720-degrees:720-degrees.webp" data-ccg-box3d-lookup=')
+    ]) assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: invalid }), false);
+    const absent = repositoryHtml.replace('data-ccg-prefilled="true"', 'data-ccg-prefilled="true" data-ccg-box3d-lookup="720-degrees:none"');
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: absent }), true);
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: absent, sourceGame: undefined }), false);
+    assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: absent.replace('720-degrees:none', '720-degrees:720-degrees.webp') }), false);
     assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml, sourceGame: undefined }), false);
     assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: liveHtml.replace(/<dd>[^<]*<\/dd>/, '<dd>Unverified publisher</dd>') }), false);
     assert.equal(savedRevisionMatchesLive({ ...verified, liveHtml: liveHtml.replace('Game Credits</h2>', 'Incorrect Credits</h2>') }), false);
