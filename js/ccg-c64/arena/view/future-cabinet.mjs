@@ -19,7 +19,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261215_local_scores_v1';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261216_staged_v1';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -85,6 +85,9 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   let disposed=false,last=null,lastText='',ranked=null;
   if(profile.key==='paradroid'&&rankedEnabled===true&&doc.defaultView?.location?.origin==='https://www.cheekycommodoregamer.co.uk'){
     try{
+      const win=doc.defaultView;
+      if(!win.CCG_SUPABASE_URL)await import('../../../ccg-supabase-config.js');
+      if(!win.ccgSupabase?.getClient)await import('../../../ccg-supabase-client.js');
       const {mountParadroidRankedCabinet}=await import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261216_staged_v1');
       if(isCurrent())ranked=mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVerified:true,isCurrent:()=>!disposed&&isCurrent()});
     }catch(error){console.warn('[ccg-arena] Paradroid ranked bridge unavailable',error);}

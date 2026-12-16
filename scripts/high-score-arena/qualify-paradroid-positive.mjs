@@ -162,7 +162,7 @@ function probeRestart(m,reader,terminal,terminalObservation,tag){
 function run(tactic,replay,afterScore="idle"){
  const m=createMachine(),reader=createLocalScoreReader("paradroid");
  const nativeObserver=requireBoundaries?createParadroidRunObserver():null;
- let coldArmed=false,coldStarted=null,coldFinal=null;
+ let coldArmed=false,coldStarted=null,coldFinal=null,coldInvalid=null,coldHistory=[];
  const trace=[];let lastMask=-1,mask=0,zero=false,positive=null,maxScore=0,replayIndex=0,terminal=null,scoreRegressed=false,boundaries=null,firstDisplayed=null,coldSamples=[];
  for(let frame=1;frame<=(requireTerminal?18000:6500);frame++){
   if(replay){
@@ -192,7 +192,13 @@ function run(tactic,replay,afterScore="idle"){
   assert.equal(m.runFrame(),true,"PAL frame "+frame);
   const seen=sample(m,reader);
   if(requireBoundaries){
-   const o=rankedSample(m,seen),final=nativeObserver.observe(o,true);
+   const o=rankedSample(m,seen),prior=nativeObserver.phase,final=nativeObserver.observe(o,true);
+   const sampleState={frame,mask,observed:o,phase:nativeObserver.phase};
+   if(prior==='armed'||prior==='running'){coldHistory.push(sampleState);if(coldHistory.length>130)coldHistory.shift();}
+   if(!coldInvalid&&nativeObserver.phase==='invalid'&&prior!=='invalid'){
+    coldInvalid={frame,reason:nativeObserver.invalidReason,history:coldHistory.slice()};
+    save(tactic.name+(replay?'-replay':'')+'-cold-invalid',m,{...boundarySample(m,o,frame,mask),...coldInvalid});
+   }
    if(nativeObserver.phase==='running'&&coldStarted===null)coldStarted={frame,score:o.score,boundary:o.boundary};
    if(final)coldFinal={frame,score:final.score};
    if(!firstDisplayed&&seen?.kind==="displayed"){
@@ -214,7 +220,7 @@ function run(tactic,replay,afterScore="idle"){
   if(seen?.terminalDisplayStable){
    terminal={frame,score:seen.score,stableFrames:seen.stableFrames,ramSha256:hash(m.mem.ram),rgbaSha256:hash(m.vic2.frameBuffer),scoreRegressed};
    save(tactic.name+"-"+afterScore+(replay?"-replay":"")+"-terminal",m,{...terminal,mediaSha256:expected,trace});
-   if(requireBoundaries)boundaries={firstDisplayed,coldSamples,coldArmed,coldStarted,coldFinal,restart:probeRestart(m,reader,terminal,seen,tactic.name+(replay?"-replay":""))};
+   if(requireBoundaries)boundaries={firstDisplayed,coldSamples,coldArmed,coldStarted,coldFinal,coldInvalid,restart:probeRestart(m,reader,terminal,seen,tactic.name+(replay?"-replay":""))};
    break;
   }
  }
