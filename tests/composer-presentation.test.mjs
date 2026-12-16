@@ -110,7 +110,7 @@ test("composer CLS pilot renders the verified existing portraits in generated HT
     const route = metadata.find(item => item.slug === slug);
     assert.ok(route && route.existing && !route.generated);
     assert.ok(fs.existsSync("resources/images/composers/" + slug + ".webp"));
-    const image = '<img src="/resources/images/composers/' + slug + '.webp" alt="' + route.name + '" class="ccg-composer-profile__image" loading="lazy">';
+    const image = '<img src="/resources/images/composers/' + slug + '.webp" alt="' + route.name + '" class="ccg-composer-profile__image" loading="eager" fetchpriority="high">';
     const markup = enrich.buildProfileMarkup(route, {bio: "Fixture biography."});
     assert.ok(markup.includes(image));
     assert.doesNotMatch(markup, /ccg-composer-profile--text-only/);
@@ -122,4 +122,19 @@ test("composer CLS pilot renders the verified existing portraits in generated HT
   assert.doesNotMatch(enrich.buildProfileMarkup(control, null), /ccg-composer-profile__image/);
   const runtime = fs.readFileSync("js/music-composer-pages.js", "utf8");
   assert.match(runtime, /!researchedProfile\.querySelector\("\.ccg-composer-profile__image"\)/);
+});
+
+test("composer CLS pilot gives the measured LCP portraits early priority", () => {
+  const fs = require("node:fs");
+  for (const slug of ["david-whittaker", "matt-furniss"]) {
+    const source = fs.readFileSync("music/" + slug + "/index.html", "utf8");
+    const head = source.slice(0, source.indexOf("</head>"));
+    const master = head.indexOf('href="/resources/css/ccg-master.css"');
+    assert.ok(master > 0);
+    for (const hint of ['<link rel="preconnect" href="https://fonts.googleapis.com">', '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>']) {
+      assert.equal(source.split(hint).length, 2);
+      assert.ok(head.indexOf(hint) >= 0 && head.indexOf(hint) < master);
+    }
+    assert.match(source, /class="ccg-composer-profile__image" loading="eager" fetchpriority="high"/);
+  }
 });

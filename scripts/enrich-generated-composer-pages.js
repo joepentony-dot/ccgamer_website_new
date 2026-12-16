@@ -207,7 +207,7 @@ function buildProfileMarkup(route, profile) {
     && fs.existsSync(path.join(repoRoot, "resources", "images", "composers", `${route.slug}.webp`))
     ? `/resources/images/composers/${route.slug}.webp` : "";
   const portraitMarkup = portrait
-    ? `\n        <img src="${htmlEscape(portrait)}" alt="${htmlEscape(route.name)}" class="ccg-composer-profile__image" loading="lazy">` : "";
+    ? `\n        <img src="${htmlEscape(portrait)}" alt="${htmlEscape(route.name)}" class="ccg-composer-profile__image" loading="eager" fetchpriority="high">` : "";
 
   return `<article class="ccg-composer-profile${portrait ? "" : " ccg-composer-profile--text-only"}" data-ccg-research-profile="true" data-research-level="${researchLevel}">${portraitMarkup}
         <div>
