@@ -1,3 +1,7 @@
+## 16 December 2026 — C64 NIGHTMARES retirement current-main reconciliation
+
+- Existing PR #3287 / `retire-c64-nightmares`, prior exact head `72bf3034610c8e876cfb54f2830783338f098392`, reconciled against main `125ec1350f97cfe379b2c4d74a2c680f412e2bfb`. All six non-cache candidate paths retain their exact prior Git blobs; their original base blobs match fresh main. Only shared service-worker version conflicted; retain current main worker byte-for-byte except advance v312 to v313. No Arena or Dungeon feature changes. Retain archived NIGHTMARES module and document, unrelated eggs and all protected source. Existing regression assertions remain. Fresh exact-head native CI, independent review, guarded merge and actual deployed menu/keyboard acceptance mandatory; no native test or live result claimed at this point. Master Control ownership override #3216 comment 7765291337; coordinate any concurrent cache revision before merging. Zero paid expenditure.
+
 ## 6 November 2026 — PR #3028 released and live-verified
 
 - Existing branch retained both histories with merge `e42fbdf68a3ca6a20d3ebd77fbc73a42f7b8cd28` (parents `c5f690f1a1053cc59753fb40dbdfb13034b26245`, main `148db2cfe21b15260460e5b24c14ef655190bbe0`), then resolved the independently reproduced label-in-name finding at final exact head `c19a4091b1e79da9cfdea9bd09a992efaa241b40`. Guarded GitHub squash merge produced `c79aab90d98bd921d4a357a66e8345b992ff31b2`; merged tree equals qualified tree. No force update or direct main push.
