@@ -34,5 +34,5 @@ const interrupted=enemy({r337AimMs:400,r337AimDir:{x:1,y:0}});
 new Function("e",cancel)(interrupted);
 assert.equal(interrupted.r337AimMs,0);assert.equal(interrupted.r337AimDir,null);assert.equal(interrupted.attackCooldown,1100);
 assert.match(ai,/r335RallyMs>0\|\|e.r337AimMs>0/);assert.match(ai,/if\(r337SkirmisherAim\(e,seen,dt,host,map,hooks,world\)\)return true/);
-assert.match(render,/r337DrawSkirmisherAim\(e,cx,cy\);r303DrawMageWarning/);assert.match(render,/"SKIRMISHER"/);
+assert.match(render,/r337DrawSkirmisherAim\(e,cx,cy\);r343DrawCookWarning\(e,cx,cy\);r303DrawMageWarning/);assert.match(render,/"SKIRMISHER"/);
 console.log("R337 fixed-heading skirmisher aim, obstruction, interruption and actor isolation PASS");
