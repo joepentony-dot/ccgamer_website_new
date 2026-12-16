@@ -55,3 +55,21 @@ async function verifyCompetition(core,prog){
 }
 await verifyCompetition(read("game-core.js"),read("progression.js"));
 console.log("R354 practice daily and weekly isolation PASS");
+
+
+function verifyCombatFixture(core){
+ const a=core.indexOf("function trainingChamberPlan("),b=core.indexOf("function startWorld(",a);assert(a>=0&&b>a);
+ const W={roomAt:(w,x,y)=>w.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)?.id??-1,playerWalkable:(m,x,y)=>m[y]?.[x]===0};
+ const api=new Function("W",core.slice(a,b)+"return {trainingChamberPlan,prepareTrainingCombat}")(W);
+ const make=()=>({world:{rooms:[{id:0,x:1,y:1,w:10,h:5,depth:0},{id:1,x:15,y:1,w:10,h:5,depth:1}],startRoomId:0,exitRoomId:1,map:Array.from({length:10},()=>Array(30).fill(0))},host:{enemies:[{id:"e0",kind:"scout",alive:true,x:18,y:3,hp:2}],items:["health","ammo","torch"].map((kind,i)=>({id:"p"+i,kind,active:true,x:20+i,y:4})),hazardRooms:[],revision:1}});
+ assert.equal(api.trainingChamberPlan("unknown"),null);assert.equal(api.trainingChamberPlan("combat-basics").seed,"CCG-TRAINING-COMBAT-01");
+ let {world,host}=make(),before=JSON.stringify(host);assert.equal(api.prepareTrainingCombat(world,host,{trainingChamber:"combat-basics"}),null);assert.equal(JSON.stringify(host),before);
+ const run={tutorialSandbox:true,trainingChamber:"combat-basics"};
+ let spawn=api.prepareTrainingCombat(world,host,run);assert.deepEqual(spawn,{x:2,y:2});assert.equal(host.enemies[0].x,6);assert.equal(host.enemies[0].hp,2);assert(host.items.every((it,i)=>it.x===3+i));assert.equal(host.revision,2);assert.equal(host.trainingFixture.enemyId,"e0");assert.equal(host.trainingFixture.itemIds.length,3);
+ ({world,host}=make());world.sanctuaryRooms=[0];before=JSON.stringify(host);assert.equal(api.prepareTrainingCombat(world,host,run),null);assert.equal(JSON.stringify(host),before);
+ ({world,host}=make());host.hazardRooms=[{cells:[{x:2,y:2}]}];spawn=api.prepareTrainingCombat(world,host,run);assert(spawn.x!==2||spawn.y!==2);assert(!host.items.some(it=>it.x===2&&it.y===2));
+ ({world,host}=make());host.items.pop();before=JSON.stringify(host);assert.equal(api.prepareTrainingCombat(world,host,run),null);assert.equal(JSON.stringify(host),before);
+ ({world,host}=make());world.map[2][2]=1;spawn=api.prepareTrainingCombat(world,host,run);assert(spawn.x!==2||spawn.y!==2);
+}
+verifyCombatFixture(read("game-core.js"));
+console.log("R355 explicit combat practice fixture PASS");
