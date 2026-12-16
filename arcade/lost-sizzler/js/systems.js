@@ -346,6 +346,27 @@ window.CCGSystems=(()=>{
   }
   // R366: native arrow-flight and boulder practice in a deliberately clear room.
   // Practice uses the same wind corridor owner and actual torch extinguishing.
+  // Quest Hall: a genuine questgiver and shrine, using the campaign ledger.
+  function prepareTrainingQuest(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="quest-basics")return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches,host.shrines,host.traps]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    for(const room of world.rooms.filter(r=>r.id===world.startRoomId||r.sanctuary)){
+      if(room.dangerous||room.dedicatedHazard)continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+5<room.x+room.w;x++){
+        const lane=Array.from({length:6},(_,i)=>({x:x+i,y}));if(!lane.every(safe))continue;
+        const spawn=lane[0],npc={id:"training-questgiver",...lane[2],roomId:room.id,active:true},shrine={id:"training-quest-shrine",...lane[5],roomId:room.id,active:true};
+        host.r349Questgiver=npc;host.shrines=host.shrines||[];host.shrines.push(shrine);
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,npcId:npc.id,shrineId:shrine.id,itemIds:[],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
   function prepareTrainingWind(world,host,run){
     if(!run?.tutorialSandbox||run.trainingChamber!=="wind-basics")return null;
     const used=new Set();
@@ -1098,5 +1119,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
