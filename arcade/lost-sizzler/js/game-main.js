@@ -115,6 +115,33 @@ async function quitToMenu(){
   hideStaticPanels();closeInventoryForMenu();UI.pause.classList.add("hidden");UI.floorComplete?.classList.add("hidden");UI.levelUp?.classList.add("hidden");UI.end.classList.add("hidden");
   mode="menu";clearAbandonedRun();setRunPresentation(false);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.startMusic();UI.menu.classList.remove("hidden");refreshCollection();syncFullscreenState()
 }
+// R357: restart only an explicit practice run, never the campaign.
+function syncTrainingRestartButton(){
+  const quit=$("pause-quit-btn");if(!quit)return;
+  let button=$("training-restart-btn");
+  const available=Boolean(run?.tutorialSandbox&&trainingChamberPlan(run.trainingChamber));
+  if(!button&&available){
+    button=document.createElement("button");button.id="training-restart-btn";button.type="button";button.textContent="Restart Practice";
+    button.addEventListener("click",()=>{void restartTrainingChamber()});
+    quit.insertAdjacentElement("beforebegin",button);
+  }
+  if(button){button.classList.toggle("hidden",!available);button.disabled=!available}
+}
+let trainingRestartPending=false;
+async function restartTrainingChamber(){
+  const previousRun=run,chamber=run?.trainingChamber;
+  if(trainingRestartPending||mode!=="paused"||!run?.tutorialSandbox||!trainingChamberPlan(chamber))return false;
+  trainingRestartPending=true;
+  try{
+    const fullscreen=document.fullscreenElement?true:await requestPlayFullscreen();
+    if(!fullscreen||mode!=="paused"||run!==previousRun)return false;
+    await quitToMenu();
+    if(mode!=="menu"||run)return false;
+    const started=beginRun({trainingChamber:chamber});
+    if(started!==false){settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
+    return started;
+  }finally{trainingRestartPending=false}
+}
 function showRulebook(){UI.support?.classList.add("hidden");UI.rulebook?.classList.remove("hidden")}
 function showSupport(){UI.rulebook?.classList.add("hidden");UI.support?.classList.remove("hidden")}
 function returnToGameFromPanel(){
