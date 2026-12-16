@@ -804,6 +804,21 @@ window.CCGSystems=(()=>{
     for(const e of host.enemies||[]){const r=world.rooms[W.roomAt(world,e.x,e.y)];if(!r)continue;if(e.voidStalker)r.voidRoom=true;if(["scout","ambusher","ghost"].includes(e.kind)&&!e.follower)r.verminRoom=true}
     if(host.trader){const r=world.rooms[host.trader.roomId];if(r)r.traderRoom=true}if(host.startShop){const r=world.rooms[host.startShop.roomId];if(r)r.shopRoom=true}
 
+    // R349: a separate non-blocking questgiver on a safe entrance tile.
+    host.r349Questgiver=null;
+    if(run.floor>=2&&!run.daily&&!run.specialMode&&!run.tutorial){
+      const entry=world.rooms[world.startRoomId],start=world.start;
+      const occupied=[...(world.decor||[]),...(host.items||[]),...(host.enemies||[]),...(host.doors||[]),...(host.chests||[]),...(host.shops||[]),...(host.traps||[]),...(host.switches||[]),...(host.shrines||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.hazardRooms||[]).flatMap(h=>h.cells||[]),host.guardian,host.stalker,host.rescue,world.exit].filter(Boolean);
+      const candidates=[];
+      if(entry&&start&&!entry.dangerous)for(let y=entry.y+1;y<entry.y+entry.h;y++)for(let x=entry.x+1;x<entry.x+entry.w;x++){
+        const distance=Math.abs(x-start.x)+Math.abs(y-start.y);
+        if(distance<2||distance>6||world.map?.[y]?.[x]!==0||!W.playerWalkable(world.map,x,y,host)||used.has(cell(x,y))||occupied.some(o=>Math.abs(o.x-x)+Math.abs(o.y-y)<=1))continue;
+        if(![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>W.playerWalkable(world.map,x+dx,y+dy,host)))continue;
+        candidates.push({x,y,distance});
+      }
+      candidates.sort((a,b)=>a.distance-b.distance||a.y-b.y||a.x-b.x);
+      if(candidates.length){const {x,y}=candidates[0];host.r349Questgiver={id:"questgiver-"+run.floor,x,y,roomId:entry.id,active:true};used.add(cell(x,y))}
+    }
     host.events=[];host.nextEvent=30000+Math.floor(world.random()*18000);host.alertLevel=0;host.floorElapsed=0;host.mapRewards={r75:false,r90:false,r100:false};world.archiveGames=PGR.persistentCollection().slice(-8);host.revision++;
     // Convert chest placeholders to data-driven loot.
     for(const chest of host.chests||[]){const room=world.rooms[chest.roomId];chest.depth=room?.depth||0;chest.loot=PGR.lootForChest(chest,run,world.random);chest.reward=null}
