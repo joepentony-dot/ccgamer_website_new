@@ -269,3 +269,34 @@ function verifyAlchemyPractice(read,assert){
 }
 verifyAlchemyPractice(read,assert);
 console.log("R363 native alchemist practice and transaction isolation PASS");
+
+
+function verifyPuzzlePractice(read,assert){
+ const core=read("game-core.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function startMemoryPuzzle(","function weightBridgeCell(")+`
+ let world,host,run,p1,score=0;const localPlayers=()=>[p1],S={sfx(){}},P={cyan:"cyan",gold:"gold"},showToast=()=>{},floatText=()=>{},awardXP=()=>{},beginDoorOpening=()=>{},spawnPuzzleAmbush=()=>0;
+ return {W,PGR,SYS,trainingChamberPlan,trainingObjective,triggerMemoryPuzzle,updateMemoryPuzzle,triggerSequenceTorch,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;score=0},score:()=>score};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const chamber of ["memory-basics","torch-basics"])for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan(chamber),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.SYS.prepareTrainingPuzzle(world,host,run);assert(pos);const f=host.trainingFixture,z=chamber==="memory-basics"?host.memoryPuzzle:host.sequenceTorchPuzzle,chest=host.chests.find(c=>c.id===f.chestId);const p={id:"P1",...pos,health:10};api.set(world,host,run,p);
+  assert(!chest.active);assert(!api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));
+  if(chamber==="memory-basics"){
+   assert.equal(z.sequence.length,5);Object.assign(p,z.activator);api.triggerMemoryPuzzle(p,true);assert.equal(z.phase,"show");api.updateMemoryPuzzle(z.sequence.length*760+420);assert.equal(z.phase,"input");
+   Object.assign(p,z.tiles[z.sequence[1]]);api.triggerMemoryPuzzle(p,true);assert.equal(z.failures,1);assert.equal(z.phase,"idle");assert(!chest.active);
+   Object.assign(p,pos);api.updateMemoryPuzzle(0);Object.assign(p,z.activator);api.triggerMemoryPuzzle(p,true);api.updateMemoryPuzzle(z.sequence.length*760+420);
+   for(const index of z.sequence){Object.assign(p,z.tiles[index]);api.triggerMemoryPuzzle(p,true)}assert(z.solved);assert.equal(api.score(),500);
+  }else{
+   Object.assign(p,z.torches.find(t=>t.dir==="N"));assert(!api.triggerSequenceTorch(p,false));assert.equal(z.progress,0);
+   Object.assign(p,z.torches.find(t=>t.dir==="E"));assert(!api.triggerSequenceTorch(p,true));assert.equal(z.failures,1);assert.equal(z.progress,0);assert(!chest.active);
+   for(const dir of z.sequence){Object.assign(p,z.torches.find(t=>t.dir===dir));assert(api.triggerSequenceTorch(p,true))}assert(z.solved);assert.equal(api.score(),650);
+  }
+  assert(chest.active);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));
+ }
+ const guide=read("v10-23-tutorial-guidance.js"),bootstrap=read("v10-42-bootstrap.js");
+ assert(guide.includes('memory.id="training-memory-btn"'));assert(guide.includes('torch.id="training-torch-btn"'));assert(bootstrap.includes('startTrainingChamber("memory-basics")'));assert(bootstrap.includes('startTrainingChamber("torch-basics")'));
+}
+verifyPuzzlePractice(read,assert);
+console.log("R364 native puzzle replay, failure/reset and reward completion PASS");
