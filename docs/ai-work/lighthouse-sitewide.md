@@ -1,3 +1,7 @@
+## 16 December 2026 — Top Picks collection first-paint pilot (reconciled; not live)
+
+- Fresh production mobile audit 49785666915: Top Picks score 43, CLS .6853558, worst measured CLS. Raw artifact 16994297570 attributes .535448 to hero, .117260 to intro, .032647 to main; existing archive-directory stylesheet request 385ms, existing responsive stack requested 101–104ms. Prepared static Omega collection layout recovered from 8b7b255; generator reconciled on current main 658258b without overwriting Sports safeguards. Actual generator executed in isolated filesystem, exact prepared HTML parity, idempotent, grid unchanged, other collection layouts no-op. Native CI, paired Lighthouse, review and visual parity outstanding; no measured candidate uplift claimed. Keep detached pending shared Category Omega workflow coordination. £0.
+
 ## 16 December 2026 — Sports genre first-paint follow-up (prepared; not live)
 
 - Quiz #3326 fresh paired Lighthouse at 0d130d8 passed both gates: mobile CLS .398283→.073859, desktop .149856→.077801, LCP within original limits. Sports production audit score 48, CLS .459768. Prepared only Sports generator allowlist, generated HTML and matching existing regression case on the Quiz candidate, 14 isolated assertions including exact fallback parity and idempotence. No public runtime/CSS, cache, other category or catalogue changes. Keep detached until Quiz is merged, reconstruct on fresh main and run exact-head native qualification/paired measurement and review. No live uplift claim or paid expenditure.

@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mountParadroidRankedCabinet} from '../js/ccg-c64/arena/games/paradroid/ranked-cabinet.mjs';
+function setup(){
+ const listeners=new Map(),created=[];
+ const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},addEventListener(k,f){listeners.set(k,f)},removeEventListener(k){listeners.delete(k)},ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:null}})}})}};
+ const doc={defaultView:win,visibilityState:'hidden',createElement(tag){const e={tag,children:[],attrs:{},textContent:'',append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},setAttribute(k,v){this.attrs[k]=v},addEventListener(){},removeEventListener(){},remove(){this.removed=true;},insertAdjacentElement(_where,v){this.children.push(v)}};created.push(e);return e;}};
+ const stage=doc.createElement('div'),board=doc.createElement('div'),phoneBoard=doc.createElement('div');
+ let callbacks,read=0,disposed=0,observerPhase='running';
+ const makeController=o=>{callbacks=o;return {readBoard(){read++;o.onBoard([{displayName:'Pilot',score:50}]);return Promise.resolve(true)},checkStatus(){},filterNativeFire(b){return b|16},participationChanged(){},get observerPhase(){return observerPhase},get canArm(){return false},observe(){return null},dispose(){disposed++}};};
+ const args={doc,stage,board,phoneBoard,mediaVerified:true,makeController};
+ return {args,stage,board,phoneBoard,created,listeners,get callbacks(){return callbacks},setObserverPhase(value){observerPhase=value;},get reads(){return read},get disposed(){return disposed}};
+}
+test('ranked cabinet requires exact verified media and production origin',()=>{
+ const x=setup();assert.equal(mountParadroidRankedCabinet({...x.args,mediaVerified:false}),null);x.args.doc.defaultView.location.origin='https://example.invalid';assert.equal(mountParadroidRankedCabinet(x.args),null);assert.equal(x.reads,0);
+});
+test('shared board updates desktop and phone with five safe text rows',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);assert(c);assert.equal(x.reads,1);
+ for(const board of [x.board,x.phoneBoard]){assert.equal(board.children[0].textContent,'COMMUNITY TOP 5');assert.equal(board.children[1].children.length,5);assert.equal(board.children[1].children[0].children[0].textContent,'#1 Pilot');assert.equal(board.children[1].children[0].children[1].textContent,'50');}
+ assert.equal(c.filterNativeFire(239),255);x.callbacks.onBoard([]);assert.equal(x.board.children[2].textContent,'AWAITING FIRST SCORE');
+ c.dispose();assert.equal(x.disposed,1);assert.equal(x.listeners.size,0);
+ const after=x.board.children;x.callbacks.onBoard([{displayName:'Late',score:90}]);assert.equal(x.board.children,after);
+});
+
+test('marquee shows only matching current receipt and never claims guest score submitted',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);
+ const live={score:50,terminalDisplayStable:false},final={score:50,terminalDisplayStable:true};
+ assert.equal(c.scoreNote(live),null);assert.equal(c.scoreNote(final),null);
+ x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'running'});
+ assert.equal(c.scoreNote(live),'AUTOMATIC SCORING ACTIVE');assert.equal(c.scoreNote(final),null);
+ x.setObserverPhase('completed');x.callbacks.onStatus({phase:'submitting',localScore:50});
+ assert.equal(c.scoreNote(final),'SUBMITTING SCORE');assert.equal(c.scoreNote({...final,score:80}),null);
+ x.callbacks.onStatus({phase:'recorded',localScore:50});assert.equal(c.scoreNote(final),'SCORE ACCEPTED');
+ x.callbacks.onStatus({phase:'not-ranked',localScore:50});assert.equal(c.scoreNote(final),'SCORE RECEIVED · TOP FIVE UNCHANGED');
+ c.observe({observation:final});c.observe({observation:live});x.callbacks.onStatus({phase:'recorded',localScore:50});c.observe({observation:final});assert.equal(c.scoreNote(final),null,'Same-score later local game must not inherit the earlier receipt');
+ x.callbacks.onStatus({phase:'starting'});assert.equal(c.scoreNote(final),null);
+ x.callbacks.onStatus({phase:'running'});x.setObserverPhase('running');assert.equal(c.scoreNote(live),'AUTOMATIC SCORING ACTIVE');
+ x.callbacks.onStatus({phase:'local-only'});assert.equal(c.scoreNote(live),null);assert.equal(c.scoreNote(final),null);
+ c.dispose();assert.equal(c.scoreNote(final),null);
+});
+
+test('unreadable departure clears receipt ownership even before a later identical local final',()=>{
+ for(const departure of [null,undefined,{score:50,terminalDisplayStable:false}]){
+  const x=setup(),c=mountParadroidRankedCabinet(x.args),final={score:50,terminalDisplayStable:true};
+  x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'running'});x.setObserverPhase('completed');
+  x.callbacks.onStatus({phase:'submitting',localScore:50});c.observe({observation:final});
+  assert.equal(c.scoreNote(final),'SUBMITTING SCORE');
+  c.observe({observation:departure});
+  // The previous result can arrive while the new display is unreadable.
+  x.callbacks.onStatus({phase:'recorded',localScore:50});
+  c.observe({observation:{score:0,terminalDisplayStable:false}});
+  c.observe({observation:final});
+  assert.equal(c.scoreNote(final),null,'Unreadable departure must retire the previous receipt');
+  c.dispose();
+ }
+});

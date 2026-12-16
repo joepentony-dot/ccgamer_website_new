@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { compactClsEvidence, mobileClsQueue, mobileClsCoverage, readLighthouseWithClsRetry } from '../scripts/sitewide_lighthouse_cls.mjs';
+import { compactClsEvidence, mobileClsQueue, mobileClsCoverage, readLighthouseWithClsRetry, mobilePerformanceQueue, performanceCoverage } from '../scripts/sitewide_lighthouse_cls.mjs';
 const row = (selector, score) => ({node:{selector,snippet:'omit',nodeLabel:'omit'},score,subItems:{items:[{cause:'Web font loaded',extra:{value:'omit'}}]}});
 const route = (url, cls, device='mobile') => ({url,device,family:'publisher',metrics:{cls}});
 test('real Lighthouse 13 shape, bounded attribution and fallback', () => {
@@ -93,4 +93,41 @@ test('aggregate CLI reports incomplete evidence and keeps existing family summar
     assert.deepEqual(report.mobile_cls_coverage.unmeasured_urls,['https://example.test/b']);
     assert.match(fs.readFileSync(md,'utf8'),/Mobile CLS coverage: \*\*incomplete\*\*/);
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('full mobile queue keeps all failed or unknown targets, including errors',()=>{
+  const good=(url,device='mobile')=>({url,device,family:'game',scores:{performance:90},metrics:{lcp_ms:2500,cls:.1,tbt_ms:200}});
+  const rows=[good('good'),{...good('slow'),scores:{performance:69},metrics:{lcp_ms:4000,cls:.1,tbt_ms:250}},
+    {...good('missing'),metrics:{lcp_ms:null,cls:.1,tbt_ms:200}}, {...good('error'),error:'runtime error'},
+    {...good('desktop','desktop'),scores:{performance:1}}];
+  const queue=mobilePerformanceQueue(rows);
+  assert.deepEqual(queue.map(r=>r.url),['error','missing','slow']);
+  assert.deepEqual(queue.find(r=>r.url==='slow').failed_targets,['performance','lcp_ms','tbt_ms']);
+  assert.deepEqual(queue.find(r=>r.url==='missing').missing_metrics,['lcp_ms']);
+  assert.equal(queue.find(r=>r.url==='error').missing_metrics.length,4);
+  assert.equal(mobilePerformanceQueue(Array.from({length:150},(_,i)=>({...good('url'+i),scores:{performance:50}}))).length,150);
+});
+
+test('two-device coverage rejects substituted URLs, mixed revision, missing metrics and duplicate inventory',()=>{
+  const revision='a'.repeat(40);
+  const row=(url,device)=>({url,device,scores:{performance:71},metrics:{lcp_ms:3000,cls:.1,tbt_ms:200}});
+  const shard=device=>({device,shard_index:0,shard_count:1,discovered_routes:2,audited_routes:2,source_revision:revision,expected_urls:['a','b'],results:[row('a',device),row('b',device)]});
+  const payloads=[shard('mobile'),shard('desktop')];
+  const measure=p=>performanceCoverage(p,p.flatMap(x=>x.results));
+  assert.equal(measure(payloads).complete,true);
+  const changed=structuredClone(payloads);changed[0].results[1].url='c';
+  assert.equal(measure(changed).complete,false);
+  assert.deepEqual(measure(changed).devices.mobile.missing_urls,['b']);
+  assert.deepEqual(measure(changed).devices.mobile.unexpected_urls,['c']);
+  const mixed=structuredClone(payloads);mixed[1].source_revision='b'.repeat(40);
+  assert.equal(measure(mixed).complete,false);
+  const missing=structuredClone(payloads);missing[1].results[0].metrics.tbt_ms=null;
+  assert.deepEqual(measure(missing).devices.desktop.invalid_metric_urls,['a']);
+  assert.equal(measure(missing).complete,false);
+  const dup=structuredClone(payloads);dup[0].expected_urls=['a','a'];
+  assert.equal(measure(dup).complete,false);
+  const different=structuredClone(payloads);different[1].expected_urls=['a','c'];different[1].results[1].url='c';
+  assert.equal(measure(different).consistent_device_inventory,false);
+  assert.equal(measure(different).complete,false);
+  assert.equal(measure([payloads[0]]).complete,false);
 });

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { mobileClsQueue, mobileClsCoverage } from "./sitewide_lighthouse_cls.mjs";
+import { mobileClsQueue, mobileClsCoverage, mobilePerformanceQueue, performanceCoverage } from "./sitewide_lighthouse_cls.mjs";
 
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -116,6 +116,8 @@ function main() {
     worst_pages: worst,
     mobile_cls_queue: mobileClsQueue(results),
     mobile_cls_coverage: mobileClsCoverage(payloads, results),
+    mobile_performance_queue: mobilePerformanceQueue(results),
+    performance_coverage: performanceCoverage(payloads, results),
     errors,
   };
 
@@ -182,6 +184,14 @@ ${worstRows.join("\n")}
 | Family | CLS | Priority | Shift evidence | URL |
 |---|---:|---|---|---|
 ${clsRows.join("\n")}
+
+## Complete performance target accounting
+
+- Exact two-device inventory and metric coverage: **${aggregate.performance_coverage.complete ? "complete" : "incomplete"}**.
+- Mobile routes with a failed target or missing metric: **${aggregate.mobile_performance_queue.length}**.
+- Missing or invalid metrics: **${aggregate.mobile_performance_queue.filter(row=>row.missing_metrics.length).length}** routes.
+- Every affected route, failed target and available compact diagnostic is retained in aggregate JSON.
+- Complete measurement coverage does not mean performance targets have been achieved.
 
 ## Programme rule
 

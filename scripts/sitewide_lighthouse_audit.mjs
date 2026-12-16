@@ -181,7 +181,8 @@ async function main() {
 
         const { runner, attempts, retry_error } = await readLighthouseWithClsRetry(
           () => lighthouse(url, flags, config), args.device);
-        const lhr = runner.lhr;
+        const lhr = runner?.lhr;
+        if (!lhr || lhr.runtimeError) throw new Error("Lighthouse runtime error: " + JSON.stringify(lhr?.runtimeError || "missing report"));
         const audits = lhr.audits;
         const result = {
           url,
@@ -264,6 +265,8 @@ async function main() {
     shard_count: args.shardCount,
     discovered_routes: routes.length,
     audited_routes: selected.length,
+    source_revision: process.env.GITHUB_SHA || null,
+    expected_urls: selected,
     error_count: results.filter((item) => item.error).length,
     results,
   };

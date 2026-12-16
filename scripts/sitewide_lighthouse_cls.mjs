@@ -75,3 +75,58 @@ export function mobileClsCoverage(payloads, results) {
     missing_shards: missingShards, duplicate_rows: duplicateRows, duplicate_shards: duplicateShards,
     unmeasured_urls: [...routes].filter(url => !valid.has(url)).sort() };
 }
+
+// Every mobile route with a failed or unknown target is actionable.
+const targetMetrics = [
+  ['performance', r=>r.scores?.performance, v=>v>=0&&v<=100, v=>v<90],
+  ['lcp_ms', r=>r.metrics?.lcp_ms, v=>v>=0, v=>v>2500],
+  ['cls', r=>r.metrics?.cls, v=>v>=0, v=>v>0.1],
+  ['tbt_ms', r=>r.metrics?.tbt_ms, v=>v>=0, v=>v>200],
+];
+function targetState(row){
+  const values={},missing_metrics=[],failed_targets=[];
+  for(const [name,read,valid,exceeds] of targetMetrics){
+    const value=read(row),known=!row.error&&Number.isFinite(value)&&valid(value);
+    values[name]=known?value:null;
+    if(!known)missing_metrics.push(name);
+    else if(exceeds(value))failed_targets.push(name);
+  }
+  return {...values,missing_metrics,failed_targets};
+}
+export function mobilePerformanceQueue(results){
+  return results.filter(row=>row.device==='mobile').map(row=>({
+    url:row.url,family:row.family||'other',final_url:row.final_url||null,
+    ...targetState(row),error:row.error||null,
+    diagnostics:Array.isArray(row.diagnostics)?row.diagnostics:[]
+  })).filter(row=>row.failed_targets.length||row.missing_metrics.length)
+    .sort((a,b)=>Number(b.missing_metrics.length>0)-Number(a.missing_metrics.length>0)
+      ||(a.performance??-1)-(b.performance??-1)||(b.lcp_ms??0)-(a.lcp_ms??0)||a.url.localeCompare(b.url));
+}
+// Require exact inventories and metrics for both devices, not just equal counts.
+export function performanceCoverage(payloads,results){
+  const revisions=[...new Set(payloads.map(p=>p.source_revision))];
+  const revision=revisions.length===1&&/^[a-f0-9]{40}$/i.test(revisions[0]||'')?revisions[0]:null;
+  const devices={},inventories={};
+  for(const device of ['mobile','desktop']){
+    const shards=payloads.filter(p=>p.device===device);
+    const rows=results.filter(r=>r.device===device);
+    const base=mobileClsCoverage(shards.map(p=>({...p,device:'mobile'})),rows.map(r=>({...r,device:'mobile'})));
+    const declared=shards.flatMap(p=>Array.isArray(p.expected_urls)?p.expected_urls:[]);
+    const expected=new Set(declared),observed=new Set(rows.map(r=>r.url));
+    inventories[device]=expected;
+    const missing=[...expected].filter(url=>!observed.has(url)).sort();
+    const unexpected=[...observed].filter(url=>!expected.has(url)).sort();
+    const invalid=[...new Set(rows.filter(r=>targetState(r).missing_metrics.length).map(r=>r.url))].sort();
+    const consistent=shards.every(p=>Array.isArray(p.expected_urls)&&p.expected_urls.length===p.audited_routes&&
+      Array.isArray(p.results)&&p.results.length===p.expected_urls.length&&
+      p.results.every(r=>r.device===device&&p.expected_urls.includes(r.url)));
+    devices[device]={...base,inventory_count:expected.size,duplicate_inventory_urls:declared.length-expected.size,
+      missing_urls:missing,unexpected_urls:unexpected,invalid_metric_urls:invalid,
+      complete:Boolean(revision)&&base.complete&&consistent&&expected.size===base.expected_routes&&
+        declared.length===expected.size&&!missing.length&&!unexpected.length&&!invalid.length};
+  }
+  const sameInventory=inventories.mobile.size===inventories.desktop.size&&
+    [...inventories.mobile].every(url=>inventories.desktop.has(url));
+  return {source_revision:revision,consistent_device_inventory:sameInventory,devices,
+    complete:Boolean(revision)&&sameInventory&&devices.mobile.complete&&devices.desktop.complete};
+}
