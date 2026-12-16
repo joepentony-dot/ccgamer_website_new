@@ -24,3 +24,25 @@ assert.equal(r.score,99);assert.equal(r.gold,11);assert.equal(P.stackLimit({kind
 p.magicSacks=3;assert.equal(P.stackLimit({kind:"berserkerElixir"},p),5);
 const play=read("game-play.js");assert.ok(play.includes("+PGR.tacticalShotBonus(p)"));assert.ok(play.includes("p.mana=beforeMana-ammoCost;PGR.breakSmoke(p)"));assert.ok(play.includes("PGR.tickTacticalSupplies(p,dt)"));
 console.log("R315 tactical supplies: actual visibility owner, timer, exclusions and combat wiring PASS");
+
+/* R344 cumulative review: run the actual installed melee wrapper, not just
+   the base firearm path. Successful swings reveal even on a miss. */
+const meleeSource=read("v10-25-melee-ammo-balance.js"),ma=meleeSource.indexOf("  function meleeAttack("),mb=meleeSource.indexOf("  function rareMeleeFor(",ma);
+assert.ok(ma>=0&&mb>ma);
+const combat=new Function("PGR",meleeSource.slice(ma,mb)+`
+let mode="playing",fire1=0,fire2=0,shake=0,baseCalls=0,damage=0;
+const p2={},host={enemies:[],generators:[],blockingDecor:[]},run={alert:0},installed={combat:false},S={sfx(){}},P={gold:"gold"},performance={now:()=>1000};
+const hasGun=p=>!!(p.firearmUnlocked&&p.weapon),meleeFor=()=>({power:1,cooldown:390}),meleeDamageFor=()=>1,slashFx=()=>{},tutorialState=()=>null,sync=()=>{},damageFurnitureAt=()=>{damage++;return true};
+let firePlayer=p=>{baseCalls++;PGR.breakSmoke(p);return true},dashPlayer=()=>false;
+installCombat();
+return {fire:(p)=>firePlayer(p,{x:1,y:0}),host,setMode:v=>mode=v,reset:()=>{fire1=0;fire2=0},counts:()=>[baseCalls,damage]};
+`)(P);
+const swing={x:4,y:4,health:5,mana:0,r315SmokeMs:6000};
+assert.equal(combat.fire(swing),true);assert.equal(swing.r315SmokeMs,0);
+swing.r315SmokeMs=6000;assert.equal(combat.fire(swing),false);assert.equal(swing.r315SmokeMs,6000);
+combat.reset();swing.hitStunMs=100;assert.equal(combat.fire(swing),false);assert.equal(swing.r315SmokeMs,6000);
+swing.hitStunMs=0;combat.setMode("paused");assert.equal(combat.fire(swing),false);assert.equal(swing.r315SmokeMs,6000);
+combat.setMode("playing");swing.firearmUnlocked=true;swing.weapon={id:"test"};assert.equal(combat.fire(swing),true);assert.equal(swing.r315SmokeMs,0);
+combat.reset();swing.mana=5;swing.r315SmokeMs=6000;combat.host.blockingDecor=[{x:5,y:4,hp:2}];assert.equal(combat.fire(swing),true);assert.equal(swing.r315SmokeMs,0);assert.equal(swing.mana,5);assert.equal(combat.counts()[0],0);
+combat.reset();combat.host.blockingDecor=[];swing.r315SmokeMs=6000;assert.equal(combat.fire(swing),true);assert.equal(swing.r315SmokeMs,0);assert.equal(combat.counts()[0],1);
+console.log("R344 actual melee wrapper smoke cancellation PASS");

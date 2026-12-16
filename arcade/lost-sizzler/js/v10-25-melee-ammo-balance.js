@@ -93,6 +93,8 @@
     p._meleeSwingAt=performance.now();p._meleeSwingMs=Math.max(320,Math.min(460,Number(melee.cooldown||390)*.90));p._meleeSwingDir={...dir};p._meleeSwingColour=melee.colour||"#ffd85a";
     if(p===p2)fire2=Number(melee.cooldown||390);else fire1=Number(melee.cooldown||390);
     p.emergencyRechargeMs=0;
+    // Successful sword swings reveal the player, including empty-ammo and furniture paths.
+    PGR.breakSmoke(p);
     try{S.sfx("melee")}catch(_){}
     slashFx(p,dir,melee);
     const tx=p.x+dir.x,ty=p.y+dir.y;

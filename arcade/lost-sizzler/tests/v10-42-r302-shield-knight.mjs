@@ -32,6 +32,9 @@ assert.deepEqual(scoped.seen,[true,false,false,false],"only explicit impact vect
 assert.match(read("game-play.js"),/r302PlayerImpact\(e,b\.power,b\.element,owner,\{x:-b\.dx,y:-b\.dy\}\)/);
 assert.match(read("game-play.js"),/r302PlayerImpact\(collision,p\.dashDamage,"physical",p,\{x:-dx,y:-dy\}\)/);
 assert.match(src,/if\(r302ShieldBlock\(e,power,element,impactOrigin\)\)\{\s*e\.r302ShieldCharges--/);
-assert.match(read("game-render.js"),/r302DrawShield\(e,cx,cy\);r303DrawMageWarning\(e,cx,cy\);r306DrawBerserkerWarning\(e,cx,cy\);drawEnemyChargeTelegraph/);
+const renderer=read("game-render.js"),drawStart=renderer.indexOf("function drawEnemy(e){"),drawEnd=renderer.indexOf("\nfunction ",drawStart+1);
+assert.ok(drawStart>=0&&drawEnd>drawStart);
+const enemyDraw=renderer.slice(drawStart,drawEnd);
+for(const call of ["r302DrawShield","r303DrawMageWarning","r306DrawBerserkerWarning","drawEnemyChargeTelegraph"])assert.ok(enemyDraw.includes(call+"(e,cx,cy)"),call+" must remain wired to the enemy renderer");
 assert.match(read("world.js"),/profile\.role==="shield"\?\{r302ShieldCharges:3\}/);
 console.log("R302 finite frontal shield, flank bypass, protected actors and rendering PASS");

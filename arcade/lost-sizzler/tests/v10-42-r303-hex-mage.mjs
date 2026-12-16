@@ -26,5 +26,8 @@ for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){
 assert.match(src,/if\(e\.r303CastMs>0\)\{e\.r303CastMs=0;e\.r303CastDir=null/);
 assert.match(read("game-render.js"),/hexMage:"mage"/);
 assert.match(read("game-render.js"),/r303DrawMageWarning\(e,cx,cy\)/);
-assert.match(read("world.js"),/kind==="hexMage"\?4/);
+const world=read("world.js"),hp=world.match(/kind=profile\.kind,hp=([^;]+);/);
+assert.ok(hp,"ordinary encounter HP owner must exist");
+const baseHP=new Function("kind","return "+hp[1]);
+assert.equal(baseHP("hexMage"),4);assert.equal(baseHP("bombardier"),4);
 console.log("R303 Hex Mage telegraph, locked fan, cooldown, sanctuary and cancellation PASS");
