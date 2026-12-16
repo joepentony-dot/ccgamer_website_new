@@ -241,3 +241,31 @@ function verifyWardenPractice(read,assert){
 }
 verifyWardenPractice(read,assert);
 console.log("R362 generated Warden practices and real charge/defeat wrapper PASS");
+
+
+function verifyAlchemyPractice(read,assert){
+ const core=read("game-core.js"),stable=read("v10-42-artefact-shop-stability.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+`
+ let run,host,p1,activeShop,score=42;
+ const S={sfx(){}},showToast=()=>{},broadcastWorld=()=>{},sync=()=>{},setInterval=()=>1,clearInterval=()=>{},setTimeout=()=>{},addEventListener=()=>{},queueMicrotask=()=>{};
+ let buyShopItem=()=>false,renderShop=()=>{};
+ window.CCGDungeonProgressionFoundation={ready:true};
+ `+stable+`
+ return {W,PGR,SYS,C,trainingChamberPlan,prepareTrainingAlchemy,seedTrainingAlchemy,trainingObjective,set:(r,h,p,s)=>{run=r;host=h;p1=p;activeShop=s},trade:()=>buyShopItem("banishment"),score:()=>score};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("alchemy-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingAlchemy(world,host,run);assert(pos);const f=host.trainingFixture,shop=host.shops.find(s=>s.id===f.shopId);assert(shop.v142Alchemist);assert(api.SYS.inSanctuary(world,pos.x,pos.y));
+  const p={id:"P1",...pos,inventory:[],inventorySlots:5,inventoryCapacityVersion:2};assert(api.seedTrainingAlchemy(p,run,host));assert.equal(p.banishmentEssence,f.essenceCost);assert.equal(api.PGR.inventoryKindCount(p,"banishment"),0);
+  api.set(run,host,p,shop);const gold=run.gold;assert(api.trainingObjective(run,host,p).includes("Distil"));
+  p.banishmentEssence--;assert(!api.trade());assert(!f.distilled);p.banishmentEssence++;
+  assert(api.trade());assert.equal(p.banishmentEssence,0);assert.equal(api.PGR.inventoryKindCount(p,"banishment"),1);assert(f.distilled);assert(run.gold===gold&&api.score()===42);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));
+  p.banishmentEssence=f.essenceCost;assert(!api.trade());assert.equal(p.banishmentEssence,f.essenceCost);assert.equal(api.PGR.inventoryKindCount(p,"banishment"),1);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('alchemy.id="training-alchemy-btn"'));
+ assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("alchemy-basics")'));
+}
+verifyAlchemyPractice(read,assert);
+console.log("R363 native alchemist practice and transaction isolation PASS");
