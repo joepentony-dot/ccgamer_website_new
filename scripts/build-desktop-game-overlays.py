@@ -107,25 +107,31 @@ def build(root, output, font_path, only):
             index.setdefault(p.name.casefold(), []).append(p)
     candidates=[]
     report=[]
+    linked_ids=[]
     for g in games:
         slug=g.get("slug","")
-        if g.get("system")!="C64" or not g.get("videoid") or slug in ARENA or not SAFE.fullmatch(slug) or (only and slug not in only):
+        if g.get("system")!="C64" or not g.get("videoid") or slug in ARENA or not SAFE.fullmatch(slug):
             continue
+        selected=not only or slug in only
         if slug in pending:
+            if not selected: continue
             report.append({"slug":slug,"status":"emulator-match-pending"})
             continue
         page=root/"games"/slug/"index.html"
         entry=game_id(page) if page.is_file() else None
         if not entry:
+            if not selected: continue
             report.append({"slug":slug,"status":"verified-link-missing"})
             continue
+        linked_ids.append(entry)
+        if not selected: continue
         art=index.get(slug.casefold()+".webp",[])
         if len(art)!=1:
             report.append({"slug":slug,"status":"artwork-match-unresolved"})
             continue
         candidates.append((g,entry,art[0]))
     # Compilation IDs can represent multiple releases; never guess the art.
-    counts=Counter(entry for _,entry,_ in candidates)
+    counts=Counter(linked_ids)
     for g,entry,art in candidates:
         slug=g["slug"]
         if counts[entry]!=1:
