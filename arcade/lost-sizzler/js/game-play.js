@@ -473,12 +473,13 @@ function r351RecordContractRoom(runState,roomId){
   q.visitedRoomTargets.push(roomId);return true;
 }
 function r349QuestgiverInteraction(p){
-  if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||run.floor<2)return;
+  const practice=Boolean(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host?.trainingFixture?.id==="quest-basics"&&host.r349Questgiver?.id===host.trainingFixture.npcId);
+  if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||(run.floor<2&&!practice))return;
   const npc=host.r349Questgiver;if(!npc||md(p,npc)>1)return;
   const key=String(run.floor),ledger=run.r349Contracts||(run.r349Contracts={});
   let q=ledger[key];
   if(!q){
-    const spec=r350ContractOffer(run.floor,host,world);
+    const spec=practice?r349ContractSpec(5):r350ContractOffer(run.floor,host,world);
     if(!spec)return;
     q=ledger[key]={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
     if(q.stat==="rooms"){
@@ -491,7 +492,7 @@ function r349QuestgiverInteraction(p){
     }
     showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
   }
-  if(q.claimed||r349ContractProgress(run,q)<q.goal)return;
+  if(q.claimed||r349ContractProgress(run,q)<q.goal||(practice&&(host.shrines||[]).find(s=>s.id===host.trainingFixture.shrineId)?.active!==false))return;
   q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
   showToast("CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold.","green",6500);S.sfx("pickup");updateQuests();sync();
 }
