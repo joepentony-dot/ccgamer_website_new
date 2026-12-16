@@ -1852,7 +1852,7 @@ function frameLoop(now) {
       // throttle to a fixed PAL multiplier, or build up a huge frame backlog.
       const start = performance.now();
       do {
-        if(activeArenaPreview?.filterNativeFire||activeVisualArenaCabinet?.filterNativeFire)applyJoystickInput();
+        if(activeArenaPreview?.filterNativeFire||(typeof activeVisualArenaCabinet!=='undefined'&&activeVisualArenaCabinet?.filterNativeFire))applyJoystickInput();
         const arenaMask=(0xff^machine.joyPort2)&31;
         const arenaFrameRan=machine.runFrame();
         if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
@@ -1873,7 +1873,7 @@ function frameLoop(now) {
       // Give the browser another key event turn after at most two PAL frames.
       // Deliberate MAX Warp retains its independent bounded fast-load path.
       while (frameAccumulator >= PAL_FRAME_MS) {
-        if(activeArenaPreview?.filterNativeFire||activeVisualArenaCabinet?.filterNativeFire)applyJoystickInput();
+        if(activeArenaPreview?.filterNativeFire||(typeof activeVisualArenaCabinet!=='undefined'&&activeVisualArenaCabinet?.filterNativeFire))applyJoystickInput();
         const arenaMask=(0xff^machine.joyPort2)&31;
         const arenaFrameRan=machine.runFrame();
         if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});

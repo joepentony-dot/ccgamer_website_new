@@ -23,12 +23,16 @@ export function classifyParadroidBoundary(o,ram,base,vic){
  return {...o,boundary};
 }
 export function createParadroidRunObserver(){
- let phase='waiting',readyCount=0,last=null,terminalCount=0,wait=0,gap=0,readyScore=null,invalidReason=null;
+ // Genuine trace 153394389131: GAME OVER heading at 4824, full stable terminal at 5004.
+ // Keep the ordinary unreadable-display limit; allow a separate bounded, exact-score
+ // death-screen transition. Never adopt a higher score or return to gameplay here.
+ const MAX_TERMINAL_TRANSITION=240;
+ let phase='waiting',readyCount=0,last=null,terminalCount=0,wait=0,gap=0,readyScore=null,invalidReason=null,terminalTransition=0;
  const fail=reason=>{invalidReason=reason;phase='invalid';readyCount=0;terminalCount=0;readyScore=null;return null;};
  return Object.freeze({
   get phase(){return phase;},get invalidReason(){return invalidReason;},get canArm(){return readyCount===25&&['waiting','completed','invalid'].includes(phase);},
-  arm(){if(!this.canArm)return false;phase='armed';readyCount=0;last=null;terminalCount=0;wait=gap=0;invalidReason=null;return true;},
-  reset(){phase='waiting';readyCount=0;last=null;terminalCount=wait=gap=0;readyScore=null;invalidReason=null;},
+  arm(){if(!this.canArm)return false;phase='armed';readyCount=0;last=null;terminalCount=0;wait=gap=terminalTransition=0;invalidReason=null;return true;},
+  reset(){phase='waiting';readyCount=0;last=null;terminalCount=wait=gap=terminalTransition=0;readyScore=null;invalidReason=null;},
   observe(o,ran=true){
    if(ran!==true)return fail('frame-not-run');
    const valid=o&&['displayed','terminal-screen'].includes(o.kind)&&Number.isSafeInteger(o.score)&&o.score>=0&&o.score<=9999999;
@@ -49,7 +53,19 @@ export function createParadroidRunObserver(){
     if(o.kind==='displayed'&&['ready','briefing','transition'].includes(o.boundary)&&(o.score===readyScore||o.score===0))return null;
     return fail('unexpected-start-display');
    }
-   if(!valid||o.boundary==='game-over-other'||o.boundary==='transition'){
+   if(valid&&o.boundary==='game-over-other'){
+    if(o.kind!=='displayed'||o.score!==last)return fail('terminal-score-mismatch');
+    if(++terminalTransition>MAX_TERMINAL_TRANSITION)return fail('terminal-transition-timeout');
+    terminalCount=0;gap=0;return null;
+   }
+   if(terminalTransition){
+    if(++terminalTransition>MAX_TERMINAL_TRANSITION)return fail('terminal-transition-timeout');
+    if(!valid||o.boundary==='transition'){
+     terminalCount=0;if(++gap>120)return fail('display-gap-exceeded');return null;
+    }
+    if(o.boundary!=='terminal'||o.score!==last)return fail('terminal-transition-mismatch');
+   }
+   if(!valid||o.boundary==='transition'){
     terminalCount=0;if(++gap>120)return fail('display-gap-exceeded');return null;
    }
    if(!['other','game-on','terminal'].includes(o.boundary))return fail('unexpected-active-boundary');

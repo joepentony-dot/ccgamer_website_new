@@ -262,7 +262,10 @@ frameContext.activeArenaPreview = { filterNativeFire(byte) { return byte; } };
 frameContext.runTick(1040);
 assert.equal(nativeFireUpdates, 1, 'An active native FIRE gate refreshes input for each executed PAL frame');
 frameContext.activeArenaPreview = null;
-
+frameContext.activeVisualArenaCabinet = { filterNativeFire(byte) { return byte; } };
+frameContext.runTick(1060);
+assert.equal(nativeFireUpdates, 2, 'A staged Paradroid cabinet refreshes FIRE per PAL frame');
+frameContext.activeVisualArenaCabinet = null;
 
 // The user's gamepad and touch bytes must reach exactly the selected C64 port
 // without interfering with the other port. Switching must be reversible.

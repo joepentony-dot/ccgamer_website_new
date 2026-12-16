@@ -49,3 +49,16 @@ test('scrolling briefing stays ready but score changes or leaving briefing reset
  ready(o,50);assert(o.arm());o.observe(display(50,'briefing'));assert.equal(o.phase,'armed');
  o.observe(display(0,'game-on'));assert.equal(o.phase,'running');
 });
+
+test('genuine-length death heading preserves last gameplay score until full terminal confirmation',()=>{
+ const o=createParadroidRunObserver();ready(o);o.arm();o.observe(display(0,'game-on'));o.observe(display(50));
+ for(let i=0;i<156;i++){assert.equal(o.observe(display(50,'game-over-other')),null);assert.equal(o.phase,'running');}
+ let f;for(let i=1;i<=25;i++)f=o.observe(terminal(50,i));assert.equal(f.score,50);assert.equal(o.phase,'completed');assert.equal(o.observe(terminal(50)),null);
+});
+test('death transition cannot change score, return to gameplay, or wait indefinitely',()=>{
+ for(const event of [display(51,'game-over-other'),display(49,'game-over-other'),display(50),display(0,'game-on'),terminal(51)]){
+  const o=createParadroidRunObserver();ready(o);o.arm();o.observe(display(0,'game-on'));o.observe(display(50));o.observe(display(50,'game-over-other'));assert.equal(o.observe(event),null);assert.equal(o.phase,'invalid');
+ }
+ const o=createParadroidRunObserver();ready(o);o.arm();o.observe(display(0,'game-on'));o.observe(display(50));for(let i=0;i<241;i++)o.observe(display(50,'game-over-other'));assert.equal(o.invalidReason,'terminal-transition-timeout');
+ ready(o);o.arm();o.observe(display(0,'game-on'));for(let i=0;i<121;i++)o.observe(null);assert.equal(o.invalidReason,'display-gap-exceeded');
+});
