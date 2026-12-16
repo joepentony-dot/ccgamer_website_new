@@ -1,4 +1,5 @@
-// Evidence-stage observer for the original Aztec Challenge CRT, first Gauntlet only.
+// Evidence-stage observer for the original Aztec Challenge CRT, including genuine Gauntlet success.
+// Native level 2 return card observed at frame 7005, artifact 16999117188.
 // Not a ranked host: full seven-challenge progression and restart are not qualified.
 // Caller must independently verify the exact approved cartridge and fresh machine.
 import {readAztecScorecard,readAztecLocalScore} from "../../view/future-local-score.mjs";
@@ -9,11 +10,20 @@ const CODE=[
 ].map(([a,h])=>[a,Uint8Array.from(h.match(/../g),b=>parseInt(b,16))]);
 const codeOK=ram=>CODE.every(([a,b])=>b.every((v,i)=>ram[a+i]===v));
 const mode=(base,v,d16,d18)=>base===0x0400&&v?.d011===0x1b&&v.d016===d16&&v.d018===d18;
+// Level 2 original evidence: artifact 17003268701. D011 scrolls during
+// gameplay; pin the observed register set, stage byte, and original score code.
+const level2D011=new Set([16,17,18,19,20,21,22,23,149,150,151]);
+const level2Mode=(ram,base,v,d18)=>ram[3]===0x32&&base===0x400&&level2D011.has(v?.d011)&&v.d016===0xd8&&v.d018===d18;
+function scoreBCD(ram){
+ let total=0,scale=1;
+ for(let i=0;i<4;i++){const b=ram[0x60+i],hi=b>>>4,lo=b&15;if(hi>9||lo>9||ram[0x64+i]!==0)return null;total+=(hi*10+lo)*scale;scale*=100;}
+ return total;
+}
 export function createAztecFirstGauntletBoundary(){
- let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null;
+ let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null;
  const fail=()=>{phase="invalid";streak=0;return null;};
  function observe({ram,screenBase,vic,ran,frame}={}){
-  if(phase==="invalid"||phase==="completed")return null;
+  if(["invalid","completed","unqualified-stage"].includes(phase))return null;
   if(ran!==true||!(ram instanceof Uint8Array)||ram.length!==65536||!Number.isSafeInteger(frame)||frame<1||(lastFrame!==null&&frame!==lastFrame+1))return fail();
   lastFrame=frame;
   const card=readAztecScorecard(ram,screenBase,vic);
@@ -41,7 +51,10 @@ export function createAztecFirstGauntletBoundary(){
    // Captured death-counter 4 -> 5 occurs before the game redraws the card.
    // The fifth loss was observed at PAL 1394–1396; never infer from score alone.
    if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14)){phase="returning";transition=0;return null;}
-   // Successful stage transitions and other challenges are outside this proof.
+   // Genuine completion: same death count on the first return frame (6976),
+   // followed by reset to zero and stable next-level scorecard (6981–7005).
+   // No rankable final is emitted for this transition.
+   if(deaths<=4&&ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14)){phase="success-returning";transition=0;return null;}
    return fail();
   }
   if(phase==="returning"){
@@ -54,6 +67,80 @@ export function createAztecFirstGauntletBoundary(){
    if(ram[2]!==0||p.level!==1||p.phase!==1||p.score<score)return fail();
    score=p.score;streak=1;phase="confirming";return null;
   }
+  if(phase==="success-returning"){
+   if(++transition>MAX_TRANSITION)return fail();
+   if(!card){
+    if(!((ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14))||(ram[2]===0&&mode(screenBase,vic,0xc8,0x14))))return fail();
+    return null;
+   }
+   const p=card.players[0];
+   if(ram[2]!==0||p.level!==2||p.phase!==1||p.score<score)return fail();
+   score=p.score;streak=1;phase="success-confirming";return null;
+  }
+  if(phase==="success-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[2]!==0||p.level!==2||p.phase!==1||p.score!==score)return fail();
+   if(++streak===STABLE){
+    stageClear=Object.freeze({kind:"aztec-gauntlet-clear-evidence",level:2,phase:1,score,deaths,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="stage-cleared";
+   }
+   return null;
+  }
+  if(phase==="stage-cleared"){
+   if(card){
+    const p=card.players[0];
+    if(p.level!==2||p.phase!==1||p.score!==score||ram[2]!==0)return fail();
+   }else{
+    // Native scorecard disappears at 7127; scrolling challenge starts 7129.
+    if(ram[3]!==0x32||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+    deaths=0;transition=0;phase="level2-entering";
+    if(level2Mode(ram,screenBase,vic,0x1e))phase="level2-active";
+    else if(!mode(screenBase,vic,0xc8,0x14))return fail();
+   }
+   return null;
+  }
+  if(phase==="level2-entering"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x32||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   if(level2Mode(ram,screenBase,vic,0x1e)){phase="level2-active";transition=0;return null;}
+   if(card||!mode(screenBase,vic,0xc8,0x14))return fail();
+   return null;
+  }
+  if(phase==="level2-active"){
+   const points=scoreBCD(ram);
+   if(points===null||points<score||ram[3]!==0x32)return fail();
+   if(level2Mode(ram,screenBase,vic,0x1e)){
+    if(ram[2]<deaths||ram[2]>deaths+1||ram[2]>4)return fail();
+    score=points;deaths=ram[2];return null;
+   }
+   // Native fifth loss at 9368, then card mode at 9370, level 2 card
+   // with 1080 at 9372. Success into level 3 is not yet evidenced.
+   if(deaths===4&&ram[2]===5&&level2Mode(ram,screenBase,vic,0x14)){
+    score=points;phase="level2-returning";transition=0;return null;
+   }
+   return fail();
+  }
+  if(phase==="level2-returning"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x32)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   score=points;
+   if(!card){
+    if(!((ram[2]===5&&level2Mode(ram,screenBase,vic,0x14))||(ram[2]===0&&mode(screenBase,vic,0xc8,0x14))))return fail();
+    return null;
+   }
+   const p=card.players[0];
+   if(ram[2]!==0||p.level!==2||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level2-confirming";return null;
+  }
+  if(phase==="level2-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x32||ram[2]!==0||p.level!==2||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    final=Object.freeze({kind:"aztec-second-challenge-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="completed";return final;
+   }
+   return null;
+  }
   if(phase==="confirming"){
    const p=card?.players[0];
    if(!p||ram[2]!==0||p.level!==1||p.phase!==1||p.score!==score)return fail();
@@ -64,5 +151,5 @@ export function createAztecFirstGauntletBoundary(){
   }
   return null;
  }
- return Object.freeze({observe,get phase(){return phase;},get final(){return final;}});
+ return Object.freeze({observe,get phase(){return phase;},get final(){return final;},get stageClear(){return stageClear;}});
 }
