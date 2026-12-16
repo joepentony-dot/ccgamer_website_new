@@ -202,6 +202,11 @@ function renderStaticCollectionLayout(html, filename, tuple) {
   const kicker = '<p class="ccg-category-omega__kicker">Curated C64 &amp; Amiga archive</p>';
   if (html.includes('class="ccg-category-omega__kicker"')) html = exact(html, /<p class="ccg-category-omega__kicker">[\s\S]*?<\/p>/, kicker);
   else html = exact(html, /<div class="ccg-genre-hero__inner">/, tag => tag + "\n                    " + kicker);
+  // Top Picks: use the existing settled responsive stack before first paint.
+  const firstPaintLinks = ["<link rel=\"stylesheet\" href=\"/resources/css/ccg-inner-page-density.css\" data-ccg-inner-page-density=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-safety.css\" data-ccg-responsive-safety=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-page-polish.css\" data-ccg-responsive-page-polish=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-sitewide-layout-optimization.css\" data-ccg-sitewide-layout-optimization=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-nav-labelled-bridge.css\" data-ccg-nav-labelled-bridge=\"true\">"];
+  for (const link of firstPaintLinks) {
+    if (!html.includes(link)) html = exact(html, /<\/head>/i, "  " + link + "\n</head>");
+  }
   const links = [["All C64 & Amiga Games", "/games/"], ["Browse by Genre", "/games/genres/"], ["All Collections", "/games/collections/"], ...related.map(file => [profiles[file]?.[0] || file, "/games/collections/" + file])];
   const discovery = '<section class="ccg-category-omega__discovery" data-ccg-category-discovery="true">\n' +
     '                <div class="ccg-category-omega__discovery-heading"><span class="ccg-category-omega__eyebrow">Explore the Commodore archive</span><h2>More from ' + escapeHtml(name) + '</h2><p>' + escapeHtml(description) + '</p></div>\n' +

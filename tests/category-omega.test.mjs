@@ -219,3 +219,17 @@ test('Top Picks renders the existing collection Omega layout before deferred enh
   assert.ok(page.indexOf('data-ccg-category-discovery="true"') < page.indexOf('<section class="ccg-genre-main">'));
   for (const route of ['licensed-games.html', 'cartridge-games.html', 'retro-specials.html']) assert.ok(page.includes('href="/games/collections/' + route + '"'));
 });
+
+test('Top Picks stages the existing responsive styles in settled order', () => {
+  const page = fs.readFileSync('games/collections/top-picks.html', 'utf8');
+  const head = page.slice(0, page.indexOf('</head>'));
+  let previous = head.indexOf('data-ccg-archive-directory-style');
+  assert.ok(previous >= 0);
+  for (const file of ['ccg-inner-page-density','ccg-responsive-safety','ccg-responsive-page-polish','ccg-sitewide-layout-optimization','ccg-nav-labelled-bridge']) {
+    const link = 'href="/resources/css/' + file + '.css"';
+    assert.equal(page.split(link).length - 1, 1);
+    const index = head.indexOf(link);
+    assert.ok(index > previous, file + ': ordered first-paint stylesheet');
+    previous = index;
+  }
+});
