@@ -332,6 +332,23 @@ function beginRun({seed=null,trainingChamber=null}={}){
   if(practice){showToast(practice.title,host.trainingFixture?practice.copy:"Practice layout unavailable. Return to the menu to retry.","cyan",9000)}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
 }
 async function startSolo(){const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;return beginRun()}
+let trainingLaunchPending=false;
+async function startTrainingChamber(chamber){
+  if(trainingLaunchPending||mode!=="menu"||!trainingChamberPlan(chamber)||window.CCGLostSizzlerV142Bootstrap?.ready!==true)return false;
+  const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
+  if(!onboarding||onboarding.active||onboarding.tutorialRequested)return false;
+  trainingLaunchPending=true;
+  const previous={forceTutorial:onboarding.forceTutorial,choiceAccepted:onboarding.choiceAccepted};
+  onboarding.forceTutorial=false;onboarding.choiceAccepted=true;
+  try{
+    const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);
+    if(!fullscreen||mode!=="menu")return false;
+    return beginRun({trainingChamber:chamber});
+  }finally{
+    onboarding.forceTutorial=previous.forceTutorial;onboarding.choiceAccepted=previous.choiceAccepted;
+    trainingLaunchPending=false;
+  }
+}
 function inventoryText(p){const slots=Array.from({length:PGR.inventoryCapacity(p)},(_,i)=>PGR.inventoryLabel(p.inventory?.[i]));return slots.map((x,i)=>`${i+1}:${x}`).join(" • ")}
 function formatRunTime(ms){const total=Math.max(0,Math.floor((ms||0)/1000)),m=Math.floor(total/60),sec=total%60;return `${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`}
 let quickSlotsRenderSignature="",itemShortcutsRenderSignature="";
