@@ -18,6 +18,7 @@ on:
       - 'resources/css/ccg-*.css'
       - 'scripts/audit-sitewide-cls.mjs'
       - 'scripts/prefill-canonical-game-boxes.mjs'
+      - 'scripts/verify-game-box-preview.mjs'
       - 'tests/game-hero-credits-first-paint.test.mjs'
       - 'tests/sitewide-cls-repair.test.mjs'
   workflow_dispatch:
@@ -78,3 +79,48 @@ jobs:
           name: ccg-game-page-release-qualification
           path: ${{ runner.temp }}/ccg-game-page-release/
           if-no-files-found: warn
+
+  box-art-preview-contract:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Determine whether box-art staging changed
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          if git diff --quiet "$BASE_SHA" HEAD -- scripts/prefill-canonical-game-boxes.mjs scripts/verify-game-box-preview.mjs; then
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.measure == 'true'
+        with:
+          node-version: '22'
+      - name: Verify exact Cloudflare preview serves the staged box-art contract
+        if: steps.scope.outputs.measure == 'true'
+        env:
+          CCG_PREVIEW_GITHUB_TOKEN: ${{ github.token }}
+          CCG_PREVIEW_PR: ${{ github.event.pull_request.number }}
+          CCG_PREVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/verify-game-box-preview.mjs
+      - name: Retain preview verification receipt
+        if: always() && steps.scope.outputs.measure == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccg-box-art-preview-verification
+          path: ccg-box-art-preview-verification.json
+          if-no-files-found: error
