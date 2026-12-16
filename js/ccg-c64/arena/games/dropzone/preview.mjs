@@ -9,7 +9,7 @@ import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_re
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261216_zero_replay_v1";
 import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261216_zero_replay_v1";
-import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v2";
+import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v3";
 import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs";
 import {createArenaParticipation} from "../../client/arena-participation.mjs";

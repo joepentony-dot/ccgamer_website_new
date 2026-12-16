@@ -78,9 +78,11 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
  const bestLabel=doc.createElement('p');bestLabel.className='ccg-arena-entry__status';bestLabel.hidden=true;
  check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status,bestLabel);
  let phase='idle',playing=false,final=null,words='',disposed=false,runSequence=0,receiptSequence=null;
- let bestMember=null,best=null,bestEpoch=0,bestTransport=null;
+ let bestMember=null,best=null,bestEpoch=0,bestTransport=null,receiptMember=null;
  const profile=arenaScoreProfile(gameKey);
- function clearBest(){bestEpoch++;bestTransport?.close();bestTransport=null;best=null;bestLabel.textContent='';bestLabel.hidden=true;}
+ function cancelBestRead(){bestEpoch++;bestTransport?.close();bestTransport=null;}
+ function setBest(score){best=profile&&Number.isSafeInteger(score)&&score>=profile.minScore&&score<=profile.maxScore?score:null;bestLabel.hidden=best===null;bestLabel.textContent=best===null?'':'PERSONAL BEST · '+best.toLocaleString('en-GB')+' POINTS';}
+ function clearBest(){cancelBestRead();receiptMember=null;setBest(null);}
  async function refreshBest(){
   if(disposed||!profile||!bestMember)return;
   const member=bestMember,epoch=++bestEpoch;
@@ -90,8 +92,7 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
    if(!transport)return;bestTransport=transport;
    const result=await transport.personalBest({expectedMemberId:member});
    if(disposed||epoch!==bestEpoch||participation.getState().memberId!==member)return;
-   best=Number.isSafeInteger(result?.score)&&result.score>=profile.minScore&&result.score<=profile.maxScore?result.score:null;
-   bestLabel.hidden=best===null;bestLabel.textContent=best===null?'':'PERSONAL BEST · '+best.toLocaleString('en-GB')+' POINTS';
+   setBest(result?.score);
   }catch{}finally{transport?.close();if(bestTransport===transport)bestTransport=null;}
  }
  const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
@@ -105,7 +106,7 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
   login.hidden=p.mode!=='guest';disclosure.hidden=!signed;check.hidden=phase!=='submission-unknown';status.textContent=words;
  }
  const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
- const focus=()=>{void participation.refresh().then(()=>{if(!disposed)void refreshBest();});};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
+ const focus=()=>{const member=bestMember;void participation.refresh().then(()=>{if(!disposed&&member===bestMember&&!busy()&&!bestTransport)void refreshBest();});};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
  stage.insertAdjacentElement('beforebegin',panel);paint();
- return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing){final=null;runSequence++;}playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text,localScore,personalBest){if(['recorded','not-ranked'].includes(next)&&next!==phase)void refreshBest();if(['submitting','settling-zero'].includes(next))receiptSequence=runSequence;phase=next;words=text||'';if(receiptSequence!==null&&receiptSequence!==runSequence&&Number.isSafeInteger(localScore)&&['recorded','not-ranked','rejected','review-required','submission-unknown','busy-cancelled','zero-score','expired','cancelled'].includes(next))words='PREVIOUS RANKED GAME · '+localScore.toLocaleString('en-GB')+' POINTS · '+words;paint();return words;},reset(){phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;paint();},dispose(){if(disposed)return;disposed=true;clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
+ return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing){final=null;runSequence++;}playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text,localScore,personalBest){if(next==='starting'){receiptMember=bestMember;cancelBestRead();}if(['local-only','closed'].includes(next))receiptMember=null;if(['recorded','not-ranked'].includes(next)&&receiptMember&&receiptMember===bestMember&&receiptMember===participation.getState().memberId&&profile&&Number.isSafeInteger(personalBest)&&personalBest>=profile.minScore&&personalBest<=profile.maxScore){cancelBestRead();setBest(personalBest);}if(['submitting','settling-zero'].includes(next))receiptSequence=runSequence;phase=next;words=text||'';if(receiptSequence!==null&&receiptSequence!==runSequence&&Number.isSafeInteger(localScore)&&['recorded','not-ranked','rejected','review-required','submission-unknown','busy-cancelled','zero-score','expired','cancelled'].includes(next))words='PREVIOUS RANKED GAME · '+localScore.toLocaleString('en-GB')+' POINTS · '+words;paint();return words;},reset(){phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;receiptMember=null;paint();},dispose(){if(disposed)return;disposed=true;clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
 }
