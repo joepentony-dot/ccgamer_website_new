@@ -387,7 +387,13 @@ window.CCGProgression=(()=>{
   function inventoryKindCount(player,kind){return (player?.inventory||[]).filter(it=>it.kind===kind).reduce((n,it)=>n+itemQty(it),0)}
   function inventoryLabel(item){if(!item)return "EMPTY";const base=item.short||item.name||item.kind.toUpperCase(),qty=itemQty(item);return qty>1?`${base} ×${qty}`:base}
 
+  // R352: training may use the real economy/combat, but never campaign storage.
+  function isTrainingSandbox(runState){
+    const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
+    return Boolean(runState?.tutorialSandbox||onboarding?.active||onboarding?.tutorialRequested);
+  }
   function bankFloor(run){
+    if(isTrainingSandbox(run))return persistentCollection();
     run.bankedXP+=run.floorXP;run.floorXP=0;run.bankedGames.push(...run.floorGames);run.floorGames=[];run.stats.floors++;run.deepest=Math.max(run.deepest,run.floor);
     const key="ccg-quest-collection";let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||"[]")}catch(_){}for(const g of run.bankedGames)if(!saved.includes(g))saved.push(g);try{localStorage.setItem(key,JSON.stringify(saved))}catch(_){}
     return saved;
@@ -467,16 +473,17 @@ window.CCGProgression=(()=>{
   const checkpointStorageKey="ccg-quest-v10.3-checkpoint";
   function checkpointClone(value){try{return JSON.parse(JSON.stringify(value))}catch(_){return null}}
   function makeCheckpoint(run,player,player2,score,playMode="solo"){if(player)inventoryCapacity(player);if(player2)inventoryCapacity(player2);return{version:"V10.3",savedAt:Date.now(),floor:run?.floor||1,score:Math.max(0,Math.floor(score||0)),playMode,run:checkpointClone(run),player:checkpointClone(player),player2:checkpointClone(player2)}}
-  function saveCheckpointData(data){if(!data)return false;try{localStorage.setItem(checkpointStorageKey,JSON.stringify(data));return true}catch(_){return false}}
+  function saveCheckpointData(data){if(!data||isTrainingSandbox(data.run))return false;try{localStorage.setItem(checkpointStorageKey,JSON.stringify(data));return true}catch(_){return false}}
   function loadCheckpoint(){try{const data=JSON.parse(localStorage.getItem(checkpointStorageKey)||"null");if(!(data?.version==="V10.3"&&data.run&&data.player))return null;inventoryCapacity(data.player);compactInventory(data.player);if(data.player2){inventoryCapacity(data.player2);compactInventory(data.player2)}return data}catch(_){return null}}
-  function clearCheckpoint(){try{localStorage.removeItem(checkpointStorageKey)}catch(_){}return true}
+  function clearCheckpoint(){if(isTrainingSandbox())return false;try{localStorage.removeItem(checkpointStorageKey)}catch(_){}return true}
   function dossierKey(){return "ccg-named-enemy-dossier-v1"}
   function readDossier(){try{return JSON.parse(localStorage.getItem(dossierKey())||"{}")||{}}catch(_){return{}}}
   function recordNamedEncounter(name,defeated=false){
-    if(!name)return null;const d=readDossier(),row=d[name]||{encounters:0,defeats:0};if(defeated)row.defeats++;else row.encounters++;d[name]=row;try{localStorage.setItem(dossierKey(),JSON.stringify(d))}catch(_){}return row;
+    if(!name||isTrainingSandbox())return null;const d=readDossier(),row=d[name]||{encounters:0,defeats:0};if(defeated)row.defeats++;else row.encounters++;d[name]=row;try{localStorage.setItem(dossierKey(),JSON.stringify(d))}catch(_){}return row;
   }
 
   function achievement(run,id,title){
+    if(isTrainingSandbox(run))return false;
     const key=`ccg-achievement-${id}`;try{if(localStorage.getItem(key))return false;localStorage.setItem(key,"1")}catch(_){}run.achievementQueue.push({id,title});return true;
   }
   function checkAchievements(run,player){
