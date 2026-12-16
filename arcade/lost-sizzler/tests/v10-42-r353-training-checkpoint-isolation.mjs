@@ -190,3 +190,27 @@ function verifyBladePractice(read,assert){
 }
 verifyBladePractice(read,assert);
 console.log("R360 blade training timing, damage latch and campaign entrance contract PASS");
+
+
+function verifyRescuePractice(read,assert){
+ const core=read("game-core.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems;let world;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function r348LeaveScoutAtDeathCache(","function triggerArena(")+`
+ let run,host,p1,mode="playing";const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},setTimeout=()=>{};
+ return {W,PGR,SYS,trainingChamberPlan,prepareTrainingRescue,trainingObjective,r348LeaveScoutAtDeathCache,triggerRescue,set:(w,r,h,p)=>{world=w;run=r;host=h;p1=p}}`)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("rescue-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingRescue(world,host,run);assert(pos);const f=host.trainingFixture,r=host.rescue,p={id:"P1",...pos};api.set(world,run,host,p);
+  assert(!api.SYS.inSanctuary(world,r.x,r.y));assert(api.SYS.inSanctuary(world,f.target.x,f.target.y));assert.equal(Math.abs(pos.x-r.x)+Math.abs(pos.y-r.y),1);assert(f.route.length>=5);assert(f.route.every(p=>api.W.playerWalkable(world.map,p.x,p.y,host)));assert(api.SYS.pathStep(world,host,r,f.target,true));
+  assert(api.trainingObjective(run,host,p).includes("Approach"));api.triggerRescue(p);assert(r.following);assert(api.trainingObjective(run,host,p).includes("Escort"));
+  assert(api.r348LeaveScoutAtDeathCache(host,pos));assert(!r.following&&!r.rescued);assert(api.trainingObjective(run,host,p).includes("death box"));
+  api.triggerRescue(p);assert(r.following&&!r.r348WaitingAtDeath);
+  let steps=0;while(!api.SYS.inSanctuary(world,r.x,r.y)&&steps++<30){const next=api.SYS.pathStep(world,host,r,f.target,true);assert(next);Object.assign(r,next)}
+  assert(api.SYS.inSanctuary(world,r.x,r.y));assert(!api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));r.rescued=true;r.following=false;assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));
+ }
+ const guide=read("v10-23-tutorial-guidance.js");
+ assert(guide.includes('toggle.id="training-grounds-toggle"'));assert(guide.includes('panel.id="training-grounds-chambers"'));assert(guide.includes('panel.appendChild(node)'));assert(guide.includes('rescue.id="training-rescue-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("rescue-basics")'));
+}
+verifyRescuePractice(read,assert);
+console.log("R361 actual scout recovery, sanctuary route and chamber selection PASS");
