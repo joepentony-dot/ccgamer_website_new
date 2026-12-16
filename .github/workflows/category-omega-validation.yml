@@ -117,11 +117,13 @@ jobs:
           # Compare the actually affected page, not an unrelated static genre.
           # Keep the original representative when no category HTML changed.
           target="games/genres/role-playing-games.html"
+          category_changed=false
           for family in games/genres games/collections; do
             while IFS= read -r page; do
               relative="${page#candidate/}"
               if [ ! -f "baseline/$relative" ] || ! cmp -s "baseline/$relative" "$page"; then
                 target="$relative"
+                category_changed=true
                 break 2
               fi
             done < <(find "candidate/$family" -maxdepth 1 -type f -name '*.html' | sort)
@@ -137,7 +139,7 @@ jobs:
               targets+=("$relative")
             fi
           done
-          if (( ${#targets[@]} == 0 )); then targets=("$target"); fi
+          if [[ "$category_changed" == true ]] || (( ${#targets[@]} == 0 )); then targets+=("$target"); fi
           echo "targets=${targets[*]}" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "Paired Lighthouse target: $target"
@@ -154,10 +156,12 @@ jobs:
 
       - name: Run mobile and desktop Lighthouse against both revisions
         shell: bash
+        env:
+          BENCHMARK_TARGETS: ${{ steps.benchmark.outputs.targets }}
         run: |
           set -euo pipefail
           mkdir -p reports
-          read -r -a targets <<< "${{ steps.benchmark.outputs.targets }}"
+          read -r -a targets <<< "$BENCHMARK_TARGETS"
           test "${#targets[@]}" -gt 0
           python3 -m http.server 8123 --bind 127.0.0.1 --directory baseline > /tmp/ccg-lh-baseline.log 2>&1 &
           BASE_SERVER=$!
