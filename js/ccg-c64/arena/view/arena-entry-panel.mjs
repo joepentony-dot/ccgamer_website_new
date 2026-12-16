@@ -63,3 +63,29 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
   dispose(){if(disposed)return;disposed=true;authEpoch++;win?.removeEventListener?.('ccg:auth-changed',authChanged);win?.removeEventListener?.('focus',refreshMember);sourceName.removeEventListener('input',fromSource);name.removeEventListener('input',syncName);panel.remove();}
  });
 }
+
+/** Compact, persistent participation switch; no per-game name or compete input. */
+export function createArenaAutomaticEntryPanel({doc,stage,game,win,participation,checkStatus,startHint='Press F1 to play.'}){
+ const panel=doc.createElement('section');panel.className='ccg-arena-entry';
+ panel.setAttribute('data-ccg-arena-entry',game);
+ const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),check=doc.createElement('button'),disclosure=doc.createElement('p');
+ title.className='ccg-arena-entry__title';message.className='ccg-arena-entry__message';status.className='ccg-arena-entry__status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ toggle.type=check.type='button';toggle.className=check.className='ccg-arena-entry__secondary';
+ login.href='/auth/login.html';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
+ disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
+ check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status);
+ let phase='idle',playing=false,final=null,words='',disposed=false;
+ const busy=()=>['starting','booting','armed','running','submitting','submission-unknown'].includes(phase);
+ function paint(){
+  if(disposed)return;
+  const p=participation.getState();const signed=Boolean(p.memberId);
+  title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
+  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?'Sign in to join the leaderboard.':p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
+  toggle.hidden=!signed;toggle.disabled=playing||busy();toggle.textContent=p.mode==='ranked'?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS';toggle.setAttribute('aria-pressed',String(p.mode==='ranked'));
+  login.hidden=p.mode!=='guest';disclosure.hidden=!signed;check.hidden=phase!=='submission-unknown';status.textContent=words;
+ }
+ const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
+ const focus=()=>{void participation.refresh();};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
+ stage.insertAdjacentElement('beforebegin',panel);paint();
+ return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing)final=null;playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text){phase=next;words=text||'';paint();},reset(){phase='idle';playing=false;final=null;words='';paint();},dispose(){if(disposed)return;disposed=true;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
+}

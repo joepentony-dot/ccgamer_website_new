@@ -1,0 +1,49 @@
+/** Shared observed-game host. Paradroid is currently the only explicitly admitted adapter. */
+import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
+import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261216_registry_v1';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_shared_board_v1';
+export function createObservedArenaHost({enabled=false,paradroidAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
+ const profile=arenaScoreProfile(gameKey);
+ if(enabled!==true||paradroidAdmission!==true||gameKey!=='c64-paradroid'||!profile||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!observer)return null;
+ let disposed=false,epoch=0,run=null,index=0;
+ const current=()=>!disposed&&isCurrent();
+ const transport=()=>makeTransport({enabled:true,win,profile,fetchImpl,paradroidAdmission:true});
+ const reader=createArenaBoardReader({openTransport:transport,isCurrent:current,onBoard});
+ const locked=()=>['starting','booting','running','submitting','submission-unknown'].includes(run?.phase);
+ const ready=()=>current()&&observer.canArm===true&&!locked();
+ function invalidate(){
+  epoch++;const old=run;run=null;index=0;
+  if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only'});}
+ }
+ async function reserve(publishName){
+  if(!ready())return null;
+  invalidate();const rev=epoch,t=transport();if(!t)return null;
+  const next=makeRun({enabled:true,gameKey,paradroidAdmission:true,transport:t,prepareStart:()=>current()&&rev===epoch&&observer.canArm===true,
+   onStatus:s=>{if(current()&&rev===epoch)onStatus(s);},
+   onBoard:rows=>{if(current()&&rev===epoch)reader.publish(rows);},
+   onResult:d=>{if(current()&&rev===epoch)onResult(d);}});
+  if(!next){t.close();return null;}
+  run=next;
+  const ok=await next.start({publishName,consent:true});
+  if(!ok||!current()||epoch!==rev||run!==next)return null;
+  if(!observer.canArm){invalidate();return null;}
+  return Object.freeze({ready:true,cancel(){if(epoch===rev&&run===next)invalidate();}});
+ }
+ function arm(){if(!current()||run?.phase!=='running')return false;return observer.arm()===true;}
+ function observe(o,meta){
+  if(!current())return null;
+  const final=observer.observe(o,meta?.ran===true);
+  if(observer.phase==='invalid'&&['starting','booting','running'].includes(run?.phase)){invalidate();return null;}
+  if(run?.phase!=='running')return final;
+  if(!['running','completed'].includes(observer.phase))return final;
+  if(!run.recordFrame({index,mask:meta.mask,canonical:true,ready:true})||!run.afterFrame({index,ran:true})){invalidate();return null;}
+  const completedIndex=index++;
+  if(final)return run.complete(final,{frameIndex:completedIndex,terminalObserved:true});
+  if(observer.phase==='completed')invalidate();
+  return null;
+ }
+ function authChanged(e){if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();observer.reset();}
+ win.addEventListener?.('ccg:auth-changed',authChanged);
+ return Object.freeze({reserve,arm,observe,readBoard:reader.read,invalidate,checkStatus:()=>run?.checkStatus(),get canArm(){return ready();},get phase(){return run?.phase??'idle';},dispose(){if(disposed)return;disposed=true;invalidate();observer.reset();reader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}});
+}

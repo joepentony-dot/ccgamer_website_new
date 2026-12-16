@@ -2,18 +2,23 @@
  * Local frame sequencing prevents accidental invalid runs, not deliberate cheating.
  * No trace recorder, replay payload, independent processor, or automatic polling.
  */
-const CROSS='c64-crossfire-sierra-online',DROP='c64-dropzone',TRUST='community-unverified';
-const PROFILES=Object.freeze({[CROSS]:Object.freeze({kind:'sierra-crt-local-final-candidate',min:0,max:999999}),[DROP]:Object.freeze({kind:'dropzone-crt-local-final-candidate',min:1,max:9999999})});
+import {admittedArenaRunProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
+const TRUST='community-unverified';
+
 export const STATUS_WINDOW_MS=3600000,STATUS_MAX_CHECKS=72;
 export const COMMUNITY_BOARD_LABEL='Community Top 5 — scores not independently verified';
 function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:60000;}
 const TERMINAL=new Set(['recorded','not-ranked','review-required','expired','cancelled','busy-cancelled']);
 const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
 const maskOK=m=>Number.isInteger(m)&&m>=0&&m<=31&&(m&3)!==3&&(m&12)!==12;
-export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},now=()=>Date.now()}={}){
- const profile=gameKey===CROSS?PROFILES[CROSS]:gameKey===DROP&&dropzoneAdmission===true?PROFILES[DROP]:null;
+export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},now=()=>Date.now()}={}){
+ const registered=admittedArenaRunProfile(gameKey,{dropzoneAdmission,paradroidAdmission});
+ const profile=registered&&{kind:registered.finalKind,min:registered.minScore,max:registered.maxScore};
  if(enabled!==true||!profile||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
  let state='idle',invalid=false,closed=false,started=false,finishing=false,score=null,checking=false,checks=0,pollStartedAt=0,lastCheck=-Infinity,confirmed=0,frames=0,readySeen=false,busyRecovery=false;
+ let displayName=null,observedScore=null,submittedScore=null,receiptStatus=null,boardScore=null,boardChecked=false;
+ const diagnostic=()=>Object.freeze({gameKey,observedScore,submittedScore,receiptStatus,boardScore,boardChecked});
+ const reportResult=()=>{try{onResult(diagnostic());}catch{}};
  const notify=(phase,extra={})=>{state=phase;try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}};
  const stopTransport=()=>{try{transport.close();}catch{}};
  async function cancelStarted(){if(started&&!finishing){started=false;try{await transport.cancel();}catch{}}stopTransport();}
@@ -25,6 +30,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  function close(){if(closed)return;closed=true;invalid=true;stopTransport();notify('closed');}
  async function start({publishName,consent=false}={}){
   if(closed||invalid||state!=='idle'||consent!==true)return false;
+  displayName=publishName;
   notify('starting');if(closed||invalid){stopTransport();return false;}let ack;try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}
   if(closed)return false;
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
@@ -48,31 +54,34 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  function applyReceipt(r,fromStatus){
   if(closed||!r||r.verification!==TRUST||!TERMINAL.has(r.status)||r.publicRankingUpdated!==(fromStatus?false:r.status==='recorded'))return false;
   if(!fromStatus&&!['recorded','not-ranked','review-required'].includes(r.status))return false;
-  notify(busyRecovery&&r.status==='cancelled'?'busy-cancelled':r.status,{localScore:score});return true;
+  receiptStatus=busyRecovery&&r.status==='cancelled'?'busy-cancelled':r.status;reportResult();
+  notify(receiptStatus,{localScore:score});return true;
  }
  async function refreshBoard(){
   if(closed)return;
-  try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows))onBoard(rows);}catch{}
+  try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();onBoard(rows);}}catch{}
  }
  async function recoverBusy(){
   // Every finish retry was explicitly rejected; cancel once with the same
   // nonce, never submit the score again. Ambiguous cancellation keeps status.
   let cancelled=false;try{cancelled=await transport.cancel()===true;}catch{}
   if(closed)return null;
-  if(cancelled){started=false;notify('busy-cancelled',{localScore:score});return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
-  notify('submission-unknown',{localScore:score,busyRecovery:true});return null;
+  if(cancelled){started=false;receiptStatus='busy-cancelled';reportResult();notify('busy-cancelled',{localScore:score});return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
+  receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score,busyRecovery:true});return null;
  }
  async function complete(final,{frameIndex,terminalObserved=false}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
+  observedScore=Number.isSafeInteger(final?.score)?final.score:null;reportResult();
   if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
   const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
   score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
   if(closed)return null;
+  submittedScore=candidate.score;reportResult();
   let r;try{r=await transport.finish(candidate);}catch{}
   if(closed)return null;
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
-  if(!applyReceipt(r,false)){notify('submission-unknown',{localScore:score});return null;}
-  if(r.status==='recorded')await refreshBoard();
+  if(!applyReceipt(r,false)){receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
+  if(['recorded','not-ranked'].includes(r.status))await refreshBoard();
   return closed?null:Object.freeze({status:r.status,localScore:score,verification:TRUST});
  }
  async function checkStatus(){
@@ -86,9 +95,9 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    const r=await transport.status();if(closed)return null;
    if(busyRecovery&&r?.status==='started'&&r.verification===TRUST&&r.publicRankingUpdated===false)return await recoverBusy();
    if(!applyReceipt(r,true))return null;
-   if(r.status==='recorded')await refreshBoard();
+   if(['recorded','not-ranked'].includes(r.status))await refreshBoard();
    return closed?null:Object.freeze({status:r.status,localScore:score,verification:TRUST});
   }catch{return null;}finally{checking=false;}
  }
- return Object.freeze({get phase(){return state;},get recordedFrames(){return frames;},start,recordFrame,afterFrame,complete,checkStatus,invalidate,close});
+ return Object.freeze({get phase(){return state;},get recordedFrames(){return frames;},get resultDiagnostic(){return diagnostic();},start,recordFrame,afterFrame,complete,checkStatus,invalidate,close});
 }

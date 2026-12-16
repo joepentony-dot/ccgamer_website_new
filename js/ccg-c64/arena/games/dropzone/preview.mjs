@@ -1,5 +1,5 @@
 import {createArenaCabinetBoard} from "../../view/arena-cabinet-board.mjs?ccg_rev=20261211_arena_terminal_v9";
-import {createArenaBoardRefresh} from "../../view/arena-board-refresh.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {createArenaBoardRefresh} from "../../view/arena-board-refresh.mjs?ccg_rev=20261216_shared_refresh_v1";
 import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_terminal_v9";
 /**
  * Dropzone CRT-only high-score Arena VISUAL stage.
@@ -8,8 +8,11 @@ import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_re
  */
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261211_arena_terminal_v9";
-import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261210_top5_v6";
-import {createArenaEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261215_arena_entry_v5";
+import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261216_result_v1";
+import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v2";
+import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
+import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs";
+import {createArenaParticipation} from "../../client/arena-participation.mjs";
 const GAME_KEY="c64-dropzone";
 export const DROPZONE_CRT=Object.freeze({
   id:"owner-crt-more-dropzone",title:"Dropzone",format:"crt",filename:"dropzone.crt",
@@ -112,7 +115,7 @@ export async function mountDropzoneArenaPreview({
   remoteHint.setAttribute("role","status");remoteHint.setAttribute("aria-live","polite");
   const diagnosticButton=doc.createElement("button");diagnosticButton.type="button";diagnosticButton.textContent="CHECK RUN DIAGNOSTIC";diagnosticButton.hidden=true;
   const diagnosticHint=doc.createElement("p");diagnosticHint.setAttribute("role","status");diagnosticHint.hidden=true;
-  if(scoreRequested){remoteHint.textContent="CHOOSE PLAY & COMPETE ABOVE FOR A LEADERBOARD ATTEMPT";run.append(remoteHint,diagnosticButton,diagnosticHint);}
+  if(scoreRequested){remoteHint.textContent="SIGN IN AND ENABLE AUTOMATIC LEADERBOARDS ONCE";run.append(remoteHint,diagnosticButton,diagnosticHint);}
   display.append(board,run);
   section.append(intro,startHint,modes,display);
 
@@ -141,14 +144,14 @@ export async function mountDropzoneArenaPreview({
   syncPhoneToggle();
   mobileToggle?.addEventListener("click",onToggle);
   doc.head.append(stylesheet);
-  let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null,statusRevision=0;
+  let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null,statusRevision=0,participation=null,nativeGate=null,fireGate=null,latest=null;
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
-  const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent()}):null;
+  const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
   const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
   showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
-  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"GET READY · PLEASE WAIT",booting:"GET READY · PLEASE WAIT",armed:"PRESS FIRE TO START · 90 SECONDS",running:"GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE","not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE","review-required":"SCORE NOT RECORDED · CONTACT ADMIN","submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
+  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"GET READY · PLEASE WAIT",booting:"GET READY · PLEASE WAIT",armed:"STARTING GAME",running:"GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE","not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE","review-required":"SCORE NOT RECORDED · CONTACT ADMIN","submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
   const reportDiagnostic=d=>{
     // A single local summary survives managed teardown; no account or receipt data.
     stage.setAttribute("data-ccg-dropzone-last-diagnostic",JSON.stringify(d));
@@ -161,6 +164,7 @@ export async function mountDropzoneArenaPreview({
   };
   const updateStatus=v=>{if(disposed)return;statusRevision++;
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
+    if(["local-only","closed","expired","cancelled"].includes(v.phase))fireGate?.cancel();
     diagnosticButton.hidden=v.phase!=="running";
     remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,Boolean(v.diagnostic));};
   async function initialiseTop5(){
@@ -169,23 +173,35 @@ export async function mountDropzoneArenaPreview({
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
       if(disposed||!isCurrent())return;
-      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,isCurrent,onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic});
+      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,isCurrent,onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
       void top5?.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
   const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled||!top5.canArm)return;rankedStart.disabled=true;const revision=statusRevision;void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed&&statusRevision===revision)updateStatus({phase:"local-only"});});};
   rankedStart?.addEventListener("click",beginRanked);
-  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Dropzone",win,sourceName:nameInput,start:beginRanked,onReceiptStatus:text=>{remoteHint.textContent=text;},checkStatus:()=>void top5?.checkStatus(),cancelRanked:()=>top5?.invalidate(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Play using joystick port 2.",rankedHint:"Select Play & Compete, wait for PRESS FIRE TO START, then press joystick fire."});
+  const atBoundary=()=>!disposed&&Boolean(latest&&(latest.phase==="inactive"&&latest.score===null||latest.phase==="completed"&&Number.isInteger(latest.score)));
+  const pendingReceipt=()=>["submitting","submission-unknown"].includes(top5?.phase);
+  if(scoreRequested){
+    participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",win,participation,startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
+    nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent(),
+      reserve:member=>top5?.reserve(member.displayName),
+      startNative:()=>fireGate.begin(),
+      onStatus:status=>{if(status==="preparing")remoteHint.textContent="PREPARING AUTOMATIC SCORE";if(status==="not-ready"||status==="start-failed")remoteHint.textContent="SCORE SERVICE NOT READY · PRESS FIRE TO RETRY";if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS FIRE TO RETRY";}
+    });
+    fireGate=createArenaNativeFireGate({atBoundary,requestStart:()=>{void nativeGate.requestStart();}});
+  }
   diagnosticButton.addEventListener("click",()=>{const d=top5?.diagnose();if(d)reportDiagnostic(d);});
-  cancel?.addEventListener("click",()=>top5?.invalidate());
+  cancel?.addEventListener("click",()=>{nativeGate?.invalidate();fireGate?.cancel();top5?.invalidate();});
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   void initialiseTop5();
   return Object.freeze({
+    filterNativeFire:scoreRequested?byte=>fireGate.filter(byte):null,
     syncMobileVisibility(){if(!disposed&&phoneMedia?.matches&&!mobileConsole?.classList?.contains?.("is-mobile-playing"))setOpen(false);},
     observe(ram,frameMeta){
       if(disposed||!isCurrent())return;
-      if(frameMeta?.ran===false){top5?.invalidate('frame-not-run');return;}
+      if(frameMeta?.ran===false){nativeGate?.invalidate();fireGate?.cancel();top5?.invalidate('frame-not-run');return;}
       const machine=getMachine();
       if(!machine||machine.mem?.ram!==ram||!machine.vic2?.regs||
          !Number.isInteger(machine.cia2?.vicBank))return;
@@ -194,6 +210,7 @@ export async function mountDropzoneArenaPreview({
       const update=localRun.observe({
         ram,screenBase,frameBuffer:machine.vic2.frameBuffer
       });
+      latest=update;fireGate?.afterFrame(frameMeta?.ran);
       void top5?.observe(update,frameMeta,localRun.terminalCount);
       if(rankedStart){rankedStart.disabled=!top5?.canArm;entryPanel?.sync(!rankedStart.disabled,update.phase==="active"||update.phase==="terminal");}
       if(update.phase==="completed"){
@@ -220,6 +237,7 @@ export async function mountDropzoneArenaPreview({
         :"LOCAL HUD SCORE · NOT VERIFIED FOR SUBMISSION";
     },
     invalidate(){if(!disposed){
+      nativeGate?.invalidate();fireGate?.cancel();latest=null;
       top5?.invalidate();
       localRun.reset();
       entryPanel?.reset();
@@ -232,7 +250,7 @@ export async function mountDropzoneArenaPreview({
     dispose(){
       if(disposed)return;
       disposed=true;
-      entryPanel?.dispose();
+      entryPanel?.dispose();nativeGate?.dispose();fireGate?.dispose();participation?.dispose();
       top5?.dispose();
       phoneMedia?.removeEventListener?.("change",onPhoneChange);
       stylesheet.removeEventListener?.("load",onStyleLoad);

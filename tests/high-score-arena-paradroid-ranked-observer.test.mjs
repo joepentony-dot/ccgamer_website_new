@@ -1,0 +1,23 @@
+import test from 'node:test';
+import {createParadroidRunObserver} from '../js/ccg-c64/arena/games/paradroid/ranked-observer.mjs';
+const runChecks=async(create)=>{
+ const checks=[];const assert=(x,m)=>{if(!x)throw Error(m);checks.push(m);};
+ const display=score=>({kind:'displayed',score,stableFrames:1,terminalDisplayStable:false});
+ const terminal=(score,n=25)=>({kind:'terminal-screen',score,stableFrames:n,terminalDisplayStable:n===25});
+ const o=create();
+ assert(!o.arm(),"cannot arm from unknown cold-boot screen");
+ o.observe(terminal(50));assert(o.canArm&&o.arm(),"verified terminal boundary arms next attempt");
+ o.observe(terminal(50));assert(o.phase==='armed',"previous score not adopted");
+ o.observe(display(0));o.observe(display(50));
+ let result;for(let n=1;n<=25;n++)result=o.observe(terminal(50,n));
+ assert(result?.score===50&&o.phase==='completed',"50-point terminal candidate emitted once");
+ assert(o.observe(terminal(50))===null,"no repeated completion");
+ assert(o.arm(),"next attempt can arm");
+ o.observe(display(0));for(let n=1;n<=25;n++)result=o.observe(terminal(0,n));
+ assert(result===null&&o.phase==='completed'&&o.canArm,"zero result stays unranked and restartable");
+ o.arm();o.observe(display(10));assert(o.phase==='invalid',"missing fresh zero rejected");
+ o.observe(terminal(50));o.arm();o.observe(display(0));o.observe(display(50));o.observe(display(10));assert(o.phase==='invalid',"score regression rejected");
+ o.observe(terminal(50));o.arm();o.observe(display(0));o.observe(null,false);assert(o.phase==='invalid',"unexecuted frame rejected");
+ return checks;
+};
+test('Paradroid terminal restart and positive final candidate',async()=>{await runChecks(createParadroidRunObserver);});

@@ -1,0 +1,16 @@
+{
+  "frames": 1500,
+  "inputs": [
+    {
+      "frame": 950,
+      "key": "F1",
+      "hold": 8
+    },
+    {
+      "frame": 1000,
+      "port": 2,
+      "mask": 16,
+      "hold": 100
+    }
+  ]
+}

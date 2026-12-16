@@ -5,7 +5,7 @@
 import {validArenaCommunityName as validName} from '../arena-community-name.mjs?ccg_rev=20261210_top5_v4';
 const SITE='https://www.cheekycommodoregamer.co.uk';
 const SOURCE='https://lcslgxpgmttaexsorxik.supabase.co';
-const CROSS='c64-crossfire-sierra-online', DROP='c64-dropzone';
+import {exactArenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const NONCE=/^[a-f0-9]{64}$/;
 const JWT=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -30,7 +30,7 @@ function sessionBinding(s){
  return {id,sid:p.session_id,token:s.access_token};
 }
 // Profiles are existing pinned website objects; refuse unsupported profiles.
-function profileOK(p){return p?.gameKey===CROSS&&p.catalogId==='owner-crt-more-crossfiresierraonline-0c60e852f438'&&p.mediaSha256==='0c60e852f438ab9b6b325a1ecedb69ae1bbff9d1519584e52d6bb31df26c14ab'&&p.mediaBytes===65728&&p.finalKind==='sierra-crt-local-final-candidate'&&p.minScore===0&&p.maxScore===999999&&p.maxFrames===120 || p?.gameKey===DROP&&p.catalogId==='owner-crt-more-dropzone'&&p.mediaSha256==='0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7'&&p.mediaBytes===82144&&p.finalKind==='dropzone-crt-local-final-candidate'&&p.minScore===1&&p.maxScore===9999999&&p.maxFrames===100;}
+
 async function boundedJSON(response,cap){
  if(!response?.ok||!/^application\/json(?:;|$)/i.test(response.headers?.get('content-type')||''))return null;
  const len=response.headers.get('content-length');if(len!==null&&(!/^\d+$/.test(len)||Number(len)>cap))return null;
@@ -38,8 +38,8 @@ async function boundedJSON(response,cap){
  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap){await reader.cancel();return null;}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch{return null;}finally{reader.releaseLock();}
 }
-export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null}={}){
- if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!profileOK(profile)||typeof fetchImpl!=='function')return null;
+export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false}={}){
+ if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!exactArenaScoreProfile(profile,{paradroidAdmission})||typeof fetchImpl!=='function')return null;
  const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,requestInFlight=false,abort=null,lastStatusAt=0;
  async function rpc(name,body,{auth=true,cap=4096}={}){
   if(closed)return null;

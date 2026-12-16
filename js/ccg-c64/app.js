@@ -180,7 +180,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261215_dropzone_feedback_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261216_auto_fire_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -225,7 +225,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261215_crossfire_replay_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261216_auto_entry_v1");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -524,6 +524,7 @@ if (mobileKeyboardKeys) {
         event.preventDefault();
         if (!mobilePlayActive || !running || !machine || paused ||
             setup?.hidden === false || mobileVirtualHeld.has(button)) return;
+        if(code==="F1"&&activeArenaPreview?.requestNativeF1?.())return;
         const binding = mobileVirtualBinding(code);
         const held = { ...binding, started: performance.now(), pointerId: event.pointerId, timer: null };
         mobileVirtualHeld.set(button, held);
@@ -912,7 +913,7 @@ function applyJoystickInput() {
   // Original CIA keyboard input stays independent while KEYBOARD JOY is OFF.
   const byte = gamepadJoyByte & touchJoyByte & keyboardJoystickByte();
   machine.joyPort1 = joystickPort === 1 ? byte : 0xFF;
-  machine.joyPort2 = joystickPort === 2 ? byte : 0xFF;
+  machine.joyPort2 = joystickPort === 2 ? (running&&!paused&&activeArenaPreview?.filterNativeFire?activeArenaPreview.filterNativeFire(byte):byte) : 0xFF;
   // Joystick-1 FIRE shares VIC-II lightpen wiring: update its pin immediately.
   machine._updateLightpen?.();
 }
@@ -1452,6 +1453,7 @@ function handleC64Key(event, pressed) {
     // an unmodified F1 key can arm a new LOCAL run. This never sends scores.
     if (event.code === "F1" && !event.shiftKey && !event.ctrlKey &&
         typeof activeArenaPreview !== "undefined") {
+      if(activeArenaPreview?.requestNativeF1?.())return;
       activeArenaPreview?.cancelOneClick?.();
       activeArenaPreview?.armFromUserF1?.();
     }
@@ -1848,6 +1850,7 @@ function frameLoop(now) {
       // throttle to a fixed PAL multiplier, or build up a huge frame backlog.
       const start = performance.now();
       do {
+        if(activeArenaPreview?.filterNativeFire)applyJoystickInput();
         const arenaMask=(0xff^machine.joyPort2)&31;
         const arenaFrameRan=machine.runFrame();
         if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
@@ -1868,6 +1871,7 @@ function frameLoop(now) {
       // Give the browser another key event turn after at most two PAL frames.
       // Deliberate MAX Warp retains its independent bounded fast-load path.
       while (frameAccumulator >= PAL_FRAME_MS) {
+        if(activeArenaPreview?.filterNativeFire)applyJoystickInput();
         const arenaMask=(0xff^machine.joyPort2)&31;
         const arenaFrameRan=machine.runFrame();
         if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
@@ -3856,6 +3860,7 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
   button.addEventListener("pointerdown", event => {
     event.preventDefault();
     if (!running || !machine || paused || setup?.hidden === false) return;
+    if(code==="F1"&&activeArenaPreview?.requestNativeF1?.())return;
     const prior = touchFunctionKeyHolds.get(button);
     if (prior?.timer) clearTimeout(prior.timer);
     touchFunctionKeyHolds.set(button, { col, row, started: performance.now(), timer: null });
