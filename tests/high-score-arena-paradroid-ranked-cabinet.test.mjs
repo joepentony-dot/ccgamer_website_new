@@ -55,3 +55,36 @@ test('unreadable departure clears receipt ownership even before a later identica
   c.dispose();
  }
 });
+
+import {createArenaAutomaticEntryPanel} from '../js/ccg-c64/arena/view/arena-entry-panel.mjs';
+test('private personal best loads before play and discards previous account response',async()=>{
+ const x=setup();let member='a';const pending=[];
+ const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest({expectedMemberId}){return new Promise(resolve=>pending.push({expectedMemberId,resolve}));}})});
+ const label=x.stage.children[0].children.at(-1);assert.equal(pending[0].expectedMemberId,'a');
+ member='b';entry.paint();assert.equal(label.hidden,true);assert.equal(pending[1].expectedMemberId,'b');
+ pending[1].resolve({score:200});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
+ pending[0].resolve({score:999});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
+ member=null;entry.paint();assert.equal(label.hidden,true);assert.equal(label.textContent,'');entry.dispose();
+});
+
+test('settlement reuses session-bound lifecycle best without a second private request',async()=>{
+ const x=setup();let member='a';const pending=[];
+ const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest({expectedMemberId}){return new Promise(resolve=>pending.push({expectedMemberId,resolve}));}})});
+ const label=x.stage.children[0].children.at(-1);
+ assert.equal(pending.length,1);
+ entry.status('starting','PREPARING');entry.status('running','ACTIVE');entry.status('submitting','SUBMITTING',50);
+ entry.status('recorded','SCORE ACCEPTED',50);
+ assert.equal(pending.length,1,'no duplicate post-settlement RPC');
+ assert.equal(entry.status('recorded','SCORE ACCEPTED',50,200),'SCORE ACCEPTED');
+ assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
+ pending[0].resolve({score:10});await Promise.resolve();
+ assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS','pre-play response cannot replace settlement value');
+ entry.status('starting','PREPARING');entry.status('submitting','SUBMITTING',50);entry.status('not-ranked','RECEIVED',50);
+ entry.status('not-ranked','RECEIVED',50,200);
+ assert.equal(pending.length,1,'not-ranked also reuses lifecycle result');
+ member='b';entry.paint();assert.equal(label.hidden,true);assert.equal(pending.length,2);
+ entry.status('not-ranked','RECEIVED',50,999);assert.equal(label.hidden,true,'old receipt cannot disclose previous member best');
+ pending[1].resolve({score:100});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 100 POINTS');
+ member=null;entry.paint();entry.status('recorded','SCORE ACCEPTED',50,999);assert.equal(label.hidden,true);
+ entry.dispose();
+});

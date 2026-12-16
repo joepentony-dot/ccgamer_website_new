@@ -9,7 +9,7 @@ import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_re
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261216_zero_replay_v1";
 import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261216_zero_replay_v1";
-import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v2";
+import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v3";
 import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs";
 import {createArenaParticipation} from "../../client/arena-participation.mjs";
@@ -184,7 +184,7 @@ export async function mountDropzoneArenaPreview({
   const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",win,participation,startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
     nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent(),
       reserve:member=>top5?.reserve(member.displayName),
       startNative:()=>fireGate.begin(),

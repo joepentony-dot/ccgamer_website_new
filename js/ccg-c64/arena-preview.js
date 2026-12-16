@@ -15,7 +15,7 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261216_registry_v1";
 
-import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v2";
+import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v3";
 import {createArenaNativeStartGate} from "./arena/client/arena-native-start-gate.mjs";
 import {createArenaParticipation} from "./arena/client/arena-participation.mjs";
 const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_terminal_v9";
@@ -195,7 +195,7 @@ export async function mountCrossfirePreview({
   rankedStart?.addEventListener("click",beginRanked);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();if(!pendingReceipt())top5?.invalidate();}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Crossfire",win,participation,checkStatus:()=>void top5?.checkStatus()});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Crossfire",gameKey:GAME_KEY,win,participation,checkStatus:()=>void top5?.checkStatus()});
   }
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   let lastVisibleScore=null;
