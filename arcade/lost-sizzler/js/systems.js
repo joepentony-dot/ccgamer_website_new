@@ -345,6 +345,32 @@ window.CCGSystems=(()=>{
     return{id:"weight-bridge",roomId:room.id,entranceSide:side,pitTiles:pit,bridgeTiles:bridge,stabilized:false,collapsed:false,rebuilt:false,crossed:false,crossingPlayer:null,rewardPos:{...reward},chestId:chest.id,switchId,switchPos:{...bridgeSwitch},entryPos:{x:gate.x,y:gate.y},stolenItems:[],thiefId:null,thiefDefeated:false,rewardClaimed:false}
   }
   // R366: native arrow-flight and boulder practice in a deliberately clear room.
+  // Practice uses the same wind corridor owner and actual torch extinguishing.
+  function prepareTrainingWind(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="wind-basics")return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    const rooms=world.rooms.filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId&&!roomHasCoreFeature(host,r.id));
+    rooms.sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+5<room.x+room.w;x++){
+        const lane=Array.from({length:6},(_,i)=>({x:x+i,y}));if(!lane.every(safe))continue;
+        const spawn=lane[0],goal=lane[5],corridorCells=lane.slice(1,5);
+        // Preserve an existing nest's gameplay fields; the practice lane is
+        // its only wind source in this isolated run.
+        host.spiderNest={...(host.spiderNest||{}),corridorCells,whistledPlayers:[],extinguishedPlayers:[]};
+        const item={id:"training-wind-torch",...goal,kind:"torch",active:true};host.items.push(item);
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,itemIds:[item.id],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
   function prepareTrainingHazard(world,host,run){
     const arrows=run?.trainingChamber==="crossbow-basics";
     if(!run?.tutorialSandbox||(!arrows&&run.trainingChamber!=="boulder-basics"))return null;
@@ -1072,5 +1098,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
