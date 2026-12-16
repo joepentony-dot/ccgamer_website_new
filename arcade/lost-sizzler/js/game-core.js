@@ -431,6 +431,11 @@ function updateQuests(){
     q.splice(1,0,{id:"bridge-trick",label,v:bridge.thiefDefeated?1:0,t:1})
   }
   for(const x of q.slice(1))if(x.v>=x.t&&!questDone.has(x.id)){questDone.add(x.id);score+=350;showToast("SIDE QUEST COMPLETE",`${x.label} — +350 score. Side quests do not add pickup XP.`,"green")}
+  const contract=run.r349Contracts?.[String(run.floor)];
+  if(contract&&host.r349Questgiver){
+    const progress=r349ContractProgress(run,contract);
+    q.push({id:"npc-contract-"+run.floor,label:contract.title+" — "+(contract.claimed?"Reward collected":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")"),v:contract.claimed?1:0,t:1});
+  }
   UI.quests.innerHTML=q.map(x=>`<div class="${x.v>=x.t?"quest-done":""}">${x.v>=x.t?"✓ ":""}${esc(x.label)} ${x.t>1?`<b>${Math.min(x.v,x.t)}/${x.t}</b>`:""}</div>`).join("");
 }
 function awardXP(p,amount,reason){if(!p||!run)return;const r=PGR.gainXP(p,run,amount,reason);if(r.debtPaid)floatText(p.x,p.y,`-${r.debtPaid} XP DEBT`,P.purple);if(r.amount)floatText(p.x,p.y,`+${r.amount} XP`,P.cyan);if(r.discarded&&p._capNoticeFloor!==run.floor){p._capNoticeFloor=run.floor;showToast(`FLOOR ${run.floor} LEVEL CAP ${r.cap}`,"Further XP on this floor is discarded. Descend to raise the cap and continue levelling.","cyan",8000)}if(r.levels.length){const pickupAt=Number(p._ccgPickupAudioAt||0),pickupAge=performance.now()-pickupAt,levelDelay=pickupAt>0&&pickupAge>=0&&pickupAge<240?Math.ceil(260-pickupAge):0;if(levelDelay>0)setTimeout(()=>S.sfx("level"),levelDelay);else S.sfx("level");try{window.dispatchEvent(new CustomEvent("ccg:level-up",{detail:{player:p,levels:[...r.levels],level:p.level,floor:run.floor,reason:String(reason||"")}}))}catch(_){}showToast(`LEVEL ${p.level}`,p.level>=r.cap?`Upgrade earned. Floor ${run.floor} is now capped at Level ${r.cap}. Descend for further progression.`:"Choose a permanent upgrade for this run.","gold",7000);queueLevelChoice(p)}sync()}
