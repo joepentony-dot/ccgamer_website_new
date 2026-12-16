@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -129,4 +130,69 @@ test('verified designer is included in first-paint credits', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(fs.readFileSync(file, 'utf8'), /<dt>Design<\/dt><dd>Mark Eyles<\/dd>/);
   } finally { fs.rmSync(root, {recursive:true, force:true}); }
+});
+
+test('staged canonical box lookup records present and absent assets without changing missing-art layout', () => {
+  const {root, file, html} = setup();
+  try {
+    const absent = path.join(root, 'games', '20-tons', 'index.html');
+    fs.mkdirSync(path.dirname(absent), {recursive:true});
+    fs.writeFileSync(absent, html);
+    const catalogueFile = path.join(root, 'games', 'games.json');
+    const catalogue = JSON.parse(fs.readFileSync(catalogueFile,'utf8'));
+    catalogue.push({slug:'20-tons'});
+    fs.writeFileSync(catalogueFile, JSON.stringify(catalogue));
+    const first = execute(root);
+    assert.equal(first.status, 0, first.stderr);
+    const present = fs.readFileSync(file,'utf8');
+    const missing = fs.readFileSync(absent,'utf8');
+    assert.match(present, /data-ccg-box3d-lookup="ace-of-aces:ace-of-aces\.webp"/);
+    assert.equal(missing, html.replace('data-ccg-prefilled="true"', 'data-ccg-prefilled="true" data-ccg-box3d-lookup="20-tons:none"'));
+    assert.equal(execute(root,true).status,0);
+    // A subsequent staging pass with newly supplied art updates the marker.
+    fs.writeFileSync(path.join(root,'resources/images/games/boxes-3d/20-TONS.webp'),'fixture only');
+    const changed = execute(root);
+    assert.equal(changed.status,0,changed.stderr);
+    assert.match(fs.readFileSync(absent,'utf8'), /data-ccg-box3d-lookup="20-tons:20-TONS\.webp"/);
+    assert.equal(execute(root,true).status,0);
+  } finally {
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
+
+test('actual runtime resolver trusts only matching verified staged assets and retains legacy case probes', async () => {
+  const source = fs.readFileSync(path.join(repoRoot,'js/load-single-game.js'),'utf8');
+  const start = source.indexOf('function resolveBox3dCandidateSlugs(');
+  const end = source.indexOf('function clearHeroBox3d(',start);
+  assert.ok(start >= 0 && end > start);
+  const segment = source.slice(start,end);
+  function harness(marker) {
+    const calls = [];
+    const ctx = {
+      document:{querySelector:()=>({getAttribute:()=>marker})},
+      normalizeSlugKey:value=>String(value||'').trim().toLowerCase(),
+      resolveBox3dPath:name=>'/resources/images/games/boxes-3d/'+name+'.webp',
+      CCG_BOX3D_SLUG_CACHE:new Map(),
+      checkBox3dExists:async p=>{calls.push(p);return p.endsWith('/ZEEWOLF.webp');}
+    };
+    vm.runInNewContext(segment+'\nthis.resolve = resolveBox3dAssetPath;',ctx);
+    return {resolve:ctx.resolve,calls};
+  }
+  for (const [slug,marker,result] of [
+    ['20-tons','20-tons:none',null],
+    ['zeewolf','zeewolf:zeewolf.webp','/resources/images/games/boxes-3d/zeewolf.webp'],
+    ['zeewolf','zeewolf:Zeewolf.webp','/resources/images/games/boxes-3d/Zeewolf.webp'],
+    ['zeewolf','zeewolf:ZEEWOLF.webp','/resources/images/games/boxes-3d/ZEEWOLF.webp']
+  ]) {
+    const h=harness(marker);
+    assert.equal(await h.resolve(slug),result);
+    assert.equal(h.calls.length,0);
+  }
+  for (const marker of [null,'20-tons:none','zeewolf:../unsafe.webp','zeewolf:unknown.webp']) {
+    const h=harness(marker);
+    assert.equal(await h.resolve('zeewolf'),'/resources/images/games/boxes-3d/ZEEWOLF.webp');
+    assert.equal(h.calls.length,3);
+    await h.resolve('zeewolf');
+    assert.equal(h.calls.length,3,'legacy result is still cached');
+  }
 });

@@ -2325,8 +2325,22 @@ function resolveBox3dCandidateSlugs(slug) {
     return [...new Set(candidates.filter(Boolean))];
 }
 
+function resolveStagedBox3dAssetPath(slug) {
+    const marker = document.querySelector(".ccg-page--single-game")?.getAttribute("data-ccg-box3d-lookup");
+    if (!marker) return undefined;
+    if (marker === slug + ":none") return null;
+    for (const candidate of resolveBox3dCandidateSlugs(slug)) {
+        if (marker === slug + ":" + candidate + ".webp") return resolveBox3dPath(candidate);
+    }
+    // Unknown marker, legacy route or a changed game identity: use the original
+    // case-sensitive fallback. Never use a marker's arbitrary path as a URL.
+    return undefined;
+}
+
 async function resolveBox3dAssetPath(slug) {
     if (!slug) return null;
+    const staged = resolveStagedBox3dAssetPath(slug);
+    if (staged !== undefined) return staged;
     if (CCG_BOX3D_SLUG_CACHE.has(slug)) {
         return CCG_BOX3D_SLUG_CACHE.get(slug);
     }

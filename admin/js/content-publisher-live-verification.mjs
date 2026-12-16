@@ -78,7 +78,7 @@ export async function verifyPublishedGameRevision({
   const repositoryHtml = decodeRepositoryHtml(page.content);
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
   let sourceGame;
-  if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=')) {
+  if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=') || liveHtml.includes('data-ccg-box3d-lookup=')) {
     const catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
     if (!catalogue?.content) return false;
     try {
@@ -183,6 +183,25 @@ function reverseGameFontPilot(html, slug) {
 export function normaliseDeployedGameHtml(liveHtml, slug, sourceGame) {
   let html = reverseGameFontPilot(String(liveHtml || ''), slug);
   if (html === null) return null;
+  // Reverse only the canonical staging marker, bound to the same catalogue
+  // slug and the actual reserved image state. All other bytes still compare.
+  if (html.includes('data-ccg-box3d-lookup=')) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || '')) || sourceGame?.slug !== slug) return null;
+    const markers = [...html.matchAll(/data-ccg-prefilled="true" data-ccg-box3d-lookup="([^"]+)"/g)];
+    if (markers.length !== 1 || html.split('data-ccg-box3d-lookup=').length !== 2) return null;
+    const value = markers[0][1];
+    const names = [slug, slug[0].toUpperCase() + slug.slice(1), slug.toUpperCase()];
+    if (value === slug + ':none') {
+      if (html.includes('data-ccg-box3d-prefilled=') ||
+          html.split('class="game-hero__box3d" hidden').length !== 2 ||
+          !/<img class="game-hero__box3d-img"\s+alt=""/.test(html)) return null;
+    } else {
+      const name = names.find(candidate => value === slug + ':' + candidate + '.webp');
+      if (!name || !html.includes('data-ccg-box3d-prefilled="true"') ||
+          !html.includes('src="/resources/images/games/boxes-3d/' + name + '.webp"')) return null;
+    }
+    html = html.replace(markers[0][0], 'data-ccg-prefilled="true"');
+  }
   const hasCredits = html.includes('data-ccg-credits-prefilled=');
   if (!html.includes('data-ccg-box3d-prefilled="true"')) return hasCredits ? null : html;
   // Only reverse the exact source-owned credits at their exact staging location.

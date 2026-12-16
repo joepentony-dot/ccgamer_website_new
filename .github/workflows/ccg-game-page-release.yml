@@ -18,6 +18,7 @@ on:
       - 'resources/css/ccg-*.css'
       - 'scripts/audit-sitewide-cls.mjs'
       - 'scripts/prefill-canonical-game-boxes.mjs'
+      - 'scripts/verify-game-box-preview.mjs'
       - 'tests/game-hero-credits-first-paint.test.mjs'
       - 'tests/sitewide-cls-repair.test.mjs'
   workflow_dispatch:
@@ -45,6 +46,18 @@ jobs:
           node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs
       - name: Qualify exact Pages staging without publishing
         run: node tests/qualify-pages-staging.mjs --run
+      - name: Verify exact served staging artwork and font assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory _site > "$RUNNER_TEMP/ccg-box-staging-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
+            sleep 1
+          done
+          CCG_BOX_BASE_URL=http://127.0.0.1:8124 CCG_BOX_ATTEMPTS=1 CCG_BOX_RECEIPT="$RUNNER_TEMP/ccg-game-page-release/served-artwork-font.json" node scripts/verify-game-box-preview.mjs
       - name: Install pinned browser measurement driver
         run: npm install --prefix "$RUNNER_TEMP/ccg-cls-driver" --no-save playwright-core@1.64.1
       - name: Diagnose the exact 960px game-page CLS regression
