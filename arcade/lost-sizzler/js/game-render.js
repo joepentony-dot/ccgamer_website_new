@@ -3132,11 +3132,9 @@ function drawDungeonBiomeFurnitureR210(d,q,h){
 // R241: larger artist-created monuments where the visible room can accommodate them.
 function r290ArchitectureFootprint(d,dx,dy,room){
   const x=d.x+dx,y=d.y+dy;
-  if(room<0||world.map?.[y]?.[x]!==0||W.roomAt(world,x,y)!==room||!visibleTo(focus,x,y)||!tileInRenderView(x,y,2))return false;
-  if((world.decor||[]).some(o=>o!==d&&!o.destroyed&&o.x===x&&o.y===y))return false;
-  if((host.doors||[]).some(o=>o.x===x&&o.y===y))return false;
-  if((host.blockingDecor||[]).some(o=>o.id!==d.id&&o.x===x&&o.y===y))return false;
-  return true;
+  // R346: architectural scale depends only on authored room geometry.
+  // Fog, camera position, doors and destructible neighbours cannot resize it.
+  return room>=0&&world.map?.[y]?.[x]===0&&W.roomAt(world,x,y)===room;
 }
 function r290DrawStonePlinth(q,t,large,kind){
   const cx=q.x+t*.5,base=q.y+t-2,w=t*(large?.43:.33),depth=t*.12;
@@ -3171,7 +3169,7 @@ function drawR241Monument(d,q,h,art=lostSizzlerPixelAssets.enemyCreatureAtlas){
   const room=W.roomAt(world,d.x,d.y),theme=world.rooms?.[room]?.theme;
   // Existing saves keep every blocker; surplus statues become shield
   // memorials rather than repeating the same human-shaped monument.
-  const first=(world.decor||[]).find(o=>o.type==="statue"&&!o.destroyed&&W.roomAt(world,o.x,o.y)===room);
+  const first=(world.decor||[]).find(o=>o.type==="statue"&&W.roomAt(world,o.x,o.y)===room);
   let large=room>=0&&(!first||first===d);
   for(let dy=-1;dy<=0&&large;dy++)for(let dx=-1;dx<=1;dx++){
     if(dx===0&&dy===0)continue;
@@ -3202,15 +3200,23 @@ function r239PillarRect(q,t,tall){
   return {x:Math.round(q.x+(t-width)/2),y:Math.round(q.y+t-3-height),w:width,h:height};
 }
 function drawR239Pillar(d,q,art){
-  if(d.type!=="pillar"||!art?.complete||art.naturalWidth!==16||art.naturalHeight!==48)return false;
-  const t=C.tile,room=W.roomAt(world,d.x,d.y);
-  const tall=r290ArchitectureFootprint(d,0,-1,room);
-  const rect=r239PillarRect(q,t,tall);
+  if(d.type!=="pillar")return false;
+  const t=C.tile,tall=true,rect=r239PillarRect(q,t,tall);
   ctx.save();try{
     ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
     r290DrawStonePlinth(q,t,tall,"pillar");
-    ctx.drawImage(art,0,4,16,35,rect.x,rect.y,rect.w,rect.h);return true;
-  }catch(_){return false}finally{ctx.restore()}
+    if(art?.complete&&art.naturalWidth===16&&art.naturalHeight===48){
+      try{ctx.drawImage(art,0,4,16,35,rect.x,rect.y,rect.w,rect.h);return true}catch(_){}
+    }
+    // Matching full-height stone fallback while the artwork is unavailable.
+    const {x,y,w,h}=rect;
+    const part=(colour,dx,dy,dw,dh)=>{ctx.fillStyle=colour;ctx.fillRect(Math.round(x+w*dx),Math.round(y+h*dy),Math.max(1,Math.round(w*dw)),Math.max(1,Math.round(h*dh)))};
+    part("#252329",.10,.06,.80,.92);part("#514740",.19,.10,.62,.80);
+    part("#73665a",.22,.12,.18,.76);part("#302a2b",.62,.12,.18,.76);
+    for(const at of [.28,.48,.68,.84]){part("#302a2b",.16,at,.68,.025);part("#a39581",.20,at+.025,.60,.012)}
+    for(const at of [0,.86]){part("#302a2b",0,at,1,.14);part("#73665a",.04,at+.02,.92,.09);part("#a39581",.06,at+.02,.88,.025)}
+    return true;
+  }finally{ctx.restore()}
 }
 // Authentic DawnLike intact ceramic/barrel sprites and persistent non-solid wreckage.
 function r286SceneryArtKey(d,h){
@@ -4599,6 +4605,29 @@ function r333DrawBladeDrive(s,active,warning,still,now,seed){
     ctx.strokeStyle="#332e2b";ctx.lineWidth=Math.max(1,t*.025);ctx.beginPath();ctx.arc(cx,cy,t*.314,0,Math.PI*2);ctx.stroke();
   }finally{ctx.restore()}
 }
+// R346: original four swept, sharpened steel blades; the housing and
+// authoritative phase remain unchanged. Draw in local rotor coordinates.
+function r346DrawSteelRotor(size,active,warning){
+  const r=size*.49,shade=active?"#53636e":warning?"#555b63":"#3f454d",
+    face=active?"#b6c8cf":warning?"#9ca9ae":"#707b82",
+    edge=active?"#f5f8e9":warning?"#e1d4b2":"#a0a9a8";
+  ctx.save();try{
+    ctx.shadowBlur=0;
+    for(let i=0;i<4;i++){
+      ctx.save();try{
+        ctx.rotate(i*Math.PI/2);
+        const poly=(colour,points)=>{ctx.fillStyle=colour;ctx.beginPath();points.forEach(([x,y],n)=>n?ctx.lineTo(x*r,y*r):ctx.moveTo(x*r,y*r));ctx.closePath();ctx.fill()};
+        poly("#171d23",[[.08,-.20],[.36,-.39],[.83,-.32],[1,-.10],[.83,.18],[.35,.33],[.08,.18]]);
+        poly(shade,[[.14,-.16],[.39,-.32],[.79,-.27],[.94,-.09],[.78,.12],[.36,.27],[.14,.15]]);
+        poly(face,[[.25,-.13],[.43,-.26],[.78,-.23],[.91,-.09],[.71,.015],[.35,.12]]);
+        poly(edge,[[.39,-.32],[.83,-.32],[1,-.10],[.91,-.09],[.78,-.23],[.43,-.26]]);
+        poly("#333c46",[[.37,.17],[.72,.06],[.78,.12],[.36,.27]]);
+      }finally{ctx.restore()}
+    }
+    ctx.fillStyle="#20252c";ctx.beginPath();ctx.arc(0,0,r*.32,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=face;ctx.lineWidth=Math.max(1,r*.06);ctx.beginPath();ctx.arc(0,0,r*.24,0,Math.PI*2);ctx.stroke();
+  }finally{ctx.restore()}
+}
 function drawDedicatedHazards(){
   const elapsed=host.floorElapsed||run.elapsed||0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
   for(const hazard of host.hazardRooms||[]){
@@ -4646,6 +4675,7 @@ function drawDedicatedHazards(){
         ctx.fillStyle=active?"#e6edf4":"#9aa3ad";ctx.strokeStyle=active?"#ffffff":"#c0c7ce";ctx.lineWidth=1.5;
         for(const rot of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.save();ctx.rotate(rot);ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(18,-7);ctx.lineTo(15,0);ctx.lineTo(18,7);ctx.lineTo(-2,3);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
       }
+      r346DrawSteelRotor(C.tile*(active?.94:warning?.80:.64),active,warning);
       ctx.restore();
       ctx.save();ctx.shadowColor=active?P.red:warning?P.gold:"#63606a";ctx.shadowBlur=reduced?0:active?6:warning?4:0;ctx.fillStyle=active?P.red:warning?P.gold:"#4f4b55";ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fill();ctx.restore();
       if(active&&!reduced){ctx.save();ctx.globalCompositeOperation="lighter";for(let n=0;n<4;n++){const a=now/95+n*Math.PI/2+cell.group,radius=C.tile*(.31+.045*Math.sin(now/210+n)),x=cx+Math.cos(a)*radius,y=cy+Math.sin(a)*radius;ctx.fillStyle=n%2?P.gold:"#fff3cf";const spark=Math.max(1,Math.round(C.tile*.045));ctx.fillRect(Math.round(x),Math.round(y),spark,spark)}ctx.restore()}
