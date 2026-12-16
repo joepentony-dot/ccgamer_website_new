@@ -159,7 +159,12 @@ function testAdjacentChestRendering(){
     now=time;calls.length=0;env.drawChests();assert.deepEqual(calls,[frame],"Authored phase "+time);
   }
   now=1150;still=true;calls.length=0;env.drawChests();assert.deepEqual(calls,["empty2"],"Reduced motion final pose");
-  still=false;rich=false;calls.length=0;env.drawChests();assert.deepEqual(calls,["empty2"],"Reduced quality final pose");
+  still=false;rich=false;
+  for(const [time,frame] of [[1000,"full0"],[1150,"full1"],[1325,"empty1"],[1700,"empty2"]]){
+    now=time;calls.length=0;env.drawChests();assert.deepEqual(calls,[frame],"Adaptive quality preserves authored phase "+time);
+  }
+  now=1150;still=true;calls.length=0;env.drawChests();assert.deepEqual(calls,["empty2"],"Adaptive quality respects reduced motion");
+  still=false;
   rich=true;env.lostSizzlerPixelAssets.chestEmptyFrames=[];now=1700;calls.length=0;env.drawChests();assert.deepEqual(calls,["full2"],"Missing depleted asset fallback");
 }
 
