@@ -55,8 +55,13 @@ test("mobile game navigation fetches neither optional mode cue until an actual s
 });
 
 test("desktop and other page families retain both warm-up cues", () => {
-  assert.equal(harness({ mobile: false }).created.length, 2);
-  assert.equal(harness({ page: "home" }).created.length, 2);
+  for (const h of [harness({ mobile: false }), harness({ page: "home" })]) {
+    assert.equal(h.created.length, 2);
+    h.change("amiga");
+    h.change("c64");
+    assert.equal(h.timers.size, 1, "preloaded C64 cutoff retains its synchronous scheduling contract");
+    assert.equal([...h.timers.values()][0].ms, 1350);
+  }
 });
 
 test("stale delayed play completions cannot truncate a later cue", async () => {
