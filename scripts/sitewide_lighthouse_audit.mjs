@@ -133,6 +133,28 @@ function diagnostic(audits, ids) {
   return null;
 }
 
+// Bounded shift evidence for every affected route, not just worst performance.
+function compactClsEvidence(audits) {
+  const modern = audits?.["layout-shifts"]?.details?.items;
+  const insight = audits?.["cls-culprits-insight"]?.details?.items;
+  const fallback = audits?.["layout-shift-elements"]?.details?.items;
+  const tables = Array.isArray(insight) ? insight.flatMap(item =>
+    item?.type === "table" && Array.isArray(item.items) ? item.items : []) : [];
+  const rows = [modern, tables, fallback].find(items =>
+    Array.isArray(items) && items.some(row => typeof row?.node?.selector === "string" &&
+      Number.isFinite(row.score) && row.score > 0)) || [];
+  return rows.filter(row => typeof row?.node?.selector === "string" &&
+      Number.isFinite(row.score) && row.score > 0)
+    .sort((left, right) => right.score - left.score).slice(0, 5)
+    .map(row => ({
+      selector: row.node.selector.slice(0, 300),
+      shift_score: row.score,
+      causes: (Array.isArray(row.subItems?.items) ? row.subItems.items : [])
+        .filter(item => typeof item?.cause === "string").slice(0, 3)
+        .map(item => item.cause.slice(0, 160)),
+    }));
+}
+
 function severity(result) {
   const perfPenalty = result.scores.performance == null ? 100 : 100 - result.scores.performance;
   const lcpPenalty = result.metrics.lcp_ms == null ? 0 : Math.max(0, result.metrics.lcp_ms - 2500) / 100;
@@ -213,6 +235,9 @@ async function main() {
           ].filter(Boolean),
           runtime_ms: Date.now() - startedAt,
         };
+        if (Number.isFinite(result.metrics.cls) && result.metrics.cls > 0.1) {
+          result.cls_evidence = compactClsEvidence(audits);
+        }
         results.push(result);
 
         const candidate = { result, lhr, severity: severity(result) };

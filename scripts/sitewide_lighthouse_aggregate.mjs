@@ -64,6 +64,18 @@ function summariseGroup(items) {
   };
 }
 
+function mobileClsQueue(results) {
+  return results.filter(item => item.device === "mobile" && !item.error &&
+      Number.isFinite(item.metrics?.cls) && item.metrics.cls > 0.1)
+    .sort((left, right) => right.metrics.cls - left.metrics.cls || left.url.localeCompare(right.url))
+    .map(item => ({
+      url: item.url, family: item.family, cls: item.metrics.cls,
+      priority: item.metrics.cls > 0.25 ? "poor" : "needs-improvement",
+      evidence_available: Array.isArray(item.cls_evidence) && item.cls_evidence.length > 0,
+      shifts: item.cls_evidence || [],
+    }));
+}
+
 function main() {
   const args = parseArgs();
   const files = walk(args.inputDir).sort();
@@ -113,6 +125,7 @@ function main() {
     ])),
     families: familySummary,
     worst_pages: worst,
+    mobile_cls_queue: mobileClsQueue(results),
     errors,
   };
 
@@ -128,6 +141,10 @@ function main() {
     `| ${item.device} | ${item.family} | ${item.scores?.performance ?? "n/a"} | ${fmt(item.metrics?.lcp_ms)} | ${fmt(item.metrics?.cls, 3)} | ${fmt(item.metrics?.tbt_ms)} | ${item.url} |`
   );
 
+  const clsQueue = aggregate.mobile_cls_queue;
+  const clsRows = clsQueue.slice(0, 30).map(item =>
+    `| ${item.family} | ${fmt(item.cls, 3)} | ${item.priority} | ${item.evidence_available ? "yes" : "no"} | ${item.url} |`
+  );
   const overallRows = devices.map((device) => {
     const item = aggregate.overall[device];
     return `| ${device} | ${item.pages} | ${item.errors} | ${fmt(item.performance_median)} | ${fmt(item.performance_p25)} | ${fmt(item.lcp_p75_ms)} | ${fmt(item.cls_p75, 3)} | ${fmt(item.tbt_p75_ms)} |`;
@@ -161,6 +178,17 @@ ${familyRows.join("\n")}
 | Device | Family | Perf | LCP ms | CLS | TBT ms | URL |
 |---|---|---:|---:|---:|---:|---|
 ${worstRows.join("\n")}
+
+## Mobile CLS remediation queue
+
+- Mobile routes above 0.10: **${clsQueue.length}**
+- Mobile routes above 0.25: **${clsQueue.filter(item => item.priority === "poor").length}**
+- Routes with compact shift attribution: **${clsQueue.filter(item => item.evidence_available).length}**
+- All affected routes and available attribution are in the aggregate JSON. Below are the 30 highest CLS values. Shifted elements are observations, not proven causes.
+
+| Family | CLS | Priority | Shift evidence | URL |
+|---|---:|---|---|---|
+${clsRows.join("\n")}
 
 ## Programme rule
 
