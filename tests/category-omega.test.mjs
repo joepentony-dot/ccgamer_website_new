@@ -109,7 +109,8 @@ test('all 15 genre banners retain their baseline first-paint markup', () => {
     const banners = html.match(/<img\b[^>]*\bclass=["'][^"']*\bccg-genre-hero__img\b[^"']*["'][^>]*>/gi) || [];
     assert.equal(banners.length, 1, file + ': retain the original genre banner');
     assert.doesNotMatch(banners[0], /\b(?:loading|fetchpriority)=/i, file + ': no unqualified banner priority');
-    const expectedFontPreconnects = file === 'arcade-games.html' ? 1 : 0;
+    // Sports has its own measured, narrowly scoped first-paint pilot.
+    const expectedFontPreconnects = ['arcade-games.html', 'sports-games.html'].includes(file) ? 1 : 0;
     assert.equal((html.match(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">/g) || []).length, expectedFontPreconnects, file + ': preserve existing Google CSS preconnect count');
     assert.equal((html.match(/<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/g) || []).length, expectedFontPreconnects, file + ': preserve existing Google font preconnect count');
     assert.match(html, /\bccg-game-card\b/, file + ': retain the catalogue cards');
@@ -169,7 +170,8 @@ test('Qualified genre routes render established Omega layout before deferred enh
     ['action-adventure-games.html', 'action-adventure', 'A', ['adventure-games.html', 'platform-games.html', 'role-playing-games.html', 'shooting-games.html']],
     ['horror-games.html', 'horror', 'X', ['adventure-games.html', 'action-adventure-games.html', 'shooting-games.html', 'role-playing-games.html']],
     ['role-playing-games.html', 'rpg', 'RPG', ['adventure-games.html', 'strategy-games.html', 'action-adventure-games.html', 'horror-games.html']],
-    ['quiz-games.html', 'quiz', '?', ['puzzle-games.html', 'casino-games.html', 'miscellaneous.html', 'strategy-games.html']]
+    ['quiz-games.html', 'quiz', '?', ['puzzle-games.html', 'casino-games.html', 'miscellaneous.html', 'strategy-games.html']],
+    ['sports-games.html', 'sports', 'O', ['racing-games.html', 'fighting-games.html', 'arcade-games.html', 'strategy-games.html']]
   ]) {
     const page = fs.readFileSync('games/genres/' + file, 'utf8');
     assert.ok(page.includes('data-ccg-category-theme="' + theme + '"'));
@@ -183,4 +185,23 @@ test('Qualified genre routes render established Omega layout before deferred enh
   }
   assert.match(runtime, /heroInner\.querySelector\("\.ccg-category-omega__kicker"\)/);
   assert.match(runtime, /document\.querySelector\("\[data-ccg-category-discovery\]"\)/);
+});
+
+
+test('Sports first paint declares the settled responsive stack in order without duplicate links', () => {
+  const page = fs.readFileSync('games/genres/sports-games.html', 'utf8');
+  const head = page.slice(0, page.indexOf('</head>'));
+  const links = ["<link rel=\"stylesheet\" href=\"/resources/css/ccg-inner-page-density.css\" data-ccg-inner-page-density=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-safety.css\" data-ccg-responsive-safety=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-page-polish.css\" data-ccg-responsive-page-polish=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-sitewide-layout-optimization.css\" data-ccg-sitewide-layout-optimization=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-nav-labelled-bridge.css\" data-ccg-nav-labelled-bridge=\"true\">"];
+  let previous = head.indexOf('data-ccg-archive-directory-style');
+  assert.ok(previous >= 0);
+  for (const link of links) {
+    assert.equal(page.split(link).length - 1, 1);
+    const index = head.indexOf(link);
+    assert.ok(index > previous, link + ': ordered blocking style');
+    previous = index;
+  }
+  for (const hint of ["<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">","<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"]) {
+    assert.equal(page.split(hint).length - 1, 1);
+    assert.ok(head.indexOf(hint) >= 0 && head.indexOf(hint) < head.indexOf('<!-- REQUIRED FONT RESTORE -->'));
+  }
 });
