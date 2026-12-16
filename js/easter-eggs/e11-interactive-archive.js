@@ -10,7 +10,6 @@ const EXPERIENCE_MODULES = Object.freeze({
     modem: "./e11/modem.js",
     readerror: "./e11/disk-error.js",
     kickstart: "./e11/kickstart.js",
-    nightmare: "./e11/nightmare.js",
     daglish: "./e11/daglish.js",
 });
 
