@@ -109,7 +109,8 @@ test('all 15 genre banners retain their baseline first-paint markup', () => {
     const banners = html.match(/<img\b[^>]*\bclass=["'][^"']*\bccg-genre-hero__img\b[^"']*["'][^>]*>/gi) || [];
     assert.equal(banners.length, 1, file + ': retain the original genre banner');
     assert.doesNotMatch(banners[0], /\b(?:loading|fetchpriority)=/i, file + ': no unqualified banner priority');
-    const expectedFontPreconnects = file === 'arcade-games.html' ? 1 : 0;
+    // Sports has its own measured, narrowly scoped first-paint pilot.
+    const expectedFontPreconnects = ['arcade-games.html', 'sports-games.html'].includes(file) ? 1 : 0;
     assert.equal((html.match(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">/g) || []).length, expectedFontPreconnects, file + ': preserve existing Google CSS preconnect count');
     assert.equal((html.match(/<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/g) || []).length, expectedFontPreconnects, file + ': preserve existing Google font preconnect count');
     assert.match(html, /\bccg-game-card\b/, file + ': retain the catalogue cards');
