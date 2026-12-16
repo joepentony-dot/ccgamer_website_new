@@ -17,16 +17,29 @@ try{
  const page=await context.newPage();await page.goto(`${origin}/arcade/lost-sizzler/?shop-feedback=1`,{waitUntil:"load"});
  await page.waitForFunction(()=>document.body.dataset.v142BootstrapReady==="true"&&Boolean(window.CCGLostSizzlerV142R55ShopFeedback));
  await page.locator("#solo-btn").click({noWaitAfter:true});await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&String(mode)==="playing");
- await page.evaluate(()=>{const shop=host?.shops?.[0]||host?.trader;if(!shop)throw new Error("shop fixture missing");openShop(shop,p1);score=0;if(run)run.gold=0;renderShop()});
+ // Floor 1 has an Essence Alchemist, not a normal Gold supply desk.
+ // Exercise the real live shop handlers with an explicit ordinary merchant fixture.
+ await page.evaluate(()=>{
+   if(!r297MerchantUsesGold())throw new Error("Expected ordinary campaign");
+   const shop={id:"r55-ordinary-supply",active:true,shopType:"entrance",title:"FLOOR SUPPLY DESK",sold:{},goldPurchases:0,scorePurchases:0};
+   if(!r297NormalMerchant(shop))throw new Error("Expected ordinary merchant");
+   host.shops.push(shop);
+   openShop(shop,p1);score=0;run.gold=0;renderShop()
+ });
  const fit=await page.evaluate(()=>{const panel=document.querySelector(".shop-panel-card"),grid=document.getElementById("shop-items"),cards=[...grid.querySelectorAll(".shop-item")],pr=panel.getBoundingClientRect();return{clientHeight:panel.clientHeight,scrollHeight:panel.scrollHeight,cardCount:cards.length,gridColumns:getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length,allInside:cards.every(card=>{const r=card.getBoundingClientRect();return r.top>=pr.top-1&&r.bottom<=pr.bottom+1})}});
- assert.ok(fit.cardCount>=7,`shop fixture unexpectedly exposed only ${fit.cardCount} stock cards`);
+ assert.equal(fit.cardCount,5,`BUY must expose its five ordinary supplies: ${JSON.stringify(fit)}`);
+ assert.deepEqual(await page.locator("#shop-items [data-shop-buy]").evaluateAll(nodes=>nodes.map(n=>n.dataset.shopBuy).sort()),["ammo","armour","potion","teleport","torch"]);
+ assert.equal(await page.locator('[data-merchant-tab="buy"]').getAttribute("aria-pressed"),"true");
+ await page.locator('[data-merchant-tab="upgrade"]').click();
+ assert.deepEqual(await page.locator("#shop-items [data-shop-buy]").evaluateAll(nodes=>nodes.map(n=>n.dataset.shopBuy).sort()),["inventorySlot","magicSack","weapon"]);
+ await page.locator('[data-merchant-tab="buy"]').click();
  assert.equal(fit.gridColumns,4,`desktop Shop must render four compact columns, got ${fit.gridColumns}`);
  assert.ok(fit.scrollHeight<=fit.clientHeight+1,`desktop Shop must not require an outer scrollbar: ${JSON.stringify(fit)}`);
  assert.equal(fit.allInside,true,`every Shop item must remain visible in the one-screen panel: ${JSON.stringify(fit)}`);
  await page.keyboard.press("Escape");await page.waitForFunction(()=>document.getElementById("shop-panel")?.classList.contains("hidden")&&String(mode)==="playing");
  await page.keyboard.press("Tab");await page.waitForFunction(()=>!document.getElementById("inventory-panel")?.classList.contains("hidden")&&String(mode)==="inventory");
  await page.keyboard.press("Escape");await page.waitForFunction(()=>document.getElementById("inventory-panel")?.classList.contains("hidden")&&String(mode)==="playing");
- await page.evaluate(()=>{const shop=host?.shops?.[0]||host?.trader;openShop(shop,p1);score=0;if(run)run.gold=0;renderShop()});
+ await page.evaluate(()=>{const shop=host.shops.find(s=>s.id==="r55-ordinary-supply");if(!shop||!r297NormalMerchant(shop))throw new Error("ordinary fixture lost");openShop(shop,p1);score=0;run.gold=0;renderShop()});
  await page.locator('[data-shop-buy="potion"]').click();
  await page.waitForFunction(()=>!document.getElementById("shop-status")?.classList.contains("hidden"));
  let status=await page.locator("#shop-status").innerText();assert.match(status,/NOT ENOUGH GOLD/i);
@@ -34,6 +47,19 @@ try{
  await page.locator('[data-shop-buy="potion"]').click();
  await page.waitForFunction(()=>/INVENTORY FULL/i.test(document.getElementById("shop-status")?.innerText||""));
  status=await page.locator("#shop-status").innerText();assert.match(status,/INVENTORY FULL/i);
+ // Successful purchases and sales must use the same actual runtime owners.
+ await page.evaluate(()=>{p1.inventory=[];p1.magicSacks=0;score=12345;run.gold=20;renderShop()});
+ await page.locator('[data-shop-buy="potion"]').click();
+ let account=await page.evaluate(()=>({gold:run.gold,score,potions:PGR.inventoryKindCount(p1,"potion"),purchases:activeShop.goldPurchases}));
+ assert.deepEqual(account,{gold:18,score:12345,potions:1,purchases:1});
+ await page.locator('[data-merchant-tab="sell"]').click();
+ await page.locator("#shop-items button").filter({hasText:/^SELL 1 · 1 GOLD$/}).click();
+ account=await page.evaluate(()=>({gold:run.gold,score,potions:PGR.inventoryKindCount(p1,"potion"),purchases:activeShop.goldPurchases}));
+ assert.deepEqual(account,{gold:19,score:12345,potions:0,purchases:1});
+ await page.locator('[data-merchant-tab="upgrade"]').click();
+ await page.locator('[data-shop-buy="magicSack"]').click();
+ account=await page.evaluate(()=>({gold:run.gold,score,tier:p1.magicSacks,purchases:activeShop.goldPurchases}));
+ assert.deepEqual(account,{gold:9,score:12345,tier:1,purchases:1});
  const diag=await page.evaluate(()=>window.CCGLostSizzlerV142R55ShopFeedback.state);assert.ok(diag.feedback>=2);
  await context.close();
 } finally {await browser.close();await new Promise(r=>server.close(r));for(const s of sockets)s.destroy()}
