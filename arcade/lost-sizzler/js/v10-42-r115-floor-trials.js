@@ -337,6 +337,13 @@
 
   // R305 optional timed supply vault: a single trigger and a measured
   // cross-room sprint. Expiry removes only the optional prize.
+  // R336: vary the optional vault prize by campaign seed and depth.
+  function r336VaultReward(r){
+    const fallback={kind:"potion",qty:2,rarity:"GOLD MEDAL",name:"Vault Restoration Supplies"};
+    if(!PGR.portableSupplyPool(r).length||PGR.portableSupplyHash(String(r.seed)+"|"+r.floor+"|vault-prize")%3===0)return fallback;
+    const loot=PGR.portableLootForFloor(r,"vault-prize-kind");
+    return loot?{...loot,rarity:"GOLD MEDAL"}:fallback;
+  }
   function r305InstallVault(w,h,r){
     const f=floorOf(r),prior=r?.r305VaultFloor;
     if(![5,7,9,11,12,14].includes(f)||(prior!=null&&prior!==f)||h.r305Vault)return null;
@@ -358,8 +365,8 @@
       const id="r305-vault-f"+f,routeSteps=steps.get(cellKey(target.x,target.y)),limit=15000+routeSteps*700;
       h.switches=h.switches||[];h.chests=h.chests||[];
       h.switches.push({id:id+"-pad",...pad,active:true,toggled:false,shotOnly:false,r305VaultPad:true});
-      h.chests.push({id:id+"-cache",...target,active:false,locked:false,depth:6,r305VaultCache:true,loot:{kind:"potion",qty:2,rarity:"GOLD MEDAL",name:"Vault Restoration Supplies"}});
-      h.r305Vault={id,padId:id+"-pad",cacheId:id+"-cache",phase:"ready",limit,remaining:limit,routeSteps};
+      h.chests.push({id:id+"-cache",...target,active:false,locked:false,depth:6,r305VaultCache:true,r336VariedVault:true,loot:r336VaultReward(r)});
+      h.r305Vault={id,padId:id+"-pad",cacheId:id+"-cache",phase:"ready",limit,remaining:limit,routeSteps,fastBonus:PGR.portableSupplyPool(r).length?3:0,bonusAwarded:0};
       r.r305VaultFloor=f;return h.r305Vault;
     }
     return null;
@@ -370,10 +377,18 @@
     if(activate(sw,p,false)===false||sw.active||!sw.toggled)return false;
     v.phase="running";v.remaining=v.limit;cache.active=true;h.revision=(h.revision||0)+1;return true;
   }
-  function r305VaultTick(h,dt){
+  function r305VaultTick(h,dt,r=null){
     const v=h?.r305Vault;if(!v||v.phase!=="running")return null;
     const cache=h.chests?.find(c=>c.id===v.cacheId);
-    if(cache?.opened){v.phase="won";h.revision=(h.revision||0)+1;return "won"}
+    if(cache?.opened){
+      v.phase="won";
+      // Claiming with at least half the clock left earns a single Gold bonus.
+      // Only the ordinary campaign owns a Gold purse; no score changes.
+      if(v.fastBonus===3&&v.remaining>=v.limit/2&&r&&PGR.portableSupplyPool(r).length){
+        r.gold=PGR.merchantGoldBalance(r)+v.fastBonus;v.bonusAwarded=v.fastBonus;
+      }
+      h.revision=(h.revision||0)+1;return "won"
+    }
     if(!Number.isFinite(dt)||dt<=0)return null;
     v.remaining=Math.max(0,v.remaining-dt);
     if(v.remaining>0)return null;
@@ -750,7 +765,7 @@
       }
       if(sw?.r305VaultPad){
         if(!r305VaultStart(host,sw,player,shot,baseActivateSwitch))return false;
-        try{showToast("SUPPLY VAULT OPEN",Math.ceil(host.r305Vault.remaining/1000)+" seconds. Follow the direction indicator and reach the cache before it closes.","gold",5500);updateQuests?.()}catch(_){}
+        try{showToast("SUPPLY VAULT OPEN",Math.ceil(host.r305Vault.remaining/1000)+" seconds. "+(host.chests.find(c=>c.id===host.r305Vault.cacheId)?.loot?.name||"Supplies")+". Follow the direction indicator."+(host.r305Vault.fastBonus?" Finish with half the time left for +3 Gold.":""),"gold",5500);updateQuests?.()}catch(_){}
         return true;
       }
       if(sw?.r300Expedition){
@@ -802,7 +817,7 @@
     movementTriggers=function r115MovementTriggers(player,...args){const result=baseMovementTriggers(player,...args);if(r307Recruit(host,player)){try{showToast("STRANDED MERCHANT","Escort me to a lit sanctuary. I will pay you 5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const trial=host?.floorTrial;if(trial){introduceTrial(trial);noticeForRoom(player);lightBrazierAt(player);refreshTrial(host)}return result}
   }
   if(typeof updateTimed==="function"){
-    const baseUpdateTimed=updateTimed;updateTimed=function r115UpdateTimed(...args){const result=baseUpdateTimed(...args);refreshTrial(host);const merchantResult=r307EscortTick(world,host,run,localPlayers(),args[0],{inSanctuary:SYS.inSanctuary,roomAt:W.roomAt,pathStep:SYS.pathStep,walkable:W.playerWalkable,goldBalance:PGR.merchantGoldBalance,motion:(m,a,b)=>{window.CCGRecordScoutMotion?.(m,a.x,a.y,b.x,b.y,performance.now())}});if(merchantResult==="rescued"){try{showToast("MERCHANT RESCUED","Safe at last. +5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const state=r305VaultTick(host,args[0]);if(state){try{showToast(state==="won"?"VAULT CLAIMED":"VAULT SEALED",state==="won"?"You reached the supplies in time.":"Time expired. Your main floor objective is unaffected.",state==="won"?"green":"cyan",5000);updateQuests?.()}catch(_){}}return result}
+    const baseUpdateTimed=updateTimed;updateTimed=function r115UpdateTimed(...args){const result=baseUpdateTimed(...args);refreshTrial(host);const merchantResult=r307EscortTick(world,host,run,localPlayers(),args[0],{inSanctuary:SYS.inSanctuary,roomAt:W.roomAt,pathStep:SYS.pathStep,walkable:W.playerWalkable,goldBalance:PGR.merchantGoldBalance,motion:(m,a,b)=>{window.CCGRecordScoutMotion?.(m,a.x,a.y,b.x,b.y,performance.now())}});if(merchantResult==="rescued"){try{showToast("MERCHANT RESCUED","Safe at last. +5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const state=r305VaultTick(host,args[0],run);if(state){try{showToast(state==="won"?"VAULT CLAIMED":"VAULT SEALED",state==="won"?"You reached the supplies in time."+(host.r305Vault.bonusAwarded?" Speed bonus: +"+host.r305Vault.bonusAwarded+" Gold.":""):"Time expired. Your main floor objective is unaffected.",state==="won"?"green":"cyan",5000);updateQuests?.()}catch(_){}}return result}
   }
 
   if(typeof drawShrinesSwitches==="function"){
@@ -826,7 +841,7 @@
       for(const sw of host.switches||[])if(sw.r305VaultPad&&sw.active&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3)label("OPTIONAL SUPPLY VAULT — STEP ON",{...ws(sw.x,sw.y)},P.gold);
       if(v?.phase==="running"&&focus){
         const p=ws(focus.x,focus.y),direction=r305VaultGuidance(host,focus,world,performance.now());
-        label("VAULT "+Math.ceil(v.remaining/1000)+"s — "+direction,{x:p.x,y:p.y+C.tile+18},P.gold);
+        label("VAULT "+Math.ceil(v.remaining/1000)+"s — "+direction+(v.fastBonus&&v.remaining>=v.limit/2?" • +3G BONUS":""),{x:p.x,y:p.y+C.tile+18},P.gold);
       }
       const expedition=r308ExpeditionStatus(host);
       if(expedition?.unlocked&&!expedition.claimed&&focus&&v?.phase!=="running"){

@@ -211,7 +211,14 @@ function chestBronzeDoorAlreadyPaid(chest){const roomId=Number(chest?.roomId);if
 // a prize, and the vault's two potions are a single all-or-nothing claim.
 function r310ClaimAdventureCache(p,chest,inventory){
   if(!chest?.r305VaultCache&&!chest?.r309RuneCache)return null;
-  const loot=chest.loot,kind=chest.r305VaultCache?"potion":"mapReveal",qty=chest.r305VaultCache?2:1;
+  const loot=chest.loot;
+  // Only an explicitly authored R336 vault can substitute a canonical portable supply.
+  if(chest.r305VaultCache&&chest.r336VariedVault&&loot?.kind!=="potion"){
+    const def=inventory.portableSupply(loot?.kind);
+    if(!chest.active||chest.opened||!p||!def||loot.qty!==1)return false;
+    return inventory.inventoryAdd(p,{kind:def.kind,name:def.name,short:def.short,qty:1});
+  }
+  const kind=chest.r305VaultCache?"potion":"mapReveal",qty=chest.r305VaultCache?2:1;
   if(!chest.active||chest.opened||!p||loot?.kind!==kind||loot.qty!==qty)return false;
   return inventory.inventoryAdd(p,{kind,name:loot.name,short:kind==="potion"?"POTION":"MAP",qty});
 }
