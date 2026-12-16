@@ -1407,7 +1407,7 @@ function drawAnimatedChestFallback(c,s,col,now,anim,pulse){
   if(c.active){
     for(let n=0;n<6;n++){const a=now/260+n*1.17,r=18+(n%2)*3;ctx.fillStyle=n%2?P.gold:aura;ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(Math.sin(a)*8)-6,2,2)}
   }
-  if(open>0&&open<1&&!dungeonReducedMotion()){
+  if(open>0&&open<1&&!dungeonReducedMotion()&&dungeonRenderRichFx()){
     ctx.globalAlpha=Math.max(.25,1-open*.6);
     for(let n=0;n<10;n++){const a=n*.9+now/180,r=5+open*(10+n%3*4);ctx.fillStyle=n%3?P.gold:P.cyan;ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(-8+Math.sin(a)*r*.5),2,2)}
   }
@@ -1480,7 +1480,8 @@ function drawChests(){
   }
   const now=performance.now(),customSheet=lostSizzlerPixelAssets.chestReplacement,frameSet=lostSizzlerPixelAssets.chestFrames||[],frameArtReady=frameSet.length===3&&frameSet.every(image=>image?.complete&&image.naturalWidth>=16&&image.naturalHeight>=16),pixelSheet=customSheet?.complete&&customSheet.naturalWidth>=160?customSheet:lostSizzlerPixelAssets.chests;
   for(const c of host.chests||[]){
-    const visual=r236ChestVisual(c,now,dungeonReducedMotion()||!dungeonRenderRichFx()),anim=visual.progress;if(!c.active&&!visual.opened)continue;
+    // R331: adaptive quality suppresses secondary effects, not essential chest frames.
+    const visual=r236ChestVisual(c,now,dungeonReducedMotion()),anim=visual.progress;if(!c.active&&!visual.opened)continue;
     // A chest immediately in front of the player must remain drawable whenever
     // their next movement step would trigger its lock. Fog/LOS may lag behind
     // the exact movement boundary, otherwise the key prompt appears on an
@@ -1499,7 +1500,7 @@ function drawChests(){
       const rare=/ZZAP|GOLD|SIZZLER/i.test(String(rar||"")),row=c.locked?2:rare?1:0,column=visual.opened?Math.min(4,2+Math.floor(anim*3)):(Math.sin(now/260+c.x*2+c.y)>.72?1:0);
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,14,4,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=c.locked?P.gold:col;ctx.shadowBlur=c.active?8+pulse*7:visual.burst?6:0;ctx.drawImage(pixelSheet,column*32,row*32,32,32,Math.round(s.x),Math.round(s.y),C.tile,C.tile);
       if(c.active){ctx.globalAlpha=.34+pulse*.3;ctx.strokeStyle=c.locked?P.gold:col;ctx.strokeRect(s.x+2,s.y+2,C.tile-4,C.tile-4)}
-      if(visual.burst){ctx.globalAlpha=1-anim*.25;ctx.fillStyle=c.locked?P.gold:col;for(let n=0;n<8;n++){const a=n*1.7+now/180,rad=5+anim*(8+n%3*3);ctx.fillRect(cx+Math.cos(a)*rad,s.y+10+Math.sin(a)*rad*.5,2,2)}}
+      if(visual.burst&&dungeonRenderRichFx()){ctx.globalAlpha=1-anim*.25;ctx.fillStyle=c.locked?P.gold:col;for(let n=0;n<8;n++){const a=n*1.7+now/180,rad=5+anim*(8+n%3*3);ctx.fillRect(cx+Math.cos(a)*rad,s.y+10+Math.sin(a)*rad*.5,2,2)}}
       ctx.restore();chestRenderDiagnostics.assetFrames++;chestRenderDiagnostics.lastMode="legacy-sheet";chestRenderDiagnostics.lastAt=now;if(md(c,focus)<=2)label(c.active?(c.locked?"LOCKED DUNGEON CHEST":`${rar||"COMMON"} CHEST`):"CHEST OPENED",{x:s.x,y:s.y-1},c.locked?P.gold:col);continue
     }
     drawAnimatedChestFallback(c,s,col,now,anim,pulse);
@@ -3919,12 +3920,12 @@ function r286WindLane(axis,lane,tile,clock,still){
   const reach=tile*1.04;
   const x=offset>span*.5?span-offset:-offset;
   return {x,span,reach,y:(lane-1)*tile*.23,
-    opacity:still?.24:.38+lane*.045,
+    opacity:still?.50:.68+lane*.045,
     bend:still?0:Math.sin(travel/(tile*2)+lane*1.7)*tile*.075};
 }
 function drawWindyCorridor(){
   const nest=host.spiderNest;if(!nest)return;
-  const quality=dungeonRenderQuality(),still=dungeonReducedMotion()||quality!=="rich",now=still?0:performance.now(),tile=C.tile;
+  const quality=dungeonRenderQuality(),still=dungeonReducedMotion(),now=still?0:performance.now(),tile=C.tile;
   for(const q of nest.corridorCells||[]){
     if(!tileInRenderView(q.x,q.y,2)||(!visibleTo(focus,q.x,q.y)&&md(focus,q)>7))continue;
     if(world.map?.[q.y]?.[q.x]!==0)continue;
@@ -3932,7 +3933,7 @@ function drawWindyCorridor(){
     ctx.save();try{
       ctx.beginPath();ctx.rect(s.x,s.y,tile,tile);ctx.clip();
       ctx.translate(s.x+tile/2,s.y+tile/2);if(!horizontal)ctx.rotate(Math.PI/2);
-      const count=still?1:3,axis=horizontal?q.x:q.y;
+      const count=still?2:quality==="severe"?1:quality==="reduced"?2:3,axis=horizontal?q.x:q.y;
       for(let n=0;n<count;n++){
         const lane=r286WindLane(axis,count===1?1:n,tile,now,still),{y,bend,opacity,reach,span}=lane;
         for(let k=-1;k<=1;k++){
@@ -3956,7 +3957,7 @@ function drawWindyCorridor(){
           if(!still){
             ctx.save();try{ctx.globalAlpha*=.22;ctx.lineWidth=Math.max(2,tile*.13);ribbon()}finally{ctx.restore()}
           }
-          ctx.lineWidth=Math.max(1,tile*.052);ribbon();
+          ctx.lineWidth=Math.max(1.5,tile*.075);ribbon();
           if(!still){
             ctx.save();try{ctx.globalAlpha*=.46;ctx.lineWidth=Math.max(1,tile*.028);ribbon(-tile*.115)}finally{ctx.restore()}
             // Short tapered dust streaks follow the same world-space stream

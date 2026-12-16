@@ -115,7 +115,21 @@ assert.equal(api.routeStatus(1,run),"WARD ROUTE: ALCHEMIST","Floor 1 should rema
 assert.equal(api.unlockRoute(1,context.host,run),false,"Floor 1 baseline should not manufacture a free field-route unlock");
 assert.equal(api.deliverRoute(1,player,run),false,"Floor 1 baseline should never deliver a free route reward");
 assert.match(progressionSource,/if\(original\.kind==="banishment"\)[\s\S]{0,420}name:"Ward-Break Charge"[\s\S]{0,260}qty:1/,"legacy duplicate/oversized Ward-Break stacks must normalise to one carried charge");
-assert.match(progressionSource,/if\(item\?\.kind==="banishment"&&inv\.some\(x=>x\?\.kind==="banishment"\)\)return false/,"inventory capacity checks must reject a second carried Ward-Break Charge");
+// Exercise the current inventory owner, independently of its implementation syntax.
+const wardInventoryWindow={CCG_CONFIG:{loot:{rarities:["COMMON","UNCOMMON","SIZZLER","GOLD MEDAL","ZZAP! 97%"]},player:{inventorySlots:12,startingInventorySlots:6}}};
+new Function("window",progressionSource)(wardInventoryWindow);
+const wardInventory=wardInventoryWindow.CCGProgression;
+for(const tier of [0,1,2,3,99]){
+ const held={magicSacks:tier,inventory:[{kind:"banishment",qty:1}]};
+ const empty={magicSacks:tier,inventory:[]};
+ assert.equal(wardInventory.inventoryCanAdd(held,{kind:"banishment",qty:1}),false,"second Ward-Break Charge must be rejected even with spare slots");
+ assert.equal(wardInventory.inventoryAdd(held,{kind:"banishment",qty:1}),false);
+ assert.equal(held.inventory[0].qty,1);
+ assert.equal(wardInventory.inventoryCanAdd(empty,{kind:"banishment",qty:2}),false,"oversized charge request must be rejected");
+ assert.equal(wardInventory.inventoryCanAdd(empty,{kind:"banishment",qty:1}),true);
+ assert.equal(wardInventory.inventoryAdd(empty,{kind:"banishment",qty:1}),true);
+ assert.equal(wardInventory.inventoryCanAdd(empty,{kind:"banishment",qty:1}),false);
+}
 assert.match(progressionSource,/if\(item\?\.kind==="banishment"\)\{if\(player\.inventory\.some\(x=>x\?\.kind==="banishment"\)/,"inventory insertion must reject duplicate Ward-Break Charges regardless of Magic Sack tier");
 
 assert.ok(toasts.some(row=>/INVENTORY FULL/.test(row.title)),"Inventory-full reservation should give explicit player feedback");

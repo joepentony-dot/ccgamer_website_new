@@ -52,7 +52,7 @@ window.CCGProgression=(()=>{
     const seed=opts.seed||Math.random().toString(36).slice(2,10).toUpperCase();
     const treasureFloor=2+Math.floor(seededRandom(`${seed}-TREASURE-FLOOR`)()*4);
     return{
-      floor:1,maxFloors:C.maxFloors,difficulty,seed,daily:Boolean(opts.daily),score:0,alert:0,elapsed:0,
+      floor:1,maxFloors:C.maxFloors,difficulty,seed,daily:Boolean(opts.daily),gold:0,score:0,alert:0,elapsed:0,
       treasureFloor,
       bankedXP:0,floorXP:0,deepest:1,bankedGames:[],floorGames:[],modifier:null,
       enemyDefeats:[],
@@ -189,7 +189,8 @@ window.CCGProgression=(()=>{
   function magicSackTier(player){return Math.max(0,Math.min(3,Math.floor(Number(player?.magicSacks)||0)))}
   function stackLimit(item,player=null){
     if(item?.kind==="artefact")return Number.POSITIVE_INFINITY;
-    const base=({potion:3,torch:1,teleport:3,banishment:1,mapReveal:1})[item?.kind];
+    if(item?.kind==="banishment")return 1;
+    const base=({potion:5,torch:3,teleport:5,mapReveal:2})[item?.kind];
     return base==null?Number.POSITIVE_INFINITY:base+magicSackTier(player)
   }
   function compactInventory(player){
@@ -214,9 +215,62 @@ window.CCGProgression=(()=>{
     }
     player.inventory=out;return merged
   }
-  function inventoryCanAdd(player,item){compactInventory(player);const inv=player?.inventory||[];if(item?.kind==="banishment"&&inv.some(x=>x?.kind==="banishment"))return false;const key=stackKey(item),limit=stackLimit(item,player);return Boolean(key&&inv.some(x=>stackKey(x)===key&&itemQty(x)<limit))||inv.length<inventoryCapacity(player)}
+  function inventoryCanAdd(player,item){
+    if(!player||!item)return false;
+    compactInventory(player);const inv=player.inventory||[],free=Math.max(0,inventoryCapacity(player)-inv.length),qty=itemQty(item);
+    if(item.kind==="banishment")return qty===1&&!inv.some(x=>x?.kind==="banishment")&&free>0;
+    const key=stackKey(item),limit=stackLimit(item,player);
+    const spare=key?inv.filter(x=>stackKey(x)===key).reduce((n,x)=>n+Math.max(0,limit-itemQty(x)),0):0;
+    return spare>=qty||(free>0&&spare+free*limit>=qty)
+  }
   function inventoryAdd(player,item){player.inventory=player.inventory||[];compactInventory(player);if(item?.kind==="banishment"){if(player.inventory.some(x=>x?.kind==="banishment")||player.inventory.length>=inventoryCapacity(player))return false;player.inventory.push({...item,name:"Ward-Break Charge",short:"WARD BREAK",qty:1});return true}const before=player.inventory.map(cloneItem);let remaining=itemQty(item),key=stackKey(item),limit=stackLimit(item,player);while(remaining>0){const existing=key?player.inventory.find(x=>stackKey(x)===key&&itemQty(x)<limit):null;if(existing){const add=Math.min(remaining,limit-itemQty(existing));existing.qty=itemQty(existing)+add;remaining-=add;continue}if(player.inventory.length>=inventoryCapacity(player)){player.inventory=before;return false}const add=Math.min(remaining,limit);player.inventory.push({...item,qty:add});remaining-=add}compactInventory(player);return true}
   function inventoryRemove(player,index,amount=1){player.inventory=player.inventory||[];if(index<0||index>=player.inventory.length)return null;const it=player.inventory[index],qty=itemQty(it),take=Math.max(1,Math.min(qty,Math.floor(Number(amount)||1)));if(qty>take){it.qty=qty-take;return{...it,qty:take}}return player.inventory.splice(index,1)[0]}
+  // R297 merchant transactions: use the existing purse field from the Gold
+  // foundation, without installing its obsolete weapon/Essence wrappers.
+  function merchantGoldBalance(run){const n=run?.gold;return Number.isSafeInteger(n)&&n>=0?n:0}
+  function merchantSaleUnit(item){
+    if(!item||item.equipped||item.quest||item.essential||item.locked||item.r115TrialSupply)return 0;
+    if(item.kind==="wearable"){
+      if(!["head","body","hands","feet","trinket"].includes(item.slot))return 0;
+      return 2+Math.max(0,RARITY.indexOf(item.rarity))*2;
+    }
+    // Standard supply begins at 2 Gold; one Gold resale can never profit
+    // against the current price ladder. Map stock costs 5 Gold.
+    return ({potion:1,torch:1,teleport:1,mapReveal:2})[item.kind]||0;
+  }
+  function merchantSaleQuote(player,index,amount=1){
+    if(!player||!Number.isSafeInteger(index)||index<0||!Number.isSafeInteger(amount)||amount<=0)return null;
+    const item=player.inventory?.[index],unit=merchantSaleUnit(item);
+    if(!unit||!item||amount>itemQty(item)||Object.values(player.wearables||{}).includes(item)||player.weapon===item)return null;
+    const proceeds=unit*amount;if(!Number.isSafeInteger(proceeds))return null;
+    return {index,amount,unit,proceeds,item};
+  }
+  function merchantSell(run,player,quote){
+    if(!run||!quote||(Number(run.floor)===7&&quote.item?.kind==="torch"))return null;
+    const current=merchantSaleQuote(player,quote.index,quote.amount);
+    if(!current||current.item!==quote.item||current.unit!==quote.unit||current.proceeds!==quote.proceeds)return null;
+    // A quote is single-use even when a stack survives the sale. Reject stale
+    // quantities after another transaction or a double click.
+    if(quote.used||!Number.isSafeInteger(quote.quantity)||quote.quantity!==itemQty(current.item))return null;
+    const gold=merchantGoldBalance(run)+current.proceeds;
+    if(!Number.isSafeInteger(gold))return null;
+    const removed=inventoryRemove(player,current.index,current.amount);
+    if(!removed)return null;
+    quote.used=true;run.gold=gold;
+    return {kind:removed.kind,name:removed.name||removed.kind,quantity:current.amount,proceeds:current.proceeds,gold};
+  }
+  function merchantQuote(player,index,amount=1){
+    const quote=merchantSaleQuote(player,index,amount);
+    return quote?{...quote,quantity:itemQty(quote.item),used:false}:null;
+  }
+  function merchantSackPrice(player){return 10+5*magicSackTier(player)}
+  function merchantBuySack(run,player){
+    if(!run||!player||magicSackTier(player)>=3)return null;
+    const price=merchantSackPrice(player),gold=merchantGoldBalance(run);
+    if(gold<price)return null;
+    player.magicSacks=magicSackTier(player)+1;run.gold=gold-price;compactInventory(player);
+    return {tier:player.magicSacks,price,gold:run.gold};
+  }
   function firstInventory(player,kind){return (player.inventory||[]).findIndex(x=>x.kind===kind)}
   function inventoryCount(player){return (player?.inventory||[]).reduce((n,it)=>n+itemQty(it),0)}
   function inventoryKindCount(player,kind){return (player?.inventory||[]).filter(it=>it.kind===kind).reduce((n,it)=>n+itemQty(it),0)}
@@ -325,5 +379,5 @@ window.CCGProgression=(()=>{
     if(!world?.rooms?.length)return 0;let seen=0;for(const room of world.rooms.filter(r=>!r.optional)){const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);if(explored.has(`${cx},${cy}`))seen++}return seen/Math.max(1,world.rooms.filter(r=>!r.optional).length);
   }
 
-  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
+  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,merchantGoldBalance,merchantSaleUnit,merchantQuote,merchantSell,merchantSackPrice,merchantBuySack,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
 })();

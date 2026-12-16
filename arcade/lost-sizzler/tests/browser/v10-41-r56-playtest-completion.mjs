@@ -74,7 +74,8 @@ try{
 
   const fullChest=await page.evaluate(()=>{
     p1.inventorySlots=5;p1.inventoryCapacityVersion=2;p1.magicSacks=0;
-    p1.inventory=[{kind:"torch",name:"Torch A",qty:1},{kind:"torch",name:"Torch B",qty:1},{kind:"torch",name:"Torch C",qty:1},{kind:"torch",name:"Torch D",qty:1},{kind:"torch",name:"Torch E",qty:1}];
+    p1.inventory=Array.from({length:PGR.inventoryCapacity(p1)},(_,index)=>({kind:"torch",name:"Reserve Torch "+(index+1),qty:PGR.stackLimit({kind:"torch"},p1)}));
+    if(PGR.inventoryCanAdd(p1,{kind:"potion",qty:1}))throw new Error("Full chest fixture has spare capacity");
     const row={id:"r56-full-chest",x:p1.x,y:p1.y,active:true,locked:false,mimic:false,depth:2,
       loot:{kind:"potion",amount:1,qty:1,rarity:"COMMON",name:"COMMON Restoration Potion"}};
     host.chests=[row];
@@ -94,7 +95,7 @@ try{
       retainedActive=Boolean(retainedToast&&toastTimer>0),
       queuedHeld=toastQueue.some(entry=>/INVENTORY FULL|CHEST HELD/i.test(String(entry?.title||"")));
     return{result,opened:Boolean(row.opened),active:row.active,lootName:row.loot?.name,
-      inventory:(p1.inventory||[]).map(item=>item.kind),scoreGain:Number(score)-scoreBefore,
+      inventory:(p1.inventory||[]).map(item=>item.kind),torchCount:PGR.inventoryKindCount(p1,"torch"),scoreGain:Number(score)-scoreBefore,
       toast,calls,majorActive,
       majorPreserved:!majorActive||majorBefore===majorPanel?.querySelector(".major-copy b")?.textContent,
       retainedActive,queuedHeld};
@@ -104,6 +105,7 @@ try{
   assert.equal(fullChest.active,true);
   assert.equal(fullChest.lootName,"COMMON Restoration Potion","blocked chest must retain the uncollected reward");
   assert.deepEqual(fullChest.inventory,["torch","torch","torch","torch","torch"],"full chest must not mutate inventory");
+  assert.equal(fullChest.torchCount,15,"held chest must preserve all reserve torches");
   assert.equal(fullChest.scoreGain,0,"held chest must not grant farmable score");
   assert.ok(fullChest.calls.some(title=>/INVENTORY FULL|CHEST HELD/i.test(title)),
     `the actual chest owner must attempt inventory-full feedback: ${JSON.stringify(fullChest)}`);
@@ -128,10 +130,10 @@ try{
   const goldFeedback=await page.evaluate(()=>{
     score=0;run.gold=0;run.rareMutation="";
     const foundation=window.CCGDungeonProgressionFoundation,item={id:"r56-gold",kind:"credits",active:true,x:p1.x,y:p1.y,value:25,scoreValue:25},coinAwardsBefore=Number(foundation?.state?.coinAwards||0);
-    const result=applyItem(item,p1);
-    return{result,awarded:item._ccgGoldAwarded===true,gold:Number(run.gold||0),score:Number(score||0),coinAwardsDelta:Number(foundation?.state?.coinAwards||0)-coinAwardsBefore,hud:String(document.getElementById("hud-gold")?.textContent||"")};
+    const result=applyItem(item,p1),repeat=applyItem(item,p1);
+    return{result,repeat,awarded:item._ccgGoldAwarded===true,gold:Number(run.gold||0),score:Number(score||0),coinAwardsDelta:Number(foundation?.state?.coinAwards||0)-coinAwardsBefore,hud:String(document.getElementById("hud-gold")?.textContent||"")};
   });
-  assert.notEqual(goldFeedback.result,false,`credits pickup must complete: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.awarded,true,`credits must be marked as Gold-awarded exactly once: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.gold,1,`credits must award one Gold coin: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.score,0,`credits must not change Score: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.coinAwardsDelta,1,`credits must record exactly one Gold award: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.hud,"1",`Gold HUD must reflect the awarded coin: ${JSON.stringify(goldFeedback)}`);
+  assert.equal(goldFeedback.repeat,false,"an already awarded coin must not grant Gold, Score or XP again");assert.notEqual(goldFeedback.result,false,`credits pickup must complete: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.awarded,true,`credits must be marked as Gold-awarded exactly once: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.gold,1,`credits must award one Gold coin: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.score,125,`credits must retain their earned Score: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.coinAwardsDelta,1,`credits must record exactly one Gold award: ${JSON.stringify(goldFeedback)}`);assert.equal(goldFeedback.hud,"1",`Gold HUD must reflect the awarded coin: ${JSON.stringify(goldFeedback)}`);
 
   const icons=await page.evaluate(()=>{p1.inventorySlots=3;p1.inventory=[{kind:"potion",name:"Restoration Potion",qty:2},{kind:"teleport",name:"Teleport Spell",qty:1},{kind:"artefact",name:"Rare Artefact",qty:1}];sync();window.CCGLostSizzlerV141R56PlaytestCompletion.renderQuickIcons();return [...document.querySelectorAll("#quick-slots .quick-slot")].slice(0,3).map((slot,index)=>{const icon=slot.querySelector(".r56-quick-slot-icon svg,.r56-quick-slot-icon img.item-art"),a=slot.getBoundingClientRect(),b=icon?.getBoundingClientRect();return{index,tag:String(icon?.tagName||""),has:Boolean(icon),w:b?.width||0,h:b?.height||0,inside:Boolean(b&&b.left>=a.left&&b.right<=a.right&&b.top>=a.top&&b.bottom<=a.bottom)}})});
   assert.equal(icons.length,3,`three Quick Inventory slots must render: ${JSON.stringify(icons)}`);for(const row of icons){assert.equal(row.has,true,`occupied slot ${row.index+1} must contain graphical item art: ${JSON.stringify(icons)}`);assert.ok(row.w>=16&&row.h>=16&&row.inside,`slot ${row.index+1} icon must remain visible inside the compact bottom strip: ${JSON.stringify(icons)}`)}

@@ -55,12 +55,12 @@ assert.notDeepEqual(live,later);
 assert.deepEqual(element("shock",true,true,0),element("shock",true,true,120));
 
 function wind(t){now=t;ops=[];const before=JSON.stringify(world);scope.drawWindyCorridor();assert.equal(depth,0);assert.equal(JSON.stringify(world),before);return JSON.stringify(ops)}
-for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(q==="rich"&&!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));const count=JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length;if(q==="rich"&&!rm)assert.ok(count>=9&&count<=18&&count%3===0);else assert.ok(count>=1&&count<=2)}
+for(const quality of ["rich","reduced","severe"])for(const rm of [false,true]){q=quality;reduced=rm;const a=wind(0),b=wind(120);if(!rm)assert.notEqual(a,b);else assert.equal(a,b);assert.ok(a.includes("clip"));const count=JSON.parse(a).filter(v=>v[0]==="bezierCurveTo").length,lanes=rm?2:quality==="severe"?1:quality==="reduced"?2:3;if(!rm)assert.ok(count>=lanes*3&&count<=lanes*6&&count%3===0);else assert.ok(count>=1&&count<=4)}
 visible=false;distance=8;assert.equal(wind(0),"[]");visible=true;inView=false;assert.equal(wind(0),"[]");inView=true;world.map[4][4]=1;assert.equal(wind(0),"[]");world.map[4][4]=0;world.map[4][3]=world.map[4][5]=1;world.map[3][4]=world.map[5][4]=0;assert.ok(wind(0).includes("rotate"));
 
 for(const tile of [32,42,64])for(const axis of [-5,0,1,7,80])for(const lane of [0,1,2])for(const clock of [0,120,750,1000000]){
  const p=scope.r286WindLane(axis,lane,tile,clock,false),next=scope.r286WindLane(axis+1,lane,tile,clock,false),still=scope.r286WindLane(axis,lane,tile,clock,true);
- assert.ok(Math.abs(p.x)<=tile*1.3+.001&&Math.abs(p.y)<=tile*.23+.001&&p.opacity>=.38&&p.opacity<=.47+.001);
+ assert.ok(Math.abs(p.x)<=tile*1.3+.001&&Math.abs(p.y)<=tile*.23+.001&&p.opacity>=.68&&p.opacity<=.77+.001&&still.opacity===.50);
  // Adjacent cells share the same world-space phase modulo one wavelength.
  const span=tile*2.6,delta=next.x-p.x+tile;
  assert.ok(Math.abs(delta)<.0001||Math.abs(Math.abs(delta)-span)<.0001);

@@ -9,7 +9,8 @@ const source=cut(prog,"  function xpNeed(","  function skillChoices(")+cut(local
 const helpOnly=new Function("C",cut(core,"function itemHelp(","function itemIconSVG(")+"\nreturn itemHelp;")({player:{torchRadius:4,torchMs:10000,inventorySlots:12},stalker:{}});
 const groundOnly=new Function(cut(render,"function groundItemLabel(","function drawItem(")+"\nreturn groundItemLabel;")();
 assert.match(helpOnly("health"),/Restores 3 HP/);
-assert.match(helpOnly("torch"),/Stored item/);
+assert.match(helpOnly("torch"),/Found torches ignite automatically/);
+assert.match(helpOnly("torch"),/purchased and reserve torches can be stored/);
 assert.equal(groundOnly({kind:"health"}),"HEALTH POTION");
 assert.equal(groundOnly({kind:"game",title:"Test"}),"Test");
 const context=new Function("caps",source+`

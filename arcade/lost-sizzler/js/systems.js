@@ -355,6 +355,17 @@ window.CCGSystems=(()=>{
     const period=hazard.period||2300,warningMs=hazard.warningMs||700,activeMs=hazard.activeMs||620,groups=Math.max(2,hazard.groups||2),time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period,seed=Math.max(0,Math.floor(Number(hazard.r114PatternSeed)||0)),group=hazard.r114Unpredictable?Math.abs((step*step+step*(3+seed%5)+seed)%groups):step%groups,cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y),selected=cell?.group===group;
     return{active:Boolean(selected&&within>=warningMs&&within<warningMs+activeMs),warning:Boolean(selected&&within<warningMs),group}
   }
+  // Blade galleries use spaced transverse banks with clear recovery lanes.
+  function r297BladeBankCell(room,x,y){
+    const width=room.w-1,height=room.h-1;
+    if(width<3||height<3)return true;
+    const horizontal=width>=height,along=horizontal?x-room.x:y-room.y,across=horizontal?y-room.y:x-room.x;
+    const length=horizontal?width:height,breadth=horizontal?height:width;
+    if(along<=1||along>=length||across<=1||across>=breadth)return false;
+    const banks=[Math.max(2,Math.round(length*.30)),Math.min(length-1,Math.round(length*.70))];
+    if(length>=13)banks.push(Math.round(length*.50));
+    return banks.includes(along);
+  }
   function installDedicatedHazardRooms(world,host,run,rooms,used){
     const floor=Math.max(1,run?.floor||1),count=floor>=12?4:floor>=8?3:floor>=3?2:1,busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId,host.spiderNest?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
@@ -363,8 +374,10 @@ window.CCGSystems=(()=>{
     for(let i=0;i<count&&choices.length;i++){
       const room=choices.splice(0,1)[0].room,type=types[(floor+i)%types.length],groups=type==="embers"?2:type==="blade"?3:4,cells=[];
       for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(type==="blade"&&(!r297BladeBankCell(room,x,y)||world.map?.[y]?.[x]!==0))continue;
         const group=type==="embers"?(x+y)%2:type==="blade"?(x-room.x)%3:(y-room.y)%4;cells.push({x,y,group})
       }
+      if(type==="blade"&&!cells.length)continue;
       const hazard={id:`hazard-${floor}-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
       // Dedicated hazard rooms are the sole floor-hazard owner in R67.
       const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})
@@ -404,6 +417,7 @@ window.CCGSystems=(()=>{
       if(!room)break;
       const i=host.hazardRooms.length,type=types[(floor+i)%types.length],groups=type==="embers"?2:type==="blade"?3:4,cells=[];
       for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(type==="blade"&&(!r297BladeBankCell(room,x,y)||world.map?.[y]?.[x]!==0))continue;
         const group=type==="embers"?(x+y)%2:type==="blade"?(x-room.x)%3:(y-room.y)%4;
         cells.push({x,y,group});
       }
