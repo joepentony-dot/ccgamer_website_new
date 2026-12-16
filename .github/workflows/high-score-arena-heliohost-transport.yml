@@ -10,6 +10,9 @@ on:
       - "js/ccg-c64/arena-preview.js"
       - "js/ccg-c64/arena/view/future-local-score.mjs"
       - "scripts/high-score-arena/qualify-paradroid-positive.mjs"
+      - "scripts/high-score-arena/qualify-aztec-progression.mjs"
+      - "js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs"
+      - "tests/fixtures/aztec-*-native-input.json"
       - "js/ccg-c64/arena/games/paradroid/ranked-observer.mjs"
       - "js/ccg-c64/arena/client/arena-supabase-*.mjs"
       - "js/ccg-c64/arena/client/arena-top5-*.mjs"
@@ -169,5 +172,28 @@ jobs:
         with:
           name: paradroid-original-terminal-evidence
           path: ${{ runner.temp }}/paradroid-terminal/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  aztec-original-first-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Reproduce first five-life loss and reject native continued-score extension
+        run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-single" tests/fixtures/aztec-first-failure-native-input.json
+      - name: Reproduce two-player game and exclude every candidate
+        run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-two" tests/fixtures/aztec-two-player-native-input.json
+      - name: Preserve original Aztec boundary evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aztec-original-first-failure-evidence
+          path: |
+            ${{ runner.temp }}/aztec-single/
+            ${{ runner.temp }}/aztec-two/
           if-no-files-found: ignore
           retention-days: 7
