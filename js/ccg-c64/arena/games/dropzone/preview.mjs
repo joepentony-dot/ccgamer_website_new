@@ -250,8 +250,9 @@ export async function mountDropzoneArenaPreview({
     dispose(){
       if(disposed)return;
       disposed=true;
-      entryPanel?.dispose();nativeGate?.dispose();fireGate?.dispose();participation?.dispose();
+      // Preserve the host's actual exit diagnostic before participation invalidates it.
       top5?.dispose();
+      entryPanel?.dispose();nativeGate?.dispose();fireGate?.dispose();participation?.dispose();
       phoneMedia?.removeEventListener?.("change",onPhoneChange);
       stylesheet.removeEventListener?.("load",onStyleLoad);
       setOpen(false);

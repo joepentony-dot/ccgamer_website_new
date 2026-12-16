@@ -27,7 +27,9 @@ class Element {
  }
 }
 function fakeDocument(){
- const doc={createElement:t=>new Element(doc,t),createElementNS:(_ns,t)=>new Element(doc,t)};
+ // Native replay advances emulated frames, not real browser visibility/time.
+ // Automatic refresh is independently tested with a controlled clock.
+ const doc={visibilityState:'hidden',createElement:t=>new Element(doc,t),createElementNS:(_ns,t)=>new Element(doc,t)};
  doc.head=doc.createElement('head');
  return doc;
 }

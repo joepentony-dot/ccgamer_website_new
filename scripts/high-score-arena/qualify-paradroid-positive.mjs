@@ -122,7 +122,7 @@ function probeRestart(m,reader,terminal,terminalObservation,tag){
  const ready=observer.canArm;
  // Observe the held terminal before sending any new input; the reader
  // already has the stable original GAME OVER evidence from the replay.
- let stillReady=ready,firstZero=null,firstNonTerminal=null,armed=false,lastObserved=terminalObservation;
+ let stillReady=ready,firstZero=null,firstNonTerminal=null,armed=false,lastObserved=terminalObservation,secondFire=null;
  for(let offset=1;offset<=100;offset++){
   m.joyPort2=255;assert.equal(m.runFrame(),true);
   const o=sample(m,reader);lastObserved=o;observer.observe(o,true);stillReady&&=observer.canArm;
@@ -130,22 +130,28 @@ function probeRestart(m,reader,terminal,terminalObservation,tag){
  const before=boundarySample(m,lastObserved,terminal.frame+100,0);
  save(tag+"-restart-before-fire",m,before);
  armed=observer.arm();
- for(let offset=1;offset<=600;offset++){
-  const mask=offset<=8?16:0;
+ for(let offset=1;offset<=1200;offset++){
+  // Actual prior replay: first FIRE dismissed the terminal at +87 but
+  // retained score 50 for at least 600 frames. Try a separate fresh FIRE
+  // after the nonterminal display settles; do not relax the ranked observer.
+  if(secondFire===null&&offset>=300&&firstNonTerminal&&lastObserved?.kind==="displayed"&&lastObserved.stableFrames===25){
+   secondFire=offset;save(tag+"-restart-before-second-fire",m,{offset:offset-1,observed:lastObserved});
+  }
+  const mask=offset<=8||(secondFire!==null&&offset<secondFire+8)?16:0;
   m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
-  const o=sample(m,reader);observer.observe(o,true);
+  const o=sample(m,reader);lastObserved=o;observer.observe(o,true);
   if(!firstNonTerminal&&o?.kind==="displayed")firstNonTerminal={offset,score:o.score};
   if(!firstZero&&o?.kind==="displayed"&&o.score===0){
    firstZero={offset,phase:observer.phase};save(tag+"-restart-first-zero",m,{offset,mask,observed:o,phase:observer.phase});
   }
-  if(offset===8||offset===25||offset===100||offset===300||offset===600){
+  if(offset===8||offset===25||offset===100||offset===300||offset===600||offset===900||offset===1200||(secondFire!==null&&offset===secondFire+8)){
    const v=m.vic2.regs,data={offset,mask,observed:o,phase:observer.phase,screenBase:(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,vic:{d011:v[0x11],d016:v[0x16],d018:v[0x18]}};
    save(tag+"-restart-"+offset,m,data);trace.push(data);
   }
   if(firstZero&&observer.phase==="running")break;
  }
  m.joyPort2=255;
- return {ready,stillReady,armed,firstNonTerminal,firstZero,phase:observer.phase,trace,qualified:ready&&stillReady&&armed&&firstZero?.phase==="running"};
+ return {ready,stillReady,armed,firstNonTerminal,secondFire,firstZero,phase:observer.phase,trace,qualified:ready&&stillReady&&armed&&firstZero?.phase==="running"};
 }
 function run(tactic,replay,afterScore="idle"){
  const m=createMachine(),reader=createLocalScoreReader("paradroid");

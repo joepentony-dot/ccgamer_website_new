@@ -524,7 +524,7 @@ if (mobileKeyboardKeys) {
         event.preventDefault();
         if (!mobilePlayActive || !running || !machine || paused ||
             setup?.hidden === false || mobileVirtualHeld.has(button)) return;
-        if(code==="F1"&&activeArenaPreview?.requestNativeF1?.())return;
+        if(code==="F1"&&typeof activeArenaPreview!=="undefined"&&activeArenaPreview?.requestNativeF1?.())return;
         const binding = mobileVirtualBinding(code);
         const held = { ...binding, started: performance.now(), pointerId: event.pointerId, timer: null };
         mobileVirtualHeld.set(button, held);
@@ -3860,7 +3860,7 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
   button.addEventListener("pointerdown", event => {
     event.preventDefault();
     if (!running || !machine || paused || setup?.hidden === false) return;
-    if(code==="F1"&&activeArenaPreview?.requestNativeF1?.())return;
+    if(code==="F1"&&typeof activeArenaPreview!=="undefined"&&activeArenaPreview?.requestNativeF1?.())return;
     const prior = touchFunctionKeyHolds.get(button);
     if (prior?.timer) clearTimeout(prior.timer);
     touchFunctionKeyHolds.set(button, { col, row, started: performance.now(), timer: null });
