@@ -5,7 +5,7 @@ import process from "node:process";
 import lighthouse from "lighthouse";
 import desktopConfig from "lighthouse/core/config/lr-desktop-config.js";
 import * as chromeLauncher from "chrome-launcher";
-import { compactClsEvidence } from "./sitewide_lighthouse_cls.mjs";
+import { compactClsEvidence, readLighthouseWithClsRetry } from "./sitewide_lighthouse_cls.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SITE_ORIGIN = "https://www.cheekycommodoregamer.co.uk";
@@ -179,7 +179,8 @@ async function main() {
             }
           : undefined;
 
-        const runner = await lighthouse(url, flags, config);
+        const { runner, attempts, retry_error } = await readLighthouseWithClsRetry(
+          () => lighthouse(url, flags, config), args.device);
         const lhr = runner.lhr;
         const audits = lhr.audits;
         const result = {
@@ -213,6 +214,8 @@ async function main() {
             diagnostic(audits, ["mainthread-work-breakdown"]),
           ].filter(Boolean),
           runtime_ms: Date.now() - startedAt,
+          cls_attempts: attempts,
+          cls_retry_error: retry_error,
         };
         if (Number.isFinite(result.metrics.cls) && result.metrics.cls > 0.1) {
           result.cls_evidence = compactClsEvidence(audits);

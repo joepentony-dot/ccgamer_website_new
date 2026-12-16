@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compactClsEvidence, mobileClsQueue, mobileClsCoverage } from '../scripts/sitewide_lighthouse_cls.mjs';
+import { compactClsEvidence, mobileClsQueue, mobileClsCoverage, readLighthouseWithClsRetry } from '../scripts/sitewide_lighthouse_cls.mjs';
 const row = (selector, score) => ({node:{selector,snippet:'omit',nodeLabel:'omit'},score,subItems:{items:[{cause:'Web font loaded',extra:{value:'omit'}}]}});
 const route = (url, cls, device='mobile') => ({url,device,family:'publisher',metrics:{cls}});
 test('real Lighthouse 13 shape, bounded attribution and fallback', () => {
@@ -27,4 +27,41 @@ test('coverage explicitly rejects missing shards, missing scores and duplicate r
   assert.equal(mobileClsCoverage(shards,[...rows,rows[0]]).complete,false);
   assert.equal(mobileClsCoverage(shards,rows.slice(0,1)).missing_route_count,1);
   assert.equal(mobileClsCoverage([],[]).complete,false);
+});
+
+test('retry a missing mobile CLS once, keep complete second report and do not retry poor valid CLS', async () => {
+  const make = (cls, id) => ({lhr:{audits:{"cumulative-layout-shift":{numericValue:cls}},id}});
+  let calls = 0;
+  const first = make(null, 'first'), second = make(.4, 'second');
+  const recovered = await readLighthouseWithClsRetry(async () => ++calls === 1 ? first : second, 'mobile');
+  assert.equal(calls, 2);
+  assert.equal(recovered.runner, second);
+  assert.equal(recovered.attempts, 2);
+  calls = 0;
+  const valid = await readLighthouseWithClsRetry(async () => {calls++; return second;}, 'mobile');
+  assert.equal(calls, 1);
+  assert.equal(valid.runner, second);
+  calls = 0;
+  const desktop = await readLighthouseWithClsRetry(async () => {calls++; return first;}, 'desktop');
+  assert.equal(calls, 1);
+  assert.equal(desktop.runner, first);
+  calls = 0;
+  const failed = await readLighthouseWithClsRetry(async () => {
+    if (++calls === 1) return first;
+    throw Error('retry failed');
+  }, 'mobile');
+  assert.equal(calls, 2);
+  assert.equal(failed.runner, first);
+  assert.equal(failed.retry_error, 'retry failed');
+  calls = 0;
+  const missing = await readLighthouseWithClsRetry(async () => {calls++; return first;}, 'mobile');
+  assert.equal(calls, 2);
+  assert.equal(missing.runner, first);
+  assert.equal(missing.attempts, 2);
+});
+test('missing measured route URLs are explicitly named', () => {
+  const shards=[{device:'mobile',shard_index:0,shard_count:1,discovered_routes:2}];
+  const coverage=mobileClsCoverage(shards,[route('good',.05),route('missing',null)]);
+  assert.deepEqual(coverage.unmeasured_urls,['missing']);
+  assert.equal(coverage.complete,false);
 });

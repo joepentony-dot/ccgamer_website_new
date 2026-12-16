@@ -1,3 +1,19 @@
+// Retry only an absent or invalid mobile CLS value, not a poor valid score.
+// Keep all metrics from one navigation; never select the better of two scores.
+export async function readLighthouseWithClsRetry(read, device) {
+  const first = await read();
+  const cls = first?.lhr?.audits?.["cumulative-layout-shift"]?.numericValue;
+  if (device !== "mobile" || (Number.isFinite(cls) && cls >= 0)) {
+    return { runner: first, attempts: 1, retry_error: null };
+  }
+  try {
+    const second = await read();
+    return { runner: second, attempts: 2, retry_error: null };
+  } catch (error) {
+    return { runner: first, attempts: 2, retry_error: String(error?.message || error).slice(0, 300) };
+  }
+}
+
 // Bounded shift evidence for every affected route, not just worst performance.
 export function compactClsEvidence(audits) {
   const modern = audits?.["layout-shifts"]?.details?.items;
@@ -56,5 +72,6 @@ export function mobileClsCoverage(payloads, results) {
     measured_routes: valid.size, unmeasured_observed_routes: routes.size - valid.size,
     missing_route_count: expected === null ? null : Math.max(0, expected - routes.size),
     expected_shards: expectedShards, observed_shards: shardSet.size,
-    missing_shards: missingShards, duplicate_rows: duplicateRows, duplicate_shards: duplicateShards };
+    missing_shards: missingShards, duplicate_rows: duplicateRows, duplicate_shards: duplicateShards,
+    unmeasured_urls: [...routes].filter(url => !valid.has(url)).sort() };
 }

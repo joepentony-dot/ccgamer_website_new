@@ -173,6 +173,7 @@ ${worstRows.join("\n")}
 ## Mobile CLS remediation queue
 
 - Mobile CLS coverage: **${clsCoverage.complete ? "complete" : "incomplete"}** — ${clsCoverage.measured_routes} / ${clsCoverage.expected_routes ?? "unknown"} expected routes measured. Incomplete coverage cannot establish site-wide completion.
+- Observed routes with no valid CLS: **${clsCoverage.unmeasured_observed_routes}** (exact URLs in aggregate JSON).
 - Mobile routes above 0.10: **${clsQueue.length}**
 - Mobile routes above 0.25: **${clsQueue.filter(item => item.priority === "poor").length}**
 - Routes with compact shift attribution: **${clsQueue.filter(item => item.evidence_available).length}**
