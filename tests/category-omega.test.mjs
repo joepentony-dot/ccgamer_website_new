@@ -168,7 +168,8 @@ test('Qualified genre routes render established Omega layout before deferred enh
   for (const [file, theme, icon, related] of [
     ['action-adventure-games.html', 'action-adventure', 'A', ['adventure-games.html', 'platform-games.html', 'role-playing-games.html', 'shooting-games.html']],
     ['horror-games.html', 'horror', 'X', ['adventure-games.html', 'action-adventure-games.html', 'shooting-games.html', 'role-playing-games.html']],
-    ['role-playing-games.html', 'rpg', 'RPG', ['adventure-games.html', 'strategy-games.html', 'action-adventure-games.html', 'horror-games.html']]
+    ['role-playing-games.html', 'rpg', 'RPG', ['adventure-games.html', 'strategy-games.html', 'action-adventure-games.html', 'horror-games.html']],
+    ['quiz-games.html', 'quiz', '?', ['puzzle-games.html', 'casino-games.html', 'miscellaneous.html', 'strategy-games.html']]
   ]) {
     const page = fs.readFileSync('games/genres/' + file, 'utf8');
     assert.ok(page.includes('data-ccg-category-theme="' + theme + '"'));
