@@ -4,7 +4,7 @@ import vm from "node:vm";
 const source=fs.readFileSync(new URL("../js/v10-42-r80-wearable-equipment.js",import.meta.url),"utf8");
 
 const cut=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);assert.ok(start>=0&&end>start);return s.slice(start,end)};
-const effects=cut(source,"  function effectText(","  function makeWearable(");
+const effects=cut(source,"  function r345GearIcon(","  function makeWearable(");
 const selection=cut(source,"  function wearableSlot(","  function equipBestForSlot(");
 const comparison=cut(source,"  function wearableComparison(","  if(typeof itemInfoDetails");
 const render=cut(source,"  function renderLoadout(","  if(typeof renderInventoryPanel");
