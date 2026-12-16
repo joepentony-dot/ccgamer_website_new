@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Visit the merchant. Sell one potion, buy a potion, then buy a Magic Sack."};
   if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open inventory. Equip the rare jacket, swap to the superior cuirass, remove it, then use a potion."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"COMBAT TRAINING",copy:"Move, defeat the scout, then collect the supplies."}:null;
 }
@@ -240,6 +241,32 @@ function seedTrainingEquipment(player,run,host){
     if(!PGR.inventoryAdd(player,item)){player.inventory=before;return false}
   }
   return true;
+}
+function prepareTrainingMerchant(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="merchant-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room||room.dangerous||room.dedicatedHazard)continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+1<room.x+room.w;x++){
+      if(!safe(x,y)||!safe(x+1,y))continue;
+      const spawn={x,y},shop={id:"training-supply-merchant",x:x+1,y,roomId:id,active:true,shopType:"entrance",title:"TRAINING SUPPLY DESK",scorePurchases:0,goldPurchases:0,sold:{}};
+      host.shops=host.shops||[];host.shops.push(shop);
+      host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,shopId:shop.id,itemIds:[],collectedIds:[],merchantStage:0,complete:false};
+      host.revision=(host.revision||0)+1;
+      return spawn;
+    }
+  }
+  return null;
+}
+function seedTrainingMerchant(player,run,host){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="merchant-basics"||host?.trainingFixture?.id!=="merchant-basics")return false;
+  if(!PGR.inventoryAdd(player,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:2}))return false;
+  run.gold=12;return true;
 }
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
@@ -332,10 +359,10 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,spawn.x,spawn.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
-  if(practiceSpawn){p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;}
+  if(practiceSpawn){p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
@@ -423,9 +450,23 @@ function noteTrainingPotion(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="equipment-basics"||player?.id!=="P1")return false;
   f.potionUsed=true;return true;
 }
+function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||f?.id!=="merchant-basics"||shop?.id!==f.shopId)return false;
+  if(f.merchantStage===0&&action==="sell"&&kind==="potion"&&quantity===1)f.merchantStage=1;
+  else if(f.merchantStage===1&&action==="buy"&&kind==="potion")f.merchantStage=2;
+  else if(f.merchantStage===2&&action==="buy"&&kind==="magicSack")f.merchantStage=3;
+  else return false;
+  return true;
+}
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="merchant-basics"){
+    if(f.merchantStage===3)f.complete=true;
+    if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+    return "MERCHANT PRACTICE · "+(["Sell one potion","Buy one potion","Buy a Magic Sack"][f.merchantStage]||"Trade complete");
+  }
   if(f.id==="equipment-basics"){
     if(f.gearStage===3&&f.potionUsed)f.complete=true;
     if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
@@ -617,7 +658,7 @@ function r297RenderMerchantTabs(){
       if(mode!=="shop"||activeShop!==shop||p1!==player)return;
       const quote={...q,amount,proceeds:q.unit*amount},result=PGR.merchantSell(run,player,quote);
       if(!result){r297MerchantStatus("SALE BLOCKED","The item or quantity changed. Select it again.","red");renderShop();return}
-      if(host)host.revision++;S.sfx("pickup");r297MerchantStatus("ITEM SOLD",result.quantity+" × "+result.name+" · +"+result.proceeds+" Gold");
+      if(host)host.revision++;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,shop,"sell",result.kind,result.quantity);S.sfx("pickup");r297MerchantStatus("ITEM SOLD",result.quantity+" × "+result.name+" · +"+result.proceeds+" Gold");
       renderShop();sync();UI.shopItems.querySelector('[data-merchant-tab="sell"]')?.focus?.({preventScroll:true})
     });
     refresh();choices.append(minus,quantity,plus);detail.append(name,price,choices,sell);card.append(icon,detail);list.append(card);
@@ -664,8 +705,8 @@ function buyShopItem(id){
     if(!result){r297MerchantStatus("SUPPLY PURCHASE BLOCKED","Not enough Gold or inventory capacity for this supply.","red");return false}
     host.revision++;S.sfx("pickup");try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}r297MerchantStatus("SUPPLY PURCHASED",result.name+" · "+result.price+" Gold paid.");renderShop();sync();return true
   }
-  if(id==="magicSack"){if(!r297MerchantUsesGold()||!r297NormalMerchant(activeShop))return false;const result=PGR.merchantBuySack(run,p1);if(!result){r297MerchantStatus("MAGIC SACK UNAVAILABLE",PGR.magicSackTier(p1)>=3?"Maximum +3 stack bonus reached.":"Not enough Gold.","red");return false}host.revision++;S.sfx("pickup");r297MerchantStatus("MAGIC SACK PURCHASED","Stack bonus +"+result.tier+" · "+result.price+" Gold paid.");renderShop();sync();return true}
-  {if(!["potion","torch","teleport","inventorySlot","ammo","armour","weapon"].includes(id))return false;const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),price=goldMerchant?r297MerchantGoldPrice(activeShop):shopScorePrice(activeShop);if(id==="inventorySlot"&&PGR.inventoryCapacity(p1)>=C.player.inventorySlots){showToast("INVENTORY FULLY EXPANDED",`All ${C.player.inventorySlots} inventory slots are already open.`,"cyan",5200);return false}if((goldMerchant?PGR.merchantGoldBalance(run):score)<price){const currency=goldMerchant?"Gold":"Score";showToast("NOT ENOUGH "+currency.toUpperCase(),`${id.toUpperCase()} costs ${price.toLocaleString()} ${currency}.`,"red",6000);return false}if(["potion","torch","teleport"].includes(id)&&!PGR.inventoryCanAdd(p1,{kind:id})){showToast("INVENTORY FULL",`The ${id} cannot fit under its stack rule. Free or expand a slot.`,"red",6000);return false}if(id==="ammo"&&p1.mana>=p1.maxMana||id==="armour"&&p1.armor>=(PGR.armourCap?.(p1)||12)){showToast("ALREADY FULL","No purchase was necessary.","cyan");return false}if(goldMerchant)run.gold=PGR.merchantGoldBalance(run)-price;else score-=price;let boughtName=id.toUpperCase();if(id==="potion"){PGR.inventoryAdd(p1,{kind:"potion",name:"Restoration Potion",short:"POTION"});boughtName="Restoration Potion"}else if(id==="torch"){PGR.inventoryAdd(p1,{kind:"torch",name:"Flaming Torch",short:"TORCH"});boughtName="Flaming Torch"}else if(id==="teleport"){PGR.inventoryAdd(p1,{kind:"teleport",name:"Teleport Spell",short:"WARP"});boughtName="Teleport Spell"}else if(id==="inventorySlot"){p1.inventorySlots=Math.min(C.player.inventorySlots,PGR.inventoryCapacity(p1)+1);boughtName=`Inventory Expansion (${p1.inventorySlots} slots)`}else if(id==="ammo"){const before=p1.mana;p1.mana=Math.min(p1.maxMana,p1.mana+50);p1.ammoFlashMs=C.player.ammoFlashMs;boughtName=`Ammo Crate (+${p1.mana-before})`}else if(id==="armour"){const before=p1.armor||0,cap=PGR.armourCap?.(p1)||12;p1.armor=Math.min(cap,before+3);boughtName=`Armour Repair (+${p1.armor-before})`}else if(id==="weapon"){const w=PGR.generateWeapon(6+(run.floor||1)*2,run.floor||1,Math.random,.08);equipWeapon(p1,w);boughtName="Weapon Cache"}else return false;if(goldMerchant)activeShop.goldPurchases=(activeShop.goldPurchases||0)+1;else activeShop.scorePurchases=(activeShop.scorePurchases||0)+1;S.sfx("pickup");showToast("SHOP PURCHASE",`${boughtName} purchased for ${price.toLocaleString()} ${goldMerchant?"Gold":"score"}.`,"green",7500)}host.revision++;try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}renderShop();sync();return true}
+  if(id==="magicSack"){if(!r297MerchantUsesGold()||!r297NormalMerchant(activeShop))return false;const result=PGR.merchantBuySack(run,p1);if(!result){r297MerchantStatus("MAGIC SACK UNAVAILABLE",PGR.magicSackTier(p1)>=3?"Maximum +3 stack bonus reached.":"Not enough Gold.","red");return false}host.revision++;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,activeShop,"buy","magicSack");S.sfx("pickup");r297MerchantStatus("MAGIC SACK PURCHASED","Stack bonus +"+result.tier+" · "+result.price+" Gold paid.");renderShop();sync();return true}
+  {if(!["potion","torch","teleport","inventorySlot","ammo","armour","weapon"].includes(id))return false;const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),price=goldMerchant?r297MerchantGoldPrice(activeShop):shopScorePrice(activeShop);if(id==="inventorySlot"&&PGR.inventoryCapacity(p1)>=C.player.inventorySlots){showToast("INVENTORY FULLY EXPANDED",`All ${C.player.inventorySlots} inventory slots are already open.`,"cyan",5200);return false}if((goldMerchant?PGR.merchantGoldBalance(run):score)<price){const currency=goldMerchant?"Gold":"Score";showToast("NOT ENOUGH "+currency.toUpperCase(),`${id.toUpperCase()} costs ${price.toLocaleString()} ${currency}.`,"red",6000);return false}if(["potion","torch","teleport"].includes(id)&&!PGR.inventoryCanAdd(p1,{kind:id})){showToast("INVENTORY FULL",`The ${id} cannot fit under its stack rule. Free or expand a slot.`,"red",6000);return false}if(id==="ammo"&&p1.mana>=p1.maxMana||id==="armour"&&p1.armor>=(PGR.armourCap?.(p1)||12)){showToast("ALREADY FULL","No purchase was necessary.","cyan");return false}if(goldMerchant)run.gold=PGR.merchantGoldBalance(run)-price;else score-=price;let boughtName=id.toUpperCase();if(id==="potion"){PGR.inventoryAdd(p1,{kind:"potion",name:"Restoration Potion",short:"POTION"});boughtName="Restoration Potion"}else if(id==="torch"){PGR.inventoryAdd(p1,{kind:"torch",name:"Flaming Torch",short:"TORCH"});boughtName="Flaming Torch"}else if(id==="teleport"){PGR.inventoryAdd(p1,{kind:"teleport",name:"Teleport Spell",short:"WARP"});boughtName="Teleport Spell"}else if(id==="inventorySlot"){p1.inventorySlots=Math.min(C.player.inventorySlots,PGR.inventoryCapacity(p1)+1);boughtName=`Inventory Expansion (${p1.inventorySlots} slots)`}else if(id==="ammo"){const before=p1.mana;p1.mana=Math.min(p1.maxMana,p1.mana+50);p1.ammoFlashMs=C.player.ammoFlashMs;boughtName=`Ammo Crate (+${p1.mana-before})`}else if(id==="armour"){const before=p1.armor||0,cap=PGR.armourCap?.(p1)||12;p1.armor=Math.min(cap,before+3);boughtName=`Armour Repair (+${p1.armor-before})`}else if(id==="weapon"){const w=PGR.generateWeapon(6+(run.floor||1)*2,run.floor||1,Math.random,.08);equipWeapon(p1,w);boughtName="Weapon Cache"}else return false;if(goldMerchant){activeShop.goldPurchases=(activeShop.goldPurchases||0)+1;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,activeShop,"buy",id)}else activeShop.scorePurchases=(activeShop.scorePurchases||0)+1;S.sfx("pickup");showToast("SHOP PURCHASE",`${boughtName} purchased for ${price.toLocaleString()} ${goldMerchant?"Gold":"score"}.`,"green",7500)}host.revision++;try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}renderShop();sync();return true}
 
 function itemInfoDetails(it){
   if(!it)return{name:"EMPTY SLOT",kind:"empty",desc:"Free inventory slot.",why:"Nothing is being carried here."};const name=PGR.inventoryLabel(it),kind=inventoryVisualKind(it),desc=itemHelp(it.kind),why=it.kind==="artefact"?`BANISHMENT ESSENCE: current runs store this in the Vessel instead of a slot. Distil the current Essence cost at a Banishment Alchemist for one Flask; Score cannot buy it.`:it.kind==="torch"?`TORCHES MATTER: Q is always Torch. Current stack limit: ${PGR.stackLimit({kind:"torch"},p1)} per slot.`:it.kind==="banishment"?`BANISHMENT MATTERS: Q never consumes it. Move within ${C.stalker.banishPromptDistance||8} tiles of a Death Stalker or Count Loadula and use the flashing B prompt.`:it.kind==="potion"?`POTIONS MATTER: current stack limit is ${PGR.stackLimit({kind:"potion"},p1)} per slot. Press E for a fast heal without opening this screen.`:it.kind==="teleport"?`TELEPORT MATTERS: current stack limit is ${PGR.stackLimit({kind:"teleport"},p1)} per slot. Press R to cast outside sealed challenge rooms.`:it.kind==="mapReveal"?`MAP REVEALS MATTER: current stack limit is ${PGR.stackLimit({kind:"mapReveal"},p1)} per slot. Use from TAB to reveal the current floor.`:`This item occupies one of ${PGR.inventoryCapacity(p1)} current slots. The late-game weight bridge still requires the entire inventory to be empty.`;return{name,kind,desc,why}
