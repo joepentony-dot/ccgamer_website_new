@@ -344,6 +344,27 @@ window.CCGSystems=(()=>{
     room.weightBridgeRoom=true;
     return{id:"weight-bridge",roomId:room.id,entranceSide:side,pitTiles:pit,bridgeTiles:bridge,stabilized:false,collapsed:false,rebuilt:false,crossed:false,crossingPlayer:null,rewardPos:{...reward},chestId:chest.id,switchId,switchPos:{...bridgeSwitch},entryPos:{x:gate.x,y:gate.y},stolenItems:[],thiefId:null,thiefDefeated:false,rewardClaimed:false}
   }
+  // R365: use the campaign's weight bridge generator and real switch/thief owners.
+  function prepareTrainingBridge(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="bridge-basics")return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    const candidates=world.rooms.filter(r=>r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&r.id!==host.sigilRoomId&&r.id!==host.trader?.roomId&&!roomHasCoreFeature(host,r.id));
+    for(const room of candidates){
+      const gate=(host.doors||[]).find(d=>d.roomId===room.id&&!d.sigilGate);if(!gate)continue;
+      const side=optionalEntranceSide(room,gate),dx=side==="west"?1:side==="east"?-1:0,dy=side==="north"?1:side==="south"?-1:0;
+      const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),spawn={x:cx-2*dx,y:cy-2*dy},landing={x:cx+2*dx,y:cy+2*dy};
+      if(![spawn,landing].every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y))))continue;
+      const b=makeWeightBridge(world,host,room,gate,new Set(used));if(!b)continue;
+      host.weightBridge=b;
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,landing,bridgeId:b.id,itemIds:[],collectedIds:[],complete:false};
+      host.revision=(host.revision||0)+1;return spawn;
+    }
+    return null;
+  }
   // R364: place native puzzle fixtures only within a connected, unoccupied room.
   function prepareTrainingPuzzle(world,host,run){
     const memory=run?.trainingChamber==="memory-basics";
@@ -1009,5 +1030,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
