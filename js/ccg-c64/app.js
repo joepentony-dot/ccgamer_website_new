@@ -206,10 +206,11 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261215_local_scores_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261216_staged_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
-        entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine
+        entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
+        rankedEnabled: window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_PARADROID_ENABLED===true
       });
       if (!isCurrent()) {
         controller?.dispose();
@@ -913,7 +914,8 @@ function applyJoystickInput() {
   // Original CIA keyboard input stays independent while KEYBOARD JOY is OFF.
   const byte = gamepadJoyByte & touchJoyByte & keyboardJoystickByte();
   machine.joyPort1 = joystickPort === 1 ? byte : 0xFF;
-  machine.joyPort2 = joystickPort === 2 ? (running&&!paused&&activeArenaPreview?.filterNativeFire?activeArenaPreview.filterNativeFire(byte):byte) : 0xFF;
+  const fireFilter=activeArenaPreview?.filterNativeFire??(typeof activeVisualArenaCabinet!=='undefined'?activeVisualArenaCabinet?.filterNativeFire:null);
+  machine.joyPort2 = joystickPort === 2 ? (running&&!paused&&fireFilter?fireFilter(byte):byte) : 0xFF;
   // Joystick-1 FIRE shares VIC-II lightpen wiring: update its pin immediately.
   machine._updateLightpen?.();
 }
@@ -1850,7 +1852,7 @@ function frameLoop(now) {
       // throttle to a fixed PAL multiplier, or build up a huge frame backlog.
       const start = performance.now();
       do {
-        if(activeArenaPreview?.filterNativeFire)applyJoystickInput();
+        if(activeArenaPreview?.filterNativeFire||activeVisualArenaCabinet?.filterNativeFire)applyJoystickInput();
         const arenaMask=(0xff^machine.joyPort2)&31;
         const arenaFrameRan=machine.runFrame();
         if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
@@ -1871,7 +1873,7 @@ function frameLoop(now) {
       // Give the browser another key event turn after at most two PAL frames.
       // Deliberate MAX Warp retains its independent bounded fast-load path.
       while (frameAccumulator >= PAL_FRAME_MS) {
-        if(activeArenaPreview?.filterNativeFire)applyJoystickInput();
+        if(activeArenaPreview?.filterNativeFire||activeVisualArenaCabinet?.filterNativeFire)applyJoystickInput();
         const arenaMask=(0xff^machine.joyPort2)&31;
         const arenaFrameRan=machine.runFrame();
         if (typeof observeArenaPreviewFrame === "function") observeArenaPreviewFrame({ran:arenaFrameRan===true,mask:arenaMask});
