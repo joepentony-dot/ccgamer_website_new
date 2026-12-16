@@ -5,6 +5,7 @@ import process from "node:process";
 import lighthouse from "lighthouse";
 import desktopConfig from "lighthouse/core/config/lr-desktop-config.js";
 import * as chromeLauncher from "chrome-launcher";
+import { compactClsEvidence } from "./sitewide_lighthouse_cls.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SITE_ORIGIN = "https://www.cheekycommodoregamer.co.uk";
@@ -131,28 +132,6 @@ function diagnostic(audits, ids) {
     };
   }
   return null;
-}
-
-// Bounded shift evidence for every affected route, not just worst performance.
-function compactClsEvidence(audits) {
-  const modern = audits?.["layout-shifts"]?.details?.items;
-  const insight = audits?.["cls-culprits-insight"]?.details?.items;
-  const fallback = audits?.["layout-shift-elements"]?.details?.items;
-  const tables = Array.isArray(insight) ? insight.flatMap(item =>
-    item?.type === "table" && Array.isArray(item.items) ? item.items : []) : [];
-  const rows = [modern, tables, fallback].find(items =>
-    Array.isArray(items) && items.some(row => typeof row?.node?.selector === "string" &&
-      Number.isFinite(row.score) && row.score > 0)) || [];
-  return rows.filter(row => typeof row?.node?.selector === "string" &&
-      Number.isFinite(row.score) && row.score > 0)
-    .sort((left, right) => right.score - left.score).slice(0, 5)
-    .map(row => ({
-      selector: row.node.selector.slice(0, 300),
-      shift_score: row.score,
-      causes: (Array.isArray(row.subItems?.items) ? row.subItems.items : [])
-        .filter(item => typeof item?.cause === "string").slice(0, 3)
-        .map(item => item.cause.slice(0, 160)),
-    }));
 }
 
 function severity(result) {

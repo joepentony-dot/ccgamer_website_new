@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { mobileClsQueue, mobileClsCoverage } from "./sitewide_lighthouse_cls.mjs";
 
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -64,18 +65,6 @@ function summariseGroup(items) {
   };
 }
 
-function mobileClsQueue(results) {
-  return results.filter(item => item.device === "mobile" && !item.error &&
-      Number.isFinite(item.metrics?.cls) && item.metrics.cls > 0.1)
-    .sort((left, right) => right.metrics.cls - left.metrics.cls || left.url.localeCompare(right.url))
-    .map(item => ({
-      url: item.url, family: item.family, cls: item.metrics.cls,
-      priority: item.metrics.cls > 0.25 ? "poor" : "needs-improvement",
-      evidence_available: Array.isArray(item.cls_evidence) && item.cls_evidence.length > 0,
-      shifts: item.cls_evidence || [],
-    }));
-}
-
 function main() {
   const args = parseArgs();
   const files = walk(args.inputDir).sort();
@@ -126,6 +115,7 @@ function main() {
     families: familySummary,
     worst_pages: worst,
     mobile_cls_queue: mobileClsQueue(results),
+    mobile_cls_coverage: mobileClsCoverage(payloads, results),
     errors,
   };
 
@@ -142,6 +132,7 @@ function main() {
   );
 
   const clsQueue = aggregate.mobile_cls_queue;
+  const clsCoverage = aggregate.mobile_cls_coverage;
   const clsRows = clsQueue.slice(0, 30).map(item =>
     `| ${item.family} | ${fmt(item.cls, 3)} | ${item.priority} | ${item.evidence_available ? "yes" : "no"} | ${item.url} |`
   );
@@ -181,6 +172,7 @@ ${worstRows.join("\n")}
 
 ## Mobile CLS remediation queue
 
+- Mobile CLS coverage: **${clsCoverage.complete ? "complete" : "incomplete"}** — ${clsCoverage.measured_routes} / ${clsCoverage.expected_routes ?? "unknown"} expected routes measured. Incomplete coverage cannot establish site-wide completion.
 - Mobile routes above 0.10: **${clsQueue.length}**
 - Mobile routes above 0.25: **${clsQueue.filter(item => item.priority === "poor").length}**
 - Routes with compact shift attribution: **${clsQueue.filter(item => item.evidence_available).length}**

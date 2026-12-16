@@ -9,6 +9,8 @@ on:
       - ".github/workflows/ccg-sitewide-lighthouse.yml"
       - "scripts/sitewide_lighthouse_audit.mjs"
       - "scripts/sitewide_lighthouse_aggregate.mjs"
+      - "scripts/sitewide_lighthouse_cls.mjs"
+      - "tests/sitewide-lighthouse-cls.test.mjs"
       - "docs/ai-work/lighthouse-sitewide.md"
       # Keep production performance evidence current after shared runtime/CSS changes.
       - "home.html"
@@ -114,6 +116,7 @@ jobs:
       - name: Aggregate evidence
         run: |
           node --check scripts/sitewide_lighthouse_aggregate.mjs
+          node --test tests/sitewide-lighthouse-cls.test.mjs
           node scripts/sitewide_lighthouse_aggregate.mjs --input-dir "$RUNNER_TEMP/ccg-sitewide" --output-json "$RUNNER_TEMP/sitewide-lighthouse-aggregate.json" --output-md "$RUNNER_TEMP/sitewide-lighthouse-aggregate.md"
           cat "$RUNNER_TEMP/sitewide-lighthouse-aggregate.md" >> "$GITHUB_STEP_SUMMARY"
 
