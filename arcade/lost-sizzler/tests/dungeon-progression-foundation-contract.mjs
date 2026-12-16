@@ -85,22 +85,24 @@ assert.match(r31,/PGR\?\.goldBalance/,"r31 shop wallet refresh recognises the Go
 // Exercise the real wallet refresh owner instead of a hard-coded label pattern.
 const walletStart=r31.indexOf("  function refreshShopWallet(){"),walletEnd=r31.indexOf("  function onShopClick(",walletStart);
 assert.ok(walletStart>=0&&walletEnd>walletStart);
-const walletFactory=new Function("goldMode","alchemist",`
+const walletFactory=new Function("goldMode","alchemist","essence",`
   const node=()=>({textContent:"preserve",parentElement:{firstChild:{textContent:"original"}}});
   const UI={shopScore:node(),shopArtefacts:node(),shopNextPrice:node(),score:node()};
-  const state={shopWalletRefreshes:0},activeShop={},p1={},run={gold:86},score=100000;
+  const state={shopWalletRefreshes:0},activeShop={},p1={banishmentEssence:essence},run={gold:86},score=100000;
   const document={getElementById:()=>null},PGR={goldBalance:r=>r.gold,inventoryKindCount:()=>2};
   const r297MerchantUsesGold=()=>goldMode,r297NormalMerchant=()=>!alchemist;
   const r297MerchantGoldPrice=()=>6,shopScorePrice=()=>4000,formatScore=n=>String(n).padStart(6,"0");
   ${r31.slice(walletStart,walletEnd)}
   return {ok:refreshShopWallet(),ui:UI,state};
 `);
-for(const [goldMode,alchemist,expected] of [
- [true,false,["86","6","2","GOLD ","NEXT GOLD PRICE "]],
- [false,false,["100000","4000","2","SCORE ","NEXT SCORE PRICE "]],
- [true,true,["preserve","preserve","preserve","original","original"]]
+for(const [goldMode,alchemist,essence,expected] of [
+ [true,false,3,["86","6","2","GOLD ","NEXT GOLD PRICE "]],
+ [false,false,3,["100000","4000","2","SCORE ","NEXT SCORE PRICE "]],
+ [true,true,3,["preserve","preserve","3","original","original"]],
+ [true,true,0,["preserve","preserve","0","original","original"]],
+ [true,true,-2,["preserve","preserve","0","original","original"]]
 ]){
- const result=walletFactory(goldMode,alchemist),ui=result.ui;
+ const result=walletFactory(goldMode,alchemist,essence),ui=result.ui;
  assert.equal(result.ok,true);
  assert.deepEqual([ui.shopScore.textContent,ui.shopNextPrice.textContent,ui.shopArtefacts.textContent,ui.shopScore.parentElement.firstChild.textContent,ui.shopNextPrice.parentElement.firstChild.textContent],expected);
  assert.equal(ui.score.textContent,"100000","all shop modes preserve gameplay Score HUD");

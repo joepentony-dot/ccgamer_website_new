@@ -66,6 +66,7 @@ window.CCGAI=(()=>{
     // The floor's roaming Death Stalker is intentionally global. Ordinary enemies
     // sleep outside the player's room neighbourhood and wake before they can interact.
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief)return true;
+    if(e.r335RallyMs>0)return true;
     // A spotted Goblin's escape countdown remains live after the player leaves.
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     const roomId=W.roomAt(world,e.x,e.y);if(roomId>=0&&activeRooms.has(roomId))return true;
@@ -76,6 +77,7 @@ window.CCGAI=(()=>{
   }
   function crowdPriority(e){
     if(!e?.alive)return true;
+    if(e.r335RallyMs>0)return true;
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId)return true;
     let nearest=Infinity;for(const p of activePlayers)nearest=Math.min(nearest,dist(e,p));
@@ -195,6 +197,8 @@ window.CCGAI=(()=>{
   function predicted(p,map,steps=3){const d=p?.dir||{x:0,y:0};let x=p.x,y=p.y;for(let i=0;i<steps;i++){const nx=x+d.x,ny=y+d.y;if(map[ny]?.[nx]!==0)break;x=nx;y=ny}return{x,y}}
   const idleInterval=()=>C.enemy.idleStepMin+Math.random()*(C.enemy.idleStepMax-C.enemy.idleStepMin);
   const chaseInterval=e=>C.enemy.chaseStep[kind(e)]||650;
+  // R335: temporary movement-only rally, never an attack-speed or damage buff.
+  const r335RallyInterval=e=>e.r335RallyMs>0?.8:1;
 
   function shotDirection(e,p){
     const ax=p.x-e.x,ay=p.y-e.y,dx=Math.sign(ax),dy=Math.sign(ay);
@@ -330,9 +334,9 @@ window.CCGAI=(()=>{
       e.r334AlarmMs=Math.max(0,e.r334AlarmMs-dt);if(e.r334AlarmMs>0)return true;
       const group=allies();if(!group.length){e.r334AlarmCooldown=2400;return true}
       e.r299AlarmSpent=true;
-      for(const a of group){alertEnemy(a,p.x,p.y);a.moveCooldown=Math.min(Number(a.moveCooldown)||0,180)}
+      for(const a of group){alertEnemy(a,p.x,p.y);a.moveCooldown=Math.min(Number(a.moveCooldown)||0,180);a.r335RallyMs=Math.max(Number(a.r335RallyMs)||0,4000)}
       e.moveCooldown=Math.max(e.moveCooldown,450);e.attackCooldown=Math.max(e.attackCooldown,600);
-      hooks.notice?.("<strong>ALARM SOUNDED!</strong> Nearby enemies rally to its call.","alert",e);return true;
+      hooks.notice?.("<strong>ALARM SOUNDED!</strong> Nearby enemies rally and pursue faster for a short time.","alert",e);return true;
     }
     e.r334AlarmCooldown=Math.max(0,(Number(e.r334AlarmCooldown)||0)-dt);
     if(e.r334AlarmCooldown>0||!valid()||!allies().length)return false;
@@ -437,7 +441,7 @@ window.CCGAI=(()=>{
     markAttackAnimation(e,"cast",1100);hooks.notice?.("<strong>WRAITH — PHASE SHIFT!</strong> Watch the marked destination or interrupt its cast.","alert",e);return true;
   }
   function stepOne(e,host,map,players,dt,hooks,world){
-    if(!e.alive)return false;e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
+    if(!e.alive)return false;e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
     if((e.hitStunMs||0)>0){if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
@@ -515,7 +519,7 @@ window.CCGAI=(()=>{
     }else if(e.aiState==="search")moved=randomStep(e,host,map,world);
     else moved=randomStep(e,host,map,world);
 
-    e.moveCooldown=e.aiState==="chase"?Math.max(210,chaseInterval(e)*(e.follower?1.12:1)*(e.moveSpeedScale||1)):e.aiState==="search"?(1050+Math.random()*800)*(e.moveSpeedScale||1):idleInterval()*(e.moveSpeedScale||1);
+    e.moveCooldown=e.aiState==="chase"?Math.max(210,chaseInterval(e)*(e.follower?1.12:1)*(e.moveSpeedScale||1)*r335RallyInterval(e)):e.aiState==="search"?(1050+Math.random()*800)*(e.moveSpeedScale||1):idleInterval()*(e.moveSpeedScale||1);
     return moved||changed;
   }
 
