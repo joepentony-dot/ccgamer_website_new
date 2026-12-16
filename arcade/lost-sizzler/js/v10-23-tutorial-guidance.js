@@ -263,6 +263,8 @@
     let equipment=document.getElementById("training-equipment-btn");
     if(!equipment){equipment=document.createElement("button");equipment.id="training-equipment-btn";equipment.type="button";equipment.className="tutorial-primary-option";equipment.textContent="Training Grounds: Equipment";equipment.dataset.menuKicker="PRACTISE EQUIPMENT";equipment.dataset.menuCopy="EQUIP · SWAP · HEAL";button.insertAdjacentElement("afterend",equipment)}
     equipment.disabled=button.disabled||!window.CCGLostSizzlerV142R80WearableEquipment?.makeTrainingKit;
+    let merchant=document.getElementById("training-merchant-btn");if(!merchant){merchant=document.createElement("button");merchant.id="training-merchant-btn";merchant.type="button";merchant.className="tutorial-primary-option";merchant.textContent="Training Grounds: Merchant";merchant.dataset.menuKicker="PRACTISE TRADING";merchant.dataset.menuCopy="SELL · BUY · MAGIC SACK";equipment.insertAdjacentElement("afterend",merchant)}
+    merchant.disabled=button.disabled;
     return true;
   }
 
