@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Visit the merchant. Sell one potion, buy a potion, then buy a Magic Sack."};
   if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open inventory. Equip the rare jacket, swap to the superior cuirass, remove it, then use a potion."};
@@ -308,6 +309,52 @@ function trainingTrapObjective(run,host,player){
   if(f.crossed&&f.itemIds.every(id=>f.collectedIds.includes(id))){f.complete=true;return "TRAINING COMPLETE · Pause to restart or return to menu"}
   return "BLADE PRACTICE · "+(f.crossed?"Reach the torch":"Cross the middle blade tile when inactive");
 }
+// R361: an actual stranded rescue NPC with a verified traversable path to Sanctuary.
+function prepareTrainingRescue(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="rescue-basics")return null;
+  const busy=new Set(),hazards=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])hazards.add(cell.x+","+cell.y);
+  const safe=(x,y)=>W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y)&&!hazards.has(x+","+y);
+  const directions=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room)continue;
+    // Search outward from Sanctuary through passable cells only. Retain a short
+    // authored approach route instead of placing the scout behind a locked door.
+    const queue=[],seen=new Set();
+    for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
+      if(!safe(x,y)||!SYS.inSanctuary(world,x,y))continue;
+      const p={x,y,path:[{x,y}]};queue.push(p);seen.add(x+","+y);
+    }
+    for(let i=0;i<queue.length;i++){
+      const current=queue[i];
+      if(current.path.length>=5&&!SYS.inSanctuary(world,current.x,current.y)){
+        const target=current.path[0],spawn=current.path[current.path.length-2],scout=current.path[current.path.length-1];
+        if(SYS.inSanctuary(world,spawn.x,spawn.y)||!SYS.pathStep(world,host,scout,target,true))continue;
+        const threatened=(host.enemies||[]).some(e=>e.alive&&current.path.some(p=>Math.abs(p.x-e.x)+Math.abs(p.y-e.y)<3));
+        if(threatened)continue;
+        host.rescue={id:"training-stranded-scout",...scout,roomId:W.roomAt(world,scout.x,scout.y),name:"Trapped CCG Scout",found:false,following:false,rescued:false,x0:scout.x,y0:scout.y};
+        host.trainingFixture={id:run.trainingChamber,roomId:id,spawn:{...spawn},target:{...target},route:current.path.map(p=>({...p})),scoutId:host.rescue.id,itemIds:[],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+      if(current.path.length>=9)continue;
+      for(const [dx,dy] of directions){const x=current.x+dx,y=current.y+dy,k=x+","+y;if(seen.has(k)||!safe(x,y))continue;seen.add(k);queue.push({x,y,path:[...current.path,{x,y}]})}
+    }
+  }
+  return null;
+}
+function trainingRescueObjective(run,host,player){
+  const f=host?.trainingFixture,r=host?.rescue;
+  if(!run?.tutorialSandbox||f?.id!=="rescue-basics"||!player)return null;
+  if(r?.id!==f.scoutId)return "SCOUT PRACTICE · Scout unavailable. Restart practice.";
+  if(r.rescued&&!r.following&&SYS.inSanctuary(world,r.x,r.y))f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(r.r348WaitingAtDeath)return "SCOUT PRACTICE · Return to the death box and recover the scout";
+  if(r.following)return "SCOUT PRACTICE · Escort the scout into Sanctuary";
+  return "SCOUT PRACTICE · Approach the stranded scout";
+}
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
   try{window.CCGLostSizzlerV142R58AuthoritativeTrapCore?.reset?.()}catch(_){}
@@ -399,7 +446,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
   if(practiceSpawn){if(run.trainingChamber!=="trap-basics")p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;}
@@ -502,6 +549,7 @@ function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="rescue-basics")return trainingRescueObjective(run,host,player);
   if(f.id==="trap-basics")return trainingTrapObjective(run,host,player);
   if(f.id==="merchant-basics"){
     if(f.merchantStage===3)f.complete=true;
