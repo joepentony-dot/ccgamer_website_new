@@ -33,6 +33,7 @@ function section(from, to) {
 }
 
 const selectedFunctions = section("function updateSelectedLibraryGame()", "function setLibrarySuggestionsOpen(");
+const futureCabinetPredicate = section("const isFutureArenaCabinetEntry", "async function mountSelectedArenaPreview");
 const loaderFunction = section("async function loadSelectedLibraryEntry()", "loadAnyMediaButton?.addEventListener(");
 const inputHandlers = section('onlineLibrarySearch?.addEventListener("input"', 'onlineLibraryDiskSwapButton?.addEventListener(');
 
@@ -40,6 +41,7 @@ const first = { id: "bruce", title: "Bruce Lee Trilogy", format: "crt", dataBase
 const second = { id: "paradroid", title: "Paradroid", format: "d64", dataBase64: "AA==" };
 let queueCount = 0;
 let lastQueued;
+const mountedCabinets = [];
 let focusCount = 0;
 let refreshCount = 0;
 let popupVisible = false;
@@ -94,6 +96,7 @@ const context = vm.createContext({
     context.onlineLibraryCount.textContent = "Select a game, then click LOAD.";
   },
   updateOnlineDiskUi() {},
+  mountSelectedArenaPreview(entry) { mountedCabinets.push(entry.id); },
   configureJump() {}, // Real library load configures per-game touch buttons before queuing.
   async queueMedia(media, opts) {
     queueCount++;
@@ -101,7 +104,7 @@ const context = vm.createContext({
     return true;
   },
 });
-vm.runInContext(selectedFunctions + loaderFunction + inputHandlers +
+vm.runInContext(selectedFunctions + futureCabinetPredicate + loaderFunction + inputHandlers +
   "\nglobalThis.select = selectOnlineLibraryEntry;" +
   "\nglobalThis.load = loadSelectedLibraryEntry;" +
   "\nglobalThis.sync = updateSelectedLibraryGame;", context);
@@ -157,5 +160,20 @@ assert.equal(context.activeLibraryEntryId, second.id);
 assert.equal(context.onlineLibraryStatus.textContent, "GAME STARTED");
 assert.equal(loadButton.disabled, false, "LOAD should be available again after loading");
 assert(refreshCount >= 3);
+
+assert.deepEqual(mountedCabinets, [], "Ordinary Paradroid disk never gets an Arena cabinet");
+for (const [id, format] of [
+  ["owner-crt-more-aztec-challenge", "crt"],
+  ["owner-crt-more-paradroid", "crt"],
+  ["owner-crt-more-paradroid-other", "crt"],
+  ["owner-crt-more-aztec-challenge", "d64"],
+]) {
+  const selected = { id, title: id, format, dataBase64: "AA==" };
+  context.onlineLibraryEntries = [selected];
+  context.select(id);
+  await context.load();
+  assert.equal(context.onlineLibraryStatus.textContent, "GAME STARTED");
+}
+assert.deepEqual(mountedCabinets, ["owner-crt-more-aztec-challenge", "owner-crt-more-paradroid"]);
 
 console.log("C64 typeahead selection, invalidation, keyboard selection and explicit LOAD tests passed.");

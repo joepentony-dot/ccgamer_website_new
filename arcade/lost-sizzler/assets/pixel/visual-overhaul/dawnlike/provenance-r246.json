@@ -1,0 +1,92 @@
+{
+  "licence": "CC BY 4.0",
+  "artists": [
+    "DragonDePlatino",
+    "DawnBringer"
+  ],
+  "atlasExtraction": "tommyettinger",
+  "licenceURL": "https://creativecommons.org/licenses/by/4.0/",
+  "sourceRelease": "https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v181",
+  "files": [
+    {
+      "name": "day stone floor c",
+      "gitBlobSHA1": "4cadd1bef07a68a00db3948f84721211326264e1",
+      "sha256": "7fb97f52663221324560cf50e547bdc52f47bc191fdd3d20c9922738074e8937",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/day%20stone%20floor%20c.png",
+      "cell": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "dusk stone floor c",
+      "gitBlobSHA1": "c33cb8d6ac9dbbdd8f1993fbfdf51a319dfed54c",
+      "sha256": "efad1a87b9443544c0ccb4d693152d9af4fecd2511045212be8b3bcbe61c084a",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/dusk%20stone%20floor%20c.png",
+      "cell": [
+        1,
+        0
+      ]
+    },
+    {
+      "name": "night stone floor c",
+      "gitBlobSHA1": "305e67577c7597ee2250ba08aa63c0030f099148",
+      "sha256": "31bdf7c31875efa2d16f8107ec2dcc38fb45e892d8353f4b9ed9928d9ec86be1",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/night%20stone%20floor%20c.png",
+      "cell": [
+        2,
+        0
+      ]
+    },
+    {
+      "name": "dusk brick floor c",
+      "gitBlobSHA1": "fe291adc8756d9be10140fbc496216181824bdcc",
+      "sha256": "b733c0e4179febc5a8a7973b606312b4ec8b2ed141a4839c50c28b05279d5079",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/dusk%20brick%20floor%20c.png",
+      "cell": [
+        3,
+        0
+      ]
+    },
+    {
+      "name": "dark brick wall flat",
+      "gitBlobSHA1": "a07fa9b78860ea7ce7d7195fe6419bb892e5e05c",
+      "sha256": "5056fe2fac78dbf922fdb0d50255eaaccffd87bf9b10e41b6e46b422f717d2f0",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/dark%20brick%20wall%20flat.png",
+      "cell": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "dark fort wall flat",
+      "gitBlobSHA1": "cafdd9a4dbe3beef3c38744a30642625e4e06483",
+      "sha256": "db2c216e9c5db395dcf89f2797428694f883cc7de11394ba4248ecc0b58ffe2c",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/dark%20fort%20wall%20flat.png",
+      "cell": [
+        1,
+        1
+      ]
+    },
+    {
+      "name": "dark infernal wall flat",
+      "gitBlobSHA1": "1c57e12eac1d1845e75d6ecd8cdc84bb0dd6cf7b",
+      "sha256": "136d683ed91cf7185c7870075d1bb3492dc7a2f0b9e6ceaf7cd41963191c1524",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/dark%20infernal%20wall%20flat.png",
+      "cell": [
+        2,
+        1
+      ]
+    },
+    {
+      "name": "dark rock wall flat",
+      "gitBlobSHA1": "1968a88a119e74dd8a53d73cff07ac8658bbad5f",
+      "sha256": "2239f24d8824ff3e85b5aaadc73d6a09d58f45a55aff80563dcb9210ec7b8baa",
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/dark%20rock%20wall%20flat.png",
+      "cell": [
+        3,
+        1
+      ]
+    }
+  ]
+}

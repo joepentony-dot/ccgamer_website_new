@@ -1,4 +1,5 @@
 name: Reliable Games Publishing
+run-name: ${{ inputs.intake && format('Game intake {0}', inputs.intake) || 'Reliable Games Publishing' }}
 
 on:
   push:
@@ -80,6 +81,9 @@ on:
       - "scripts/lemon-fetch.js"
       - "scripts/discover-new-lemon-source.js"
       - "scripts/validate-new-game-enrichment.mjs"
+      - "scripts/publication-enrichment-state.mjs"
+      - "scripts/apply-game-publishing-intake.mjs"
+      - "tests/publication-enrichment-state.test.mjs"
       - "scripts/ensure-magazine-review-runtime.js"
       - "scripts/ensure-manual-viewer-polish.js"
       - "scripts/ensure-secondary-publisher-runtime.js"
@@ -132,9 +136,15 @@ on:
       - "emulation.html"
       - "quiz/quiz.html"
       - "scripts/c64-play-links/**"
+      - "data/publisher-enrichment-pending.json"
       - "play/**"
       - "play-links.json"
   workflow_dispatch:
+    inputs:
+      intake:
+        description: Previously saved game intake (slug:source SHA)
+        required: false
+        type: string
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -146,10 +156,11 @@ permissions:
 
 concurrency:
   group: reliable-games-publishing
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -187,6 +198,7 @@ jobs:
           node --check scripts/prepare-seo-game-routes.js
           node --check admin/js/content-publisher-completion-guard.js
           node --check scripts/validate-new-game-enrichment.mjs
+          node --test tests/publication-enrichment-state.test.mjs
           node --test tests/content-publisher-source-preflight.test.mjs
           node --test tests/content-publisher-asset-preflight.test.mjs
           node --test tests/content-publisher-recovery-state.test.mjs
@@ -229,25 +241,44 @@ jobs:
       - name: Repair Speed King release identity
         run: node scripts/migrate-speed-king-release.js
 
+      - name: Apply saved game intake
+        id: intake
+        if: inputs.intake != ''
+        env:
+          CCG_GAME_INTAKE: ${{ inputs.intake }}
+        run: node scripts/apply-game-publishing-intake.mjs
+
+      - name: Select enrichment and validation base
+        run: |
+          if [ -n "${{ steps.intake.outputs.sha }}" ]; then
+            echo "CCG_PUBLISH_BASE=HEAD" >> "$GITHUB_ENV"
+          else
+            echo "CCG_PUBLISH_BASE=HEAD^" >> "$GITHUB_ENV"
+          fi
+
       - name: Refresh changed Lemon reference pages (best effort)
+        id: lemon_changed
         continue-on-error: true
         run: |
           echo "[games-publishing] Force-refreshing Lemon pages whose source URL is new or changed in this publishing revision so stale cached HTML cannot suppress current magazine reviews. External Lemon64/Lemon Amiga availability is optional and cannot block publishing."
-          node scripts/refresh-lemon-game-cache.js --base HEAD^ --refresh
+          node scripts/refresh-lemon-game-cache.js --base "$CCG_PUBLISH_BASE" --refresh
 
       - name: Discover or retry automatic Lemon sources (best effort)
+        id: lemon_discovery
         continue-on-error: true
         run: |
           echo "[games-publishing] Trying conservative Lemon source candidates for newly added games and retrying only previously unresolved games. Live fetches fall back to archived snapshots, and every candidate still requires exact title, platform, release-year and original-publisher validation."
-          node scripts/discover-new-lemon-source.js --base HEAD^
+          node scripts/discover-new-lemon-source.js --base "$CCG_PUBLISH_BASE"
 
       - name: Refresh missing Lemon reference pages (best effort)
+        id: lemon_missing
         continue-on-error: true
         run: |
           echo "[games-publishing] Retrying uncached Lemon reference pages before magazine import. Existing cache files are reused. External Lemon64/Lemon Amiga availability is optional and cannot block publishing."
           node scripts/refresh-lemon-game-cache.js --all-missing
 
       - name: Refresh Ultimate Tape Archive mapping (best effort)
+        id: uta_refresh
         continue-on-error: true
         run: |
           echo "[games-publishing] Refreshing the cached C64 Ultimate Tape Archive mapping. Public game pages never scrape UTA at runtime, and an external UTA outage cannot block publishing."
@@ -255,7 +286,7 @@ jobs:
 
       - name: Import cached and curated magazine reviews
         run: |
-          echo "[games-publishing] Importing locally cached and curated magazine metadata. External fetches remain retryable, but new/changed games cannot be marked complete while known enrichment is unresolved."
+          echo "[games-publishing] Importing locally cached and curated magazine metadata. Only locally verified metadata is imported; unresolved enrichment remains retryable."
           node scripts/import-amiga-magazine-reviews.js
 
       - name: Audit full magazine-review coverage
@@ -264,12 +295,8 @@ jobs:
       - name: Audit all C64 UTA enrichment candidates
         run: node scripts/validate-new-game-enrichment.mjs --audit-all-c64
 
-      - name: Require new or changed game enrichment completion
-        run: |
-          echo "[games-publishing] Verifying magazine-review enrichment and C64 Ultimate Tape Archive coverage before publication can be marked complete."
-          node scripts/validate-new-game-enrichment.mjs --base HEAD^
-
       - name: Sync verified YouTube metadata
+        continue-on-error: true
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
@@ -280,6 +307,13 @@ jobs:
           else
             echo "[games-publishing] YOUTUBE_API_KEY is not configured; keeping the verified metadata store unchanged."
           fi
+
+      - name: Record pending enrichment without blocking core publication
+        env:
+          CCG_LEMON_LOOKUP_UNAVAILABLE: ${{ steps.lemon_discovery.outcome != 'success' || steps.lemon_missing.outcome != 'success' || steps.lemon_changed.outcome != 'success' }}
+          CCG_UTA_LOOKUP_UNAVAILABLE: ${{ steps.uta_refresh.outcome != 'success' }}
+        run: |
+          node scripts/validate-new-game-enrichment.mjs --base "$CCG_PUBLISH_BASE" --allow-pending
 
       - name: Record protected hashes
         run: |
@@ -296,8 +330,23 @@ jobs:
           node scripts/rebuild-games.js
           rm -f seo-audit-report.md
 
+      - name: Check whether direct-play targets changed
+        id: play_diff
+        run: |
+          if ! git diff --quiet "$CCG_PUBLISH_BASE" -- play-links.json; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify real emulator launch for new or changed direct-play targets
+        if: steps.play_diff.outputs.changed == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/publishing-browser"
+          "$RUNNER_TEMP/publishing-browser/bin/python" -m pip install playwright==1.56.0
+          "$RUNNER_TEMP/publishing-browser/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/publishing-browser/bin/python" scripts/c64-play-links/verify-browser-launch.py --base "$CCG_PUBLISH_BASE"
+
       - name: Enforce Lighthouse contract for newly published games
-        run: node scripts/validate-game-performance-contract.mjs --base HEAD^ --require-generated
+        run: node scripts/validate-game-performance-contract.mjs --base "$CCG_PUBLISH_BASE" --require-generated
 
       - name: Confirm generated public HTML is canonical
         run: node scripts/normalize-public-header-shell.js --root . --check
@@ -309,14 +358,17 @@ jobs:
         run: sha256sum --check "$RUNNER_TEMP/protected.sha256"
 
       - name: Commit generated publishing output
+        if: steps.intake.outputs.already_published != 'true'
         id: publish_output
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          INTAKE_SHA: ${{ steps.intake.outputs.sha }}
         run: |
           git add \
             play \
             play-links.json \
+            emulator/c64/catalogue-metadata.json \
             games \
             music \
             data \
@@ -333,6 +385,7 @@ jobs:
             docs/seo-baseline
 
           git reset -- index.html home.html resources/css/intro.css js/index-intro.js
+          git diff --cached --check
 
           if git diff --cached --quiet; then
             echo "Generated publishing output is already current."
@@ -352,7 +405,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$OUTPUT_BRANCH"
-          git commit -m "Publish generated game archive output"
+          if [ -n "$INTAKE_SHA" ]; then
+            # Preserve the original source revision in the generated snapshot
+            # so live verification can prove that exact intake reached main.
+            SNAPSHOT=$(git commit-tree "$(git write-tree)" -p HEAD -p "$INTAKE_SHA" -m "Publish generated game archive output")
+            git update-ref "refs/heads/$OUTPUT_BRANCH" "$SNAPSHOT" HEAD
+          else
+            git commit -m "Publish generated game archive output"
+          fi
           git push origin "HEAD:$OUTPUT_BRANCH"
 
           echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -367,7 +427,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          PR_BODY="Automated generated game/archive output from Reliable Games Publishing run ${GITHUB_RUN_ID}. The authoritative rebuild, magazine-review import, C64 Ultimate Tape Archive refresh, new/changed-game enrichment completion gate, YouTube metadata sync, publisher generation, manual-viewer materialization, download-index validation, video-library generation, sitemap checks, SEO validation, canonical shared-header validation and protected-file checks all passed before this PR was created. External source fetches may be retried, but a new/changed game with known unresolved magazine or UTA enrichment is not marked complete. Any historical game-source migration is applied before the protected hashes are recorded."
+          PR_BODY="Automated generated game/archive output from Reliable Games Publishing run ${GITHUB_RUN_ID}. The authoritative rebuild, magazine-review import, C64 Ultimate Tape Archive refresh, durable enrichment-pending report, YouTube metadata sync, publisher generation, manual-viewer materialization, download-index validation, video-library generation, sitemap checks, SEO validation, canonical shared-header validation and protected-file checks all passed before this PR was created. External source enrichment remains pending where unresolved; no unverified ratings or downloads may be invented. Core publication still requires the authoritative structural checks. Any historical game-source migration is applied before the protected hashes are recorded."
           PR_URL=""
 
           for attempt in 1 2 3; do

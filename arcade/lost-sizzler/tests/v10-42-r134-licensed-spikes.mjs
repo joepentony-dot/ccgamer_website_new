@@ -25,7 +25,9 @@ const provenance = readFileSync(join(root, `${assetRoot}/PROVENANCE.md`), 'utf8'
 const render = readFileSync(join(root, 'js/game-render.js'), 'utf8');
 assert.match(credits, /Stealthix/);
 assert.match(provenance, /CC0 1\.0/);
-assert.match(render, /if\(t\.kind==="spike"&&spikeArtReady\)/);
+assert.match(render, /if\(t\.kind==="spike"&&spikeArtReady&&r288DrawSpikeMechanism\(s,spikeFrames\[r286SpikeFrame\(t,now,active,still\)\],active,still,r286SpikeFrame\(t,now,active,still\)\)\)/);
+assert.match(render, /else if\(t\.kind==="spike"&&r286DrawSpikeBackup\(s,active,still\)\)/);
+assert.match(render, /function r288DrawSpikeMechanism\(s,image,active,still,frame\)/);
 assert.match(render, /spikeArtReady=spikeFrames\.length===4/);
 for (let i = 0; i < expected.length; i++) {
   const [filename, fingerprint] = expected[i];

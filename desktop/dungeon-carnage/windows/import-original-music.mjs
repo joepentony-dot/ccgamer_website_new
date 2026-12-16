@@ -2,7 +2,7 @@
 /**
  * Windows-only staging enhancement: import the 16 ORIGINAL owner-provided MP3s
  * into a verified standalone itch package, then rewrite only its copied
- * Supabase music URLs. Never touches the website source, backend or MP3s.
+ * legacy Supabase or R283 local music URLs. Never touches the website source, backend or MP3s.
  * Usage: node import-original-music.mjs --game <staged-game> --music <recovered-files>
  */
 import fs from "node:fs/promises";
@@ -31,14 +31,32 @@ export const TRACKS=Object.freeze([
   ["lostSizzlerStalker","1787411624977-3-count-loadula-02.mp3",1946239,"402a45c1c17d9598f5f7b8713a7a685c"],
   ["lostSizzlerStalker","1787411625578-4-count-loadula-03.mp3",3982975,"f3758bddb5267fec3b5e81e22766c5c8"]
 ]);
+const LOCAL="assets/audio/music/ccg-originals/";
+function localName(name){
+  const match=/^\d+-\d+-(.+\.mp3)$/.exec(name);
+  if(!match)throw new Error("Unrecognised original soundtrack name: "+name);
+  return match[1];
+}
 export function remapMusicUrls(source){
   let patched=source;
-  for(const [category,name] of TRACKS){
-    const url=REMOTE+category+"/"+name;
-    if(!patched.includes(url))throw new Error("Canonical soundtrack URL missing: "+name);
-    patched=patched.split(url).join("assets/audio/music/originals/"+category+"/"+name);
+  // Accept either complete canonical inventory, not a partial/mixed migration.
+  const mappings=TRACKS.map(([category,name])=>({
+    name,remote:REMOTE+category+"/"+name,local:LOCAL+localName(name),
+    target:"assets/audio/music/originals/"+category+"/"+name
+  }));
+  const remoteCount=mappings.filter(t=>source.includes(t.remote)).length;
+  const localCount=mappings.filter(t=>source.includes(t.local)).length;
+  const remoteMode=remoteCount===TRACKS.length&&localCount===0;
+  const localMode=localCount===TRACKS.length&&remoteCount===0;
+  if(!remoteMode&&!localMode){
+    const missing=mappings.find(t=>!source.includes(t.remote)&&!source.includes(t.local));
+    if(missing)throw new Error("Canonical soundtrack URL missing: "+missing.name);
+    throw new Error("Mixed canonical soundtrack routes; refusing incomplete migration");
   }
-  if(patched.includes(REMOTE))throw new Error("Unexpected original soundtrack URL remains");
+  for(const track of mappings){
+    patched=patched.split(remoteMode?track.remote:track.local).join(track.target);
+  }
+  if(patched.includes(REMOTE)||patched.includes(LOCAL))throw new Error("Unexpected original soundtrack URL remains");
   // The guarded R119 preview may override the playlist with bundled WAVs.
   // When all 16 original MP3s have passed their fingerprints, remove only
   // that known staging-only WAV override; never edit live website sources.
@@ -68,7 +86,10 @@ async function findOriginal(folder,category,name){
     path.join(folder,name),
     path.join(folder,category,name),
     path.join(folder,"music",category,name),
-    path.join(folder,"originals",category,name)
+    path.join(folder,"originals",category,name),
+    // Recovered R283 catalogue may use the verified short filenames.
+    path.join(folder,localName(name)),
+    path.join(folder,"ccg-originals",localName(name))
   ];
   for(const file of choices)try{await regularFile(file);return file}catch(error){
     if(error.code!=="ENOENT")throw error

@@ -8,6 +8,8 @@ on:
       - "js/ccg-c64/arena/client/heliohost-board.mjs"
       - "js/ccg-c64/arena/client/auto-run-controller.mjs"
       - "js/ccg-c64/arena-preview.js"
+      - "js/ccg-c64/arena/view/future-local-score.mjs"
+      - "scripts/high-score-arena/qualify-paradroid-positive.mjs"
       - "js/ccg-c64/arena/client/arena-supabase-*.mjs"
       - "js/ccg-c64/arena/client/arena-top5-*.mjs"
       - "tests/arena-supabase-*.test.mjs"
@@ -17,6 +19,8 @@ on:
       - "js/ccg-c64/arena/client/website-score-session.mjs"
       - "js/ccg-c64/arena/games/dropzone/preview.mjs"
       - "resources/css/ccg-high-score-arena-dropzone.css"
+      - "resources/css/ccg-high-score-arena-preview.css"
+      - "js/ccg-c64/arena/view/arena-entry-panel.mjs"
       - "tests/high-score-arena-website-score-session.test.mjs"
       - "js/ccg-c64/arena/client/sierra-heliohost-board.mjs"
       - "js/ccg-c64/arena/client/sierra-auto-run-controller.mjs"
@@ -68,6 +72,8 @@ jobs:
           node --check js/ccg-c64/arena/client/heliohost-board.mjs
           node --check js/ccg-c64/arena/client/auto-run-controller.mjs
           node --check js/ccg-c64/arena-preview.js
+          node --check js/ccg-c64/arena/view/arena-entry-panel.mjs
+          node --check js/ccg-c64/arena/games/dropzone/preview.mjs
           node --check js/ccg-c64/arena/read-sierra-crossfire-screen-score.mjs
           node --check js/ccg-c64/arena/observe-sierra-crossfire-run.mjs
           node --check js/ccg-c64/arena/sierra-one-click-launch.mjs
@@ -101,12 +107,54 @@ jobs:
           if grep -Ei 'supabase|service_role|anon_key|auth.users' js/ccg-c64/arena/client/heliohost-attempt.mjs js/ccg-c64/arena/client/heliohost-board.mjs js/ccg-c64/arena/client/auto-run-controller.mjs js/ccg-c64/arena/client/heliohost-member-session.mjs; then
             echo "Legacy transport must remain isolated from Supabase"; exit 1
           fi
-      - name: Verify default-off community flags and absence of legacy networking in active overlays
+      - name: Verify Crossfire-only community release scope and absence of legacy networking in active overlays
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'window.CCG_ARENA_TOP5_ENABLED = false;' emulator/c64/index.html
+          test "$(grep -Fc 'window.CCG_ARENA_TOP5_ENABLED = true;' emulator/c64/index.html)" = 1
+          test "$(grep -Fc 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html)" = 1
+          if grep -Eq 'window\.CCG_ARENA_TOP5_ENABLED\s*=\s*false|window\.CCG_ARENA_TOP5_DROPZONE_ENABLED\s*=\s*true' emulator/c64/index.html; then
+            echo 'Unexpected Arena release flag'; exit 1
+          fi
           grep -Fq 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html
           if grep -E 'readHelioHostCrtBoard|SierraHelioHostScoreBridge|watchWebsiteScoreMode|heliohost-score-login' js/ccg-c64/arena-preview.js js/ccg-c64/arena/games/dropzone/preview.mjs; then
             echo "Legacy network route must not be active in community overlays"; exit 1
           fi
+
+  paradroid-original-positive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Obtain a genuine positive score through normal joystick input and cold replay
+        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-positive"
+      - name: Preserve genuine cartridge evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paradroid-original-positive-evidence
+          path: ${{ runner.temp }}/paradroid-positive/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  paradroid-original-terminal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Obtain and reproduce a genuine positive terminal score through normal input only
+        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal
+      - name: Preserve terminal qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paradroid-original-terminal-evidence
+          path: ${{ runner.temp }}/paradroid-terminal/
+          if-no-files-found: ignore
+          retention-days: 7

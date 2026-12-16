@@ -91,12 +91,12 @@ expect(config?.systemGroups?.C64 === "c64-default", "C64 pages must map to the C
 expect(config?.systemGroups?.AMIGA === "amiga-default" || config?.systemGroups?.Amiga === "amiga-default", "Amiga pages must map to the Amiga recommendation group");
 
 const spotlight = config?.homepageSpotlight || {};
-expect(spotlight.enabled === true, "THEA1200 home spotlight must be enabled");
+expect(spotlight.enabled === false, "Retired THEA1200 home spotlight must remain disabled");
 expect(spotlight.product === "thea1200", "Home spotlight must point at THEA1200");
 expect(spotlight.start === "2026-09-01T00:00:00Z", "THEA1200 campaign start date changed unexpectedly");
 expect(spotlight.end === "2026-12-14T23:59:59.999Z", "THEA1200 campaign must end before the 15 December shop switch");
 const shop = config?.homepageRetroShop || {};
-expect(shop.enabled === true, "CCG Retro Shop replacement must be enabled");
+expect(shop.enabled === false, "Legacy injected Retro Shop banner must remain disabled; retain the static shop route");
 expect(shop.start === "2026-12-15T00:00:00Z", "CCG shop switch must begin at midnight GMT on 15 December 2026");
 expect(Date.parse(spotlight.end) + 1 === Date.parse(shop.start), "A1200 and shop campaign windows must be consecutive");
 expect(shop.activeTag === "joepentony-20", "Owner-confirmed Influencer tracking ID must be preserved");
@@ -110,7 +110,9 @@ const expectedLists = ["1VTVYVC8X7SDE", "12HA8QPINLWST", "1OSXO76IN2A73"];
     expect(url.pathname === "/shop/cheekycommodoregamer/list/" + expectedLists[index], "Home collection " + index + " has the wrong Idea List");
     expect(url.searchParams.get("tag") === shop.activeTag, "Home collection " + index + " lost its Influencer tracking ID");
 });
-expect(products?.thea1200?.releaseDate === "2026-12-15T00:00:00Z", "THEA1200 expected date must remain 15 December 2026");
+expect(products?.thea1200?.releaseDate === "2026-12-15T00:00:00Z", "THEA1200 actual launch date must remain 15 December 2026");
+expect(products?.thea1200?.badge === "AMIGA HARDWARE PICK", "THEA1200 must use an evergreen badge");
+expect(!/currently expected|retailer estimate|pre-order/i.test(products?.thea1200?.description || ""), "THEA1200 product copy must not retain stale launch estimates");
 expectText(String(spotlight.copy || ""), "helps support the channel", "THEA1200 home copy must explain that the affiliate link supports the channel");
 
 const renderer = read(rendererPath);
@@ -127,7 +129,12 @@ expectText(renderer, 'function armHomeShopSwitch(config)', "The home shop must a
 expectText(renderer, 'data-ccg-home-spotlight-kind", "retro-shop"', "Home shop replacement marker is missing");
 
 const loader = read(loaderPath);
-expectText(loader, 'script.src = "/js/affiliate-products.js"', "Home page loader must load the affiliate showcase renderer");
+expectText(loader, 'script.src = "/js/affiliate-products.js"', "Legacy loader remains available only outside the canonical static homepage");
+expectText(loader, 'document.querySelector("section.ccg-amazon-home-promo")', "Canonical static shop must suppress legacy loader");
+expectText(renderer, 'document.querySelector("section.ccg-amazon-home-promo")', "Canonical static shop must suppress legacy runtime insertion");
+const home = read("home.html");
+expect(!home.includes("ccg-thea1200-home") && !home.includes("home-thea1200.css"), "Retired homepage panel and stylesheet must stay absent");
+expectText(home, 'href="/retro-shop.html"', "Home must retain the regular Retro Shop route");
 expect(loader.indexOf("loadHomeAffiliateShowcase();") < loader.indexOf("if (!API_KEY)"), "Home affiliate loader must run even when the YouTube API key is absent");
 
 const disclosure = read(disclosurePath);
@@ -147,4 +154,4 @@ if (failures.length) {
     process.exit(1);
 }
 
-console.log(`Amazon Associates reactivation audit passed: ${Object.keys(products).length} products, ${Object.keys(groups).length} contextual groups, THEA1200-to-Retro-Shop date handover protected.`);
+console.log(`Amazon Associates reactivation audit passed: ${Object.keys(products).length} products, ${Object.keys(groups).length} contextual groups, THEA1200 retirement, existing tracking and historical handover protected.`);

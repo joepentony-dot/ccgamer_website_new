@@ -1,4 +1,5 @@
 function tryKnockPosition(ent,dx,dy){
+  const direction=W.movementDirection?.(dx,dy,ent?.facing)||{x:dx,y:dy};dx=direction.x;dy=direction.y;if(!dx&&!dy)return false;
   const nx=ent.x+dx,ny=ent.y+dy;
   if(!W.walkable(world.map,nx,ny,host))return false;
   if(host.enemies?.some(e=>e!==ent&&e.alive&&e.x===nx&&e.y===ny))return false;
@@ -14,7 +15,7 @@ function tryKnockPosition(ent,dx,dy){
   ent.x=nx;ent.y=ny;return true
 }
 function knockEnemyAway(e,from){if(!e||!from)return;const dx=Math.sign(e.x-from.x),dy=Math.sign(e.y-from.y);if(dx||dy){if(!tryKnockPosition(e,dx,dy)){if(dx)tryKnockPosition(e,dx,0);else if(dy)tryKnockPosition(e,0,dy)}}}
-function knockPlayerAway(p,from){if(!p||!from)return;const dx=Math.sign(p.x-from.x),dy=Math.sign(p.y-from.y),nx=p.x+dx,ny=p.y+dy;if((dx||dy)&&W.playerWalkable(world.map,nx,ny,host)){p.x=nx;p.y=ny}}
+function knockPlayerAway(p,from){if(!p||!from)return;const direction=W.movementDirection?.(p.x-from.x,p.y-from.y,p.dir)||{x:Math.sign(p.x-from.x),y:Math.sign(p.y-from.y)},dx=direction.x,dy=direction.y,nx=p.x+dx,ny=p.y+dy;if((dx||dy)&&W.playerWalkable(world.map,nx,ny,host)){p.x=nx;p.y=ny}}
 function collideWithEnemy(p,e,fromX,fromY){
   if(!p||!e)return;
   if(e.treasureBat){
@@ -28,7 +29,7 @@ function collideWithEnemy(p,e,fromX,fromY){
     }
     return
   }
-  const dx=Math.sign(e.x-fromX),dy=Math.sign(e.y-fromY);
+  const contact=W.movementDirection?.(e.x-fromX,e.y-fromY,p.dir)||{x:Math.sign(e.x-fromX),y:Math.sign(e.y-fromY)},dx=contact.x,dy=contact.y;
   const meleeOnly=!(p.firearmUnlocked&&p.weapon&&Number(p.mana||0)>0);
   if(meleeOnly){
     // Sword combat happens from the adjacent tile. Walking into a target must
@@ -562,6 +563,7 @@ function bossBurst(fight,boss,phase){
   const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
   const style=phase>=3&&fight.floor===15?(Math.floor(performance.now()/900)%2?"fire":"shock"):fight.style||"shock",power=phase>=3?3:2,ttl=phase>=3?12:10;
   for(const [dx,dy] of dirs)spawnEnemyShot({x:boss.x,y:boss.y,dx,dy,power,style,ttl,source:fight.name,enemyId:boss.id,damageScale:1});
+  try{window.CCGRecordBossBurst?.(boss,phase,performance.now())}catch(_){}
   S.sfx(style==="fire"?"flame":"enemy");shake=Math.max(shake,phase>=3?10:6)
 }
 function bossRewardCell(fight){
@@ -696,7 +698,8 @@ function movementTriggers(p,deliberate=false){
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
 function movePlayer(p,dx,dy,dash=false){
-  if(mode!=="playing"||!p||(p.hitStunMs||0)>0)return;p.dir={x:dx,y:dy};const ox=p.x,oy=p.y;
+  if(mode!=="playing"||!p||(p.hitStunMs||0)>0)return;
+  const direction=W.movementDirection?.(dx,dy,p.dir)||{x:dx,y:dy};dx=direction.x;dy=direction.y;if(!dx&&!dy)return;p.dir={x:dx,y:dy};const ox=p.x,oy=p.y;
   for(let n=0;n<(dash?2:1);n++){
     if(dx&&dy&&!diagonalClear(dx,dy,p)){if(n===0)S.sfx("wall");break}
     const warp=(!dy)?W.tunnelDestination(world,p.x,p.y,dx,dy):null;if(warp){if(!W.playerWalkable(world.map,warp.x,warp.y,host)){if(n===0)S.sfx("wall");break}p.x=warp.x;p.y=warp.y;p.rx=warp.x;p.ry=warp.y;S.sfx("warp");burst(p.x,p.y,P.cyan,18,1.2);movementTriggers(p,true);continue}
@@ -731,7 +734,7 @@ function weaponDirections(p,d){const w=p.weapon||{};if(w.id==="shock")return[{x:
 function breakableFurnitureAhead(p,d){
   if(!p||!host?.blockingDecor)return false;
   const dir=attackDirection(p,d),tx=Math.round(Number(p.x||0)+dir.x),ty=Math.round(Number(p.y||0)+dir.y);
-  return (host.blockingDecor||[]).some(row=>row&&row.x===tx&&row.y===ty&&!row.structural&&Number(row.hp??2)>0)
+  return (host.blockingDecor||[]).some(row=>row&&row.x===tx&&row.y===ty&&!row.structural&&Number(row.hp??2)>0)||Boolean(W.woodenObjectiveAt?.(host,tx,ty))
 }
 function canonicalMeleeAttackIfRequired(p,d){
   const melee=window.CCGLostSizzlerMeleeAmmoV125;
@@ -884,11 +887,38 @@ function furnitureItem(blocker){
   floatText(blocker.x,blocker.y,"FOUND!",kind==="health"?P.green:kind==="ammo"?P.cyan:P.gold);return true;
 }
 function damageFurnitureAt(x,y,power=1,attacker=null){
-  const blocker=(host.blockingDecor||[]).find(d=>d.x===Math.round(x)&&d.y===Math.round(y));if(!blocker)return false;
+  const blocker=(host.blockingDecor||[]).find(d=>d.x===Math.round(x)&&d.y===Math.round(y));
+  if(!blocker){
+    const target=W.woodenObjectiveAt?.(host,Math.round(x),Math.round(y)),owner=window.CCGLostSizzlerV142R8BreakableInteractionDirector;
+    if(!target||typeof owner?.damageBreakable!=="function")return false;
+    const result=owner.damageBreakable(target.room,target.prop.id,Math.max(1,Number(power)||1));
+    if(!result?.changed)return false;
+    // R293: deliver the R8 outcome via the existing collectible item owner.
+    // Stable room/prop identity prevents duplicate drops; full inventories
+    // and full resources remain governed by the ordinary pickup guards.
+    if(result.destroyed&&result.reward){
+      const reward=result.reward,tier=Math.max(1,Math.min(4,Math.floor(Number(reward.tier)||1)));
+      const id="r293-wood-"+String(reward.roomKey)+"-"+String(reward.propId);
+      const item={id,x:target.prop.x,y:target.prop.y,active:true,r293WoodReward:true};
+      if(reward.kind==="equipment-cache"){
+        Object.assign(item,{kind:"loot",title:"Recovered Armour",loot:{kind:"armour",name:"Recovered Armour",amount:Math.min(4,tier+1)}});
+      }else if(reward.kind==="artefact-fragment"||reward.kind==="dossier-fragment"){
+        const name=reward.kind==="dossier-fragment"?"Recovered Dossier Artefact":"Recovered CCG Artefact";
+        Object.assign(item,{kind:"loot",title:name,loot:{kind:"artefact",name,rarity:tier>=3?"SIZZLER":"BUDGET"}});
+      }else if(reward.kind==="field-supplies"){
+        Object.assign(item,tier>=3?{kind:"potion",title:"Hidden Restoration Potion"}:{kind:"ammo",title:"Hidden Ammo Pack"});
+      }else{
+        Object.assign(item,{kind:"credits",title:"Hidden Gold Score Coin"});
+      }
+      host.items=host.items||[];
+      if(!host.items.some(row=>row.id===id))host.items.push(item);
+    }
+    S.sfx(result.destroyed?"woodbreak":"woodhit");host.revision=(host.revision||0)+1;return true;
+  }
   if(blocker.structural){S.sfx("wall");floatText(blocker.x,blocker.y,"SOLID",P.grey);return true}
   blocker.hp=Math.max(0,Number(blocker.hp??2)-Math.max(1,Number(power)||1));const decor=(world.decor||[]).find(d=>d.id===blocker.id);if(decor)decor.hp=blocker.hp;
-  if(blocker.hp>0){S.sfx("woodhit");burst(blocker.x,blocker.y,"#c49355",10,1);floatText(blocker.x,blocker.y,"CRACK!",P.gold);host.revision++;return true}
-  host.blockingDecor=host.blockingDecor.filter(d=>d!==blocker);if(decor)decor.destroyed=true;S.sfx("woodbreak");shake=Math.max(shake,5);const fx={type:"furniture",x:blocker.x,y:blocker.y,color:"#c89052"};onFX(fx);if(!furnitureAmbush(blocker,attacker))furnitureItem(blocker);host.revision++;return true
+  if(blocker.hp>0){S.sfx("woodhit");const material=blocker.type==="crate"?"crate":blocker.type==="barrel"?"barrel":blocker.v286SceneryOnly&&blocker.type==="pot"?"ceramic":null;if(material)onFX({type:"furniture-hit",x:blocker.x,y:blocker.y,color:material==="ceramic"?"#b47c58":"#c49355",material});else burst(blocker.x,blocker.y,"#c49355",10,1);floatText(blocker.x,blocker.y,"CRACK!",P.gold);host.revision++;return true}
+  host.blockingDecor=host.blockingDecor.filter(d=>d!==blocker);if(decor)decor.destroyed=true;const ceramic=blocker.v286SceneryOnly&&blocker.type==="pot";S.sfx(ceramic?"potbreak":"woodbreak");shake=Math.max(shake,ceramic?3:5);const fx={type:"furniture",x:blocker.x,y:blocker.y,color:ceramic?"#b47c58":"#c89052",...(ceramic?{material:"ceramic"}:blocker.type==="crate"?{material:"crate"}:blocker.type==="barrel"?{material:"barrel"}:{})};onFX(fx);if(!blocker.v286SceneryOnly&&!furnitureAmbush(blocker,attacker))furnitureItem(blocker);host.revision++;return true
 }
 function projectileImpactFxAllowed(){return particles.length<620&&rings.length<96&&floaters.length<72}
 function activeMeleeDeflection(p,now=performance.now()){
@@ -919,7 +949,7 @@ function stepProjectiles(){
     const e=host.enemies.find(e=>e.alive&&e.x===Math.round(nx)&&e.y===Math.round(ny));if(e){const impactCol=e.deathStalker&&e.voidStalker?P.purple:b.element==="shock"?P.cyan:b.element==="fire"?P.orange:P.gold;if(projectileImpactFxAllowed()){burst(e.x,e.y,impactCol,20,1.35);ring(e.x,e.y,impactCol,28)}const owner=findLocal(b.owner)||p1;if(owner)damageEnemy(e,b.power,b.element,owner);if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
     for(const lp of localPlayers())if(lp.id!==b.owner&&Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,1,true,b.ownerName||"your co-op partner",b.owner);break}
   }
-  for(const b of enemyBullets){if(Number.isFinite(Number(b?.__v142BornAt))&&projectileNow-Number(b.__v142BornAt)>MAX_PROJECTILE_WALL_MS)b.ttl=0;if(b.ttl<=0)continue;const nx=b.x+b.dx,ny=b.y+b.dy;if(!projectilePathClear(b,nx,ny)){b.ttl=0;continue}b.x=nx;b.y=ny;b.ttl--;if(b.style==="fire")burst(nx,ny,Math.random()<.5?P.orange:P.gold,3,.6);let deflected=false;for(const lp of localPlayers()){if(deflectEnemyProjectile(lp,b,nx,ny,projectileNow)){deflected=true;break}if(Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,Number(b.power||1),false,b.source||"enemy");const px=lp.x+b.dx,py=lp.y+b.dy;if(W.playerWalkable(world.map,px,py,host)){lp.x=px;lp.y=py}break}}if(deflected)continue}
+  for(const b of enemyBullets){if(Number.isFinite(Number(b?.__v142BornAt))&&projectileNow-Number(b.__v142BornAt)>MAX_PROJECTILE_WALL_MS)b.ttl=0;if(b.ttl<=0)continue;const nx=b.x+b.dx,ny=b.y+b.dy;if(!projectilePathClear(b,nx,ny)){b.ttl=0;continue}b.x=nx;b.y=ny;b.ttl--;if(b.style==="fire")burst(nx,ny,Math.random()<.5?P.orange:P.gold,3,.6);let deflected=false;for(const lp of localPlayers()){if(deflectEnemyProjectile(lp,b,nx,ny,projectileNow)){deflected=true;break}if(Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,Number(b.power||1),false,b.source||"enemy");const push=W.movementDirection?.(b.dx,b.dy,lp.dir)||{x:b.dx,y:b.dy},px=lp.x+push.x,py=lp.y+push.y;if(W.playerWalkable(world.map,px,py,host)){lp.x=px;lp.y=py}break}}if(deflected)continue}
   for(let i=bullets.length-1;i>=0;i--)if(bullets[i].ttl<=0)bullets.splice(i,1);for(let i=enemyBullets.length-1;i>=0;i--)if(enemyBullets[i].ttl<=0)enemyBullets.splice(i,1)
 }
 function releaseSealedDeathRoom(roomId){
@@ -1133,7 +1163,7 @@ function updateRescue(){
     r._ccgSanctuaryVoice=true;
     try{window.CCGLostSizzlerVoice?.say?.("scoutSanctuaryNear",{cooldown:0})}catch(_){}
   }
-  if(distance>1){const next=SYS.pathStep(world,host,r,target,true);if(next){r.x=next.x;r.y=next.y}}
+  if(distance>1){const next=SYS.pathStep(world,host,r,target,true);if(next){const fromX=r.x,fromY=r.y;r.x=next.x;r.y=next.y;try{window.CCGRecordScoutMotion?.(r,fromX,fromY,r.x,r.y,now)}catch(_){}}}
   if(SYS.inSanctuary(world,r.x,r.y)){
     r.rescued=true;r.following=false;
     // The rescue state changes here (not in triggerRescue): give the scout,
@@ -1157,6 +1187,7 @@ function updateStalker(dt){
     const elapsed=Number.isFinite(dt)?Math.max(0,Math.min(dt,5000)):0;
     const due=remaining-elapsed,ticks=Math.min(5,Math.max(0,Math.ceil((1-due)/1000))),residual=due+ticks*1000;
     s.drainTimer=ticks===5&&residual<=0?1000:Math.max(1,Math.min(1000,residual));
+    if(ticks>0)try{window.CCGRecordCountDrain?.(s,performance.now())}catch(_){}
     for(let i=0;i<ticks;i++){
       const drain=C.stalker.drainPerSecond||10;
       score=Math.max(0,score-drain);target.totalXp=Math.max(0,(target.totalXp||0)-drain);
@@ -1310,9 +1341,9 @@ function update(dt){
   sendCD-=dt;worldCD-=dt;surroundCD-=dt;specialCD-=dt;move1-=dt;move2-=dt;fire1=Math.max(0,fire1-dt);fire2=Math.max(0,fire2-dt);fireBuffer1=Math.max(0,fireBuffer1-dt);fireBuffer2=Math.max(0,fireBuffer2-dt);lowHealthCD-=dt;updateToast(dt);updateDoors();updateGamepad();
   for(const p of localPlayers()){
     if(p.invuln>0)p.invuln-=dt;if(p.hitStunMs>0)p.hitStunMs=Math.max(0,p.hitStunMs-dt);if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(p.torchMs>0)p.torchMs=Math.max(0,p.torchMs-dt);if(p.rapidMs>0)p.rapidMs=Math.max(0,p.rapidMs-dt);if(p.ammoFlashMs>0)p.ammoFlashMs=Math.max(0,p.ammoFlashMs-dt);
-    updateEmergencyAmmo(p,dt);updateLastResortHealth(p,dt);p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32;updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
+    updateEmergencyAmmo(p,dt);updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
   }
-  for(const p of remote.values()){if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);p.rx+=(p.x-p.rx)*.28;p.ry+=(p.y-p.ry)*.28}
+  for(const p of remote.values()){if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.28);else{p.rx+=(p.x-p.rx)*.28;p.ry+=(p.y-p.ry)*.28}}
   for(const e of host.enemies||[])if(e.hpBarMs>0)e.hpBarMs=Math.max(0,e.hpBarMs-dt);for(const g of host.generators||[])if(g.hpBarMs>0)g.hpBarMs=Math.max(0,g.hpBarMs-dt)
   // Movement is the first keyboard gameplay action in the frame. A busy or faulting
   // combat path must never stop an already-held movement command being serviced.

@@ -231,6 +231,7 @@ try{
     await page.waitForFunction(()=>window.CCGLostSizzlerEnvironmentAtlasFix?.state?.installed===true&&window.__CCG_LOST_SIZZLER_QUALITY_V135__===true);
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.waitForFunction(()=>dungeonReducedMotion());
+    const beforeRenderer=path.basename(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR||"")==="dungeon-r125-visual-before";
     const focused=await page.evaluate(()=>{
       const state=()=>JSON.stringify({floor:run.floor,player:[p1.x,p1.y,p1.health],score:typeof score==="number"?score:null,gold:run.gold,map:world.map,decor:world.decor,lights:world.wallLights});
       const before=state(),quality=dungeonRenderPerformance.quality,originalLights=world.wallLights,originalCam=cam,originalView=view,originalFocus=focus;
@@ -269,10 +270,13 @@ try{
         if(!inView||!near)throw Error('R208 wall-light fixture outside its real camera/visibility guards: '+JSON.stringify({x,y,cam,view,inView,near}));
         const phase=tileHash(x,y,0)%4;
         const n=calls.length;drawWallLights();drawWallLights();const reduced=calls.slice(n).filter(c=>c.kind==="torch").map(c=>c.frame);
-        dungeonRenderPerformance.quality="severe";const severeStart=calls.length;drawWallLights();
-        const severeAssetDraws=calls.slice(severeStart).filter(c=>c.kind==="torch").length;
+        dungeonRenderPerformance.quality="severe";const severeStart=calls.length;drawWallLights();drawWallLights();
+        const severeFrames=calls.slice(severeStart).filter(c=>c.kind==="torch").map(c=>c.frame);
+        const severeProbe=[];for(const clock of [0,120,360]){const start=calls.length;const drawn=drawDungeonWallTorchR208({x:0,y:C.tile*1.25},0,clock,true,true);severeProbe.push({drawn,frames:calls.slice(start).filter(c=>c.kind==="torch").map(c=>c.frame)})}
+        const severeAssetDraws=severeFrames.length;
+        const staticSevereSource=/if\(severe\)animateFx=false;/.test(String(drawDungeonWallTorchR208));
         const severeLandmark=drawDungeonLandmarkR208({type:"pool",...tile},{x:0,y:0});
-        return{landmarks,torchFrames,reduced,phase,inView,near,severeAssetDraws,severeLandmark,reducedMotion:dungeonReducedMotion(),sheet:sheet.toDataURL("image/png"),before};
+        return{landmarks,torchFrames,reduced,phase,inView,near,severeAssetDraws,severeFrames,severeProbe,staticSevereSource,severeLandmark,reducedMotion:dungeonReducedMotion(),sheet:sheet.toDataURL("image/png"),before};
       }finally{
         world.wallLights=originalLights;dungeonRenderPerformance.quality=quality;cam=originalCam;view=originalView;focus=originalFocus;
         if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
@@ -286,13 +290,17 @@ try{
     assert.deepEqual(focused.torchFrames.map(row=>row.result),[true,true,true,true]);
     assert.deepEqual(focused.torchFrames.map(row=>row.frame),[0,1,2,3]);
     assert.equal(focused.inView,true);assert.equal(focused.near,true);assert.equal(focused.reducedMotion,true);assert.deepEqual(focused.reduced,[focused.phase,focused.phase],"actual wall-light owner must use a stable licensed frame in reduced motion");
-    assert.equal(focused.severeAssetDraws,0);assert.equal(focused.severeLandmark,false);
+    // The comparison-only historical renderer may intentionally omit torch art under load.
+    // The current candidate must paint a stable decoded frame, without animation or landmarks.
+    if(beforeRenderer&&!focused.staticSevereSource){assert.equal(focused.severeAssetDraws,0);assert.deepEqual(focused.severeProbe.map(row=>row.drawn),[false,false,false]);assert.ok(focused.severeProbe.every(row=>row.frames.length===0))}
+    else{assert.equal(focused.severeAssetDraws,2);assert.deepEqual(focused.severeFrames,[focused.phase,focused.phase]);assert.deepEqual(focused.severeProbe.map(row=>row.drawn),[true,true,true]);assert.deepEqual(focused.severeProbe.map(row=>row.frames),[[0],[0],[0]])}
+    assert.equal(focused.severeLandmark,false);
     if(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR){
       const dir=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);fs.mkdirSync(dir,{recursive:true});
       fs.writeFileSync(path.join(dir,"r208-focused-landmarks-torches.png"),Buffer.from(focused.sheet.split(",")[1],"base64"));
       const {sheet,before,...metrics}=focused;fs.writeFileSync(path.join(dir,"r208-focused-landmarks-torches.json"),JSON.stringify(metrics,null,2));
     }
-    console.log("R208 actual decoded Canvas landmark pixels, wall-light owner, animation frames, reduced motion and severe fallback PASS");
+    console.log("R208 actual decoded Canvas landmark pixels, wall-light owner, animation frames, reduced motion and severe presentation PASS");
   }
 
   // R210: prove all 140 material cells on the actual decoded Canvas path.
@@ -371,6 +379,467 @@ try{
     const output=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);
     fs.mkdirSync(output,{recursive:true});
     const samples=[];
+    // R284: all-floor screenshots show starting rooms. Capture the actual
+    // generated sanctuary on both devices and compare the exact R283 renderer.
+    const sanctuarySamples=[];
+    const sanctuaryPath="arcade/lost-sizzler/js/v10-41-sanctuary-azalea.js";
+    const previousRef="bb9146d41c4a2437b6441edab01f9e432e25d9a1";
+    const previousBlob="163b8b7094063142cbc0d90dd42acc352176fe60";
+    const currentBlob="aa80cb84658aedf28cb79d903edf358111529a2a";
+    const {createHash}=await import("node:crypto");
+    const hashBlob=bytes=>createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+    const isR284=hashBlob(fs.readFileSync(path.join(repo,sanctuaryPath)))===currentBlob;
+    let previousSanctuary=null;
+    if(isR284){
+      // Keep the exact historical renderer as a hash-pinned test-only fixture.
+      // A shallow Actions checkout does not necessarily contain the R283 tree.
+      previousSanctuary=fs.readFileSync(path.resolve(here,"../fixtures/r283-sanctuary-renderer.js.txt"));
+      assert.equal(hashBlob(previousSanctuary),previousBlob,"Before renderer must be the exact R283 source");
+    }
+    const captureSanctuary=async(page,label,target=null)=>{
+      const result=await page.evaluate(({target,candidate})=>{
+        const scenes=host?.sanctuaryScenes||[];
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage"),cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]);
+        const state=()=>JSON.stringify({map:world.map,scenes:host.sanctuaryScenes||[],blocking:host.blockingDecor,items:host.items});
+        const before=state(),blocked=new Set((host.blockingDecor||[]).map(q=>q.x+","+q.y));
+        const names=["sanctuary-nature-r237.png","fish-r245.png","water-r262.png","tree-r247.png"];
+        let chosen=null;
+        try{
+          for(const scene of scenes){
+            if(target&&scene.roomId!==target.roomId)continue;
+            if(scene.lake.length<6||!scene.trees.length)continue;
+            const room=world.rooms[scene.roomId],points=target?[target.position]:[scene.regen,...scene.trees];
+            if(!target)for(let y=room.y+1;y<room.y+room.h-1;y++)for(let x=room.x+1;x<room.x+room.w-1;x++)points.push({x,y});
+            for(const q of points){
+              if(!q||world.map[q.y]?.[q.x]!==0||blocked.has(q.x+","+q.y))continue;
+              Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});
+              if(!scene.lake.every(cell=>visibleTo(p1,cell.x,cell.y))||!scene.trees.some(cell=>visibleTo(p1,cell.x,cell.y)))continue;
+              chosen={scene,position:{x:q.x,y:q.y}};break;
+            }
+            if(chosen)break;
+          }
+          if(!chosen)return null;
+          const calls=[],otherWaterCalls=[],viewport={x:0,y:0,w:canvas.width,h:canvas.height};
+          dungeonRenderPerformance.quality="rich";
+          ctx.drawImage=function(image,...args){
+            const name=names.find(n=>String(image?.src||"").split("?")[0].endsWith("/"+n));
+            if(name&&(args.length===8||args.length===4||args.length===2)){
+              const dimensions=[image.naturalWidth,image.naturalHeight];
+              const source=args.length===8?args.slice(0,4):[0,0,...dimensions];
+              const dest=args.length===8?args.slice(4):args.length===4?args:[...args,...dimensions];
+              const t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2;
+              const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height){
+                // R286 uses the same licensed shallow-water crop for non-Sanctuary
+                // rain puddles. Its sub-tile destination is not a Sanctuary lake
+                // surface or shoreline strip (both have at least one full tile axis).
+                const otherWater=name==="water-r262.png"&&dest[2]<C.tile&&dest[3]<C.tile;
+                (otherWater?otherWaterCalls:calls).push({name,source,dimensions,dest});
+              }
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          renderView(p1,viewport);
+          const visibleCalls=calls.slice(),reducedMotion=dungeonReducedMotion();
+          if(candidate&&!names.every(name=>visibleCalls.some(call=>call.name===name)))return null;
+          const pixels=canvas.toDataURL("image/png"),times=[];
+          for(let i=0;i<7;i++){calls.length=0;const started=performance.now();renderView(p1,viewport);times.push(performance.now()-started)}
+          times.sort((a,b)=>a-b);
+          return{floor:run.floor,seed:String(PGR.floorSeed(run)),roomId:chosen.scene.roomId,position:chosen.position,
+            scene:JSON.stringify(chosen.scene),viewport:{width:innerWidth,height:innerHeight},canvas:{width:canvas.width,height:canvas.height},
+            reducedMotion,visibleCalls,otherWaterCalls:otherWaterCalls.slice(),cpuMedianMs:times[3],cpuMaxMs:times[6],pixels};
+        }finally{
+          Object.assign(p1,saved);dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(state()!==before)throw Error("R284 sanctuary rendering mutated gameplay geometry");
+        }
+      },{target,candidate:!target});
+      if(!result)return null;
+      const {pixels,...metrics}=result;
+      fs.writeFileSync(path.join(output,label+"-sanctuary.png"),Buffer.from(pixels.split(",")[1],"base64"));
+      return metrics;
+    };
+
+    // R285: capture the same generated room and actual renderer in both revisions.
+    // Historical renderer is a pinned local test fixture, never a production override.
+    const r285RendererPath="arcade/lost-sizzler/js/game-render.js";
+    const r285CurrentBlob="a019205dd7101192c1be6624371dcbb4fef550f8";
+    const r285PreviousBlob="847dd43b8ba370e8d5460ac003a90cc8cd8db2ad";
+    const isR285=hashBlob(fs.readFileSync(path.join(repo,r285RendererPath)))===r285CurrentBlob;
+    const r285Samples=[];
+    const r285Kinds=["carpet","masonry","masonry-wall","embers","arrows"];
+    let r285PreviousRenderer=null;
+    if(isR285){
+      r285PreviousRenderer=fs.readFileSync(path.resolve(here,"../fixtures/r284-game-render.js.txt"));
+      assert.equal(hashBlob(r285PreviousRenderer),r285PreviousBlob,"Exact R284 renderer required for paired comparison");
+    }
+    const captureR285=async(capturePage,label,kind,target=null)=>{
+      const result=await capturePage.evaluate(({kind,target})=>{
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldElapsed=host.floorElapsed,oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage"),cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]);
+        const geometry=()=>JSON.stringify({map:world.map,rooms:world.rooms,hazards:host.hazardRooms,blocking:host.blockingDecor});
+        const before=geometry(),blocked=new Set((host.blockingDecor||[]).map(q=>q.x+","+q.y)),names={carpet:"carpet-r245.png",masonry:"masonry-r246.png","masonry-wall":"masonry-r246.png",embers:"hazards-r248.png",arrows:"hazards-r248.png"};
+        const hazardKind=kind==="embers"||kind==="arrows";
+        const possible=target?[target]:hazardKind?(host.hazardRooms||[]).filter(h=>h.type===kind).flatMap(h=>h.cells.map(q=>({roomId:h.roomId,position:{x:q.x,y:q.y}}))):
+          world.rooms.filter(r=>kind==="carpet"?r.grandHall&&!(host.hazardRooms||[]).some(h=>h.roomId===r.id):!r.grandHall&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&["IRON_KEEP","MOSS_CRYPT","EMBER_DUNGEON","BLOOD_CITADEL","SPIDER_NEST"].includes(r.theme)).flatMap(r=>{
+            const x=Math.floor(r.x+r.w/2),y=Math.floor(r.y+r.h/2);
+            if(kind==="carpet"){
+              const points=[];
+              for(let d=0;d<=Math.max(r.w,r.h);d++)for(const sign of d===0?[1]:[1,-1]){
+                const q=r.grandHallAxis==="horizontal"?{x:x+d*sign,y}:{x,y:y+d*sign};
+                if(q.x<r.x||q.x>=r.x+r.w||q.y<r.y||q.y>=r.y+r.h)continue;
+                if(world.map[q.y]?.[q.x]===0&&W.roomAt(world,q.x,q.y)===r.id)points.push({roomId:r.id,position:q});
+              }
+              return points;
+            }
+            if(kind==="masonry-wall"){
+              const points=[];
+              for(let yy=r.y;yy<r.y+r.h;yy++)for(let xx=r.x;xx<r.x+r.w;xx++){
+                if(world.map[yy]?.[xx]!==0||W.roomAt(world,xx,yy)!==r.id)continue;
+                if([[0,-1],[1,0],[0,1],[-1,0]].some(([dx,dy])=>world.map[yy+dy]?.[xx+dx]===1))
+                  points.push({roomId:r.id,position:{x:xx,y:yy}});
+              }
+              return points;
+            }
+            return [{roomId:r.id,position:{x,y}},{roomId:r.id,position:{x:x+1,y}},{roomId:r.id,position:{x,y:y+1}}];
+          });
+        let calls=[];
+        try{
+          dungeonRenderPerformance.quality="rich";
+          ctx.drawImage=function(image,...args){
+            const name=String(image?.src||"").split("?")[0].split("/").pop();
+            if(name===names[kind]&&args.length===8&&(!hazardKind||(kind==="arrows"?args[0]===64:args[0]<64))&&(kind!=="masonry-wall"||args[1]===16)&&(kind!=="masonry"||args[1]===0)){
+              const dest=args.slice(4),t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2;
+              const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)
+                calls.push({name,source:args.slice(0,4),dimensions:[image.naturalWidth,image.naturalHeight]});
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          for(const point of possible){
+            const q=point.position,room=world.rooms[point.roomId];
+            if(!room||world.map[q.y]?.[q.x]!==0||blocked.has(q.x+","+q.y))continue;
+            let elapsed=target?target.elapsed:0;
+            if(hazardKind&&!target){
+              const hazard=(host.hazardRooms||[]).find(h=>h.roomId===point.roomId&&h.type===kind);
+              if(!hazard)continue;
+              elapsed=-1;
+              for(let t=50;t<=24000;t+=50)if(SYS.hazardCellState(hazard,q.x,q.y,t).active){elapsed=t;break}
+              if(elapsed<0)continue;
+            }
+            Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});host.floorElapsed=elapsed;
+            cameras.clear();calls=[];
+            const viewport={x:0,y:0,w:canvas.width,h:canvas.height};
+            renderView(p1,viewport);calls=[];
+            renderView(p1,viewport);
+            const visibleCalls=calls.slice();
+            if(!target&&!visibleCalls.length)continue;
+            const pixels=canvas.toDataURL("image/png"),times=[];
+            for(let n=0;n<7;n++){calls=[];const started=performance.now();renderView(p1,viewport);times.push(performance.now()-started)}
+            times.sort((a,b)=>a-b);
+            return{kind,roomId:point.roomId,position:q,elapsed,floor:run.floor,runSeed:String(run.seed),seed:String(PGR.floorSeed(run)),room:JSON.stringify(room),hazard:JSON.stringify((host.hazardRooms||[]).find(h=>h.roomId===point.roomId)||null),reducedMotion:dungeonReducedMotion(),visibleCalls,cpuMedianMs:times[3],cpuMaxMs:times[6],pixels};
+          }
+          return null;
+        }finally{
+          Object.assign(p1,saved);host.floorElapsed=oldElapsed;dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(geometry()!==before)throw Error("R285 visual capture changed generated geometry");
+        }
+      },{kind,target});
+      if(!result)return null;
+      const {pixels,...metrics}=result;
+      fs.writeFileSync(path.join(output,label+"-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));
+      return metrics;
+    };
+
+    // R286: the standard floor view starts far from the boss. Capture
+    // original monster art from actual generated encounters, not mock actors.
+    const bossSamples=[];
+    const captureR286Boss=async(page,label,floor)=>{
+      const result=await page.evaluate(floor=>{
+        const boss=host.enemies.find(e=>e.alive&&e.r114GrotesqueBoss&&Number(e.r114BossFloor)===floor);
+        if(!boss)throw Error("Generated boss missing on floor "+floor);
+        const sheet=lostSizzlerPixelAssets.npcArtistR286;
+        if(!sheet?.complete||sheet.naturalWidth!==512||sheet.naturalHeight!==512)throw Error("Original 0x72 atlas not decoded");
+        const row=floor===5?332:floor===10?380:428;
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+        const before=JSON.stringify(boss),calls=[];
+        try{
+          const positions=[];
+          for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+            if(Math.abs(dx)+Math.abs(dy)<1||Math.abs(dx)+Math.abs(dy)>3)continue;
+            const x=boss.x+dx,y=boss.y+dy;
+            if(W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))positions.push({x,y});
+          }
+          const q=positions.find(q=>{Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});return visibleTo(p1,boss.x,boss.y)});
+          if(!q)throw Error("No visible boss vantage on floor "+floor);
+          dungeonRenderPerformance.quality="rich";
+          ctx.drawImage=function(image,...args){
+            if(image===sheet&&args.length===8&&args[1]===row&&args[2]===32&&args[3]===36){
+              const t=ctx.getTransform(),x=args[4]+args[6]/2,y=args[5]+args[7]/2;
+              const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({source:args.slice(0,4),dest:args.slice(4),screen});
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+          if(!calls.length)throw Error("Actual boss sprite not visible on floor "+floor);
+          return {floor,name:boss.r114BossName,seed:String(PGR.floorSeed(run)),position:q,sourceRow:row,reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+        }finally{
+          Object.assign(p1,saved);dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(JSON.stringify(boss)!==before)throw Error("Boss capture mutated combat actor");
+        }
+      },floor);
+      const {pixels,...metrics}=result;
+      assert.ok(metrics.calls.every(c=>c.source[1]===metrics.sourceRow&&c.dest[2]===88&&c.dest[3]===99),"Original boss cell geometry");
+      fs.writeFileSync(path.join(output,label+"-r286-boss-floor-"+floor+".png"),Buffer.from(pixels.split(",")[1],"base64"));
+      bossSamples.push({device:label,...metrics});
+    };
+
+    // R286: capture the actual generated Count and dedicated hazard cells,
+    // irrespective of the historical R285 renderer blob. Test-only activation
+    // and camera relocation are restored synchronously before the next frame.
+    const r286RoomSamples=[];
+    const captureR286Room=async(page,label,kind)=>{
+      const result=await page.evaluate(kind=>{
+        const count=kind==="count",actor=count?host.stalker:null;
+        if(count&&!actor)return null;
+        const hazards=count?[]:(host.hazardRooms||[]).filter(h=>h.type===kind);
+        if(!count&&!hazards.length)return null;
+        const before=JSON.stringify({actor:host.stalker,hazards:host.hazardRooms,map:world.map,decor:world.decor});
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldAwake=actor?.awake,oldElapsed=host.floorElapsed,oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+        const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?[assets.bladeHazard,assets.hazardHole]:kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
+        if(expected.some(a=>!a?.complete||!a.naturalWidth))return null;
+        const targets=count?[{cell:actor,hazard:null}]:hazards.flatMap(h=>(h.cells||[]).map(cell=>({cell,hazard:h})));
+        let calls=[];
+        try{
+          dungeonRenderPerformance.quality="rich";
+          if(actor)actor.awake=true;
+          ctx.drawImage=function(image,...args){
+            if(expected.includes(image)&&(!count||args.length===8&&args[1]===225&&args[2]===16&&args[3]===23)){
+              const dest=args.length===8?args.slice(4):args.length===4?args:null;
+              if(dest){const t=ctx.getTransform(),x=dest[0]+dest[2]/2,y=dest[1]+dest[3]/2,screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+                if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({asset:expected.indexOf(image),name:String(image.src||"").split("?")[0].split("/").pop(),source:args.length===8?args.slice(0,4):null,screen});}
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          for(const {cell,hazard} of targets){
+            let elapsed=oldElapsed;
+            if(hazard){elapsed=-1;for(let t=50;t<=24000;t+=50)if(SYS.hazardCellState(hazard,cell.x,cell.y,t).active){elapsed=t;break}if(elapsed<0)continue}
+            const candidates=[];
+            for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(Math.abs(dx)+Math.abs(dy)<1||Math.abs(dx)+Math.abs(dy)>3)continue;const x=cell.x+dx,y=cell.y+dy;if(W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))candidates.push({x,y})}
+            for(const q of candidates){
+              Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});host.floorElapsed=elapsed;
+              if(!visibleTo(p1,cell.x,cell.y))continue;
+              cameras.clear();calls=[];renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+              if(!calls.length||!calls.some(c=>c.asset===0))continue;
+              return{kind,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+            }
+          }
+          return null;
+        }finally{
+          if(actor)actor.awake=oldAwake;Object.assign(p1,saved);host.floorElapsed=oldElapsed;dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(JSON.stringify({actor:host.stalker,hazards:host.hazardRooms,map:world.map,decor:world.decor})!==before)throw Error("R286 room capture mutated generated state");
+        }
+      },kind);
+      if(!result)return;
+      const {pixels,...metrics}=result;
+      assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
+      if(kind==="count")assert.ok(metrics.calls.every(c=>c.source?.[1]===225&&c.source?.[2]===16&&c.source?.[3]===23));
+      fs.writeFileSync(path.join(output,label+"-r286-room-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));
+      r286RoomSamples.push({device:label,...metrics});
+    };
+    // Destruction evidence uses disposable browser contexts after their
+    // campaign captures. Actual generated furniture, canonical damage owner,
+    // real decoded art, matching camera; no fabricated records.
+    const r286ScenerySamples=[];
+    const captureR286Scenery=async(page,label)=>{
+      const supported=await page.evaluate(()=>typeof drawR286SceneryArt==="function"&&typeof r286AdoptScenery==="function");
+      if(!supported)return;
+      const result=await page.evaluate(()=>{
+        const wanted=new Set(["pot","crate","barrel"]),samples=[];
+        const assets=lostSizzlerPixelAssets.sceneryR286;
+        const ready=a=>a?.complete&&a.naturalWidth>0;
+        if(!["pot","ornate-pot","shards-a","shards-b","closed-barrel","broken-barrel"].every(k=>ready(assets?.[k])))throw Error("R286 scenery atlas not decoded");
+        for(const floor of [2,3,4,5,6,7,8,9,10,11,12,13,14,15]){
+          if(!wanted.size)break;
+          for(let attempt=0;attempt<3&&wanted.size;attempt++){
+            if(!beginRun({seed:"r286-props-"+attempt}))throw Error("R286 scenery seed launch failed");
+            run.floor=floor;run.deepest=Math.max(floor,Number(run.deepest||1));run.modifier=PGR.chooseFloorModifier(run);
+            startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+            dungeonRenderPerformance.quality="rich";
+            for(const type of [...wanted]){
+              const prop=(host.blockingDecor||[]).find(d=>d.v286SceneryOnly&&d.type===type&&[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dy])=>W.walkable(world.map,d.x+dx,d.y+dy,host)&&!host.enemies.some(e=>e.alive&&e.x===d.x+dx&&e.y===d.y+dy)));
+              if(!prop)continue;
+              const pos=[[-1,0],[1,0],[0,-1],[0,1]].map(([dx,dy])=>({x:prop.x+dx,y:prop.y+dy})).find(q=>W.walkable(world.map,q.x,q.y,host)&&!host.enemies.some(e=>e.alive&&e.x===q.x&&e.y===q.y));
+              Object.assign(p1,{x:pos.x,y:pos.y,rx:pos.x,ry:pos.y});
+              if(!visibleTo(p1,prop.x,prop.y))continue;
+              const decor=world.decor.find(d=>d.id===prop.id),balance=()=>JSON.stringify({score,gold:p1.gold,xp:p1.xp,items:host.items.length,enemies:host.enemies.length});
+              if(!decor||decor.destroyed||W.walkable(world.map,prop.x,prop.y,host))throw Error("R286 scenery intact ownership");
+              const beforeBalance=balance(),id=prop.id,originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+              const keys=new Map(Object.entries(assets).map(([k,v])=>[v,k]));let calls=[];
+              const camera={x:0,y:0,w:canvas.width,h:canvas.height};
+              const snap=()=>{cameras.clear();calls=[];renderView(p1,camera);return {png:canvas.toDataURL("image/png"),calls:[...calls]}};
+              try{
+                ctx.drawImage=function(image,...args){
+                  const originalCrate=image===lostSizzlerPixelAssets.npcArtistR286&&args.length===8&&args[0]>=288&&args[1]>=408&&args[0]+args[2]<=304&&args[1]+args[3]<=432;
+                  const key=keys.get(image)||(originalCrate?(args[0]===288&&args[1]===408&&args[2]===16&&args[3]===24?"crate-original":"crate-boards"):null);
+                  if(key){const d=args.length===8?args.slice(4):args.length===4?args:null;if(d){
+                    const tr=ctx.getTransform(),x=d[0]+d[2]/2,y=d[1]+d[3]/2,screen={x:tr.a*x+tr.c*y+tr.e,y:tr.b*x+tr.d*y+tr.f};
+                    if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({key,source:args.length===8?args.slice(0,4):null,screen});
+                  }}
+                  return originalDraw.call(this,image,...args);
+                };
+                const before=snap(),intact=type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original"]:["closed-barrel"];
+                if(!before.calls.some(c=>intact.includes(c.key)))throw Error("R286 intact artist pixels not visible: "+type);
+                if(!damageFurnitureAt(prop.x,prop.y,Math.max(1,Number(prop.hp)||1),p1))throw Error("R286 real damage rejected");
+                if(host.blockingDecor.some(d=>d.id===id)||!decor.destroyed||!W.walkable(world.map,prop.x,prop.y,host)||balance()!==beforeBalance)throw Error("R286 destroyed scenery changed collision/economy incorrectly");
+                // Separate persistent wreckage from temporary particle overlays.
+                const impact=snap();particles.length=0;rings.length=0;floaters.length=0;shake=0;
+                const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:type==="crate"&&typeof r293DrawCrateBoards==="function"?["crate-boards"]:["broken-barrel"];
+                if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type+" expected "+broken.join(",")+" observed "+JSON.stringify(after.calls.map(c=>c.key)));
+                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
+                wanted.delete(type);
+              }finally{if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage}
+            }
+          }
+        }
+        if(wanted.size)throw Error("Missing native generated scenery: "+[...wanted].join(","));
+        return samples;
+      });
+      for(const sample of result){
+        for(const phase of ["before","impact","after"]){
+          const {png,...metrics}=sample[phase];sample[phase]=metrics;
+          fs.writeFileSync(path.join(output,label+"-r286-scenery-"+sample.type+"-"+phase+".png"),Buffer.from(png.split(",")[1],"base64"));
+        }
+        r286ScenerySamples.push({device:label,...sample});
+      }
+    };
+    // R287: actual generated wet stone and wind, using the native render pipeline.
+    // Record only matching draw operations, not whole-frame differences caused by actors.
+    const r287EnvironmentSamples=[];
+    const captureR287Environment=async(page,label)=>{
+      const result=await page.evaluate(async()=>{
+        if(typeof r286WindLane!=="function"||!window.CCGLostSizzlerV142R6BiomeEnvironmentDirector)return [];
+        const hash32=value=>{let h=2166136261>>>0;for(const ch of String(value||"")){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}h+=h<<13;h^=h>>>7;h+=h<<3;h^=h>>>17;h+=h<<5;return h>>>0};
+        const out=[],t=C.tile;
+        const oldNow=Object.getOwnPropertyDescriptor(performance,"now"),oldTier=document.body.dataset.v141R47PerformanceTier;
+        const savedMethods=new Map(["drawImage","bezierCurveTo","stroke"].map(k=>[k,{fn:ctx[k],own:Object.hasOwn(ctx,k)}]));
+        const originalWind=drawWindyCorridor;
+        let calls=[],kind="",insideWind=false,pendingCurve=null,windOwners=0;
+        const show=(x,y)=>{const m=ctx.getTransform();return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}};
+        const onScreen=q=>q.x>=0&&q.x<canvas.width&&q.y>=0&&q.y<canvas.height;
+        const open=(x,y)=>W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y);
+        const position=cell=>[[-1,0],[1,0],[0,-1],[0,1],[0,0]].map(([dx,dy])=>({x:cell.x+dx,y:cell.y+dy})).find(q=>open(q.x,q.y));
+        const launch=(floor,attempt)=>{if(!beginRun({seed:"r287-environment-"+attempt}))throw Error("R287 environment seed launch failed");run.floor=floor;run.deepest=Math.max(floor,Number(run.deepest||1));run.modifier=PGR.chooseFloorModifier(run);startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);p1.health=p1.maxHealth=5000;};
+        const place=q=>{Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});cameras.clear();};
+        const frame=time=>{
+          Object.defineProperty(performance,"now",{configurable:true,value:()=>time});
+          document.body.dataset.v141R47PerformanceTier="normal";dungeonRenderPerformance.quality="rich";
+          try{
+            cameras.clear();calls=[];windOwners=0;pendingCurve=null;shake=0;
+            // Use the same complete frame owner as the gameplay loop. A viewport
+            // retained across floor transitions can have stale backing-store dimensions.
+            const width=canvas.width,height=canvas.height;
+            const marker=[1,253,123,255],isMarker=(pixels,i)=>pixels[i]===marker[0]&&pixels[i+1]===marker[1]&&pixels[i+2]===marker[2]&&pixels[i+3]===marker[3];
+            ctx.save();try{resetFrameContext();ctx.fillStyle="rgb(1,253,123)";ctx.fillRect(0,0,width,height)}finally{ctx.restore()}
+            const marked=ctx.getImageData(0,0,width,height).data;
+            for(let i=0;i<marked.length;i+=4)if(!isMarker(marked,i))throw Error("R287 frame probe could not cover the backing store; possible leaked clip");
+            render();
+            if(canvas.width!==width||canvas.height!==height)throw Error("R287 canvas resized during synchronous frame");
+            const pixels=ctx.getImageData(0,0,width,height).data;
+            let stalePixels=0,transparentPixels=0;
+            for(let i=0;i<pixels.length;i+=4){if(isMarker(pixels,i))stalePixels++;if(pixels[i+3]!==255)transparentPixels++}
+            if(stalePixels||transparentPixels)throw Error("R287 incomplete native frame: "+stalePixels+" stale, "+transparentPixels+" nonopaque pixels");
+            return {time,calls:calls.slice(),windOwners,frameCoverage:{width,height,stalePixels,transparentPixels},png:canvas.toDataURL("image/png")};
+          }
+          finally{if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;}
+        };
+        try{
+          ctx.drawImage=function(image,...a){
+            if(kind==="water"&&a.length===8&&a[0]===18&&a[1]===2&&a[2]===12&&a[3]===12&&String(image?.src||"").split("?")[0].endsWith("/water-r262.png")){
+              const screen=show(a[4]+a[6]/2,a[5]+a[7]/2);if(onScreen(screen))calls.push({source:a.slice(0,4),dest:a.slice(4),screen,alpha:ctx.globalAlpha});
+            }
+            return savedMethods.get("drawImage").fn.call(this,image,...a);
+          };
+          // Attribute actual native strokes to their wind owner, not a fixed curve signature.
+          drawWindyCorridor=function(...args){
+            if(kind!=="wind")return originalWind.apply(this,args);
+            windOwners++;insideWind=true;
+            try{return originalWind.apply(this,args)}finally{insideWind=false;pendingCurve=null}
+          };
+          ctx.bezierCurveTo=function(...a){
+            if(insideWind&&a.length===6){const screen=show(0,0);pendingCurve=onScreen(screen)?{curve:a.slice(),screen,width:ctx.lineWidth}:null;}
+            return savedMethods.get("bezierCurveTo").fn.apply(this,a);
+          };
+          ctx.stroke=function(...a){
+            const result=savedMethods.get("stroke").fn.apply(this,a);
+            if(insideWind&&pendingCurve){calls.push(pendingCurve);pendingCurve=null}
+            return result;
+          };
+          for(const wanted of ["water","wind"]){
+            kind=wanted;let found=false;
+            for(const floor of wanted==="water"?[1,7]:[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]){
+              if(found)break;
+              for(let attempt=0;attempt<3&&!found;attempt++){
+                launch(floor,attempt);
+                const cells=wanted==="wind"?(host.spiderNest?.corridorCells||[]):world.rooms.flatMap(room=>{
+                  const profile=room.v142Environment;if(!profile||!["threshold","bone"].includes(profile.biome)||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall)return [];
+                  const points=[];for(let y=room.y+1;y<room.y+room.h-1;y++)for(let x=room.x+1;x<room.x+room.w-1;x++){
+                    const h=hash32(profile.dressingSeed+"|"+x+","+y);
+                    if(world.map[y]?.[x]===0&&h%(profile.biome==="threshold"?7:17)===0&&hash32(h+"|draw")/4294967296<=profile.density+.22)points.push({x,y});
+                  }return points;
+                });
+                for(const cell of cells.slice(0,24)){
+                  const q=position(cell);if(!q)continue;place(q);if(!visibleTo(p1,cell.x,cell.y))continue;
+                  // Warm the lazily loaded licensed water sprite, then restore the real clock while decoding.
+                  if(wanted==="water"){
+                    frame(0);if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;
+                    const art=new Image();art.src="/arcade/lost-sizzler/assets/pixel/visual-overhaul/dawnlike/water-r262.png?v="+encodeURIComponent(String(document.querySelector('meta[name="ccg-lost-sizzler-cache"]')?.content||"latest"));
+                    await art.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));place(q);
+                  }
+                  const geometry=()=>JSON.stringify({map:world.map,decor:world.decor,blocking:host.blockingDecor,nest:host.spiderNest?.corridorCells}),before=geometry();
+                  const first=frame(0);let second=frame(650);
+                  if(!first.calls.length||!second.calls.length)continue;
+                  if(!dungeonReducedMotion()&&JSON.stringify(first.calls)===JSON.stringify(second.calls))second=frame(1370);
+                  if(!second.calls.length)continue;
+                  if(geometry()!==before)throw Error("R287 environment rendering altered generated geometry");
+                  out.push({kind:wanted,floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,reduced:dungeonReducedMotion(),first,second});found=true;break;
+                }
+              }
+            }
+            if(!found)throw Error("No authentic R288 generated "+wanted+" evidence (last wind owner invocations "+windOwners+")");
+          }
+          return out;
+        }finally{
+          if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;
+          if(oldTier===undefined)delete document.body.dataset.v141R47PerformanceTier;else document.body.dataset.v141R47PerformanceTier=oldTier;
+          drawWindyCorridor=originalWind;
+          for(const [k,v] of savedMethods){if(v.own)ctx[k]=v.fn;else delete ctx[k]}
+        }
+      });
+      for(const sample of result){
+        assert.equal(sample.reduced,label.includes("reduced-motion"));
+        assert.ok(sample.first.calls.length&&sample.second.calls.length);
+        if(sample.kind==="wind")for(const frame of [sample.first,sample.second]){assert.ok(frame.windOwners>0,"native wind owner called");assert.ok(frame.calls.every(c=>c.curve.length===6&&c.curve.every(Number.isFinite)&&c.width>0));}
+        for(const frame of [sample.first,sample.second]){assert.ok(frame.frameCoverage.width>0&&frame.frameCoverage.height>0);assert.equal(frame.frameCoverage.stalePixels,0);assert.equal(frame.frameCoverage.transparentPixels,0)}
+        // Animation must vary on desktop, but reduced-motion source geometry is invariant.
+        const geometry=frame=>frame.calls.map(c=>c.source?{source:c.source,dest:c.dest,alpha:c.alpha}:{curve:c.curve});
+        if(sample.reduced)assert.deepEqual(geometry(sample.first),geometry(sample.second),"reduced-motion "+sample.kind+" remains static");
+        else assert.notDeepEqual(geometry(sample.first),geometry(sample.second),"normal "+sample.kind+" animates");
+        for(const phase of ["first","second"]){const {png,...metrics}=sample[phase];sample[phase]=metrics;fs.writeFileSync(path.join(output,label+"-r287-"+sample.kind+"-"+phase+".png"),Buffer.from(png.split(",")[1],"base64"))}
+        r287EnvironmentSamples.push({device:label,...sample});
+      }
+    };
     const capture=async(capturePage,label)=>{
       const fixedSeed="ccg-premium-visual-baseline-2026-10-09";
       const launch=await capturePage.evaluate(seed=>{
@@ -459,6 +928,116 @@ try{
         samples.push({device:label,...sample});
         await capturePage.locator("#game").screenshot({path:path.join(output,`${label}-floor-${floor}-canvas.png`)});
         await capturePage.screenshot({path:path.join(output,`${label}-floor-${floor}-hud.png`)});
+
+        if([5,10,15].includes(floor)&&await capturePage.evaluate(()=>typeof r286BossArtistCell==="function"))await captureR286Boss(capturePage,label,floor);
+        if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function"))for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await captureR286Room(capturePage,label,kind)}
+
+        if(isR285)for(const kind of r285Kinds){
+          if(r285Samples.some(row=>row.device===label&&row.kind===kind))continue;
+          const candidate=await captureR285(capturePage,label+"-r285",kind);
+          if(!candidate)continue;
+          const dimensions=kind==="carpet"?[48,48]:kind.startsWith("masonry")?[64,32]:[80,16];
+          for(const call of candidate.visibleCalls)assert.deepEqual(call.dimensions,dimensions);
+          if(kind==="embers")assert.ok(candidate.visibleCalls.some(c=>c.source[0]===0||c.source[0]===16),"Active flame uses artist frame");
+          if(kind==="arrows")assert.ok(candidate.visibleCalls.some(c=>c.source[0]===64),"Active arrows use artist bolt");
+          if(kind==="embers"&&candidate.reducedMotion)assert.ok(candidate.visibleCalls.every(c=>c.source[0]===0||c.source[0]===32),"Reduced motion uses static flame frames");
+          if(kind==="carpet")assert.equal(candidate.hazard,"null","Carpet evidence must not be obscured by dedicated hazard");
+          r285Samples.push({device:label,kind,candidate});
+        }
+
+        if(isR284&&!sanctuarySamples.some(row=>row.device===label)){
+          const candidate=await captureSanctuary(capturePage,label+"-r284");
+          if(candidate){
+            assert.equal(candidate.reducedMotion,label.includes("reduced-motion"));
+            const expected={"sanctuary-nature-r237.png":[80,96],"fish-r245.png":[32,48],"water-r262.png":[64,16],"tree-r247.png":[48,48]};
+            for(const call of candidate.visibleCalls){
+              assert.deepEqual(call.dimensions,expected[call.name]);
+              if(candidate.reducedMotion&&(call.name==="sanctuary-nature-r237.png"||call.name==="fish-r245.png"))assert.equal(call.source[0],0,"R284 reduced-motion animation must use the stable first frame");
+            }
+            sanctuarySamples.push({device:label,candidate});
+          }
+        }
+      }
+
+      if(isR285){
+        // The full runtime has late decorators; a source-only seed audit cannot
+        // guarantee the hall is free of hazards. Search a bounded alternative
+        // set ONLY if the normal 15-floor run yielded no unobstructed carpet.
+        if(!r285Samples.some(row=>row.device===label&&row.kind==="carpet")){
+          for(const [suffix,floor] of [[1,3],[1,9],[1,12],[2,3],[2,9],[2,12],[3,3],[3,9],[3,12],[4,3],[4,9],[4,12]]){
+            await capturePage.evaluate(({seed,floor})=>{
+              if(!beginRun({seed}))throw Error("R285 alternative seed launch failed");
+              run.floor=floor;run.deepest=Math.max(Number(run.deepest||1),floor);run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+              startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+            },{seed:fixedSeed+"-carpet-"+suffix,floor});
+            const candidate=await captureR285(capturePage,label+"-r285","carpet");
+            if(!candidate)continue;
+            assert.equal(candidate.hazard,"null","Carpet evidence must not be obscured by dedicated hazard");
+            for(const call of candidate.visibleCalls)assert.deepEqual(call.dimensions,[48,48]);
+            r285Samples.push({device:label,kind:"carpet",candidate});break;
+          }
+        }
+        const rows=r285Samples.filter(row=>row.device===label);
+        assert.equal(rows.length,r285Kinds.length,label+" must capture each R285 artist material and trap in actual generated rooms");
+        const opts=label==="desktop"?{viewport:{width:1600,height:900},reducedMotion:"no-preference"}:{viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:"reduce"};
+        const baseline=await browser.newContext(opts);
+        try{
+          await baseline.route("https://*.supabase.co/**",route=>route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+          await baseline.route(url=>url.origin===origin&&url.pathname.endsWith("/js/game-render.js"),route=>route.fulfill({status:200,contentType:"text/javascript; charset=utf-8",body:r285PreviousRenderer}));
+          await baseline.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
+          const beforePage=await baseline.newPage();
+          beforePage.on("pageerror",error=>errors.push(String(error?.stack||error)));
+          await beforePage.goto(origin+"/arcade/lost-sizzler/?r285-material-before=1",{waitUntil:"domcontentloaded"});
+          await beforePage.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(window.CCGLostSizzlerV142Bootstrap?.ready),null,{timeout:90000});
+          await beforePage.locator("#solo-btn").click({noWaitAfter:true});
+          await beforePage.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing",null,{timeout:20000});
+          for(const row of rows){
+            await beforePage.evaluate(({seed,floor})=>{
+              if(!beginRun({seed}))throw Error("R285 baseline seed launch failed");
+              run.floor=floor;run.deepest=Math.max(Number(run.deepest||1),floor);run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+              startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+            },{seed:row.candidate.runSeed,floor:row.candidate.floor});
+            row.before=await captureR285(beforePage,label+"-r284",row.kind,row.candidate);
+            assert.ok(row.before,label+" old renderer must capture matched room");
+            for(const field of ["kind","floor","runSeed","seed","roomId","room","hazard","position","elapsed","reducedMotion"])assert.deepEqual(row.before[field],row.candidate[field],"Matched R285 "+field);
+            assert.equal(row.before.visibleCalls.length,0,"Old renderer must not draw new atlas");
+            assert.ok(Number.isFinite(row.before.cpuMedianMs)&&Number.isFinite(row.candidate.cpuMedianMs),"Paired CPU submission timing");
+          }
+        }finally{await baseline.close()}
+      }
+
+      if(isR284){
+        const row=sanctuarySamples.find(row=>row.device===label);
+        assert.ok(row,label+" must capture all four decoded artist atlases in a real generated sanctuary");
+        const opts=label==="desktop"?{viewport:{width:1600,height:900},reducedMotion:"no-preference"}:
+          {viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:"reduce"};
+        const baseline=await browser.newContext(opts);
+        try{
+          await baseline.route("https://*.supabase.co/**",route=>route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+          await baseline.route(url=>url.origin===origin&&url.pathname.endsWith("/js/v10-41-sanctuary-azalea.js"),
+            route=>route.fulfill({status:200,contentType:"text/javascript; charset=utf-8",body:previousSanctuary}));
+          await baseline.addInitScript(()=>{
+            localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
+            localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true");
+          });
+          const beforePage=await baseline.newPage();
+          beforePage.on("pageerror",error=>errors.push(String(error?.stack||error)));
+          await beforePage.goto(origin+"/arcade/lost-sizzler/?r284-sanctuary-before=1",{waitUntil:"domcontentloaded"});
+          await beforePage.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(window.CCGLostSizzlerV142Bootstrap?.ready),null,{timeout:90000});
+          await beforePage.locator("#solo-btn").click({noWaitAfter:true});
+          await beforePage.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing",null,{timeout:20000});
+          await beforePage.evaluate(({seed,floor})=>{
+            if(!beginRun({seed}))throw Error("R284 baseline seed launch failed");
+            run.floor=floor;run.deepest=Math.max(Number(run.deepest||1),floor);run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+            startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+          },{seed:fixedSeed,floor:row.candidate.floor});
+          await beforePage.waitForFunction(()=>Boolean(host?.sanctuaryScenes?.length));
+          row.before=await captureSanctuary(beforePage,label+"-r283",row.candidate);
+          assert.ok(row.before,label+" must capture the same generated sanctuary with the old renderer");
+          for(const field of ["seed","floor","roomId","scene","position","reducedMotion"])assert.deepEqual(row.before[field],row.candidate[field],"matched sanctuary "+field);
+          assert.equal(row.before.visibleCalls.length,0,"old renderer must not draw the new atlases");
+          assert.ok(Number.isFinite(row.before.cpuMedianMs)&&Number.isFinite(row.candidate.cpuMedianMs),"paired CPU submission timings");
+        }finally{await baseline.close()}
       }
     };
     // The existing r51 contract's first-visit Desktop page is onboarding
@@ -484,6 +1063,8 @@ try{
       await desktopPage.waitForFunction(()=>document.body.dataset.runActive==="true"&&
         mode==="playing"&&document.body.dataset.tutorialActive!=="true",null,{timeout:20000});
       await capture(desktopPage,"desktop");
+      await captureR286Scenery(desktopPage,"desktop");
+      await captureR287Environment(desktopPage,"desktop");
     }finally{
       await desktopContext.close();
     }
@@ -504,6 +1085,8 @@ try{
       await mobilePage.locator("#solo-btn").click({noWaitAfter:true});
       await mobilePage.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing",null,{timeout:20000});
       await capture(mobilePage,"mobile-reduced-motion");
+      await captureR286Scenery(mobilePage,"mobile-reduced-motion");
+      await captureR287Environment(mobilePage,"mobile-reduced-motion");
     }finally{
       await mobileContext.close();
     }
@@ -513,6 +1096,12 @@ try{
       cacheWork:stoneCacheWork,
       cases:samples
     },null,2));
+    if(r287EnvironmentSamples.length){assert.equal(r287EnvironmentSamples.length,4,"actual generated water and wind on both devices");fs.writeFileSync(path.join(output,"r287-environment-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r287EnvironmentSamples},null,2));}
+    if(r286ScenerySamples.length){assert.equal(r286ScenerySamples.length,6,"native pot, crate and barrel before/impact/after on both devices");fs.writeFileSync(path.join(output,"r286-scenery-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286ScenerySamples},null,2));}
+    if(r286RoomSamples.length){assert.equal(r286RoomSamples.length,8,"Count and all three dedicated hazard types on both devices");fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));}
+    if(bossSamples.length){assert.equal(bossSamples.length,6,"all three generated bosses on desktop and mobile");fs.writeFileSync(path.join(output,"r286-boss-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:bossSamples},null,2));}
+    if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
+    if(isR285){assert.equal(r285Samples.length,10);fs.writeFileSync(path.join(output,"r285-material-hazard-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousBlob:r285PreviousBlob,currentBlob:r285CurrentBlob,samples:r285Samples},null,2));}
     console.log(`Visual baseline captured ${samples.length} floor/device samples in ${output}`);
   }
 

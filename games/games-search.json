@@ -13055,6 +13055,31 @@
     "ccg_rating_reason": "What a zany game!"
   },
   {
+    "title": "Stalag 1",
+    "slug": "stalag-1",
+    "sorttitle": "Stalag 1",
+    "system": "C64",
+    "thumbnail": "resources/images/thumbnails/all/stalag-1.webp",
+    "publisher": [
+      "Rabbit Software"
+    ],
+    "genre": [
+      "arcade",
+      "miscellaneous"
+    ],
+    "genres": [
+      "arcade",
+      "miscellaneous"
+    ],
+    "composer": [
+      "Kevin A. Moughtin"
+    ],
+    "music": [],
+    "year": 1984,
+    "ccg_rating": 5,
+    "ccg_rating_reason": "An unusual concept with some entertaining moments, but inconsistent collision detection, repetitive gameplay and a lack of variety prevent it from having much lasting appeal."
+  },
+  {
     "title": "Star Wars",
     "slug": "star-wars",
     "sorttitle": "Star Wars",

@@ -87,7 +87,7 @@
         let deflected=false;
         for(const lp of localPlayers()){
           if(typeof deflectEnemyProjectile==="function"&&deflectEnemyProjectile(lp,b,nx,ny)){deflected=true;break}
-          if(Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,Number(b.power||1),false,b.source||"enemy");const px=lp.x+b.dx,py=lp.y+b.dy;if(W.walkable(world.map,px,py,host)){lp.x=px;lp.y=py}break}
+          if(Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,Number(b.power||1),false,b.source||"enemy");const mobile=Boolean(W.mobileCardinalOnly?.());const push=mobile?W.movementDirection(b.dx,b.dy,lp.dir):{x:b.dx,y:b.dy};const px=lp.x+push.x,py=lp.y+push.y;if((push.x||push.y)&&(mobile?W.playerWalkable(world.map,px,py,host):W.walkable(world.map,px,py,host))){lp.x=px;lp.y=py}break}
         }
         if(deflected)continue;
       }

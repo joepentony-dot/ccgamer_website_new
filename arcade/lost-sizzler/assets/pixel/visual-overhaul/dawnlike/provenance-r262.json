@@ -1,0 +1,35 @@
+{
+  "creator": "DragonDePlatino; DawnBringer (palette); tommyettinger (extraction)",
+  "license": "CC BY 4.0",
+  "licenseURL": "https://creativecommons.org/licenses/by/4.0/",
+  "repository": "https://github.com/tommyettinger/DawnLikeAtlas",
+  "commit": "b5898187c2253d9213e4ae02d7228e81cdace302",
+  "atlasSHA256": "a5bea15c403a118125f78e1c63f9ac16e6069965b6e77b45c18210c09730381b",
+  "frames": [
+    {
+      "path": "renamed/deep water tile.png",
+      "gitBlobSHA1": "68721389609ae69db3889e9342ca2f4f11b7336c",
+      "sha256": "1690c47ba73eed6af5f751b766f22bda6f4831f0ab0a5c1ad7c57cafa10ea7c4",
+      "column": 0
+    },
+    {
+      "path": "renamed/shallow water tile.png",
+      "gitBlobSHA1": "570b818f73487d674b7329c6ef6247cc5b7c67b9",
+      "sha256": "dc7f2751e149b0d6d5f52681424402ca0e6596ac5f034e12ae78a167cf144764",
+      "column": 1
+    },
+    {
+      "path": "renamed/gray pebbles.png",
+      "gitBlobSHA1": "6db77c1f8a9e2144fc37924159d7cc39b9c3a5a1",
+      "sha256": "ea96ffc32fff4f771ad8649a6f69c74685d87a5a6b97e3bc3359ba520490c8e6",
+      "column": 2
+    },
+    {
+      "path": "renamed/sparse gray pebbles.png",
+      "gitBlobSHA1": "74d467bb3737b2e6132cea809330e1dd7fb6b3ee",
+      "sha256": "e4c49ee67ebd266c26ad1b1de59bb4c3dc692a113857165bec588dbc54a5734f",
+      "column": 3
+    }
+  ],
+  "adaptations": "Original 16x16 source tiles packed unchanged. Water interior crop, colour blending, textured shoreline, world-phase ripples and fish wakes are renderer adaptations; two river-channel tiles rejected as unsuitable."
+}

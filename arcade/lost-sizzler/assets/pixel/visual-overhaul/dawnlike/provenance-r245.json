@@ -1,0 +1,177 @@
+{
+  "authors": [
+    "DragonDePlatino",
+    "DawnBringer"
+  ],
+  "atlasCompiler": "tommyettinger",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "sourcePage": "https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v10",
+  "files": [
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/catfish_0.png",
+      "gitBlobSHA1": "db7f52f187f0779ea54cc338c33c4601cedb31b4",
+      "sha256": "aa0c84cfd3084748c390293206e86281e38cb225ca17755cb03a6e5037550538",
+      "bounds": [
+        1,
+        2,
+        14,
+        15
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/catfish_1.png",
+      "gitBlobSHA1": "41eea96b852fa75e635ca86493881687104240ae",
+      "sha256": "dd6b70772421909be21e810004c0f16370fa79aecdc3d2c5fca9449c5cd1a957",
+      "bounds": [
+        1,
+        2,
+        16,
+        15
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20snapper_0.png",
+      "gitBlobSHA1": "f5b59fb860436afde2f73800e05d089613517a5f",
+      "sha256": "2d0245621076e349141acbc83b6afc2bc6418d7db5d61ed766c3aff01c39a781",
+      "bounds": [
+        2,
+        2,
+        13,
+        14
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20snapper_1.png",
+      "gitBlobSHA1": "96db3a69fc5d26df53ca7e6d5383a0b80817a4b7",
+      "sha256": "53929d3661b2218f0f4d3062d3171a8adfbda693f762a19b515577f3a9203bab",
+      "bounds": [
+        2,
+        2,
+        15,
+        14
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/fighting%20fish_0.png",
+      "gitBlobSHA1": "7db83bee315251d35ab9eb87bf82bc283ec5124b",
+      "sha256": "7bcdf427621f16b2f5ea39c3f87713831769ea862c626208a24578d4fec2d91b",
+      "bounds": [
+        2,
+        2,
+        13,
+        14
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/fighting%20fish_1.png",
+      "gitBlobSHA1": "42959c23a310f55ef3f0b9982f3991fa674310a6",
+      "sha256": "fa56d1b6ebe76a990632a210ceb49148f2b3719d97907de3c3d892d6e6a3dbc2",
+      "bounds": [
+        2,
+        2,
+        15,
+        14
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20nw.png",
+      "gitBlobSHA1": "0a7470fbcbd8f9e81bd6fef705fb160ec83febd7",
+      "sha256": "0914e739682d85f6a34939466015abc68c2c965f4f2a48847cf30e4141e35ad1",
+      "bounds": [
+        8,
+        8,
+        16,
+        16
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20n.png",
+      "gitBlobSHA1": "76ba6d407211a4b3ef4e044401aac8db821d7855",
+      "sha256": "1e33613326dbff87844cec62f67c888c0666bab8b866ea837cc9e79a6a254f36",
+      "bounds": [
+        0,
+        8,
+        16,
+        16
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20ne.png",
+      "gitBlobSHA1": "bca82619b613bfc3cc905332b44a9f59cce144c7",
+      "sha256": "0a8dc6969bbbff33aec4fb457acb5122d90f1d7db39caf217dc023e1a6582dc2",
+      "bounds": [
+        0,
+        8,
+        8,
+        16
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20w.png",
+      "gitBlobSHA1": "55905ef14eb8b2b27800bca5ee20a9aaa0db8c52",
+      "sha256": "2db8f90d857270c2997ab28a73a600f6b26274d8375ff3adc810461c3b47e0f7",
+      "bounds": [
+        8,
+        0,
+        16,
+        16
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20c.png",
+      "gitBlobSHA1": "c7dd12711315c46b695f48d928d4f2ea60ca2d55",
+      "sha256": "ac8f9972f240472cd705bd655df24afe631fdecf6d847e119c6c2cd143d831da",
+      "bounds": [
+        0,
+        0,
+        16,
+        16
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20e.png",
+      "gitBlobSHA1": "52e9d7cda6a81c502c30525a769762ad9cd6daf9",
+      "sha256": "019ecc16fe003e1ef95ae095c3d04c763bb9603f8619bbee40061a15c08f2841",
+      "bounds": [
+        0,
+        0,
+        8,
+        16
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20sw.png",
+      "gitBlobSHA1": "b3051bf85e1740e1015d41dc6b851703041f5a18",
+      "sha256": "1fad94a6f5b4842609af1294723c1c3e2e199edbe579f490059b2c57b1c31142",
+      "bounds": [
+        8,
+        0,
+        16,
+        8
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20s.png",
+      "gitBlobSHA1": "22077294598a75338adfc2d33771dcfff5311817",
+      "sha256": "0f4b17589f6a3a094bbe4488a4e2e5c7884a8e91b073b02fbbfe5cf4e0a6d39e",
+      "bounds": [
+        0,
+        0,
+        16,
+        8
+      ]
+    },
+    {
+      "source": "https://github.com/tommyettinger/DawnLikeAtlas/blob/master/renamed/red%20carpet%20se.png",
+      "gitBlobSHA1": "9c4f707245d8714e7d03483129736b402a735ff5",
+      "sha256": "339086b323b6031aceeacb43f263e5770efa38c9e798a917c6b7f835a52e919d",
+      "bounds": [
+        0,
+        0,
+        8,
+        8
+      ]
+    }
+  ]
+}

@@ -131,22 +131,37 @@ try{
 
 
   // R215: actual continuous touch input using one contact ID. Verify the
-  // held key set, diagonal facing, deadzone and independent action contact.
+  // held key set, cardinal facing during diagonal drags, deadzone and independent action contact.
   assert.equal(await page.evaluate(()=>window.CCGLostSizzlerV142R95MobileControls.touchCapable()),true,"R215 fixture must begin with mobile touch emulation");
   const touch=await context.newCDPSession(page);
   const padRect=await page.locator("#v104-touch-controls .v104-touch-pad").boundingBox();
   const cx=padRect.x+padRect.width/2,cy=padRect.y+padRect.height/2;
   const point=(x,y,id=1)=>({x:Math.round(cx+x*padRect.width/2),y:Math.round(cy+y*padRect.height/2),id});
   const dispatchTouch=(type,points)=>touch.send("Input.dispatchTouchEvent",{type,touchPoints:points});
-  const keys=async expected=>page.waitForFunction(expected=>["KeyW","KeyA","KeyS","KeyD"].every(k=>input.has(k)===expected.includes(k)),expected,{timeout:2500});
+  const keys=async expected=>{
+    assert.ok(expected.length<=1,"R293 never expects diagonal touch keys");
+    await page.waitForFunction(expected=>["KeyW","KeyA","KeyS","KeyD"].every(k=>input.has(k)===expected.includes(k)),expected,{timeout:2500});
+    const state=await page.evaluate(()=>({keys:["KeyW","KeyA","KeyS","KeyD"].filter(k=>input.has(k)),dir:{x:p1.dir.x,y:p1.dir.y},held:[...document.querySelectorAll(".v104-touch-pad [data-key].held")].map(b=>b.dataset.key)}));
+    assert.deepEqual(state.keys,expected,"R293 one cardinal key owner");
+    assert.deepEqual(state.held,expected,"R293 thumb indicator highlights only the active cardinal arrow");
+    assert.ok(!(state.dir.x&&state.dir.y),"R293 mobile facing must not be diagonal");
+  };
   try{
     await dispatchTouch("touchStart",[point(0,-.8)]);
     await keys(["KeyW"]);
-    await dispatchTouch("touchMove",[point(.8,-.8)]);
-    await keys(["KeyW","KeyD"]);
-    await page.waitForFunction(()=>p1.dir.x===1&&p1.dir.y===-1);
-    await dispatchTouch("touchMove",[point(-.8,.8)]);
-    await keys(["KeyA","KeyS"]);
+    // Deliberately unequal normalized offsets avoid rounding ambiguity at exact ties.
+    await dispatchTouch("touchMove",[point(.8,-.45)]);
+    await keys(["KeyD"]);
+    await page.waitForFunction(()=>p1.dir.x===1&&p1.dir.y===0);
+    await dispatchTouch("touchMove",[point(.45,-.8)]);
+    await keys(["KeyW"]);
+    await page.waitForFunction(()=>p1.dir.x===0&&p1.dir.y===-1);
+    await dispatchTouch("touchMove",[point(-.8,.45)]);
+    await keys(["KeyA"]);
+    await page.waitForFunction(()=>p1.dir.x===-1&&p1.dir.y===0);
+    await dispatchTouch("touchMove",[point(-.45,.8)]);
+    await keys(["KeyS"]);
+    await page.waitForFunction(()=>p1.dir.x===0&&p1.dir.y===1);
     await dispatchTouch("touchMove",[point(0,0)]);
     await keys([]);
     await dispatchTouch("touchMove",[point(.8,0)]);
@@ -161,7 +176,7 @@ try{
     await keys(["KeyS"]);
     await dispatchTouch("touchCancel",[]);
     await keys([]);
-    console.log("PASS R215 continuous captured thumb, diagonals, deadzone, simultaneous attack and release/cancel");
+    console.log("PASS R293 continuous captured thumb, cardinal axes, deadzone, simultaneous attack and release/cancel");
   }finally{
     await dispatchTouch("touchCancel",[]).catch(()=>{});
     // Keep the CDP session attached until context.close(): detaching here can

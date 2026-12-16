@@ -1,3 +1,6 @@
+import {createArenaCabinetBoard} from "./arena/view/arena-cabinet-board.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {createArenaBoardRefresh} from "./arena/view/arena-board-refresh.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_terminal_v9";
 /**
  * Crossfire Arena for the checksum-verified Sierra Online CRT.
  * The public board is independent of the opt-in member score flow.
@@ -5,14 +8,15 @@
  */
 import { identifyArenaMedia } from "./arena/arena-game-profiles.mjs";
 import { isVerifiedSierraCrossfireCrt } from "./game-catalog.js";
-import { renderArenaBoard, normaliseArenaBoard } from "./arena/view/arena-board.mjs?ccg_rev=20261210_top5_v4";
+import { renderArenaBoard, normaliseArenaBoard } from "./arena/view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
 import { readSierraCrossfireScreenScores } from "./arena/read-sierra-crossfire-screen-score.mjs";
 import { SierraCrossfireLocalRunObserver } from "./arena/observe-sierra-crossfire-run.mjs";
 import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sierra-one-click-launch.mjs";
 
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
 
-const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261127_arena_receipts_v1";
+import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261215_arena_entry_v5";
+const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_terminal_v9";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
 
@@ -71,7 +75,7 @@ export async function mountCrossfirePreview({
   const intro=doc.createElement("div");
   intro.className="ccg-arena-preview__intro";
   const title=doc.createElement("h2");
-  title.textContent="CROSSFIRE · HIGH SCORE ARENA";
+  title.textContent=scoreRequested?"CROSSFIRE · COMMUNITY SCORES":"CROSSFIRE · HIGH SCORE ARENA";
   const notice=doc.createElement("p");
   notice.textContent=scoreRequested
     ? COMMUNITY_BOARD_LABEL
@@ -79,7 +83,7 @@ export async function mountCrossfirePreview({
   intro.append(title,notice);
   const startHint=doc.createElement("p");
   startHint.className="ccg-arena-preview__start";
-  startHint.textContent="PRESS F1 TO START";
+  startHint.textContent=scoreRequested?"F1 = LOCAL PLAY · USE PLAY & COMPETE ABOVE FOR TOP FIVE":"PRESS F1 TO START";
 
   const modes=doc.createElement("div");
   modes.className="ccg-arena-preview__modes";
@@ -89,15 +93,16 @@ export async function mountCrossfirePreview({
   alltime.type="button";alltime.textContent="TOP 5";
   const challenge=doc.createElement("button");
   challenge.type="button";challenge.textContent="CHALLENGE";
-  modes.append(alltime);
-  let scoreSignIn=null, nameInput=null, rankedStart=null, statusCheck=null;
+  // The feature-on entry panel is the sole normal play/sign-in control surface.
+  if(!scoreRequested)modes.append(alltime);else modes.hidden=true;
+  let nameInput=null, rankedStart=null, statusCheck=null;
   if(scoreRequested){
-    scoreSignIn=doc.createElement("a");scoreSignIn.href="/auth/login.html";scoreSignIn.target="_blank";scoreSignIn.rel="noopener";scoreSignIn.setAttribute("data-ccg-sierra-member-signin","");scoreSignIn.textContent="SIGN IN TO CCG";
+    // Detached name/ready state is shared with the prominent entry panel.
     nameInput=doc.createElement("input");nameInput.type="text";nameInput.maxLength=128;nameInput.placeholder="CCG display name";nameInput.setAttribute("aria-label","Website display name to publish");
     rankedStart=doc.createElement("button");rankedStart.type="button";rankedStart.textContent="START RANKED GAME";rankedStart.disabled=true;
     statusCheck=doc.createElement("button");statusCheck.type="button";statusCheck.textContent="CHECK SCORE STATUS";statusCheck.hidden=true;
-    const consent=doc.createElement("p");consent.textContent="Community scores are not independently verified. Starting a ranked game consents to publishing your CCG display name and qualifying score.";
-    modes.append(scoreSignIn,nameInput,rankedStart,statusCheck,consent);
+    // Keep exceptional receipt recovery available from the mobile SCORE panel.
+    modes.append(statusCheck);
   }
 
   const display=doc.createElement("div");
@@ -112,6 +117,8 @@ export async function mountCrossfirePreview({
   const hint=doc.createElement("p");
   hint.textContent="CRT SCORE DETECTION NOT YET VERIFIED";
   run.append(local,hint);
+  const cabinet=createArenaCabinetScore({doc,stage,source:local});
+  const cabinetBoard=createArenaCabinetBoard({doc,stage,online:scoreRequested});
   const remoteHint=doc.createElement("p");
   remoteHint.className="ccg-arena-preview__submission";
   remoteHint.setAttribute("role","status");
@@ -119,7 +126,7 @@ export async function mountCrossfirePreview({
   // Only display a submission status if explicitly requested on the official
   // website for this checksum-verified Sierra cartridge.
   if(scoreRequested){
-    remoteHint.textContent="COMMUNITY TOP 5 · PLAY LOCALLY OR START RANKED GAME";
+    remoteHint.textContent="CHOOSE PLAY & COMPETE ABOVE FOR A LEADERBOARD ATTEMPT";
   }
   display.append(board,run);
   section.append(intro,startHint,modes);
@@ -146,7 +153,7 @@ export async function mountCrossfirePreview({
     if(mobileToggle)mobileToggle.hidden=Boolean(phoneMedia?.matches && !styleReady);
   };
   const onPhoneChange=()=>{setMobileOpen(false);syncPhoneToggle();};
-  const onStyleLoad=()=>{styleReady=true;syncPhoneToggle();};
+  const onStyleLoad=()=>{styleReady=true;cabinet.reveal();cabinetBoard.reveal();syncPhoneToggle();};
   // Install the handler before inserting the link, including cached loads.
   link.addEventListener("load",onStyleLoad);
   phoneMedia?.addEventListener?.("change",onPhoneChange);
@@ -157,13 +164,14 @@ export async function mountCrossfirePreview({
   stage.setAttribute("data-ccg-arena-frame","crossfire");
   stage.insertAdjacentElement("afterend",section);
 
-  let disposed=false,top5=null,rankedStarter=null,bootingHost=false;
+  let disposed=false,top5=null,rankedStarter=null,bootingHost=false,entryPanel=null;
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:999999};
-  const showRows=rows=>{if(disposed)return;renderArenaBoard(board,normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected),{mode:"alltime",community:true});};
+  const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent()}):null;
+  const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
-  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE DID NOT IMPROVE TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";};
+  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
+  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.phase==="local-only"&&Number.isSafeInteger(v.localScore)?"LOCAL GAME OVER · "+v.localScore.toLocaleString("en-GB")+" POINTS · NOT SUBMITTED":v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
   async function initialiseTop5(){
     if(!scoreRequested||bootingHost)return;bootingHost=true;
     try{
@@ -177,10 +185,13 @@ export async function mountCrossfirePreview({
       },onAbortStart:()=>{rankedStarter?.cancel();rankedStarter=null;},onStatus:updateStatus,onBoard:showRows});
       if(!top5)return;
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
-      void top5.readBoard();
+      void top5.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
-  rankedStart?.addEventListener("click",()=>{if(!top5||disposed)return;rankedStart.disabled=true;autoStarter?.cancel();void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});});
+  const pendingReceipt=()=>["submitting","submission-unknown"].includes(top5?.phase);
+  const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled)return;rankedStart.disabled=true;autoStarter?.cancel();void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});};
+  rankedStart?.addEventListener("click",beginRanked);
+  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Crossfire",win,sourceName:nameInput,start:beginRanked,onReceiptStatus:text=>{remoteHint.textContent=text==="LOCAL PLAY ONLY"?"LOCAL PLAY ONLY · USE PLAY & COMPETE FOR YOUR NEXT ATTEMPT":text;},checkStatus:()=>void top5?.checkStatus(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Press F1 for a local game.",rankedHint:"Play & compete starts a fresh ranked game automatically."});
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   let lastVisibleScore=null;
   const localRun=new SierraCrossfireLocalRunObserver();
@@ -213,13 +224,13 @@ export async function mountCrossfirePreview({
       if(!disposed && phoneMedia?.matches && !mobileConsole?.classList?.contains?.("is-mobile-playing"))setMobileOpen(false);
     },
     whenHelioHostReady() { return Promise.resolve(false); },
-    cancelOneClick() { autoStarter?.cancel(); rankedStarter?.cancel(); top5?.invalidate(); if(scoreRequested)updateStatus({phase:"local-only"}); },
+    cancelOneClick() { autoStarter?.cancel(); rankedStarter?.cancel(); if(!pendingReceipt()){top5?.invalidate();if(scoreRequested)updateStatus({phase:"local-only"});} },
     armFromUserF1() {
       if(disposed)return false;
       const armed=localRun.armFromUserF1();
       if(armed) {
         hint.textContent="RUN START REQUESTED · LOCAL ONLY";
-        top5?.invalidate();
+        if(!pendingReceipt())top5?.invalidate();
       }
       return armed;
     },
@@ -229,21 +240,25 @@ export async function mountCrossfirePreview({
       const candidate=readSierraCrossfireScreenScores(ram);
       top5?.frame(frameMeta);
       const completed=localRun.observe(ram);
-      if(localRun.phase==="invalid")top5?.invalidate();
+      if(localRun.phase==="invalid"&&!pendingReceipt())top5?.invalidate();
       if(completed)void top5?.complete(completed);
       // Drive one user-requested F1 only from actual emulated PAL frames.
       autoStarter?.tick(ram);
       rankedStarter?.tick(ram);
       if(rankedStarter?.phase==="cancelled"&&["booting","running"].includes(top5?.phase))top5.invalidate();
       if(rankedStart)rankedStart.disabled=!top5||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase)||["starting","booting","running","submitting","submission-unknown"].includes(top5.phase);
+      entryPanel?.sync(Boolean(rankedStart&&!rankedStart.disabled),["armed","running"].includes(localRun.phase));
       syncRunState();
-      if(candidate && candidate.score!==lastVisibleScore) {
+      if(candidate && !["armed","completed"].includes(localRun.phase) && candidate.score!==lastVisibleScore) {
         lastVisibleScore=candidate.score;
-        local.textContent=String(candidate.score).padStart(6,"0");
+        cabinet.set(String(candidate.score).padStart(6,"0"));
         hint.textContent="LIVE LOCAL SCORE · NOT VERIFIED OR SUBMITTED";
       }
       if(completed) {
-        local.textContent=String(completed.score).padStart(6,"0");
+        lastVisibleScore=completed.score;
+        if(scoreRequested&&!pendingReceipt()&&["idle","local-only","closed"].includes(top5?.phase??"idle"))updateStatus({phase:"local-only",localScore:completed.score});
+        entryPanel?.finish(completed.score);
+        cabinet.set(String(completed.score).padStart(6,"0"));
         hint.textContent=scoreRequested?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS":"GAME OVER · LOCAL FINAL · NOT SUBMITTED";
       }
     },
@@ -253,14 +268,16 @@ export async function mountCrossfirePreview({
       rankedStarter?.cancel();
       top5?.dispose();
       localRun.invalidate();
+      entryPanel?.reset();
       syncRunState();
       lastVisibleScore=null;
-      local.textContent="—";
+      cabinet.set("—");
       hint.textContent="SESSION ENDED · NO SCORE RECORDED";
     },
     dispose() {
       if(disposed)return;
       disposed=true;
+      entryPanel?.dispose();
       autoStarter?.cancel();
       rankedStarter?.cancel();
       top5?.dispose();
@@ -273,6 +290,9 @@ export async function mountCrossfirePreview({
         mobileToggle.setAttribute("aria-expanded","false");
         mobileToggle.textContent="SCORE";
       }
+      boardRefresh?.dispose();
+      cabinetBoard.dispose();
+      cabinet.dispose();
       stage.removeAttribute("data-ccg-arena-frame");
       section.remove();
       link.remove();

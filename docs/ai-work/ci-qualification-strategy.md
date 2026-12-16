@@ -73,7 +73,7 @@ Full CCG Site Safety no longer runs on pull requests whose changes are isolated 
 
 ## itch.io package
 
-Pull requests continue to build and structurally verify the deterministic itch.io package in the package workflow. The focused Dungeon Carnage PR Chromium job also builds a temporary staged package and boots its supported modes using the Chromium installation that job already owns. The package workflow keeps its own packaged Chromium smoke for `main` and manual qualification, avoiding a second browser installation on pull requests while retaining pre-merge staged-artifact coverage.
+Routine Dungeon gameplay changes retain deterministic temporary package staging, structural verification and supported-mode browser boot in the focused Dungeon Carnage PR Chromium job. The separate full itch.io ZIP and Windows installer workflows run automatically when their packaging inputs or workflow definitions change, or manually for an explicit exact-revision release candidate. The full distribution jobs, security checks, browser smoke and artifact integrity verification are retained. Final commercial release requires both complete distribution builds on the exact accepted revision, independent of any earlier artifact. Do not dispatch chargeable jobs or bypass a mandatory check.
 
 ## Safety principle
 

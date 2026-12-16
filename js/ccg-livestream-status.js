@@ -10,9 +10,9 @@
         if (document.documentElement.getAttribute("data-ccg-page") !== "home") {
             return;
         }
-        // A canonical static hardware feature and shop links already exist.
-        // Avoid the old injected banner and its unnecessary config/style request.
-        if (document.querySelector("section.ccg-thea1200-home")) return;
+        // The canonical static shop links already exist; do not replace the retired
+        // hardware feature with an injected advertisement or fetch its catalogue.
+        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo")) return;
         if (document.querySelector('script[data-ccg-home-affiliate-loader="true"]')) {
             return;
         }

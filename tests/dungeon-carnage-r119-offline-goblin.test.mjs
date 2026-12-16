@@ -19,16 +19,35 @@ function catalogue(offline){
   return context.window.CCG_ASSET_OVERRIDES.audio.music;
 }
 const local=catalogue(true),live=catalogue(false);
+// R283 relocates the same production recordings, without changing their
+// playlist order or the independent five-track offline WAV fallback.
+const originalNames={
+  normal:["exploration-01.mp3","exploration-02.mp3","exploration-03.mp3","exploration-04.mp3","exploration-05.mp3"],
+  danger:["combat-01.mp3","combat-03.mp3","combat-02.mp3"],
+  sanctuary:["sanctuary-01.mp3","sanctuary-02.mp3"],
+  named:["named-01.mp3","named-02.mp3","named-03.mp3"],
+  stalker:["count-loadula-01.mp3","count-loadula-02.mp3","count-loadula-03.mp3"]
+};
+const originalRoot="assets/audio/music/ccg-originals/";
+const originalCatalog=JSON.parse(read(game+originalRoot+"catalog.json"));
 for(const [mood,file] of Object.entries(moods)){
   const expected="assets/audio/music/"+file;
   assert.deepEqual([...local.playlists[mood]],[expected],
     "Offline music must select the local track for "+mood);
   assert.equal(local[mood==="normal"?"exploration":mood],expected);
   assert.ok(fs.statSync(game+expected).size>10000,"Missing offline track: "+file);
-  assert.match(live.playlists[mood][0],/\.supabase\.co\//,
-    "Existing production soundtrack should not be overwritten");
+  const production=originalNames[mood].map(name=>originalRoot+name);
+  assert.deepEqual([...live.playlists[mood]],production,
+    "Production must retain the exact original playlist and ordering for "+mood);
+  assert.equal(live[mood==="normal"?"exploration":mood],production[0]);
+  for(const name of originalNames[mood]){
+    const track=originalCatalog.tracks.find(t=>t.category===mood&&t.filename===name);
+    assert.ok(track,"Original soundtrack catalogue entry missing: "+name);
+    assert.equal(fs.statSync(game+originalRoot+name).size,track.sizeBytes,
+      "Original soundtrack file size mismatch: "+name);
+  }
 }
-console.log("R119 offline music: five bundled moods, production unaffected: PASS");
+console.log("R119/R283 offline music: five bundled moods and sixteen original production tracks: PASS");
 
 const ai=read(game+"js/ai.js");
 const event=ai.indexOf('if(kind(e)==="treasure"){');

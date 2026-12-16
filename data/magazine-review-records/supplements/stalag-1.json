@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "source": "Verified directly from the original Your 64 issue 2 scan, printed page 42.",
+  "games": {
+    "c64:stalag-1": [
+      {
+        "magazine": "Your 64",
+        "issue": "2",
+        "date": "1984",
+        "page": 42,
+        "reviewer": "",
+        "score": "65%",
+        "scorePercent": 65,
+        "url": "https://archive.org/details/your64-magazine-02/page/n41?view=theater",
+        "language": "English",
+        "scanStatus": "available",
+        "era": "contemporary"
+      }
+    ]
+  }
+}

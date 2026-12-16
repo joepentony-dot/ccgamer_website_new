@@ -90,7 +90,7 @@ assert.match(renderer,/sigils:make\(selected\("sigilSheet","assets\/pixel\/visua
 assert.match(renderer,/environmentTiles:make\(selected\("environmentTileset"\)\)/,"environment tileset slot must fail safely to no image");
 
 assert.match(renderer,/pixelSheet=customSheet\?\.complete&&customSheet\.naturalWidth>=160\?customSheet:lostSizzlerPixelAssets\.chests/,"owner-supplied chest sheet must fall back to the established V10.34 sheet when unavailable");
-assert.match(renderer,/if\(frameArtReady&&\!\(customSheet\?\.complete&&customSheet\.naturalWidth>=160\)\)/,"CC0 frame set must be the normal chest renderer unless an explicit owner sheet is ready");
+assert.match(renderer,/if\(frameArtReady&&!\(customSheet\?\.complete&&customSheet\.naturalWidth>=160\)&&r290DrawChestPresentation\(/,"Verified authored frame set must retain priority unless an explicit owner sheet is ready; failure must fall through");
 assert.match(renderer,/frameSet\.every\(image=>image\?\.complete&&image\.naturalWidth>=16&&image\.naturalHeight>=16\)/,"CC0 chest frames must reject malformed images smaller than one real 16x16 sprite cell");
 assert.match(renderer,/drawAnimatedChestFallback\(c,s,col,now,anim,pulse\)/,"rich canvas chest must remain the final fallback when image layers fail");
 assert.match(renderer,/punyReady=replacement\?\.complete&&replacement\.naturalWidth>=768&&replacement\.naturalHeight>=256,sheet=punyReady\?replacement:lostSizzlerPixelAssets\.explorer/,"Puny player art must decode at its expected dimensions or fall back to the established V10.34 explorer sheet");

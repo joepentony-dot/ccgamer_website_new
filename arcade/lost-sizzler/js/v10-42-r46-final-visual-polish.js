@@ -72,6 +72,25 @@
     state.roomEntries++;state.lastRoom=profile.roomId;
   }
 
+  // The notice is painted after the base Canvas view. Share its exact bounds
+  // with the mobile world-label layout, not an assumed fixed HUD rectangle.
+  function entryNoticeRect(viewBox,profile,zoom=1){
+    if(!viewBox||!profile)return null;
+    const available=Number(viewBox.w)-24,availableHeight=Number(viewBox.h)-24;
+    if(available<100||availableHeight<(profile.landmark?58:44))return null;
+    const mobile=zoom>=1.6,w=Math.min(available,mobile?Math.min(260,Math.max(160,Math.floor(viewBox.w*.40))):Math.min(430,Math.max(250,viewBox.w*.58)));
+    return{x:viewBox.x+12,y:viewBox.y+12,w,h:profile.landmark?58:44};
+  }
+  function entryNoticeBounds(player,viewBox,zoom=1){
+    if(!active()||zoom<1.6)return null;
+    const profile=roomProfile(player);if(!profile)return null;
+    noteEntry(player,profile);
+    const entry=entries.get(String(player.id||(player===globalThis.p2?"P2":"P1")));
+    if(!entry?.first||performance.now()-entry.at>=3100)return null;
+    const rect=entryNoticeRect(viewBox,profile,zoom);if(!rect)return null;
+    return{x:viewBox.x+(rect.x-viewBox.x)/zoom,y:viewBox.y+(rect.y-viewBox.y)/zoom,w:rect.w/zoom,h:rect.h/zoom};
+  }
+
   function drawViewFinish(player,viewBox){
     if(!active()||typeof ctx==="undefined"||!viewBox)return;
     const profile=roomProfile(player);if(!profile)return;
@@ -87,14 +106,16 @@
 
     if(showEntry){
       const fade=reduced()?1:Math.max(0,Math.min(1,age<350?age/350:(3100-age)/650));
-      const x=viewBox.x+12,y=viewBox.y+12,w=Math.min(430,Math.max(250,viewBox.w*.58)),h=profile.landmark?58:44;
+      const notice=entryNoticeRect(viewBox,profile,Number(window.__ccgDungeonCamera?.zoom)||1);
+      if(notice){const {x,y,w,h}=notice;
       ctx.globalAlpha=.88*fade;ctx.fillStyle="rgba(4,2,8,.90)";ctx.fillRect(x,y,w,h);
       ctx.globalAlpha=.9*fade;ctx.strokeStyle=profile.palette.accent;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
       ctx.textAlign="left";ctx.fillStyle=profile.palette.accent;ctx.font='bold 10px Consolas, "Courier New"';
-      ctx.fillText("FLOOR "+profile.floor+"  ·  "+profile.identity.toUpperCase(),x+10,y+16);
+      ctx.fillText("FLOOR "+profile.floor+"  ·  "+profile.identity.toUpperCase(),x+10,y+16,w-20);
       ctx.fillStyle="#f6f0ff";ctx.font='bold 13px Consolas, "Courier New"';
-      ctx.fillText(profile.archetype.toUpperCase(),x+10,y+34);
-      if(profile.landmark){ctx.fillStyle="#bdb2ca";ctx.font='10px Consolas, "Courier New"';ctx.fillText(profile.landmark.toUpperCase(),x+10,y+50)}
+      ctx.fillText(profile.archetype.toUpperCase(),x+10,y+34,w-20);
+      if(profile.landmark){ctx.fillStyle="#bdb2ca";ctx.font='10px Consolas, "Courier New"';ctx.fillText(profile.landmark.toUpperCase(),x+10,y+50,w-20)}
+      }
     }
     ctx.restore();state.overlayFrames++;
   }
@@ -148,6 +169,6 @@
   window.CCGLostSizzlerV142R46FinalVisualPolish={
     version:"V10.42-r46",presentationOnly:true,simulationOwnership:false,collisionOwnership:false,
     combatOwnership:false,progressionOwnership:false,saveOwnership:false,economyOwnership:false,
-    install,roomProfile,get state(){return state}
+    install,roomProfile,entryNoticeBounds,get state(){return state}
   };
 })();
