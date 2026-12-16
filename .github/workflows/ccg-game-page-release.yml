@@ -46,6 +46,18 @@ jobs:
           node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs
       - name: Qualify exact Pages staging without publishing
         run: node tests/qualify-pages-staging.mjs --run
+      - name: Verify exact served staging artwork and font assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory _site > "$RUNNER_TEMP/ccg-box-staging-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
+            sleep 1
+          done
+          CCG_BOX_BASE_URL=http://127.0.0.1:8124 CCG_BOX_ATTEMPTS=1 CCG_BOX_RECEIPT="$RUNNER_TEMP/ccg-game-page-release/served-artwork-font.json" node scripts/verify-game-box-preview.mjs
       - name: Install pinned browser measurement driver
         run: npm install --prefix "$RUNNER_TEMP/ccg-cls-driver" --no-save playwright-core@1.64.1
       - name: Diagnose the exact 960px game-page CLS regression
@@ -79,48 +91,3 @@ jobs:
           name: ccg-game-page-release-qualification
           path: ${{ runner.temp }}/ccg-game-page-release/
           if-no-files-found: warn
-
-  box-art-preview-contract:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - name: Check out exact candidate
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Determine whether box-art staging changed
-        id: scope
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          if git diff --quiet "$BASE_SHA" HEAD -- scripts/prefill-canonical-game-boxes.mjs scripts/verify-game-box-preview.mjs; then
-            echo "measure=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "measure=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/setup-node@v4
-        if: steps.scope.outputs.measure == 'true'
-        with:
-          node-version: '22'
-      - name: Verify exact Cloudflare preview serves the staged box-art contract
-        if: steps.scope.outputs.measure == 'true'
-        env:
-          CCG_PREVIEW_GITHUB_TOKEN: ${{ github.token }}
-          CCG_PREVIEW_PR: ${{ github.event.pull_request.number }}
-          CCG_PREVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/verify-game-box-preview.mjs
-      - name: Retain preview verification receipt
-        if: always() && steps.scope.outputs.measure == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ccg-box-art-preview-verification
-          path: ccg-box-art-preview-verification.json
-          if-no-files-found: error

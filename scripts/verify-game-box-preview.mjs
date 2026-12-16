@@ -1,85 +1,114 @@
-// Read-only verification of the actual exact-commit Cloudflare deployment.
-// Never send the GitHub token to a preview host or trust PR-authored URLs.
+// Verify the real served Pages staging output against the release's own _site.
+// The same read-only contract runs before upload on loopback and after deployment
+// on the custom domain. Cloudflare commit previews are not the Pages artifact.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {createHash} from 'node:crypto';
-const repo='joepentony-dot/ccgamer_website_new';
-const sha=process.env.CCG_PREVIEW_HEAD||'';
-const pr=process.env.CCG_PREVIEW_PR||'';
-assert.equal(process.env.GITHUB_REPOSITORY,repo);
-assert.match(sha,/^[0-9a-f]{40}$/);
-assert.match(pr,/^\d+$/);
-const token=process.env.CCG_PREVIEW_GITHUB_TOKEN;
-assert.ok(token,'GitHub read token required');
-const receipt={sha,pr,attempts:[],passed:false};
-const output='ccg-box-art-preview-verification.json';
+const root=path.resolve('_site');
+const base=new URL(process.env.CCG_BOX_BASE_URL||'');
+assert.ok(base.origin==='https://www.cheekycommodoregamer.co.uk' ||
+  (base.protocol==='http:'&&base.hostname==='127.0.0.1'&&base.port),
+  'Expected actual Pages custom domain or local staged server');
+assert.equal(base.pathname,'/');
+assert.equal(base.username+base.password+base.search+base.hash,'');
+const sha=process.env.GITHUB_SHA||'local-staging';
+const output=process.env.CCG_BOX_RECEIPT||'ccg-served-release-contract.json';
+const attempts=Number(process.env.CCG_BOX_ATTEMPTS||1);
+assert.ok(Number.isInteger(attempts)&&attempts>=1&&attempts<=6);
+const receipt={sha,origin:base.origin,attempts:[],passed:false};
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const localRuntime=hash(fs.readFileSync('js/load-single-game.js'));
-const localNames=new Set(fs.readdirSync('resources/images/games/boxes-3d'));
-const catalogue=JSON.parse(fs.readFileSync('games/games.json','utf8'));
-function expected(slug){
-  assert.equal(catalogue.filter(game=>game?.slug===slug).length,1);
-  return [slug,slug[0].toUpperCase()+slug.slice(1),slug.toUpperCase()].map(n=>n+'.webp').find(n=>localNames.has(n))||'none';
-}
-const routes=['20-tons','ace-of-aces'];
-assert.equal(expected(routes[0]),'none');
-assert.notEqual(expected(routes[1]),'none');
-async function previewUrl(){
-  const response=await fetch('https://api.github.com/repos/'+repo+'/issues/'+pr+'/comments?per_page=100',{
-    headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','User-Agent':'CCG-preview-qualification'},
-    redirect:'error',signal:AbortSignal.timeout(15000)
-  });
-  if(!response.ok)throw Error('GitHub comment lookup HTTP '+response.status);
-  const comments=await response.json();
-  for(const comment of [...comments].reverse()){
-    if(comment.user?.login!=='cloudflare-workers-and-pages[bot]'||comment.user?.type!=='Bot')continue;
-    const body=String(comment.body||'');
-    if(!body.includes('Deployment successful!')||!body.includes('| '+sha.slice(0,8)+' |'))continue;
-    const match=body.match(/<a href=['"](https:\/\/[a-z0-9]+-ccgamer-website-new\.joepentony\.workers\.dev)['"]>Commit Preview URL<\/a>/);
-    if(match)return match[1];
+const read=relative=>fs.readFileSync(path.join(root,relative));
+const catalogue=JSON.parse(read('games/games.json'));
+const names=new Set(fs.readdirSync(path.join(root,'resources/images/games/boxes-3d')));
+const candidates=slug=>[slug,slug[0].toUpperCase()+slug.slice(1),slug.toUpperCase()].map(n=>n+'.webp');
+const expected=slug=>candidates(slug).find(n=>names.has(n))||'none';
+const valid=slug=>/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)&&fs.existsSync(path.join(root,'games',slug,'index.html'));
+const slugs=catalogue.map(game=>game?.slug).filter(slug=>typeof slug==='string'&&valid(slug));
+const absent=expected('20-tons')==='none'?'20-tons':slugs.find(slug=>expected(slug)==='none');
+const present=expected('ace-of-aces')!=='none'?'ace-of-aces':slugs.find(slug=>expected(slug)!=='none');
+assert.ok(absent&&present&&slugs.includes(absent)&&slugs.includes(present),'Both staged artwork states must be represented');
+const boxRoutes=[absent,present];
+const fontRoutes=['20-tons','zeewolf'];
+const pilot='/resources/css/ccg-master-game-font-pilot.css';
+const combined='https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
+function markup(body,slug,file){
+  const marker='data-ccg-prefilled="true" data-ccg-box3d-lookup="'+slug+':'+file+'"';
+  assert.equal(body.split(marker).length,2,'Exact lookup marker required: '+slug);
+  assert.equal(body.split('data-ccg-box3d-lookup=').length,2,'Ambiguous box lookup: '+slug);
+  if(file==='none'){
+    assert.equal(body.split('class="game-hero__box3d" hidden').length,2,'Absent slot must remain hidden');
+    assert.match(body,/<img class="game-hero__box3d-img"\s+alt=""/);
+    assert.ok(!body.includes('data-ccg-box3d-prefilled='));
+  }else{
+    assert.ok(body.includes('data-ccg-box3d-prefilled="true"'));
+    assert.ok(body.includes('src="/resources/images/games/boxes-3d/'+file+'"'));
+    assert.ok(!body.includes('class="game-hero__box3d" hidden'));
   }
-  throw Error('No successful exact-head Cloudflare commit preview receipt');
 }
-async function get(base,path){
-  const url=new URL(path,base);
-  assert.equal(url.origin,base);
-  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(20000),headers:{'Cache-Control':'no-cache'}});
-  if(!response.ok)throw Error(path+' HTTP '+response.status);
-  return Buffer.from(await response.arrayBuffer());
+async function fetchBytes(relative){
+  const url=new URL(relative,base);
+  assert.equal(url.origin,base.origin);
+  url.searchParams.set('deployment',sha);
+  const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000),headers:{'Cache-Control':'no-cache'}});
+  if(!r.ok)throw Error(relative+' HTTP '+r.status);
+  return Buffer.from(await r.arrayBuffer());
+}
+async function asset(relative){
+  const local=hash(read(relative.slice(1)));
+  const served=hash(await fetchBytes(relative));
+  assert.equal(served,local,'Served asset differs from exact staging: '+relative);
+  return {path:relative,sha256:served};
+}
+function fontLinks(html){
+  assert.equal(html.split('href="'+combined+'"').length,2,'Combined font link must be unique');
+  assert.equal(html.split('href="'+pilot+'"').length,2,'Pilot master link must be unique');
+  assert.ok(!html.includes('href="/resources/css/ccg-master.css"'),'Original master link must not remain');
+}
+function topPicks(html){
+  const grid=html.match(/<div id="genreGamesGrid"[^>]*>([\s\S]*?)<\/div>/);
+  assert.ok(grid,'Missing collection grid');
+  const links=[...grid[1].matchAll(/<article class="ccg-card ccg-game-card ccg-game-card--fallback">[\s\S]*?<a href="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(links.length,24,'Expected 24 first-paint cards');
+  assert.equal(new Set(links).size,24);
+  return links;
 }
 try{
-  // Bounded retry for preview build availability only. No fallback to a
-  // different SHA, branch alias, production page or unverified static HTML.
-  let base;
-  for(let i=1;i<=12;i++){
-    try{base=await previewUrl();receipt.attempts.push({i,base});break;}
-    catch(error){receipt.attempts.push({i,error:error.message});if(i===12)throw error;await new Promise(resolve=>setTimeout(resolve,10000));}
-  }
-  receipt.preview=base;
-  receipt.runtimeSha256=hash(await get(base,'/js/load-single-game.js'));
-  assert.equal(receipt.runtimeSha256,localRuntime,'Preview runtime is not the exact candidate bytes');
-  receipt.pages=[];
-  for(const slug of routes){
-    const file=expected(slug);
-    const html=(await get(base,'/games/'+slug+'/')).toString('utf8');
-    const marker='data-ccg-prefilled="true" data-ccg-box3d-lookup="'+slug+':'+file+'"';
-    const row={slug,file,markerMatches:html.split(marker).length===2};
-    receipt.pages.push(row);
-    assert.ok(row.markerMatches,'Cloudflare preview does not serve the staged lookup for '+slug);
-    if(file==='none'){
-      assert.ok(html.includes('class="game-hero__box3d" hidden'));
-    }else{
-      const assetPath='/resources/images/games/boxes-3d/'+file;
-      assert.ok(html.includes('src="'+assetPath+'"'));
-      row.assetSha256=hash(await get(base,assetPath));
-      assert.equal(row.assetSha256,hash(fs.readFileSync('.'+assetPath)),'Preview artwork differs from repository');
+  for(let i=1;i<=attempts;i++){
+    const row={attempt:i,assets:[],pages:[]};receipt.attempts.push(row);
+    try{
+      row.assets.push(await asset('/js/load-single-game.js'));
+      for(const slug of boxRoutes){
+        const file=expected(slug);
+        const local=read('games/'+slug+'/index.html').toString('utf8');
+        markup(local,slug,file);
+        const live=(await fetchBytes('/games/'+slug+'/')).toString('utf8');
+        markup(live,slug,file);
+        row.pages.push({slug,file,markerVerified:true});
+        if(file!=='none')row.assets.push(await asset('/resources/images/games/boxes-3d/'+file));
+      }
+      // Preserve the already merged font pilot and Top Picks release as well.
+      for(const slug of fontRoutes){
+        fontLinks(read('games/'+slug+'/index.html').toString('utf8'));
+        fontLinks((await fetchBytes('/games/'+slug+'/')).toString('utf8'));
+        row.pages.push({slug,fontLinksVerified:true});
+      }
+      row.assets.push(await asset(pilot));
+      const collection='/games/collections/top-picks.html';
+      const links=topPicks(read(collection.slice(1)).toString('utf8'));
+      assert.deepEqual(topPicks((await fetchBytes(collection)).toString('utf8')),links,'Served Top Picks fallback differs from staging');
+      row.pages.push({path:collection,firstPaintCards:links.length});
+      receipt.passed=true;
+      console.log('Exact served release contract verified',JSON.stringify(receipt));
+      break;
+    }catch(error){
+      row.error=error.message;
+      if(i===attempts)throw error;
+      await new Promise(resolve=>setTimeout(resolve,10000));
     }
   }
-  receipt.passed=true;
-  console.log('Exact Cloudflare preview box-art staging verified',JSON.stringify(receipt));
-}catch(error){
-  receipt.error=error.message;
-  throw error;
-}finally{
+}catch(error){receipt.error=error.message;throw error;}
+finally{
+  fs.mkdirSync(path.dirname(path.resolve(output)),{recursive:true});
   fs.writeFileSync(output,JSON.stringify(receipt,null,2));
 }
