@@ -205,7 +205,7 @@ function prepareTrainingCombat(world,host,run){
       const cells=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!cells.every(p=>safe(p.x,p.y)))continue;
       Object.assign(scout,cells[4],{aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
       supplies.forEach((item,i)=>Object.assign(item,cells[i+1]));
-      host.trainingFixture={id:run.trainingChamber,roomId:room.id,enemyId:scout.id,itemIds:supplies.map(it=>it.id),spawn:cells[0]};
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,enemyId:scout.id,itemIds:supplies.map(it=>it.id),spawn:cells[0],collectedIds:[],moved:false,defeated:false,complete:false};
       host.revision=(host.revision||0)+1;
       return cells[0];
     }
@@ -306,6 +306,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   const practiceSpawn=!preserve?prepareTrainingCombat(world,host,run):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,spawn.x,spawn.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
+  if(practiceSpawn){p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
@@ -371,6 +372,25 @@ function renderInventoryHudIfChanged(player,useKeys){
     }
   }
 }
+// R357: observe real player actions; no rewards or campaign progress are granted.
+function noteTrainingPickup(run,host,item,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player||player.id!=="P1"||!f.itemIds.includes(item?.id))return false;
+  f.collectedIds=f.collectedIds||[];if(f.collectedIds.includes(item.id))return false;
+  f.collectedIds.push(item.id);return true;
+}
+function noteTrainingDefeat(run,host,enemy,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player||player.id!=="P1"||enemy?.id!==f.enemyId||enemy.alive!==false)return false;
+  f.defeated=true;return true;
+}
+function trainingObjective(run,host,player){
+  if(!run?.tutorialSandbox||!run.trainingChamber)return null;
+  const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(player&&(player.x!==f.spawn.x||player.y!==f.spawn.y))f.moved=true;
+  const count=f.itemIds.filter(id=>(f.collectedIds||[]).includes(id)).length;
+  if(f.moved&&f.defeated&&count===f.itemIds.length&&!f.complete){f.complete=true;return "TRAINING COMPLETE · Pause to restart or return to menu"}
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return "COMBAT PRACTICE · Move "+(f.moved?"1":"0")+"/1 · Scout "+(f.defeated?"1":"0")+"/1 · Supplies "+count+"/"+f.itemIds.length;
+}
 function sync(){
   if(!p1||!host||!run)return;const weapon=p1.weapon||baseWeapon(),explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100);
   UI.health.textContent=`${p1.health}/${p1.maxHealth}`;UI.p2.textContent=String(p1.armor||0);UI.mana.textContent=`${p1.mana}/${p1.maxMana}`;UI.keys.textContent=host.objective?.type==="keys"?`${host.keysCollected}/${C.keyTarget}`:`${host.objective?.complete?"DONE":"ACTIVE"}`;const weaponRaw=String(weapon.displayName||weapon.name||"Pulse"),tierMatch=weaponRaw.match(/TIER\s+(\d+)/i),weaponLevel=Math.max(1,Number(tierMatch?.[1]||p1.weaponEvolutionTier||p1.weaponLevel||weapon.evolutionTier||weapon.tier||weapon.rating||1)),weaponFamily=weaponRaw.replace(/^TIER\s+\d+\s*[·-]\s*/i,"").replace(/\s+BLASTER$/i,"").replace(/\s+[IVX]+$/i,"").trim()||"PULSE";UI.weapon.textContent=`L${weaponLevel} ${weaponFamily}`.toUpperCase().slice(0,18);UI.weapon.title=`Weapon Level ${weaponLevel} · ${weaponRaw}`;UI.score.textContent=pad(score);const goldNode=$("hud-gold");if(goldNode)goldNode.textContent=String(PGR.merchantGoldBalance(run));UI.room.textContent=`F${run.floor}`;if(UI.power)UI.power.textContent=String((weapon.power||1)+(p1.damageBonus||0));if(UI.kills)UI.kills.textContent=String(run.stats.kills||0);if(UI.time)UI.time.textContent=formatRunTime(run.elapsed);if(UI.alert)UI.alert.textContent=`${Math.round(run.alert||0)}%`;
@@ -383,7 +403,9 @@ function sync(){
   if(UI.quickSpecials){const badges=[];if(p1.torchMs>0)badges.push(`TORCH ${Math.ceil(p1.torchMs/1000)}s`);if(p1.rapidMs>0)badges.push(`RAPID ${Math.ceil(p1.rapidMs/1000)}s`);if(flasks)badges.push(`BANISH ×${flasks}`);if(p1.r314GuardianCharm===true)badges.push("GUARDIAN CHARM");if(p1.r315SmokeMs>0)badges.push(`SMOKE ${Math.ceil(p1.r315SmokeMs/1000)}s`);if(p1.r315ElixirMs>0)badges.push(`BERSERKER ${Math.ceil(p1.r315ElixirMs/1000)}s`);if(p1.r316CompassMs>0){const route=window.CCGLostSizzlerV142R115FloorTrials?.compassHint?.(world,host,p1,explored.get(p1.id),performance.now());badges.push(`COMPASS ${Math.ceil(p1.r316CompassMs/1000)}s${route?" · "+route:""}`)}UI.quickSpecials.textContent=badges.join(" · ")||"NO ACTIVE BUFFS"}
   const bs=typeof banishmentState==="function"?banishmentState(p1):{ready:false};document.querySelector(".ccg-game")?.classList.toggle("banish-ready",Boolean(bs.ready));if(UI.banishAlert){UI.banishAlert.classList.toggle("hidden",!bs.ready);if(bs.ready&&UI.banishAlertText){const threat=bs.nearest===host.stalker?C.stalker.name:"DEATH STALKER",dist=Math.max(0,Math.round(md(bs.nearest,p1)));UI.banishAlertText.textContent=`${threat.toUpperCase()} ${dist} TILE${dist===1?"":"S"} AWAY — PRESS B`}}
   UI.net.textContent="READY";UI.net.classList.remove("online");UI.sound.textContent=S.isEnabled()?"SOUND ON":"SOUND OFF";
-  UI.mission.textContent=`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`;
+  const trainingText=trainingObjective(run,host,p1);
+  UI.mission.textContent=trainingText||`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`;
+  if(typeof syncTrainingRestartButton==="function")syncTrainingRestartButton();
   UI.loadout.innerHTML=`<b>${esc(weapon.displayName||weapon.name)}</b><br>LV ${p1.level}/${cap} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana}<br>${inventoryText(p1)}`;
   UI.list.innerHTML="";updateQuests();
 }
