@@ -19,7 +19,21 @@ test('arm deadline is bounded without timers',async()=>{const x=setup();await ar
 test('logout while armed cancels, token refresh preserves',async()=>{const x=setup();await arm(x);x.listeners['ccg:auth-changed']({detail:{event:'TOKEN_REFRESHED'}});assert.equal(x.h.phase,'armed');x.listeners['ccg:auth-changed']({detail:{event:'SIGNED_OUT'}});assert.equal(x.h.phase,'idle');assert.ok(x.calls.includes('cancel'));});
 test('guest board public read and denied start no finish',async()=>{const x=setup({transport:{start:async()=>null}});await x.h.readBoard();assert.deepEqual(x.calls,[['board',5],'close']);x.tick(idle);assert.equal(await x.h.start('Pilot'),false);x.tick(zero);assert.equal(x.h.phase,'local-only');});
 test('unknown finish recovers via explicit status, no second finish',async()=>{let finishes=0;const x=setup({transport:{finish:async()=>{finishes++;return null}}});await arm(x);assert.equal(await finish(x),null);assert.equal(x.h.phase,'submission-unknown');assert.equal((await x.h.checkStatus()).status,'recorded');assert.equal(finishes,1);});
-test('dispose fences late board and unregisters auth',async()=>{let resolve;const x=setup({transport:{board:()=>new Promise(r=>resolve=r)}});const p=x.h.readBoard();x.h.dispose();resolve([{displayName:'Late',score:1}]);await p;assert.equal(x.events.length,0);assert.equal(x.listeners['ccg:auth-changed'],undefined);});
+test('dispose fences late board and unregisters auth',async()=>{
+ let resolve,requestStarted;const inFlight=new Promise(r=>requestStarted=r);
+ const x=setup({transport:{board:()=>new Promise(r=>{resolve=r;requestStarted();})}});
+ const p=x.h.readBoard();await inFlight;
+ x.h.dispose();resolve([{displayName:'Late',score:1}]);
+ assert.equal(await p,false);assert.equal(x.events.length,0);
+ assert.equal(x.calls.filter(c=>c==='close').length,1);
+ assert.equal(x.listeners['ccg:auth-changed'],undefined);
+});
+test('dispose before deferred board request opens prevents network activity',async()=>{
+ let opened=0;const x=setup({transport:{board:async()=>{opened++;return [];}}});
+ const p=x.h.readBoard();x.h.dispose();
+ assert.equal(await p,false);assert.equal(opened,0);assert.deepEqual(x.calls,[]);
+ assert.equal(x.events.length,0);assert.equal(x.listeners['ccg:auth-changed'],undefined);
+});
 
 test('aborted genuine-start run exposes bounded failure reason and terminal evidence without claiming score',async()=>{
  const reports=[],x=setup({host:{onStatus:s=>reports.push(s)}});await arm(x);x.tick(zero);x.tick({phase:'active',score:930});

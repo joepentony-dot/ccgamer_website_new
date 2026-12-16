@@ -43,6 +43,8 @@ export class SierraCrossfireLocalRunObserver {
     this.lastScore=null;
     this.finalScore=null;
     this.consecutiveGameOver=0;
+    this.terminalHudScore=null;
+    this.terminalDiagnostic=null;
   }
 
   invalidate() {
@@ -58,6 +60,8 @@ export class SierraCrossfireLocalRunObserver {
     this.lastScore=null;
     this.finalScore=null;
     this.consecutiveGameOver=0;
+    this.terminalHudScore=null;
+    this.terminalDiagnostic=null;
     return true;
   }
 
@@ -65,6 +69,7 @@ export class SierraCrossfireLocalRunObserver {
     const hud=readSierraCrossfireScreenScores(ram);
     if (!hud) {
       this.consecutiveGameOver=0;
+      this.terminalHudScore=null;
       return null;
     }
     const over=isSierraCrossfireGameOver(ram);
@@ -83,8 +88,15 @@ export class SierraCrossfireLocalRunObserver {
     if (this.phase!=='running') return null;
     if (over) {
       if (this.lastScore===null) return null;
-      this.consecutiveGameOver++;
+      this.consecutiveGameOver=hud.score===this.terminalHudScore?this.consecutiveGameOver+1:1;
+      this.terminalHudScore=hud.score;
       if (this.consecutiveGameOver<this.stableFrames) return null;
+      // Without native evidence explaining a discrepancy, do not submit a stale
+      // last gameplay score or substitute an unqualified terminal score.
+      if(hud.score!==this.lastScore){
+        const diagnostic=Object.freeze({reason:'terminal-score-mismatch',lastGameplayScore:this.lastScore,terminalHudScore:hud.score,stableFrames:this.consecutiveGameOver});
+        this.invalidate();this.terminalDiagnostic=diagnostic;return null;
+      }
       this.phase='completed';
       this.finalScore=this.lastScore;
       return Object.freeze({
@@ -97,6 +109,7 @@ export class SierraCrossfireLocalRunObserver {
     }
 
     this.consecutiveGameOver=0;
+    this.terminalHudScore=null;
     if (hud.score<this.lastScore) {
       this.invalidate();
       return null;
