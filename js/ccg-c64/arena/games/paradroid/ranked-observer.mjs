@@ -14,8 +14,13 @@ const blank=[[2,2,'3030303030303030303030'],[3,2,'b0b0b0b0b0b0b0b0b0b0b0']];
 function marked(ram,base,markers){
  return markers.every(([row,col,hex])=>Array.from(ram.subarray(base+row*40+col,base+row*40+col+hex.length/2),b=>b.toString(16).padStart(2,'0')).join('')===hex);
 }
+function validScreen(ram,base,vic){
+ return ram instanceof Uint8Array&&ram.length===65536&&base===0x4800&&vic?.d011===0x10&&vic.d016===0xc8&&vic.d018===0x2d;
+}
+// Recognise the start-capable heading even when its score is not yet readable.
+export function isParadroidBriefingScreen(ram,base,vic){return validScreen(ram,base,vic)&&marked(ram,base,briefing);}
 export function classifyParadroidBoundary(o,ram,base,vic){
- if(!o||!(ram instanceof Uint8Array)||ram.length!==65536||base!==0x4800||vic?.d011!==0x10||vic.d016!==0xc8||vic.d018!==0x2d)return null;
+ if(!o||!validScreen(ram,base,vic))return null;
  const boundary=o.kind==='terminal-screen'?'terminal':
   marked(ram,base,briefing)?(marked(ram,base,prompt)?'ready':'briefing'):
   marked(ram,base,gameOn)?'game-on':marked(ram,base,gameOver)?'game-over-other':

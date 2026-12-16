@@ -42,3 +42,26 @@ test('guest can play via ordinary FIRE with no ranked receipt',async()=>{
  const x=setup();x.setMember({mode:'guest'});x.ready();assert.equal(x.c.filterNativeFire(239),255);await flush();
  assert.equal(x.c.filterNativeFire(255),239);x.observe(0,'game-on',16);assert.equal(x.calls.length,0);x.c.dispose();assert.equal(x.listeners['ccg:auth-changed'],undefined);
 });
+
+test('early tap or held FIRE is blocked and queued until the first qualified briefing',async()=>{
+ for(const hold of [false,true]){
+  const x=setup();x.observe(0,'briefing');assert.equal(x.c.canArm,false);
+  assert.equal(x.c.filterNativeFire(239),255);
+  for(let i=1;i<24;i++){x.observe(0,'briefing');assert.equal(x.c.filterNativeFire(hold?239:255),255);}
+  assert.equal(x.calls.length,0);x.observe(0,'briefing');assert(x.c.canArm);
+  assert.equal(x.c.filterNativeFire(hold?239:255),255);assert.equal(x.calls.filter(v=>v==='start').length,1);
+  assert.equal(x.c.filterNativeFire(hold?239:255),255);x.ack();await flush();
+  assert.equal(x.c.observerPhase,'armed');assert.equal(x.c.filterNativeFire(255),239);x.c.dispose();
+ }
+});
+test('queued early FIRE is cleared on leaving briefing or changing participation',async()=>{
+ const x=setup();x.observe(0,'briefing');x.c.filterNativeFire(239);x.c.filterNativeFire(255);
+ x.observe(50,'terminal');assert.equal(x.c.filterNativeFire(255),255);x.ready();assert.equal(x.c.filterNativeFire(255),255);assert.equal(x.calls.length,0);
+ x.c.invalidate();x.observe(0,'briefing');x.c.filterNativeFire(239);x.c.filterNativeFire(255);x.setMember({...ranked,memberId:'new-member'});x.ready();assert.equal(x.c.filterNativeFire(255),255);assert.equal(x.calls.length,0);x.c.dispose();
+});
+test('held initials FIRE remains normal until the first briefing frame',()=>{
+ const x=setup();x.observe(50,'terminal');assert.equal(x.c.filterNativeFire(239),239);
+ x.observe(50,'briefing');assert.equal(x.c.filterNativeFire(239),255);assert.equal(x.calls.length,0);
+ for(let i=1;i<25;i++){x.observe(50,'briefing');x.c.filterNativeFire(239);}
+ assert.equal(x.calls.filter(v=>v==='start').length,1);x.c.dispose();
+});

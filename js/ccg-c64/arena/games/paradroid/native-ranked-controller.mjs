@@ -2,14 +2,14 @@
  * Caller must verify the exact CRT before constructing this adapter.
  * Local score reader remains the cabinet's single source of frame observations.
  */
-import {createParadroidRunObserver,classifyParadroidBoundary} from './ranked-observer.mjs';
+import {createParadroidRunObserver,classifyParadroidBoundary,isParadroidBriefingScreen} from './ranked-observer.mjs';
 import {createObservedArenaHost} from '../../client/arena-observed-host.mjs';
 import {createArenaNativeStartGate} from '../../client/arena-native-start-gate.mjs';
 import {createArenaNativeFireGate} from '../../client/arena-native-fire-gate.mjs';
 export function createParadroidNativeController({enabled=false,mediaVerified=false,win,getParticipation,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onStartStatus=()=>{},makeTransport}={}){
  if(enabled!==true||mediaVerified!==true||typeof getParticipation!=='function')return null;
  const observer=createParadroidRunObserver();
- let disposed=false,fireGate=null,nativeGate=null;
+ let disposed=false,fireGate=null,nativeGate=null,briefingVisible=false;
  const current=()=>!disposed&&isCurrent();
  const report=s=>{if(current())onStatus(s);};
  const host=createObservedArenaHost({enabled:true,paradroidAdmission:true,gameKey:'c64-paradroid',win,observer,isCurrent:current,onStatus:report,onBoard,onResult,makeTransport});
@@ -27,9 +27,9 @@ export function createParadroidNativeController({enabled=false,mediaVerified=fal
    return true;
   },
   onStatus:onStartStatus});
- fireGate=createArenaNativeFireGate({atBoundary,requestStart:()=>{void nativeGate.requestStart();}});
+ fireGate=createArenaNativeFireGate({atBoundary,interceptBoundary:()=>current()&&briefingVisible,requestStart:()=>{void nativeGate.requestStart();}});
  function invalidate(){
-  nativeGate.invalidate();fireGate.cancel();host.invalidate();observer.reset();
+  nativeGate.invalidate();fireGate.cancel();briefingVisible=false;host.invalidate();observer.reset();
  }
  function participationChanged(){
   nativeGate.invalidate();fireGate.cancel();
@@ -41,6 +41,7 @@ export function createParadroidNativeController({enabled=false,mediaVerified=fal
    if(!current())return null;
    if(meta?.ran!==true){invalidate();return null;}
    fireGate.afterFrame(true);
+   briefingVisible=isParadroidBriefingScreen(ram,screenBase,vic);
    const o=classifyParadroidBoundary(observation,ram,screenBase,vic);
    return host.observe(o,meta);
   },
