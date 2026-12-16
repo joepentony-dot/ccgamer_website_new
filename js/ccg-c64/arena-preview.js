@@ -172,7 +172,7 @@ export async function mountCrossfirePreview({
   const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
-  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"CHECKING SCORE RECEIPT AUTOMATICALLY", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
+  const phaseWords={"settling-zero":"GAME OVER · 0 POINTS · GETTING NEXT GAME READY","zero-score":"GAME OVER · 0 POINTS · PRESS F1 TO PLAY AGAIN","busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"CHECKING SCORE RECEIPT AUTOMATICALLY", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
   const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.phase==="local-only"&&Number.isSafeInteger(v.localScore)?"LOCAL GAME OVER · "+v.localScore.toLocaleString("en-GB")+" POINTS · NOT SUBMITTED":v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);remoteHint.textContent=entryPanel?.status(v.phase,remoteHint.textContent,v.localScore)??remoteHint.textContent;};
   async function initialiseTop5(){
     if(!scoreRequested||bootingHost)return;bootingHost=true;
@@ -190,7 +190,7 @@ export async function mountCrossfirePreview({
       void top5.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
-  const pendingReceipt=()=>["submitting","submission-unknown"].includes(top5?.phase);
+  const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled)return;rankedStart.disabled=true;autoStarter?.cancel();void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});};
   rankedStart?.addEventListener("click",beginRanked);
   if(scoreRequested){
@@ -278,7 +278,7 @@ export async function mountCrossfirePreview({
       autoStarter?.tick(ram);
       rankedStarter?.tick(ram);
       if(rankedStarter?.phase==="cancelled"&&["booting","running"].includes(top5?.phase))top5.invalidate();
-      if(rankedStart)rankedStart.disabled=!top5||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase)||["starting","booting","running","submitting","submission-unknown"].includes(top5.phase);
+      if(rankedStart)rankedStart.disabled=!top5||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase)||["starting","booting","running","submitting","settling-zero","submission-unknown"].includes(top5.phase);
       entryPanel?.sync(Boolean(rankedStart&&!rankedStart.disabled),["armed","running"].includes(localRun.phase));
       syncRunState();
       if(candidate && !["armed","completed"].includes(localRun.phase) && candidate.score!==lastVisibleScore) {

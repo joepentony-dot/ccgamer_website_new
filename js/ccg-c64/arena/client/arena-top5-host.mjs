@@ -27,7 +27,7 @@ export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurr
  }
  function readBoard(){return boardReader.read();}
  async function start(publishName,prepare=prepareStart){
-  if(!current()||active.has(run?.phase)||['submitting','submission-unknown'].includes(run?.phase)||!observer.sawGameOver||!['attract','completed','invalid'].includes(observer.phase))return false;
+  if(!current()||active.has(run?.phase)||['submitting','settling-zero','submission-unknown'].includes(run?.phase)||!observer.sawGameOver||!['attract','completed','invalid'].includes(observer.phase))return false;
   invalidate();const rev=epoch;const transport=create();if(!transport)return false;index=0;
   // Community mode starts from the existing verified cartridge's observed
   // GAME OVER screen. No independent cold-boot proof is claimed.

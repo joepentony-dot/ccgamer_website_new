@@ -10,7 +10,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
  const current=()=>!disposed&&isCurrent();
  const transport=()=>makeTransport({enabled:true,win,profile,fetchImpl,paradroidAdmission:true});
  const reader=createArenaBoardReader({openTransport:transport,isCurrent:current,onBoard});
- const locked=()=>['starting','booting','running','submitting','submission-unknown'].includes(run?.phase);
+ const locked=()=>['starting','booting','running','submitting','settling-zero','submission-unknown'].includes(run?.phase);
  const ready=()=>current()&&observer.canArm===true&&!locked();
  function invalidate(){
   epoch++;const old=run;run=null;index=0;
@@ -40,7 +40,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
   if(!run.recordFrame({index,mask:meta.mask,canonical:true,ready:true})||!run.afterFrame({index,ran:true})){invalidate();return null;}
   const completedIndex=index++;
   if(final)return run.complete(final,{frameIndex:completedIndex,terminalObserved:true});
-  if(observer.phase==='completed')invalidate();
+  if(observer.phase==='completed')return run.completeZero({frameIndex:completedIndex,terminalObserved:true,stableFrames:25});
   return null;
  }
  function authChanged(e){if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();observer.reset();}

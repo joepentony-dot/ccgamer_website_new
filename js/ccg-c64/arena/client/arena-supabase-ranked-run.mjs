@@ -80,9 +80,9 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(cancelled){started=false;receiptStatus=zeroRecovery?'cancelled':'busy-cancelled';reportResult();notify(zeroRecovery?'zero-score':'busy-cancelled',{localScore:score});return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
   receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score,busyRecovery:true,zeroRecovery});return null;
  }
- // A native Dropzone zero-point loss is a settled cancellation, never a finish.
+ // A confirmed zero-point loss in any admitted game is a settled cancellation, never a finish.
  async function completeZero({frameIndex,terminalObserved=false,stableFrames}={}){
-  if(closed||invalid||state!=='running'||finishing||gameKey!=='c64-dropzone')return null;
+  if(closed||invalid||state!=='running'||finishing)return null;
   if(terminalObserved!==true||stableFrames!==25||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
   score=0;observedScore=0;finishing=true;zeroRecovery=true;busyRecovery=true;pollStartedAt=now();reportResult();
   notify('settling-zero',{localScore:0});
@@ -93,6 +93,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed||invalid||state!=='running'||finishing)return null;
   observedScore=Number.isSafeInteger(final?.score)?final.score:null;reportResult();
   if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
+  if(final.score===0)return completeZero({frameIndex,terminalObserved,stableFrames:final.stableFrames});
   const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
   score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
   if(closed)return null;

@@ -4,9 +4,9 @@ import {createParadroidRunObserver} from '../js/ccg-c64/arena/games/paradroid/ra
 const runChecks=async(createHost,createObserver)=>{
  const checks=[];const assert=(v,m)=>{if(!v)throw Error(m);checks.push(m);};
  const trust='community-unverified',meta={ran:true,mask:0},term=(score,n=25)=>({kind:'terminal-screen',score,stableFrames:n,terminalDisplayStable:n===25}),display=score=>({kind:'displayed',score,stableFrames:1});
- let submitted=[],board=[],results=[],cancels=0;
+ let submitted=[],board=[],results=[],cancels=0,releaseZero;
  const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},addEventListener(){},removeEventListener(){}};
- const opts={enabled:true,gameKey:'c64-paradroid',win,observer:createObserver(),onBoard:r=>board.push(r),onResult:r=>results.push(r),makeTransport:()=>({enabled:true,start:async()=>({status:'started',verification:trust,publicRankingUpdated:false}),finish:async f=>{submitted.push(f.score);return {status:'recorded',verification:trust,publicRankingUpdated:true}},cancel:async()=>{cancels++;return true},status:async()=>null,board:async()=>[{displayName:'Tester',score:Math.max(...submitted,0)}],close(){}})};
+ const opts={enabled:true,gameKey:'c64-paradroid',win,observer:createObserver(),onBoard:r=>board.push(r),onResult:r=>results.push(r),makeTransport:()=>({enabled:true,start:async()=>({status:'started',verification:trust,publicRankingUpdated:false}),finish:async f=>{submitted.push(f.score);return {status:'recorded',verification:trust,publicRankingUpdated:true}},cancel:async()=>{cancels++;return await new Promise(resolve=>{releaseZero=resolve;})},status:async()=>null,board:async()=>[{displayName:'Tester',score:Math.max(...submitted,0)}],close(){}})};
  assert(createHost(opts)===null,'default disabled');
  const h=createHost({...opts,paradroidAdmission:true});
  assert(!h.canArm&&await h.reserve('Tester')===null,'unqualified initial screen cannot reserve');
@@ -18,8 +18,10 @@ const runChecks=async(createHost,createObserver)=>{
  assert(submitted.length===1&&submitted[0]===50,'final passes through shared ranked run once');
  assert(results.at(-1).boardScore===50&&board.at(-1)[0].score===50,'shared result diagnostic and board readback');
  h.observe(term(50),meta);assert(h.canArm,'repeat attempt boundary');
- await h.reserve('Tester');h.arm();h.observe(display(0),meta);for(let i=1;i<=25;i++)h.observe(term(0,i),meta);
- assert(submitted.length===1&&cancels===1&&h.canArm,'zero result cancels receipt and allows restart');
+ await h.reserve('Tester');h.arm();h.observe(display(0),meta);for(let i=1;i<=25;i++)final=h.observe(term(0,i),meta);
+ assert(submitted.length===1&&cancels===1&&!h.canArm,'zero receipt remains locked until cancellation acknowledged');
+ assert(await h.reserve('Tester')===null,'no overlapping ranked receipts');releaseZero(true);await final;
+ assert(h.canArm&&h.phase==='zero-score','acknowledged zero result allows restart');
  h.dispose();assert(await h.reserve('Tester')===null,'disposed host cannot reserve');
  return checks;
 };
