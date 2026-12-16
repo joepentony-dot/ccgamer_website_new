@@ -184,7 +184,7 @@ export async function mountDropzoneArenaPreview({
   const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",win,participation,startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
     nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent(),
       reserve:member=>top5?.reserve(member.displayName),
       startNative:()=>fireGate.begin(),

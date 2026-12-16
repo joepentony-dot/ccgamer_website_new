@@ -195,7 +195,7 @@ export async function mountCrossfirePreview({
   rankedStart?.addEventListener("click",beginRanked);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();if(!pendingReceipt())top5?.invalidate();}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Crossfire",win,participation,checkStatus:()=>void top5?.checkStatus()});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Crossfire",gameKey:GAME_KEY,win,participation,checkStatus:()=>void top5?.checkStatus()});
   }
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   let lastVisibleScore=null;

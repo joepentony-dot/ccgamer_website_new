@@ -85,3 +85,16 @@ test('ambiguous finish cannot be cancelled even after authoritative started stat
 test('ambiguous threshold rejection settles through receipt status without another finish',async()=>{for(const status of ['rejected','review-required']){const x=setup();await start(x);x.replies.push(()=>{throw Error('lost reply')});assert.equal(await x.t.finish(final()),null);x.replies.push(result(status,false));assert.deepEqual(await x.t.status(),{status:'rejected',verification:'community-unverified',publicRankingUpdated:false});assert.equal(x.t.phase,'rejected');assert.equal(await x.t.finish(final()),null);assert.equal(await x.t.status(),null);assert.equal(x.calls.length,3);}});
 
 test('private best RPC uses member bearer and exact game-only request',async()=>{const x=setup();await start(x);await finish(x);const b={score:450,achievedAt:'2026-12-16T12:00:00Z'};x.replies.push(b);assert.deepEqual(await x.t.personalBest(),b);const c=x.calls.at(-1);assert.equal(c.url,SOURCE+'/rest/v1/rpc/ccg_arena_top5_personal_best');assert.deepEqual(c.body,{p_game_key:cross.gameKey});assert.ok(c.init.headers.Authorization.startsWith('Bearer '));x.replies.push({...b,member_id:id});assert.equal(await x.t.personalBest(),null);x.set(null);assert.equal(await x.t.personalBest(),null);assert.equal(x.t.phase,'closed');});
+
+test('pre-play private best requires expected member before sending any request',async()=>{
+ const x=setup(),other='44444444-4444-4444-8444-444444444444',best={score:450,achievedAt:'2026-12-16T12:00:00Z'};
+ x.set(session(sid,other));x.replies.push(best);
+ assert.equal(await x.t.personalBest({expectedMemberId:id}),null);
+ assert.equal(x.calls.length,0);
+ assert.deepEqual(await x.t.personalBest({expectedMemberId:other}),best);
+ assert.equal(x.calls.length,1);
+ assert.deepEqual(x.calls[0].body,{p_game_key:cross.gameKey});
+ assert.equal(JSON.parse(Buffer.from(x.calls[0].init.headers.Authorization.split('.')[1],'base64url')).sub,other);
+ x.set(null);assert.equal(await x.t.personalBest({expectedMemberId:other}),null);
+ assert.equal(x.calls.length,1);
+});

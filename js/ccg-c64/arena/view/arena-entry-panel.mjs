@@ -1,3 +1,5 @@
+import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs';
+import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
 /** Presentation only. All ranked admission remains in the existing host.
  * Registration is paused on the current site; link to the real status page.
  * Do not adopt a previous local score or start a receipt on auth change.
@@ -65,7 +67,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
 }
 
 /** Compact, persistent participation switch; no per-game name or compete input. */
-export function createArenaAutomaticEntryPanel({doc,stage,game,win,participation,checkStatus,startHint='Press F1 to play.'}){
+export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,startHint='Press F1 to play.',makeBestTransport=createArenaSupabaseTransport}){
  const panel=doc.createElement('section');panel.className='ccg-arena-entry';
  panel.setAttribute('data-ccg-arena-entry',game);
  const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),check=doc.createElement('button'),disclosure=doc.createElement('p');
@@ -73,19 +75,37 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,win,participation
  toggle.type=check.type='button';toggle.className=check.className='ccg-arena-entry__secondary';
  login.href='/auth/login.html';login.rel='noopener';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
  disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
- check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status);
+ const bestLabel=doc.createElement('p');bestLabel.className='ccg-arena-entry__status';bestLabel.hidden=true;
+ check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status,bestLabel);
  let phase='idle',playing=false,final=null,words='',disposed=false,runSequence=0,receiptSequence=null;
+ let bestMember=null,best=null,bestEpoch=0,bestTransport=null;
+ const profile=arenaScoreProfile(gameKey);
+ function clearBest(){bestEpoch++;bestTransport?.close();bestTransport=null;best=null;bestLabel.textContent='';bestLabel.hidden=true;}
+ async function refreshBest(){
+  if(disposed||!profile||!bestMember)return;
+  const member=bestMember,epoch=++bestEpoch;
+  bestTransport?.close();let transport;
+  try{
+   transport=makeBestTransport({enabled:true,win,profile,paradroidAdmission:gameKey==='c64-paradroid'});
+   if(!transport)return;bestTransport=transport;
+   const result=await transport.personalBest({expectedMemberId:member});
+   if(disposed||epoch!==bestEpoch||participation.getState().memberId!==member)return;
+   best=Number.isSafeInteger(result?.score)&&result.score>=profile.minScore&&result.score<=profile.maxScore?result.score:null;
+   bestLabel.hidden=best===null;bestLabel.textContent=best===null?'':'PERSONAL BEST · '+best.toLocaleString('en-GB')+' POINTS';
+  }catch{}finally{transport?.close();if(bestTransport===transport)bestTransport=null;}
+ }
  const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
  function paint(){
   if(disposed)return;
   const p=participation.getState();const signed=Boolean(p.memberId);
+  const member=p.memberId||null;if(member!==bestMember){clearBest();bestMember=member;void refreshBest();}
   title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
   message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?'Sign in to join the leaderboard.':p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
   toggle.hidden=!signed;toggle.disabled=playing||busy();toggle.textContent=p.mode==='ranked'?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS';toggle.setAttribute('aria-pressed',String(p.mode==='ranked'));
   login.hidden=p.mode!=='guest';disclosure.hidden=!signed;check.hidden=phase!=='submission-unknown';status.textContent=words;
  }
  const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
- const focus=()=>{void participation.refresh();};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
+ const focus=()=>{void participation.refresh().then(()=>{if(!disposed)void refreshBest();});};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
  stage.insertAdjacentElement('beforebegin',panel);paint();
- return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing){final=null;runSequence++;}playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text,localScore,personalBest){if(Number.isSafeInteger(personalBest)&&personalBest>=localScore&&['recorded','not-ranked'].includes(next))text=(text||'')+' · PERSONAL BEST '+personalBest.toLocaleString('en-GB');if(['submitting','settling-zero'].includes(next))receiptSequence=runSequence;phase=next;words=text||'';if(receiptSequence!==null&&receiptSequence!==runSequence&&Number.isSafeInteger(localScore)&&['recorded','not-ranked','rejected','review-required','submission-unknown','busy-cancelled','zero-score','expired','cancelled'].includes(next))words='PREVIOUS RANKED GAME · '+localScore.toLocaleString('en-GB')+' POINTS · '+words;paint();return words;},reset(){phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;paint();},dispose(){if(disposed)return;disposed=true;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
+ return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing){final=null;runSequence++;}playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text,localScore,personalBest){if(['recorded','not-ranked'].includes(next)&&next!==phase)void refreshBest();if(['submitting','settling-zero'].includes(next))receiptSequence=runSequence;phase=next;words=text||'';if(receiptSequence!==null&&receiptSequence!==runSequence&&Number.isSafeInteger(localScore)&&['recorded','not-ranked','rejected','review-required','submission-unknown','busy-cancelled','zero-score','expired','cancelled'].includes(next))words='PREVIOUS RANKED GAME · '+localScore.toLocaleString('en-GB')+' POINTS · '+words;paint();return words;},reset(){phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;paint();},dispose(){if(disposed)return;disposed=true;clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
 }

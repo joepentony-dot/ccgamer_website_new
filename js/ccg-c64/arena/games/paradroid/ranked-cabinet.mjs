@@ -26,7 +26,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
  }
  controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>status(s.phase,phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest),onStartStatus:s=>{if(s==='not-ready'||s==='start-failed')status('local-only','SCORE SERVICE NOT READY · PRESS FIRE TO RETRY');}});
  if(!controller){participation.dispose();return null;}
- entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',win,participation,startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
+ entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',gameKey:expected.gameKey,win,participation,startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
  refresh=createArenaBoardRefresh({doc,read:controller.readBoard,isCurrent:current,automatic:true});
  const wrapper=doc.createElement('div');wrapper.className='ccg-future-ranked-refresh';wrapper.append(refresh.button);stage.insertAdjacentElement('afterend',wrapper);
  showRows(null);

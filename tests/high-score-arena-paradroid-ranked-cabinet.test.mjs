@@ -55,3 +55,14 @@ test('unreadable departure clears receipt ownership even before a later identica
   c.dispose();
  }
 });
+
+import {createArenaAutomaticEntryPanel} from '../js/ccg-c64/arena/view/arena-entry-panel.mjs';
+test('private personal best loads before play and discards previous account response',async()=>{
+ const x=setup();let member='a';const pending=[];
+ const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest({expectedMemberId}){return new Promise(resolve=>pending.push({expectedMemberId,resolve}));}})});
+ const label=x.stage.children[0].children.at(-1);assert.equal(pending[0].expectedMemberId,'a');
+ member='b';entry.paint();assert.equal(label.hidden,true);assert.equal(pending[1].expectedMemberId,'b');
+ pending[1].resolve({score:200});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
+ pending[0].resolve({score:999});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
+ member=null;entry.paint();assert.equal(label.hidden,true);assert.equal(label.textContent,'');entry.dispose();
+});
