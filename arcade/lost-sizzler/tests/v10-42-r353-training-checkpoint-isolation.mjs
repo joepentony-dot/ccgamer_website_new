@@ -214,3 +214,30 @@ function verifyRescuePractice(read,assert){
 }
 verifyRescuePractice(read,assert);
 console.log("R361 actual scout recovery, sanctuary route and chamber selection PASS");
+
+
+function verifyWardenPractice(read,assert){
+ const core=read("game-core.js"),ward=read("v10-42-warden-purpose-overhaul.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js","ai.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG,A=window.CCGAI;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+`
+ let run,host,world,p1,score=0,mode="playing";
+ const performance={now:()=>1000},setInterval=()=>1,clearInterval=()=>{},addEventListener=()=>{},S={sfx(){},setStalkerNear(){}},showToast=()=>{},awardXP=(p,n)=>{p.totalXp=(p.totalXp||0)+n},localPlayers=()=>[p1],findLocal=()=>p1;
+ let isDeathStalkerEnemy=e=>Boolean(e?.deathStalker&&e?.voidStalker),damageEnemy=(e,power)=>{if(!isDeathStalkerEnemy(e)){e.hp-=power;if(e.hp<=0){e.hp=0;e.alive=false;run.stats.kills++}}},hitStalker=()=>true,banishmentState,permanentlyBanish,activateBanishment,useBanishment;
+ `+ward+`
+ return {W,PGR,SYS,C,A,trainingChamberPlan,prepareTrainingWarden,seedTrainingWarden,trainingObjective,activate:p=>activateBanishment(p),state:p=>banishmentState(p),damage:(e,power)=>damageEnemy(e,power,"energy",p1),hit:b=>hitStalker(b),set:(w,r,h,p)=>{world=w;run=r;host=h;p1=p;score=0}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const chamber of ["death-stalker","count-loadula"])for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan(chamber),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingWarden(world,host,run);assert(pos);const f=host.trainingFixture,t=f.wardenType==="count"?host.stalker:host.enemies.find(e=>e.id===f.wardenId);
+  assert(t.id===f.wardenId);assert(api.A.lineOfSight(world.map,pos,t,8,host));assert.equal(Math.abs(pos.x-t.x)+Math.abs(pos.y-t.y),4);assert(!api.SYS.inSanctuary(world,t.x,t.y));
+  const p={id:"P1",...pos,inventory:[],inventorySlots:5,inventoryCapacityVersion:2,maxHealth:12,maxMana:100,level:1};assert(api.seedTrainingWarden(p,run,host));api.set(world,run,host,p);
+  assert.equal(api.PGR.inventoryKindCount(p,"banishment"),1);assert(api.trainingObjective(run,host,p).includes("Charge"));assert(api.state(p).nearest===t);
+  assert(api.activate(p));assert.equal(api.PGR.inventoryKindCount(p,"banishment"),0);assert(t.v142WardBroken&&t.hp>0&&!t.v142WardenDefeated);assert(api.trainingObjective(run,host,p).includes("Finish"));assert(!api.activate(p));
+  if(f.wardenType==="count"){for(let i=0;i<100&&t.awake;i++)api.hit({x:t.x,y:t.y,power:8,owner:"P1"})}else{for(let i=0;i<100&&t.alive;i++)api.damage(t,8)}
+  assert(t.v142WardenDefeated&&t.v142WardState==="defeated");assert(f.wardenType==="count"?!t.awake:!t.alive);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(run.stats.wardenKills,1);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('death.id="training-death-stalker-btn"'));assert(read("v10-23-tutorial-guidance.js").includes('count.id="training-count-loadula-btn"'));
+}
+verifyWardenPractice(read,assert);
+console.log("R362 generated Warden practices and real charge/defeat wrapper PASS");
