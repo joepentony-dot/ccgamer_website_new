@@ -1,0 +1,188 @@
+{
+  "description": "Exact original single-player Gauntlet completion, artifact 16999117188; native FIRE after level 2 card collects next challenge evidence.",
+  "frames": 12000,
+  "observeFrom": 940,
+  "expectedOutcome": {
+    "kind": "later-stage-evidence",
+    "level": 2,
+    "phase": 1,
+    "score": 1060,
+    "frame": 7005,
+    "ramSha256": "cf2660fb63113b6a8f8fd2cd7b9c98de5ba2b8761a4ae9c5a0daaf56018eef6a"
+  },
+  "inputs": [
+    {
+      "frame": 950,
+      "hold": 8,
+      "key": "F1"
+    },
+    {
+      "frame": 1000,
+      "hold": 29,
+      "port": 2,
+      "mask": 16
+    },
+    {
+      "frame": 1084,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 1294,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 1533,
+      "hold": 19,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 1772,
+      "hold": 19,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 2011,
+      "hold": 20,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 2250,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 2491,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 2727,
+      "hold": 19,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 2965,
+      "hold": 20,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 3044,
+      "hold": 19,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 3283,
+      "hold": 20,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 3521,
+      "hold": 21,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 3759,
+      "hold": 21,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 3969,
+      "hold": 20,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 4211,
+      "hold": 20,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 4449,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 4688,
+      "hold": 20,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 4926,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 5165,
+      "hold": 19,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 5400,
+      "hold": 19,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 5642,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 5877,
+      "hold": 19,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6118,
+      "hold": 21,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6357,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6592,
+      "hold": 19,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6833,
+      "hold": 20,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 7100,
+      "hold": 100,
+      "port": 2,
+      "mask": 16
+    }
+  ]
+}
