@@ -87,18 +87,55 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const path = require('node:path');
-          for (const version of ['baseline', 'candidate']) {
+          const os = require('node:os');
+          const {execFileSync} = require('node:child_process');
+          const routes = ['games/20-tons/index.html','games/zeewolf/index.html'];
+          for (const version of ['baseline','candidate']) {
             const root = path.resolve(version);
-            const shell = require(path.join(root, 'scripts/normalize-public-header-shell.js'));
-            for (const relativePath of ['games/20-tons/index.html', 'games/zeewolf/index.html']) {
-              const file = path.join(root, relativePath);
-              const result = shell.normaliseHtml(fs.readFileSync(file, 'utf8'), {root, relativePath});
-              if (result.malformed || !result.applicable) throw Error('Invalid staged shell: ' + file);
-              if (!result.html.includes('data-ccg-page="single-game"')) throw Error('Unexpected page family: ' + file);
-              if (shell.normaliseHtml(result.html, {root, relativePath}).html !== result.html) throw Error('Non-idempotent shell: ' + file);
-              fs.writeFileSync(file, result.html);
-            }
+            const shell = require(path.join(root,'scripts/normalize-public-header-shell.js'));
+            const stage = fs.mkdtempSync(path.join(os.tmpdir(),'ccg-mode-audio-stage-'));
+            try {
+              for (const rel of [...routes,'games/games.json','resources/css/ccg-master.css']) {
+                fs.mkdirSync(path.dirname(path.join(stage,rel)),{recursive:true});
+                fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
+              }
+              const boxDir = 'resources/images/games/boxes-3d';
+              fs.mkdirSync(path.join(stage,boxDir),{recursive:true});
+              for (const slug of ['20-tons','zeewolf']) {
+                for (const name of new Set([slug,slug[0].toUpperCase()+slug.slice(1),slug.toUpperCase()])) {
+                  const rel = boxDir+'/'+name+'.webp';
+                  if (fs.existsSync(path.join(root,rel))) fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
+                }
+              }
+              if (!shell.prepareGameFontPilot(stage)) throw Error('Missing deployed font pilot staging');
+              shell.prepareGameFontPilot(stage,true);
+              const pilot = shell.GAME_FONT_PILOT_MASTER.slice(1);
+              fs.copyFileSync(path.join(stage,pilot),path.join(root,pilot));
+              for (const relativePath of routes) {
+                const file = path.join(stage,relativePath);
+                const normalised = shell.normaliseHtml(fs.readFileSync(file,'utf8'),{root,relativePath});
+                if (normalised.malformed || !normalised.applicable) throw Error('Invalid staged shell: '+file);
+                const html = shell.applyGameFontPilot(normalised.html,relativePath);
+                if (!html.includes('data-ccg-page="single-game"') || !html.includes(shell.GAME_FONT_COMBINED_LINK)) throw Error('Missing production game/font contract');
+                if (shell.applyGameFontPilot(shell.normaliseHtml(html,{root,relativePath}).html,relativePath)!==html) throw Error('Non-idempotent shell: '+file);
+                fs.writeFileSync(file,html);
+              }
+              const owner = path.join(root,'scripts/prefill-canonical-game-boxes.mjs');
+              execFileSync(process.execPath,[owner,'--root',stage],{stdio:'inherit'});
+              execFileSync(process.execPath,[owner,'--root',stage,'--check'],{stdio:'inherit'});
+              for (const relativePath of routes) {
+                const html = fs.readFileSync(path.join(stage,relativePath),'utf8');
+                const slug = relativePath.split('/')[1];
+                if (!html.includes('data-ccg-box3d-lookup="'+slug+':')) throw Error('Missing verified box lookup: '+slug);
+                fs.writeFileSync(path.join(root,relativePath),html);
+              }
+            } finally {fs.rmSync(stage,{recursive:true,force:true});}
           }
+          // The audio change must be isolated on identical production-staged HTML.
+          for (const route of routes) {
+            if (!fs.readFileSync(path.join('baseline',route)).equals(fs.readFileSync(path.join('candidate',route)))) throw Error('Unexpected unrelated HTML difference: '+route);
+          }
+          
           NODE
 
       - name: Install existing pinned Lighthouse version
@@ -220,7 +257,9 @@ jobs:
               tbt: report.audits['total-blocking-time']?.numericValue,
               performance: report.categories.performance?.score,
               cueBytes: cues.reduce((sum, item) => sum + item.transferSize, 0),
-              cueRequests: cues.length
+              cueRequests: cues.length,
+              observedLcp: report.audits.metrics?.details?.items?.[0]?.observedLargestContentfulPaint,
+              observedFcp: report.audits.metrics?.details?.items?.[0]?.observedFirstContentfulPaint
             };
             if (!Object.values(metrics).every(Number.isFinite)) throw Error('Missing or invalid measurement: ' + JSON.stringify(metrics));
             return {...metrics, cuePaths: [...new Set(cues.map(item => new URL(item.url).pathname))]};
@@ -231,10 +270,10 @@ jobs:
             for (const mode of ['mobile','desktop']) {
               const before = [1,2,3,4].map(i => sample(slug,'baseline',mode,i));
               const after = [1,2,3,4].map(i => sample(slug,'candidate',mode,i));
-              const medians = rows => Object.fromEntries(['lcp','cls','tbt','performance','cueBytes','cueRequests'].map(key => [key,median(rows.map(row => row[key]))]));
+              const medians = rows => Object.fromEntries(['lcp','cls','tbt','performance','cueBytes','cueRequests','observedLcp','observedFcp'].map(key => [key,median(rows.map(row => row[key]))]));
               const baseline = medians(before);
               const candidate = medians(after);
-              const pairedDelta = Object.fromEntries(['lcp','cls','tbt','performance','cueBytes'].map(key => [key,median(after.map((row,i) => row[key]-before[i][key]))]));
+              const pairedDelta = Object.fromEntries(['lcp','cls','tbt','performance','cueBytes','observedLcp','observedFcp'].map(key => [key,median(after.map((row,i) => row[key]-before[i][key]))]));
               const cueEvidence = checkCueGate(mode, before, after, requireEagerBaseline);
               const cueGate = cueEvidence.passed;
               const lcpAllowance = baseline.lcp * 0.15 + 250;
