@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { compactClsEvidence, mobileClsQueue, mobileClsCoverage, readLighthouseWithClsRetry } from '../scripts/sitewide_lighthouse_cls.mjs';
 const row = (selector, score) => ({node:{selector,snippet:'omit',nodeLabel:'omit'},score,subItems:{items:[{cause:'Web font loaded',extra:{value:'omit'}}]}});
 const route = (url, cls, device='mobile') => ({url,device,family:'publisher',metrics:{cls}});
@@ -64,4 +68,29 @@ test('missing measured route URLs are explicitly named', () => {
   const coverage=mobileClsCoverage(shards,[route('good',.05),route('missing',null)]);
   assert.deepEqual(coverage.unmeasured_urls,['missing']);
   assert.equal(coverage.complete,false);
+});
+
+test('aggregate CLI reports incomplete evidence and keeps existing family summaries', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-cls-'));
+  try {
+    const input=path.join(dir,'input');
+    fs.mkdirSync(input);
+    const rows=[route('https://example.test/a',.35),route('https://example.test/b',null),route('https://example.test/c',.05)];
+    rows[0].cls_evidence=[{selector:'main',shift_score:.3,causes:[]}];
+    fs.writeFileSync(path.join(input,'sitewide-lighthouse-mobile-0.json'),JSON.stringify({
+      device:'mobile',shard_index:0,shard_count:1,discovered_routes:3,results:rows
+    }));
+    const json=path.join(dir,'aggregate.json'), md=path.join(dir,'aggregate.md');
+    const run=spawnSync(process.execPath,['scripts/sitewide_lighthouse_aggregate.mjs','--input-dir',input,'--output-json',json,'--output-md',md],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    const report=JSON.parse(fs.readFileSync(json,'utf8'));
+    assert.equal(report.unique_routes,3);
+    assert.equal(report.overall.mobile.cls_over_01,1);
+    assert.equal(report.mobile_cls_queue.length,1);
+    assert.equal(report.mobile_cls_queue[0].priority,'poor');
+    assert.equal(report.mobile_cls_queue[0].evidence_available,true);
+    assert.equal(report.mobile_cls_coverage.complete,false);
+    assert.deepEqual(report.mobile_cls_coverage.unmeasured_urls,['https://example.test/b']);
+    assert.match(fs.readFileSync(md,'utf8'),/Mobile CLS coverage: \*\*incomplete\*\*/);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
