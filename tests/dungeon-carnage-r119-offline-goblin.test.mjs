@@ -64,7 +64,9 @@ console.log("R119 treasure goblin sight-triggered escape clock: PASS");
 const runtime=read(game+"js/game-local-runtime.js");
 assert.ok(runtime.includes("goblinEvent||Boolean(source"),
   "Goblin escape message must not be hidden by distance");
-const start=runtime.indexOf("function damageEnemy(");
+// Include the real directional-shield owner and its impact map; do not mock combat dependencies.
+const start=runtime.indexOf("const r302ImpactOrigins=new WeakMap();");
+assert.ok(runtime.indexOf("function damageEnemy(",start)>start);
 const end=runtime.indexOf("function onFX(",start);
 assert.ok(start>=0&&end>start);
 const localDamage=runtime.slice(start,end);
