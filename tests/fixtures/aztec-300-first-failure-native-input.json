@@ -1,0 +1,241 @@
+{
+  "description": "Original Aztec Challenge 300-point Gauntlet first failure, artifact 16999117188 lead80. Exact archived normal inputs through frame8279; later FIRE presses exercise continued native play without extending the first candidate.",
+  "frames": 10000,
+  "observeFrom": 940,
+  "expectedOutcome": {
+    "kind": "single-first-failure",
+    "score": 300,
+    "frame": 8279,
+    "finalRamSha256": "d483e2446fea866e5f9b0912d8c0f8cc01135bd0cfbf690cccf0caba219e1ebc",
+    "minimumContinuedScore": 310
+  },
+  "inputs": [
+    {
+      "frame": 950,
+      "hold": 8,
+      "key": "F1"
+    },
+    {
+      "frame": 1000,
+      "hold": 29,
+      "port": 2,
+      "mask": 16
+    },
+    {
+      "frame": 1087,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 1297,
+      "hold": 17,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 1540,
+      "hold": 16,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 1779,
+      "hold": 16,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 2014,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 2256,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 2491,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 2733,
+      "hold": 17,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 2969,
+      "hold": 16,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 3211,
+      "hold": 16,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 3449,
+      "hold": 9,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 3517,
+      "hold": 16,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 3757,
+      "hold": 16,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 3995,
+      "hold": 16,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 4204,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 4443,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 4681,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 4920,
+      "hold": 16,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 5162,
+      "hold": 18,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 5397,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 5636,
+      "hold": 17,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 5878,
+      "hold": 10,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 5947,
+      "hold": 16,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6186,
+      "hold": 11,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6255,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6495,
+      "hold": 10,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6561,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 6778,
+      "hold": 17,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 7017,
+      "hold": 17,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 7256,
+      "hold": 16,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 7491,
+      "hold": 17,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 7730,
+      "hold": 16,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 7968,
+      "hold": 17,
+      "port": 2,
+      "mask": 2
+    },
+    {
+      "frame": 8211,
+      "hold": 10,
+      "port": 2,
+      "mask": 1
+    },
+    {
+      "frame": 8400,
+      "hold": 100,
+      "port": 2,
+      "mask": 16
+    },
+    {
+      "frame": 9200,
+      "hold": 100,
+      "port": 2,
+      "mask": 16
+    }
+  ]
+}
