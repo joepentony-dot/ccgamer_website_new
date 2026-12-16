@@ -66,7 +66,7 @@ window.CCGAI=(()=>{
     // The floor's roaming Death Stalker is intentionally global. Ordinary enemies
     // sleep outside the player's room neighbourhood and wake before they can interact.
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief)return true;
-    if(e.r335RallyMs>0||e.r337AimMs>0)return true;
+    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0)return true;
     // A spotted Goblin's escape countdown remains live after the player leaves.
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     const roomId=W.roomAt(world,e.x,e.y);if(roomId>=0&&activeRooms.has(roomId))return true;
@@ -77,7 +77,7 @@ window.CCGAI=(()=>{
   }
   function crowdPriority(e){
     if(!e?.alive)return true;
-    if(e.r335RallyMs>0||e.r337AimMs>0)return true;
+    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0)return true;
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId)return true;
     let nearest=Infinity;for(const p of activePlayers)nearest=Math.min(nearest,dist(e,p));
@@ -241,9 +241,30 @@ window.CCGAI=(()=>{
   }
 
   function support(e,host,dt,hooks){
-    if(kind(e)!=="cook")return false;e.healCooldown-=dt;if(e.healCooldown>0)return false;let n=0;
+    if(kind(e)!=="cook"||r299Ordinary(e))return false;e.healCooldown-=dt;if(e.healCooldown>0)return false;let n=0;
     for(const a of host.enemies){if(a===e||!a.alive||a.hp>=a.maxHp||man(a,e)>4)continue;a.hp=Math.min(a.maxHp,a.hp+1);a.flash=120;a.hpBarMs=2600;n++}
     e.healCooldown=6500;if(n){markAttackAnimation(e,"cast",520);hooks.notice?.("<strong>CPU SERVES DINNER.</strong> Nearby enemies regain health. Stop the chef.","heal",e);return true}return false;
+  }
+  // R343: ordinary CPU Cooks telegraph a bounded heal. Authored cooks retain
+  // their existing support owner and no special actor receives the new heal.
+  function r343CookStep(e,p,dt,host,map,hooks,world){
+    if(kind(e)!=="cook"||!r299Ordinary(e))return false;
+    const room=W.roomAt(world,e.x,e.y);
+    const candidates=()=>room<0?[]:(host.enemies||[]).filter(a=>a!==e&&r299Ordinary(a)&&a.hp>0&&a.hp<a.maxHp&&W.roomAt(world,a.x,a.y)===room&&man(e,a)<=4&&!window.CCGSystems?.inSanctuary?.(world,a.x,a.y)&&lineOfSight(map,e,a,4,host)).sort((a,b)=>(a.hp/a.maxHp)-(b.hp/b.maxHp)||man(e,a)-man(e,b)||String(a.id).localeCompare(String(b.id))).slice(0,3);
+    if(e.r343HealMs>0){
+      e.r343HealMs=Math.max(0,e.r343HealMs-dt);if(e.r343HealMs>0)return true;
+      const ids=Array.isArray(e.r343HealIds)?e.r343HealIds:[];e.r343HealIds=null;e.healCooldown=6500;e.moveCooldown=Math.max(e.moveCooldown,450);
+      let healed=0;
+      for(const a of candidates().filter(a=>ids.includes(a.id))){const amount=Math.min(2,a.maxHp-a.hp);if(amount>0){a.hp+=amount;a.flash=120;a.hpBarMs=2600;healed+=amount}}
+      if(healed){markAttackAnimation(e,"cast",420);hooks.notice?.("<strong>CPU COOK — SUPPLIES DELIVERED.</strong> Nearby wounded enemies recover health.","heal",e)}
+      return true;
+    }
+    e.healCooldown=Math.max(0,(Number(e.healCooldown)||0)-dt);
+    if(e.healCooldown>0||!p||p.health<=0||room<0||!roomEntered(host,room)||W.roomAt(world,p.x,p.y)!==room||window.CCGSystems?.inSanctuary?.(world,e.x,e.y)||window.CCGSystems?.inSanctuary?.(world,p.x,p.y))return false;
+    const group=candidates();if(!group.length)return false;
+    e.r343HealIds=group.map(a=>a.id);e.r343HealMs=1050;e.moveCooldown=Math.max(e.moveCooldown,1050);
+    e.attackCooldown=Math.max(e.attackCooldown,1050);e.coverTarget=null;e.flankTarget=null;
+    markAttackAnimation(e,"cast",1050);hooks.notice?.("<strong>CPU COOK PREPARING SUPPLIES.</strong> Interrupt the cook before it heals wounded enemies.","heal",e);return true;
   }
   function retreatAndRestore(e,seen,host,map,hooks,world){
     if(!e.follower||e.restoreUsed||!e.restorePotion||e.hp<=0||e.hp>e.maxHp*.32)return false;
@@ -465,11 +486,12 @@ window.CCGAI=(()=>{
   }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
-    if((e.hitStunMs||0)>0){if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
+    if((e.hitStunMs||0)>0){if(e.r343HealMs>0){e.r343HealMs=0;e.r343HealIds=null;e.healCooldown=2600}if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
     let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(r343CookStep(e,seen,dt,host,map,hooks,world))return true;
     if(r337SkirmisherAim(e,seen,dt,host,map,hooks,world))return true;
     if(r334AlarmStep(e,seen,dt,host,map,hooks,world))return true;
     if(r327WraithStep(e,seen,players,dt,host,map,world,hooks))return true;
