@@ -26,3 +26,28 @@ run.floor=7;p1.inventory.push({kind:"torch",qty:1});q=PGR.merchantQuote(p1,p1.in
 document.body.dataset.tutorialActive="true";ok(!api.r297MerchantUsesGold(),"tutorial legacy owner");
 delete document.body.dataset.tutorialActive;document.body.dataset.specialMode="horde-survivor";ok(!api.r297MerchantUsesGold(),"special mode legacy owner");
 console.log("R297 merchant runtime purchases PASS",checks);
+
+ // Exercise the actual R1 late wrapper with campaign, Essence and legacy owners.
+const late=read("v10-42-r1-stability.js");
+const lateStart=late.indexOf("  function legacyScoreShop("),lateEnd=late.indexOf("  function chestLootName(",lateStart);
+assert.ok(lateStart>=0&&lateEnd>lateStart);
+const lateFactory=new Function("campaign","shop","safeNumber",`
+  const activeShop=shop,diagnostics={shopCounterRepairs:0};let renders=0,calls=0,opens=0;
+  const r297MerchantUsesGold=()=>campaign;
+  let shopScorePrice=()=>0,openShop=()=>{opens++;return true},renderShop=()=>{renders++};
+  let buyShopItem=id=>{calls++;if(id==="invalid")return false;if(campaign&&!shop.v142Alchemist&&id!=="magicSack")shop.goldPurchases=(shop.goldPurchases||0)+1;return true};
+  ${late.slice(lateStart,lateEnd)}
+  return {openShop,buyShopItem,shopScorePrice,getState:()=>({renders,calls,opens,repairs:diagnostics.shopCounterRepairs})};
+`);
+for(const [campaign,alchemist] of [[true,false],[true,true],[false,false]]){
+  const shop={v142Alchemist:alchemist},lateApi=lateFactory(campaign,shop,v=>Number.isFinite(Number(v))?Number(v):0);
+  lateApi.openShop(shop,{});
+  for(let i=0;i<5;i++)assert.equal(lateApi.buyShopItem(alchemist?"banishment":"ammo"),true);
+  assert.equal(lateApi.buyShopItem("invalid"),false);
+  assert.equal(shop.scorePurchases,campaign?undefined:5);
+  assert.equal(shop.__v142ScorePurchases,campaign?undefined:5);
+  assert.equal(shop.goldPurchases,campaign&&!alchemist?5:undefined);
+  assert.deepEqual(lateApi.getState(),{renders:campaign?0:5,calls:6,opens:1,repairs:campaign?0:5});
+  assert.equal(lateApi.shopScorePrice(shop),campaign?1000:32000);
+}
+console.log("R297 R1 late shop wrapper: campaign Gold, Essence and legacy Score contracts passed");
