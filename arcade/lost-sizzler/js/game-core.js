@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
   if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
@@ -400,6 +401,44 @@ function trainingWardenObjective(run,host,player){
   if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
   return f.wardBroken?"WARDEN PRACTICE · Finish the fight with weapons":"WARDEN PRACTICE · Use Ward-Break Charge in range and sight";
 }
+// R363: reuse the Sanctuary merchant placement but expose only the Alchemist lesson.
+function prepareTrainingAlchemy(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="alchemy-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room||room.dangerous||room.dedicatedHazard)continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+1<room.x+room.w;x++){
+      if(!safe(x,y)||!safe(x+1,y))continue;
+      const spawn={x,y},shop={id:"training-banishment-alchemist",x:x+1,y,roomId:id,active:true,shopType:"hidden",title:"TRAINING BANISHMENT ALCHEMIST",v142Alchemist:true,scorePurchases:0,sold:{}};
+      host.shops=host.shops||[];host.shops.push(shop);
+      host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,shopId:shop.id,itemIds:[],collectedIds:[],distilled:false,complete:false};
+      host.revision=(host.revision||0)+1;return spawn;
+    }
+  }
+  return null;
+}
+function seedTrainingAlchemy(player,run,host){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||run.trainingChamber!=="alchemy-basics"||f?.id!=="alchemy-basics")return false;
+  if(PGR.inventoryKindCount(player,"banishment")!==0)return false;
+  const need=Math.max(1,Math.floor(Number(window.CCGLostSizzlerV142ProceduralOverhaul?.essenceCost?.(player))||Number(C.stalker.flaskArtefacts)||3));
+  player.banishmentVessel=true;player.banishmentEssence=need;f.essenceCost=need;return true;
+}
+function noteTrainingDistillation(run,host,shop,player,need){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||f?.id!=="alchemy-basics"||shop?.id!==f.shopId||player?.id!=="P1"||need!==f.essenceCost||PGR.inventoryKindCount(player,"banishment")!==1||Number(player.banishmentEssence)!==0)return false;
+  f.distilled=true;return true;
+}
+function trainingAlchemyObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="alchemy-basics"||!player)return null;
+  if(f.distilled)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return "ALCHEMY PRACTICE · Vessel "+Math.max(0,Number(player.banishmentEssence)||0)+"/"+f.essenceCost+" · Distil one Ward-Break Charge";
+}
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
   try{window.CCGLostSizzlerV142R58AuthoritativeTrapCore?.reset?.()}catch(_){}
@@ -491,10 +530,10 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
-  if(practiceSpawn){if(run.trainingChamber!=="trap-basics")p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;}
+  if(practiceSpawn){if(run.trainingChamber!=="trap-basics")p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
@@ -594,6 +633,7 @@ function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="alchemy-basics")return trainingAlchemyObjective(run,host,player);
   if(f.id==="death-stalker"||f.id==="count-loadula")return trainingWardenObjective(run,host,player);
   if(f.id==="rescue-basics")return trainingRescueObjective(run,host,player);
   if(f.id==="trap-basics")return trainingTrapObjective(run,host,player);
