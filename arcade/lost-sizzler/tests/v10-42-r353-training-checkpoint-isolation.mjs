@@ -300,3 +300,28 @@ function verifyPuzzlePractice(read,assert){
 }
 verifyPuzzlePractice(read,assert);
 console.log("R364 native puzzle replay, failure/reset and reward completion PASS");
+
+
+function verifyBridgePractice(read,assert){
+ const core=read("game-core.js"),play=read("game-play.js"),local=read("game-local-runtime.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function weightBridgeCell(","function bossFightState(")+cut(play,"function activateSwitch(","function triggerSwitch(")+cut(local,"function recoverBridgeThiefStash(","const r302ImpactOrigins=")+`
+ let world,host,run,p1,score=0,shake=0;const localPlayers=()=>[p1],S={sfx(){}},P={red:"red",gold:"gold"},showToast=()=>{},floatText=()=>{},burst=()=>{},ring=()=>{},updateQuests=()=>{},performance={now:()=>2000};
+ const puzzleFloorCells=()=>[],bridgeThiefRecoveryCells=()=>[];
+ return {W,PGR,SYS,trainingChamberPlan,seedTrainingBridge,trainingObjective,weightBridgeBlocks,triggerWeightBridge,activateSwitch,recoverBridgeThiefStash,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;score=0},score:()=>score};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("bridge-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.SYS.prepareTrainingBridge(world,host,run);assert(pos);const f=host.trainingFixture,b=host.weightBridge,p={id:"P1",...pos,inventory:[],inventorySlots:5,inventoryCapacityVersion:2,maxHealth:12,maxMana:100,weapon:{id:"pulse"}};api.set(world,host,run,p);
+  assert(api.seedTrainingBridge(p,run,host));assert(api.trainingObjective(run,host,p).includes("Drop"));assert(api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));assert(api.weightBridgeBlocks(p,b.pitTiles[0].x,b.pitTiles[0].y));
+  const item=api.PGR.inventoryRemove(p,0);host.items.push({id:"dropped-training-potion",...pos,kind:"potion",active:true,carriedItem:item});assert(!api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));Object.assign(p,f.landing);api.triggerWeightBridge(p);
+  assert(b.crossed&&b.collapsed);assert.equal(b.stolenItems.length,1);assert.equal(api.score(),500);assert(api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));assert(api.trainingObjective(run,host,p).includes("Shoot"));
+  const sw=host.switches.find(s=>s.id===b.switchId);assert(!api.activateSwitch(sw,p,false));assert(api.activateSwitch(sw,p,true));assert(b.rebuilt&&!b.collapsed);assert(!api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));
+  const thief=host.enemies.find(e=>e.id===b.thiefId);assert(thief);assert(api.trainingObjective(run,host,p).includes("Thief"));thief.alive=false;api.recoverBridgeThiefStash(thief,p);
+  assert(b.thiefDefeated&&b.stolenItems.length===0);assert.equal(api.PGR.inventoryKindCount(p,"potion"),1);assert.equal(api.score(),1250);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(!api.recoverBridgeThiefStash(thief,p));assert.equal(api.score(),1250);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('bridge.id="training-bridge-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("bridge-basics")'));
+}
+verifyBridgePractice(read,assert);
+console.log("R365 native weight bridge, switch and inventory recovery PASS");
