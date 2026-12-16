@@ -20,7 +20,7 @@ for(const scenario of ["success","occupied","blocked","sanctuary","lostSight"]){
  assert.equal(e.x,scenario==="success"?q.x:2);assert.equal(e.r327BlinkCooldown,5500);assert.equal(p.health,5);
 }
 assert(src.includes("e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600"));
-assert.equal(src.split("||e.r327BlinkMs>0)return true;").length,3);
+assert.equal(src.split("||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;").length,3);
 const box={window:{},Math,Date,console};vm.createContext(box);
 for(const n of ["config.js","world.js"])vm.runInContext(read(n),box);
 let count=0;const floors=new Set();
