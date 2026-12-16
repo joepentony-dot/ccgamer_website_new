@@ -38,3 +38,19 @@ test('marquee shows only matching current receipt and never claims guest score s
  x.callbacks.onStatus({phase:'local-only'});assert.equal(c.scoreNote(live),null);assert.equal(c.scoreNote(final),null);
  c.dispose();assert.equal(c.scoreNote(final),null);
 });
+
+test('unreadable departure clears receipt ownership even before a later identical local final',()=>{
+ for(const departure of [null,undefined,{score:50,terminalDisplayStable:false}]){
+  const x=setup(),c=mountParadroidRankedCabinet(x.args),final={score:50,terminalDisplayStable:true};
+  x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'running'});x.setObserverPhase('completed');
+  x.callbacks.onStatus({phase:'submitting',localScore:50});c.observe({observation:final});
+  assert.equal(c.scoreNote(final),'SUBMITTING SCORE');
+  c.observe({observation:departure});
+  // The previous result can arrive while the new display is unreadable.
+  x.callbacks.onStatus({phase:'recorded',localScore:50});
+  c.observe({observation:{score:0,terminalDisplayStable:false}});
+  c.observe({observation:final});
+  assert.equal(c.scoreNote(final),null,'Unreadable departure must retire the previous receipt');
+  c.dispose();
+ }
+});

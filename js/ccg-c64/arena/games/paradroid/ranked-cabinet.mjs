@@ -45,7 +45,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
   playing=controller.observerPhase==='running';
   // Once a terminal display is left, a delayed previous-game receipt
   // must never label a later local game with the same numeric score.
-  if(o&&!o.terminalDisplayStable&&lastTerminal)receiptCurrent=false;
+  if(lastTerminal&&!o?.terminalDisplayStable)receiptCurrent=false;
   if(o?.terminalDisplayStable&&!lastTerminal){playing=false;entry.finish(o.score);}
   lastTerminal=Boolean(o?.terminalDisplayStable);
   entry.sync(controller.canArm,playing);
