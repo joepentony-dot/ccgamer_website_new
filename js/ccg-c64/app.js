@@ -180,7 +180,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261211_arena_terminal_v9");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261215_dropzone_feedback_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
