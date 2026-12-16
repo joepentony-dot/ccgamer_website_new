@@ -1,7 +1,7 @@
 (function () {
     "use strict";
 
-    const CONFIG_PATH = "resources/data/affiliate-products.json?v=20261119-thea1200-dec15";
+    const CONFIG_PATH = "resources/data/affiliate-products.json?v=20261215-thea1200-released";
     const STYLE_PATH = "resources/css/ccg-affiliate-showcase.css?v=20261119-thea1200-dec15";
     const GAME_SECTION_ID = "affiliate-products-section";
     const HOME_SPOTLIGHT_SELECTOR = "[data-ccg-home-affiliate-spotlight]";
@@ -535,9 +535,9 @@
         lastHomeConfig = config;
 
         const existing = document.querySelector(HOME_SPOTLIGHT_SELECTOR);
-        // The static homepage owns the hardware feature and the Retro Shop route.
-        // Do not inject a second promotion, including at the legacy shop switch.
-        if (document.querySelector("section.ccg-thea1200-home")) {
+        // The canonical homepage already owns its permanent shop route.
+        // Never replace retired hardware space with a second advertisement.
+        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo")) {
             existing?.remove();
             return;
         }
@@ -577,7 +577,7 @@
         if (document.documentElement.getAttribute("data-ccg-page") !== "home") return;
         if (homeSwitchTimer !== null) window.clearTimeout(homeSwitchTimer);
         homeSwitchTimer = null;
-        if (document.querySelector("section.ccg-thea1200-home")) return;
+        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo")) return;
 
         const switchAt = Date.parse(toSafeString(config?.homepageRetroShop?.start));
         const remaining = switchAt - Date.now();

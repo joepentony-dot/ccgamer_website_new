@@ -91,7 +91,8 @@ test("refined homepage keeps all canonical routes and prepaint Pulse below archi
     const community = home.indexOf('id="homeCommunityLatest"');
     const hardware = home.indexOf('class="ccg-thea1200-home"');
     const merch = home.indexOf('class="home-merch-promo"');
-    assert.ok(hero < archive && archive < pulse && pulse < videos && videos < originals && originals < community && community < hardware && hardware < merch);
+    assert.equal(hardware, -1, "retired THEA1200 promotion must not return");
+    assert.ok(hero >= 0 && hero < archive && archive < pulse && pulse < videos && videos < originals && originals < community && community < merch);
     assert.match(home, /<\/section>\n<script src="\/js\/ccg-archive-pulse-randomizer\.js"><\/script>/);
     assert.match(home, /class="home-mobile-originals__links"/);
     assert.match(home, /href="\/arcade\/c64-dungeon-carnage\/"/);
