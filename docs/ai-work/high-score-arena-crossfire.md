@@ -1,3 +1,10 @@
+## 16 December 2026 — V320 deployed and remaining acceptance
+
+- #3344 exact reviewed head 665f44e9351ea4a9f160bb81f00f8b4304219f4e passed 16/16 workflows, resolved duplicate PB finding; squash main 6b677e0036b398d86ae1f69800bc8ff4620cec9e. Pages run 49931838455 job 153897155037 public-domain release contract passed at 23:30:51 UTC. Individual served Arena asset hashes not separately verified for V320.
+- Native Dropzone 280 at frame4566, 25 stable frames, matching video/RAM and simulated receipt. Paradroid native positive/terminal/restart qualified. Aztec 1250 second-stage result, all five lives lost, level3Qualified=false. No claim of hosted acceptance.
+- Supabase reviewed #40–42 migrations and #39 disabled Paradroid registration deployed; Crossfire read/intake enabled, Dropzone/Paradroid disabled. Automated rejection and private best storage active. No new accepted live receipt demonstrated. Preserve held activation patch 8d89999b; reconcile with latest main before publishing.
+- New optional local hosted acceptance observer and regression source staged; requires normal authenticated browser play, no direct RPCs or credentials exported. It records only aggregate receipt/board/PB evidence, not proof of native input or cross-session persistence. No flags or public runtime changes. Source tests not yet executed. No owner score approval; zero paid expenditure.
+
 ## 15 December 2026 — Aztec Challenge and Paradroid visual cabinet candidate
 
 - Master Control register PR #3216 comment 7735198059 allocates this bounded visual release. Run the exact approved hosted CRTs `owner-crt-more-aztec-challenge` and `owner-crt-more-paradroid` through their existing canonical links. V3 handoff SHA-256 `92b9a0485ce9757733359922184cd7340f0a31018c781ad43a553062bbb1bcc0`. Installer dry run and apply succeeded against main `e619ad467bc28f0aff74782f72f75c03ed4df2c2`; all four base and candidate source pins and five addition hashes matched. Both original supplied WebP blobs are unchanged, and public code cache advances to v307.
