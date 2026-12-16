@@ -39,7 +39,8 @@ test('exact mobile launchpad additions are reversible; unrelated content remains
   assert.notEqual(strip(candidate+'<script>unexpected()</script>'),base);
   const actual = fs.readFileSync(path.join(__dirname,'..','home.html'),'utf8');
   assert.notEqual(strip(actual),actual);
-  assert.equal(strip(actual).includes('ccg-thea1200-home'),true);
+  assert.equal(strip(actual).includes('ccg-thea1200-home'),false);
+  assert.equal(strip(actual).includes('ccg-amazon-home-promo'),true);
 });
 for(const [marker,b,a] of blocks) {
   test('reject incomplete or altered mobile launchpad block: '+marker, () => {
