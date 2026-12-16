@@ -456,7 +456,7 @@ window.CCGProgression=(()=>{
   function persistentCollection(){try{return JSON.parse(localStorage.getItem("ccg-quest-collection")||"[]")}catch(_){return[]}}
   function dailyResultKey(run){return `ccg-daily-result-${run?.dailyKey||localDailyKey()}`}
   function recordDailyResult(run,score,player){
-    if(!run?.daily)return null;
+    if(!run?.daily||isTrainingSandbox(run))return null;
     const result={date:run.dailyKey||localDailyKey(),score:Math.floor(score||0),deepest:run.deepest||run.floor||1,timeMs:Math.floor(run.elapsed||0),level:player?.level||1,completed:Boolean(run.runComplete&&run.deepest>=C.maxFloors)};
     try{
       const key=dailyResultKey(run),old=JSON.parse(localStorage.getItem(key)||"null");
@@ -468,7 +468,7 @@ window.CCGProgression=(()=>{
   function dailyBest(date=localDailyKey()){try{return JSON.parse(localStorage.getItem(`ccg-daily-result-${date}`)||"null")}catch(_){return null}}
   function dailyAttemptKey(date=localDailyKey()){return `ccg-daily-attempt-${date}`}
   function hasDailyAttempt(date=localDailyKey()){try{return localStorage.getItem(dailyAttemptKey(date))==="1"}catch(_){return false}}
-  function claimDailyAttempt(date=localDailyKey()){if(hasDailyAttempt(date))return false;try{localStorage.setItem(dailyAttemptKey(date),"1")}catch(_){}return true}
+  function claimDailyAttempt(date=localDailyKey()){if(isTrainingSandbox()||hasDailyAttempt(date))return false;try{localStorage.setItem(dailyAttemptKey(date),"1")}catch(_){}return true}
 
   const checkpointStorageKey="ccg-quest-v10.3-checkpoint";
   function checkpointClone(value){try{return JSON.parse(JSON.stringify(value))}catch(_){return null}}
