@@ -260,6 +260,9 @@
     }
     const state=tutorialState();
     button.disabled=window.CCGLostSizzlerV142Bootstrap?.ready!==true||!state||Boolean(state.active||state.tutorialRequested)||firstRunTutorialRequired();
+    let equipment=document.getElementById("training-equipment-btn");
+    if(!equipment){equipment=document.createElement("button");equipment.id="training-equipment-btn";equipment.type="button";equipment.className="tutorial-primary-option";equipment.textContent="Training Grounds: Equipment";equipment.dataset.menuKicker="PRACTISE EQUIPMENT";equipment.dataset.menuCopy="EQUIP · SWAP · HEAL";button.insertAdjacentElement("afterend",equipment)}
+    equipment.disabled=button.disabled||!window.CCGLostSizzlerV142R80WearableEquipment?.makeTrainingKit;
     return true;
   }
 
