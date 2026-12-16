@@ -130,6 +130,8 @@ jobs:
               "scripts/phase7a_live_audit.mjs",
               "scripts/sitewide_lighthouse_audit.mjs",
               "scripts/sitewide_lighthouse_aggregate.mjs",
+              "scripts/sitewide_lighthouse_cls.mjs",
+              "tests/sitewide-lighthouse-cls.test.mjs",
               "docs/seo-baseline/phase-7a-performance-accessibility-audit.md",
               "docs/seo-baseline/phase-7a-performance-accessibility-evidence.json",
               "docs/ai-work/lighthouse-sitewide.md",
