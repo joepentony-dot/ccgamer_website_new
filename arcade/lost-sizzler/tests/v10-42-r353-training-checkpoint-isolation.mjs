@@ -133,3 +133,36 @@ function verifyEquipmentPractice(read,assert){
 }
 verifyEquipmentPractice(read,assert);
 console.log("R358 equipment practice generation and objective ledger PASS");
+
+
+function verifyMerchantPracticeAndHookIsolation(read,assert){
+ const core=read("game-core.js"),local=read("game-local-runtime.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(core,"function r297MerchantUsesGold(","function r297RenderMerchantTabs(")+cut(core,"function shopScorePrice(","function renderShop(")+cut(core,"function buyShopItem(","function itemInfoDetails(")+`
+ let run,host,p1,activeShop,score=42;const document={body:{dataset:{}}},S={sfx(){}},showToast=()=>{},renderShop=()=>{},sync=()=>{};
+ return {W,PGR,SYS:window.CCGSystems,trainingChamberPlan,prepareTrainingMerchant,seedTrainingMerchant,noteTrainingMerchant,trainingObjective,buyShopItem,set:(r,h,p,s)=>{run=r;host=h;p1=p;activeShop=s},score:()=>score}`)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("merchant-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingMerchant(world,host,run);assert(pos);const shop=host.shops.find(s=>s.id===host.trainingFixture.shopId);assert(shop&&api.SYS.inSanctuary(world,shop.x,shop.y));assert(api.W.playerWalkable(world.map,pos.x,pos.y,host));
+  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2,magicSacks:0};assert(api.seedTrainingMerchant(p,run,host));assert.equal(run.gold,12);assert(!api.noteTrainingMerchant(run,host,shop,"buy","magicSack"));
+  const q=api.PGR.merchantQuote(p,0,1),sold=api.PGR.merchantSell(run,p,q);assert(sold?.proceeds===1&&run.gold===13);assert(!api.PGR.merchantSell(run,p,q));assert(api.noteTrainingMerchant(run,host,shop,"sell",sold.kind,sold.quantity));
+  api.set(run,host,p,shop);assert(api.buyShopItem("potion"));assert.equal(run.gold,11);assert.equal(host.trainingFixture.merchantStage,2);assert(api.buyShopItem("magicSack"));assert.equal(run.gold,1);assert.equal(host.trainingFixture.merchantStage,3);assert.equal(api.score(),42);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(api.PGR.stackLimit({kind:"potion"},p),6);
+ }
+ for(const [hook,guard] of [
+  ["noteTrainingDefeat","if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingDefeat(run,host,e,attacker);"],
+  ["noteTrainingPickup","if(applied!==false&&run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPickup(run,host,i,p);"],
+  ["noteTrainingPotion","if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPotion(run,host,p);"]
+ ]){
+  assert(local.includes(guard));
+  const f=new Function("run","host","e","attacker","i","p","applied",guard+"return true");
+  assert(f({}, {}, {}, {}, {}, {},true));assert(f({tutorialSandbox:true},{}, {}, {}, {}, {},true));
+  let called=0;const g=new Function("run","host","e","attacker","i","p","applied",hook,guard+"return true");
+  g({tutorialSandbox:true},{trainingFixture:{}},{},{},{},{},true,()=>called++);assert.equal(called,1);
+  if(hook==="noteTrainingPickup"){g({tutorialSandbox:true},{trainingFixture:{}},{},{},{},{},false,()=>called++);assert.equal(called,1)}
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('merchant.id="training-merchant-btn"'));
+ assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("merchant-basics")'));
+}
+verifyMerchantPracticeAndHookIsolation(read,assert);
+console.log("R359 merchant practice transactions and campaign hook isolation PASS");
