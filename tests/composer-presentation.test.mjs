@@ -101,3 +101,25 @@ test("composer CLS pilot uses existing directory geometry before deferred runtim
   }
   assert.doesNotMatch(fs.readFileSync("music/neil-brennan/index.html", "utf8"), /data-ccg-directory="music-record"/);
 });
+
+test("composer CLS pilot renders the verified existing portraits in generated HTML", () => {
+  const fs = require("node:fs");
+  const enrich = require("../scripts/enrich-generated-composer-pages.js");
+  const metadata = JSON.parse(fs.readFileSync("music/composers/composers.json", "utf8"));
+  for (const slug of ["david-whittaker", "matt-furniss"]) {
+    const route = metadata.find(item => item.slug === slug);
+    assert.ok(route && route.existing && !route.generated);
+    assert.ok(fs.existsSync("resources/images/composers/" + slug + ".webp"));
+    const image = '<img src="/resources/images/composers/' + slug + '.webp" alt="' + route.name + '" class="ccg-composer-profile__image" loading="lazy">';
+    const markup = enrich.buildProfileMarkup(route, {bio: "Fixture biography."});
+    assert.ok(markup.includes(image));
+    assert.doesNotMatch(markup, /ccg-composer-profile--text-only/);
+    const source = fs.readFileSync("music/" + slug + "/index.html", "utf8");
+    assert.equal(source.split(image).length, 2);
+    assert.match(source, /<article class="ccg-composer-profile" data-ccg-research-profile="true"/);
+  }
+  const control = metadata.find(item => item.slug === "neil-brennan");
+  assert.doesNotMatch(enrich.buildProfileMarkup(control, null), /ccg-composer-profile__image/);
+  const runtime = fs.readFileSync("js/music-composer-pages.js", "utf8");
+  assert.match(runtime, /!researchedProfile\.querySelector\("\.ccg-composer-profile__image"\)/);
+});

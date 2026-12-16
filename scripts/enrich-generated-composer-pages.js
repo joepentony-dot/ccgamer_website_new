@@ -201,7 +201,15 @@ function buildProfileMarkup(route, profile) {
     ? `<p class="ccg-composer-profile__factline"><strong>Sources:</strong> ${sources.map((source) => `<a href="${htmlEscape(source.url)}" target="_blank" rel="noopener noreferrer">${htmlEscape(source.title || "Source")}</a>`).join(" · ")}</p>`
     : "";
 
-  return `<article class="ccg-composer-profile ccg-composer-profile--text-only" data-ccg-research-profile="true" data-research-level="${researchLevel}">
+  // Use the two verified existing portraits before first paint. All other
+  // composer profiles retain the current runtime image-discovery behaviour.
+  const portrait = ["david-whittaker", "matt-furniss"].includes(route.slug)
+    && fs.existsSync(path.join(repoRoot, "resources", "images", "composers", `${route.slug}.webp`))
+    ? `/resources/images/composers/${route.slug}.webp` : "";
+  const portraitMarkup = portrait
+    ? `\n        <img src="${htmlEscape(portrait)}" alt="${htmlEscape(route.name)}" class="ccg-composer-profile__image" loading="lazy">` : "";
+
+  return `<article class="ccg-composer-profile${portrait ? "" : " ccg-composer-profile--text-only"}" data-ccg-research-profile="true" data-research-level="${researchLevel}">${portraitMarkup}
         <div>
           <h2 class="ccg-composer-profile__title">${htmlEscape(route.name)}</h2>
           <p class="ccg-composer-profile__platform">${htmlEscape(label)}</p>
