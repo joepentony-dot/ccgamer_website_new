@@ -166,3 +166,27 @@ function verifyMerchantPracticeAndHookIsolation(read,assert){
 }
 verifyMerchantPracticeAndHookIsolation(read,assert);
 console.log("R359 merchant practice transactions and campaign hook isolation PASS");
+
+
+function verifyBladePractice(read,assert){
+ const core=read("game-core.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+"return {W,PGR,SYS,trainingChamberPlan,prepareTrainingTrap,trainingObjective,noteTrainingPickup}")({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("trap-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingTrap(world,host,run);assert(pos);const f=host.trainingFixture,h=host.hazardRooms.find(h=>h.id===f.hazardId);
+  assert.equal(h.type,"blade");assert(api.W.playerWalkable(world.map,pos.x,pos.y,host));assert(!api.SYS.inSanctuary(world,pos.x,pos.y));
+  assert(api.SYS.hazardCellState(h,f.crossing.x,f.crossing.y,0).warning);assert(api.SYS.hazardCellState(h,f.crossing.x,f.crossing.y,800).active);assert(!api.SYS.hazardCellState(h,f.crossing.x,f.crossing.y,1600).active);
+  const p={id:"P1",...pos,health:10,maxHealth:10};assert(api.trainingObjective(run,host,p).includes("Cross"));Object.assign(p,f.crossing);host.floorElapsed=800;api.trainingObjective(run,host,p);assert(!f.crossed);
+  host.floorElapsed=1600;api.trainingObjective(run,host,p);assert(f.crossed);Object.assign(p,f.goal);assert(api.noteTrainingPickup(run,host,{id:f.itemIds[0]},p));assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));
+  // A fresh attempt that takes damage must fail even if health is restored.
+  const world2=api.W.generate(api.PGR.floorSeed(run));world2.floor=1;const host2=api.W.createHostState(world2);api.SYS.decorate(world2,host2,run);api.W.reconcileSolidFurniture(world2,host2);api.W.placeWoodenObjectives(world2,host2);
+  const pos2=api.prepareTrainingTrap(world2,host2,run);assert(pos2);const damaged={id:"P1",...pos2,health:9,maxHealth:10};assert(api.trainingObjective(run,host2,damaged).includes("Damage taken"));damaged.health=10;assert(api.trainingObjective(run,host2,damaged).includes("Damage taken"));
+ }
+ assert(core.includes("old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer"));
+ assert(read("v10-23-tutorial-guidance.js").includes('traps.id="training-traps-btn"'));
+ assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("trap-basics")'));
+}
+verifyBladePractice(read,assert);
+console.log("R360 blade training timing, damage latch and campaign entrance contract PASS");
