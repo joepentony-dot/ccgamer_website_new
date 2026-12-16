@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Enter the draught with a lit torch. Watch it extinguish, then collect a fresh torch beyond the wind."};
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
   if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
   if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Drop your potion using the inventory, cross empty-handed, shoot the rebuild switch and defeat the thief to recover your potion."};
@@ -489,6 +490,13 @@ function trainingHazardObjective(run,host,player){
   if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
   return label+" · "+(b.triggered?"Get clear of the rolling stone":"Move to trigger the boulder");
 }
+function trainingWindObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="wind-basics"||!player)return null;
+  const extinguished=(host.spiderNest?.extinguishedPlayers||[]).includes(player.id);
+  if(extinguished&&f.itemIds.every(id=>f.collectedIds.includes(id))&&player.torchMs>0)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return extinguished?"WIND PRACTICE · Collect the fresh torch beyond the draught":"WIND PRACTICE · Enter the wind with your torch lit";
+}
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
   try{window.CCGLostSizzlerV142R58AuthoritativeTrapCore?.reset?.()}catch(_){}
@@ -580,10 +588,10 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
-  if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;}
+  if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
@@ -683,6 +691,7 @@ function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="wind-basics")return trainingWindObjective(run,host,player);
   if(f.id==="crossbow-basics"||f.id==="boulder-basics")return trainingHazardObjective(run,host,player);
   if(f.id==="bridge-basics")return trainingBridgeObjective(run,host,player);
   if(f.id==="memory-basics"||f.id==="torch-basics")return trainingPuzzleObjective(run,host,player);
