@@ -133,3 +133,11 @@
  .ccg-future-phone-score>strong{color:#72d7ff;font:700 clamp(20px,6vw,36px)/1.15 monospace;text-shadow:0 0 8px #0c9dff}
  .ccg-future-phone-score>span,.ccg-future-phone-score>small{font-size:clamp(10px,2.8vw,14px)}
 }
+
+/* Staged ranked cabinet rows; local-only panels are unchanged. */
+.ccg-future-ranked-rows{list-style:none;margin:0;padding:0;width:100%;min-width:0;color:#a9dcff;font:700 clamp(5px,6cqw,11px)/1.3 monospace}
+.ccg-future-ranked-rows li{display:flex;justify-content:space-between;gap:.3em;min-width:0}
+.ccg-future-ranked-rows li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccg-future-ranked-rows li b{flex-shrink:0;color:#72d7ff}
+.ccg-future-ranked-refresh{display:flex;justify-content:center;margin:.4rem 0}
+.ccg-future-phone-score .ccg-future-ranked-rows{font-size:clamp(10px,3vw,14px)}
