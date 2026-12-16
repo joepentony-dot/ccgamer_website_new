@@ -81,3 +81,23 @@ test("meta descriptions keep useful SEO wording but remove research notes", () =
   assert.match(result, /Jet Set Willy/);
   assert.doesNotMatch(result, /source references/i);
 });
+
+test("composer CLS pilot uses existing directory geometry before deferred runtime", () => {
+  const fs = require("node:fs");
+  const shell = require("../scripts/normalize-public-header-shell.js");
+  for (const slug of ["david-whittaker", "matt-furniss"]) {
+    const relativePath = "music/" + slug + "/index.html";
+    const source = fs.readFileSync(relativePath, "utf8");
+    const marker = ' data-ccg-directory="music-record"';
+    assert.equal(source.split(marker).length, 2);
+    const options = { root: process.cwd(), relativePath };
+    const staged = shell.normaliseHtml(source, options).html;
+    const baseline = shell.normaliseHtml(source.replace(marker, ""), options).html;
+    assert.equal(staged.replace(marker, ""), baseline);
+    assert.equal((staged.match(/href="\/resources\/css\/ccg-archive-directory\.css"/g) || []).length, 1);
+    assert.ok(staged.indexOf('href="/resources/css/ccg-archive-directory.css"') < staged.indexOf("</head>"));
+    assert.equal(shell.normaliseHtml(staged, options).html, staged);
+    assert.match(staged, /<body\b[^>]*data-ccg-directory="music-record"/);
+  }
+  assert.doesNotMatch(fs.readFileSync("music/neil-brennan/index.html", "utf8"), /data-ccg-directory="music-record"/);
+});
