@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Visit the merchant. Sell one potion, buy a potion, then buy a Magic Sack."};
   if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open inventory. Equip the rare jacket, swap to the superior cuirass, remove it, then use a potion."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"COMBAT TRAINING",copy:"Move, defeat the scout, then collect the supplies."}:null;
@@ -267,6 +268,45 @@ function seedTrainingMerchant(player,run,host){
   if(!run?.tutorialSandbox||run.trainingChamber!=="merchant-basics"||host?.trainingFixture?.id!=="merchant-basics")return false;
   if(!PGR.inventoryAdd(player,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:2}))return false;
   run.gold=12;return true;
+}
+// R360: authored blade bank inside the actual dedicated-hazard runtime.
+function prepareTrainingTrap(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="trap-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId)
+    .sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+  for(const room of rooms){
+    if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===room.id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+      const lane=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!lane.every(p=>safe(p.x,p.y)))continue;
+      const crossing=lane[2],goal=lane[4],cells=[{...crossing,group:0}];
+      for(const dy of [-1,1])if(safe(crossing.x,crossing.y+dy))cells.push({x:crossing.x,y:crossing.y+dy,group:0});
+      const hazard={id:"training-blade-bank",roomId:room.id,type:"blade",cells,groups:2,period:2300,warningMs:700,activeMs:560,phase:0,title:"TRAINING BLADE GALLERY"};
+      host.hazardRooms=host.hazardRooms||[];host.hazardRooms.push(hazard);
+      room.dedicatedHazard=true;room.hazardType="blade";room.dangerous=true;
+      const item={id:"training-trap-torch",...goal,kind:"torch",active:true};host.items.push(item);
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn:lane[0],crossing,goal,hazardId:hazard.id,itemIds:[item.id],collectedIds:[],crossed:false,failed:false,complete:false};
+      host.revision=(host.revision||0)+1;return lane[0];
+    }
+  }
+  return null;
+}
+function trainingTrapObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="trap-basics"||!player)return null;
+  if(!f.complete&&Number(player.health)<Number(player.maxHealth))f.failed=true;
+  if(f.failed)return "BLADE PRACTICE · Damage taken. Pause and restart to try again.";
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(player.x===f.crossing.x&&player.y===f.crossing.y){
+    const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
+    if(hazard&&!SYS.hazardCellState(hazard,player.x,player.y,Number(host.floorElapsed||run.elapsed||0)).active)f.crossed=true;
+  }
+  if(f.crossed&&f.itemIds.every(id=>f.collectedIds.includes(id))){f.complete=true;return "TRAINING COMPLETE · Pause to restart or return to menu"}
+  return "BLADE PRACTICE · "+(f.crossed?"Reach the torch":"Cross the middle blade tile when inactive");
 }
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
@@ -359,10 +399,10 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
-  p1=old1?preservePlayer(old1,spawn.x,spawn.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
-  if(practiceSpawn){p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;}
+  p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
+  if(practiceSpawn){if(run.trainingChamber!=="trap-basics")p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
@@ -462,6 +502,7 @@ function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="trap-basics")return trainingTrapObjective(run,host,player);
   if(f.id==="merchant-basics"){
     if(f.merchantStage===3)f.complete=true;
     if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
