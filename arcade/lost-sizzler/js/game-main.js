@@ -52,11 +52,12 @@ function installFloorCheckpointContinuity(){
     if(data)b.textContent=savedRunLabel(data);
   };
   captureFloorEntryCheckpoint=function(){
-    if(!run||Number(run.floor||0)<1){floorEntryCheckpoint=null;return null}
+    if(!run||run.tutorialSandbox||Number(run.floor||0)<1){floorEntryCheckpoint=null;return null}
     floorEntryCheckpoint=PGR.makeCheckpoint(run,p1,p2,score,playMode);
     return floorEntryCheckpoint;
   };
   saveFloorCheckpoint=function(returnToMenu=false){
+    if(run?.tutorialSandbox)return false;
     const data=floorEntryCheckpoint||captureFloorEntryCheckpoint();
     if(!data)return false;
     const ok=PGR.saveCheckpointData(data);
@@ -67,7 +68,7 @@ function installFloorCheckpointContinuity(){
     return ok;
   };
   offerFloorSave=function(restPrompt=false){
-    if(!run||!UI.savePanel||Number(run.floor||0)<1)return false;
+    if(!run||run.tutorialSandbox||!UI.savePanel||Number(run.floor||0)<1)return false;
     savePromptReason=restPrompt?"rest":"entry";
     UI.saveTitle.textContent=restPrompt?"FIVE DEATHS — SAVE FOR ANOTHER DAY?":`FLOOR ${run.floor} CHECKPOINT`;
     UI.saveCopy.textContent=restPrompt?"That was five deaths on this floor. Save the floor-entry checkpoint and return when you are feeling braver, or keep going now.":"Save this floor-entry checkpoint so you can leave the game and resume from the start of this floor later.";
@@ -79,7 +80,7 @@ function installFloorCheckpointContinuity(){
   };
   resumeSavedRun=async function(){
     const saved=PGR.loadCheckpoint(),floor=Number(saved?.floor||saved?.run?.floor||0);
-    if(!saved||floor<1){updateSavedRunButton();return false}
+    if(!saved||saved.run?.tutorialSandbox||floor<1){updateSavedRunButton();return false}
     const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);
     if(!fullscreen)return false;
     run=saved.run;score=Math.max(0,Number(saved.score)||0);p1=saved.player;p2=null;playMode="solo";mode="playing";
