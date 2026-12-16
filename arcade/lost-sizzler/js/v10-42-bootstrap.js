@@ -147,10 +147,10 @@
   }
 
   function blockedStart(event){
-    const target=event.target instanceof Element?event.target.closest("#solo-btn,#continue-save-btn,#tutorial-zone-btn"):null;
+    const target=event.target instanceof Element?event.target.closest("#solo-btn,#continue-save-btn,#tutorial-zone-btn,#training-combat-btn"):null;
     if(!target||state.failed)return;
     const paywall=window.CCGLostSizzlerV142DemoPaywall;
-    if(paywall?.demoMode&&document.body?.dataset?.fullGameEntitled!=="true"&&target.id!=="tutorial-zone-btn"){
+    if(paywall?.demoMode&&document.body?.dataset?.fullGameEntitled!=="true"&&target.id!=="tutorial-zone-btn"&&target.id!=="training-combat-btn"){
       event.preventDefault();event.stopImmediatePropagation();
       paywall.showPaywall?.({reason:"full-game"});
       return;
@@ -162,6 +162,13 @@
      * bypasses the onboarding choiceAccepted handoff and silently returns to
      * the menu. Other supported buttons retain their established ready-state
      * handlers. */
+    if(target.id==="training-combat-btn"){
+      event.preventDefault();event.stopImmediatePropagation();
+      if(!state.ready||target.disabled||target.getAttribute("aria-busy")==="true"||typeof startTrainingChamber!=="function")return;
+      target.setAttribute("aria-busy","true");
+      Promise.resolve(startTrainingChamber("combat-basics")).catch(error=>console.error("[Dungeon Carnage] training launch failed",error)).finally(()=>target.removeAttribute("aria-busy"));
+      return;
+    }
     if(state.ready){
       if(target.id!=="solo-btn"&&target.id!=="tutorial-zone-btn")return;
       event.preventDefault();event.stopImmediatePropagation();
