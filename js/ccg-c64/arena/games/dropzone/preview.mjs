@@ -7,8 +7,8 @@ import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_re
  * Community scores are not independently replay-verified.
  */
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
-import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261211_arena_terminal_v9";
-import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261216_result_v1";
+import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261216_zero_replay_v1";
+import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261216_zero_replay_v1";
 import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v2";
 import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs";
@@ -166,7 +166,7 @@ export async function mountDropzoneArenaPreview({
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
     if(["local-only","closed","expired","cancelled"].includes(v.phase))fireGate?.cancel();
     diagnosticButton.hidden=v.phase!=="running";
-    remoteHint.textContent=v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,Boolean(v.diagnostic));};
+    remoteHint.textContent=v.phase==='local-only'&&v.localScore===0?'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN':v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,Boolean(v.diagnostic));};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{

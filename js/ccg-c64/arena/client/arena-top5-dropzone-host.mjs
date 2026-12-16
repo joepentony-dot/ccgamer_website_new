@@ -9,7 +9,7 @@ const GAME='c64-dropzone';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const PROFILE=arenaScoreProfile(GAME);
 const WAIT_MS=90000;
-const idle=u=>u?.phase==='inactive'&&u.score===null||u?.phase==='completed'&&Number.isInteger(u.score)&&u.score>0;
+const idle=u=>u?.phase==='inactive'&&u.score===null||u?.phase==='completed'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const active=u=>u?.phase==='active'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const validTerminal=u=>['terminal','completed'].includes(u?.phase)&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const locked=new Set(['starting','booting','running','submitting','submission-unknown']);
@@ -30,11 +30,11 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
  function invalidate(reason='manual-or-lifecycle'){
   const old=run,wasActive=old&&(['starting','booting','running'].includes(old.phase)||(old.phase==='local-only'&&inGame));
   const lifecycle=reason==='manual-or-lifecycle'||reason==='managed-teardown';
-  const diagnostic=wasActive?snapshot(lifecycle&&inGame?(maxTerminalFrames>0?'terminal-match-not-confirmed-on-exit':'no-terminal-match-observed-on-exit'):reason):null;
+  const diagnostic=wasActive&&reason!=='zero-score-completed'?snapshot(lifecycle&&inGame?(maxTerminalFrames>0?'terminal-match-not-confirmed-on-exit':'no-terminal-match-observed-on-exit'):reason):null;
   // Local evidence must survive even when the mount is no longer current.
   if(diagnostic){try{onDiagnostic(diagnostic);}catch{}}
   epoch++;run=null;armedAt=null;inGame=false;index=0;lastScore=0;maxTerminalFrames=0;
-  if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only',...(diagnostic?{diagnostic}:{})});}
+  if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only',...(diagnostic?{diagnostic}:reason==='zero-score-completed'?{localScore:0}:{})});}
  }
  function readBoard(){return boardReader.read();}
  async function start(publishName){
@@ -77,7 +77,9 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   if(!run.recordFrame({index,mask:meta.mask,canonical:true,ready:true})||!run.afterFrame({index,ran:true})){invalidate('frame-or-input-validation-failed');return false;}
   const completedIndex=index++;
   if(update.justCompleted===true){
-   if(update.phase!=='completed'||stableFrames!==25||update.score<1){invalidate('terminal-confirmation-invalid');return false;}
+   if(update.phase!=='completed'||stableFrames!==25){invalidate('terminal-confirmation-invalid');return false;}
+   // A genuine zero-point loss ends the attempt without publishing a score.
+   if(update.score===0){invalidate('zero-score-completed');return false;}
    const final={kind:PROFILE.finalKind,score:update.score,stableFrames,verified:false,eligibleForSubmission:false};
    return run.complete(final,{frameIndex:completedIndex,terminalObserved:true});
   }
