@@ -12,7 +12,7 @@ const WAIT_MS=90000;
 const idle=u=>u?.phase==='inactive'&&u.score===null||u?.phase==='completed'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const active=u=>u?.phase==='active'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const validTerminal=u=>['terminal','completed'].includes(u?.phase)&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
-const locked=new Set(['starting','booting','running','submitting','submission-unknown']);
+const locked=new Set(['starting','booting','running','submitting','settling-zero','submission-unknown']);
 export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onDiagnostic=()=>{},now=()=>Date.now(),makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk')return null;
  let disposed=false,run=null,epoch=0,index=0,latest=null,armedAt=null,inGame=false,lastScore=0,boardReader=null,maxTerminalFrames=0;
@@ -79,7 +79,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   if(update.justCompleted===true){
    if(update.phase!=='completed'||stableFrames!==25){invalidate('terminal-confirmation-invalid');return false;}
    // A genuine zero-point loss ends the attempt without publishing a score.
-   if(update.score===0){invalidate('zero-score-completed');return false;}
+   if(update.score===0)return run.completeZero({frameIndex:completedIndex,terminalObserved:true,stableFrames});
    const final={kind:PROFILE.finalKind,score:update.score,stableFrames,verified:false,eligibleForSubmission:false};
    return run.complete(final,{frameIndex:completedIndex,terminalObserved:true});
   }

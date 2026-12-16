@@ -40,7 +40,7 @@ async function boundedJSON(response,cap){
 }
 export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false}={}){
  if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!exactArenaScoreProfile(profile,{paradroidAdmission})||typeof fetchImpl!=='function')return null;
- const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,requestInFlight=false,abort=null,lastStatusAt=0;
+ const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,cancelRecovery=false,requestInFlight=false,abort=null,lastStatusAt=0;
  async function rpc(name,body,{auth=true,cap=4096}={}){
   if(closed)return null;
   const raw=JSON.stringify(body);if(encoder.encode(raw).length>3072)return null;
@@ -95,16 +95,16 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(closed||!r||r.attemptId!==receipt.attemptId||!trusted(r)||r.publicRankingUpdated!==false||!exact(r,['status','attemptId','verification','publicRankingUpdated']))return null;
    // Only a definitive failed finish permits nonce-bound cancellation.
    // A possibly committed finish stays status-only even if status is started.
-   if(r.status==='started'&&finishBusy){phase='busy';return simple(r);}
+   if(r.status==='started'&&(finishBusy||cancelRecovery)){phase='busy';return simple(r);}
    if(!terminal.has(r.status))return null;
    phase=r.status;receipt=null;return simple(r);
   },
-  async cancel(){
+  async cancel({recover=false}={}){
    if(closed||requestInFlight||!['started','busy'].includes(phase)||!receipt)return false;
-   phase='cancelling';const r=await attempt({action:'cancel',...receipt});if(closed)return false;
+   cancelRecovery ||= recover===true;phase='cancelling';const r=await attempt({action:'cancel',...receipt});if(closed)return false;
    if(validReceipt(r,'cancelled')&&exact(r,['status','publicRankingUpdated'])){receipt=null;phase='cancelled';return true;}
-   // Keep the private receipt for status recovery after a definitive busy finish.
-   if(finishBusy){phase='unknown';return false;}
+   // Keep the private receipt for status recovery after a definitive busy finish or zero-only cancellation.
+   if(finishBusy||cancelRecovery){phase='unknown';return false;}
    receipt=null;phase='cancelled';return false;
   },
   async board(limit=5){
