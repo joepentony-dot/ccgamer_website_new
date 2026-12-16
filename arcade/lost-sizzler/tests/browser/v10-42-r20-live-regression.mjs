@@ -125,7 +125,7 @@ try{
     score=10000;run.gold=10;p1.maxMana=100;p1.mana=0;
     const fixture={id:"r20-shop",active:true,shopType:"entrance",goldPurchases:0,sold:{},title:"R20 TEST SHOP"};
     openShop(fixture,p1);buyShopItem("ammo");buyShopItem("ammo");
-    return{score:Number(score),gold:Number(run.gold),purchases:Number(fixture.goldPurchases||0),next:Number(shopScorePrice(fixture))};
+    return{score:Number(score),gold:Number(run.gold),purchases:Number(fixture.goldPurchases||0),next:Number(r297MerchantGoldPrice(fixture))};
   });
   assert.equal(shop.score,10000,"Gold shop purchases must not spend gameplay score");
   assert.equal(shop.gold,5,"two normal shop buys must deduct the 2 then 3 Gold price steps");
