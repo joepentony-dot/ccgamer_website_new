@@ -70,6 +70,10 @@
     const rarity=PGR.RARITY[power]||"COMMON",values=effectValues(slot,rarity),baseName=GEAR_NAMES[slot][power]||SLOT_LABELS[slot],name=`${values.gearTier} ${baseName}`;
     return{kind:"wearable",slot,rarity,name,short:name,...values,desc:`${SLOT_LABELS[slot]} wearable. ${effectText({slot,...values})}. Equipped gear survives floor transitions but drops into your death box when you die.`}
   }
+  function makeTrainingKit(){
+    return [{kind:"wearable",slot:"body",rarity:"UNCOMMON",name:"RARE SCAVENGER JACKET",short:"RARE SCAVENGER JACKET",trainingGearId:"rare-body",...effectValues("body","UNCOMMON")},
+      {kind:"wearable",slot:"body",rarity:"SIZZLER",name:"SUPERIOR ARCHIVE CUIRASS",short:"SUPERIOR ARCHIVE CUIRASS",trainingGearId:"superior-body",...effectValues("body","SIZZLER")}];
+  }
   function qualifiesForDrop(chest,player=currentPlayer()){
     if(!chest||chest.v142R80WearableProcessed)return false;
     const floor=Math.max(1,Number(run?.floor||1)),luck=luckPoints(player),seed=hashText(`${chest.id||"chest"}|${floor}|${chest.depth||0}|wearable`);
@@ -200,6 +204,7 @@
     }
     clearSlotEffect(player,slot);
     slots[slot]=next;applySlotEffect(player,slot,next);state.equips++;
+    try{if(typeof noteTrainingGear==="function")noteTrainingGear(run,host,player,"equip",next,old)}catch(_){}
     try{S?.sfx?.("armour")}catch(_){}
     wearableEquipNotice(`${SLOT_LABELS[slot]} ${old?"REPLACED":"EQUIPPED"}`,old?`${next.name} equipped. ${old.name} returned to inventory.`:`${next.name}. ${effectText(next)}.`,"green");
     try{if(typeof sync==="function")sync()}catch(_){}
@@ -220,6 +225,7 @@
       return false
     }
     clearSlotEffect(player,slot);slots[slot]=null;state.unequips++;
+    try{if(typeof noteTrainingGear==="function")noteTrainingGear(run,host,player,"unequip",old)}catch(_){}
     try{showToast(`${SLOT_LABELS[slot]} UNEQUIPPED`,`${old.name} returned to inventory.`,"cyan",6000)}catch(_){}
     try{if(typeof sync==="function")sync()}catch(_){}
     try{renderInventoryPanel?.()}catch(_){}
@@ -480,6 +486,6 @@
   ensureStyle();
   try{renderLoadout();decorateInventory()}catch(_){}
   window.CCGLostSizzlerV142R80WearableEquipment=Object.freeze({
-    version:"V10.42-r80",state,slots:[...SLOT_ORDER],gearTierFor,makeWearable,effectText,wearableSlot,equipmentSwapLabel,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
+    version:"V10.42-r80",state,slots:[...SLOT_ORDER],gearTierFor,makeWearable,makeTrainingKit,effectText,wearableSlot,equipmentSwapLabel,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
   });
 })();
