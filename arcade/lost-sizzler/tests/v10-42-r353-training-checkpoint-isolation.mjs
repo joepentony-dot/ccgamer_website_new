@@ -111,3 +111,25 @@ async function verifyPracticeProgressAndRestart(){
 }
 await verifyPracticeProgressAndRestart();
 console.log("R357 practice completion and restart PASS");
+
+
+function verifyEquipmentPractice(read,assert){
+ const core=read("game-core.js"),gear=read("v10-42-r80-wearable-equipment.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const kit=cut(gear,"  function gearTierFor(","  function r345GearIcon(")+cut(gear,"  function makeTrainingKit(","  function qualifiesForDrop(");
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,rarityIndex=r=>Math.max(0,PGR.RARITY.indexOf(r));"+kit+"\nwindow.CCGLostSizzlerV142R80WearableEquipment={makeTrainingKit};"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+"\nreturn {W,PGR,SYS:window.CCGSystems,trainingChamberPlan,prepareTrainingEquipment,seedTrainingEquipment,noteTrainingGear,noteTrainingPotion,trainingObjective,makeTrainingKit}")({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("equipment-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingEquipment(world,host,run);assert(pos);assert(api.SYS.inSanctuary(world,pos.x,pos.y));assert(api.W.playerWalkable(world.map,pos.x,pos.y,host));
+  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2};assert(api.seedTrainingEquipment(p,run,host));assert.equal(p.inventory.length,3);assert.equal(api.PGR.inventoryKindCount(p,"potion"),2);
+  const [rare,superior]=api.makeTrainingKit();assert(rare.armourBonus===1&&superior.armourBonus===2);assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",rare));assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",superior,rare));assert(api.noteTrainingGear(run,host,p,"unequip",superior));assert(!host.trainingFixture.complete);assert(api.noteTrainingPotion(run,host,p));assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(host.trainingFixture.complete);
+ }
+ assert(gear.includes('noteTrainingGear(run,host,player,"equip",next,old)'));
+ assert(gear.includes('noteTrainingGear(run,host,player,"unequip",old)'));
+ assert(read("game-local-runtime.js").includes("noteTrainingPotion(run,host,p)"));
+ assert(read("v10-23-tutorial-guidance.js").includes('equipment.id="training-equipment-btn"'));
+ assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("equipment-basics")'));
+}
+verifyEquipmentPractice(read,assert);
+console.log("R358 equipment practice generation and objective ledger PASS");
