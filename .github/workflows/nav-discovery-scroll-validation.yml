@@ -125,7 +125,8 @@ jobs:
           set -euo pipefail
           stage="$(mktemp -d)"
           trap 'rm -rf "$stage"' EXIT
-          rsync -a --include='*/' --include='*.html' --exclude='*' ./ "$stage/"
+          rsync -a --include='*/' --include='*.html' --include='/resources/css/ccg-master.css' --exclude='*' ./ "$stage/"
+          test -s "$stage/resources/css/ccg-master.css"
           node scripts/normalize-public-header-shell.js --root "$stage"
           node scripts/normalize-public-header-shell.js --root "$stage" --check
 
