@@ -348,3 +348,28 @@ function verifyWindPractice(read,assert){
 }
 verifyWindPractice(read,assert);
 console.log("Native wind corridor, extinguish and relight training PASS");
+
+
+function verifyQuestPractice(read,assert){
+ const core=read("game-core.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const si=play.indexOf("function triggerShrine("),sj=play.indexOf("\nfunction ",si+1);assert(si>=0&&sj>si);
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function r349ContractSpec(","function triggerTrader(")+play.slice(si,sj)+`
+ let world,host,run,mode="playing";const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),S={sfx(){}},showToast=()=>{},updateQuests=()=>{},sync=()=>{};
+ return {W,PGR,SYS,trainingChamberPlan,trainingObjective,r349QuestgiverInteraction,triggerShrine,set:(w,h,r)=>{world=w;host=h;run=r}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("quest-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.SYS.prepareTrainingQuest(world,host,run);assert(pos);const f=host.trainingFixture,p={id:"P1",...pos,health:10,maxHealth:12,mana:100,maxMana:100,armor:0};api.set(world,host,run);const gold=run.gold;
+  assert(api.trainingObjective(run,host,p).includes("Approach"));api.r349QuestgiverInteraction(p);assert(!run.r349Contracts);
+  Object.assign(p,host.r349Questgiver);api.r349QuestgiverInteraction(p);const q=run.r349Contracts["1"];assert(q.name==="SISTER ROWAN"&&q.stat==="shrines");assert(!q.claimed);
+  api.r349QuestgiverInteraction(p);assert.equal(run.gold,gold);run.stats.shrines++;api.r349QuestgiverInteraction(p);assert(!q.claimed);run.stats.shrines--;
+  const shrine=host.shrines.find(s=>s.id===f.shrineId);Object.assign(p,shrine);api.triggerShrine(p);assert(!shrine.active);assert(api.trainingObjective(run,host,p).includes("Return"));api.r349QuestgiverInteraction(p);assert(!q.claimed);
+  Object.assign(p,host.r349Questgiver);api.r349QuestgiverInteraction(p);assert(q.claimed);assert.equal(run.gold,gold+q.gold);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));api.r349QuestgiverInteraction(p);assert.equal(run.gold,gold+q.gold);
+  const campaign=api.PGR.makeRun({difficulty,seed:plan.seed});api.set(world,host,campaign);api.r349QuestgiverInteraction(p);assert(!campaign.r349Contracts);
+ }
+ assert(read("game-render.js").includes('run.trainingChamber==="quest-basics"'));assert(read("v10-23-tutorial-guidance.js").includes('quest.id="training-quest-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("quest-basics")'));
+}
+verifyQuestPractice(read,assert);
+console.log("R368 native Quest Hall contract acceptance, shrine and reward PASS");
