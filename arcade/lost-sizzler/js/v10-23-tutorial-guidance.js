@@ -243,6 +243,26 @@
     return true;
   }
 
+  // R356: retain the original Tutorial and expose a separate practice entry.
+  function ensureTrainingButton(){
+    const tutorial=document.getElementById("tutorial-zone-btn"),row=tutorial?.closest?.(".menu-buttons");
+    if(!row)return false;
+    let button=document.getElementById("training-combat-btn");
+    if(!button){
+      button=document.createElement("button");
+      button.id="training-combat-btn";button.type="button";
+      button.textContent="Training Grounds: Combat";
+      button.dataset.menuKicker="PRACTISE COMBAT";
+      button.dataset.menuCopy="REPEATABLE PRACTICE · NO CAMPAIGN SAVE";
+      button.className="tutorial-primary-option";
+      button.title="Practise movement, combat and supplies without affecting campaign progress";
+      tutorial.insertAdjacentElement("afterend",button);
+    }
+    const state=tutorialState();
+    button.disabled=window.CCGLostSizzlerV142Bootstrap?.ready!==true||!state||Boolean(state.active||state.tutorialRequested)||firstRunTutorialRequired();
+    return true;
+  }
+
   function bindSoloDirect(){
     if(soloBound)return;
     const solo=document.getElementById("solo-btn");
@@ -382,7 +402,7 @@
   }
 
   function tick(){
-    ensureStyle();ensurePrimaryTutorialButton();bindSoloDirect();hideRedundantChoices();
+    ensureStyle();ensurePrimaryTutorialButton();ensureTrainingButton();bindSoloDirect();hideRedundantChoices();
     const state=tutorialState();
     if(queuedLaunch!==null&&state&&typeof startSolo==="function"){
       const requested=queuedLaunch;queuedLaunch=null;launchSolo(requested);return;
