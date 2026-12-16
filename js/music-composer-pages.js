@@ -643,7 +643,10 @@ function composerSortLetter(name) {
     const gameCount = bucket.games.length;
     const researchedProfile = content.querySelector('[data-ccg-research-profile="true"]');
     if (researchedProfile) {
-      const imagePath = await getComposerImagePath(composer.slug);
+      // An existing first-paint portrait needs no asynchronous file discovery.
+      // Keep the same fallback for profiles without an initial image.
+      const imagePath = researchedProfile.querySelector(".ccg-composer-profile__image")
+        ? "" : await getComposerImagePath(composer.slug);
       if (imagePath && !researchedProfile.querySelector(".ccg-composer-profile__image")) {
         const image = document.createElement("img");
         image.src = imagePath;

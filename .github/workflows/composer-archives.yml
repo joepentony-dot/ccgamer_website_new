@@ -515,7 +515,11 @@ jobs:
             const report = JSON.parse(fs.readFileSync(`${dir}/${version}-${mode}-${i}.json`, 'utf8'));
             return {
               lcp: report.audits['largest-contentful-paint']?.numericValue,
-              cls: report.audits['cumulative-layout-shift']?.numericValue
+              cls: report.audits['cumulative-layout-shift']?.numericValue,
+              portraitProbes: (report.audits['network-requests']?.details?.items || []).filter(item => {
+                const slug=dir.split('_')[1];
+                return ['jpg','jpeg','png'].some(ext=>new URL(item.url).pathname==='/resources/images/composers/'+slug+'.'+ext);
+              }).length
             };
           });
           let failure = false;
@@ -544,9 +548,10 @@ jobs:
             const clsAllowance = 0.03;
             const lcpCeiling = before.lcp + lcpAllowance;
             const clsCeiling = before.cls + clsAllowance;
-            const passed = pairedDelta.lcp <= lcpAllowance && pairedDelta.cls <= clsAllowance;
+            const portraitGate = candidateRuns.every(r=>r.portraitProbes===0);
+            const passed = portraitGate && pairedDelta.lcp <= lcpAllowance && pairedDelta.cls <= clsAllowance;
             summary.push({mode, baseline: before, candidate: after, pairedDelta,
-              lcpCeiling, clsCeiling, lcpAllowance, clsAllowance, passed});
+              lcpCeiling, clsCeiling, lcpAllowance, clsAllowance, portraitGate, portraitProbesBefore:baseRuns.map(r=>r.portraitProbes), portraitProbesAfter:candidateRuns.map(r=>r.portraitProbes), passed});
             if (!passed) failure = true;
           }
           fs.writeFileSync(`${dir}/summary.json`, JSON.stringify(summary, null, 2));

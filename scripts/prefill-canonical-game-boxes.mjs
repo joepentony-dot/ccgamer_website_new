@@ -23,6 +23,15 @@ const sourceGames = JSON.parse(fs.readFileSync(path.join(gamesDir, 'games.json')
 if (!Array.isArray(sourceGames)) throw new Error('Expected an array of source games');
 const gamesBySlug = new Map(sourceGames.map(game => [String(game?.slug || ''), game]));
 
+// Bind the lookup result to the staged canonical slug. Only catalogue-owned
+// pages receive a definitive answer; raw/legacy HTML retains runtime probing.
+function markVerifiedBoxLookup(html, slug, filename) {
+  const marker = 'data-ccg-prefilled="true"';
+  if (html.split(marker).length !== 2) throw Error('Ambiguous prefilled page for ' + slug);
+  return html.replace(/data-ccg-prefilled="true"(?: data-ccg-box3d-lookup="[^"]*")?/,
+    marker + ' data-ccg-box3d-lookup="' + slug + ':' + (filename || 'none') + '"');
+}
+
 let changed = 0, eligible = 0, creditsEligible = 0, skipped = 0;
 for (const slug of fs.readdirSync(gamesDir)) {
   if (!/^[a-z0-9-]+$/.test(slug)) continue;
@@ -34,7 +43,19 @@ for (const slug of fs.readdirSync(gamesDir)) {
   const names = [slug, slug[0].toUpperCase() + slug.slice(1), slug.toUpperCase()];
   const found = [...new Set(names)].find(name =>
     fs.existsSync(path.join(boxDir, name + '.webp')));
-  if (!found) { skipped++; continue; }
+  if (!found) {
+    // Do not claim absence for a stale already-visible box slot or unknown slug.
+    if (gamesBySlug.has(slug) && !content.includes('data-ccg-box3d-prefilled="true"')) {
+      const next = markVerifiedBoxLookup(content, slug, null);
+      if (next !== content) {
+        if (check) throw new Error('First-paint box lookup missing for ' + slug);
+        fs.writeFileSync(file, next);
+        changed++;
+      }
+    }
+    skipped++;
+    continue;
+  }
   eligible++;
   const boxPath = '/resources/images/games/boxes-3d/' + found + '.webp';
   let next = content;
@@ -76,6 +97,8 @@ for (const slug of fs.readdirSync(gamesDir)) {
   } else if (creditsAlreadyPrefilled) {
     throw new Error('Stale credits found without source credits for ' + slug);
   }
+
+  if (gamesBySlug.has(slug)) next = markVerifiedBoxLookup(next, slug, found + '.webp');
 
   if (next !== content) {
     if (check) throw new Error('First-paint hero prefill missing for ' + slug);

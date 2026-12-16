@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - resources/css/game-pages.css
+      - scripts/normalize-public-header-shell.js
       - js/load-single-game.js
       - tests/single-game-dense-layout-oct2026.test.mjs
       - tests/single-game-shared-catalogue.test.mjs
@@ -83,3 +84,141 @@ jobs:
           path: reports/
           if-no-files-found: warn
           retention-days: 14
+
+  font-pilot-comparison:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - name: Scope to game font staging changes
+        id: scope
+        run: |
+          if cmp -s baseline/scripts/normalize-public-header-shell.js candidate/scripts/normalize-public-header-shell.js || ! grep -q 'function prepareGameFontPilot' candidate/scripts/normalize-public-header-shell.js; then
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.measure == 'true'
+        with:
+          node-version: '22'
+      - name: Stage exact selected routes and derive pilot master from source
+        if: steps.scope.outputs.measure == 'true'
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const os = require('node:os');
+          for (const version of ['baseline','candidate']) {
+            const root=path.resolve(version);
+            const owner=require(path.join(root,'scripts/normalize-public-header-shell.js'));
+            const stage=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-pilot-'));
+            try {
+              for (const rel of ['resources/css/ccg-master.css','games/20-tons/index.html','games/zeewolf/index.html']) {
+                fs.mkdirSync(path.dirname(path.join(stage,rel)),{recursive:true});
+                fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
+              }
+              const pilot=typeof owner.prepareGameFontPilot==='function';
+              if (pilot) {
+                if (!owner.prepareGameFontPilot(stage)) throw Error('Pilot failed to stage');
+                owner.prepareGameFontPilot(stage,true);
+                const relative=owner.GAME_FONT_PILOT_MASTER.slice(1);
+                fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
+              }
+              for (const rel of ['games/20-tons/index.html','games/zeewolf/index.html']) {
+                const source=fs.readFileSync(path.join(stage,rel),'utf8');
+                const normalised=owner.normaliseHtml(source,{root,relativePath:rel});
+                if (normalised.malformed || !normalised.applicable) throw Error('Invalid canonical shell');
+                const output=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
+                fs.writeFileSync(path.join(root,rel),output);
+              }
+            } finally {fs.rmSync(stage,{recursive:true,force:true});}
+          }
+          NODE
+      - name: Install existing pinned comparison Lighthouse
+        if: steps.scope.outputs.measure == 'true'
+        run: npm install --prefix "$RUNNER_TEMP/ccg-font-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+      - name: Measure all paired cold device and route runs
+        if: steps.scope.outputs.measure == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p font-pilot-reports
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory baseline > /tmp/ccg-font-base.log 2>&1 &
+          BASE=$!
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate > /tmp/ccg-font-head.log 2>&1 &
+          HEAD=$!
+          trap 'kill "$BASE" "$HEAD" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8123/games/20-tons/ && curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
+            sleep 1
+          done
+          for slug in 20-tons zeewolf; do
+            for mode in mobile desktop; do
+              for rep in 1 2 3 4; do
+                versions=(baseline candidate)
+                if (( rep % 2 == 0 )); then versions=(candidate baseline); fi
+                for version in "${versions[@]}"; do
+                  port=8123
+                  if [ "$version" = candidate ]; then port=8124; fi
+                  options=()
+                  if [ "$mode" = desktop ]; then options+=(--preset=desktop); fi
+                  node "$RUNNER_TEMP/ccg-font-lighthouse/node_modules/lighthouse/cli/index.js" "http://127.0.0.1:$port/games/$slug/" \
+                    --only-categories=performance --output=json --output-path="font-pilot-reports/$slug-$mode-$version-$rep.json" \
+                    --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet "${options[@]}"
+                done
+              done
+            done
+          done
+      - name: Verify the single font stylesheet and existing non-regression gates
+        if: steps.scope.outputs.measure == 'true'
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs');
+          const median=xs=>{const a=[...xs].sort((a,b)=>a-b);return(a[1]+a[2])/2;};
+          const introduced=!fs.readFileSync('baseline/scripts/normalize-public-header-shell.js','utf8').includes('function prepareGameFontPilot');
+          const combined='family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
+          const sample=(slug,mode,version,i)=>{
+            const r=JSON.parse(fs.readFileSync('font-pilot-reports/'+slug+'-'+mode+'-'+version+'-'+i+'.json','utf8'));
+            if(r.runtimeError||new URL(r.finalDisplayedUrl||r.finalUrl).pathname!=='/games/'+slug+'/')throw Error('Invalid audit route');
+            const requests=r.audits['network-requests']?.details?.items;
+            if(!Array.isArray(requests)||!requests.length)throw Error('Missing actual requests');
+            const fonts=requests.filter(x=>new URL(x.url).hostname==='fonts.googleapis.com'&&new URL(x.url).pathname==='/css2');
+            const row={lcp:r.audits['largest-contentful-paint']?.numericValue,cls:r.audits['cumulative-layout-shift']?.numericValue,tbt:r.audits['total-blocking-time']?.numericValue,performance:r.categories.performance?.score,fontRequests:fonts.length,fontBytes:fonts.reduce((sum,x)=>sum+x.transferSize,0),fontUrls:fonts.map(x=>x.url),fontStatus:fonts.map(x=>x.statusCode)};
+            if(!['lcp','cls','tbt','performance','fontRequests','fontBytes'].every(k=>Number.isFinite(row[k])))throw Error('Invalid measurements');
+            return row;
+          };
+          const summary=[];
+          for(const slug of ['20-tons','zeewolf'])for(const mode of ['mobile','desktop']){
+            const before=[1,2,3,4].map(i=>sample(slug,mode,'baseline',i));
+            const after=[1,2,3,4].map(i=>sample(slug,mode,'candidate',i));
+            const med=rows=>Object.fromEntries(['lcp','cls','tbt','performance','fontRequests','fontBytes'].map(k=>[k,median(rows.map(r=>r[k]))]));
+            const baseline=med(before),candidate=med(after);
+            const delta=Object.fromEntries(['lcp','cls','tbt','performance'].map(k=>[k,median(after.map((r,i)=>r[k]-before[i][k]))]));
+            const fontGate=(!introduced||before.every(r=>r.fontRequests===2&&r.fontStatus.every(s=>s===200)))&&after.every(r=>r.fontRequests===1&&r.fontStatus[0]===200&&decodeURIComponent(r.fontUrls[0]).includes(combined));
+            const lcpAllowance=baseline.lcp*.15+250,clsAllowance=.03;
+            summary.push({slug,mode,baseline,candidate,delta,fontGate,lcpAllowance,clsAllowance,passed:fontGate&&delta.lcp<=lcpAllowance&&delta.cls<=clsAllowance});
+          }
+          fs.writeFileSync('font-pilot-reports/summary.json',JSON.stringify(summary,null,2));
+          console.log(JSON.stringify(summary,null,2));
+          if(summary.some(row=>!row.passed))throw Error('Font request or paired LCP/CLS qualification failed');
+          NODE
+      - name: Preserve all raw font comparison reports
+        if: always() && steps.scope.outputs.measure == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-font-pilot-comparison
+          path: font-pilot-reports/
+          if-no-files-found: error

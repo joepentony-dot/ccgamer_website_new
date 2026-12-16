@@ -12,6 +12,7 @@ on:
       - "scripts/upgrade-category-pages.js"
       - "scripts/rebuild-games.js"
       - "tests/category-omega.test.mjs"
+      - "tests/top-picks-browser-acceptance.mjs"
       - "scripts/generate-retro-pages.js"
       - "tests/retro-showdown-generator.test.mjs"
       - ".github/workflows/category-omega-validation.yml"
@@ -28,6 +29,7 @@ on:
       - "scripts/upgrade-category-pages.js"
       - "scripts/rebuild-games.js"
       - "tests/category-omega.test.mjs"
+      - "tests/top-picks-browser-acceptance.mjs"
       - "scripts/generate-retro-pages.js"
       - "tests/retro-showdown-generator.test.mjs"
       - ".github/workflows/category-omega-validation.yml"
@@ -227,3 +229,57 @@ jobs:
           name: genre-lighthouse-comparison
           path: reports/
           if-no-files-found: warn
+
+  top-picks-interactive:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - name: Checkout exact base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - name: Scope to Top Picks changes
+        id: scope
+        run: |
+          if cmp -s baseline/games/collections/top-picks.html candidate/games/collections/top-picks.html && cmp -s baseline/js/collection-loader.js candidate/js/collection-loader.js; then
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.measure == 'true'
+        with:
+          node-version: 22
+      - name: Native Top Picks catalogue and navigation acceptance
+        if: steps.scope.outputs.measure == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ccg-top-picks" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-top-picks/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate > /tmp/ccg-top-picks.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8124/games/collections/top-picks.html; then break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:8124/games/collections/top-picks.html
+          node candidate/tests/top-picks-browser-acceptance.mjs
+      - name: Retain real page and navigation evidence
+        if: always() && steps.scope.outputs.measure == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: top-picks-browser-acceptance
+          path: top-picks-browser-reports/
+          if-no-files-found: error

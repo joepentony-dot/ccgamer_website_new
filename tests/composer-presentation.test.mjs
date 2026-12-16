@@ -151,3 +151,32 @@ test("composer CLS pilot renders the existing back navigation before runtime", (
     assert.ok(source.indexOf(link) < source.indexOf('<h1 class="ccg-composer-title">'));
   }
 });
+
+test("existing first-paint composer portraits bypass runtime image discovery, while missing portraits retain the fallback", async () => {
+  const fs=require("node:fs"), vm=require("node:vm");
+  const source=fs.readFileSync("js/music-composer-pages.js","utf8");
+  const start=source.indexOf("  async function renderComposerProfile(");
+  const end=source.indexOf("  async function createEssentialTrack(",start);
+  assert.ok(start>=0&&end>start);
+  for(const [existing,available] of [[true,true],[false,true],[false,false]]){
+    let probes=0,inserted=0,removed=0;
+    const portrait=existing?{}:null;
+    const profile={
+      querySelector:selector=>{assert.equal(selector,".ccg-composer-profile__image");return portrait;},
+      classList:{remove:()=>{removed++;}},
+      insertAdjacentElement:(where,image)=>{assert.equal(where,"afterbegin");assert.equal(image.src,"/resources/images/composers/example.webp");inserted++;}
+    };
+    const subtitle={textContent:""};
+    const ctx={
+      document:{getElementById:()=>({querySelector:()=>profile}),querySelector:()=>subtitle,createElement:()=>({})},
+      getPlatformLabel:()=>"C64",
+      getComposerImagePath:async()=>{probes++;return available?"/resources/images/composers/example.webp":"";}
+    };
+    vm.runInNewContext(source.slice(start,end)+"\nthis.render=renderComposerProfile;",ctx);
+    await ctx.render({slug:"example",name:"Example Composer"},{systems:[],games:[{}]});
+    assert.equal(probes,existing?0:1);
+    assert.equal(inserted,!existing&&available?1:0);
+    assert.equal(removed,inserted);
+    assert.equal(subtitle.textContent,"1 linked game credits across C64");
+  }
+});
