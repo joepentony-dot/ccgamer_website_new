@@ -325,3 +325,26 @@ function verifyBridgePractice(read,assert){
 }
 verifyBridgePractice(read,assert);
 console.log("R365 native weight bridge, switch and inventory recovery PASS");
+
+
+function verifyWindPractice(read,assert){
+ const core=read("game-core.js"),play=read("game-play.js"),local=read("game-local-runtime.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const wi=play.indexOf("function triggerHauntedCorridor("),wj=play.indexOf("\nfunction ",wi+1);assert(wi>=0&&wj>wi);
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+play.slice(wi,wj)+cut(local,"function r297AutoTorchPickup(","function floorItemCarryCandidate(")+`
+ let host,run;const particles=[],S={sfx(){},windWhistle(){}},P={cyan:"cyan"},showToast=()=>{},floatText=()=>{};
+ return {W,PGR,SYS,trainingChamberPlan,trainingObjective,noteTrainingPickup,triggerHauntedCorridor,r297AutoTorchPickup,r297IgniteCollectedTorch,set:(h,r)=>{host=h;run=r}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("wind-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.SYS.prepareTrainingWind(world,host,run);assert(pos);const f=host.trainingFixture,p={id:"P1",...pos,torchMs:56000,inventory:[{kind:"torch",qty:1}]};api.set(host,run);
+  assert.equal(host.spiderNest.corridorCells.length,4);assert(api.trainingObjective(run,host,p).includes("Enter"));api.triggerHauntedCorridor(p);assert.equal(p.torchMs,56000);
+  Object.assign(p,host.spiderNest.corridorCells[0]);api.triggerHauntedCorridor(p);assert.equal(p.torchMs,0);assert.equal(api.PGR.inventoryKindCount(p,"torch"),1);assert(api.trainingObjective(run,host,p).includes("Collect"));
+  Object.assign(p,f.goal);const torch=host.items.find(it=>it.id===f.itemIds[0]);assert(api.r297AutoTorchPickup(torch));api.noteTrainingPickup(run,host,torch,p);assert(!api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));api.r297IgniteCollectedTorch(p);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(api.PGR.inventoryKindCount(p,"torch"),1);
+  Object.assign(p,host.spiderNest.corridorCells[0]);api.triggerHauntedCorridor(p);assert(p.torchMs>0);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('wind.id="training-wind-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("wind-basics")'));
+}
+verifyWindPractice(read,assert);
+console.log("Native wind corridor, extinguish and relight training PASS");
