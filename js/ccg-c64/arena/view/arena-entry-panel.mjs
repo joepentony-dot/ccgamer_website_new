@@ -16,7 +16,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
  const cancel=doc.createElement('button');cancel.type='button';cancel.className='ccg-arena-entry__secondary';cancel.textContent='CANCEL RANKED START';cancel.hidden=true;
  controls.append(name,compete,login,register,casual,check,cancel);panel.append(title,message,controls,consent,status);
  let disposed=false,authEpoch=0,member=null,ready=false,playing=false,dismissed=false,finalScore=null,phase='idle',statusText='',generation=0,receiptGeneration=null,receiptScore=null,diagnosticStatus=false;
- const busy=()=>['starting','booting','armed','running','submitting','submission-unknown'].includes(phase);
+ const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
  const set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
  const receiptLabel=()=>receiptGeneration!==null&&receiptGeneration!==generation&&statusText?'PREVIOUS RANKED GAME · '+receiptScore.toLocaleString('en-GB')+' POINTS · '+statusText:statusText;
  function paint(){
@@ -71,11 +71,11 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,win,participation
  const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),check=doc.createElement('button'),disclosure=doc.createElement('p');
  title.className='ccg-arena-entry__title';message.className='ccg-arena-entry__message';status.className='ccg-arena-entry__status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  toggle.type=check.type='button';toggle.className=check.className='ccg-arena-entry__secondary';
- login.href='/auth/login.html';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
+ login.href='/auth/login.html';login.rel='noopener';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
  disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
  check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status);
  let phase='idle',playing=false,final=null,words='',disposed=false;
- const busy=()=>['starting','booting','armed','running','submitting','submission-unknown'].includes(phase);
+ const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
  function paint(){
   if(disposed)return;
   const p=participation.getState();const signed=Boolean(p.memberId);

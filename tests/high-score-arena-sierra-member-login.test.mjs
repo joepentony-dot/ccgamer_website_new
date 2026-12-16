@@ -81,10 +81,16 @@ test('opt-in sign-in is isolated from existing Supabase login, admin credentials
  assert(!login.includes('ccg-supabase-client.js'),'isolated score page does not impersonate old session');
  const entry=await readFile(new URL('../js/ccg-c64/arena/view/arena-entry-panel.mjs',import.meta.url),'utf8');
  const drop=await readFile(new URL('../js/ccg-c64/arena/games/dropzone/preview.mjs',import.meta.url),'utf8');
- assert(arena.includes('if(scoreRequested)entryPanel=createArenaEntryPanel(')&&drop.includes('if(scoreRequested)entryPanel=createArenaEntryPanel('));
+ for(const source of [arena,drop]){
+  assert.match(source,/if\(scoreRequested\)\{\s*participation=createArenaParticipation\(/);
+  assert.match(source,/entryPanel=createArenaAutomaticEntryPanel\(/);
+ }
  assert(arena.includes('win?.CCG_ARENA_TOP5_ENABLED===true')&&drop.includes('win?.CCG_ARENA_TOP5_ENABLED===true')&&drop.includes('win.CCG_ARENA_TOP5_DROPZONE_ENABLED===true'));
  assert(arena.includes('websiteOrigin==="https://www.cheekycommodoregamer.co.uk"')&&drop.includes('websiteOrigin==="https://www.cheekycommodoregamer.co.uk"'));
- assert(entry.includes("login.href='/auth/login.html'")&&entry.includes("login.rel='noopener'")&&entry.includes('login.hidden=member!==false||busy()'));
+ const automaticEntry=entry.slice(entry.indexOf('export function createArenaAutomaticEntryPanel'));
+ assert(automaticEntry.includes("login.href='/auth/login.html'")&&automaticEntry.includes("login.rel='noopener'")&&automaticEntry.includes("login.hidden=p.mode!=='guest'"));
+ assert(automaticEntry.includes("toggle.hidden=!signed")&&automaticEntry.includes('toggle.disabled=playing||busy()'));
+ assert(!automaticEntry.includes('Play & Compete'));
  assert(!entry.includes('heliohost-score-login')&&!entry.includes('CCG_STAGING_MFA_KEY_HEX'));
  assert(!arena.includes('SIGN IN TO CCG')&&!drop.includes('SIGN IN TO CCG'));
  assert(style.includes('.ccg-arena-entry__primary'));
