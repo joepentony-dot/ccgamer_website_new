@@ -293,7 +293,7 @@ const keyboardModeButton = {
   addEventListener(type, handler) { this.listeners[type] = handler; },
 };
 const joystickContext = vm.createContext({
-  activeArenaPreview: null,
+  activeArenaPreview: null, running: true, paused: false,
   joystickPort: 2, joystickPortIndicator: joystickStatus,
   joystickSwapButton: joystickButton, mobileJoystickSwapButton: mobileJoystickButton,
   keyboardJoystickButton: keyboardModeButton,
@@ -319,6 +319,10 @@ vm.runInContext(app.slice(joystickStart, joystickEnd) +
 joystickContext.routeJoystick();
 assert.equal(joystickMachine.joyPort1, 255);
 assert.equal(joystickMachine.joyPort2, 0xee);
+joystickContext.activeArenaPreview={filterNativeFire:byte=>byte|16};
+joystickContext.routeJoystick();assert.equal(joystickMachine.joyPort2,0xfe,'Arena filters FIRE without altering directions');
+joystickContext.paused=true;joystickContext.routeJoystick();assert.equal(joystickMachine.joyPort2,0xee,'Paused emulator does not initiate ranked admission');
+joystickContext.paused=false;joystickContext.activeArenaPreview=null;joystickContext.routeJoystick();
 joystickContext.swapPort();
 assert.equal(joystickMachine.joyPort1, 0xee, "Selected port 1 must receive combined joystick inputs");
 assert.equal(joystickMachine.joyPort2, 255, "Unselected port 2 must be idle");

@@ -74,7 +74,7 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,win,participation
  login.href='/auth/login.html';login.rel='noopener';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
  disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
  check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status);
- let phase='idle',playing=false,final=null,words='',disposed=false;
+ let phase='idle',playing=false,final=null,words='',disposed=false,runSequence=0,receiptSequence=null;
  const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
  function paint(){
   if(disposed)return;
@@ -87,5 +87,5 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,win,participation
  const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
  const focus=()=>{void participation.refresh();};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
  stage.insertAdjacentElement('beforebegin',panel);paint();
- return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing)final=null;playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text){phase=next;words=text||'';paint();},reset(){phase='idle';playing=false;final=null;words='';paint();},dispose(){if(disposed)return;disposed=true;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
+ return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing){final=null;runSequence++;}playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text,localScore){if(['submitting','settling-zero'].includes(next))receiptSequence=runSequence;phase=next;words=text||'';if(receiptSequence!==null&&receiptSequence!==runSequence&&Number.isSafeInteger(localScore)&&['recorded','not-ranked','review-required','submission-unknown','busy-cancelled','zero-score','expired','cancelled'].includes(next))words='PREVIOUS RANKED GAME · '+localScore.toLocaleString('en-GB')+' POINTS · '+words;paint();return words;},reset(){phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;paint();},dispose(){if(disposed)return;disposed=true;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
 }

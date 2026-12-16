@@ -144,7 +144,7 @@ export async function mountDropzoneArenaPreview({
   syncPhoneToggle();
   mobileToggle?.addEventListener("click",onToggle);
   doc.head.append(stylesheet);
-  let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null,statusRevision=0,participation=null,nativeGate=null,fireGate=null,latest=null;
+  let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null,statusRevision=0,participation=null,nativeGate=null,fireGate=null,latest=null,nativeStartRevision=0;
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
   const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
@@ -166,7 +166,7 @@ export async function mountDropzoneArenaPreview({
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
     if(["local-only","closed","expired","cancelled"].includes(v.phase))fireGate?.cancel();
     diagnosticButton.hidden=v.phase!=="running";
-    remoteHint.textContent=v.phase==='local-only'&&v.localScore===0?'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN':v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,Boolean(v.diagnostic));};
+    remoteHint.textContent=v.phase==='local-only'&&v.localScore===0?'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN':v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);remoteHint.textContent=entryPanel?.status(v.phase,remoteHint.textContent,v.localScore)??remoteHint.textContent;};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{
@@ -188,7 +188,7 @@ export async function mountDropzoneArenaPreview({
     nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent(),
       reserve:member=>top5?.reserve(member.displayName),
       startNative:()=>fireGate.begin(),
-      onStatus:status=>{if(status==="preparing")remoteHint.textContent="PREPARING AUTOMATIC SCORE";if(status==="not-ready"||status==="start-failed")remoteHint.textContent="SCORE SERVICE NOT READY · PRESS FIRE TO RETRY";if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS FIRE TO RETRY";}
+      onStatus:status=>{if(status==="preparing"){nativeStartRevision=statusRevision;remoteHint.textContent="PREPARING AUTOMATIC SCORE";}if((status==="not-ready"||status==="start-failed")&&(!remoteHint.textContent.startsWith('RANKED RUN ENDED')||statusRevision===nativeStartRevision))remoteHint.textContent="SCORE SERVICE NOT READY · PRESS FIRE TO RETRY";if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS FIRE TO RETRY";}
     });
     fireGate=createArenaNativeFireGate({atBoundary,requestStart:()=>{void nativeGate.requestStart();}});
   }
