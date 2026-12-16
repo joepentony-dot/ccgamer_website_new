@@ -376,11 +376,18 @@ window.CCGSystems=(()=>{
     }
     return cells;
   }
+  // Every block is a permutation: older quadratic modulo patterns could
+  // permanently omit entire blade banks (e.g. 3 groups, seed zero).
+  function r347HazardGroup(step,groups,seed){
+    const block=Math.floor(step/groups),index=step%groups;
+    const offset=(seed+block)%groups,reverse=(seed+block)%2===1;
+    return (offset+(reverse?groups-1-index:index))%groups;
+  }
   function hazardCellState(hazard,x,y,elapsed=0){
     if(hazard?.type==="arrows"&&hazard.r298ArrowMechanism&&hazard.r341Disabled)return {active:false,warning:false,firing:false,group:-1,progress:0};
     if(hazard?.r298ArrowMechanism&&hazard.type==="arrows"){const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(cell)return r298ArrowCellState(hazard,cell,elapsed);return{active:false,warning:false,group:-1}}
     if(!hazard||(hazard.cells||[]).every(q=>q.x!==x||q.y!==y))return{active:false,warning:false,group:-1};
-    const period=hazard.period||2300,warningMs=hazard.warningMs||700,activeMs=hazard.activeMs||620,groups=Math.max(2,hazard.groups||2),time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period,seed=Math.max(0,Math.floor(Number(hazard.r114PatternSeed)||0)),group=hazard.r114Unpredictable?Math.abs((step*step+step*(3+seed%5)+seed)%groups):step%groups,cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y),selected=cell?.group===group;
+    const period=hazard.period||2300,warningMs=hazard.warningMs||700,activeMs=hazard.activeMs||620,groups=Math.max(2,hazard.groups||2),time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period,seed=Math.max(0,Math.floor(Number(hazard.r114PatternSeed)||0)),group=hazard.r114Unpredictable?r347HazardGroup(step,groups,seed):step%groups,cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y),selected=cell?.group===group;
     return{active:Boolean(selected&&within>=warningMs&&within<warningMs+activeMs),warning:Boolean(selected&&within<warningMs),group}
   }
   // Blade galleries use spaced transverse banks with clear recovery lanes.
