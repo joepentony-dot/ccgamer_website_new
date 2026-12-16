@@ -47,7 +47,7 @@ try {
       await page.screenshot({path:path.join(output,mode+'-'+width+'-initial.png')});
       while(row.counts.at(-1)<expected.length) {
         const count=row.counts.at(-1);
-        assert.match(await button.innerText(),new RegExp('\\('+ (expected.length-count)+' remaining\\)'));
+        assert.equal((await button.innerText()).trim().toLowerCase(),'load more ('+(expected.length-count)+' remaining)');
         if(mobile)await button.tap();else await button.click();
         const next=await cards();
         assert.deepEqual(next,expected.slice(0,Math.min(count+24,expected.length)));
