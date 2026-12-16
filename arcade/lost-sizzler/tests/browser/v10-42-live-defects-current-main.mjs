@@ -269,11 +269,13 @@ try{
     const PGR=window.CCGProgression;
     p1.inventorySlots=5;p1.inventoryCapacityVersion=2;
     p1.inventory=[
-      {kind:"torch",name:"Torch A",short:"TORCH"},
-      {kind:"torch",name:"Torch B",short:"TORCH"},
-      {kind:"torch",name:"Torch C",short:"TORCH"},{kind:"wearable",slot:"head",name:"TEST HELM",qty:1},{kind:"wearable",slot:"body",name:"TEST VEST",qty:1}
+      {kind:"torch",name:"Torch A",short:"TORCH",qty:3},
+      {kind:"torch",name:"Torch B",short:"TORCH",qty:3},
+      {kind:"torch",name:"Torch C",short:"TORCH",qty:3},{kind:"wearable",slot:"head",name:"TEST HELM",qty:1},{kind:"wearable",slot:"body",name:"TEST VEST",qty:1}
     ];
     p1.magicSacks=0;p1.banishmentEssence=3;
+    PGR.compactInventory(p1);
+    if(PGR.inventoryCanAdd(p1,{kind:"banishment",qty:1}))throw new Error("Full Alchemist fixture has spare capacity");
     run.gold=10;score=10000;
     activeShop={id:"r76-full-inventory",active:true,shopType:"hidden",v142Alchemist:true,sold:{},title:"BANISHMENT ALCHEMIST"};
     const before={score:Number(score),gold:Number(run.gold),essence:Number(p1.banishmentEssence),flasks:PGR.inventoryKindCount(p1,"banishment"),inventory:JSON.stringify(p1.inventory)};

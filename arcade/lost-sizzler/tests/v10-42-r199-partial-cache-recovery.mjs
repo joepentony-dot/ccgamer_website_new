@@ -11,7 +11,7 @@ const ctx={C:{player:{inventorySlots:8,startingInventorySlots:5}},gainXP:()=>{th
 vm.createContext(ctx);vm.runInContext(inventory+"\n"+clone+"\n"+recovery,ctx);
 const run=()=>({floorGames:[],stats:{}}),cache=(kind,qty)=>({active:true,inventory:[{kind,qty,name:kind}],games:[],armour:0,score:0,xp:0});
 const qty=(p,kind)=>p.inventory.filter(x=>x.kind===kind).reduce((sum,x)=>sum+x.qty,0);
-for(const [kind,limit] of [["potion",4],["torch",2],["teleport",4],["mapReveal",2]]){
+for(const [kind,limit] of [["potion",6],["torch",4],["teleport",6],["mapReveal",3]]){
   const p={magicSacks:1,inventorySlots:5,inventoryCapacityVersion:2,armor:0,inventory:[{kind,qty:limit-1},{kind:"weapon",qty:1},{kind:"bronze",qty:1},{kind:"wearable",slot:"head",qty:1},{kind:"wearable",slot:"body",qty:1}]};
   const r=run(),c=cache(kind,3),a=ctx.recoverDeathCache(p,r,c);
   assert.equal(a.recovered,1);assert.equal(a.remaining,2);assert.equal(qty(p,kind),limit);assert.equal(c.inventory[0].qty,2);assert.equal(c.active,true);assert.equal(p.inventory.length,5);assert.equal(r.stats.deathCachesRecovered,undefined);

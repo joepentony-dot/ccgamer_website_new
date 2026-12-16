@@ -18,6 +18,8 @@
   const currentScore=()=>{try{return Math.max(0,Math.floor(Number(score)||0))}catch(_){return 0}};
   const format=n=>Math.max(0,Math.floor(Number(n)||0)).toLocaleString();
 
+  const goldMerchant=()=>typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold()&&typeof r297NormalMerchant==="function"&&r297NormalMerchant(activeShop);
+  const goldPrice=()=>typeof r297MerchantGoldPrice==="function"?r297MerchantGoldPrice(activeShop):2;
   function offerFor(player=currentPlayer()){
     const evolution=api(),floor=currentFloor();
     const tier=evolution?.deriveTier?.(player)??Math.max(0,Math.floor(Number(player?.weaponEvolutionTier||0)));
@@ -43,7 +45,7 @@
     const stage=api()?.STAGES?.[offer.nextTier];
     const result=stage?.name?` Next: ${stage.name}.`:"";
     const unlock=offer.nextTier===4?" This is the three-way-fire unlock.":"";
-    return`Upgrades your single evolving firearm by exactly one tier. Price: ${format(offer.price)} score, equivalent to ${offer.goldCoins} Gold Score Coins.${result}${unlock}`
+    return`Upgrades your single evolving firearm by exactly one tier. Price: ${goldMerchant()?goldPrice()+" Gold":format(offer.price)+" score, equivalent to "+offer.goldCoins+" Gold Score Coins"}.${result}${unlock}`
   }
 
   function decorateShop(){
@@ -55,7 +57,7 @@
       const offer=offerFor();
       const title=card.querySelector("h3"),price=card.querySelector(".price"),copy=card.querySelector("p");
       if(title)title.textContent=offerName(offer);
-      if(price)price.textContent=offer.available?`${format(offer.price)} SCORE · ${offer.goldCoins} GOLD COINS`:"UPGRADE LOCKED";
+      if(price)price.textContent=offer.available?(goldMerchant()?`${goldPrice()} GOLD`:`${format(offer.price)} SCORE · ${offer.goldCoins} GOLD COINS`):"UPGRADE LOCKED";
       if(copy)copy.textContent=offerDescription(offer);
       button.disabled=!offer.available;
       button.textContent=offer.maxed?"MAXIMUM TIER":offer.floorCapped?"DESCEND TO UPGRADE":offer.tier<=0?"BUY FIREARM":"BUY UPGRADE";
@@ -77,29 +79,30 @@
       }catch(_){}
       decorateShop();return false
     }
-    if(currentScore()<offer.price){
+    const useGold=goldMerchant(),cost=useGold?goldPrice():offer.price,beforeGold=useGold?PGR.merchantGoldBalance(run):0;
+    if((useGold?beforeGold:currentScore())<cost){
       state.insufficientFunds++;
-      try{showToast("NOT ENOUGH SCORE",`The Tier ${offer.nextTier} firearm upgrade costs ${format(offer.price)} score (${offer.goldCoins} Gold Score Coins). You currently have ${format(currentScore())}.`,"red",6500)}catch(_){}
+      try{showToast(useGold?"NOT ENOUGH GOLD":"NOT ENOUGH SCORE",`The Tier ${offer.nextTier} firearm upgrade costs ${format(cost)} ${useGold?"Gold":"score"}.`,"red",6500)}catch(_){}
       return false
     }
 
     const beforeTier=offer.tier,beforeScore=currentScore();
-    try{score=beforeScore-offer.price}catch(_){return false}
-    const target=evolution.stageWeapon(offer.nextTier);
-    try{equipWeapon(player,target)}catch(error){
-      try{score=beforeScore}catch(_){}
+    try{if(useGold)run.gold=beforeGold-cost;else score=beforeScore-cost}catch(_){return false}
+    try{const target=evolution.stageWeapon(offer.nextTier);equipWeapon(player,target)}catch(error){
+      try{if(useGold)run.gold=beforeGold;else score=beforeScore}catch(_){}
       throw error
     }
     const afterTier=evolution.deriveTier(player);
     if(afterTier<=beforeTier){
-      try{score=beforeScore}catch(_){}
-      try{showToast("FIREARM UPGRADE FAILED","No firearm tier was gained, so your score was refunded.","red",6500)}catch(_){}
+      try{if(useGold)run.gold=beforeGold;else score=beforeScore}catch(_){}
+      try{showToast("FIREARM UPGRADE FAILED",`No firearm tier was gained, so your ${useGold?"Gold":"score"} was refunded.`,"red",6500)}catch(_){}
       return false
     }
 
+    if(useGold)shop.goldPurchases=Math.max(0,Number(shop.goldPurchases||0))+1;
     shop.weaponUpgradePurchases=Math.max(0,Number(shop.weaponUpgradePurchases||0))+1;
     state.purchases++;
-    try{window.dispatchEvent(new CustomEvent("ccg:shop-firearm-upgrade",{detail:{shopId:String(shop.id||""),floor:offer.floor,beforeTier,afterTier,price:offer.price,goldCoins:offer.goldCoins,scoreBefore:beforeScore,scoreAfter:currentScore()}}))}catch(_){}
+    try{window.dispatchEvent(new CustomEvent("ccg:shop-firearm-upgrade",{detail:{shopId:String(shop.id||""),floor:offer.floor,beforeTier,afterTier,price:cost,currency:useGold?"gold":"score",goldCoins:useGold?cost:offer.goldCoins,scoreBefore:beforeScore,scoreAfter:currentScore(),goldBefore:beforeGold,goldAfter:useGold?PGR.merchantGoldBalance(run):0}}))}catch(_){}
     try{host.revision++}catch(_){}
     try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(shop,"weapon")}catch(_){}
     try{broadcastWorld()}catch(_){}

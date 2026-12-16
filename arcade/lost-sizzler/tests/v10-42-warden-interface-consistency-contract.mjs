@@ -78,7 +78,23 @@ assert.equal(progression.inventoryLabel(player.inventory[0]),"Ward-Break Charge 
 const banishInfo=context.itemInfoDetails(player.inventory[0]);
 assert.equal(banishInfo.name,"WARD-BREAK CHARGE ×1","Inventory information must show the repaired Ward-Break quantity");
 assert.match(progressionSource,/if\(original\.kind==="banishment"\)[\s\S]*name:"Ward-Break Charge",short:"WARD BREAK",qty:1/,"Canonical inventory compaction must collapse legacy Ward-Break duplicates to one charge");
-assert.match(progressionSource,/if\(item\?\.kind==="banishment"&&inv\.some\(x=>x\?\.kind==="banishment"\)\)return false/,"Inventory must refuse a second Ward-Break Charge while one is held");
+// Test the actual inventory owner rather than requiring one obsolete guard spelling.
+const canonicalWindow={CCG_CONFIG:{loot:{rarities:["COMMON","UNCOMMON","SIZZLER","GOLD MEDAL","ZZAP! 97%"]},player:{inventorySlots:12,startingInventorySlots:6}}};
+vm.runInNewContext(progressionSource,{window:canonicalWindow});
+const canonicalInventory=canonicalWindow.CCGProgression;
+for(const tier of [0,1,2,3,99]){
+  const held={magicSacks:tier,inventory:[{kind:"banishment",qty:1}]};
+  const empty={magicSacks:tier,inventory:[]};
+  assert.equal(canonicalInventory.inventoryCanAdd(held,{kind:"banishment",qty:1}),false,"Inventory must refuse a second Ward-Break Charge while one is held");
+  assert.equal(canonicalInventory.inventoryAdd(held,{kind:"banishment",qty:1}),false,"Direct insertion must also refuse a duplicate charge");
+  assert.equal(held.inventory.length,1);
+  assert.equal(held.inventory[0].qty,1);
+  assert.equal(canonicalInventory.inventoryCanAdd(empty,{kind:"banishment",qty:2}),false,"Oversized charge requests must be refused");
+  assert.equal(canonicalInventory.inventoryCanAdd(empty,{kind:"banishment",qty:1}),true);
+  assert.equal(canonicalInventory.inventoryAdd(empty,{kind:"banishment",qty:1}),true);
+  assert.equal(empty.inventory[0].qty,1);
+  assert.equal(canonicalInventory.inventoryCanAdd(empty,{kind:"banishment",qty:1}),false);
+}
 assert.match(coreSource,/function renderInventoryPanel\(\)\{if\(!p1\)return;PGR\.compactInventory\?\.\(p1\);/,"Opening Equipment & Inventory must repair split Ward-Break stacks before rendering");
 assert.match(banishInfo.why,/immunity drops/i,"Inventory information should explain why Ward Break matters");
 const artefactInfo=context.itemInfoDetails({kind:"artefact",name:"Old Artefact"});

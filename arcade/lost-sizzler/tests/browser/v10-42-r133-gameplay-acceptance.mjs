@@ -182,9 +182,16 @@ try{
     await page.keyboard.press("Tab");
     await page.waitForFunction(()=>mode==="inventory"&&!UI.inventory.classList.contains("hidden"));
     assert.match(await page.locator("#v142-rpg-sheet").textContent(),/3\/3 ESSENCE/);
-    assert.equal(await page.locator("#inventory-list .inventory-slot.filled").count(),5,"Vessel Essence must not consume a sixth inventory slot");
+    assert.equal(await page.locator("#inventory-list .inventory-slot.filled").count(),3,"Auto-lit ordinary torches and Vessel Essence must not occupy inventory slots");
+    assert.equal(await page.evaluate(()=>PGR.inventoryKindCount(p1,"torch")),0,"Both collected ordinary torches must ignite rather than enter inventory");
     await page.locator("#inventory-close-top").click();
     await page.waitForFunction(()=>mode==="playing");
+    await page.evaluate(()=>{
+      // Seed carried reserve stacks only after the real keyboard pickup sequence.
+      // Ordinary discovered torches are now auto-lit; purchased reserves are still carried.
+      for(let i=0;i<2;i++)if(!PGR.inventoryAdd(p1,{kind:"torch",name:"Reserve Torch",short:"TORCH",qty:PGR.stackLimit({kind:"torch"},p1)}))throw new Error("Unable to seed full reserve stack");
+      if(p1.inventory.length!==PGR.inventoryCapacity(p1)||PGR.inventoryCanAdd(p1,{kind:"banishment",qty:1}))throw new Error("Full Alchemist fixture has spare capacity");
+    });
     await enterAlchemist(page);
     const before=await snapshot(page);
     await page.locator('[data-shop-buy="banishment"]').click();

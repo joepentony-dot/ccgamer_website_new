@@ -40,10 +40,20 @@
     try{
       if(!activeShop||!p1)return false;
       const scoreNode=UI?.shopScore||document.getElementById("shop-score"),artefactNode=UI?.shopArtefacts||document.getElementById("shop-artefacts"),nextNode=UI?.shopNextPrice||document.getElementById("shop-next-price"),hudScore=UI?.score||document.getElementById("hud-score");
-      if(scoreNode){const hasGold=typeof PGR?.goldBalance==="function",gold=hasGold?PGR.goldBalance(run):0;scoreNode.textContent=hasGold?String(gold):formatScore(score);const label=scoreNode.parentElement?.firstChild;if(hasGold&&label)label.textContent="GOLD "}
+      const currentEconomy=typeof r297MerchantUsesGold==="function";
+      const alchemist=currentEconomy&&!r297NormalMerchant(activeShop);
+      // Keep the Alchemist's currency labels and pricing under its render owner,
+      // but refresh the Vessel balance after a successful or refused exchange.
+      if(alchemist){
+        if(artefactNode)artefactNode.textContent=String(Math.max(0,Math.floor(Number(p1.banishmentEssence)||0)));
+        if(hudScore)hudScore.textContent=formatScore(score);
+        state.shopWalletRefreshes++;return true
+      }
+      const hasGold=currentEconomy?r297MerchantUsesGold():typeof PGR?.goldBalance==="function";
+      if(scoreNode){const gold=hasGold?PGR.goldBalance(run):0;scoreNode.textContent=hasGold?String(gold):formatScore(score);const label=scoreNode.parentElement?.firstChild;if(label)label.textContent=hasGold?"GOLD ":"SCORE "}
       if(hudScore)hudScore.textContent=formatScore(score);
       if(artefactNode){let count=0;try{count=PGR?.inventoryKindCount?.(p1,"artefact")||0}catch(_){}artefactNode.textContent=String(Math.max(0,Number(count)||0))}
-      if(nextNode){let next=typeof PGR?.shopGoldPrice==="function"?PGR.shopGoldPrice(activeShop):1000;try{next=typeof shopScorePrice==="function"?shopScorePrice(activeShop):next}catch(_){}nextNode.textContent=String(Math.max(0,Math.floor(Number(next)||0)));const label=nextNode.parentElement?.firstChild;if(typeof PGR?.shopGoldPrice==="function"&&label)label.textContent="NEXT GOLD PRICE "}
+      if(nextNode){let next=1000;try{next=hasGold&&currentEconomy?r297MerchantGoldPrice(activeShop):typeof shopScorePrice==="function"?shopScorePrice(activeShop):next}catch(_){}nextNode.textContent=String(Math.max(0,Math.floor(Number(next)||0)));const label=nextNode.parentElement?.firstChild;if(label)label.textContent=hasGold?"NEXT GOLD PRICE ":"NEXT SCORE PRICE "}
       state.shopWalletRefreshes++;return true
     }catch(_){return false}
   }

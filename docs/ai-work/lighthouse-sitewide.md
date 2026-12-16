@@ -212,3 +212,6 @@ Known regression classes are now enforced separately by the permanent `CCG Light
 - Lighthouse evidence is read-only against the public website.
 - Optimisation changes remain isolated PRs with normal repository qualification.
 - The existing Home mobile/desktop reports are a baseline, not a ceiling or a substitute for page-specific measurements.
+
+### Sports follow-up (16 December 2026)
+Exact-head 58034ab paired mobile CLS delta +0.089513 exceeded +0.03 allowance. Reports show hero/main displacement and late Roboto shifts; network audit confirms density and responsive sheets requested after deferred scripts. Candidate declares existing density and ordered responsive styles in the Sports head plus font connection hints, retaining original fonts, assets, grid and thresholds. This is a bounded hypothesis, not measured uplift. Fresh paired comparison and independent review required.

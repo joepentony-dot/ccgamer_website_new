@@ -136,7 +136,8 @@ try{
   const held=await page.evaluate(()=>{
     p1.bronzeKeys=1;
     p1.inventorySlots=5;p1.inventoryCapacityVersion=2;p1.magicSacks=0;
-    p1.inventory=[{kind:"torch",name:"Torch A",qty:1},{kind:"torch",name:"Torch B",qty:1},{kind:"torch",name:"Torch C",qty:1},{kind:"torch",name:"Torch D",qty:1},{kind:"torch",name:"Torch E",qty:1}];
+    p1.inventory=Array.from({length:PGR.inventoryCapacity(p1)},(_,index)=>({kind:"torch",name:"Reserve Torch "+(index+1),qty:PGR.stackLimit({kind:"torch"},p1)}));
+    if(PGR.inventoryCanAdd(p1,{kind:"potion",qty:1}))throw new Error("Full chest fixture has spare capacity");
     const row={id:"r57-locked-full",x:p1.x,y:p1.y,active:true,opened:false,locked:true,mimic:false,depth:2,loot:{kind:"potion",amount:1,qty:1,rarity:"COMMON",name:"COMMON Restoration Potion"}};
     host.chests=[row];
     const result=tryChest(p1,row.x,row.y);

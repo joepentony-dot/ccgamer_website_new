@@ -185,3 +185,22 @@ test('Qualified genre routes render established Omega layout before deferred enh
   assert.match(runtime, /heroInner\.querySelector\("\.ccg-category-omega__kicker"\)/);
   assert.match(runtime, /document\.querySelector\("\[data-ccg-category-discovery\]"\)/);
 });
+
+
+test('Sports first paint declares the settled responsive stack in order without duplicate links', () => {
+  const page = fs.readFileSync('games/genres/sports-games.html', 'utf8');
+  const head = page.slice(0, page.indexOf('</head>'));
+  const links = ["<link rel=\"stylesheet\" href=\"/resources/css/ccg-inner-page-density.css\" data-ccg-inner-page-density=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-safety.css\" data-ccg-responsive-safety=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-page-polish.css\" data-ccg-responsive-page-polish=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-sitewide-layout-optimization.css\" data-ccg-sitewide-layout-optimization=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-nav-labelled-bridge.css\" data-ccg-nav-labelled-bridge=\"true\">"];
+  let previous = head.indexOf('data-ccg-archive-directory-style');
+  assert.ok(previous >= 0);
+  for (const link of links) {
+    assert.equal(page.split(link).length - 1, 1);
+    const index = head.indexOf(link);
+    assert.ok(index > previous, link + ': ordered blocking style');
+    previous = index;
+  }
+  for (const hint of ["<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">","<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"]) {
+    assert.equal(page.split(hint).length - 1, 1);
+    assert.ok(head.indexOf(hint) >= 0 && head.indexOf(hint) < head.indexOf('<!-- REQUIRED FONT RESTORE -->'));
+  }
+});
