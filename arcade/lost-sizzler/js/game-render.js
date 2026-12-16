@@ -3648,6 +3648,7 @@ function drawShrinesSwitches(){
     ctx.restore();if(md(sh,focus)<2)label("RUNIC SHRINE",s,P.purple)
   }
   for(const sw of host.switches||[]){
+    if(sw.r341Brake){if(visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,1)){const s=ws(sw.x,sw.y),t=C.tile;ctx.save();try{ctx.shadowBlur=0;ctx.fillStyle="#403b32";ctx.fillRect(s.x+t*.15,s.y+t*.20,t*.70,t*.62);ctx.strokeStyle="#a79878";ctx.strokeRect(s.x+t*.17,s.y+t*.22,t*.66,t*.58);ctx.fillStyle="#25262a";ctx.fillRect(s.x+t*.32,s.y+t*.35,t*.36,t*.31);ctx.fillStyle=sw.active?"#c39158":"#82b29b";ctx.fillRect(s.x+t*(sw.active?.32:.57),s.y+t*.30,t*.12,t*.38)}finally{ctx.restore()}if(md(sw,focus)<=3)label(sw.active?"CROSSBOW BRAKE — STEP ON":"CROSSBOWS DISARMED",s,sw.active?P.gold:P.green)}continue}
     if(sw.r309Rune||sw.r321Reset||sw.r328Station||!visibleTo(focus,sw.x,sw.y))continue;
     const s=ws(sw.x,sw.y),spent=!sw.active,col=spent?P.green:(sw.revealSecret?P.purple:P.cyan);
     drawSwitchVisual(sw,s,performance.now());

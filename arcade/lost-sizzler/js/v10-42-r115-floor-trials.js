@@ -739,9 +739,42 @@
     for(const row of rows){row.active=false;row.toggled=row===sw}
     h.revision=(h.revision||0)+1;return {choice:v.choice,amount};
   }
+  // R341: one optional crossbow service brake per campaign. It is never
+  // placed on an active hazard tile and cannot replace an authored trial.
+  function r341InstallBrake(w,h,r){
+    const f=floorOf(r);
+    if(!r330EncounterFloor(r,f,[6,8,9,10,11,12,13,14,15],"crossbow-brake",r.r341BrakeFloor)||!PGR.portableSupplyPool(r).length||h.r341Brake)return null;
+    const reachable=r304ExpeditionReachable(w,h),blockedRooms=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,...(h.floorTrial?.roomIds||[]),...(h.floorTrial?.nodes||[]).map(q=>q.roomId)]);
+    for(const q of [h.rescue,h.memoryPuzzle,h.sequenceTorchPuzzle,h.weightBridge,h.boulderTrap,h.r307Merchant,h.r321Stone,h.r328Station,h.r309Runes])if(q?.roomId!=null)blockedRooms.add(q.roomId);
+    const reserved=new Set([...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shrines||[]),...(h.shops||[]),...(h.enemies||[]),...(h.doors||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[])].filter(q=>Number.isFinite(q?.x)&&Number.isFinite(q?.y)).map(q=>cellKey(q.x,q.y)));
+    const danger=new Set((h.hazardRooms||[]).flatMap(q=>(q.cells||[]).map(c=>cellKey(c.x,c.y))));
+    const choices=[];
+    for(const hazard of h.hazardRooms||[]){
+      if(hazard.type!=="arrows"||!hazard.r298ArrowMechanism||blockedRooms.has(hazard.roomId)||hazard.r341Disabled)continue;
+      const room=(w.rooms||[]).find(q=>q.id===hazard.roomId);
+      if(!room||room.sanctuary||room.sigilRoom||room.optional||room.traderRoom)continue;
+      for(const q of roomCells(w,h,room)){
+        const key=cellKey(q.x,q.y);
+        if(reserved.has(key)||danger.has(key)||!reachable.has(key)||!W.playerWalkable(w.map,q.x,q.y,h))continue;
+        if(!(hazard.cells||[]).some(c=>Math.abs(c.x-q.x)+Math.abs(c.y-q.y)===1))continue;
+        choices.push({q,hazard});
+      }
+    }
+    if(!choices.length)return null;
+    const {q,hazard}=choices[PGR.portableSupplyHash(String(r.seed)+"|"+f+"|crossbow-brake")%choices.length],id="r341-brake-f"+f;
+    h.switches.push({id,...q,active:true,toggled:false,shotOnly:false,r341Brake:true,hazardId:hazard.id});
+    h.r341Brake={id,hazardId:hazard.id,roomId:q.roomId,phase:"ready"};r.r341BrakeFloor=f;return h.r341Brake;
+  }
+  function r341UseBrake(h,p,sw,shot=false){
+    const v=h?.r341Brake;
+    if(!v||v.phase!=="ready"||!sw?.r341Brake||!sw.active||sw.id!==v.id||sw.hazardId!==v.hazardId||!p||p.health<=0||shot||p.x!==sw.x||p.y!==sw.y||!(h.switches||[]).includes(sw))return false;
+    const hazard=(h.hazardRooms||[]).find(q=>q.id===v.hazardId&&q.roomId===v.roomId&&q.type==="arrows"&&q.r298ArrowMechanism);
+    if(!hazard||hazard.r341Disabled)return false;
+    hazard.r341Disabled=true;sw.active=false;sw.toggled=true;v.phase="disabled";h.revision=(h.revision||0)+1;return true;
+  }
   const baseDecorate=SYS.decorate.bind(SYS);
   SYS.decorate=function r115Decorate(worldState,hostState,runState){
-    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);r328InstallStation(worldState,resolved,runState);return resolved
+    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);r328InstallStation(worldState,resolved,runState);r341InstallBrake(worldState,resolved,runState);return resolved
   };
   const baseUpdateObjective=SYS.updateObjective.bind(SYS);
   SYS.updateObjective=function r115UpdateObjective(hostState,runState,explorePct=0){
@@ -760,6 +793,7 @@
   if(typeof activateSwitch==="function"){
     const baseActivateSwitch=activateSwitch;
     activateSwitch=function r115ActivateSwitch(sw,player,shot=false){
+      if(sw?.r341Brake){if(!r341UseBrake(host,player,sw,shot))return false;S.sfx("door");showToast("CROSSBOWS DISARMED","The service brake has locked this gallery's firing mechanism. Other traps remain active.","green",6500);updateQuests();return true}
       if(sw?.r328Station){const result=r328ClaimStation(host,player,sw,shot);if(!result)return false;if(result.full){showToast("FIELD STATION",result.choice==="medical"?"Health is full. Medical supplies remain available.":result.choice==="armour"?"Armour is full. Repair supplies remain available.":"Ammo is full. Ammunition remains available.","cyan",3200);return false}S.sfx("pickup");showToast("FIELD STATION RESUPPLIED","+"+result.amount+(result.choice==="medical"?" HEALTH":result.choice==="armour"?" ARMOUR":" AMMO")+". Shared supplies exhausted.","green",5200);updateQuests();return true}
       if(sw?.r309Rune){
         const result=r309PressRune(host,sw,player,shot);if(!result)return false;
@@ -943,5 +977,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation});
+  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation,useBrake:r341UseBrake});
 })();

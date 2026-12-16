@@ -1155,7 +1155,7 @@ function updateRoomMessage(p,force){
 // Only sweep a short, continuous interval at the same tile and on the same floor.
 const r298HazardSamples=new WeakMap();
 function r298SweptArrowCycle(hazard,x,y,previous,elapsed){
-  if(!hazard?.r298ArrowMechanism||hazard.type!=="arrows"||!Number.isFinite(previous)||!Number.isFinite(elapsed)||elapsed<=previous||elapsed-previous>250)return null;
+  if(!hazard?.r298ArrowMechanism||hazard.type!=="arrows"||hazard.r341Disabled||!Number.isFinite(previous)||!Number.isFinite(elapsed)||elapsed<=previous||elapsed-previous>250)return null;
   const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(!cell)return null;
   const period=Number(hazard.period||2050),warning=Number(hazard.warningMs||780),flight=Number(hazard.activeMs||560),phase=Number(hazard.phase||0);
   const length=cell.laneEnd-cell.laneStart+1,offset=cell.direction>0?cell.x-cell.laneStart:cell.laneEnd-cell.x;

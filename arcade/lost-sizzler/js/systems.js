@@ -377,6 +377,7 @@ window.CCGSystems=(()=>{
     return cells;
   }
   function hazardCellState(hazard,x,y,elapsed=0){
+    if(hazard?.type==="arrows"&&hazard.r298ArrowMechanism&&hazard.r341Disabled)return {active:false,warning:false,firing:false,group:-1,progress:0};
     if(hazard?.r298ArrowMechanism&&hazard.type==="arrows"){const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(cell)return r298ArrowCellState(hazard,cell,elapsed);return{active:false,warning:false,group:-1}}
     if(!hazard||(hazard.cells||[]).every(q=>q.x!==x||q.y!==y))return{active:false,warning:false,group:-1};
     const period=hazard.period||2300,warningMs=hazard.warningMs||700,activeMs=hazard.activeMs||620,groups=Math.max(2,hazard.groups||2),time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period,seed=Math.max(0,Math.floor(Number(hazard.r114PatternSeed)||0)),group=hazard.r114Unpredictable?Math.abs((step*step+step*(3+seed%5)+seed)%groups):step%groups,cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y),selected=cell?.group===group;
