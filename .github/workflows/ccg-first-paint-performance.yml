@@ -7,6 +7,8 @@ on:
     paths:
       - "resources/css/ccg-master.css"
       - "js/analytics.js"
+      - "js/ccg-mode-engine.js"
+      - "tests/game-mobile-mode-audio.test.mjs"
       - "service-worker.js"
       - "tests/sitewide-performance-first-paint.test.mjs"
       - ".github/workflows/ccg-first-paint-performance.yml"
@@ -39,3 +41,175 @@ jobs:
 
       - name: Check whitespace
         run: git diff --check
+
+
+  game-mode-audio-comparison:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+
+      - name: Select mode engine changes only
+        id: scope
+        run: |
+          test -f baseline/js/ccg-mode-engine.js
+          test -f candidate/js/ccg-mode-engine.js
+          if cmp -s baseline/js/ccg-mode-engine.js candidate/js/ccg-mode-engine.js; then
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.measure == 'true'
+        with:
+          node-version: "22"
+
+      - name: Stage the selected canonical C64 and Amiga routes
+        if: steps.scope.outputs.measure == 'true'
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          for (const version of ['baseline', 'candidate']) {
+            const root = path.resolve(version);
+            const shell = require(path.join(root, 'scripts/normalize-public-header-shell.js'));
+            for (const relativePath of ['games/20-tons/index.html', 'games/zeewolf/index.html']) {
+              const file = path.join(root, relativePath);
+              const result = shell.normaliseHtml(fs.readFileSync(file, 'utf8'), {root, relativePath});
+              if (result.malformed || !result.applicable) throw Error('Invalid staged shell: ' + file);
+              if (!result.html.includes('data-ccg-page="single-game"')) throw Error('Unexpected page family: ' + file);
+              if (shell.normaliseHtml(result.html, {root, relativePath}).html !== result.html) throw Error('Non-idempotent shell: ' + file);
+              fs.writeFileSync(file, result.html);
+            }
+          }
+          NODE
+
+      - name: Install existing pinned Lighthouse version
+        if: steps.scope.outputs.measure == 'true'
+        run: |
+          mkdir -p /tmp/ccg-mode-audio-lighthouse
+          cd /tmp/ccg-mode-audio-lighthouse
+          npm install --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+
+      - name: Measure balanced cold mobile and desktop navigations
+        if: steps.scope.outputs.measure == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p game-audio-reports
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory baseline > /tmp/ccg-mode-audio-base.log 2>&1 &
+          BASE_SERVER=$!
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate > /tmp/ccg-mode-audio-head.log 2>&1 &
+          CANDIDATE_SERVER=$!
+          trap 'kill "$BASE_SERVER" "$CANDIDATE_SERVER" 2>/dev/null || true' EXIT
+          for slug in 20-tons zeewolf; do
+            reportdir="game-audio-reports/$slug"
+            mkdir -p "$reportdir"
+            for i in $(seq 1 30); do
+              if curl -fsS -o /dev/null "http://127.0.0.1:8123/games/$slug/" && curl -fsS -o /dev/null "http://127.0.0.1:8124/games/$slug/"; then break; fi
+              sleep 1
+            done
+            curl -fsS -o /dev/null "http://127.0.0.1:8123/games/$slug/"
+            curl -fsS -o /dev/null "http://127.0.0.1:8124/games/$slug/"
+            for mode in mobile desktop; do
+              for repetition in 1 2 3 4; do
+                if (( repetition % 2 == 1 )); then
+                  versions=(baseline candidate)
+                else
+                  versions=(candidate baseline)
+                fi
+                for version in "${versions[@]}"; do
+                  port=8123
+                  if [ "$version" = candidate ]; then port=8124; fi
+                  options=()
+                  if [ "$mode" = desktop ]; then options+=(--preset=desktop); fi
+                  node /tmp/ccg-mode-audio-lighthouse/node_modules/lighthouse/cli/index.js "http://127.0.0.1:$port/games/$slug/" \
+                    --only-categories=performance --output=json \
+                    --output-path="$reportdir/$version-$mode-$repetition.json" \
+                    --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+                    --quiet "${options[@]}"
+                done
+              done
+            done
+          done
+
+      - name: Verify audio request removal and report paired performance
+        if: steps.scope.outputs.measure == 'true'
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const median = values => {
+            const sorted = [...values].sort((a,b) => a-b);
+            const middle = Math.floor(sorted.length / 2);
+            return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle]) / 2;
+          };
+          const cuePaths = [
+            '/resources/audio/mode/lemmings-lets-go.mp3',
+            '/resources/css/audio/c64_speech_stayawhile.mp3'
+          ];
+          function sample(slug, version, mode, repetition) {
+            const report = JSON.parse(fs.readFileSync('game-audio-reports/' + slug + '/' + version + '-' + mode + '-' + repetition + '.json', 'utf8'));
+            if (report.runtimeError) throw Error('Lighthouse runtime error: ' + JSON.stringify(report.runtimeError));
+            if (new URL(report.finalDisplayedUrl || report.finalUrl).pathname !== '/games/' + slug + '/') throw Error('Unexpected measured route');
+            const requests = report.audits['network-requests']?.details?.items;
+            if (!Array.isArray(requests) || requests.length === 0) throw Error('Missing network evidence');
+            if (!requests.some(item => new URL(item.url).pathname === '/js/ccg-mode-engine.js')) throw Error('Mode engine absent from measured network');
+            const cues = requests.filter(item => cuePaths.includes(new URL(item.url).pathname));
+            const metrics = {
+              lcp: report.audits['largest-contentful-paint']?.numericValue,
+              cls: report.audits['cumulative-layout-shift']?.numericValue,
+              tbt: report.audits['total-blocking-time']?.numericValue,
+              performance: report.categories.performance?.score,
+              cueBytes: cues.reduce((sum, item) => sum + item.transferSize, 0),
+              cueRequests: cues.length
+            };
+            if (!Object.values(metrics).every(Number.isFinite)) throw Error('Missing or invalid measurement: ' + JSON.stringify(metrics));
+            return {...metrics, cuePaths: [...new Set(cues.map(item => new URL(item.url).pathname))]};
+          }
+          let failed = false;
+          const summary = [];
+          for (const slug of ['20-tons','zeewolf']) {
+            for (const mode of ['mobile','desktop']) {
+              const before = [1,2,3,4].map(i => sample(slug,'baseline',mode,i));
+              const after = [1,2,3,4].map(i => sample(slug,'candidate',mode,i));
+              const medians = rows => Object.fromEntries(['lcp','cls','tbt','performance','cueBytes','cueRequests'].map(key => [key,median(rows.map(row => row[key]))]));
+              const baseline = medians(before);
+              const candidate = medians(after);
+              const pairedDelta = Object.fromEntries(['lcp','cls','tbt','performance','cueBytes'].map(key => [key,median(after.map((row,i) => row[key]-before[i][key]))]));
+              const baselineCues = new Set(before.flatMap(row => row.cuePaths));
+              const cueGate = mode !== 'mobile' || (cuePaths.every(path => baselineCues.has(path)) && after.every(row => row.cueRequests === 0));
+              const lcpAllowance = baseline.lcp * 0.15 + 250;
+              const clsAllowance = 0.03;
+              const passed = cueGate && pairedDelta.lcp <= lcpAllowance && pairedDelta.cls <= clsAllowance;
+              summary.push({slug,mode,baseline,candidate,pairedDelta,cueGate,lcpAllowance,clsAllowance,passed});
+              if (!passed) failed = true;
+            }
+          }
+          fs.writeFileSync('game-audio-reports/summary.json', JSON.stringify(summary,null,2));
+          console.log(JSON.stringify(summary,null,2));
+          if (failed) throw Error('Mode audio request or existing LCP/CLS acceptance gate failed');
+          NODE
+
+      - name: Preserve raw comparison evidence
+        if: always() && steps.scope.outputs.measure == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-mode-audio-comparison
+          path: game-audio-reports/
+          if-no-files-found: error
