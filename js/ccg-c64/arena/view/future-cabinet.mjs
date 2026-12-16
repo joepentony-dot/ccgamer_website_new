@@ -105,6 +105,9 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
         note='LOCAL · NOT SUBMITTED';
       }
       if(!last || last.stableFrames<2)note='LAST READ · NOT SUBMITTED';
+      // A retained local number is not proof of receipt. Only a matching
+      // qualified ranked result may override the local-only label.
+      if(last===observation)note=ranked?.scoreNote?.(observation)??note;
     }
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}

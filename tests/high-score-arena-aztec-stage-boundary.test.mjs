@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createAztecFirstGauntletBoundary} from '../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
+const code=[
+[0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
+[0x1456,'f818b56069109560b56169009561b56269009562b56369009563']];
+function fixture(){
+ const o=createAztecFirstGauntletBoundary(),ram=new Uint8Array(65536);let frame=0;
+ for(const [a,h] of code)ram.set(Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),a);
+ ram[8]=1;
+ function observe(d016,d018,d011=27){return o.observe({ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame});}
+ function bcd(score){let n=score;for(let i=0;i<4;i++){const pair=n%100;ram[0x60+i]=Math.floor(pair/10)*16+pair%10;n=Math.floor(n/100);}}
+ function card(level,score,phase=1){
+  ram[2]=0;ram[3]=0x30+level;bcd(score);ram.fill(32,0x400,0x400+1000);
+  function write(row,col,s){ram.set(Array.from(s,c=>{const n=c.charCodeAt(0);return n>=65&&n<=90?n-64:n;}),0x400+row*40+col);}
+  for(const [slot,col] of [[1,2],[2,28]]){
+   write(3,col,'PLAYER '+slot);write(5,col,'LEVEL'+String(slot===1?level:1));write(7,col,'PHASE'+String(phase));write(10,col,'SCORE');write(12,col,String(slot===1?score:0).padStart(8,'0'));
+  }
+  return observe(200,20);
+ }
+ function live(deaths,score=0){ram[2]=deaths;let n=score;for(let i=0;i<4;i++){const pair=n%100;ram[0x60+i]=Math.floor(pair/10)*16+pair%10;n=Math.floor(n/100);}return observe(216,30);}
+ function transition(deaths,mode=216){ram[2]=deaths;ram.fill(32,0x400,0x400+1000);return observe(mode,20);}
+ card(1,0);live(0);return {o,ram,card,live,transition,observe,bcd,get frame(){return frame}};
+}
+test('successful Gauntlet advances without a final candidate; wrong next-stage mode fails closed',()=>{
+ const x=fixture();x.live(1);x.transition(1);x.transition(0,200);
+ for(let i=0;i<25;i++)assert.equal(x.card(2,1060),null);
+ assert.equal(x.o.phase,'stage-cleared');assert.equal(x.o.stageClear.score,1060);assert.equal(x.o.stageClear.deaths,1);assert.equal(x.o.stageClear.frame,x.frame);assert.equal(x.o.final,null);
+ x.card(2,1060);x.transition(0);assert.equal(x.o.phase,'invalid');assert.equal(x.live(0),null);assert.equal(x.o.final,null);
+});
+test('fifth loss cannot be misclassified as next-stage success',()=>{
+ const x=fixture();for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);x.card(2,1060);
+ assert.equal(x.o.phase,'invalid');assert.equal(x.o.stageClear,null);assert.equal(x.o.final,null);
+});
+test('unchanged challenge, changed score or missing stable card rejects alleged success',()=>{
+ for(const [level,score] of [[1,1060],[3,1060],[2,50]]){
+  const x=fixture();x.live(1,100);x.transition(1);x.transition(0,200);x.card(level,score);assert.equal(x.o.phase,'invalid');assert.equal(x.o.stageClear,null);
+ }
+ const x=fixture();x.live(1);x.transition(1);x.transition(0,200);for(let i=0;i<24;i++)x.card(2,1060);
+ assert.equal(x.o.stageClear,null);x.card(2,1070);assert.equal(x.o.phase,'invalid');
+});
+test('five-life failure retains original one-shot final semantics',()=>{
+ const x=fixture();for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);
+ let event;for(let i=0;i<25;i++)event=x.card(1,10);
+ assert.equal(event.score,10);assert.equal(x.o.phase,'completed');assert.equal(x.o.stageClear,null);assert.equal(x.card(1,20),null);assert.equal(x.o.final.score,10);
+});
+
+function level2(){const x=fixture();x.live(1);x.transition(1);x.transition(0,200);for(let i=0;i<25;i++)x.card(2,1060);x.transition(0,200);assert.equal(x.o.phase,'level2-entering');x.observe(216,30,17);assert.equal(x.o.phase,'level2-active');return x;}
+test('native scrolling second challenge loses five lives then freezes 1080 once',()=>{
+ const x=level2();for(let i=1;i<=4;i++){x.ram[2]=i;for(const d of [16,17,18,19,20,21,22,23,149,150,151])assert.equal(x.observe(216,30,d),null);}
+ x.ram[2]=5;x.observe(216,20,18);assert.equal(x.o.phase,'level2-returning');x.bcd(1080);x.transition(0,200);
+ let f;for(let i=0;i<25;i++)f=x.card(2,1080);assert.equal(f.score,1080);assert.equal(f.kind,'aztec-second-challenge-evidence');assert.equal(x.o.phase,'completed');assert.equal(x.card(2,1100),null);assert.equal(x.o.final.score,1080);
+});
+test('second challenge rejects skipped life count, invalid BCD, stage substitution and unknown success',()=>{
+ for(const alter of [x=>{x.ram[2]=2;x.observe(216,30,18)},x=>{x.ram[0x60]=0xfa;x.observe(216,30,18)},x=>{x.ram[3]=0x33;x.observe(216,30,18)},x=>{x.observe(216,20,18)}]){const x=level2();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}
+});
