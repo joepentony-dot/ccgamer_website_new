@@ -163,6 +163,29 @@ jobs:
             '/resources/audio/mode/lemmings-lets-go.mp3',
             '/resources/css/audio/c64_speech_stayawhile.mp3'
           ];
+          // The regression test is introduced with the lazy-audio contract.
+          // Only its first introduction requires proof of the old eager requests.
+          // Future engine edits must still show zero mobile cue requests.
+          const requireEagerBaseline = !fs.existsSync('baseline/tests/game-mobile-mode-audio.test.mjs');
+          function checkCueGate(mode, before, after, requireEager) {
+            const baselineCues = new Set(before.flatMap(row => row.cuePaths));
+            const eagerBaselineObserved = cuePaths.every(path => baselineCues.has(path));
+            const zeroCandidateCues = after.every(row => row.cueRequests === 0);
+            const passed = mode !== 'mobile' || (zeroCandidateCues && (!requireEager || eagerBaselineObserved));
+            return {passed, eagerBaselineObserved, zeroCandidateCues, requireEager};
+          }
+          // Exercise both the introduction and post-merge regression contracts.
+          const assert = require('node:assert/strict');
+          const eager = [{cuePaths, cueRequests: 2}];
+          const quiet = [{cuePaths: [], cueRequests: 0}];
+          const partial = [{cuePaths: [cuePaths[0]], cueRequests: 1}];
+          assert.equal(checkCueGate('mobile', eager, quiet, true).passed, true);
+          assert.equal(checkCueGate('mobile', quiet, quiet, true).passed, false);
+          assert.equal(checkCueGate('mobile', partial, quiet, true).passed, false);
+          assert.equal(checkCueGate('mobile', quiet, quiet, false).passed, true);
+          assert.equal(checkCueGate('mobile', quiet, partial, false).passed, false);
+          assert.equal(checkCueGate('mobile', eager, eager, true).passed, false);
+          assert.equal(checkCueGate('desktop', eager, eager, false).passed, true);
           function sample(slug, version, mode, repetition) {
             const report = JSON.parse(fs.readFileSync('game-audio-reports/' + slug + '/' + version + '-' + mode + '-' + repetition + '.json', 'utf8'));
             if (report.runtimeError) throw Error('Lighthouse runtime error: ' + JSON.stringify(report.runtimeError));
@@ -192,12 +215,12 @@ jobs:
               const baseline = medians(before);
               const candidate = medians(after);
               const pairedDelta = Object.fromEntries(['lcp','cls','tbt','performance','cueBytes'].map(key => [key,median(after.map((row,i) => row[key]-before[i][key]))]));
-              const baselineCues = new Set(before.flatMap(row => row.cuePaths));
-              const cueGate = mode !== 'mobile' || (cuePaths.every(path => baselineCues.has(path)) && after.every(row => row.cueRequests === 0));
+              const cueEvidence = checkCueGate(mode, before, after, requireEagerBaseline);
+              const cueGate = cueEvidence.passed;
               const lcpAllowance = baseline.lcp * 0.15 + 250;
               const clsAllowance = 0.03;
               const passed = cueGate && pairedDelta.lcp <= lcpAllowance && pairedDelta.cls <= clsAllowance;
-              summary.push({slug,mode,baseline,candidate,pairedDelta,cueGate,lcpAllowance,clsAllowance,passed});
+              summary.push({slug,mode,baseline,candidate,pairedDelta,cueGate,cueEvidence,lcpAllowance,clsAllowance,passed});
               if (!passed) failed = true;
             }
           }
