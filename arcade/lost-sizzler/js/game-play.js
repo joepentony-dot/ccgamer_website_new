@@ -431,9 +431,32 @@ function r349ContractSpec(floor){
   const roles=[
     {name:"MARA STONEWARD",role:"orin",title:"The Broken Patrol",stat:"kills",goal:6,task:"Defeat 6 enemies",gold:4},
     {name:"ELARA QUILL",role:"nix",title:"The Lost Records",stat:"chests",goal:2,task:"Open 2 treasure chests",gold:4},
-    {name:"GARRICK ASH",role:"bex",title:"The Corrupted Guard",stat:"champions",goal:1,task:"Defeat 1 champion",gold:5}
+    {name:"GARRICK ASH",role:"bex",title:"The Corrupted Guard",stat:"champions",goal:1,task:"Defeat 1 champion",gold:5},
+    {name:"SISTER ROWAN",role:"alchemist",title:"Forgotten Blessings",stat:"shrines",goal:1,task:"Activate 1 shrine",gold:3},
+    {name:"BRAM COPPERHAND",role:"merchant",title:"Silence the Foundry",stat:"generators",goal:1,task:"Destroy 1 monster generator",gold:5},
+    {name:"TAMSIN VEIL",role:"scout",title:"Behind the Stone",stat:"secrets",goal:1,task:"Discover 1 secret",gold:5},
+    {name:"OSRIC FEN",role:"orin",title:"Uncharted Depths",stat:"rooms",goal:5,task:"Explore 5 new rooms",gold:4}
   ];
   return roles[(floor-2)%roles.length];
+}
+// Offer only contracts with sufficient remaining floor targets. This is a
+// conservative supply check, not a promise that every target is reachable.
+function r350ContractOffer(floor,hostState,worldState){
+  const spec=r349ContractSpec(floor);
+  const enemies=(hostState.enemies||[]).filter(e=>e?.alive&&e.hp>0);
+  const counts={kills:enemies.length,champions:enemies.filter(e=>e.champion).length,
+    chests:(hostState.chests||[]).filter(c=>c?.active&&!c.opened).length,
+    shrines:(hostState.shrines||[]).filter(s=>s?.active).length,
+    generators:(hostState.generators||[]).filter(g=>g?.alive).length,
+    secrets:(hostState.doors||[]).filter(d=>d?.hidden&&!d.discovered).length,
+    rooms:(worldState?.rooms||[]).filter(r=>r&&!r.optional&&r.id!==worldState.startRoomId&&!(hostState.enteredRoomIds||[]).includes(r.id)).length};
+  if(counts[spec.stat]>=spec.goal)return spec;
+  // Preserve the character's identity, but offer achievable alternate work
+  // instead of a contract for a creature or mechanism absent on this floor.
+  if(counts.kills>=3)return {...spec,title:"Clear the Passage",stat:"kills",goal:3,task:"Defeat 3 enemies",gold:3};
+  if(counts.chests>=1)return {...spec,title:"Recover the Supplies",stat:"chests",goal:1,task:"Open 1 treasure chest",gold:2};
+  if(counts.rooms>=2)return {...spec,title:"Survey the Passage",stat:"rooms",goal:2,task:"Explore 2 new rooms",gold:2};
+  return null;
 }
 function r349ContractProgress(runState,quest){
   return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
@@ -442,8 +465,10 @@ function r349QuestgiverInteraction(p){
   if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||run.floor<2)return;
   const npc=host.r349Questgiver;if(!npc||md(p,npc)>1)return;
   const key=String(run.floor),ledger=run.r349Contracts||(run.r349Contracts={});
-  const spec=r349ContractSpec(run.floor);let q=ledger[key];
+  let q=ledger[key];
   if(!q){
+    const spec=r350ContractOffer(run.floor,host,world);
+    if(!spec)return;
     q=ledger[key]={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
     showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
   }
