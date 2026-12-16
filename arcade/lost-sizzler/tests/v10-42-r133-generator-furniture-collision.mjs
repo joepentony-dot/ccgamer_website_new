@@ -134,7 +134,7 @@ const teleportEnv={
   performance:{now:()=>5000}
 };
 vm.createContext(teleportEnv);
-vm.runInContext(part(local,"function useTeleport(p){","function useMapReveal(")+";this.useTeleport=useTeleport;",teleportEnv);
+vm.runInContext(part(local,"function r297CryptTeleportTarget(","function useMapReveal(")+";this.useTeleport=useTeleport;",teleportEnv);
 assert.equal(teleportEnv.useTeleport(traveller),false,"Teleport cannot land on live generator");
 assert.equal(spent,0,"Blocked teleport must not consume the spell");
 warpGenerator.alive=false;

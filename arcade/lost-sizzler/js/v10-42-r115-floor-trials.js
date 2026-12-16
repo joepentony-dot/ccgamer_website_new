@@ -90,17 +90,42 @@
     for(let i=0;i<trial.target&&i<rooms.length;i++){const q=takeCell(worldState,hostState,rooms[i],used);if(q)addTrialSwitch(hostState,trial,q,i,{label:`TAPE RELAY ${i+1}`})}
     if(trial.nodes.length<trial.target)return null;trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
   }
+  // R297: objective rooms own their illumination, not decorative fixtures.
+  function r297CryptRoomLights(worldState,hostState,trial){
+    if(trial?.kind!=="crypt-braziers")return;
+    const ids=new Set((trial.nodes||[]).map(n=>n.roomId));
+    const inRoom=o=>o&&(ids.has(o.roomId)||ids.has(roomAt(worldState,o.x,o.y)));
+    worldState.wallLights=(worldState.wallLights||[]).filter(o=>!inRoom(o));
+    worldState.fireplaces=(worldState.fireplaces||[]).filter(o=>!inRoom(o));
+    worldState.decor=(worldState.decor||[]).filter(o=>!inRoom(o)||!["candleSconce","lightBar","lantern"].includes(o.type)||o.blocking);
+    // Replace structural hearths with inert stone pillars, retaining their
+    // original blocking cells, IDs, HP and collision ownership.
+    for(const o of [...worldState.decor,...(hostState.blockingDecor||[])])if(inRoom(o)&&["fireplace","candleSconce","lightBar","lantern"].includes(o.type))o.type="pillar";
+    for(const id of ids){const room=worldState.rooms?.[id];if(room){room.r297CryptBrazier=true;room.fireplace=false}}
+  }
+  function r297CryptSafeCells(worldState,hostState,room,used){
+    const busy=busyRooms(worldState,hostState);
+    if(!room||busy.has(room.id)||room.dedicatedHazard||room.sanctuary||room.sigilRoom||room.voidRoom||room.traderRoom||room.optional||room.id===worldState.startRoomId||room.id===worldState.exitRoomId)return [];
+    const unsafe=new Set();
+    for(const o of [...(hostState.traps||[]),...(hostState.hazardRooms||[]).flatMap(h=>h.cells||[]),...(hostState.blockingDecor||[]),...(worldState.fireplaces||[]),...(worldState.wallLights||[]),...(hostState.shops||[]),hostState.stalker,hostState.guardian])if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y))unsafe.add(cellKey(o.x,o.y));
+    const safe=(x,y)=>roomAt(worldState,x,y)===room.id&&worldState.map?.[y]?.[x]===0&&W.walkable(worldState.map,x,y,hostState)&&!occupied(hostState,x,y)&&!unsafe.has(cellKey(x,y))&&!used.has(cellKey(x,y));
+    return roomCells(worldState,hostState,room).filter(q=>safe(q.x,q.y)&&[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>safe(q.x+dx,q.y+dy)));
+  }
   function installCryptBraziers(worldState,hostState,runState){
-    const trial=makeTrial(runState,"crypt-braziers",10),rooms=safeRooms(worldState,hostState),used=new Set();
+    const trial=makeTrial(runState,"crypt-braziers",10),rooms=safeRooms(worldState,hostState).filter(r=>r297CryptSafeCells(worldState,hostState,r,new Set()).length),used=new Set();
     if(!rooms.length)return null;
     let cursor=0,guard=0;
-    while(trial.nodes.length<trial.target&&guard++<80){
-      const room=rooms[cursor++%rooms.length],q=takeCell(worldState,hostState,room,used);if(!q)continue;
+    while(trial.nodes.length<trial.target&&guard++<Math.max(80,rooms.length*trial.target)){
+      const room=rooms[cursor++%rooms.length],cells=r297CryptSafeCells(worldState,hostState,room,used),q=cells[Math.floor(cells.length/2)];if(!q)continue;
+      used.add(cellKey(q.x,q.y));
+      // Reserve a cardinal approach as well as the objective tile.
+      const approach=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:q.x+dx,y:q.y+dy})).find(a=>cells.some(c=>c.x===a.x&&c.y===a.y));
+      if(approach)used.add(cellKey(approach.x,approach.y));
       trial.nodes.push({id:`${trial.id}-brazier-${trial.nodes.length}`,x:q.x,y:q.y,roomId:q.roomId,index:trial.nodes.length,type:"brazier",lit:false})
     }
     if(trial.nodes.length<trial.target)return null;
     addSupplies(worldState,hostState,runState,"torch",4,"crypt-torch");
-    trial.roomIds=[...new Set(trial.nodes.map(n=>n.roomId))];return trial
+    trial.roomIds=[...new Set(trial.nodes.map(n=>n.roomId))];r297CryptRoomLights(worldState,hostState,trial);return trial
   }
   function installTimedTrial(hostState,runState,kind="timed-lockdown"){
     const timed=(hostState.timedRooms||[])[0];if(!timed)return null;
@@ -222,7 +247,7 @@
     const t=host?.floorTrial;if(!t||t.complete)return;const roomId=W.roomAt(world,player.x,player.y);if(!(t.roomIds||[]).includes(roomId)||t.roomNotices?.[roomId])return;
     t.roomNotices=t.roomNotices||{};t.roomNotices[roomId]=true;
     try{
-      const text=t.kind==="crypt-braziers"?"A cold brazier is nearby. Activate a carried torch with Q, then step onto the brazier while the flame is burning.":t.kind==="coolant-valves"?"A coolant valve is mounted in this danger room. Shoot the numbered valve; touching it does nothing.":t.kind==="crt-sequence"?`A numbered CRT relay is nearby. Shoot relays only in the calibration order ${t.orderText}; a wrong relay resets the sequence.`:t.kind==="tape-relays"?"A Tape Relay is in this room. Step onto its switch to bring the archive circuit online.":t.summary;
+      const text=t.kind==="crypt-braziers"?"This dark crypt contains an unlit objective brazier. Activate a carried torch with Q, then step onto it. A Teleport Spell can take you beside another unlit brazier.":t.kind==="coolant-valves"?"A coolant valve is mounted in this danger room. Shoot the numbered valve; touching it does nothing.":t.kind==="crt-sequence"?`A numbered CRT relay is nearby. Shoot relays only in the calibration order ${t.orderText}; a wrong relay resets the sequence.`:t.kind==="tape-relays"?"A Tape Relay is in this room. Step onto its switch to bring the archive circuit online.":t.summary;
       showToast(t.label,text,"cyan",8500)
     }catch(_){}
   }
@@ -279,7 +304,12 @@
     if(Number(player.torchMs||0)<=0){try{showToast("COLD CRYPT BRAZIER","This brazier will not light by itself. Activate a carried torch with Q, then step onto it while your flame is burning.","cyan",7000)}catch(_){}return false}
     node.lit=true;trial.lastPos={x:node.x,y:node.y};trial.progress=(trial.nodes||[]).filter(n=>n.lit).length;state.activations++;
     try{S.sfx("torch");showToast("CRYPT BRAZIER LIT",`${trial.progress}/${trial.target} braziers are burning.`,"gold",4200)}catch(_){}
-    refreshTrial(host);try{updateQuests?.()}catch(_){};return true
+    refreshTrial(host);try{
+      reveal(player);
+      const room=world.rooms?.[node.roomId],known=explored.get(player.id);
+      if(room&&known)for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(world.map?.[y]?.[x]===0&&roomAt(world,x,y)===node.roomId)known.add(cellKey(x,y));
+      updateQuests?.()
+    }catch(_){};return true
   }
   if(typeof movementTriggers==="function"){
     const baseMovementTriggers=movementTriggers;
@@ -300,17 +330,86 @@
       return result
     }
   }
-  if(typeof drawSpecialObjects==="function"){
-    const baseDrawSpecialObjects=drawSpecialObjects;
-    drawSpecialObjects=function r115DrawSpecialObjects(...args){
-      const result=baseDrawSpecialObjects(...args),trial=host?.floorTrial;if(!trial||trial.kind!=="crypt-braziers")return result;
-      for(const node of trial.nodes||[])if(visibleTo(focus,node.x,node.y)){
-        const s=ws(node.x,node.y),cx=s.x+C.tile/2,lit=node.lit;
-        ctx.save();ctx.fillStyle="#5b4330";ctx.fillRect(cx-3,s.y+14,6,17);ctx.fillStyle="#2a2020";ctx.fillRect(cx-8,s.y+27,16,5);ctx.strokeStyle=lit?P.gold:"#77707b";ctx.strokeRect(cx-7,s.y+8,14,10);
-        if(lit){ctx.shadowColor=P.orange;ctx.shadowBlur=14;ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(cx,s.y+17);ctx.quadraticCurveTo(cx-8,s.y+7,cx,s.y+1);ctx.quadraticCurveTo(cx+8,s.y+7,cx,s.y+17);ctx.fill()}ctx.restore();
-        if(md(node,focus)<=2)label(lit?"CRYPT BRAZIER — LIT":"CRYPT BRAZIER — ACTIVE TORCH REQUIRED",s,lit?P.gold:P.cyan)
+  function r297BrazierRoomState(trial,id){
+    if(trial?.kind!=="crypt-braziers")return null;
+    const nodes=(trial.nodes||[]).filter(n=>n.roomId===id);
+    return nodes.length?{nodes,lit:nodes.some(n=>n.lit)}:null;
+  }
+  // Floor 7 dark-room mask is local to the generated room, not a
+  // full-screen filter. Leave player torch and nearby navigation legible.
+  function r297DrawCryptLighting(trial){
+    if(trial?.kind!=="crypt-braziers")return;
+    const ids=new Set((trial.nodes||[]).map(n=>n.roomId)),t=C.tile;
+    for(const id of ids){
+      const room=world.rooms?.[id],status=r297BrazierRoomState(trial,id);if(!room||!status)continue;
+      const cells=[];
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(world.map?.[y]?.[x]!==0||roomAt(world,x,y)!==id||!tileInRenderView(x,y,1)||!visibleTo(focus,x,y))continue;
+        cells.push({x,y,s:ws(x,y)});
       }
-      return result
+      if(!cells.length)continue;
+      ctx.save();try{
+        ctx.shadowBlur=0;ctx.globalCompositeOperation="source-over";
+        if(!status.lit){
+          for(const c of cells){
+            const d=Math.hypot(c.x-focus.x,c.y-focus.y),torch=Number(focus.torchMs||0)>0;
+            const alpha=torch?Math.max(.12,.70-Math.max(0,1-d/Math.max(1,C.player.torchRadius))*.60):d<=1?.40:.72;
+            ctx.fillStyle="rgba(5,4,10,"+alpha+")";ctx.fillRect(c.s.x,c.s.y,t,t);
+          }
+        }else{
+          ctx.beginPath();for(const c of cells)ctx.rect(c.s.x,c.s.y,t,t);ctx.clip();
+          ctx.globalCompositeOperation="lighter";
+          const now=performance.now(),animate=dungeonRenderQuality()==="rich"&&!dungeonReducedMotion();
+          for(const n of status.nodes.filter(n=>n.lit)){
+            const q=ws(n.x,n.y),pulse=r291FlamePulse(now,n.index||0,animate,"hearth");
+            lightPool(q.x+t*.5,q.y+t*.44,t*Math.max(5,Math.hypot(room.w,room.h)),"255,162,74",.19*pulse,8);
+          }
+        }
+      }finally{ctx.restore()}
+    }
+  }
+  function r297DrawCryptBrazier(node){
+    const t=C.tile,s=ws(node.x,node.y),cx=s.x+t*.5,lit=node.lit,animate=lit&&dungeonRenderQuality()==="rich"&&!dungeonReducedMotion();
+    const phase=animate?Math.sin(performance.now()/145+(node.index||0))*.045:0;
+    ctx.save();try{
+      ctx.shadowBlur=0;
+      // Monumental iron fire bowl on a carved stone pedestal; not a wall lantern.
+      ctx.fillStyle="#29232a";ctx.fillRect(cx-t*.32,s.y+t*.76,t*.64,t*.15);
+      ctx.fillStyle="#766c65";ctx.fillRect(cx-t*.19,s.y+t*.48,t*.38,t*.30);
+      ctx.fillStyle="#aaa099";ctx.fillRect(cx-t*.15,s.y+t*.50,t*.08,t*.25);
+      ctx.fillStyle="#473e42";ctx.beginPath();ctx.moveTo(cx-t*.36,s.y+t*.31);ctx.lineTo(cx+t*.36,s.y+t*.31);ctx.lineTo(cx+t*.23,s.y+t*.51);ctx.lineTo(cx-t*.23,s.y+t*.51);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#a79b85";ctx.fillRect(cx-t*.36,s.y+t*.29,t*.72,t*.055);
+      ctx.fillStyle="#18151a";ctx.fillRect(cx-t*.28,s.y+t*.345,t*.56,t*.075);
+      if(lit){
+        ctx.fillStyle="#d16a32";ctx.beginPath();ctx.moveTo(cx-t*.22,s.y+t*.34);ctx.quadraticCurveTo(cx-t*.27,s.y+t*.13,cx+t*phase,s.y+t*.015);ctx.quadraticCurveTo(cx+t*.26,s.y+t*.15,cx+t*.22,s.y+t*.34);ctx.closePath();ctx.fill();
+        ctx.fillStyle="#ffd283";ctx.beginPath();ctx.moveTo(cx-t*.09,s.y+t*.34);ctx.quadraticCurveTo(cx-t*.10,s.y+t*.18,cx+t*phase,s.y+t*.12);ctx.quadraticCurveTo(cx+t*.12,s.y+t*.23,cx+t*.09,s.y+t*.34);ctx.closePath();ctx.fill();
+      }else{
+        ctx.fillStyle="#655d61";for(const dx of [-.16,0,.16])ctx.fillRect(cx+t*dx-t*.035,s.y+t*.35,t*.07,t*.045);
+        ctx.strokeStyle="#c4b894";ctx.lineWidth=Math.max(1,t*.035);ctx.beginPath();ctx.moveTo(cx,s.y+t*.56);ctx.lineTo(cx+t*.075,s.y+t*.65);ctx.lineTo(cx,s.y+t*.74);ctx.lineTo(cx-t*.075,s.y+t*.65);ctx.closePath();ctx.stroke();
+      }
+    }finally{ctx.restore()}
+    if(!lit||md(node,focus)<=2)label(lit?"CRYPT BRAZIER — LIT":"UNLIT CRYPT BRAZIER — ACTIVE TORCH REQUIRED",{x:s.x,y:s.y-7},lit?P.gold:P.cyan);
+  }
+  if(typeof permanentLightVisibleTo==="function"){
+    const basePermanentLightVisibleTo=permanentLightVisibleTo;
+    permanentLightVisibleTo=function r297PermanentLightVisibleTo(p,x,y){
+      const trial=host?.floorTrial;
+      if(trial?.kind==="crypt-braziers"){
+        const id=roomAt(world,x,y),status=r297BrazierRoomState(trial,id);
+        if(status)return status.lit&&roomAt(world,p.x,p.y)===id;
+      }
+      return basePermanentLightVisibleTo(p,x,y);
+    }
+  }
+  if(typeof drawDynamicLighting==="function"){
+    const baseDrawDynamicLighting=drawDynamicLighting;
+    drawDynamicLighting=function r297DrawDynamicLighting(...args){
+      const result=baseDrawDynamicLighting(...args),trial=host?.floorTrial;
+      if(trial?.kind==="crypt-braziers"){
+        r297DrawCryptLighting(trial);
+        for(const node of trial.nodes||[])if(tileInRenderView(node.x,node.y,1)&&visibleTo(focus,node.x,node.y))r297DrawCryptBrazier(node);
+      }
+      return result;
     }
   }
 

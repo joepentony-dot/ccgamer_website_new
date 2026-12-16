@@ -1,0 +1,28 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
+const box={window:{},Math,Date,console};vm.createContext(box);
+for(const n of ["config.js","progression.js"])vm.runInContext(read(n),box);
+const P=box.window.CCGProgression;
+let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++};
+const run={gold:30,score:9321},p={inventory:[{kind:"potion",qty:5,name:"Potion"},{kind:"wearable",slot:"head",rarity:"SIZZLER",qty:1},{kind:"banishment",qty:1},{kind:"artefact",qty:1}],magicSacks:0,inventorySlots:5,inventoryCapacityVersion:2};
+let q=P.merchantQuote(p,0,3);ok(q.proceeds===3,"three potions");
+ok(P.merchantSell(run,p,q)?.gold===33&&p.inventory[0].qty===2,"sale updates both");
+ok(P.merchantSell(run,p,q)===null&&run.gold===33,"duplicate sale blocked");
+q=P.merchantQuote(p,0,1);p.inventory[0].qty=1;ok(P.merchantSell(run,p,q)===null,"stale stack blocked");
+q=P.merchantQuote(p,1,1);ok(q.unit===6,"rarity price");p.wearables={head:p.inventory[1]};ok(P.merchantSell(run,p,q)===null,"equipped gear protected");delete p.wearables;
+q=P.merchantQuote(p,1,1);ok(P.merchantSell(run,p,q)?.gold===39,"unequipped wearable sale");
+for(const kind of ["banishment","artefact","key","exitSigil","weapon","magicSack","bronze"])ok(P.merchantSaleUnit({kind})===0,"protected "+kind);
+ok(P.merchantSaleUnit({kind:"torch",r115TrialSupply:true})===0,"trial supply");
+for(const amount of [0,-1,1.5,NaN,Infinity,100])ok(P.merchantQuote(p,0,amount)===null,"invalid quantity");
+ok(run.score===9321,"score unchanged");
+const bag={inventory:[{kind:"potion",qty:5},{kind:"potion",qty:1},{kind:"torch",qty:3},{kind:"teleport",qty:5},{kind:"mapReveal",qty:2}],inventorySlots:5,inventoryCapacityVersion:2,magicSacks:0};
+const purse={gold:45,score:500};
+for(const [tier,price] of [[1,10],[2,15],[3,20]]){const result=P.merchantBuySack(purse,bag);ok(result?.tier===tier&&result.price===price,"upgrade at tier "+tier)}
+ok(bag.inventory.length===4&&P.inventoryKindCount(bag,"potion")===6,"full bag consolidated without item loss");
+ok(P.merchantBuySack(purse,bag)===null&&purse.gold===0&&purse.score===500,"cap/no charge");
+ok(P.merchantBuySack({gold:9},{magicSacks:0,inventory:[]})===null,"insufficient Gold");
+for(const kind of ["potion","torch","teleport"])ok(P.merchantSaleUnit({kind})<2,"no standard buy/sell profit");
+ok(P.merchantSaleUnit({kind:"mapReveal"})<5,"no rare stock profit");
+console.log("R297 merchant transactions PASS",checks);

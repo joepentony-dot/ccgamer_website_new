@@ -149,6 +149,8 @@
     }
   }
   function installToastCopy(){
+    // Do not rewrite intentional Score/Essence descriptions in the new economy.
+    if(typeof r297MerchantUsesGold==="function")return;
     try{
       if(typeof showToast!=="function"||showToast.__ccgProgressionFoundation)return;
       const base=showToast;
@@ -203,17 +205,21 @@
       if(typeof applyItem!=="function"||applyItem.__ccgProgressionFoundation)return;
       const base=applyItem;
       applyItem=function(item,player,...rest){
-        if(item?.kind!=="credits"||!isDungeonMode())return base.call(this,item,player,...rest);
+        if(item?.kind!=="credits")return base.call(this,item,player,...rest);
+        // R297 owns campaign mode selection; legacy modes keep their original Score.
+        const currentEconomy=typeof r297MerchantUsesGold==="function";
+        if(currentEconomy?!r297MerchantUsesGold():!isDungeonMode())return base.call(this,item,player,...rest);
         const runState=currentRun();if(!runState)return base.call(this,item,player,...rest);
-        if(item._ccgGoldAwarded)return base.call(this,item,player,...rest);
+        if(item._ccgGoldAwarded)return false;
         let beforeScore=0;try{beforeScore=Number(score||0)}catch(_){}
         const result=base.call(this,item,player,...rest);
-        try{score=beforeScore}catch(_){}
+        if(!currentEconomy)try{score=beforeScore}catch(_){}
         if(result===false)return result;
         item._ccgGoldAwarded=true;
         const multiplier=String(runState.rareMutation||"").toUpperCase()==="DOUBLE GOLD"?2:1;
         const gained=earnGold(runState,creditGoldValue(item)*multiplier);state.coinAwards+=gained;
-        try{showToast(multiplier>1?"DOUBLE GOLD":"GOLD COIN",`+${gained} Gold. Total: ${goldBalance(runState)}. Score is unchanged.`,"gold",5200);syncGoldHud()}catch(_){}
+        const scoreCopy=currentEconomy?" +125 score.":" Score is unchanged.";
+        try{showToast(multiplier>1?"DOUBLE GOLD":"GOLD COIN",`+${gained} Gold. Total: ${goldBalance(runState)}.${scoreCopy}`,"gold",5200);syncGoldHud()}catch(_){}
         return result;
       };
       applyItem.__ccgProgressionFoundation=true;applyItem.__ccgOriginal=base;
@@ -335,6 +341,8 @@
   }
 
   function installShop(){
+    // R297 owns Gold purchases, sales, upgrades and the legacy mode price ladder.
+    if(typeof r297MerchantUsesGold==="function")return;
     try{
       const basePrice=typeof shopScorePrice==="function"?shopScorePrice:null;
       shopScorePrice=function(shop){return isDungeonMode()?shopGoldPrice(shop):basePrice?basePrice.call(this,shop):shopGoldPrice(shop)};
@@ -409,7 +417,7 @@
     if(!PGR||typeof document==="undefined")return false;
     state.runtimeInstalled=true;
     installPlayerOwnership();installWeaponAcquisition();installCredits();installTreasureBatReward();installShop();installInventorySwitching();installNetworkOwnership();installToastCopy();installSync();
-    if(isDungeonMode()){ensureRunGold(currentRun());normaliseWeaponOwnership(currentP1());normaliseWeaponOwnership(currentP2());patchCopy();syncGoldHud()}
+    if(isDungeonMode()){ensureRunGold(currentRun());normaliseWeaponOwnership(currentP1());normaliseWeaponOwnership(currentP2());if(typeof r297MerchantUsesGold!=="function")patchCopy();syncGoldHud()}
     window.CCGDungeonProgressionFoundation.ready=true;
     return true;
   }
