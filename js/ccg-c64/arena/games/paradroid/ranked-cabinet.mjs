@@ -8,10 +8,10 @@ const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challenge
 export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController}={}){
  const win=doc?.defaultView;
  if(mediaVerified!==true||!stage||!board||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!isCurrent())return null;
- let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null;
+ let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false;
  const current=()=>!disposed&&isCurrent();
  const participation=createArenaParticipation({win,onChange:()=>entry?.paint(),onInvalidate:()=>controller?.participationChanged()});
- const status=(phase,words,score)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed')receiptScore=null;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score);};
+ const status=(phase,words,score)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score);};
  const phaseWords={starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIVE',submitting:'RECORDING SCORE','settling-zero':'ZERO SCORE · GETTING NEXT GAME READY','zero-score':'ZERO SCORE · NOT RANKED',recorded:'SCORE ACCEPTED · SEE TOP FIVE','not-ranked':'SCORE RECEIVED · DID NOT IMPROVE TOP FIVE','submission-unknown':'CHECKING SCORE RECEIPT AUTOMATICALLY','local-only':'LOCAL PLAY ONLY',cancelled:'LOCAL PLAY ONLY',expired:'SCORE RECEIPT EXPIRED','review-required':'SCORE NOT RECORDED · CONTACT ADMIN'};
  function showRows(rows){
   if(!current())return;
@@ -36,13 +36,16 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
  function scoreNote(o){
   if(!current()||!o)return null;
   if(controller.observerPhase==='running'&&receiptPhase==='running'&&!o.terminalDisplayStable)return 'AUTOMATIC SCORING ACTIVE';
-  if(!o.terminalDisplayStable||receiptScore!==o.score)return null;
+  if(!receiptCurrent||controller.observerPhase!=='completed'||!o.terminalDisplayStable||receiptScore!==o.score)return null;
   return {submitting:'SUBMITTING SCORE',recorded:'SCORE ACCEPTED', 'not-ranked':'SCORE RECEIVED · TOP FIVE UNCHANGED','settling-zero':'SETTLING ZERO SCORE','zero-score':'ZERO SCORE · NOT RANKED','submission-unknown':'CHECKING SCORE RECEIPT','review-required':'SCORE NOT RECORDED',expired:'SCORE RECEIPT EXPIRED','busy-cancelled':'SCORE NOT SAVED',cancelled:'SCORE NOT SAVED','status-window-ended':'SCORE NOT CONFIRMED'}[receiptPhase]??null;
  }
  return Object.freeze({filterNativeFire:controller.filterNativeFire,scoreNote,observe(frame){
   if(!current())return null;
   const result=controller.observe(frame),o=frame.observation;
   playing=controller.observerPhase==='running';
+  // Once a terminal display is left, a delayed previous-game receipt
+  // must never label a later local game with the same numeric score.
+  if(o&&!o.terminalDisplayStable&&lastTerminal)receiptCurrent=false;
   if(o?.terminalDisplayStable&&!lastTerminal){playing=false;entry.finish(o.score);}
   lastTerminal=Boolean(o?.terminalDisplayStable);
   entry.sync(controller.canArm,playing);

@@ -32,6 +32,7 @@ test('marquee shows only matching current receipt and never claims guest score s
  assert.equal(c.scoreNote(final),'SUBMITTING SCORE');assert.equal(c.scoreNote({...final,score:80}),null);
  x.callbacks.onStatus({phase:'recorded',localScore:50});assert.equal(c.scoreNote(final),'SCORE ACCEPTED');
  x.callbacks.onStatus({phase:'not-ranked',localScore:50});assert.equal(c.scoreNote(final),'SCORE RECEIVED · TOP FIVE UNCHANGED');
+ c.observe({observation:final});c.observe({observation:live});x.callbacks.onStatus({phase:'recorded',localScore:50});c.observe({observation:final});assert.equal(c.scoreNote(final),null,'Same-score later local game must not inherit the earlier receipt');
  x.callbacks.onStatus({phase:'starting'});assert.equal(c.scoreNote(final),null);
  x.callbacks.onStatus({phase:'running'});x.setObserverPhase('running');assert.equal(c.scoreNote(live),'AUTOMATIC SCORING ACTIVE');
  x.callbacks.onStatus({phase:'local-only'});assert.equal(c.scoreNote(live),null);assert.equal(c.scoreNote(final),null);
