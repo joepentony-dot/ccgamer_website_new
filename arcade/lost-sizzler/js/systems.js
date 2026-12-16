@@ -344,6 +344,53 @@ window.CCGSystems=(()=>{
     room.weightBridgeRoom=true;
     return{id:"weight-bridge",roomId:room.id,entranceSide:side,pitTiles:pit,bridgeTiles:bridge,stabilized:false,collapsed:false,rebuilt:false,crossed:false,crossingPlayer:null,rewardPos:{...reward},chestId:chest.id,switchId,switchPos:{...bridgeSwitch},entryPos:{x:gate.x,y:gate.y},stolenItems:[],thiefId:null,thiefDefeated:false,rewardClaimed:false}
   }
+  // R364: place native puzzle fixtures only within a connected, unoccupied room.
+  function prepareTrainingPuzzle(world,host,run){
+    const memory=run?.trainingChamber==="memory-basics";
+    if(!run?.tutorialSandbox||(!memory&&run.trainingChamber!=="torch-basics"))return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+      for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))used.add(cell(item.x,item.y));
+    }
+    for(const hazard of host.hazardRooms||[])for(const q of hazard.cells||[])used.add(cell(q.x,q.y));
+    const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId&&!roomHasCoreFeature(host,r.id));
+    rooms.sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const blocked=new Set(used);
+      for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(!W.playerWalkable(world.map,x,y,host))blocked.add(cell(x,y));
+      const native=memory?(memoryPadLayout(world,room,blocked,5)||memoryPadLayout(world,room,blocked,3)):null;
+      const candidates=memory?(native?[native]:[]):[];
+      if(!memory){
+        const standard=torchSetForRoom(world,room,blocked);if(standard)candidates.push({torches:standard});
+        // Compact compass arrangement with two-tile spacing and an open centre.
+        for(let y=room.y+2;y<room.y+room.h-1;y++)for(let x=room.x+2;x<room.x+room.w-1;x++){
+          const torches=[{dir:"N",x,y:y-2},{dir:"E",x:x+2,y},{dir:"S",x,y:y+2},{dir:"W",x:x-2,y}];
+          if(torches.every(q=>W.roomAt(world,q.x,q.y)===room.id&&world.map[q.y]?.[q.x]===0&&!blocked.has(cell(q.x,q.y))))candidates.push({torches});
+        }
+      }
+      for(const layout of candidates){
+        const torches=layout.torches,points=memory?[...layout.pads,layout.activator]:torches;
+        const reserved=new Set(blocked);for(const p of points)reserved.add(cell(p.x,p.y));
+        const spawn=firstFreeCell(world,room,reserved);if(!spawn)continue;reserved.add(cell(spawn.x,spawn.y));
+        const reward=firstFreeCell(world,room,reserved);if(!reward)continue;
+        const reachable=target=>{
+          const forbidden=new Set(points.filter(p=>p!==target).map(p=>cell(p.x,p.y))),queue=[spawn],seen=new Set([cell(spawn.x,spawn.y)]);
+          for(let i=0;i<queue.length;i++){const q=queue[i];if(q.x===target.x&&q.y===target.y)return true;
+            for(const [dx,dy] of DIRS){const x=q.x+dx,y=q.y+dy,k=cell(x,y);if(seen.has(k)||forbidden.has(k)||W.roomAt(world,x,y)!==room.id||!W.playerWalkable(world.map,x,y,host)||used.has(k))continue;seen.add(k);queue.push({x,y})}
+          }return false;
+        };
+        if(![...points,reward].every(reachable))continue;
+        const chest={id:memory?"training-memory-chest":"training-torch-chest",...reward,locked:false,active:false,depth:room.depth||0,roomId:room.id,[memory?"memoryPuzzleReward":"torchPuzzleReward"]:true};
+        host.chests.push(chest);
+        if(memory){const count=layout.pads.length;host.memoryPuzzle={id:"training-memory-puzzle",roomId:room.id,tiles:layout.pads.map((q,i)=>({...q,index:i,label:String(i+1)})),activator:{...layout.activator},layout:layout.axis,sequence:count===5?[0,3,1,4,2]:[0,2,1],phase:"idle",flashElapsed:0,flashTile:-1,inputIndex:0,padEntryByPlayer:{},solved:false,failures:0,lockdownActive:false,lockdownEntries:0,rewardPos:{...reward},chestId:chest.id};room.memoryPuzzleRoom=true}
+        else{host.sequenceTorchPuzzle={id:"training-torch-puzzle",roomId:room.id,sequence:["N","E","S","W"],torches:torches.map(q=>({...q,lit:false})),progress:0,solved:false,failures:0,rewardPos:{...reward},chestId:chest.id};room.sequenceTorchRoom=true}
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,puzzleId:memory?host.memoryPuzzle.id:host.sequenceTorchPuzzle.id,chestId:chest.id,itemIds:[],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
   function installOptionalPuzzles(world,host,run,rooms,used){
     host.bloodClue=null;host.memoryPuzzle=null;host.sequenceTorchPuzzle=null;host.weightBridge=null;const floor=run?.floor||1,seq=torchSequenceFor(run),pool=puzzleRoomPool(world,host,rooms);
     if(floor===C.dungeon.clueFloor){const room=pool[0]||rooms[0],q=room&&freeInRoom(world,room,used);if(room&&q){host.bloodClue={id:"faded-blood-clue",...q,roomId:room.id,sequence:[...seq],seen:false};room.bloodClueRoom=true}}
@@ -962,5 +1009,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
