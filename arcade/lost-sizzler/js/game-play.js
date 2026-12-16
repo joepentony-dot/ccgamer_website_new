@@ -459,7 +459,18 @@ function r350ContractOffer(floor,hostState,worldState){
   return null;
 }
 function r349ContractProgress(runState,quest){
+  if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)&&Array.isArray(quest.visitedRoomTargets)){
+    const allowed=new Set(quest.roomTargets);
+    return Math.min(quest.goal,new Set(quest.visitedRoomTargets.filter(id=>allowed.has(id))).size);
+  }
   return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
+}
+function r351RecordContractRoom(runState,roomId){
+  const q=runState?.r349Contracts?.[String(runState.floor)];
+  if(!q||q.claimed||q.stat!=="rooms"||!Array.isArray(q.roomTargets)||!q.roomTargets.includes(roomId))return false;
+  q.visitedRoomTargets=Array.isArray(q.visitedRoomTargets)?q.visitedRoomTargets:[];
+  if(q.visitedRoomTargets.includes(roomId))return false;
+  q.visitedRoomTargets.push(roomId);return true;
 }
 function r349QuestgiverInteraction(p){
   if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||run.floor<2)return;
@@ -470,6 +481,14 @@ function r349QuestgiverInteraction(p){
     const spec=r350ContractOffer(run.floor,host,world);
     if(!spec)return;
     q=ledger[key]={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
+    if(q.stat==="rooms"){
+      const visited=new Set(host.enteredRoomIds||[]);
+      const currentRoom=W.roomAt(world,p.x,p.y);
+      visited.add(currentRoom);
+      q.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
+      q.visitedRoomTargets=[];
+      if(q.roomTargets.length<q.goal){delete ledger[key];return;}
+    }
     showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
   }
   if(q.claimed||r349ContractProgress(run,q)<q.goal)return;
