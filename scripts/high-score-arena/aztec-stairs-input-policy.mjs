@@ -2,7 +2,7 @@
 // Never used by the browser. Ordinary joystick left/right only.
 const D011=new Set([16,17,18,19,20,21,22,23,149,150,151]);
 const original=Uint8Array.from('f818b56069109560b56169009561b56269009562b56369009563'.match(/../g),x=>parseInt(x,16));
-export function stairsInput({ram,regs,screenBase,target=174,lookAhead=85,clearance=36}={}){
+export function stairsInput({ram,regs,screenBase,target=174,lookAhead=85,clearance=36,strategy='target'}={}){
  if(!(ram instanceof Uint8Array)||ram.length!==65536||!regs||screenBase!==0x400||!D011.has(regs[0x11])||regs[0x16]!==216||regs[0x18]!==30||ram[3]!==0x32||ram[8]!==1||ram[2]>4||!original.every((b,i)=>ram[0x1456+i]===b))return 0;
  if(!Number.isInteger(target)||target<48||target>300||!Number.isInteger(lookAhead)||lookAhead<40||lookAhead>150||!Number.isInteger(clearance)||clearance<24||clearance>64)return 0;
  const x=i=>regs[i*2]+((regs[0x10]&(1<<i))?256:0),y=i=>regs[i*2+1];
@@ -12,6 +12,15 @@ export function stairsInput({ram,regs,screenBase,target=174,lookAhead=85,clearan
  const safe=[48,80,112,144,174,204,236,268,300].filter(l=>blocks.every(b=>Math.abs(l-b)>=clearance));
  if(!safe.length)return 0;
  const dangerous=blocks.some(b=>Math.abs(px-b)<clearance);
+ // Experimental conservative route: never steer across a projected blocker just to reach a preferred lane.
+ if(strategy==='hold-safe'){
+  if(!dangerous)return 0;
+  const reachable=safe.filter(l=>blocks.every(b=>Math.abs(b-px)<clearance||b<Math.min(px,l)||b>Math.max(px,l)));
+  if(!reachable.length)return 0;
+  const goal=reachable.sort((a,b)=>Math.abs(a-px)-Math.abs(b-px)||Math.abs(a-target)-Math.abs(b-target))[0];
+  return goal<px-3?4:goal>px+3?8:0;
+ }
+ if(strategy!=='target')return 0;
  const goal=safe.sort((a,b)=>dangerous?Math.abs(a-px)-Math.abs(b-px)||Math.abs(a-target)-Math.abs(b-target):Math.abs(a-target)-Math.abs(b-target)||Math.abs(a-px)-Math.abs(b-px))[0];
  return goal<px-3?4:goal>px+3?8:0;
 }

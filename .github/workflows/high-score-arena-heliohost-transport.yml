@@ -92,6 +92,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # Read-only evidence for the currently deployed V318 transport. This is
+      # not ranked admission or a substitute for hosted acceptance.
+      - name: Verify served V318 Arena transport compatibility before hosted migration
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          const origin = 'https://www.cheekycommodoregamer.co.uk';
+          const expected = {
+            '/service-worker.js': 'b952bca551eda08e2798693c05bf08b0eb9c8a78',
+            '/js/ccg-c64/arena/client/arena-supabase-transport.mjs': '0208f500ce4c1759e3faffaffe87898419b0a9b0',
+            '/js/ccg-c64/arena/client/arena-supabase-ranked-run.mjs': '5587d2bc296946da6db8f1484540b32a815222a6',
+            '/js/ccg-c64/arena-preview.js': 'b825ffddde5a0d95f3e327a74021947735cec45c',
+            '/js/ccg-c64/arena/view/arena-entry-panel.mjs': '65e51047cc3f917ac2ba74a9094ae49cdfbb9e08'
+          };
+          const assets = [];
+          for (const [path, sha] of Object.entries(expected)) {
+            try {
+              const response = await fetch(origin + path, {
+                redirect: 'error', cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache', 'Accept-Encoding': 'identity' },
+                signal: AbortSignal.timeout(15000)
+              });
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              const data = Buffer.from(await response.arrayBuffer());
+              if (!data.length || data.length > 2000000) throw new Error('Unexpected asset size');
+              const actual = createHash('sha1').update('blob ' + data.length + '\0').update(data).digest('hex');
+              assets.push({path, expected: sha, actual, matched: actual === sha});
+            } catch (error) {
+              assets.push({path, expected: sha, matched: false, error: String(error.message)});
+            }
+          }
+          const passed = assets.every(a => a.matched);
+          console.log('ARENA_SERVED_RELEASE_EVIDENCE ' + JSON.stringify({
+            origin, release: 'c118e8bfe47d8ce897312e613fdf0a73fd9caab9', assets, passed
+          }));
+          if (!passed) process.exitCode = 1;
+          NODE
       - name: Verify retained legacy transport modules, default-off overlays and real-ROM community integration
         run: |
           node --check js/ccg-c64/arena/client/heliohost-attempt.mjs

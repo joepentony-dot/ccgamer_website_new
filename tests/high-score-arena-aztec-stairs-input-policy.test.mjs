@@ -14,3 +14,11 @@ test('stairs policy uses only ordinary left/right or neutral',()=>{
 test('stairs policy excludes unknown stage, two-player, fifth loss, wrong code or mode',()=>{
  for(const alter of [x=>x.ram[3]=0x33,x=>x.ram[8]=2,x=>x.ram[2]=5,x=>x.ram[0x1456]^=1,x=>x.regs[0x18]=20,x=>x.regs[10]=100]){const x=sample();alter(x);assert.equal(stairsInput({...x,target:80}),0);}
 });
+
+test('experimental hold-safe route stays in safe position and evades without crossing another block',()=>{
+ const x=sample();x.regs[0]=236;x.regs[1]=100;
+ assert.equal(stairsInput({...x,target:300,strategy:'hold-safe'}),0);
+ x.regs[0]=174;x.regs[2]=112;x.regs[3]=100;
+ assert.equal(stairsInput({...x,target:80,strategy:'hold-safe'}),8);
+ assert.equal(stairsInput({...x,strategy:'unknown'}),0);
+});

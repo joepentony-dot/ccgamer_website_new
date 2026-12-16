@@ -42,3 +42,11 @@ test('Crossfire zero final cancels the existing receipt rather than publishing z
 });
 
 test('lost rejection reply settles via status only, without publication or owner action',async()=>{for(const s of ['rejected','review-required']){const x=setup();x.t.finish=async()=>null;x.t.status=async()=>receipt(s);await start(x);frame(x);assert.equal(await complete(x),null);assert.equal((await x.run.checkStatus()).status,'rejected');assert.equal(x.run.phase,'rejected');assert.equal(x.run.resultDiagnostic.receiptStatus,'rejected');assert.equal(x.boards.length,0);assert.equal(await x.run.checkStatus(),null);}});
+
+test('accepted off-board score reads the private server best, not a public-name match',async()=>{
+ const x=setup();x.t.finish=async()=>receipt('not-ranked');x.t.board=async()=>[];x.t.personalBest=async()=>({score:450,achievedAt:'2026-12-16T12:00:00Z'});await start(x);frame(x);assert.equal((await complete(x)).status,'not-ranked');assert.equal(x.states.at(-1).personalBest,450);assert.equal(x.run.resultDiagnostic.personalBest,undefined);
+});
+test('unavailable or invalid private best never fabricates a confirmed score',async()=>{
+ for(const b of [null,{score:1,achievedAt:'2026-12-16T12:00:00Z'},{score:450,achievedAt:'invalid'}]){const x=setup();x.t.finish=async()=>receipt('not-ranked');x.t.personalBest=async()=>b;await start(x);frame(x);assert.equal((await complete(x)).status,'not-ranked');assert.equal(x.states.at(-1).personalBest,undefined);}
+});
+test('rejected score never requests private best',async()=>{const x=setup();let reads=0;x.t.finish=async()=>receipt('rejected');x.t.personalBest=async()=>{reads++;return null};await start(x);frame(x);await complete(x);assert.equal(reads,0);});
