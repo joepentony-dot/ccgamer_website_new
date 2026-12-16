@@ -85,6 +85,8 @@
   // V10.42 deliberately does not wrap or assign it. Combat/projectile integrity
   // is maintained by the r2 maintenance path and by the firePlayer boundary.
 
+  // R297 owns campaign Gold and Alchemist Essence; R1 repairs legacy Score only.
+  function legacyScoreShop(){return typeof r297MerchantUsesGold!=="function"||!r297MerchantUsesGold()}
   function shopPurchaseCount(shop){
     const a=Math.max(0,Math.floor(safeNumber(shop?.scorePurchases))),b=Math.max(0,Math.floor(safeNumber(shop?.__v142ScorePurchases)));
     return Math.max(a,b);
@@ -95,12 +97,13 @@
     }
     if(typeof openShop==="function"&&!openShop.__ccgV142R1){
       const baseOpenShop=openShop;
-      openShop=function(shop,player){if(shop){const n=shopPurchaseCount(shop);shop.scorePurchases=n;shop.__v142ScorePurchases=n}return baseOpenShop(shop,player)};
+      openShop=function(shop,player){if(shop&&legacyScoreShop()){const n=shopPurchaseCount(shop);shop.scorePurchases=n;shop.__v142ScorePurchases=n}return baseOpenShop(shop,player)};
       openShop.__ccgV142R1=true;openShop.__ccgOriginal=baseOpenShop;
     }
     if(typeof buyShopItem==="function"&&!buyShopItem.__ccgV142R1){
       const baseBuyShopItem=buyShopItem;
       buyShopItem=function(id){
+        if(!legacyScoreShop())return baseBuyShopItem(id);
         const shop=activeShop,before=shopPurchaseCount(shop),isNormalScorePurchase=!['banishment','banishmentScore'].includes(String(id));
         const result=baseBuyShopItem(id);
         if(result&&shop&&isNormalScorePurchase){
