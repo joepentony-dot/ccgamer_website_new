@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAztecFirstGauntletBoundary} from '../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
+import {readAztecLocalScore,createLocalScoreReader} from '../js/ccg-c64/arena/view/future-local-score.mjs';
 const code=[
 [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
 [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']];
@@ -53,4 +54,21 @@ test('native scrolling second challenge loses five lives then freezes 1080 once'
 });
 test('second challenge rejects skipped life count, invalid BCD, stage substitution and unknown success',()=>{
  for(const alter of [x=>{x.ram[2]=2;x.observe(216,30,18)},x=>{x.ram[0x60]=0xfa;x.observe(216,30,18)},x=>{x.ram[3]=0x33;x.observe(216,30,18)},x=>{x.observe(216,20,18)}]){const x=level2();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}
+});
+
+test('native Stairs mode reads the retained packed score through scrolling register changes',()=>{
+ const x=level2(),ram=x.ram,reader=createLocalScoreReader('aztec-challenge');
+ for(let i=0;i<25;i++){
+  const d=[16,17,18,19,20,21,22,23,149,150,151][i%11];
+  const o=reader.observe({ram,screenBase:0x400,vic:{d011:d,d016:216,d018:30},ran:true});
+  assert.equal(o.kind,'live-ram');assert.equal(o.players[0].score,1060);assert.equal(o.stableFrames,i+1);assert.equal(o.terminalDisplayStable,false);
+ }
+ x.bcd(1070);const o=reader.observe({ram,screenBase:0x400,vic:{d011:18,d016:216,d018:30},ran:true});
+ assert.equal(o.players[0].score,1070);assert.equal(o.stableFrames,1);
+});
+test('Stairs local reader rejects unqualified stage, mode, player count and invalid BCD',()=>{
+ for(const alter of [x=>{x.ram[3]=0x33},x=>{x.ram[8]=2},x=>{x.ram[2]=5},x=>{x.ram[0x60]=0xfa},x=>{x.ram[0x64]=1},x=>{x.ram[0x1456]^=1}]){
+  const x=level2();alter(x);assert.equal(readAztecLocalScore(x.ram,0x400,{d011:18,d016:216,d018:30}),null);
+ }
+ const x=level2();assert.equal(readAztecLocalScore(x.ram,0x400,{d011:18,d016:216,d018:20}),null);assert.equal(readAztecLocalScore(x.ram,0x400,{d011:24,d016:216,d018:30}),null);
 });

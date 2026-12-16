@@ -40,7 +40,7 @@ function trial(name,save){
  const m=new C64Machine();m.loadROMs(firmware);assert.equal(m.loadCartridge(crt).hwType,19);
  const observer=createAztecFirstGauntletBoundary(),changes=[];let previous=null,final=null,finalRamSha256=null,laterStage=false,lastKeys=new Set(),lastLevel=null;
  const candidates=[],observedPlayerModes=new Set();let continuedAfterFinal=false,maxScoreAfterFinal=null,liveFrames=0;
- let level2Card=null,cardSignature=null,cardStreak=0,maxDeathsBeforeLevel2=0,stage2Probe=[],lastProbeState='',probeSnapshots=0;
+ let level2Card=null,cardSignature=null,cardStreak=0,maxDeathsBeforeLevel2=0,stage2Probe=[],lastProbeState='',probeSnapshots=0,level2LiveFrames=0,firstLevel2Live=null,lastLevel2Live=null;
  for(let frame=1;frame<=maxFrames;frame++){
   let mask=0;const keys=new Set();
   for(const a of trace.inputs){if(frame<a.frame||frame>=a.frame+a.hold)continue;if(a.key)keys.add(a.key);else mask|=a.mask;}
@@ -68,6 +68,11 @@ function trial(name,save){
     const sig=JSON.stringify(p);cardStreak=sig===cardSignature?cardStreak+1:1;cardSignature=sig;
     if(cardStreak===25&&!level2Card)level2Card={frame,level,phase:p.phase,score:p.score,ramSha256:hash(ram),maxDeathsBeforeLevel2};
    }else{cardStreak=0;cardSignature=null;}
+   if(level2Card&&local?.kind==='live-ram'){
+    const sample={frame,score:local.players[0].score,ramSha256:hash(ram)};
+    if(!firstLevel2Live)firstLevel2Live=sample;
+    lastLevel2Live=sample;level2LiveFrames++;
+   }
    if(level2Card&&frame>=level2Card.frame){
     const sample={screenBase,vic,players:ram[8],deaths:ram[2],card:p??null,scoreBytes:Array.from(ram.subarray(0x60,0x68))};
     const sig=JSON.stringify(sample),changed=sig!==lastProbeState;
@@ -88,7 +93,7 @@ function trial(name,save){
    if(save&&card&&level!==lastLevel){writeFileSync(resolve(out,name+'-'+frame+'.ram'),ram);writeFileSync(resolve(out,name+'-'+frame+'.json'),JSON.stringify(item,null,2));lastLevel=level;}
   }
  }
- return {changes,final,finalRamSha256,candidates,laterStage,observedPlayerModes:[...observedPlayerModes],liveFrames,continuedAfterFinal,maxScoreAfterFinal,level2Card,stage2Probe,stageClear:observer.stageClear};
+ return {changes,final,finalRamSha256,candidates,laterStage,observedPlayerModes:[...observedPlayerModes],liveFrames,continuedAfterFinal,maxScoreAfterFinal,level2Card,stage2Probe,stageClear:observer.stageClear,level2LiveFrames,firstLevel2Live,lastLevel2Live};
 }
 const original=trial('native',true),replay=trial('cold-replay',false);
 assert.deepEqual(replay,original,'Native input trace must reproduce identical transitions and RAM hashes');
@@ -118,6 +123,9 @@ if(expectedOutcome?.kind==='two-player-excluded'){
  assert.deepEqual(original.final,{kind:'aztec-second-challenge-evidence',score:1080,frame:9396,stableFrames:25,verified:false,eligibleForSubmission:false},'Second challenge must finish once at the exact native failure boundary');
  assert.deepEqual(original.stageClear,{kind:'aztec-gauntlet-clear-evidence',level:2,phase:1,score:1060,deaths:1,frame:7005,stableFrames:25,verified:false,eligibleForSubmission:false},'Observer must identify genuine success, not reject or emit a final');
  assert(original.stage2Probe.some(v=>v.frame>=7100&&v.card===null),'Normal FIRE must leave the level 2 scorecard');
- console.log('AZTEC_LEVEL2_NATIVE_EVIDENCE',JSON.stringify({level2Card:original.level2Card,probeSamples:original.stage2Probe.length,finalSample:original.stage2Probe.at(-1),evidenceOnly:true}));
+ assert.deepEqual(original.firstLevel2Live,{frame:7129,score:1060,ramSha256:'f09b4e0920bea85bd27afda0449059a2a6510fdcdce982a77279b718c898520e'},'Real native scrolling score must be visible before next scorecard');
+ assert(original.level2LiveFrames>1600,'Native scrolling frames must produce live score observations');
+ assert.equal(original.lastLevel2Live?.score,1060,'Retain the original live score before the terminal bonus');
+ console.log('AZTEC_LEVEL2_NATIVE_EVIDENCE',JSON.stringify({level2Card:original.level2Card,probeSamples:original.stage2Probe.length,level2LiveFrames:original.level2LiveFrames,firstLevel2Live:original.firstLevel2Live,lastLevel2Live:original.lastLevel2Live,finalSample:original.stage2Probe.at(-1),evidenceOnly:true}));
 }else if(process.argv.includes('--require-later-stage'))assert(original.laterStage,'No native later-level scorecard observed; full qualification remains open');
 else assert(original.final,'First five-life failure not reproduced');
