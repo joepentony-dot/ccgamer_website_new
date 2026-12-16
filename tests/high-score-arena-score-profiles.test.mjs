@@ -1,0 +1,22 @@
+import test from 'node:test';
+import * as api from '../js/ccg-c64/arena/client/arena-score-profiles.mjs';
+import {createSupabaseRankedRun} from '../js/ccg-c64/arena/client/arena-supabase-ranked-run.mjs';
+const runChecks=async(api,create)=>{
+ const checks=[];const assert=(v,m)=>{if(!v)throw Error(m);checks.push(m);};
+ const c=api.arenaScoreProfile("c64-crossfire-sierra-online"),d=api.arenaScoreProfile("c64-dropzone"),p=api.arenaScoreProfile("c64-paradroid");
+ assert(api.exactArenaScoreProfile(c)&&api.exactArenaScoreProfile(d),"existing exact transports retained");
+ assert(!api.exactArenaScoreProfile({...c,mediaBytes:1}),"wrong media rejected");
+ assert(!api.exactArenaScoreProfile(p)&&api.exactArenaScoreProfile(p,{paradroidAdmission:true}),"Paradroid explicit admission required");
+ assert(!api.arenaScoreProfile("c64-aztec-challenge")&&!api.arenaScoreProfile("__proto__"),"unqualified and unknown games excluded");
+ assert(!api.admittedArenaRunProfile(d.gameKey)&&api.admittedArenaRunProfile(d.gameKey,{dropzoneAdmission:true})===d,"Dropzone opt-in retained");
+ const trust='community-unverified';let final=null;
+ const transport={enabled:true,start:async()=>({status:'started',verification:trust,publicRankingUpdated:false}),finish:async f=>{final=f;return {status:'recorded',verification:trust,publicRankingUpdated:true}},cancel:async()=>true,status:async()=>null,board:async()=>[],close(){}};
+ const opts={enabled:true,gameKey:p.gameKey,transport,prepareStart:()=>true};
+ assert(create(opts)===null,"default ranked Paradroid denied");
+ const run=create({...opts,paradroidAdmission:true});assert(!!run,"explicit staged Paradroid lifecycle available");
+ await run.start({publishName:'Tester',consent:true});run.recordFrame({index:0,mask:0,canonical:true,ready:true});run.afterFrame({index:0,ran:true});
+ await run.complete({kind:p.finalKind,score:50,stableFrames:25,verified:false,eligibleForSubmission:false},{frameIndex:0,terminalObserved:true});
+ assert(final?.score===50&&final.kind===p.finalKind,"mocked Paradroid candidate traverses shared lifecycle");
+ return checks;
+};
+test('exact shared score profiles and default-off Paradroid admission',async()=>{await runChecks(api,createSupabaseRankedRun);});

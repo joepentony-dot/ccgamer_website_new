@@ -61,6 +61,7 @@ export class DropzoneLocalRunObserver {
   }
   reset(){
     this.sawZero=false;
+    this.sawActiveZero=false;
     this.sawIncrease=false;
     this.lastScore=null;
     this.terminalCount=0;
@@ -82,13 +83,13 @@ export class DropzoneLocalRunObserver {
       return Object.freeze({phase:"inactive",score:null,justCompleted:false,localOnly:true});
     }
     if(this.lastScore!==null&&score<this.lastScore)this.reset();
-    if(score===0)this.sawZero=true;
+    if(score===0){this.sawZero=true;if(!gameOver)this.sawActiveZero=true;}
     if(this.sawZero&&this.lastScore!==null&&score>this.lastScore)this.sawIncrease=true;
     // Confirm a stable final score as well as a stable terminal signature.
     this.terminalCount=gameOver?(score===this.lastScore?this.terminalCount+1:1):0;
     this.lastScore=score;
     if(gameOver&&this.terminalCount>=this.terminalFrames&&
-       this.sawZero&&this.sawIncrease&&score>0){
+       this.sawActiveZero&&(score===0||this.sawZero&&this.sawIncrease&&score>0)){
       this.completed=Object.freeze({score,trust:"local-display-only"});
       return Object.freeze({phase:"completed",score,justCompleted:true,localOnly:true});
     }

@@ -1,5 +1,5 @@
 import {createArenaCabinetBoard} from "./arena/view/arena-cabinet-board.mjs?ccg_rev=20261211_arena_terminal_v9";
-import {createArenaBoardRefresh} from "./arena/view/arena-board-refresh.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {createArenaBoardRefresh} from "./arena/view/arena-board-refresh.mjs?ccg_rev=20261216_shared_refresh_v1";
 import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_terminal_v9";
 /**
  * Crossfire Arena for the checksum-verified Sierra Online CRT.
@@ -10,12 +10,14 @@ import { identifyArenaMedia } from "./arena/arena-game-profiles.mjs";
 import { isVerifiedSierraCrossfireCrt } from "./game-catalog.js";
 import { renderArenaBoard, normaliseArenaBoard } from "./arena/view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
 import { readSierraCrossfireScreenScores } from "./arena/read-sierra-crossfire-screen-score.mjs";
-import { SierraCrossfireLocalRunObserver } from "./arena/observe-sierra-crossfire-run.mjs";
+import { SierraCrossfireLocalRunObserver } from "./arena/observe-sierra-crossfire-run.mjs?ccg_rev=20261216_terminal_v1";
 import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sierra-one-click-launch.mjs";
 
-import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261210_top5_v4";
+import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261216_registry_v1";
 
-import {createArenaEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261215_arena_entry_v5";
+import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v2";
+import {createArenaNativeStartGate} from "./arena/client/arena-native-start-gate.mjs";
+import {createArenaParticipation} from "./arena/client/arena-participation.mjs";
 const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_terminal_v9";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
@@ -83,7 +85,7 @@ export async function mountCrossfirePreview({
   intro.append(title,notice);
   const startHint=doc.createElement("p");
   startHint.className="ccg-arena-preview__start";
-  startHint.textContent=scoreRequested?"F1 = LOCAL PLAY · USE PLAY & COMPETE ABOVE FOR TOP FIVE":"PRESS F1 TO START";
+  startHint.textContent=scoreRequested?"PRESS F1 TO PLAY":"PRESS F1 TO START";
 
   const modes=doc.createElement("div");
   modes.className="ccg-arena-preview__modes";
@@ -126,7 +128,7 @@ export async function mountCrossfirePreview({
   // Only display a submission status if explicitly requested on the official
   // website for this checksum-verified Sierra cartridge.
   if(scoreRequested){
-    remoteHint.textContent="CHOOSE PLAY & COMPETE ABOVE FOR A LEADERBOARD ATTEMPT";
+    remoteHint.textContent="SIGN IN AND ENABLE AUTOMATIC LEADERBOARDS ONCE";
   }
   display.append(board,run);
   section.append(intro,startHint,modes);
@@ -164,14 +166,14 @@ export async function mountCrossfirePreview({
   stage.setAttribute("data-ccg-arena-frame","crossfire");
   stage.insertAdjacentElement("afterend",section);
 
-  let disposed=false,top5=null,rankedStarter=null,bootingHost=false,entryPanel=null;
+  let disposed=false,top5=null,rankedStarter=null,bootingHost=false,entryPanel=null,participation=null,nativeGate=null;
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:999999};
-  const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent()}):null;
+  const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
   const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
-  const phaseWords={"busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"SUBMISSION OUTCOME UNKNOWN · CHECK STATUS", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.phase==="local-only"&&Number.isSafeInteger(v.localScore)?"LOCAL GAME OVER · "+v.localScore.toLocaleString("en-GB")+" POINTS · NOT SUBMITTED":v.busyRecovery?"SERVER BUSY · CHECK STATUS TO RELEASE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);entryPanel?.status(v.phase,remoteHint.textContent,v.localScore);};
+  const phaseWords={"settling-zero":"GAME OVER · 0 POINTS · GETTING NEXT GAME READY","zero-score":"GAME OVER · 0 POINTS · PRESS F1 TO PLAY AGAIN","busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE", "review-required":"SCORE NOT RECORDED · CONTACT ADMIN", "submission-unknown":"CHECKING SCORE RECEIPT AUTOMATICALLY", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
+  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.phase==="local-only"&&Number.isSafeInteger(v.localScore)?"LOCAL GAME OVER · "+v.localScore.toLocaleString("en-GB")+" POINTS · NOT SUBMITTED":v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);remoteHint.textContent=entryPanel?.status(v.phase,remoteHint.textContent,v.localScore)??remoteHint.textContent;};
   async function initialiseTop5(){
     if(!scoreRequested||bootingHost)return;bootingHost=true;
     try{
@@ -182,28 +184,55 @@ export async function mountCrossfirePreview({
         if(disposed||!isCurrent()||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase))return false;
         autoStarter?.cancel();rankedStarter?.cancel();
         rankedStarter=new SierraOneClickStarter({onArm:()=>localRun.armFromUserF1(),onPress:startF1,onRelease:releaseF1});return true;
-      },onAbortStart:()=>{rankedStarter?.cancel();rankedStarter=null;},onStatus:updateStatus,onBoard:showRows});
+      },onAbortStart:()=>{rankedStarter?.cancel();rankedStarter=null;},onStatus:updateStatus,onBoard:showRows,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
       if(!top5)return;
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
       void top5.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
-  const pendingReceipt=()=>["submitting","submission-unknown"].includes(top5?.phase);
+  const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled)return;rankedStart.disabled=true;autoStarter?.cancel();void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed)updateStatus({phase:"local-only"});});};
   rankedStart?.addEventListener("click",beginRanked);
-  if(scoreRequested)entryPanel=createArenaEntryPanel({doc,stage,game:"Crossfire",win,sourceName:nameInput,start:beginRanked,onReceiptStatus:text=>{remoteHint.textContent=text==="LOCAL PLAY ONLY"?"LOCAL PLAY ONLY · USE PLAY & COMPETE FOR YOUR NEXT ATTEMPT":text;},checkStatus:()=>void top5?.checkStatus(),canStart:()=>!disposed&&!rankedStart.disabled,casualHint:"Press F1 for a local game.",rankedHint:"Play & compete starts a fresh ranked game automatically."});
+  if(scoreRequested){
+    participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();if(!pendingReceipt())top5?.invalidate();}});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Crossfire",win,participation,checkStatus:()=>void top5?.checkStatus()});
+  }
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   let lastVisibleScore=null;
   const localRun=new SierraCrossfireLocalRunObserver();
   // The only permitted automatic F1 is an explicit exact-edition deep link
   // after a successful independent Sierra cartridge SHA-256 verification.
-  const autoStarter=isSierraOneClickLaunchQuery(launchQuery) &&
+  let automaticLink=scoreRequested&&isSierraOneClickLaunchQuery(launchQuery);
+  const autoStarter=!scoreRequested&&isSierraOneClickLaunchQuery(launchQuery) &&
     typeof startF1==="function" && typeof releaseF1==="function"
       ? new SierraOneClickStarter({
           onArm:()=>localRun.armFromUserF1(),
           onPress:startF1,
           onRelease:releaseF1
         }) : null;
+  const freshBoundary=()=>!disposed&&localRun.sawGameOver&&["attract","completed","invalid"].includes(localRun.phase)&&!pendingReceipt();
+  if(scoreRequested)nativeGate=createArenaNativeStartGate({
+    getParticipation:()=>participation.getState(),canStart:freshBoundary,isCurrent:()=>!disposed&&isCurrent(),
+    reserve:member=>top5?.reserve(member.displayName),
+    startNative:({ranked})=>{
+      if(typeof startF1!=="function"||typeof releaseF1!=="function")return false;
+      if(!ranked)top5?.invalidate();
+      rankedStarter?.cancel();
+      rankedStarter=new SierraOneClickStarter({onArm:()=>localRun.armFromUserF1(),onPress:startF1,onRelease:releaseF1});
+      return true;
+    },
+    onStatus:status=>{
+      if(status==="preparing")remoteHint.textContent="PREPARING AUTOMATIC SCORE";
+      if(status==="not-ready"||status==="start-failed")remoteHint.textContent="SCORE SERVICE NOT READY · PRESS F1 TO RETRY";
+      if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS F1 TO RETRY";
+    }
+  });
+  function requestNativeF1(){
+    if(!nativeGate||disposed)return false;
+    if(nativeGate.pending||pendingReceipt()||["waiting","holding"].includes(rankedStarter?.phase)||localRun.phase==="armed")return true;
+    if(!freshBoundary())return false;
+    automaticLink=false;void nativeGate.requestStart();return true;
+  }
   let shownRunPhase;
   let shownStartPhase;
   const syncRunState=()=>{
@@ -219,7 +248,8 @@ export async function mountCrossfirePreview({
   syncRunState();
   void initialiseTop5();
   return Object.freeze({
-    oneClickEnabled: Boolean(autoStarter),
+    oneClickEnabled: Boolean(autoStarter)||automaticLink,
+    requestNativeF1,
     syncMobileVisibility() {
       if(!disposed && phoneMedia?.matches && !mobileConsole?.classList?.contains?.("is-mobile-playing"))setMobileOpen(false);
     },
@@ -240,13 +270,15 @@ export async function mountCrossfirePreview({
       const candidate=readSierraCrossfireScreenScores(ram);
       top5?.frame(frameMeta);
       const completed=localRun.observe(ram);
-      if(localRun.phase==="invalid"&&!pendingReceipt())top5?.invalidate();
+      if(localRun.phase==="invalid"&&!pendingReceipt()&&!nativeGate?.pending&&!["waiting","holding"].includes(rankedStarter?.phase))top5?.invalidate();
+      if(localRun.terminalDiagnostic)stage.setAttribute('data-ccg-arena-terminal-diagnostic',JSON.stringify(localRun.terminalDiagnostic));
       if(completed)void top5?.complete(completed);
       // Drive one user-requested F1 only from actual emulated PAL frames.
+      if(automaticLink&&freshBoundary()&&top5&&participation?.getState().mode!=="checking")requestNativeF1();
       autoStarter?.tick(ram);
       rankedStarter?.tick(ram);
       if(rankedStarter?.phase==="cancelled"&&["booting","running"].includes(top5?.phase))top5.invalidate();
-      if(rankedStart)rankedStart.disabled=!top5||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase)||["starting","booting","running","submitting","submission-unknown"].includes(top5.phase);
+      if(rankedStart)rankedStart.disabled=!top5||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase)||["starting","booting","running","submitting","settling-zero","submission-unknown"].includes(top5.phase);
       entryPanel?.sync(Boolean(rankedStart&&!rankedStart.disabled),["armed","running"].includes(localRun.phase));
       syncRunState();
       if(candidate && !["armed","completed"].includes(localRun.phase) && candidate.score!==lastVisibleScore) {
@@ -261,12 +293,14 @@ export async function mountCrossfirePreview({
         cabinet.set(String(completed.score).padStart(6,"0"));
         hint.textContent=scoreRequested?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS":"GAME OVER · LOCAL FINAL · NOT SUBMITTED";
       }
+      if(localRun.terminalDiagnostic)hint.textContent='FINAL SCORE CONFLICT · NOT SUBMITTED';
     },
     invalidate() {
       if(disposed)return;
       autoStarter?.cancel();
       rankedStarter?.cancel();
       top5?.dispose();
+      nativeGate?.invalidate();
       localRun.invalidate();
       entryPanel?.reset();
       syncRunState();
@@ -278,6 +312,7 @@ export async function mountCrossfirePreview({
       if(disposed)return;
       disposed=true;
       entryPanel?.dispose();
+      nativeGate?.dispose();participation?.dispose();
       autoStarter?.cancel();
       rankedStarter?.cancel();
       top5?.dispose();

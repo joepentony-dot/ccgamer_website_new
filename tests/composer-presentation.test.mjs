@@ -138,3 +138,16 @@ test("composer CLS pilot gives the measured LCP portraits early priority", () =>
     assert.match(source, /class="ccg-composer-profile__image" loading="eager" fetchpriority="high"/);
   }
 });
+
+test("composer CLS pilot renders the existing back navigation before runtime", () => {
+  const fs = require("node:fs");
+  const runtime = fs.readFileSync("js/music-composer-pages.js", "utf8");
+  assert.ok(runtime.includes('document.querySelector(".back-button")'));
+  const link = '<div class="back-button"><a href="/music/index.html" class="ccg-btn ccg-btn--secondary">← Back to Music Hub</a></div>';
+  for (const slug of ["david-whittaker", "matt-furniss"]) {
+    const source = fs.readFileSync("music/" + slug + "/index.html", "utf8");
+    assert.equal(source.split(link).length, 2);
+    assert.ok(source.indexOf("</nav>") < source.indexOf(link));
+    assert.ok(source.indexOf(link) < source.indexOf('<h1 class="ccg-composer-title">'));
+  }
+});

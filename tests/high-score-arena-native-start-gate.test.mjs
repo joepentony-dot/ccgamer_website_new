@@ -1,0 +1,22 @@
+import test from 'node:test';
+import {createArenaNativeStartGate} from '../js/ccg-c64/arena/client/arena-native-start-gate.mjs';
+const runChecks=async(create)=>{
+ const checks=[];
+ const assert=(v,m)=>{if(!v)throw Error(m);checks.push(m);};
+ let member={mode:"ranked",memberId:"member-a",displayName:"Alice",consent:true},ready=true,native=[],reserveCount=0,cancels=0,resolve;
+ const gate=create({getParticipation:()=>member,canStart:()=>ready,reserve:()=>{reserveCount++;return new Promise(r=>resolve=r)},startNative:v=>{native.push(v.ranked);return true}});
+ let p=gate.requestStart();assert(reserveCount===1&&native.length===0,"native start waits for receipt");
+ assert((await gate.requestStart()).status==="busy"&&reserveCount===1,"duplicate input cannot reserve twice");
+ resolve({ready:true,cancel:()=>cancels++});assert((await p).status==="ranked-started"&&native[0]===true&&cancels===0,"one admitted native start");
+ p=gate.requestStart();member={...member,memberId:"member-b"};resolve({ready:true,cancel:()=>cancels++});assert((await p).status==="cancelled"&&native.length===1&&cancels===1,"account change cancels stale ticket");
+ p=gate.requestStart();gate.invalidate();resolve({ready:true,cancel:()=>cancels++});assert((await p).status==="cancelled"&&cancels===2,"invalidated pending receipt cannot start");
+ p=gate.requestStart();resolve({ready:false,cancel:()=>cancels++});assert((await p).status==="not-ready"&&native.length===1&&cancels===3,"no silent ranked-to-local fallback");
+ member={mode:"guest"};assert((await gate.requestStart()).status==="local-started"&&native.at(-1)===false&&reserveCount===4,"guest starts without receipt");
+ member={mode:"local"};assert((await gate.requestStart()).status==="local-started"&&reserveCount===4,"opt-out starts locally");
+ member={mode:"ranked",memberId:"member-a",displayName:"Alice",consent:false};assert((await gate.requestStart()).status==="membership-not-ready"&&native.length===3,"no implicit consent");
+ member={mode:"ranked",memberId:"member-a",displayName:"Alice",consent:true};p=gate.requestStart();ready=false;resolve({ready:true,cancel:()=>cancels++});assert((await p).status==="cancelled"&&cancels===4,"changed game boundary rejects admission");
+ ready=true;p=gate.requestStart();gate.dispose();resolve({ready:true,cancel:()=>cancels++});assert((await p).status==="cancelled"&&cancels===5,"disposed mount cancels late ticket");
+ assert((await gate.requestStart()).status==="inactive","disposed mount cannot start");
+ return checks;
+};
+test('native start admission and identity lifecycle',async()=>{await runChecks(createArenaNativeStartGate);});
