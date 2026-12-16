@@ -14,7 +14,7 @@ const end=app.indexOf('\n      });',open);
 assert(start>panel && end>open,'Expected complete virtual-key handler');
 const callbackSource='(event)=>{'+app.slice(open,end)+'\n}';
 
-function press({code='F1',arena=true,running=true,paused=false}={}) {
+function press({code='F1',arena=true,running=true,paused=false,native=false}={}) {
  const calls=[],button={
   classList:{add(){calls.push('highlight');}},
   setPointerCapture(){calls.push('capture');}
@@ -27,6 +27,7 @@ function press({code='F1',arena=true,running=true,paused=false}={}) {
   performance:{now:()=>100},syncMobileMatrixBit:()=>{},
  };
  if(arena)context.activeArenaPreview={
+  requestNativeF1:()=>{calls.push('native-F1');return native;},
   cancelOneClick:()=>calls.push('cancel-auto'),
   armFromUserF1:()=>calls.push('arm-local')
  };
@@ -60,4 +61,8 @@ test('paused game ignores the virtual keyboard and does not arm',()=>{
  const {calls}=press({paused:true});
  assert(!calls.includes('CIA'));
  assert(!calls.includes('cancel-auto'));
+});
+
+test('native ranked F1 admission consumes mobile press without injecting CIA early',()=>{
+ const {calls,context}=press({native:true});assert(calls.includes('native-F1'));assert(!calls.includes('CIA'));assert(!calls.includes('arm-local'));assert(!calls.includes('cancel-auto'));assert.equal(context.mobileVirtualHeld.size,0);
 });
