@@ -43,6 +43,7 @@
     let currentModeAudio = null;
     let currentModeAudioStopTimer = 0;
     let modeAudioPlaybackId = 0;
+    let deferModeSoundPriming = false;
     const modeAudioCache = new Map();
 
     function normalizeMode(mode) {
@@ -146,7 +147,15 @@
                 }
             };
             const playPromise = audio.play();
-            if (playPromise && typeof playPromise.then === "function") {
+            if (!deferModeSoundPriming) {
+                // Retain the established preloaded cue timing outside mobile game pages.
+                startStopTimer();
+                if (playPromise && typeof playPromise.catch === "function") {
+                    playPromise.catch((error) => {
+                        console.warn("ccg-mode-engine.js: mode cue could not be played.", error);
+                    });
+                }
+            } else if (playPromise && typeof playPromise.then === "function") {
                 playPromise.then(startStopTimer, (error) => {
                     if (playbackId === modeAudioPlaybackId && currentModeAudio === audio) currentModeAudio = null;
                     console.warn("ccg-mode-engine.js: mode cue could not be played.", error);
@@ -332,10 +341,10 @@
         // Mobile game pages must not fetch either optional mode cue before use.
         // Keep desktop and non-game warm-up behaviour; playModeSound creates the
         // requested audio synchronously inside the existing toggle gesture.
-        const mobileSingleGame = rootElement.getAttribute("data-ccg-page") === "single-game"
+        deferModeSoundPriming = rootElement.getAttribute("data-ccg-page") === "single-game"
             && typeof window.matchMedia === "function"
             && window.matchMedia("(max-width: 768px)").matches;
-        if (!mobileSingleGame) primeModeSounds();
+        if (!deferModeSoundPriming) primeModeSounds();
         document.addEventListener("click", handleToggleClick, true);
 
         const initialMode = readStoredMode()
