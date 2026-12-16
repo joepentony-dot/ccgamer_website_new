@@ -12,13 +12,14 @@ const runChecks=async(createHost,createObserver)=>{
  assert(!h.canArm&&await h.reserve('Tester')===null,'unqualified initial screen cannot reserve');
  h.observe(term(50),meta);assert(h.canArm,'terminal boundary admitted');
  const ticket=await h.reserve('Tester');assert(ticket?.ready===true&&submitted.length===0,'receipt-only reservation');
+ h.observe(term(50),meta);assert(h.phase==='running'&&submitted.length===0&&cancels===0,'reserved previous terminal is not a new completion');
  assert(h.arm(),'native adapter arms observer');
  h.observe(display(0),meta);h.observe(display(50),meta);
  let final;for(let i=1;i<=25;i++)final=h.observe(term(50,i),meta);await final;
  assert(submitted.length===1&&submitted[0]===50,'final passes through shared ranked run once');
  assert(results.at(-1).boardScore===50&&board.at(-1)[0].score===50,'shared result diagnostic and board readback');
  h.observe(term(50),meta);assert(h.canArm,'repeat attempt boundary');
- await h.reserve('Tester');h.arm();h.observe(display(0),meta);for(let i=1;i<=25;i++)final=h.observe(term(0,i),meta);
+ await h.reserve('Tester');h.observe(term(50),meta);assert(h.phase==='running'&&cancels===0,'previous completed screen cannot cancel the reserved next attempt');assert(h.arm(),'second native arm');h.observe(display(0),meta);for(let i=1;i<=25;i++)final=h.observe(term(0,i),meta);
  assert(submitted.length===1&&cancels===1&&!h.canArm,'zero receipt remains locked until cancellation acknowledged');
  assert(await h.reserve('Tester')===null,'no overlapping ranked receipts');releaseZero(true);await final;
  assert(h.canArm&&h.phase==='zero-score','acknowledged zero result allows restart');

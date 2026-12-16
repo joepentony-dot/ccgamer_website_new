@@ -6,14 +6,14 @@ import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_
 export function createObservedArenaHost({enabled=false,paradroidAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  const profile=arenaScoreProfile(gameKey);
  if(enabled!==true||paradroidAdmission!==true||gameKey!=='c64-paradroid'||!profile||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!observer)return null;
- let disposed=false,epoch=0,run=null,index=0;
+ let disposed=false,epoch=0,run=null,index=0,nativeArmed=false;
  const current=()=>!disposed&&isCurrent();
  const transport=()=>makeTransport({enabled:true,win,profile,fetchImpl,paradroidAdmission:true});
  const reader=createArenaBoardReader({openTransport:transport,isCurrent:current,onBoard});
  const locked=()=>['starting','booting','running','submitting','settling-zero','submission-unknown'].includes(run?.phase);
  const ready=()=>current()&&observer.canArm===true&&!locked();
  function invalidate(){
-  epoch++;const old=run;run=null;index=0;
+  epoch++;const old=run;run=null;index=0;nativeArmed=false;
   if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only'});}
  }
  async function reserve(publishName){
@@ -30,12 +30,13 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
   if(!observer.canArm){invalidate();return null;}
   return Object.freeze({ready:true,cancel(){if(epoch===rev&&run===next)invalidate();}});
  }
- function arm(){if(!current()||run?.phase!=='running')return false;return observer.arm()===true;}
+ function arm(){if(!current()||run?.phase!=='running'||nativeArmed)return false;if(observer.arm()!==true){invalidate();return false;}nativeArmed=true;return true;}
  function observe(o,meta){
   if(!current())return null;
   const final=observer.observe(o,meta?.ran===true);
   if(observer.phase==='invalid'&&['starting','booting','running'].includes(run?.phase)){invalidate();return null;}
   if(run?.phase!=='running')return final;
+  if(!nativeArmed){if(!observer.canArm)invalidate();return null;}
   if(!['running','completed'].includes(observer.phase))return final;
   if(!run.recordFrame({index,mask:meta.mask,canonical:true,ready:true})||!run.afterFrame({index,ran:true})){invalidate();return null;}
   const completedIndex=index++;
