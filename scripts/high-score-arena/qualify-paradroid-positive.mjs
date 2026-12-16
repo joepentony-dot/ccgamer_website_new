@@ -8,7 +8,7 @@ import {resolve} from "node:path";
 import {C64Machine} from "../../js/ccg-c64/core/machine.js";
 import {HOSTED_C64_ROMS} from "../../js/ccg-c64/hosted-roms.js";
 import {createLocalScoreReader} from "../../js/ccg-c64/arena/view/future-local-score.mjs";
-import {createParadroidRunObserver} from "../../js/ccg-c64/arena/games/paradroid/ranked-observer.mjs";
+import {createParadroidRunObserver,classifyParadroidBoundary} from "../../js/ccg-c64/arena/games/paradroid/ranked-observer.mjs";
 
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 const root=resolve(import.meta.dirname,"../..");
@@ -46,6 +46,10 @@ function sample(m,reader){
  const v=m.vic2.regs;
  return reader.observe({ram:m.mem.ram,screenBase:(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,
    vic:{d011:v[0x11],d016:v[0x16],d018:v[0x18]},ran:true});
+}
+function rankedSample(m,observed){
+ const v=m.vic2.regs;
+ return classifyParadroidBoundary(observed,m.mem.ram,(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,{d011:v[0x11],d016:v[0x16],d018:v[0x18]});
 }
 // The captured genuine gameplay viewport is x39..342, y104..231; the
 // white player droid is centred at (191,168). Enemy droids use black
@@ -116,51 +120,47 @@ function neutralControl(){
  return {firstDisplayed,samples};
 }
 function probeRestart(m,reader,terminal,terminalObservation,tag){
- const observer=createParadroidRunObserver(),trace=[];
- const initial=boundarySample(m,terminalObservation,terminal.frame,0);
- observer.observe(initial.observed,true);
- const ready=observer.canArm;
- // Observe the held terminal before sending any new input; the reader
- // already has the stable original GAME OVER evidence from the replay.
- let stillReady=ready,firstZero=null,firstNonTerminal=null,armed=false,lastObserved=terminalObservation;
- const firePulses=[1,300,600,900,1200,1500];
- const inputs=[];
+ const observer=createParadroidRunObserver(),trace=[],inputs=[];
+ observer.observe(rankedSample(m,terminalObservation),true);
+ const terminalRejected=!observer.canArm;
+ let lastObserved=terminalObservation,firstReady=null,firstZero=null,armed=false,fireUntil=0;
  for(let offset=1;offset<=100;offset++){
   m.joyPort2=255;assert.equal(m.runFrame(),true);
-  const o=sample(m,reader);lastObserved=o;observer.observe(o,true);stillReady&&=observer.canArm;
+  lastObserved=sample(m,reader);observer.observe(rankedSample(m,lastObserved),true);
  }
- const before=boundarySample(m,lastObserved,terminal.frame+100,0);
- save(tag+"-restart-before-fire",m,before);
- armed=observer.arm();
- // Original instructions require three FIRE confirmations for record-score
- // initials. Prior exact replay confirmed two presses alone retain 50.
- // Probe separated ordinary FIRE edges, not memory writes or a guessed
- // title-screen signature. A new zero is evidence only until the strict
- // observer actually qualifies its boundary.
- for(let offset=1;offset<=2400;offset++){
-  const pulse=firePulses.find(n=>offset>=n&&offset<n+8);
-  const mask=pulse!==undefined?16:0;
-  if(firePulses.includes(offset)){
-   inputs.push({offset,hold:8,mask:16});
-   save(tag+"-restart-before-fire-"+offset,m,boundarySample(m,lastObserved,terminal.frame+100+offset-1,0));
+ // Prior genuine evidence: five separated FIRE presses exit the record
+ // initials flow. The sixth must occur at the independently detected
+ // briefing prompt, never at a retained score or a blind frame deadline.
+ const menuPulses=[1,300,600,900,1200];
+ for(let offset=1;offset<=4800;offset++){
+  if(!armed&&observer.canArm){
+   firstReady={offset,score:lastObserved.score};
+   save(tag+"-restart-ready",m,boundarySample(m,lastObserved,terminal.frame+100+offset-1,0));
+   armed=observer.arm();fireUntil=offset+8;inputs.push({offset,hold:8,mask:16,kind:"native-start"});
+  }else if(!armed&&menuPulses.includes(offset)){
+   fireUntil=offset+8;inputs.push({offset,hold:8,mask:16,kind:"menu"});
   }
+  const mask=offset<fireUntil?16:0;
   m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
-  const o=sample(m,reader);lastObserved=o;observer.observe(o,true);
-  if(!firstNonTerminal&&o?.kind==="displayed")firstNonTerminal={offset,score:o.score};
-  if(!firstZero&&o?.kind==="displayed"&&o.score===0){
-   firstZero={offset,phase:observer.phase};save(tag+"-restart-first-zero",m,{offset,mask,observed:o,phase:observer.phase});
+  lastObserved=sample(m,reader);const o=rankedSample(m,lastObserved);
+  observer.observe(o,true);
+  if(observer.phase==="running"&&!firstZero){
+   firstZero={offset,score:o.score,boundary:o.boundary};save(tag+"-restart-first-zero",m,{offset,mask,observed:o,phase:observer.phase});
   }
-  if(offset===25||offset===100||offset===1800||offset===2100||offset===2400||firePulses.some(n=>offset===n||offset===n+8||offset===n+100)){
-   const v=m.vic2.regs,data={offset,mask,observed:o,phase:observer.phase,screenBase:(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,vic:{d011:v[0x11],d016:v[0x16],d018:v[0x18]}};
-   save(tag+"-restart-"+offset,m,data);trace.push(data);
+  if(offset%300===0||firstZero){
+   const data=boundarySample(m,o,terminal.frame+100+offset,mask);
+   trace.push({...data,phase:observer.phase});
+   save(tag+"-restart-"+offset,m,data);
   }
-  if(firstZero&&observer.phase==="running")break;
+  if(firstZero||armed&&observer.phase==="invalid")break;
  }
  m.joyPort2=255;
- return {ready,stillReady,armed,firstNonTerminal,inputs,firstZero,phase:observer.phase,trace,qualified:ready&&stillReady&&armed&&firstZero?.phase==="running"};
+ return {terminalRejected,firstReady,armed,inputs,firstZero,phase:observer.phase,trace,qualified:terminalRejected&&armed&&firstZero?.score===0&&firstZero.boundary==="game-on"};
 }
 function run(tactic,replay,afterScore="idle"){
  const m=createMachine(),reader=createLocalScoreReader("paradroid");
+ const nativeObserver=requireBoundaries?createParadroidRunObserver():null;
+ let coldArmed=false,coldStarted=null,coldFinal=null;
  const trace=[];let lastMask=-1,mask=0,zero=false,positive=null,maxScore=0,replayIndex=0,terminal=null,scoreRegressed=false,boundaries=null,firstDisplayed=null,coldSamples=[];
  for(let frame=1;frame<=(requireTerminal?18000:6500);frame++){
   if(replay){
@@ -184,11 +184,15 @@ function run(tactic,replay,afterScore="idle"){
     else mask=toward|16;
    }else mask=tactic.patrol[Math.floor(phase/4)%tactic.patrol.length]|(phase%4===3?16:0);
   }else if((frame-tactic.start)%tactic.cycle===tactic.cycle-2)mask=0;
+  if(nativeObserver&&frame===950)coldArmed=nativeObserver.arm();
   if(mask!==lastMask){trace.push({frame,mask});lastMask=mask;}
   m.joyPort2=255^mask;
   assert.equal(m.runFrame(),true,"PAL frame "+frame);
   const seen=sample(m,reader);
   if(requireBoundaries){
+   const o=rankedSample(m,seen),final=nativeObserver.observe(o,true);
+   if(nativeObserver.phase==='running'&&coldStarted===null)coldStarted={frame,score:o.score,boundary:o.boundary};
+   if(final)coldFinal={frame,score:final.score};
    if(!firstDisplayed&&seen?.kind==="displayed"){
     firstDisplayed={frame,score:seen.score,mask};save(tactic.name+(replay?"-replay":"")+"-cold-first-display",m,{...firstDisplayed,observed:seen});
    }
@@ -208,7 +212,7 @@ function run(tactic,replay,afterScore="idle"){
   if(seen?.terminalDisplayStable){
    terminal={frame,score:seen.score,stableFrames:seen.stableFrames,ramSha256:hash(m.mem.ram),rgbaSha256:hash(m.vic2.frameBuffer),scoreRegressed};
    save(tactic.name+"-"+afterScore+(replay?"-replay":"")+"-terminal",m,{...terminal,mediaSha256:expected,trace});
-   if(requireBoundaries)boundaries={firstDisplayed,coldSamples,restart:probeRestart(m,reader,terminal,seen,tactic.name+(replay?"-replay":""))};
+   if(requireBoundaries)boundaries={firstDisplayed,coldSamples,coldArmed,coldStarted,coldFinal,restart:probeRestart(m,reader,terminal,seen,tactic.name+(replay?"-replay":""))};
    break;
   }
  }
@@ -245,5 +249,5 @@ console.log(requireTerminal?"PARADROID_GENUINE_TERMINAL":"PARADROID_GENUINE_POSI
 if(requireBoundaries){
  console.log("PARADROID_NATIVE_BOUNDARIES",JSON.stringify(boundaryEvidence));
  assert.ok(boundaryEvidence?.original?.restart?.qualified,"Native restart boundary not qualified; inspect preserved evidence");
- // Cold-start remains evidence-only until a distinct pre-start signature is independently reviewed.
+ assert.ok(boundaryEvidence?.original?.coldArmed&&boundaryEvidence.original.coldStarted?.score===0&&boundaryEvidence.original.coldFinal?.score===accepted.score,'Native cold start to final not qualified');
 }
