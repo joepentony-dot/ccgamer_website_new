@@ -453,8 +453,8 @@ function applyGameFontPilot(html, relativePath) {
   const head = html.slice(0, headEnd);
   const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(match => ({
     tag: match[0],
-    href: core.attributeFromTag(match[0], "href"),
-    rel: core.attributeFromTag(match[0], "rel"),
+    href: match[0].match(/\bhref\s*=\s*(["'])(.*?)\1/i)?.[2] || "",
+    rel: match[0].match(/\brel\s*=\s*(["'])(.*?)\1/i)?.[2] || "",
     index: match.index
   }));
   const fontLinks = links.filter(link => link.rel === "stylesheet" && [GAME_FONT_ORIGINAL_LINK, GAME_FONT_COMBINED_LINK].includes(link.href));
