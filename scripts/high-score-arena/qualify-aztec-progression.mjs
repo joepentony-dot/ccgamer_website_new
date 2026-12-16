@@ -114,7 +114,8 @@ if(expectedOutcome?.kind==='two-player-excluded'){
  const {maxDeathsBeforeLevel2,...actualCard}=original.level2Card;
  assert.deepEqual(actualCard,expectedCard,'Exact archived frame, score and RAM hash must reproduce');
  assert.equal(maxDeathsBeforeLevel2,1,'Successful first challenge must not spend five lives');
- assert.equal(original.candidates.length,0,'Successful first challenge must not end a ranked attempt');
+ assert.equal(original.candidates.length,1,'Only the second challenge five-life failure may emit a final');
+ assert.deepEqual(original.final,{kind:'aztec-second-challenge-evidence',score:1080,frame:9396,stableFrames:25,verified:false,eligibleForSubmission:false},'Second challenge must finish once at the exact native failure boundary');
  assert.deepEqual(original.stageClear,{kind:'aztec-gauntlet-clear-evidence',level:2,phase:1,score:1060,deaths:1,frame:7005,stableFrames:25,verified:false,eligibleForSubmission:false},'Observer must identify genuine success, not reject or emit a final');
  assert(original.stage2Probe.some(v=>v.frame>=7100&&v.card===null),'Normal FIRE must leave the level 2 scorecard');
  console.log('AZTEC_LEVEL2_NATIVE_EVIDENCE',JSON.stringify({level2Card:original.level2Card,probeSamples:original.stage2Probe.length,finalSample:original.stage2Probe.at(-1),evidenceOnly:true}));
