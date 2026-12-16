@@ -82,7 +82,30 @@ assert.match(source,/const player=currentP1\(\),dungeon=isDungeonMode\(\);if\(du
 
 const r31=fs.readFileSync("arcade/lost-sizzler/js/v10-41-r31-solo-dungeon-regressions.js","utf8");
 assert.match(r31,/PGR\?\.goldBalance/,"r31 shop wallet refresh recognises the Gold foundation");
-assert.match(r31,/label\.textContent=\"GOLD \"/,"r31 refresh preserves the Gold shop label after purchases");
+// Exercise the real wallet refresh owner instead of a hard-coded label pattern.
+const walletStart=r31.indexOf("  function refreshShopWallet(){"),walletEnd=r31.indexOf("  function onShopClick(",walletStart);
+assert.ok(walletStart>=0&&walletEnd>walletStart);
+const walletFactory=new Function("goldMode","alchemist",`
+  const node=()=>({textContent:"preserve",parentElement:{firstChild:{textContent:"original"}}});
+  const UI={shopScore:node(),shopArtefacts:node(),shopNextPrice:node(),score:node()};
+  const state={shopWalletRefreshes:0},activeShop={},p1={},run={gold:86},score=100000;
+  const document={getElementById:()=>null},PGR={goldBalance:r=>r.gold,inventoryKindCount:()=>2};
+  const r297MerchantUsesGold=()=>goldMode,r297NormalMerchant=()=>!alchemist;
+  const r297MerchantGoldPrice=()=>6,shopScorePrice=()=>4000,formatScore=n=>String(n).padStart(6,"0");
+  ${r31.slice(walletStart,walletEnd)}
+  return {ok:refreshShopWallet(),ui:UI,state};
+`);
+for(const [goldMode,alchemist,expected] of [
+ [true,false,["86","6","2","GOLD ","NEXT GOLD PRICE "]],
+ [false,false,["100000","4000","2","SCORE ","NEXT SCORE PRICE "]],
+ [true,true,["preserve","preserve","preserve","original","original"]]
+]){
+ const result=walletFactory(goldMode,alchemist),ui=result.ui;
+ assert.equal(result.ok,true);
+ assert.deepEqual([ui.shopScore.textContent,ui.shopNextPrice.textContent,ui.shopArtefacts.textContent,ui.shopScore.parentElement.firstChild.textContent,ui.shopNextPrice.parentElement.firstChild.textContent],expected);
+ assert.equal(ui.score.textContent,"100000","all shop modes preserve gameplay Score HUD");
+ assert.equal(result.state.shopWalletRefreshes,1);
+}
 assert.match(r31,/hudScore\)hudScore\.textContent=formatScore\(score\)/,"r31 keeps the main Solo HUD on Score");
 
 for(const file of [
