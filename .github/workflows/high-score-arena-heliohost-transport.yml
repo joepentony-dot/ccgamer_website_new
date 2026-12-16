@@ -173,7 +173,7 @@ jobs:
         with:
           node-version: "22"
       - name: Obtain and reproduce a genuine positive terminal score through normal input only
-        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal --boundaries
+        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal --boundaries --mounted
       - name: Preserve terminal and native-boundary qualification evidence
         if: always()
         uses: actions/upload-artifact@v4

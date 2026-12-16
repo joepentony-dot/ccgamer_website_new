@@ -9,12 +9,15 @@ import {C64Machine} from "../../js/ccg-c64/core/machine.js";
 import {HOSTED_C64_ROMS} from "../../js/ccg-c64/hosted-roms.js";
 import {createLocalScoreReader} from "../../js/ccg-c64/arena/view/future-local-score.mjs";
 import {createParadroidRunObserver,classifyParadroidBoundary} from "../../js/ccg-c64/arena/games/paradroid/ranked-observer.mjs";
+import {createParadroidNativeController} from "../../js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs";
 
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 const root=resolve(import.meta.dirname,"../..");
 const output=process.argv[2];
 const requireTerminal=process.argv.includes("--terminal");
 const requireBoundaries=process.argv.includes("--boundaries");
+const requireMounted=process.argv.includes("--mounted");
+assert.ok(!requireMounted||requireBoundaries,"Controller qualification requires native boundaries");
 assert.ok(!requireBoundaries||requireTerminal,"Boundary qualification requires terminal replay");
 // Optional next-stage qualification: obtain a genuine nonzero terminal score
 // without changing the existing positive-display gate or any runtime rule.
@@ -121,7 +124,46 @@ function neutralControl(){
  }
  return {firstDisplayed,firstReady,phase:observer.phase,samples};
 }
-function probeRestart(m,reader,terminal,terminalObservation,tag){
+// Use the real native controller/host/run lifecycle against a disposable
+// in-memory transport, never a real account or score service. No fixture scores
+// enter the observer; all frame evidence comes from the original cartridge.
+function mountedFixture(){
+ const requests=[],receipts=[],results=[],boardRows=[],statuses=[];
+ const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},addEventListener(){},removeEventListener(){}};
+ const member={mode:'ranked',memberId:'native-fixture-member',displayName:'Native Pilot',consent:true};
+ const reply=(status,publicRankingUpdated=false)=>({status,verification:'community-unverified',publicRankingUpdated});
+ const makeTransport=()=>{let active=false,closed=false;return {
+  enabled:true,
+  async start(){assert(!closed&&!active);active=true;requests.push('start');return reply('started');},
+  async finish(f){assert(!closed&&active);active=false;requests.push('finish');receipts.push(f.score);const prior=boardRows[0]?.score??-1;if(f.score>prior){boardRows.splice(0,1,{displayName:member.displayName,score:f.score});return reply('recorded',true);}return reply('not-ranked');},
+  async cancel(){requests.push('cancel');active=false;return true;},
+  async status(){return reply(active?'started':'recorded');},
+  async board(){requests.push('board');return boardRows.map(r=>({...r}));},
+  close(){closed=true;}
+ };};
+ const controller=createParadroidNativeController({enabled:true,mediaVerified:true,win,getParticipation:()=>member,makeTransport,onStatus:s=>statuses.push(s.phase),onResult:r=>results.push(r)});
+ assert(controller);return {controller,requests,receipts,results,statuses,boardRows};
+}
+async function settleAdmission(){for(let i=0;i<32;i++)await Promise.resolve();}
+async function mountedInput(fixture,mask,start=false){
+ if(!fixture)return mask;
+ const c=fixture.controller;
+ if(start){
+  assert(c.canArm,'Native controller must recognise the same briefing');
+  assert.equal(c.filterNativeFire(255^mask),255,'Physical FIRE must be blocked before receipt');
+  await settleAdmission();
+  assert.equal(c.observerPhase,'armed','Receipt must arm native observer before FIRE');
+ }
+ const filtered=255^c.filterNativeFire(255^mask);
+ assert.equal(filtered,mask,'Controller must deliver the exact qualified native input');
+ return filtered;
+}
+function mountedFrame(fixture,m,observation,mask){
+ if(!fixture)return null;
+ const r=m.vic2.regs;
+ return fixture.controller.observe({observation,ram:m.mem.ram,screenBase:(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535,vic:{d011:r[0x11],d016:r[0x16],d018:r[0x18]},meta:{ran:true,mask}});
+}
+async function probeRestart(m,reader,terminal,terminalObservation,tag,fixture=null){
  const observer=createParadroidRunObserver(),trace=[],inputs=[];
  observer.observe(rankedSample(m,terminalObservation),true);
  const terminalRejected=!observer.canArm;
@@ -129,6 +171,7 @@ function probeRestart(m,reader,terminal,terminalObservation,tag){
  for(let offset=1;offset<=100;offset++){
   m.joyPort2=255;assert.equal(m.runFrame(),true);
   lastObserved=sample(m,reader);observer.observe(rankedSample(m,lastObserved),true);
+  mountedFrame(fixture,m,lastObserved,0);
  }
  // Prior genuine evidence: five separated FIRE presses exit the record
  // initials flow. The sixth must occur at the independently detected
@@ -143,9 +186,11 @@ function probeRestart(m,reader,terminal,terminalObservation,tag){
    fireUntil=offset+8;inputs.push({offset,hold:8,mask:16,kind:"menu"});
   }
   const mask=offset<fireUntil?16:0;
+  if(fixture)await mountedInput(fixture,mask,inputs.at(-1)?.kind==='native-start'&&inputs.at(-1)?.offset===offset);
   m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
   lastObserved=sample(m,reader);const o=rankedSample(m,lastObserved);
   observer.observe(o,true);
+  mountedFrame(fixture,m,lastObserved,mask);
   if(observer.phase==="running"&&!firstZero){
    firstZero={offset,score:o.score,boundary:o.boundary};save(tag+"-restart-first-zero",m,{offset,mask,observed:o,phase:observer.phase});
   }
@@ -159,9 +204,11 @@ function probeRestart(m,reader,terminal,terminalObservation,tag){
  m.joyPort2=255;
  return {terminalRejected,firstReady,armed,inputs,firstZero,phase:observer.phase,trace,qualified:terminalRejected&&armed&&firstZero?.score===0&&firstZero.boundary==="game-on"};
 }
-function run(tactic,replay,afterScore="idle"){
+async function run(tactic,replay,afterScore="idle"){
  const m=createMachine(),reader=createLocalScoreReader("paradroid");
  const nativeObserver=requireBoundaries?createParadroidRunObserver():null;
+ const fixture=requireMounted?mountedFixture():null;
+ let submission=null;
  let coldArmed=false,coldStarted=null,coldFinal=null,coldInvalid=null,coldHistory=[];
  const trace=[];let lastMask=-1,mask=0,zero=false,positive=null,maxScore=0,replayIndex=0,terminal=null,scoreRegressed=false,boundaries=null,firstDisplayed=null,coldSamples=[];
  for(let frame=1;frame<=(requireTerminal?18000:6500);frame++){
@@ -187,10 +234,13 @@ function run(tactic,replay,afterScore="idle"){
    }else mask=tactic.patrol[Math.floor(phase/4)%tactic.patrol.length]|(phase%4===3?16:0);
   }else if((frame-tactic.start)%tactic.cycle===tactic.cycle-2)mask=0;
   if(nativeObserver&&frame===950)coldArmed=nativeObserver.arm();
+  if(fixture)await mountedInput(fixture,mask,frame===950);
   if(mask!==lastMask){trace.push({frame,mask});lastMask=mask;}
   m.joyPort2=255^mask;
   assert.equal(m.runFrame(),true,"PAL frame "+frame);
   const seen=sample(m,reader);
+  const delivered=mountedFrame(fixture,m,seen,mask);
+  if(delivered&&typeof delivered.then==="function")submission=await delivered;
   if(requireBoundaries){
    const o=rankedSample(m,seen),prior=nativeObserver.phase,final=nativeObserver.observe(o,true);
    const sampleState={frame,mask,observed:o,phase:nativeObserver.phase};
@@ -220,27 +270,40 @@ function run(tactic,replay,afterScore="idle"){
   if(seen?.terminalDisplayStable){
    terminal={frame,score:seen.score,stableFrames:seen.stableFrames,ramSha256:hash(m.mem.ram),rgbaSha256:hash(m.vic2.frameBuffer),scoreRegressed};
    save(tactic.name+"-"+afterScore+(replay?"-replay":"")+"-terminal",m,{...terminal,mediaSha256:expected,trace});
-   if(requireBoundaries)boundaries={firstDisplayed,coldSamples,coldArmed,coldStarted,coldFinal,coldInvalid,restart:probeRestart(m,reader,terminal,seen,tactic.name+(replay?"-replay":""))};
+   if(requireBoundaries)boundaries={firstDisplayed,coldSamples,coldArmed,coldStarted,coldFinal,coldInvalid,restart:await probeRestart(m,reader,terminal,seen,tactic.name+(replay?"-replay":""),fixture)};
    break;
   }
  }
- return {name:tactic.name,positive,maxScore,trace,terminal,...(requireBoundaries?{boundaries}: {})};
+ let mounted=null;
+ if(fixture){
+  try{
+   assert.equal(submission?.status,'recorded','Native final must be accepted by disposable transport');
+   assert.equal(submission.localScore,terminal?.score);
+   assert.deepEqual(fixture.receipts,[terminal.score],'Only one genuine finish before next attempt');
+   assert.equal(fixture.requests.filter(r=>r==='start').length,2,'Consecutive game must reserve distinct receipt');
+   assert.equal(fixture.results.at(-1)?.boardScore,terminal.score,'Final score must refresh leaderboard');
+   assert.equal(fixture.controller.observerPhase,'running','Second game must be genuinely running');
+   mounted={submitted:fixture.receipts[0],boardScore:fixture.results.at(-1).boardScore,starts:2,finishes:1,secondGameRunning:true};
+  }finally{fixture.controller.dispose();}
+ }
+ return {name:tactic.name,positive,maxScore,trace,terminal,...(requireBoundaries?{boundaries}: {}),...(requireMounted?{mounted}: {})};
 }
 let accepted=null,boundaryEvidence=null;
 const control=requireBoundaries?neutralControl():null;
 const plans=requireTerminal?["idle","approach","patrol"].map(afterScore=>({tactic:tactics[0],afterScore})):tactics.map(tactic=>({tactic,afterScore:"idle"}));
 for(const {tactic,afterScore} of plans){
- const result=run(tactic,null,afterScore);
+ const result=await run(tactic,null,afterScore);
  results.push({...result,afterScore});
  console.log("PARADROID_TRIAL",JSON.stringify({name:result.name,afterScore,positive:result.positive,maxScore:result.maxScore,terminal:result.terminal}));
  const candidate=requireTerminal?result.positive&&result.terminal?.score>=result.positive.score&&result.terminal.stableFrames===25&&!result.terminal.scoreRegressed:result.positive;
  if(candidate){
-  const replay=run(tactic,result.trace,afterScore);
+  const replay=await run(tactic,result.trace,afterScore);
   results.push({...replay,name:tactic.name+"-cold-replay",afterScore});
   assert.deepEqual(replay.positive,result.positive,"Same original cold boot and normal input must reproduce the score");
   if(requireTerminal){
    assert.deepEqual(replay.terminal,result.terminal,"Same original input must reproduce positive terminal score and frame");
    assert.deepEqual(replay.trace,result.trace,"Terminal replay must consume the exact input trace");
+   if(requireMounted){assert.deepEqual(replay.mounted,result.mounted);console.log("PARADROID_MOUNTED_RECEIPT",JSON.stringify(result.mounted));}
    if(requireBoundaries){
     assert.deepEqual(replay.boundaries,result.boundaries,"Cold and restart boundaries must reproduce");
     boundaryEvidence={control,original:result.boundaries,replay:replay.boundaries};
@@ -250,7 +313,7 @@ for(const {tactic,afterScore} of plans){
   break;
  }
 }
-writeFileSync(resolve(output,"manifest.json"),JSON.stringify({mediaSha256:expected,accepted,results,localOnly:true,requireTerminal,requireBoundaries,boundaryEvidence},null,2));
+writeFileSync(resolve(output,"manifest.json"),JSON.stringify({mediaSha256:expected,accepted,results,localOnly:true,requireTerminal,requireBoundaries,requireMounted,boundaryEvidence},null,2));
 assert.ok(accepted,requireTerminal?"No genuine positive Paradroid terminal score; ranking qualification remains open":"No genuine positive Paradroid score; local release gate remains open");
 console.log(requireTerminal?"PARADROID_GENUINE_TERMINAL":"PARADROID_GENUINE_POSITIVE",JSON.stringify(accepted));
 
