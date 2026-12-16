@@ -30,3 +30,20 @@ const runChecks=async(create)=>{
  return checks;
 };
 test('shared exact submitted score and receipt diagnostics',async()=>{await runChecks(createSupabaseRankedRun);});
+
+test('uncertain Crossfire finish recovers automatically without resubmitting',async()=>{
+ const assert=(x,m)=>{if(!x)throw Error(m);};
+ const trust='community-unverified';let time=10000,finishes=0,statuses=0,boards=0,closed=0,id=0;
+ const timers=new Map(),schedule=(fn,ms)=>{const key=++id;timers.set(key,{fn,at:time+ms});return key;},unschedule=key=>timers.delete(key);
+ const ack=(status,publicRankingUpdated=false)=>({status,verification:trust,publicRankingUpdated});
+ const transport={enabled:true,start:async()=>ack('started'),finish:async()=>{finishes++;return null;},cancel:async()=>{throw Error('must not cancel possibly accepted score');},status:async()=>{statuses++;return ack('recorded');},board:async()=>{boards++;return [{displayName:'Player',score:300}];},close(){closed++;}};
+ const run=createSupabaseRankedRun({enabled:true,gameKey:'c64-crossfire-sierra-online',transport,prepareStart:()=>true,now:()=>time,autoRecover:true,schedule,unschedule});
+ await run.start({publishName:'Player',consent:true});run.recordFrame({index:0,mask:0,canonical:true,ready:true});run.afterFrame({index:0,ran:true});
+ await run.complete({kind:'sierra-crt-local-final-candidate',score:300,stableFrames:25,verified:false,eligibleForSubmission:false},{frameIndex:0,terminalObserved:true});
+ assert(run.phase==='submission-unknown'&&timers.size===1&&statuses===0,'unknown finish schedules exactly one status-only recovery');
+ const [key,t]=[...timers][0];assert(t.at===15000,'bounded first delay');timers.delete(key);time=t.at;t.fn();
+ for(let i=0;i<12;i++)await Promise.resolve();
+ assert(run.phase==='recorded'&&finishes===1&&statuses===1&&boards===1,'automatic receipt recovery reads board without repeating finish');
+ assert(run.resultDiagnostic.boardScore===300&&timers.size===0,'confirmed board and timer stopped');
+ run.close();assert(closed===1&&timers.size===0,'close disposes recovery');
+});

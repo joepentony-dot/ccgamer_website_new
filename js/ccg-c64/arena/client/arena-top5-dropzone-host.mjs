@@ -39,7 +39,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
  function readBoard(){return boardReader.read();}
  async function start(publishName){
   if(!canArm())return false;invalidate();const e=epoch;const t=make();if(!t)return false;
-  const next=makeRun({enabled:true,gameKey:GAME,dropzoneAdmission:true,transport:t,now,
+  const next=makeRun({enabled:true,gameKey:GAME,dropzoneAdmission:true,transport:t,now,autoRecover:true,
    prepareStart:()=>{if(!current()||e!==epoch||!idle(latest))return false;armedAt=now();return Number.isFinite(armedAt);},
    onStatus:s=>{if(current()&&e===epoch)onStatus(s.phase==='running'&&!inGame?{...s,phase:'armed'}:s);},
    onResult:diagnostic=>{if(current()&&e===epoch)onResult(diagnostic);},onBoard:rows=>{if(current()&&e===epoch){boardReader.publish(rows);}}});

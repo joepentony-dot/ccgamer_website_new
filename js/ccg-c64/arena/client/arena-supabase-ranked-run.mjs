@@ -1,6 +1,6 @@
 /** Staged community leaderboard lifecycle. Existing Crossfire and explicitly admitted Dropzone hosts.
  * Local frame sequencing prevents accidental invalid runs, not deliberate cheating.
- * No trace recorder, replay payload, independent processor, or automatic polling.
+ * No trace recorder, replay payload or independent processor; optional bounded status-only recovery.
  */
 import {admittedArenaRunProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const TRUST='community-unverified';
@@ -11,15 +11,25 @@ function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:
 const TERMINAL=new Set(['recorded','not-ranked','review-required','expired','cancelled','busy-cancelled','zero-score']);
 const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
 const maskOK=m=>Number.isInteger(m)&&m>=0&&m<=31&&(m&3)!==3&&(m&12)!==12;
-export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},now=()=>Date.now()}={}){
+export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},now=()=>Date.now(),autoRecover=false,schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)}={}){
  const registered=admittedArenaRunProfile(gameKey,{dropzoneAdmission,paradroidAdmission});
  const profile=registered&&{kind:registered.finalKind,min:registered.minScore,max:registered.maxScore};
  if(enabled!==true||!profile||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
  let state='idle',invalid=false,closed=false,started=false,finishing=false,score=null,checking=false,checks=0,pollStartedAt=0,lastCheck=-Infinity,confirmed=0,frames=0,readySeen=false,busyRecovery=false,zeroRecovery=false;
- let displayName=null,observedScore=null,submittedScore=null,receiptStatus=null,boardScore=null,boardChecked=false;
+ let displayName=null,observedScore=null,submittedScore=null,receiptStatus=null,boardScore=null,boardChecked=false,statusTimer=null;
  const diagnostic=()=>Object.freeze({gameKey,observedScore,submittedScore,receiptStatus,boardScore,boardChecked});
  const reportResult=()=>{try{onResult(diagnostic());}catch{}};
- const notify=(phase,extra={})=>{state=phase;try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}};
+ function stopStatusTimer(){if(statusTimer!==null){unschedule(statusTimer);statusTimer=null;}}
+ function queueStatus(){
+  if(autoRecover!==true||closed||invalid||checking||state!=='submission-unknown'||statusTimer!==null)return;
+  const elapsed=now()-pollStartedAt;
+  if(!Number.isFinite(elapsed)||elapsed<0)return;
+  const remaining=STATUS_WINDOW_MS-elapsed;
+  const delay=remaining<=0||checks>=STATUS_MAX_CHECKS?0:Math.min(remaining,Math.max(0,statusInterval(elapsed)-(now()-lastCheck),Number.isFinite(lastCheck)?0:5000));
+  statusTimer=schedule(()=>{statusTimer=null;void checkStatus().finally(queueStatus);},delay);
+  statusTimer?.unref?.();
+ }
+ const notify=(phase,extra={})=>{state=phase;if(phase!=='submission-unknown')stopStatusTimer();try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}if(phase==='submission-unknown')queueStatus();};
  const stopTransport=()=>{try{transport.close();}catch{}};
  async function cancelStarted(){if(started&&!finishing){started=false;try{await transport.cancel();}catch{}}stopTransport();}
  function invalidate(){
@@ -27,7 +37,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   invalid=true;const awaiting=state==='starting';notify('local-only');
   if(!awaiting)void cancelStarted();return true;
  }
- function close(){if(closed)return;closed=true;invalid=true;stopTransport();notify('closed');}
+ function close(){if(closed)return;closed=true;invalid=true;stopStatusTimer();stopTransport();notify('closed');}
  async function start({publishName,consent=false}={}){
   if(closed||invalid||state!=='idle'||consent!==true)return false;
   displayName=publishName;
@@ -107,7 +117,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    if(!applyReceipt(r,true))return null;
    if(['recorded','not-ranked'].includes(r.status))await refreshBoard();
    return closed?null:Object.freeze({status:r.status,localScore:score,verification:TRUST});
-  }catch{return null;}finally{checking=false;}
+  }catch{return null;}finally{checking=false;queueStatus();}
  }
  return Object.freeze({get phase(){return state;},get recordedFrames(){return frames;},get resultDiagnostic(){return diagnostic();},start,recordFrame,afterFrame,complete,completeZero,checkStatus,invalidate,close});
 }

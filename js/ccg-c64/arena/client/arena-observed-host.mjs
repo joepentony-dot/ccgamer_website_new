@@ -19,7 +19,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
  async function reserve(publishName){
   if(!ready())return null;
   invalidate();const rev=epoch,t=transport();if(!t)return null;
-  const next=makeRun({enabled:true,gameKey,paradroidAdmission:true,transport:t,prepareStart:()=>current()&&rev===epoch&&observer.canArm===true,
+  const next=makeRun({enabled:true,gameKey,paradroidAdmission:true,transport:t,autoRecover:true,prepareStart:()=>current()&&rev===epoch&&observer.canArm===true,
    onStatus:s=>{if(current()&&rev===epoch)onStatus(s);},
    onBoard:rows=>{if(current()&&rev===epoch)reader.publish(rows);},
    onResult:d=>{if(current()&&rev===epoch)onResult(d);}});
