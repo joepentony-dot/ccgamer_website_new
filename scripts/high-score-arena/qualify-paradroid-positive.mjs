@@ -8,11 +8,14 @@ import {resolve} from "node:path";
 import {C64Machine} from "../../js/ccg-c64/core/machine.js";
 import {HOSTED_C64_ROMS} from "../../js/ccg-c64/hosted-roms.js";
 import {createLocalScoreReader} from "../../js/ccg-c64/arena/view/future-local-score.mjs";
+import {createParadroidRunObserver} from "../../js/ccg-c64/arena/games/paradroid/ranked-observer.mjs";
 
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 const root=resolve(import.meta.dirname,"../..");
 const output=process.argv[2];
 const requireTerminal=process.argv.includes("--terminal");
+const requireBoundaries=process.argv.includes("--boundaries");
+assert.ok(!requireBoundaries||requireTerminal,"Boundary qualification requires terminal replay");
 // Optional next-stage qualification: obtain a genuine nonzero terminal score
 // without changing the existing positive-display gate or any runtime rule.
 assert.ok(output,"Explicit output directory required");
@@ -91,9 +94,62 @@ function save(name,m,data){
  writeFileSync(resolve(output,name+".ppm"),Buffer.concat([Buffer.from("P6\n384 272\n255\n"),rgb]));
  writeFileSync(resolve(output,name+".json"),JSON.stringify({...data,ramSha256:hash(ram),rgbaSha256:hash(rgba)},null,2));
 }
+function boundarySample(m,observed,frame,mask){
+ const v=m.vic2.regs;
+ return {frame,mask,observed,screenBase:(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,
+  vic:{d011:v[0x11],d016:v[0x16],d018:v[0x18]},ramSha256:hash(m.mem.ram),rgbaSha256:hash(m.vic2.frameBuffer)};
+}
+// Compare the exact cold-boot input path with a neutral control. Never
+// derive a ranked start from elapsed time or merely a visible zero score.
+function neutralControl(){
+ const m=createMachine(),reader=createLocalScoreReader("paradroid"),samples=[];
+ let firstDisplayed=null;
+ for(let frame=1;frame<=1587;frame++){
+  m.joyPort2=255;assert.equal(m.runFrame(),true);
+  const seen=sample(m,reader);
+  if(!firstDisplayed&&seen?.kind==="displayed")firstDisplayed={frame,score:seen.score};
+  if([949,958,1250,1587].includes(frame)){
+   const v=m.vic2.regs,data={frame,mask:0,observed:seen,screenBase:(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,vic:{d011:v[0x11],d016:v[0x16],d018:v[0x18]}};
+   save("boundary-neutral-"+frame,m,data);samples.push(data);
+  }
+ }
+ return {firstDisplayed,samples};
+}
+function probeRestart(m,reader,terminal,terminalObservation,tag){
+ const observer=createParadroidRunObserver(),trace=[];
+ const initial=boundarySample(m,terminalObservation,terminal.frame,0);
+ observer.observe(initial.observed,true);
+ const ready=observer.canArm;
+ // Observe the held terminal before sending any new input; the reader
+ // already has the stable original GAME OVER evidence from the replay.
+ let stillReady=ready,firstZero=null,firstNonTerminal=null,armed=false,lastObserved=terminalObservation;
+ for(let offset=1;offset<=100;offset++){
+  m.joyPort2=255;assert.equal(m.runFrame(),true);
+  const o=sample(m,reader);lastObserved=o;observer.observe(o,true);stillReady&&=observer.canArm;
+ }
+ const before=boundarySample(m,lastObserved,terminal.frame+100,0);
+ save(tag+"-restart-before-fire",m,before);
+ armed=observer.arm();
+ for(let offset=1;offset<=600;offset++){
+  const mask=offset<=8?16:0;
+  m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
+  const o=sample(m,reader);observer.observe(o,true);
+  if(!firstNonTerminal&&o?.kind==="displayed")firstNonTerminal={offset,score:o.score};
+  if(!firstZero&&o?.kind==="displayed"&&o.score===0){
+   firstZero={offset,phase:observer.phase};save(tag+"-restart-first-zero",m,{offset,mask,observed:o,phase:observer.phase});
+  }
+  if(offset===8||offset===25||offset===100||offset===300||offset===600){
+   const v=m.vic2.regs,data={offset,mask,observed:o,phase:observer.phase,screenBase:(m.cia2.vicBank+((v[0x18]>>>4)&15)*1024)&65535,vic:{d011:v[0x11],d016:v[0x16],d018:v[0x18]}};
+   save(tag+"-restart-"+offset,m,data);trace.push(data);
+  }
+  if(firstZero&&observer.phase==="running")break;
+ }
+ m.joyPort2=255;
+ return {ready,stillReady,armed,firstNonTerminal,firstZero,phase:observer.phase,trace,qualified:ready&&stillReady&&armed&&firstZero?.phase==="running"};
+}
 function run(tactic,replay,afterScore="idle"){
  const m=createMachine(),reader=createLocalScoreReader("paradroid");
- const trace=[];let lastMask=-1,mask=0,zero=false,positive=null,maxScore=0,replayIndex=0,terminal=null,scoreRegressed=false;
+ const trace=[];let lastMask=-1,mask=0,zero=false,positive=null,maxScore=0,replayIndex=0,terminal=null,scoreRegressed=false,boundaries=null,firstDisplayed=null,coldSamples=[];
  for(let frame=1;frame<=(requireTerminal?18000:6500);frame++){
   if(replay){
    if(replay[replayIndex]?.frame===frame)mask=replay[replayIndex++].mask;
@@ -120,6 +176,15 @@ function run(tactic,replay,afterScore="idle"){
   m.joyPort2=255^mask;
   assert.equal(m.runFrame(),true,"PAL frame "+frame);
   const seen=sample(m,reader);
+  if(requireBoundaries){
+   if(!firstDisplayed&&seen?.kind==="displayed"){
+    firstDisplayed={frame,score:seen.score,mask};save(tactic.name+(replay?"-replay":"")+"-cold-first-display",m,{...firstDisplayed,observed:seen});
+   }
+   if([949,950,958,1250,1587].includes(frame)){
+    const data=boundarySample(m,seen,frame,mask);coldSamples.push(data);
+    save(tactic.name+(replay?"-replay":"")+"-cold-"+frame,m,data);
+   }
+  }
   if(seen?.score===0&&seen.kind==="displayed")zero=true;
   if(requireTerminal&&positive&&seen&&seen.score<maxScore)scoreRegressed=true;
   if(seen&&zero)maxScore=Math.max(maxScore,seen.score);
@@ -131,12 +196,14 @@ function run(tactic,replay,afterScore="idle"){
   if(seen?.terminalDisplayStable){
    terminal={frame,score:seen.score,stableFrames:seen.stableFrames,ramSha256:hash(m.mem.ram),rgbaSha256:hash(m.vic2.frameBuffer),scoreRegressed};
    save(tactic.name+"-"+afterScore+(replay?"-replay":"")+"-terminal",m,{...terminal,mediaSha256:expected,trace});
+   if(requireBoundaries)boundaries={firstDisplayed,coldSamples,restart:probeRestart(m,reader,terminal,seen,tactic.name+(replay?"-replay":""))};
    break;
   }
  }
- return {name:tactic.name,positive,maxScore,trace,terminal};
+ return {name:tactic.name,positive,maxScore,trace,terminal,...(requireBoundaries?{boundaries}: {})};
 }
-let accepted=null;
+let accepted=null,boundaryEvidence=null;
+const control=requireBoundaries?neutralControl():null;
 const plans=requireTerminal?["idle","approach","patrol"].map(afterScore=>({tactic:tactics[0],afterScore})):tactics.map(tactic=>({tactic,afterScore:"idle"}));
 for(const {tactic,afterScore} of plans){
  const result=run(tactic,null,afterScore);
@@ -150,11 +217,21 @@ for(const {tactic,afterScore} of plans){
   if(requireTerminal){
    assert.deepEqual(replay.terminal,result.terminal,"Same original input must reproduce positive terminal score and frame");
    assert.deepEqual(replay.trace,result.trace,"Terminal replay must consume the exact input trace");
+   if(requireBoundaries){
+    assert.deepEqual(replay.boundaries,result.boundaries,"Cold and restart boundaries must reproduce");
+    boundaryEvidence={control,original:result.boundaries,replay:replay.boundaries};
+   }
   }
   accepted=requireTerminal?result.terminal:result.positive;
   break;
  }
 }
-writeFileSync(resolve(output,"manifest.json"),JSON.stringify({mediaSha256:expected,accepted,results,localOnly:true,requireTerminal},null,2));
+writeFileSync(resolve(output,"manifest.json"),JSON.stringify({mediaSha256:expected,accepted,results,localOnly:true,requireTerminal,requireBoundaries,boundaryEvidence},null,2));
 assert.ok(accepted,requireTerminal?"No genuine positive Paradroid terminal score; ranking qualification remains open":"No genuine positive Paradroid score; local release gate remains open");
 console.log(requireTerminal?"PARADROID_GENUINE_TERMINAL":"PARADROID_GENUINE_POSITIVE",JSON.stringify(accepted));
+
+if(requireBoundaries){
+ console.log("PARADROID_NATIVE_BOUNDARIES",JSON.stringify(boundaryEvidence));
+ assert.ok(boundaryEvidence?.original?.restart?.qualified,"Native restart boundary not qualified; inspect preserved evidence");
+ // Cold-start remains evidence-only until a distinct pre-start signature is independently reviewed.
+}

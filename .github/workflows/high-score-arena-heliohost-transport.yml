@@ -10,6 +10,7 @@ on:
       - "js/ccg-c64/arena-preview.js"
       - "js/ccg-c64/arena/view/future-local-score.mjs"
       - "scripts/high-score-arena/qualify-paradroid-positive.mjs"
+      - "js/ccg-c64/arena/games/paradroid/ranked-observer.mjs"
       - "js/ccg-c64/arena/client/arena-supabase-*.mjs"
       - "js/ccg-c64/arena/client/arena-top5-*.mjs"
       - "tests/arena-supabase-*.test.mjs"
@@ -161,8 +162,8 @@ jobs:
         with:
           node-version: "22"
       - name: Obtain and reproduce a genuine positive terminal score through normal input only
-        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal
-      - name: Preserve terminal qualification evidence
+        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal --boundaries
+      - name: Preserve terminal and native-boundary qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
