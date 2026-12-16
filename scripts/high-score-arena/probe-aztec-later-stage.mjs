@@ -27,9 +27,11 @@ function trial(lead,replay=null,save=false){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);
   if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(replay){const e=replay.find(x=>x.frame===frame);if(e)mask=e.mask;}
-  else if(frame>=1000&&frame<1100)mask=16;
-  else if(frame>=1100)mask=gauntletInput({ram:m.mem.ram,regs:m.vic2.regs,screenBase:(m.cia2.vicBank+((m.vic2.regs[0x18]>>>4)&15)*1024)&65535,lead});
-  else mask=0;
+  else if(frame>=1000){
+   const r=m.vic2.regs,base=(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535;
+   const live=started||base===0x400&&r[0x11]===27&&r[0x16]===216&&r[0x18]===30;
+   mask=live?gauntletInput({ram:m.mem.ram,regs:r,screenBase:base,lead}):frame<1100?16:0;
+  }else mask=0;
   assert([0,1,2,16].includes(mask));if(mask===1||mask===2)policyFrames++;
   if(mask!==previousMask){inputs.push({frame,mask});previousMask=mask;}
   m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);lastFrame=frame;
