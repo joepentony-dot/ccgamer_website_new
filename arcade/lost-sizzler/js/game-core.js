@@ -462,14 +462,14 @@ function r297RenderMerchantTabs(){
   UI.shopScore.textContent=String(PGR.merchantGoldBalance(run));
   const next=UI.shopNextPrice?.parentElement;if(next?.firstChild)next.firstChild.textContent="NEXT GOLD PRICE ";
   UI.shopNextPrice.textContent=String(r297MerchantGoldPrice(shop));
-  const profile=PGR.portableMerchantProfile(run,shop);UI.shopCopy.textContent=[profile.label,shop.stage7Interaction?.text,"Buy supplies, sell surplus items or upgrade equipment. Specialty stock is limited for this floor. Sales never increase Score."].filter(Boolean).join(" · ");
-  const nav=document.createElement("div");nav.className="menu-buttons";nav.setAttribute("aria-label","Merchant sections");
+  const profile=PGR.portableMerchantProfile(run,shop);UI.shopCopy.textContent=[profile.label,shop.stage7Interaction?.text,"Trade with Gold. Sales never increase Score."].filter(Boolean).join(" · ");
+  const nav=document.createElement("div");nav.className="menu-buttons r345-merchant-tabs";nav.setAttribute("aria-label","Merchant sections");
   for(const [key,name] of [["buy","BUY"],["sell","SELL"],["upgrade","UPGRADE"]]){
     const b=document.createElement("button");b.type="button";b.textContent=name;b.dataset.merchantTab=key;b.setAttribute("aria-pressed",String(r297ShopTab===key));b.classList.toggle("primary",r297ShopTab===key);
     b.addEventListener("click",()=>{if(mode!=="shop"||activeShop!==shop)return;r297ShopTab=key;renderShop();UI.shopItems.querySelector('[data-merchant-tab="'+key+'"]')?.focus?.({preventScroll:true})});
     nav.appendChild(b);
   }
-  root.prepend(nav);
+  root.dataset.r345Tab=r297ShopTab;root.prepend(nav);
   for(const card of root.querySelectorAll(".shop-item")){
     const b=card.querySelector("[data-shop-buy]"),key=b?.dataset.shopBuy;if(!key)continue;
     const upgrade=["inventorySlot","weapon","magicSack"].includes(key);
@@ -484,9 +484,9 @@ function r297RenderMerchantTabs(){
     const icon=document.createElement("div");icon.className="shop-item-icon";icon.innerHTML=itemIconSVG(item.kind==="wearable"?"armour":item.kind,item.name||item.kind);
     const detail=document.createElement("div"),name=document.createElement("h3"),price=document.createElement("span"),sell=document.createElement("button");
     name.textContent=item.name||PGR.inventoryLabel(item);price.className="price";price.textContent=q.unit+" GOLD EACH · "+q.quantity+" HELD";
-    const choices=document.createElement("div");choices.className="slot-actions";
+    const choices=document.createElement("div");choices.className="slot-actions r345-sale-quantity";
     let amount=1;const minus=document.createElement("button"),plus=document.createElement("button"),quantity=document.createElement("span");
-    minus.type=plus.type=sell.type="button";minus.textContent="−";plus.textContent="+";minus.setAttribute("aria-label","Decrease sale quantity");plus.setAttribute("aria-label","Increase sale quantity");
+    quantity.className="r345-quantity-value";sell.className="r345-sell-action";minus.type=plus.type=sell.type="button";minus.textContent="−";plus.textContent="+";minus.setAttribute("aria-label","Decrease sale quantity");plus.setAttribute("aria-label","Increase sale quantity");
     const refresh=()=>{minus.disabled=amount<=1;plus.disabled=amount>=q.quantity;quantity.textContent=amount+" / "+q.quantity;sell.textContent="SELL "+amount+" · "+(amount*q.unit)+" GOLD"};
     minus.addEventListener("click",()=>{amount=Math.max(1,amount-1);refresh()});plus.addEventListener("click",()=>{amount=Math.min(q.quantity,amount+1);refresh()});
     sell.addEventListener("click",()=>{
@@ -502,16 +502,16 @@ function r297RenderMerchantTabs(){
   root.append(list);
 }
 function shopScorePrice(shop){return 1000*(2**Math.max(0,Math.floor(Number(shop?.scorePurchases)||0)))}
-function renderShop(){if(!activeShop||!p1||!UI.shopItems)return;const artefacts=PGR.inventoryKindCount(p1,"artefact"),price=shopScorePrice(activeShop),sold=activeShop.sold||{},inventoryFull=PGR.inventoryCapacity(p1)>=C.player.inventorySlots,stage7=window.CCGLostSizzlerV142Stage7NpcMerchant?.describeShop?.(activeShop),isAlchemist=Boolean(activeShop.v142Alchemist||String(activeShop.title||"").includes("ALCHEMIST"));UI.shopTitle.textContent=stage7?.heading||activeShop.title||"DUNGEON SUPPLY SHOP";UI.shopCopy.textContent=stage7?.copy||(activeShop.shopType==="hidden"?"You found the hidden floor trader. Normal score stock can be bought repeatedly; this shop keeps its own doubling price ladder.":"Entrance supply desk. Normal score stock can be bought repeatedly, and this shop has a fresh doubling price ladder.");UI.shopScore.textContent=pad(score);UI.shopArtefacts.textContent=String(artefacts);UI.shopNextPrice.textContent=String(price);const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),currency=goldMerchant?"GOLD":"SCORE",stockPrice=goldMerchant?r297MerchantGoldPrice(activeShop):price;const defs=[
+function renderShop(){if(!activeShop||!p1||!UI.shopItems)return;delete UI.shopItems.dataset.r345Tab;const artefacts=PGR.inventoryKindCount(p1,"artefact"),price=shopScorePrice(activeShop),sold=activeShop.sold||{},inventoryFull=PGR.inventoryCapacity(p1)>=C.player.inventorySlots,stage7=window.CCGLostSizzlerV142Stage7NpcMerchant?.describeShop?.(activeShop),isAlchemist=Boolean(activeShop.v142Alchemist||String(activeShop.title||"").includes("ALCHEMIST"));UI.shopTitle.textContent=stage7?.heading||activeShop.title||"DUNGEON SUPPLY SHOP";UI.shopCopy.textContent=stage7?.copy||(activeShop.shopType==="hidden"?"You found the hidden floor trader. Normal score stock can be bought repeatedly; this shop keeps its own doubling price ladder.":"Entrance supply desk. Normal score stock can be bought repeatedly, and this shop has a fresh doubling price ladder.");UI.shopScore.textContent=pad(score);UI.shopArtefacts.textContent=String(artefacts);UI.shopNextPrice.textContent=String(price);const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),currency=goldMerchant?"GOLD":"SCORE",stockPrice=goldMerchant?r297MerchantGoldPrice(activeShop):price;const defs=[
   ...(isAlchemist?[{id:"banishment",name:"BANISHMENT FLASK · ESSENCE",kind:"banishment",price:`${Math.max(1,Math.floor(Number(window.CCGLostSizzlerV142ProceduralOverhaul?.essenceCost?.(p1))||Number(C.stalker.flaskArtefacts)||3))} ESSENCE`,desc:"Distil one Flask from Banishment Essence at an Alchemist. Score and Gold are unchanged.",sold:false}]:[]),
-  {id:"potion",name:"RESTORATION POTION",kind:"potion",price:`${stockPrice} ${currency}`,desc:"Adds one Health Potion to the Potion stack. Buy again whenever the stack has room.",sold:false},
-  {id:"torch",name:"FLAMING TORCH",kind:"torch",price:`${stockPrice} ${currency}`,desc:"Adds one Torch to the Torch stack. Buy again whenever an inventory slot is available.",sold:false},
-  {id:"teleport",name:"TELEPORT SPELL",kind:"teleport",price:`${stockPrice} ${currency}`,desc:"Adds one safe-room Teleport Spell. Press R to cast. Repeat purchases are allowed.",sold:false},
+  {id:"potion",name:"RESTORATION POTION",kind:"potion",price:`${stockPrice} ${currency}`,desc:"Adds one restoration potion.",sold:false},
+  {id:"torch",name:"FLAMING TORCH",kind:"torch",price:`${stockPrice} ${currency}`,desc:"Adds one spare torch.",sold:false},
+  {id:"teleport",name:"TELEPORT SPELL",kind:"teleport",price:`${stockPrice} ${currency}`,desc:"Adds one safe-room teleport spell.",sold:false},
   ...(goldMerchant?PGR.portableMerchantProfile(run,activeShop).stock.map(({id})=>{const stock=PGR.portableMerchantStock(run,activeShop,id);return {id,name:PGR.portableSupply(id).name.toUpperCase(),kind:id,price:`${stockPrice} GOLD`,desc:itemHelp(id)+(stock?.remaining==null?" · REGULAR STOCK":" · "+stock.remaining+" REMAINING"),sold:stock?.remaining===0}}):[]),
-  ...(goldMerchant?[{id:"magicSack",name:"MAGIC SACK · STACK UPGRADE",kind:"magicSack",price:`${PGR.merchantSackPrice(p1)} GOLD`,desc:"Increases eligible stack limits and consolidates your backpack immediately. No free slot required. Maximum three.",sold:PGR.magicSackTier(p1)>=3,maxed:PGR.magicSackTier(p1)>=3}]:[]),
-  {id:"inventorySlot",name:"INVENTORY SLOT",kind:"inventorySlot",price:`${stockPrice} ${currency}`,desc:`Expands this run's inventory by one slot. Repeat purchases are allowed until all ${C.player.inventorySlots} slots are open.`,sold:inventoryFull,maxed:inventoryFull},
-  {id:"ammo",name:"AMMO CRATE",kind:"ammo",price:`${stockPrice} ${currency}`,desc:"Restores 50 ammunition immediately. Repeat purchases are allowed.",sold:false},
-  {id:"armour",name:"ARMOUR REPAIR",kind:"armour",price:`${stockPrice} ${currency}`,desc:"Adds 3 armour immediately, up to your current armour limit. Repeat purchases are allowed.",sold:false},
+  ...(goldMerchant?[{id:"magicSack",name:"MAGIC SACK · STACK UPGRADE",kind:"magicSack",price:`${PGR.merchantSackPrice(p1)} GOLD`,desc:"Larger stacks; consolidates your pack. Max 3 sacks.",sold:PGR.magicSackTier(p1)>=3,maxed:PGR.magicSackTier(p1)>=3}]:[]),
+  {id:"inventorySlot",name:"INVENTORY SLOT",kind:"inventorySlot",price:`${stockPrice} ${currency}`,desc:`Unlocks one inventory slot (max ${C.player.inventorySlots}).`,sold:inventoryFull,maxed:inventoryFull},
+  {id:"ammo",name:"AMMO CRATE",kind:"ammo",price:`${stockPrice} ${currency}`,desc:"Restores up to 50 ammo.",sold:false},
+  {id:"armour",name:"ARMOUR REPAIR",kind:"armour",price:`${stockPrice} ${currency}`,desc:"Restores up to 3 armour.",sold:false},
   {id:"weapon",name:"WEAPON CACHE",kind:"weapon",price:`${stockPrice} ${currency}`,desc:"Rolls a fresh weapon scaled to this floor. Repeat purchases are allowed.",sold:false}];
   UI.shopItems.innerHTML=defs.map(d=>`<article class="shop-item ${d.sold?"sold":""}"><div class="shop-item-icon">${itemIconSVG(d.kind,d.name)}</div><div><h3>${esc(d.name)}</h3><span class="price">${esc(d.price)}</span><p>${esc(d.desc)}</p><button data-shop-buy="${d.id}" ${d.sold?"disabled":""}>${d.maxed?"MAXIMUM REACHED":d.sold?"SOLD / TRADED":"BUY / TRADE"}</button></div></article>`).join("");UI.shopItems.querySelectorAll?.("[data-shop-buy]").forEach(b=>b.addEventListener("click",()=>buyShopItem(b.dataset.shopBuy)));r297RenderMerchantTabs()}
 function openShop(shop,p=p1){if(!shop?.active||!p||!UI.shop)return false;activeShop=shop;r297ShopTab="buy";try{const stage7=window.CCGLostSizzlerV142Stage7NpcMerchant;stage7?.enterShop?.(shop,stage7.contextFor?.(world,run,shop)||{})}catch(_){}mode="shop";input.clear();renderShop();UI.shop.classList.remove("hidden");requestAnimationFrame(()=>{const first=UI.shopItems?.querySelector?.("[data-shop-buy]:not([disabled])")||UI.shopItems?.querySelector?.("[data-merchant-tab]")||$("shop-close");first?.focus?.({preventScroll:true})});S.sfx("shrine");return true}

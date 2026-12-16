@@ -94,6 +94,7 @@
     const powers=sigilPowers(player),rpgStats=Array.isArray(RPG?.rpgStats)?RPG.rpgStats:[],relicDefs=Array.isArray(RPG?.relics)?RPG.relics:[],ownedRelics=Array.isArray(player.relics)?player.relics:[];
     const relicRows=ownedRelics.map(id=>relicDefs.find(row=>row.id===id)||{id,name:String(id).replace(/-/g," ").toUpperCase(),desc:"Passive run relic."});
     const cap=runState?PGR.floorLevelCap(runState):player.level||1,atCap=(player.level||1)>=cap;
+    const xpNeed=Math.max(1,Number(PGR.xpNeed(player.level||1))||1),xp=Math.max(0,Number(player.xp)||0),xpPercent=atCap?100:Math.min(100,Math.round(xp/xpNeed*100));
     let explore=0;try{explore=Math.round(PGR.roomCompletion(explored.get(player.id)||new Set(),worldState)*100)}catch(_){}
     const essenceCost=Math.max(1,Number(RPG?.essenceCost?.(player)||player.banishmentEssenceCost||3));
     // R145: Magic Sacks are persistent run-wide capacity upgrades, not
@@ -110,7 +111,7 @@
     const utility=player.torchMs>0?`TORCH ${Math.ceil(Number(player.torchMs)/1000)}s`:"NO ACTIVE TORCH";
     const powersText=powers.length?powers.join(" · "):"DORMANT";
     target.innerHTML=`
-      <div class="r71-loadout-head"><div><span>CHARACTER LOADOUT</span><b>LEVEL ${Number(player.level||1)} <em>/ CAP ${cap}</em></b></div><div class="r71-xp-mini"><span>${atCap?"FLOOR CAP":"LEVEL XP"}</span><b>${atCap?"CAPPED":`${Number(player.xp||0)}/${PGR.xpNeed(player.level||1)}`}</b></div></div>
+      <div class="r71-loadout-head"><div><span>CHARACTER LOADOUT</span><b>LEVEL ${Number(player.level||1)} <em>/ CAP ${cap}</em></b></div><div class="r71-xp-mini"><span>${atCap?"FLOOR CAP":"LEVEL XP"}</span><b>${atCap?"CAPPED":`${xp.toLocaleString("en-GB")} / ${xpNeed.toLocaleString("en-GB")}`}</b><div class="r345-xp-track" role="progressbar" aria-label="Level experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${xpPercent}"><span style="width:${xpPercent}%"></span></div></div></div>
       <div class="r71-equipment-board">
         <div class="r71-equip-card r71-equip-weapon"><span class="r71-slot-label">WEAPON</span><div class="r71-slot-icon">${icon("weapon",weapon.name)}</div><b>${escHtml(weapon.name)}</b><small>${escHtml(weapon.sub)}</small></div>
         <div class="r71-character-stage armour-tier-${tier}" aria-label="Current CCG character and equipped gear">

@@ -48,6 +48,10 @@
     if(slot==="trinket")return{...base,sightBonus:1};
     return base
   }
+  function r345GearIcon(slot){
+    const paths={head:"M5 12L9 4H23L27 12V26H5ZM8 14H24V18H8Z",body:"M10 5L16 8L22 5L29 11L25 18L22 15V29H10V15L7 18L3 11Z",hands:"M6 6H12V12H16V26H5V16L3 13ZM20 6H26L29 13L27 16V26H18V12H20Z",feet:"M5 5H13V20L16 23V28H3V23L5 19ZM20 5H28V19L31 23V28H18V23L20 20Z",trinket:"M6 3L16 12L26 3L28 6L19 15L23 21L16 29L9 21L13 15L4 6Z"};
+    return `<svg class="r345-gear-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="${paths[slot]||paths.trinket}" fill="currentColor" fill-rule="evenodd" stroke="#f0d29b" stroke-width="1"/></svg>`;
+  }
   function effectText(item){
     if(!item)return"EMPTY";
     const tier=String(item.gearTier||gearTierFor(item.rarity).name),armour=Math.max(0,Number(item.armourBonus)||0),parts=[tier];
@@ -324,7 +328,7 @@
       const item=slots[slot],candidate=bestCarriedForSlot(player,slot),action=candidate?(item?"SWAP BEST":"EQUIP BEST"):"";
       const equipButton=candidate?`<button type="button" data-r80-equip-slot="${slot}" aria-label="${escHtml(action+" "+candidate.item.name+" in "+SLOT_LABELS[slot]+" slot. "+wearableActionDescription(player,candidate.item))}" title="${escHtml(wearableActionDescription(player,candidate.item))}" >${action}</button>`:"";
       const unequipButton=item?`<button type="button" data-r80-unequip="${slot}" aria-label="${escHtml("Unequip "+item.name)}">UNEQUIP</button>`:"";
-      return `<article class="r80-wearable-card ${item?"equipped":"empty"}" data-r80-slot="${slot}"><span>${SLOT_LABELS[slot]}</span><b>${escHtml(item?.name||"EMPTY")}</b><small>${escHtml(item?effectText(item):candidate?"CARRIED: "+candidate.item.name:"FIND WEARABLE GEAR IN DUNGEON CHESTS")}</small><div class="r80-wearable-actions">${equipButton}${unequipButton}</div></article>`
+      return `<article class="r80-wearable-card ${item?"equipped":"empty"}" data-r80-slot="${slot}"><span>${SLOT_LABELS[slot]}</span>${r345GearIcon(slot)}<b>${escHtml(item?.name||"EMPTY")}</b><small>${escHtml(item?effectText(item).replace(/^[^·]+ · /,""):candidate?"CARRIED: "+candidate.item.name:"FIND IN CHESTS")}</small><div class="r80-wearable-actions">${equipButton}${unequipButton}</div></article>`
     }).join("");
     strip.querySelectorAll("[data-r80-equip-slot]").forEach(button=>button.addEventListener("click",event=>{
       event.preventDefault();event.stopPropagation();
