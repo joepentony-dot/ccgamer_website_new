@@ -14,8 +14,12 @@ for(let i=0;i<20;i++){
   count++;placed++;
   assert.ok(m.distance>=8&&m.distance<=28);
   assert.ok(world.sanctuaryRooms.includes(m.targetRoomId));
+  assert.equal(W.roomAt(world,m.targetX,m.targetY),m.targetRoomId);
+  assert.ok(S.inSanctuary(world,m.targetX,m.targetY)&&W.playerWalkable(world.map,m.targetX,m.targetY,h));
   assert.ok(W.playerWalkable(world.map,m.x,m.y,h));
   assert.equal(JSON.stringify(make(JSON.parse(JSON.stringify(run)),floor).h.r307Merchant),JSON.stringify(m));
+  m.phase="following";const hint=box.window.CCGLostSizzlerV142R115FloorTrials.escortGuidance(world,h,{x:m.x,y:m.y,health:5},100);
+  assert.ok(/^SANCTUARY — (?:OPEN DOOR )?(?:NORTH|EAST|SOUTH|WEST) · \d+ STEPS$/.test(hint),hint);
  }
  assert.ok(count<=1);
 }
@@ -32,3 +36,20 @@ assert.equal(api.tick({},h,r,[p],180,adapter),null);assert.equal(h.r307Merchant.
 assert.equal(api.tick({},h,r,[p],280,adapter),"rescued");assert.equal(r.gold,13);
 assert.equal(api.tick({},h,r,[p],280,adapter),null);assert.equal(r.gold,13);
 console.log("R307 merchant escort placement, progress and single Gold reward PASS",placed);
+
+const first=src.indexOf("  function r342EscortGuidance("),last=src.indexOf("  function r307Recruit(",first);
+assert.ok(first>=0&&last>first);
+const guidance=new Function("SYS","W",src.slice(first,last)+"return r342EscortGuidance")({inSanctuary:(w,x,y)=>x>=8},{roomAt:(w,x)=>x>=8?1:0});
+const mh={r307Merchant:{phase:"following",x:2,y:3,targetX:8,targetY:3}},calls=[];
+const route=(w,h,p,t)=>{calls.push(t);return "EAST · 6 STEPS"};
+const f=(x,y=3)=>({x,y,health:5});
+assert.equal(guidance({},mh,f(3),100,route),"SANCTUARY — EAST · 6 STEPS");
+assert.equal(JSON.stringify(calls.pop()),JSON.stringify({x:8,y:3}));
+assert.equal(guidance({},mh,f(6),100,route),"MERCHANT BEHIND — EAST · 6 STEPS");
+assert.equal(calls.pop(),mh.r307Merchant);
+mh.r307Merchant.x=7;assert.equal(guidance({},mh,f(8),100,route),"WAIT FOR MERCHANT");
+mh.r307Merchant.x=8;assert.equal(guidance({},mh,f(9),100,route),"ESCORT — SAFE");
+mh.r307Merchant.x=2;assert.equal(guidance({},mh,f(3),100,()=>"ROUTE BLOCKED"),"ESCORT — FIND ANOTHER SANCTUARY");
+mh.r307Merchant.targetX=undefined;assert.equal(guidance({},mh,f(3),100,route),"ESCORT — FIND A SANCTUARY");
+mh.r307Merchant.phase="rescued";assert.equal(guidance({},mh,f(3),100,route),"");
+console.log("R342 merchant escort route guidance and separated leader recovery PASS");

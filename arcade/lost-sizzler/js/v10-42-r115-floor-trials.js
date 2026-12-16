@@ -506,15 +506,30 @@
       for(const room of w.rooms||[]){
         if(!room||room.optional||room.sanctuary||room.sigilRoom||room.dedicatedHazard||room.voidRoom||room.traderRoom||busy.has(room.id)||room.w<5||room.h<5)continue;
         const point=roomCells(w,h,room).find(p=>safe(p)&&distances.get(cellKey(p.x,p.y))>=8&&distances.get(cellKey(p.x,p.y))<=28);
-        if(point)choices.push({...point,targetRoomId:sanctuary.id,distance:distances.get(cellKey(point.x,point.y))});
+        if(point)choices.push({...point,targetRoomId:sanctuary.id,targetX:target.x,targetY:target.y,distance:distances.get(cellKey(point.x,point.y))});
       }
     }
     if(!choices.length)return null;
     choices.sort((a,b)=>a.roomId-b.roomId||a.targetRoomId-b.targetRoomId||a.y-b.y||a.x-b.x);
     let hash=2166136261;for(const ch of String(r.seed)+"|"+f+"|stranded-merchant"){hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619)}
     const q=choices[(hash>>>0)%choices.length];
-    h.r307Merchant={id:"r307-merchant-f"+f,x:q.x,y:q.y,roomId:q.roomId,targetRoomId:q.targetRoomId,distance:q.distance,phase:"waiting",stepMs:0,reward:5};
+    h.r307Merchant={id:"r307-merchant-f"+f,x:q.x,y:q.y,roomId:q.roomId,targetRoomId:q.targetRoomId,targetX:q.targetX,targetY:q.targetY,distance:q.distance,phase:"waiting",stepMs:0,reward:5};
     r.r307MerchantFloor=f;return h.r307Merchant;
+  }
+  // R342: rescue guidance follows the merchant first if separated,
+  // then the originally reachable sanctuary. Existing rescue completion
+  // accepts any sanctuary; never force the selected destination.
+  function r342EscortGuidance(w,h,p,now,route=r308RouteHint){
+    const m=h?.r307Merchant;
+    if(!m||m.phase!=="following"||!p||!(p.health>0)||!Number.isFinite(now))return "";
+    if(SYS.inSanctuary(w,p.x,p.y)&&SYS.inSanctuary(w,m.x,m.y)&&W.roomAt(w,p.x,p.y)===W.roomAt(w,m.x,m.y))return "ESCORT — SAFE";
+    const gap=Math.abs(m.x-p.x)+Math.abs(m.y-p.y);
+    if(gap>3)return "MERCHANT BEHIND — "+route(w,h,p,m,now);
+    if(SYS.inSanctuary(w,p.x,p.y))return "WAIT FOR MERCHANT";
+    if(!Number.isSafeInteger(m.targetX)||!Number.isSafeInteger(m.targetY))return "ESCORT — FIND A SANCTUARY";
+    const target={x:m.targetX,y:m.targetY};
+    const hint=route(w,h,p,target,now);
+    return hint==="ROUTE BLOCKED"?"ESCORT — FIND ANOTHER SANCTUARY":"SANCTUARY — "+hint;
   }
   function r307Recruit(h,p){
     const m=h?.r307Merchant;if(!m||m.phase!=="waiting"||!p||p.health<=0||Math.abs(m.x-p.x)+Math.abs(m.y-p.y)>1)return false;
@@ -851,7 +866,7 @@
   }
   if(typeof movementTriggers==="function"){
     const baseMovementTriggers=movementTriggers;
-    movementTriggers=function r115MovementTriggers(player,...args){const result=baseMovementTriggers(player,...args);if(r307Recruit(host,player)){try{showToast("STRANDED MERCHANT","Escort me to a lit sanctuary. I will pay you 5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const trial=host?.floorTrial;if(trial){introduceTrial(trial);noticeForRoom(player);lightBrazierAt(player);refreshTrial(host)}return result}
+    movementTriggers=function r115MovementTriggers(player,...args){const result=baseMovementTriggers(player,...args);if(r307Recruit(host,player)){try{showToast("STRANDED MERCHANT","Escort me to a lit sanctuary. Follow the route marker and stay nearby. I will pay you 5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const trial=host?.floorTrial;if(trial){introduceTrial(trial);noticeForRoom(player);lightBrazierAt(player);refreshTrial(host)}return result}
   }
   if(typeof updateTimed==="function"){
     const baseUpdateTimed=updateTimed;updateTimed=function r115UpdateTimed(...args){const result=baseUpdateTimed(...args);refreshTrial(host);const merchantResult=r307EscortTick(world,host,run,localPlayers(),args[0],{inSanctuary:SYS.inSanctuary,roomAt:W.roomAt,pathStep:SYS.pathStep,walkable:W.playerWalkable,goldBalance:PGR.merchantGoldBalance,motion:(m,a,b)=>{window.CCGRecordScoutMotion?.(m,a.x,a.y,b.x,b.y,performance.now())}});if(merchantResult==="rescued"){try{showToast("MERCHANT RESCUED","Safe at last. +5 Gold.","gold",6500);updateQuests?.()}catch(_){}}const state=r305VaultTick(host,args[0],run);if(state){try{showToast(state==="won"?"VAULT CLAIMED":"VAULT SEALED",state==="won"?"You reached the supplies in time."+(host.r305Vault.bonusAwarded?" Speed bonus: +"+host.r305Vault.bonusAwarded+" Gold.":""):"Time expired. Your main floor objective is unaffected.",state==="won"?"green":"cyan",5000);updateQuests?.()}catch(_){}}return result}
@@ -884,6 +899,9 @@
       if(expedition?.unlocked&&!expedition.claimed&&focus&&v?.phase!=="running"){
         const p=ws(focus.x,focus.y),direction=r308RouteHint(world,host,focus,expedition.cache,performance.now());
         label("EXPEDITION CACHE — "+direction,{x:p.x,y:p.y+C.tile+18},P.gold);
+      }
+      if(merchant?.phase==="following"&&focus&&v?.phase!=="running"&&!(expedition?.unlocked&&!expedition.claimed)){
+        const hint=r342EscortGuidance(world,host,focus,performance.now());if(hint){const p=ws(focus.x,focus.y);label(hint,{x:p.x,y:p.y+C.tile+18},P.gold)}
       }
       if(!trial)return result;
       for(const sw of host.switches||[])if(sw.r115Trial&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3){
@@ -977,5 +995,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation,useBrake:r341UseBrake});
+  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation,useBrake:r341UseBrake,escortGuidance:r342EscortGuidance});
 })();
