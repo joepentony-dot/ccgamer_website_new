@@ -474,7 +474,7 @@ window.CCGProgression=(()=>{
   function checkpointClone(value){try{return JSON.parse(JSON.stringify(value))}catch(_){return null}}
   function makeCheckpoint(run,player,player2,score,playMode="solo"){if(player)inventoryCapacity(player);if(player2)inventoryCapacity(player2);return{version:"V10.3",savedAt:Date.now(),floor:run?.floor||1,score:Math.max(0,Math.floor(score||0)),playMode,run:checkpointClone(run),player:checkpointClone(player),player2:checkpointClone(player2)}}
   function saveCheckpointData(data){if(!data||isTrainingSandbox(data.run))return false;try{localStorage.setItem(checkpointStorageKey,JSON.stringify(data));return true}catch(_){return false}}
-  function loadCheckpoint(){try{const data=JSON.parse(localStorage.getItem(checkpointStorageKey)||"null");if(!(data?.version==="V10.3"&&data.run&&data.player))return null;inventoryCapacity(data.player);compactInventory(data.player);if(data.player2){inventoryCapacity(data.player2);compactInventory(data.player2)}return data}catch(_){return null}}
+  function loadCheckpoint(){try{const data=JSON.parse(localStorage.getItem(checkpointStorageKey)||"null");if(!(data?.version==="V10.3"&&data.run&&data.player)||data.run.tutorialSandbox)return null;inventoryCapacity(data.player);compactInventory(data.player);if(data.player2){inventoryCapacity(data.player2);compactInventory(data.player2)}return data}catch(_){return null}}
   function clearCheckpoint(){if(isTrainingSandbox())return false;try{localStorage.removeItem(checkpointStorageKey)}catch(_){}return true}
   function dossierKey(){return "ccg-named-enemy-dossier-v1"}
   function readDossier(){try{return JSON.parse(localStorage.getItem(dossierKey())||"{}")||{}}catch(_){return{}}}
