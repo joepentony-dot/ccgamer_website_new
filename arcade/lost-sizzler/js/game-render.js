@@ -3613,20 +3613,21 @@ function r328DrawFieldStation(){
   const t=C.tile;
   for(const sw of host.switches||[]){
     if(!sw.r328Station||!visibleTo(focus,sw.x,sw.y)||!tileInRenderView(sw.x,sw.y,1))continue;
-    const s=ws(sw.x,sw.y),medical=sw.r328Station==="medical",ready=v.phase==="ready"&&sw.active;
+    const s=ws(sw.x,sw.y),medical=sw.r328Station==="medical",armour=sw.r328Station==="armour",ready=v.phase==="ready"&&sw.active;
     ctx.save();try{
       const rect=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(s.x+x*t,s.y+y*t,w*t,h*t)};
       rect("rgba(0,0,0,.35)",.1,.68,.8,.20);rect("#3b3129",.12,.18,.76,.65);rect("#8a7455",.12,.12,.76,.12);
       rect("#655441",.16,.24,.68,.45);rect("#332c25",.16,.68,.68,.10);
       for(const x of [.19,.76]){rect("#46474a",x,.21,.055,.55);rect("#aaa08a",x,.24,.035,.04)}
       if(ready){
-        rect(medical?"#d3c5ad":"#9c865c",.29,.29,.42,.30);
+        rect(medical?"#d3c5ad":armour?"#89969b":"#9c865c",.29,.29,.42,.30);
         if(medical){rect("#9b3c3b",.46,.33,.08,.22);rect("#9b3c3b",.37,.40,.26,.08)}
+        else if(armour){rect("#39464e",.40,.32,.20,.08);rect("#d4c6a3",.45,.38,.10,.18);rect("#d4c6a3",.35,.37,.30,.06);rect("#52616a",.42,.56,.16,.07)}
         else for(const x of [.34,.46,.58]){rect("#514a40",x,.32,.055,.24);rect("#e0b774",x,.32,.055,.08)}
         rect("#7da36c",.45,.73,.10,.055);
       }else{rect("#242322",.28,.30,.44,.28);rect("#716658",.30,.32,.40,.045)}
     }finally{ctx.restore()}
-    if(md(sw,focus)<=2)label(ready?(medical?"MEDICAL +5 — STEP ON":"AMMO +45 — STEP ON"):"FIELD STATION EMPTY",s,ready?P.gold:P.white);
+    if(md(sw,focus)<=2)label(ready?(medical?"MEDICAL +5 — STEP ON":armour?"ARMOUR +4 — STEP ON":"AMMO +45 — STEP ON"):"FIELD STATION EMPTY",s,ready?P.gold:P.white);
   }
 }
 function drawShrinesSwitches(){

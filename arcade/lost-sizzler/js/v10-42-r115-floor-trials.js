@@ -699,7 +699,7 @@
     v.block={...origin};v.moves=0;v.phase="ready";h.revision=(h.revision||0)+1;return true;
   }
   // R328: a shared abandoned field station. Choose one useful resupply;
-  // full resources never consume it, and neither reward occupies inventory.
+  // R338 adds an armour bench; full resources never consume supplies.
   function r328InstallStation(w,h,r){
     const f=floorOf(r);
     if(!r330EncounterFloor(r,f,[5,8,12,14],"station",r.r328StationFloor)||!PGR.portableSupplyPool(r).length||h.r328Station)return null;
@@ -719,19 +719,22 @@
     }
     if(!choices.length)return null;
     const q=choices[PGR.portableSupplyHash(String(r.seed)+"|"+f+"|field-station")%choices.length],id="r328-station-f"+f;
-    h.switches.push({id:id+"-medical",x:q.x,y:q.y,roomId:q.roomId,active:true,r328Station:"medical"},{id:id+"-ammo",x:q.x+2,y:q.y,roomId:q.roomId,active:true,r328Station:"ammo"});
-    h.r328Station={id,roomId:q.roomId,phase:"ready",choice:null};r.r328StationFloor=f;return h.r328Station;
+    h.switches.push({id:id+"-medical",x:q.x,y:q.y,roomId:q.roomId,active:true,r328Station:"medical"},{id:id+"-ammo",x:q.x+2,y:q.y,roomId:q.roomId,active:true,r328Station:"ammo"},{id:id+"-armour",x:q.x+1,y:q.y+1,roomId:q.roomId,active:true,r328Station:"armour"});
+    h.r328Station={id,roomId:q.roomId,phase:"ready",choice:null,options:["medical","ammo","armour"]};r.r328StationFloor=f;return h.r328Station;
   }
   function r328ClaimStation(h,p,sw,shot=false){
     const v=h?.r328Station;
     if(!v||v.phase!=="ready"||!p||!(p.health>0)||shot||!sw?.active||p.x!==sw.x||p.y!==sw.y)return null;
-    const rows=(h.switches||[]).filter(s=>s.id===v.id+"-medical"||s.id===v.id+"-ammo");
-    if(rows.length!==2||!rows.includes(sw)||rows.some(s=>!s.active)||!["medical","ammo"].includes(sw.r328Station)||sw.id!==v.id+"-"+sw.r328Station)return null;
-    const medical=sw.r328Station==="medical",key=medical?"health":"mana",cap=medical?"maxHealth":"maxMana";
-    if(!Number.isFinite(p[key])||!Number.isFinite(p[cap])||p[key]<0||p[cap]<p[key])return null;
-    const amount=Math.min(medical?5:45,p[cap]-p[key]);
+    // Legacy two-pad saved fixtures remain valid; new installations declare three.
+    const options=Array.isArray(v.options)?v.options:["medical","ammo"];
+    if(options.length!==2&&options.length!==3||new Set(options).size!==options.length||!options.every(k=>["medical","ammo","armour"].includes(k))||!options.includes("medical")||!options.includes("ammo"))return null;
+    const rows=(h.switches||[]).filter(s=>options.some(k=>s.id===v.id+"-"+k));
+    if(rows.length!==options.length||new Set(rows.map(s=>s.id)).size!==options.length||!rows.includes(sw)||rows.some(s=>!s.active||s.id!==v.id+"-"+s.r328Station)||!options.includes(sw.r328Station)||sw.id!==v.id+"-"+sw.r328Station)return null;
+    const medical=sw.r328Station==="medical",armour=sw.r328Station==="armour",key=medical?"health":armour?"armor":"mana",cap=medical?p.maxHealth:armour?PGR.armourCap(p):p.maxMana;
+    if(!Number.isFinite(p[key])||!Number.isFinite(cap)||p[key]<0||cap<p[key])return null;
+    const amount=Math.min(medical?5:armour?4:45,cap-p[key]);
     if(!(amount>0))return {full:true,choice:sw.r328Station,amount:0};
-    p[key]+=amount;if(medical)p.hpBarMs=3200;else p.ammoFlashMs=C.player.ammoFlashMs;
+    p[key]+=amount;if(medical||armour)p.hpBarMs=3200;else p.ammoFlashMs=C.player.ammoFlashMs;
     v.phase="claimed";v.choice=sw.r328Station;
     for(const row of rows){row.active=false;row.toggled=row===sw}
     h.revision=(h.revision||0)+1;return {choice:v.choice,amount};
@@ -757,7 +760,7 @@
   if(typeof activateSwitch==="function"){
     const baseActivateSwitch=activateSwitch;
     activateSwitch=function r115ActivateSwitch(sw,player,shot=false){
-      if(sw?.r328Station){const result=r328ClaimStation(host,player,sw,shot);if(!result)return false;if(result.full){showToast("FIELD STATION",result.choice==="medical"?"Health is full. Medical supplies remain available.":"Ammo is full. Ammunition remains available.","cyan",3200);return false}S.sfx("pickup");showToast("FIELD STATION RESUPPLIED","+"+result.amount+(result.choice==="medical"?" HEALTH":" AMMO")+". Shared supplies exhausted.","green",5200);updateQuests();return true}
+      if(sw?.r328Station){const result=r328ClaimStation(host,player,sw,shot);if(!result)return false;if(result.full){showToast("FIELD STATION",result.choice==="medical"?"Health is full. Medical supplies remain available.":result.choice==="armour"?"Armour is full. Repair supplies remain available.":"Ammo is full. Ammunition remains available.","cyan",3200);return false}S.sfx("pickup");showToast("FIELD STATION RESUPPLIED","+"+result.amount+(result.choice==="medical"?" HEALTH":result.choice==="armour"?" ARMOUR":" AMMO")+". Shared supplies exhausted.","green",5200);updateQuests();return true}
       if(sw?.r309Rune){
         const result=r309PressRune(host,sw,player,shot);if(!result)return false;
         try{S.sfx(result.solved?"open":"switch");showToast(result.solved?"RUNE CACHE UNSEALED":"RUNE CIRCUIT — "+result.lit+"/4",result.solved?"All four runes are lit. Collect the cache.":"Each rune flips itself and both adjacent runes. Light all four.","gold",4500);updateQuests?.()}catch(_){}
