@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import { stagingSteps, workflowPath } from './qualify-pages-staging.mjs';
 
@@ -43,4 +46,56 @@ test('qualification executes complete original shell blocks, with no upload/depl
   assert.match(steps.at(-1).script, /du -sb _site/);
   assert.throws(() => stagingSteps(workflow.replace('        run: |', '        run: echo unsupported')), /Unsupported run block/);
   assert.throws(() => stagingSteps(workflow.replace('      - name: Check published-site size', '      - name: Unexpected step')), /every existing pre-upload/);
+});
+
+const require = createRequire(import.meta.url);
+const fontPilot = require('../scripts/normalize-public-header-shell.js');
+
+test('game font pilot preserves every master CSS rule and font weight on only two owned routes', () => {
+  const {
+    GAME_FONT_PILOT_ROUTES, GAME_FONT_PILOT_MASTER, GAME_FONT_ORIGINAL_LINK,
+    GAME_FONT_COMBINED_LINK, GAME_FONT_MASTER_IMPORT, deriveGameFontPilotCss, applyGameFontPilot
+  } = fontPilot;
+  const master = fs.readFileSync('resources/css/ccg-master.css', 'utf8');
+  const derived = deriveGameFontPilotCss(master);
+  assert.equal(derived, master.replace(GAME_FONT_MASTER_IMPORT, ''));
+  assert.doesNotMatch(derived, /@import\b/);
+  assert.match(GAME_FONT_COMBINED_LINK, /Orbitron:wght@400;500;600;700;800;900/);
+  assert.match(GAME_FONT_COMBINED_LINK, /Roboto:wght@300;400;500;700/);
+  for (const route of GAME_FONT_PILOT_ROUTES) {
+    const source = fs.readFileSync(route, 'utf8');
+    const staged = fontPilot.normaliseHtml(source, {root: process.cwd(), relativePath: route}).html;
+    const next = applyGameFontPilot(staged, route);
+    assert.equal(next, staged.replace(GAME_FONT_ORIGINAL_LINK, GAME_FONT_COMBINED_LINK)
+      .replace('/resources/css/ccg-master.css', GAME_FONT_PILOT_MASTER));
+    assert.equal(applyGameFontPilot(next, route), next);
+    assert.equal(fontPilot.normaliseHtml(next, {root: process.cwd(), relativePath: route}).html, next);
+    assert.equal(applyGameFontPilot(staged, 'games/wasteland/index.html'), staged);
+    assert.throws(() => applyGameFontPilot(staged.replace(GAME_FONT_ORIGINAL_LINK, GAME_FONT_COMBINED_LINK), route), /partially applied/);
+  }
+  assert.throws(() => deriveGameFontPilotCss(master.replace(GAME_FONT_MASTER_IMPORT, '')), /contract changed/);
+});
+
+test('font pilot is generated in disposable staging and checked without rewriting the master or stale output', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ccg-game-font-pilot-'));
+  try {
+    const route = fontPilot.GAME_FONT_PILOT_ROUTES[0];
+    const css = fs.readFileSync('resources/css/ccg-master.css','utf8');
+    fs.mkdirSync(path.join(root,'resources/css'),{recursive:true});
+    fs.writeFileSync(path.join(root,'resources/css/ccg-master.css'),css);
+    fs.mkdirSync(path.dirname(path.join(root,route)),{recursive:true});
+    fs.copyFileSync(route,path.join(root,route));
+    const output = path.join(root,fontPilot.GAME_FONT_PILOT_MASTER.slice(1));
+    assert.throws(() => fontPilot.prepareGameFontPilot(root,true), /missing or stale/);
+    assert.equal(fontPilot.prepareGameFontPilot(root),true);
+    assert.equal(fs.readFileSync(output,'utf8'),fontPilot.deriveGameFontPilotCss(css));
+    assert.equal(fontPilot.prepareGameFontPilot(root,true),true);
+    fs.appendFileSync(output,'/* stale fixture */');
+    const stale = fs.readFileSync(output,'utf8');
+    assert.throws(() => fontPilot.prepareGameFontPilot(root,true), /missing or stale/);
+    assert.equal(fs.readFileSync(output,'utf8'),stale);
+    assert.equal(fs.readFileSync(path.join(root,'resources/css/ccg-master.css'),'utf8'),css);
+  } finally {
+    fs.rmSync(root,{recursive:true,force:true});
+  }
 });
