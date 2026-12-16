@@ -587,7 +587,7 @@ function bossEnemyForFight(fight=bossFightState()){return fight?(host.enemies||[
 function triggerBossFight(p){
   const fight=bossFightState(),boss=bossEnemyForFight(fight);if(!fight||fight.cleared||!boss?.alive||W.roomAt(world,p.x,p.y)!==fight.roomId)return false;
   if(fight.triggered)return true;
-  fight.triggered=true;fight.phase=1;fight.attackMs=2200;fight.lastPhase=1;
+  fight.triggered=true;fight.phase=1;fight.attackMs=2200;fight.lastPhase=1;fight.r344BurstIndex=0;
   SYS.lockRoomDoors(host,fight.roomId,true);boss.aiState="chase";boss.lastSeen={x:p.x,y:p.y};boss.memoryMs=999999;boss.searchMs=0;boss.moveCooldown=220;boss.attackCooldown=500;
   S.sfx("alert");shake=Math.max(shake,8);showToast(`BOSS — ${fight.name}`,`${fight.subtitle||"The chamber seals."} Defeat it to reopen the room. Teleport is suppressed while the boss lives.`,"red",10500);host.revision++;return true
 }
@@ -596,7 +596,7 @@ function bossBurst(fight,boss,phase){
   // reach WORLD.walkable(map, x, y) with non-integer indexes and throw in
   // phase two/three, stopping the gameplay tick mid-Guardian fight.
   const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
-  const style=phase>=3&&fight.floor===15?(Math.floor(performance.now()/900)%2?"fire":"shock"):fight.style||"shock",power=phase>=3?3:2,ttl=phase>=3?12:10;
+  const style=phase>=3&&fight.floor===15?(Math.max(0,Math.floor(Number(fight.r344BurstIndex)||0))%2?"fire":"shock"):fight.style||"shock",power=phase>=3?3:2,ttl=phase>=3?12:10;
   for(const [dx,dy] of dirs)spawnEnemyShot({x:boss.x,y:boss.y,dx,dy,power,style,ttl,source:fight.name,enemyId:boss.id,damageScale:1});
   try{window.CCGRecordBossBurst?.(boss,phase,performance.now())}catch(_){}
   S.sfx(style==="fire"?"flame":"enemy");shake=Math.max(shake,phase>=3?10:6)
@@ -712,7 +712,13 @@ function updateBossFight(dt){
     S.sfx("alert");showToast(`${fight.name} — PHASE ${phase}`,phase===3?"The boss is badly wounded and the arena pattern has intensified.":"The boss changes attack pattern and calls in reinforcements.","red",7200)
   }
   fight.attackMs=Math.max(-1000,Number(fight.attackMs||0)-dt);
-  if(fight.attackMs<=0){bossBurst(fight,boss,phase);fight.attackMs=phase===3?1850:phase===2?2450:3100}
+  if(fight.attackMs<=0){
+    bossBurst(fight,boss,phase);
+    // Alternate the final phase by actual bursts, never by wall-clock time.
+    // The displayed warning is authoritative for the next attack.
+    if(phase===3&&fight.floor===15)fight.r344BurstIndex=(Math.max(0,Math.floor(Number(fight.r344BurstIndex)||0))+1)%2;
+    fight.attackMs=phase===3?1850:phase===2?2450:3100;
+  }
 }
 function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
 // R340: preserve warning time and roll cadence across slow frames. Every

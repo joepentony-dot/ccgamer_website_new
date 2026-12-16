@@ -2488,7 +2488,8 @@ function drawGuardianBurstWarning(e,cx,cy){
      !Number.isFinite(remaining)||remaining<=0||remaining>650)return false;
   const ratio=Math.max(0,Number(e.hp||0)/Math.max(1,Number(e.maxHp||1))),phase=ratio<=.30?3:ratio<=.65?2:1;
   const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
-  const radius=Math.max(20,C.tile*.65),colour=phase===3?"#ff795d":"#ffd36b";
+  const finalElement=phase===3&&fight.floor===15?(Math.max(0,Math.floor(Number(fight.r344BurstIndex)||0))%2?"FIRE":"SHOCK"):"";
+  const radius=Math.max(20,C.tile*.65),colour=finalElement==="SHOCK"?"#b5d9ff":phase===3?"#ff795d":"#ffd36b";
   ctx.save();ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.lineCap="round";ctx.globalCompositeOperation="source-over";
   // Fixed, non-flashing outline and ticks are independent of FX quality.
   ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);
@@ -2501,7 +2502,9 @@ function drawGuardianBurstWarning(e,cx,cy){
   }
   ctx.strokeStyle="#18090c";ctx.lineWidth=5;ctx.stroke();
   ctx.strokeStyle=colour;ctx.lineWidth=3;ctx.stroke();
-  ctx.restore();return true;
+  ctx.restore();
+  if(finalElement&&typeof label==="function")label(finalElement+" BURST — MOVE",{x:cx-C.tile*.5,y:cy+radius+12},colour);
+  return true;
 }
 // Large bosses have a different silhouette from one-tile enemies. Place
 // identity outside the body, and keep it inside the logical camera bounds.
