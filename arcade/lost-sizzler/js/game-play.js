@@ -715,7 +715,42 @@ function updateBossFight(dt){
   if(fight.attackMs<=0){bossBurst(fight,boss,phase);fight.attackMs=phase===3?1850:phase===2?2450:3100}
 }
 function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
-function updateBoulder(dt){const b=host.boulderTrap;if(!b?.active||b.cleared)return;if(b.warningMs>0){b.warningMs=Math.max(0,b.warningMs-dt);return}b.moveMs-=dt;if(b.moveMs>0)return;b.moveMs=b.stepMs||155;b.x+=b.dx;b.y+=b.dy;shake=Math.max(shake,3);for(const p of localPlayers())if(p.x===b.x&&p.y===b.y){hurtPlayer(p,b.damage||2,false,"rolling boulder");const nx=p.x+b.dx,ny=p.y+b.dy;if(W.playerWalkable(world.map,nx,ny,host)){p.x=nx;p.y=ny}}if(b.x===b.target.x&&b.y===b.target.y){b.active=false;b.cleared=true;score+=250;S.sfx("door");showToast("BOULDER CORRIDOR SURVIVED","The boulder crashes into the far wall. +250 score.","green",7000)}host.revision++}
+// R340: preserve warning time and roll cadence across slow frames. Every
+// crossed cell is checked, with a bounded catch-up window and no off-lane roll.
+function updateBoulder(dt){
+  const b=host.boulderTrap;if(!b?.active||b.cleared||mode!=="playing"||!Number.isFinite(dt)||dt<=0)return;
+  const dx=b.dx,dy=b.dy,tx=b.target?.x,ty=b.target?.y;
+  if(![b.x,b.y,dx,dy,tx,ty].every(Number.isSafeInteger)||Math.abs(dx)+Math.abs(dy)!==1)return;
+  const remaining=(tx-b.x)*dx+(ty-b.y)*dy;
+  if(remaining<1||remaining>64||(tx-b.x)*dy!==(ty-b.y)*dx)return;
+  let elapsed=Math.min(dt,500);
+  if(b.warningMs>0){
+    const used=Math.min(elapsed,b.warningMs);b.warningMs-=used;elapsed-=used;
+    if(elapsed<=0)return;
+  }
+  const step=Math.max(100,Math.min(500,Number(b.stepMs)||155));
+  let wait=Math.max(0,Math.min(step,Number(b.moveMs)||0)),steps=0;
+  while(b.active&&!b.cleared&&mode==="playing"&&elapsed>=wait&&steps<6){
+    elapsed-=wait;wait=step;b.moveMs=step;steps++;
+    b.x+=dx;b.y+=dy;shake=Math.max(shake,3);
+    for(const p of localPlayers()){
+      if(!(p?.health>0)||p.x!==b.x||p.y!==b.y||mode!=="playing")continue;
+      const x=p.x,y=p.y;
+      authoritativeDamagePlayer(p,b.damage||2,false,"rolling boulder");
+      // A death/teleport may relocate the player inside the damage owner.
+      // Never shove a respawned player or push into another live actor.
+      if(mode!=="playing"||!(p.health>0)||p.x!==x||p.y!==y)continue;
+      const nx=x+dx,ny=y+dy;
+      if(W.playerWalkable(world.map,nx,ny,host)&&!localPlayers().some(q=>q!==p&&q.health>0&&q.x===nx&&q.y===ny)&&!(host.enemies||[]).some(q=>q.alive&&q.x===nx&&q.y===ny)){p.x=nx;p.y=ny}
+    }
+    if(b.x===tx&&b.y===ty){
+      b.active=false;b.cleared=true;
+      if(mode==="playing"){score+=250;S.sfx("door");showToast("BOULDER CORRIDOR SURVIVED","The boulder crashes into the far wall. +250 score.","green",7000)}
+    }
+    host.revision++;
+  }
+  if(b.active&&!b.cleared)b.moveMs=Math.max(0,wait-elapsed);
+}
 function triggerHauntedCorridor(p){const nest=host.spiderNest;if(!nest||(nest.corridorCells||[]).every(q=>q.x!==p.x||q.y!==p.y))return;nest.whistledPlayers=nest.whistledPlayers||[];nest.extinguishedPlayers=nest.extinguishedPlayers||[];if(!nest.whistledPlayers.includes(p.id)){nest.whistledPlayers.push(p.id);S.windWhistle?.();showToast("A WIND WHISTLES THROUGH THE STONE","A one-in-twenty haunted corridor is feeding air into a nearby Dustweb Nest. The draught can extinguish an active torch.","cyan",9000)}if(p.torchMs>0&&!nest.extinguishedPlayers.includes(p.id)){nest.extinguishedPlayers.push(p.id);p.torchMs=0;S.sfx("pssst");for(let i=0;i<26;i++)particles.push({x:p.x*C.tile+C.tile/2,y:p.y*C.tile+C.tile/2,vx:1.2+Math.random()*3.2,vy:(Math.random()-.5)*2.2,life:300+Math.random()*520,col:i%2?"#c8d7e8":"#6cecff",size:1+Math.random()*3,drag:.975});floatText(p.x,p.y,"TORCH OUT!",P.cyan);showToast("PSST — TORCH EXTINGUISHED","The windy corridor has blown out your active torch. Spare torches in your inventory are untouched.","red",8500)}host.revision++}
 function movementTriggers(p,deliberate=false){
   // Snapshot an occupied ACTIVE floor trap at the exact movement boundary. The
