@@ -166,7 +166,7 @@ export async function mountDropzoneArenaPreview({
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
     if(["local-only","closed","expired","cancelled"].includes(v.phase))fireGate?.cancel();
     diagnosticButton.hidden=v.phase!=="running";
-    remoteHint.textContent=v.phase==='local-only'&&v.localScore===0?'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN':v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);remoteHint.textContent=entryPanel?.status(v.phase,remoteHint.textContent,v.localScore)??remoteHint.textContent;};
+    remoteHint.textContent=v.phase==='local-only'&&v.localScore===0?'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN':v.diagnostic?"RANKED RUN ENDED · SCORE NOT SAVED · "+v.diagnostic.reason.replaceAll("-"," ").toUpperCase():v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(cancel)cancel.hidden=!["starting","booting","armed"].includes(v.phase);if(scoreRequested)modes.hidden=Boolean(cancel?.hidden&&statusCheck?.hidden);remoteHint.textContent=entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,v.personalBest)??remoteHint.textContent;};
   async function initialiseTop5(){
     if(!scoreRequested)return;
     try{

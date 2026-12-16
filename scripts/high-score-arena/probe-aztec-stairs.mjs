@@ -17,12 +17,12 @@ const cat=JSON.parse(readFileSync(resolve(media,'active.json'),'utf8'));assert.e
 const crt=new Uint8Array(readFileSync(resolve(media,'aztec-challenge.crt')));assert.equal(crt.length,65728);assert.equal(hash(crt),expected);
 const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFileSync(resolve(root,'emulator/c64/firmware',spec.file)));assert.equal(b.length,spec.bytes);assert.equal(hash(b),spec.sha256);roms[spec.key]=b;}
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level2-native-input.json'),'utf8')),prefix=fixture.inputs.filter(e=>e.frame<7200),LIMIT=18000;
-const routes=[{target:80,lookAhead:85,clearance:36},{target:174,lookAhead:110,clearance:42},{target:268,lookAhead:110,clearance:42}];
+const routes=[{target:80,lookAhead:85,clearance:36},{target:174,lookAhead:110,clearance:42},{target:268,lookAhead:110,clearance:42},{target:174,lookAhead:140,clearance:48,strategy:'hold-safe'},{target:112,lookAhead:125,clearance:36,strategy:'hold-safe'}];
 mkdirSync(out,{recursive:true});
 function trial(route,replay=null){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
  let mask=0,lastMask=-1,replayIndex=0,previous='',startCard=null,entered=false,maxDeaths=0,fifthLoss=false,returnCard=null,streak=0,signature=null,lastFrame=0;
- const inputs=[],changes=[],tag='target-'+route.target+(replay?'-replay':'');
+ const inputs=[],changes=[],tag=routeTag(route)+(replay?'-replay':'');
  for(let frame=1;frame<=LIMIT;frame++){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(replay){if(replay[replayIndex]?.frame===frame)mask=replay[replayIndex++].mask;}
@@ -47,8 +47,9 @@ function trial(route,replay=null){
  }
  return {route,inputs,changes,startCard,entered,maxDeaths,fifthLoss,returnCard,lastFrame,success:Boolean(startCard&&entered&&!fifthLoss&&returnCard?.level===3&&returnCard.phase===1&&returnCard.score>=1060)};
 }
+const routeTag=route=>'target-'+route.target+(route.strategy?'-'+route.strategy:'');
 const results=[];let winner=null;
-for(const route of routes){const t=trial(route);writeFileSync(resolve(out,'target-'+route.target+'-trace.json'),JSON.stringify(t));results.push({route,startCard:t.startCard,entered:t.entered,maxDeaths:t.maxDeaths,fifthLoss:t.fifthLoss,returnCard:t.returnCard,lastFrame:t.lastFrame,success:t.success});console.log('AZTEC_STAIRS_PROBE',JSON.stringify(results.at(-1)));if(t.success){winner=t;break;}}
+for(const route of routes){const t=trial(route);writeFileSync(resolve(out,routeTag(route)+'-trace.json'),JSON.stringify(t));results.push({route,startCard:t.startCard,entered:t.entered,maxDeaths:t.maxDeaths,fifthLoss:t.fifthLoss,returnCard:t.returnCard,lastFrame:t.lastFrame,success:t.success});console.log('AZTEC_STAIRS_PROBE',JSON.stringify(results.at(-1)));if(t.success){winner=t;break;}}
 let reproduced=false;if(winner){const replay=trial(winner.route,winner.inputs);assert.deepEqual(replay,winner,'Exact cold replay of normal input');reproduced=true;writeFileSync(resolve(out,'successful-input-trace.json'),JSON.stringify(winner));}
 const manifest={mediaSha256:expected,evidenceOnly:true,level3Qualified:reproduced,results};writeFileSync(resolve(out,'manifest.json'),JSON.stringify(manifest,null,2));console.log('AZTEC_STAIRS_EVIDENCE',JSON.stringify(manifest));
 // No successful route is a valid exploration result, NOT rank qualification.

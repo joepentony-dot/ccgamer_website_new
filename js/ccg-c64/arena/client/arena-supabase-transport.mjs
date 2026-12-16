@@ -114,6 +114,15 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(closed||!Array.isArray(r)||r.length>limit)return null;const rows=[];let last=Infinity,lastTime=-Infinity;
    for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;if(validName(v.displayName))rows.push(Object.freeze({...v}));}return Object.freeze(rows);
   },
+  // Optional authenticated read; old deployments may not have this RPC.
+  // Keep private best data separate from public board and diagnostic attributes.
+  async personalBest(){
+   if(closed||requestInFlight)return null;
+   requestInFlight=true;let r;
+   try{r=await rpc('ccg_arena_top5_personal_best',{p_game_key:p.gameKey},{cap:1024});}finally{requestInFlight=false;}
+   if(closed||!exact(r,['score','achievedAt'])||!Number.isSafeInteger(r.score)||r.score<p.minScore||r.score>p.maxScore||!Number.isFinite(Date.parse(r.achievedAt)))return null;
+   return Object.freeze({score:r.score,achievedAt:r.achievedAt});
+  },
   close,invalidate:close
  });
 }

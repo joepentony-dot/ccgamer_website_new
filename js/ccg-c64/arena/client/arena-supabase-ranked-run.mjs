@@ -72,6 +72,16 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed)return;
   try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();onBoard(rows);}}catch{}
  }
+ // Do not infer a private best from a public name or from the submitted score.
+ async function refreshPersonalBest(){
+  if(closed||typeof transport.personalBest!=='function')return;
+  try{
+   const best=await transport.personalBest();
+   if(closed||!['recorded','not-ranked'].includes(state)||!Number.isSafeInteger(best?.score)||best.score<score||best.score>profile.max||!Number.isFinite(Date.parse(best.achievedAt)))return;
+   // Report separately from the diagnostic object, which is mounted in DOM.
+   onStatus(Object.freeze({phase:state,verification:TRUST,localScore:score,personalBest:best.score}));
+  }catch{}
+ }
  async function recoverBusy(){
   // Every finish retry was explicitly rejected; cancel once with the same
   // nonce, never submit the score again. Ambiguous cancellation keeps status.
@@ -102,7 +112,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed)return null;
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
   if(!applyReceipt(r,false)){receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
-  if(['recorded','not-ranked'].includes(r.status))await refreshBoard();
+  if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
   return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
  }
  async function checkStatus(){
@@ -116,7 +126,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    const r=await transport.status();if(closed)return null;
    if(busyRecovery&&r?.status==='started'&&r.verification===TRUST&&r.publicRankingUpdated===false)return await recoverBusy();
    if(!applyReceipt(r,true))return null;
-   if(['recorded','not-ranked'].includes(r.status))await refreshBoard();
+   if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
    return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
   }catch{return null;}finally{checking=false;queueStatus();}
  }

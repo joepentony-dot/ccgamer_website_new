@@ -47,7 +47,7 @@ test('actual lifecycle with actual top-five transport: start, finish, fresh boar
  x.replies.push(started(),result(),[row]);assert.equal(await run.start(consent),true);
  assert.equal(run.recordFrame({index:0,mask:0,canonical:true,ready:true}),true);assert.equal(run.afterFrame({index:0,ran:true}),true);
  assert.equal((await run.complete(final(),{frameIndex:0,terminalObserved:true})).status,'recorded');
- assert.deepEqual(x.calls.map(c=>c.body.p_request?.action??'board'),['start','finish','board']);assert.deepEqual(boards,[[row]]);assert.ok(JSON.stringify(x.calls[1].body).length<1024);
+ assert.deepEqual(x.calls.map(c=>c.body.p_request?.action??c.url.split('/').at(-1)),['start','finish','ccg_arena_top5_board','ccg_arena_top5_personal_best']);assert.deepEqual(boards,[[row]]);assert.ok(JSON.stringify(x.calls[1].body).length<1024);
 });
 
 test('mixed board skips only invalid names while retaining strict order and projection',async()=>{
@@ -83,3 +83,5 @@ test('ambiguous finish cannot be cancelled even after authoritative started stat
 });
 
 test('ambiguous threshold rejection settles through receipt status without another finish',async()=>{for(const status of ['rejected','review-required']){const x=setup();await start(x);x.replies.push(()=>{throw Error('lost reply')});assert.equal(await x.t.finish(final()),null);x.replies.push(result(status,false));assert.deepEqual(await x.t.status(),{status:'rejected',verification:'community-unverified',publicRankingUpdated:false});assert.equal(x.t.phase,'rejected');assert.equal(await x.t.finish(final()),null);assert.equal(await x.t.status(),null);assert.equal(x.calls.length,3);}});
+
+test('private best RPC uses member bearer and exact game-only request',async()=>{const x=setup();await start(x);await finish(x);const b={score:450,achievedAt:'2026-12-16T12:00:00Z'};x.replies.push(b);assert.deepEqual(await x.t.personalBest(),b);const c=x.calls.at(-1);assert.equal(c.url,SOURCE+'/rest/v1/rpc/ccg_arena_top5_personal_best');assert.deepEqual(c.body,{p_game_key:cross.gameKey});assert.ok(c.init.headers.Authorization.startsWith('Bearer '));x.replies.push({...b,member_id:id});assert.equal(await x.t.personalBest(),null);x.set(null);assert.equal(await x.t.personalBest(),null);assert.equal(x.t.phase,'closed');});
