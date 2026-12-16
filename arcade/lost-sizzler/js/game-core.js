@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open inventory. Equip the rare jacket, swap to the superior cuirass, remove it, then use a potion."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"COMBAT TRAINING",copy:"Move, defeat the scout, then collect the supplies."}:null;
 }
 function prepareTrainingCombat(world,host,run){
@@ -211,6 +212,34 @@ function prepareTrainingCombat(world,host,run){
     }
   }
   return null;
+}
+// R358: a sanctuary-based lesson with actual carried gear and a potion stack.
+function prepareTrainingEquipment(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="equipment-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.blockingDecor,world.decor]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room||room.dangerous||room.dedicatedHazard)continue;
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+      if(W.roomAt(world,x,y)!==id||!W.playerWalkable(world.map,x,y,host)||busy.has(x+","+y))continue;
+      const spawn={x,y};host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,itemIds:[],collectedIds:[],gearStage:0,potionUsed:false,complete:false};
+      return spawn;
+    }
+  }
+  return null;
+}
+function seedTrainingEquipment(player,run,host){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="equipment-basics"||host?.trainingFixture?.id!=="equipment-basics")return false;
+  const kit=window.CCGLostSizzlerV142R80WearableEquipment?.makeTrainingKit?.();
+  if(!Array.isArray(kit)||kit.length!==2)return false;
+  const before=(player.inventory||[]).map(item=>({...item}));
+  for(const item of [...kit,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:2}]){
+    if(!PGR.inventoryAdd(player,item)){player.inventory=before;return false}
+  }
+  return true;
 }
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
@@ -303,10 +332,10 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?prepareTrainingCombat(world,host,run):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,spawn.x,spawn.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
-  if(practiceSpawn){p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));}
+  if(practiceSpawn){p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
@@ -382,9 +411,26 @@ function noteTrainingDefeat(run,host,enemy,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player||player.id!=="P1"||enemy?.id!==f.enemyId||enemy.alive!==false)return false;
   f.defeated=true;return true;
 }
+function noteTrainingGear(run,host,player,action,item,old=null){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="equipment-basics"||player?.id!=="P1")return false;
+  if(f.gearStage===0&&action==="equip"&&item?.trainingGearId==="rare-body")f.gearStage=1;
+  else if(f.gearStage===1&&action==="equip"&&item?.trainingGearId==="superior-body"&&old?.trainingGearId==="rare-body")f.gearStage=2;
+  else if(f.gearStage===2&&action==="unequip"&&item?.trainingGearId==="superior-body")f.gearStage=3;
+  else return false;
+  return true;
+}
+function noteTrainingPotion(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="equipment-basics"||player?.id!=="P1")return false;
+  f.potionUsed=true;return true;
+}
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="equipment-basics"){
+    if(f.gearStage===3&&f.potionUsed)f.complete=true;
+    if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+    return "EQUIPMENT PRACTICE · "+(["Equip rare jacket","Swap to superior cuirass","Remove superior cuirass","Gear complete"][f.gearStage]||"Equip gear")+" · Potion "+(f.potionUsed?"1":"0")+"/1";
+  }
   if(player&&(player.x!==f.spawn.x||player.y!==f.spawn.y))f.moved=true;
   const count=f.itemIds.filter(id=>(f.collectedIds||[]).includes(id)).length;
   if(f.moved&&f.defeated&&count===f.itemIds.length&&!f.complete){f.complete=true;return "TRAINING COMPLETE · Pause to restart or return to menu"}
