@@ -205,3 +205,31 @@ test('Sports first paint declares the settled responsive stack in order without 
     assert.ok(head.indexOf(hint) >= 0 && head.indexOf(hint) < head.indexOf('<!-- REQUIRED FONT RESTORE -->'));
   }
 });
+
+
+test('Top Picks renders the existing collection Omega layout before deferred enhancement', () => {
+  const page = fs.readFileSync('games/collections/top-picks.html', 'utf8');
+  assert.match(page, /data-ccg-category-theme="top-picks" data-ccg-category-kind="collection" data-ccg-directory="collection-record"/);
+  assert.ok(page.includes('ccg-genre-hero ccg-collection-hero ccg-category-omega__hero" data-ccg-category-icon="*"'));
+  assert.equal((page.match(/class="ccg-category-omega__kicker"/g) || []).length, 1);
+  assert.ok(page.includes('Curated C64 &amp; Amiga archive'));
+  assert.equal((page.match(/data-ccg-category-discovery="true"/g) || []).length, 1);
+  assert.ok(page.includes('<h2>More from CCG Top Picks</h2>'));
+  assert.equal((page.match(/href="\/resources\/css\/ccg-archive-directory.css"/g) || []).length, 1);
+  assert.ok(page.indexOf('data-ccg-category-discovery="true"') < page.indexOf('<section class="ccg-genre-main">'));
+  for (const route of ['licensed-games.html', 'cartridge-games.html', 'retro-specials.html']) assert.ok(page.includes('href="/games/collections/' + route + '"'));
+});
+
+test('Top Picks stages the existing responsive styles in settled order', () => {
+  const page = fs.readFileSync('games/collections/top-picks.html', 'utf8');
+  const head = page.slice(0, page.indexOf('</head>'));
+  let previous = head.indexOf('data-ccg-archive-directory-style');
+  assert.ok(previous >= 0);
+  for (const file of ['ccg-inner-page-density','ccg-responsive-safety','ccg-responsive-page-polish','ccg-sitewide-layout-optimization','ccg-nav-labelled-bridge']) {
+    const link = 'href="/resources/css/' + file + '.css"';
+    assert.equal(page.split(link).length - 1, 1);
+    const index = head.indexOf(link);
+    assert.ok(index > previous, file + ': ordered first-paint stylesheet');
+    previous = index;
+  }
+});
