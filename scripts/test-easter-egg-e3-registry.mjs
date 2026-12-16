@@ -22,7 +22,7 @@ const expectedCodes = [
     "mario", "nokia", "sonic", "warp", "party", "zxspectrum", "pacman",
     "boing", "matrix", "invaders", "heman", "lemmings", "cheeky", "konamicode",
     "bbs", "guru", "sid", "1541", "cracktro", "workbench", "sprite", "modem",
-    "readerror", "kickstart", "nightmare", "daglish",
+    "readerror", "kickstart", "daglish",
 ];
 
 assert.equal(EASTER_EGG_REGISTRY.length, expectedCodes.length, "Registry command count changed");
@@ -57,6 +57,11 @@ const dispatcherUrl = `data:text/javascript;base64,${Buffer.from(dispatcherSourc
 const { E11_CODES, createE11Experience } = await import(dispatcherUrl);
 assert.ok(!E11_CODES.includes("bedrooms"), "Retired BEDROOMS dispatcher entry must not return");
 await assert.rejects(createE11Experience("bedrooms"), /Unknown E11 experience: bedrooms/);
+assert.equal(getEasterEggMetadata("nightmare"), null, "Retired C64 NIGHTMARES command must not be registered");
+assert.ok(!globalSource.includes('data-ccg-secret-code="nightmare"'), "Retired C64 NIGHTMARES menu entry must not return");
+assert.ok(!globalSource.includes('"nightmare":'), "Retired C64 NIGHTMARES keyboard command must not return");
+assert.ok(!E11_CODES.includes("nightmare"), "Retired C64 NIGHTMARES dispatcher entry must not return");
+await assert.rejects(createE11Experience("nightmare"), /Unknown E11 experience: nightmare/);
 assert.ok(listEasterEggs().every(entry => !entry.hidden), "Hidden commands leaked into default list");
 assert.ok(listEasterEggs({ platform: "mobile" }).every(entry => entry.mobile), "Mobile filter failed");
 assert.ok(listEasterEggs({ platform: "desktop" }).every(entry => entry.desktop), "Desktop filter failed");
