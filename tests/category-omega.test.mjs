@@ -233,3 +233,46 @@ test('Top Picks stages the existing responsive styles in settled order', () => {
     previous = index;
   }
 });
+
+// Every generated category record inherits the same initial layout as its runtime.
+test('all 15 genre and seven collection records have static first-paint parity', () => {
+  const groups = [['genres','genre',15],['collections','collection',7]];
+  const link = 'href="/resources/css/ccg-archive-directory.css"';
+  for (const [folder,kind,count] of groups) {
+    const pattern = new RegExp('const '+(kind==='genre'?'genres':'collections')+' = \\{([\\s\\S]*?)\\n\\};');
+    const block = generator.match(pattern);
+    assert.ok(block);
+    const files = [...block[1].matchAll(/^\s*"([^"]+\.html)":/gm)].map(m=>m[1]);
+    assert.equal(files.length,count);
+    for(const file of files){
+      const html = fs.readFileSync('games/'+folder+'/'+file,'utf8');
+      assert.equal(html.split(link).length-1,1,file);
+      assert.ok(html.indexOf(link)<html.indexOf('</head>'),file);
+      let previous=html.indexOf(link);
+      for(const stylesheet of ["ccg-inner-page-density","ccg-responsive-safety","ccg-responsive-page-polish","ccg-sitewide-layout-optimization","ccg-nav-labelled-bridge"]){
+        const href='href="/resources/css/'+stylesheet+'.css"';
+        assert.equal(html.split(href).length-1,1,file+":"+stylesheet);
+        const position=html.indexOf(href);
+        assert.ok(position>previous && position<html.indexOf("</head>"),file+":"+stylesheet);
+        previous=position;
+      }
+      assert.equal(html.split('data-ccg-directory="'+kind+'-record"').length-1,1,file);
+      assert.equal(html.split('class="ccg-category-omega__kicker"').length-1,1,file);
+      assert.equal(html.split('data-ccg-category-discovery="true"').length-1,1,file);
+      assert.ok(html.indexOf('data-ccg-category-discovery="true"')<html.indexOf('<section class="ccg-genre-main">'),file);
+      assert.match(html,/data-ccg-category-icon=/,file);
+    }
+  }
+});
+
+test('multi-route Lighthouse comparisons cannot overwrite or misattribute route evidence', () => {
+  const workflow = fs.readFileSync('.github/workflows/category-omega-validation.yml', 'utf8');
+  assert.ok(workflow.includes('reportdir="reports/${target//\\//_}"'));
+  assert.doesNotMatch(workflow, /reportdir=reports\s*\n/);
+  assert.ok(workflow.includes("const dir = `reports/${target.replaceAll('/', '_')}`;"));
+  assert.ok(workflow.includes("Duplicate Lighthouse report directory"));
+  assert.ok(workflow.includes("report.requestedUrl !== expectedUrl"));
+  assert.ok(workflow.includes("(report.finalDisplayedUrl || report.finalUrl) !== expectedUrl"));
+  assert.ok(workflow.includes("samples(dir, target, 'baseline', mode)"));
+  assert.ok(workflow.includes("samples(dir, target, 'candidate', mode)"));
+});
