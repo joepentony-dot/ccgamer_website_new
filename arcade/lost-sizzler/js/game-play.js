@@ -877,7 +877,7 @@ function movePlayer(p,dx,dy,dash=false){
       if(result==="solved"){showToast("STONEWORK VAULT OPEN","The pressure plate releases the supply chest.","gold",6000);updateQuests()}
     }
     if(!W.playerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
-    p.x=nx;p.y=ny;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
+    p.x=nx;p.y=ny;p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
     const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)r302PlayerImpact(collision,p.dashDamage,"physical",p,{x:-dx,y:-dy});collideWithEnemy(p,collision,ox,oy);break}
     if(host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)hurtPlayer(p,C.stalker.hitDamage,false,C.stalker.name);
     if(nx===world.exit.x&&ny===world.exit.y){
@@ -1507,6 +1507,21 @@ function updateEmergencyAmmo(p,dt){
     showToast("EMERGENCY CAPACITOR READY",`${C.player.emergencyAmmo} reserve shots restored. It is enough to keep fighting, not enough to ignore ammunition.`,"cyan",8000);
   }
 }
+// R375: real elapsed simulation time, no stacking with last-resort regeneration.
+function updateSanctuaryRecovery(p,dt){
+  if(!p)return false;
+  const pad=SYS.sanctuaryPadAt(world,host,p.x,p.y);
+  if(!pad||p.health<=0||p.health>=p.maxHealth){p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;return Boolean(pad)}
+  if(p.sanctuaryHealPad!==pad.id){p.sanctuaryHealPad=pad.id;p.sanctuaryHealMs=0}
+  p.sanctuaryHealMs=(Number(p.sanctuaryHealMs)||0)+Math.max(0,Number(dt)||0);
+  const healed=Math.min(Math.floor(p.sanctuaryHealMs/3000),p.maxHealth-p.health);
+  if(healed>0){
+    p.sanctuaryHealMs-=healed*3000;p.health+=healed;p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+"+healed+" HP",P.green);
+    const f=host.trainingFixture;if(run?.tutorialSandbox&&f?.id==="sanctuary-basics"&&p.id==="P1"&&pad.roomId===f.roomId){f.entered=true;f.padHealed=true}
+    if(p.health>=p.maxHealth)p.sanctuaryHealMs=0;
+  }
+  return true;
+}
 function updateLastResortHealth(p,dt){const healthRemains=(host.items||[]).some(i=>i.active&&i.kind==="health");if(healthRemains||p.health>=p.maxHealth){p.healthRegenMs=0;return}p.healthRegenMs=(p.healthRegenMs||0)+dt;if(p.healthRegenMs<120000)return;p.healthRegenMs-=120000;p.health=Math.min(p.maxHealth,p.health+1);p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+1 HP",P.green);showToast("LAST-RESORT RECOVERY","No health pickups remain on this floor. Two minutes survived: +1 health.","green",7000)}
 function update(dt){
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
@@ -1527,7 +1542,7 @@ function update(dt){
   sendCD-=dt;worldCD-=dt;surroundCD-=dt;specialCD-=dt;move1-=dt;move2-=dt;fire1=Math.max(0,fire1-dt);fire2=Math.max(0,fire2-dt);fireBuffer1=Math.max(0,fireBuffer1-dt);fireBuffer2=Math.max(0,fireBuffer2-dt);lowHealthCD-=dt;updateToast(dt);updateDoors();updateGamepad();
   for(const p of localPlayers()){
     if(p.invuln>0)p.invuln-=dt;if(p.hitStunMs>0)p.hitStunMs=Math.max(0,p.hitStunMs-dt);if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(p.torchMs>0)p.torchMs=Math.max(0,p.torchMs-dt);if(p.rapidMs>0)p.rapidMs=Math.max(0,p.rapidMs-dt);if(p.ammoFlashMs>0)p.ammoFlashMs=Math.max(0,p.ammoFlashMs-dt);
-    PGR.tickTacticalSupplies(p,dt);updateEmergencyAmmo(p,dt);updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
+    PGR.tickTacticalSupplies(p,dt);updateEmergencyAmmo(p,dt);if(updateSanctuaryRecovery(p,dt))p.healthRegenMs=0;else updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
   }
   for(const p of remote.values()){if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.28);else{p.rx+=(p.x-p.rx)*.28;p.ry+=(p.y-p.ry)*.28}}
   for(const e of host.enemies||[])if(e.hpBarMs>0)e.hpBarMs=Math.max(0,e.hpBarMs-dt);for(const g of host.generators||[])if(g.hpBarMs>0)g.hpBarMs=Math.max(0,g.hpBarMs-dt)
