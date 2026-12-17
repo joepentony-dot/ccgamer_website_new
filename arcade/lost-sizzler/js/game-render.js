@@ -2079,7 +2079,11 @@ const r322EnemyPalettes=Object.freeze({
   bombardier:["#1b1c19","#303830","#4f5942","#78805a","#a7a477","#d3b376","#f7d391"],
   wraith:["#171727","#29253e","#43385d","#64517f","#9679ad","#c3a5d7","#f0dbff"],
   shieldKnight:["#192027","#323b43","#52616a","#788b90","#a4b6b7","#c7d4d1","#e5e9d8"],
-  shieldKnightBroken:["#192027","#323b43","#52616a","#788b90","#a4b6b7","#c7d4d1","#e5e9d8"]
+  shieldKnightBroken:["#192027","#323b43","#52616a","#788b90","#a4b6b7","#c7d4d1","#e5e9d8"],
+  spider:["#201823","#46313d","#76505a","#ad7978","#d1aa92","#f0c29a","#e84f54"],
+  skeleton:["#26252a","#56504a","#8c8470","#beb29a","#e3d6b5","#fff0ce","#81c9ba"],
+  root:["#20271d","#3c4429","#636140","#8b7950","#b4a26e","#d4c389","#b4ec70"],
+  firebreather:["#2d1c21","#59302b","#944739","#c46c42","#e8a15a","#ffda8b","#fff0b1"]
 });
 function r322EnemyCell(kind,row,state,frame){
   const pal=r322EnemyPalettes[kind];if(!pal)return null;
@@ -2093,6 +2097,66 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // R379: original anatomy for four existing creature families, with
+  // independent gait, attack silhouette, rear pose and grounded defeat.
+  if(["spider","skeleton","root","firebreather"].includes(kind)){
+    const y=bob+(hurt?1:death?3:0),reach=attack?[0,2,4,1][f]:0;
+    if(death&&f>=2){
+      if(kind==="spider"){rect(6,23,16,4,1);rect(9,22,10,3,3);for(const x of [3,6,20,23])rect(x,25,3,2,2)}
+      if(kind==="skeleton"){rect(4,23,7,3,4);rect(15,24,10,2,5);rect(11,21,4,5,3);rect(6,22,3,2,1);rect(19,20,2,5,4)}
+      if(kind==="root"){rect(3,24,22,3,2);rect(8,22,12,4,3);rect(12,21,4,2,5);rect(20,23,4,2,4)}
+      if(kind==="firebreather"){rect(4,23,21,4,1);rect(7,22,13,4,3);rect(4,21,6,3,4);rect(20,24,6,2,2)}
+    }else if(kind==="spider"){
+      // Eight articulated legs, separate abdomen and fangs.
+      for(let i=0;i<4;i++)for(const dir of [-1,1]){
+        const yy=9+i*4+y,offset=walk?((i+f)%2?2:-1):0,tip=14+dir*(11+(i===1?1:0));
+        const knee=14+dir*(7+i%2),endY=yy+2+offset-(i===0?reach:0);
+        poly([[14+dir*4,yy],[knee,yy-2+offset],[tip,endY],[tip,endY+2],[knee,yy+1+offset],[14+dir*4,yy+2]],1);
+        rect(Math.min(knee,tip),endY,Math.abs(knee-tip)+1,1,3);put(tip,endY+1,5);
+      }
+      poly([[9,3+y],[18,3+y],[23,9+y],[21,17+y],[17,20+y],[9,18+y],[5,12+y],[6,7+y]],1);
+      poly([[10,5+y],[17,5+y],[20,9+y],[19,15+y],[15,17+y],[9,15+y],[7,10+y]],3);
+      rect(10,6+y,7,2,4);rect(11,9+y,5,3,2);rect(12,10+y,3,1,5);
+      const hy=back?9+y:17+y;
+      poly([[10,hy],[18,hy],[20,hy+4],[17,hy+7],[10,hy+6],[8,hy+3]],2);
+      if(!back){rect(10+(side?2:0),hy+2,2,2,7);if(!side)rect(16,hy+2,2,2,7);rect(10,hy+5,2,2+reach,6);rect(16,hy+5,2,2+reach,6)}
+      else rect(12,hy+2,4,2,4);
+    }else if(kind==="skeleton"){
+      // Exposed ribs, skull, jointed bone legs and chipped blade.
+      for(const [x,dy] of [[9,step],[16,-step]]){rect(x,20+y,3,6+dy,1);rect(x+1,21+y,1,5+dy,5);rect(x-1,26+y+dy,5,2,3);rect(x,26+y+dy,3,1,5)}
+      rect(11,11+y,6,11,1);rect(13,11+y,2,9,4);
+      for(let j=0;j<4;j++){rect(8+j%2,12+y+j*2,5,1,5);rect(15,12+y+j*2,5-j%2,1,4)}
+      rect(10,19+y,8,3,3);rect(12,20+y,4,1,1);
+      poly([[10,2+y],[17,2+y],[20,5+y],[20,9+y],[17,12+y],[11,12+y],[8,9+y],[8,5+y]],1);
+      rect(10,3+y,8,6,4);rect(10,3+y,5,2,6);rect(11,9+y,6,3,5);
+      if(!back){rect(10+(side?2:0),6+y,3,2,1);if(!side)rect(16,6+y,3,2,1);put(14,8+y,1);rect(12,10+y,4,1,2)}
+      else rect(11,6+y,6,2,3);
+      rect(5,12+y,3,8,4);rect(20,12+y-reach,3,8,4);rect(6,15+y,1,2,1);rect(21,15+y-reach,1,2,1);
+      rect(23,5+y-reach,2,14,1);rect(24,6+y-reach,1,11,11);rect(21,17+y-reach,6,2,19);
+    }else if(kind==="root"){
+      // Root-bound torso, bark ridges, forked roots and grasping vines.
+      poly([[10,2+y],[17,1+y],[21,8+y],[20,14+y],[24,23+y],[21,27],[15,24],[12,28],[8,24],[3,27],[5,20+y],[8,14+y],[6,8+y]],1);
+      poly([[10,4+y],[16,3+y],[19,8+y],[17,15+y],[20,23],[15,22],[12,25],[9,21],[8,15+y],[8,8+y]],3);
+      for(const [x,yy,h] of [[10,6,8],[15,4,10],[12,14,10],[17,15,6]]){rect(x,yy+y,2,h,2);rect(x,yy+y,1,h-1,4)}
+      rect(9,4+y,3,2,5);rect(16,3+y,2,3,5);
+      if(!back){rect(10+(side?2:0),9+y,3,2,1);if(!side)rect(16,9+y,3,2,1);put(11+(side?2:0),9+y,7);if(!side)put(17,9+y,7);rect(12,13+y,5,1,1)}
+      else rect(11,8+y,6,5,2);
+      for(const dir of [-1,1]){const ex=14+dir*(10+Math.min(2,reach)),ey=14+y-reach+(walk?step*dir:0);poly([[14+dir*4,12+y],[ex,ey],[ex,ey+3],[14+dir*4,17+y]],2);rect(ex-1,ey,3,2,5)}
+      rect(7+step,24,4,3,4);rect(17-step,24,4,3,4);
+    }else{
+      // Crocodilian muzzle, plated scales, throat ember and articulated tail.
+      poly([[8,6+y],[13,2+y],[19,4+y],[22,8+y],[25,11+y],[23,15+y],[19,16+y],[21,21+y],[26,23+y],[26,26],[19,26],[16,22+y],[9,23+y],[5,18+y],[6,12+y]],1);
+      poly([[10,7+y],[14,4+y],[18,5+y],[20,10+y],[23,12+y],[20,14+y],[16,14+y],[18,20+y],[15,23+y],[9,21+y],[7,17+y]],3);
+      for(const [x,yy] of [[10,8],[14,6],[16,10],[9,14],[13,16],[15,19]]){rect(x,yy+y,3,2,4);put(x,yy+y,5)}
+      for(const [x,dy] of [[8,step],[16,-step]]){rect(x,21+y,5,5+dy,2);rect(x-1,25+y+dy,7,2,1);rect(x,25+y+dy,2,1,5)}
+      if(!back){rect(15+(side?1:0),8+y,3,2,1);put(16+(side?1:0),8+y,7);rect(18,12+y,6,2,1);rect(20,12+y,1,2,6);rect(17,15+y,3,3,attack?7:5)}
+      else{rect(11,6+y,4,10,2);for(let j=0;j<4;j++)rect(12,7+y+j*3,3,1,5)}
+      if(attack&&!back){rect(22,13+y,2,1,6);rect(23,12+y,Math.min(4,reach+1),3,5);put(26,13+y,7)}
+      rect(21,22+y,4,2,4);
+    }
+    if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}
+    return {width,height,pixels,colours};
+  }
   if(kind==="shieldKnight"||kind==="shieldKnightBroken"){
     const broken=kind==="shieldKnightBroken",y=bob+(hurt?1:death?3:0),fy=side?2:0;
     if(death&&f>=2){
@@ -2240,8 +2304,9 @@ function r322EnemyCanvas(kind,row,state,frame){
   r322EnemyCells.set(key,canvas);return canvas;
 }
 function r329EnemyArtKind(e){if(e?.kind==="knight"&&e.r299Role==="shield")return e.r302ShieldCharges>0?"shieldKnight":"shieldKnightBroken";return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
-function r322DrawEnemy(e,cx,cy){
+function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const artKind=r329EnemyArtKind(e);
+  if(["spider","skeleton","root","firebreather"].includes(artKind)&&!creatureOwner)return false;
   if(!r322EnemyPalettes[artKind]||e.follower||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
@@ -2316,6 +2381,7 @@ function r286AuthoredEnemyPose(e,now,still){
   return {...base,state:"idle",column};
 }
 function drawAuthoredDungeonEnemySprite(e,cx,cy){
+  if(["spider","skeleton","root","firebreather"].includes(e?.kind)&&r322DrawEnemy(e,cx,cy,true))return true;
   if(e?.follower||e?.treasureGoblin||e?.deathStalker||e?.voidStalker)return false;
   const art=DUNGEON_ENEMY_ART[e?.kind],sheet=art&&lostSizzlerPixelAssets[art.sheet];
   if(!sheet?.complete||sheet.naturalWidth!==320||sheet.naturalHeight!==320)return false;
