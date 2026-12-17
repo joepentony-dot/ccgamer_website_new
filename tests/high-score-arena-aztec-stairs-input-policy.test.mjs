@@ -34,3 +34,15 @@ test('gap escape finds a reachable narrow gap when the discrete lane policy free
  assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape'}),0,'stay when safe');
  x.ram[8]=2;assert.equal(stairsInput({...x,strategy:'gap-escape'}),0);
 });
+
+test('overlapping neighbours remain barriers on both sides of an escape gap',()=>{
+ const x=sample();x.regs[0]=112;x.regs[1]=100;x.regs[2]=174;x.regs[3]=100;x.regs[4]=236;x.regs[5]=100;
+ for(const target of [48,300]){
+  x.regs[8]=x.regs[10]=128;
+  assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape',target}),8);
+  x.regs[8]=x.regs[10]=160;
+  assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape',target}),4);
+  x.regs[8]=x.regs[10]=144;
+  assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape',target}),0);
+ }
+});

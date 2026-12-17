@@ -15,7 +15,9 @@ export function stairsInput({ram,regs,screenBase,target=174,lookAhead=85,clearan
  if(strategy==='gap-escape'){
   if(!blocks.length||blocks.every(b=>Math.abs(px-b)>=clearance))return 0;
   const distance=l=>Math.min(...blocks.map(b=>Math.abs(l-b)));
-  const reachable=l=>blocks.every(b=>Math.abs(b-px)<clearance||b<Math.min(px,l)||b>Math.max(px,l));
+  // A blocker exactly at the current centre permits escape in either direction.
+  // All other blocker centres remain barriers, even inside clearance.
+  const reachable=l=>blocks.every(b=>b===px||b<Math.min(px,l)||b>Math.max(px,l));
   const candidates=[...new Set([px,...Array.from({length:64},(_,i)=>48+i*4)])].filter(l=>l>=48&&l<=300&&reachable(l));
   if(!candidates.length)return 0;
   const safe=candidates.filter(l=>distance(l)>=clearance);
