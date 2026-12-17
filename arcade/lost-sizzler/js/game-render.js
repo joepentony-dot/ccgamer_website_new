@@ -1954,6 +1954,8 @@ function drawPixelEnemySprite(e,cx,cy){
 }
 function enemyCreditPreviewEntity(row){
   const key=String(row?.key||""),kind=String(row?.kind||"guardian"),name=String(row?.name||"Enemy"),enemy={id:`credit-${key||kind}`,kind,alive:true,aiState:"idle",facing:{x:1,y:0},armor:0,flash:0};
+  if(Number.isInteger(row?.bossFloor)&&row.bossFloor>=1&&row.bossFloor<=15){enemy.r114GrotesqueBoss=true;enemy.r114BossFloor=row.bossFloor}
+  if(typeof row?.role==="string"&&row.role){enemy.r299Role=row.role;if(row.role==="shield")enemy.r302ShieldCharges=1}
   if(row?.named&&key!=="count-loadula")enemy.follower={name,kind,initials:row.initials||name.slice(0,2).toUpperCase(),avatar:row.avatar||""};
   if(key==="death-stalker"){enemy.deathStalker=true;enemy.voidStalker=true;enemy.stalker=true}
   if(key==="archive-wraith")enemy.horrorCreature=true;
@@ -1971,6 +1973,7 @@ function drawCountLoadulaCreditSprite(cx,cy){
 }
 // R399: use the actual cached combat cells for ordinary modern enemies.
 function r399CreditCombatCell(preview){
+  if(preview.r114GrotesqueBoss)return r380BossCanvas(preview.r114BossFloor,"idle",0,0);
   if(preview.follower||preview.treasureGoblin||preview.guardian||preview.exitWarden||preview.champion||preview.deathStalker||preview.voidStalker)return null;
   const kind=r329EnemyArtKind(preview);
   if(!Object.prototype.hasOwnProperty.call(r322EnemyPalettes,kind))return null;
