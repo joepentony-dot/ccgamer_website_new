@@ -516,6 +516,10 @@ jobs:
             return {
               lcp: report.audits['largest-contentful-paint']?.numericValue,
               cls: report.audits['cumulative-layout-shift']?.numericValue,
+              observedLcp: report.audits.metrics?.details?.items?.[0]?.observedLargestContentfulPaint ?? null,
+              lcpNode: report.audits['largest-contentful-paint-element']?.details?.items?.[0]?.items?.[0]?.node?.selector ?? null,
+              lcpAttribution: report.audits['lcp-breakdown-insight']?.details?.items ?? report.audits['largest-contentful-paint-element']?.details?.items ?? null,
+              portraitRequests: (report.audits['network-requests']?.details?.items || []).filter(item => new URL(item.url).pathname === '/resources/images/composers/'+dir.split('_')[1]+'.webp').map(item => ({start: item.networkRequestTime ?? item.startTime ?? null, bytes: item.transferSize ?? null, priority: item.priority ?? null})),
               portraitProbes: (report.audits['network-requests']?.details?.items || []).filter(item => {
                 const slug=dir.split('_')[1];
                 return ['jpg','jpeg','png'].some(ext=>new URL(item.url).pathname==='/resources/images/composers/'+slug+'.'+ext);
@@ -551,7 +555,8 @@ jobs:
             const portraitGate = candidateRuns.every(r=>r.portraitProbes===0);
             const passed = portraitGate && pairedDelta.lcp <= lcpAllowance && pairedDelta.cls <= clsAllowance;
             summary.push({mode, baseline: before, candidate: after, pairedDelta,
-              lcpCeiling, clsCeiling, lcpAllowance, clsAllowance, portraitGate, portraitProbesBefore:baseRuns.map(r=>r.portraitProbes), portraitProbesAfter:candidateRuns.map(r=>r.portraitProbes), passed});
+              lcpCeiling, clsCeiling, lcpAllowance, clsAllowance, portraitGate, portraitProbesBefore:baseRuns.map(r=>r.portraitProbes), portraitProbesAfter:candidateRuns.map(r=>r.portraitProbes), passed,
+              diagnostics: {baseline: baseRuns.map(({observedLcp,lcpNode,lcpAttribution,portraitRequests})=>({observedLcp,lcpNode,lcpAttribution,portraitRequests})), candidate: candidateRuns.map(({observedLcp,lcpNode,lcpAttribution,portraitRequests})=>({observedLcp,lcpNode,lcpAttribution,portraitRequests}))}});
             if (!passed) failure = true;
           }
           fs.writeFileSync(`${dir}/summary.json`, JSON.stringify(summary, null, 2));

@@ -136,6 +136,19 @@ test("composer CLS pilot gives the measured LCP portraits early priority", () =>
       assert.ok(head.indexOf(hint) >= 0 && head.indexOf(hint) < master);
     }
     assert.match(source, /class="ccg-composer-profile__image" loading="eager" fetchpriority="high"/);
+    const href = "/resources/images/composers/" + slug + ".webp";
+    const hint = '<link rel="preload" as="image" href="' + href + '" type="image/webp" fetchpriority="high">';
+    assert.equal(source.split(hint).length, 2);
+    assert.ok(head.indexOf(hint) >= 0 && head.indexOf(hint) < master);
+    assert.equal(source.split('<img src="' + href + '"').length, 2);
+    const shell = require("../scripts/normalize-public-header-shell.js");
+    const options = { root: process.cwd(), relativePath: "music/" + slug + "/index.html" };
+    const staged = shell.normaliseHtml(source, options);
+    assert.equal(staged.malformed, false);
+    assert.ok(staged.applicable);
+    assert.equal(staged.html.split(hint).length, 2);
+    assert.ok(staged.html.indexOf(hint) < staged.html.indexOf("</head>"));
+    assert.equal(shell.normaliseHtml(staged.html, options).html, staged.html);
   }
 });
 

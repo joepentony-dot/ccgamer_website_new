@@ -46,3 +46,13 @@ test('overlapping neighbours remain barriers on both sides of an escape gap',()=
   assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape',target}),0);
  }
 });
+
+test('timed crossing permits an early escape but not a late crossing using observed restart geometry',()=>{
+ const x=sample();x.regs[0]=48;x.regs[1]=14;x.regs[2]=96;x.regs[3]=18;x.regs[4]=160;x.regs[5]=22;x.regs[8]=x.regs[10]=144;
+ assert.equal(stairsInput({...x,target:268,clearance:36,strategy:'timed-cross'}),8,'early escape across distant block');
+ x.regs[1]=105;x.regs[3]=135;x.regs[5]=165;x.regs[8]=x.regs[10]=128;
+ assert.equal(stairsInput({...x,target:268,clearance:36,strategy:'timed-cross'}),0,'late crossing must remain blocked');
+ x.regs[8]=x.regs[10]=200;x.regs[0x10]=0x30;x.regs[8]=x.regs[10]=12;
+ assert.equal(stairsInput({...x,target:268,clearance:36,strategy:'timed-cross'}),0,'safe preferred lane stays still');
+ x.ram[8]=2;assert.equal(stairsInput({...x,target:268,strategy:'timed-cross'}),0,'no two-player input');
+});
