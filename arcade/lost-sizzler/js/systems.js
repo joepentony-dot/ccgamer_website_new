@@ -1103,6 +1103,29 @@ window.CCGSystems=(()=>{
   }
 
   function isPermanentLit(world,x,y){return (world.wallLights||[]).some(l=>Math.hypot(x-l.x,y-l.y)<=l.radius&&W.roomAt(world,x,y)===l.roomId)}
+  // R375: one deterministic, unobstructed regeneration tile per genuine Sanctuary.
+  function prepareSanctuaryPads(world,host){
+    const blocked=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.shrines,host.switches,host.traps,[host.stalker,host.rescue,world.exit,world.start]])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))blocked.add(cell(q.x,q.y));
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])blocked.add(cell(q.x,q.y));
+    const pads=[];
+    for(const id of world.sanctuaryRooms||[]){
+      const room=world.rooms.find(r=>r.id===id);if(!room?.sanctuary||room.dangerous||room.dedicatedHazard)continue;
+      const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),cells=[];
+      const safe=(x,y)=>W.roomAt(world,x,y)===id&&W.playerWalkable(world.map,x,y,host)&&!blocked.has(cell(x,y));
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(!safe(x,y)||!isPermanentLit(world,x,y)||![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>safe(x+dx,y+dy)))continue;
+        cells.push({id:"sanctuary-pad-"+id,roomId:id,x,y});
+      }
+      cells.sort((a,b)=>Math.abs(a.x-cx)+Math.abs(a.y-cy)-Math.abs(b.x-cx)-Math.abs(b.y-cy)||a.y-b.y||a.x-b.x);
+      if(cells.length)pads.push(cells[0]);
+    }
+    world.sanctuaryPads=pads;return pads;
+  }
+  function sanctuaryPadAt(world,host,x,y){
+    const pad=(world?.sanctuaryPads||[]).find(q=>q.x===x&&q.y===y);
+    return pad&&inSanctuary(world,x,y)&&W.playerWalkable(world.map,x,y,host)?pad:null;
+  }
   function inSanctuary(world,x,y){const id=W.roomAt(world,x,y);return (world.sanctuaryRooms||[]).includes(id)}
   function trapActive(t,now){const phase=(now+t.phase)%t.period;return phase<t.period*.46}
   function roomDoorIds(host,roomId){return (host.doors||[]).filter(d=>d.type==="room"&&d.roomId===roomId).map(d=>d.id)}
@@ -1161,5 +1184,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
