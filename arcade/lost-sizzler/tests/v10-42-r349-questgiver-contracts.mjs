@@ -32,7 +32,7 @@ function verify(source,assert){
   api.restore(JSON.parse(JSON.stringify(api.get())));api.interact();assert(api.get().gold===spec.gold);
  }
  for(const flag of ["daily","specialMode","tutorial","tutorialSandbox"]){api.restore({floor:2,stats:{},[flag]:true});api.interact();assert(!api.get().r349Contracts);}
- assert(source.includes("r349QuestgiverInteraction(p);triggerRescue(p);"));
+ assert.match(source,/r349QuestgiverInteraction\(p\);\s*r383ResidentInteraction\(p\);\s*triggerRescue\(p\);/,"player interaction must retain entrance questgiver, Sanctuary resident and scout rescue in order");
 }
 verify(source,assert);
 console.log("R349 campaign questgiver contract ledger PASS");
