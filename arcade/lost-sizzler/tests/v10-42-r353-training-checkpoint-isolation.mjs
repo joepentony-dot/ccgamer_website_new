@@ -471,3 +471,26 @@ function verifySanctuaryPractice(read,assert){
 }
 verifySanctuaryPractice(read,assert);
 console.log("R372 native Sanctuary refuge, immunity and potion recovery PASS");
+
+
+function verifyExitPractice(read,assert){
+ const core=read("game-core.js"),campaign=read("v10-42-five-depth-campaign.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js","ai.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(core,"function floorComplete(","\nfunction ")+cut(campaign,"    function authorizeInterimExit(","    function noteProgressionRecovery(")+`
+ let world,host,run,p1,mode="playing",wins=0;const input=new Set(),S={sfx(k){if(k==="win")wins++}},showToast=()=>{},sync=()=>{},CFG=C,floorNumber=r=>Number(r.floor),bankClearedFloorProgress=()=>{throw Error("campaign bank called")};
+ return {W,PGR,SYS,trainingChamberPlan,prepareTrainingExit,seedTrainingExitMap,trainingObjective,noteTrainingDefeat,completeTrainingExit,ensureInterimExit,floorComplete,wins:()=>wins,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;wins=0}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("exit-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingExit(world,host,run);assert(pos,"exit lane missing "+difficulty);const f=host.trainingFixture,p={id:"P1",name:"Training",...pos};api.set(world,host,run,p);const seen=new Map();assert(api.seedTrainingExitMap(world,host,run,p,seen));const pct=Math.round(api.PGR.roomCompletion(seen.get(p.id),world)*100);assert(pct>=70);
+  api.SYS.updateObjective(host,run,pct);assert(!api.ensureInterimExit(host,run));assert(!host.exitOpen&&!host.objective.complete);assert(api.trainingObjective(run,host,p).includes("defeat"));
+  Object.assign(p,world.exit);api.floorComplete(p.name);assert(!f.complete);assert.equal(api.wins(),0);
+  host.guardian.alive=false;host.guardian.hp=0;assert(api.noteTrainingDefeat(run,host,host.guardian,p));api.SYS.updateObjective(host,run,pct);assert(api.ensureInterimExit(host,run));assert(host.exitOpen&&host.objective.complete&&!host.exitSigilCollected);assert(api.trainingObjective(run,host,p).includes("unlocked stairs"));
+  Object.assign(p,pos);api.floorComplete(p.name);assert(!f.complete);Object.assign(p,world.exit);api.floorComplete(p.name);assert(f.complete);assert.equal(api.wins(),1);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(!run.floorComplete);assert.equal(run.floor,1);api.floorComplete(p.name);assert.equal(api.wins(),1);
+  const normal=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.prepareTrainingExit(world,host,normal),null);
+ }
+ assert(campaign.includes('if(UI?.mission&&!runState.tutorialSandbox)'));assert(play.includes('if(host.exitOpen){floorComplete(p.name);return}'));assert(read("v10-23-tutorial-guidance.js").includes('exit.id="training-exit-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("exit-basics")'));
+}
+verifyExitPractice(read,assert);
+console.log("R373 Threshold exit gate, real campaign stairs authorization and isolated completion PASS");
