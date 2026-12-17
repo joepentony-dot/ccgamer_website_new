@@ -3006,7 +3006,7 @@ function drawPlayer(p,kind="p1"){
     px(cx,cy,-12,-4-step*.25,4,7,"#a5863d");px(cx,cy,8,-4+step*.25,4,7,"#a5863d");px(cx,cy,-8+step,10,6,7,"#25202b");px(cx,cy,2-step,10,6,7,"#25202b");px(cx,cy,-9+step,15,7,3,"#111015");px(cx,cy,2-step,15,7,3,"#111015");px(cx,cy,-5,-2,10,8,"#17101e");ctx.strokeStyle=col;ctx.lineWidth=1;ctx.strokeRect(cx-5,cy-2,10,8);ctx.fillStyle=col;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);drawPlayerWeapon(p,cx,cy,d);
   }
   if(swingActive&&!hurt&&(punyReady||sheet?.complete&&sheet.naturalWidth>=192))r291DrawAuthoredMeleeSweep(p,cx,cy,now,still);
-  drawPlayerEquipmentOverlay(p,cx,cy,d);
+  drawPlayerEquipmentOverlay(p,cx,cy,d,{step,still,pose:pose.state});
   r286DrawCarriedTorch(p,cx,cy,d,now,still);
   if(hurt){ctx.fillStyle=P.cyan;ctx.fillRect(cx-12,cy-19,4,3);ctx.fillRect(cx+8,cy-18,4,3)}ctx.restore();if(kind==="remote")label(p.name,{x:s.x,y:s.y-2},col);drawTransientHealth(p,s,col);drawPlayerResources(p,s,col,kind)
 }
