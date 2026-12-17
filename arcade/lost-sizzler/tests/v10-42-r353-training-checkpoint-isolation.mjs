@@ -448,3 +448,26 @@ function verifyGuardianPractice(read,assert){
 }
 verifyGuardianPractice(read,assert);
 console.log("R371 native Guardian identity, elemental damage and defeat ledger PASS");
+
+
+function verifySanctuaryPractice(read,assert){
+ const core=read("game-core.js"),local=read("game-local-runtime.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(local,"function usePotion(","\nfunction ")+cut(play,"function hurtPlayer(","const canonicalPlayerDamage=")+`
+ let world,host,run;const S={sfx(){}},showToast=()=>{},sync=()=>{};
+ return {W,PGR,SYS,trainingChamberPlan,prepareTrainingSanctuary,seedTrainingSanctuary,trainingObjective,noteTrainingPotion,usePotion,hurtPlayer,set:(w,h,r)=>{world=w;host=h;host.worldRef=w;run=r}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("sanctuary-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);api.set(world,host,run);
+  const pos=api.prepareTrainingSanctuary(world,host,run);assert(pos,"sanctuary route unavailable "+difficulty);const f=host.trainingFixture,p={id:"P1",...pos,maxHealth:12,health:12,maxMana:100,mana:20,inventory:[],inventorySlots:5,inventoryCapacityVersion:2};
+  assert(api.seedTrainingSanctuary(p,run,host));assert.equal(p.health,8);assert(!api.SYS.inSanctuary(world,p.x,p.y));assert(api.trainingObjective(run,host,p).includes("Enter"));assert(!api.noteTrainingPotion(run,host,p));assert(!f.complete);
+  for(let i=f.route.length-1;i>=0;i--){const q=f.route[i];assert(api.W.playerWalkable(world.map,q.x,q.y,host));if(i>0){const next=f.route[i-1];assert.equal(Math.abs(q.x-next.x)+Math.abs(q.y-next.y),1)}Object.assign(p,q)}
+  assert(api.SYS.inSanctuary(world,p.x,p.y));assert((world.wallLights||[]).some(l=>l.roomId===f.roomId&&l.permanent));assert(api.trainingObjective(run,host,p).includes("Use"));assert.equal(api.hurtPlayer(p,3,false,"enemy"),false);assert.equal(p.health,8);
+  api.usePotion(p);assert.equal(p.health,12);assert.equal(api.PGR.inventoryKindCount(p,"potion"),0);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));
+  const campaign=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.prepareTrainingSanctuary(world,host,campaign),null);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('sanctuary.id="training-sanctuary-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("sanctuary-basics")'));
+}
+verifySanctuaryPractice(read,assert);
+console.log("R372 native Sanctuary refuge, immunity and potion recovery PASS");
