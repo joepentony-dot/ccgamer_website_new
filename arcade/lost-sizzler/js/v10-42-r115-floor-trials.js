@@ -826,9 +826,54 @@
     for(const row of rows){row.active=false;row.toggled=row===sw}
     h.revision=(h.revision||0)+1;return {name:def.name,kind:def.kind};
   }
+  // R405: balance three interconnected cisterns without a timer or resource cost.
+  function r405InstallSluice(w,h,r){
+    const f=floorOf(r);
+    if(r?.tutorialSandbox||!PGR.portableSupplyPool(r).length||!r330EncounterFloor(r,f,[8,10,11,12,14,15],"sluice",r.r405SluiceFloor)||h.r405Sluice)return null;
+    const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const q of [h.r307Merchant,h.r321Stone,h.r328Station,h.r309Runes,h.r341Brake,h.r114BossFight,h.r403Salvage])if(q?.roomId!=null)busy.add(q.roomId);
+    for(const q of [...(h.switches||[]),...(h.chests||[])])if(q.r300Expedition||q.r300ExpeditionCache||q.r305VaultPad||q.r305VaultCache||q.r309Rune||q.r309RuneCache)busy.add(q.roomId??W.roomAt(w,q.x,q.y));
+    for(const q of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shrines||[]),...(h.shops||[]),...(h.enemies||[]),...(h.doors||[]),...(h.blockingDecor||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[]),h.stalker,h.guardian,h.alchemist,h.sanctuaryKeeper])if(Number.isFinite(q?.x)&&Number.isFinite(q?.y))reserved.add(cellKey(q.x,q.y));
+    const choices=[];
+    for(const room of w.rooms||[]){
+      if(!room||busy.has(room.id)||room.optional||room.sanctuary||room.sigilRoom||room.dedicatedHazard||room.voidRoom||room.traderRoom||room.dangerous||room.w<5||room.h<5)continue;
+      const cells=new Map(roomCells(w,h,room).filter(q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y))&&W.playerWalkable(w.map,q.x,q.y,h)).map(q=>[cellKey(q.x,q.y),q]));
+      for(const q of cells.values()){
+        const square=Array.from({length:9},(_,i)=>cells.get(cellKey(q.x+i%3,q.y+Math.floor(i/3))));
+        if(square.every(Boolean))choices.push([square[0],square[2],square[8],square[6]]);
+      }
+    }
+    if(!choices.length)return null;
+    const loot=PGR.portableLootForFloor(r,"sluice-reward");if(!loot||!PGR.portableSupply(loot.kind))return null;
+    const hash=PGR.portableSupplyHash(String(r.seed)+"|"+f+"|sluice"),cells=choices[hash%choices.length],id="r405-sluice-f"+f;
+    const levels=[4,1,1];for(let i=0;i<hash%3;i++)levels.push(levels.shift());
+    h.switches.push(...cells.map((q,i)=>({id:id+"-"+i,...q,active:i<3,toggled:false,shotOnly:false,r405Sluice:i})));
+    h.r405Sluice={id,roomId:cells[0].roomId,phase:"ready",levels,loot:loot.kind,moves:0};
+    r.r405SluiceFloor=f;return h.r405Sluice;
+  }
+  function r405UseSluice(h,p,sw,shot=false){
+    const v=h?.r405Sluice,i=sw?.r405Sluice;
+    if(!v||!p||!(p.health>0)||shot||!sw?.active||p.x!==sw.x||p.y!==sw.y||!Number.isInteger(i)||i<0||i>3||sw.id!==v.id+"-"+i||!(h.switches||[]).includes(sw))return null;
+    const rows=[0,1,2,3].map(k=>(h.switches||[]).find(q=>q.id===v.id+"-"+k&&q.r405Sluice===k));
+    if(rows.some(q=>!q)||!Array.isArray(v.levels)||v.levels.length!==3||!v.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=6)||v.levels.reduce((a,b)=>a+b,0)!==6)return null;
+    if(i===3){
+      if(v.phase!=="solved")return null;
+      const def=PGR.portableSupply(v.loot);if(!def)return null;
+      if(!PGR.inventoryAdd(p,{kind:def.kind,name:def.name,short:def.short,qty:1}))return {full:true};
+      v.phase="claimed";sw.active=false;sw.toggled=true;h.revision=(h.revision||0)+1;return {claimed:true,name:def.name};
+    }
+    if(v.phase!=="ready"||rows.slice(0,3).some(q=>!q.active)||rows[3].active)return null;
+    if(v.levels[i]===0)return {empty:true,levels:[...v.levels]};
+    v.levels[i]--;v.levels[(i+1)%3]++;v.moves++;
+    const solved=v.levels.every(n=>n===2);
+    if(solved){v.phase="solved";for(const row of rows.slice(0,3)){row.active=false;row.toggled=true}rows[3].active=true}
+    h.revision=(h.revision||0)+1;return {solved,levels:[...v.levels]};
+  }
   const baseDecorate=SYS.decorate.bind(SYS);
   SYS.decorate=function r115Decorate(worldState,hostState,runState){
-    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);r328InstallStation(worldState,resolved,runState);r341InstallBrake(worldState,resolved,runState);r403InstallSalvage(worldState,resolved,runState);return resolved
+    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);r328InstallStation(worldState,resolved,runState);r341InstallBrake(worldState,resolved,runState);r403InstallSalvage(worldState,resolved,runState);r405InstallSluice(worldState,resolved,runState);return resolved
   };
   const baseUpdateObjective=SYS.updateObjective.bind(SYS);
   SYS.updateObjective=function r115UpdateObjective(hostState,runState,explorePct=0){
@@ -847,6 +892,13 @@
   if(typeof activateSwitch==="function"){
     const baseActivateSwitch=activateSwitch;
     activateSwitch=function r115ActivateSwitch(sw,player,shot=false){
+      if(sw?.r405Sluice!=null){
+        const result=r405UseSluice(host,player,sw,shot);if(!result)return false;
+        if(result.full){showToast("SLUICE CACHE","Free inventory space. The reward remains available.","cyan",4000);return false}
+        if(result.empty){showToast("EMPTY CISTERN","Step on another valve to transfer water. Balance all three at 2.","cyan",3200);return false}
+        S.sfx(result.claimed?"pickup":result.solved?"open":"switch");
+        showToast(result.claimed?"SLUICE CACHE CLAIMED":result.solved?"CISTERNS BALANCED":"SLUICE — "+result.levels.join(" / "),result.claimed?result.name+" recovered.":result.solved?"The supply locker is unlocked.":"Each valve sends one unit to the next cistern. Target: 2 / 2 / 2.","gold",4400);updateQuests();return true;
+      }
       if(sw?.r403Salvage){const result=r403ClaimSalvage(host,player,sw,shot);if(!result)return false;if(result.full){showToast("SALVAGE LOCKERS","Free inventory space. Both choices remain available.","cyan",4200);return false}S.sfx("pickup");showToast("SALVAGE RECOVERED",result.name+" collected. The other locker is sealed.","gold",5200);updateQuests();return true}
       if(sw?.r341Brake){if(!r341UseBrake(host,player,sw,shot))return false;S.sfx("door");showToast("CROSSBOWS DISARMED","The service brake has locked this gallery's firing mechanism. Other traps remain active.","green",6500);updateQuests();return true}
       if(sw?.r328Station){const result=r328ClaimStation(host,player,sw,shot);if(!result)return false;if(result.full){showToast("FIELD STATION",result.choice==="medical"?"Health is full. Medical supplies remain available.":result.choice==="armour"?"Armour is full. Repair supplies remain available.":"Ammo is full. Ammunition remains available.","cyan",3200);return false}S.sfx("pickup");showToast("FIELD STATION RESUPPLIED","+"+result.amount+(result.choice==="medical"?" HEALTH":result.choice==="armour"?" ARMOUR":" AMMO")+". Shared supplies exhausted.","green",5200);updateQuests();return true}
@@ -918,6 +970,24 @@
       const result=baseDrawShrinesSwitches(...args),trial=host?.floorTrial;
       for(const sw of host.switches||[])if(sw.r300Expedition&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3){
         const p=ws(sw.x,sw.y);label(sw.toggled?"EXPEDITION NOTE — READ":"EXPEDITION NOTE — STEP ON",{x:p.x,y:p.y-9},sw.toggled?P.green:P.gold);
+      }
+      const sluice=host.r405Sluice;
+      if(sluice)for(const sw of host.switches||[])if(sw.r405Sluice!=null&&visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,2)){
+        const i=sw.r405Sluice,q=ws(sw.x,sw.y),t=C.tile,ready=sluice.phase==="ready";
+        ctx.save();try{
+          ctx.shadowBlur=0;ctx.fillStyle="#23212a";ctx.fillRect(q.x+t*.12,q.y+t*.14,t*.76,t*.74);
+          ctx.strokeStyle="#927c56";ctx.lineWidth=2;ctx.strokeRect(q.x+t*.12,q.y+t*.14,t*.76,t*.74);
+          if(i<3){
+            ctx.fillStyle="#152c37";ctx.fillRect(q.x+t*.22,q.y+t*.23,t*.56,t*.55);
+            const level=Math.max(0,Math.min(6,sluice.levels[i])),height=t*.55*level/6;
+            ctx.fillStyle=level===2?"#7bd2ad":"#4ca5cf";ctx.fillRect(q.x+t*.22,q.y+t*.78-height,t*.56,height);
+            ctx.fillStyle="#f5dba0";ctx.fillRect(q.x+t*.19,q.y+t*.78-t*.55/3,t*.62,2);
+            ctx.font="bold "+Math.round(t*.28)+"px monospace";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#fff";ctx.fillText(String(level),q.x+t*.50,q.y+t*.44);
+          }else{
+            ctx.fillStyle=sluice.phase==="solved"?"#b99b5b":"#544756";ctx.fillRect(q.x+t*.24,q.y+t*.28,t*.52,t*.45);ctx.fillStyle="#e5c88c";ctx.fillRect(q.x+t*.44,q.y+t*.45,t*.12,t*.15);
+          }
+        }finally{ctx.restore()}
+        if(md(sw,focus)<=2)label(i<3?(ready?"VALVE "+(i+1)+" → "+((i+1)%3+1)+" · "+sluice.levels[i]+"/2":"CISTERN BALANCED"):sluice.phase==="solved"?"CLAIM SLUICE SUPPLIES":sluice.phase==="claimed"?"CACHE CLAIMED":"BALANCE 2 / 2 / 2",{x:q.x,y:q.y-8},ready?P.gold:P.green);
       }
       const salvage=host.r403Salvage;
       if(salvage)for(const sw of host.switches||[])if(sw.r403Salvage&&visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,2)){
@@ -1041,5 +1111,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation,useBrake:r341UseBrake,claimSalvage:r403ClaimSalvage,escortGuidance:r342EscortGuidance});
+  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation,useBrake:r341UseBrake,claimSalvage:r403ClaimSalvage,useSluice:r405UseSluice,escortGuidance:r342EscortGuidance});
 })();
