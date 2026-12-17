@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
   if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Approach Sister Rowan, accept her contract, activate the shrine, then return to collect your Gold reward."};
   if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Enter the draught with a lit torch. Watch it extinguish, then collect a fresh torch beyond the wind."};
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
@@ -498,6 +499,16 @@ function trainingWindObjective(run,host,player){
   if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
   return extinguished?"WIND PRACTICE · Collect the fresh torch beyond the draught":"WIND PRACTICE · Enter the wind with your torch lit";
 }
+function trainingSecretObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="secret-basics"||!player)return null;
+  const door=(host.doors||[]).find(d=>d.id===f.doorId),chest=(host.chests||[]).find(c=>c.id===f.chestId);
+  if(door?.hidden===false&&door.open&&!door.locked&&chest?.opened&&chest.active===false)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(!door||!chest)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(door.hidden||door.locked)return "SECRET PRACTICE · Walk into the cracked wall";
+  if(!door.open)return "SECRET PRACTICE · Wait for the hidden door to open";
+  return "SECRET PRACTICE · Enter the passage and open the chest";
+}
 function trainingQuestObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="quest-basics"||!player)return null;
   const q=run.r349Contracts?.[String(run.floor)],shrine=(host.shrines||[]).find(s=>s.id===f.shrineId);
@@ -598,7 +609,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
   if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);}
@@ -701,6 +712,7 @@ function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="secret-basics")return trainingSecretObjective(run,host,player);
   if(f.id==="quest-basics")return trainingQuestObjective(run,host,player);
   if(f.id==="wind-basics")return trainingWindObjective(run,host,player);
   if(f.id==="crossbow-basics"||f.id==="boulder-basics")return trainingHazardObjective(run,host,player);
