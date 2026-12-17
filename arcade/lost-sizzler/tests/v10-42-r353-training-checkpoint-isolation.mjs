@@ -570,3 +570,32 @@ function verifyR381NpcArt(render,play,assert){
 }
 verifyR381NpcArt(read("game-render.js"),read("game-play.js"),assert);
 console.log("R381 NPC identity, pixel cells, caching and named contract coverage PASS");
+
+
+function verifyR382Contracts(read,assert){
+ const play=read("game-play.js"),a=play.indexOf("function r349ContractSpec("),b=play.indexOf("function triggerTrader(",a);assert(a>=0&&b>a);
+ const window={},api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems;"+play.slice(a,b)+`
+ let world,host,run,mode="playing";const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
+ return {W,PGR,SYS,catalogue:r382ContractCatalogue,offer:r350ContractOffer,progress:r349ContractProgress,targets:r382ContractTargets,interact:r349QuestgiverInteraction,recordRoom:r351RecordContractRoom,set:(w,h,r)=>{world=w;host=h;run=r}};
+ `)(window,{getItem:()=>null,setItem:()=>{throw Error("unexpected write")}});
+ const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,4);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
+ assert.equal(titles.size,28);assert.equal(names.size,7);
+ let offers=0;const offered=new Set();
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(let floor=2;floor<=15;floor++){
+   const run=api.PGR.makeRun({difficulty,seed:"CCG-TRAINING-COMBAT-01"});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);
+   const first=api.offer(floor,host,world);if(!first)continue;offers++;offered.add(first.title);assert.equal(first.name,api.catalogue(floor)[0].name);
+   const second=api.offer(floor,host,world,[first]);if(second){offers++;offered.add(second.title);assert(second.title!==first.title&&second.stat!==first.stat&&second.name===first.name)}
+ }
+ assert(offers>=56);assert(offered.size>=10);
+ // Native ledger transaction and actual state transitions, without campaign progression.
+ const floor=5,run=api.PGR.makeRun({difficulty:"ARCADE",seed:"R382-QUEST-TEST"});run.floor=floor;const world={startRoomId:0,rooms:[{id:0,x:0,y:0,w:10,h:10}],roomMap:Array.from({length:10},()=>Array(10).fill(0))};
+ const host={r349Questgiver:{x:3,y:3},shrines:[{id:"a",active:true}],sequenceTorchPuzzle:{id:"torch",solved:false},enemies:[],enteredRoomIds:[0]};
+ api.set(world,host,run);const p={x:3,y:3},gold=run.gold;api.interact(p);const first=run.r349Contracts["5"];assert.equal(first.stat,"shrines");run.stats.shrines++;api.interact(p);assert(first.claimed);assert.equal(run.gold,gold+first.gold);
+ api.interact(p);assert.equal(run.r349Contracts["5"],first);p.x=6;api.interact(p);assert(first.r382Departed);p.x=3;api.interact(p);const second=run.r349Contracts["5"];assert.equal(second.stat,"torches");assert.equal(run.r382ContractHistory["5"][0].title,first.title);assert.equal(api.progress(run,second,host),0);api.interact(p);assert(!second.claimed);
+ host.sequenceTorchPuzzle={id:"wrong",solved:true};assert.equal(api.progress(run,second,host),0);host.sequenceTorchPuzzle={id:"torch",solved:true};assert.equal(api.progress(run,second,host),1);api.interact(p);assert(second.claimed);assert.equal(run.gold,gold+first.gold+second.gold);
+ p.x=6;api.interact(p);p.x=3;api.interact(p);assert.equal(run.r349Contracts["5"],second);assert.equal(run.gold,gold+first.gold+second.gold);
+ const saved=JSON.parse(JSON.stringify(run));assert.equal(api.progress(saved,saved.r349Contracts["5"],{}),1);
+ for(const stat of ["arena","timed","rescue","memory","torches","bridge"]){const h={arenas:[{id:"a",cleared:false}],timedRooms:[{id:"t",cleared:false}],rescue:{rescued:false},memoryPuzzle:{solved:false},sequenceTorchPuzzle:{solved:false},weightBridge:{thiefDefeated:false}};const ids=api.targets(h,stat).map(q=>q.id),q={stat,goal:1,encounterTargets:ids};assert.equal(api.progress(run,q,h),0);h.arenas[0].cleared=h.timedRooms[0].cleared=h.rescue.rescued=h.memoryPuzzle.solved=h.sequenceTorchPuzzle.solved=h.weightBridge.thiefDefeated=true;assert.equal(api.progress(run,q,h),1)}
+ return {offers,distinctOffered:offered.size};
+}
+console.log("R382 contract catalogue, real encounter flags, follow-up ledger and one-time rewards PASS",verifyR382Contracts(read,assert));
