@@ -185,7 +185,7 @@ function r286AdoptScenery(w,h,r,profile){
 function trainingChamberPlan(chamber){
   if(chamber==="sigil-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"FINAL SIGIL PRACTICE",copy:"A practice version of the final escape on Floor 1. The main objective is prepared. Clear every defender, collect the Sigil and reach the real exit. No campaign progress is saved."};
   if(chamber==="exit-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"EXIT CHAMBER",copy:"The practice map is already explored. Check the sealed stairs, defeat the Guardian, then step onto the exit. Only the final campaign escape requires the Awakened Sigil."};
-  if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Follow the short passage into the permanently lit Sanctuary. Once inside, use your restoration potion to recover health."};
+  if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Follow the short passage into the permanently lit Sanctuary. Stand on the green healing square to regain health, or use your restoration potion inside the refuge."};
   if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
   if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Stand on the ember tile until you die. Confirm respawn, then return to your death box and recover your potion, XP and score."};
   if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
@@ -614,11 +614,11 @@ function trainingSanctuaryObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="sanctuary-basics"||!player)return null;
   const w=host.worldRef,inside=Boolean(w&&W.roomAt(w,player.x,player.y)===f.roomId&&SYS.inSanctuary(w,player.x,player.y));
   if(inside)f.entered=true;
-  if(f.entered&&f.potionUsed)f.complete=true;
+  if(f.entered&&(f.potionUsed||f.padHealed))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
   if(!inside)return "SANCTUARY PRACTICE · Enter the permanently lit refuge";
-  if(!PGR.inventoryKindCount(player,"potion"))return "SANCTUARY PRACTICE · Potion used outside refuge. Return to menu to retry";
-  return "SANCTUARY PRACTICE · Use your restoration potion inside the refuge";
+  if(!PGR.inventoryKindCount(player,"potion"))return "SANCTUARY PRACTICE · Stand on the green healing square";
+  return "SANCTUARY PRACTICE · Use your potion or stand on the green healing square";
 }
 function seedTrainingGuardian(player,run,host){
   if(!run?.tutorialSandbox||!["guardian-basics","exit-basics","sigil-basics"].includes(host?.trainingFixture?.id)||!player)return false;
@@ -788,6 +788,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
+  SYS.prepareSanctuaryPads(world,host);
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
