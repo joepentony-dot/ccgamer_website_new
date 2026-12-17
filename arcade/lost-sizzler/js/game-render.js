@@ -3020,6 +3020,21 @@ function drawDungeonWallTorchR208(s,h,now,animateFx,severe){
   if(!fit)return false;
   try{ctx.drawImage(frame,fit.x,fit.y,fit.w,fit.h);return true}catch(_){return false}
 }
+// R375: static inlaid emerald healing tile, rendered in every quality tier.
+function drawSanctuaryPads(){
+  for(const pad of world.sanctuaryPads||[]){
+    if(!tileInRenderView(pad.x,pad.y,1)||!visibleTo(focus,pad.x,pad.y))continue;
+    const s=ws(pad.x,pad.y),t=C.tile,unit=t/16;
+    ctx.save();try{
+      ctx.fillStyle="#17352d";ctx.fillRect(s.x+unit,s.y+unit,t-2*unit,t-2*unit);
+      ctx.fillStyle="#53745a";ctx.fillRect(s.x+2*unit,s.y+2*unit,t-4*unit,t-4*unit);
+      ctx.fillStyle="#183f30";ctx.fillRect(s.x+3*unit,s.y+3*unit,t-6*unit,t-6*unit);
+      ctx.fillStyle="#81dca0";ctx.fillRect(s.x+7*unit,s.y+4*unit,2*unit,8*unit);ctx.fillRect(s.x+4*unit,s.y+7*unit,8*unit,2*unit);
+      ctx.fillStyle="#d1f5ba";ctx.fillRect(s.x+7*unit,s.y+4*unit,unit,8*unit);
+      ctx.fillStyle="#a7b88a";for(const [x,y] of [[2,2],[13,2],[2,13],[13,13]])ctx.fillRect(s.x+x*unit,s.y+y*unit,unit,unit);
+    }finally{ctx.restore()}
+  }
+}
 function drawWallLights(){return drawDungeonWallLightsR208()}
 // Stable canonical owner: later V135 and V141 atlas wrappers must delegate here.
 function drawDungeonWallLightsR208(){
@@ -5035,7 +5050,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){
