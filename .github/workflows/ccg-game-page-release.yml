@@ -8,6 +8,8 @@ on:
       - 'scripts/ccg_game_page_release_audit.py'
       - 'scripts/link-c64-emulator-games.js'
       - 'scripts/normalize-public-header-shell*.js'
+      - 'scripts/derive-single-game-regression-css.cjs'
+      - 'tests/single-game-regression-css-*.mjs'
       - 'tests/test_ccg_game_page_release_audit.py'
       - 'tests/game-page-release-deployment.test.mjs'
       - 'tests/qualify-pages-staging.mjs'
@@ -21,10 +23,12 @@ on:
       - 'scripts/verify-game-box-preview.mjs'
       - 'tests/game-hero-credits-first-paint.test.mjs'
       - 'tests/sitewide-cls-repair.test.mjs'
-  # Read-only measurement on the existing isolated successor; never publishes.
-  push:
-    branches: [perf/game-css-scope-checkpoint-20261217]
   workflow_dispatch:
+    inputs:
+      scoped_css:
+        description: Run the extended scoped stylesheet comparison
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,7 +38,6 @@ env:
 
 jobs:
   staged-game-page-parity:
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,7 +50,7 @@ jobs:
       - name: Verify fail-closed release regressions
         run: |
           python3 -m unittest discover -v -s tests -p test_ccg_game_page_release_audit.py
-          node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs
+          node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs tests/single-game-regression-css-scoping.test.mjs
       - name: Qualify exact Pages staging without publishing
         run: node tests/qualify-pages-staging.mjs --run
       - name: Verify exact served staging artwork and font assets
@@ -97,7 +100,7 @@ jobs:
           if-no-files-found: warn
 
   scoped-regression-css:
-    if: github.ref == 'refs/heads/perf/game-css-scope-checkpoint-20261217'
+    if: (github.event_name == 'pull_request' && github.head_ref == 'perf/game-font-rollout-20261217') || (github.event_name == 'workflow_dispatch' && inputs.scoped_css)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

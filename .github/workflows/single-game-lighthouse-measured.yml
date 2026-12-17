@@ -154,7 +154,9 @@ jobs:
             const owner=require(path.join(root,'scripts/normalize-public-header-shell.js'));
             const stage=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-pilot-'));
             try {
-              for (const rel of ['resources/css/ccg-master.css',...selected,...(owner.GAME_FONT_PILOT_ROUTES||[]).slice(0,1).filter(route=>!selected.includes(route))]) {
+              const scope=typeof owner.prepareScopedGameRegressionCss==='function';
+              const sourceStyles=['resources/css/ccg-master.css',...(scope?[owner.ORIGINAL_REGRESSION_PATH.slice(1)]:[])];
+              for (const rel of [...sourceStyles,...selected,...(owner.GAME_FONT_PILOT_ROUTES||[]).slice(0,1).filter(route=>!selected.includes(route))]) {
                 fs.mkdirSync(path.dirname(path.join(stage,rel)),{recursive:true});
                 fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
               }
@@ -165,11 +167,18 @@ jobs:
                 const relative=owner.GAME_FONT_PILOT_MASTER.slice(1);
                 fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
               }
+              if(scope) {
+                if(!owner.prepareScopedGameRegressionCss(stage)) throw Error('Scoped CSS failed to stage');
+                owner.prepareScopedGameRegressionCss(stage,true);
+                const relative=owner.SCOPED_REGRESSION_PATH.slice(1);
+                fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
+              }
               for (const rel of selected) {
                 const source=fs.readFileSync(path.join(stage,rel),'utf8');
                 const normalised=owner.normaliseHtml(source,{root,relativePath:rel});
                 if (normalised.malformed || !normalised.applicable) throw Error('Invalid canonical shell');
-                const output=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
+                const font=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
+                const output=scope?owner.applyScopedGameRegressionCss(font,rel):font;
                 fs.writeFileSync(path.join(root,rel),output);
               }
             } finally {fs.rmSync(stage,{recursive:true,force:true});}
