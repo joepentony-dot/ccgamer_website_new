@@ -1133,6 +1133,7 @@ function finishPendingDeathRespawn(detail={}){
   const p=pending.player;
   if(!p)return false;
   mode="playing";p.hitStunMs=0;p.controlLocked=false;p.controlsLocked=false;input.clear();
+  if(run?.tutorialSandbox&&host?.trainingFixture?.id==="recovery-basics")noteTrainingRecoveryConfirmation(run,host,p);
   try{focusGameplayKeyboard()}catch(_){}
   try{sync()}catch(_){}
   if(S.isEnabled())S.sfx("respawn");
@@ -1173,10 +1174,11 @@ function hurtPlayer(p,n,friendly=false,source="enemy"){
       S.sfx("dooropen");showToast("SIGIL LOCKDOWN RESET","The reinforced gate reopened. Your death cache has been moved outside and surviving defenders have reset for another attempt.","gold",10000)
     }
     const priorCacheLost=(host.deathCaches||[]).some(c=>c?.active);if(priorCacheLost)host.deathCaches=[];const cache=PGR.createDeathCache(p,run,cacheX,cacheY),penalty=PGR.applyDeathPenalty(p,score,run);score=penalty.score;cache.score=penalty.scoreLost||0;cache.xp=penalty.xpLost||0;cache.progressionRecovery=penalty.progressionRecovery?JSON.parse(JSON.stringify(penalty.progressionRecovery)):null;cache.active=cache.active||cache.score>0||cache.xp>0||Boolean(cache.progressionRecovery);run.stats.deaths=(run.stats.deaths||0)+1;run.consecutiveDeaths=(run.consecutiveDeaths||0)+1;
-    if(penalty.gameOver){p.health=0;run.xpGameOver=true;host.deathCaches=[];PGR.clearCheckpoint();showToast("XP RESERVE EXHAUSTED — GAME OVER","This is the second death that left your XP reserve at zero. Your final XP warning was already used, so the run is over.","red",12000);endRun("Game over: XP reached zero for the second time after the final warning");return}
+    if(penalty.gameOver){p.health=0;run.xpGameOver=true;host.deathCaches=[];if(!run.tutorialSandbox)PGR.clearCheckpoint();showToast("XP RESERVE EXHAUSTED — GAME OVER","This is the second death that left your XP reserve at zero. Your final XP warning was already used, so the run is over.","red",12000);endRun("Game over: XP reached zero for the second time after the final warning");return}
     releaseSealedDeathRoom(W.roomAt(world,deathX,deathY));
     const bridgeRepaired=restoreWeightBridgeAfterRespawn();
     if(cache.active){host.deathCaches=host.deathCaches||[];host.deathCaches.push(cache)}
+    if(run?.tutorialSandbox&&host?.trainingFixture?.id==="recovery-basics")noteTrainingRecoveryDeath(run,host,p,cache,damageSource);
     const scoutWaiting=r348LeaveScoutAtDeathCache(host,cache);
     const playerId=String(p.id||p.name||"P1");
     mode="respawning";if(window.CCGDungeonControllerHost?.ownsGameplayContext())window.CCGDungeonControllerHost.reset();p.health=p.maxHealth;p.hpBarMs=3200;p.mana=Math.max(35,Math.floor(p.maxMana*.6));p.ammoFlashMs=C.player.ammoFlashMs;p.hitStunMs=0;p.controlLocked=false;p.controlsLocked=false;p.invuln=Math.max(2200,Number(p.invuln)||0);p.controlLocked=true;p.controlsLocked=true;if(p===p1){fire1=0;fireBuffer1=0;input.delete("Space");input.delete("KeyF");input.delete("Numpad0")}else if(p===p2){fire2=0;fireBuffer2=0;input.delete("Enter")}p.x=world.start.x;p.y=world.start.y;p.rx=p.x;p.ry=p.y;
