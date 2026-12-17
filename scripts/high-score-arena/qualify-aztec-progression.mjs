@@ -9,6 +9,7 @@ import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
 import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
+import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const root=resolve(import.meta.dirname,'../..');
 const [out,tracePath]=process.argv.slice(2);
@@ -38,8 +39,8 @@ const firmware={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(read
 mkdirSync(out,{recursive:true});
 function trial(name,save){
  const m=new C64Machine();m.loadROMs(firmware);assert.equal(m.loadCartridge(crt).hwType,19);
- const observer=createAztecFirstGauntletBoundary(),changes=[];let previous=null,final=null,finalRamSha256=null,laterStage=false,lastKeys=new Set(),lastLevel=null;
- const candidates=[],observedPlayerModes=new Set();let continuedAfterFinal=false,maxScoreAfterFinal=null,liveFrames=0;
+ const observer=createAztecFirstGauntletBoundary(),cabinet=createAztecCabinetScore(),changes=[];let previous=null,final=null,finalRamSha256=null,laterStage=false,lastKeys=new Set(),lastLevel=null;
+ const candidates=[],observedPlayerModes=new Set();let continuedAfterFinal=false,maxScoreAfterFinal=null,liveFrames=0,cabinetLockedFrames=0,cabinetFinal=null;
  let level2Card=null,cardSignature=null,cardStreak=0,maxDeathsBeforeLevel2=0,stage2Probe=[],lastProbeState='',probeSnapshots=0,level2LiveFrames=0,firstLevel2Live=null,lastLevel2Live=null;
  for(let frame=1;frame<=maxFrames;frame++){
   let mask=0;const keys=new Set();
@@ -52,6 +53,21 @@ function trial(name,save){
   const card=readAztecScorecard(ram,screenBase,vic),local=readAztecLocalScore(ram,screenBase,vic);
   const event=frame>=observeFrom?observer.observe({ram,screenBase,vic,ran:true,frame}):null;
   if(event){candidates.push(event);if(!final){final=event;finalRamSha256=hash(ram);}}
+  // Independently run the same local presentation adapter used by the
+  // actual cabinet, from the same consecutive native frames.
+  if(frame>=observeFrom){
+   const displayed=cabinet.observe({ram,screenBase,vic,ran:true});
+   if(final){
+    assert.equal(cabinet.final?.score,final.score,'Cabinet must retain the first native failure');
+    assert.equal(cabinet.final?.kind,final.kind);
+    assert.equal(cabinet.final?.frame+observeFrom-1,final.frame);
+    assert.equal(displayed?.kind,'aztec-first-failure-local');
+    assert.equal(displayed.players[0].score,final.score);
+    assert.equal(displayed.eligibleForSubmission,false);
+    cabinetLockedFrames++;
+    if(!cabinetFinal)cabinetFinal={frame,score:displayed.players[0].score,kind:displayed.kind};
+   }else assert.equal(cabinet.final,null,'Cabinet must not freeze before native failure');
+  }
   if(card)observedPlayerModes.add(card.selectedPlayers);
   if(local?.kind==='live-ram'){
    liveFrames++;
@@ -93,7 +109,7 @@ function trial(name,save){
    if(save&&card&&level!==lastLevel){writeFileSync(resolve(out,name+'-'+frame+'.ram'),ram);writeFileSync(resolve(out,name+'-'+frame+'.json'),JSON.stringify(item,null,2));lastLevel=level;}
   }
  }
- return {changes,final,finalRamSha256,candidates,laterStage,observedPlayerModes:[...observedPlayerModes],liveFrames,continuedAfterFinal,maxScoreAfterFinal,level2Card,stage2Probe,stageClear:observer.stageClear,level2LiveFrames,firstLevel2Live,lastLevel2Live};
+ return {changes,final,finalRamSha256,candidates,cabinetFinal,cabinetLockedFrames,laterStage,observedPlayerModes:[...observedPlayerModes],liveFrames,continuedAfterFinal,maxScoreAfterFinal,level2Card,stage2Probe,stageClear:observer.stageClear,level2LiveFrames,firstLevel2Live,lastLevel2Live};
 }
 const original=trial('native',true),replay=trial('cold-replay',false);
 assert.deepEqual(replay,original,'Native input trace must reproduce identical transitions and RAM hashes');
@@ -103,6 +119,7 @@ if(expectedOutcome?.kind==='two-player-excluded'){
  assert(original.observedPlayerModes.includes(2),'Must actually observe two-player selection');
  assert(original.liveFrames>0,'Two-player control must actually enter gameplay');
  assert.equal(original.candidates.length,0,'Two-player must never emit a ranked candidate');
+ assert.equal(original.cabinetFinal,null);assert.equal(original.cabinetLockedFrames,0);
 }else if(expectedOutcome?.kind==='single-first-failure'){
  assert.deepEqual(original.observedPlayerModes,[1],'Must observe only single-player scorecards');
  assert.equal(original.candidates.length,1,'Exactly one first-failure candidate, even after native continuation');
@@ -111,6 +128,8 @@ if(expectedOutcome?.kind==='two-player-excluded'){
  assert.equal(original.final?.frame,expectedOutcome.frame,'First-failure frame must match original evidence');
  if(expectedOutcome.finalRamSha256!==undefined)assert.equal(original.finalRamSha256,expectedOutcome.finalRamSha256,'First-failure RAM must match exact native archive');
  assert(original.continuedAfterFinal,'Native retry must actually occur after frozen first failure');
+ assert.deepEqual(original.cabinetFinal,{frame:original.final.frame,score:original.final.score,kind:'aztec-first-failure-local'});
+ assert.equal(original.cabinetLockedFrames,maxFrames-original.final.frame+1,'Every subsequent native frame must preserve the first failure');
  assert(original.maxScoreAfterFinal>=expectedOutcome.minimumContinuedScore,'Native retry must produce a higher retained total without another candidate');
  }else if(expectedOutcome?.kind==='later-stage-evidence'){
  const {kind,...expectedCard}=expectedOutcome;
@@ -126,6 +145,8 @@ if(expectedOutcome?.kind==='two-player-excluded'){
  assert.deepEqual(original.firstLevel2Live,{frame:7129,score:1060,ramSha256:'f09b4e0920bea85bd27afda0449059a2a6510fdcdce982a77279b718c898520e'},'Real native scrolling score must be visible before next scorecard');
  assert(original.level2LiveFrames>1600,'Native scrolling frames must produce live score observations');
  assert.equal(original.lastLevel2Live?.score,1060,'Retain the original live score before the terminal bonus');
+ assert.deepEqual(original.cabinetFinal,{frame:9396,score:1080,kind:'aztec-first-failure-local'});
+ assert.equal(original.cabinetLockedFrames,maxFrames-9396+1);
  console.log('AZTEC_LEVEL2_NATIVE_EVIDENCE',JSON.stringify({level2Card:original.level2Card,probeSamples:original.stage2Probe.length,level2LiveFrames:original.level2LiveFrames,firstLevel2Live:original.firstLevel2Live,lastLevel2Live:original.lastLevel2Live,finalSample:original.stage2Probe.at(-1),evidenceOnly:true}));
 }else if(process.argv.includes('--require-later-stage'))assert(original.laterStage,'No native later-level scorecard observed; full qualification remains open');
 else assert(original.final,'First five-life failure not reproduced');
