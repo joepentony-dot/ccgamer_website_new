@@ -21,6 +21,34 @@ const cases = [
   {slug:'20-tons', initial:'c64', mobile:false}
 ];
 try {
+  // Assert the same settled mobile hero filter before any JavaScript runs.
+  // Use real page CSS with scripts disabled; desktop still keeps its blur.
+  for (const config of cases) {
+    const {slug, mobile} = config;
+    const firstPaint = await browser.newContext({
+      viewport: mobile ? {width:412,height:823} : {width:1365,height:900},
+      isMobile:mobile, hasTouch:mobile, serviceWorkers:'block', javaScriptEnabled:false
+    });
+    try {
+      await firstPaint.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+      const page = await firstPaint.newPage();
+      await page.goto(base+'/games/'+slug+'/',{waitUntil:'load'});
+      const bg = page.locator('#gameHeroBG');
+      assert.equal(await bg.count(),1);
+      const appearance = await bg.evaluate(node => ({
+        filter: getComputedStyle(node).filter,
+        width: node.getBoundingClientRect().width,
+        mobileClass: document.documentElement.classList.contains('ccg-mobile-lite')
+      }));
+      assert.equal(appearance.mobileClass,false,'Test must run before runtime mobile class');
+      assert.ok(appearance.width>0,'Hero geometry must remain present');
+      if(mobile) assert.equal(appearance.filter,'none','Mobile hero must start without blur');
+      else assert.match(appearance.filter,/blur\(/,'Desktop hero retains its blur');
+      console.log('Initial hero CSS accepted',JSON.stringify({slug,mobile,...appearance}));
+    } finally {
+      await firstPaint.close();
+    }
+  }
   for (const config of cases) {
     const {slug, initial, mobile} = config;
     const context = await browser.newContext({

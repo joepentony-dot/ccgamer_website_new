@@ -131,7 +131,7 @@ jobs:
               }
             } finally {fs.rmSync(stage,{recursive:true,force:true});}
           }
-          // The audio change must be isolated on identical production-staged HTML.
+          // Keep identical production-staged HTML; the candidate changes audio and early mobile hero CSS only.
           for (const route of routes) {
             if (!fs.readFileSync(path.join('baseline',route)).equals(fs.readFileSync(path.join('candidate',route)))) throw Error('Unexpected unrelated HTML difference: '+route);
           }

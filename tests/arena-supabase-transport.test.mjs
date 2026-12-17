@@ -31,7 +31,7 @@ test('concurrent board does not consume start intent',async()=>{const x=setup();
 test('publishable key board sends no member bearer',async()=>{const original=setup();const x=setup({win:{...original.args.win,CCG_SUPABASE_ANON_KEY:'sb_publishable_fixture'}});x.replies.push([]);assert.deepEqual(await x.t.board(),[]);assert.equal(x.calls[0].init.headers.Authorization,undefined);});
 test('missing existing session after start closes private receipt',async()=>{const x=setup();await start(x);x.set(null);assert.equal(await x.t.finish(final()),null);assert.equal(x.t.phase,'closed');assert.equal(x.calls.length,1);});
 test('exact eight-field start and no trace in finish',async()=>{const x=setup();await start(x);assert.equal(Object.keys(x.calls[0].body.p_request).length,8);assert.equal(await x.t.finish(final(),trace),null);for(const f of [{...final(),verified:true},{...final(),stableFrames:26},{...final(),score:1000000}])assert.equal(await x.t.finish(f),null);await finish(x);assert.equal(Object.keys(x.calls[1].body.p_request).length,5);assert.equal(x.calls[1].body.p_request.replayTrace,undefined);assert.equal(await x.t.finish(final()),null);assert.equal(await x.t.status(),null);});
-test('not ranked and threshold refusal are terminal without public ranking',async()=>{for(const status of ['not-ranked','review-required']){const x=setup();await start(x);await finish(x,status);assert.equal(await x.t.status(),null);assert.equal(x.t.phase,status);}});
+test('not-ranked and both threshold rejection wire formats settle automatically',async()=>{for(const status of ['not-ranked','rejected','review-required']){const x=setup();await start(x);x.replies.push(result(status));const expected=status==='review-required'?'rejected':status;assert.equal((await x.t.finish(final())).status,expected);assert.equal(await x.t.status(),null);assert.equal(x.t.phase,expected);assert.equal(await x.t.finish(final()),null);assert.equal(x.calls.length,2);}});
 test('ambiguous finish can recover only via explicit receipt status',async()=>{const x=setup();await start(x);x.replies.push(()=>{throw Error('network')});assert.equal(await x.t.finish(final()),null);assert.equal(x.t.phase,'unknown');assert.equal(await x.t.finish(final()),null);x.replies.push(result('recorded',false));assert.deepEqual(await x.t.status(),{status:'recorded',verification:'community-unverified',publicRankingUpdated:false});assert.equal(await x.t.status(),null);assert.equal(x.calls.length,3);});
 test('wrong attempt, replay approval or inconsistent publication reply refused',async()=>{for(const r of [{...result(),attemptId:sid},{...result(),verification:'independently-verified'},{...result(),publicRankingUpdated:false},result('approved',true)]){const x=setup();await start(x);x.replies.push(r);assert.equal(await x.t.finish(final()),null);assert.equal(x.t.phase,'unknown');}});
 test('only explicit busy is retried, bounded to three',async()=>{const x=setup();x.replies.push({status:'busy'},{status:'busy'},started());assert.equal((await x.t.start(consent)).status,'started');assert.equal(x.calls.length,3);x.replies.push({status:'busy'},result());assert.equal((await x.t.finish(final())).status,'recorded');assert.equal(x.calls.length,5);assert.deepEqual(x.calls[3].body,x.calls[4].body);});
@@ -47,7 +47,7 @@ test('actual lifecycle with actual top-five transport: start, finish, fresh boar
  x.replies.push(started(),result(),[row]);assert.equal(await run.start(consent),true);
  assert.equal(run.recordFrame({index:0,mask:0,canonical:true,ready:true}),true);assert.equal(run.afterFrame({index:0,ran:true}),true);
  assert.equal((await run.complete(final(),{frameIndex:0,terminalObserved:true})).status,'recorded');
- assert.deepEqual(x.calls.map(c=>c.body.p_request?.action??'board'),['start','finish','board']);assert.deepEqual(boards,[[row]]);assert.ok(JSON.stringify(x.calls[1].body).length<1024);
+ assert.deepEqual(x.calls.map(c=>c.body.p_request?.action??c.url.split('/').at(-1)),['start','finish','ccg_arena_top5_board','ccg_arena_top5_personal_best']);assert.deepEqual(boards,[[row]]);assert.ok(JSON.stringify(x.calls[1].body).length<1024);
 });
 
 test('mixed board skips only invalid names while retaining strict order and projection',async()=>{
@@ -80,4 +80,21 @@ test('ambiguous cancellation after definitive finish busy retains receipt and pe
 test('ambiguous finish cannot be cancelled even after authoritative started status',async()=>{
  const x=setup();await start(x);x.replies.push(()=>{throw Error('network')});assert.equal(await x.t.finish(final()),null);
  x.replies.push(result('started',false));assert.equal(await x.t.status(),null);assert.equal(await x.t.cancel(),false);assert.equal(await x.t.finish(final()),null);assert.equal(x.calls.length,3);
+});
+
+test('ambiguous threshold rejection settles through receipt status without another finish',async()=>{for(const status of ['rejected','review-required']){const x=setup();await start(x);x.replies.push(()=>{throw Error('lost reply')});assert.equal(await x.t.finish(final()),null);x.replies.push(result(status,false));assert.deepEqual(await x.t.status(),{status:'rejected',verification:'community-unverified',publicRankingUpdated:false});assert.equal(x.t.phase,'rejected');assert.equal(await x.t.finish(final()),null);assert.equal(await x.t.status(),null);assert.equal(x.calls.length,3);}});
+
+test('private best RPC uses member bearer and exact game-only request',async()=>{const x=setup();await start(x);await finish(x);const b={score:450,achievedAt:'2026-12-16T12:00:00Z'};x.replies.push(b);assert.deepEqual(await x.t.personalBest(),b);const c=x.calls.at(-1);assert.equal(c.url,SOURCE+'/rest/v1/rpc/ccg_arena_top5_personal_best');assert.deepEqual(c.body,{p_game_key:cross.gameKey});assert.ok(c.init.headers.Authorization.startsWith('Bearer '));x.replies.push({...b,member_id:id});assert.equal(await x.t.personalBest(),null);x.set(null);assert.equal(await x.t.personalBest(),null);assert.equal(x.t.phase,'closed');});
+
+test('pre-play private best requires expected member before sending any request',async()=>{
+ const x=setup(),other='44444444-4444-4444-8444-444444444444',best={score:450,achievedAt:'2026-12-16T12:00:00Z'};
+ x.set(session(sid,other));x.replies.push(best);
+ assert.equal(await x.t.personalBest({expectedMemberId:id}),null);
+ assert.equal(x.calls.length,0);
+ assert.deepEqual(await x.t.personalBest({expectedMemberId:other}),best);
+ assert.equal(x.calls.length,1);
+ assert.deepEqual(x.calls[0].body,{p_game_key:cross.gameKey});
+ assert.equal(JSON.parse(Buffer.from(x.calls[0].init.headers.Authorization.split('.')[1],'base64url')).sub,other);
+ x.set(null);assert.equal(await x.t.personalBest({expectedMemberId:other}),null);
+ assert.equal(x.calls.length,1);
 });

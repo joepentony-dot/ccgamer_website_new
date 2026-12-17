@@ -8,7 +8,7 @@ const TRUST='community-unverified';
 export const STATUS_WINDOW_MS=3600000,STATUS_MAX_CHECKS=72;
 export const COMMUNITY_BOARD_LABEL='Community Top 5 — scores not independently verified';
 function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:60000;}
-const TERMINAL=new Set(['recorded','not-ranked','review-required','expired','cancelled','busy-cancelled','zero-score']);
+const TERMINAL=new Set(['recorded','not-ranked','rejected','review-required','expired','cancelled','busy-cancelled','zero-score']);
 const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
 const maskOK=m=>Number.isInteger(m)&&m>=0&&m<=31&&(m&3)!==3&&(m&12)!==12;
 export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},now=()=>Date.now(),autoRecover=false,schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)}={}){
@@ -63,14 +63,24 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  }
  function applyReceipt(r,fromStatus){
   if(closed||!r||r.verification!==TRUST||!TERMINAL.has(r.status)||r.publicRankingUpdated!==(fromStatus?false:r.status==='recorded'))return false;
-  if(!fromStatus&&!['recorded','not-ranked','review-required'].includes(r.status))return false;
+  if(!fromStatus&&!['recorded','not-ranked','rejected','review-required'].includes(r.status))return false;
   if(zeroRecovery&&!['cancelled','expired'].includes(r.status))return false;
-  receiptStatus=busyRecovery&&!zeroRecovery&&r.status==='cancelled'?'busy-cancelled':r.status;reportResult();
+  receiptStatus=busyRecovery&&!zeroRecovery&&r.status==='cancelled'?'busy-cancelled':r.status==='review-required'?'rejected':r.status;reportResult();
   notify(zeroRecovery&&r.status==='cancelled'?'zero-score':receiptStatus,{localScore:score});return true;
  }
  async function refreshBoard(){
   if(closed)return;
   try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();onBoard(rows);}}catch{}
+ }
+ // Do not infer a private best from a public name or from the submitted score.
+ async function refreshPersonalBest(){
+  if(closed||typeof transport.personalBest!=='function')return;
+  try{
+   const best=await transport.personalBest();
+   if(closed||!['recorded','not-ranked'].includes(state)||!Number.isSafeInteger(best?.score)||best.score<score||best.score>profile.max||!Number.isFinite(Date.parse(best.achievedAt)))return;
+   // Report separately from the diagnostic object, which is mounted in DOM.
+   onStatus(Object.freeze({phase:state,verification:TRUST,localScore:score,personalBest:best.score}));
+  }catch{}
  }
  async function recoverBusy(){
   // Every finish retry was explicitly rejected; cancel once with the same
@@ -102,8 +112,8 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed)return null;
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
   if(!applyReceipt(r,false)){receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
-  if(['recorded','not-ranked'].includes(r.status))await refreshBoard();
-  return closed?null:Object.freeze({status:r.status,localScore:score,verification:TRUST});
+  if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
+  return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
  }
  async function checkStatus(){
   if(closed||checking||state!=='submission-unknown')return null;
@@ -116,8 +126,8 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    const r=await transport.status();if(closed)return null;
    if(busyRecovery&&r?.status==='started'&&r.verification===TRUST&&r.publicRankingUpdated===false)return await recoverBusy();
    if(!applyReceipt(r,true))return null;
-   if(['recorded','not-ranked'].includes(r.status))await refreshBoard();
-   return closed?null:Object.freeze({status:r.status,localScore:score,verification:TRUST});
+   if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
+   return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
   }catch{return null;}finally{checking=false;queueStatus();}
  }
  return Object.freeze({get phase(){return state;},get recordedFrames(){return frames;},get resultDiagnostic(){return diagnostic();},start,recordFrame,afterFrame,complete,completeZero,checkStatus,invalidate,close});
