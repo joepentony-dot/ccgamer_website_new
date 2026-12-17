@@ -2,10 +2,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { execFileSync } from "node:child_process";
 import lighthouse from "lighthouse";
 import desktopConfig from "lighthouse/core/config/lr-desktop-config.js";
 import * as chromeLauncher from "chrome-launcher";
-import { compactClsEvidence, readLighthouseWithClsRetry } from "./sitewide_lighthouse_cls.mjs";
+import { compactClsEvidence, readLighthouseWithClsRetry, checkedSourceRevision } from "./sitewide_lighthouse_cls.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SITE_ORIGIN = "https://www.cheekycommodoregamer.co.uk";
@@ -144,6 +145,7 @@ function severity(result) {
 
 async function main() {
   const args = parseArgs();
+  const sourceRevision = checkedSourceRevision(execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }), process.env.GITHUB_SHA);
   const routes = discoverRoutes();
   const selected = routes.filter((_, index) => index % args.shardCount === args.shardIndex);
   fs.mkdirSync(path.dirname(args.output), { recursive: true });
@@ -265,7 +267,7 @@ async function main() {
     shard_count: args.shardCount,
     discovered_routes: routes.length,
     audited_routes: selected.length,
-    source_revision: process.env.GITHUB_SHA || null,
+    source_revision: sourceRevision,
     expected_urls: selected,
     error_count: results.filter((item) => item.error).length,
     results,

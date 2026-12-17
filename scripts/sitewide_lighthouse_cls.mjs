@@ -130,3 +130,15 @@ export function performanceCoverage(payloads,results){
   return {source_revision:revision,consistent_device_inventory:sameInventory,devices,
     complete:Boolean(revision)&&sameInventory&&devices.mobile.complete&&devices.desktop.complete};
 }
+
+// The recorded revision must be the actual checkout, not a mutable ref or
+// an event SHA that may refer to a different set of files.
+export function checkedSourceRevision(actualHead, eventSha) {
+  const actual=String(actualHead||'').trim().toLowerCase();
+  if(!/^[a-f0-9]{40}$/.test(actual))throw Error('Invalid checked-out source revision');
+  if(eventSha!==undefined && eventSha!==null && eventSha!=='') {
+    const expected=String(eventSha).trim().toLowerCase();
+    if(!/^[a-f0-9]{40}$/.test(expected)||actual!==expected)throw Error('Checked-out source revision differs from event SHA');
+  }
+  return actual;
+}

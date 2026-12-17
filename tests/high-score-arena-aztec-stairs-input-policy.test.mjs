@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {stairsInput} from '../scripts/high-score-arena/aztec-stairs-input-policy.mjs';
+function sample(){
+ const ram=new Uint8Array(65536),regs=new Uint8Array(64);
+ ram[3]=0x32;ram[8]=1;ram.set(Uint8Array.from('f818b56069109560b56169009561b56269009562b56369009563'.match(/../g),x=>parseInt(x,16)),0x1456);
+ regs[0x11]=18;regs[0x16]=216;regs[0x18]=30;regs[0x15]=0x37;regs[8]=regs[10]=174;regs[9]=155;regs[11]=176;
+ return {ram,regs,screenBase:0x400};
+}
+test('stairs policy uses only ordinary left/right or neutral',()=>{
+ const x=sample();assert.equal(stairsInput({...x,target:80}),4);assert.equal(stairsInput({...x,target:268}),8);assert.equal(stairsInput(x),0);
+ x.regs[0]=174;x.regs[1]=100;assert.equal(stairsInput(x),4);
+});
+test('stairs policy excludes unknown stage, two-player, fifth loss, wrong code or mode',()=>{
+ for(const alter of [x=>x.ram[3]=0x33,x=>x.ram[8]=2,x=>x.ram[2]=5,x=>x.ram[0x1456]^=1,x=>x.regs[0x18]=20,x=>x.regs[10]=100]){const x=sample();alter(x);assert.equal(stairsInput({...x,target:80}),0);}
+});
+
+test('experimental hold-safe route stays in safe position and evades without crossing another block',()=>{
+ const x=sample();x.regs[0]=236;x.regs[1]=100;
+ assert.equal(stairsInput({...x,target:300,strategy:'hold-safe'}),0);
+ x.regs[0]=174;x.regs[2]=112;x.regs[3]=100;
+ assert.equal(stairsInput({...x,target:80,strategy:'hold-safe'}),8);
+ assert.equal(stairsInput({...x,strategy:'unknown'}),0);
+});

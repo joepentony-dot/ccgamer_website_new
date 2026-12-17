@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { compactClsEvidence, mobileClsQueue, mobileClsCoverage, readLighthouseWithClsRetry, mobilePerformanceQueue, performanceCoverage } from '../scripts/sitewide_lighthouse_cls.mjs';
+import { compactClsEvidence, mobileClsQueue, mobileClsCoverage, readLighthouseWithClsRetry, mobilePerformanceQueue, performanceCoverage, checkedSourceRevision } from '../scripts/sitewide_lighthouse_cls.mjs';
 const row = (selector, score) => ({node:{selector,snippet:'omit',nodeLabel:'omit'},score,subItems:{items:[{cause:'Web font loaded',extra:{value:'omit'}}]}});
 const route = (url, cls, device='mobile') => ({url,device,family:'publisher',metrics:{cls}});
 test('real Lighthouse 13 shape, bounded attribution and fallback', () => {
@@ -130,4 +130,16 @@ test('two-device coverage rejects substituted URLs, mixed revision, missing metr
   assert.equal(measure(different).consistent_device_inventory,false);
   assert.equal(measure(different).complete,false);
   assert.equal(measure([payloads[0]]).complete,false);
+});
+
+test('audit source revision comes from actual checkout and mismatched event SHA fails closed',()=>{
+  const head='a'.repeat(40),other='b'.repeat(40);
+  assert.equal(checkedSourceRevision(head+'\n',head),head);
+  assert.equal(checkedSourceRevision(head),head);
+  assert.throws(()=>checkedSourceRevision(head,other),/differs/);
+  assert.throws(()=>checkedSourceRevision('main',head),/Invalid/);
+  assert.throws(()=>checkedSourceRevision(head,'main'),/differs/);
+  const workflow=fs.readFileSync('.github/workflows/ccg-sitewide-lighthouse.yml','utf8');
+  assert.equal(workflow.split('ref: ${{ github.sha }}').length,3);
+  assert.ok(!workflow.includes('ref: ${{ github.head_ref || github.ref_name }}'));
 });
