@@ -22,7 +22,7 @@ for(const kind of kinds){
  const right=api.cell(kind,2,"idle",0),left=api.cell(kind,6,"idle",0);
  for(let y=0;y<30;y++)for(let x=0;x<28;x++)assert.equal(right.pixels[y*28+x],left.pixels[y*28+27-x]);
 }
-assert.equal(identities.size,6);assert.equal(api.cell("scout",0,"idle",0),null);
+assert.equal(identities.size,10);assert.equal(api.cell("scout",0,"idle",0),null);
 assert.equal(api.artKind({kind:"ghost",r299Role:"wraith"}),"wraith");
 assert.equal(api.artKind({kind:"ghost"}),"ghost");
 assert.equal(api.artKind({kind:"hexMage"}),"hexMage");
