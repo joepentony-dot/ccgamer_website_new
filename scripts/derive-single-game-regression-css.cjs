@@ -82,4 +82,39 @@ function deriveSingleGameRegressionCss(css) {
   }
   return {css:filter(String(css)),removed};
 }
-module.exports={deriveSingleGameRegressionCss};
+
+// Strict staging link contract, deliberately separate from release activation.
+// Both directions preserve the position, attributes and all other HTML bytes.
+const ORIGINAL_REGRESSION_PATH = "/resources/css/ccg-ui-regression-fixes.css";
+const SCOPED_REGRESSION_PATH = "/resources/css/ccg-ui-regression-single-game.css";
+
+function rewriteSingleGameRegressionLink(html, route, approvedRoutes, reverse = false) {
+  const from = reverse ? SCOPED_REGRESSION_PATH : ORIGINAL_REGRESSION_PATH;
+  const to = reverse ? ORIGINAL_REGRESSION_PATH : SCOPED_REGRESSION_PATH;
+  const approved = approvedRoutes.includes(route);
+  if (!approved) {
+    if (html.includes(SCOPED_REGRESSION_PATH)) throw Error("Scoped regression CSS on unaudited route");
+    return html;
+  }
+  if (!/^games\/[a-z0-9]+(?:-[a-z0-9]+)*\/index\.html$/.test(route)) throw Error("Unsafe game route");
+  const slug = route.split("/")[1];
+  const headEnd = html.indexOf("</head>");
+  if (headEnd < 0 || html.split("</head>").length !== 2 ||
+      !/<html\b[^>]*\bdata-ccg-page="single-game"/i.test(html) ||
+      !html.includes('data-ccg-prefilled="true"')) throw Error("Invalid canonical game document");
+  const head = html.slice(0,headEnd);
+  const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(m=>m[0]);
+  const canon = links.filter(tag=>/\brel=["']canonical["']/i.test(tag));
+  if (canon.length !== 1 || !canon[0].includes('href="https://www.cheekycommodoregamer.co.uk/games/'+slug+'/"')) throw Error("Canonical game identity mismatch");
+  const owners = links.filter(tag=>tag.includes(ORIGINAL_REGRESSION_PATH)||tag.includes(SCOPED_REGRESSION_PATH));
+  if (owners.length !== 1 || !/\brel="stylesheet"/.test(owners[0]) ||
+      !/\bdata-ccg-public-header-first-paint-style="true"/.test(owners[0])) throw Error("Ambiguous first-paint regression stylesheet");
+  const tag=owners[0];
+  const current=tag.includes('href="'+from+'"')?from:tag.includes('href="'+to+'"')?to:null;
+  if (!current || html.split(current).length!==2 ||
+      html.includes(current===from?to:from)) throw Error("Partial or duplicate regression stylesheet substitution");
+  if (current===to) return html;
+  return head.replace(tag,tag.replace('href="'+from+'"','href="'+to+'"'))+html.slice(headEnd);
+}
+
+module.exports={deriveSingleGameRegressionCss,ORIGINAL_REGRESSION_PATH,SCOPED_REGRESSION_PATH,rewriteSingleGameRegressionLink};
