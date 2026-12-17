@@ -2,7 +2,7 @@
  * Default off. No replay, new auth client, external processor or timer polling.
  */
 import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261216_registry_v1';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261217_receipt_close_v1';
 const GAME='c64-crossfire-sierra-online';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const PROFILE=arenaScoreProfile(GAME);

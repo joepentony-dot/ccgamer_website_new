@@ -19,6 +19,7 @@ on:
       - "scripts/high-score-arena/observe-hosted-acceptance.mjs"
       - "tests/high-score-arena-hosted-acceptance-evidence.test.mjs"
       - "scripts/high-score-arena/probe-aztec-stairs.mjs"
+      - "scripts/high-score-arena/probe-aztec-third-stage.mjs"
       - "tests/high-score-arena-aztec-stairs-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-stage-boundary.test.mjs"
@@ -250,8 +251,8 @@ jobs:
         run: node scripts/high-score-arena/probe-aztec-later-stage.mjs "$RUNNER_TEMP/aztec-later"
       - name: Reproduce archived successful route and observe level two through native FIRE
         run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-level2" tests/fixtures/aztec-level2-native-input.json
-      - name: Explore original Stairs with bounded normal joystick inputs
-        run: node scripts/high-score-arena/probe-aztec-stairs.mjs "$RUNNER_TEMP/aztec-stairs" --new-routes
+      - name: Replay archived successful Stairs route and enter original third challenge
+        run: node scripts/high-score-arena/probe-aztec-third-stage.mjs "$RUNNER_TEMP/aztec-stairs"
       - name: Preserve successful or unsuccessful bounded exploration evidence
         if: always()
         uses: actions/upload-artifact@v4
