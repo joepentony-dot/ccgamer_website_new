@@ -9,6 +9,7 @@ on:
       - "js/ccg-c64/arena/client/auto-run-controller.mjs"
       - "js/ccg-c64/arena-preview.js"
       - "js/ccg-c64/arena/view/future-local-score.mjs"
+      - "js/ccg-c64/arena/view/aztec-cabinet-score.mjs"
       - "scripts/high-score-arena/qualify-dropzone-community.mjs"
       - "scripts/high-score-arena/qualify-paradroid-positive.mjs"
       - "scripts/high-score-arena/qualify-aztec-progression.mjs"

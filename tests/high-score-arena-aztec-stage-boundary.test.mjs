@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAztecFirstGauntletBoundary} from '../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
 import {readAztecLocalScore,createLocalScoreReader} from '../js/ccg-c64/arena/view/future-local-score.mjs';
+import {createAztecCabinetScore} from '../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
 const code=[
 [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
 [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']];
-function fixture(){
- const o=createAztecFirstGauntletBoundary(),ram=new Uint8Array(65536);let frame=0;
+function fixture(factory=createAztecFirstGauntletBoundary){
+ const o=factory(),ram=new Uint8Array(65536);let frame=0;
  for(const [a,h] of code)ram.set(Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),a);
  ram[8]=1;
  function observe(d016,d018,d011=27){return o.observe({ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame});}
@@ -127,3 +128,8 @@ function level3(){const x=level2();for(const n of [1,2]){x.ram[2]=n;x.observe(21
 test('third challenge original mode retains live score and freezes only after the fifth loss and stable same-level card',()=>{const x=level3();assert.equal(readAztecLocalScore(x.ram,0x400,{d011:27,d016:216,d018:28}).players[0].score,2660);for(let n=1;n<=4;n++){x.ram[2]=n;assert.equal(x.observe(216,28),null);}x.transition(5);assert.equal(x.o.phase,'level3-returning');x.bcd(2700);x.transition(0,200);assert.equal(x.o.phase,'level3-reset-return');for(let i=0;i<24;i++)assert.equal(x.card(3,2700),null);const f=x.card(3,2700);assert.deepEqual(f,{kind:'aztec-third-challenge-evidence',score:2700,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});assert.equal(x.card(3,2710),null);assert.equal(x.o.final.score,2700);});
 test('third challenge rejects unknown mode, two players, skipped lives, premature return, and decreasing score',()=>{for(const alter of [x=>x.observe(216,28,26),x=>{x.ram[8]=2;x.observe(216,28)},x=>{x.ram[2]=2;x.observe(216,28)},x=>x.transition(0),x=>{x.bcd(2650);x.observe(216,28)},x=>{x.ram[3]=0x34;x.observe(216,28)}]){const x=level3();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}});
 test('third challenge never publishes a stage-four or inconsistent return card, and reset starts a fresh observer',()=>{for(const alter of [x=>x.card(4,2700),x=>{x.card(3,2700);x.card(3,2710)},x=>x.transition(5),x=>{x.ram[8]=2;x.card(3,2700)}]){const x=level3();for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(216,28);}x.transition(5);x.bcd(2700);x.transition(0,200);alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}const fresh=fixture();assert.equal(fresh.o.phase,'gauntlet');assert.equal(fresh.o.final,null);});
+
+function localFailure(score){const x=fixture(createAztecCabinetScore);for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);for(let i=0;i<25;i++)x.card(1,score);return x;}
+test('Aztec cabinet freezes genuine first failure and never overwrites it with continued native score',()=>{const x=localFailure(300);assert.equal(x.o.final.score,300);assert.equal(x.o.retained.kind,'aztec-first-failure-local');assert.equal(x.o.retained.eligibleForSubmission,false);for(let i=0;i<40;i++)x.card(1,500);x.live(0,600);assert.equal(x.o.retained.players[0].score,300);assert.equal(x.o.observe({ran:false}).players[0].score,300);});
+test('positive frozen score clears only after 25 stable zero first-stage card frames; fresh attempt can finish independently',()=>{const x=localFailure(300);for(let i=0;i<24;i++)x.card(1,0);assert.equal(x.o.final.score,300);x.card(1,0);assert.equal(x.o.final,null);for(let i=0;i<3;i++)x.card(1,0);x.live(0);for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);for(let i=0;i<25;i++)x.card(1,100);assert.equal(x.o.final.score,100);});
+test('ambiguous zero failure remains frozen until explicit fresh cabinet reset; no mistaken automatic rearm',()=>{const x=localFailure(0);for(let i=0;i<60;i++)x.card(1,0);assert.equal(x.o.final.score,0);x.o.reset();assert.equal(x.o.final,null);assert.equal(x.o.retained,null);});

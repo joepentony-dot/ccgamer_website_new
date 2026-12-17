@@ -1,5 +1,6 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
-import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261215_local_scores_v1";
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261217_aztec_local_lock_v1";
+import {createAztecCabinetScore} from "./aztec-cabinet-score.mjs?ccg_rev=20261217_aztec_local_lock_v1";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })
@@ -38,7 +39,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   if (!link) return null;
   if (!isCurrent() || stage.hasAttribute('data-ccg-arena-frame')) {link.remove();return null;}
   stage.setAttribute('data-ccg-arena-frame',profile.key);
-  const reader=createLocalScoreReader(profile.key);
+  const reader=profile.key==='aztec-challenge'?createAztecCabinetScore():createLocalScoreReader(profile.key);
   const panel=doc.createElement('div');
   panel.className='ccg-future-local-score';
   panel.setAttribute('role','group');
@@ -110,7 +111,9 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   function show(observation){
     let name='CURRENT SCORE',score='—',note='WAITING FOR SCORE';
     if(observation){
-      if(observation.kind==='scorecard'||observation.kind==='live-ram'){
+      if(observation.kind==='aztec-first-failure-local'){
+        name='FIRST FAILURE SCORE';score=observation.players[0].score.toLocaleString('en-GB');note='LOCAL FINAL · NOT SUBMITTED';
+      }else if(observation.kind==='scorecard'||observation.kind==='live-ram'){
         name=observation.selectedPlayers===2?'PLAYER 1 / PLAYER 2':observation.kind==='live-ram'?'CURRENT SCORE':'LAST SCORECARD';
         score=observation.players.map(p=>p.score.toLocaleString('en-GB')).join(' / ');
         note='LOCAL · NOT SUBMITTED';
@@ -138,7 +141,8 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     const observation=reader.observe({ram,screenBase,vic,ran:frameMeta?.ran});
     void ranked?.observe({observation,ram,screenBase,vic,meta:frameMeta});
     last=observation;
-    if(observation?.stableFrames>=2)retained=observation;
+    if(profile.key==='aztec-challenge')retained=observation;
+    else if(observation?.stableFrames>=2)retained=observation;
     show(retained);
   },dispose(){
     if(disposed)return; disposed=true;ranked?.dispose();pilot?.dispose();reader.reset();panel.remove();board.remove();
