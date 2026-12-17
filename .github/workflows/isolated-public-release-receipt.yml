@@ -27,12 +27,21 @@ jobs:
         run: |
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           node tests/public-release-receipt-browser.mjs
+      - name: Verify real service worker freshness and cache clearing
+        env:
+          CCG_BROWSER_MODULE: ${{ runner.temp }}/ccg-receipt-driver/node_modules/playwright-core
+          CCG_RECEIPT_SW_REPORT: ${{ runner.temp }}/ccg-release-receipt-sw.json
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node tests/public-release-receipt-service-worker.mjs
       - name: Retain browser receipt
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: public-release-receipt-browser
-          path: ${{ runner.temp }}/ccg-release-receipt-browser.json
+          path: |
+            ${{ runner.temp }}/ccg-release-receipt-browser.json
+            ${{ runner.temp }}/ccg-release-receipt-sw.json
           if-no-files-found: warn
           retention-days: 14
       - name: Confirm original cache and production deployment unchanged
