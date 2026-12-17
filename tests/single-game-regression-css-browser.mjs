@@ -12,10 +12,11 @@ const {deriveSingleGameRegressionCss}=require("../scripts/derive-single-game-reg
 const root=path.resolve("_site");
 const dir=path.resolve(process.env.CCG_CSS_SCOPE_REPORT_DIR||"css-scope-reports");
 fs.mkdirSync(dir,{recursive:true});
-const target="/resources/css/ccg-ui-regression-fixes.css";
-const original=fs.readFileSync(path.join(root,target.slice(1)),"utf8");
+const target="/resources/css/ccg-ui-regression-single-game.css";
+const original=fs.readFileSync(path.join(root,"resources/css/ccg-ui-regression-fixes.css"),"utf8");
 const derived=deriveSingleGameRegressionCss(original);
 assert.ok(derived.removed.length>50);
+assert.equal(fs.readFileSync(path.join(root,target.slice(1)),"utf8"),derived.css,"Exact staged derived stylesheet required");
 const types={".html":"text/html",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".woff2":"font/woff2"};
 const server=http.createServer((req,res)=>{
   let p=decodeURIComponent(new URL(req.url,"http://localhost").pathname);

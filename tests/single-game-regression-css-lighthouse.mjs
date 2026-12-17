@@ -13,9 +13,10 @@ const dir=path.resolve(process.env.CCG_CSS_SCOPE_REPORT_DIR||"css-scope-reports"
 fs.mkdirSync(dir,{recursive:true});
 const cli=process.env.CCG_LIGHTHOUSE_CLI;
 assert.ok(cli&&fs.existsSync(cli),"Pinned Lighthouse CLI required");
-const target="/resources/css/ccg-ui-regression-fixes.css";
-const original=fs.readFileSync(path.join(root,target.slice(1)));
+const target="/resources/css/ccg-ui-regression-single-game.css";
+const original=fs.readFileSync(path.join(root,"resources/css/ccg-ui-regression-fixes.css"));
 const derived=Buffer.from(deriveSingleGameRegressionCss(original.toString("utf8")).css);
+assert.deepEqual(fs.readFileSync(path.join(root,target.slice(1))),derived,"Exact staged derived asset");
 const types={".html":"text/html",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".woff2":"font/woff2",".woff":"font/woff"};
 const receipt={sourceBytes:original.length,derivedBytes:derived.length,rows:[],passed:false};
 const save=()=>fs.writeFileSync(path.join(dir,"summary.json"),JSON.stringify(receipt,null,2)+"\n");

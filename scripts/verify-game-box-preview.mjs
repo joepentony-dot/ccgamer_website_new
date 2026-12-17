@@ -36,6 +36,14 @@ const allFontRoutes=owner.GAME_FONT_PILOT_ROUTES.map(route=>route.split('/')[1])
 const fontRoutes=['20-tons','zeewolf','1942','another-world','ace-of-aces','wasteland','agony','gloom'];
 assert.ok(allFontRoutes.every(slug=>slugs.includes(slug)),'Approved font route missing in exact staging');
 const pilot='/resources/css/ccg-master-game-font-pilot.css';
+const scope=owner.SCOPED_REGRESSION_PATH;
+const originalScope=owner.ORIGINAL_REGRESSION_PATH;
+function scopeLinks(html,slug){
+  const route='games/'+slug+'/index.html';
+  const reversed=owner.applyScopedGameRegressionCss(html,route,true);
+  assert.notEqual(reversed,html,'Missing scoped regression stylesheet: '+slug);
+  assert.equal(owner.applyScopedGameRegressionCss(reversed,route),html);
+}
 const combined='https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
 function markup(body,slug,file){
   const marker='data-ccg-prefilled="true" data-ccg-box3d-lookup="'+slug+':'+file+'"';
@@ -96,11 +104,18 @@ try{
       // platforms and artwork states over HTTP without 669 production requests.
       for(const slug of allFontRoutes) fontLinks(read('games/'+slug+'/index.html').toString('utf8'));
       row.stagedFontRoutes=allFontRoutes.length;
+      for(const slug of allFontRoutes)scopeLinks(read('games/'+slug+'/index.html').toString('utf8'),slug);
+      row.stagedScopedCssRoutes=allFontRoutes.length;
+      const home=read('home.html').toString('utf8');
+      assert.ok(home.includes(originalScope)&&!home.includes(scope),'Homepage must retain its full regression stylesheet');
       for(const slug of fontRoutes){
         fontLinks((await fetchBytes('/games/'+slug+'/')).toString('utf8'));
         row.pages.push({slug,fontLinksVerified:true});
       }
       row.assets.push(await asset(pilot));
+      row.assets.push(await asset(scope));
+      row.assets.push(await asset(originalScope));
+      for(const slug of fontRoutes)scopeLinks((await fetchBytes('/games/'+slug+'/')).toString('utf8'),slug);
       const collection='/games/collections/top-picks.html';
       const links=topPicks(read(collection.slice(1)).toString('utf8'));
       assert.deepEqual(topPicks((await fetchBytes(collection)).toString('utf8')),links,'Served Top Picks fallback differs from staging');
