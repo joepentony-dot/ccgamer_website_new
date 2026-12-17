@@ -10,6 +10,7 @@ on:
       - ".github/workflows/year-platform-archives.yml"
       - "scripts/generate-year-platform-pages.js"
       - "tests/year-singleton-seo.test.mjs"
+      - "tests/year-platform-filter-mutations.test.cjs"
       - "scripts/integrate-year-platform-discovery.js"
       - "scripts/validate-year-platform-discovery.js"
       - "scripts/validate-search-home-contract.js"
@@ -36,6 +37,7 @@ on:
       - ".github/workflows/year-platform-archives.yml"
       - "scripts/generate-year-platform-pages.js"
       - "tests/year-singleton-seo.test.mjs"
+      - "tests/year-platform-filter-mutations.test.cjs"
       - "scripts/integrate-year-platform-discovery.js"
       - "scripts/validate-year-platform-discovery.js"
       - "scripts/validate-search-home-contract.js"
@@ -140,8 +142,8 @@ jobs:
           node --check tools/seo/generate-sitemap.js
           node --check js/year-platform-archives.js
 
-      - name: Validate source-backed singleton-year SEO
-        run: node --test tests/year-singleton-seo.test.mjs
+      - name: Validate source-backed singleton-year SEO and archive filter mutations
+        run: node --test tests/year-singleton-seo.test.mjs tests/year-platform-filter-mutations.test.cjs
 
       - name: Regenerate Phase 4B archive foundations
         run: node scripts/generate-year-platform-pages.js
