@@ -150,3 +150,44 @@ export function createTempleLossRecorder(){
   previous=deaths;
  },snapshot(){return windows.map(w=>({...w,frames:w.frames.map(s=>({...s,xy:s.xy.slice()}))}));}});
 }
+
+// Native evidence 17157046278 (run50136909852):
+// FF: overhead objects descend in 9px updates; 24-frame stop released
+// at y171 (13972/14998/15332), before the object parked at y234.
+// 1F: low obstacles rise and remain at y210/211 (14749/15619).
+// Distinguish these observed modes. Thresholds are exploratory, not proof
+// of safe clearance. Only normal physical joystick inputs; test-only.
+export const TEMPLE_MIXED_HAZARD_ROUTE='temple-fall-and-ground';
+export function createMixedTempleHazardInput(){
+ let mode=null,held=0,recovery=0,jump=0,cooldown=0;
+ const reset=()=>{mode=null;held=0;recovery=0;jump=0;cooldown=0;};
+ return Object.freeze({observe({active,regs}={}){
+  if(active!==true||!regs||regs.length<0x19||![0xff,0x1f].includes(regs[0x15])){reset();return 0;}
+  const enabled=regs[0x15],x=i=>regs[i*2]+((regs[0x10]&(1<<i))?256:0),y=i=>regs[i*2+1],px=x(0),py=y(0);
+  if(!Number.isFinite(px)||!Number.isFinite(py)||x(1)!==px||y(1)-py!==21||py<100||py>192){reset();return 0;}
+  if(mode!==enabled){reset();mode=enabled;}
+  if(enabled===0x1f){
+   if(cooldown>0)cooldown--;
+   if(jump>0){jump--;return 8;}
+   if(cooldown>0||py!==192)return 0;
+   for(let i=2;i<=4;i++){
+    const dx=x(i)-px,hy=y(i);
+    if(dx>=18&&dx<=52&&hy>=205&&hy<234){
+     jump=7;cooldown=32;return 8;
+    }
+   }
+   return 0;
+  }
+  if(recovery>0){recovery--;return 0;}
+  let danger=false;
+  for(let i=2;i<8;i++){
+   const dx=x(i)-px,hy=y(i);
+   if(!Number.isFinite(dx)||!Number.isFinite(hy)||hy<=0||hy>=234||dx<26)continue;
+   const lead=Math.min(85,Math.max(30,Math.ceil(Math.max(0,py+21-hy)/9)*3+24));
+   if(dx<=lead){danger=true;break;}
+  }
+  if(!danger){held=0;return 0;}
+  if(held>=48){held=0;recovery=11;return 0;}
+  held++;return 4;
+ }});
+}

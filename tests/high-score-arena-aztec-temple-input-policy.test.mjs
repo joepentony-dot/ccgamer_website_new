@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,TEMPLE_RESTART_ANCHORS,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,TEMPLE_SECOND_ATTEMPT_ANCHORS,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput,BOUNDED_TEMPLE_FAILURE,matchesBoundedTempleFailure,createTempleLossRecorder,TEMPLE_PRE_LOSS_FRAMES} from '../scripts/high-score-arena/aztec-temple-input-policy.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,TEMPLE_RESTART_ANCHORS,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,TEMPLE_SECOND_ATTEMPT_ANCHORS,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput,BOUNDED_TEMPLE_FAILURE,matchesBoundedTempleFailure,createTempleLossRecorder,TEMPLE_PRE_LOSS_FRAMES,TEMPLE_MIXED_HAZARD_ROUTE,createMixedTempleHazardInput} from '../scripts/high-score-arena/aztec-temple-input-policy.mjs';
 test('bounded routes use only native neutral, stop and high-jump inputs',()=>{for(const r of TEMPLE_ROUTES){for(let i=0;i<3000;i++)assert.ok([0,4,8].includes(templeInput(r,i)));}assert.throws(()=>templeInput({},0));assert.throws(()=>templeInput(TEMPLE_ROUTES[0],-1));});
 test('all active hypotheses differ and repeat exactly',()=>{const signatures=TEMPLE_ROUTES.map(r=>Array.from({length:200},(_,i)=>templeInput(r,i)).join(','));assert.equal(new Set(signatures).size,TEMPLE_ROUTES.length);for(const r of TEMPLE_ROUTES)assert.equal(templeInput(r,0),templeInput(r,r.period));});
 const state=(frame,extra={})=>({stage:0x33,players:1,deaths:0,card:null,active:true,score:2660,frame,...extra});
@@ -31,3 +31,28 @@ test('loss history snapshots 120 pre-loss frames with bounded independent copies
 test('bounded native failure anchors reject lost windows, altered terminal score and hash',()=>{const a=BOUNDED_TEMPLE_FAILURE,make=()=>({route:TEMPLE_BOUNDED_HAZARD_ROUTE,terminal:{kind:'third-failure',frame:a.frame,score:a.score,level:3,stableFrames:25,eligibleForSubmission:false},samples:[{ramSha256:a.hash}],lossWindows:a.lossFrames.map((frame,i)=>({frame,deaths:i+1,frames:Array.from({length:TEMPLE_PRE_LOSS_FRAMES+1},(_,j)=>({frame:frame-TEMPLE_PRE_LOSS_FRAMES+j}))}))});assert.equal(matchesBoundedTempleFailure(make()),true);for(const change of [x=>x.terminal.score++,x=>x.samples[0].ramSha256='wrong',x=>x.lossWindows.pop(),x=>x.lossWindows[0].frames.shift(),x=>x.lossWindows[2].frames[1].frame++,x=>x.terminal.eligibleForSubmission=true]){const x=make();change(x);assert.equal(matchesBoundedTempleFailure(x),false);}});
 
 test('short pre-loss history is not fabricated and stage changes discard stale frames',()=>{const p=createTempleLossRecorder(),r=templeRegs();for(let frame=1;frame<=8;frame++)p.observe({frame,stage:frame===4?50:51,players:1,deaths:frame<8?0:1,active:true,mask:0,regs:r});assert.equal(p.snapshot().length,1);assert.deepEqual(p.snapshot()[0].frames.map(s=>s.frame),[5,6,7,8]);});
+
+const mixedRegs=(xy,enabled)=>{const r=new Uint8Array(64);r.set(xy);r[0x15]=enabled;return r;};
+// Exact observed XY values from bounded artifact17157046278.
+test('mixed route distinguishes overhead and low ground hazards',()=>{
+ const p=createMixedTempleHazardInput();
+ const close=mixedRegs([84,192,84,213,0,234,94,9,0,0,0,0,0,0,0,0,0],255);
+ assert.equal(p.observe({active:true,regs:close}),0);
+ const falling=mixedRegs([175,192,175,213,0,234,102,234,207,9,0,0,0,0,0,0,0],255);
+ assert.equal(p.observe({active:true,regs:falling}),4);
+ falling[9]=171;assert.equal(p.observe({active:true,regs:falling}),4);
+ falling[9]=234;assert.equal(p.observe({active:true,regs:falling}),0);
+ const ground=mixedRegs([52,192,52,213,80,219,160,234,255,234,100,234,112,18,0,0,0],31);
+ const before=Array.from(ground);
+ for(let i=0;i<8;i++)assert.equal(p.observe({active:true,regs:ground}),8);
+ assert.equal(p.observe({active:true,regs:ground}),0);
+ assert.deepEqual(Array.from(ground),before);
+ assert.equal(matchesTempleRestartAnchor(TEMPLE_MIXED_HAZARD_ROUTE,null),null);
+});
+test('mixed falling stop remains bounded and resets between native trials',()=>{
+ const p=createMixedTempleHazardInput(),r=mixedRegs([175,192,175,213,0,234,102,234,207,9,0,0,0,0,0,0,0],255),s={active:true,regs:r};
+ for(let i=0;i<48;i++)assert.equal(p.observe(s),4);
+ for(let i=0;i<12;i++)assert.equal(p.observe(s),0);
+ assert.equal(p.observe(s),4);assert.equal(p.observe({active:false,regs:r}),0);assert.equal(p.observe(s),4);
+ r[0x15]=7;assert.equal(p.observe(s),0);
+});
