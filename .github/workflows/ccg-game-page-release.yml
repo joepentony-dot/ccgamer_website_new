@@ -99,7 +99,7 @@ jobs:
   scoped-regression-css:
     if: github.ref == 'refs/heads/perf/game-css-scope-checkpoint-20261217'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,6 +122,13 @@ jobs:
         run: |
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           node tests/single-game-regression-css-browser.mjs
+      - name: Install pinned Lighthouse comparison
+        run: npm install --prefix "$RUNNER_TEMP/ccg-css-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+      - name: Measure paired cold staged stylesheet variants
+        env:
+          CCG_CSS_SCOPE_REPORT_DIR: ${{ runner.temp }}/ccg-css-scope
+          CCG_LIGHTHOUSE_CLI: ${{ runner.temp }}/ccg-css-lighthouse/node_modules/lighthouse/cli/index.js
+        run: node tests/single-game-regression-css-lighthouse.mjs
       - name: Confirm source and protected files unchanged
         run: git diff --exit-code
       - name: Preserve scope measurements and screenshots
