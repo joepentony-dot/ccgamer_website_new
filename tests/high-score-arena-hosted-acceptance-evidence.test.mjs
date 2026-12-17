@@ -98,3 +98,18 @@ test('unreadable successful finish reply can recover only through matching statu
  call(e,'attempt',{p_request:{action:'status',attemptId:id,nonce}},{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:false});
  board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().confirmedRuns,1);
 });
+
+test('zero-point Crossfire finish cannot count as accepted hosted evidence, directly or by status',()=>{
+ for(const direct of [true,false]){
+  const e=createHostedAcceptanceEvidence('crossfire');start(e);
+  call(e,'attempt',{p_request:{action:'finish',attemptId:id,nonce,score:0}},direct?{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:true}:null,direct?200:0);
+  call(e,'attempt',{p_request:{action:'status',attemptId:id,nonce}},{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:false});
+  board(e,[row(name,0)]);best(e,0);assert.equal(e.snapshot().accepted,null);assert.equal(e.snapshot().confirmedRuns,0);
+ }
+});
+test('zero-score cancellation does not prevent a later distinct positive run from qualifying',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);
+ call(e,'attempt',{p_request:{action:'cancel',attemptId:id,nonce}},{status:'cancelled',publicRankingUpdated:false});
+ assert.equal(e.snapshot().confirmedRuns,0);start(e,{attemptId:id2});finish(e,'recorded',id2);board(e,[row(name,280)]);best(e,280);
+ assert.equal(e.snapshot().attempts,2);assert.equal(e.snapshot().confirmedRuns,1);assert.equal(e.snapshot().accepted.score,280);
+});

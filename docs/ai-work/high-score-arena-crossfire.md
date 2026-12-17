@@ -1,3 +1,7 @@
+## 17 December 2026 — hosted evidence excludes zero-score finishes
+
+- Existing read-only acceptance collector now rejects zero-point finish observations, including status-only recovery, matching the actual Crossfire lifecycle which cancels zero losses. Historic public/private zero-score reads remain valid; cancellation does not block a later distinct positive run. Original defect reproduced; 16/16 isolated collector checks passed. No production runtime, backend or score admission changes. Native hosted acceptance pending. £0.
+
 ## 17 December 2026 — hosted acceptance unreadable receipt recovery
 
 - Existing read-only browser evidence runner now records null data for malformed or unreadable response bodies rather than silently dropping the observed response. A matching subsequent authoritative terminal status plus fresh board/best reads is still required; no retries, score approval, requests, or production behaviour added. Two new focused tests and all 14 isolated collector tests passed. Actual hosted browser run remains outstanding. £0.

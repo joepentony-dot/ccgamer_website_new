@@ -59,7 +59,7 @@ export function createHostedAcceptanceEvidence(game){
      seen.add(response.attemptId);attempts++;current={id:response.attemptId,nonce:response.nonce,name:p.publishName,after:responseOrder};accepted=pendingFinish=null;board=best=confirmed=false;bestValue=null;reloadAfter=0;reloadBoard=reloadBest=false;lowerBestUnchanged=false;
     }else failures++;
    }else if(p?.action==='finish'){
-    const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&scoreOK(p.score);
+    const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&scoreOK(p.score)&&p.score>0;
     if(matched&&ok&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&['recorded','not-ranked'].includes(response.status)&&response.publicRankingUpdated===(response.status==='recorded')){
      accepted={score:p.score,status:response.status,updated:response.publicRankingUpdated,name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
     }else if(matched&&(!ok||response===null)){
