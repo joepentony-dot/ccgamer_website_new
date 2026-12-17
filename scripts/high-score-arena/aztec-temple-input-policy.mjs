@@ -88,3 +88,13 @@ export function templeHazardInput({active,regs}={}){
  }
  return 0;
 }
+
+// A second native finish must be a new local result, not the retained first
+// finish. No simulated receipt or public submission is implied.
+export function matchesTempleSecondAttempt({previousScore,entryFrame,candidate,cabinetFinal,displayed,frameOffset=939}={}){
+ return Boolean(Number.isSafeInteger(previousScore)&&previousScore>0&&Number.isSafeInteger(entryFrame)&&
+ candidate?.kind==='aztec-first-gauntlet-evidence'&&Number.isSafeInteger(candidate.score)&&candidate.score>=0&&candidate.score<previousScore&&
+ Number.isSafeInteger(candidate.frame)&&candidate.frame>entryFrame&&candidate.stableFrames===25&&candidate.eligibleForSubmission===false&&candidate.verified===false&&
+ cabinetFinal?.kind===candidate.kind&&cabinetFinal.score===candidate.score&&cabinetFinal.frame+frameOffset===candidate.frame&&cabinetFinal.stableFrames===25&&cabinetFinal.eligibleForSubmission===false&&
+ displayed?.kind==='aztec-first-failure-local'&&displayed.selectedPlayers===1&&displayed.players?.length===1&&displayed.players[0].slot===1&&displayed.players[0].score===candidate.score&&displayed.stableFrames===25&&displayed.terminalDisplayStable===true&&displayed.eligibleForSubmission===false);
+}

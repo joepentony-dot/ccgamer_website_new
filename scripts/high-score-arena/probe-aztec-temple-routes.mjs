@@ -10,7 +10,7 @@ import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
 import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput} from './aztec-temple-input-policy.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt} from './aztec-temple-input-policy.mjs';
 const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested)??(requested===TEMPLE_HAZARD_ROUTE?{name:TEMPLE_HAZARD_ROUTE}:null);assert(route,'Choose a known bounded route');
 const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
@@ -33,6 +33,33 @@ function state(m,frame){
  let points=0,scale=1;
  for(let i=0;i<4;i++){const b=ram[0x60+i];if((b>>>4)>9||(b&15)>9||ram[0x64+i]!==0){points=null;break;}points+=((b>>>4)*10+(b&15))*scale;scale*=100;}
  return {frame,ram,base,vic,card,points,active:base===1024&&vic.d011===27&&vic.d016===216&&vic.d018===28&&ram[3]===0x33&&ram[8]===1};
+}
+function finishSecondAttempt(m,entryFrame,cabinet,fresh,previousScore,fireAt){
+ // Keep the same machine and cabinet. Finish the original FIRE pulse, then
+ // neutral joystick, matching the previously observed first-failure route.
+ // This extension begins AFTER the pinned restart hash has been captured.
+ let candidate=null,retainedFrames=0,lastFrame=entryFrame,terminalHash=null;
+ for(let frame=entryFrame+1;frame<=entryFrame+1800;frame++){
+  m.joyPort1=255;m.joyPort2=frame<fireAt+100?239:255;
+  assert.equal(m.runFrame(),true);lastFrame=frame;
+  const s=state(m,frame);
+  const e=fresh.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true,frame});
+  const displayed=cabinet.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true});
+  assert.notEqual(fresh.phase,'invalid','Second native attempt must not inherit stale observer state');
+  if(!candidate){
+   if(e){
+    assert(matchesTempleSecondAttempt({previousScore,entryFrame,candidate:e,cabinetFinal:cabinet.final,displayed}),'Second native candidate must match the same cabinet and must not reuse the previous score');
+    candidate=e;terminalHash=hash(s.ram);
+   }else assert.equal(cabinet.final,null,'No retained prior final or premature second result');
+  }else{
+   assert.equal(e,null,'No duplicate second candidate');
+   assert.equal(cabinet.final?.score,candidate.score);
+   assert.equal(displayed?.players[0]?.score,candidate.score);
+   retainedFrames++;
+   if(retainedFrames===100)break;
+  }
+ }
+ return {candidate,terminalHash,retainedFrames,lastFrame,qualified:Boolean(candidate?.score>0&&retainedFrames===100)};
 }
 function resetAfterFailure(m,start,cabinet,terminal){
  // Actual physical RUN/STOP is mapped to F9 by the existing C64 core.
@@ -69,7 +96,9 @@ function resetAfterFailure(m,start,cabinet,terminal){
    assert.notEqual(fresh.phase,'invalid','fresh observer must not inherit prior score or terminal state');
    if(fresh.phase==='gauntlet'){
     assert.equal(s.points,0);assert.equal(fresh.final,null);if(initialLock){assert(cabinetReset);assert.equal(cabinet.final,null);}
-    return {zero,entered:{frame,ramSha256:hash(s.ram),score:0},events,initialLock,cabinetReset,repeat,trace:resetTrace.snapshot()};
+    const entered={frame,ramSha256:hash(s.ram),score:0};
+    const secondAttempt=repeat?finishSecondAttempt(m,frame,cabinet,fresh,terminal.score,fireAt):null;
+    return {zero,entered,events,initialLock,cabinetReset,repeat,trace:resetTrace.snapshot(),secondAttempt};
    }
   }
  }
@@ -114,6 +143,6 @@ function trial(){
 const original=trial(),replay=trial();assert.deepEqual(replay,original,'Cold replay must match actual route and reset evidence');
 const restartRegression=matchesTempleRestartAnchor(route.name,original);
 assert.notEqual(restartRegression,false,'Known native restart regression: exact score, stable zero card, cabinet clear, fresh entry and RAM hashes must reproduce');
-const manifest={restartRegression,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
+const manifest={restartRegression,secondAttemptQualified:original.reset?.secondAttempt?.qualified===true,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
-console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified}));
+console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified,secondAttemptQualified:manifest.secondAttemptQualified}));
