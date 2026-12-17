@@ -1,3 +1,7 @@
+## 17 December 2026 — archived native score-reader regression
+
+- Verified all 13 full third-stage RAM hashes from original-cartridge artifact17119048976 before extracting relevant windows into existing regression tests. Two isolated source tests passed: 13 sparse snapshots decode expected values/null; modified code signature, invalid BCD and fifth-loss mode reject. First hex transcription failed length validation and was discarded; compact base64 windows passed. Sparse samples are not consecutive replay or score admission evidence. Active V323 unchanged. £0.
+
 ## 17 December 2026 — native reset evidence must include actual cabinet
 
 - Temple exploration now drives the actual local cabinet observer from the same normal input sequence as the native route. Neutral-control must retain the native terminal score. RUN/STOP reset checks the same cabinet instance stays locked until genuine zero single-player level-one card; then verifies fresh gameplay. A reset result is qualified only if both the fresh observer and original cabinet demonstrate reset; a fourth-level entry is recorded as evidence only, never as full fourth-stage qualification. Structural JS parse passed; no cartridge execution performed on this successor. Existing active V323 unchanged. No public admission or production changes.

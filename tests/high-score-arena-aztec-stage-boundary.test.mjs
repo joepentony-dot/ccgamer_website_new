@@ -133,3 +133,35 @@ function localFailure(score){const x=fixture(createAztecCabinetScore);for(let n=
 test('Aztec cabinet freezes genuine first failure and never overwrites it with continued native score',()=>{const x=localFailure(300);assert.equal(x.o.final.score,300);assert.equal(x.o.retained.kind,'aztec-first-failure-local');assert.equal(x.o.retained.eligibleForSubmission,false);for(let i=0;i<40;i++)x.card(1,500);x.live(0,600);assert.equal(x.o.retained.players[0].score,300);assert.equal(x.o.observe({ran:false}).players[0].score,300);});
 test('positive frozen score clears only after 25 stable zero first-stage card frames; fresh attempt can finish independently',()=>{const x=localFailure(300);for(let i=0;i<24;i++)x.card(1,0);assert.equal(x.o.final.score,300);x.card(1,0);assert.equal(x.o.final,null);for(let i=0;i<3;i++)x.card(1,0);x.live(0);for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);for(let i=0;i<25;i++)x.card(1,100);assert.equal(x.o.final.score,100);});
 test('ambiguous zero failure remains frozen until explicit fresh cabinet reset; no mistaken automatic rearm',()=>{const x=localFailure(0);for(let i=0;i<60;i++)x.card(1,0);assert.equal(x.o.final.score,0);x.o.reset();assert.equal(x.o.final,null);assert.equal(x.o.retained,null);});
+
+// Selected exact RAM windows from 13 original-cartridge captures, artifact
+// 17119048976 (aztec-stairs/stage3-FRAME.ram). Full source RAM hashes were
+// verified against the native manifest. Sparse independent samples, not replay.
+const nativeSpans=[[2,2],[8,1],[96,8],[1146,8],[1172,8],[1226,10],[1252,10],[1306,10],[1332,10],[1426,5],[1452,5],[1506,8],[1532,8]];
+const nativeCode=[[4538,"a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10"],[5206,"f818b56069109560b56169009561b56269009562b56369009563"]];
+const nativeRows=[[13787,[27,200,20],2660,true,"ADMBYCYAAAAAAAAQDAEZBRIgMRAMARkFEiAyDAUWBQwgIDMgIAwFFgUMICAxICAQCAETBSAgMSAgEAgBEwUgIDEgIBMDDxIFEwMPEgUwMDAwMjY2MDAwMDAwMDAw"],[13909,[27,200,20],null,false,"ADMBYCYAAAAAAAAQDAEZBRIgMRAMARkFEiAyDAUgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"],[14000,[27,216,28],2660,false,"ADMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[14090,[27,216,28],2660,false,"ATMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[14354,[27,216,28],2660,false,"AjMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[14500,[27,216,28],2660,false,"AjMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[14763,[27,216,28],2660,false,"AzMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[14946,[27,216,28],2660,false,"BDMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[15000,[27,216,28],2660,false,"BDMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[15095,[27,216,20],null,false,"BTMBYCYAAAAAAADgICAgICAgICAgICAgICAg4CAgICAgICAgICAgICAgICAgIODgICAgICAgICAgICAgICAgICAg4OAgICAgICAgICDgICAgICAgICAgICAgICAg"],[15097,[27,200,20],null,false,"ADMBACcAAAAAAAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"],[15100,[27,200,20],2700,true,"ADMBACcAAAAAAAAQDAEZBRIgMRAMARkFEiAyDAUWBQwgIDMgIAwFFgUMICAxICAQCAETBSAgMSAgEAgBEwUgIDEgIBMDDxIFEwMPEgUwMDAwMjcwMDAwMDAwMDAw"],[15124,[27,200,20],2700,true,"ADMBACcAAAAAAAAQDAEZBRIgMRAMARkFEiAyDAUWBQwgIDMgIAwFFgUMICAxICAQCAETBSAgMSAgEAgBEwUgIDEgIBMDDxIFEwMPEgUwMDAwMjcwMDAwMDAwMDAw"]];
+function nativeSample(row){
+ const [frame,[d011,d016,d018],score,isCard,encoded]=row;
+ const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+ let bits=0,value=0,bytes=[];
+ for(const c of encoded){const digit=alphabet.indexOf(c);if(digit<0)throw Error('Invalid archived window');value=(value<<6)|digit;bits+=6;if(bits>=8){bits-=8;bytes.push((value>>bits)&255);}}
+ assert.equal(bytes.length,nativeSpans.reduce((n,[,length])=>n+length,0));
+ const ram=new Uint8Array(65536);let offset=0;
+ for(const [addr,length] of nativeSpans){ram.set(bytes.slice(offset,offset+length),addr);offset+=length;}
+ for(const [addr,h] of nativeCode)ram.set(Uint8Array.from(h.match(/../g),v=>parseInt(v,16)),addr);
+ return {ram,vic:{d011,d016,d018},frame,score,isCard};
+}
+test('archived original third-stage RAM windows decode all 13 independent observations',()=>{
+ for(const row of nativeRows){
+  const {ram,vic,score,isCard}=nativeSample(row);
+  const actual=readAztecLocalScore(ram,1024,vic);
+  assert.equal(actual?.players[0].score??null,score);
+  assert.equal(actual?.kind==='scorecard',isCard);
+  if(isCard){assert.equal(actual.players[0].level,3);assert.equal(actual.players[0].phase,1);}
+ }
+});
+test('native live windows reject altered signature, invalid BCD and fifth-loss mode',()=>{
+ const {ram,vic}=nativeSample(nativeRows[2]);ram[0x11ba]^=1;assert.equal(readAztecLocalScore(ram,1024,vic),null);
+ const fresh=nativeSample(nativeRows[2]);fresh.ram[96]=0xfa;assert.equal(readAztecLocalScore(fresh.ram,1024,fresh.vic),null);
+ const loss=nativeSample(nativeRows[9]);assert.equal(loss.ram[2],5);assert.equal(readAztecLocalScore(loss.ram,1024,loss.vic),null);
+});
