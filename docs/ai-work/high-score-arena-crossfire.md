@@ -1,3 +1,10 @@
+## 17 December 2026 — native trace investigation after #3345
+
+- Exact 28cd86a3 passed all six workflows and Codex re-review; merged fb5563bf878cfe96d9e0e999b62e24d1c0fc44c5; Pages 49953494501 job 153970890271 passed and all four push workflows successful. No runtime flag change.
+- Retrieved native artifact 17069419041. In target174/140/48 trace after first death at 8214, reset player x144 and blocks x48/96/160; at 8512 blocks y14/18/22, player x144; ordinary left input moves x128 by 8518 and stays until collision; subsequent deaths 8632/9051/9470/9889 repeat same pattern. This is actual frame evidence, not successful completion. Previous best 1250 remains.
+- New evidence-only timed crossing strategy models conservative arrival time and early crossing clearance; three new targets, previous eight routes preserved via --historical. Unit regression covers observed early/late geometry and single-player exclusion. Native qualification still required; no activation.
+- Read-only last-24-hour API log aggregate: 14 attempt POSTs and 7 board POSTs HTTP 200, 1 private-best POST HTTP 401; OPTIONS counts excluded. HTTP 200 does not prove an accepted receipt; no response body/account identifiers read. Root cause not established. Genuine authenticated browser acceptance remains required.
+
 ## 17 December 2026 — independent acceptance and Aztec native evidence candidate
 
 - V320 remains live, fresh main 6b677e00. Read-only aggregate: Crossfire one public row and one PB, no retained accepted receipts; Dropzone/Paradroid registered and disabled. No individual data inspected and no production writes. Genuine authorized hosted browser acceptance remains outstanding.

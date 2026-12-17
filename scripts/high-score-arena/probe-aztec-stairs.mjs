@@ -18,8 +18,9 @@ const crt=new Uint8Array(readFileSync(resolve(media,'aztec-challenge.crt')));ass
 const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFileSync(resolve(root,'emulator/c64/firmware',spec.file)));assert.equal(b.length,spec.bytes);assert.equal(hash(b),spec.sha256);roms[spec.key]=b;}
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level2-native-input.json'),'utf8')),prefix=fixture.inputs.filter(e=>e.frame<7200),LIMIT=18000;
 const historicalRoutes=[{target:80,lookAhead:85,clearance:36},{target:174,lookAhead:110,clearance:42},{target:268,lookAhead:110,clearance:42},{target:174,lookAhead:140,clearance:48,strategy:'hold-safe'},{target:112,lookAhead:125,clearance:36,strategy:'hold-safe'}];
-const newRoutes=[{target:174,lookAhead:85,clearance:36,strategy:'gap-escape'},{target:174,lookAhead:140,clearance:48,strategy:'gap-escape'},{target:112,lookAhead:60,clearance:32,strategy:'gap-escape'}];
-const routes=process.argv.includes('--new-routes')?newRoutes:process.argv.includes('--historical')?historicalRoutes:[...historicalRoutes,...newRoutes];
+const gapRoutes=[{target:174,lookAhead:85,clearance:36,strategy:'gap-escape'},{target:174,lookAhead:140,clearance:48,strategy:'gap-escape'},{target:112,lookAhead:60,clearance:32,strategy:'gap-escape'}];
+const newRoutes=[{target:268,clearance:36,strategy:'timed-cross'},{target:300,clearance:32,strategy:'timed-cross'},{target:204,clearance:28,strategy:'timed-cross'}];
+const routes=process.argv.includes('--new-routes')?newRoutes:process.argv.includes('--historical')?[...historicalRoutes,...gapRoutes]:[...historicalRoutes,...gapRoutes,...newRoutes];
 mkdirSync(out,{recursive:true});
 function trial(route,replay=null){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
