@@ -233,3 +233,26 @@ test('Top Picks stages the existing responsive styles in settled order', () => {
     previous = index;
   }
 });
+
+// Every generated category record inherits the same initial layout as its runtime.
+test('all 15 genre and seven collection records have static first-paint parity', () => {
+  const groups = [['genres','genre',15],['collections','collection',7]];
+  const link = 'href="/resources/css/ccg-archive-directory.css"';
+  for (const [folder,kind,count] of groups) {
+    const pattern = new RegExp('const '+(kind==='genre'?'genres':'collections')+' = \\{([\\s\\S]*?)\\n\\};');
+    const block = generator.match(pattern);
+    assert.ok(block);
+    const files = [...block[1].matchAll(/^\s*"([^"]+\.html)":/gm)].map(m=>m[1]);
+    assert.equal(files.length,count);
+    for(const file of files){
+      const html = fs.readFileSync('games/'+folder+'/'+file,'utf8');
+      assert.equal(html.split(link).length-1,1,file);
+      assert.ok(html.indexOf(link)<html.indexOf('</head>'),file);
+      assert.equal(html.split('data-ccg-directory="'+kind+'-record"').length-1,1,file);
+      assert.equal(html.split('class="ccg-category-omega__kicker"').length-1,1,file);
+      assert.equal(html.split('data-ccg-category-discovery="true"').length-1,1,file);
+      assert.ok(html.indexOf('data-ccg-category-discovery="true"')<html.indexOf('<section class="ccg-genre-main">'),file);
+      assert.match(html,/data-ccg-category-icon=/,file);
+    }
+  }
+});
