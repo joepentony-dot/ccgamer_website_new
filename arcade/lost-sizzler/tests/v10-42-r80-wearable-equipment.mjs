@@ -396,3 +396,28 @@ function verifyR377Equipment(source,progression,config,local,assert){
 
 verifyR377Equipment(source,read("js/progression.js"),read("js/config.js"),read("js/game-local-runtime.js"),assert);
 console.log("PASS R377 slot/tier bonuses, effective comparisons, old saves and real consumable owners");
+
+
+function verifyR378WornArt(source,assert){
+ const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+a.length);assert.ok(i>=0&&j>i);return source.slice(i,j)};
+ const slots=["head","body","hands","feet","trinket"],rarities=["COMMON","UNCOMMON","SIZZLER","GOLD MEDAL","ZZAP! 97%"];
+ const api=new Function("SLOT_ORDER",cut("  function r345GearIcon(","  function makeWearable(")+cut("  function wearableSlot(","  function equipBestForSlot(")+cut("  function r378WornPixels(","  if(typeof drawPlayerEquipmentOverlay")+"\nreturn {r378WornLayer,r378PreviewSVG}")(slots);
+ const signatures=new Set(),faces=[{x:0,y:1},{x:0,y:-1},{x:1,y:0},{x:-1,y:0}];
+ for(const slot of slots)for(const rarity of rarities){
+  const item={kind:"wearable",slot,rarity},snapshot=JSON.stringify(item),front=api.r378WornLayer(item,slot,faces[0],0);
+  assert.ok(front.length>0);signatures.add(JSON.stringify(front));assert.equal(api.r378WornLayer({...item},slot,faces[0],0),front);
+  for(const d of faces)for(const step of [-2,0,2]){
+   const layer=api.r378WornLayer(item,slot,d,step);
+   assert.ok(layer.every(p=>p.x>=-15&&p.x+p.w<=15&&p.y>=-20&&p.y+p.h<=20&&/^#[0-9a-f]{6}$/i.test(p.col)));
+   if(slot==="trinket"&&d.y<0)assert.equal(layer.length,0);
+  }
+  if(slot==="hands"||slot==="feet")assert.notEqual(JSON.stringify(api.r378WornLayer(item,slot,faces[0],-2)),JSON.stringify(api.r378WornLayer(item,slot,faces[0],2)));
+  if(slot==="head"&&rarity!=="GOLD MEDAL")assert.notEqual(JSON.stringify(front),JSON.stringify(api.r378WornLayer(item,slot,faces[1],0)));
+  const svg=api.r378PreviewSVG({[slot]:item});assert.ok(svg.includes('viewBox="-21 -21 42 42"'));assert.equal((svg.match(/<rect /g)||[]).length,front.length);
+  assert.equal(JSON.stringify(item),snapshot);
+ }
+ assert.equal(signatures.size,25);assert.equal(api.r378PreviewSVG({}),"");
+ assert.equal(api.r378WornLayer({kind:"torch"},"head",faces[0]).length,0);
+}
+verifyR378WornArt(source,assert);
+console.log("PASS R378 fitted wearable layers, pose variants and shared preview");
