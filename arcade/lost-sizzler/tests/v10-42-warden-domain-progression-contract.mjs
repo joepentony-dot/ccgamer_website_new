@@ -31,11 +31,12 @@ const context={
 };
 context.window.CCG_CONFIG={maxFloors:5,stalker:{name:"Count Loadula"}};
 // Use the same armour capacity owner as the production progression system.
-const progressionSource=fs.readFileSync(new URL("../js/progression.js",import.meta.url),"utf8");
-const capStart=progressionSource.indexOf("function armourCap(");
-const capEnd=progressionSource.indexOf("  function magicSackTier(",capStart);
-assert.ok(capStart>=0&&capEnd>capStart,"Canonical armour capacity owner must exist");
-const armourCap=vm.runInNewContext("("+progressionSource.slice(capStart,capEnd).trim()+")");
+const capacityContext={window:{}};
+vm.createContext(capacityContext);
+vm.runInContext(fs.readFileSync(new URL("../js/config.js",import.meta.url),"utf8"),capacityContext);
+vm.runInContext(fs.readFileSync(new URL("../js/progression.js",import.meta.url),"utf8"),capacityContext);
+const armourCap=capacityContext.window.CCGProgression.armourCap;
+assert.equal(typeof armourCap,"function","Canonical armour capacity owner must exist");
 context.window.CCGProgression={effectiveSight:()=>7,armourCap};
 context.window.CCGWorld={roomAt,playerWalkable:(m,x,y,h)=>
   m[y]?.[x]===0&&!(h.blockingDecor||[]).some(d=>d.x===x&&d.y===y)&&
