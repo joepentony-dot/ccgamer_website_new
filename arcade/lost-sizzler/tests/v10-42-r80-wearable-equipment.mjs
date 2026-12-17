@@ -21,7 +21,8 @@ assert.match(version.cacheToken,/^\d{8}r\d+$/,"feature contract requires a valid
 assert.match(bootstrap,/v10-42-r71-equipment-inventory\.js[\s\S]*v10-42-r80-wearable-equipment\.js[\s\S]*v10-42-r72-map-death-feedback\.js/,"R80 wearables must load after the R71 inventory owner and before later presentation modules");
 assert.match(source,/const SLOT_ORDER=\["head","body","hands","feet","trinket"\]/,"wearables must expose all five requested RPG slots");
 assert.match(source,/function gearTierFor/,"wearables must map the existing loot rarity stream into RPG armour tiers");
-assert.match(source,/armourBonus:3,enchanted:true/,"Enchanted gear must be the best armour tier at +3");
+assert.match(source,/armourBonus:3,enchanted:true/,"Enchanted gear retains +3 armour cap");
+assert.match(source,/name:"LEGENDARY",armourBonus:4,enchanted:true/,"Legendary gear gains a distinct tier");
 assert.match(core,/id==="armour"\)\{const before=p1\.armor\|\|0,cap=PGR\.armourCap\?\.\(p1\)\|\|12;p1\.armor=Math\.min\(cap,before\+3\)/,"shop Armour Repair must respect wearable-derived armour capacity instead of hard-coding 12");
 assert.match(core,/up to your current armour limit/,"shop Armour Repair copy must describe the wearable-aware current cap");
 assert.match(read("js/progression.js"),/Armour Repair[\s\S]{0,180}Math\.min\(armourCap\(p\),p\.armor\+2\)/,"level-up Armour Repair must respect wearable-derived armour capacity");
@@ -30,7 +31,7 @@ assert.match(proceduralOverhaul,/statId==="endurance"[\s\S]{0,180}PROG\.armourCa
 assert.match(proceduralOverhaul,/player\.sigilWard[\s\S]{0,180}PROG\.armourCap\?\.\(player\)/,"Sigil WARD repair must respect wearable-derived capacity.");
 assert.doesNotMatch(proceduralOverhaul,/statId==="endurance"[\s\S]{0,180}Math\.min\(12/,"Endurance must not retain the obsolete base armour clamp.");
 assert.doesNotMatch(proceduralOverhaul,/player\.sigilWard[\s\S]{0,180}player\.armor<12/,"Sigil WARD must not stop at the obsolete base armour cap.");
-assert.match(source,/if\(!tier\.enchanted\)return base/,"secondary wearable bonuses must be reserved for Enchanted gear");
+assert.match(source,/torchBonusMs:\[3000,6000,9000,12000,18000\]/,"progressive headgear perks must exist from Common through Legendary");
 assert.match(source,/PGR\.createDeathCache=function r114CreateDeathCacheWithWearables/,"death cache creation must strip equipped wearables into the cache");
 assert.match(source,/const cache=baseCreateDeathCache\(player,runState,x,y,\.\.\.args\),equipped=stripWearablesForDeath\(player\)/,"death cache must snapshot carried items and armour before equipped gear is stripped");
 
@@ -131,7 +132,7 @@ assert.equal(JSON.stringify(api.gearTierFor("UNCOMMON")),JSON.stringify({name:"R
 assert.equal(JSON.stringify(api.gearTierFor("SIZZLER")),JSON.stringify({name:"SUPERIOR",armourBonus:2,enchanted:false}),"Superior wearable tier must retain +2 armour-cap semantics");
 assert.equal(JSON.stringify(api.gearTierFor("GOLD MEDAL")),JSON.stringify({name:"ENCHANTED",armourBonus:3,enchanted:true}),"Enchanted wearable tier must retain +3 armour-cap semantics");
 const enchantedHead=api.makeWearable({id:"enchanted-head-search",depth:12},{rpgStats:{luck:10}});
-assert.ok(["COMMON","RARE","SUPERIOR","ENCHANTED"].includes(enchantedHead.gearTier));
+assert.ok(["COMMON","RARE","SUPERIOR","ENCHANTED","LEGENDARY"].includes(enchantedHead.gearTier));
 if(enchantedHead.gearTier==="ENCHANTED")assert.ok(/SIGHT|AMMO PICKUPS|FASTER MOVEMENT|ARMOUR CAP \+4/.test(api.effectText(enchantedHead)),"Enchanted wearables must add a secondary slot bonus");
 
 const lowLuck={rpgStats:{luck:5}};
@@ -364,3 +365,34 @@ for(const [slot,template] of autoFixtures){
 }
 context.run.floor=3;
 console.log("Dungeon R80 automatic empty-slot chest equipment regression passed.");
+
+
+function verifyR377Equipment(source,progression,config,local,assert){
+ const window={},PGR=new Function("window",config+"\n"+progression+"\nreturn window.CCGProgression")(window);
+ const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+a.length);assert.ok(i>=0&&j>i);return source.slice(i,j)};
+ const SLOT_ORDER=["head","body","hands","feet","trinket"];
+ const api=new Function("PGR","SLOT_ORDER",cut("  function rarityIndex(","  function escHtml(")+cut("  function gearTierFor(","  function r345GearIcon(")+cut("  function wearableSlot(","  function equipBestForSlot(")+"\nreturn {effectValues,gearTierFor,equipmentSwapLabel,equipmentDeltas,equipmentDeltaText,bestCarriedForSlot}")(PGR,SLOT_ORDER);
+ const rarity=["COMMON","UNCOMMON","SIZZLER","GOLD MEDAL","ZZAP! 97%"];
+ for(const slot of SLOT_ORDER){
+   const items=rarity.map(r=>({kind:"wearable",slot,rarity:r,...api.effectValues(slot,r)}));
+   assert.equal(items[4].gearTier,"LEGENDARY");
+   for(let i=1;i<items.length;i++){assert.equal(api.equipmentSwapLabel(items[i-1],items[i]),"UPGRADE");assert.ok(api.equipmentDeltas(items[i-1],items[i]).every(n=>n>=0));assert.equal(api.equipmentSwapLabel(items[i],items[i-1]),"DOWNGRADE")}
+   assert.equal(api.equipmentSwapLabel(items[0],items[0]),"REPLACE");
+ }
+ const p={wearables:{head:{kind:"wearable",slot:"head",armourBonus:4,torchBonusMs:18000},body:{kind:"wearable",slot:"body",armourBonus:5},trinket:{kind:"wearable",slot:"trinket",potionBonus:3}},inventory:[]};
+ assert.equal(PGR.armourCap(p),21);assert.equal(PGR.wearableTorchBonus(p),18000);assert.equal(PGR.wearablePotionBonus(p),3);
+ const candidate={kind:"wearable",slot:"head",armourBonus:5,torchBonusMs:6000,sightBonus:1};
+ assert.equal(api.equipmentSwapLabel(p.wearables.head,candidate,p),"TRADE-OFF");assert.ok(api.equipmentDeltaText(p.wearables.head,candidate,p).includes("-12s TORCH DURATION"));assert.equal(api.equipmentDeltas(p.wearables.head,candidate,p)[0],0);
+ const saved=JSON.parse(JSON.stringify(p));assert.equal(PGR.wearablePotionBonus(saved),3);assert.equal(PGR.wearableTorchBonus(saved),18000);
+ delete saved.wearables.trinket;delete saved.wearables.head;assert.equal(PGR.wearablePotionBonus(saved),0);assert.equal(PGR.wearableTorchBonus(saved),0);
+ assert.equal(PGR.wearablePotionBonus({wearables:{trinket:{potionBonus:999}}}),3);assert.equal(PGR.wearableTorchBonus({wearables:{head:{torchBonusMs:999999}}}),18000);
+ const c=(start,end)=>{const i=local.indexOf(start),j=local.indexOf(end,i+start.length);assert.ok(i>=0&&j>i);return local.slice(i,j)};
+ const actions=new Function("PGR","C",c("function usePotion(","\nfunction ")+c("function useUtility(","\nfunction ")+"\nconst S={sfx(){}},run={alert:0},host={},sync=()=>{},showToast=()=>{};return {usePotion,useUtility}")(PGR,window.CCG_CONFIG);
+ const user={id:"P1",health:1,maxHealth:20,mana:0,maxMana:100,potionBonus:1,torchBonusMs:6000,inventorySlots:6,inventoryCapacityVersion:2,inventory:[{kind:"potion",qty:1},{kind:"torch",qty:1}],wearables:p.wearables};
+ actions.usePotion(user);assert.equal(user.health,9);assert.equal(user.potionBonus,1);
+ actions.useUtility(user);assert.equal(user.torchMs,window.CCG_CONFIG.player.torchMs+24000);assert.equal(user.torchBonusMs,6000);
+ assert.ok(local.includes("Number(p.torchBonusMs||0)+(PGR.wearableTorchBonus?.(p)||0)"));
+}
+
+verifyR377Equipment(source,read("js/progression.js"),read("js/config.js"),read("js/game-local-runtime.js"),assert);
+console.log("PASS R377 slot/tier bonuses, effective comparisons, old saves and real consumable owners");
