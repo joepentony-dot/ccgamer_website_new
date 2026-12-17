@@ -31,7 +31,7 @@ export function buildReceipt(root) {
   for(const asset of assets)parts.push(asset,resolveAsset(asset));
   const text=parts.join("\n--CCG-RELEASE--\n");
   return {schema:1,assetCount:assets.length,assetsSha256:createHash("sha256").update(assets.join("\n")).digest("hex"),
-    sha256:createHash("sha256").update(text).digest("hex"),legacy:legacyHash(text)};
+    assetsLegacy:legacyHash(assets.join("\n")),sha256:createHash("sha256").update(text).digest("hex"),legacy:legacyHash(text)};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.argv[2];

@@ -79,7 +79,62 @@
         return (hash >>> 0).toString(16).padStart(8, "0");
     }
 
+    // A receipt is only an optimisation for the atomically deployed Pages
+    // artifact. Missing, invalid, redirected or incompatible receipts must
+    // never suppress the existing live shared-asset verification.
+    async function fetchReleaseReceipt() {
+        const url = new URL("/data/public-release-receipt.json", window.location.origin);
+        url.searchParams.set("ccg-release-check", String(Date.now()));
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 4000);
+        try {
+            const response = await fetch(url.href, {
+                cache: "no-store",
+                credentials: "same-origin",
+                redirect: "error",
+                headers: { "cache-control": "no-cache" },
+                signal: controller.signal
+            });
+            if (response.status !== 200 || response.redirected || response.url !== url.href ||
+                !/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") || "")) {
+                throw new Error("Invalid release receipt response");
+            }
+            const length = response.headers.get("content-length");
+            if (length !== null && (!/^\d+$/.test(length) || Number(length) > 1024)) {
+                throw new Error("Invalid release receipt size");
+            }
+            const body = await response.text();
+            if (body.length > 1024) throw new Error("Oversize release receipt");
+            const receipt = JSON.parse(body);
+            const keys = ["assetCount", "assetsLegacy", "assetsSha256", "legacy", "schema", "sha256"];
+            if (!receipt || Array.isArray(receipt) ||
+                Object.keys(receipt).sort().join("|") !== keys.join("|") ||
+                receipt.schema !== 1 || receipt.assetCount !== RELEASE_ASSETS.length ||
+                !/^[a-f0-9]{64}$/.test(receipt.assetsSha256) || !/^[a-f0-9]{64}$/.test(receipt.sha256) ||
+                !/^[a-f0-9]{8}$/.test(receipt.assetsLegacy) || !/^[a-f0-9]{8}$/.test(receipt.legacy) ||
+                [receipt.assetsSha256, receipt.sha256, receipt.assetsLegacy, receipt.legacy].some(value => typeof value !== "string")) {
+                throw new Error("Invalid release receipt contract");
+            }
+            const orderedAssets = await digestText(RELEASE_ASSETS.join("\n"));
+            if (orderedAssets.length === 64 && orderedAssets === receipt.assetsSha256) return receipt.sha256;
+            if (orderedAssets.length === 8 && orderedAssets === receipt.assetsLegacy) return receipt.legacy;
+            throw new Error("Release receipt asset list does not match this checker");
+        } finally {
+            window.clearTimeout(timeout);
+        }
+    }
+
     async function fetchReleaseFingerprint() {
+        try {
+            return await fetchReleaseReceipt();
+        } catch (error) {
+            // Retain the original sequential no-store live verification,
+            // including its failure behaviour, for old or incomplete deploys.
+            return fetchLegacyReleaseFingerprint();
+        }
+    }
+
+    async function fetchLegacyReleaseFingerprint() {
         const parts = [];
         for (const path of RELEASE_ASSETS) {
             const response = await fetch(`${path}?ccg-release-check=${Date.now()}`, {
