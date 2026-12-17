@@ -476,7 +476,7 @@ console.log("R372 native Sanctuary refuge, immunity and potion recovery PASS");
 function verifyExitPractice(read,assert){
  const core=read("game-core.js"),campaign=read("v10-42-five-depth-campaign.js"),play=read("game-play.js");
  const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
- const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js","ai.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(core,"function floorComplete(","\nfunction ")+cut(campaign,"    function authorizeInterimExit(","    function noteProgressionRecovery(")+`
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js","ai.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(core,"function floorComplete(","\nfunction ")+cut(campaign,"    function isSigilPractice(","    function noteProgressionRecovery(")+`
  let world,host,run,p1,mode="playing",wins=0;const input=new Set(),S={sfx(k){if(k==="win")wins++}},showToast=()=>{},sync=()=>{},CFG=C,floorNumber=r=>Number(r.floor),bankClearedFloorProgress=()=>{throw Error("campaign bank called")};
  return {W,PGR,SYS,trainingChamberPlan,prepareTrainingExit,seedTrainingExitMap,trainingObjective,noteTrainingDefeat,completeTrainingExit,ensureInterimExit,floorComplete,wins:()=>wins,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;wins=0}};
  `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
@@ -494,3 +494,31 @@ function verifyExitPractice(read,assert){
 }
 verifyExitPractice(read,assert);
 console.log("R373 Threshold exit gate, real campaign stairs authorization and isolated completion PASS");
+
+
+function verifySigilPractice(read,assert){
+ const core=read("game-core.js"),campaign=read("v10-42-five-depth-campaign.js"),local=read("game-local-runtime.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(core,"function floorComplete(","\nfunction ")+cut(campaign,"    function isSigilPractice(","    function noteProgressionRecovery(")+cut(local,"function elementalDamage(","\nfunction ")+cut(local,"const r302ImpactOrigins=","function r290FurnitureBurst(")+cut(play,"function triggerSigilRoom(","function spawnPuzzleAmbush(")+cut(local,"function onCollectRequest(","\nfunction ")+`
+ let world,host,run,p1,mode="playing",score=0,wins=0;const input=new Set(),explored=new Map(),stats={elites:0},S={sfx(k){if(k==="win")wins++}},P={gold:"gold",cyan:"cyan",red:"red",blue:"blue",white:"white",purple:"purple",orange:"orange",pink:"pink"},performance={now:()=>1000},CFG=C,floorNumber=r=>Number(r.floor);
+ const isDeathStalkerEnemy=e=>Boolean(e.deathStalker),showToast=()=>{},sync=()=>{},floatText=()=>{},burst=()=>{},ring=()=>{},knockEnemyAway=()=>{},recordEnemyDefeat=()=>{},onFX=()=>{},updateQuests=()=>{},awardXP=(p,xp,reason)=>PGR.gainXP(p,run,xp,reason),beginDoorOpening=d=>{d.open=true;d.opening=false},localPlayers=()=>[p1],findLocal=id=>id===p1.id?p1:null,resourcePickupBlock=()=>false,inventoryFullForPickup=()=>false,bankClearedFloorProgress=()=>{throw Error("campaign bank called")},onCollected=ev=>noteTrainingPickup(run,host,ev.item,p1);
+ return {W,PGR,SYS,trainingChamberPlan,prepareTrainingSigil,seedTrainingExitMap,trainingObjective,completeTrainingExit,ensureInterimExit,triggerSigilRoom,damageEnemy,onCollectRequest,floorComplete,wins:()=>wins,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;wins=0;explored.clear()},explored};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("sigil-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  assert(api.SYS.sigilDefendersAlive(host).includes(host.sigilWarden));assert.equal(api.SYS.sigilDefendersAlive(host).length,4);
+  const pos=api.prepareTrainingSigil(world,host,run);assert(pos,"Sigil route missing "+difficulty);const f=host.trainingFixture,p={id:"P1",name:"Training",...pos,level:1,xp:0,totalXp:0,skills:[],inventory:[],pendingLevels:0};api.set(world,host,run,p);assert(api.seedTrainingExitMap(world,host,run,p,api.explored));const pct=Math.round(api.PGR.roomCompletion(api.explored.get(p.id),world)*100);api.SYS.updateObjective(host,run,pct);
+  assert(host.objective.complete&&!host.exitOpen);assert(!api.ensureInterimExit(host,run));assert(!host.exitSigilCollected);
+  // Base native lock and defenders; additional named ambush not exercised here.
+  host.sigilNamedAmbushSpawned=true;api.triggerSigilRoom(p);assert(host.sigilLockdown);assert(host.doors.filter(d=>d.sigilGate).every(d=>d.locked&&!d.open));
+  const enemies=api.SYS.sigilDefendersAlive(host);for(const e of enemies.slice(0,-1))api.damageEnemy(e,100,"energy",p);assert.equal(api.SYS.sigilDefendersAlive(host).length,1);assert(!host.sigilResolved&&!host.exitSigilDropped&&!host.exitOpen);
+  api.damageEnemy(enemies.at(-1),100,"energy",p);assert(host.sigilResolved&&!host.sigilLockdown&&host.exitSigilDropped);assert(host.doors.filter(d=>d.sigilGate).every(d=>!d.locked));const drops=host.items.filter(q=>q.active&&q.kind==="exitSigil");assert.equal(drops.length,1);assert(!host.exitOpen);
+  p.x=drops[0].x;p.y=drops[0].y;api.onCollectRequest({itemId:drops[0].id,collector:p.id});assert(f.sigilCollected&&host.exitSigilCollected&&host.exitOpen,"native pickup must release exit "+difficulty);assert(api.trainingObjective(run,host,p).includes("unlocked exit"));api.floorComplete(p.name);assert(!f.complete);
+  Object.assign(p,world.exit);api.floorComplete(p.name);assert(f.complete);assert.equal(api.wins(),1);assert(!run.floorComplete);assert.equal(run.floor,1);api.floorComplete(p.name);assert.equal(api.wins(),1);
+  const normal=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.prepareTrainingSigil(world,host,normal),null);assert(api.ensureInterimExit(host,normal));
+ }
+ assert(campaign.includes("!isSigilPractice(runState))disableInterimSigil"));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("sigil-basics")'));
+}
+verifySigilPractice(read,assert);
+console.log("R374 native Sigil lockdown, defenders, drop, collection and escape PASS");
