@@ -347,6 +347,26 @@ window.CCGSystems=(()=>{
   // R366: native arrow-flight and boulder practice in a deliberately clear room.
   // Practice uses the same wind corridor owner and actual torch extinguishing.
   // Quest Hall: a genuine questgiver and shrine, using the campaign ledger.
+  // R369: select a native generated cracked-wall passage and its original chest.
+  function prepareTrainingSecret(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="secret-basics")return null;
+    const blocked=new Set();
+    for(const list of [host.enemies,host.items,host.generators,host.npcs,host.shops,host.blockingDecor,host.switches,host.shrines,host.traps])for(const q of list||[])if(q&&q.alive!==false&&q.active!==false)blocked.add(cell(q.x,q.y));
+    for(const hazard of host.hazardRooms||[])for(const q of hazard.cells||[])blocked.add(cell(q.x,q.y));
+    for(const d of host.doors||[]){
+      if(d.type!=="secret"||!d.secretPassage||!d.hidden||!d.locked||d.open||d.opening)continue;
+      const chest=(host.chests||[]).find(c=>c.id===d.id+"-chest"&&c.active&&!c.opened&&!c.locked),room=world.rooms.find(r=>r.id===d.roomId);
+      if(!chest||!room||room.dangerous||room.dedicatedHazard)continue;
+      const vec={east:[1,0],west:[-1,0],south:[0,1],north:[0,-1]}[d.side];if(!vec)continue;
+      const [dx,dy]=vec,spawn={x:d.x-dx,y:d.y-dy};
+      if(W.roomAt(world,spawn.x,spawn.y)!==room.id||!W.playerWalkable(world.map,spawn.x,spawn.y,host)||blocked.has(cell(spawn.x,spawn.y)))continue;
+      const route=Array.from({length:5},(_,i)=>({x:d.x+dx*(i+1),y:d.y+dy*(i+1)}));
+      if(!route.every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!blocked.has(cell(q.x,q.y)))||route[4].x!==chest.x||route[4].y!==chest.y)continue;
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,doorId:d.id,chestId:chest.id,itemIds:[],collectedIds:[],complete:false};
+      host.revision=(host.revision||0)+1;return spawn;
+    }
+    return null;
+  }
   function prepareTrainingQuest(world,host,run){
     if(!run?.tutorialSandbox||run.trainingChamber!=="quest-basics")return null;
     const used=new Set();
@@ -1119,5 +1139,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
