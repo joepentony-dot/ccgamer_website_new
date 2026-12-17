@@ -66,7 +66,7 @@ window.CCGAI=(()=>{
     // The floor's roaming Death Stalker is intentionally global. Ordinary enemies
     // sleep outside the player's room neighbourhood and wake before they can interact.
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief)return true;
-    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0)return true;
+    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
     // A spotted Goblin's escape countdown remains live after the player leaves.
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     const roomId=W.roomAt(world,e.x,e.y);if(roomId>=0&&activeRooms.has(roomId))return true;
@@ -77,7 +77,7 @@ window.CCGAI=(()=>{
   }
   function crowdPriority(e){
     if(!e?.alive)return true;
-    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0)return true;
+    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId)return true;
     let nearest=Infinity;for(const p of activePlayers)nearest=Math.min(nearest,dist(e,p));
@@ -329,10 +329,33 @@ window.CCGAI=(()=>{
   function r299Ordinary(e){
     return Boolean(e?.alive&&/^e\d+$/.test(String(e.id||""))&&!e.follower&&!e.guardian&&!e.keyGuardian&&!e.exitWarden&&!e.sigilDefender&&!e.champion&&!e.championName&&!e.ccgBoss&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.timedHunter&&!e.arenaId&&!e.r115Trial&&!e.treasureGoblin);
   }
+  // R402: a Vanguard commits to a cardinal lane, not a homing chase.
+  // Movement uses the same collision owner; the player is never occupied.
+  function r402VanguardCharge(e,host,map,players,hooks,world){
+    const d=e.r402ChargeDir;
+    e.r402ChargeDir=null;e.chargeTarget=null;e.chargeTelegraphMs=0;
+    e.moveCooldown=Math.max(Number(e.moveCooldown)||0,chaseInterval(e));
+    e.attackCooldown=Math.max(Number(e.attackCooldown)||0,850);
+    if(!d||!Number.isInteger(d.x)||!Number.isInteger(d.y)||Math.abs(d.x)+Math.abs(d.y)!==1)return false;
+    e.facing={...d};
+    for(let i=0;i<3;i++){
+      const x=e.x+d.x,y=e.y+d.y;
+      if(!passable(e,host,map,x,y,world,true)||window.CCGSystems?.inSanctuary?.(world,x,y))break;
+      const target=(players||[]).find(p=>p?.health>0&&p.x===x&&p.y===y);
+      if(target){markAttackAnimation(e,"charge-melee",420);hooks.melee?.(e,target,2);return true}
+      e.x=x;e.y=y;
+    }
+    return true;
+  }
   function r299RoleStep(e,p,range,host,map,hooks,world){
     if(!r299Ordinary(e)||!e.r299Role||!p||window.CCGSystems?.inSanctuary?.(world,p.x,p.y))return false;
     if(e.r299Role==="vanguard"&&kind(e)==="hunter"&&e.moveCooldown<=0&&range>=2&&range<=8&&lineOfSight(map,e,p,8,host)){
-      if(charge(e,p,host,map,hooks)){e.moveCooldown=chaseInterval(e);return true}
+      const dx=p.x-e.x,dy=p.y-e.y;
+      if((dx===0||dy===0)&&range>=2&&range<=4&&charge(e,p,host,map,hooks)){
+        e.r402ChargeDir={x:Math.sign(dx),y:Math.sign(dy)};e.facing={...e.r402ChargeDir};
+        e.chargeTelegraphMs=650;e.chargeTarget={x:e.x+e.r402ChargeDir.x*3,y:e.y+e.r402ChargeDir.y*3};
+        e.moveCooldown=Math.max(chaseInterval(e),650);e.coverTarget=null;e.flankTarget=null;return true;
+      }
     }
     if(e.r299Role==="skirmisher"&&kind(e)==="ranger"&&range<4&&e.moveCooldown<=0){
       const options=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},p)})).filter(q=>q.d>range&&passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);
@@ -486,10 +509,11 @@ window.CCGAI=(()=>{
   }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
-    if((e.hitStunMs||0)>0){if(e.r343HealMs>0){e.r343HealMs=0;e.r343HealIds=null;e.healCooldown=2600}if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
+    if((e.hitStunMs||0)>0){if(e.r402ChargeDir){e.r402ChargeDir=null;e.chargeTarget=null;e.chargeTelegraphMs=0;e.chargeCooldown=Math.max(Number(e.chargeCooldown)||0,1100)}if(e.r343HealMs>0){e.r343HealMs=0;e.r343HealIds=null;e.healCooldown=2600}if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
     let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
+    if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
     if(r343CookStep(e,seen,dt,host,map,hooks,world))return true;
     if(r337SkirmisherAim(e,seen,dt,host,map,hooks,world))return true;
