@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {createHash} from "node:crypto";
 import test from "node:test";
-import {buildReceipt,releaseAssets,legacyHash} from "../scripts/build-public-release-receipt.mjs";
+import {buildReceipt,releaseAssets,legacyHash,stageReceipt,verifyServedReceipt,RECEIPT_PATH} from "../scripts/build-public-release-receipt.mjs";
 test("exact existing ordered release fingerprint, UTF-8 decode, legacy digest and asset change",async()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"ccg-release-receipt-"));
   try{
@@ -103,4 +103,60 @@ test("receipt fast path and original fallback preserve release-check fingerprint
     assert.deepEqual(calls.slice(1).map(c=>c.path),assets);
   }
   assert.equal((await exercise({status:404,legacyFailure:true})).length,2);
+});
+
+
+test("staging receipt is deterministic, checked read-only and verified byte-for-byte over HTTP",async()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ccg-release-stage-"));
+  const {createServer}=await import("node:http");
+  let server;
+  try{
+    const assets=releaseAssets(fs.readFileSync("js/ccg-release-check.js","utf8"));
+    for(const asset of assets){
+      const file=path.join(root,asset.slice(1));
+      fs.mkdirSync(path.dirname(file),{recursive:true});
+      fs.copyFileSync(asset.slice(1),file);
+    }
+    fs.mkdirSync(path.join(root,"data"),{recursive:true});
+    const file=path.join(root,RECEIPT_PATH.slice(1));
+    assert.throws(()=>stageReceipt(root,{check:true}),/Missing or stale/);
+    const first=stageReceipt(root);
+    assert.equal(stageReceipt(root,{check:true}),first);
+    assert.equal(stageReceipt(root),first);
+    let variant="good",requests=[];
+    server=createServer((req,res)=>{
+      const url=new URL(req.url,"http://127.0.0.1");
+      requests.push({path:url.pathname,cache:req.headers["cache-control"],nonce:url.searchParams.has("ccg-release-check")});
+      const asset=url.pathname;
+      if(asset===RECEIPT_PATH&&variant==="redirect"){res.writeHead(302,{location:"/service-worker.js"});res.end();return;}
+      if(asset===RECEIPT_PATH&&variant==="missing"){res.writeHead(404);res.end();return;}
+      const bytes=fs.readFileSync(path.join(root,asset.slice(1)));
+      res.writeHead(200,{"content-type":asset===RECEIPT_PATH&&variant!=="mime"?"application/json; charset=utf-8":"text/plain"});
+      res.end((variant==="stale"&&asset===RECEIPT_PATH)||(variant==="asset"&&asset===assets.at(-1))?Buffer.concat([bytes,Buffer.from(" ")]):bytes);
+    });
+    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+    const origin="http://127.0.0.1:"+server.address().port;
+    const result=await verifyServedReceipt(root,origin);
+    assert.equal(result.passed,true);
+    assert.equal(result.checked.length,20);
+    assert.deepEqual(result.checked.map(row=>row.path),[RECEIPT_PATH,...assets]);
+    assert.ok(requests.every(row=>row.cache==="no-cache"&&row.nonce));
+    for(variant of ["stale","asset","missing","mime","redirect"])await assert.rejects(verifyServedReceipt(root,origin));
+    assert.equal(fs.readFileSync(file,"utf8"),first);
+    fs.appendFileSync(path.join(root,assets.at(-1).slice(1)),"\n/* new release */");
+    assert.throws(()=>stageReceipt(root,{check:true}),/Missing or stale/);
+    assert.equal(fs.readFileSync(file,"utf8"),first);
+    const second=stageReceipt(root);
+    assert.notEqual(first,second);
+    assert.equal(stageReceipt(root,{check:true}),second);
+    fs.mkdirSync(path.join(root,".git"));
+    assert.throws(()=>stageReceipt(root),/source repository/);
+    fs.rmdirSync(path.join(root,".git"));
+    fs.rmSync(file);
+    fs.symlinkSync(path.join(root,assets[0].slice(1)),file);
+    assert.throws(()=>stageReceipt(root),/Unsafe receipt destination/);
+  }finally{
+    if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+    fs.rmSync(root,{recursive:true,force:true});
+  }
 });
