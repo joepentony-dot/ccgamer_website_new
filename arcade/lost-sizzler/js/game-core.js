@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Follow the short passage into the permanently lit Sanctuary. Once inside, use your restoration potion to recover health."};
   if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
   if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Stand on the ember tile until you die. Confirm respawn, then return to your death box and recover your potion, XP and score."};
   if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
@@ -502,6 +503,50 @@ function trainingWindObjective(run,host,player){
   return extinguished?"WIND PRACTICE · Collect the fresh torch beyond the draught":"WIND PRACTICE · Enter the wind with your torch lit";
 }
 // R370: native hazard close to the actual floor respawn.
+// R372: a real Sanctuary and a short, passable approach from outside.
+function prepareTrainingSanctuary(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="sanctuary-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches,host.shrines,[host.stalker,host.rescue]])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))busy.add(q.x+","+q.y);
+  for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(q.x+","+q.y);
+  const safe=(x,y)=>W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);
+    if(!room||!room.sanctuary||room.dangerous||room.dedicatedHazard||!(world.wallLights||[]).some(l=>l.roomId===id&&l.permanent))continue;
+    const queue=[],seen=new Set();
+    for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
+      if(!safe(x,y)||!SYS.inSanctuary(world,x,y))continue;
+      queue.push({x,y,path:[{x,y}]});seen.add(x+","+y);
+    }
+    for(let i=0;i<queue.length;i++){
+      const q=queue[i];
+      if(q.path.length>=4&&!SYS.inSanctuary(world,q.x,q.y)){
+        if((host.enemies||[]).some(e=>e.alive&&q.path.some(t=>Math.abs(e.x-t.x)+Math.abs(e.y-t.y)<3)))continue;
+        const spawn={x:q.x,y:q.y};
+        host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,target:q.path[0],route:q.path,itemIds:[],collectedIds:[],entered:false,potionUsed:false,complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+      if(q.path.length>=9)continue;
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=q.x+dx,y=q.y+dy,k=x+","+y;if(seen.has(k)||!safe(x,y))continue;seen.add(k);queue.push({x,y,path:[...q.path,{x,y}]})}
+    }
+  }
+  return null;
+}
+function seedTrainingSanctuary(player,run,host){
+  if(!run?.tutorialSandbox||host?.trainingFixture?.id!=="sanctuary-basics"||!player)return false;
+  if(!PGR.inventoryAdd(player,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:1}))return false;
+  player.health=Math.max(1,player.maxHealth-4);player.torchMs=0;return true;
+}
+function trainingSanctuaryObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="sanctuary-basics"||!player)return null;
+  const w=host.worldRef,inside=Boolean(w&&W.roomAt(w,player.x,player.y)===f.roomId&&SYS.inSanctuary(w,player.x,player.y));
+  if(inside)f.entered=true;
+  if(f.entered&&f.potionUsed)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(!inside)return "SANCTUARY PRACTICE · Enter the permanently lit refuge";
+  if(!PGR.inventoryKindCount(player,"potion"))return "SANCTUARY PRACTICE · Potion used outside refuge. Return to menu to retry";
+  return "SANCTUARY PRACTICE · Use your restoration potion inside the refuge";
+}
 function seedTrainingGuardian(player,run,host){
   if(!run?.tutorialSandbox||host?.trainingFixture?.id!=="guardian-basics"||!player)return false;
   if(!PGR.inventoryAdd(player,{kind:"potion",name:"Potion",short:"POT",qty:1}))return false;
@@ -670,10 +715,10 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
-  if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(run.trainingChamber==="guardian-basics"&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;}
+  if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(run.trainingChamber==="guardian-basics"&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
@@ -758,7 +803,12 @@ function noteTrainingGear(run,host,player,action,item,old=null){
   return true;
 }
 function noteTrainingPotion(run,host,player){
-  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="equipment-basics"||player?.id!=="P1")return false;
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||player?.id!=="P1")return false;
+  if(f.id==="sanctuary-basics"){
+    const w=host.worldRef;if(!w||W.roomAt(w,player.x,player.y)!==f.roomId||!SYS.inSanctuary(w,player.x,player.y))return false;
+    f.entered=true;f.potionUsed=true;return true;
+  }
+  if(f.id!=="equipment-basics")return false;
   f.potionUsed=true;return true;
 }
 function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
@@ -773,6 +823,7 @@ function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="sanctuary-basics")return trainingSanctuaryObjective(run,host,player);
   if(f.id==="guardian-basics")return trainingGuardianObjective(run,host,player);
   if(f.id==="recovery-basics")return trainingRecoveryObjective(run,host,player);
   if(f.id==="secret-basics")return trainingSecretObjective(run,host,player);
