@@ -26,7 +26,7 @@ function enemyDefeatIdentity(e){
   if(e?.guardian)return{key:"citadel-guardian",name:"Zzap! Citadel Guardian",kind:"guardian",initials:"ZG",avatar:"",named:false};
   if(e?.treasureGoblin)return{key:"treasure-goblin",name:"Treasure Goblin",kind:"treasure",initials:"TG",avatar:"",named:false};
   const kind=e?.kind||"enemy",role=String(e?.r299Role||"");
-  const specialist=kind==="knight"&&role==="shield"?"Shield Knight":kind==="scout"&&role==="alarm"?"Alarm Scout":kind==="ranger"&&role==="skirmisher"?"Skirmisher":kind==="ghost"&&role==="wraith"?"Wraith":kind==="hexMage"?"Hex Mage":kind==="berserker"?"Berserker":kind==="bombardier"?"Bombardier":"";
+  const specialist=kind==="knight"&&role==="shield"?"Shield Knight":kind==="hunter"&&role==="vanguard"?"Vanguard":kind==="scout"&&role==="alarm"?"Alarm Scout":kind==="ranger"&&role==="skirmisher"?"Skirmisher":kind==="ghost"&&role==="wraith"?"Wraith":kind==="hexMage"?"Hex Mage":kind==="berserker"?"Berserker":kind==="bombardier"?"Bombardier":"";
   if(specialist)return{key:`specialist:${kind}:${role||"base"}`,name:specialist,kind,role,initials:specialist.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
   const name=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e?.v142Floor||1)})||ENEMY_LABELS[kind]||kind.replace(/(^|[-_])\w/g,m=>m.replace(/[-_]/,"").toUpperCase());return{key:`kind:${kind}`,name,kind,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false}
 }
