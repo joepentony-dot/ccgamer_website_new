@@ -87,3 +87,16 @@ test('close during asynchronous finish never cancels or resubmits possible accep
  assert.equal(await p,null);assert.deepEqual(x.calls.map(c=>c[0]),['start','boot','finish','close']);
  assert.equal(x.boards.length,0);assert.equal(await x.run.checkStatus(),null);
 });
+
+test('synchronous session teardown during score diagnostics cannot submit after close',async()=>{
+ for(const stage of ['observed','submitted']){
+  let x;x=setup({onResult:d=>{if(stage==='observed'?d.observedScore===260:d.submittedScore===260)x.run.close();}});
+  await start(x);frame(x);assert.equal(await complete(x),null);
+  assert.equal(x.run.phase,'closed');assert.equal(x.calls.filter(c=>c[0]==='finish').length,0);assert.equal(x.boards.length,0);
+ }
+});
+test('synchronous session teardown on accepted receipt never restores closed phase or refreshes board',async()=>{
+ let x;x=setup({onResult:d=>{if(d.receiptStatus==='recorded')x.run.close();}});
+ await start(x);frame(x);assert.equal(await complete(x),null);assert.equal(x.run.phase,'closed');
+ assert.equal(x.states.at(-1).phase,'closed');assert.equal(x.boards.length,0);assert.equal(x.calls.filter(c=>c[0]==='finish').length,1);
+});

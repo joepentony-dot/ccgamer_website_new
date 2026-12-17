@@ -30,7 +30,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   statusTimer=schedule(()=>{statusTimer=null;void checkStatus().finally(queueStatus);},delay);
   statusTimer?.unref?.();
  }
- const notify=(phase,extra={})=>{state=phase;if(phase!=='submission-unknown')stopStatusTimer();try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}if(phase==='submission-unknown')queueStatus();};
+ const notify=(phase,extra={})=>{if(closed&&phase!=='closed')return;state=phase;if(phase!=='submission-unknown')stopStatusTimer();try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}if(phase==='submission-unknown')queueStatus();};
  const stopTransport=()=>{if(transportClosed)return;transportClosed=true;try{transport.close();}catch{}};
  // Cancel a known unfinished session-bound receipt once, never an ambiguous finish.
  async function cancelStarted(){
@@ -81,7 +81,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(!fromStatus&&!['recorded','not-ranked','rejected','review-required'].includes(r.status))return false;
   if(zeroRecovery&&!['cancelled','expired'].includes(r.status))return false;
   receiptStatus=busyRecovery&&!zeroRecovery&&r.status==='cancelled'?'busy-cancelled':r.status==='review-required'?'rejected':r.status;reportResult();
-  notify(zeroRecovery&&r.status==='cancelled'?'zero-score':receiptStatus,{localScore:score});return true;
+  notify(zeroRecovery&&r.status==='cancelled'?'zero-score':receiptStatus,{localScore:score});return !closed;
  }
  async function refreshBoard(){
   if(closed)return;
@@ -102,7 +102,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   // nonce, never submit the score again. Ambiguous cancellation keeps status.
   let cancelled=false;try{cancelled=await (zeroRecovery?transport.cancel({recover:true}):transport.cancel())===true;}catch{}
   if(closed)return null;
-  if(cancelled){started=false;receiptStatus=zeroRecovery?'cancelled':'busy-cancelled';reportResult();notify(zeroRecovery?'zero-score':'busy-cancelled',{localScore:score});return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
+  if(cancelled){started=false;receiptStatus=zeroRecovery?'cancelled':'busy-cancelled';reportResult();notify(zeroRecovery?'zero-score':'busy-cancelled',{localScore:score});if(closed)return null;return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
   receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score,busyRecovery:true,zeroRecovery});return null;
  }
  // A confirmed zero-point loss in any admitted game is a settled cancellation, never a finish.
@@ -117,12 +117,14 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  async function complete(final,{frameIndex,terminalObserved=false}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
   observedScore=Number.isSafeInteger(final?.score)?final.score:null;reportResult();
+  if(closed||invalid||state!=='running'||finishing)return null;
   if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
   if(final.score===0)return completeZero({frameIndex,terminalObserved,stableFrames:final.stableFrames});
   const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
   score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
   if(closed)return null;
   submittedScore=candidate.score;reportResult();
+  if(closed)return null;
   let r;try{r=await transport.finish(candidate);}catch{}
   if(closed)return null;
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}

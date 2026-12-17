@@ -1,3 +1,7 @@
+## 17 December 2026 — session teardown during synchronous score callbacks
+
+- Shared admitted-game lifecycle now guards against synchronous teardown from score diagnostics or status callbacks: no new finish after closure and no stale terminal state reopening a closed run. Two regressions reproduced the previous issue, all 32 isolated lifecycle tests passed. Three direct host import revisions updated together. No admission, backend, public flags or production changes; native/hosted qualification still required. £0.
+
 ## 17 December 2026 — hosted evidence excludes zero-score finishes
 
 - Existing read-only acceptance collector now rejects zero-point finish observations, including status-only recovery, matching the actual Crossfire lifecycle which cancels zero losses. Historic public/private zero-score reads remain valid; cancellation does not block a later distinct positive run. Original defect reproduced; 16/16 isolated collector checks passed. No production runtime, backend or score admission changes. Native hosted acceptance pending. £0.
