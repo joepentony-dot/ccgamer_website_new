@@ -98,3 +98,29 @@ export function matchesTempleSecondAttempt({previousScore,entryFrame,candidate,c
  cabinetFinal?.kind===candidate.kind&&cabinetFinal.score===candidate.score&&cabinetFinal.frame+frameOffset===candidate.frame&&cabinetFinal.stableFrames===25&&cabinetFinal.eligibleForSubmission===false&&
  displayed?.kind==='aztec-first-failure-local'&&displayed.selectedPlayers===1&&displayed.players?.length===1&&displayed.players[0].slot===1&&displayed.players[0].score===candidate.score&&displayed.stableFrames===25&&displayed.terminalDisplayStable===true&&displayed.eligibleForSubmission===false);
 }
+
+// Native run50092197599: independently reproduced second positive finishes.
+export const TEMPLE_SECOND_ATTEMPT_ANCHORS=Object.freeze({
+ 'alternate-timing':Object.freeze({artifact:17136960345,frame:16612,score:10,hash:'e1892c9f585c7b749aa01f5627448331f571e026164504c94d2595b508228f67'}),
+ 'stop-and-jump':Object.freeze({artifact:17134817622,frame:16746,score:10,hash:'4a741691e85075de6675f3fa8536b02afb1a8a1bd6bf928b14b15abcf6733e51'})
+});
+export function matchesTempleSecondAttemptAnchor(route,original){
+ if(!Object.hasOwn(TEMPLE_SECOND_ATTEMPT_ANCHORS,route))return null;
+ const a=TEMPLE_SECOND_ATTEMPT_ANCHORS[route],s=original?.reset?.secondAttempt,c=s?.candidate;
+ return Boolean(matchesTempleRestartAnchor(route,original)===true&&s?.qualified===true&&c?.kind==='aztec-first-gauntlet-evidence'&&c.frame===a.frame&&c.score===a.score&&c.stableFrames===25&&c.verified===false&&c.eligibleForSubmission===false&&s.terminalHash===a.hash&&s.retainedFrames===100&&s.lastFrame===a.frame+100);
+}
+// Artifact17134944231: the original stop-only route held LEFT from frame
+//14595 to 24000. Bound every stop burst; require neutral running between
+//bursts. A fresh policy per cold trial, never part of live player code.
+export const TEMPLE_BOUNDED_HAZARD_ROUTE='falling-hazard-stop-bounded';
+export function createBoundedTempleHazardInput(){
+ let held=0,recovery=0;
+ return Object.freeze({observe(state){
+  if(state?.active!==true){held=0;recovery=0;return 0;}
+  if(recovery>0){recovery--;return 0;}
+  const proposed=templeHazardInput(state);
+  if(proposed!==4){held=0;return 0;}
+  if(held===24){held=0;recovery=11;return 0;}
+  held++;return 4;
+ }});
+}
