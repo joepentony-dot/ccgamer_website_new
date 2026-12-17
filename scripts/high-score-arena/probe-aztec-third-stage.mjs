@@ -35,8 +35,12 @@ function trial(save){
   m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);lastFrame=frame;
   const ram=m.mem.ram,r=m.vic2.regs,base=(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535,vic={d011:r[0x11],d016:r[0x16],d018:r[0x18]},card=readAztecScorecard(ram,base,vic),local=readAztecLocalScore(ram,base,vic);
   if(frame>=940){
+   const previousPhase=observer.phase;
    const event=observer.observe({ram,screenBase:base,vic,ran:true,frame});
-   if(frame<=fixture.expected.frame)assert.equal(event,null,'Successful challenge must not produce a final score');
+   if(frame<=fixture.expected.frame){
+    assert.equal(event,null,'Successful challenge must not produce a final score');
+    assert.notEqual(observer.phase,'invalid',JSON.stringify({frame,previousPhase,base,vic,stage:ram[3],players:ram[8],deaths:ram[2],scoreBytes:Array.from(ram.subarray(0x60,0x68))}));
+   }
   }
   if(frame<=fixture.expected.frame){
    const p=card?.selectedPlayers===1?card.players[0]:null;

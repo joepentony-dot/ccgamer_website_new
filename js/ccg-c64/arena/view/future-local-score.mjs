@@ -27,7 +27,8 @@ export function readAztecScorecard(ram,base,vic){
 // observed scorecards and 829 Gauntlet-mode frames in the original captures.
 // Original second challenge scrolling mode was qualified in native artifact
 // 17003268701. Remaining challenge modes stay scorecard-only until qualified.
-const aztecStairsD011=new Set([16,17,18,19,20,21,22,23,149,150,151]);
+// Native successful Stairs trace 17071722043: 0x91 at 8415, 0x92 at 9991.
+const aztecStairsD011=new Set([16,17,18,19,20,21,22,23,145,146,149,150,151]);
 const aztecScoreCode=[
   [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
   [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']

@@ -12,7 +12,8 @@ const codeOK=ram=>CODE.every(([a,b])=>b.every((v,i)=>ram[a+i]===v));
 const mode=(base,v,d16,d18)=>base===0x0400&&v?.d011===0x1b&&v.d016===d16&&v.d018===d18;
 // Level 2 original evidence: artifact 17003268701. D011 scrolls during
 // gameplay; pin the observed register set, stage byte, and original score code.
-const level2D011=new Set([16,17,18,19,20,21,22,23,149,150,151]);
+// Successful route artifact 17071722043 also records 0x91 and 0x92 after losses.
+const level2D011=new Set([16,17,18,19,20,21,22,23,145,146,149,150,151]);
 const level2Mode=(ram,base,v,d18)=>ram[3]===0x32&&base===0x400&&level2D011.has(v?.d011)&&v.d016===0xd8&&v.d018===d18;
 function scoreBCD(ram){
  let total=0,scale=1;

@@ -48,7 +48,7 @@ test('five-life failure retains original one-shot final semantics',()=>{
 
 function level2(){const x=fixture();x.live(1);x.transition(1);x.transition(0,200);for(let i=0;i<25;i++)x.card(2,1060);x.transition(0,200);assert.equal(x.o.phase,'level2-entering');x.observe(216,30,17);assert.equal(x.o.phase,'level2-active');return x;}
 test('native scrolling second challenge loses five lives then freezes 1080 once',()=>{
- const x=level2();for(let i=1;i<=4;i++){x.ram[2]=i;for(const d of [16,17,18,19,20,21,22,23,149,150,151])assert.equal(x.observe(216,30,d),null);}
+ const x=level2();for(let i=1;i<=4;i++){x.ram[2]=i;for(const d of [16,17,18,19,20,21,22,23,145,146,149,150,151])assert.equal(x.observe(216,30,d),null);}
  x.ram[2]=5;x.observe(216,20,18);assert.equal(x.o.phase,'level2-returning');x.bcd(1080);x.transition(0,200);
  let f;for(let i=0;i<25;i++)f=x.card(2,1080);assert.equal(f.score,1080);assert.equal(f.kind,'aztec-second-challenge-evidence');assert.equal(x.o.phase,'completed');assert.equal(x.card(2,1100),null);assert.equal(x.o.final.score,1080);
 });
@@ -59,7 +59,7 @@ test('second challenge rejects skipped life count, invalid BCD, stage substituti
 test('native Stairs mode reads the retained packed score through scrolling register changes',()=>{
  const x=level2(),ram=x.ram,reader=createLocalScoreReader('aztec-challenge');
  for(let i=0;i<25;i++){
-  const d=[16,17,18,19,20,21,22,23,149,150,151][i%11];
+  const d=[16,17,18,19,20,21,22,23,145,146,149,150,151][i%13];
   const o=reader.observe({ram,screenBase:0x400,vic:{d011:d,d016:216,d018:30},ran:true});
   assert.equal(o.kind,'live-ram');assert.equal(o.players[0].score,1060);assert.equal(o.stableFrames,i+1);assert.equal(o.terminalDisplayStable,false);
  }
@@ -100,4 +100,24 @@ test('a real fifth Stairs loss cannot be treated as level-three success',()=>{
  for(let i=1;i<=4;i++){x.ram[2]=i;x.observe(216,30,151);}
  x.ram[2]=5;x.observe(216,20,151);assert.equal(x.o.phase,'level2-returning');x.transition(0,200);x.card(3,2660);
  assert.equal(x.o.phase,'invalid');assert.equal(x.o.stairsClear,null);assert.equal(x.o.final,null);
+});
+
+test('archived Stairs post-loss scroll values 0x91 and 0x92 retain score and permit clearance',()=>{
+ const x=level2();
+ for(const [loss,scroll] of [[1,145],[2,146]]){
+  x.ram[2]=loss;x.observe(216,30,151);
+  assert.equal(x.observe(216,30,scroll),null);
+  assert.equal(x.o.phase,'level2-active');
+  assert.equal(readAztecLocalScore(x.ram,0x400,{d011:scroll,d016:216,d018:30}).players[0].score,1060);
+ }
+ x.observe(216,20,151);x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);
+ for(let i=0;i<25;i++)x.card(3,2660);
+ assert.equal(x.o.stairsClear.score,2660);assert.equal(x.o.final,null);
+});
+test('unobserved scroll values remain rejected by observer and local score reader',()=>{
+ for(const d011 of [24,144,147,148,152,255]){
+  const x=level2();
+  assert.equal(readAztecLocalScore(x.ram,0x400,{d011,d016:216,d018:30}),null);
+  assert.equal(x.observe(216,30,d011),null);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
 });

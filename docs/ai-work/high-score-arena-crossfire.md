@@ -1,3 +1,8 @@
+## 17 December 2026 — fix native successful Stairs scrolling qualification
+
+- Independent review of e9df9f51 reproduced actual native replay failure at frame8415: D011 0x91 missing from observer. Inspected preserved artifact 17071722043 ZIP SHA256 618a4e3f650d9ad23eb5f2f30dce1e41b9a317be5f58ad4292115d0e6abc4c12, target-300-timed-cross-trace.json with 6112 recorded changes. Exact stage 0x32 / base0x400 / D016 216 / D018 30 observed D011 16–23,145,146,149–151; new values at 8415 (one loss) and 9991 (two losses), once each. Add only these two observed values to both observer and reader; retain all stage/player/code/score/life checks and original stable level3 assertion. First invalid phase now reports exact frame/mode/score bytes, not a weakened test.
+- 13/13 isolated source-level observer/reader checks passed (not original-cartridge replay). New regression covers both post-loss modes and rejects other unobserved register values. Exact native replay and fresh CI/review required. Existing V323 checkpoint branch remains preserved; carry this fix forward on the next cumulative reconciliation. No ranked admission or live changes. £0.
+
 ## 17 December 2026 — V321 merged and shared receipt cleanup successor
 
 - #3347 head 7021e3e85984296c03827f05dfa3ed58dfd5189b: all 17 workflows passed and exact independent review clean. Squash merged 77373511849d68baf83aadb737e2e0326bd5b8c5; main verified identical; deployment not yet confirmed at checkpoint.
