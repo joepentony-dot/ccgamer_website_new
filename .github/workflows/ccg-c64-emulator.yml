@@ -130,6 +130,16 @@ jobs:
         timeout-minutes: 5
         run: node --test tests/ccg-c64-original-rom-boot.test.mjs
 
+      - name: Measure verified firmware request overlap in Chromium
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        env:
+          CCG_ROM_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$CCG_ROM_BASE_SHA"
+          node tests/ccg-c64-firmware-cold-start.test.mjs
+
       - name: Verify real Bruce Lee Trilogy F3 F5 F7 menu via CPU and CIA
         timeout-minutes: 5
         run: node --test tests/ccg-c64-bruce-lee-real-crt.test.mjs
