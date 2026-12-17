@@ -164,7 +164,8 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   if(!t)return null;
   transports.add(t);
   function close(){transports.delete(t);t.close();}
-  return Object.freeze({get enabled(){return current()&&t.enabled;},get phase(){return t.phase;},pilotAdmitted:()=>t.pilotAdmitted(),start:(...args)=>t.start(...args),finish:(...args)=>t.finish(...args),status:(...args)=>t.status(...args),cancel:(...args)=>t.cancel(...args),board:(...args)=>t.board(...args),personalBest:(...args)=>t.personalBest(...args),close,invalidate:close});
+  const call=(method,args)=>{if(!current()){close();return Promise.resolve(null);}return t[method](...args);};
+  return Object.freeze({get enabled(){return current()&&t.enabled;},get phase(){return t.phase;},pilotAdmitted:()=>call('pilotAdmitted',[]),start:(...args)=>call('start',args),finish:(...args)=>call('finish',args),status:(...args)=>call('status',args),cancel:(...args)=>call('cancel',args),board:(...args)=>call('board',args),personalBest:(...args)=>call('personalBest',args),close,invalidate:close});
  }
  try{
   client=await win.ccgSupabase?.getClient?.();

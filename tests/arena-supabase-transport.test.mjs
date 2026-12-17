@@ -105,7 +105,7 @@ test('pilot transport requires exact eligible profile, member and session; norma
  x.replies.push(true);assert.equal(await x.t.pilotAdmitted(),true);
  x.replies.push([{displayName:'Pilot',score:280,achievedAt:new Date().toISOString()}]);
  assert.equal((await x.t.board())[0].score,280);
- assert.equal(x.calls.at(-1).init.headers.Authorization,'Bearer '+session().access_token);
+ assert.equal(x.calls.at(-1).init.headers.Authorization,'Bearer '+(await x.args.client.auth.getSession()).data.session.access_token);
  assert.equal(x.calls.at(-1).body.p_game_key,drop.gameKey);
  const before=x.calls.length;x.set(session(aid));
  assert.equal(await x.t.board(),null);assert.equal(x.t.phase,'closed');assert.equal(x.calls.length,before);

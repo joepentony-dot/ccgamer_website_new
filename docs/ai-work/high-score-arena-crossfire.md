@@ -1,7 +1,7 @@
 ## 17 December 2026 — scoped hosted pilot client candidate
 
 - Backend #43 candidate 11cd8eb79263da743d53c68b28ea0e7d1ef49a89 provides default-off bounded Dropzone/Paradroid entitlement and private reads; SQL fixture and security review outstanding. No live grant or flags changed.
-- Detached website successor implements explicit /emulator/c64/?arena-pilot=1 entry, exact game/global flag/disabled public flag, existing session and server boolean entitlement, same member and session recheck, authenticated pilot board, normal public board remains anonymous, closes scoped transports on auth changes. No mounting integration or public flags yet; caller must clear private UI synchronously on revocation and check gate before native reserve. Backend expiry authoritative.
+- Detached website successor implements explicit /emulator/c64/?arena-pilot=1 entry, exact game/global flag/disabled public flag, existing session and server boolean entitlement, same member and session recheck, authenticated pilot board, normal public board remains anonymous, closes scoped transports on auth changes. Every scoped operation also checks current cabinet selection before use. No mounting integration or public flags yet; caller must clear private UI synchronously on revocation and check gate before native reserve. Backend expiry authoritative.
 - New Node regression source authored; not executed yet. Active V322 #3351 exact 2f05d52a remains unchanged, clean independent review, CI queued. Do not publish detached successor until reconcile after qualification; revise imports/cache and implement cabinet mounting/clearing first. No production writes or paid expenditure.
 
 ## 17 December 2026 — V321 merged and shared receipt cleanup successor
