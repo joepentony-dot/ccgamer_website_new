@@ -35,7 +35,7 @@ export function createTempleEvidence(){
 }
 
 // Bounded diagnostic input only. Preserve the original single-pulse control;
-// repeated RUN/STOP is a hypothesis, not a demonstrated restart.
+// Repeated RUN/STOP reproduced two genuine native restarts in run50081739061.
 export function templeResetInput(age,{repeat=false,fireDelay=null}={}){
  if(!Number.isSafeInteger(age)||age<1||age>6000||typeof repeat!=='boolean'||(fireDelay!==null&&(!Number.isSafeInteger(fireDelay)||fireDelay<1)))throw new TypeError('Invalid reset frame');
  const runStop=fireDelay===null&&(age>=50&&age<80||(repeat&&age<1800&&age>=320&&age%240>=80&&age%240<110));
@@ -53,4 +53,16 @@ export function createTempleResetTrace(){
   const signature=JSON.stringify({...row,age:0});
   if(last!==signature||age%100===0){samples.push(row);last=signature;}
  },snapshot(){return samples.slice();}});
+}
+
+// Exact cold-replay regression anchors from native workflow 50081739061.
+// Evidence only: no admission, no client score override, no game memory writes.
+export const TEMPLE_RESTART_ANCHORS=Object.freeze({
+ 'alternate-timing':Object.freeze({artifact:17128479182,terminalFrame:15083,score:2690,zeroFrame:16091,zeroHash:'d1ecf035f3ecd72906db5ad06a4e76ff351bfa7a8b0efbf3c5f8d7b7b5fdad36',entryFrame:16214,entryHash:'dd72f0d3e04d0fdf8b21541b68710b7718ba6d0f69da305af4cc29264d2e01fa'}),
+ 'stop-and-jump':Object.freeze({artifact:17129414428,terminalFrame:15213,score:2700,zeroFrame:16221,zeroHash:'7fdec7418c6446a18ada5ca5dfcedefa3af4842fceeb59125389f0cf44fbe7e5',entryFrame:16344,entryHash:'3adf47309dfb650f51851ba580b58fc37575766a7697755a7de44991a135804e'})
+});
+export function matchesTempleRestartAnchor(route,original){
+ if(!Object.hasOwn(TEMPLE_RESTART_ANCHORS,route))return null;
+ const a=TEMPLE_RESTART_ANCHORS[route],t=original?.terminal,r=original?.reset;
+ return Boolean(original?.route===route&&t?.kind==='third-failure'&&t.frame===a.terminalFrame&&t.score===a.score&&t.level===3&&t.stableFrames===25&&t.eligibleForSubmission===false&&r?.initialLock===true&&r.repeat===true&&r.zero?.frame===a.zeroFrame&&r.zero.score===0&&r.zero.level===1&&r.zero.ramSha256===a.zeroHash&&r.cabinetReset?.frame===a.zeroFrame&&r.cabinetReset.score===0&&r.entered?.frame===a.entryFrame&&r.entered.score===0&&r.entered.ramSha256===a.entryHash&&Array.isArray(r.trace)&&r.trace.some(x=>x.age===320&&x.input?.runStop===true));
 }

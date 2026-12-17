@@ -10,7 +10,7 @@ import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
 import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace} from './aztec-temple-input-policy.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor} from './aztec-temple-input-policy.mjs';
 const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested);assert(route,'Choose a known bounded route');
 const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
@@ -109,6 +109,8 @@ function trial(){
  return {route:route.name,firstActive,terminal,maxDeaths,lastFrame,reset,trace,samples};
 }
 const original=trial(),replay=trial();assert.deepEqual(replay,original,'Cold replay must match actual route and reset evidence');
-const manifest={mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
+const restartRegression=matchesTempleRestartAnchor(route.name,original);
+assert.notEqual(restartRegression,false,'Known native restart regression: exact score, stable zero card, cabinet clear, fresh entry and RAM hashes must reproduce');
+const manifest={restartRegression,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
 console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified}));
