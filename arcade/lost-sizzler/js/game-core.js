@@ -1047,8 +1047,9 @@ function updateQuests(){
   for(const x of q.slice(1))if(x.v>=x.t&&!questDone.has(x.id)){questDone.add(x.id);score+=350;showToast("SIDE QUEST COMPLETE",`${x.label} — +350 score. Side quests do not add pickup XP.`,"green")}
   const contract=run.r349Contracts?.[String(run.floor)];
   if(contract&&host.r349Questgiver){
+    for(const past of run.r382ContractHistory?.[String(run.floor)]||[])q.push({id:"npc-past-"+run.floor,label:past.title+" — Reward collected",v:1,t:1});
     const progress=r349ContractProgress(run,contract);
-    q.push({id:"npc-contract-"+run.floor,label:contract.title+" — "+(contract.claimed?"Reward collected":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")"),v:contract.claimed?1:0,t:1});
+    q.push({id:"npc-contract-"+run.floor,label:contract.title+" — "+(contract.claimed?(!run.tutorialSandbox&&!run.r382ContractHistory?.[String(run.floor)]?.length?"Reward collected · Return later for more work":"Reward collected"):progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")"),v:contract.claimed?1:0,t:1});
   }
   UI.quests.innerHTML=q.map(x=>`<div class="${x.v>=x.t?"quest-done":""}">${x.v>=x.t?"✓ ":""}${esc(x.label)} ${x.t>1?`<b>${Math.min(x.v,x.t)}/${x.t}</b>`:""}</div>`).join("");
 }
