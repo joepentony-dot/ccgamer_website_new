@@ -1,4 +1,6 @@
 """Offline tests for strict artwork-to-emulator link identity."""
+import hashlib
+import json
 import importlib.util
 import pathlib
 import tempfile
@@ -44,6 +46,47 @@ class RouteIdentityTests(unittest.TestCase):
             for html in [valid+valid,valid+invalid,invalid]:
                 page.write_text(html, encoding="utf-8")
                 self.assertIsNone(builder.game_id(page))
+
+class MediaIdentityTests(unittest.TestCase):
+    def fixture(self, root, *, conflict=False, stale=False):
+        a, b = "a"*64, "b"*64
+        def write(rel, obj):
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(obj), encoding="utf-8")
+            return path
+        write("emulator/c64/library.json", {"version":1,"entries":[
+            {"id":"owner-crt-more-demo","format":"crt","approved":True,"sha256":b if conflict else a},
+            {"id":"unapproved","format":"prg","approved":False,"sha256":a}]})
+        write("emulator/c64/media/blast/catalog.json", {"version":2,"recordCount":1,"games":[["blast-0001","Demo","prg",0,0,5,a]]})
+        archive=write("emulator/c64/media/prg-archive/catalog.json", {"version":2,"recordCount":1,"packs":[{}],"games":[["archive-00001","Demo","prg",0,0,5,b]]})
+        write("emulator/c64/media/prg-archive/ready.json", {"version":1,"recordCount":1,"packCount":1,
+            "catalogSHA256":a if stale else hashlib.sha256(archive.read_bytes()).hexdigest()})
+        write("emulator/c64/media/cartridge-replacements/active.json", {"version":1,"recordCount":1,
+            "ownerRedistributionAttested":True,"originalFormatsPreserved":True,"games":[["Demo","demo.crt",65728,a,19]]})
+
+    def test_matching_media_identity_is_bound_across_catalogues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            self.fixture(root)
+            media=builder.index_media(root)
+            self.assertEqual(media["owner-crt-more-demo"],("a"*64,"crt"))
+            self.assertEqual(media["blast-0001"],("a"*64,"prg"))
+            self.assertEqual(media["archive-00001"],("b"*64,"prg"))
+            self.assertNotIn("unapproved",media)
+
+    def test_conflicting_identity_is_excluded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            self.fixture(root,conflict=True)
+            self.assertNotIn("owner-crt-more-demo",builder.index_media(root))
+
+    def test_stale_archive_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            self.fixture(root,stale=True)
+            with self.assertRaisesRegex(ValueError,"readiness mismatch"):
+                builder.index_media(root)
 
 if __name__ == "__main__":
     unittest.main()

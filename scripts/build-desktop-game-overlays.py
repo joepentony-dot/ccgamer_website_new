@@ -70,6 +70,70 @@ def game_id(page):
 def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
+MEDIA_SHA = re.compile(r"^[a-fA-F0-9]{64}$")
+MEDIA_FORMATS = {"prg", "d64", "d71", "d81", "g64", "crt", "tap", "t64"}
+
+def index_media(root):
+    """Bind candidates to declared runtime media identity, not a guessed title.
+    This does not verify the underlying ROM bytes or approve the artwork.
+    """
+    media = {}
+    blocked = set()
+    def add(source, entry_id, sha, fmt):
+        if not isinstance(entry_id, str) or not SAFE.fullmatch(entry_id):
+            raise ValueError("invalid media ID in " + source)
+        if not isinstance(sha, str) or not MEDIA_SHA.fullmatch(sha) or fmt not in MEDIA_FORMATS:
+            blocked.add(entry_id)
+            return
+        identity = (sha.lower(), fmt)
+        if entry_id in media and media[entry_id] != identity:
+            blocked.add(entry_id)
+        else:
+            media[entry_id] = identity
+
+    def unique(source, rows):
+        seen = set()
+        for entry_id, sha, fmt in rows:
+            if entry_id in seen:
+                blocked.add(entry_id)
+            seen.add(entry_id)
+            add(source, entry_id, sha, fmt)
+
+    def read(rel):
+        return json.loads((root / rel).read_text(encoding="utf-8"))
+
+    lib = read("emulator/c64/library.json")
+    if lib.get("version") != 1 or not isinstance(lib.get("entries"), list):
+        raise ValueError("invalid direct media library")
+    unique("library", ((row["id"], row.get("sha256"), row.get("format"))
+                       for row in lib["entries"] if row.get("approved") is True))
+    for pack in ("blast", "prg-archive"):
+        relative = "emulator/c64/media/" + pack + "/catalog.json"
+        catalog = read(relative)
+        rows = catalog.get("games")
+        if catalog.get("version") != 2 or not isinstance(rows, list) or catalog.get("recordCount") != len(rows):
+            raise ValueError("invalid packed catalogue: " + pack)
+        if pack == "prg-archive":
+            ready = read("emulator/c64/media/prg-archive/ready.json")
+            if (ready.get("version") != 1 or ready.get("recordCount") != len(rows)
+                    or ready.get("packCount") != len(catalog["packs"])
+                    or ready.get("catalogSHA256") != digest(root / relative)):
+                raise ValueError("archive catalogue readiness mismatch")
+        if any(not isinstance(row, list) or len(row) != 7 for row in rows):
+            raise ValueError("invalid packed media row")
+        unique(pack, ((row[0], row[6], row[2]) for row in rows))
+    active = read("emulator/c64/media/cartridge-replacements/active.json")
+    rows = active.get("games")
+    if (active.get("version") != 1 or active.get("ownerRedistributionAttested") is not True
+            or active.get("originalFormatsPreserved") is not True or not isinstance(rows, list)
+            or active.get("recordCount") != len(rows)):
+        raise ValueError("invalid active cartridge catalogue")
+    if any(not isinstance(row, list) or len(row) != 5 or not isinstance(row[1], str)
+           or not re.fullmatch(r"[a-z0-9-]+\.crt", row[1]) for row in rows):
+        raise ValueError("invalid active cartridge row")
+    unique("active", (("owner-crt-more-" + row[1][:-4], row[3], "crt") for row in rows))
+    return {entry_id: identity for entry_id, identity in media.items() if entry_id not in blocked}
+
 def font(size, font_path):
     return ImageFont.truetype(str(font_path), size)
 
@@ -134,6 +198,7 @@ def build(root, output, font_path, only):
     games=json.loads((root/"games/games.json").read_text(encoding="utf-8"))
     pending={e["slug"] for e in json.loads((root/"data/c64-emulator-links-pending.json").read_text(encoding="utf-8"))["entries"]}
     routes=index_routes(json.loads((root/"play-links.json").read_text(encoding="utf-8")))
+    media=index_media(root)
     boxes=root/"resources/images/games/boxes-3d"
     index={}
     for p in boxes.iterdir():
@@ -172,6 +237,10 @@ def build(root, output, font_path, only):
         if counts[entry]!=1:
             report.append({"slug":slug,"entryId":entry,"status":"shared-emulator-id"})
             continue
+        if entry not in media:
+            report.append({"slug":slug,"entryId":entry,"status":"media-identity-unresolved"})
+            continue
+        media_sha, media_format = media[entry]
         target=output/"images"/slug/"overlay.webp"
         if target.exists():
             raise FileExistsError(f"Refusing to overwrite candidate {target}")
@@ -179,7 +248,7 @@ def build(root, output, font_path, only):
             pubs=g.get("credits",{}).get("publisher",[])
             publisher=" / ".join(pubs) if isinstance(pubs,list) else str(pubs or "")
             render(art,g["title"],publisher,g.get("year"),target,font_path)
-            report.append({"slug":slug,"entryId":entry,"status":"candidate-not-approved","source":art.relative_to(root).as_posix(),"sourceSHA256":digest(art),"candidate":target.relative_to(output).as_posix(),"candidateSHA256":digest(target),"bytes":target.stat().st_size})
+            report.append({"slug":slug,"entryId":entry,"status":"candidate-not-approved","mediaSHA256":media_sha,"mediaFormat":media_format,"source":art.relative_to(root).as_posix(),"sourceSHA256":digest(art),"candidate":target.relative_to(output).as_posix(),"candidateSHA256":digest(target),"bytes":target.stat().st_size})
         except (OSError, ValueError) as e:
             report.append({"slug":slug,"status":"render-failed","reason":str(e)})
     result={"version":1,"desktopOnly":True,"size":[W,H],"aperture":list(APERTURE),"productionApproved":False,"entries":sorted(report,key=lambda r:r["slug"])}
