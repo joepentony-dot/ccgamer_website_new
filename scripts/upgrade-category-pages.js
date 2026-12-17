@@ -208,6 +208,14 @@ function renderStaticCollectionLayout(html, filename, tuple) {
   for (const link of firstPaintLinks) {
     if (!html.includes(link)) html = exact(html, /<\/head>/i, "  " + link + "\n</head>");
   }
+  // Measured Top Picks pilot: earlier discovery of existing font origins and
+  // the actual collection hero image. Preserve font families, weights and artwork.
+  if (filename === "top-picks.html") {
+    const hints = ["<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">","<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>","<link rel=\"preload\" href=\"/resources/images/genres/banners/top-picks-banner.png\" as=\"image\" fetchpriority=\"high\">"];
+    for (const link of hints) {
+      if (!html.includes(link)) html = exact(html, /<!-- REQUIRED FONTS -->/, link + "\n    <!-- REQUIRED FONTS -->");
+    }
+  }
   const links = [["All C64 & Amiga Games", "/games/"], ["Browse by Genre", "/games/genres/"], ["All Collections", "/games/collections/"], ...related.map(file => [profiles[file]?.[0] || file, "/games/collections/" + file])];
   const discovery = '<section class="ccg-category-omega__discovery" data-ccg-category-discovery="true">\n' +
     '                <div class="ccg-category-omega__discovery-heading"><span class="ccg-category-omega__eyebrow">Explore the Commodore archive</span><h2>More from ' + escapeHtml(name) + '</h2><p>' + escapeHtml(description) + '</p></div>\n' +
