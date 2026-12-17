@@ -31,7 +31,13 @@ test('every publisher record renders the qualified directory contract, preservin
     assert.ok(staged.html.indexOf(link) < staged.html.indexOf('data-ccg-public-header-first-paint-style'));
     assert.equal(normaliseHtml(staged.html,{publisherRecordFirstPaint:true}).html, staged.html);
     const upgraded = applyPublisherRecordFirstPaint(page);
-    const strip = html => html.replace(' '+marker,'').replace(/^[ \t]*<link rel="stylesheet" href="\/resources\/css\/ccg-archive-directory\.css" data-ccg-archive-directory-style="true">\r?\n/m,'');
+    const media = 'class="ccg-publisher-game-card__media"';
+    const framed = 'class="ccg-publisher-game-card__media ccg-publisher-game-card__image"';
+    assert.equal(generated.split(framed).length - 1, group.games.length, group.slug);
+    assert.equal(upgraded.split(media).length - 1, 0, group.slug);
+    assert.equal(upgraded.split(framed).length - 1,
+      page.split(media).length + page.split(framed).length - 2, group.slug);
+    const strip = html => html.replaceAll(framed,media).replace(' '+marker,'').replace(/^[ \t]*<link rel="stylesheet" href="\/resources\/css\/ccg-archive-directory\.css" data-ccg-archive-directory-style="true">\r?\n/m,'');
     assert.equal(strip(upgraded),strip(page),group.slug+' content must be untouched');
     assert.match(staged.html, /data-publisher-game-card/);
   }
@@ -66,4 +72,11 @@ test('publisher first-paint feature leaves unrelated staged HTML byte-identical'
     assert.deepEqual(candidate,baseline,relativePath);
     assert.equal(applyPublisherRecordFirstPaint(html),html,relativePath);
   }
+});
+
+
+test('thumbnail frame uses existing isolated publisher CSS, not global card styling', () => {
+  const css=fs.readFileSync('resources/css/publishers.css','utf8');
+  assert.match(css,/\.ccg-publisher-game-card__image\s*\{[^}]*aspect-ratio:\s*16\s*\/\s*9/);
+  assert.match(css,/\.ccg-publisher-game-card__image img\s*\{[^}]*object-fit:\s*cover/);
 });

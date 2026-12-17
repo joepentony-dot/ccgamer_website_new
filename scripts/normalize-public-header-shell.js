@@ -390,6 +390,10 @@ function applyPublisherRecordFirstPaint(html) {
   const marker = body.match(/\bdata-ccg-directory\s*=\s*(["'])(.*?)\1/);
   if (marker && marker[2] !== "publisher-record") throw new Error("Unexpected publisher directory kind");
   let output = marker ? html : html.replace(body, body.slice(0,-1) + ' data-ccg-directory="publisher-record">');
+  // Reuse the existing publisher-only thumbnail frame. Legacy generated cards
+  // used __media while the owning stylesheet targets __image.
+  output = output.replace(/<article\b[^>]*\bdata-publisher-game-card\b[^>]*>[\s\S]*?<\/article>/gi, card =>
+    card.replace(/class="ccg-publisher-game-card__media"/g, 'class="ccg-publisher-game-card__media ccg-publisher-game-card__image"'));
   const href = "/resources/css/ccg-archive-directory.css";
   const links = [...output.matchAll(/<link\b[^>]*>/gi)].filter(m => core.normaliseAssetPath(m[0].match(/href=["']([^"']+)/i)?.[1]) === href);
   if (links.length > 1 || (links.length === 1 && !hasDirectStylesheet(output,href))) throw new Error("Ambiguous publisher directory stylesheet");

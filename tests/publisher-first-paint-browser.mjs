@@ -44,7 +44,22 @@ try{
       await page.locator('main.ccg-publishers-main').waitFor({state:'visible',timeout:15000});
       await page.waitForTimeout(5000);
       const evidence=await page.evaluate(()=>window.ccgPublisherEvidence);
-      const result={route,mode,version,...evidence,errors};
+      const cards=await page.locator('[data-publisher-game-card]').evaluateAll(nodes=>nodes.map(node=>{
+        const frame=node.querySelector('.ccg-publisher-game-card__media');
+        const img=frame?.querySelector('img');
+        const rect=frame?.getBoundingClientRect();
+        return {framed:frame?.classList.contains('ccg-publisher-game-card__image'),width:rect?.width,height:rect?.height,aspect:frame&&getComputedStyle(frame).aspectRatio,fit:img&&getComputedStyle(img).objectFit,src:img?.getAttribute('src'),href:node.querySelector('a')?.getAttribute('href')};
+      }));
+      assert.ok(cards.length>0,'No publisher cards');
+      if(version==='candidate'){
+        for(const card of cards){
+          assert.ok(card.framed&&card.src&&card.href,JSON.stringify(card));
+          assert.match(card.aspect,/^16\s*\/\s*9$/);
+          assert.equal(card.fit,'cover');
+          if(card.width>0)assert.ok(Math.abs(card.height-card.width*9/16)<=2,JSON.stringify(card));
+        }
+      }
+      const result={route,mode,version,...evidence,errors,cards};
       assert.ok(evidence.frames.length>0,'No main/header evidence');
       assert.equal(errors.length,0,JSON.stringify(errors));
       const name=route.split('/')[2]+'-'+mode+'-'+version;

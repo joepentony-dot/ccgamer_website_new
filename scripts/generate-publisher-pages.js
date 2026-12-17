@@ -498,7 +498,7 @@ function renderGameCard(game) {
 
     return `                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="${htmlEscape(String(game.title || "").toLowerCase())}" data-game-platform="${htmlEscape(String(platform).toLowerCase())}" data-system="${htmlEscape(String(platform).toLowerCase())}">
                         <a class="ccg-publisher-game-card__link" href="/games/${htmlEscape(game.slug)}/">
-                            <div class="ccg-publisher-game-card__media">
+                            <div class="ccg-publisher-game-card__media ccg-publisher-game-card__image">
                                 <img src="${htmlEscape(thumbnail)}" alt="${htmlEscape(game.title)} thumbnail" loading="lazy" decoding="async">
                             </div>
                             <div class="ccg-publisher-game-card__body">
