@@ -101,11 +101,17 @@
   <link rel="stylesheet" href="/resources/css/ccg-buttons.css" data-ccg-static-shell-style="true">
   <script src="/js/ccg-nav-fit.js" defer data-ccg-static-shell-script="true"></script>
   <script src="/js/ccg-header-auth-loader.js" defer data-ccg-static-shell-script="true"></script>
+  <link rel="stylesheet" href="/resources/css/ccg-archive-directory.css" data-ccg-archive-directory-style="true">
+  <link rel="stylesheet" href="/resources/css/ccg-inner-page-density.css" data-ccg-inner-page-density="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-safety.css" data-ccg-responsive-safety="true">
+  <link rel="stylesheet" href="/resources/css/ccg-responsive-page-polish.css" data-ccg-responsive-page-polish="true">
+  <link rel="stylesheet" href="/resources/css/ccg-sitewide-layout-optimization.css" data-ccg-sitewide-layout-optimization="true">
+  <link rel="stylesheet" href="/resources/css/ccg-nav-labelled-bridge.css" data-ccg-nav-labelled-bridge="true">
 </head>
 
 <body class="ccg-body"
       data-ccg-mode="c64"
-      data-collection="Retro Events" data-mode="c64" id="top">
+      data-collection="Retro Events" data-mode="c64" id="top" data-ccg-category-theme="retro-events" data-ccg-category-kind="collection" data-ccg-directory="collection-record">
 
 <!-- BACKGROUNDS -->
 <div class="ccg-bg" aria-hidden="true">
@@ -288,11 +294,12 @@
 <main class="ccg-main">
 
     <!-- HERO -->
-    <section class="ccg-genre-hero ccg-collection-hero">
+    <section class="ccg-genre-hero ccg-collection-hero ccg-category-omega__hero" data-ccg-category-icon="LIVE">
         <div class="ccg-genre-hero__bg">
             <div class="ccg-genre-hero__overlay"></div>
         </div>
         <div class="ccg-genre-hero__inner">
+                    <p class="ccg-category-omega__kicker">Curated C64 &amp; Amiga archive</p>
             <h1 class="ccg-genre-hero__title">Retro Events – C64 &amp; Amiga</h1>
 
             <p class="ccg-genre-hero__tagline">Shows, exhibitions and gatherings connected to the wider retro-computing scene.</p>
@@ -318,7 +325,19 @@
     </section>
 
     <!-- GRID -->
-    <section class="ccg-genre-main">
+    <section class="ccg-category-omega__discovery" data-ccg-category-discovery="true">
+                <div class="ccg-category-omega__discovery-heading"><span class="ccg-category-omega__eyebrow">Explore the Commodore archive</span><h2>More from Retro Events</h2><p>Explore retro gaming events, shows and exhibitions covered by Cheeky Commodore Gamer, with a focus on Commodore 64, Amiga and classic computing.</p></div>
+                <nav class="ccg-category-omega__links" aria-label="Related archive categories">
+                    <a href="/games/" class="ccg-category-omega__link ccg-category-omega__link--core">All C64 &amp; Amiga Games</a>
+                    <a href="/games/genres/" class="ccg-category-omega__link ccg-category-omega__link--core">Browse by Genre</a>
+                    <a href="/games/collections/" class="ccg-category-omega__link ccg-category-omega__link--core">All Collections</a>
+                    <a href="/games/collections/retro-specials.html" class="ccg-category-omega__link">Retro Specials</a>
+                    <a href="/games/collections/amiga-demo-music.html" class="ccg-category-omega__link">Amiga Demo Music</a>
+                    <a href="/games/collections/top-picks.html" class="ccg-category-omega__link">CCG Top Picks</a>
+                </nav>
+            </section>
+
+            <section class="ccg-genre-main">
         <div id="genreGamesGrid" class="ccg-genre-grid">
             <noscript>
                 <p class="ccg-section__intro">JavaScript is disabled. Continue with these collection links.</p>
