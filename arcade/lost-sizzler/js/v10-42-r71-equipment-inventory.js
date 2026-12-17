@@ -146,7 +146,7 @@
     const pack=PGR.inventoryOverview(player),notice=document.getElementById("inventory-mobile-notice");
     const summary=pack.used+"/"+pack.capacity+" SLOTS USED · "+pack.free+" FREE · "+pack.locked+" LOCKED · MAGIC SACKS "+pack.sacks+"/3";
     list.setAttribute("aria-label","Carried inventory slots. "+summary);
-    if(notice){notice.dataset.r318PackFull=String(pack.full);notice.textContent=summary+" — "+(pack.full?"Matching stacks can still accept items; sell or drop surplus.":"USE activates supplies · INFO shows details.");}
+    if(notice){notice.dataset.r318PackFull=String(pack.full);const returnHint=document.body?.classList?.contains?.("v104-touch-device")?"BACK TO GAME":"TAB closes inventory";notice.textContent=summary+" — "+returnHint+" · "+(pack.full?"Matching stacks can still accept items; sell or drop surplus.":"USE activates supplies · INFO shows details.");}
 
     list.querySelectorAll(".inventory-slot").forEach((slot,index)=>{
       slot.dataset.r71Slot=String(index+1);
