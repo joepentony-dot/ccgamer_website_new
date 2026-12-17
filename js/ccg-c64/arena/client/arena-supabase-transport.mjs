@@ -149,8 +149,7 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
  function dispose(){
   if(!active)return;active=false;
   win.removeEventListener?.('ccg:auth-changed',authChanged);win.removeEventListener?.('focus',recheck);if(timer!==null)win.clearInterval?.(timer);timer=null;
-  for(const t of transports){try{t.close();}catch{}}
-  transports.clear();
+  for(const t of transports){transports.delete(t);try{t.close();}catch{}}
  }
  function revoke(){const was=admitted&&active;dispose();if(was){try{onRevoked();}catch{}}}
  function authChanged(e){if(e?.detail?.event!=='TOKEN_REFRESHED')revoke();}
@@ -167,8 +166,13 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',pilotSession:{id:session.id,sid:session.sid}});
   if(!t)return null;
   transports.add(t);
-  function close(){transports.delete(t);t.close();}
-  const call=(method,args)=>{if(!current()){close();return Promise.resolve(null);}return t[method](...args);};
+  function close(){if(transports.delete(t))t.close();}
+  const call=async(method,args)=>{
+   if(!current()||!transports.has(t)){close();return null;}
+   const result=await t[method](...args);
+   if(!current()||!transports.has(t)){close();return null;}
+   return result;
+  };
   return Object.freeze({get enabled(){return current()&&t.enabled;},get phase(){return t.phase;},pilotAdmitted:()=>call('pilotAdmitted',[]),start:(...args)=>call('start',args),finish:(...args)=>call('finish',args),status:(...args)=>call('status',args),cancel:(...args)=>call('cancel',args),board:(...args)=>call('board',args),personalBest:(...args)=>call('personalBest',args),close,invalidate:close});
  }
  try{

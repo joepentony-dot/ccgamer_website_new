@@ -113,13 +113,14 @@ test('pilot transport requires exact eligible profile, member and session; norma
  const normal=setup();assert.equal(await normal.t.pilotAdmitted(),false);assert.equal(normal.calls.length,0);
 });
 function pilotFixture({search='?arena-pilot=1',allowed=true,enabled=true,publicFlag=false,changeAfterCheck=false,gameKey=drop.gameKey}={}){
- const x=setup({profile:drop});let listener=null,revoked=0,calls=0,closed=0,activeSession=session();
+ const x=setup({profile:drop});let listener=null,focus=null,tick=null,revoked=0,calls=0,closed=0,activeSession=session(),permit=allowed,selected=true,boardReply=null;
  const win={...x.args.win,location:{origin:SITE,pathname:'/emulator/c64/',search},CCG_ARENA_TOP5_ENABLED:enabled,CCG_ARENA_TOP5_DROPZONE_ENABLED:publicFlag,
   ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:activeSession}})}})},
-  addEventListener:(n,fn)=>{if(n==='ccg:auth-changed')listener=fn;},
-  removeEventListener:(n,fn)=>{if(n==='ccg:auth-changed'&&listener===fn)listener=null;}};
- const makeTransport=args=>{calls++;assert.equal(args.pilotSession.id,id);assert.equal(args.pilotSession.sid,sid);assert.equal(args.profile.gameKey,gameKey);return {enabled:true,phase:'idle',pilotAdmitted:async()=>{if(changeAfterCheck)activeSession=session(aid);return allowed;},close:()=>{closed++;}};};
- return {open:()=>openArenaHostedPilot({win,gameKey,makeTransport,onRevoked:()=>{revoked++;}}),fire:event=>listener?.({detail:{event}}),stats:()=>({calls,closed,revoked,listening:Boolean(listener)})};
+  addEventListener:(n,fn)=>{if(n==='ccg:auth-changed')listener=fn;if(n==='focus')focus=fn;},
+  removeEventListener:(n,fn)=>{if(n==='ccg:auth-changed'&&listener===fn)listener=null;if(n==='focus'&&focus===fn)focus=null;},
+  setInterval:(fn,ms)=>{assert.equal(ms,30000);tick=fn;return 1;},clearInterval:n=>{assert.equal(n,1);tick=null;}};
+ const makeTransport=args=>{calls++;assert.equal(args.pilotSession.id,id);assert.equal(args.pilotSession.sid,sid);assert.equal(args.profile.gameKey,gameKey);return {enabled:true,phase:'idle',pilotAdmitted:async()=>{if(changeAfterCheck)activeSession=session(aid);return permit;},board:async()=>await boardReply,close:()=>{closed++;}};};
+ return {open:()=>openArenaHostedPilot({win,gameKey,makeTransport,isCurrent:()=>selected,onRevoked:()=>{revoked++;}}),fire:event=>listener?.({detail:{event}}),setPermit:v=>{permit=v;},setSelected:v=>{selected=v;},setBoard:v=>{boardReply=v;},focus:()=>focus?.(),tick:()=>tick?.(),timers:()=>({focus:Boolean(focus),interval:Boolean(tick)}),stats:()=>({calls,closed,revoked,listening:Boolean(listener)})};
 }
 test('pilot entry requires explicit URL and exact disabled game; rejects false or stale server entitlement',async()=>{
  for(const options of [{search:''},{search:'?arena-pilot=1&arena-pilot=1'},{enabled:false},{publicFlag:true},{gameKey:cross.gameKey}]){
@@ -137,4 +138,26 @@ test('admitted pilot stays bound to initial session and revokes all transports o
  x.fire('SIGNED_OUT');assert.equal(gate.active,false);assert.equal(t.enabled,false);assert.equal(gate.makeTransport(),null);
  assert.deepEqual(x.stats(),{calls:2,closed:2,revoked:1,listening:false});
  gate.dispose();assert.equal(x.stats().closed,2);
+});
+
+test('pilot entitlement expiry revokes private transport exactly once and removes listeners',async()=>{
+ const x=pilotFixture(),gate=await x.open();assert.deepEqual(x.timers(),{focus:true,interval:true});
+ const t=gate.makeTransport();x.setPermit(false);assert.equal(await gate.recheck(),false);
+ assert.equal(gate.active,false);assert.equal(t.enabled,false);
+ t.close();gate.dispose();assert.deepEqual(x.stats(),{calls:3,closed:3,revoked:1,listening:false});
+ assert.deepEqual(x.timers(),{focus:false,interval:false});
+});
+test('pilot ignores late private board response after logout or cabinet departure',async()=>{
+ for(const cause of ['logout','departure']){
+  const x=pilotFixture(),gate=await x.open(),t=gate.makeTransport();
+  let resolve;x.setBoard(new Promise(r=>{resolve=r;}));const pending=t.board(5);
+  if(cause==='logout')x.fire('SIGNED_OUT');else x.setSelected(false);
+  resolve([{displayName:'Private Pilot',score:280}]);assert.equal(await pending,null);
+  assert.equal(t.enabled,false);gate.dispose();assert.equal(x.stats().closed,2);
+ }
+});
+test('pilot failed focus recheck revokes access without a second scheduled request',async()=>{
+ const x=pilotFixture(),gate=await x.open();x.setPermit(false);
+ assert.equal(await x.focus(),false);assert.equal(gate.active,false);assert.equal(x.tick(),undefined);
+ assert.deepEqual(x.stats(),{calls:2,closed:2,revoked:1,listening:false});
 });

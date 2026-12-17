@@ -1,3 +1,9 @@
+## 17 December 2026 — focused pilot scope qualification
+
+- Exact V322 2f05d52a and backend #43 corrected 15761240 both independent code reviews clean, CI queued/in progress. Preserve active heads.
+- Pilot scoped close idempotent; a late private result is suppressed after logout, cabinet departure or explicit transport disposal. New timer/focus mock regressions and Paradroid scoped cabinet test. Five scope tests passed isolated V8 with mocked transport and browser primitives (not Node CI, native or actual hosted browser). Additional transport/Paradroid mount tests authored, not yet executed.
+- No activation, enrollment or production write. Detached successor pending V322. £0.
+
 ## 17 December 2026 — restricted pilot cabinet wiring
 
 - Backend #43 corrected literal SQL fixture helper delimiters at 15761240155c5d680194aad79bca07b86ca2612a; finding resolved, CI/re-review outstanding. V322 #3351 exact 2f05d52a still in CI queue, independent review clean.
