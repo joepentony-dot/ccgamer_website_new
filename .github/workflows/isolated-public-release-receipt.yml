@@ -1,0 +1,25 @@
+name: Isolated public release receipt qualification
+on:
+  push:
+    branches: [perf/public-release-receipt-checkpoint-20261217]
+permissions:
+  contents: read
+jobs:
+  receipt:
+    if: github.ref == 'refs/heads/perf/public-release-receipt-checkpoint-20261217'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native SHA-256, fallback, staging and HTTP byte verification
+        run: node --test tests/public-release-receipt.test.mjs
+      - name: Confirm original cache and production deployment unchanged
+        run: |
+          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          git diff --exit-code origin/main HEAD -- service-worker.js .github/workflows/deploy-github-pages-omega-stable.yml
+          git diff --exit-code
