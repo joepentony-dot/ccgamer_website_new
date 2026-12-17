@@ -191,3 +191,28 @@ export function createMixedTempleHazardInput(){
   held++;return 4;
  }});
 }
+
+// Artifact17174246369: independent terminal detector observed 2760,
+// but cabinet initialLock was false. Preserve this route while collecting
+// boundary phase diagnostics; never pin the missing cabinet lock as success.
+export const MIXED_TEMPLE_FAILURE=Object.freeze({frame:16042,score:2760,hash:'80f2dabcdbdc3a2afbb829c83d6e643a43332f76a5d4e7453e921aa28ae750cd',lossFrames:Object.freeze([14317,14984,15282,15729,16013])});
+export function matchesMixedTempleFailure(original){
+ const a=MIXED_TEMPLE_FAILURE,t=original?.terminal;
+ return Boolean(original?.route===TEMPLE_MIXED_HAZARD_ROUTE&&t?.kind==='third-failure'&&t.frame===a.frame&&t.score===a.score&&t.level===3&&t.stableFrames===25&&t.eligibleForSubmission===false&&original.samples?.at(-1)?.ramSha256===a.hash&&JSON.stringify(original.lossWindows?.map(w=>w.frame))===JSON.stringify(a.lossFrames)&&original.lossWindows.every((w,i)=>w.deaths===i+1&&w.frames.length===TEMPLE_PRE_LOSS_FRAMES+1&&w.frames.every((s,j)=>s.frame===w.frame-TEMPLE_PRE_LOSS_FRAMES+j)));
+}
+// Evidence-only phase trace; preserve first invalid transition plus the
+// preceding 12 consecutive native frames. Snapshots are detached from RAM.
+export function createTempleObserverTrace(){
+ let previous=null,lastFrame=null,ring=[],transitions=[],firstInvalid=null;
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ return Object.freeze({observe(row){
+  if(!Number.isSafeInteger(row?.frame)||(lastFrame!==null&&row.frame!==lastFrame+1)||typeof row.phase!=='string')throw new TypeError('Invalid observer trace frame');
+  lastFrame=row.frame;const s=clone(row);
+  ring.push(s);if(ring.length>13)ring.shift();
+  if(previous!==s.phase){
+   if(transitions.length<40)transitions.push({from:previous,to:s.phase,frame:s.frame});
+   if(s.phase==='invalid'&&!firstInvalid)firstInvalid={from:previous,frame:s.frame,history:clone(ring)};
+   previous=s.phase;
+  }
+ },snapshot(){return clone({transitions,firstInvalid,last: ring.at(-1)??null});}});
+}
