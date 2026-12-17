@@ -1969,11 +1969,48 @@ function drawCountLoadulaCreditSprite(cx,cy){
   px(0,0,-20,-5,8,10,"#2b1324");px(0,0,12,-5,8,10,"#2b1324");px(0,0,-18,-7,6,4,"#ff314f");px(0,0,12,-7,6,4,"#ff314f");px(0,0,-12,-16,24,8,"#160a16");px(0,0,-9,-20,18,12,"#eee6ef");px(0,0,-7,-17,14,6,"#b8aebb");px(0,0,-6,-15,4,3,"#ff314f");px(0,0,2,-15,4,3,"#ff314f");px(0,0,-5,-14,2,1,"#fff");px(0,0,3,-14,2,1,"#fff");
   ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle="#ff314f";ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);ctx.restore()
 }
+// R399: use the actual cached combat cells for ordinary modern enemies.
+function r399CreditCombatCell(preview){
+  if(preview.follower||preview.treasureGoblin||preview.guardian||preview.exitWarden||preview.champion||preview.deathStalker||preview.voidStalker)return null;
+  const kind=r329EnemyArtKind(preview);
+  if(!Object.prototype.hasOwnProperty.call(r322EnemyPalettes,kind))return null;
+  return r322EnemyCanvas(kind,punyEnemyDirectionRow(preview),"idle",0);
+}
+function r399CreditBackdrop(g,size,named){
+  const glow=g.createRadialGradient(32,27,3,32,32,38);glow.addColorStop(0,named?"#342347":"#202a42");glow.addColorStop(1,"#06040a");
+  g.fillStyle=glow;g.fillRect(0,0,size,size);
+  g.fillStyle="rgba(0,0,0,.42)";g.beginPath();g.ellipse(32,54,18,5,0,0,Math.PI*2);g.fill();
+}
 function renderEnemyCreditAvatar(target,row){
-  if(!target?.getContext||!row)return false;const out=target.getContext("2d");if(!out)return false;const size=64;
-  target.width=size;target.height=size;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,size,size);const glow=ctx.createRadialGradient(32,27,3,32,32,38);glow.addColorStop(0,row.named?"#342347":"#202a42");glow.addColorStop(1,"#06040a");ctx.fillStyle=glow;ctx.fillRect(0,0,size,size);ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(32,54,18,5,0,0,Math.PI*2);ctx.fill();
-  if(String(row.key||"")==="count-loadula")drawCountLoadulaCreditSprite(32,35);else{const preview=enemyCreditPreviewEntity(row);if(!drawPunyEnemySprite(preview,32,34)&&!drawAuthoredDungeonEnemySprite(preview,32,34))drawPixelEnemySprite(preview,32,34);}
-  out.clearRect(0,0,size,size);out.imageSmoothingEnabled=false;out.drawImage(canvas,0,0,size,size,0,0,size,size);ctx.restore();return true
+  if(!target?.getContext||!row||target===canvas)return false;
+  const out=target.getContext("2d");if(!out||out===ctx)return false;
+  const size=64,preview=enemyCreditPreviewEntity(row),count=String(row.key||"")==="count-loadula";
+  const cell=count?null:r399CreditCombatCell(preview);
+  if(cell){
+    target.width=size;target.height=size;out.imageSmoothingEnabled=false;
+    r399CreditBackdrop(out,size,row.named);
+    const w=48,h=Math.round(w*cell.height/cell.width);
+    out.drawImage(cell,Math.round((size-w)/2),53-h,w,h);
+    return true;
+  }
+  // Legacy/named painters own the shared context. Preserve its exact pixels
+  // and clip the temporary portrait so even oversized art cannot spill.
+  // If the canvas cannot be read, decline rather than erase gameplay.
+  let prior;
+  try{prior=ctx.getImageData(0,0,size,size)}catch(_){return false}
+  target.width=size;target.height=size;
+  ctx.save();
+  try{
+    ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip();
+    ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.filter="none";
+    ctx.clearRect(0,0,size,size);r399CreditBackdrop(ctx,size,row.named);
+    if(count)drawCountLoadulaCreditSprite(32,35);
+    else if(!drawPunyEnemySprite(preview,32,34)&&!drawAuthoredDungeonEnemySprite(preview,32,34))drawPixelEnemySprite(preview,32,34);
+    out.imageSmoothingEnabled=false;out.drawImage(canvas,0,0,size,size,0,0,size,size);
+    return true;
+  }catch(_){return false}finally{
+    ctx.restore();ctx.putImageData(prior,0,0);
+  }
 }
 window.CCGRenderEnemyCreditAvatar=renderEnemyCreditAvatar;
 const enemyDefeatVisuals=[];
