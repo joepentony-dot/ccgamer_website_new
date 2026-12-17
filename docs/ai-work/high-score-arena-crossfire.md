@@ -1,3 +1,23 @@
+## 17 December 2026 — native trace investigation after #3345
+
+- Exact 28cd86a3 passed all six workflows and Codex re-review; merged fb5563bf878cfe96d9e0e999b62e24d1c0fc44c5; Pages 49953494501 job 153970890271 passed and all four push workflows successful. No runtime flag change.
+- Retrieved native artifact 17069419041. In target174/140/48 trace after first death at 8214, reset player x144 and blocks x48/96/160; at 8512 blocks y14/18/22, player x144; ordinary left input moves x128 by 8518 and stays until collision; subsequent deaths 8632/9051/9470/9889 repeat same pattern. This is actual frame evidence, not successful completion. Previous best 1250 remains.
+- New evidence-only timed crossing strategy models conservative arrival time and early crossing clearance; three new targets, previous eight routes preserved via --historical. Unit regression covers observed early/late geometry and single-player exclusion. Native qualification still required; no activation.
+- Read-only last-24-hour API log aggregate: 14 attempt POSTs and 7 board POSTs HTTP 200, 1 private-best POST HTTP 401; OPTIONS counts excluded. HTTP 200 does not prove an accepted receipt; no response body/account identifiers read. Root cause not established. Genuine authenticated browser acceptance remains required.
+
+## 17 December 2026 — independent acceptance and Aztec native evidence candidate
+
+- V320 remains live, fresh main 6b677e00. Read-only aggregate: Crossfire one public row and one PB, no retained accepted receipts; Dropzone/Paradroid registered and disabled. No individual data inspected and no production writes. Genuine authorized hosted browser acceptance remains outstanding.
+- Exact acceptance collector/test blobs 66692ae687ee8f79425e77f5e2f43e82e2784cd2 and f437a584f21be6d41929dbab384b6f81a4d94c83 verified locally using Git hash-object; Node 22 three focused tests passed. Browser runner unexecuted.
+- Extend existing offline Aztec Stairs probe with bounded continuous gap escape (including boxed-in fallback); three distinct new routes, exact normal-input cold replay required for success. Old five unsuccessful routes remain reproducible using --historical; latest 1250 result is not level-three qualification. Existing workflow runs only the three new routes rather than repeating all five. Additional policy regression written; execute before claiming native progress. No public runtime, activation or cache changes. No manual score approval or paid expenditure.
+
+## 16 December 2026 — V320 deployed and remaining acceptance
+
+- #3344 exact reviewed head 665f44e9351ea4a9f160bb81f00f8b4304219f4e passed 16/16 workflows, resolved duplicate PB finding; squash main 6b677e0036b398d86ae1f69800bc8ff4620cec9e. Pages run 49931838455 job 153897155037 public-domain release contract passed at 23:30:51 UTC. Individual served Arena asset hashes not separately verified for V320.
+- Native Dropzone 280 at frame4566, 25 stable frames, matching video/RAM and simulated receipt. Paradroid native positive/terminal/restart qualified. Aztec 1250 second-stage result, all five lives lost, level3Qualified=false. No claim of hosted acceptance.
+- Supabase reviewed #40–42 migrations and #39 disabled Paradroid registration deployed; Crossfire read/intake enabled, Dropzone/Paradroid disabled. Automated rejection and private best storage active. No new accepted live receipt demonstrated. Preserve held activation patch 8d89999b; reconcile with latest main before publishing.
+- New optional local hosted acceptance observer and regression source staged; requires normal authenticated browser play, no direct RPCs or credentials exported. It records only aggregate receipt/board/PB evidence, not proof of native input or cross-session persistence. No flags or public runtime changes. Source tests not yet executed. No owner score approval; zero paid expenditure.
+
 ## 15 December 2026 — Aztec Challenge and Paradroid visual cabinet candidate
 
 - Master Control register PR #3216 comment 7735198059 allocates this bounded visual release. Run the exact approved hosted CRTs `owner-crt-more-aztec-challenge` and `owner-crt-more-paradroid` through their existing canonical links. V3 handoff SHA-256 `92b9a0485ce9757733359922184cd7340f0a31018c781ad43a553062bbb1bcc0`. Installer dry run and apply succeeded against main `e619ad467bc28f0aff74782f72f75c03ed4df2c2`; all four base and candidate source pins and five addition hashes matched. Both original supplied WebP blobs are unchanged, and public code cache advances to v307.
