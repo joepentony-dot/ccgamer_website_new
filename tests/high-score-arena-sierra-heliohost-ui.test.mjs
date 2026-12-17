@@ -462,11 +462,11 @@ test('Crossfire consecutive ranked games keep personal best and retain latest lo
  // The actual emulator continues ticking after the asynchronous receipt.
  // Advance a genuine-shaped GAME OVER observation to update admission readiness.
  c.observe(ram(150,true),meta);
- await play(80,150,'SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE');
+ await play(80,150,'SCORE ACCEPTED · COMMUNITY TOP FIVE UNCHANGED');
  assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),[150,80]);
  assert.equal(actions(x).filter(a=>a==='start').length,2);
  await until(()=>actions(x).filter(a=>a==='board').length===3,'lower accepted score refreshes the existing best');
- assert(entryControl(x,'SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE'));
+ assert(entryControl(x,'SCORE ACCEPTED · COMMUNITY TOP FIVE UNCHANGED'));
  const number=x.stage.find(el=>el.className==='ccg-arena-cabinet-score').find(el=>el.tag==='strong');
  assert.equal(number.textContent,'000080');
  c.observe(ram(0,true),meta);assert.equal(number.textContent,'000080','attract score must not replace final');
