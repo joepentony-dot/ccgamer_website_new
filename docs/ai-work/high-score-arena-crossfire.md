@@ -1,3 +1,7 @@
+## 17 December 2026 — Temple obstacle-aware evidence route
+
+- Inspected original stage-three native artifact17131430962 (frame14000 screenshot and sprite traces). Player sprites0/1 paired; auto-run 3px and obstacles falling up to9px per update, parked at y234. Added a bounded read-only falling-hazard-stop hypothesis using normal LEFT or neutral joystick only; tests archived geometry, malformed and parked hazards. Existing four routes and both mandatory restart anchors unchanged. New route adds one matrix job on the existing manual workflow, no dispatch until free allowance verified. 12/12 isolated policy tests passed, native probe structural parse passed; no native clear claim, runtime/admission changes or paid expenditure.
+
 ## 17 December 2026 — mandatory native restart regression
 
 - Run50081739061 on 7a2ed1a: 10/10 green. Alternate-timing and stop-and-jump native restart qualified, exact cold replay, artifact17128479182/17129414428. Preserve score2690/2700, stable zero frames16091/16221, cabinet clear on same frame, fresh entry16214/16344 and exact full-RAM hashes. Both known routes now fail the native probe if these anchors no longer reproduce. Negative control routes remain exploratory; no change to cabinet runtime, ranking or submission eligibility. 10/10 isolated policy tests passed, native probe syntax parsed; mandatory new assertions not yet executed against native emulator. No new dispatch or cost.

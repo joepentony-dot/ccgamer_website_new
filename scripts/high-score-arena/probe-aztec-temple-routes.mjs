@@ -10,8 +10,8 @@ import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
 import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor} from './aztec-temple-input-policy.mjs';
-const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested);assert(route,'Choose a known bounded route');
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput} from './aztec-temple-input-policy.mjs';
+const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested)??(requested===TEMPLE_HAZARD_ROUTE?{name:TEMPLE_HAZARD_ROUTE}:null);assert(route,'Choose a known bounded route');
 const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
 const expected='5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795';
@@ -82,7 +82,10 @@ function trial(){
  for(let frame=1;frame<=LIMIT;frame++){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
-  else mask=firstActive!==null?templeInput(route,frame-firstActive-1):frame>=FIRE&&frame<FIRE+100?16:0;
+  else if(firstActive!==null){
+   if(route.name===TEMPLE_HAZARD_ROUTE){const s=state(m,frame-1);mask=templeHazardInput({active:s.active,regs:m.vic2.regs});}
+   else mask=templeInput(route,frame-firstActive-1);
+  }else mask=frame>=FIRE&&frame<FIRE+100?16:0;
   if(mask!==previous){trace.push({frame,mask});previous=mask;}
   m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);lastFrame=frame;
   const s=state(m,frame),p=s.card;

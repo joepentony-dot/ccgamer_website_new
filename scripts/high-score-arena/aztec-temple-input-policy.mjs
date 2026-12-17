@@ -66,3 +66,25 @@ export function matchesTempleRestartAnchor(route,original){
  const a=TEMPLE_RESTART_ANCHORS[route],t=original?.terminal,r=original?.reset;
  return Boolean(original?.route===route&&t?.kind==='third-failure'&&t.frame===a.terminalFrame&&t.score===a.score&&t.level===3&&t.stableFrames===25&&t.eligibleForSubmission===false&&r?.initialLock===true&&r.repeat===true&&r.zero?.frame===a.zeroFrame&&r.zero.score===0&&r.zero.level===1&&r.zero.ramSha256===a.zeroHash&&r.cabinetReset?.frame===a.zeroFrame&&r.cabinetReset.score===0&&r.entered?.frame===a.entryFrame&&r.entered.score===0&&r.entered.ramSha256===a.entryHash&&Array.isArray(r.trace)&&r.trace.some(x=>x.age===320&&x.input?.runStop===true));
 }
+
+// Read-only exploration of the original Temple. Artifact 17131430962:
+// paired player sprites 0/1; sprites 2–7 fall up to 9 pixels per update;
+// auto-run moves 3 pixels per update. y=234 is the parked hazard position.
+// Project an approaching falling hazard and test normal joystick LEFT to
+// wait for it to pass. This is a hypothesis, not a qualified clearing route.
+export const TEMPLE_HAZARD_ROUTE='falling-hazard-stop';
+export function templeHazardInput({active,regs}={}){
+ if(active!==true||!regs||regs.length<0x19||!Number.isInteger(regs[0x15])||(regs[0x15]&3)!==3)return 0;
+ const x=i=>regs[i*2]+((regs[0x10]&(1<<i))?256:0),y=i=>regs[i*2+1];
+ const px=x(0),py=y(0);
+ if(!Number.isFinite(px)||!Number.isFinite(py)||x(1)!==px||y(1)-py!==21||py<100||py>213)return 0;
+ for(let i=2;i<8;i++){
+  if(!(regs[0x15]&(1<<i)))continue;
+  const hy=y(i),dx=x(i)-px;
+  if(!Number.isFinite(hy)||!Number.isFinite(dx)||hy<=0||hy>=234||dx<=8)continue;
+  // The fall time and horizontal lead are deliberately conservative.
+  const approach=Math.max(0,(py+21-hy)/9)*3;
+  if(dx<=Math.min(85,Math.max(30,Math.ceil(approach)+24)))return 4;
+ }
+ return 0;
+}
