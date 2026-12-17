@@ -373,3 +373,26 @@ function verifyQuestPractice(read,assert){
 }
 verifyQuestPractice(read,assert);
 console.log("R368 native Quest Hall contract acceptance, shrine and reward PASS");
+
+
+function verifySecretPractice(read,assert){
+ const core=read("game-core.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function beginDoorOpening(","function diagonalClear(")+`
+ let world,host,run,mode="playing",score=0,shake=0,now=1000;const stats={secrets:0,doors:0},S={sfx(){}},P={gold:"gold",pink:"pink",cyan:"cyan"},showToast=()=>{},updateQuests=()=>{},floatText=()=>{},floatPickupText=()=>{},applyLoot=()=>{},setTimeout=()=>{},performance={now:()=>now};
+ return {W,PGR,SYS,trainingChamberPlan,trainingObjective,tryDoor,updateDoors,tryChest,stats,score:()=>score,advance:()=>{now+=1200},set:(w,h,r)=>{world=w;host=h;run=r;score=0;stats.secrets=0}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("secret-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.SYS.prepareTrainingSecret(world,host,run);assert(pos,"native passage missing for "+difficulty);const f=host.trainingFixture,p={id:"P1",...pos,bronzeKeys:0,inventory:[],inventorySlots:5,inventoryCapacityVersion:2};api.set(world,host,run);
+  const door=host.doors.find(d=>d.id===f.doorId),chest=host.chests.find(c=>c.id===f.chestId);assert(door.hidden&&door.locked&&door.cracked&&door.secretPassage);assert(chest.active&&!chest.locked);
+  assert(api.trainingObjective(run,host,p).includes("cracked wall"));assert(!api.tryDoor(p,door.x,door.y));assert(!door.hidden&&!door.locked&&door.opening);assert.equal(run.stats.secrets,1);assert.equal(api.stats.secrets,1);
+  assert(!api.tryDoor(p,door.x,door.y));assert.equal(run.stats.secrets,1);assert(api.trainingObjective(run,host,p).includes("Wait"));api.advance();api.updateDoors();assert(door.open&&!door.opening);assert(api.tryDoor(p,door.x,door.y));assert(api.trainingObjective(run,host,p).includes("open the chest"));
+  const vec={east:[1,0],west:[-1,0],south:[0,1],north:[0,-1]}[door.side];Object.assign(p,{x:chest.x-vec[0],y:chest.y-vec[1]});assert(api.tryChest(p,chest.x,chest.y));assert(chest.opened&&!chest.active);assert.equal(run.stats.chests,1);assert(api.score()>0);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));const score=api.score();api.tryChest(p,chest.x,chest.y);assert.equal(api.score(),score);assert.equal(p.bronzeKeys,0);
+  const campaign=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.SYS.prepareTrainingSecret(world,host,campaign),null);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('secret.id="training-secret-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("secret-basics")'));
+}
+verifySecretPractice(read,assert);
+console.log("R369 native secret passage discovery, opening and chest claim PASS");
