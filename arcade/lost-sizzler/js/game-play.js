@@ -439,26 +439,48 @@ function r349ContractSpec(floor){
   ];
   return roles[(floor-2)%roles.length];
 }
-// Offer only contracts with sufficient remaining floor targets. This is a
-// conservative supply check, not a promise that every target is reachable.
-function r350ContractOffer(floor,hostState,worldState){
-  const spec=r349ContractSpec(floor);
-  const enemies=(hostState.enemies||[]).filter(e=>e?.alive&&e.hp>0);
+// Offer only contracts with sufficient remaining floor targets. R382 expands
+// the original seven contracts with three alternatives for each giver.
+function r382ContractCatalogue(floor){
+  const base=r349ContractSpec(floor),extra={
+    "MARA STONEWARD":[["Hold the Line","kills",9,"Defeat 9 enemies",6],["The Fighting Pit","arena",1,"Clear a combat arena",7],["Bring Them Home","rescue",1,"Escort the scout to safety",6]],
+    "ELARA QUILL":[["The Sealed Archive","memory",1,"Solve the memory vault",7],["Pages in the Dust","rooms",4,"Explore 4 new rooms",4],["The Hidden Collection","secrets",2,"Discover 2 secrets",6]],
+    "GARRICK ASH":[["A Trial of Nerves","timed",1,"Survive a timed chamber",7],["Hunt the Elite","champions",2,"Defeat 2 champions",7],["Break Their Ranks","kills",8,"Defeat 8 enemies",5]],
+    "SISTER ROWAN":[["Light the Dark","torches",1,"Solve the torch sequence",7],["Consecrated Stone","shrines",2,"Activate 2 shrines",5],["Cleanse the Crypt","kills",5,"Defeat 5 enemies",4]],
+    "BRAM COPPERHAND":[["A Bridge Too Far","bridge",1,"Defeat the bridge thief",8],["Shut Down the Works","generators",2,"Destroy 2 monster generators",7],["Tools of the Trade","chests",3,"Open 3 treasure chests",5]],
+    "TAMSIN VEIL":[["The Missing Scout","rescue",1,"Escort the scout to safety",6],["The Hidden Passage","secrets",2,"Discover 2 secrets",6],["Beyond the Gate","rooms",6,"Explore 6 new rooms",6]],
+    "OSRIC FEN":[["The Silent Vault","memory",1,"Solve the memory vault",7],["Against the Clock","timed",1,"Survive a timed chamber",7],["A Cartographer's Due","rooms",3,"Explore 3 new rooms",3]]
+  };
+  return [base,...(extra[base.name]||[]).map(([title,stat,goal,task,gold])=>({...base,title,stat,goal,task,gold}))];
+}
+function r382ContractTargets(hostState,stat){
+  if(!hostState)return [];
+  if(stat==="arena"||stat==="timed")return (stat==="arena"?hostState.arenas||[]:hostState.timedRooms||[]).filter(q=>q&&q.id!=null).map(q=>({id:String(q.id),done:q.cleared===true}));
+  const q=({rescue:hostState.rescue,memory:hostState.memoryPuzzle,torches:hostState.sequenceTorchPuzzle,bridge:hostState.weightBridge})[stat];
+  if(!q)return [];
+  return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true}];
+}
+function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null){
+  const catalogue=r382ContractCatalogue(floor),base=catalogue[0];
+  const enemies=(hostState.enemies||[]).filter(e=>e?.alive&&e.hp>0&&!e.deathStalker&&!e.voidStalker);
   const counts={kills:enemies.length,champions:enemies.filter(e=>e.champion).length,
     chests:(hostState.chests||[]).filter(c=>c?.active&&!c.opened).length,
     shrines:(hostState.shrines||[]).filter(s=>s?.active).length,
     generators:(hostState.generators||[]).filter(g=>g?.alive).length,
     secrets:(hostState.doors||[]).filter(d=>d?.hidden&&!d.discovered).length,
-    rooms:(worldState?.rooms||[]).filter(r=>r&&!r.optional&&r.id!==worldState.startRoomId&&!(hostState.enteredRoomIds||[]).includes(r.id)).length};
-  if(counts[spec.stat]>=spec.goal)return spec;
-  // Preserve the character's identity, but offer achievable alternate work
-  // instead of a contract for a creature or mechanism absent on this floor.
-  if(counts.kills>=3)return {...spec,title:"Clear the Passage",stat:"kills",goal:3,task:"Defeat 3 enemies",gold:3};
-  if(counts.chests>=1)return {...spec,title:"Recover the Supplies",stat:"chests",goal:1,task:"Open 1 treasure chest",gold:2};
-  if(counts.rooms>=2)return {...spec,title:"Survey the Passage",stat:"rooms",goal:2,task:"Explore 2 new rooms",gold:2};
-  return null;
+    rooms:(worldState?.rooms||[]).filter(r=>r&&!r.optional&&r.id!==worldState.startRoomId&&r.id!==currentRoom&&!(hostState.enteredRoomIds||[]).includes(r.id)).length};
+  for(const stat of ["arena","timed","rescue","memory","torches","bridge"])counts[stat]=r382ContractTargets(hostState,stat).filter(q=>!q.done).length;
+  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat)),eligible=q=>!used.has(q.title)&&!priorStats.has(q.stat)&&counts[q.stat]>=q.goal;
+  // The first seven campaign floors keep their established contract if
+  // available; deeper floors and follow-ups prefer the new alternatives.
+  const order=floor>=9||history.length?[...catalogue.slice(1),base]:catalogue;
+  const available=order.find(eligible);if(available)return available;
+  const fallbacks=[{...base,title:"Clear the Passage",stat:"kills",goal:3,task:"Defeat 3 enemies",gold:3},{...base,title:"Recover the Supplies",stat:"chests",goal:1,task:"Open 1 treasure chest",gold:2},{...base,title:"Survey the Passage",stat:"rooms",goal:2,task:"Explore 2 new rooms",gold:2}];
+  return fallbacks.find(eligible)||null;
 }
-function r349ContractProgress(runState,quest){
+function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
+  if(quest.claimed)return quest.goal;
+  if(Array.isArray(quest.encounterTargets)){const allowed=new Set(quest.encounterTargets);return Math.min(quest.goal,r382ContractTargets(hostState,quest.stat).filter(q=>q.done&&allowed.has(q.id)).length);}
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)&&Array.isArray(quest.visitedRoomTargets)){
     const allowed=new Set(quest.roomTargets);
     return Math.min(quest.goal,new Set(quest.visitedRoomTargets.filter(id=>allowed.has(id))).size);
@@ -475,26 +497,37 @@ function r351RecordContractRoom(runState,roomId){
 function r349QuestgiverInteraction(p){
   const practice=Boolean(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host?.trainingFixture?.id==="quest-basics"&&host.r349Questgiver?.id===host.trainingFixture.npcId);
   if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||(run.floor<2&&!practice))return;
-  const npc=host.r349Questgiver;if(!npc||md(p,npc)>1)return;
+  const npc=host.r349Questgiver;if(!npc)return;
   const key=String(run.floor),ledger=run.r349Contracts||(run.r349Contracts={});
   let q=ledger[key];
-  if(!q){
-    const spec=practice?r349ContractSpec(5):r350ContractOffer(run.floor,host,world);
+  if(md(p,npc)>1){if(!practice&&q?.claimed)q.r382Departed=true;return}
+  const history=run.r382ContractHistory?.[key]||[];
+  const followup=!practice&&q?.claimed&&q.r382Departed&&history.length===0;
+  if(!q||followup){
+    const spec=practice?r349ContractSpec(5):r350ContractOffer(run.floor,host,world,followup?[q]:history,W.roomAt(world,p.x,p.y));
     if(!spec)return;
-    q=ledger[key]={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
+    const previous=q;
+    const next={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
+    if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
+      next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);
+      if(next.encounterTargets.length<next.goal)return;
+    }
+    q=next;
     if(q.stat==="rooms"){
       const visited=new Set(host.enteredRoomIds||[]);
       const currentRoom=W.roomAt(world,p.x,p.y);
       visited.add(currentRoom);
       q.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
       q.visitedRoomTargets=[];
-      if(q.roomTargets.length<q.goal){delete ledger[key];return;}
+      if(q.roomTargets.length<q.goal)return;
     }
+    if(followup){const archive=run.r382ContractHistory||(run.r382ContractHistory={});archive[key]=[{...previous}];}
+    ledger[key]=q;
     showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
   }
   if(q.claimed||r349ContractProgress(run,q)<q.goal||(practice&&(host.shrines||[]).find(s=>s.id===host.trainingFixture.shrineId)?.active!==false))return;
   q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
-  showToast("CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold.","green",6500);S.sfx("pickup");updateQuests();sync();
+  showToast("CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold."+(!practice&&!history.length?" Return later for further work, if available.":""),"green",6500);S.sfx("pickup");updateQuests();sync();
 }
 function triggerTrader(p){const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);const t=shops.find(x=>x.active&&x.x===p.x&&x.y===p.y);if(t)openShop(t,p)}
 function triggerDeathCache(p){for(const c of host.deathCaches||[])if(c.active&&c.x===p.x&&c.y===p.y){const r=PGR.recoverDeathCache(p,run,c);score+=r.score||0;S.sfx("pickup");host.revision++;const restored=r.progressionRecovered?(r.restoredSkill?` Level/stat restored: ${r.restoredSkill}.`:r.pendingLevelRestored?" Lost level entitlement restored.":r.restoredLevel?" Lost level restored.":""):"";showToast("DEATH CACHE RECOVERED",`${r.recovered} carried item${r.recovered===1?"":"s"}, ${r.games} rescued game${r.games===1?"":"s"}, ${Number(r.score||0).toLocaleString()} score and ${Number(r.xp||0).toLocaleString()} XP recovered.${restored}${r.remaining?` ${r.remaining} item${r.remaining===1?"":"s"} remain because your inventory is full.`:""}`,r.remaining?"cyan":"green",10000);if(r.levels?.length){S.sfx("level");if(Math.max(0,Number(p.pendingLevels)||0)>0)queueLevelChoice(p)}}}
