@@ -412,6 +412,68 @@ function normaliseHtml(html, options = {}) {
   };
 }
 
+// Bounded first-paint font pilot: keep the master stylesheet unchanged on all
+// other routes, and derive the pilot copy from its current bytes on every stage.
+const GAME_FONT_PILOT_ROUTES = Object.freeze(["games/20-tons/index.html", "games/zeewolf/index.html"]);
+const GAME_FONT_PILOT_MASTER = "/resources/css/ccg-master-game-font-pilot.css";
+const GAME_FONT_ORIGINAL_LINK = "https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap";
+const GAME_FONT_COMBINED_LINK = "https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap";
+const GAME_FONT_MASTER_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&display=swap');";
+
+function deriveGameFontPilotCss(masterCss) {
+  // Fail closed on a changed font contract rather than silently drop weights.
+  if (masterCss.split(GAME_FONT_MASTER_IMPORT).length !== 2
+      || (masterCss.match(/@import\b/gi) || []).length !== 1) {
+    throw new Error("Game font pilot: master import contract changed.");
+  }
+  return masterCss.replace(GAME_FONT_MASTER_IMPORT, "");
+}
+
+function prepareGameFontPilot(root, check = false) {
+  if (isSourceRepositoryRoot(root)) return false;
+  const routes = GAME_FONT_PILOT_ROUTES.filter(route => fs.existsSync(path.join(root, route)));
+  if (!routes.length) return false;
+  const css = deriveGameFontPilotCss(fs.readFileSync(path.join(root, "resources/css/ccg-master.css"), "utf8"));
+  const destination = path.join(root, GAME_FONT_PILOT_MASTER.slice(1));
+  const prior = fs.existsSync(destination) ? fs.readFileSync(destination, "utf8") : null;
+  if (prior !== css) {
+    if (check) throw new Error("Game font pilot: generated master copy missing or stale.");
+    fs.writeFileSync(destination, css, "utf8");
+  }
+  return true;
+}
+
+function applyGameFontPilot(html, relativePath) {
+  if (!GAME_FONT_PILOT_ROUTES.includes(relativePath)) return html;
+  if (pageType(html) !== "single-game" || !hasPublicHeader(html)) {
+    throw new Error("Game font pilot: unexpected canonical page " + relativePath);
+  }
+  const headEnd = html.indexOf("</head>");
+  if (headEnd < 0) throw new Error("Game font pilot: missing head " + relativePath);
+  const head = html.slice(0, headEnd);
+  const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(match => ({
+    tag: match[0],
+    href: match[0].match(/\bhref\s*=\s*(["'])(.*?)\1/i)?.[2] || "",
+    rel: match[0].match(/\brel\s*=\s*(["'])(.*?)\1/i)?.[2] || "",
+    index: match.index
+  }));
+  const fontLinks = links.filter(link => link.rel === "stylesheet" && [GAME_FONT_ORIGINAL_LINK, GAME_FONT_COMBINED_LINK].includes(link.href));
+  const masterLinks = links.filter(link => link.rel === "stylesheet" && ["/resources/css/ccg-master.css", GAME_FONT_PILOT_MASTER].includes(link.href));
+  if (fontLinks.length !== 1 || masterLinks.length !== 1
+      || fontLinks[0].index > masterLinks[0].index
+      || links.some(link => link.rel === "stylesheet" && link.href.startsWith("https://fonts.googleapis.com/") && link !== fontLinks[0])) {
+    throw new Error("Game font pilot: ambiguous font or master links " + relativePath);
+  }
+  const font = fontLinks[0], master = masterLinks[0];
+  const original = font.href === GAME_FONT_ORIGINAL_LINK && master.href === "/resources/css/ccg-master.css";
+  const applied = font.href === GAME_FONT_COMBINED_LINK && master.href === GAME_FONT_PILOT_MASTER;
+  if (!original && !applied) throw new Error("Game font pilot: partially applied " + relativePath);
+  if (applied) return html;
+  return head.replace(font.tag, font.tag.replace(GAME_FONT_ORIGINAL_LINK, GAME_FONT_COMBINED_LINK))
+    .replace(master.tag, master.tag.replace("/resources/css/ccg-master.css", GAME_FONT_PILOT_MASTER))
+    + html.slice(headEnd);
+}
+
 function walkHtmlFiles(root) {
   const files = [];
   const stack = [root];
@@ -434,6 +496,7 @@ function processRoot(root, { check = false } = {}) {
   }
 
   const sourceRepositoryRoot = isSourceRepositoryRoot(absoluteRoot);
+  const gameFontPilot = !sourceRepositoryRoot && prepareGameFontPilot(absoluteRoot, check);
   const summary = {
     scanned: 0,
     applicable: 0,
@@ -490,9 +553,10 @@ function processRoot(root, { check = false } = {}) {
     if (result.musicStaticHeaderInserted) summary.musicHeadersInserted += 1;
     if (result.musicStaticModeIdentityInserted) summary.musicModeIdentitiesInserted += 1;
     if (result.publicHeaderInserted) summary.publicHeadersInserted += 1;
-    if (!result.changed) return;
+    const stagedHtml = gameFontPilot ? applyGameFontPilot(result.html, relative) : result.html;
+    if (stagedHtml === original) return;
     summary.changed += 1;
-    if (!check) fs.writeFileSync(filePath, result.html, "utf8");
+    if (!check) fs.writeFileSync(filePath, stagedHtml, "utf8");
   });
 
   if (summary.malformed.length) {
@@ -558,6 +622,14 @@ module.exports = {
   prepareMusicFirstPaintShell,
   preparePublicFirstPaintShell,
   normaliseHtml,
+  GAME_FONT_PILOT_ROUTES,
+  GAME_FONT_PILOT_MASTER,
+  GAME_FONT_ORIGINAL_LINK,
+  GAME_FONT_COMBINED_LINK,
+  GAME_FONT_MASTER_IMPORT,
+  deriveGameFontPilotCss,
+  prepareGameFontPilot,
+  applyGameFontPilot,
   processRoot
 };
 

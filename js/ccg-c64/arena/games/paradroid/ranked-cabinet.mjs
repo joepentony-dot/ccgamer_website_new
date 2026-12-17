@@ -1,7 +1,7 @@
 /** Default-off verified Paradroid cabinet bridge. Shared ranked lifecycle, no new transport. */
 import {createParadroidNativeController} from './native-ranked-controller.mjs';
 import {createArenaParticipation} from '../../client/arena-participation.mjs';
-import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261216_auto_entry_v2';
+import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261217_auto_entry_v4';
 import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs?ccg_rev=20261216_shared_refresh_v1';
 import {normaliseArenaBoard} from '../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9';
 const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challengeSlug:null,maxScore:9999999};
@@ -11,8 +11,8 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
  let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false;
  const current=()=>!disposed&&isCurrent();
  const participation=createArenaParticipation({win,onChange:()=>entry?.paint(),onInvalidate:()=>controller?.participationChanged()});
- const status=(phase,words,score)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score);};
- const phaseWords={starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIVE',submitting:'RECORDING SCORE','settling-zero':'ZERO SCORE · GETTING NEXT GAME READY','zero-score':'ZERO SCORE · NOT RANKED',recorded:'SCORE ACCEPTED · SEE TOP FIVE','not-ranked':'SCORE RECEIVED · DID NOT IMPROVE TOP FIVE','submission-unknown':'CHECKING SCORE RECEIPT AUTOMATICALLY','local-only':'LOCAL PLAY ONLY',cancelled:'LOCAL PLAY ONLY',expired:'SCORE RECEIPT EXPIRED','review-required':'SCORE NOT RECORDED · CONTACT ADMIN'};
+ const status=(phase,words,score,personalBest)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score,personalBest);};
+ const phaseWords={starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIVE',submitting:'RECORDING SCORE','settling-zero':'ZERO SCORE · GETTING NEXT GAME READY','zero-score':'ZERO SCORE · NOT RANKED',recorded:'SCORE ACCEPTED · SEE TOP FIVE','not-ranked':'SCORE RECEIVED · DID NOT IMPROVE TOP FIVE','submission-unknown':'CHECKING SCORE RECEIPT AUTOMATICALLY','local-only':'LOCAL PLAY ONLY',cancelled:'LOCAL PLAY ONLY',expired:'SCORE RECEIPT EXPIRED',rejected:'SCORE NOT ACCEPTED · AUTOMATIC CHECK','review-required':'SCORE NOT ACCEPTED · AUTOMATIC CHECK'};
  function showRows(rows){
   if(!current())return;
   const model=normaliseArenaBoard({ok:true,gameKey:expected.gameKey,board:'alltime',status:Array.isArray(rows)?'available':'unavailable',records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
@@ -24,9 +24,9 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
    target.replaceChildren(title,list,note);
   }
  }
- controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>status(s.phase,phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore),onStartStatus:s=>{if(s==='not-ready'||s==='start-failed')status('local-only','SCORE SERVICE NOT READY · PRESS FIRE TO RETRY');}});
+ controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>status(s.phase,phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest),onStartStatus:s=>{if(s==='not-ready'||s==='start-failed')status('local-only','SCORE SERVICE NOT READY · PRESS FIRE TO RETRY');}});
  if(!controller){participation.dispose();return null;}
- entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',win,participation,startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
+ entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',gameKey:expected.gameKey,win,participation,startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
  refresh=createArenaBoardRefresh({doc,read:controller.readBoard,isCurrent:current,automatic:true});
  const wrapper=doc.createElement('div');wrapper.className='ccg-future-ranked-refresh';wrapper.append(refresh.button);stage.insertAdjacentElement('afterend',wrapper);
  showRows(null);
@@ -37,7 +37,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
   if(!current()||!o)return null;
   if(controller.observerPhase==='running'&&receiptPhase==='running'&&!o.terminalDisplayStable)return 'AUTOMATIC SCORING ACTIVE';
   if(!receiptCurrent||controller.observerPhase!=='completed'||!o.terminalDisplayStable||receiptScore!==o.score)return null;
-  return {submitting:'SUBMITTING SCORE',recorded:'SCORE ACCEPTED', 'not-ranked':'SCORE RECEIVED · TOP FIVE UNCHANGED','settling-zero':'SETTLING ZERO SCORE','zero-score':'ZERO SCORE · NOT RANKED','submission-unknown':'CHECKING SCORE RECEIPT','review-required':'SCORE NOT RECORDED',expired:'SCORE RECEIPT EXPIRED','busy-cancelled':'SCORE NOT SAVED',cancelled:'SCORE NOT SAVED','status-window-ended':'SCORE NOT CONFIRMED'}[receiptPhase]??null;
+  return {submitting:'SUBMITTING SCORE',recorded:'SCORE ACCEPTED', 'not-ranked':'SCORE RECEIVED · TOP FIVE UNCHANGED','settling-zero':'SETTLING ZERO SCORE','zero-score':'ZERO SCORE · NOT RANKED','submission-unknown':'CHECKING SCORE RECEIPT',rejected:'SCORE NOT ACCEPTED','review-required':'SCORE NOT ACCEPTED',expired:'SCORE RECEIPT EXPIRED','busy-cancelled':'SCORE NOT SAVED',cancelled:'SCORE NOT SAVED','status-window-ended':'SCORE NOT CONFIRMED'}[receiptPhase]??null;
  }
  return Object.freeze({filterNativeFire:controller.filterNativeFire,scoreNote,observe(frame){
   if(!current())return null;
