@@ -2473,6 +2473,119 @@ function r286DrawBossArtist(e,floor,pose,now,still){
     return true;
   }catch(_){return false}finally{ctx.restore()}
 }
+// R380: original boss anatomy, hand-authored pixel-grid geometry. Dedicated
+// attack cells follow the existing combat pose, never a new gameplay clock.
+const R380_BOSS_PALETTES=Object.freeze({
+  maw:["#161c21","#303b37","#4c5843","#7c8960","#b6bc8b","#dbc6a1","#a8e39c","#e8f5c6","#624331","#95734a"],
+  furnace:["#211922","#49303a","#7d4136","#b4613c","#e6a057","#f2c58d","#ffad45","#fff1b0","#564a48","#9f8d73"],
+  archivist:["#1d1527","#402538","#773449","#ae5366","#d58c96","#e6c9aa","#d865c5","#f8e0f0","#4c4869","#a189c4"]
+});
+function r380BossCell(floor,state,frame){
+  const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",pal=R380_BOSS_PALETTES[kind],width=48,height=54,colours=["",...pal],pixels=new Uint8Array(width*height),f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
+  const put=(x,y,c)=>{if(x>=0&&x<width&&y>=0&&y<height)pixels[y*width+x]=c};
+  const rect=(x,y,w,h,c)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)put(i,j,c)};
+  const poly=(pts,c)=>{for(let y=0;y<height;y++)for(let x=0;x<width;x++){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>y+.5)!==(b[1]>y+.5)&&x+.5<(b[0]-a[0])*(y+.5-a[1])/(b[1]-a[1])+a[0])inside=!inside}if(inside)put(x,y,c)}};
+  const attack=state==="attack",move=state==="move",hurt=state==="hurt",stride=move?[0,2,0,-2][f]:0,bob=state==="idle"?f%2:0,recoil=hurt?[1,2,1,0][f]:0,y=bob+recoil,reach=attack?[0,3,6,2][f]:0;
+  if(kind==="maw"){
+    // Armoured burrowing beast: overlapping carapace, four clawed feet,
+    // articulated mandibles and a cavernous central mouth.
+    for(const [x,dy] of [[7,stride],[32,-stride]]){
+      poly([[x,33+y],[x+9,34+y],[x+12,42+dy],[x+9,49+dy],[x,49+dy],[x-3,44+dy]],1);
+      rect(x,38+y,7,6,3);rect(x,46+dy,9,2,5);for(let i=0;i<3;i++)rect(x+i*3,48+dy,2,2,6);
+    }
+    poly([[9,10+y],[18,4+y],[32,5+y],[40,13+y],[43,25+y],[39,39+y],[30,46+y],[17,45+y],[8,38+y],[4,25+y]],1);
+    poly([[11,12+y],[19,7+y],[30,7+y],[37,14+y],[39,25+y],[35,37+y],[29,42+y],[18,41+y],[11,36+y],[8,23+y]],3);
+    for(let i=0;i<4;i++){
+      const yy=9+y+i*6;poly([[12+i,yy],[23,yy-3],[35-i,yy],[34-i,yy+4],[23,yy+1],[13+i,yy+4]],2);
+      rect(17+i,yy,10-i,2,4);rect(29-i,yy+1,3,1,5);
+    }
+    poly([[15,22+y],[32,22+y],[35,31+y],[31,40+y+Math.floor(reach/2)],[18,40+y+Math.floor(reach/2)],[13,32+y]],1);
+    rect(18,25+y,12,9+Math.floor(reach/2),2);
+    for(let i=0;i<4;i++){rect(17+i*4,24+y,2,4,6);rect(18+i*4,35+y+Math.floor(reach/2),2,3,6)}
+    rect(19,30+y,10,3,1);
+    for(const dir of [-1,1]){
+      const x=24+dir*(11+reach),tip=24+dir*(17+Math.floor(reach/2));
+      poly([[24+dir*7,20+y],[x,20+y],[tip,29+y],[tip,35+y],[x,39+y],[24+dir*8,33+y]],1);
+      poly([[24+dir*9,22+y],[x,23+y],[tip-dir*2,30+y],[x,35+y],[24+dir*10,31+y]],4);
+      rect(Math.min(x,tip),31+y,Math.abs(x-tip)+1,2,5);
+      rect(dir<0?13:31,17+y,4,3,7);put(dir<0?14:32,18+y,8);
+    }
+  }else if(kind==="furnace"){
+    // Furnace abomination: squat foundry golem, furnace grille, riveted
+    // shoulder plates and piston fists which wind up independently.
+    for(const [x,dy] of [[10,stride],[28,-stride]]){rect(x,39+y,10,10+dy,1);rect(x+1,40+y,8,6+dy,3);rect(x-2,48+dy,13,3,1);rect(x,48+dy,8,1,5)}
+    poly([[11,12+y],[19,7+y],[31,7+y],[38,13+y],[40,32+y],[35,43+y],[12,43+y],[7,32+y]],1);
+    rect(13,15+y,22,24,3);rect(15,15+y,18,3,5);rect(12,36+y,24,5,9);
+    for(let i=0;i<3;i++){rect(15,20+y+i*5,18,3,2);rect(16,20+y+i*5,16,1,4)}
+    rect(17,22+y,14,13,1);rect(19,24+y,10,9,attack&&reach>=3?7:4);
+    for(let i=0;i<3;i++)rect(20+i*4,24+y,2,9,2);
+    if(attack){rect(20,25+y,8,2,8);rect(21,31+y,6,1,6)}
+    poly([[17,4+y],[29,4+y],[33,10+y],[30,16+y],[18,16+y],[15,10+y]],1);
+    rect(18,6+y,12,8,3);rect(19,6+y,10,2,5);rect(19,10+y,10,3,1);
+    rect(20,11+y,3,1,7);rect(26,11+y,3,1,7);
+    for(const dir of [-1,1]){
+      const x=dir<0?3:35,armY=20+y-(dir>0?reach:Math.floor(reach/2));
+      rect(x,12+y,10,11,1);rect(x+1,13+y,8,7,9);rect(x+2,13+y,6,2,10);
+      rect(x+2,armY,6,12,2);rect(x+3,armY+2,3,8,5);
+      rect(x-1,armY+10,12,10,1);rect(x,armY+11,10,7,3);
+      for(let i=0;i<3;i++)rect(x+1+i*3,armY+12,2,3,4);
+      rect(x+1,15+y,2,2,10);rect(x+7,15+y,2,2,10);
+    }
+    for(const x of [11,35]){rect(x,7+y,3,6,9);rect(x,6+y,3,2,10)}
+  }else{
+    // Blood Archivist: tall crowned occult keeper, segmented mantle,
+    // runic chest armour, clawed hands and a distinct floating codex.
+    poly([[13,19+y],[35,19+y],[41,27+y],[43,45+y],[38,50],[29,45],[24,52],[19,46],[8,50],[5,42+y],[8,28+y]],1);
+    poly([[15,21+y],[33,21+y],[36,30+y],[38,45],[30,42],[24,48],[18,43],[11,46],[12,33+y]],3);
+    for(const dir of [-1,1]){
+      const x=24+dir*11;poly([[24+dir*6,21+y],[x,23+y],[24+dir*15,40+y],[24+dir*11,43],[24+dir*5,32+y]],2);
+      rect(dir<0?13:32,25+y,3,13,4);
+    }
+    rect(19,25+y,10,15,9);rect(20,26+y,8,2,10);rect(21,29+y,6,9,2);
+    rect(23,29+y,2,7,7);rect(21,32+y,6,2,7);put(24,33+y,8);
+    poly([[15,9+y],[20,5+y],[29,5+y],[34,10+y],[31,19+y],[25,23+y],[18,19+y]],1);
+    rect(19,9+y,10,10,5);rect(20,9+y,8,3,6);rect(19,13+y,10,3,1);
+    rect(20,14+y,3,1,7);rect(26,14+y,3,1,7);rect(22,18+y,4,2,2);
+    poly([[14,10+y],[13,3+y],[19,7+y],[24,0+y],[29,7+y],[35,3+y],[33,11+y]],1);
+    poly([[15,9+y],[15,5+y],[20,9+y],[24,2+y],[29,9+y],[33,5+y],[32,10+y]],10);
+    rect(23,6+y,2,4,7);
+    for(const dir of [-1,1]){
+      const x=24+dir*(15+Math.floor(reach/2)),yy=29+y-reach+(move?dir*stride:0);
+      poly([[24+dir*8,22+y],[x,yy],[x+dir*3,yy+7],[x,yy+10],[24+dir*9,32+y]],1);
+      rect(dir<0?x:x-3,yy+3,4,5,5);for(let i=0;i<3;i++)put(x+dir*i,yy+8+i%2,6);
+    }
+    // Codex opens on the existing attack frame, never a simulated projectile.
+    const by=32+y-reach;
+    poly([[16,by],[23,by-2],[24,by],[25,by],[32,by-2],[32,by+7],[25,by+9],[23,by+9],[16,by+7]],1);
+    rect(17,by+1,6,6,6);rect(25,by+1,6,6,5);rect(23,by,2,8,9);
+    for(let i=0;i<2;i++){rect(18,by+2+i*2,4,1,attack?7:3);rect(26,by+2+i*2,4,1,attack?7:3)}
+    rect(12+stride,49,7,2,2);rect(29-stride,49,7,2,2);
+  }
+  return {kind,width,height,pixels,colours};
+}
+const r380BossCells=new Map();
+function r380BossCanvas(floor,state,frame){
+  const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",key=[kind,state,frame].join(":");
+  if(r380BossCells.has(key))return r380BossCells.get(key);
+  if(typeof document==="undefined")return null;
+  const cell=r380BossCell(floor,state,frame),image=document.createElement("canvas");
+  image.width=cell.width;image.height=cell.height;const c=image.getContext("2d");if(!c)return null;
+  for(let y=0;y<cell.height;y++)for(let x=0;x<cell.width;x++){const i=cell.pixels[y*cell.width+x];if(i){c.fillStyle=cell.colours[i];c.fillRect(x,y,1,1)}}
+  r380BossCells.set(key,image);return image;
+}
+function r380BossFrame(pose,now,still){
+  const state=["idle","move","attack","hurt"].includes(pose?.state)?pose.state:"idle";
+  const frame=still?(state==="attack"?2:state==="hurt"?1:0):state==="attack"||state==="move"?Math.max(0,Math.min(3,Math.floor((Number(pose.progress)||0)*4))):Math.floor(Math.max(0,Number(now)||0)/(state==="hurt"?70:240))%4;
+  return {state,frame};
+}
+function r380DrawBossArt(e,floor,pose,now,still){
+  const {state,frame}=r380BossFrame(pose,now,still),image=r380BossCanvas(floor,state,frame);
+  if(!image)return false;
+  ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.scale(Number(e?.facing?.x)<0?-1:1,1);
+    if(Number(e?.flash||0)>0&&!still)ctx.filter="brightness(1.35)";
+    ctx.drawImage(image,-44,-72,88,99);return true;
+  }catch(_){return false}finally{ctx.restore()}
+}
 function drawGrotesqueBossSprite(e,cx,cy){
   if(!e?.r114GrotesqueBoss)return false;
   const floor=Math.max(1,Number(e.r114BossFloor||run?.floor||1)),late=floor>=15,mid=floor>=10,scale=late?1.18:mid?1.08:1;
@@ -2491,7 +2604,7 @@ function drawGrotesqueBossSprite(e,cx,cy){
   }
   ctx.fillStyle="rgba(0,0,0,.29)";ctx.beginPath();ctx.ellipse(0,27,42,11,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(0,27,32,6,0,0,Math.PI*2);ctx.fill();
-  const artistDrawn=r286DrawBossArtist(e,floor,pose,performance.now(),still);
+  const artistDrawn=r380DrawBossArt(e,floor,pose,performance.now(),still)||r286DrawBossArtist(e,floor,pose,performance.now(),still);
   if(!artistDrawn){
   ctx.fillStyle=dark;ctx.fillRect(-31,-12,62,39);ctx.fillRect(-39,-3,12,27);ctx.fillRect(27,-3,12,27);
   ctx.fillStyle=body;ctx.fillRect(-34,-19,68,40);ctx.fillRect(-26,-29,52,16);ctx.fillRect(-42,-2,16,20);ctx.fillRect(26,-2,16,20);
