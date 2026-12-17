@@ -423,3 +423,28 @@ function verifyRecoveryPractice(read,assert){
 }
 verifyRecoveryPractice(read,assert);
 console.log("R370 native death, confirmation and cache recovery PASS");
+
+
+function verifyGuardianPractice(read,assert){
+ const core=read("game-core.js"),local=read("game-local-runtime.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const weapon=core.match(/function baseWeapon\(\)\{[^\n]+\}/)?.[0];assert(weapon);
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+weapon+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(local,"function elementalDamage(","\nfunction ")+cut(local,"const r302ImpactOrigins=","function r290FurnitureBurst(")+`
+ let world,host,run,p1,score=0;const explored=new Map(),stats={elites:0},S={sfx(){}},P={gold:"gold",cyan:"cyan",red:"red",blue:"blue",white:"white",purple:"purple",orange:"orange",pink:"pink"},performance={now:()=>1000};
+ const isDeathStalkerEnemy=e=>Boolean(e.deathStalker),showToast=()=>{},floatText=()=>{},burst=()=>{},ring=()=>{},knockEnemyAway=()=>{},recordEnemyDefeat=()=>{},onFX=()=>{},updateQuests=()=>{},awardXP=(p,xp,reason)=>PGR.gainXP(p,run,xp,reason);
+ return {W,PGR,SYS,trainingChamberPlan,seedTrainingGuardian,trainingObjective,noteTrainingDefeat,damageEnemy,score:()=>score,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;score=0}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("guardian-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const native=host.guardian,pos=api.SYS.prepareTrainingGuardian(world,host,run);assert(pos,"native Guardian fixture missing "+difficulty);const f=host.trainingFixture,e=host.guardian,p={id:"P1",...pos,health:1,maxHealth:12,mana:0,maxMana:100,level:1,xp:0,totalXp:0,inventory:[],inventorySlots:5,inventoryCapacityVersion:2,skills:[],pendingLevels:0};api.set(world,host,run,p);
+  assert(e===native&&e.guardian&&e.kind==="guardian"&&host.enemies.includes(e));assert.equal(e.maxHp,20);assert.equal(e.weakness,"fire");assert(api.seedTrainingGuardian(p,run,host));assert(p.firearmUnlocked&&p.weapon.id==="pulse");assert.equal(p.health,p.maxHealth);assert.equal(p.mana,p.maxMana);assert.equal(api.PGR.inventoryKindCount(p,"potion"),1);
+  assert(!api.noteTrainingDefeat(run,host,{id:"other",alive:false},p));assert(!api.noteTrainingDefeat(run,host,e,p));assert(api.trainingObjective(run,host,p).includes("HP 20/20"));
+  api.damageEnemy(e,2,"energy",p);assert.equal(e.hp,18);assert(api.trainingObjective(run,host,p).includes("HP 18/20"));api.damageEnemy(e,2,"fire",p);assert.equal(e.hp,14);assert(!f.complete);
+  api.damageEnemy(e,14,"energy",p);assert(!e.alive&&e.hp===0&&f.defeated);assert.equal(api.score(),900);assert.equal(run.stats.kills,1);assert.equal(p.totalXp,100);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));api.damageEnemy(e,10,"energy",p);assert.equal(api.score(),900);assert.equal(run.stats.kills,1);
+  const campaign=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.SYS.prepareTrainingGuardian(world,host,campaign),null);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('guardian.id="training-guardian-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("guardian-basics")'));
+}
+verifyGuardianPractice(read,assert);
+console.log("R371 native Guardian identity, elemental damage and defeat ledger PASS");
