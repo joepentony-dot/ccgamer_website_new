@@ -1483,6 +1483,7 @@ function drawExit(){
 function itemInfo(i){if(i.kind==="loot"&&PGR.portableSupply(i.loot?.kind))return itemInfo({kind:i.loot.kind});if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{explorerCompass:["COMPASS",P.gold],smokeBomb:["SMOKE",P.white],berserkerElixir:["ELIXIR",P.orange],greaterPotion:["P+",P.green],guardianCharm:["CHARM",P.gold],repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
 function drawPickupGlyph(i,col){
   ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineJoin="round";ctx.lineCap="round";
+  if(i.carriedItem?.kind==="wearable"&&window.CCGLostSizzlerV142R80WearableEquipment?.paintGear?.(ctx,i.carriedItem,30)){ctx.restore();return}
   const k=i.kind==="loot"&&PGR.portableSupply(i.loot?.kind)?i.loot.kind:i.kind,custom=pickupOverrideImages.get(k);
   // R118: source-audited 16x16 Pixel_Poem gold-score coins animate inside
   // the existing pickup footprint. Never change the pickup value or collision.
