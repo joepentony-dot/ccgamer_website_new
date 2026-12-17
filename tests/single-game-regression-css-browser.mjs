@@ -93,7 +93,7 @@ async function visit(slug,width,mode,variant,interactive){
           hover=await button.evaluate(n=>{const s=getComputedStyle(n);return [s.color,s.backgroundImage,s.borderTopColor,s.boxShadow,s.textShadow]});
         }
       }
-      await page.locator(".ccg-footer").scroll_into_view_if_needed();
+      await page.locator(".ccg-footer").scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       footer=await geometry(page);
       await page.screenshot({path:path.join(dir,name+"-footer.png"),animations:"disabled"});
