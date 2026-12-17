@@ -21,6 +21,9 @@ on:
       - 'scripts/verify-game-box-preview.mjs'
       - 'tests/game-hero-credits-first-paint.test.mjs'
       - 'tests/sitewide-cls-repair.test.mjs'
+  # Read-only measurement on the existing isolated successor; never publishes.
+  push:
+    branches: [perf/game-css-scope-checkpoint-20261217]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +34,7 @@ env:
 
 jobs:
   staged-game-page-parity:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -91,3 +95,40 @@ jobs:
           name: ccg-game-page-release-qualification
           path: ${{ runner.temp }}/ccg-game-page-release/
           if-no-files-found: warn
+
+  scoped-regression-css:
+    if: github.ref == 'refs/heads/perf/game-css-scope-checkpoint-20261217'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source reduction
+        run: node --test tests/single-game-regression-css-scoping.test.mjs
+      - name: Fetch authoritative homepage baseline
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+      - name: Qualify exact Pages staging without publishing
+        run: node tests/qualify-pages-staging.mjs --run
+      - name: Install pinned browser measurement driver
+        run: npm install --prefix "$RUNNER_TEMP/ccg-cls-driver" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+      - name: Compare full and page-scoped stylesheet in real Chromium
+        env:
+          CCG_BROWSER_MODULE: ${{ runner.temp }}/ccg-cls-driver/node_modules/playwright-core
+          CCG_CSS_SCOPE_REPORT_DIR: ${{ runner.temp }}/ccg-css-scope
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node tests/single-game-regression-css-browser.mjs
+      - name: Confirm source and protected files unchanged
+        run: git diff --exit-code
+      - name: Preserve scope measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-regression-css-scope
+          path: ${{ runner.temp }}/ccg-css-scope/
+          if-no-files-found: warn
+          retention-days: 14
