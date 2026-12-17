@@ -137,7 +137,9 @@ function getPlaylistUrl(playlists, group) {
     return validPlaylistUrl(playlists[group.slug] || playlists[group.name]);
 }
 
-function renderHead({ title, description, canonicalUrl, robots = "index,follow", schema }) {
+const PUBLISHER_FIRST_PAINT_PILOT = new Set(["konami", "melbourne-house"]);
+
+function renderHead({ title, description, canonicalUrl, robots = "index,follow", schema, directoryFirstPaint = false }) {
     return `<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -189,7 +191,7 @@ ${jsonForHtml(schema)}
     <link rel="stylesheet" href="/resources/css/ccg-buttons.css">
     <link rel="stylesheet" href="/resources/css/ccg-footer.css">
     <link rel="stylesheet" href="/resources/css/ccg-mobile-lite.css">
-    <link rel="stylesheet" href="/resources/css/publishers.css">
+    <link rel="stylesheet" href="/resources/css/publishers.css">${directoryFirstPaint ? "\n    <link rel=\"stylesheet\" href=\"/resources/css/ccg-archive-directory.css\" data-ccg-archive-directory-style=\"true\">" : ""}
 
     <script src="/js/analytics.js" defer></script>
     <script src="/js/ccg-mobile-lite.js" defer></script>
@@ -510,6 +512,7 @@ function renderGameCard(game) {
 }
 
 function renderPublisherPage(group, playlists) {
+    const directoryFirstPaint = PUBLISHER_FIRST_PAINT_PILOT.has(group.slug);
     const canonicalUrl = `${SITE_ORIGIN}/games/publishers/${group.slug}/`;
     const systemLabel = platformLabel(group);
     const single = group.count === 1 && group.games.length === 1 ? group.games[0] : null;
@@ -588,8 +591,8 @@ function renderPublisherPage(group, playlists) {
 
     return `<!DOCTYPE html>
 <html lang="en" data-ccg-page="publisher-single">
-${renderHead({ title, description, canonicalUrl, robots, schema })}
-<body class="ccg-body ccg-publishers-page ccg-publisher-single" data-ccg-mode="c64" data-mode="c64" data-publisher="${htmlEscape(group.slug)}" id="top">
+${renderHead({ title, description, canonicalUrl, robots, schema, directoryFirstPaint })}
+<body class="ccg-body ccg-publishers-page ccg-publisher-single" data-ccg-mode="c64" data-mode="c64" data-publisher="${htmlEscape(group.slug)}" id="top"${directoryFirstPaint ? ' data-ccg-directory="publisher-record"' : ""}>
     <div class="ccg-bg" aria-hidden="true">
         <div class="ccg-bg-starfield" aria-hidden="true"></div>
         <div class="ccg-bg-grid" aria-hidden="true"></div>
