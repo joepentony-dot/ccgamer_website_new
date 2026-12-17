@@ -195,6 +195,33 @@ jobs:
           }
           NODE
 
+      - name: Verify unrelated game font-pilot staging remains byte-identical
+        if: contains(steps.benchmark.outputs.targets, 'games/publishers/')
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+          const assert=require('node:assert/strict');
+          const routes=['games/20-tons/index.html','games/zeewolf/index.html'];
+          const digest=value=>crypto.createHash('sha256').update(value).digest('hex');
+          function snapshot(version){
+            const root=path.resolve(version);
+            const owner=require(path.join(root,'scripts/normalize-public-header-shell.js'));
+            const css=owner.deriveGameFontPilotCss(fs.readFileSync(path.join(root,'resources/css/ccg-master.css'),'utf8'));
+            const result={master:digest(css)};
+            for(const relativePath of routes){
+              const html=fs.readFileSync(path.join(root,relativePath),'utf8');
+              const normalised=owner.normaliseHtml(html,{root,relativePath});
+              if(normalised.malformed||!normalised.applicable)throw Error('Invalid game shell '+version+' '+relativePath);
+              const staged=owner.applyGameFontPilot(normalised.html,relativePath);
+              result[relativePath]={source:digest(html),staged:digest(staged)};
+            }
+            return result;
+          }
+          const before=snapshot('baseline'),after=snapshot('candidate');
+          console.log('Exact game staging comparison',JSON.stringify({before,after}));
+          assert.deepEqual(after,before,'Publisher rollout must preserve both unrelated font-pilot routes');
+          NODE
+
       - name: Install pinned Lighthouse for measured comparison
         run: |
           mkdir -p /tmp/ccg-lighthouse

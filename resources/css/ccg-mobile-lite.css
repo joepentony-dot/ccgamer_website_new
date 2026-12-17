@@ -64,6 +64,15 @@ html.ccg-mobile-lite[data-ccg-page="single-game"] .game-hero__bg {
     filter: none !important;
 }
 
+/* Apply the existing mobile hero filter policy before the deferred runtime
+   adds ccg-mobile-lite. The final mobile rendering is unchanged. Desktop
+   fine-pointer, normal-motion layouts retain their original blur. */
+@media (max-width: 900px), (prefers-reduced-motion: reduce), (pointer: coarse) {
+    html[data-ccg-page="single-game"] .game-hero__bg {
+        filter: none !important;
+    }
+}
+
 /* Disable section reveal animation used in ccg-master.css */
 html.ccg-mobile-lite .ccg-page main > section {
     opacity: 1 !important;
