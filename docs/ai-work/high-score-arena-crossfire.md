@@ -1,3 +1,7 @@
+## 17 December 2026 — next checkpoint: instrument native Temple restart
+
+- V324 immutable ce7645a5 manual run50076720635 had 8/10 jobs successful, remaining two running at inspection. Third stop-and-jump route reproduced 2700 at frame15213, stable25; no restart or fourth-stage entry. New evidence-only reset trace records changed native state, actual key/joystick transitions and 100-frame heartbeat through a bounded 6000-frame window. Neutral and jump-pulse retain the original single-pulse control; other routes test bounded repeated RUN/STOP, never overlapping F1, ceasing keyboard probes after genuine zero card. No relaxed score guards or game runtime changes. 8/8 isolated policy tests passed; probe structural syntax checked only, new native execution pending. Old V324 run remains pinned to ce7645a5, no duplicate dispatch. £0.
+
 ## 17 December 2026 — preserve settled receipt through session teardown
 
 - Shared run suppresses board publication when a synchronous diagnostic callback closes the session, and preserves a definitive receipt instead of issuing an erroneous unknown diagnostic after closure. Both new regressions failed on the previous source; all 34 isolated lifecycle tests passed. Three direct host import revisions advanced. No backend, admission or public flag changes. Full Node/CI and hosted qualification outstanding. £0.

@@ -33,3 +33,24 @@ export function createTempleEvidence(){
   return terminal;
  }});
 }
+
+// Bounded diagnostic input only. Preserve the original single-pulse control;
+// repeated RUN/STOP is a hypothesis, not a demonstrated restart.
+export function templeResetInput(age,{repeat=false,fireDelay=null}={}){
+ if(!Number.isSafeInteger(age)||age<1||age>6000||typeof repeat!=='boolean'||(fireDelay!==null&&(!Number.isSafeInteger(fireDelay)||fireDelay<1)))throw new TypeError('Invalid reset frame');
+ const runStop=fireDelay===null&&(age>=50&&age<80||(repeat&&age<1800&&age>=320&&age%240>=80&&age%240<110));
+ const selectOne=fireDelay===null&&!runStop&&age>=200&&age%120<8;
+ return Object.freeze({runStop,selectOne,mask:fireDelay!==null&&age>=fireDelay&&age<fireDelay+100?16:0});
+}
+export function createTempleResetTrace(){
+ let last=null,lastAge=0;
+ const samples=[];
+ return Object.freeze({observe(age,state,input){
+  if(!Number.isSafeInteger(age)||age!==lastAge+1||age>6000)throw new TypeError('Nonconsecutive reset evidence');
+  lastAge=age;
+  // Only state descriptors: no mutable RAM or emulator objects.
+  const row={age,stage:state.stage,players:state.players,deaths:state.deaths,score:state.score,screenBase:state.screenBase,vic:{...state.vic},card:state.card?{...state.card}:null,input:{...input}};
+  const signature=JSON.stringify({...row,age:0});
+  if(last!==signature||age%100===0){samples.push(row);last=signature;}
+ },snapshot(){return samples.slice();}});
+}

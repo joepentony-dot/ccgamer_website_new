@@ -10,7 +10,7 @@ import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
 import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence} from './aztec-temple-input-policy.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace} from './aztec-temple-input-policy.mjs';
 const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested);assert(route,'Choose a known bounded route');
 const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
@@ -38,16 +38,19 @@ function resetAfterFailure(m,start,cabinet,terminal){
  // Actual physical RUN/STOP is mapped to F9 by the existing C64 core.
  // Re-select single player with F1; require a zero level-one card, then
  // normal FIRE and the fresh observer's ready -> gauntlet transition.
- const fresh=createAztecFirstGauntletBoundary();
+ const fresh=createAztecFirstGauntletBoundary(),resetTrace=createTempleResetTrace();
+ const repeat=route.name==='stop-and-jump'||route.name==='alternate-timing';
  let zero=null,streak=0,fireAt=null,events=[],cabinetReset=null;
  const initialLock=cabinet.final?.score===terminal.score&&cabinet.retained?.kind==='aztec-first-failure-local';
  for(let frame=start+1;frame<=start+6000;frame++){
   const age=frame-start;
-  m.cia1.setKey(...KEY_MAP.F9,age>=50&&age<80);
-  m.cia1.setKey(...KEY_MAP.F1,fireAt===null&&age>=200&&age%120<8);
-  m.joyPort1=255;m.joyPort2=fireAt!==null&&frame>=fireAt&&frame<fireAt+100?239:255;
+  const input=templeResetInput(age,{repeat,fireDelay:fireAt===null?null:fireAt-start});
+  m.cia1.setKey(...KEY_MAP.F9,input.runStop);
+  m.cia1.setKey(...KEY_MAP.F1,input.selectOne);
+  m.joyPort1=255;m.joyPort2=255^input.mask;
   assert.equal(m.runFrame(),true);
   const s=state(m,frame),p=s.card;
+  resetTrace.observe(age,{stage:s.ram[3],players:s.ram[8],deaths:s.ram[2],score:s.points,screenBase:s.base,vic:s.vic,card:p},input);
   const displayed=cabinet.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true});
   if(initialLock&&!cabinetReset){
    if(cabinet.final===null){
@@ -66,12 +69,12 @@ function resetAfterFailure(m,start,cabinet,terminal){
    assert.notEqual(fresh.phase,'invalid','fresh observer must not inherit prior score or terminal state');
    if(fresh.phase==='gauntlet'){
     assert.equal(s.points,0);assert.equal(fresh.final,null);if(initialLock){assert(cabinetReset);assert.equal(cabinet.final,null);}
-    return {zero,entered:{frame,ramSha256:hash(s.ram),score:0},events,initialLock,cabinetReset};
+    return {zero,entered:{frame,ramSha256:hash(s.ram),score:0},events,initialLock,cabinetReset,repeat,trace:resetTrace.snapshot()};
    }
   }
  }
  m.cia1.setKey(...KEY_MAP.F9,false);m.cia1.setKey(...KEY_MAP.F1,false);
- return {zero,entered:null,events,initialLock,cabinetReset};
+ return {zero,entered:null,events,initialLock,cabinetReset,repeat,trace:resetTrace.snapshot()};
 }
 function trial(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
@@ -108,4 +111,4 @@ function trial(){
 const original=trial(),replay=trial();assert.deepEqual(replay,original,'Cold replay must match actual route and reset evidence');
 const manifest={mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
-console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified}));
+console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified}));
