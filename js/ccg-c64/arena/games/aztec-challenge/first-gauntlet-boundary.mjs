@@ -149,12 +149,58 @@ export function createAztecFirstGauntletBoundary(){
    }
    return null;
   }
+  // Artifact 17079962937: 13909 card departure, 13911 exact active mode,
+  // 15095 fifth loss in return mode, 15097 reset, 15100 card, 15124 stable.
+  // Only this original third-stage failure path is evidenced; a successful
+  // departure to stage four remains fail-closed and never yields a final.
   if(phase==="stairs-cleared"){
-   // Until third challenge is independently qualified, preserve the
-   // evidence milestone and fail closed on departure. No final score.
+   if(ram[3]!==0x33||ram[2]!==0||scoreBCD(ram)!==score)return fail();
    const p=card?.players[0];
-   if(!p){phase="unqualified-stage";return null;}
-   if(ram[3]!==0x33||ram[2]!==0||p.level!==3||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(p){if(p.level!==3||p.phase!==1||p.score!==score)return fail();return null;}
+   deaths=0;transition=0;
+   if(mode(screenBase,vic,0xd8,0x1c)){phase="level3-active";return null;}
+   if(!mode(screenBase,vic,0xc8,0x14))return fail();
+   phase="level3-entering";return null;
+  }
+  if(phase==="level3-entering"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x33||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   if(mode(screenBase,vic,0xd8,0x1c)){phase="level3-active";transition=0;return null;}
+   if(card||!mode(screenBase,vic,0xc8,0x14))return fail();
+   return null;
+  }
+  if(phase==="level3-active"){
+   const points=scoreBCD(ram);
+   if(points===null||points<score||ram[3]!==0x33)return fail();
+   if(mode(screenBase,vic,0xd8,0x1c)){
+    if(ram[2]<deaths||ram[2]>deaths+1||ram[2]>4)return fail();
+    score=points;deaths=ram[2];return null;
+   }
+   if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;phase="level3-returning";transition=0;return null;
+   }
+   return fail();
+  }
+  if(phase==="level3-returning"||phase==="level3-reset-return"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x33)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   score=points;
+   if(!card){
+    if(phase==="level3-returning"&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14))return null;
+    if(ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level3-reset-return";return null;}
+    return fail();
+   }
+   const p=card.players[0];
+   if(phase!=="level3-reset-return"||ram[2]!==0||p.level!==3||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level3-confirming";return null;
+  }
+  if(phase==="level3-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x33||ram[2]!==0||p.level!==3||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    final=Object.freeze({kind:"aztec-third-challenge-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="completed";return final;
+   }
    return null;
   }
   if(phase==="level2-returning"){

@@ -26,7 +26,7 @@ mkdirSync(out,{recursive:true});
 const LIMIT=22000,FIRE=13887;
 function trial(save){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
- let cursor=0,mask=0,streak=0,sig=null,startCard=null,entered=false,maxDeaths=0,fifthLoss=false,returnCard=null,firstLive=null,previous='',previousState='',lastFrame=0;
+ let cursor=0,mask=0,streak=0,sig=null,startCard=null,entered=false,maxDeaths=0,fifthLoss=false,returnCard=null,firstLive=null,previous='',previousState='',lastFrame=0;const finals=[];
  const changes=[],observer=createAztecFirstGauntletBoundary();
  for(let frame=1;frame<=LIMIT;frame++){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
@@ -37,10 +37,9 @@ function trial(save){
   if(frame>=940){
    const previousPhase=observer.phase;
    const event=observer.observe({ram,screenBase:base,vic,ran:true,frame});
-   if(frame<=fixture.expected.frame){
-    assert.equal(event,null,'Successful challenge must not produce a final score');
-    assert.notEqual(observer.phase,'invalid',JSON.stringify({frame,previousPhase,base,vic,stage:ram[3],players:ram[8],deaths:ram[2],scoreBytes:Array.from(ram.subarray(0x60,0x68))}));
-   }
+   if(event)finals.push(event);
+   if(frame<=fixture.expected.frame)assert.equal(event,null,'Successful challenge must not produce a final score');
+   assert.notEqual(observer.phase,'invalid',JSON.stringify({frame,previousPhase,base,vic,stage:ram[3],players:ram[8],deaths:ram[2],scoreBytes:Array.from(ram.subarray(0x60,0x68))}));
   }
   if(frame<=fixture.expected.frame){
    const p=card?.selectedPlayers===1?card.players[0]:null;
@@ -70,7 +69,10 @@ function trial(save){
   if(returnCard)break;
  }
  assert(startCard,'Missing pinned level-three entry');assert(entered,'Normal FIRE must enter the original third challenge');
- return {startCard,stairsClear:observer.stairsClear,observerPhase:observer.phase,entered,maxDeaths,fifthLoss,firstLive,returnCard,lastFrame,changes};
+ assert.equal(fifthLoss,true);assert.equal(maxDeaths,5);assert.deepEqual(returnCard,{frame:15124,level:3,phase:1,score:2700,stableFrames:25,ramSha256:'7c26e04f7b492943345b7448675b8d509d89a6c91280934679745bf4c5fc54c9'});
+ assert.equal(firstLive?.frame,13911);assert.equal(firstLive?.score,2660);
+ assert.deepEqual(finals,[{kind:'aztec-third-challenge-evidence',score:2700,frame:15124,stableFrames:25,verified:false,eligibleForSubmission:false}]);assert.equal(observer.phase,'completed');
+ return {startCard,stairsClear:observer.stairsClear,observerPhase:observer.phase,finals,entered,maxDeaths,fifthLoss,firstLive,returnCard,lastFrame,changes};
 }
 const original=trial(true),replay=trial(false);assert.deepEqual(replay,original,'Cold replay must reproduce every collected transition and hash');
 const manifest={mediaSha256:expected,artifactId:fixture.artifactId,evidenceOnly:true,level3EntryReproduced:true,replayMatched:true,level4Qualified:false,original};
