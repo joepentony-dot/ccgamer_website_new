@@ -145,50 +145,82 @@ def fit_text(draw, text, max_width, size, font_path):
         size -= 2
     return font(16, font_path)
 
-def render(source, title, publisher, year, destination, font_path):
+def thumbnail_source(root, raw):
+    # Use only the exact game record's existing local thumbnail.
+    if not isinstance(raw, str) or not raw.startswith("resources/images/thumbnails/all/"):
+        return None
+    name = raw.removeprefix("resources/images/thumbnails/all/")
+    if not name or Path(name).name != name or "\\" in name or Path(name).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+        return None
+    path = root / raw
+    if not path.is_file() or path.is_symlink() or path.resolve() != path:
+        return None
+    return path
+
+
+def bounded_text(draw, text, box, size, font_path, fill):
+    if not text:
+        return
+    x0,y0,x1,y1 = box
+    for n in range(size, 15, -1):
+        f = font(n, font_path)
+        bounds = draw.textbbox((0,0), text, font=f)
+        if bounds[2]-bounds[0] <= x1-x0 and bounds[3]-bounds[1] <= y1-y0:
+            x=(x0+x1-bounds[2]-bounds[0])/2
+            y=(y0+y1-bounds[3]-bounds[1])/2
+            draw.text((x,y), text, font=f, fill=fill)
+            return
+    raise ValueError("text exceeds safe panel bounds")
+
+
+def render(source, title, publisher, year, destination, font_path, preview=None, musician=""):
     with Image.open(source) as opened:
-        opened.load()
         cover = ImageOps.exif_transpose(opened).convert("RGBA")
     if min(cover.size) < 100:
         raise ValueError("source resolution below 100 pixels")
     background = Image.new("RGB", (W, H), "#080b11")
     rgb = Image.new("RGB", cover.size, "#111722")
     rgb.paste(cover, mask=cover.getchannel("A"))
-    # Use the artwork's own palette, rather than assigning unrelated colours.
     colour = rgb.resize((48, 48)).quantize(8).convert("RGB").getcolors(2304)
     accent = max(colour, key=lambda x: x[0])[1]
-    accent = tuple(max(55, min(200, v + 36)) for v in accent)
-    wash = ImageOps.fit(rgb, (W, H)).filter(ImageFilter.GaussianBlur(20))
-    background = Image.blend(background, wash, .24)
+    accent = tuple(max(105, min(220, v + 70)) for v in accent)
+    wash = ImageOps.fit(rgb, (W, H)).filter(ImageFilter.GaussianBlur(25))
+    background = Image.blend(background, wash, .18)
     d = ImageDraw.Draw(background)
     for i, shade in enumerate(("#121b24", "#5a6470", "#151b24", accent, "#06080c")):
         d.rounded_rectangle((18+i*4, 18+i*4, W-19-i*4, H-19-i*4), radius=24, outline=shade, width=3)
-    # The main illustration is contained intact on the left; the right
-    # panel uses a separate crop of the same release artwork. No invented logo.
-    left = ImageOps.contain(cover, (310, 548), Image.Resampling.LANCZOS)
-    background.paste(left, (44+(310-left.width)//2, 165+(548-left.height)//2), left)
-    right = ImageOps.fit(rgb, (310, 438), Image.Resampling.LANCZOS)
-    background.paste(right, (1246, 182))
+    # One intact original box, never a duplicated/cropped box on the right.
+    d.rounded_rectangle((42,145,350,754), radius=12, fill="#111923", outline=accent, width=2)
+    left = ImageOps.contain(cover, (284, 510), Image.Resampling.LANCZOS)
+    background.paste(left, (196-left.width//2, 438-left.height//2), left)
     d = ImageDraw.Draw(background)
-    d.rectangle((1245,181,1556,620), outline=accent, width=2)
+    bounded_text(d,"ORIGINAL RELEASE", (55,161,337,192), 21,font_path,"#f4f6fa")
+    d.rounded_rectangle((1250,145,1558,754), radius=12, fill="#101720", outline=accent, width=2)
+    bounded_text(d,"GAME PREVIEW" if preview else "GAME DETAILS",(1264,160,1544,192),21,font_path,"#f4f6fa")
+    if preview:
+        with Image.open(preview) as opened:
+            image=ImageOps.exif_transpose(opened).convert("RGBA")
+        if min(image.size)<100:
+            raise ValueError("preview resolution below 100 pixels")
+        image=ImageOps.contain(image,(278,180),Image.Resampling.LANCZOS)
+        background.paste(image,(1404-image.width//2,286-image.height//2),image)
+    d=ImageDraw.Draw(background)
+    for y in (400,514,628):
+        d.line((1274,y,1534,y),fill=accent,width=1)
+    for y,label,value in ((417,"PUBLISHER",publisher),(531,"RELEASE YEAR",str(year or "")),(645,"MUSIC",musician)):
+        bounded_text(d,label,(1264,y,1544,y+25),18,font_path,"#c5d0df")
+        bounded_text(d,value or "Not listed",(1264,y+32,1544,y+79),27,font_path,"#ffffff")
     d.rounded_rectangle((368,122,1232,778), radius=17, fill="#10151d", outline=accent, width=3)
     d.rectangle((378,132,1222,768), outline="#626f7b", width=2)
-    # Pillow rectangles include their endpoint; the exact opening excludes it.
     x0,y0,x1,y1 = APERTURE
     d.rectangle((x0,y0,x1-1,y1-1), fill="#000000")
     d.rounded_rectangle((160,40,1440,116), radius=13, fill="#070a10", outline=accent, width=2)
-    f=fit_text(d,title.upper(),1220,54,font_path)
-    d.text((800,78),title.upper(),anchor="mm",font=f,fill="#f5f5f5")
-    if publisher:
-        f=fit_text(d,publisher,296,25,font_path)
-        d.text((1401,670),publisher,anchor="mm",font=f,fill="#f4f4f4")
-    if year:
-        d.text((1401,709),str(year),anchor="mm",font=font(24,font_path),fill=accent)
-    d.text((800,822),"CHEEKY COMMODORE GAMER",anchor="mm",font=font(31,font_path),fill="#e7edf3")
-    d.text((800,861),"COMMODORE 64  /  DESKTOP CABINET",anchor="mm",font=font(18,font_path),fill=accent)
+    bounded_text(d,title.upper(),(190,47,1410,109),54,font_path,"#f5f5f5")
+    # Both lines sit comfortably inside the outer frame, with a solid contrast panel.
+    d.rounded_rectangle((370,786,1230,854),radius=12,fill="#0a1018",outline=accent,width=1)
+    bounded_text(d,"CHEEKY COMMODORE GAMER",(390,792,1210,826),30,font_path,"#f4f6fa")
+    bounded_text(d,"COMMODORE 64  /  DESKTOP CABINET",(390,830,1210,848),17,font_path,"#d5deeb")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    # Lossless WebP protects the aperture and the historic art from extra loss.
-    # A later reviewed production encoding can apply a bounded byte budget.
     background.save(destination, "WEBP", lossless=True, method=4)
     with Image.open(destination) as check:
         assert check.size == (W,H)
@@ -247,8 +279,14 @@ def build(root, output, font_path, only):
         try:
             pubs=g.get("credits",{}).get("publisher",[])
             publisher=" / ".join(pubs) if isinstance(pubs,list) else str(pubs or "")
-            render(art,g["title"],publisher,g.get("year"),target,font_path)
-            report.append({"slug":slug,"entryId":entry,"status":"candidate-not-approved","mediaSHA256":media_sha,"mediaFormat":media_format,"source":art.relative_to(root).as_posix(),"sourceSHA256":digest(art),"candidate":target.relative_to(output).as_posix(),"candidateSHA256":digest(target),"bytes":target.stat().st_size})
+            preview=thumbnail_source(root,g.get("thumbnail"))
+            musicians=g.get("credits",{}).get("musician",[])
+            musician=" / ".join(musicians) if isinstance(musicians,list) else str(musicians or "")
+            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician)
+            row={"slug":slug,"entryId":entry,"status":"candidate-not-approved","mediaSHA256":media_sha,"mediaFormat":media_format,"source":art.relative_to(root).as_posix(),"sourceSHA256":digest(art),"candidate":target.relative_to(output).as_posix(),"candidateSHA256":digest(target),"bytes":target.stat().st_size}
+            if preview:
+                row.update(previewSource=preview.relative_to(root).as_posix(),previewSHA256=digest(preview))
+            report.append(row)
         except (OSError, ValueError) as e:
             report.append({"slug":slug,"status":"render-failed","reason":str(e)})
     result={"version":1,"desktopOnly":True,"size":[W,H],"aperture":list(APERTURE),"productionApproved":False,"entries":sorted(report,key=lambda r:r["slug"])}

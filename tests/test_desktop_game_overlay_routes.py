@@ -88,5 +88,25 @@ class MediaIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"readiness mismatch"):
                 builder.index_media(root)
 
+class VisualSourceTests(unittest.TestCase):
+    def test_preview_requires_exact_local_catalogue_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp).resolve()
+            path=root/"resources/images/thumbnails/all/demo.png"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"fixture")
+            self.assertEqual(builder.thumbnail_source(root,"resources/images/thumbnails/all/demo.png"),path)
+            for raw in ["../demo.png","resources/images/thumbnails/all/../demo.png","https://example.com/demo.png","resources/images/thumbnails/all/missing.png"]:
+                self.assertIsNone(builder.thumbnail_source(root,raw))
+
+    def test_text_that_cannot_fit_is_rejected(self):
+        from PIL import Image, ImageDraw
+        font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+        if not font.exists():
+            self.skipTest("native pilot font unavailable")
+        draw=ImageDraw.Draw(Image.new("RGB",(100,100)))
+        with self.assertRaisesRegex(ValueError,"safe panel"):
+            builder.bounded_text(draw,"W"*100,(0,0,10,10),24,font,"white")
+
 if __name__ == "__main__":
     unittest.main()

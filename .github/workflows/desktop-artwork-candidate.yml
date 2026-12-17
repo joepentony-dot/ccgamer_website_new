@@ -59,6 +59,8 @@ jobs:
           for row in report['entries']:
               assert row['status']=='candidate-not-approved',row
               assert len(row['mediaSHA256'])==64
+              assert row['previewSource'].startswith('resources/images/thumbnails/all/')
+              assert hashlib.sha256(Path(row['previewSource']).read_bytes()).hexdigest()==row['previewSHA256']
               file=out/'images'/row['slug']/'overlay.webp'
               assert file.is_file() and file.stat().st_size==row['bytes']
               assert hashlib.sha256(file.read_bytes()).hexdigest()==row['candidateSHA256']
