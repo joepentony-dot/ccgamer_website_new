@@ -1,7 +1,40 @@
+## 17 December 2026 — reconcile V323 without interrupting V322 qualification
+
+- Exact V322 035bb86543b75c7c0cf2d2b060c6a1f6d4d5480a: native Arena transport run 49974079206 all six jobs successful. Native Aztec job 154039133990 confirms stage-three card 2660 at frame13787, entry and fifth loss, 2700 return card at frame15124 stable25, exact replay matched. Evidence artifact 17079962937. First live sample null; this is evidence-only, not qualified general stage-three observer or ranked admission.
+- V322 14/15 workflow families successful; Dungeon shared Chromium shard 4 job154043683618 failed R57 live trap crossing 3000ms timeout; failed-only retry requested on public standard GitHub-hosted Ubuntu workflow 49974079119. Do not bypass. Existing PR head unchanged. V323 reconciliation uses exact existing pilot blobs plus V322 native correction and both histories; no new full build or production flags. Hosted test-member enrollment still requires explicit approval; no member or score data accessed. £0.
+
 ## 17 December 2026 — fix native successful Stairs scrolling qualification
 
 - Independent review of e9df9f51 reproduced actual native replay failure at frame8415: D011 0x91 missing from observer. Inspected preserved artifact 17071722043 ZIP SHA256 618a4e3f650d9ad23eb5f2f30dce1e41b9a317be5f58ad4292115d0e6abc4c12, target-300-timed-cross-trace.json with 6112 recorded changes. Exact stage 0x32 / base0x400 / D016 216 / D018 30 observed D011 16–23,145,146,149–151; new values at 8415 (one loss) and 9991 (two losses), once each. Add only these two observed values to both observer and reader; retain all stage/player/code/score/life checks and original stable level3 assertion. First invalid phase now reports exact frame/mode/score bytes, not a weakened test.
 - 13/13 isolated source-level observer/reader checks passed (not original-cartridge replay). New regression covers both post-loss modes and rejects other unobserved register values. Exact native replay and fresh CI/review required. Existing V323 checkpoint branch remains preserved; carry this fix forward on the next cumulative reconciliation. No ranked admission or live changes. £0.
+
+## 17 December 2026 — hosted acceptance runner and ambiguous finish evidence
+
+- Backend #43 merged 98843b657e29b75004986b35ea1a76a14be43b28 and exact default-off migration installed/verified live; no enrolment, no public activation, existing Crossfire score/PB preserved. V321 Pages deployed, V322 reconciled e9df9f51 pending exact CI.
+- Detached V323 acceptance runner now opens the explicit pilot URL for Dropzone/Paradroid, ordinary URL for Crossfire, records failed network requests and requires two distinct accepted runs with fresh board/PB evidence. Lost finish response alone never qualifies; matching later authoritative terminal status required. Distinct attempt identifiers deduplicated transiently, no identifiers/credentials exported. Nine isolated collector tests passed. Not a live gameplay test; runner itself not executed. No runtime flags, DB writes, or paid expenditure during this pass.
+
+## 17 December 2026 — cabinet mount and immediate revocation regressions
+
+- V322 #3351 exact 2f05d52a: independent review clean, 5/15 workflow families passed, remainder queued or running at last read. Backend #43 15761240 review clean, CI queued.
+- Pilot Dropzone rejects stale non-null board responses, removes refresh action and entry on revocation, native input passes through and local score label resets. Paradroid local score status immediately resets even with no following emulator frame. Explicit loader seams preserve production defaults; mock cabinet integration checks cover denied/default-off, admitted/revoked and Aztec non-admission. Added exact CI test path. New tests authored; execution pending. No production grants or flags. Detached successor only, reconcile after V322 merge.
+
+## 17 December 2026 — focused pilot scope qualification
+
+- Exact V322 2f05d52a and backend #43 corrected 15761240 both independent code reviews clean, CI queued/in progress. Preserve active heads.
+- Pilot scoped close idempotent; a late private result is suppressed after logout, cabinet departure or explicit transport disposal. New timer/focus mock regressions and Paradroid scoped cabinet test. Five scope tests passed isolated V8 with mocked transport and browser primitives (not Node CI, native or actual hosted browser). Additional transport/Paradroid mount tests authored, not yet executed.
+- No activation, enrollment or production write. Detached successor pending V322. £0.
+
+## 17 December 2026 — restricted pilot cabinet wiring
+
+- Backend #43 corrected literal SQL fixture helper delimiters at 15761240155c5d680194aad79bca07b86ca2612a; finding resolved, CI/re-review outstanding. V322 #3351 exact 2f05d52a still in CI queue, independent review clean.
+- Detached successor mounts only exact SHA-verified Dropzone/Paradroid on explicit pilot URL and server-confirmed scoped entitlement, normal public flags unchanged. Existing native FIRE gates, existing membership consent, existing shared submission and personal-best panel reused; all pilot transports scoped to admitted session and authenticated board. On logout/revocation/failed periodic or focus recheck, remove private panel/board data, stop scoped ranking, retain local gameplay; polling at 30s only in explicit pilot, server authoritative at expiry. No production grant, public flag or database write.
+- New cabinet wiring and timer paths not yet executed; require dedicated mock mounting/revocation regression, normal nonpilot regression, Node CI and exact independent review. Proposed cache v323; reconcile with then-current main only after V322. No paid expenditure.
+
+## 17 December 2026 — scoped hosted pilot client candidate
+
+- Backend #43 candidate 11cd8eb79263da743d53c68b28ea0e7d1ef49a89 provides default-off bounded Dropzone/Paradroid entitlement and private reads; SQL fixture and security review outstanding. No live grant or flags changed.
+- Detached website successor implements explicit /emulator/c64/?arena-pilot=1 entry, exact game/global flag/disabled public flag, existing session and server boolean entitlement, same member and session recheck, authenticated pilot board, normal public board remains anonymous, closes scoped transports on auth changes. Every scoped operation also checks current cabinet selection before use. No mounting integration or public flags yet; caller must clear private UI synchronously on revocation and check gate before native reserve. Backend expiry authoritative.
+- New Node regression source authored; not executed yet. Active V322 #3351 exact 2f05d52a remains unchanged, clean independent review, CI queued. Do not publish detached successor until reconcile after qualification; revise imports/cache and implement cabinet mounting/clearing first. No production writes or paid expenditure.
 
 ## 17 December 2026 — V321 merged and shared receipt cleanup successor
 

@@ -107,3 +107,13 @@ test('personal-best outcome is independent of top five and only claims unchanged
  entry.status('not-ranked','RECEIVED',100,250);assert.equal(label.hidden,true);
  entry.dispose();
 });
+
+test('private Paradroid cabinet forwards only scoped transport and retires previous receipt UI',()=>{
+ const x=setup(),makeTransport=()=>({close(){}});
+ const c=mountParadroidRankedCabinet({...x.args,makeTransport,pilot:true});
+ assert(c);assert.equal(x.callbacks.makeTransport,makeTransport);
+ assert.equal(x.board.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
+ assert.equal(x.phoneBoard.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
+ const old=x.board.children;c.dispose();x.callbacks.onBoard([{displayName:'Late private',score:80}]);assert.equal(x.board.children,old);
+ assert.equal(x.disposed,1);
+});

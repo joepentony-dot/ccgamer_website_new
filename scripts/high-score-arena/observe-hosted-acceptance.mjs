@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Opt-in local read-only browser observation. No credential reading, request
 // interception, storage export, score injection or direct RPC calls.
-import {createHostedAcceptanceEvidence,GAMES} from './hosted-acceptance-evidence.mjs';
+import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES} from './hosted-acceptance-evidence.mjs';
 import {writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 const [game,out]=process.argv.slice(2);
@@ -29,6 +29,12 @@ try{
    requests.set(request,{origin,url,method,body,requestOrder:++sequence});
   }catch{}
  }
+ function onFailed(request){
+  if(done)return;
+  const observed=requests.get(request);if(!observed)return;requests.delete(request);
+  const responseOrder=++sequence;
+  queue=queue.then(()=>{console.log(JSON.stringify(evidence.observe({...observed,responseOrder,response:null,httpStatus:0})));});
+ }
  function onResponse(response){
   if(done)return;
   const request=response.request(),observed=requests.get(request);
@@ -48,13 +54,13 @@ try{
    }catch{}
   });
  }
- page.on('request',onRequest);page.on('response',onResponse);
- console.log('Sign in normally, load the selected original CRT and play a genuine game. Close the emulator tab after the accepted receipt, board and personal best are visible. No account details are exported.');
+ page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);
+ console.log('Sign in normally. For Dropzone or Paradroid, return to the same explicit pilot URL after sign-in; the server must already have granted access. Load the selected original CRT and play two genuine games. Close the emulator tab after both accepted receipts, board and personal best are visible. No account details are exported.');
  try{
-  await page.goto(site+'/emulator/c64/',{waitUntil:'domcontentloaded'});
+  await page.goto(hostedAcceptanceUrl(game),{waitUntil:'domcontentloaded'});
   await stopped;
  }catch{finish();}finally{
-  finish();clearTimeout(timer);page.off('request',onRequest);page.off('response',onResponse);
+  finish();clearTimeout(timer);page.off('request',onRequest);page.off('response',onResponse);page.off('requestfailed',onFailed);
   browser.off('disconnected',finish);page.off('close',finish);process.off('SIGINT',finish);
  }
  await queue;
@@ -62,4 +68,4 @@ try{
  writeFileSync(resolve(out),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
 }finally{await browser.close().catch(()=>{});}
 console.log(JSON.stringify(report));
-if(!report?.receiptAndRefreshConfirmed)process.exitCode=1;
+if(!report?.receiptAndRefreshConfirmed||report.confirmedRuns<2)process.exitCode=1;

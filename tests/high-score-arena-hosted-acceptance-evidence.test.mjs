@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHostedAcceptanceEvidence,GAMES} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
+import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
 const origin='https://www.cheekycommodoregamer.co.uk',root='https://lcslgxpgmttaexsorxik.supabase.co/rest/v1/rpc/ccg_arena_top5_',game=GAMES.crossfire,trust='community-unverified';
 const id='33333333-3333-4333-8333-333333333333',nonce='a'.repeat(64),name='PRIVATE_TEST_NAME',date='2026-12-16T00:00:00Z';
-const counters=new WeakMap();
+const counters=new WeakMap();const id2='44444444-4444-4444-8444-444444444444';
 function call(e,rpc,body,response,httpStatus=200,requestOrder=null){
  const prior=counters.get(e)||0,order=prior+2;counters.set(e,order);
  return e.observe({origin,url:root+rpc,method:'POST',body:{p_game_key:game,...body},response,httpStatus,requestOrder:requestOrder??order-1,responseOrder:order});
@@ -46,7 +46,7 @@ test('pre-settlement requests arriving late cannot qualify a new receipt',()=>{
  board(e,[row(name,280)],3);best(e,280,3);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
  board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().confirmedRuns,1);
- start(e);finish(e,'not-ranked');board(e,[row(name,280)],7);best(e,280,7);
+ start(e,{attemptId:id2});finish(e,'not-ranked',id2);board(e,[row(name,280)],7);best(e,280,7);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);assert.equal(e.snapshot().confirmedRuns,1);
  board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().confirmedRuns,2);
 });
@@ -55,4 +55,25 @@ test('malformed receipts, malformed boards and inherited game keys fail closed',
  start(e);finish(e);board(e,[{displayName:name,score:280}]);best(e,280);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
  assert.throws(()=>createHostedAcceptanceEvidence('toString'));
+});
+
+test('hosted URL selects explicit pilot entry only for disabled eligible games',()=>{
+ assert.equal(hostedAcceptanceUrl('crossfire'),origin+'/emulator/c64/');
+ for(const game of ['dropzone','paradroid'])assert.equal(hostedAcceptanceUrl(game),origin+'/emulator/c64/?arena-pilot=1');
+ assert.throws(()=>hostedAcceptanceUrl('aztec'));assert.throws(()=>hostedAcceptanceUrl('constructor'));
+});
+test('lost finish reply requires matching terminal status and fresh reads',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);
+ call(e,'attempt',{p_request:{action:'finish',attemptId:id,nonce,score:280}},null,0);
+ board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().accepted,null);
+ const status=(attemptId=id,token=nonce,requestOrder=null)=>call(e,'attempt',{p_request:{action:'status',attemptId,nonce:token}},{status:'recorded',verification:trust,attemptId,publicRankingUpdated:false},200,requestOrder);
+ status(id,'b'.repeat(64));status(id,nonce,3);assert.equal(e.snapshot().accepted,null);
+ status();assert.equal(e.snapshot().accepted.score,280);assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().confirmedRuns,1);
+});
+test('status without observed finish and repeated receipt ID cannot create another accepted run',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);
+ call(e,'attempt',{p_request:{action:'status',attemptId:id,nonce}},{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:false});
+ assert.equal(e.snapshot().accepted,null);finish(e);board(e,[row(name,280)]);best(e,280);
+ start(e);finish(e);board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().confirmedRuns,1);assert.equal(e.snapshot().attempts,1);
 });
