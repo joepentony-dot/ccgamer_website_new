@@ -40,3 +40,23 @@ assert.equal(JSON.stringify(player),before);
 assert.equal(context.bestCarriedForSlot(player,"head").index,0);
 assert.equal(context.bestCarriedForSlot(player,"feet").index,1);
 console.log("PASS R197 equipment action comparison and accessible candidate details");
+
+
+function verifyPixelEquipmentArt(source,assert){
+ const start=source.indexOf("  function r345GearIcon("),end=source.indexOf("  function makeWearable(",start),s2=source.indexOf("  function wearableSlot("),e2=source.indexOf("  function equipBestForSlot(",s2);
+ const slots=["head","body","hands","feet","trinket"],rarities=["COMMON","UNCOMMON","SIZZLER","GOLD MEDAL","ZZAP! 97%"];
+ const api=new Function("SLOT_ORDER",source.slice(start,end)+source.slice(s2,e2)+";return {r376GearArt,r376GearSVG,r376PaintGear,r345GearIcon}") (slots);
+ const signatures=new Set(),silhouettes=new Set();
+ for(const slot of slots)for(let i=0;i<rarities.length;i++){
+   const item={kind:"wearable",slot,rarity:rarities[i]},before=JSON.stringify(item),spec=api.r376GearArt(item);
+   assert.equal(spec.id,slot+"-"+i);assert.ok(spec.runs.length>=10);assert.equal(api.r376GearArt({...item}),spec);
+   assert.ok(spec.runs.every(p=>p.x>=0&&p.y>=0&&p.x+p.w<=12&&p.y<12&&/^#[0-9a-f]{6}$/i.test(p.col)));
+   signatures.add(JSON.stringify(spec.runs));silhouettes.add(JSON.stringify(spec.runs.map(({x,y,w})=>({x,y,w}))));
+   const svg=api.r376GearSVG(item);assert.ok(svg.includes('data-gear-art="'+spec.id+'"'));assert.ok(svg.includes('shape-rendering="crispEdges"'));assert.equal(api.r345GearIcon(slot,item),svg);
+   const painted=[];let depth=0;const ctx={save(){depth++},restore(){depth--},fillRect(x,y,w,h){painted.push({x,y,w,h,col:this.fillStyle})}};
+   assert.ok(api.r376PaintGear(ctx,item,30));assert.equal(depth,0);assert.equal(painted.length,spec.runs.length);assert.equal(JSON.stringify(item),before);
+ }
+ assert.equal(signatures.size,25);assert.equal(silhouettes.size,25);assert.equal(api.r376GearSVG({kind:"torch",slot:"head"}),"");assert.equal(api.r376GearSVG({kind:"wearable",slot:"__proto__"}),"");assert.ok(!api.r345GearIcon("head").includes("data-gear-art"));
+}
+verifyPixelEquipmentArt(source,assert);
+console.log("PASS R376 individual wearable pixel artwork and shared SVG/canvas geometry");
