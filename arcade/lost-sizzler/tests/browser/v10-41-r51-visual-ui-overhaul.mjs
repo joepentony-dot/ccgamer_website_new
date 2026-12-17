@@ -562,9 +562,8 @@ try{
       const result=await page.evaluate(floor=>{
         const boss=host.enemies.find(e=>e.alive&&e.r114GrotesqueBoss&&Number(e.r114BossFloor)===floor);
         if(!boss)throw Error("Generated boss missing on floor "+floor);
-        const sheet=lostSizzlerPixelAssets.npcArtistR286;
-        if(!sheet?.complete||sheet.naturalWidth!==512||sheet.naturalHeight!==512)throw Error("Original 0x72 atlas not decoded");
-        const row=floor===5?332:floor===10?380:428;
+        const kind=floor===5?"maw":floor===10?"furnace":"archivist";
+        if(typeof r380BossCells==="undefined"||typeof r380BossCell!=="function")throw Error("R380 boss artwork unavailable");
         const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
         const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
         const before=JSON.stringify(boss),calls=[];
@@ -579,16 +578,19 @@ try{
           if(!q)throw Error("No visible boss vantage on floor "+floor);
           dungeonRenderPerformance.quality="rich";
           ctx.drawImage=function(image,...args){
-            if(image===sheet&&args.length===8&&args[1]===row&&args[2]===32&&args[3]===36){
-              const t=ctx.getTransform(),x=args[4]+args[6]/2,y=args[5]+args[7]/2;
+            const cell=Array.from(r380BossCells.entries()).find(([key,bitmap])=>bitmap===image&&key.startsWith(kind+":"));
+            if(cell&&args.length===4&&image.width===48&&image.height===54){
+              const t=ctx.getTransform(),x=args[0]+args[2]/2,y=args[1]+args[3]/2;
               const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
-              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({source:args.slice(0,4),dest:args.slice(4),screen});
+              const data=image.getContext("2d").getImageData(0,0,48,54).data;
+              let opaque=0;for(let i=3;i<data.length;i+=4)if(data[i])opaque++;
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height&&opaque>400)calls.push({source:[0,0,48,54],cell:cell[0],dest:args.slice(),screen,opaque});
             }
             return originalDraw.call(this,image,...args);
           };
           renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
           if(!calls.length)throw Error("Actual boss sprite not visible on floor "+floor);
-          return {floor,name:boss.r114BossName,seed:String(PGR.floorSeed(run)),position:q,sourceRow:row,reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+          return {floor,name:boss.r114BossName,seed:String(PGR.floorSeed(run)),position:q,artKind:kind,reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
         }finally{
           Object.assign(p1,saved);dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
           cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
@@ -597,7 +599,7 @@ try{
         }
       },floor);
       const {pixels,...metrics}=result;
-      assert.ok(metrics.calls.every(c=>c.source[1]===metrics.sourceRow&&c.dest[2]===88&&c.dest[3]===99),"Original boss cell geometry");
+      assert.ok(metrics.calls.length&&metrics.calls.every(c=>c.cell.startsWith(metrics.artKind+":")&&c.source[2]===48&&c.source[3]===54&&c.opaque>400&&c.dest[2]===88&&c.dest[3]===99),"Actual R380 boss cell identity, geometry and nonempty pixels");
       fs.writeFileSync(path.join(output,label+"-r286-boss-floor-"+floor+".png"),Buffer.from(pixels.split(",")[1],"base64"));
       bossSamples.push({device:label,...metrics});
     };
