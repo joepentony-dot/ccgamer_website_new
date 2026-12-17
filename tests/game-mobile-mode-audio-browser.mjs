@@ -21,33 +21,47 @@ const cases = [
   {slug:'20-tons', initial:'c64', mobile:false}
 ];
 try {
-  // Assert the same settled mobile hero filter before any JavaScript runs.
-  // Use real page CSS with scripts disabled; desktop still keeps its blur.
+  // Compare actual staged baseline and candidate; the final desktop cascade
+  // may override the underlying games.css blur. Never assume its value.
+  const firstPaintResults = [];
   for (const config of cases) {
     const {slug, mobile} = config;
-    const firstPaint = await browser.newContext({
-      viewport: mobile ? {width:412,height:823} : {width:1365,height:900},
-      isMobile:mobile, hasTouch:mobile, serviceWorkers:'block', javaScriptEnabled:false
-    });
-    try {
-      await firstPaint.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
-      const page = await firstPaint.newPage();
-      await page.goto(base+'/games/'+slug+'/',{waitUntil:'load'});
-      const bg = page.locator('#gameHeroBG');
-      assert.equal(await bg.count(),1);
-      const appearance = await bg.evaluate(node => ({
-        filter: getComputedStyle(node).filter,
-        width: node.getBoundingClientRect().width,
-        mobileClass: document.documentElement.classList.contains('ccg-mobile-lite')
-      }));
-      assert.equal(appearance.mobileClass,false,'Test must run before runtime mobile class');
-      assert.ok(appearance.width>0,'Hero geometry must remain present');
-      if(mobile) assert.equal(appearance.filter,'none','Mobile hero must start without blur');
-      else assert.match(appearance.filter,/blur\(/,'Desktop hero retains its blur');
-      console.log('Initial hero CSS accepted',JSON.stringify({slug,mobile,...appearance}));
-    } finally {
-      await firstPaint.close();
+    const appearances = {};
+    for (const [version, origin] of [['baseline','http://127.0.0.1:8123'],['candidate',base]]) {
+      const firstPaint = await browser.newContext({
+        viewport: mobile ? {width:412,height:823} : {width:1365,height:900},
+        isMobile:mobile, hasTouch:mobile, serviceWorkers:'block', javaScriptEnabled:false,
+        reducedMotion:'no-preference'
+      });
+      try {
+        await firstPaint.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+        const page = await firstPaint.newPage();
+        const response = await page.goto(origin+'/games/'+slug+'/',{waitUntil:'load'});
+        assert.equal(response?.status(),200);
+        const bg = page.locator('#gameHeroBG');
+        assert.equal(await bg.count(),1);
+        const appearance = await bg.evaluate(node => ({
+          filter: getComputedStyle(node).filter,
+          width: node.getBoundingClientRect().width,
+          height: node.getBoundingClientRect().height,
+          mobileClass: document.documentElement.classList.contains('ccg-mobile-lite'),
+          mobileMedia: matchMedia('(max-width:900px), (prefers-reduced-motion:reduce), (pointer:coarse)').matches
+        }));
+        appearances[version] = appearance;
+        firstPaintResults.push({slug,mobile,version,...appearance});
+        fs.writeFileSync('game-audio-reports/initial-hero.json',JSON.stringify(firstPaintResults,null,2));
+        assert.equal(appearance.mobileClass,false,'Test must run before runtime mobile class');
+        assert.equal(appearance.mobileMedia,mobile,'Explicit viewport/media classification');
+        assert.ok(appearance.width>0 && appearance.height>0,'Hero geometry must remain present');
+        console.log('Initial hero CSS measured',JSON.stringify({slug,mobile,version,...appearance}));
+      } finally {
+        await firstPaint.close();
+      }
     }
+    assert.equal(appearances.candidate.width,appearances.baseline.width,'Hero width unchanged');
+    assert.equal(appearances.candidate.height,appearances.baseline.height,'Hero height unchanged');
+    if(mobile) assert.equal(appearances.candidate.filter,'none','Mobile hero starts without blur');
+    else assert.equal(appearances.candidate.filter,appearances.baseline.filter,'Desktop retains actual baseline filter');
   }
   for (const config of cases) {
     const {slug, initial, mobile} = config;

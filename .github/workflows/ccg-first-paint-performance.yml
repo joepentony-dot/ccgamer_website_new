@@ -154,14 +154,17 @@ jobs:
           export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-audio-browser/node_modules/playwright-core"
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           mkdir -p game-audio-reports
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory baseline > /tmp/ccg-audio-interactive-base.log 2>&1 &
+          BASE_SERVER=$!
           python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate > /tmp/ccg-audio-interactive.log 2>&1 &
           SERVER=$!
-          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          trap 'kill "$BASE_SERVER" "$SERVER" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
             if curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
             sleep 1
           done
           curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:8123/games/20-tons/
           node candidate/tests/game-mobile-mode-audio-browser.mjs
 
       - name: Measure balanced cold mobile and desktop navigations
