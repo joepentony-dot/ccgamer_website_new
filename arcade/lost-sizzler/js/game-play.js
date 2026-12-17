@@ -488,11 +488,36 @@ function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"
   return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
 }
 function r351RecordContractRoom(runState,roomId){
-  const q=runState?.r349Contracts?.[String(runState.floor)];
-  if(!q||q.claimed||q.stat!=="rooms"||!Array.isArray(q.roomTargets)||!q.roomTargets.includes(roomId))return false;
-  q.visitedRoomTargets=Array.isArray(q.visitedRoomTargets)?q.visitedRoomTargets:[];
-  if(q.visitedRoomTargets.includes(roomId))return false;
-  q.visitedRoomTargets.push(roomId);return true;
+  const key=String(runState?.floor),quests=[runState?.r349Contracts?.[key],runState?.r383ResidentContracts?.[key]];let changed=false;
+  for(const q of quests){
+    if(!q||q.claimed||q.stat!=="rooms"||!Array.isArray(q.roomTargets)||!q.roomTargets.includes(roomId))continue;
+    q.visitedRoomTargets=Array.isArray(q.visitedRoomTargets)?q.visitedRoomTargets:[];
+    if(q.visitedRoomTargets.includes(roomId))continue;
+    q.visitedRoomTargets.push(roomId);changed=true;
+  }
+  return changed;
+}
+function r383ResidentInteraction(p){
+  if(!p||mode!=="playing"||!run||run.floor<2||run.daily||run.specialMode||run.tutorial||run.tutorialSandbox)return false;
+  const npc=host.r383Resident;if(!npc?.active||md(p,npc)>1)return false;
+  const key=String(run.floor),ledger=run.r383ResidentContracts||(run.r383ResidentContracts={}),q=ledger[key];
+  if(!q){
+    const existing=[...(run.r382ContractHistory?.[key]||[]),run.r349Contracts?.[key]].filter(Boolean);
+    const spec=r350ContractOffer(npc.contractFloor,host,world,existing,W.roomAt(world,p.x,p.y));if(!spec)return false;
+    const next={...spec,npcId:npc.id,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
+    if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
+      next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);if(next.encounterTargets.length<next.goal)return false;
+    }
+    if(next.stat==="rooms"){
+      const visited=new Set(host.enteredRoomIds||[]);visited.add(W.roomAt(world,p.x,p.y));
+      next.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
+      next.visitedRoomTargets=[];if(next.roomTargets.length<next.goal)return false;
+    }
+    ledger[key]=next;showToast(spec.name+" — "+spec.title,spec.task+". Return to this Sanctuary for "+spec.gold+" Gold.","gold",6500);updateQuests();return true;
+  }
+  if(q.npcId!==npc.id||q.claimed||r349ContractProgress(run,q,host)<q.goal)return false;
+  q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
+  showToast("SANCTUARY CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold.","green",6500);S.sfx("pickup");updateQuests();sync();return true;
 }
 function r349QuestgiverInteraction(p){
   const practice=Boolean(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host?.trainingFixture?.id==="quest-basics"&&host.r349Questgiver?.id===host.trainingFixture.npcId);
@@ -504,7 +529,8 @@ function r349QuestgiverInteraction(p){
   const history=run.r382ContractHistory?.[key]||[];
   const followup=!practice&&q?.claimed&&q.r382Departed&&history.length===0;
   if(!q||followup){
-    const spec=practice?r349ContractSpec(5):r350ContractOffer(run.floor,host,world,followup?[q]:history,W.roomAt(world,p.x,p.y));
+    const other=run.r383ResidentContracts?.[key];
+    const spec=practice?r349ContractSpec(5):r350ContractOffer(run.floor,host,world,[...(followup?[q]:history),...(other?[other]:[])],W.roomAt(world,p.x,p.y));
     if(!spec)return;
     const previous=q;
     const next={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
@@ -882,7 +908,7 @@ function movementTriggers(p,deliberate=false){
   // encounter/arena activation can mutate room state on the same movement step.
   if(trapBoundary)applyActiveTrapContact(p,trapBoundary,trapBoundaryAt);
   try{window.CCGLostSizzlerBugReporter?.observeMovementBoundary?.(p,"after",{deliberate:Boolean(deliberate)})}catch(_){}
-  r349QuestgiverInteraction(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
+  r349QuestgiverInteraction(p);r383ResidentInteraction(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
 function movePlayer(p,dx,dy,dash=false){
