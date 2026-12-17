@@ -1,3 +1,8 @@
+## 17 December 2026 — hosted acceptance runner and ambiguous finish evidence
+
+- Backend #43 merged 98843b657e29b75004986b35ea1a76a14be43b28 and exact default-off migration installed/verified live; no enrolment, no public activation, existing Crossfire score/PB preserved. V321 Pages deployed, V322 reconciled e9df9f51 pending exact CI.
+- Detached V323 acceptance runner now opens the explicit pilot URL for Dropzone/Paradroid, ordinary URL for Crossfire, records failed network requests and requires two distinct accepted runs with fresh board/PB evidence. Lost finish response alone never qualifies; matching later authoritative terminal status required. Distinct attempt identifiers deduplicated transiently, no identifiers/credentials exported. Nine isolated collector tests passed. Not a live gameplay test; runner itself not executed. No runtime flags, DB writes, or paid expenditure during this pass.
+
 ## 17 December 2026 — cabinet mount and immediate revocation regressions
 
 - V322 #3351 exact 2f05d52a: independent review clean, 5/15 workflow families passed, remainder queued or running at last read. Backend #43 15761240 review clean, CI queued.
