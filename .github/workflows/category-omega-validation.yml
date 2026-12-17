@@ -122,13 +122,15 @@ jobs:
           # Keep the original representative when no category HTML changed.
           target="games/genres/role-playing-games.html"
           category_changed=false
+          category_targets=()
           for family in games/genres games/collections; do
             while IFS= read -r page; do
               relative="${page#candidate/}"
               if [ ! -f "baseline/$relative" ] || ! cmp -s "baseline/$relative" "$page"; then
                 target="$relative"
                 category_changed=true
-                break 2
+                category_targets+=("$relative")
+                break
               fi
             done < <(find "candidate/$family" -maxdepth 1 -type f -name '*.html' | sort)
           done
@@ -155,7 +157,16 @@ jobs:
               targets+=("$relative")
             fi
           done
-          if [[ "$category_changed" == true ]] || (( ${#targets[@]} == 0 )); then targets+=("$target"); fi
+          if [[ "$category_changed" == true ]]; then
+            for relative in "${category_targets[@]}"; do
+              test -f "baseline/$relative"
+              test -f "candidate/$relative"
+              targets+=("$relative")
+            done
+            # Keep the known regression in the measured set during bulk rollout.
+            relative="games/genres/adventure-games.html"
+            if ! cmp -s "baseline/$relative" "candidate/$relative" && [[ " ${targets[*]} " != *" $relative "* ]]; then targets+=("$relative"); fi
+          elif (( ${#targets[@]} == 0 )); then targets+=("$target"); fi
           echo "targets=${targets[*]}" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "Paired Lighthouse target: $target"
@@ -212,11 +223,8 @@ jobs:
           fi
           for target in "${targets[@]}"; do
           echo "Testing $target in both exact source revisions"
-          reportdir=reports
-          if [[ "$target" == games/publishers/* ]]; then
-            reportdir="reports/${target//\//_}"
-            mkdir -p "$reportdir"
-          fi
+          reportdir="reports/${target//\//_}"
+          mkdir -p "$reportdir"
           for i in $(seq 1 30); do
             if curl -fsS -o /dev/null "http://127.0.0.1:8123/$target" && curl -fsS -o /dev/null "http://127.0.0.1:8124/$target"; then break; fi
             sleep 1
@@ -258,8 +266,13 @@ jobs:
             const mid = Math.floor(ordered.length / 2);
             return ordered.length % 2 ? ordered[mid] : (ordered[mid - 1] + ordered[mid]) / 2;
           };
-          const samples = (dir, version, mode) => [1,2,3,4].map(i => {
+          const samples = (dir, target, version, mode) => [1,2,3,4].map(i => {
             const report = JSON.parse(fs.readFileSync(`${dir}/${version}-${mode}-${i}.json`, 'utf8'));
+            const port = version === 'candidate' ? 8124 : 8123;
+            const expectedUrl = 'http://127.0.0.1:' + port + '/' + target;
+            if (report.requestedUrl !== expectedUrl || (report.finalDisplayedUrl || report.finalUrl) !== expectedUrl) {
+              throw Error('Mismatched Lighthouse report URL for ' + target + ' ' + version + ' ' + mode + ' ' + i);
+            }
             return {
               lcp: report.audits['largest-contentful-paint']?.numericValue,
               cls: report.audits['cumulative-layout-shift']?.numericValue
@@ -267,13 +280,14 @@ jobs:
           });
           let failure = false;
           const targets = process.env.BENCHMARK_TARGETS.trim().split(/\s+/);
+          if (new Set(targets.map(target => target.replaceAll('/', '_'))).size !== targets.length) throw Error('Duplicate Lighthouse report directory');
           for (const target of targets) {
-          const dir = target.startsWith('games/publishers/') ? `reports/${target.replaceAll('/', '_')}` : 'reports';
+          const dir = `reports/${target.replaceAll('/', '_')}`;
           const summary = [];
           console.log('Measured category route: ' + target);
           for (const mode of ['mobile','desktop']) {
-            const baseRuns = samples(dir, 'baseline', mode);
-            const candidateRuns = samples(dir, 'candidate', mode);
+            const baseRuns = samples(dir, target, 'baseline', mode);
+            const candidateRuns = samples(dir, target, 'candidate', mode);
             for (const sample of [...baseRuns, ...candidateRuns]) {
               if (!Number.isFinite(sample.lcp) || !Number.isFinite(sample.cls)) {
                 throw Error(`Missing Lighthouse metric for ${mode}`);

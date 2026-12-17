@@ -125,7 +125,7 @@ function canonicalFromHtml(html, fallback) {
   return match?.[1] || fallback;
 }
 
-// First-paint parity for measured genre routes. Runtime profiles remain authoritative.
+// First-paint parity for every genre record. Runtime profiles remain authoritative.
 function readStaticGenreProfiles() {
   const runtime = fs.readFileSync(path.join(ROOT, "js/ccg-category-omega.js"), "utf8");
   const block = runtime.match(/const GENRES = Object\.freeze\(\{([\s\S]*?)\n    \}\);/);
@@ -138,7 +138,6 @@ function readStaticGenreProfiles() {
 }
 
 function renderStaticGenreLayout(html, filename, tuple) {
-  if (!["action-adventure-games.html","horror-games.html","role-playing-games.html","quiz-games.html","sports-games.html"].includes(filename)) return html;
   const profiles = readStaticGenreProfiles();
   const [name, theme, icon, tagline, description, , related] = profiles[filename] || [];
   if (name !== tuple[0] || description !== tuple[1] || tagline !== tuple[2] || !theme || !icon || !Array.isArray(related)) throw new Error(filename + ": static genre profile disagrees with runtime.");
@@ -153,13 +152,16 @@ function renderStaticGenreLayout(html, filename, tuple) {
   const kicker = '<p class="ccg-category-omega__kicker">C64 &amp; Amiga ' + escapeHtml(name.replace(/ Games$/i, "")) + ' archive</p>';
   if (html.includes('class="ccg-category-omega__kicker"')) html = exact(html, /<p class="ccg-category-omega__kicker">[\s\S]*?<\/p>/, kicker);
   else html = exact(html, /<div class="ccg-genre-hero__inner">/, tag => tag + "\n                    " + kicker);
-  // Sports pilot: match the existing final responsive stack before first paint.
+  // All genre records use the settled responsive stack before first paint.
   // Retain runtime loader ownership; it recognises existing stylesheet URLs.
-  if (filename === "sports-games.html") {
+  {
     const firstPaintLinks = ["<link rel=\"stylesheet\" href=\"/resources/css/ccg-inner-page-density.css\" data-ccg-inner-page-density=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-safety.css\" data-ccg-responsive-safety=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-page-polish.css\" data-ccg-responsive-page-polish=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-sitewide-layout-optimization.css\" data-ccg-sitewide-layout-optimization=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-nav-labelled-bridge.css\" data-ccg-nav-labelled-bridge=\"true\">"];
     for (const link of firstPaintLinks) {
       if (!html.includes(link)) html = exact(html, /<\/head>/i, "  " + link + "\n</head>");
     }
+  }
+  // Preserve the already-qualified Sports-specific font hints.
+  if (filename === "sports-games.html") {
     const fontHints = ["<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">","<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"];
     for (const link of fontHints) {
       if (!html.includes(link)) html = exact(html, /<!-- REQUIRED FONT RESTORE -->/, link + "\n    <!-- REQUIRED FONT RESTORE -->");
@@ -187,7 +189,6 @@ function readStaticCollectionProfiles() {
 }
 
 function renderStaticCollectionLayout(html, filename, tuple) {
-  if (filename !== "top-picks.html") return html;
   const profiles = readStaticCollectionProfiles();
   const [name, theme, icon, tagline, description, , related] = profiles[filename] || [];
   if (name !== tuple[0] || description !== tuple[1] || tagline !== tuple[2] || !theme || !icon || !Array.isArray(related)) throw new Error(filename + ": static collection profile disagrees with runtime.");
