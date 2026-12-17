@@ -9,6 +9,7 @@ import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
 import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
+import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
 import {TEMPLE_ROUTES,templeInput,createTempleEvidence} from './aztec-temple-input-policy.mjs';
 const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested);assert(route,'Choose a known bounded route');
 const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
@@ -33,12 +34,13 @@ function state(m,frame){
  for(let i=0;i<4;i++){const b=ram[0x60+i];if((b>>>4)>9||(b&15)>9||ram[0x64+i]!==0){points=null;break;}points+=((b>>>4)*10+(b&15))*scale;scale*=100;}
  return {frame,ram,base,vic,card,points,active:base===1024&&vic.d011===27&&vic.d016===216&&vic.d018===28&&ram[3]===0x33&&ram[8]===1};
 }
-function resetAfterFailure(m,start){
+function resetAfterFailure(m,start,cabinet,terminal){
  // Actual physical RUN/STOP is mapped to F9 by the existing C64 core.
  // Re-select single player with F1; require a zero level-one card, then
  // normal FIRE and the fresh observer's ready -> gauntlet transition.
  const fresh=createAztecFirstGauntletBoundary();
- let zero=null,streak=0,fireAt=null,events=[];
+ let zero=null,streak=0,fireAt=null,events=[],cabinetReset=null;
+ const initialLock=cabinet.final?.score===terminal.score&&cabinet.retained?.kind==='aztec-first-failure-local';
  for(let frame=start+1;frame<=start+6000;frame++){
   const age=frame-start;
   m.cia1.setKey(...KEY_MAP.F9,age>=50&&age<80);
@@ -46,6 +48,15 @@ function resetAfterFailure(m,start){
   m.joyPort1=255;m.joyPort2=fireAt!==null&&frame>=fireAt&&frame<fireAt+100?239:255;
   assert.equal(m.runFrame(),true);
   const s=state(m,frame),p=s.card;
+  const displayed=cabinet.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true});
+  if(initialLock&&!cabinetReset){
+   if(cabinet.final===null){
+    assert(p?.level===1&&p.phase===1&&p.score===0&&s.ram[8]===1&&s.ram[2]===0&&s.points===0,'Cabinet must clear only at genuine zero restart');
+    cabinetReset={frame,score:s.points};
+   }else{
+    assert.equal(cabinet.final.score,terminal.score);assert.equal(displayed?.players[0]?.score,terminal.score);
+   }
+  }
   if(fireAt===null){
    if(p?.level===1&&p.phase===1&&p.score===0&&s.ram[8]===1&&s.ram[2]===0&&s.points===0)streak++;
    else streak=0;
@@ -54,24 +65,26 @@ function resetAfterFailure(m,start){
    const e=fresh.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true,frame});if(e)events.push(e);
    assert.notEqual(fresh.phase,'invalid','fresh observer must not inherit prior score or terminal state');
    if(fresh.phase==='gauntlet'){
-    assert.equal(s.points,0);assert.equal(fresh.final,null);return {zero,entered:{frame,ramSha256:hash(s.ram),score:0},events};
+    assert.equal(s.points,0);assert.equal(fresh.final,null);if(initialLock){assert(cabinetReset);assert.equal(cabinet.final,null);}
+    return {zero,entered:{frame,ramSha256:hash(s.ram),score:0},events,initialLock,cabinetReset};
    }
   }
  }
  m.cia1.setKey(...KEY_MAP.F9,false);m.cia1.setKey(...KEY_MAP.F1,false);
- return {zero,entered:null,events};
+ return {zero,entered:null,events,initialLock,cabinetReset};
 }
 function trial(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
- const evidence=createTempleEvidence();let cursor=0,mask=0,firstActive=null,terminal=null,previous=null,trace=[],samples=[],maxDeaths=0,lastFrame=0;
+ const evidence=createTempleEvidence(),cabinet=createAztecCabinetScore();let cursor=0,mask=0,firstActive=null,terminal=null,previous=null,trace=[],samples=[],maxDeaths=0,lastFrame=0;
  for(let frame=1;frame<=LIMIT;frame++){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
   else mask=firstActive!==null?templeInput(route,frame-firstActive-1):frame>=FIRE&&frame<FIRE+100?16:0;
   if(mask!==previous){trace.push({frame,mask});previous=mask;}
   m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);lastFrame=frame;
-  if(frame<fixture.expected.frame)continue;
   const s=state(m,frame),p=s.card;
+  if(frame>=940)cabinet.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true});
+  if(frame<fixture.expected.frame)continue;
   if(frame===fixture.expected.frame){
    assert.equal(cursor,fixture.inputs.length);assert.equal(s.ram[8],1);assert.equal(s.ram[3],0x33);
    assert.equal(p?.score,fixture.expected.score);assert.equal(hash(s.ram),fixture.expected.ramSha256);
@@ -86,10 +99,13 @@ function trial(){
  }
  assert(firstActive!==null,'Original Temple entry must reproduce');
  let reset=null;
- if(terminal?.kind==='third-failure')reset=resetAfterFailure(m,lastFrame);
+ if(terminal?.kind==='third-failure'){
+  if(route.name==='neutral-control'){assert.equal(cabinet.final?.score,terminal.score,'Known native route must retain cabinet first failure');assert.equal(cabinet.retained?.eligibleForSubmission,false);}
+  reset=resetAfterFailure(m,lastFrame,cabinet,terminal);
+ }
  return {route:route.name,firstActive,terminal,maxDeaths,lastFrame,reset,trace,samples};
 }
 const original=trial(),replay=trial();assert.deepEqual(replay,original,'Cold replay must match actual route and reset evidence');
-const manifest={mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4Qualified:original.terminal?.kind==='fourth-entry',resetQualified:Boolean(original.reset?.zero&&original.reset?.entered)};
+const manifest={mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
-console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset,level4Qualified:manifest.level4Qualified,resetQualified:manifest.resetQualified}));
+console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified}));

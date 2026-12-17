@@ -1,3 +1,7 @@
+## 17 December 2026 — native reset evidence must include actual cabinet
+
+- Temple exploration now drives the actual local cabinet observer from the same normal input sequence as the native route. Neutral-control must retain the native terminal score. RUN/STOP reset checks the same cabinet instance stays locked until genuine zero single-player level-one card; then verifies fresh gameplay. A reset result is qualified only if both the fresh observer and original cabinet demonstrate reset; a fourth-level entry is recorded as evidence only, never as full fourth-stage qualification. Structural JS parse passed; no cartridge execution performed on this successor. Existing active V323 unchanged. No public admission or production changes.
+
 ## 17 December 2026 — native cabinet first-failure integration gate
 
 - Extend existing original-cartridge qualification scripts (no new workflow or replay route) to drive the actual local cabinet presentation adapter alongside the native observer. Require identical first-failure kind/score and absolute frame, no premature lock during successful progression or two-player gameplay, local-only status, and retained first failure on every subsequent native frame in archived continuation fixtures. Stage-three native test requires the exact 2700 cabinet terminal at frame15124. Both cold runs must match; no RAM writes, score admission or backend calls. Source changes prepared and structurally checked; new integration assertions not yet executed against original cartridges. Preserve active V323 release and all prior V324 work. £0.
