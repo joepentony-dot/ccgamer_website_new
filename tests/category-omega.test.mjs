@@ -264,3 +264,15 @@ test('all 15 genre and seven collection records have static first-paint parity',
     }
   }
 });
+
+test('multi-route Lighthouse comparisons cannot overwrite or misattribute route evidence', () => {
+  const workflow = fs.readFileSync('.github/workflows/category-omega-validation.yml', 'utf8');
+  assert.ok(workflow.includes('reportdir="reports/${target//\\//_}"'));
+  assert.doesNotMatch(workflow, /reportdir=reports\s*\n/);
+  assert.ok(workflow.includes("const dir = `reports/${target.replaceAll('/', '_')}`;"));
+  assert.ok(workflow.includes("Duplicate Lighthouse report directory"));
+  assert.ok(workflow.includes("report.requestedUrl !== expectedUrl"));
+  assert.ok(workflow.includes("(report.finalDisplayedUrl || report.finalUrl) !== expectedUrl"));
+  assert.ok(workflow.includes("samples(dir, target, 'baseline', mode)"));
+  assert.ok(workflow.includes("samples(dir, target, 'candidate', mode)"));
+});
