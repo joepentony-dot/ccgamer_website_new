@@ -8,7 +8,7 @@ jobs:
   receipt:
     if: github.ref == 'refs/heads/perf/public-release-receipt-checkpoint-20261217'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +34,24 @@ jobs:
         run: |
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           node tests/public-release-receipt-service-worker.mjs
+      - name: Stage exact Pages output and generate release receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          test "$(git rev-parse origin/main)" = "0335c863e61016163c696b4a5a7643ec4e631eae"
+          git show origin/main:js/ccg-release-check.js > "$RUNNER_TEMP/ccg-receipt-legacy.js"
+          node tests/qualify-pages-staging.mjs --run
+          node scripts/build-public-release-receipt.mjs _site --write
+          node scripts/build-public-release-receipt.mjs _site --check
+      - name: Install pinned full-page measurement driver
+        run: npm install --prefix "$RUNNER_TEMP/ccg-receipt-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+      - name: Compare real staged page loading with original and optimised update checks
+        env:
+          CCG_RECEIPT_LEGACY_JS: ${{ runner.temp }}/ccg-receipt-legacy.js
+          CCG_LIGHTHOUSE_CLI: ${{ runner.temp }}/ccg-receipt-lighthouse/node_modules/lighthouse/cli/index.js
+          CCG_RECEIPT_PAGE_REPORT: ${{ runner.temp }}/ccg-release-receipt-pages
+        run: node tests/public-release-receipt-lighthouse.mjs
       - name: Retain browser receipt
         if: always()
         uses: actions/upload-artifact@v4
@@ -42,6 +60,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ccg-release-receipt-browser.json
             ${{ runner.temp }}/ccg-release-receipt-sw.json
+            ${{ runner.temp }}/ccg-release-receipt-pages/
           if-no-files-found: warn
           retention-days: 14
       - name: Confirm original cache and production deployment unchanged
