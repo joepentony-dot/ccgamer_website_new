@@ -398,14 +398,10 @@
     if(frame){
       frame.querySelectorAll(".r80-preview-gear").forEach(node=>node.remove());
       frame.classList.toggle("r80-has-head",Boolean(slots.head));
-      for(const slot of SLOT_ORDER){
-        const item=slots[slot];if(!item)continue;
-        const mark=document.createElement("span");
-        mark.className=`r80-preview-gear r80-preview-${slot}`;
-        mark.title=`${item.name}: ${effectText(item)}`;
-        mark.style.setProperty("--r80-edge",wearableColour(item));
-        mark.dataset.r80Style=slot==="head"?(/HOOD/i.test(String(item.name||""))?"hood":/CIRCLET/i.test(String(item.name||""))?"circlet":"helm"):slot;
-        frame.appendChild(mark)
+      const spriteWindow=frame.querySelector(".r71-character-sprite-window");
+      if(spriteWindow){
+        spriteWindow.querySelectorAll(".r378-worn-preview").forEach(node=>node.remove());
+        const art=r378PreviewSVG(slots);if(art)spriteWindow.insertAdjacentHTML("beforeend",art);
       }
       const stage=frame.closest(".r71-character-stage");
       if(stage){
@@ -461,77 +457,77 @@
   function wearableColour(item){
     return({"COMMON":"#9aa3ad","UNCOMMON":"#72ff9b","SIZZLER":"#6cecff","GOLD MEDAL":"#ffd85a","ZZAP! 97%":"#ff5bae"})[String(item?.rarity||"COMMON")]||"#9aa3ad"
   }
-  function drawLiveWearables(player,cx,cy,d){
-    const slots=wearables(player),head=slots.head,body=slots.body,hands=slots.hands,feet=slots.feet,trinket=slots.trinket;
+  // R378: fitted pixel layers share the individually authored item masks.
+  // Fit to the existing 42px actor coordinate system; retain transparent face,
+  // weapon space and separate animated hands/feet rather than a full body icon.
+  function r378WornPixels(item,slot,d={x:0,y:1},stride=0){
+    const art=r376GearArt(item,slot);if(!art)return [];
+    const rear=Number(d.y)<0,side=!Number(d.y)&&Math.sign(Number(d.x)||0),step=Math.max(-2,Math.min(2,Math.round(Number(stride)||0))),out=[];
+    const index=Number(art.id.split("-")[1]),palette=R376_PALETTES[index];
+    const source=Array.from({length:12},()=>Array(12).fill(null));
+    for(const p of art.runs)for(let x=p.x;x<p.x+p.w;x++)source[p.y][x]=p.col;
+    const put=(x,y,w,h,col)=>{if(w>0&&h>0&&col)out.push({x,y,w,h,col})};
+    const fit=(sx,sy,sw,sh,x,y,w,h,face=false)=>{
+      for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+        const u=Math.min(sw-1,Math.floor(px*sw/w)),v=Math.min(sh-1,Math.floor(py*sh/h));
+        let col=source[sy+v]?.[sx+u];
+        if(face){
+          // The scout's face stays visible beneath hoods/circlets; rear
+          // helmets have a solid nape rather than front-facing visor holes.
+          if(rear&&index!==3&&py>=Math.floor(h*.46)&&py<Math.floor(h*.75)&&px>=Math.floor(w*.25)&&px<Math.floor(w*.75))col=palette.m;
+          if(!rear&&index<=1&&py>=Math.floor(h*.48)&&py<Math.floor(h*.82)&&px>=Math.floor(w*.29)&&px<Math.ceil(w*.71))col=null;
+          if(!rear&&side&&index>=2&&index!==3&&py===Math.floor(h*.55)&&Math.abs(px-(side>0?w*.72:w*.28))<w*.18)col="#141923";
+        }
+        put(x+px,y+py,1,1,col);
+      }
+    };
+    if(slot==="body")fit(0,1,12,10,-9,-6,18,16);
+    if(slot==="trinket"&&!rear)fit(1,1,10,10,-3,-3,6,7);
+    if(slot==="head")fit(0,1,12,index===3?8:10,-11,index===3?-19:-20,22,index===3?8:15,true);
+    if(slot==="hands"){
+      fit(0,1,6,10,-13,(rear?-3:-2)-step,6,9);
+      fit(6,1,6,10,8,(rear?-3:-2)+step,6,9);
+    }
+    if(slot==="feet"){
+      fit(0,1,6,10,-10+step,9,9,10);
+      fit(6,1,6,10,1-step,9,9,10);
+    }
+    // Merge contiguous same-colour pixels on each scanline for low draw cost.
+    const runs=[];
+    for(const p of out){const last=runs[runs.length-1];if(last&&last.y===p.y&&last.col===p.col&&last.x+last.w===p.x)last.w++;else runs.push({...p})}
+    return runs;
+  }
+  const R378_WORN_CACHE=new Map();
+  function r378WornLayer(item,slot,d,stride=0){
+    const art=r376GearArt(item,slot);if(!art)return [];
+    const facing=Number(d?.y)<0?"back":Number(d?.y)>0?"front":Number(d?.x)<0?"left":"right",step=Math.max(-2,Math.min(2,Math.round(Number(stride)||0))),key=art.id+"|"+facing+"|"+step;
+    if(!R378_WORN_CACHE.has(key))R378_WORN_CACHE.set(key,Object.freeze(r378WornPixels(item,slot,d,step).map(Object.freeze)));
+    return R378_WORN_CACHE.get(key);
+  }
+  function r378PreviewSVG(slots){
+    const layers=["body","trinket","head","hands","feet"].flatMap(slot=>slots[slot]?r378WornLayer(slots[slot],slot,{x:0,y:1},0):[]);
+    return layers.length?'<svg class="r378-worn-preview" viewBox="-21 -21 42 42" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+layers.map(p=>'<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" fill="'+p.col+'"/>').join("")+'</svg>':"";
+  }
+  function drawLiveWearables(player,cx,cy,d,presentation={}){
+    const slots=player?.wearables;if(!slots)return;
+    const head=slots.head,body=slots.body,hands=slots.hands,feet=slots.feet,trinket=slots.trinket;
     if(!head&&!body&&!hands&&!feet&&!trinket)return;
-    // Genuine equipped body-part silhouettes, aligned to the original player
-    // animation position; no changes to input, movement or save state.
-    const fx=Math.sign(Number(d?.x)||0),fy=Math.sign(Number(d?.y)||0);
-    const pixel=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(x,y,w,h)};
-    ctx.save();
-    ctx.imageSmoothingEnabled=false;
-    ctx.translate(Math.round(cx),Math.round(cy));
-    try{
-      if(body){
-        const edge=wearableColour(body),heavy=/PLATE|BREASTPLATE|CUIRASS/i.test(String(body.name||""));
-        pixel(-9,-6,18,16,"#20242f");pixel(-8,-5,16,12,heavy?"#667581":"#424c59");
-        pixel(-8,-5,16,3,edge);pixel(-6,7,12,3,"#26313d");pixel(-7,9,14,2,edge);
-      }
-      if(trinket){
-        const edge=wearableColour(trinket);
-        pixel(-3,-3,6,7,"#141b25");pixel(-2,-2,4,5,edge);pixel(-1,-1,2,3,"#e1edff");
-      }
-      if(head){
-        const edge=wearableColour(head),name=String(head.name||"").toUpperCase();
-        if(name.includes("HOOD")){
-          pixel(-11,-19,22,11,"#171923");pixel(-9,-17,18,4,"#514b5a");
-          pixel(-10,-13,3,7,edge);pixel(7,-13,3,7,edge);
-          pixel(-7,-10,14,3,"#1a1b24");pixel(-8,-19,16,2,edge)
-        }else if(name.includes("CIRCLET")){
-          pixel(-10,-17,20,5,"#303640");pixel(-10,-16,20,3,edge);
-          pixel(-11,-12,4,6,"#424b58");pixel(7,-12,4,6,"#424b58");
-          pixel(-2,-19,4,6,edge)
-        }else{
-          // A complete helmet covers the skull, cheeks and nape, not a thin
-          // colour stripe floating above the character's head.
-          pixel(-11,-19,22,14,"#111720");
-          pixel(-9,-20,18,5,"#414b56");
-          pixel(-11,-16,22,9,"#78838e");
-          pixel(-12,-14,4,8,"#303b47");pixel(8,-14,4,8,"#303b47");
-          pixel(-9,-18,18,3,edge);pixel(-10,-10,20,3,"#202833");
-          if(fy<0){pixel(-7,-14,14,3,"#4b5864");pixel(-2,-16,4,3,edge)}
-          else if(fx){pixel(fx>0?0:-8,-14,8,3,"#0a1420");pixel(fx>0?6:-10,-14,3,3,edge)}
-          else{pixel(-8,-14,16,3,"#0a1420");pixel(-7,-13,5,1,"#d6e2ec");pixel(2,-13,5,1,"#d6e2ec")}
-          pixel(-3,-7,6,2,edge)
-        }
-      }
-      if(hands){
-        const edge=wearableColour(hands),heavy=/GAUNTLET/i.test(String(hands.name||""));
-        const leftY=fy>0?-1:-3,rightY=fy>0?0:-2;
-        for(const [x,y] of [[-13,leftY],[8,rightY]]){
-          pixel(x,y,5,9,"#141b25");
-          pixel(x+1,y+1,3,6,heavy?"#78838e":"#485361");
-          pixel(x,y+1,5,2,edge);pixel(x+1,y+6,3,2,edge)
-        }
-        if(heavy){pixel(-14,0,2,4,"#b4bec9");pixel(12,0,2,4,"#b4bec9")}
-      }
-      if(feet){
-        const edge=wearableColour(feet),heavy=/WARDEN|LEGENDARY/i.test(String(feet.name||""));
-        for(const x of [-9,2]){
-          pixel(x,9,8,10,"#151c26");
-          pixel(x+1,9,6,4,heavy?"#85919b":"#555e6a");
-          pixel(x,12,8,2,edge);
-          pixel(x-1,16,10,3,"#394654");
-          pixel(x-1,17,10,2,edge);
-          pixel(x,19,9,1,"#0e1219")
-        }
-      }
+    const stride=presentation.still?0:Math.round(Number(presentation.step)||0),paint=(item,slot)=>{
+      for(const p of r378WornLayer(item,slot,d,stride)){ctx.fillStyle=p.col;ctx.fillRect(p.x,p.y,p.w,p.h)}
+    };
+    ctx.save();try{
+      ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.translate(Math.round(cx),Math.round(cy));
+      if(body)paint(body,"body");
+      if(trinket)paint(trinket,"trinket");
+      if(head)paint(head,"head");
+      if(hands)paint(hands,"hands");
+      if(feet)paint(feet,"feet");
     }finally{ctx.restore()}
   }
   if(typeof drawPlayerEquipmentOverlay==="function"){
     const baseDrawEquipment=drawPlayerEquipmentOverlay;
     drawPlayerEquipmentOverlay=function r80DrawPlayerEquipmentOverlay(player,cx,cy,d,...args){
-      const result=baseDrawEquipment(player,cx,cy,d,...args);drawLiveWearables(player,cx,cy,d);return result
+      const result=baseDrawEquipment(player,cx,cy,d,...args);drawLiveWearables(player,cx,cy,d,args[0]||{});return result
     };
     drawPlayerEquipmentOverlay.__ccgV142R80Wearables=true;drawPlayerEquipmentOverlay.__ccgOriginal=baseDrawEquipment;
   }
@@ -539,6 +535,6 @@
   ensureStyle();
   try{renderLoadout();decorateInventory()}catch(_){}
   window.CCGLostSizzlerV142R80WearableEquipment=Object.freeze({
-    version:"V10.42-r80",state,gearArt:r376GearArt,gearSVG:r376GearSVG,paintGear:r376PaintGear,slots:[...SLOT_ORDER],gearTierFor,effectValues,makeWearable,makeTrainingKit,effectText,wearableSlot,equipmentSwapLabel,equipmentDeltas,equipmentDeltaText,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
+    version:"V10.42-r80",state,gearArt:r376GearArt,gearSVG:r376GearSVG,paintGear:r376PaintGear,wornLayer:r378WornLayer,previewSVG:r378PreviewSVG,slots:[...SLOT_ORDER],gearTierFor,effectValues,makeWearable,makeTrainingKit,effectText,wearableSlot,equipmentSwapLabel,equipmentDeltas,equipmentDeltaText,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
   });
 })();
