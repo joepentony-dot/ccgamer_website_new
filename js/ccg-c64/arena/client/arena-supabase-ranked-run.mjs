@@ -85,7 +85,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  }
  async function refreshBoard(){
   if(closed)return;
-  try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();onBoard(rows);}}catch{}
+  try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows);}}catch{}
  }
  // Do not infer a private best from a public name or from the submitted score.
  async function refreshPersonalBest(){
@@ -128,7 +128,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   let r;try{r=await transport.finish(candidate);}catch{}
   if(closed)return null;
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
-  if(!applyReceipt(r,false)){receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
+  if(!applyReceipt(r,false)){if(closed)return null;receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
   if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
   return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
  }

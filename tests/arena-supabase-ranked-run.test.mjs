@@ -100,3 +100,13 @@ test('synchronous session teardown on accepted receipt never restores closed pha
  await start(x);frame(x);assert.equal(await complete(x),null);assert.equal(x.run.phase,'closed');
  assert.equal(x.states.at(-1).phase,'closed');assert.equal(x.boards.length,0);assert.equal(x.calls.filter(c=>c[0]==='finish').length,1);
 });
+
+test('closing from board diagnostics suppresses stale board publication and private best read',async()=>{
+ let x,reads=0;x=setup({onResult:d=>{if(d.boardChecked)x.run.close();}});
+ x.t.personalBest=async()=>{reads++;return {score:260,achievedAt:'2026-12-16T12:00:00Z'};};
+ await start(x);frame(x);assert.equal(await complete(x),null);assert.equal(x.run.phase,'closed');assert.equal(x.boards.length,0);assert.equal(reads,0);
+});
+test('closing from receipt diagnostic preserves authoritative outcome without another unknown diagnostic',async()=>{
+ let x;const reported=[];x=setup({onResult:d=>{reported.push(d.receiptStatus);if(d.receiptStatus==='recorded')x.run.close();}});
+ await start(x);frame(x);assert.equal(await complete(x),null);assert.equal(x.run.resultDiagnostic.receiptStatus,'recorded');assert.equal(reported.includes('submission-unknown'),false);assert.equal(x.run.phase,'closed');
+});

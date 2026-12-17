@@ -1,7 +1,7 @@
 /** Shared observed-game host. Paradroid is currently the only explicitly admitted adapter. */
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
-import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261217_receipt_close_v2';
+import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261217_receipt_close_v3';
 import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_shared_board_v1';
 export function createObservedArenaHost({enabled=false,paradroidAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  const profile=arenaScoreProfile(gameKey);

@@ -1,3 +1,7 @@
+## 17 December 2026 — preserve settled receipt through session teardown
+
+- Shared run suppresses board publication when a synchronous diagnostic callback closes the session, and preserves a definitive receipt instead of issuing an erroneous unknown diagnostic after closure. Both new regressions failed on the previous source; all 34 isolated lifecycle tests passed. Three direct host import revisions advanced. No backend, admission or public flag changes. Full Node/CI and hosted qualification outstanding. £0.
+
 ## 17 December 2026 — session teardown during synchronous score callbacks
 
 - Shared admitted-game lifecycle now guards against synchronous teardown from score diagnostics or status callbacks: no new finish after closure and no stale terminal state reopening a closed run. Two regressions reproduced the previous issue, all 32 isolated lifecycle tests passed. Three direct host import revisions updated together. No admission, backend, public flags or production changes; native/hosted qualification still required. £0.
