@@ -193,3 +193,29 @@ test("existing first-paint composer portraits bypass runtime image discovery, wh
     assert.equal(subtitle.textContent,"1 linked game credits across C64");
   }
 });
+
+test("mobile static composer portrait gets a bounded paint opportunity before catalogue hydration", async () => {
+  const fs=require("node:fs"), vm=require("node:vm");
+  const source=fs.readFileSync("js/music-composer-pages.js","utf8");
+  const start=source.indexOf("  async function waitForInitialComposerPaint()");
+  const end=source.indexOf('  document.addEventListener("DOMContentLoaded"',start);
+  assert.ok(start>=0&&end>start);
+  assert.ok(source.indexOf("await waitForInitialComposerPaint();",end)<source.indexOf("const games = await loadGames();",end));
+  for (const scenario of ["desktop","hidden","no-portrait","decoded","error","timeout"]) {
+    let decoded=0,frames=0,timer=0,cleared=0;
+    let timeoutCallback;
+    const portrait={decode(){decoded++;if(scenario==="error")return Promise.reject(new Error("broken"));if(scenario==="timeout")return new Promise(()=>{});return Promise.resolve();}};
+    const ctx={document:{hidden:scenario==="hidden",querySelector:()=>scenario==="no-portrait"?null:portrait},
+      window:{matchMedia:()=>({matches:scenario!=="desktop"}),setTimeout(fn,ms){assert.equal(ms,1200);timer++;timeoutCallback=fn;return 7;},
+        clearTimeout(id){assert.equal(id,7);cleared++;},requestAnimationFrame(fn){frames++;fn();}}};
+    vm.runInNewContext(source.slice(start,end)+"\nthis.wait=waitForInitialComposerPaint;",ctx);
+    const pending=ctx.wait();
+    if(scenario==="timeout"){await Promise.resolve();timeoutCallback();}
+    await pending;
+    const active=["decoded","error","timeout"].includes(scenario);
+    assert.equal(decoded,active?1:0,scenario);
+    assert.equal(timer,active?1:0,scenario);
+    assert.equal(cleared,timer,scenario);
+    assert.equal(frames,scenario==="decoded"?2:0,scenario);
+  }
+});

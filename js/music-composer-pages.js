@@ -1289,6 +1289,29 @@ function composerSortLetter(name) {
     toggle();
   }
 
+  // On mobile the static portrait competes with catalogue JSON and subsequent
+  // thumbnail/audio probes. Give visible research profiles a first-paint
+  // opportunity before optional enhancement, without blocking page rendering.
+  async function waitForInitialComposerPaint() {
+    if (document.hidden || !window.matchMedia("(max-width: 760px)").matches) return;
+    const portrait = document.querySelector('[data-ccg-research-profile="true"] .ccg-composer-profile__image');
+    if (!portrait || typeof portrait.decode !== "function") return;
+    await new Promise(resolve => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const timer = window.setTimeout(finish, 1200);
+      Promise.resolve().then(() => portrait.decode()).then(
+        () => window.requestAnimationFrame(() => window.requestAnimationFrame(finish)),
+        finish
+      );
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     enableArchiveDirectory();
     initMusicScrollPerfPause();
@@ -1301,6 +1324,7 @@ function composerSortLetter(name) {
         return;
       }
 
+      await waitForInitialComposerPaint();
       const games = await loadGames();
       const registry = createComposerRegistry(games);
       const stats = collectComposerStats(registry);

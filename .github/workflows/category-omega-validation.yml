@@ -6,6 +6,11 @@ on:
     paths:
       - "games/genres/**"
       - "games/collections/**"
+      - "games/publishers/konami/index.html"
+      - "games/publishers/melbourne-house/index.html"
+      - "scripts/generate-publisher-pages.js"
+      - "tests/publisher-first-paint.test.mjs"
+      - "tests/publisher-first-paint-browser.mjs"
       - "music/index.html"
       - "js/ccg-category-omega.js"
       - "resources/css/ccg-category-omega.css"
@@ -23,6 +28,11 @@ on:
     paths:
       - "games/genres/**"
       - "games/collections/**"
+      - "games/publishers/konami/index.html"
+      - "games/publishers/melbourne-house/index.html"
+      - "scripts/generate-publisher-pages.js"
+      - "tests/publisher-first-paint.test.mjs"
+      - "tests/publisher-first-paint-browser.mjs"
       - "music/index.html"
       - "js/ccg-category-omega.js"
       - "resources/css/ccg-category-omega.css"
@@ -64,6 +74,9 @@ jobs:
 
       - name: Run Category Omega regression tests
         run: node --test tests/category-omega.test.mjs
+
+      - name: Guard publisher first-paint pilot output
+        run: node --test tests/publisher-first-paint.test.mjs
 
       - name: Guard source-generated C64 vs Amiga showdown chapters
         run: node --test tests/retro-showdown-generator.test.mjs
@@ -108,23 +121,56 @@ jobs:
           # Compare the actually affected page, not an unrelated static genre.
           # Keep the original representative when no category HTML changed.
           target="games/genres/role-playing-games.html"
+          category_changed=false
           for family in games/genres games/collections; do
             while IFS= read -r page; do
               relative="${page#candidate/}"
               if [ ! -f "baseline/$relative" ] || ! cmp -s "baseline/$relative" "$page"; then
                 target="$relative"
+                category_changed=true
                 break 2
               fi
             done < <(find "candidate/$family" -maxdepth 1 -type f -name '*.html' | sort)
           done
           test -f "baseline/$target"
           test -f "candidate/$target"
+          targets=()
+          for publisher in konami melbourne-house; do
+            relative="games/publishers/$publisher/index.html"
+            if ! cmp -s "baseline/$relative" "candidate/$relative"; then
+              test -f "baseline/$relative"
+              test -f "candidate/$relative"
+              targets+=("$relative")
+            fi
+          done
+          if [[ "$category_changed" == true ]] || (( ${#targets[@]} == 0 )); then targets+=("$target"); fi
+          echo "targets=${targets[*]}" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "Paired Lighthouse target: $target"
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Stage publisher pilot pages through the production header owner
+        env:
+          BENCHMARK_TARGETS: ${{ steps.benchmark.outputs.targets }}
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),path=require('node:path');
+          const targets=process.env.BENCHMARK_TARGETS.trim().split(/\s+/).filter(rel=>rel.startsWith('games/publishers/'));
+          for(const version of ['baseline','candidate']){
+            const root=path.resolve(version);
+            const shell=require(path.join(root,'scripts/normalize-public-header-shell.js'));
+            for(const relativePath of targets){
+              const file=path.join(root,relativePath);
+              const staged=shell.normaliseHtml(fs.readFileSync(file,'utf8'),{root,relativePath});
+              if(staged.malformed||!staged.applicable)throw Error('Invalid staged publisher shell '+file);
+              if(shell.normaliseHtml(staged.html,{root,relativePath}).html!==staged.html)throw Error('Non-idempotent publisher shell '+file);
+              fs.writeFileSync(file,staged.html);
+            }
+          }
+          NODE
 
       - name: Install pinned Lighthouse for measured comparison
         run: |
@@ -134,16 +180,31 @@ jobs:
 
       - name: Run mobile and desktop Lighthouse against both revisions
         shell: bash
+        env:
+          BENCHMARK_TARGETS: ${{ steps.benchmark.outputs.targets }}
         run: |
           set -euo pipefail
           mkdir -p reports
-          target="${{ steps.benchmark.outputs.target }}"
-          echo "Testing $target in both exact source revisions"
+          read -r -a targets <<< "$BENCHMARK_TARGETS"
+          test "${#targets[@]}" -gt 0
           python3 -m http.server 8123 --bind 127.0.0.1 --directory baseline > /tmp/ccg-lh-baseline.log 2>&1 &
           BASE_SERVER=$!
           python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate > /tmp/ccg-lh-candidate.log 2>&1 &
           CANDIDATE_SERVER=$!
           trap 'kill "$BASE_SERVER" "$CANDIDATE_SERVER" 2>/dev/null || true' EXIT
+          if [[ "$BENCHMARK_TARGETS" == *games/publishers/* ]]; then
+            npm install --prefix "$RUNNER_TEMP/ccg-publisher-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+            CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-publisher-browser/node_modules/playwright-core" \
+              CHROME_BIN="$(command -v google-chrome || command -v chromium)" \
+              node candidate/tests/publisher-first-paint-browser.mjs
+          fi
+          for target in "${targets[@]}"; do
+          echo "Testing $target in both exact source revisions"
+          reportdir=reports
+          if [[ "$target" == games/publishers/* ]]; then
+            reportdir="reports/${target//\//_}"
+            mkdir -p "$reportdir"
+          fi
           for i in $(seq 1 30); do
             if curl -fsS -o /dev/null "http://127.0.0.1:8123/$target" && curl -fsS -o /dev/null "http://127.0.0.1:8124/$target"; then break; fi
             sleep 1
@@ -164,15 +225,18 @@ jobs:
                 if [ "$mode" = desktop ]; then options+=(--preset=desktop); fi
                 node /tmp/ccg-lighthouse/node_modules/lighthouse/cli/index.js "http://127.0.0.1:$port/$target" \
                   --only-categories=performance --output=json \
-                  --output-path="reports/${version}-${mode}-${repetition}.json" \
+                  --output-path="$reportdir/${version}-${mode}-${repetition}.json" \
                   --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
                   --quiet "${options[@]}"
               done
             done
           done
+          done
 
       - name: Compare measured LCP and CLS with lab-variance tolerance
         shell: bash
+        env:
+          BENCHMARK_TARGETS: ${{ steps.benchmark.outputs.targets }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -182,19 +246,22 @@ jobs:
             const mid = Math.floor(ordered.length / 2);
             return ordered.length % 2 ? ordered[mid] : (ordered[mid - 1] + ordered[mid]) / 2;
           };
-          const samples = (version, mode) => [1,2,3,4].map(i => {
-            const report = JSON.parse(fs.readFileSync(`reports/${version}-${mode}-${i}.json`, 'utf8'));
+          const samples = (dir, version, mode) => [1,2,3,4].map(i => {
+            const report = JSON.parse(fs.readFileSync(`${dir}/${version}-${mode}-${i}.json`, 'utf8'));
             return {
               lcp: report.audits['largest-contentful-paint']?.numericValue,
               cls: report.audits['cumulative-layout-shift']?.numericValue
             };
           });
           let failure = false;
+          const targets = process.env.BENCHMARK_TARGETS.trim().split(/\s+/);
+          for (const target of targets) {
+          const dir = target.startsWith('games/publishers/') ? `reports/${target.replaceAll('/', '_')}` : 'reports';
           const summary = [];
-          console.log('Measured category route: ${{ steps.benchmark.outputs.target }}');
+          console.log('Measured category route: ' + target);
           for (const mode of ['mobile','desktop']) {
-            const baseRuns = samples('baseline', mode);
-            const candidateRuns = samples('candidate', mode);
+            const baseRuns = samples(dir, 'baseline', mode);
+            const candidateRuns = samples(dir, 'candidate', mode);
             for (const sample of [...baseRuns, ...candidateRuns]) {
               if (!Number.isFinite(sample.lcp) || !Number.isFinite(sample.cls)) {
                 throw Error(`Missing Lighthouse metric for ${mode}`);
@@ -217,8 +284,9 @@ jobs:
               lcpCeiling, clsCeiling, lcpAllowance, clsAllowance, passed});
             if (!passed) failure = true;
           }
-          fs.writeFileSync('reports/summary.json', JSON.stringify(summary, null, 2));
+          fs.writeFileSync(`${dir}/summary.json`, JSON.stringify(summary, null, 2));
           console.log(JSON.stringify(summary, null, 2));
+          }
           if (failure) throw Error('Genre Lighthouse regression exceeds bounded lab-variance tolerance');
           NODE
 
@@ -229,6 +297,7 @@ jobs:
           name: genre-lighthouse-comparison
           path: reports/
           if-no-files-found: warn
+
 
   top-picks-interactive:
     if: github.event_name == 'pull_request'
