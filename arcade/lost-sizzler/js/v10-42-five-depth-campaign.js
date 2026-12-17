@@ -146,7 +146,7 @@
       tuneGuardian(hostState,runState);trimAmmo(hostState,Math.max(6,Number(cfg.ammoTarget)||12));
       if(hostState.stalker)hostState.stalker.spawnTimer=Math.max(15000,Number(cfg.stalkerDelayMs)||CFG.stalker.spawnDelayMs);
       if(floor===1)removeEarlyDeathStalker(hostState);
-      if(floor<CFG.maxFloors)disableInterimSigil(hostState);
+      if(floor<CFG.maxFloors&&!isSigilPractice(runState))disableInterimSigil(hostState);
       hostState.v142Balance={floor,hpScale,tempo:Number(cfg.tempo)||1,ammoTarget:Number(cfg.ammoTarget)||12,stalkerDelayMs:Number(cfg.stalkerDelayMs)||CFG.stalker.spawnDelayMs};
     }
 
@@ -169,12 +169,13 @@
       const cfg=floorConfig(currentRun()),tempo=Math.max(.8,Math.min(1.25,Number(cfg?.tempo)||1));return baseEnemyStep(hostState,map,players,dt*tempo,hooks,worldState);
     };
 
+    function isSigilPractice(runState){return runState?.tutorialSandbox===true&&runState.trainingChamber==="sigil-basics"&&floorNumber(runState)===1}
     function authorizeInterimExit(hostState){
       hostState.sigilLockdown=false;hostState.sigilResolved=true;hostState.exitSigilCollected=false;hostState.exitOpen=true;
       for(const door of hostState.doors||[])if(door.sigilGate){door.locked=false;door.open=true;door.opening=false;door.openAt=0;door.openingStart=0}
     }
     function ensureInterimExit(hostState,runState){
-      if(!hostState||floorNumber(runState)>=CFG.maxFloors||!hostState.objective?.complete)return false;
+      if(!hostState||isSigilPractice(runState)||floorNumber(runState)>=CFG.maxFloors||!hostState.objective?.complete)return false;
       authorizeInterimExit(hostState);
       return true;
     }
@@ -270,7 +271,7 @@
     if(typeof updateFloorObjective==="function"){
       const baseUpdateFloorObjective=updateFloorObjective;
       updateFloorObjective=function(){
-        const runState=currentRun(),floor=floorNumber(runState);if(floor===CFG.maxFloors)return baseUpdateFloorObjective();
+        const runState=currentRun(),floor=floorNumber(runState);if(floor===CFG.maxFloors||isSigilPractice(runState))return baseUpdateFloorObjective();
         const pct=Math.round(window.CCGProgression.roomCompletion(explored.get(p1.id)||new Set(),world)*100);SYSTEMS.updateObjective(host,runState,pct);
         if(host.objective?.complete&&!host._objectiveAnnounced){host._objectiveAnnounced=true;try{S.sfx("open")}catch(_){}announce("DEPTH OBJECTIVE COMPLETE",`${floorConfig(runState)?.name||`Depth ${floor}`} is complete. The stairs to the next depth are now open.`,"green",9000)}
         if(host.exitOpen&&!host._exitAnnounced){host._exitAnnounced=true;try{S.sfx("open")}catch(_){}announce("STAIRS UNSEALED",floor<CFG.maxFloors?`Descend when ready. Your character build and campaign progress will continue into Floor ${floor+1}.`:"The final escape is open.","gold",8500)}
@@ -280,7 +281,7 @@
 
     if(typeof sync==="function"){
       const baseSync=sync;
-      sync=function(...args){const result=baseSync(...args),runState=currentRun(),hostState=currentHost(),player=currentPlayer();if(!runState||!hostState)return result;ensureInterimExit(hostState,runState);const keys=globalKeyCount(runState),floor=floorNumber(runState),cfg=floorConfig(runState);if(UI?.keys)UI.keys.textContent=`${keys}/${CFG.keyTarget}`;if(UI?.room)UI.room.textContent=`F${floor}/${CFG.maxFloors}`;if(UI?.quickKeyring)UI.quickKeyring.textContent=`CAMPAIGN KEYS ${keys}/${CFG.keyTarget} • ${claimedDomains(runState).map(id=>id.toUpperCase()).join(" · ")||"NONE"}${hostState.exitSigilCollected&&floor===CFG.maxFloors?" • SIGIL":""}`;if(UI?.mission&&!runState.tutorialSandbox)UI.mission.textContent=SYSTEMS.objectiveText(hostState,runState,Math.round(window.CCGProgression.roomCompletion(explored.get(player?.id)||new Set(),world)*100));return result};
+      sync=function(...args){const result=baseSync(...args),runState=currentRun(),hostState=currentHost(),player=currentPlayer();if(!runState||!hostState)return result;ensureInterimExit(hostState,runState);const keys=globalKeyCount(runState),floor=floorNumber(runState),cfg=floorConfig(runState);if(UI?.keys)UI.keys.textContent=`${keys}/${CFG.keyTarget}`;if(UI?.room)UI.room.textContent=`F${floor}/${CFG.maxFloors}`;if(UI?.quickKeyring)UI.quickKeyring.textContent=`CAMPAIGN KEYS ${keys}/${CFG.keyTarget} • ${claimedDomains(runState).map(id=>id.toUpperCase()).join(" · ")||"NONE"}${hostState.exitSigilCollected&&(floor===CFG.maxFloors||isSigilPractice(runState))?" • SIGIL":""}`;if(UI?.mission&&!runState.tutorialSandbox)UI.mission.textContent=SYSTEMS.objectiveText(hostState,runState,Math.round(window.CCGProgression.roomCompletion(explored.get(player?.id)||new Set(),world)*100));return result};
     }
 
     function updateMenuCopy(){
