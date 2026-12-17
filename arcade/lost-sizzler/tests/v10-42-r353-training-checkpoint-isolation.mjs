@@ -123,7 +123,7 @@ function verifyEquipmentPractice(read,assert){
   const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
   const pos=api.prepareTrainingEquipment(world,host,run);assert(pos);assert(api.SYS.inSanctuary(world,pos.x,pos.y));assert(api.W.playerWalkable(world.map,pos.x,pos.y,host));
   const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2};assert(api.seedTrainingEquipment(p,run,host));assert.equal(p.inventory.length,3);assert.equal(api.PGR.inventoryKindCount(p,"potion"),2);
-  const [rare,superior]=api.makeTrainingKit();assert(rare.armourBonus===1&&superior.armourBonus===2);assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",rare));assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",superior,rare));assert(api.noteTrainingGear(run,host,p,"unequip",superior));assert(!host.trainingFixture.complete);assert(api.noteTrainingPotion(run,host,p));assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(host.trainingFixture.complete);
+  const [rare,superior]=api.makeTrainingKit();assert.equal(rare.armourBonus,2);assert.equal(superior.armourBonus,3);assert.equal(superior.armourBonus-rare.armourBonus,1);assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",rare));assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",superior,rare));assert(api.noteTrainingGear(run,host,p,"unequip",superior));assert(!host.trainingFixture.complete);assert(api.noteTrainingPotion(run,host,p));assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(host.trainingFixture.complete);
  }
  assert(gear.includes('noteTrainingGear(run,host,player,"equip",next,old)'));
  assert(gear.includes('noteTrainingGear(run,host,player,"unequip",old)'));
@@ -627,3 +627,29 @@ function verifyR383Residents(read,assert){
  return {placements,total};
 }
 console.log("R383 sanctuary resident placement and independent ledger PASS",verifyR383Residents(read,assert));
+
+/* R387: exercise both installed survival owners, not just base runtime hooks. */
+function verifyInstalledTrainingPotion(read,assert){
+ const source=read("v10-25-melee-ammo-balance.js"),core=read("game-core.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const window={};for(const name of ["config.js","progression.js"])new Function("window",read(name))(window);
+ const api=new Function("PGR",cut(source,"  function installSurvival(","\n  function ")+cut(core,"function noteTrainingPotion(","function noteTrainingMerchant(")+`
+ let run={tutorialSandbox:true},host={trainingFixture:{id:"equipment-basics"}},delegated=0,refreshes=0;
+ const installed={survival:false},S={sfx(){}},showToast=()=>{},sync=()=>{},renderInventoryPanel=()=>refreshes++;
+ let usePotion=()=>{},useInventorySlot=()=>delegated++,hurtPlayer=()=>{};
+ installSurvival();
+ return {hotkey:p=>usePotion(p),slot:(p,i)=>useInventorySlot(p,i),state:(r,h)=>{run=r;host=h},counts:()=>[delegated,refreshes]};
+ `)(window.CCGProgression);
+ for(const method of ["hotkey","slot"]){
+   const fixture={id:"equipment-basics"},p={id:"P1",health:2,maxHealth:20,mana:3,potionBonus:1,wearables:{trinket:{potionBonus:3}},inventory:[{kind:"potion",qty:2}]};
+   api.state({tutorialSandbox:true},{trainingFixture:fixture});
+   api[method](p,0);assert.equal(p.health,10);assert.equal(p.mana,3);assert.equal(p.inventory[0].qty,1);assert.equal(fixture.potionUsed,true);
+   fixture.potionUsed=false;p.health=18;api[method](p,0);assert.equal(p.health,20);assert.equal(p.mana,3);assert.equal(p.inventory.length,0);assert.equal(fixture.potionUsed,true);
+   fixture.potionUsed=false;api[method](p,0);assert.equal(fixture.potionUsed,false);
+   p.inventory=[{kind:"potion",qty:1}];p.health=2;api.state({}, {trainingFixture:fixture});api[method](p,0);assert.equal(p.health,10);assert.equal(fixture.potionUsed,false);
+   p.inventory=[{kind:"potion",qty:1}];p.id="P2";api.state({tutorialSandbox:true},{trainingFixture:fixture});api[method](p,0);assert.equal(fixture.potionUsed,false);
+ }
+ const before=api.counts()[0];api.slot({inventory:[{kind:"torch"}]},0);assert.equal(api.counts()[0],before+1);
+}
+verifyInstalledTrainingPotion(read,assert);
+console.log("R387 installed survival potion training and equipment bonuses PASS");
