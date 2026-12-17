@@ -48,9 +48,44 @@
     if(slot==="trinket")return{...base,sightBonus:1};
     return base
   }
-  function r345GearIcon(slot){
+  function r345GearIcon(slot,item=null){
+    if(item){const illustrated=r376GearSVG(item,slot);if(illustrated)return illustrated;}
     const paths={head:"M5 12L9 4H23L27 12V26H5ZM8 14H24V18H8Z",body:"M10 5L16 8L22 5L29 11L25 18L22 15V29H10V15L7 18L3 11Z",hands:"M6 6H12V12H16V26H5V16L3 13ZM20 6H26L29 13L27 16V26H18V12H20Z",feet:"M5 5H13V20L16 23V28H3V23L5 19ZM20 5H28V19L31 23V28H18V23L20 20Z",trinket:"M6 3L16 12L26 3L28 6L19 15L23 21L16 29L9 21L13 15L4 6Z"};
     return `<svg class="r345-gear-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="${paths[slot]||paths.trinket}" fill="currentColor" fill-rule="evenodd" stroke="#f0d29b" stroke-width="1"/></svg>`;
+  }
+  // R376: original hand-authored pixel masks, one per named equipment variant.
+  // The same pixel runs are used in SVG menus and the world canvas.
+  const R376_ART={"head":["....oooo..../...ohhmo..../..ohmmms..../.ohmssmmo.../.omsoosmmo../.omso..smo../.omso..smo../.omsoooomo../..osmmmso.../...oooo.....","...oooooo.../..ohhmmmo.../.ohmmmmsso../.omasssamo../.oms....mo../.oms....mo../.omsoooomo../.ommmmmsmo./..ossssso.../...ooooo....","....oooo..../...ohhmo..../..ohhhhmo.../.ohmmammso../.ommmammso../.osoooooso../.oa....ao.../.omsoosmo.../..omssmo..../...oooo.....","....oggo..../...oaggao.../..oaammaao../.oamgmmgmao./.oammmmmmao./.oaaooooao../..ao....oa../..o......o../............/............","....oooo..../..oahhhmao../.oahmmmmaao./.ohmggmmhmo./.omoooooomo./.oggggggggo./.osooooooso./..omsssmmo../...omgmo..../....oooo...."],"body":["..ooo..ooo../.ohhmooohho./ohmmmsmmmhho/ommsmmmsmmmo/oommmmmmmmoo/..ommmmmo.../..omamamoo../..ommmmmo.../..ossssso.../..ooooooo...",".ooo....ooo./ohhmo..omhho/ommmmoommo./omahmmmmhmo./osmmmammmso/..omamammo../..ommammo.../..ohamamo.../..osmmmso../..ooooooo...","..ooo..ooo../.ohhmooohho./ohmmhaahmmho/ommmhmmhmmmo/oomhaaaaamoo/..ohmmmmho../..omaaamoo../..ohmmmho.../..ossssso.../..ooooooo...",".oooo..oooo./ohhhmooohhho/ohhmmgmmmhho/omaahhhhaamo/oommmammmoo./..ohmamho.../..ohhmmho.../..oammmao.../..oasssao.../..ooooooo...",".oao....oao./ohgmooohmgho/omghhmmhhgmo/oaamggmmaaao/ooahggmhaoo./..ohgmmho.../..oamamao.../..ohgmgho.../..osaaaso.../..ooooooo..."],"hands":[".oo...oo..../.omo..omo.../.omo..omo.../oohmoohmo.../ohmmohmmo../ommsoommso/ommsoommso/.osso.osso/..ooo..ooo../............",".ooo..ooo.../ohmmoohmmo../ommmoommmo../omamoomamo../oomsooomso../.ommo.ommo../.ommo.ommo../.oaso.oaso../.ooo..ooo.../............",".oooo.oooo../ohhmoohhmo../omamoomamo../ommmoommmo/ohsmoohsmo../.ommo.ommo../.oamo.oamo../.ohso.ohso../.oooo.oooo../............",".oooo.oooo../ohhhoohhho../ohamoohamo./omammomammo/ommmmommmmo/.ohmo.ohmo../.oamo.oamo../.ohho.ohho../.osso.osso/.ooo..ooo...",".oggo.oggo../ohghoohgho../oamamoamamo/omghmomghmo/ohmmhohmmho/.oamo.oamo../.oggo.oggo../.ohho.ohho../.osso.osso../.oooo.oooo.."],"feet":[".ooo...ooo../.ohmo..ohmo./.ommo..ommo./.ommo..ommo./.ommo..ommo./.ommoo.ommoo/ohmmmoohmmo/ommmmoommmo./ossssosssso./ooooooooooo.",".ooo...ooo../.ohmo..ohmo./.oamo..oamo./.ommo..ommo./.oamo..oamo./.ommooommoo/ohhmmoohhmmo/ommmmoommmo/osaaaoosaaao/oooooooooooo",".oooo.oooo../.ohho.ohho../.oamo.oamo../.ohmo.ohmo../.oamo.oamo../.ommooommoo/ohhmmohhmmmo/omammoomamo/osssoosssso./ooooooooooo.",".oooo.oooo../.ohho.ohho../ohmmoohmmo./oamamoamamo/ohmmoohmmo./.ommooommoo/ohhmmohhmmmo/oaammoaammo/osssoosssso./ooooooooooo.",".oggo.oggo../.ohho.ohho../ohgmoohgmo../oahmooahmo./ohgmoohgmo../.ommooommoo/ohgmmohgmmmo/oamgmoamgmo./osaaaoosaaao/oooooooooooo"],"trinket":["............/....oooo..../...ohhmo..../..ohmmmso../..ohammso../..omammso../..ommmmso../...ossso.../....oooo..../............","...oo......./..oaao....../...oao....../....oo....../...ommo...../..ohgmo...../..omgmo...../...oso...../....o......./............",".oo......oo./.oa......ao./..oa....ao../...oaooao.../....oggo..../...ohggo..../...omgmo..../....ogo..../.....o....../............",".ooo....ooo./.oao....oao./..oa....ao../...oaooao.../....ohho..../...ohggho.../..oaggggao../...omgmo..../....oso...../.....o......","..oo....oo../..oa....ao../...oaooao.../....oggo..../...ohggho.../..oaggggao../.ohgggggho./..oaggggao../...ohggho.../....oggo...."]};
+  const R376_PALETTES=[{"o":"#191b24","s":"#50372e","m":"#876149","h":"#c8a17b","a":"#d5b178","g":"#91b4b4"},{"o":"#172322","s":"#32534a","m":"#57766c","h":"#aac6ad","a":"#d8c182","g":"#7bed97"},{"o":"#161c2c","s":"#35475d","m":"#688ba3","h":"#b8d6e0","a":"#d9c493","g":"#5be7e8"},{"o":"#25202a","s":"#745333","m":"#ac844d","h":"#e8d09a","a":"#f5dc70","g":"#e0a5f5"},{"o":"#20172d","s":"#5c456f","m":"#9779aa","h":"#dbc8e6","a":"#f3cf89","g":"#ff86d9"}];
+  const R376_RARITIES=["COMMON","UNCOMMON","SIZZLER","GOLD MEDAL","ZZAP! 97%"];
+  const R376_ART_CACHE=new Map();
+  function r376GearArt(item,slot=wearableSlot(item)){
+    if(item?.kind!=="wearable"||!Object.prototype.hasOwnProperty.call(R376_ART,slot))return null;
+    let index=R376_RARITIES.indexOf(String(item.rarity||""));
+    if(typeof GEAR_NAMES!=="undefined"){
+      const name=String(item.name||"").toUpperCase(),named=GEAR_NAMES[slot].findIndex(n=>name===n||name.endsWith(" "+n));
+      if(named>=0)index=named;
+    }
+    if(index<0)index=({COMMON:0,RARE:1,SUPERIOR:2,ENCHANTED:3})[String(item.gearTier||"").toUpperCase()]??0;
+    const id=slot+"-"+index;if(R376_ART_CACHE.has(id))return R376_ART_CACHE.get(id);
+    const palette=R376_PALETTES[index],runs=[];
+    R376_ART[slot][index].split("/").forEach((line,y)=>{
+      const row=line.padEnd(12,".");
+      for(let x=0;x<12;){const key=row[x];let end=x+1;while(end<12&&row[end]===key)end++;
+        if(key!==".")runs.push(Object.freeze({x,y:y+1,w:end-x,col:palette[key]}));x=end;
+      }
+    });
+    const spec=Object.freeze({id,runs:Object.freeze(runs)});R376_ART_CACHE.set(id,spec);return spec;
+  }
+  function r376GearSVG(item,slot){
+    const art=r376GearArt(item,slot);if(!art)return "";
+    return '<svg class="r345-gear-icon r376-pixel-gear" data-gear-art="'+art.id+'" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+art.runs.map(p=>'<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="1" fill="'+p.col+'"/>').join("")+'</svg>';
+  }
+  function r376PaintGear(context,item,size=30){
+    const art=r376GearArt(item);if(!art)return false;
+    const u=Math.max(1,Math.floor(size/12)),origin=-6*u;
+    context.save();try{context.imageSmoothingEnabled=false;context.shadowBlur=0;for(const p of art.runs){context.fillStyle=p.col;context.fillRect(origin+p.x*u,origin+p.y*u,p.w*u,u)}}finally{context.restore()}
+    return true;
   }
   function effectText(item){
     if(!item)return"EMPTY";
@@ -334,7 +369,7 @@
       const item=slots[slot],candidate=bestCarriedForSlot(player,slot),action=candidate?(item?"SWAP BEST":"EQUIP BEST"):"";
       const equipButton=candidate?`<button type="button" data-r80-equip-slot="${slot}" aria-label="${escHtml(action+" "+candidate.item.name+" in "+SLOT_LABELS[slot]+" slot. "+wearableActionDescription(player,candidate.item))}" title="${escHtml(wearableActionDescription(player,candidate.item))}" >${action}</button>`:"";
       const unequipButton=item?`<button type="button" data-r80-unequip="${slot}" aria-label="${escHtml("Unequip "+item.name)}">UNEQUIP</button>`:"";
-      return `<article class="r80-wearable-card ${item?"equipped":"empty"}" data-r80-slot="${slot}"><span>${SLOT_LABELS[slot]}</span>${r345GearIcon(slot)}<b>${escHtml(item?.name||"EMPTY")}</b><small>${escHtml(item?effectText(item).replace(/^[^·]+ · /,""):candidate?"CARRIED: "+candidate.item.name:"FIND IN CHESTS")}</small><div class="r80-wearable-actions">${equipButton}${unequipButton}</div></article>`
+      return `<article class="r80-wearable-card ${item?"equipped":"empty"}" data-r80-slot="${slot}"><span>${SLOT_LABELS[slot]}</span>${r345GearIcon(slot,item)}<b>${escHtml(item?.name||"EMPTY")}</b><small>${escHtml(item?effectText(item).replace(/^[^·]+ · /,""):candidate?"CARRIED: "+candidate.item.name:"FIND IN CHESTS")}</small><div class="r80-wearable-actions">${equipButton}${unequipButton}</div></article>`
     }).join("");
     strip.querySelectorAll("[data-r80-equip-slot]").forEach(button=>button.addEventListener("click",event=>{
       event.preventDefault();event.stopPropagation();
@@ -486,6 +521,6 @@
   ensureStyle();
   try{renderLoadout();decorateInventory()}catch(_){}
   window.CCGLostSizzlerV142R80WearableEquipment=Object.freeze({
-    version:"V10.42-r80",state,slots:[...SLOT_ORDER],gearTierFor,makeWearable,makeTrainingKit,effectText,wearableSlot,equipmentSwapLabel,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
+    version:"V10.42-r80",state,gearArt:r376GearArt,gearSVG:r376GearSVG,paintGear:r376PaintGear,slots:[...SLOT_ORDER],gearTierFor,makeWearable,makeTrainingKit,effectText,wearableSlot,equipmentSwapLabel,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
   });
 })();
