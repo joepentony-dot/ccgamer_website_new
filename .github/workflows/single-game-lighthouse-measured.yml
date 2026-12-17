@@ -130,8 +130,13 @@ jobs:
           const after=require(path.resolve('candidate/scripts/normalize-public-header-shell.js')).GAME_FONT_PILOT_ROUTES||[];
           if(before.some(route=>!after.includes(route))) throw Error('Existing pilot route lost');
           const added=after.filter(route=>!before.includes(route));
-          const routes=added.length?added:after.slice(0,2);
-          if(!routes.length||routes.length>2||routes.some(route=>{const parts=route.split('/');return parts.length!==3||parts[0]!=='games'||!/^[a-z0-9-]+$/.test(parts[1])||parts[2]!=='index.html';})) throw Error('Unexpected bounded benchmark routes');
+          const census=JSON.parse(require('node:fs').readFileSync('font-pilot-reports/catalogue-font-contract.json','utf8'));
+          const eligible=new Set(census.eligibleRoutes.map(row=>'games/'+row.slug+'/index.html'));
+          if(after.some(route=>!eligible.has(route))) throw Error('Unqualified rollout route');
+          const preferred=['ace-of-aces','wasteland','agony','gloom'].map(slug=>'games/'+slug+'/index.html');
+          const routes=added.length>4?preferred.filter(route=>added.includes(route)):added.length?added:after.slice(0,2);
+          if(added.length>4&&routes.length!==4) throw Error('Expected four new platform/route samples');
+          if(!routes.length||routes.length>4||routes.some(route=>{const parts=route.split('/');return parts.length!==3||parts[0]!=='games'||!/^[a-z0-9-]+$/.test(parts[1])||parts[2]!=='index.html';})) throw Error('Unexpected bounded benchmark routes');
           require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'slugs='+routes.map(route=>route.split('/')[1]).join(' ')+'\n');
           NODE
       - name: Stage exact selected routes and derive pilot master from source

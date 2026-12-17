@@ -51,12 +51,17 @@ test('qualification executes complete original shell blocks, with no upload/depl
 const require = createRequire(import.meta.url);
 const fontPilot = require('../scripts/normalize-public-header-shell.js');
 
-test('game font pilot preserves every master CSS rule and font weight on only four owned routes', () => {
+test('game font rollout preserves every master CSS rule and font weight on all audited routes', () => {
   const {
     GAME_FONT_PILOT_ROUTES, GAME_FONT_PILOT_MASTER, GAME_FONT_ORIGINAL_LINK,
     GAME_FONT_COMBINED_LINK, GAME_FONT_MASTER_IMPORT, deriveGameFontPilotCss, applyGameFontPilot
   } = fontPilot;
-  assert.deepEqual(GAME_FONT_PILOT_ROUTES, ['20-tons','zeewolf','1942','another-world'].map(slug => 'games/'+slug+'/index.html'));
+  const catalogue = JSON.parse(fs.readFileSync('games/games.json','utf8'));
+  const known = new Set(catalogue.map(game=>'games/'+game.slug+'/index.html'));
+  assert.equal(GAME_FONT_PILOT_ROUTES.length,669);
+  assert.equal(new Set(GAME_FONT_PILOT_ROUTES).size,669);
+  assert.ok(GAME_FONT_PILOT_ROUTES.every(route=>known.has(route)));
+  assert.deepEqual(GAME_FONT_PILOT_ROUTES.slice(0,4), ['20-tons','zeewolf','1942','another-world'].map(slug=>'games/'+slug+'/index.html'));
   const master = fs.readFileSync('resources/css/ccg-master.css', 'utf8');
   const derived = deriveGameFontPilotCss(master);
   assert.equal(derived, master.replace(GAME_FONT_MASTER_IMPORT, ''));
@@ -71,7 +76,7 @@ test('game font pilot preserves every master CSS rule and font weight on only fo
       .replace('/resources/css/ccg-master.css', GAME_FONT_PILOT_MASTER));
     assert.equal(applyGameFontPilot(next, route), next);
     assert.equal(fontPilot.normaliseHtml(next, {root: process.cwd(), relativePath: route}).html, next);
-    assert.equal(applyGameFontPilot(staged, 'games/wasteland/index.html'), staged);
+    assert.equal(applyGameFontPilot(staged, 'games/not-in-audited-catalogue/index.html'), staged);
     assert.throws(() => applyGameFontPilot(staged.replace(GAME_FONT_ORIGINAL_LINK, GAME_FONT_COMBINED_LINK), route), /partially applied/);
   }
   assert.throws(() => deriveGameFontPilotCss(master.replace(GAME_FONT_MASTER_IMPORT, '')), /contract changed/);

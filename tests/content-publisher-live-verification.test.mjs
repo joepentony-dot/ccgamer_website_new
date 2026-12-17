@@ -228,17 +228,20 @@ test('actual Pages staging output for 720 Degrees verifies against pinned catalo
   }
 });
 
-test('bounded game font rollout is strictly reversible without changing publication ancestry or editorial parity', async () => {
+test('catalogue-wide font rollout is strictly reversible without changing publication ancestry or editorial parity', async () => {
   const {createRequire}=await import('node:module');
   const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
   const comparison={status:'ahead',behind_by:0,ahead_by:1};
+  const catalogue=JSON.parse(fs.readFileSync('games/games.json','utf8'));
+  const games=new Map(catalogue.map(game=>[game.slug,game]));
+  const compositionSamples=new Set(['20-tons','zeewolf','1942','another-world','ace-of-aces','wasteland','agony','gloom']);
   for(const route of owner.GAME_FONT_PILOT_ROUTES){
     const slug=route.split('/')[1];
     const repositoryHtml=fs.readFileSync(route,'utf8');
     const liveHtml=owner.applyGameFontPilot(repositoryHtml,route);
     assert.notEqual(liveHtml,repositoryHtml);
     const fixture={slug,repositoryHtml,comparison,pageCommitComparison:comparison};
-    const sourceGameForAbsent=JSON.parse(fs.readFileSync('games/games.json','utf8')).find(game=>game.slug===slug);
+    const sourceGameForAbsent=games.get(slug);
     const absent=liveHtml.replace('data-ccg-prefilled="true"','data-ccg-prefilled="true" data-ccg-box3d-lookup="'+slug+':none"');
     assert.notEqual(absent,liveHtml);
     assert.equal(savedRevisionMatchesLive({...fixture,sourceGame:sourceGameForAbsent,liveHtml:absent}),true);
@@ -256,9 +259,12 @@ test('bounded game font rollout is strictly reversible without changing publicat
       assert.notEqual(changed,liveHtml);
       assert.equal(savedRevisionMatchesLive({...fixture,liveHtml:changed}),false);
     }
-    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:'gloom'}),false);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:slug==='gloom'?'1942':'gloom'}),false);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:'not-in-audited-catalogue'}),false);
     assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,pageCommitComparison:{status:'identical',behind_by:0,ahead_by:0}}),false);
-    // The existing strict box/credits staging reversal must still compose.
+    // The full catalogue above checks exact font reversal and tampering.
+    // Exercise real subprocess box/credits composition on eight stratified routes.
+    if(!compositionSamples.has(slug)) continue;
     const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-publisher-'));
     try{
       const gameDir=path.join(temp,'games',slug);

@@ -29,7 +29,12 @@ const absent=expected('20-tons')==='none'?'20-tons':slugs.find(slug=>expected(sl
 const present=expected('ace-of-aces')!=='none'?'ace-of-aces':slugs.find(slug=>expected(slug)!=='none');
 assert.ok(absent&&present&&slugs.includes(absent)&&slugs.includes(present),'Both staged artwork states must be represented');
 const boxRoutes=[absent,present];
-const fontRoutes=['20-tons','zeewolf','1942','another-world'];
+// Exact audited snapshot, imported from the release's own normaliser.
+import {createRequire} from 'node:module';
+const owner=createRequire(import.meta.url)('./normalize-public-header-shell.js');
+const allFontRoutes=owner.GAME_FONT_PILOT_ROUTES.map(route=>route.split('/')[1]);
+const fontRoutes=['20-tons','zeewolf','1942','another-world','ace-of-aces','wasteland','agony','gloom'];
+assert.ok(allFontRoutes.every(slug=>slugs.includes(slug)),'Approved font route missing in exact staging');
 const pilot='/resources/css/ccg-master-game-font-pilot.css';
 const combined='https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
 function markup(body,slug,file){
@@ -87,9 +92,11 @@ try{
         row.pages.push({slug,file,markerVerified:true});
         if(file!=='none')row.assets.push(await asset('/resources/images/games/boxes-3d/'+file));
       }
-      // Preserve the already merged font pilot and Top Picks release as well.
+      // Check every audited route in exact staging; independently sample both
+      // platforms and artwork states over HTTP without 669 production requests.
+      for(const slug of allFontRoutes) fontLinks(read('games/'+slug+'/index.html').toString('utf8'));
+      row.stagedFontRoutes=allFontRoutes.length;
       for(const slug of fontRoutes){
-        fontLinks(read('games/'+slug+'/index.html').toString('utf8'));
         fontLinks((await fetchBytes('/games/'+slug+'/')).toString('utf8'));
         row.pages.push({slug,fontLinksVerified:true});
       }
