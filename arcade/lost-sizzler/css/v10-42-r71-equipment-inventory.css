@@ -871,3 +871,6 @@
 /* R376: keep individually authored pixel equipment distinct at native scale. */
 #inventory-panel .r80-wearable-card .r376-pixel-gear{width:36px;height:36px;image-rendering:pixelated}
 @media(max-height:820px) and (min-width:901px){#inventory-panel .r80-wearable-card .r376-pixel-gear{width:24px;height:24px}}
+
+/* R378: live-fitted pixel layers overlay the same sprite window, not the card. */
+.r71-character-sprite-window .r378-worn-preview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:3!important;pointer-events:none!important;image-rendering:pixelated!important;overflow:hidden!important}
