@@ -218,9 +218,16 @@ assert.ok(deathCache.inventory.some(item=>item.kind==="wearable"&&item.deathEqui
 assert.ok(deathCache.inventory.some(item=>item.kind==="wearable"&&item.deathEquippedSlot==="feet"),"death cache must contain equipped Feet gear");
 assert.equal(deathCache.armour,9,"death cache must retain the armour protection snapshot");
 
-assert.match(source,/A complete helmet covers the skull/,"Head equipment must render a full helmet silhouette");
-assert.match(source,/if\(hands\)[\s\S]*pixel\(x,y,5,9/,"Gloves must cover both hands");
-assert.match(source,/if\(feet\)[\s\S]*pixel\(x,9,8,10/,"Boots must cover both feet");
+// R390: inspect the actual fitted pixel geometry, not obsolete generic draw calls.
+const fitted=(slot,rarity)=>api.wornLayer({kind:"wearable",slot,rarity},slot,{x:0,y:1},0);
+const points=layer=>layer.flatMap(p=>Array.from({length:p.w},(_,x)=>[p.x+x,p.y]));
+for(const rarity of context.window.CCGProgression.RARITY){
+  const head=points(fitted("head",rarity)),hands=points(fitted("hands",rarity)),feet=points(fitted("feet",rarity));
+  assert.ok(head.length>35&&head.every(([x,y])=>x>=-11&&x<11&&y>=-20&&y<=-6),"Head art must occupy the fitted skull region");
+  assert.ok(head.some(([x])=>x<0)&&head.some(([x])=>x>=0),"Head art spans both sides");
+  assert.ok(hands.filter(([x])=>x<0).length>10&&hands.filter(([x])=>x>0).length>10,"Both hands receive visible fitted art");
+  assert.ok(feet.filter(([x])=>x<0).length>10&&feet.filter(([x])=>x>0).length>10&&feet.every(([,y])=>y>=9&&y<19),"Both feet receive visible fitted art");
+}
 assert.match(source,/title.textContent="CCG EXPLORER"/,"Avoid clipped long character title");
 assert.match(css,/r80-has-head/,"Preview must hide competing older head overlay");
 
