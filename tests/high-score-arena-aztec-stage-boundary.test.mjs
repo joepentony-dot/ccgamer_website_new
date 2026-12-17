@@ -165,3 +165,24 @@ test('native live windows reject altered signature, invalid BCD and fifth-loss m
  const fresh=nativeSample(nativeRows[2]);fresh.ram[96]=0xfa;assert.equal(readAztecLocalScore(fresh.ram,1024,fresh.vic),null);
  const loss=nativeSample(nativeRows[9]);assert.equal(loss.ram[2],5);assert.equal(readAztecLocalScore(loss.ram,1024,loss.vic),null);
 });
+
+test('altered original code cannot clear a positive retained score on a zero restart card',()=>{
+ const x=localFailure(300);
+ x.ram[0x11ba]^=1;
+ for(let i=0;i<60;i++)x.card(1,0);
+ assert.equal(x.o.final.score,300);
+ x.ram[0x11ba]^=1;
+ for(let i=0;i<24;i++)x.card(1,0);
+ assert.equal(x.o.final.score,300);
+ x.card(1,0);assert.equal(x.o.final,null);
+});
+test('interrupted restart streak and two-player zero cards never clear the prior final early',()=>{
+ const x=localFailure(300);
+ for(let i=0;i<24;i++)x.card(1,0);
+ x.ram[8]=2;for(let i=0;i<30;i++)x.card(1,0);
+ assert.equal(x.o.final.score,300);
+ x.ram[8]=1;
+ for(let i=0;i<24;i++)x.card(1,0);
+ x.o.observe({ran:false});assert.equal(x.o.final.score,300);
+ x.card(1,0);assert.equal(x.o.final,null);
+});

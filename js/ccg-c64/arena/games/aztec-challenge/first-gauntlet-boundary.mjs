@@ -8,7 +8,8 @@ const CODE=[
  [0x11ba,"a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10"],
  [0x1456,"f818b56069109560b56169009561b56269009562b56369009563"]
 ].map(([a,h])=>[a,Uint8Array.from(h.match(/../g),b=>parseInt(b,16))]);
-const codeOK=ram=>CODE.every(([a,b])=>b.every((v,i)=>ram[a+i]===v));
+export const hasAztecBoundaryCode=ram=>ram instanceof Uint8Array&&ram.length===65536&&CODE.every(([a,b])=>b.every((v,i)=>ram[a+i]===v));
+const codeOK=hasAztecBoundaryCode;
 const mode=(base,v,d16,d18)=>base===0x0400&&v?.d011===0x1b&&v.d016===d16&&v.d018===d18;
 // Level 2 original evidence: artifact 17003268701. D011 scrolls during
 // gameplay; pin the observed register set, stage byte, and original score code.
