@@ -125,7 +125,7 @@ jobs:
           if(before.some(route=>!after.includes(route))) throw Error('Existing pilot route lost');
           const added=after.filter(route=>!before.includes(route));
           const routes=added.length?added:after.slice(0,2);
-          if(!routes.length||routes.length>2||routes.some(route=>!/^games\\/[a-z0-9-]+\\/index\\.html$/.test(route))) throw Error('Unexpected bounded benchmark routes');
+          if(!routes.length||routes.length>2||routes.some(route=>{const parts=route.split('/');return parts.length!==3||parts[0]!=='games'||!/^[a-z0-9-]+$/.test(parts[1])||parts[2]!=='index.html';})) throw Error('Unexpected bounded benchmark routes');
           require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'slugs='+routes.map(route=>route.split('/')[1]).join(' ')+'\n');
           NODE
       - name: Stage exact selected routes and derive pilot master from source
