@@ -137,8 +137,6 @@ function getPlaylistUrl(playlists, group) {
     return validPlaylistUrl(playlists[group.slug] || playlists[group.name]);
 }
 
-const PUBLISHER_FIRST_PAINT_PILOT = new Set(["konami", "melbourne-house"]);
-
 function renderHead({ title, description, canonicalUrl, robots = "index,follow", schema, directoryFirstPaint = false }) {
     return `<head>
     <meta charset="UTF-8">
@@ -512,7 +510,7 @@ function renderGameCard(game) {
 }
 
 function renderPublisherPage(group, playlists) {
-    const directoryFirstPaint = PUBLISHER_FIRST_PAINT_PILOT.has(group.slug);
+    const directoryFirstPaint = true; // Qualified record layout, including single-game publishers.
     const canonicalUrl = `${SITE_ORIGIN}/games/publishers/${group.slug}/`;
     const systemLabel = platformLabel(group);
     const single = group.count === 1 && group.games.length === 1 ? group.games[0] : null;

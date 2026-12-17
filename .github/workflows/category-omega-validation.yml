@@ -135,6 +135,18 @@ jobs:
           test -f "baseline/$target"
           test -f "candidate/$target"
           targets=()
+          # The shared record rollout changes generated and staged output even
+          # when source archive HTML is unchanged. Compare a large and a
+          # single-game archive, retaining the original pilot/category logic.
+          if ! cmp -s baseline/scripts/generate-publisher-pages.js candidate/scripts/generate-publisher-pages.js; then
+            publisher_samples=(the-hit-squad 2-99-classics)
+            for publisher in "${publisher_samples[@]}"; do
+              relative="games/publishers/$publisher/index.html"
+              test -f "baseline/$relative"
+              test -f "candidate/$relative"
+              targets+=("$relative")
+            done
+          fi
           for publisher in konami melbourne-house; do
             relative="games/publishers/$publisher/index.html"
             if ! cmp -s "baseline/$relative" "candidate/$relative"; then
@@ -164,9 +176,9 @@ jobs:
             const shell=require(path.join(root,'scripts/normalize-public-header-shell.js'));
             for(const relativePath of targets){
               const file=path.join(root,relativePath);
-              const staged=shell.normaliseHtml(fs.readFileSync(file,'utf8'),{root,relativePath});
+              const staged=shell.normaliseHtml(fs.readFileSync(file,'utf8'),{root,relativePath,publisherRecordFirstPaint:true});
               if(staged.malformed||!staged.applicable)throw Error('Invalid staged publisher shell '+file);
-              if(shell.normaliseHtml(staged.html,{root,relativePath}).html!==staged.html)throw Error('Non-idempotent publisher shell '+file);
+              if(shell.normaliseHtml(staged.html,{root,relativePath,publisherRecordFirstPaint:true}).html!==staged.html)throw Error('Non-idempotent publisher shell '+file);
               fs.writeFileSync(file,staged.html);
             }
           }

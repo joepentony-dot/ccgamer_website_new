@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.CCG_BROWSER_MODULE);
-const routes=(process.env.BENCHMARK_TARGETS||'').split(/\s+/).filter(rel=>/^games\/publishers\/(?:konami|melbourne-house)\/index\.html$/.test(rel));
+const routes=(process.env.BENCHMARK_TARGETS||'').split(/\s+/).filter(rel=>/^games\/publishers\/[a-z0-9][a-z0-9-]*\/index\.html$/.test(rel));
 assert.ok(routes.length,'Expected a changed publisher pilot');
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const out=path.resolve('reports/publisher-native-diagnostics');

@@ -377,6 +377,26 @@ function preparePublicFirstPaintShell(html, options = {}) {
   };
 }
 
+// Preserve the existing publisher record HTML and activate its already-used
+// directory styling before first paint. Index and unrelated page types are excluded.
+function applyPublisherRecordFirstPaint(html) {
+  if (pageType(html) !== "publisher-single") return html;
+  const body = html.match(/<body\b[^>]*>/i)?.[0];
+  if (!body || !/\bdata-publisher=["'][^"']+["']/.test(body) ||
+      !/\bid=["']publisherGameGrid["']/.test(html) ||
+      !/\bclass=["'][^"']*\bccg-publisher-single\b/.test(body)) {
+    throw new Error("Publisher first-paint record contract missing");
+  }
+  const marker = body.match(/\bdata-ccg-directory\s*=\s*(["'])(.*?)\1/);
+  if (marker && marker[2] !== "publisher-record") throw new Error("Unexpected publisher directory kind");
+  let output = marker ? html : html.replace(body, body.slice(0,-1) + ' data-ccg-directory="publisher-record">');
+  const href = "/resources/css/ccg-archive-directory.css";
+  const links = [...output.matchAll(/<link\b[^>]*>/gi)].filter(m => core.normaliseAssetPath(m[0].match(/href=["']([^"']+)/i)?.[1]) === href);
+  if (links.length > 1 || (links.length === 1 && !hasDirectStylesheet(output,href))) throw new Error("Ambiguous publisher directory stylesheet");
+  if (links.length === 0) output = insertBeforeHeadClose(output, '<link rel="stylesheet" href="' + href + '" data-ccg-archive-directory-style="true">');
+  return output;
+}
+
 function normaliseHtml(html, options = {}) {
   const stagedMusic = prepareMusicFirstPaintShell(html, options);
   let output = stagedMusic.changed ? stagedMusic.html : html;
@@ -399,6 +419,7 @@ function normaliseHtml(html, options = {}) {
         finalHtml = finalHtml.replace(/(<main\b[^>]*>)/i, `$1${crumbs}`);
       }
     }
+    if (options.publisherRecordFirstPaint) finalHtml = applyPublisherRecordFirstPaint(finalHtml);
     finalHtml = ensurePublicHeaderFirstPaintStyles(finalHtml);
   }
 
@@ -497,6 +518,7 @@ function processRoot(root, { check = false } = {}) {
 
   const sourceRepositoryRoot = isSourceRepositoryRoot(absoluteRoot);
   const gameFontPilot = !sourceRepositoryRoot && prepareGameFontPilot(absoluteRoot, check);
+  const publisherRecordFirstPaint = !sourceRepositoryRoot && fs.existsSync(path.join(absoluteRoot, 'games/publishers/publishers.json'));
   const summary = {
     scanned: 0,
     applicable: 0,
@@ -538,6 +560,7 @@ function processRoot(root, { check = false } = {}) {
       : normaliseHtml(original, {
           root: absoluteRoot,
           relativePath: relative,
+          publisherRecordFirstPaint,
           masterHeaderMarkup: stagedGenericPage ? masterHeaderMarkup : undefined,
           musicHeaderMarkup: stagedMusicPage ? musicHeaderMarkup : undefined,
           musicStylePaths: stagedMusicPage ? musicStylePaths : undefined
@@ -593,6 +616,7 @@ function main() {
 }
 
 module.exports = {
+  applyPublisherRecordFirstPaint,
   ...core,
   MUSIC_GLOBAL_FIRST_PAINT_STYLES,
   MODE_BODY_BOOTSTRAP,

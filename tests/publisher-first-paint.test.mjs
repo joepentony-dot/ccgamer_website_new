@@ -5,39 +5,48 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { renderPublisherPage } = require('../scripts/generate-publisher-pages.js');
-const { normaliseHtml } = require('../scripts/normalize-public-header-shell.js');
+const { normaliseHtml, applyPublisherRecordFirstPaint } = require('../scripts/normalize-public-header-shell.js');
 const { buildPublisherGroups } = require('../scripts/publisher-utils.js');
 const groups = buildPublisherGroups(JSON.parse(fs.readFileSync('games/games.json', 'utf8')));
 const pilots = new Set(['konami', 'melbourne-house']);
 const link = '<link rel="stylesheet" href="/resources/css/ccg-archive-directory.css" data-ccg-archive-directory-style="true">';
 const marker = 'data-ccg-directory="publisher-record"';
 
-test('publisher pilots render the directory contract statically without affecting other archives', () => {
+test('every publisher record renders the qualified directory contract, preserving staged archive content', () => {
   for (const group of groups) {
     const generated = renderPublisherPage(group, {});
-    const expected = pilots.has(group.slug) ? 1 : 0;
+    const expected = 1;
     assert.equal(generated.split(link).length - 1, expected, group.slug);
     assert.equal(generated.split(marker).length - 1, expected, group.slug);
-    if (!expected) continue;
     const normalized = normaliseHtml(generated);
     assert.ok(normalized.applicable && !normalized.malformed);
     assert.equal(normalized.html.split(link).length - 1, 1);
     assert.ok(normalized.html.indexOf(link) < normalized.html.indexOf('data-ccg-public-header-first-paint-style'));
     assert.equal(normaliseHtml(normalized.html).html, normalized.html);
     const page = fs.readFileSync('games/publishers/' + group.slug + '/index.html', 'utf8');
-    assert.equal(page.split(link).length - 1, 1);
-    assert.equal(page.split(marker).length - 1, 1);
-    assert.ok(page.indexOf(link) < page.indexOf('data-ccg-public-header-first-paint-style'));
-    assert.ok(page.indexOf(link) < page.indexOf('</head>'));
-    assert.match(page, /data-publisher-game-card/);
+    const staged = normaliseHtml(page, {publisherRecordFirstPaint:true});
+    assert.ok(staged.applicable && !staged.malformed, group.slug);
+    assert.equal(staged.html.split(link).length - 1, 1, group.slug);
+    assert.equal(staged.html.split(marker).length - 1, 1, group.slug);
+    assert.ok(staged.html.indexOf(link) < staged.html.indexOf('data-ccg-public-header-first-paint-style'));
+    assert.equal(normaliseHtml(staged.html,{publisherRecordFirstPaint:true}).html, staged.html);
+    const upgraded = applyPublisherRecordFirstPaint(page);
+    const strip = html => html.replace(' '+marker,'').replace(/^[ \t]*<link rel="stylesheet" href="\/resources\/css\/ccg-archive-directory\.css" data-ccg-archive-directory-style="true">\r?\n/m,'');
+    assert.equal(strip(upgraded),strip(page),group.slug+' content must be untouched');
+    assert.match(staged.html, /data-publisher-game-card/);
   }
   for (const slug of pilots) assert.ok(groups.some(group => group.slug === slug));
+  for (const file of ['games/publishers/index.html','games/genres/role-playing-games.html']) {
+    const html = fs.readFileSync(file,'utf8');
+    assert.equal(applyPublisherRecordFirstPaint(html),html);
+  }
   const runtime = fs.readFileSync('js/publisher-pages.js', 'utf8');
   assert.match(runtime, /document\.querySelector\('link\[href="' \+ ARCHIVE_DIRECTORY_CSS \+ '"\]'\)/);
 });
 
 test('publisher comparisons retain both pilot targets and unchanged Lighthouse limits', () => {
   const workflow = fs.readFileSync('.github/workflows/category-omega-validation.yml', 'utf8');
+  assert.ok(workflow.includes('publisher_samples=(the-hit-squad 2-99-classics)'));
   assert.ok(workflow.includes('for publisher in konami melbourne-house; do'));
   assert.ok(workflow.includes('for target in "${targets[@]}"; do'));
   assert.ok(workflow.includes('const clsAllowance = 0.03;'));
