@@ -599,3 +599,31 @@ function verifyR382Contracts(read,assert){
  return {offers,distinctOffered:offered.size};
 }
 console.log("R382 contract catalogue, real encounter flags, follow-up ledger and one-time rewards PASS",verifyR382Contracts(read,assert));
+
+
+function verifyR383Residents(read,assert){
+ const play=read("game-play.js"),a=play.indexOf("function r349ContractSpec("),b=play.indexOf("function triggerTrader(",a);assert(a>=0&&b>a);
+ const window={},api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems;"+play.slice(a,b)+`
+ let world,host,run,mode="playing";const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
+ return {W,PGR,SYS,spec:r349ContractSpec,resident:r383ResidentInteraction,entrance:r349QuestgiverInteraction,record:r351RecordContractRoom,progress:r349ContractProgress,set:(w,h,r)=>{world=w;host=h;run=r}};
+ `)(window,{getItem:()=>null,setItem:()=>{throw Error("unexpected write")}});
+ let placements=0,total=0;
+ for(const seed of ["CCG-TRAINING-COMBAT-01","R383-RESIDENT-02"])for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(let floor=2;floor<=15;floor++){
+   const run=api.PGR.makeRun({difficulty,seed});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);api.SYS.prepareSanctuaryPads(world,host);total++;
+   const resident=api.SYS.prepareSanctuaryResident(world,host,run);if(!resident)continue;placements++;
+   assert(api.SYS.inSanctuary(world,resident.x,resident.y));assert(api.SYS.isPermanentLit(world,resident.x,resident.y));assert(api.W.playerWalkable(world.map,resident.x,resident.y,host));assert(resident.roomId!==world.startRoomId&&resident.roomId!==world.exitRoomId);
+   assert(api.spec(floor).name!==api.spec(resident.contractFloor).name);assert((world.sanctuaryPads||[]).every(p=>Math.abs(p.x-resident.x)+Math.abs(p.y-resident.y)>1));
+   const first=JSON.stringify(resident);assert.equal(JSON.stringify(api.SYS.prepareSanctuaryResident(world,host,run)),first);
+   run.tutorialSandbox=true;assert.equal(api.SYS.prepareSanctuaryResident(world,host,run),null);
+ }
+ assert(placements>=total*.75,"resident coverage "+placements+"/"+total);
+ const run=api.PGR.makeRun({difficulty:"ARCADE",seed:"R383-LEDGER"});run.floor=5;
+ const world={startRoomId:0,rooms:[{id:0,x:0,y:0,w:5,h:5},{id:1,x:6,y:0,w:5,h:5}],roomMap:[]};
+ const host={r349Questgiver:{x:2,y:2},r383Resident:{id:"sanctuary-resident-5",active:true,x:8,y:2,contractFloor:2},shrines:[{id:"s",active:true}],enemies:Array.from({length:9},(_,i)=>({id:"e"+i,alive:true,hp:3})),enteredRoomIds:[0,1]};api.set(world,host,run);
+ const p={x:2,y:2},gold=run.gold;api.entrance(p);const q=run.r349Contracts["5"];assert.equal(q.stat,"shrines");assert(!api.resident(p));p.x=8;assert(api.resident(p));const other=run.r383ResidentContracts["5"];assert.equal(other.stat,"kills");assert(other.name!==q.name);assert(!other.claimed);run.stats.kills+=other.goal;assert(!api.entrance(p));assert(!q.claimed);p.x=2;assert(!api.resident(p));run.stats.shrines++;api.entrance(p);assert(q.claimed);p.x=8;assert(api.resident(p));assert(other.claimed);assert.equal(run.gold,gold+q.gold+other.gold);assert(!api.resident(p));assert.equal(run.gold,gold+q.gold+other.gold);
+ const saved=JSON.parse(JSON.stringify(run));assert.equal(api.progress(saved,saved.r383ResidentContracts["5"],{}),other.goal);
+ run.r349Contracts["5"]={stat:"rooms",goal:2,roomTargets:[2,3],visitedRoomTargets:[]};run.r383ResidentContracts["5"]={stat:"rooms",goal:2,roomTargets:[3,4],visitedRoomTargets:[]};assert(api.record(run,3));assert(!api.record(run,3));assert.equal(api.progress(run,run.r349Contracts["5"]),1);assert.equal(api.progress(run,run.r383ResidentContracts["5"]),1);
+ assert(read("game-core.js").includes("SYS.prepareSanctuaryResident(world,host,run)"));assert(read("game-render.js").includes("SANCTUARY QUEST"));
+ return {placements,total};
+}
+console.log("R383 sanctuary resident placement and independent ledger PASS",verifyR383Residents(read,assert));
