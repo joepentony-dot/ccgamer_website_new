@@ -154,7 +154,7 @@ export function creditsMarkup(game) {
 // for a game's 3D box and verified credits. Reverse only those known changes before
 // comparing the deployed HTML to the committed revision. Do not strip arbitrary
 // HTML or ignore changes to editorial content, ratings or navigation.
-// The two-page font pilot is the only allowed stylesheet substitution.
+// The bounded game font rollout is the only allowed stylesheet substitution.
 // Normalise the exact pair of link hrefs, never remove other markup or
 // accept a partial/duplicate pilot. The caller still compares every byte.
 function reverseGameFontPilot(html, slug) {
@@ -163,7 +163,7 @@ function reverseGameFontPilot(html, slug) {
   const master = '/resources/css/ccg-master.css';
   const pilot = '/resources/css/ccg-master-game-font-pilot.css';
   if (!html.includes(combinedFont) && !html.includes(pilot)) return html;
-  if (!['20-tons','zeewolf'].includes(slug)) return null;
+  if (!['20-tons','zeewolf','1942','another-world'].includes(slug)) return null;
   const headEnd = html.indexOf('</head>');
   if (headEnd < 0) return null;
   const head = html.slice(0,headEnd);

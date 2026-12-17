@@ -29,7 +29,7 @@ const absent=expected('20-tons')==='none'?'20-tons':slugs.find(slug=>expected(sl
 const present=expected('ace-of-aces')!=='none'?'ace-of-aces':slugs.find(slug=>expected(slug)!=='none');
 assert.ok(absent&&present&&slugs.includes(absent)&&slugs.includes(present),'Both staged artwork states must be represented');
 const boxRoutes=[absent,present];
-const fontRoutes=['20-tons','zeewolf'];
+const fontRoutes=['20-tons','zeewolf','1942','another-world'];
 const pilot='/resources/css/ccg-master-game-font-pilot.css';
 const combined='https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
 function markup(body,slug,file){

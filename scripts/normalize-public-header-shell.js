@@ -414,7 +414,7 @@ function normaliseHtml(html, options = {}) {
 
 // Bounded first-paint font pilot: keep the master stylesheet unchanged on all
 // other routes, and derive the pilot copy from its current bytes on every stage.
-const GAME_FONT_PILOT_ROUTES = Object.freeze(["games/20-tons/index.html", "games/zeewolf/index.html"]);
+const GAME_FONT_PILOT_ROUTES = Object.freeze(["games/20-tons/index.html", "games/zeewolf/index.html", "games/1942/index.html", "games/another-world/index.html"]);
 const GAME_FONT_PILOT_MASTER = "/resources/css/ccg-master-game-font-pilot.css";
 const GAME_FONT_ORIGINAL_LINK = "https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap";
 const GAME_FONT_COMBINED_LINK = "https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap";

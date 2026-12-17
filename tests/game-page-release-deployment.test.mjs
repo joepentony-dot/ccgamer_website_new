@@ -51,11 +51,12 @@ test('qualification executes complete original shell blocks, with no upload/depl
 const require = createRequire(import.meta.url);
 const fontPilot = require('../scripts/normalize-public-header-shell.js');
 
-test('game font pilot preserves every master CSS rule and font weight on only two owned routes', () => {
+test('game font pilot preserves every master CSS rule and font weight on only four owned routes', () => {
   const {
     GAME_FONT_PILOT_ROUTES, GAME_FONT_PILOT_MASTER, GAME_FONT_ORIGINAL_LINK,
     GAME_FONT_COMBINED_LINK, GAME_FONT_MASTER_IMPORT, deriveGameFontPilotCss, applyGameFontPilot
   } = fontPilot;
+  assert.deepEqual(GAME_FONT_PILOT_ROUTES, ['20-tons','zeewolf','1942','another-world'].map(slug => 'games/'+slug+'/index.html'));
   const master = fs.readFileSync('resources/css/ccg-master.css', 'utf8');
   const derived = deriveGameFontPilotCss(master);
   assert.equal(derived, master.replace(GAME_FONT_MASTER_IMPORT, ''));

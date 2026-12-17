@@ -228,7 +228,7 @@ test('actual Pages staging output for 720 Degrees verifies against pinned catalo
   }
 });
 
-test('two-page font pilot is strictly reversible without changing publication ancestry or editorial parity', async () => {
+test('bounded game font rollout is strictly reversible without changing publication ancestry or editorial parity', async () => {
   const {createRequire}=await import('node:module');
   const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
   const comparison={status:'ahead',behind_by:0,ahead_by:1};
