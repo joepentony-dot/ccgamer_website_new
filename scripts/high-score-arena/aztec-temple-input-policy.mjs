@@ -59,7 +59,8 @@ export function createTempleResetTrace(){
 // Evidence only: no admission, no client score override, no game memory writes.
 export const TEMPLE_RESTART_ANCHORS=Object.freeze({
  'alternate-timing':Object.freeze({artifact:17128479182,terminalFrame:15083,score:2690,zeroFrame:16091,zeroHash:'d1ecf035f3ecd72906db5ad06a4e76ff351bfa7a8b0efbf3c5f8d7b7b5fdad36',entryFrame:16214,entryHash:'dd72f0d3e04d0fdf8b21541b68710b7718ba6d0f69da305af4cc29264d2e01fa'}),
- 'stop-and-jump':Object.freeze({artifact:17129414428,terminalFrame:15213,score:2700,zeroFrame:16221,zeroHash:'7fdec7418c6446a18ada5ca5dfcedefa3af4842fceeb59125389f0cf44fbe7e5',entryFrame:16344,entryHash:'3adf47309dfb650f51851ba580b58fc37575766a7697755a7de44991a135804e'})
+ 'stop-and-jump':Object.freeze({artifact:17129414428,terminalFrame:15213,score:2700,zeroFrame:16221,zeroHash:'7fdec7418c6446a18ada5ca5dfcedefa3af4842fceeb59125389f0cf44fbe7e5',entryFrame:16344,entryHash:'3adf47309dfb650f51851ba580b58fc37575766a7697755a7de44991a135804e'}),
+ 'falling-hazard-stop-bounded':Object.freeze({artifact:17149061235,terminalFrame:15761,score:2730,zeroFrame:16768,zeroHash:'41e5c810426c12b1fa8c5b62436152182a4ecad6b3813770f9cd12d2fa3264b7',entryFrame:16892,entryHash:'3978020a41fcf45393dab862a3619355989a1a55c0e9d7eae7af0e0006e2c2a1'})
 });
 export function matchesTempleRestartAnchor(route,original){
  if(!Object.hasOwn(TEMPLE_RESTART_ANCHORS,route))return null;
@@ -102,7 +103,8 @@ export function matchesTempleSecondAttempt({previousScore,entryFrame,candidate,c
 // Native run50092197599: independently reproduced second positive finishes.
 export const TEMPLE_SECOND_ATTEMPT_ANCHORS=Object.freeze({
  'alternate-timing':Object.freeze({artifact:17136960345,frame:16612,score:10,hash:'e1892c9f585c7b749aa01f5627448331f571e026164504c94d2595b508228f67'}),
- 'stop-and-jump':Object.freeze({artifact:17134817622,frame:16746,score:10,hash:'4a741691e85075de6675f3fa8536b02afb1a8a1bd6bf928b14b15abcf6733e51'})
+ 'stop-and-jump':Object.freeze({artifact:17134817622,frame:16746,score:10,hash:'4a741691e85075de6675f3fa8536b02afb1a8a1bd6bf928b14b15abcf6733e51'}),
+ 'falling-hazard-stop-bounded':Object.freeze({artifact:17149061235,frame:17295,score:10,hash:'6a58f6a8e93e36259bebe20c099437696bbecab5bd390bb6104555585ea6c72c'})
 });
 export function matchesTempleSecondAttemptAnchor(route,original){
  if(!Object.hasOwn(TEMPLE_SECOND_ATTEMPT_ANCHORS,route))return null;
@@ -127,12 +129,15 @@ export function createBoundedTempleHazardInput(){
 
 // Native bounded-route failure anchor, artifact17144063650, run50109487946.
 export const BOUNDED_TEMPLE_FAILURE=Object.freeze({frame:15761,score:2730,hash:'ca483630ea37cf2e61947da485da84decf535f53b537219e8d1e0cbeee7571f4',lossFrames:Object.freeze([14057,14864,15081,15417,15732])});
+export const TEMPLE_PRE_LOSS_FRAMES=120;
 export function matchesBoundedTempleFailure(original){
  const a=BOUNDED_TEMPLE_FAILURE,t=original?.terminal;
- return Boolean(original?.route===TEMPLE_BOUNDED_HAZARD_ROUTE&&t?.kind==='third-failure'&&t.frame===a.frame&&t.score===a.score&&t.level===3&&t.stableFrames===25&&t.eligibleForSubmission===false&&original.samples?.at(-1)?.ramSha256===a.hash&&JSON.stringify(original.lossWindows?.map(w=>w.frame))===JSON.stringify(a.lossFrames)&&original.lossWindows.every((w,i)=>w.deaths===i+1&&w.frames.length===17&&w.frames.every((s,j)=>s.frame===w.frame-16+j)));
+ return Boolean(original?.route===TEMPLE_BOUNDED_HAZARD_ROUTE&&t?.kind==='third-failure'&&t.frame===a.frame&&t.score===a.score&&t.level===3&&t.stableFrames===25&&t.eligibleForSubmission===false&&original.samples?.at(-1)?.ramSha256===a.hash&&JSON.stringify(original.lossWindows?.map(w=>w.frame))===JSON.stringify(a.lossFrames)&&original.lossWindows.every((w,i)=>w.deaths===i+1&&w.frames.length===TEMPLE_PRE_LOSS_FRAMES+1&&w.frames.every((s,j)=>s.frame===w.frame-TEMPLE_PRE_LOSS_FRAMES+j)));
 }
 // Read-only, bounded rolling history. Snapshot values rather than retaining
-// mutable VIC register references; capture 16 frames before each native loss.
+// mutable VIC register references; capture 120 frames before each native loss. The original 16-frame windows
+// mostly showed stationary sprites (artifact17149061235). Longer history
+// remains evidence only, not proof of collision cause.
 export function createTempleLossRecorder(){
  let previous=null,lastFrame=null,ring=[],windows=[];
  return Object.freeze({observe({frame,stage,players,deaths,active,mask,regs}={}){
@@ -140,7 +145,7 @@ export function createTempleLossRecorder(){
   lastFrame=frame;
   if(stage!==0x33||players!==1){ring=[];previous=null;return;}
   const row={frame,deaths,active:active===true,mask,xy:Array.from(regs.slice(0,17)),enabled:regs[0x15],collisionSprite:regs[0x1e]??null,collisionBackground:regs[0x1f]??null};
-  ring.push(row);if(ring.length>17)ring.shift();
+  ring.push(row);if(ring.length>TEMPLE_PRE_LOSS_FRAMES+1)ring.shift();
   if(previous!==null&&deaths===previous+1&&deaths>=1&&deaths<=5&&windows.length<5)windows.push({frame,deaths,frames:ring.map(s=>({...s,xy:s.xy.slice()}))});
   previous=deaths;
  },snapshot(){return windows.map(w=>({...w,frames:w.frames.map(s=>({...s,xy:s.xy.slice()}))}));}});
