@@ -113,6 +113,19 @@ jobs:
         run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
       - name: Qualify exact Pages staging without publishing
         run: node tests/qualify-pages-staging.mjs --run
+      - name: Verify all scoped routes and exact served release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ccg-css-scope"
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory _site > "$RUNNER_TEMP/ccg-css-scope/http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
+            sleep 1
+          done
+          CCG_BOX_BASE_URL=http://127.0.0.1:8124 CCG_BOX_ATTEMPTS=1 CCG_BOX_RECEIPT="$RUNNER_TEMP/ccg-css-scope/served-artwork-font-css.json" node scripts/verify-game-box-preview.mjs
       - name: Install pinned browser measurement driver
         run: npm install --prefix "$RUNNER_TEMP/ccg-cls-driver" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
       - name: Compare full and page-scoped stylesheet in real Chromium

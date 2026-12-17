@@ -108,14 +108,17 @@ try{
       row.stagedScopedCssRoutes=allFontRoutes.length;
       const home=read('home.html').toString('utf8');
       assert.ok(home.includes(originalScope)&&!home.includes(scope),'Homepage must retain its full regression stylesheet');
+      const servedHome=(await fetchBytes('/home.html')).toString('utf8');
+      assert.ok(servedHome.includes(originalScope)&&!servedHome.includes(scope),'Served homepage must retain full regression stylesheet');
       for(const slug of fontRoutes){
-        fontLinks((await fetchBytes('/games/'+slug+'/')).toString('utf8'));
-        row.pages.push({slug,fontLinksVerified:true});
+        const html=(await fetchBytes('/games/'+slug+'/')).toString('utf8');
+        fontLinks(html);
+        scopeLinks(html,slug);
+        row.pages.push({slug,fontLinksVerified:true,scopedCssVerified:true});
       }
       row.assets.push(await asset(pilot));
       row.assets.push(await asset(scope));
       row.assets.push(await asset(originalScope));
-      for(const slug of fontRoutes)scopeLinks((await fetchBytes('/games/'+slug+'/')).toString('utf8'),slug);
       const collection='/games/collections/top-picks.html';
       const links=topPicks(read(collection.slice(1)).toString('utf8'));
       assert.deepEqual(topPicks((await fetchBytes(collection)).toString('utf8')),links,'Served Top Picks fallback differs from staging');
