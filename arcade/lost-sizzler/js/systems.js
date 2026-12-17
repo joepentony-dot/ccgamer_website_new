@@ -1126,6 +1126,24 @@ window.CCGSystems=(()=>{
     const pad=(world?.sanctuaryPads||[]).find(q=>q.x===x&&q.y===y);
     return pad&&inSanctuary(world,x,y)&&W.playerWalkable(world.map,x,y,host)?pad:null;
   }
+  // R383: a second, non-blocking NPC in an actual Sanctuary away from the entrance.
+  function prepareSanctuaryResident(world,host,run){
+    host.r383Resident=null;
+    if(!run||run.floor<2||run.daily||run.specialMode||run.tutorial||run.tutorialSandbox)return null;
+    const occupied=[...(world.decor||[]),...(world.wallLights||[]),...(world.sanctuaryPads||[]),...(host.items||[]),...(host.enemies||[]),...(host.doors||[]),...(host.chests||[]),...(host.shops||[]),...(host.traps||[]),...(host.switches||[]),...(host.shrines||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.hazardRooms||[]).flatMap(h=>h.cells||[]),host.guardian,host.stalker,host.rescue,host.r349Questgiver,world.start,world.exit].filter(Boolean);
+    const rooms=(world.sanctuaryRooms||[]).map(id=>world.rooms.find(r=>r.id===id)).filter(r=>r&&r.id!==world.startRoomId&&r.id!==world.exitRoomId&&!r.dangerous&&!r.dedicatedHazard).sort((a,b)=>(b.depth||0)-(a.depth||0)||a.id-b.id);
+    for(const room of rooms){
+      const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),candidates=[];
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(W.roomAt(world,x,y)!==room.id||!W.playerWalkable(world.map,x,y,host)||!isPermanentLit(world,x,y)||occupied.some(o=>Math.abs(o.x-x)+Math.abs(o.y-y)<=1))continue;
+        if(![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>W.roomAt(world,x+dx,y+dy)===room.id&&W.playerWalkable(world.map,x+dx,y+dy,host)))continue;
+        candidates.push({x,y,distance:Math.abs(x-cx)+Math.abs(y-cy)});
+      }
+      candidates.sort((a,b)=>a.distance-b.distance||a.y-b.y||a.x-b.x);
+      if(candidates.length){const {x,y}=candidates[0];host.r383Resident={id:"sanctuary-resident-"+run.floor,x,y,roomId:room.id,active:true,contractFloor:2+((Number(run.floor)-2+3)%7)};return host.r383Resident}
+    }
+    return null;
+  }
   function inSanctuary(world,x,y){const id=W.roomAt(world,x,y);return (world.sanctuaryRooms||[]).includes(id)}
   function trapActive(t,now){const phase=(now+t.phase)%t.period;return phase<t.period*.46}
   function roomDoorIds(host,roomId){return (host.doors||[]).filter(d=>d.type==="room"&&d.roomId===roomId).map(d=>d.id)}
@@ -1184,5 +1202,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
