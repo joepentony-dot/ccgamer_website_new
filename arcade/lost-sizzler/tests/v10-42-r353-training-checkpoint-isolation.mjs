@@ -396,3 +396,30 @@ function verifySecretPractice(read,assert){
 }
 verifySecretPractice(read,assert);
 console.log("R369 native secret passage discovery, opening and chest claim PASS");
+
+
+function verifyRecoveryPractice(read,assert){
+ const core=read("game-core.js"),play=read("game-play.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function releaseSealedDeathRoom(","const runtimeDeathRecovery=")+cut(play,"function r348LeaveScoutAtDeathCache(","function triggerRescue(")+cut(play,"function triggerDeathCache(","\nfunction ")+`
+ let world,host,run,p1,p2,mode="playing",score=200,shake=0,damageFlash=0,fire1=0,fire2=0,fireBuffer1=0,fireBuffer2=0;
+ const events=[],input=new Set(),explored=new Map(),S={sfx(){},isEnabled:()=>true},P={gold:"gold",cyan:"cyan",red:"red"},performance={now:()=>1000};
+ function addEventListener(){}
+ const showToast=()=>{},sync=()=>{},floatText=()=>{},burst=()=>{},ring=()=>{},say=()=>{},queueLevelChoice=()=>{},focusGameplayKeyboard=()=>{},offerFloorSave=()=>{},restoreWeightBridgeAfterRespawn=()=>false,dispatchEvent=e=>events.push(e),CustomEvent=class{constructor(type,opts){this.type=type;this.detail=opts.detail}},endRun=()=>{mode="ended"},setTimeout=()=>{};
+ return {W,PGR,SYS,trainingChamberPlan,prepareTrainingRecovery,seedTrainingRecovery,trainingObjective,authoritativeDamagePlayer,finishPendingDeathRespawn,triggerDeathCache,score:()=>score,mode:()=>mode,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;mode="playing";score=200;pendingDeathConfirmation=null;events.length=0}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")},removeItem:()=>{throw Error("unexpected campaign deletion")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
+  const plan=api.trainingChamberPlan("recovery-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
+  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const pos=api.prepareTrainingRecovery(world,host,run);assert(pos,"recovery fixture missing "+difficulty);const f=host.trainingFixture,p={id:"P1",name:"Training",...pos,health:12,maxHealth:12,mana:100,maxMana:100,level:1,xp:0,totalXp:0,armor:0,inventory:[],inventorySlots:5,inventoryCapacityVersion:2,skills:[],pendingLevels:0};api.set(world,host,run,p);
+  assert(api.seedTrainingRecovery(p,run,host));assert.equal(p.health,1);assert.equal(p.totalXp,600);assert.equal(api.PGR.inventoryKindCount(p,"potion"),1);
+  const hazard=host.hazardRooms.find(h=>h.id===f.hazardId);assert(api.SYS.hazardCellState(hazard,f.target.x,f.target.y,800).active);assert(!api.SYS.hazardCellState(hazard,pos.x,pos.y,800).active);assert(api.trainingObjective(run,host,p).includes("Stand"));
+  Object.assign(p,f.target);api.authoritativeDamagePlayer(p,1,false,"TRAINING RECOVERY EMBERS trap");assert.equal(api.mode(),"respawning");assert.equal(run.stats.deaths,1);assert.equal(api.score(),100);assert(p.totalXp<600);assert.equal(p.inventory.length,0);assert.equal(p.x,world.start.x);assert.equal(p.y,world.start.y);
+  const cache=host.deathCaches.find(c=>c.id===f.cacheId);assert(cache?.active&&cache.score===100&&cache.xp>0);assert(api.trainingObjective(run,host,p).includes("Confirm"));assert(!api.finishPendingDeathRespawn({playerId:"P2"}));assert(api.finishPendingDeathRespawn({playerId:"P1"}));assert.equal(api.mode(),"playing");assert(api.trainingObjective(run,host,p).includes("Return"));
+  api.triggerDeathCache(p);assert(cache.active);Object.assign(p,f.target);api.triggerDeathCache(p);assert(!cache.active);assert.equal(api.score(),200);assert.equal(p.totalXp,600);assert.equal(api.PGR.inventoryKindCount(p,"potion"),1);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));api.triggerDeathCache(p);assert.equal(api.score(),200);assert.equal(run.stats.deathCachesRecovered,1);
+  const campaign=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.prepareTrainingRecovery(world,host,campaign),null);
+ }
+ assert(read("v10-23-tutorial-guidance.js").includes('recovery.id="training-recovery-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("recovery-basics")'));assert(play.includes('if(!run.tutorialSandbox)PGR.clearCheckpoint()'));
+}
+verifyRecoveryPractice(read,assert);
+console.log("R370 native death, confirmation and cache recovery PASS");
