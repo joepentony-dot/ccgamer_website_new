@@ -40,6 +40,9 @@ jobs:
           import hashlib, json, os
           from pathlib import Path
           from PIL import Image
+          import sys
+          sys.path.insert(0,'scripts')
+          from measure_game_thumbnail_lossless import png_chunks, PNG_SIGNATURE
           folder=Path(os.environ['RUNNER_TEMP'])/'game-thumbnail-pilot'
           report=json.loads((folder/'report.json').read_text())
           expected=set('20_tons_new.png zeewolf.jpg the_settlers_new.png the_immortal_new.png three_stooges.png darkseed.png schizofrenia_new.png POSTER_PASTER.png civilization.png'.split())
@@ -61,6 +64,8 @@ jobs:
                   with Image.open(original) as a, Image.open(candidate) as b:
                       assert a.size==b.size and a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes()
                       assert a.info.get('icc_profile')==b.info.get('icc_profile')
+                  if candidate.read_bytes().startswith(PNG_SIGNATURE):
+                      assert [c[2] for c in png_chunks(original.read_bytes()) if c[0]!=b'IDAT']==[c[2] for c in png_chunks(candidate.read_bytes()) if c[0]!=b'IDAT']
                   assert row['bytesSaved']==row['sourceBytes']-row['candidateBytes']
                   assert row['bytesSaved']>=max(1024,row['sourceBytes']*.1)
                   total+=row['bytesSaved']
