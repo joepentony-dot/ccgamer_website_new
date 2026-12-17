@@ -957,7 +957,7 @@ window.CCGSystems=(()=>{
     // ordinary roaming population in deterministic host order.
     const populationScale=Math.max(.5,Math.min(1,Number(diff.enemyPopulation??1)));
     if(populationScale<1){
-      const ordinary=(host.enemies||[]).filter(e=>e&&!e.follower&&!e.guardian&&!e.champion&&!e.deathStalker&&!e.voidStalker&&!e.spider&&!e.skeleton&&!e.furnitureEnemy);
+      const ordinary=(host.enemies||[]).filter(e=>e&&!e.follower&&!e.guardian&&!e.champion&&!e.deathStalker&&!e.voidStalker&&!e.spider&&!e.skeleton&&!e.furnitureEnemy&&!e.sigilDefender&&!e.exitWarden);
       const keepCount=Math.max(8,Math.ceil(ordinary.length*populationScale)),keepIds=new Set(ordinary.slice(0,keepCount).map(e=>e.id));
       host.enemies=(host.enemies||[]).filter(e=>!ordinary.includes(e)||keepIds.has(e.id));
       host.v142DifficultyPopulation={difficulty:String(run.difficulty||"ARCADE"),scale:populationScale,before:ordinary.length,kept:keepCount};
