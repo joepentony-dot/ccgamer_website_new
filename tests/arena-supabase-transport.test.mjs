@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createArenaSupabaseTransport} from '../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
+import {createArenaSupabaseTransport,openArenaHostedPilot} from '../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
 const SITE='https://www.cheekycommodoregamer.co.uk',SOURCE='https://lcslgxpgmttaexsorxik.supabase.co';
 const id='11111111-1111-4111-8111-111111111111',sid='22222222-2222-4222-8222-222222222222',aid='33333333-3333-4333-8333-333333333333',nonce='a'.repeat(64);
 const jwt=v=>'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture';
@@ -97,4 +97,44 @@ test('pre-play private best requires expected member before sending any request'
  assert.equal(JSON.parse(Buffer.from(x.calls[0].init.headers.Authorization.split('.')[1],'base64url')).sub,other);
  x.set(null);assert.equal(await x.t.personalBest({expectedMemberId:other}),null);
  assert.equal(x.calls.length,1);
+});
+
+test('pilot transport requires exact eligible profile, member and session; normal boards remain anonymous',async()=>{
+ const x=setup({profile:drop,pilotSession:{id,sid}});
+ assert.equal(await x.t.pilotAdmitted(),false); // null RPC response, no entitlement
+ x.replies.push(true);assert.equal(await x.t.pilotAdmitted(),true);
+ x.replies.push([{displayName:'Pilot',score:280,achievedAt:new Date().toISOString()}]);
+ assert.equal((await x.t.board())[0].score,280);
+ assert.equal(x.calls.at(-1).init.headers.Authorization,'Bearer '+session().access_token);
+ assert.equal(x.calls.at(-1).body.p_game_key,drop.gameKey);
+ const before=x.calls.length;x.set(session(aid));
+ assert.equal(await x.t.board(),null);assert.equal(x.t.phase,'closed');assert.equal(x.calls.length,before);
+ assert.equal(createArenaSupabaseTransport({...x.args,profile:cross}),null);
+ const normal=setup();assert.equal(await normal.t.pilotAdmitted(),false);assert.equal(normal.calls.length,0);
+});
+function pilotFixture({search='?arena-pilot=1',allowed=true,enabled=true,publicFlag=false,changeAfterCheck=false,gameKey=drop.gameKey}={}){
+ const x=setup({profile:drop});let listener=null,revoked=0,calls=0,closed=0,activeSession=session();
+ const win={...x.args.win,location:{origin:SITE,pathname:'/emulator/c64/',search},CCG_ARENA_TOP5_ENABLED:enabled,CCG_ARENA_TOP5_DROPZONE_ENABLED:publicFlag,
+  ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:activeSession}})}})},
+  addEventListener:(n,fn)=>{if(n==='ccg:auth-changed')listener=fn;},
+  removeEventListener:(n,fn)=>{if(n==='ccg:auth-changed'&&listener===fn)listener=null;}};
+ const makeTransport=args=>{calls++;assert.equal(args.pilotSession.id,id);assert.equal(args.pilotSession.sid,sid);assert.equal(args.profile.gameKey,gameKey);return {enabled:true,phase:'idle',pilotAdmitted:async()=>{if(changeAfterCheck)activeSession=session(aid);return allowed;},close:()=>{closed++;}};};
+ return {open:()=>openArenaHostedPilot({win,gameKey,makeTransport,onRevoked:()=>{revoked++;}}),fire:event=>listener?.({detail:{event}}),stats:()=>({calls,closed,revoked,listening:Boolean(listener)})};
+}
+test('pilot entry requires explicit URL and exact disabled game; rejects false or stale server entitlement',async()=>{
+ for(const options of [{search:''},{search:'?arena-pilot=1&arena-pilot=1'},{enabled:false},{publicFlag:true},{gameKey:cross.gameKey}]){
+  const x=pilotFixture(options);assert.equal(await x.open(),null);assert.equal(x.stats().calls,0);
+ }
+ for(const options of [{allowed:false},{changeAfterCheck:true}]){
+  const x=pilotFixture(options);assert.equal(await x.open(),null);assert.deepEqual(x.stats(),{calls:1,closed:1,revoked:0,listening:false});
+ }
+});
+test('admitted pilot stays bound to initial session and revokes all transports on auth change',async()=>{
+ const x=pilotFixture(),gate=await x.open();assert.ok(gate?.active);
+ assert.equal(x.stats().calls,1);
+ const t=gate.makeTransport();assert.equal(t.enabled,true);
+ x.fire('TOKEN_REFRESHED');assert.equal(gate.active,true);
+ x.fire('SIGNED_OUT');assert.equal(gate.active,false);assert.equal(t.enabled,false);assert.equal(gate.makeTransport(),null);
+ assert.deepEqual(x.stats(),{calls:2,closed:2,revoked:1,listening:false});
+ gate.dispose();assert.equal(x.stats().closed,2);
 });

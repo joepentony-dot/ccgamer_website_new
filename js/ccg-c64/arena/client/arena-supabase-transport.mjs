@@ -5,7 +5,7 @@
 import {validArenaCommunityName as validName} from '../arena-community-name.mjs?ccg_rev=20261210_top5_v4';
 const SITE='https://www.cheekycommodoregamer.co.uk';
 const SOURCE='https://lcslgxpgmttaexsorxik.supabase.co';
-import {exactArenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
+import {exactArenaScoreProfile,arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const NONCE=/^[a-f0-9]{64}$/;
 const JWT=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -38,8 +38,10 @@ async function boundedJSON(response,cap){
  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap){await reader.cancel();return null;}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch{return null;}finally{reader.releaseLock();}
 }
-export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false}={}){
+export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false,pilotSession=null}={}){
  if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!exactArenaScoreProfile(profile,{paradroidAdmission})||typeof fetchImpl!=='function')return null;
+ const pilot=pilotSession===null?null:Object.freeze({id:pilotSession?.id,sid:pilotSession?.sid});
+ if(pilot&&(!['c64-dropzone','c64-paradroid'].includes(profile.gameKey)||!UUID.test(pilot.id||'')||!UUID.test(pilot.sid||'')))return null;
  const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,cancelRecovery=false,requestInFlight=false,abort=null,lastStatusAt=0;
  async function rpc(name,body,{auth=true,cap=4096,expectedMemberId=null}={}){
   if(closed)return null;
@@ -47,7 +49,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   const controller=new AbortController();abort=controller;const timer=setTimeout(()=>controller.abort(),10000);
   try{
    const headers={'Content-Type':'application/json','apikey':key};
-   if(auth){const shared=client??await win.ccgSupabase?.getClient?.();const result=await shared?.auth?.getSession?.();const s=!result?.error&&sessionBinding(result?.data?.session);if(!s||closed||controller.signal.aborted){if(!s&&binding)close();return null;}if(expectedMemberId!==null&&s.id!==expectedMemberId)return null;if(binding&&(binding.id!==s.id||binding.sid!==s.sid)){close();return null;}binding??={id:s.id,sid:s.sid};headers.Authorization='Bearer '+s.token;}else if(JWT.test(key)){headers.Authorization='Bearer '+key;}
+   if(auth){const shared=client??await win.ccgSupabase?.getClient?.();const result=await shared?.auth?.getSession?.();const s=!result?.error&&sessionBinding(result?.data?.session);if(!s||closed||controller.signal.aborted){if(!s&&binding)close();return null;}if(pilot&&(s.id!==pilot.id||s.sid!==pilot.sid)){close();return null;}if(expectedMemberId!==null&&s.id!==expectedMemberId)return null;if(binding&&(binding.id!==s.id||binding.sid!==s.sid)){close();return null;}binding??={id:s.id,sid:s.sid};headers.Authorization='Bearer '+s.token;}else if(JWT.test(key)){headers.Authorization='Bearer '+key;}
    if(closed||controller.signal.aborted)return null;
    const result=await fetchImpl(SOURCE+'/rest/v1/rpc/'+name,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',headers,body:raw,signal:controller.signal});
    const v=await boundedJSON(result,cap);return closed||controller.signal.aborted?null:v;
@@ -75,6 +77,10 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
  const simple=r=>Object.freeze({status:outcome(r),verification:TRUST,publicRankingUpdated:r.publicRankingUpdated});
  return Object.freeze({
   get enabled(){return !closed;},get phase(){return phase;},
+  async pilotAdmitted(){
+   if(!pilot||closed||requestInFlight||phase!=='idle')return false;
+   requestInFlight=true;try{return await rpc('ccg_arena_top5_pilot_admitted',{p_game_key:p.gameKey},{auth:true,cap:128})===true;}finally{requestInFlight=false;}
+  },
   async start({publishName,consent=false,board='alltime',challengeSlug=null}={}){
    if(closed||requestInFlight||phase!=='idle'||consent!==true||!validName(publishName)||board!=='alltime'||challengeSlug!==null)return null;
    phase='starting';const r=await attempt({action:'start',gameKey:p.gameKey,catalogId:p.catalogId,mediaSha256:p.mediaSha256,mediaBytes:p.mediaBytes,rulesVersion:1,board,publishName});
@@ -110,7 +116,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   },
   async board(limit=5){
    if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>5)return null;
-   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:false,cap:4096});}finally{requestInFlight=false;}
+   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:pilot!==null,cap:4096});}finally{requestInFlight=false;}
    if(closed||!Array.isArray(r)||r.length>limit)return null;const rows=[];let last=Infinity,lastTime=-Infinity;
    for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;if(validName(v.displayName))rows.push(Object.freeze({...v}));}return Object.freeze(rows);
   },
@@ -125,4 +131,53 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   },
   close,invalidate:close
  });
+}
+
+/** Explicit restricted acceptance entry. No public flag change, guest fallback,
+ * identity override or cached entitlement. Caller must mount only after the
+ * server confirms admission and synchronously clear private UI on revocation.
+ * A fresh page/selection is required after auth changes.
+ */
+export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchImpl=globalThis.fetch,isCurrent=()=>true,onRevoked=()=>{},makeTransport=createArenaSupabaseTransport}={}){
+ const flag=gameKey==='c64-dropzone'?'CCG_ARENA_TOP5_DROPZONE_ENABLED':gameKey==='c64-paradroid'?'CCG_ARENA_TOP5_PARADROID_ENABLED':null;
+ if(!flag||win?.location?.origin!==SITE||!['/emulator/c64/','/emulator/c64/index.html'].includes(win.location.pathname)||win.CCG_ARENA_TOP5_ENABLED!==true||win[flag]===true||!isCurrent())return null;
+ const q=new URLSearchParams(win.location.search||'');
+ if(q.getAll('arena-pilot').length!==1||q.get('arena-pilot')!=='1')return null;
+ let active=true,admitted=false,client=null,session=null;
+ const transports=new Set();
+ const current=()=>active&&isCurrent();
+ function dispose(){
+  if(!active)return;active=false;
+  win.removeEventListener?.('ccg:auth-changed',authChanged);
+  for(const t of transports){try{t.close();}catch{}}
+  transports.clear();
+ }
+ function authChanged(e){
+  if(e?.detail?.event==='TOKEN_REFRESHED')return;
+  const was=admitted;dispose();if(was){try{onRevoked();}catch{}}
+ }
+ win.addEventListener?.('ccg:auth-changed',authChanged);
+ const profile=arenaScoreProfile(gameKey);
+ function open(){
+  if(!current()||!session||!client)return null;
+  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',pilotSession:{id:session.id,sid:session.sid}});
+  if(!t)return null;
+  transports.add(t);
+  function close(){transports.delete(t);t.close();}
+  return Object.freeze({get enabled(){return current()&&t.enabled;},get phase(){return t.phase;},pilotAdmitted:()=>t.pilotAdmitted(),start:(...args)=>t.start(...args),finish:(...args)=>t.finish(...args),status:(...args)=>t.status(...args),cancel:(...args)=>t.cancel(...args),board:(...args)=>t.board(...args),personalBest:(...args)=>t.personalBest(...args),close,invalidate:close});
+ }
+ try{
+  client=await win.ccgSupabase?.getClient?.();
+  const first=await client?.auth?.getSession?.();
+  session=!first?.error&&sessionBinding(first?.data?.session);
+  if(!session||!current())return null;
+  const check=open();if(!check)return null;
+  let allowed=false;try{allowed=await check.pilotAdmitted();}finally{check.close();}
+  if(!allowed||!current())return null;
+  const again=await client.auth.getSession();
+  const next=!again?.error&&sessionBinding(again?.data?.session);
+  if(!next||next.id!==session.id||next.sid!==session.sid||!current())return null;
+  admitted=true;
+  return Object.freeze({get active(){return current();},makeTransport:open,dispose});
+ }catch{return null;}finally{if(!admitted)dispose();}
 }
