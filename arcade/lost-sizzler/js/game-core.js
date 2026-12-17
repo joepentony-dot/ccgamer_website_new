@@ -183,6 +183,7 @@ function r286AdoptScenery(w,h,r,profile){
 }
 // R355: explicit, deterministic combat practice using the existing world, actors and pickups.
 function trainingChamberPlan(chamber){
+  if(chamber==="sigil-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"FINAL SIGIL PRACTICE",copy:"A practice version of the final escape on Floor 1. The main objective is prepared. Clear every defender, collect the Sigil and reach the real exit. No campaign progress is saved."};
   if(chamber==="exit-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"EXIT CHAMBER",copy:"The practice map is already explored. Check the sealed stairs, defeat the Guardian, then step onto the exit. Only the final campaign escape requires the Awakened Sigil."};
   if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Follow the short passage into the permanently lit Sanctuary. Once inside, use your restoration potion to recover health."};
   if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
@@ -506,6 +507,40 @@ function trainingWindObjective(run,host,player){
 // R370: native hazard close to the actual floor respawn.
 // R372: a real Sanctuary and a short, passable approach from outside.
 // R373: train the actual Threshold stairs, not the final Citadel Sigil gate.
+// R374: rehearse the final Sigil transaction on a Floor 1 sandbox, not paid-depth content.
+function prepareTrainingSigil(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="sigil-basics"||Number(run.floor)!==1||host.objective?.type!=="explore_guardian")return null;
+  const room=world.rooms[host.sigilRoomId],gate=(host.doors||[]).find(d=>d.sigilGate&&d.roomId===room?.id),warden=host.sigilWarden,defenders=SYS.sigilDefendersAlive(host);
+  if(!room||!gate||!warden?.alive||!defenders.includes(warden)||defenders.length<2||!host.guardian||room.dedicatedHazard)return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.chests,host.generators,host.blockingDecor,world.decor,world.wallLights,host.shops,host.shrines,host.switches])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))busy.add(q.x+","+q.y);
+  for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(q.x+","+q.y);
+  const released={...host,doors:host.doors.map(d=>d.sigilGate?{...d,locked:false,open:true}:d)};
+  const directions=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(const [dx,dy] of directions){
+    const spawn={x:gate.x+dx,y:gate.y+dy};
+    if(W.roomAt(world,spawn.x,spawn.y)!==room.id||!W.playerWalkable(world.map,spawn.x,spawn.y,released)||busy.has(spawn.x+","+spawn.y))continue;
+    const queue=[{...spawn,d:0}],seen=new Set([spawn.x+","+spawn.y]);let distance=-1;
+    for(let i=0;i<queue.length;i++){
+      const q=queue[i];if(q.x===world.exit.x&&q.y===world.exit.y){distance=q.d;break}
+      for(const [sx,sy] of directions){const x=q.x+sx,y=q.y+sy,k=x+","+y;if(seen.has(k)||!W.playerWalkable(world.map,x,y,released))continue;seen.add(k);queue.push({x,y,d:q.d+1})}
+    }
+    if(distance<1)continue;
+    // Explicit scenario precondition; no score, XP or defeat is awarded for this.
+    host.guardian.alive=false;host.guardian.hp=0;host.exitOpen=false;
+    host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,wardenId:warden.id,gateId:gate.id,itemIds:[],collectedIds:[],sigilCollected:false,complete:false,exitDistance:distance};
+    host.revision=(host.revision||0)+1;return spawn;
+  }
+  return null;
+}
+function trainingSigilObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="sigil-basics"||!player)return null;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  const remaining=SYS.sigilDefendersAlive(host).length;
+  if(remaining)return "SIGIL PRACTICE · Defeat every defender · "+remaining+" remaining";
+  if(!host.sigilResolved||!f.sigilCollected)return "SIGIL PRACTICE · Collect the released Exit Sigil";
+  return host.exitOpen?"SIGIL PRACTICE · Reach the unlocked exit":"SIGIL PRACTICE · Wait for the gate to release";
+}
 function prepareTrainingExit(world,host,run){
   if(!run?.tutorialSandbox||run.trainingChamber!=="exit-basics"||Number(run.floor)!==1||host.objective?.type!=="explore_guardian")return null;
   const guardian=host.guardian,exit=world.exit,room=world.rooms.find(r=>r.id===world.exitRoomId);
@@ -524,14 +559,16 @@ function prepareTrainingExit(world,host,run){
   return null;
 }
 function seedTrainingExitMap(world,host,run,player,exploration){
-  if(!run?.tutorialSandbox||host?.trainingFixture?.id!=="exit-basics"||!player)return false;
+  if(!run?.tutorialSandbox||!["exit-basics","sigil-basics"].includes(host?.trainingFixture?.id)||!player)return false;
   const seen=new Set(exploration.get(player.id)||[]);
   for(const room of world.rooms.filter(r=>!r.optional&&r.id!==world.exitRoomId))seen.add(Math.floor(room.x+room.w/2)+","+Math.floor(room.y+room.h/2));
   exploration.set(player.id,seen);return PGR.roomCompletion(seen,world)>=.7;
 }
 function completeTrainingExit(run,host,world,player){
   const f=host?.trainingFixture;
-  if(!run?.tutorialSandbox||f?.id!=="exit-basics"||player?.id!=="P1"||!f.defeated||host.guardian?.alive!==false||!host.objective?.complete||!host.exitOpen||player.x!==world.exit.x||player.y!==world.exit.y)return false;
+  if(!run?.tutorialSandbox||!["exit-basics","sigil-basics"].includes(f?.id)||player?.id!=="P1"||!host.objective?.complete||!host.exitOpen||player.x!==world.exit.x||player.y!==world.exit.y)return false;
+  if(f.id==="exit-basics"&&(!f.defeated||host.guardian?.alive!==false))return false;
+  if(f.id==="sigil-basics"&&(!f.sigilCollected||!host.exitSigilCollected||!host.sigilResolved||SYS.sigilDefendersAlive(host).length))return false;
   if(f.complete)return false;f.complete=true;return true;
 }
 function trainingExitObjective(run,host,player){
@@ -584,7 +621,7 @@ function trainingSanctuaryObjective(run,host,player){
   return "SANCTUARY PRACTICE · Use your restoration potion inside the refuge";
 }
 function seedTrainingGuardian(player,run,host){
-  if(!run?.tutorialSandbox||!["guardian-basics","exit-basics"].includes(host?.trainingFixture?.id)||!player)return false;
+  if(!run?.tutorialSandbox||!["guardian-basics","exit-basics","sigil-basics"].includes(host?.trainingFixture?.id)||!player)return false;
   if(!PGR.inventoryAdd(player,{kind:"potion",name:"Potion",short:"POT",qty:1}))return false;
   player.weapon=baseWeapon();player.firearmUnlocked=true;player.health=player.maxHealth;player.mana=player.maxMana;
   return true;
@@ -751,12 +788,12 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)):null;
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
-  if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(["guardian-basics","exit-basics"].includes(run.trainingChamber)&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
+  if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(["guardian-basics","exit-basics","sigil-basics"].includes(run.trainingChamber)&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
-  host.worldRef=world;host.enteredRoomIds=[];if(host.trainingFixture?.id==="exit-basics"&&!seedTrainingExitMap(world,host,run,p1,explored))delete host.trainingFixture;for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
+  host.worldRef=world;host.enteredRoomIds=[];if(["exit-basics","sigil-basics"].includes(host.trainingFixture?.id)&&!seedTrainingExitMap(world,host,run,p1,explored))delete host.trainingFixture;for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
   // may be restored by late world staging or compatibility code.
   host.traps=[];
@@ -778,6 +815,7 @@ function beginRun({seed=null,trainingChamber=null}={}){
   const diff=UI.difficulty?.value||"ARCADE";
   run=PGR.makeRun({difficulty:diff,seed:practice?.seed||seed});if(practice||window.CCGLostSizzlerOnboardingV120?.state?.tutorialRequested)run.tutorialSandbox=true;if(practice)run.trainingChamber=practice.id;run.modifier=PGR.chooseFloorModifier(run);score=0;won=false;playMode="solo";startWorld(PGR.floorSeed(run),false,false,false);mode="playing";UI.menu.classList.add("hidden");setRunPresentation(true);S.sfx("join");S.startMusic();floorEntryCheckpoint=null;
   try{window.dispatchEvent(new CustomEvent("ccg:run-started",{detail:{run,playMode,restored:false}}))}catch(_){}
+  if(practice?.id==="sigil-basics"&&host.trainingFixture){SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));triggerSigilRoom(p1);sync()}
   if(practice){showToast(practice.title,host.trainingFixture?practice.copy:"Practice layout unavailable. Return to the menu to retry.","cyan",9000)}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
 }
 async function startSolo(){const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;return beginRun()}
@@ -822,7 +860,9 @@ function renderInventoryHudIfChanged(player,useKeys){
 }
 // R357: observe real player actions; no rewards or campaign progress are granted.
 function noteTrainingPickup(run,host,item,player){
-  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player||player.id!=="P1"||!f.itemIds.includes(item?.id))return false;
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player||player.id!=="P1")return false;
+  if(f.id==="sigil-basics"&&item?.kind==="exitSigil"&&host.sigilResolved&&host.exitSigilCollected&&!SYS.sigilDefendersAlive(host).length&&(host.items||[]).some(q=>q.id===item.id&&q.active===false)){f.sigilCollected=true;return true}
+  if(!f.itemIds.includes(item?.id))return false;
   f.collectedIds=f.collectedIds||[];if(f.collectedIds.includes(item.id))return false;
   f.collectedIds.push(item.id);return true;
 }
@@ -859,6 +899,7 @@ function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
 function trainingObjective(run,host,player){
   if(!run?.tutorialSandbox||!run.trainingChamber)return null;
   const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="sigil-basics")return trainingSigilObjective(run,host,player);
   if(f.id==="exit-basics")return trainingExitObjective(run,host,player);
   if(f.id==="sanctuary-basics")return trainingSanctuaryObjective(run,host,player);
   if(f.id==="guardian-basics")return trainingGuardianObjective(run,host,player);
