@@ -8,8 +8,9 @@ Run the candidate builder outside the repository, with Python 3, Pillow and a li
 ```
 python scripts/build-desktop-game-overlays.py --output /path/to/new-candidate-directory --font /path/to/installed-bold-font.ttf --only 1942 720-degrees
 node --test tests/desktop-game-artwork-cabinet.test.mjs
+python -m unittest discover -s tests -p test_desktop_game_overlay_routes.py
 ```
-Omit --only to audit/render all eligible entries. The builder uses existing generated verified Play in C64 Emulator links, never fuzzy matches, and reports missing links/art and shared IDs. It preserves sources, writes new candidate WebP files and a checksum report only outside the repository.
+Omit --only to audit/render all eligible entries. The builder requires agreement between each canonical game page’s sole marked Play in C64 Emulator link, the generated play-links.json entry, the catalogue video ID and canonical fallback path. Ambiguous query parameters, invalid marked links, duplicate route slugs and mismatched identities fail closed. It never fuzzy matches and reports missing or inconsistent links, missing art and shared IDs. Media checksum binding is still required before approval. It preserves sources, writes new candidate WebP files and a checksum report only outside the repository.
 
 The initial layout is a prototype using existing box art, not a claim of original clear-logo artwork or bespoke artistic approval. Original LaunchBox cover/logo candidates need platform, title, edition, region, source URL and reuse permission checked before importing. Do not hotlink or bulk copy without authorisation. The production manifest is intentionally empty. Only reviewed, approved artwork with verified media identity may enter it. The visual adapter and scoped CSS are not wired into app.js yet: coordinate the shared load/dispose hook, cache revision and CI with Master Control and the active Arena PRs before doing so. No per-frame work, no mobile fetch, no live change.
 

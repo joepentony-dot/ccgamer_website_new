@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -16,6 +17,41 @@ W, H = 1600, 900
 APERTURE = (384, 138, 1216, 762)
 SAFE = re.compile(r"^[a-z0-9][a-z0-9-]{0,100}$")
 
+def parse_target(target):
+    if not isinstance(target, str) or not target or any(ord(c) < 32 for c in target):
+        return None
+    try:
+        u = urlsplit(unescape(target))
+        q = parse_qs(u.query, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        return None
+    if (u.scheme or u.netloc or u.fragment or u.path != "/emulator/c64/"
+            or set(q) != {"autoplay", "game"} or q["autoplay"] != ["1"]
+            or len(q["game"]) != 1 or not SAFE.fullmatch(q["game"][0])):
+        return None
+    return q["game"][0]
+
+def index_routes(manifest):
+    routes = manifest.get("routes")
+    if not isinstance(routes, list):
+        raise ValueError("missing generated play-link routes")
+    indexed = {}
+    for row in routes:
+        if not isinstance(row, dict) or not isinstance(row.get("slug"), str) or not SAFE.fullmatch(row["slug"]):
+            raise ValueError("invalid generated play-link slug")
+        slug = row["slug"]
+        if slug in indexed:
+            raise ValueError("duplicate generated play-link slug: " + slug)
+        indexed[slug] = row
+    return indexed
+
+def verified_route_id(route, slug, video_id, page_id):
+    if (not route or route.get("status") != "play" or route.get("videoId") != video_id
+            or route.get("fallback") != "/games/" + slug + "/"):
+        return None
+    target = parse_target(route.get("target"))
+    return target if target and target == page_id else None
+
 class PlayLinks(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -24,10 +60,7 @@ class PlayLinks(HTMLParser):
         a = dict(attrs)
         if tag != "a" or a.get("data-ccg-play-in-emulator") != "true":
             return
-        u = urlsplit(a.get("href", ""))
-        q = parse_qs(u.query)
-        if not u.scheme and not u.netloc and u.path == "/emulator/c64/" and q.get("autoplay") == ["1"] and len(q.get("game", [])) == 1 and SAFE.fullmatch(q["game"][0]):
-            self.ids.append(q["game"][0])
+        self.ids.append(parse_target(a.get("href", "")))
 
 def game_id(page):
     p = PlayLinks()
@@ -100,6 +133,7 @@ def render(source, title, publisher, year, destination, font_path):
 def build(root, output, font_path, only):
     games=json.loads((root/"games/games.json").read_text(encoding="utf-8"))
     pending={e["slug"] for e in json.loads((root/"data/c64-emulator-links-pending.json").read_text(encoding="utf-8"))["entries"]}
+    routes=index_routes(json.loads((root/"play-links.json").read_text(encoding="utf-8")))
     boxes=root/"resources/images/games/boxes-3d"
     index={}
     for p in boxes.iterdir():
@@ -118,10 +152,11 @@ def build(root, output, font_path, only):
             report.append({"slug":slug,"status":"emulator-match-pending"})
             continue
         page=root/"games"/slug/"index.html"
-        entry=game_id(page) if page.is_file() else None
+        page_id=game_id(page) if page.is_file() else None
+        entry=verified_route_id(routes.get(slug),slug,g["videoid"],page_id)
         if not entry:
             if not selected: continue
-            report.append({"slug":slug,"status":"verified-link-missing"})
+            report.append({"slug":slug,"status":"verified-link-missing-or-inconsistent"})
             continue
         linked_ids.append(entry)
         if not selected: continue
