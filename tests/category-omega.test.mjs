@@ -248,6 +248,14 @@ test('all 15 genre and seven collection records have static first-paint parity',
       const html = fs.readFileSync('games/'+folder+'/'+file,'utf8');
       assert.equal(html.split(link).length-1,1,file);
       assert.ok(html.indexOf(link)<html.indexOf('</head>'),file);
+      let previous=html.indexOf(link);
+      for(const stylesheet of ["ccg-inner-page-density","ccg-responsive-safety","ccg-responsive-page-polish","ccg-sitewide-layout-optimization","ccg-nav-labelled-bridge"]){
+        const href='href="/resources/css/'+stylesheet+'.css"';
+        assert.equal(html.split(href).length-1,1,file+":"+stylesheet);
+        const position=html.indexOf(href);
+        assert.ok(position>previous && position<html.indexOf("</head>"),file+":"+stylesheet);
+        previous=position;
+      }
       assert.equal(html.split('data-ccg-directory="'+kind+'-record"').length-1,1,file);
       assert.equal(html.split('class="ccg-category-omega__kicker"').length-1,1,file);
       assert.equal(html.split('data-ccg-category-discovery="true"').length-1,1,file);

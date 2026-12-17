@@ -1,3 +1,9 @@
+## 17 December 2026 — Aztec Stairs breakthrough and V321 scoring feedback candidate
+
+- Exact #3346 f613ae122fed639df9fdae52e9d5078bbeb5f405 all six workflow families and independent Codex review passed. Merged 1c1dbb05c7095ab159db134fc3ea40cce10a36d1; push deployment not yet verified at this checkpoint.
+- Native job 153975966282 logged level3Qualified=true at 02:08:53 UTC. Original normal input target300/clearance32 timed-cross yielded level3 phase1 at frame13787, score2660, stable25, two losses, no fifth loss, exact cold replay passed. RAM SHA256 2a3f2fde5d7d7b3669f021eb2e1c284368a9e6446703b09fc4343898e01027b7. Artifact 17071722043. Preserve successful-input-trace.json for later-stage qualification. Not full ranked admission.
+- V321 candidate retains detached 44e4c8ac3d1da57600dd34395d4d748b94c67a28 six-file implementation: valid not-ranked feedback explicitly accepted; confirmed private best lower/equal outcome differentiated independently from community board, stale/account-switch guards and no duplicate request. Reconcile on merged main, exact cache v321. New regression source not yet executed. Crossfire enabled; Dropzone and Paradroid still disabled pending genuine authenticated hosted acceptance. No production database or activation changes; no manual approval. Zero paid expenditure.
+
 ## 17 December 2026 — native trace investigation after #3345
 
 - Exact 28cd86a3 passed all six workflows and Codex re-review; merged fb5563bf878cfe96d9e0e999b62e24d1c0fc44c5; Pages 49953494501 job 153970890271 passed and all four push workflows successful. No runtime flag change.

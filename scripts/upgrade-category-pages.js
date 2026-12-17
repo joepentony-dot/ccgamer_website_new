@@ -152,13 +152,16 @@ function renderStaticGenreLayout(html, filename, tuple) {
   const kicker = '<p class="ccg-category-omega__kicker">C64 &amp; Amiga ' + escapeHtml(name.replace(/ Games$/i, "")) + ' archive</p>';
   if (html.includes('class="ccg-category-omega__kicker"')) html = exact(html, /<p class="ccg-category-omega__kicker">[\s\S]*?<\/p>/, kicker);
   else html = exact(html, /<div class="ccg-genre-hero__inner">/, tag => tag + "\n                    " + kicker);
-  // Sports pilot: match the existing final responsive stack before first paint.
+  // All genre records use the settled responsive stack before first paint.
   // Retain runtime loader ownership; it recognises existing stylesheet URLs.
-  if (filename === "sports-games.html") {
+  {
     const firstPaintLinks = ["<link rel=\"stylesheet\" href=\"/resources/css/ccg-inner-page-density.css\" data-ccg-inner-page-density=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-safety.css\" data-ccg-responsive-safety=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-page-polish.css\" data-ccg-responsive-page-polish=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-sitewide-layout-optimization.css\" data-ccg-sitewide-layout-optimization=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-nav-labelled-bridge.css\" data-ccg-nav-labelled-bridge=\"true\">"];
     for (const link of firstPaintLinks) {
       if (!html.includes(link)) html = exact(html, /<\/head>/i, "  " + link + "\n</head>");
     }
+  }
+  // Preserve the already-qualified Sports-specific font hints.
+  if (filename === "sports-games.html") {
     const fontHints = ["<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">","<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"];
     for (const link of fontHints) {
       if (!html.includes(link)) html = exact(html, /<!-- REQUIRED FONT RESTORE -->/, link + "\n    <!-- REQUIRED FONT RESTORE -->");
