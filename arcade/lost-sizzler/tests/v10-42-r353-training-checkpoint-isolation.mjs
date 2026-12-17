@@ -522,3 +522,25 @@ function verifySigilPractice(read,assert){
 }
 verifySigilPractice(read,assert);
 console.log("R374 native Sigil lockdown, defenders, drop, collection and escape PASS");
+
+
+function verifySanctuaryRegeneration(read,assert){
+ const play=read("game-play.js"),render=read("game-render.js"),core=read("game-core.js");
+ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(play,"function updateSanctuaryRecovery(","function updateLastResortHealth(")+`
+ let world,host,run;const S={sfx(){}},floatText=()=>{},P={green:"green"};
+ return {W,PGR,SYS,updateSanctuaryRecovery,set:(w,h,r)=>{world=w;host=h;run=r}};
+ `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
+ for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(const floor of [1,5,10,15]){
+  const run=api.PGR.makeRun({difficulty,seed:"CCG-TRAINING-COMBAT-01"});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);api.set(world,host,run);
+  const pads=api.SYS.prepareSanctuaryPads(world,host);assert(pads.length>0);assert.equal(pads.length,world.sanctuaryRooms.length);const original=JSON.stringify(pads);assert.equal(JSON.stringify(api.SYS.prepareSanctuaryPads(world,host)),original);
+  for(const pad of pads){
+    assert(api.SYS.inSanctuary(world,pad.x,pad.y));assert(api.W.playerWalkable(world.map,pad.x,pad.y,host));assert(api.SYS.isPermanentLit(world,pad.x,pad.y));assert(!(host.hazardRooms||[]).some(h=>h.cells.some(q=>q.x===pad.x&&q.y===pad.y)));
+    const p={id:"P1",x:pad.x,y:pad.y,health:3,maxHealth:8};assert(api.updateSanctuaryRecovery(p,2999));assert.equal(p.health,3);api.updateSanctuaryRecovery(p,1);assert.equal(p.health,4);api.updateSanctuaryRecovery(p,1500);p.x=world.start.x;p.y=world.start.y;assert(!api.updateSanctuaryRecovery(p,1500));assert.equal(p.health,4);p.x=pad.x;p.y=pad.y;api.updateSanctuaryRecovery(p,2999);assert.equal(p.health,4);api.updateSanctuaryRecovery(p,1);assert.equal(p.health,5);api.updateSanctuaryRecovery(p,100000);assert.equal(p.health,8);assert.equal(p.sanctuaryHealMs,0);p.health=0;api.updateSanctuaryRecovery(p,6000);assert.equal(p.health,0);
+    run.tutorialSandbox=true;host.trainingFixture={id:"sanctuary-basics",roomId:pad.roomId};p.health=4;api.updateSanctuaryRecovery(p,3000);assert(host.trainingFixture.entered&&host.trainingFixture.padHealed);delete host.trainingFixture;run.tutorialSandbox=false;
+  }
+ }
+ assert(core.includes("SYS.prepareSanctuaryPads(world,host)"));assert(play.includes("if(updateSanctuaryRecovery(p,dt))p.healthRegenMs=0"));assert(render.includes("drawSanctuaryPads();drawWindyCorridor()"));
+}
+verifySanctuaryRegeneration(read,assert);
+console.log("R375 Sanctuary healing tiles, elapsed time, reset, cap and training PASS");
