@@ -1,0 +1,77 @@
+name: Game Thumbnail Lossless Pilot
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/game-thumbnail-lossless-pilot.yml'
+      - 'scripts/measure_game_thumbnail_lossless.py'
+      - 'tests/test_measure_game_thumbnail_lossless.py'
+permissions:
+  contents: read
+concurrency:
+  group: thumbnail-lossless-pilot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  offline-image-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          show-progress: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check revision and install pinned Pillow
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          python -m pip install 'Pillow==11.3.0'
+      - name: Execute lossless safety tests
+        run: python -m unittest discover -s tests -p test_measure_game_thumbnail_lossless.py -v
+      - name: Measure existing game thumbnails without rewriting them
+        run: |
+          python scripts/measure_game_thumbnail_lossless.py --output "$RUNNER_TEMP/game-thumbnail-pilot" 20_tons_new.png zeewolf.jpg the_settlers_new.png the_immortal_new.png three_stooges.png darkseed.png schizofrenia_new.png POSTER_PASTER.png civilization.png
+      - name: Validate report and preserve original sources
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          from PIL import Image
+          folder=Path(os.environ['RUNNER_TEMP'])/'game-thumbnail-pilot'
+          report=json.loads((folder/'report.json').read_text())
+          expected=set('20_tons_new.png zeewolf.jpg the_settlers_new.png the_immortal_new.png three_stooges.png darkseed.png schizofrenia_new.png POSTER_PASTER.png civilization.png'.split())
+          assert report['productionApproved'] is False
+          assert len(report['entries'])==len(expected) and {r['source'] for r in report['entries']}==expected
+          total=0
+          for row in report['entries']:
+              assert row['status']!='missing-or-unsafe',row
+              if row['status']=='not-qualified':
+                  print('REJECTED',row['source'],row['reason'])
+                  continue
+              original=Path('resources/images/thumbnails/all')/row['source']
+              assert hashlib.sha256(original.read_bytes()).hexdigest()==row['sourceSHA256']
+              if row['status']=='candidate-not-approved':
+                  candidate=folder/row['candidate']
+                  assert candidate.parent==folder
+                  assert hashlib.sha256(candidate.read_bytes()).hexdigest()==row['candidateSHA256']
+                  assert candidate.stat().st_size==row['candidateBytes']
+                  with Image.open(original) as a, Image.open(candidate) as b:
+                      assert a.size==b.size and a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes()
+                      assert a.info.get('icc_profile')==b.info.get('icc_profile')
+                  assert row['bytesSaved']==row['sourceBytes']-row['candidateBytes']
+                  assert row['bytesSaved']>=max(1024,row['sourceBytes']*.1)
+                  total+=row['bytesSaved']
+              print(row['source'],row['status'],row['sourceBytes'],row['candidateBytes'],row['bytesSaved'])
+          print('Candidate-only bytes saved:',total)
+          PY
+          git diff --exit-code
+      - name: Upload unapproved measurement evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-thumbnail-lossless-pilot
+          path: ${{ runner.temp }}/game-thumbnail-pilot/
+          if-no-files-found: error
+          retention-days: 21
