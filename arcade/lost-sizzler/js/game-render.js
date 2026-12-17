@@ -2710,6 +2710,18 @@ function drawEnemyChargeTelegraph(e,cx,cy){
     if(!vx&&!vy)vx=1;
   }
   const length=Math.hypot(vx,vy)||1,ux=vx/length,uy=vy/length,radius=Math.max(19,Math.round(C.tile*.45));
+  // R402: indicate all three cells of the committed Vanguard charge.
+  // The original arrow remains for every other charger and named enemy.
+  if(e.r402ChargeDir){
+    const d=e.r402ChargeDir,t=C.tile;
+    ctx.save();try{
+      ctx.lineWidth=2;ctx.strokeStyle="#ffbd68";ctx.fillStyle="rgba(255,109,53,.16)";
+      for(let i=1;i<=3;i++){
+        const x=cx+d.x*t*i-t*.40,y=cy+d.y*t*i-t*.40;
+        ctx.fillRect(x,y,t*.80,t*.80);ctx.strokeRect(x,y,t*.80,t*.80);
+      }
+    }finally{ctx.restore()}
+  }
   const tipX=cx+ux*(radius+10),tipY=cy+uy*(radius+10);
   const baseX=cx+ux*(radius-7),baseY=cy+uy*(radius-7);
   ctx.save();ctx.imageSmoothingEnabled=false;
