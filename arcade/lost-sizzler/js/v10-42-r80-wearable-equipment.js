@@ -33,19 +33,20 @@
   function wearables(player){const empty=()=>Object.fromEntries(SLOT_ORDER.map(slot=>[slot,null]));if(!player)return empty();if(!player.wearables||typeof player.wearables!=="object"||Array.isArray(player.wearables))player.wearables=empty();for(const slot of SLOT_ORDER)if(!(slot in player.wearables))player.wearables[slot]=null;return player.wearables}
   function gearTierFor(rarity){
     const idx=rarityIndex(rarity);
-    if(idx>=3)return{name:"ENCHANTED",armourBonus:3,enchanted:true};
+    if(idx>=4)return{name:"LEGENDARY",armourBonus:4,enchanted:true};
+    if(idx===3)return{name:"ENCHANTED",armourBonus:3,enchanted:true};
     if(idx===2)return{name:"SUPERIOR",armourBonus:2,enchanted:false};
     if(idx===1)return{name:"RARE",armourBonus:1,enchanted:false};
     return{name:"COMMON",armourBonus:0,enchanted:false}
   }
   function effectValues(slot,rarity){
-    const tier=gearTierFor(rarity),base={gearTier:tier.name,armourBonus:tier.armourBonus};
-    if(!tier.enchanted)return base;
-    if(slot==="head")return{...base,sightBonus:1};
+    const idx=rarityIndex(rarity),tier=gearTierFor(rarity),base={gearTier:tier.name,armourBonus:tier.armourBonus};
+    // R377: slot-specific perks at every tier; existing saved item fields remain authoritative.
+    if(slot==="head")return{...base,sightBonus:idx>=4?2:idx>=2?1:0,torchBonusMs:[3000,6000,9000,12000,18000][idx]};
     if(slot==="body")return{...base,armourBonus:tier.armourBonus+1};
-    if(slot==="hands")return{...base,scavengerBonus:.15};
-    if(slot==="feet")return{...base,moveFactor:.95};
-    if(slot==="trinket")return{...base,sightBonus:1};
+    if(slot==="hands")return{...base,scavengerBonus:[.03,.06,.10,.15,.22][idx]};
+    if(slot==="feet")return{...base,moveFactor:[.99,.98,.97,.95,.92][idx]};
+    if(slot==="trinket")return{...base,sightBonus:idx>=3?1:0,potionBonus:[0,1,1,2,3][idx]};
     return base
   }
   function r345GearIcon(slot,item=null){
@@ -94,6 +95,8 @@
     if(Number(item.sightBonus||0)>0)parts.push(`+${Number(item.sightBonus)} SIGHT`);
     if(Number(item.scavengerBonus||0)>0)parts.push(`+${Math.round(Number(item.scavengerBonus)*100)}% AMMO PICKUPS`);
     if(Number(item.moveFactor||1)<1)parts.push(`${Math.round((1-Number(item.moveFactor))*100)}% FASTER MOVEMENT`);
+    if(Number(item.torchBonusMs||0)>0)parts.push(`+${Math.round(Number(item.torchBonusMs)/1000)}s TORCH DURATION`);
+    if(Number(item.potionBonus||0)>0)parts.push(`+${Number(item.potionBonus)} HP PER RESTORATION POTION`);
     return parts.join(" · ")
   }
   function makeWearable(chest,player=currentPlayer()){
@@ -102,7 +105,7 @@
     const slot=SLOT_ORDER[(seed>>>5)%SLOT_ORDER.length];
     const promotionChance=Math.min(70,8+depth*3+luck*4);
     const power=Math.min(4,Math.max(0,Math.floor((floor-1)/2)+(((seed>>>11)%100)<promotionChance?1:0)));
-    const rarity=PGR.RARITY[power]||"COMMON",values=effectValues(slot,rarity),baseName=GEAR_NAMES[slot][power]||SLOT_LABELS[slot],name=`${values.gearTier} ${baseName}`;
+    const rarity=PGR.RARITY[power]||"COMMON",values=effectValues(slot,rarity),baseName=GEAR_NAMES[slot][power]||SLOT_LABELS[slot],name=baseName.startsWith(values.gearTier+" ")?baseName:`${values.gearTier} ${baseName}`;
     return{kind:"wearable",slot,rarity,name,short:name,...values,desc:`${SLOT_LABELS[slot]} wearable. ${effectText({slot,...values})}. Equipped gear survives floor transitions but drops into your death box when you die.`}
   }
   function makeTrainingKit(){
@@ -191,19 +194,34 @@
     return matches.length===1?matches[0]:null
   }
   function wearableGrade(item){
-    const tier=String(item?.gearTier||gearTierFor(item?.rarity).name).toUpperCase();
-    const level=({COMMON:0,RARE:1,SUPERIOR:2,ENCHANTED:3})[tier]??0;
-    return Math.max(level,Math.max(0,Number(item?.armourBonus)||0))
+    return equipmentValues(item).reduce((sum,n,i)=>sum+n*[1,2,.05,.1,.1,1.5][i],0)
   }
-  function equipmentSwapLabel(current,next){
+  function equipmentValues(item){
+    const positive=k=>Math.max(0,Number(item?.[k])||0);
+    return [positive("armourBonus"),positive("sightBonus"),Math.round(positive("scavengerBonus")*100),Math.round(Math.max(0,1-(Number(item?.moveFactor)||1))*100),Math.round(positive("torchBonusMs")/1000),positive("potionBonus")]
+  }
+  function equipmentDeltas(current,next,player=null){
+    const before=equipmentValues(current),after=equipmentValues(next);
+    if(player?.wearables){
+      const slot=wearableSlot(next),other=SLOT_ORDER.filter(s=>s!==slot).reduce((n,s)=>n+equipmentValues(player.wearables[s])[0],0);
+      before[0]=Math.min(9,other+before[0]);after[0]=Math.min(9,other+after[0]);
+    }
+    return after.map((n,i)=>n-before[i]);
+  }
+  function equipmentSwapLabel(current,next,player=null){
     if(!current)return"EQUIP";
-    return wearableGrade(next)>wearableGrade(current)?"UPGRADE":"REPLACE"
+    const delta=equipmentDeltas(current,next,player),gain=delta.some(n=>n>0),loss=delta.some(n=>n<0);
+    return gain&&loss?"TRADE-OFF":gain?"UPGRADE":loss?"DOWNGRADE":"REPLACE"
+  }
+  function equipmentDeltaText(current,next,player=null){
+    const labels=[" ARMOUR CAP"," SIGHT","% AMMO PICKUPS","% MOVEMENT SPEED","s TORCH DURATION"," HP PER POTION"];
+    return equipmentDeltas(current,next,player).map((n,i)=>n?(n>0?"+":"")+n+labels[i]:"").filter(Boolean).join(" · ")||"NO STAT CHANGE"
   }
   function bestCarriedForSlot(player,slot){
     if(!SLOT_ORDER.includes(slot))return null;
     const matches=(player?.inventory||[]).map((item,index)=>({item,index}))
       .filter(({item})=>wearableSlot(item)===slot);
-    matches.sort((a,b)=>wearableGrade(b.item)-wearableGrade(a.item)||a.index-b.index);
+    matches.sort((a,b)=>{const current=player?.wearables?.[slot],weight=[1,2,.05,.1,.1,1.5],value=item=>equipmentDeltas(current,item,player).reduce((sum,n,i)=>sum+n*weight[i],0);return value(b.item)-value(a.item)||wearableGrade(b.item)-wearableGrade(a.item)||a.index-b.index});
     return matches[0]||null
   }
   function equipBestForSlot(player,slot){
@@ -338,7 +356,7 @@
   function wearableComparison(player,item){
     const slot=wearableSlot(item);if(!slot)return"UNKNOWN EQUIPMENT SLOT";
     const current=wearables(player)[slot];
-    return `CURRENT: ${current?current.name+" · "+effectText(current):"EMPTY"} · NEW: ${item.name||"WEARABLE GEAR"} · ${effectText(item)} · ACTION: ${equipmentSwapLabel(current,item)}`
+    return `CURRENT: ${current?current.name+" · "+effectText(current):"EMPTY"} · NEW: ${item.name||"WEARABLE GEAR"} · ${effectText(item)} · CHANGE: ${equipmentDeltaText(current,item,player)} · ACTION: ${equipmentSwapLabel(current,item,player)}`
   }
   function wearableActionDescription(player,item){
     const slot=wearableSlot(item);if(!slot)return"Equipment slot unavailable — inspect this item";
@@ -366,7 +384,7 @@
     if(!strip){strip=document.createElement("div");strip.id="r80-wearable-strip";strip.className="r80-wearable-strip";board.insertAdjacentElement("afterend",strip)}
     const slots=wearables(player);
     strip.innerHTML=SLOT_ORDER.map(slot=>{
-      const item=slots[slot],candidate=bestCarriedForSlot(player,slot),action=candidate?(item?"SWAP BEST":"EQUIP BEST"):"";
+      const item=slots[slot],candidate=bestCarriedForSlot(player,slot),action=candidate?(item?(equipmentSwapLabel(item,candidate.item,player)==="UPGRADE"?"SWAP BEST":"COMPARE / SWAP"):"EQUIP BEST"):"";
       const equipButton=candidate?`<button type="button" data-r80-equip-slot="${slot}" aria-label="${escHtml(action+" "+candidate.item.name+" in "+SLOT_LABELS[slot]+" slot. "+wearableActionDescription(player,candidate.item))}" title="${escHtml(wearableActionDescription(player,candidate.item))}" >${action}</button>`:"";
       const unequipButton=item?`<button type="button" data-r80-unequip="${slot}" aria-label="${escHtml("Unequip "+item.name)}">UNEQUIP</button>`:"";
       return `<article class="r80-wearable-card ${item?"equipped":"empty"}" data-r80-slot="${slot}"><span>${SLOT_LABELS[slot]}</span>${r345GearIcon(slot,item)}<b>${escHtml(item?.name||"EMPTY")}</b><small>${escHtml(item?effectText(item).replace(/^[^·]+ · /,""):candidate?"CARRIED: "+candidate.item.name:"FIND IN CHESTS")}</small><div class="r80-wearable-actions">${equipButton}${unequipButton}</div></article>`
@@ -408,7 +426,7 @@
       const actions=slot.querySelector(".slot-actions");if(!actions||actions.querySelector("[data-r80-equip]"))return;
       const target=wearableSlot(item),current=target?wearables(player)[target]:null;
       const button=document.createElement("button");button.type="button";
-      button.textContent=equipmentSwapLabel(current,item);
+      button.textContent=equipmentSwapLabel(current,item,player);
       button.title=wearableActionDescription(player,item);
       button.setAttribute("aria-label",`${button.textContent} ${item.name||"WEARABLE GEAR"}. ${button.title}`);
       button.dataset.r80Equip=String(index);
@@ -521,6 +539,6 @@
   ensureStyle();
   try{renderLoadout();decorateInventory()}catch(_){}
   window.CCGLostSizzlerV142R80WearableEquipment=Object.freeze({
-    version:"V10.42-r80",state,gearArt:r376GearArt,gearSVG:r376GearSVG,paintGear:r376PaintGear,slots:[...SLOT_ORDER],gearTierFor,makeWearable,makeTrainingKit,effectText,wearableSlot,equipmentSwapLabel,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
+    version:"V10.42-r80",state,gearArt:r376GearArt,gearSVG:r376GearSVG,paintGear:r376PaintGear,slots:[...SLOT_ORDER],gearTierFor,effectValues,makeWearable,makeTrainingKit,effectText,wearableSlot,equipmentSwapLabel,equipmentDeltas,equipmentDeltaText,bestCarriedForSlot,equipBestForSlot,equipWearable,unequipWearable,stripWearablesForDeath,qualifiesForDrop,wearables
   });
 })();
