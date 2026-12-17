@@ -2307,7 +2307,7 @@ function r329EnemyArtKind(e){if(e?.kind==="knight"&&e.r299Role==="shield")return
 function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const artKind=r329EnemyArtKind(e);
   if(["spider","skeleton","root","firebreather"].includes(artKind)&&!creatureOwner)return false;
-  if(!r322EnemyPalettes[artKind]||e.follower||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
+  if(!r322EnemyPalettes[artKind]||e.follower||e.treasureGoblin||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
