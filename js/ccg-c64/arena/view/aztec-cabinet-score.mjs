@@ -1,6 +1,6 @@
 // Local cabinet presentation only. Never sends a score or changes game input.
 // Exact media identity is independently checked by the cabinet mount.
-import {createAztecFirstGauntletBoundary,hasAztecBoundaryCode} from "../games/aztec-challenge/first-gauntlet-boundary.mjs?ccg_rev=20261217_aztec_local_lock_v1";
+import {createAztecFirstGauntletBoundary,hasAztecBoundaryCode} from "../games/aztec-challenge/first-gauntlet-boundary.mjs?ccg_rev=20261217_aztec_card_switch_v2";
 import {readAztecScorecard,createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261217_aztec_local_lock_v1";
 export function createAztecCabinetScore(){
  let boundary=createAztecFirstGauntletBoundary(),reader=createLocalScoreReader('aztec-challenge'),frame=0,retained=null,final=null,zeroFrames=0;

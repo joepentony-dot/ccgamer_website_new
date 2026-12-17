@@ -66,7 +66,7 @@ function resetAfterFailure(m,start,cabinet,terminal){
  // Re-select single player with F1; require a zero level-one card, then
  // normal FIRE and the fresh observer's ready -> gauntlet transition.
  const fresh=createAztecFirstGauntletBoundary(),resetTrace=createTempleResetTrace();
- const repeat=route.name==='stop-and-jump'||route.name==='alternate-timing'||route.name===TEMPLE_BOUNDED_HAZARD_ROUTE;
+ const repeat=route.name==='stop-and-jump'||route.name==='alternate-timing'||route.name===TEMPLE_BOUNDED_HAZARD_ROUTE||route.name===TEMPLE_MIXED_HAZARD_ROUTE;
  let zero=null,streak=0,fireAt=null,events=[],cabinetReset=null;
  const initialLock=cabinet.final?.score===terminal.score&&cabinet.retained?.kind==='aztec-first-failure-local';
  for(let frame=start+1;frame<=start+6000;frame++){
@@ -158,3 +158,10 @@ assert.notEqual(mixedFailureRegression,false,'Known mixed native route must repr
 const manifest={restartRegression,secondAttemptRegression,boundedFailureRegression,mixedFailureRegression,secondAttemptQualified:original.reset?.secondAttempt?.qualified===true,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
 console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified,secondAttemptQualified:manifest.secondAttemptQualified}));
+
+if(route.name===TEMPLE_MIXED_HAZARD_ROUTE){
+ assert.equal(original.observerTrace?.firstInvalid,null,'Mixed native boundary must remain valid');
+ assert.equal(original.observerTrace?.last?.cabinetFinal?.score,2760,'Mixed native cabinet must lock exact final');
+ assert.equal(manifest.resetQualified,true,'Mixed route must rearm from a genuine restart');
+ assert.equal(manifest.secondAttemptQualified,true,'Mixed route must finish a fresh positive second attempt');
+}

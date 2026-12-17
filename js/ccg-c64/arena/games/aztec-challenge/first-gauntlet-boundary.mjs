@@ -181,13 +181,17 @@ export function createAztecFirstGauntletBoundary(){
    }
    return fail();
   }
-  if(phase==="level3-returning"||phase==="level3-reset-return"){
+  if(phase==="level3-returning"||phase==="level3-card-switch"||phase==="level3-reset-return"){
    if(++transition>MAX_TRANSITION||ram[3]!==0x33)return fail();
    const points=scoreBCD(ram);
    if(points===null||points<score)return fail();
    score=points;
    if(!card){
     if(phase==="level3-returning"&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14))return null;
+    // Native artifact 17176267071, frame16015: card mode precedes
+    // counter reset. Only accept after the proven fifth loss, with no
+    // card yet, exact registers and existing monotonic BCD/time guards.
+    if((phase==="level3-returning"||phase==="level3-card-switch")&&ram[2]===5&&mode(screenBase,vic,0xc8,0x14)){phase="level3-card-switch";return null;}
     if(ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level3-reset-return";return null;}
     return fail();
    }
