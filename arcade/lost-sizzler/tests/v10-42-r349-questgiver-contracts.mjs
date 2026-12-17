@@ -10,9 +10,13 @@ function verify(source,assert){
  "\nreturn {spec:r349ContractSpec,progress:r349ContractProgress,interact:()=>r349QuestgiverInteraction(p),p,get:()=>run,restore:r=>run=r,record:id=>r351RecordContractRoom(run,id)}")();
  for(let floor=2;floor<=15;floor++){
   api.restore({floor,stats:{kills:10,chests:4,champions:1,shrines:0,generators:0,secrets:0,rooms:0},gold:0});
-  const spec=api.spec(floor);api.p.x=0;api.p.y=0;api.interact();assert(!api.get().r349Contracts);
+  const base=api.spec(floor);api.p.x=0;api.p.y=0;api.interact();assert(!api.get().r349Contracts);
   api.p.x=5;api.p.y=4;api.interact();const q=api.get().r349Contracts[floor];
-  assert(q.name===spec.name&&api.progress(api.get(),q)===0&&!q.claimed);
+  const alternatives={10:["Pages in the Dust","rooms",4,4],11:["Break Their Ranks","kills",8,5],12:["Cleanse the Crypt","kills",5,4],14:["Beyond the Gate","rooms",6,6],15:["A Cartographer's Due","rooms",3,3]};
+  const [title,stat,goal,gold]=alternatives[floor]||[base.title,base.stat,base.goal,base.gold];
+  const spec={...base,title,stat,goal,gold};
+  assert.deepEqual([q.name,q.title,q.stat,q.goal,q.gold],[spec.name,title,stat,goal,gold]);
+  assert(api.progress(api.get(),q)===0&&!q.claimed);
   api.get().stats[q.stat]+=q.goal-1;
   if(q.stat==="rooms"){
     for(let i=1;i<q.goal;i++)assert(api.record(i));
@@ -27,7 +31,7 @@ function verify(source,assert){
   api.interact();assert(api.get().gold===spec.gold);
   api.restore(JSON.parse(JSON.stringify(api.get())));api.interact();assert(api.get().gold===spec.gold);
  }
- for(const flag of ["daily","specialMode","tutorial"]){api.restore({floor:2,stats:{},[flag]:true});api.interact();assert(!api.get().r349Contracts);}
+ for(const flag of ["daily","specialMode","tutorial","tutorialSandbox"]){api.restore({floor:2,stats:{},[flag]:true});api.interact();assert(!api.get().r349Contracts);}
  assert(source.includes("r349QuestgiverInteraction(p);triggerRescue(p);"));
 }
 verify(source,assert);

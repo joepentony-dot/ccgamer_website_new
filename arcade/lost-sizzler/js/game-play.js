@@ -521,10 +521,10 @@ function r383ResidentInteraction(p){
 }
 function r349QuestgiverInteraction(p){
   const practice=Boolean(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host?.trainingFixture?.id==="quest-basics"&&host.r349Questgiver?.id===host.trainingFixture.npcId);
-  if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||(run.floor<2&&!practice))return;
+  if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||(run.tutorialSandbox&&!practice)||(run.floor<2&&!practice))return;
   const npc=host.r349Questgiver;if(!npc)return;
-  const key=String(run.floor),ledger=run.r349Contracts||(run.r349Contracts={});
-  let q=ledger[key];
+  const key=String(run.floor);
+  let q=run.r349Contracts?.[key];
   if(md(p,npc)>1){if(!practice&&q?.claimed)q.r382Departed=true;return}
   const history=run.r382ContractHistory?.[key]||[];
   const followup=!practice&&q?.claimed&&q.r382Departed&&history.length===0;
@@ -548,7 +548,7 @@ function r349QuestgiverInteraction(p){
       if(q.roomTargets.length<q.goal)return;
     }
     if(followup){const archive=run.r382ContractHistory||(run.r382ContractHistory={});archive[key]=[{...previous}];}
-    ledger[key]=q;
+    (run.r349Contracts||(run.r349Contracts={}))[key]=q;
     showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
   }
   if(q.claimed||r349ContractProgress(run,q)<q.goal||(practice&&(host.shrines||[]).find(s=>s.id===host.trainingFixture.shrineId)?.active!==false))return;
