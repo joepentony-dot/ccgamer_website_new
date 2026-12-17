@@ -6,6 +6,7 @@ on:
     paths:
       - resources/css/game-pages.css
       - scripts/normalize-public-header-shell.js
+      - scripts/audit-game-font-rollout.mjs
       - js/load-single-game.js
       - tests/single-game-dense-layout-oct2026.test.mjs
       - tests/single-game-shared-catalogue.test.mjs
@@ -114,6 +115,11 @@ jobs:
         if: steps.scope.outputs.measure == 'true'
         with:
           node-version: '22'
+      - name: Inventory every canonical game font contract before broader rollout
+        if: steps.scope.outputs.measure == 'true'
+        run: |
+          mkdir -p font-pilot-reports
+          node candidate/scripts/audit-game-font-rollout.mjs candidate font-pilot-reports/catalogue-font-contract.json
       - name: Select new rollout routes, otherwise retain original pilot samples
         if: steps.scope.outputs.measure == 'true'
         id: routes
