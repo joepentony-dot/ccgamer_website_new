@@ -544,3 +544,29 @@ function verifySanctuaryRegeneration(read,assert){
 }
 verifySanctuaryRegeneration(read,assert);
 console.log("R375 Sanctuary healing tiles, elapsed time, reset, cap and training PASS");
+
+
+function verifyR381NpcArt(render,play,assert){
+ const a=render.indexOf("const R381_NPC_DESIGNS="),b=render.indexOf("function drawMerchantNpc(",a);assert(a>=0&&b>a);
+ const ops=[],images=[],stack=[],ctx={imageSmoothingEnabled:true,shadowBlur:3,save(){stack.push([this.imageSmoothingEnabled,this.shadowBlur])},restore(){[this.imageSmoothingEnabled,this.shadowBlur]=stack.pop()},beginPath(){},ellipse(){},fill(){},translate(...x){ops.push(x)},scale(...x){ops.push(x)},drawImage(...x){ops.push(x)}};
+ const document={createElement(){const image={count:0,getContext(){return {fillRect(){image.count++}}}};images.push(image);return image}};
+ const api=new Function("ctx","document","C","performance","r295NpcPose",render.slice(a,b)+"return {designs:R381_NPC_DESIGNS,quest:R381_QUEST_ART,cell:r381NpcCell,draw:r381DrawNpc}")(ctx,document,{tile:42},{now:()=>1000},(t,r,w)=>({moving:w,frame:1,flip:false,bob:0}));
+ const ids=new Set(),silhouettes=new Set(),hash=c=>Array.from(c.pixels).join(",");
+ for(const role of Object.keys(api.designs)){
+  const base=api.cell(role,false,0);ids.add(hash(base));silhouettes.add(Array.from(base.pixels,v=>v>0?1:0).join(""));
+  for(const moving of [false,true])for(let f=0;f<4;f++){
+   const c=api.cell(role,moving,f);assert.equal(c.pixels.length,768);assert(c.pixels.filter(v=>v>0).length>160);assert(c.pixels.every(v=>v<c.colours.length));assert.equal(hash(c),hash(api.cell(role,moving,f)));
+  }
+  assert(hash(api.cell(role,true,1))!==hash(api.cell(role,true,3)));
+  const actor=Object.freeze({id:role,x:2,y:3}),before=JSON.stringify(actor);ops.length=0;
+  assert(api.draw(actor,{x:10,y:20},"gold",role,role==="scout"));assert.equal(stack.length,0);assert.equal(ctx.imageSmoothingEnabled,true);assert.equal(ctx.shadowBlur,3);assert.equal(JSON.stringify(actor),before);
+  const image=ops.at(-1)[0],count=images.length;assert(api.draw(actor,{x:10,y:20},"gold",role,role==="scout"));assert.equal(ops.at(-1)[0],image);assert.equal(images.length,count);
+ }
+ assert.equal(ids.size,13);assert.equal(silhouettes.size,13);assert.equal(api.cell("__proto__",false,0),null);
+ const c=play.indexOf("function r349ContractSpec("),d=play.indexOf("// Offer only contracts",c);assert(c>=0&&d>c);
+ const spec=new Function(play.slice(c,d)+"return r349ContractSpec")();
+ for(let floor=2;floor<=15;floor++)assert(Object.hasOwn(api.designs,api.quest[spec(floor).name]));
+ assert(render.includes("r381DrawNpc(questNpc,s,P.gold,R381_QUEST_ART[spec.name]||spec.role)"));
+}
+verifyR381NpcArt(read("game-render.js"),read("game-play.js"),assert);
+console.log("R381 NPC identity, pixel cells, caching and named contract coverage PASS");
