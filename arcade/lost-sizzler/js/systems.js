@@ -348,6 +348,28 @@ window.CCGSystems=(()=>{
   // Practice uses the same wind corridor owner and actual torch extinguishing.
   // Quest Hall: a genuine questgiver and shrine, using the campaign ledger.
   // R369: select a native generated cracked-wall passage and its original chest.
+  // R371: relocate the actual generated campaign Guardian for repeatable combat.
+  function prepareTrainingGuardian(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="guardian-basics")return null;
+    const target=host.guardian;if(!target?.alive||!host.enemies.includes(target))return null;
+    const busy=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches,host.shrines,[host.stalker,host.rescue]])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))busy.add(cell(q.x,q.y));
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(cell(q.x,q.y));
+    const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId).sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&e!==target&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!busy.has(cell(q.x,q.y));
+      for(let y=room.y+2;y<room.y+room.h-1;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+        const lane=Array.from({length:5},(_,i)=>({x:x+i,y}));
+        if(!lane.every(safe)||!lane.slice(1,4).some(q=>safe({x:q.x,y:q.y-1})&&safe({x:q.x,y:q.y+1})))continue;
+        const spawn=lane[0],q=lane[4];Object.assign(target,q,{x0:q.x,y0:q.y,rx:q.x,ry:q.y,aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
+        room.dangerous=true;
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,enemyId:target.id,itemIds:[],collectedIds:[],defeated:false,complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
   function prepareTrainingSecret(world,host,run){
     if(!run?.tutorialSandbox||run.trainingChamber!=="secret-basics")return null;
     const blocked=new Set();
@@ -1139,5 +1161,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
