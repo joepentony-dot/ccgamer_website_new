@@ -1,3 +1,7 @@
+## 17 December 2026 — hosted acceptance unreadable receipt recovery
+
+- Existing read-only browser evidence runner now records null data for malformed or unreadable response bodies rather than silently dropping the observed response. A matching subsequent authoritative terminal status plus fresh board/best reads is still required; no retries, score approval, requests, or production behaviour added. Two new focused tests and all 14 isolated collector tests passed. Actual hosted browser run remains outstanding. £0.
+
 ## 17 December 2026 — local Aztec restart signature protection
 
 - Positive retained final now clears only after 25 valid zero first-level single-player card frames with the original score-code signatures intact. Interrupted or two-player sequences cannot clear it; non-running observations do not advance the count. Two new regressions: original code mutation failed against prior implementation; all 23 isolated exact-source assertions pass after fix. Native cartridge/browser qualification still required; no score admission changes. Active V323 unchanged. £0.

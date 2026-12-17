@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Opt-in local read-only browser observation. No credential reading, request
 // interception, storage export, score injection or direct RPC calls.
-import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES} from './hosted-acceptance-evidence.mjs';
+import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES,readHostedAcceptanceReply} from './hosted-acceptance-evidence.mjs';
 import {writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 const [game,out]=process.argv.slice(2);
@@ -43,12 +43,7 @@ try{
   const responseOrder=++sequence;
   queue=queue.then(async()=>{
    try{
-    const status=response.status(),headers=response.headers(),length=headers['content-length'];
-    let data=null;
-    if(status>=200&&status<300&&/^application\/json(?:;|$)/i.test(headers['content-type']||'')&&(length===undefined||(/^\d+$/.test(length)&&Number(length)<=8192))){
-     const raw=await response.body();
-     if(raw.length<=8192)data=JSON.parse(raw.toString('utf8'));
-    }
+    const status=response.status(),data=await readHostedAcceptanceReply(response,status);
     const next=evidence.observe({...observed,responseOrder,response:data,httpStatus:status});
     console.log(JSON.stringify(next));
    }catch{}

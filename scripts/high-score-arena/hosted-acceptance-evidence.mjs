@@ -16,6 +16,18 @@ const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.k
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=128;
 const dateOK=d=>typeof d==='string'&&Number.isFinite(Date.parse(d));
+// Read only bounded JSON response bodies. A missing/unreadable reply remains
+// an observed response with null data, so a later terminal status can recover it.
+export async function readHostedAcceptanceReply(response,httpStatus){
+ try{
+  const headers=response.headers(),length=headers['content-length'];
+  if(httpStatus<200||httpStatus>=300||!/^application\/json(?:;|$)/i.test(headers['content-type']||'')||
+     (length!==undefined&&(!/^\d+$/.test(length)||Number(length)>8192)))return null;
+  const raw=await response.body();
+  if(raw.length>8192)return null;
+  return JSON.parse(raw.toString('utf8'));
+ }catch{return null;}
+}
 export function createHostedAcceptanceEvidence(game){
  if(!Object.hasOwn(GAMES,game))throw Error('Unsupported pilot game');
  const gameKey=GAMES[game],max=game==='crossfire'?999999:9999999,min=game==='crossfire'?0:1;

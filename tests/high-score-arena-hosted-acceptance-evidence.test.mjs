@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
+import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES,readHostedAcceptanceReply} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
 const origin='https://www.cheekycommodoregamer.co.uk',root='https://lcslgxpgmttaexsorxik.supabase.co/rest/v1/rpc/ccg_arena_top5_',game=GAMES.crossfire,trust='community-unverified';
 const id='33333333-3333-4333-8333-333333333333',nonce='a'.repeat(64),name='PRIVATE_TEST_NAME',date='2026-12-16T00:00:00Z';
 const counters=new WeakMap();const id2='44444444-4444-4444-8444-444444444444';
@@ -83,3 +83,18 @@ function reload(e,type='reload',url=hostedAcceptanceUrl('crossfire')){const n=(c
 test('two distinct accepted receipts prove lower score and unchanged best only with matching prior best',()=>{const e=createHostedAcceptanceEvidence('crossfire');lowerRun(e);assert.equal(e.snapshot().confirmedRuns,2);assert.equal(e.snapshot().lowerThanPriorBestConfirmed,true);assert.equal(e.snapshot().reloadConfirmed,false);const x=createHostedAcceptanceEvidence('crossfire');start(x);finish(x);board(x,[row(name,280)]);best(x,280);start(x,{attemptId:id2});finish(x,'not-ranked',id2);board(x,[row(name,280)]);best(x,280);assert.equal(x.snapshot().lowerThanPriorBestConfirmed,false);});
 test('reload requires exact page and navigation type and fresh board plus unchanged personal best',()=>{const e=createHostedAcceptanceEvidence('crossfire');lowerRun(e);reload(e,'navigate');board(e,[row(name,300)]);best(e,300);assert.equal(e.snapshot().reloadConfirmed,false);reload(e,'reload',origin+'/other');assert.equal(e.snapshot().reloadConfirmed,false);reload(e);board(e,[row(name,300)],3);best(e,300,3);assert.equal(e.snapshot().reloadConfirmed,false);board(e,[row(name,300)]);best(e,301);assert.equal(e.snapshot().reloadConfirmed,false);best(e,300);assert.equal(e.snapshot().reloadConfirmed,true);});
 test('reload before second confirmation or with a changed best timestamp never qualifies',()=>{const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);board(e,[row(name,280)]);best(e,300);reload(e);assert.equal(e.snapshot().reloadConfirmed,false);const x=createHostedAcceptanceEvidence('crossfire');lowerRun(x);reload(x);board(x,[row(name,300)]);call(x,'personal_best',{}, {score:300,achievedAt:'2026-12-17T00:00:00Z'});assert.equal(x.snapshot().reloadConfirmed,false);});
+
+function fakeReply(body,headers={'content-type':'application/json'}){return {headers:()=>headers,body:async()=>{if(body instanceof Error)throw body;return {length:body.length,toString:()=>body};}};}
+test('bounded hosted reply reader handles valid JSON, malformed JSON, failed body reads and rejected content',async()=>{
+ assert.deepEqual(await readHostedAcceptanceReply(fakeReply('{"status":"recorded"}'),200),{status:'recorded'});
+ for(const response of [fakeReply('{'),fakeReply(new Error('lost body')),fakeReply(' '.repeat(8193)),fakeReply('{}',{'content-type':'text/html'}),fakeReply('{}',{'content-type':'application/json','content-length':'8193'})])assert.equal(await readHostedAcceptanceReply(response,200),null);
+ assert.equal(await readHostedAcceptanceReply(fakeReply('{}'),503),null);
+});
+test('unreadable successful finish reply can recover only through matching status and fresh reads',async()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);
+ const data=await readHostedAcceptanceReply(fakeReply(new Error('body unavailable')),200);
+ call(e,'attempt',{p_request:{action:'finish',attemptId:id,nonce,score:280}},data,200);
+ assert.equal(e.snapshot().accepted,null);assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ call(e,'attempt',{p_request:{action:'status',attemptId:id,nonce}},{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:false});
+ board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().confirmedRuns,1);
+});
