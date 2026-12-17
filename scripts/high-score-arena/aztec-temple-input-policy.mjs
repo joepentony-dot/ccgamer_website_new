@@ -124,3 +124,24 @@ export function createBoundedTempleHazardInput(){
   held++;return 4;
  }});
 }
+
+// Native bounded-route failure anchor, artifact17144063650, run50109487946.
+export const BOUNDED_TEMPLE_FAILURE=Object.freeze({frame:15761,score:2730,hash:'ca483630ea37cf2e61947da485da84decf535f53b537219e8d1e0cbeee7571f4',lossFrames:Object.freeze([14057,14864,15081,15417,15732])});
+export function matchesBoundedTempleFailure(original){
+ const a=BOUNDED_TEMPLE_FAILURE,t=original?.terminal;
+ return Boolean(original?.route===TEMPLE_BOUNDED_HAZARD_ROUTE&&t?.kind==='third-failure'&&t.frame===a.frame&&t.score===a.score&&t.level===3&&t.stableFrames===25&&t.eligibleForSubmission===false&&original.samples?.at(-1)?.ramSha256===a.hash&&JSON.stringify(original.lossWindows?.map(w=>w.frame))===JSON.stringify(a.lossFrames)&&original.lossWindows.every((w,i)=>w.deaths===i+1&&w.frames.length===17&&w.frames.every((s,j)=>s.frame===w.frame-16+j)));
+}
+// Read-only, bounded rolling history. Snapshot values rather than retaining
+// mutable VIC register references; capture 16 frames before each native loss.
+export function createTempleLossRecorder(){
+ let previous=null,lastFrame=null,ring=[],windows=[];
+ return Object.freeze({observe({frame,stage,players,deaths,active,mask,regs}={}){
+  if(!Number.isSafeInteger(frame)||(lastFrame!==null&&frame!==lastFrame+1)||!regs||regs.length<0x19)throw new TypeError('Invalid Temple loss frame');
+  lastFrame=frame;
+  if(stage!==0x33||players!==1){ring=[];previous=null;return;}
+  const row={frame,deaths,active:active===true,mask,xy:Array.from(regs.slice(0,17)),enabled:regs[0x15],collisionSprite:regs[0x1e]??null,collisionBackground:regs[0x1f]??null};
+  ring.push(row);if(ring.length>17)ring.shift();
+  if(previous!==null&&deaths===previous+1&&deaths>=1&&deaths<=5&&windows.length<5)windows.push({frame,deaths,frames:ring.map(s=>({...s,xy:s.xy.slice()}))});
+  previous=deaths;
+ },snapshot(){return windows.map(w=>({...w,frames:w.frames.map(s=>({...s,xy:s.xy.slice()}))}));}});
+}

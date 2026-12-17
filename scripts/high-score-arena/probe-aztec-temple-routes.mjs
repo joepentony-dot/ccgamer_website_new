@@ -10,7 +10,7 @@ import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
 import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput} from './aztec-temple-input-policy.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput,matchesBoundedTempleFailure,createTempleLossRecorder} from './aztec-temple-input-policy.mjs';
 const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested)??([TEMPLE_HAZARD_ROUTE,TEMPLE_BOUNDED_HAZARD_ROUTE].includes(requested)?{name:requested}:null);assert(route,'Choose a known bounded route');
 const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
@@ -66,7 +66,7 @@ function resetAfterFailure(m,start,cabinet,terminal){
  // Re-select single player with F1; require a zero level-one card, then
  // normal FIRE and the fresh observer's ready -> gauntlet transition.
  const fresh=createAztecFirstGauntletBoundary(),resetTrace=createTempleResetTrace();
- const repeat=route.name==='stop-and-jump'||route.name==='alternate-timing';
+ const repeat=route.name==='stop-and-jump'||route.name==='alternate-timing'||route.name===TEMPLE_BOUNDED_HAZARD_ROUTE;
  let zero=null,streak=0,fireAt=null,events=[],cabinetReset=null;
  const initialLock=cabinet.final?.score===terminal.score&&cabinet.retained?.kind==='aztec-first-failure-local';
  for(let frame=start+1;frame<=start+6000;frame++){
@@ -107,7 +107,7 @@ function resetAfterFailure(m,start,cabinet,terminal){
 }
 function trial(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
- const evidence=createTempleEvidence(),cabinet=createAztecCabinetScore(),boundedHazard=createBoundedTempleHazardInput();let cursor=0,mask=0,firstActive=null,terminal=null,previous=null,trace=[],samples=[],maxDeaths=0,lastFrame=0;
+ const evidence=createTempleEvidence(),cabinet=createAztecCabinetScore(),boundedHazard=createBoundedTempleHazardInput(),lossRecorder=createTempleLossRecorder();let cursor=0,mask=0,firstActive=null,terminal=null,previous=null,trace=[],samples=[],maxDeaths=0,lastFrame=0;
  for(let frame=1;frame<=LIMIT;frame++){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
@@ -125,7 +125,7 @@ function trial(){
    assert.equal(p?.score,fixture.expected.score);assert.equal(hash(s.ram),fixture.expected.ramSha256);
   }
   if(s.active&&firstActive===null)firstActive=frame;
-  if(firstActive!==null&&s.ram[3]===0x33)maxDeaths=Math.max(maxDeaths,s.ram[2]);
+  if(firstActive!==null){lossRecorder.observe({frame,stage:s.ram[3],players:s.ram[8],deaths:s.ram[2],active:s.active,mask,regs:m.vic2.regs});if(s.ram[3]===0x33)maxDeaths=Math.max(maxDeaths,s.ram[2]);}
   terminal=evidence.observe({stage:s.ram[3],players:s.ram[8],deaths:s.ram[2],card:p,active:s.active,score:s.points,frame});
   if(frame%100===0||terminal||samples.at(-1)?.stage!==s.ram[3]||samples.at(-1)?.deaths!==s.ram[2]){
    samples.push({frame,stage:s.ram[3],deaths:s.ram[2],players:s.ram[8],vic:s.vic,score:s.points,card:p,ramSha256:hash(s.ram)});
@@ -138,13 +138,15 @@ function trial(){
   if(route.name==='neutral-control'){assert.equal(cabinet.final?.score,terminal.score,'Known native route must retain cabinet first failure');assert.equal(cabinet.retained?.eligibleForSubmission,false);}
   reset=resetAfterFailure(m,lastFrame,cabinet,terminal);
  }
- return {route:route.name,firstActive,terminal,maxDeaths,lastFrame,reset,trace,samples};
+ return {route:route.name,firstActive,terminal,maxDeaths,lastFrame,reset,trace,samples,lossWindows:lossRecorder.snapshot()};
 }
 const original=trial(),replay=trial();assert.deepEqual(replay,original,'Cold replay must match actual route and reset evidence');
 const restartRegression=matchesTempleRestartAnchor(route.name,original);
 assert.notEqual(restartRegression,false,'Known native restart regression: exact score, stable zero card, cabinet clear, fresh entry and RAM hashes must reproduce');
 const secondAttemptRegression=matchesTempleSecondAttemptAnchor(route.name,original);
 assert.notEqual(secondAttemptRegression,false,'Known consecutive native attempt must reproduce exact positive final, RAM hash and retention');
-const manifest={restartRegression,secondAttemptRegression,secondAttemptQualified:original.reset?.secondAttempt?.qualified===true,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
+const boundedFailureRegression=route.name===TEMPLE_BOUNDED_HAZARD_ROUTE?matchesBoundedTempleFailure(original):null;
+assert.notEqual(boundedFailureRegression,false,'Bounded native failure and all five loss windows must reproduce');
+const manifest={restartRegression,secondAttemptRegression,boundedFailureRegression,secondAttemptQualified:original.reset?.secondAttempt?.qualified===true,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
 console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified,secondAttemptQualified:manifest.secondAttemptQualified}));
