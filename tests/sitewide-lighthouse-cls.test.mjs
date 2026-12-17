@@ -143,3 +143,15 @@ test('audit source revision comes from actual checkout and mismatched event SHA 
   assert.equal(workflow.split('ref: ${{ github.sha }}').length,3);
   assert.ok(!workflow.includes('ref: ${{ github.head_ref || github.ref_name }}'));
 });
+
+test('Phase 7A qualification pins its source and cannot mutate the reviewed PR',()=>{
+  const workflow=fs.readFileSync('.github/workflows/phase-7a-performance-accessibility-audit.yml','utf8');
+  assert.ok(workflow.includes('contents: read'));
+  assert.ok(workflow.includes('ref: ${{ github.event.pull_request.head.sha || github.sha }}'));
+  assert.ok(workflow.includes('persist-credentials: false'));
+  assert.ok(workflow.includes('test "$(git rev-parse HEAD)" = "$AUDIT_SOURCE_SHA"'));
+  assert.ok(workflow.includes('uses: actions/upload-artifact@v4'));
+  assert.ok(workflow.includes('Confirm protected files are unchanged'));
+  assert.ok(workflow.includes('Confirm audit-only changed scope'));
+  assert.doesNotMatch(workflow,/git\s+(?:push|commit)\b|contents:\s*write/);
+});
