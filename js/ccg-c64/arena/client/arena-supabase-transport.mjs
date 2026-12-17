@@ -143,18 +143,22 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
  if(!flag||win?.location?.origin!==SITE||!['/emulator/c64/','/emulator/c64/index.html'].includes(win.location.pathname)||win.CCG_ARENA_TOP5_ENABLED!==true||win[flag]===true||!isCurrent())return null;
  const q=new URLSearchParams(win.location.search||'');
  if(q.getAll('arena-pilot').length!==1||q.get('arena-pilot')!=='1')return null;
- let active=true,admitted=false,client=null,session=null;
+ let active=true,admitted=false,client=null,session=null,timer=null,checking=false;
  const transports=new Set();
  const current=()=>active&&isCurrent();
  function dispose(){
   if(!active)return;active=false;
-  win.removeEventListener?.('ccg:auth-changed',authChanged);
+  win.removeEventListener?.('ccg:auth-changed',authChanged);win.removeEventListener?.('focus',recheck);if(timer!==null)win.clearInterval?.(timer);timer=null;
   for(const t of transports){try{t.close();}catch{}}
   transports.clear();
  }
- function authChanged(e){
-  if(e?.detail?.event==='TOKEN_REFRESHED')return;
-  const was=admitted;dispose();if(was){try{onRevoked();}catch{}}
+ function revoke(){const was=admitted&&active;dispose();if(was){try{onRevoked();}catch{}}}
+ function authChanged(e){if(e?.detail?.event!=='TOKEN_REFRESHED')revoke();}
+ async function recheck(){
+  if(!current()){revoke();return false;}
+  if(checking)return false;checking=true;let check;
+  try{check=open();if(!check||await check.pilotAdmitted()!==true||!current()){revoke();return false;}return true;}
+  catch{revoke();return false;}finally{checking=false;check?.close();}
  }
  win.addEventListener?.('ccg:auth-changed',authChanged);
  const profile=arenaScoreProfile(gameKey);
@@ -179,6 +183,7 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   const next=!again?.error&&sessionBinding(again?.data?.session);
   if(!next||next.id!==session.id||next.sid!==session.sid||!current())return null;
   admitted=true;
-  return Object.freeze({get active(){return current();},makeTransport:open,dispose});
+  win.addEventListener?.('focus',recheck);timer=win.setInterval?.(()=>void recheck(),30000)??null;
+  return Object.freeze({get active(){return current();},makeTransport:open,dispose,recheck});
  }catch{return null;}finally{if(!admitted)dispose();}
 }

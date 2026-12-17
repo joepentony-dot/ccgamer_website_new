@@ -43,9 +43,20 @@ export async function mountDropzoneArenaPreview({
       !(await verifyDropzoneMedia(entry,bytes,subtle??globalThis.crypto?.subtle)) ||
       !isCurrent()) return null;
   const win=doc.defaultView;
-  const scoreRequested=win?.CCG_ARENA_TOP5_ENABLED===true &&
+  const publicScoring=win?.CCG_ARENA_TOP5_ENABLED===true &&
     win.CCG_ARENA_TOP5_DROPZONE_ENABLED===true &&
     websiteOrigin==="https://www.cheekycommodoregamer.co.uk" && win.location?.origin===websiteOrigin;
+  let pilot=null,revokePilot=()=>{};
+  if(!publicScoring&&win?.CCG_ARENA_TOP5_ENABLED===true&&websiteOrigin==="https://www.cheekycommodoregamer.co.uk"&&win.location?.origin===websiteOrigin&&new URLSearchParams(win.location.search||"").get("arena-pilot")==="1"){
+    try{
+      if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
+      if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
+      const {openArenaHostedPilot}=await import("../../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1");
+      pilot=await openArenaHostedPilot({win,gameKey:GAME_KEY,fetchImpl:scoreFetchImpl,isCurrent,onRevoked:()=>revokePilot()});
+    }catch{}
+    if(!isCurrent()){pilot?.dispose();return null;}
+  }
+  const scoreRequested=publicScoring||pilot?.active===true;
   const stylesheet=doc.createElement("link");
   stylesheet.rel="stylesheet";
   stylesheet.href=CSS_URL;
@@ -172,8 +183,8 @@ export async function mountDropzoneArenaPreview({
     try{
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
-      if(disposed||!isCurrent())return;
-      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,isCurrent,onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
+      if(disposed||!isCurrent()||(pilot&&!pilot.active))return;
+      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,...(pilot?{makeTransport:pilot.makeTransport}:{}),isCurrent:()=>isCurrent()&&(!pilot||pilot.active),onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
       void top5?.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
@@ -184,7 +195,7 @@ export async function mountDropzoneArenaPreview({
   const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,...(pilot?{makeBestTransport:pilot.makeTransport}:{}),startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
     nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent(),
       reserve:member=>top5?.reserve(member.displayName),
       startNative:()=>fireGate.begin(),
@@ -195,9 +206,24 @@ export async function mountDropzoneArenaPreview({
   diagnosticButton.addEventListener("click",()=>{const d=top5?.diagnose();if(d)reportDiagnostic(d);});
   cancel?.addEventListener("click",()=>{nativeGate?.invalidate();fireGate?.cancel();top5?.invalidate();});
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
+  if(pilot){
+    title.textContent="DROPZONE · PRIVATE QUALIFICATION";
+    notice.textContent="TEMPORARY MEMBER TEST · PUBLIC COMPETITION CLOSED";
+    revokePilot=()=>{
+      if(disposed)return;
+      top5?.dispose();entryPanel?.dispose();nativeGate?.dispose();fireGate?.dispose();participation?.dispose();boardRefresh?.dispose();
+      top5=entryPanel=nativeGate=fireGate=participation=null;
+      showRows(null);section.removeAttribute("data-ccg-arena-online");
+      stage.removeAttribute("data-ccg-arena-result");
+      title.textContent="DROPZONE · HIGH SCORE ARENA";
+      notice.textContent="QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY";
+      remoteHint.textContent="LOCAL PLAY ONLY";diagnosticHint.textContent="";diagnosticHint.hidden=true;diagnosticButton.hidden=true;
+      modes.hidden=true;
+    };
+  }
   void initialiseTop5();
   return Object.freeze({
-    filterNativeFire:scoreRequested?byte=>fireGate.filter(byte):null,
+    filterNativeFire:scoreRequested?byte=>fireGate?.filter(byte)??byte:null,
     syncMobileVisibility(){if(!disposed&&phoneMedia?.matches&&!mobileConsole?.classList?.contains?.("is-mobile-playing"))setOpen(false);},
     observe(ram,frameMeta){
       if(disposed||!isCurrent())return;
@@ -219,7 +245,7 @@ export async function mountDropzoneArenaPreview({
           entryPanel?.finish(update.score);
           cabinet.set(update.score.toLocaleString("en-GB"));
           score.setAttribute("aria-label","Local Dropzone GAME OVER score "+update.score);
-          hint.textContent=scoreRequested
+          hint.textContent=(publicScoring||pilot?.active===true)
             ?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS"
             :"GAME OVER · LOCAL FINAL SCORE · NOT SUBMITTED";
         }
@@ -262,7 +288,7 @@ export async function mountDropzoneArenaPreview({
         mobileToggle.setAttribute("aria-expanded","false");
         mobileToggle.textContent="SCORE";
       }
-      boardRefresh?.dispose();
+      boardRefresh?.dispose();pilot?.dispose();
       cabinetBoard.dispose();
       cabinet.dispose();
       stage.removeAttribute("data-ccg-arena-frame");

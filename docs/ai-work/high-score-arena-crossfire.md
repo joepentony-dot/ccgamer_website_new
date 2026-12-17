@@ -1,3 +1,9 @@
+## 17 December 2026 — restricted pilot cabinet wiring
+
+- Backend #43 corrected literal SQL fixture helper delimiters at 15761240155c5d680194aad79bca07b86ca2612a; finding resolved, CI/re-review outstanding. V322 #3351 exact 2f05d52a still in CI queue, independent review clean.
+- Detached successor mounts only exact SHA-verified Dropzone/Paradroid on explicit pilot URL and server-confirmed scoped entitlement, normal public flags unchanged. Existing native FIRE gates, existing membership consent, existing shared submission and personal-best panel reused; all pilot transports scoped to admitted session and authenticated board. On logout/revocation/failed periodic or focus recheck, remove private panel/board data, stop scoped ranking, retain local gameplay; polling at 30s only in explicit pilot, server authoritative at expiry. No production grant, public flag or database write.
+- New cabinet wiring and timer paths not yet executed; require dedicated mock mounting/revocation regression, normal nonpilot regression, Node CI and exact independent review. Proposed cache v323; reconcile with then-current main only after V322. No paid expenditure.
+
 ## 17 December 2026 — scoped hosted pilot client candidate
 
 - Backend #43 candidate 11cd8eb79263da743d53c68b28ea0e7d1ef49a89 provides default-off bounded Dropzone/Paradroid entitlement and private reads; SQL fixture and security review outstanding. No live grant or flags changed.
