@@ -560,7 +560,7 @@ function processRoot(root, { check = false } = {}) {
       : normaliseHtml(original, {
           root: absoluteRoot,
           relativePath: relative,
-          publisherRecordFirstPaint,
+          publisherRecordFirstPaint: publisherRecordFirstPaint && /^games\/publishers\/[a-z0-9][a-z0-9-]*\/index\.html$/.test(relative),
           masterHeaderMarkup: stagedGenericPage ? masterHeaderMarkup : undefined,
           musicHeaderMarkup: stagedMusicPage ? musicHeaderMarkup : undefined,
           musicStylePaths: stagedMusicPage ? musicStylePaths : undefined

@@ -52,3 +52,18 @@ test('publisher comparisons retain both pilot targets and unchanged Lighthouse l
   assert.ok(workflow.includes('const clsAllowance = 0.03;'));
   assert.ok(workflow.includes('const lcpAllowance = before.lcp * 0.15 + 250;'));
 });
+
+test('publisher first-paint feature leaves unrelated staged HTML byte-identical', () => {
+  const root=process.cwd();
+  for (const relativePath of [
+    'games/20-tons/index.html','games/zeewolf/index.html','games/publishers/index.html',
+    'games/genres/index.html','games/genres/adventure-games.html','games/collections/top-picks.html',
+    'music/david-whittaker/index.html','music/matt-furniss/index.html','home.html'
+  ]) {
+    const html=fs.readFileSync(relativePath,'utf8');
+    const baseline=normaliseHtml(html,{root,relativePath,publisherRecordFirstPaint:false});
+    const candidate=normaliseHtml(html,{root,relativePath,publisherRecordFirstPaint:true});
+    assert.deepEqual(candidate,baseline,relativePath);
+    assert.equal(applyPublisherRecordFirstPaint(html),html,relativePath);
+  }
+});
