@@ -54,18 +54,31 @@ try{
    }catch{}
   });
  }
- page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);
- console.log('Sign in normally. For Dropzone or Paradroid, return to the same explicit pilot URL after sign-in; the server must already have granted access. Load the selected original CRT and play two genuine games. Close the emulator tab after both accepted receipts, board and personal best are visible. No account details are exported.');
+ // Read only the navigation timing type; never storage, auth tokens or DOM
+ // account fields. Requests issued before this marker cannot prove reload.
+ function onDocumentReady(){
+  if(done)return;
+  const order=++sequence,url=page.url();
+  if(url!==hostedAcceptanceUrl(game))return;
+  queue=queue.then(async()=>{
+   try{
+    const navigationType=await page.evaluate(()=>performance.getEntriesByType('navigation')[0]?.type??null);
+    if(page.url()===url)console.log(JSON.stringify(evidence.markReload({url,navigationType,order})));
+   }catch{}
+  });
+ }
+ page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);page.on('domcontentloaded',onDocumentReady);
+ console.log('Sign in normally. For Dropzone or Paradroid, return to the same explicit pilot URL after sign-in; the server must already have granted access. Load the selected original CRT and play genuine games until two distinct receipts are confirmed, the latest score is below the prior personal best, and the best is unchanged. Reload the same emulator page, reselect the same original CRT if necessary and confirm board and personal best again before closing the tab. Do not switch accounts. No account details are exported.');
  try{
   await page.goto(hostedAcceptanceUrl(game),{waitUntil:'domcontentloaded'});
   await stopped;
  }catch{finish();}finally{
-  finish();clearTimeout(timer);page.off('request',onRequest);page.off('response',onResponse);page.off('requestfailed',onFailed);
+  finish();clearTimeout(timer);page.off('request',onRequest);page.off('response',onResponse);page.off('requestfailed',onFailed);page.off('domcontentloaded',onDocumentReady);
   browser.off('disconnected',finish);page.off('close',finish);process.off('SIGINT',finish);
  }
  await queue;
- report={...evidence.snapshot(),observedAt:new Date().toISOString(),manualScoreApproval:false,operatorMustConfirmNativeGameplay:true};
+ report={...evidence.snapshot(),observedAt:new Date().toISOString(),manualScoreApproval:false,operatorMustConfirmNativeGameplay:true,operatorMustConfirmSameAccount:true};
  writeFileSync(resolve(out),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
 }finally{await browser.close().catch(()=>{});}
 console.log(JSON.stringify(report));
-if(!report?.receiptAndRefreshConfirmed||report.confirmedRuns<2)process.exitCode=1;
+if(!report?.receiptAndRefreshConfirmed||report.confirmedRuns<2||!report.lowerThanPriorBestConfirmed||!report.reloadConfirmed)process.exitCode=1;

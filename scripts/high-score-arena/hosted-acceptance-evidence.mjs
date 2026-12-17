@@ -21,8 +21,16 @@ export function createHostedAcceptanceEvidence(game){
  const gameKey=GAMES[game],max=game==='crossfire'?999999:9999999,min=game==='crossfire'?0:1;
  const scoreOK=n=>Number.isSafeInteger(n)&&n>=min&&n<=max;
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
+ let priorConfirmed=null,lowerBestUnchanged=false,bestValue=null,reloadAfter=0,reloadBoard=false,reloadBest=false;
  const seen=new Set();
- const snapshot=()=>({game,attempts,failures,confirmedRuns,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
+ const snapshot=()=>({game,attempts,failures,confirmedRuns,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best,lowerThanPriorBestConfirmed:lowerBestUnchanged,reloadConfirmed:!!reloadAfter&&reloadBoard&&reloadBest});
+ // Only an actual main-document reload reported by the browser runner,
+ // after two confirmed attempts, opens the independent reload evidence window.
+ function markReload({url,navigationType,order}={}){
+  if(url!==hostedAcceptanceUrl(game)||navigationType!=='reload'||!positive(order)||order<=lastResponse||
+    !accepted||!confirmed||confirmedRuns<2||!lowerBestUnchanged)return snapshot();
+  reloadAfter=order;reloadBoard=reloadBest=false;return snapshot();
+ }
  function observe({origin,url,method,body,response,httpStatus,requestOrder,responseOrder}={}){
   if(origin!==SITE||method!=='POST'||typeof url!=='string'||!url.startsWith(SOURCE)||body?.p_game_key!==gameKey)return snapshot();
   const rpc=url.slice(SOURCE.length);
@@ -36,7 +44,7 @@ export function createHostedAcceptanceEvidence(game){
    if(p?.action==='start'){
     if(exact(response,['status','verification','attemptId','nonce','expiresAt','publicRankingUpdated'])&&response.status==='started'&&response.verification===TRUST&&UUID.test(response.attemptId||'')&&!seen.has(response.attemptId)&&NONCE.test(response.nonce||'')&&dateOK(response.expiresAt)&&response.publicRankingUpdated===false&&nameOK(p.publishName)&&p.gameKey===gameKey){
      if(seen.size>=128){failures++;return snapshot();}
-     seen.add(response.attemptId);attempts++;current={id:response.attemptId,nonce:response.nonce,name:p.publishName,after:responseOrder};accepted=pendingFinish=null;board=best=confirmed=false;
+     seen.add(response.attemptId);attempts++;current={id:response.attemptId,nonce:response.nonce,name:p.publishName,after:responseOrder};accepted=pendingFinish=null;board=best=confirmed=false;bestValue=null;reloadAfter=0;reloadBoard=reloadBest=false;lowerBestUnchanged=false;
     }else failures++;
    }else if(p?.action==='finish'){
     const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&scoreOK(p.score);
@@ -57,11 +65,18 @@ export function createHostedAcceptanceEvidence(game){
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&body.p_limit===5&&Array.isArray(response)&&response.length<=5){
    const valid=response.every((r,i)=>exact(r,['displayName','score','achievedAt'])&&nameOK(r.displayName)&&scoreOK(r.score)&&dateOK(r.achievedAt)&&(!i||r.score<response[i-1].score||(r.score===response[i-1].score&&Date.parse(r.achievedAt)>=Date.parse(response[i-1].achievedAt))));
    board=valid&&(accepted.updated?response.some(r=>r.displayName===accepted.name&&r.score===accepted.score):response.some(r=>r.displayName===accepted.name&&r.score>=accepted.score)||(response.length===5&&response[4].score>=accepted.score));
+   if(reloadAfter&&requestOrder>reloadAfter)reloadBoard=board;
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_personal_best'){
    best=exact(response,['score','achievedAt'])&&scoreOK(response.score)&&response.score>=accepted.score&&dateOK(response.achievedAt);
+   if(reloadAfter&&requestOrder>reloadAfter)reloadBest=best&&bestValue!==null&&response.score===bestValue.score&&response.achievedAt===bestValue.achievedAt;
+   if(!confirmed)bestValue=best?{score:response.score,achievedAt:response.achievedAt}:null;
   }
-  if(accepted&&board&&best&&!confirmed){confirmed=true;confirmedRuns++;}
+  if(accepted&&board&&best&&!confirmed){
+   confirmed=true;confirmedRuns++;
+   lowerBestUnchanged=!!priorConfirmed&&priorConfirmed.name===accepted.name&&accepted.score<priorConfirmed.score&&bestValue!==null&&bestValue.score===priorConfirmed.score&&bestValue.achievedAt===priorConfirmed.achievedAt;
+   priorConfirmed=bestValue?{...bestValue,name:accepted.name}:null;
+  }
   return snapshot();
  }
- return Object.freeze({observe,snapshot});
+ return Object.freeze({observe,snapshot,markReload});
 }
