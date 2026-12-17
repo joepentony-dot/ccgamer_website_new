@@ -22,3 +22,15 @@ test('experimental hold-safe route stays in safe position and evades without cro
  assert.equal(stairsInput({...x,target:80,strategy:'hold-safe'}),8);
  assert.equal(stairsInput({...x,strategy:'unknown'}),0);
 });
+
+test('gap escape finds a reachable narrow gap when the discrete lane policy freezes',()=>{
+ const x=sample();x.regs[0]=112;x.regs[1]=100;x.regs[2]=174;x.regs[3]=100;x.regs[4]=236;x.regs[5]=100;
+ assert.equal(stairsInput({...x,clearance:36,strategy:'hold-safe'}),0);
+ assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape',target:112}),4);
+ assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape',target:268}),8);
+ x.regs[8]=x.regs[10]=144;
+ assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape'}),0,'do not leave maximal narrow gap');
+ x.regs[8]=x.regs[10]=48;
+ assert.equal(stairsInput({...x,clearance:36,strategy:'gap-escape'}),0,'stay when safe');
+ x.ram[8]=2;assert.equal(stairsInput({...x,strategy:'gap-escape'}),0);
+});

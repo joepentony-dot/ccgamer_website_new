@@ -1,3 +1,9 @@
+## 17 December 2026 — independent acceptance and Aztec native evidence candidate
+
+- V320 remains live, fresh main 6b677e00. Read-only aggregate: Crossfire one public row and one PB, no retained accepted receipts; Dropzone/Paradroid registered and disabled. No individual data inspected and no production writes. Genuine authorized hosted browser acceptance remains outstanding.
+- Exact acceptance collector/test blobs 66692ae687ee8f79425e77f5e2f43e82e2784cd2 and f437a584f21be6d41929dbab384b6f81a4d94c83 verified locally using Git hash-object; Node 22 three focused tests passed. Browser runner unexecuted.
+- Extend existing offline Aztec Stairs probe with bounded continuous gap escape (including boxed-in fallback); three distinct new routes, exact normal-input cold replay required for success. Old five unsuccessful routes remain reproducible using --historical; latest 1250 result is not level-three qualification. Existing workflow runs only the three new routes rather than repeating all five. Additional policy regression written; execute before claiming native progress. No public runtime, activation or cache changes. No manual score approval or paid expenditure.
+
 ## 16 December 2026 — V320 deployed and remaining acceptance
 
 - #3344 exact reviewed head 665f44e9351ea4a9f160bb81f00f8b4304219f4e passed 16/16 workflows, resolved duplicate PB finding; squash main 6b677e0036b398d86ae1f69800bc8ff4620cec9e. Pages run 49931838455 job 153897155037 public-domain release contract passed at 23:30:51 UTC. Individual served Arena asset hashes not separately verified for V320.
