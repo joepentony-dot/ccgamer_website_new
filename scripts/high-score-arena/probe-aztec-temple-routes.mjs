@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Original cartridge evidence only. No snapshot restore, level skip, memory write or submission.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {C64Machine} from '../../js/ccg-c64/core/machine.js';
+import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
+import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
+import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
+import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence} from './aztec-temple-input-policy.mjs';
+const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested);assert(route,'Choose a known bounded route');
+const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
+const expected='5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795';
+assert.equal(fixture.mediaSha256,expected);assert.equal(fixture.artifactId,17071722043);
+assert.equal(fixture.inputs.length,175);assert.deepEqual(fixture.inputs[0],{frame:1,mask:0});
+for(const [i,e] of fixture.inputs.entries()){assert(Number.isInteger(e.frame)&&e.frame>=1&&e.frame<=fixture.expected.frame);assert([0,1,2,4,8,16].includes(e.mask));if(i)assert(e.frame>fixture.inputs[i-1].frame);}
+assert.equal(fixture.inputs.at(-1).mask,0);
+const media=resolve(root,'emulator/c64/media/cartridge-replacements');
+const cat=JSON.parse(readFileSync(resolve(media,'active.json'),'utf8'));assert.equal(cat.ownerRedistributionAttested,true);
+assert.deepEqual(cat.games.filter(x=>x[0]==='Aztec Challenge'&&x[1]==='aztec-challenge.crt'),[['Aztec Challenge','aztec-challenge.crt',65728,expected,19]]);
+const crt=new Uint8Array(readFileSync(resolve(media,'aztec-challenge.crt')));assert.equal(crt.length,65728);assert.equal(hash(crt),expected);
+const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFileSync(resolve(root,'emulator/c64/firmware',spec.file)));assert.equal(b.length,spec.bytes);assert.equal(hash(b),spec.sha256);roms[spec.key]=b;}
+mkdirSync(out,{recursive:true});
+
+const FIRE=13887,LIMIT=24000;
+function state(m,frame){
+ const ram=m.mem.ram,r=m.vic2.regs,base=(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535,vic={d011:r[0x11],d016:r[0x16],d018:r[0x18]};
+ const card=readAztecScorecard(ram,base,vic)?.players[0]??null;
+ let points=0,scale=1;
+ for(let i=0;i<4;i++){const b=ram[0x60+i];if((b>>>4)>9||(b&15)>9||ram[0x64+i]!==0){points=null;break;}points+=((b>>>4)*10+(b&15))*scale;scale*=100;}
+ return {frame,ram,base,vic,card,points,active:base===1024&&vic.d011===27&&vic.d016===216&&vic.d018===28&&ram[3]===0x33&&ram[8]===1};
+}
+function resetAfterFailure(m,start){
+ // Actual physical RUN/STOP is mapped to F9 by the existing C64 core.
+ // Re-select single player with F1; require a zero level-one card, then
+ // normal FIRE and the fresh observer's ready -> gauntlet transition.
+ const fresh=createAztecFirstGauntletBoundary();
+ let zero=null,streak=0,fireAt=null,events=[];
+ for(let frame=start+1;frame<=start+6000;frame++){
+  const age=frame-start;
+  m.cia1.setKey(...KEY_MAP.F9,age>=50&&age<80);
+  m.cia1.setKey(...KEY_MAP.F1,fireAt===null&&age>=200&&age%120<8);
+  m.joyPort1=255;m.joyPort2=fireAt!==null&&frame>=fireAt&&frame<fireAt+100?239:255;
+  assert.equal(m.runFrame(),true);
+  const s=state(m,frame),p=s.card;
+  if(fireAt===null){
+   if(p?.level===1&&p.phase===1&&p.score===0&&s.ram[8]===1&&s.ram[2]===0&&s.points===0)streak++;
+   else streak=0;
+   if(streak===25){zero={frame,ramSha256:hash(s.ram),score:0,level:1};fireAt=frame+100;fresh.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true,frame});assert.equal(fresh.phase,'ready');}
+  }else{
+   const e=fresh.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true,frame});if(e)events.push(e);
+   assert.notEqual(fresh.phase,'invalid','fresh observer must not inherit prior score or terminal state');
+   if(fresh.phase==='gauntlet'){
+    assert.equal(s.points,0);assert.equal(fresh.final,null);return {zero,entered:{frame,ramSha256:hash(s.ram),score:0},events};
+   }
+  }
+ }
+ m.cia1.setKey(...KEY_MAP.F9,false);m.cia1.setKey(...KEY_MAP.F1,false);
+ return {zero,entered:null,events};
+}
+function trial(){
+ const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
+ const evidence=createTempleEvidence();let cursor=0,mask=0,firstActive=null,terminal=null,previous=null,trace=[],samples=[],maxDeaths=0,lastFrame=0;
+ for(let frame=1;frame<=LIMIT;frame++){
+  if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
+  if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
+  else mask=firstActive!==null?templeInput(route,frame-firstActive-1):frame>=FIRE&&frame<FIRE+100?16:0;
+  if(mask!==previous){trace.push({frame,mask});previous=mask;}
+  m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);lastFrame=frame;
+  if(frame<fixture.expected.frame)continue;
+  const s=state(m,frame),p=s.card;
+  if(frame===fixture.expected.frame){
+   assert.equal(cursor,fixture.inputs.length);assert.equal(s.ram[8],1);assert.equal(s.ram[3],0x33);
+   assert.equal(p?.score,fixture.expected.score);assert.equal(hash(s.ram),fixture.expected.ramSha256);
+  }
+  if(s.active&&firstActive===null)firstActive=frame;
+  if(firstActive!==null&&s.ram[3]===0x33)maxDeaths=Math.max(maxDeaths,s.ram[2]);
+  terminal=evidence.observe({stage:s.ram[3],players:s.ram[8],deaths:s.ram[2],card:p,active:s.active,score:s.points,frame});
+  if(frame%100===0||terminal||samples.at(-1)?.stage!==s.ram[3]||samples.at(-1)?.deaths!==s.ram[2]){
+   samples.push({frame,stage:s.ram[3],deaths:s.ram[2],players:s.ram[8],vic:s.vic,score:s.points,card:p,ramSha256:hash(s.ram)});
+  }
+  if(terminal)break;
+ }
+ assert(firstActive!==null,'Original Temple entry must reproduce');
+ let reset=null;
+ if(terminal?.kind==='third-failure')reset=resetAfterFailure(m,lastFrame);
+ return {route:route.name,firstActive,terminal,maxDeaths,lastFrame,reset,trace,samples};
+}
+const original=trial(),replay=trial();assert.deepEqual(replay,original,'Cold replay must match actual route and reset evidence');
+const manifest={mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4Qualified:original.terminal?.kind==='fourth-entry',resetQualified:Boolean(original.reset?.zero&&original.reset?.entered)};
+writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
+console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset,level4Qualified:manifest.level4Qualified,resetQualified:manifest.resetQualified}));

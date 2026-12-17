@@ -20,6 +20,9 @@ on:
       - "tests/high-score-arena-hosted-acceptance-evidence.test.mjs"
       - "scripts/high-score-arena/probe-aztec-stairs.mjs"
       - "scripts/high-score-arena/probe-aztec-third-stage.mjs"
+      - "scripts/high-score-arena/aztec-temple-input-policy.mjs"
+      - "scripts/high-score-arena/probe-aztec-temple-routes.mjs"
+      - "tests/high-score-arena-aztec-temple-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-stairs-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-stage-boundary.test.mjs"
@@ -136,6 +139,7 @@ jobs:
           node --test tests/arena-supabase-*.test.mjs tests/arena-top5-*.test.mjs
           node --check scripts/high-score-arena/observe-hosted-acceptance.mjs
           node --test tests/high-score-arena-hosted-acceptance-evidence.test.mjs
+          node --test tests/high-score-arena-aztec-temple-input-policy.test.mjs
       - name: Ensure legacy transport remains isolated from Supabase
         shell: bash
         run: |
@@ -263,5 +267,29 @@ jobs:
             ${{ runner.temp }}/aztec-later/
             ${{ runner.temp }}/aztec-level2/
             ${{ runner.temp }}/aztec-stairs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  aztec-temple-native-exploration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        route: [neutral-control, jump-pulse, stop-and-jump, alternate-timing]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Explore bounded original Temple route and RUN/STOP reset
+        run: node scripts/high-score-arena/probe-aztec-temple-routes.mjs "$RUNNER_TEMP/aztec-temple" "${{ matrix.route }}"
+      - name: Preserve route and reset evidence (success is not implied)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aztec-temple-${{ matrix.route }}-evidence
+          path: ${{ runner.temp }}/aztec-temple/
           if-no-files-found: ignore
           retention-days: 7
