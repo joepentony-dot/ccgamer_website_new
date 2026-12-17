@@ -4283,7 +4283,75 @@ function drawR286NpcArtist(t,s,col,role,walking=false){
     return true;
   }catch(_){return false}finally{ctx.restore()}
 }
+// R381: original pixel characters for every current merchant and named questgiver.
+// Identity is selected by the contract giver's name, never its current task.
+const R381_NPC_DESIGNS=Object.freeze({
+ merchant:["#784a31","#caa05e","#36262b","pack"],
+ bex:["#40596a","#a5c4cb","#4a322b","armour"],
+ nix:["#563b66","#c9a2d9","#24202e","relic"],
+ orin:["#71634b","#dbcf9f","#aaa297","book"],
+ alchemist:["#45594d","#add3a3","#413c3f","flask"],
+ scout:["#34665a","#91d6a2","#382923","scout"],
+ mara:["#6b4b40","#d0a475","#502a22","shield"],
+ elara:["#4b5576","#c6cfee","#322638","scroll"],
+ garrick:["#565b60","#d0b17e","#785042","sword"],
+ rowan:["#857c69","#eee2be","#615449","hood"],
+ bram:["#785039","#dca26b","#69402b","hammer"],
+ tamsin:["#3e485d","#a3b8c6","#25232b","cloak"],
+ osric:["#64603e","#d2c37f","#9b8b77","staff"]
+});
+const R381_QUEST_ART=Object.freeze({"MARA STONEWARD":"mara","ELARA QUILL":"elara","GARRICK ASH":"garrick","SISTER ROWAN":"rowan","BRAM COPPERHAND":"bram","TAMSIN VEIL":"tamsin","OSRIC FEN":"osric"});
+function r381NpcCell(role,moving,frame){
+ const design=R381_NPC_DESIGNS[role];if(!Object.hasOwn(R381_NPC_DESIGNS,role))return null;
+ const [coat,trim,hair,prop]=design,width=24,height=32,pixels=new Uint8Array(width*height),colours=["","#181820","#39303a",coat,trim,hair,"#bb8a68","#e4b894","#f3dfb2","#806044","#b4cfbd","#dc9d54","#493329"],f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0))),step=moving?[0,1,0,-1][f]:0,gesture=moving?0:[0,0,1,0][f];
+ const put=(x,y,c)=>{if(x>=0&&x<width&&y>=0&&y<height)pixels[y*width+x]=c};
+ const rect=(x,y,w,h,c)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)put(i,j,c)};
+ const poly=(pts,c)=>{for(let y=0;y<height;y++)for(let x=0;x<width;x++){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>y+.5)!==(b[1]>y+.5)&&x+.5<(b[0]-a[0])*(y+.5-a[1])/(b[1]-a[1])+a[0])inside=!inside}if(inside)put(x,y,c)}};
+ // Independently articulated feet and a layered tunic, with transparent outline.
+ for(const [x,dy] of [[7,step],[13,-step]]){rect(x,23,4,5+dy,1);rect(x+1,24,2,3+dy,2);rect(x-1,27+dy,6,3,1);rect(x,27+dy,4,1,9)}
+ poly([[8,11],[16,11],[19,14],[19,22],[17,25],[7,25],[5,22],[5,14]],1);
+ rect(8,12,8,11,3);rect(8,12,2,10,4);rect(14,13,2,10,2);
+ rect(7,20,10,2,12);rect(11,20,2,2,11);
+ rect(5,14,3,7,3);rect(16,14,3,7,3);rect(5,20,3,2,6);rect(16,20-gesture,3,2,7);
+ poly([[8,3],[15,3],[18,6],[18,11],[15,13],[9,13],[6,10],[6,6]],1);
+ rect(8,5,8,7,6);rect(9,5,6,2,7);rect(7,3,10,4,5);rect(7,6,2,3,5);rect(15,6,2,3,5);
+ rect(9,8,2,1,1);rect(14,8,2,1,1);rect(11,11,3,1,12);
+ if(prop==="pack"){rect(2,14,5,10,1);rect(3,15,3,7,9);rect(3,17,3,2,11);rect(8,15,8,5,9);rect(9,15,6,1,4)}
+ if(prop==="armour"){rect(4,12,5,5,1);rect(15,12,5,5,1);rect(5,13,3,2,4);rect(16,13,3,2,4);rect(10,14,4,5,10);rect(10,3,4,2,4)}
+ if(prop==="relic"){poly([[20,13-gesture],[23,18-gesture],[20,23-gesture],[17,18-gesture]],1);poly([[20,15-gesture],[22,18-gesture],[20,21-gesture],[18,18-gesture]],4);put(20,17-gesture,8);rect(7,4,10,2,4)}
+ if(prop==="book"){rect(8,10,8,3,5);rect(9,11,6,3,8);rect(17,16-gesture,6,8,1);rect(18,17-gesture,4,6,8);rect(19,18-gesture,3,1,9);rect(19,21-gesture,2,1,9)}
+ if(prop==="flask"){poly([[7,3],[12,0],[17,3],[18,6],[6,6]],1);rect(8,3,8,2,4);rect(19,14-gesture,2,4,8);poly([[19,17-gesture],[22,20-gesture],[22,24-gesture],[17,24-gesture],[17,20-gesture]],1);rect(18,20-gesture,3,3,10);put(19,20-gesture,8)}
+ if(prop==="scout"){rect(7,3,10,3,3);rect(7,5,10,1,4);rect(2,14,4,9,9);rect(10,15,4,4,1);rect(11,16,2,2,10);rect(18,18-gesture,3,5,9)}
+ if(prop==="shield"){rect(7,3,10,2,5);rect(5,5,4,7,5);rect(16,5,3,7,5);poly([[2,13],[9,13],[10,19],[6,25],[2,21]],1);poly([[3,14],[8,14],[8,19],[6,23],[3,20]],4);rect(5,15,2,6,3);rect(3,17,5,2,3)}
+ if(prop==="scroll"){rect(6,4,4,9,5);rect(15,4,3,10,5);rect(7,2,10,2,4);rect(18,13-gesture,4,10,1);rect(19,14-gesture,2,8,8);rect(18,15-gesture,4,1,11)}
+ if(prop==="sword"){rect(9,2,6,2,4);rect(9,10,6,3,5);rect(4,13,5,5,4);rect(15,13,5,5,4);rect(20,5-gesture,2,15,1);rect(20,5-gesture,1,12,10);rect(18,18-gesture,5,2,11)}
+ if(prop==="hood"){poly([[12,1],[18,5],[19,13],[16,14],[16,7],[8,7],[8,14],[5,13],[6,5]],4);rect(10,14,4,7,8);rect(11,15,2,4,11);rect(10,16,4,1,11)}
+ if(prop==="hammer"){rect(8,2,8,3,5);rect(8,10,8,4,5);rect(8,11,8,1,9);rect(18,10-gesture,2,14,9);rect(15,8-gesture,8,5,1);rect(16,9-gesture,6,3,10);rect(8,16,8,4,9)}
+ if(prop==="cloak"){poly([[12,0],[18,4],[20,13],[18,19],[20,26],[15,25],[14,12],[15,7],[9,7],[10,12],[9,25],[3,26],[5,19],[4,13],[6,4]],3);rect(8,6,8,1,4);rect(18,19-gesture,5,2,10)}
+ if(prop==="staff"){rect(8,10,8,4,5);rect(9,11,6,4,8);rect(20,5-gesture,2,24,9);rect(19,2-gesture,4,5,1);rect(20,3-gesture,2,3,11);rect(7,3,10,2,4)}
+ return {width,height,pixels,colours};
+}
+const r381NpcCells=new Map();
+function r381NpcCanvas(role,moving,frame){
+ const key=[role,Boolean(moving),frame].join(":");if(r381NpcCells.has(key))return r381NpcCells.get(key);
+ const cell=r381NpcCell(role,moving,frame);if(!cell||typeof document==="undefined")return null;
+ const image=document.createElement("canvas");image.width=cell.width;image.height=cell.height;const c=image.getContext("2d");if(!c)return null;
+ for(let y=0;y<cell.height;y++)for(let x=0;x<cell.width;x++){const i=cell.pixels[y*cell.width+x];if(i){c.fillStyle=cell.colours[i];c.fillRect(x,y,1,1)}}
+ r381NpcCells.set(key,image);return image;
+}
+function r381DrawNpc(t,s,col,role,walking=false){
+ if(!Object.hasOwn(R381_NPC_DESIGNS,role))return false;
+ const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r295NpcPose(t,role==="scout"?"scout":role,walking,performance.now(),still,typeof focus!=="undefined"?focus:null);
+ const image=r381NpcCanvas(role,pose.moving,pose.frame);if(!image)return false;
+ const height=Math.max(1,Math.round(C.tile*1.45)),width=Math.max(1,Math.round(height*24/32)),x=Math.round(s.x+(C.tile-width)/2),y=Math.round(s.y+C.tile-2-height+pose.bob*C.tile/42);
+ ctx.save();try{
+  ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.fillStyle="rgba(0,0,0,.41)";ctx.beginPath();ctx.ellipse(s.x+C.tile/2,s.y+C.tile-3,C.tile*.27,C.tile*.075,0,0,Math.PI*2);ctx.fill();
+  if(pose.flip){ctx.translate(x+width,y);ctx.scale(-1,1);ctx.drawImage(image,0,0,width,height)}else ctx.drawImage(image,x,y,width,height);
+  return true;
+ }catch(_){return false}finally{ctx.restore()}
+}
 function drawMerchantNpc(t,s,col){
+  if(r381DrawNpc(t,s,col,r286NpcArtistRole(t)))return;
   if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(t,s,col,r286NpcArtistRole(t)))return;
   const v=merchantVisual(t),still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),phase=still?0:performance.now()/420+(String(t.id||t.stage7NpcId||"shop").length*.7),bob=Math.round(Math.sin(phase)*.6),cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-3,12,4,0,0,Math.PI*2);ctx.fill();ctx.translate(cx,cy);ctx.shadowColor=col;ctx.shadowBlur=still?0:8;
@@ -4311,7 +4379,7 @@ function drawSpecialObjects(){
   const questNpc=host.r349Questgiver;
   if(questNpc&&(run?.floor>=2||run?.tutorialSandbox&&run.trainingChamber==="quest-basics")&&visibleTo(focus,questNpc.x,questNpc.y)&&tileInRenderView(questNpc.x,questNpc.y,2)){
     const spec=r349ContractSpec(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"?5:run.floor),q=run.r349Contracts?.[String(run.floor)],s=ws(questNpc.x,questNpc.y),ready=q&&!q.claimed&&r349ContractProgress(run,q)>=q.goal;
-    if(!drawR286NpcArtist(questNpc,s,P.gold,spec.role))drawMerchantNpc(questNpc,s,P.gold);
+    if(!r381DrawNpc(questNpc,s,P.gold,R381_QUEST_ART[spec.name]||spec.role))if(!drawR286NpcArtist(questNpc,s,P.gold,spec.role))drawMerchantNpc(questNpc,s,P.gold);
     if(md(questNpc,focus)<=3)label(spec.name+" — "+(q?.claimed?"THANK YOU":ready?"REWARD READY":q?"CONTRACT ACTIVE":"SIDE QUEST"),s,ready?P.green:P.gold);
   }
   const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=3)label(merchantInteractionLabel(t),s,col)}
@@ -4342,6 +4410,7 @@ function drawSpecialObjects(){
 }
 function drawRescue(){
   const r=host.rescue;if(!r||r.rescued||!visibleTo(focus,r.x,r.y))return;const s=ws(r.x,r.y);
+  if(r381DrawNpc(r,s,P.green,"scout",Boolean(r.following))){label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green);return}
   if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(r,s,P.green,"scout",Boolean(r.following))){label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green);return}
   const phase=performance.now()/120+(r.x+r.y),walking=Boolean(r.following),step=walking?Math.sin(phase)*3:0,bob=walking?-Math.abs(Math.sin(phase))*2:Math.sin(phase*.2)*.5,cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,12,4,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=P.green;ctx.shadowBlur=walking?11:6;
