@@ -37,7 +37,8 @@ export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto
 
 export async function mountDropzoneArenaPreview({
   entry,bytes,stage,doc=globalThis.document,subtle,
-  getMachine=()=>null,isCurrent=()=>true,websiteOrigin="",scoreQuery="",scoreFetchImpl=globalThis.fetch
+  getMachine=()=>null,isCurrent=()=>true,websiteOrigin="",scoreQuery="",scoreFetchImpl=globalThis.fetch,
+  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1")
 }={}) {
   if (!stage || !doc?.createElement || !doc.head ||
       !(await verifyDropzoneMedia(entry,bytes,subtle??globalThis.crypto?.subtle)) ||
@@ -51,7 +52,7 @@ export async function mountDropzoneArenaPreview({
     try{
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
-      const {openArenaHostedPilot}=await import("../../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1");
+      const {openArenaHostedPilot}=await loadPilot();
       pilot=await openArenaHostedPilot({win,gameKey:GAME_KEY,fetchImpl:scoreFetchImpl,isCurrent,onRevoked:()=>revokePilot()});
     }catch{}
     if(!isCurrent()){pilot?.dispose();return null;}
@@ -159,7 +160,7 @@ export async function mountDropzoneArenaPreview({
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
   const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
-  const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
+  const showRows=rows=>{if(disposed||!isCurrent()||(pilot&&!pilot.active&&rows!==null))return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,refreshButton:(!pilot||pilot.active)?boardRefresh?.button:null});cabinetBoard.update(model);};
   showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"settling-zero":"GAME OVER · 0 POINTS · GETTING NEXT GAME READY","zero-score":"GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN","busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"GET READY · PLEASE WAIT",booting:"GET READY · PLEASE WAIT",armed:"STARTING GAME",running:"GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE","not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE",rejected:"SCORE NOT ACCEPTED · AUTOMATIC CHECK", "review-required":"SCORE NOT ACCEPTED · AUTOMATIC CHECK","submission-unknown":"CHECKING SCORE RECEIPT AUTOMATICALLY","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
@@ -173,7 +174,7 @@ export async function mountDropzoneArenaPreview({
     diagnosticHint.hidden=false;
     diagnosticHint.textContent=d.reason.replaceAll("-"," ").toUpperCase()+" · "+d.lastScore+" POINTS · MAX TERMINAL MATCH "+d.maxTerminalFrames+"/25 FRAMES · HUD "+d.hudPhase.toUpperCase();
   };
-  const updateStatus=v=>{if(disposed)return;statusRevision++;
+  const updateStatus=v=>{if(disposed||!isCurrent()||(pilot&&!pilot.active))return;statusRevision++;
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
     if(["local-only","closed","expired","cancelled"].includes(v.phase))fireGate?.cancel();
     diagnosticButton.hidden=v.phase!=="running";
@@ -196,7 +197,7 @@ export async function mountDropzoneArenaPreview({
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
     entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,...(pilot?{makeBestTransport:pilot.makeTransport}:{}),startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
-    nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent(),
+    nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent()&&(!pilot||pilot.active),
       reserve:member=>top5?.reserve(member.displayName),
       startNative:()=>fireGate.begin(),
       onStatus:status=>{if(status==="preparing"){nativeStartRevision=statusRevision;remoteHint.textContent="PREPARING AUTOMATIC SCORE";}if((status==="not-ready"||status==="start-failed")&&(!remoteHint.textContent.startsWith('RANKED RUN ENDED')||statusRevision===nativeStartRevision))remoteHint.textContent="SCORE SERVICE NOT READY · PRESS FIRE TO RETRY";if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS FIRE TO RETRY";}
@@ -217,6 +218,7 @@ export async function mountDropzoneArenaPreview({
       stage.removeAttribute("data-ccg-arena-result");
       title.textContent="DROPZONE · HIGH SCORE ARENA";
       notice.textContent="QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY";
+      hint.textContent="LOCAL SCORE · NOT SUBMITTED";
       remoteHint.textContent="LOCAL PLAY ONLY";diagnosticHint.textContent="";diagnosticHint.hidden=true;diagnosticButton.hidden=true;
       modes.hidden=true;
     };

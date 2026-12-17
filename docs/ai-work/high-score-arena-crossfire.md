@@ -1,3 +1,8 @@
+## 17 December 2026 — cabinet mount and immediate revocation regressions
+
+- V322 #3351 exact 2f05d52a: independent review clean, 5/15 workflow families passed, remainder queued or running at last read. Backend #43 15761240 review clean, CI queued.
+- Pilot Dropzone rejects stale non-null board responses, removes refresh action and entry on revocation, native input passes through and local score label resets. Paradroid local score status immediately resets even with no following emulator frame. Explicit loader seams preserve production defaults; mock cabinet integration checks cover denied/default-off, admitted/revoked and Aztec non-admission. Added exact CI test path. New tests authored; execution pending. No production grants or flags. Detached successor only, reconcile after V322 merge.
+
 ## 17 December 2026 — focused pilot scope qualification
 
 - Exact V322 2f05d52a and backend #43 corrected 15761240 both independent code reviews clean, CI queued/in progress. Preserve active heads.

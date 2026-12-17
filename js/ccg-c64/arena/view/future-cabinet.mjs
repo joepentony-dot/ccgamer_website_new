@@ -28,7 +28,9 @@ function loadStyle(doc){
     doc.head.append(link);
   });
 }
-export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false}) {
+export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261217_hosted_pilot_v1')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
@@ -90,16 +92,16 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       if(!win.CCG_SUPABASE_URL)await import('../../../ccg-supabase-config.js');
       if(!win.ccgSupabase?.getClient)await import('../../../ccg-supabase-client.js');
       if(pilotRequested){
-        const {openArenaHostedPilot}=await import('../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1');
+        const {openArenaHostedPilot}=await loadPilot();
         pilot=await openArenaHostedPilot({win,gameKey:'c64-paradroid',isCurrent:()=>!disposed&&isCurrent(),onRevoked:()=>{
           if(disposed)return;ranked?.dispose();ranked=null;
           board.textContent='QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY';
           if(phoneBoard)phoneBoard.textContent='QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY';
-          stage.removeAttribute('data-ccg-arena-result');lastText='';
+          stage.removeAttribute('data-ccg-arena-result');status.textContent='LOCAL · NOT SUBMITTED';if(phoneStatus)phoneStatus.textContent=status.textContent;lastText='';
         }});
       }
       if(isCurrent()&&(rankedEnabled===true||pilot?.active===true)){
-        const {mountParadroidRankedCabinet}=await import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261217_hosted_pilot_v1');
+        const {mountParadroidRankedCabinet}=await loadRanked();
         if(isCurrent()&&(rankedEnabled===true||pilot?.active===true))ranked=mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVerified:true,...(pilot?{pilot:true,makeTransport:pilot.makeTransport}:{}),isCurrent:()=>!disposed&&isCurrent()&&(!pilot||pilot.active)});
       }
       if(!ranked){pilot?.dispose();pilot=null;}

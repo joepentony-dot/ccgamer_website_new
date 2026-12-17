@@ -78,6 +78,7 @@ on:
       - "js/ccg-c64/arena/games/paradroid/ranked-cabinet.mjs"
       - "js/ccg-c64/arena/view/future-cabinet.mjs"
       - "tests/high-score-arena-paradroid-ranked-cabinet.test.mjs"
+      - "tests/high-score-arena-pilot-cabinet-mount.test.mjs"
       - "tests/high-score-arena-dropzone-zero-replay.test.mjs"
       - "tests/high-score-arena-auto-refresh.test.mjs"
       - "tests/high-score-arena-preview-integration.test.mjs"
@@ -116,7 +117,7 @@ jobs:
           node --test tests/high-score-arena-heliohost-member-session.test.mjs
           node --test tests/high-score-arena-auto-run-controller.test.mjs
           node --test tests/high-score-arena-board-model.test.mjs
-          node --test tests/high-score-arena-shared-board-reader.test.mjs tests/high-score-arena-native-start-gate.test.mjs tests/high-score-arena-auto-refresh.test.mjs tests/high-score-arena-participation.test.mjs tests/high-score-arena-native-host.test.mjs tests/high-score-arena-native-fire-gate.test.mjs tests/high-score-arena-result-diagnostics.test.mjs tests/high-score-arena-score-profiles.test.mjs tests/high-score-arena-paradroid-ranked-observer.test.mjs tests/high-score-arena-paradroid-observed-host.test.mjs tests/high-score-arena-dropzone-zero-replay.test.mjs tests/high-score-arena-paradroid-native-controller.test.mjs tests/high-score-arena-paradroid-ranked-cabinet.test.mjs tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs tests/high-score-arena-aztec-stage-boundary.test.mjs tests/high-score-arena-aztec-stairs-input-policy.test.mjs
+          node --test tests/high-score-arena-shared-board-reader.test.mjs tests/high-score-arena-native-start-gate.test.mjs tests/high-score-arena-auto-refresh.test.mjs tests/high-score-arena-participation.test.mjs tests/high-score-arena-native-host.test.mjs tests/high-score-arena-native-fire-gate.test.mjs tests/high-score-arena-result-diagnostics.test.mjs tests/high-score-arena-score-profiles.test.mjs tests/high-score-arena-paradroid-ranked-observer.test.mjs tests/high-score-arena-paradroid-observed-host.test.mjs tests/high-score-arena-dropzone-zero-replay.test.mjs tests/high-score-arena-paradroid-native-controller.test.mjs tests/high-score-arena-paradroid-ranked-cabinet.test.mjs tests/high-score-arena-pilot-cabinet-mount.test.mjs tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs tests/high-score-arena-aztec-stage-boundary.test.mjs tests/high-score-arena-aztec-stairs-input-policy.test.mjs
           node --test tests/high-score-arena-preview-integration.test.mjs
           node --check js/ccg-c64/arena/client/sierra-heliohost-attempt.mjs
           node --check js/ccg-c64/arena/client/sierra-heliohost-board.mjs
