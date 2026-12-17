@@ -2480,7 +2480,14 @@ const R380_BOSS_PALETTES=Object.freeze({
   furnace:["#211922","#49303a","#7d4136","#b4613c","#e6a057","#f2c58d","#ffad45","#fff1b0","#564a48","#9f8d73"],
   archivist:["#1d1527","#402538","#773449","#ae5366","#d58c96","#e6c9aa","#d865c5","#f8e0f0","#4c4869","#a189c4"]
 });
-function r380BossCell(floor,state,frame){
+// R398: cosmetic damage stages follow actual remaining health, never a new combat clock.
+function r398BossDamageBand(e){
+  const hp=Number(e?.hp),max=Number(e?.maxHp);
+  if(!Number.isFinite(hp)||!Number.isFinite(max)||max<=0)return 0;
+  const ratio=Math.max(0,Math.min(1,hp/max));
+  return ratio<=.33?2:ratio<=.66?1:0;
+}
+function r380BossCell(floor,state,frame,damageBand=0){
   const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",pal=R380_BOSS_PALETTES[kind],width=48,height=54,colours=["",...pal],pixels=new Uint8Array(width*height),f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const put=(x,y,c)=>{if(x>=0&&x<width&&y>=0&&y<height)pixels[y*width+x]=c};
   const rect=(x,y,w,h,c)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)put(i,j,c)};
@@ -2561,14 +2568,30 @@ function r380BossCell(floor,state,frame){
     for(let i=0;i<2;i++){rect(18,by+2+i*2,4,1,attack?7:3);rect(26,by+2+i*2,4,1,attack?7:3)}
     rect(12+stride,49,7,2,2);rect(29-stride,49,7,2,2);
   }
+  // Distinct chipped surfaces and fissures. Keep every mark inside opaque
+  // body pixels so the original pose, attack silhouette and hitbox stay intact.
+  const band=damageBand===2?2:damageBand===1?1:0;
+  if(band){
+    const mark=(x,yy,c)=>{const py=yy+y;if(x>=0&&x<width&&py>=0&&py<height&&pixels[py*width+x]>1)put(x,py,c)};
+    const cracks=kind==="maw"
+      ? [[[17,9],[18,10],[18,11],[19,12],[20,12],[21,13]],[[30,14],[29,15],[29,16],[28,17],[27,17]],[[12,26],[13,27],[13,28],[14,29]]]
+      :kind==="furnace"
+      ? [[[15,16],[16,17],[16,18],[17,19]],[[32,34],[31,35],[30,35],[29,36],[29,37]],[[7,14],[8,15],[9,15],[10,16]]]
+      : [[[17,24],[18,25],[18,26],[17,27],[16,28]],[[31,26],[30,27],[30,28],[31,29],[32,30]],[[13,38],[14,39],[15,39],[16,40]]];
+    for(let i=0;i<(band===1?1:cracks.length);i++)for(const [x,yy] of cracks[i]){
+      mark(x,yy,1);
+      mark(x+1,yy,kind==="furnace"?7:kind==="archivist"?4:5);
+    }
+  }
   return {kind,width,height,pixels,colours};
 }
 const r380BossCells=new Map();
-function r380BossCanvas(floor,state,frame){
-  const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",key=[kind,state,frame].join(":");
+function r380BossCanvas(floor,state,frame,damageBand=0){
+  const band=damageBand===2?2:damageBand===1?1:0;
+  const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",key=[kind,state,frame,band].join(":");
   if(r380BossCells.has(key))return r380BossCells.get(key);
   if(typeof document==="undefined")return null;
-  const cell=r380BossCell(floor,state,frame),image=document.createElement("canvas");
+  const cell=r380BossCell(floor,state,frame,band),image=document.createElement("canvas");
   image.width=cell.width;image.height=cell.height;const c=image.getContext("2d");if(!c)return null;
   for(let y=0;y<cell.height;y++)for(let x=0;x<cell.width;x++){const i=cell.pixels[y*cell.width+x];if(i){c.fillStyle=cell.colours[i];c.fillRect(x,y,1,1)}}
   r380BossCells.set(key,image);return image;
@@ -2579,7 +2602,7 @@ function r380BossFrame(pose,now,still){
   return {state,frame};
 }
 function r380DrawBossArt(e,floor,pose,now,still){
-  const {state,frame}=r380BossFrame(pose,now,still),image=r380BossCanvas(floor,state,frame);
+  const {state,frame}=r380BossFrame(pose,now,still),image=r380BossCanvas(floor,state,frame,r398BossDamageBand(e));
   if(!image)return false;
   ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.scale(Number(e?.facing?.x)<0?-1:1,1);
     if(Number(e?.flash||0)>0&&!still)ctx.filter="brightness(1.35)";
