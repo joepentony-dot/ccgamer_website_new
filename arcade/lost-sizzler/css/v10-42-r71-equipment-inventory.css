@@ -867,3 +867,7 @@
  #inventory-panel .r71-equip-weapon,#inventory-panel .r71-equip-armour,#inventory-panel .r71-equip-sigil,#inventory-panel .r71-equip-utility{grid-column:auto!important;grid-row:auto!important}
  #inventory-panel .r71-inventory-panel .slot-actions button,#inventory-panel .r80-wearable-actions>button{min-height:32px!important}
 }
+
+/* R376: keep individually authored pixel equipment distinct at native scale. */
+#inventory-panel .r80-wearable-card .r376-pixel-gear{width:36px;height:36px;image-rendering:pixelated}
+@media(max-height:820px) and (min-width:901px){#inventory-panel .r80-wearable-card .r376-pixel-gear{width:24px;height:24px}}
