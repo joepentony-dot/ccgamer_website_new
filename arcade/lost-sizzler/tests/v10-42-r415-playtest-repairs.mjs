@@ -50,12 +50,16 @@ for(const [id,fn,counts] of [
 }
 assert.equal(training.r413TrainingLayout("campaign",{tutorialSandbox:false,trainingChamber:"combat-basics"}),null);
 const i=play.indexOf("function r349ContractSpec("),j=play.indexOf("function triggerTrader(",i);
-const contract=new Function(play.slice(i,j)+
+const wearable=read("v10-42-r80-wearable-equipment.js");
+const effectSource=wearable.slice(wearable.indexOf("  function rarityIndex("),wearable.indexOf("  function escHtml("))+wearable.slice(wearable.indexOf("  function gearTierFor("),wearable.indexOf("  function r345GearIcon("));
+const effectValues=new Function("PGR",effectSource+"return effectValues")(P);
+const rewardWindow={CCGLostSizzlerV142R80WearableEquipment:{effectValues}};
+const contract=new Function("PGR","window",play.slice(i,j)+
  `let run={floor:1,stats:{kills:0,chests:0,rooms:0},gold:0},mode="playing";
  const residents=[{id:"a",contractKey:"1",contractFloor:2,x:4,y:4,active:true},{id:"b",contractKey:"1:3",contractFloor:3,x:8,y:8,active:true}];
- const host={revision:1,r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
+ const host={revision:1,r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),arenas:[{id:"arena",cleared:false}],memoryPuzzle:{id:"memory",solved:false},enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
  let target={npc:residents[0],kind:"resident"};
- return {run,p,host,select:n=>{target={npc:residents[n],kind:"resident"}},preview:()=>r418ContractPlan(p,target),commit:q=>r418CommitContract(p,target,q)};`)();
+ return {run,p,host,select:n=>{target={npc:residents[n],kind:"resident"}},preview:()=>r418ContractPlan(p,target),commit:q=>r418CommitContract(p,target,q)};`)(P,rewardWindow);
 const offerA=contract.preview();
 assert.equal(offerA.action,"accept");assert.equal(contract.run.r383ResidentContracts,undefined);assert.equal(contract.run.gold,0);
 contract.p.x=8;contract.p.y=7;contract.select(1);assert.equal(contract.commit(offerA),false);
@@ -65,13 +69,19 @@ contract.p.x=4;contract.p.y=3;contract.select(0);assert.equal(contract.commit(co
 const ledger=contract.run.r383ResidentContracts,a=ledger["1"],b=ledger["1:3"];
 assert.ok(a&&b&&a.stat!==b.stat&&a.npcId!==b.npcId);
 assert.equal(contract.preview().action,"progress");assert.equal(contract.commit(contract.preview()),false);
-contract.run.stats[a.stat]=a.goal;contract.run.stats[b.stat]=b.goal;
+contract.run.stats[a.stat]=99;contract.run.stats[b.stat]=99;
+assert.equal(contract.preview().action,"progress","global counters cannot settle a targeted contract");
+contract.host.arenas[0].cleared=true;contract.host.memoryPuzzle.solved=true;
 contract.select(1);contract.p.x=8;contract.p.y=7;
 const claimB=contract.preview();assert.equal(claimB.action,"claim");assert.equal(contract.run.gold,0);
-assert.equal(contract.commit(claimB),true);assert.equal(contract.run.gold,b.gold);
+assert.ok(claimB.quest.reward);
+contract.p.inventory=Array.from({length:5},(_,n)=>({kind:"wearable",slot:"head",name:"Existing "+n,qty:1}));
+assert.equal(contract.commit(claimB),false);assert.equal(contract.run.gold,0);assert.equal(b.claimed,false);
+contract.p.inventory=[];assert.equal(contract.commit(claimB),true);assert.equal(contract.run.gold,b.gold);
+assert.equal(contract.p.inventory[0].name,b.reward.name);
 assert.equal(contract.commit(claimB),false);assert.equal(contract.preview().action,"done");
 contract.select(0);contract.p.x=4;contract.p.y=3;
-assert.equal(contract.commit(contract.preview()),true);assert.equal(contract.run.gold,a.gold+b.gold);
+assert.equal(contract.commit(contract.preview()),true);assert.equal(contract.run.gold,a.gold+b.gold);assert.equal(contract.p.inventory.length,2);
 assert.equal(contract.commit(contract.preview()),false);
 assert.equal(contract.preview().action,"done");
 contract.p.x=10;assert.equal(contract.preview(),null);
@@ -130,22 +140,52 @@ npcTest.host.rescue.following=true;assert.equal(npcTest.walk(6,1),true);
 npcTest.host.shops[0].active=false;assert.equal(npcTest.walk(2,1),true);
 console.log("R417 solid NPC movement checks PASS");
 // R418 popup integration using real owners with a minimal DOM/controller adapter.
-const dialogue=new Function(play.slice(i,j)+`
+const dialogue=new Function("PGR","window",play.slice(i,j)+`
 let run={floor:2,stats:{kills:0},gold:0},mode="playing",fireBuffer1=1,fireBuffer2=1;
-const npc={id:"a",x:2,y:1},host={revision:1,r349Questgiver:npc,enemies:Array.from({length:12},()=>({alive:true,hp:1})),enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:1,y:1},target={npc,kind:"quest"},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const npc={id:"a",x:2,y:1},host={revision:1,r349Questgiver:npc,enemies:Array.from({length:12},()=>({alive:true,hp:1})),arenas:[{id:"arena",cleared:false}],enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:1,y:1,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},target={npc,kind:"quest"},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 let time=1,pad=null;const performance={now:()=>time},input={clear(){}},focusGameplayKeyboard=()=>{},sync=()=>{},updateQuests=()=>{},showToast=()=>{},S={sfx(){}},gamepadDirection=()=>pad;
 const document={activeElement:null,createElement(tag){return {tag,children:[],append(el){this.children.push(el)},setAttribute(){},focus(){document.activeElement=this},click(){this.onclick?.()},remove(){this.removed=true}}},body:{append(){}}};
 const UI={shop:{parentElement:document.body}};
-return {run,open:()=>r418OpenDialogue(p,target),dialog:()=>r418Dialogue,mode:()=>mode,focus:()=>document.activeElement,tick:()=>{time+=500},key:code=>r418DialogueKey({code,stopImmediatePropagation(){},preventDefault(){}}),pad:value=>{pad=value;r418DialoguePad()}};
-`)();
+return {run,host,p,open:()=>r418OpenDialogue(p,target),dialog:()=>r418Dialogue,mode:()=>mode,focus:()=>document.activeElement,tick:()=>{time+=500},key:code=>r418DialogueKey({code,stopImmediatePropagation(){},preventDefault(){}}),pad:value=>{pad=value;r418DialoguePad()}};
+`)(P,rewardWindow);
 assert.ok(dialogue.open());assert.equal(dialogue.mode(),"questdialogue");
 assert.equal(dialogue.focus().textContent,"DECLINE");assert.equal(dialogue.run.r349Contracts,undefined);
 dialogue.key("Escape");assert.equal(dialogue.mode(),"playing");assert.equal(dialogue.run.r349Contracts,undefined);
 dialogue.tick();assert.ok(dialogue.open());dialogue.key("ArrowLeft");assert.equal(dialogue.focus().textContent,"ACCEPT QUEST");
 dialogue.key("Enter");assert.ok(dialogue.run.r349Contracts["2"]&&!dialogue.run.r349Contracts["2"].claimed);
-dialogue.run.stats.kills=6;dialogue.tick();assert.ok(dialogue.open());assert.equal(dialogue.dialog().buttons[0].textContent,"CLAIM REWARD");
+dialogue.host.arenas[0].cleared=true;dialogue.tick();assert.ok(dialogue.open());assert.equal(dialogue.dialog().buttons[0].textContent,"CLAIM REWARD");
 const held={x:0,y:0,gp:{buttons:[{pressed:true}]}},neutral={x:0,y:0,gp:{buttons:[]}},left={x:-1,y:0,gp:{buttons:[]}};
 dialogue.pad(held);assert.equal(dialogue.run.gold,0);
 dialogue.pad(neutral);dialogue.pad(left);dialogue.pad(neutral);dialogue.pad(held);
-assert.ok(dialogue.run.gold===4&&dialogue.mode()==="playing");
+assert.ok(dialogue.run.gold===7&&dialogue.mode()==="playing");assert.equal(dialogue.p.inventory[0].name,"Pitwarden Grips");
 console.log("R418 popup keyboard and controller adapter checks PASS");
+
+// R419 actual catalogue/target/reward contracts across procedural floor states.
+const quests=new Function("window",play.slice(i,j)+"return {offer:r350ContractOffer,progress:r349ContractProgress,targets:r382ContractTargets,reward:r419RewardItem,catalogue:r382ContractCatalogue,record:r351RecordContractRoom}")(rewardWindow);
+const qrun={floor:2,stats:{kills:100,chests:100,champions:100},r349Contracts:{}};
+const voidHost={enemies:[{id:"ordinary",alive:true,hp:1}],chests:[{id:"ordinaryChest",active:true}],enteredRoomIds:[]};
+assert.equal(quests.offer(2,voidHost,{rooms:[]}),null);
+const h={arenas:[{id:"cleared",cleared:true},{id:"live",cleared:false}],enemies:[{id:"old",champion:true,alive:false},{id:"real",champion:true,alive:true},{id:"other",champion:true,alive:true}],enteredRoomIds:[]};
+const aq=quests.offer(2,h,{rooms:[]});assert.equal(aq.stat,"arena");assert.deepEqual(aq.encounterTargets,["live"]);assert.equal(quests.progress(qrun,aq,h),0);
+h.arenas.push({id:"unrelated",cleared:true});assert.equal(quests.progress(qrun,aq,h),0);h.arenas[1].cleared=true;assert.equal(quests.progress(qrun,aq,h),1);
+const cq=quests.offer(4,h,{rooms:[]},[aq]);assert.equal(cq.stat,"champions");assert.deepEqual(cq.encounterTargets,["real"]);h.enemies[2].alive=false;assert.equal(quests.progress(qrun,cq,h),0);h.enemies[1].alive=false;assert.equal(quests.progress(qrun,cq,h),1);
+const secret={id:"hidden",type:"secret",hidden:true,locked:true},sq=quests.offer(7,{doors:[secret]},{rooms:[]});
+assert.equal(sq.stat,"secrets");assert.equal(quests.progress(qrun,sq,{doors:[secret]}),0);secret.hidden=false;secret.locked=false;assert.equal(quests.progress(qrun,sq,{doors:[secret]}),1);
+const legacy={stat:"kills",goal:5,baseline:95,claimed:false};assert.equal(quests.progress(qrun,legacy,{}),5);
+const saved=JSON.parse(JSON.stringify(aq));assert.equal(quests.progress(qrun,saved,h),1);
+const unique=new Set();let offers=0;
+for(let floor=1;floor<=15;floor++)for(let seed=0;seed<3;seed++){
+ const r=P.makeRun({seed:"R419-"+floor+"-"+seed});r.floor=floor;
+ const w=W.generate(P.floorSeed(r));w.floor=floor;const host=W.createHostState(w);SYS.decorate(w,host,r);
+ const history=[];
+ for(let count=0;count<4;count++){
+  const q=quests.offer(Math.max(2,floor),host,w,history,w.startRoomId);
+  if(!q)break;
+  assert.ok(!["kills","chests"].includes(q.stat));
+  assert.ok(q.encounterTargets?.length>=q.goal||q.roomTargets?.length>=q.goal);
+  assert.ok(quests.reward(q).kind==="wearable"&&quests.reward(q).gearTier);
+  assert.ok(!history.some(old=>old.stat===q.stat));history.push(q);unique.add(q.title);offers++;
+ }
+}
+assert.ok(offers>=90&&unique.size>=7);
+console.log("R419 generated floor contract availability / exact target and reward checks PASS",offers,unique.size);
