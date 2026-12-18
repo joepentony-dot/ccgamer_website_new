@@ -1,6 +1,6 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
-import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261217_aztec_local_lock_v1";
-import {createAztecCabinetScore} from "./aztec-cabinet-score.mjs?ccg_rev=20261217_aztec_local_lock_v1";
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261218_aztec_fourth_v1";
+import {createAztecCabinetScore} from "./aztec-cabinet-score.mjs?ccg_rev=20261218_aztec_fourth_v1";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })

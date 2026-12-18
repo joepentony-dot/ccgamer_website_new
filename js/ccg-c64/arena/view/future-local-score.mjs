@@ -26,7 +26,7 @@ export function readAztecScorecard(ram,base,vic){
 // the four bytes in little-endian order. Both signatures matched all 457
 // observed scorecards and 829 Gauntlet-mode frames in the original captures.
 // Original second challenge scrolling mode was qualified in native artifact
-// 17003268701. Remaining challenge modes stay scorecard-only until qualified.
+// 17003268701. Later unobserved challenge modes stay scorecard-only until qualified.
 // Native successful Stairs trace 17071722043: 0x91 at 8415, 0x92 at 9991.
 const aztecStairsD011=new Set([16,17,18,19,20,21,22,23,145,146,149,150,151]);
 const aztecScoreCode=[
@@ -52,9 +52,13 @@ export function readAztecLocalScore(ram,base,vic){
     aztecStairsD011.has(vic?.d011)&&vic.d016===0xd8&&vic.d018===0x1e&&
     ram[3]===0x32&&ram[8]===1&&ram[2]<=4;
   // Original third challenge (artifact 17079962937): exact VIC 27/216/28,
-  // stage 0x33, single player, before the fifth loss. No later-stage inference.
+  // stage 0x33, single player, before the fifth loss.
   const third=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1c)&&ram[3]===0x33&&ram[8]===1&&ram[2]<=4;
-  if((!gauntlet&&!stairs&&!third)||![1,2].includes(ram[8]))return null;
+  // Native fourth-stage horizontal scrolling, artifact 17225413241.
+  const fourth=ram instanceof Uint8Array&&ram.length===65536&&base===0x400&&
+    vic?.d011===27&&vic.d018===30&&Number.isInteger(vic.d016)&&vic.d016>=0xd0&&vic.d016<=0xd6&&
+    ram[3]===0x34&&ram[8]===1&&ram[2]<=4;
+  if((!gauntlet&&!stairs&&!third&&!fourth)||![1,2].includes(ram[8]))return null;
   if(!aztecScoreCode.every(([address,bytes])=>bytes.every((byte,i)=>ram[address+i]===byte)))return null;
   const first=packedDecimal(ram,0x60),second=packedDecimal(ram,0x64);
   if(first===null||second===null||(ram[8]===1&&second!==0))return null;

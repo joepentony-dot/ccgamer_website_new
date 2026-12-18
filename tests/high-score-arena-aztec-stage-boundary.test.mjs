@@ -126,7 +126,7 @@ test('unobserved scroll values remain rejected by observer and local score reade
 
 function level3(factory){const x=level2(factory);for(const n of [1,2]){x.ram[2]=n;x.observe(216,30,151);}x.observe(216,20,151);x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);for(let i=0;i<25;i++)x.card(3,2660);x.transition(0,200);x.observe(216,28);assert.equal(x.o.phase,'level3-active');return x;}
 test('third challenge original mode retains live score and freezes only after the fifth loss and stable same-level card',()=>{const x=level3();assert.equal(readAztecLocalScore(x.ram,0x400,{d011:27,d016:216,d018:28}).players[0].score,2660);for(let n=1;n<=4;n++){x.ram[2]=n;assert.equal(x.observe(216,28),null);}x.transition(5);assert.equal(x.o.phase,'level3-returning');x.bcd(2700);x.transition(0,200);assert.equal(x.o.phase,'level3-reset-return');for(let i=0;i<24;i++)assert.equal(x.card(3,2700),null);const f=x.card(3,2700);assert.deepEqual(f,{kind:'aztec-third-challenge-evidence',score:2700,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});assert.equal(x.card(3,2710),null);assert.equal(x.o.final.score,2700);});
-test('third challenge rejects unknown mode, two players, skipped lives, premature return, and decreasing score',()=>{for(const alter of [x=>x.observe(216,28,26),x=>{x.ram[8]=2;x.observe(216,28)},x=>{x.ram[2]=2;x.observe(216,28)},x=>x.transition(0),x=>{x.bcd(2650);x.observe(216,28)},x=>{x.ram[3]=0x34;x.observe(216,28)}]){const x=level3();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}});
+test('third challenge rejects unknown mode, two players, skipped lives, premature return, and decreasing score',()=>{for(const alter of [x=>x.observe(216,28,26),x=>{x.ram[8]=2;x.observe(216,28)},x=>{x.ram[2]=2;x.observe(216,28)},x=>x.transition(0,200),x=>{x.bcd(2650);x.observe(216,28)},x=>{x.ram[3]=0x34;x.observe(216,28)}]){const x=level3();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}});
 test('third challenge never publishes a stage-four or inconsistent return card, and reset starts a fresh observer',()=>{for(const alter of [x=>x.card(4,2700),x=>{x.card(3,2700);x.card(3,2710)},x=>x.transition(5),x=>{x.ram[8]=2;x.card(3,2700)}]){const x=level3();for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(216,28);}x.transition(5);x.bcd(2700);x.transition(0,200);alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}const fresh=fixture();assert.equal(fresh.o.phase,'gauntlet');assert.equal(fresh.o.final,null);});
 
 function localFailure(score){const x=fixture(createAztecCabinetScore);for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);for(let i=0;i<25;i++)x.card(1,score);return x;}
@@ -207,5 +207,47 @@ test('mixed native transition locks cabinet final and clears only on stable genu
  for(let i=0;i<25;i++)x.card(3,2760);
  assert.equal(cabinet.final.score,2760);assert.equal(cabinet.retained.terminalDisplayStable,true);assert.equal(cabinet.retained.eligibleForSubmission,false);
  for(let i=0;i<24;i++)x.card(1,0);assert.equal(cabinet.final.score,2760);x.card(1,0);assert.equal(cabinet.final,null);
+ x.live(0);for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);for(let i=0;i<25;i++)x.card(1,10);assert.equal(cabinet.final.score,10);
+});
+
+function level4(factory){
+ const x=level3(factory);
+ x.transition(0);assert.equal(x.o.phase,'level3-success-returning');x.transition(0);
+ x.ram[3]=0x34;x.bcd(3760);x.transition(0,200);assert.equal(x.o.phase,'level3-success-card');
+ x.transition(0,200);
+ for(let i=0;i<24;i++)assert.equal(x.card(4,3760),null);
+ assert.equal(x.o.templeClear,null);assert.equal(x.card(4,3760),null);
+ assert.equal(x.o.templeClear.score,3760);assert.equal(x.o.final,null);
+ x.transition(0,200);assert.equal(x.o.phase,'level4-entering');x.observe(214,30);assert.equal(x.o.phase,'level4-active');
+ return x;
+}
+function fourLosses(x){for(const [death,d016] of [[1,214],[2,212],[3,213],[4,209]]){x.ram[2]=death;assert.equal(x.observe(d016,30),null);}}
+function fourthReturn(x){fourLosses(x);x.transition(5,192);assert.equal(x.o.phase,'level4-returning');x.transition(5,192);x.bcd(3880);x.transition(0,200);assert.equal(x.o.phase,'level4-reset-return');}
+test('fourth-stage original scrolling modes report live score; fifth loss waits for the post-loss bonus and stable card',()=>{
+ const x=level4();
+ for(let v=208;v<=214;v++){assert.equal(readAztecLocalScore(x.ram,1024,{d011:27,d016:v,d018:30}).players[0].score,3760);assert.equal(x.observe(v,30),null);}
+ fourthReturn(x);assert.equal(x.o.final,null);x.transition(0,200);
+ for(let i=0;i<24;i++)assert.equal(x.card(4,3880),null);
+ assert.deepEqual(x.card(4,3880),{kind:'aztec-fourth-challenge-evidence',score:3880,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ assert.equal(x.card(4,3990),null);assert.equal(x.o.final.score,3880);
+});
+test('fourth stage rejects malformed scrolling, skipped lives, changed player, invalid score and unknown next-stage progression',()=>{
+ for(const change of [x=>x.observe(215,30),x=>{x.ram[2]=2;x.observe(214,30)},x=>{x.ram[8]=2;x.observe(214,30)},x=>{x.ram[96]=0xfa;x.observe(214,30)},x=>{x.ram[0x64]=1;x.observe(214,30)},x=>{x.bcd(3750);x.observe(214,30)},x=>x.card(5,5000),x=>x.transition(5,192)]){
+  const x=level4();change(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+});
+test('fourth-stage failure cannot skip reset, revert modes, swap level or accept an unstable card',()=>{
+ const skipped=level4();fourLosses(skipped);skipped.transition(5,192);skipped.card(4,3880);assert.equal(skipped.o.phase,'invalid');
+ for(const change of [x=>x.transition(5,192),x=>x.card(5,3880),x=>{x.card(4,3880);x.card(4,3890)},x=>{x.ram[8]=2;x.card(4,3880)},x=>{for(let i=0;i<13;i++)x.transition(0,200)}]){
+  const x=level4();fourthReturn(x);change(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+});
+test('fourth-stage cabinet freezes 3880 until a genuine stable zero restart and retains a separate next attempt',()=>{
+ const cabinet=createAztecCabinetScore(),strict=createAztecFirstGauntletBoundary();
+ const x=level4(()=>({observe(s){cabinet.observe(s);return strict.observe(s)},get phase(){return strict.phase},get final(){return strict.final},get templeClear(){return strict.templeClear}}));
+ fourthReturn(x);for(let i=0;i<25;i++)x.card(4,3880);
+ assert.equal(cabinet.final.score,3880);assert.equal(cabinet.retained.eligibleForSubmission,false);
+ x.card(4,4500);assert.equal(cabinet.retained.players[0].score,3880);
+ for(let i=0;i<24;i++)x.card(1,0);assert.equal(cabinet.final.score,3880);x.card(1,0);assert.equal(cabinet.final,null);
  x.live(0);for(let n=1;n<=4;n++)x.live(n);x.transition(5);x.transition(0,200);for(let i=0;i<25;i++)x.card(1,10);assert.equal(cabinet.final.score,10);
 });

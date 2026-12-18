@@ -66,7 +66,7 @@ function resetAfterFailure(m,start,cabinet,terminal){
  // Re-select single player with F1; require a zero level-one card, then
  // normal FIRE and the fresh observer's ready -> gauntlet transition.
  const fresh=createAztecFirstGauntletBoundary(),resetTrace=createTempleResetTrace();
- const repeat=route.name==='stop-and-jump'||route.name==='alternate-timing'||route.name===TEMPLE_BOUNDED_HAZARD_ROUTE||route.name===TEMPLE_MIXED_HAZARD_ROUTE;
+ const repeat=route.name==='stop-and-jump'||route.name==='alternate-timing'||route.name===TEMPLE_BOUNDED_HAZARD_ROUTE||route.name===TEMPLE_MIXED_HAZARD_ROUTE||route.name===TEMPLE_GROUND_TIMING_ROUTE;
  let zero=null,streak=0,fireAt=null,events=[],cabinetReset=null;
  const initialLock=cabinet.final?.score===terminal.score&&cabinet.retained?.kind==='aztec-first-failure-local';
  for(let frame=start+1;frame<=start+6000;frame++){
@@ -119,7 +119,17 @@ function exploreFourth(m,entry,cabinet,entryHistory){
   outcome=evidence.observe({...captureNative(m,s,mask),cabinetFinal:cabinet.final,cabinetDisplay:display});
   if(outcome)break;
  }
- return {entryHistory,outcome,lastHash:hash(m.mem.ram),...evidence.snapshot(),qualified:false};
+ const lastHash=hash(m.mem.ram);
+ assert.equal(outcome?.kind,'fourth-failure-observed');
+ assert.equal(outcome.score,3880);assert.equal(outcome.frame,17514);
+ assert.equal(lastHash,'fc4d1c1c8e91b3504a8ad65154698ef6a18b29ec58c267c1bccbde5d885fe092');
+ assert.equal(cabinet.final?.kind,'aztec-fourth-challenge-evidence');
+ assert.equal(cabinet.final?.score,outcome.score);
+ assert.equal(cabinet.retained?.players[0]?.score,outcome.score);
+ assert.equal(cabinet.retained?.eligibleForSubmission,false);
+ // Same real machine and cabinet; native restart remains exploratory until qualified.
+ const reset=resetAfterFailure(m,outcome.frame,cabinet,outcome);
+ return {entryHistory,outcome,lastHash,...evidence.snapshot(),qualified:false,localFinalQualified:true,reset};
 }
 function trial(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
@@ -178,9 +188,10 @@ const boundedFailureRegression=route.name===TEMPLE_BOUNDED_HAZARD_ROUTE?matchesB
 assert.notEqual(boundedFailureRegression,false,'Bounded native failure and all five loss windows must reproduce');
 const mixedFailureRegression=route.name===TEMPLE_MIXED_HAZARD_ROUTE?matchesMixedTempleFailure(original):null;
 assert.notEqual(mixedFailureRegression,false,'Known mixed native route must reproduce terminal and loss frames');
-const manifest={restartRegression,secondAttemptRegression,boundedFailureRegression,mixedFailureRegression,secondAttemptQualified:original.reset?.secondAttempt?.qualified===true,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
+const actualReset=original.fourth?.reset??original.reset;
+const manifest={restartRegression,secondAttemptRegression,boundedFailureRegression,mixedFailureRegression,secondAttemptQualified:actualReset?.secondAttempt?.qualified===true,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4LocalFinalQualified:original.fourth?.localFinalQualified===true,level4Qualified:false,resetQualified:Boolean(actualReset?.zero&&actualReset?.entered&&actualReset?.initialLock&&actualReset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
-console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,fourthEntryRegression:original.fourthEntryRegression,fourth:original.fourth?{departure:original.fourth.departure,fiveLoss:original.fourth.fiveLoss,outcome:original.fourth.outcome,lastFrame:original.fourth.lastFrame,lastHash:original.fourth.lastHash}:null,level4Qualified:false,resetQualified:manifest.resetQualified,secondAttemptQualified:manifest.secondAttemptQualified}));
+console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,fourthEntryRegression:original.fourthEntryRegression,fourth:original.fourth?{departure:original.fourth.departure,fiveLoss:original.fourth.fiveLoss,outcome:original.fourth.outcome,lastFrame:original.fourth.lastFrame,lastHash:original.fourth.lastHash,localFinalQualified:original.fourth.localFinalQualified,reset:original.fourth.reset?{...original.fourth.reset,trace:undefined}:null}:null,level4Qualified:false,resetQualified:manifest.resetQualified,secondAttemptQualified:manifest.secondAttemptQualified}));
 
 if(route.name===TEMPLE_MIXED_HAZARD_ROUTE){
  assert.equal(original.observerTrace?.firstInvalid,null,'Mixed native boundary must remain valid');
