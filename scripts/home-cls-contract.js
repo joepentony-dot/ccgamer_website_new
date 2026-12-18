@@ -1,4 +1,5 @@
 'use strict';
+const { restoreHomeDiscoveryRefresh } = require('./home-discovery-refresh-contract.cjs');
 const { createHash } = require('node:crypto');
 const { stripApprovedMobileLaunchpad } = require('./home-mobile-launchpad-contract.cjs');
 const { PUBLIC_HEADER_FIRST_PAINT_STYLES, MODE_BODY_BOOTSTRAP, buildModeIdentityMarkup } = require('./normalize-public-header-shell.js');
@@ -69,7 +70,7 @@ function restoreApprovedHomeHierarchy(html) {
 }
 
 function stripApprovedHomeCls(html) {
-  let output = stripApprovedMobileLaunchpad(restoreApprovedHomeHierarchy(html));
+  let output = stripApprovedMobileLaunchpad(restoreApprovedHomeHierarchy(restoreHomeDiscoveryRefresh(html)));
   // Exact approved community wording and no-JS rate route; retain original comparison baseline.
   const oldCommunity = "<section class=\"home-community-latest ccg-chapter\" id=\"homeCommunityLatest\" aria-labelledby=\"home-community-heading\">\n                <div class=\"home-community-latest__header\">\n                    <div>\n                        <span class=\"home-highlight-card__eyebrow\">Latest from the CCG Community</span>\n                        <h2 class=\"home-community-latest__title\" id=\"home-community-heading\">The Latest Member Verdict</h2>\n                    </div>\n                    <a class=\"home-community-latest__all\" href=\"/community/latest-comments.html\">View all comments →</a>\n                </div>\n                <div class=\"home-community-latest__card\" id=\"homeCommunityLatestCard\" aria-live=\"polite\">\n                    <p class=\"ccg-community-muted\">Checking the latest community review…</p>\n                </div>\n            </section>";
   const newCommunity = "<section class=\"home-community-latest ccg-chapter\" id=\"homeCommunityLatest\" aria-labelledby=\"home-community-heading\">\n                <div class=\"home-community-latest__header\">\n                    <div>\n                        <span class=\"home-highlight-card__eyebrow\">CCG Community</span>\n                        <h2 class=\"home-community-latest__title\" id=\"home-community-heading\">Have your say</h2>\n                    </div>\n                    <a class=\"home-community-latest__all\" href=\"/community/latest-comments.html\">Latest reviews →</a>\n                </div>\n                <div class=\"home-community-latest__card\" id=\"homeCommunityLatestCard\" aria-live=\"polite\">\n                    <div class=\"home-community-latest__copy\">\n                        <strong>Rate the games you remember</strong>\n                        <p class=\"home-community-latest__review\">Sign in on any game page to share your score out of 10.</p>\n                        <a class=\"home-community-latest__game\" href=\"/games/\">Find a game to rate →</a>\n                    </div>\n                </div>\n            </section>";
