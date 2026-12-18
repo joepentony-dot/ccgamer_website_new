@@ -1,0 +1,39 @@
+name: Isolated homepage discovery qualification
+on:
+  push:
+    branches: [feat/home-discovery-refresh-20261217]
+permissions:
+  contents: read
+jobs:
+  homepage:
+    if: github.ref == 'refs/heads/feat/home-discovery-refresh-20261217'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate source and stage the exact Pages artifact
+        run: |
+          node --check js/ccg-archive-pulse-randomizer.js
+          node tests/qualify-pages-staging.mjs --run
+      - name: Install pinned browser driver
+        run: npm install --prefix "$RUNNER_TEMP/ccg-home-driver" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+      - name: Exercise homepage layouts and discovery visits
+        env:
+          CCG_BROWSER_MODULE: ${{ runner.temp }}/ccg-home-driver/node_modules/playwright-core
+          CCG_HOME_REPORT: ${{ runner.temp }}/ccg-home-discovery
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node tests/home-discovery-refresh-browser.mjs
+      - name: Retain browser screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-discovery-browser
+          path: ${{ runner.temp }}/ccg-home-discovery
+          if-no-files-found: warn
+          retention-days: 14
