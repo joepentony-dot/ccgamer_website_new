@@ -230,9 +230,9 @@ export async function mountCrossfirePreview({
   function requestNativeF1(){
     if(!nativeGate||disposed)return false;
     if(nativeGate.pending||pendingReceipt()||["waiting","holding"].includes(rankedStarter?.phase)||localRun.phase==="armed")return true;
-    // Never pass F1 through to the local-start fallback while an online cabinet
-    // owns input. In particular, protect the 25-frame terminal confirmation.
-    if(!freshBoundary())return true;
+    // Protect an active ranked receipt during terminal confirmation, but
+    // preserve native input for local play and initial emulator loading.
+    if(!freshBoundary())return ["starting","booting","running"].includes(top5?.phase);
     automaticLink=false;void nativeGate.requestStart();return true;
   }
   let shownRunPhase;
