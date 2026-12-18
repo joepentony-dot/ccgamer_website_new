@@ -147,27 +147,27 @@ window.CCGSystems=(()=>{
     world.secretPassages=made.map(d=>d.id);return made;
   }
   const furnitureByTheme={
-    C64_ARCHIVE:["bookcase","tapeStack","desk","cabinet","roundChair"],
-    "1541_WORKSHOP":["driveBench","terminal","crate","cable","roundChair"],
+    C64_ARCHIVE:["bookcase","readingDesk","cabinet","crate","roundChair"],
+    "1541_WORKSHOP":["anvil","rack","crate","bench","barrel"],
     BUDGET_BIN:["bin","barrel","display","bookcase","roundChair"],
-    DEMO_LOUNGE:["console","speaker","lightBar","roundChair","table"],
+    DEMO_LOUNGE:["statue","pedestal","bench","roundChair","table"],
     ARMOURY:["rack","crate","bench","shield","pillar"],
     CPU_KITCHEN:["table","counter","oven","barrel","roundChair"],
-    SID_REACTOR:["reactor","console","pipe","coil","pool"],
-    WARP_GALLERY:["arch","obelisk","console","bench","pool"],
+    SID_REACTOR:["oven","anvil","rack","barrel","pool"],
+    WARP_GALLERY:["arch","obelisk","pedestal","bench","pool"],
     ZZAP_LIBRARY:["bookcase","readingDesk","display","cabinet","roundChair"],
-    TAPE_STORE:["tapeStack","bookcase","counter","crate","roundChair"],
-    CARTRIDGE_BAY:["slotRack","terminal","crate","bench","roundChair"],
-    CRACKED_INTRO:["console","speaker","lightBar","terminal","pool"],
-    PIXEL_FOUNDRY:["oven","driveBench","pipe","anvil","crate"],
-    MODEM_EXCHANGE:["terminal","desk","cable","cabinet","roundChair"],
+    TAPE_STORE:["bookcase","cabinet","counter","crate","roundChair"],
+    CARTRIDGE_BAY:["pedestal","statue","crate","bench","barrel"],
+    CRACKED_INTRO:["statue","bookcase","pedestal","bench","pool"],
+    PIXEL_FOUNDRY:["oven","rack","barrel","anvil","crate"],
+    MODEM_EXCHANGE:["bookcase","readingDesk","crate","cabinet","roundChair"],
     HIGH_SCORE_CRYPT:["statue","pedestal","cabinet","pillar","candleSconce"],
-    CRT_MAZE:["display","terminal","console","cable","roundChair"],
+    CRT_MAZE:["statue","pedestal","cabinet","barrel","roundChair"],
     IRON_KEEP:["shield","rack","bench","pillar","candleSconce"],
     MOSS_CRYPT:["statue","pedestal","pillar","bench","candleSconce"],
     EMBER_DUNGEON:["anvil","rack","barrel","pillar","candleSconce"],
     BLOOD_CITADEL:["shield","rack","barrel","pillar","candleSconce"],
-    SPIDER_NEST:["bookcase","tapeStack","crate","candleSconce"],
+    SPIDER_NEST:["bookcase","cabinet","crate","candleSconce"],
     TREASURE_VAULT:["pedestal","barrel","statue","chestPile","pillar"]
   };
   const nonBlockingDecor=new Set(["cable","pipe","lightBar","candleSconce"]);
@@ -205,11 +205,26 @@ window.CCGSystems=(()=>{
     }
     for(const room of world.rooms){
       room.variant=(room.id*5+(run?.floor||1)*3+(room.depth||0))%7;room.signature=(room.id*37+(run?.floor||1)*53+(room.depth||0)*11)%256;
-      const list=furnitureByTheme[room.theme]||["crate","bench","terminal","roundChair"],target=room.dedicatedHazard?2:C.dungeon.furnitureMin+((room.id+room.variant)%Math.max(1,C.dungeon.furnitureMax-C.dungeon.furnitureMin+1)),spots=[];
+      const list=furnitureByTheme[room.theme]||["crate","bench","bookcase","roundChair"],target=room.dedicatedHazard?2:C.dungeon.furnitureMin+((room.id+room.variant)%Math.max(1,C.dungeon.furnitureMax-C.dungeon.furnitureMin+1)),spots=[];
       for(let x=room.x+2;x<=room.x+room.w-2;x++){spots.push({x,y:room.y+1},{x,y:room.y+room.h-1})}
       for(let y=room.y+2;y<=room.y+room.h-2;y++){spots.push({x:room.x+1,y},{x:room.x+room.w-1,y})}
       let placed=0;
-      for(let tries=0;tries<spots.length*3&&placed<target;tries++){const q=spots[(room.id*11+tries*7+room.variant*3)%spots.length];if(!q)continue;const type=list[(placed+room.variant+tries)%list.length];if(type==="candleSconce")continue;if(addDecor(room,q,type,(placed+room.id)%4)){placed++}}
+      // Select by furnishing purpose, not by a repeated sequence of coordinates.
+      const wallAdjacent=q=>[[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>world.map[q.y+dy]?.[q.x+dx]===1);
+      const perimeter=[];
+      for(let x=room.x;x<=room.x+room.w;x++){perimeter.push({x,y:room.y},{x,y:room.y+room.h})}
+      for(let y=room.y+1;y<room.y+room.h;y++){perimeter.push({x:room.x,y},{x:room.x+room.w,y})}
+      const wallSpots=perimeter.filter(q=>wallAdjacent(q)&&world.map[q.y]?.[q.x]===0&&[[0,-1],[0,1],[-1,0],[1,0]].filter(([dx,dy])=>world.map[q.y+dy]?.[q.x+dx]===0).length>=2);
+      const corner=q=>Math.min(q.x-room.x,room.x+room.w-q.x)+Math.min(q.y-room.y,room.y+room.h-q.y);
+      const wallType=new Set(["bookcase","cabinet","rack","shield","readingDesk","counter","oven"]),container=new Set(["crate","barrel","bin","chestPile"]);
+      for(let tries=0;tries<list.length*3&&placed<target;tries++){
+        const type=list[(room.variant+tries)%list.length];if(type==="candleSconce")continue;
+        const candidates=wallType.has(type)?wallSpots:container.has(type)?[...wallSpots,...spots]:spots;
+        const score=q=>(container.has(type)?corner(q)*3:0)+(wallType.has(type)?(q.y===room.y?0:2):0)+(W.hashString(String(run?.seed)+"|"+room.id+"|"+type+"|"+q.x+","+q.y)%29)/10;
+        for(const q of [...candidates].sort((a,b)=>score(a)-score(b)||a.y-b.y||a.x-b.x)){
+          if(addDecor(room,q,type,(placed+room.id)%4)){placed++;break}
+        }
+      }
       // A few recognisable interior objects make rooms read as places rather than empty boxes.
       if(!room.optional&&!room.sigilRoom&&!room.dedicatedHazard&&room.w>=9&&room.h>=7){
         const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),interiors=[
