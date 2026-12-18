@@ -1,0 +1,83 @@
+name: Desktop Artwork Candidate Qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-artwork-candidate.yml'
+      - 'scripts/build-desktop-game-overlays.py'
+      - 'tests/test_desktop_game_overlay_routes.py'
+      - 'tests/desktop-game-artwork-cabinet.test.mjs'
+      - 'tests/desktop-game-artwork-geometry.mjs'
+      - 'resources/css/ccg-c64-desktop-cabinets.css'
+      - 'js/ccg-c64/artwork/**'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-artwork-candidate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  offline-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          show-progress: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate and install rendering dependency
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          python -m pip install 'Pillow==11.3.0'
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+      - name: Execute offline identity and artwork adapter tests
+        run: |
+          python -m unittest discover -s tests -p test_desktop_game_overlay_routes.py -v
+          node --test tests/desktop-game-artwork-cabinet.test.mjs
+      - name: Render three source-art pilots outside the checkout
+        run: |
+          python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-pilots" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf --only 1942 720-degrees ace-of-aces
+      - name: Validate candidate-only output and exact aperture
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          from PIL import Image
+          out=Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-pilots'
+          report=json.loads((out/'candidate-report.json').read_text())
+          assert report['desktopOnly'] is True and report['productionApproved'] is False
+          assert report['size']==[1600,900] and report['aperture']==[384,138,1216,762]
+          expected={'1942','720-degrees','ace-of-aces'}
+          assert len(report['entries'])==3 and {row['slug'] for row in report['entries']}==expected
+          for row in report['entries']:
+              assert row['status']=='candidate-not-approved',row
+              assert len(row['mediaSHA256'])==64
+              assert row['previewSource'].startswith('resources/images/thumbnails/all/')
+              assert hashlib.sha256(Path(row['previewSource']).read_bytes()).hexdigest()==row['previewSHA256']
+              file=out/'images'/row['slug']/'overlay.webp'
+              assert file.is_file() and file.stat().st_size==row['bytes']
+              assert hashlib.sha256(file.read_bytes()).hexdigest()==row['candidateSHA256']
+              with Image.open(file) as image:
+                  assert image.size==(1600,900)
+                  assert image.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
+              print(row['slug'], row['entryId'], row['mediaSHA256'], row['bytes'])
+          PY
+          git diff --exit-code
+      - name: Validate native desktop screen geometry
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ccg-cabinet-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core" CHROME_BIN="$(command -v google-chrome || command -v chromium)" node tests/desktop-game-artwork-geometry.mjs
+      - name: Retain non-production artwork pilots
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-unapproved-pilots
+          path: ${{ runner.temp }}/desktop-artwork-pilots/
+          if-no-files-found: error
+          retention-days: 30

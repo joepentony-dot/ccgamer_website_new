@@ -1,0 +1,112 @@
+"""Offline tests for strict artwork-to-emulator link identity."""
+import hashlib
+import json
+import importlib.util
+import pathlib
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location("builder", pathlib.Path(__file__).resolve().parents[1] / "scripts/build-desktop-game-overlays.py")
+builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(builder)
+
+class RouteIdentityTests(unittest.TestCase):
+    def test_canonical_target(self):
+        self.assertEqual(builder.parse_target("/emulator/c64/?game=blast-0003&amp;autoplay=1"), "blast-0003")
+
+    def test_reject_ambiguous_or_external_targets(self):
+        base = "/emulator/c64/?game=blast-0003&autoplay=1"
+        for target in [base + "&game=blast-0004", base + "&autoplay=1", base + "&unknown=1", base + "#fragment",
+                       "https://example.com" + base, "//example.com" + base, base.replace("blast-0003", "../unsafe"),
+                       base.replace("autoplay=1", "autoplay=0"), base + "&", None]:
+            with self.subTest(target=target):
+                self.assertIsNone(builder.parse_target(target))
+
+    def test_duplicate_or_invalid_manifest_slugs_fail_closed(self):
+        for rows in [[{"slug": "1942"}, {"slug": "1942"}], [{"slug": "../bad"}], [None]]:
+            with self.assertRaises(ValueError):
+                builder.index_routes({"routes": rows})
+
+    def test_video_manifest_and_html_must_agree(self):
+        row = {"status":"play", "videoId":"video-1", "fallback":"/games/1942/",
+               "target":"/emulator/c64/?game=blast-0003&amp;autoplay=1"}
+        self.assertEqual(builder.verified_route_id(row,"1942","video-1","blast-0003"),"blast-0003")
+        self.assertIsNone(builder.verified_route_id(row,"1942","other","blast-0003"))
+        self.assertIsNone(builder.verified_route_id(row,"1942","video-1","blast-0004"))
+        self.assertIsNone(builder.verified_route_id(dict(row,status="fallback"),"1942","video-1","blast-0003"))
+        self.assertIsNone(builder.verified_route_id(dict(row,fallback="/games/other/"),"1942","video-1","blast-0003"))
+
+    def test_duplicate_or_invalid_marked_html_links_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp) / "index.html"
+            valid = '<a data-ccg-play-in-emulator="true" href="/emulator/c64/?game=blast-0003&amp;autoplay=1">Play</a>'
+            invalid = '<a data-ccg-play-in-emulator="true" href="/bad">Play</a>'
+            page.write_text(valid, encoding="utf-8")
+            self.assertEqual(builder.game_id(page), "blast-0003")
+            for html in [valid+valid,valid+invalid,invalid]:
+                page.write_text(html, encoding="utf-8")
+                self.assertIsNone(builder.game_id(page))
+
+class MediaIdentityTests(unittest.TestCase):
+    def fixture(self, root, *, conflict=False, stale=False):
+        a, b = "a"*64, "b"*64
+        def write(rel, obj):
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(obj), encoding="utf-8")
+            return path
+        write("emulator/c64/library.json", {"version":1,"entries":[
+            {"id":"owner-crt-more-demo","format":"crt","approved":True,"sha256":b if conflict else a},
+            {"id":"unapproved","format":"prg","approved":False,"sha256":a}]})
+        write("emulator/c64/media/blast/catalog.json", {"version":2,"recordCount":1,"games":[["blast-0001","Demo","prg",0,0,5,a]]})
+        archive=write("emulator/c64/media/prg-archive/catalog.json", {"version":2,"recordCount":1,"packs":[{}],"games":[["archive-00001","Demo","prg",0,0,5,b]]})
+        write("emulator/c64/media/prg-archive/ready.json", {"version":1,"recordCount":1,"packCount":1,
+            "catalogSHA256":a if stale else hashlib.sha256(archive.read_bytes()).hexdigest()})
+        write("emulator/c64/media/cartridge-replacements/active.json", {"version":1,"recordCount":1,
+            "ownerRedistributionAttested":True,"originalFormatsPreserved":True,"games":[["Demo","demo.crt",65728,a,19]]})
+
+    def test_matching_media_identity_is_bound_across_catalogues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            self.fixture(root)
+            media=builder.index_media(root)
+            self.assertEqual(media["owner-crt-more-demo"],("a"*64,"crt"))
+            self.assertEqual(media["blast-0001"],("a"*64,"prg"))
+            self.assertEqual(media["archive-00001"],("b"*64,"prg"))
+            self.assertNotIn("unapproved",media)
+
+    def test_conflicting_identity_is_excluded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            self.fixture(root,conflict=True)
+            self.assertNotIn("owner-crt-more-demo",builder.index_media(root))
+
+    def test_stale_archive_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            self.fixture(root,stale=True)
+            with self.assertRaisesRegex(ValueError,"readiness mismatch"):
+                builder.index_media(root)
+
+class VisualSourceTests(unittest.TestCase):
+    def test_preview_requires_exact_local_catalogue_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp).resolve()
+            path=root/"resources/images/thumbnails/all/demo.png"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"fixture")
+            self.assertEqual(builder.thumbnail_source(root,"resources/images/thumbnails/all/demo.png"),path)
+            for raw in ["../demo.png","resources/images/thumbnails/all/../demo.png","https://example.com/demo.png","resources/images/thumbnails/all/missing.png"]:
+                self.assertIsNone(builder.thumbnail_source(root,raw))
+
+    def test_text_that_cannot_fit_is_rejected(self):
+        from PIL import Image, ImageDraw
+        font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+        if not font.exists():
+            self.skipTest("native pilot font unavailable")
+        draw=ImageDraw.Draw(Image.new("RGB",(100,100)))
+        with self.assertRaisesRegex(ValueError,"safe panel"):
+            builder.bounded_text(draw,"W"*100,(0,0,10,10),24,font,"white")
+
+if __name__ == "__main__":
+    unittest.main()
