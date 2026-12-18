@@ -40,10 +40,25 @@
         return /^\/resources\/images\/thumbnails\/all\/[a-zA-Z0-9_.% -]+\.(?:jpg|jpeg|png|webp)$/i.test(candidate) && !candidate.includes("..") ? candidate : "";
     };
     const list = value => Array.isArray(value)?value:typeof value==="string"?[value]:[];
+    // Both homepage consumers need the same authoritative catalogue. Share the
+    // in-flight request and parsed result; a failed request can be retried.
+    const get = async (url) => {
+        const r=await fetch(url,{cache:"force-cache",credentials:"same-origin",priority:"low"});
+        if(!r.ok)throw Error(url+" "+r.status);
+        return r.json();
+    };
+    let cataloguePromise;
+    const loadCatalogue = () => {
+        if (!cataloguePromise) cataloguePromise = get("/games/games.json").then(games=>{
+            if(!Array.isArray(games))throw Error("Invalid catalogue");
+            return games;
+        }).catch(error=>{cataloguePromise=null;throw error;});
+        return cataloguePromise;
+    };
+    window.ccgLoadHomeCatalogue = loadCatalogue;
     const load = async () => {
         if (!dataPromise) dataPromise = (async () => {
-            const get = async url => {const r=await fetch(url,{cache:"force-cache",credentials:"same-origin"});if(!r.ok)throw Error(url+" "+r.status);return r.json();};
-            const [games,specials] = await Promise.all([get("/games/games-search.json"),get("/data/retro-specials.json").catch(()=>[])]);
+            const [games,specials] = await Promise.all([loadCatalogue(),get("/data/retro-specials.json").catch(()=>[])]);
             const seen=new Set();
             const entries=(Array.isArray(games)?games:[]).filter(g=>{
                 if(!slug(g?.slug)||typeof g.title!=="string"||!imagePath(g.thumbnail)||seen.has(g.slug))return false;
@@ -68,10 +83,11 @@
         const image=card.querySelector(".ccg-archive-pulse__thumb");
         card.href="/games/"+game.slug+"/";
         name.textContent=game.title;
-        meta.textContent=[game.system,game.year,list(game.publisher)[0],list(game.genres||game.genre)[0]].filter(Boolean).join(" · ");
+        meta.textContent=[game.system,game.year,list(game.credits?.publisher || game.publisher)[0],list(game.genres||game.genre)[0]].filter(Boolean).join(" · ");
         // Preserve the reserved image box even on a broken thumbnail.
         image.classList.remove("is-missing");
         image.onerror=()=>image.classList.add("is-missing");
+        image.fetchPriority="low";
         image.src=imagePath(game.thumbnail);
         image.alt="";
     }
@@ -100,7 +116,7 @@
                 feature.querySelector(".ccg-archive-pulse__meta").textContent=zzap.summary||"Explore Zzap!64 magazine history.";
                 if(featureImage){
                     const thumbnail=typeof zzap.thumbnail==="string"&&/^https:\/\/img\.youtube\.com\/vi\/[A-Za-z0-9_-]{11}\/hqdefault\.jpg$/.test(zzap.thumbnail)?zzap.thumbnail:"";
-                    if(thumbnail){featureImage.classList.remove("is-missing");featureImage.src=thumbnail;}
+                    if(thumbnail){featureImage.classList.remove("is-missing");featureImage.fetchPriority="low";featureImage.src=thumbnail;}
                     else {featureImage.classList.add("is-missing");featureImage.removeAttribute("src");}
                 }
             }

@@ -32,9 +32,9 @@ jobs:
       - name: Prepare exact baseline staging from reconciled main
         run: |
           set -euo pipefail
-          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
-          test "$(git rev-parse origin/main)" = "8d2569eb234f361ddbb102bbcc7913d8163269e5"
-          git worktree add --detach "$RUNNER_TEMP/ccg-home-baseline" origin/main
+          git fetch --no-tags --depth=1 origin 8d2569eb234f361ddbb102bbcc7913d8163269e5
+          test "$(git rev-parse FETCH_HEAD)" = "8d2569eb234f361ddbb102bbcc7913d8163269e5"
+          git worktree add --detach "$RUNNER_TEMP/ccg-home-baseline" FETCH_HEAD
           cd "$RUNNER_TEMP/ccg-home-baseline"
           node tests/qualify-pages-staging.mjs --run
       - name: Install pinned Lighthouse driver

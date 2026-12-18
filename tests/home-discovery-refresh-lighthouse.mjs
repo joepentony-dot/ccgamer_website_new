@@ -54,7 +54,9 @@ async function run(mode,variant,rep){
     tbt:lhr.audits["total-blocking-time"].numericValue,localRequests:local.length,
     localTransferBytes:local.reduce((n,r)=>n+(r.transferSize||0),0),
     allTransferBytes:network.reduce((n,r)=>n+(r.transferSize||0),0),
-    discoveryIndexRequests:local.filter(r=>new URL(r.url).pathname==="/games/games-index.json").length};
+    discoveryIndexRequests:local.filter(r=>new URL(r.url).pathname==="/games/games-index.json").length,
+    sharedCatalogueRequests:local.filter(r=>new URL(r.url).pathname==="/games/games.json").length,
+    searchCatalogueRequests:local.filter(r=>new URL(r.url).pathname==="/games/games-search.json").length};
   for(const [k,v] of Object.entries(row))if(!["mode","variant"].includes(k))assert.ok(Number.isFinite(v),"Missing "+k);
   assert.ok(requests.some(r=>r.path==="/home.html"));
   report.rows.push(row);save();console.log(JSON.stringify(row));return row;
@@ -67,7 +69,7 @@ try{
     for(let rep=1;rep<=4;rep++)for(const variant of rep%2?["baseline","candidate"]:["candidate","baseline"]){
       (variant==="baseline"?before:after).push(await run(mode,variant,rep));
     }
-    const metrics=["score","lcp","cls","tbt","localRequests","localTransferBytes","allTransferBytes","discoveryIndexRequests"];
+    const metrics=["score","lcp","cls","tbt","localRequests","localTransferBytes","allTransferBytes","discoveryIndexRequests","sharedCatalogueRequests","searchCatalogueRequests"];
     const med=rows=>Object.fromEntries(metrics.map(k=>[k,median(rows.map(r=>r[k]))]));
     const baseline=med(before),candidate=med(after);
     const delta=Object.fromEntries(metrics.map(k=>[k,median(after.map((r,i)=>r[k]-before[i][k]))]));

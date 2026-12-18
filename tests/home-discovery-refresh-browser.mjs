@@ -14,6 +14,8 @@ const save=()=>fs.writeFileSync(path.join(out,"summary.json"),JSON.stringify(rep
 const record=(name,detail={})=>{report.checks.push({name,...detail});save();console.log(JSON.stringify({name,...detail}));};
 const catalogue=JSON.parse(fs.readFileSync(path.join(root,"games/games-search.json"),"utf8"));
 const bySlug=new Map(catalogue.map(g=>[g.slug,g]));
+const rawCatalogue=JSON.parse(fs.readFileSync(path.join(root,"games/games.json"),"utf8"));
+const eligible=rawCatalogue.filter(g=>/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(g.slug)&&typeof g.title==="string"&&typeof g.thumbnail==="string"&&/^\/?resources\/images\/thumbnails\/all\/[a-zA-Z0-9_.% -]+\.(?:jpg|jpeg|png|webp)$/i.test(g.thumbnail)&&!g.thumbnail.includes(".."));
 const staticPair=["ace-of-aces","20-tons"];
 const cards='.home-discovery-pulse a[data-ccg-archive-pulse="game-of-the-day"],.home-discovery-pulse a[data-ccg-archive-pulse="archive-pick"]';
 const historyKey="ccgArchivePulseHistoryV3";
@@ -58,6 +60,14 @@ try{
   let page=await context.newPage();
   await page.goto(home,{waitUntil:"domcontentloaded"});
   const first=await picks(page);different(first,staticPair);
+  await page.waitForFunction(()=>typeof window.ccgLoadHomeCatalogue==="function");
+  assert.equal(await page.evaluate(async()=>{const a=await window.ccgLoadHomeCatalogue(),b=await window.ccgLoadHomeCatalogue();return a===b;}),true);
+  const catalogueRequests=await page.evaluate(()=>performance.getEntriesByType("resource").filter(e=>new URL(e.name).pathname==="/games/games.json").length);
+  assert.equal(catalogueRequests,1,"Homepage must share a single full catalogue request");
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType("resource").filter(e=>new URL(e.name).pathname==="/games/games-search.json").length),0,"Discovery must not download a second catalogue");
+  const missing=eligible.filter(g=>!fs.existsSync(path.join(root,"games",g.slug,"index.html"))||!fs.existsSync(path.join(root,g.thumbnail.replace(/^\/+/,""))));
+  assert.deepEqual(missing.map(g=>g.slug),[],"All eligible discovery entries require a real route and thumbnail");
+  record("shared catalogue and exhaustive staged discovery asset check",{eligible:eligible.length,catalogueRequests});
   record("first clean visit rotates actual catalogue games",{picks:first});
   await page.reload({waitUntil:"domcontentloaded"});const second=await picks(page);different(second,first);
   record("reload rotates both games",{picks:second});
@@ -82,6 +92,8 @@ try{
     const c=await newContext({viewport:{width,height}});
     await c.addInitScript(mode=>{try{localStorage.setItem("ccg-mode",mode);}catch{}},mode);
     const p=await c.newPage();await p.goto(home,{waitUntil:"domcontentloaded"});await picks(p);
+    const hero=await p.evaluate(mode=>{const root=document.documentElement,classes=["ccg-prepaint","ccg-mobile-defer-visuals"],added=classes.filter(c=>!root.classList.contains(c));root.classList.add(...added);const bg=document.querySelector(".home-hero__bg--"+mode);const style=getComputedStyle(bg);const result={background:style.backgroundImage,opacity:Number(style.opacity)};root.classList.remove(...added);return result;},mode);
+    assert.ok(hero.background.includes("ccg-hero-"+mode+".png")&&hero.opacity>0,"Hero background must remain paintable during visual deferral: "+JSON.stringify(hero));
     await p.locator(".home-archive-launchpad").screenshot({path:path.join(out,width+"-"+mode+"-launchpad.png"),animations:"disabled"});
     await p.locator(".home-discovery-shops").screenshot({path:path.join(out,width+"-"+mode+"-shops.png"),animations:"disabled"});
     const primary=p.locator(".home-archive-launchpad > .home-discovery-primary");
@@ -131,6 +143,21 @@ try{
     record("responsive layout "+width+" "+mode,{thumbnail:rect,primary:boxes,overflow});
     await c.close();
   }
+  // Allow the real channel thumbnail origin only, without permitting
+  // analytics, auth calls or third-party embeds from the browser test.
+  const art=await newContext({viewport:{width:1440,height:1000}});
+  await art.route("https://img.youtube.com/vi/**",r=>r.request().resourceType()==="image"?r.continue():r.abort());
+  const artPage=await art.newPage();await artPage.goto(home,{waitUntil:"domcontentloaded"});await picks(artPage);
+  const featureArt=artPage.locator(".home-discovery-feature-thumb");
+  await featureArt.scrollIntoViewIfNeeded();
+  let liveArtwork=false;
+  try{liveArtwork=await featureArt.evaluate(async img=>{await img.decode();return img.naturalWidth>120&&img.naturalHeight>90;});}catch{}
+  const artSource=await featureArt.getAttribute("src");
+  const artFallback=await featureArt.evaluate(img=>img.classList.contains("is-missing"));
+  assert.ok(liveArtwork||artFallback,"Feature must show real artwork or its existing fallback");
+  await artPage.locator('.home-discovery-pulse').screenshot({path:path.join(out,"1440-zzap-external-art.png"),animations:"disabled"});
+  record("external Zzap artwork attempt",{liveArtwork,artSource,artFallback});
+  await art.close();
   const denied=await newContext();
   await denied.addInitScript(()=>{const get=Storage.prototype.getItem,set=Storage.prototype.setItem;Storage.prototype.getItem=function(k){if(k==="ccgArchivePulseHistoryV3")throw Error("storage denied");return get.call(this,k);};Storage.prototype.setItem=function(k,v){if(k==="ccgArchivePulseHistoryV3")throw Error("storage denied");return set.call(this,k,v);};});
   const p=await denied.newPage();await p.goto(home,{waitUntil:"domcontentloaded"});const deniedFirst=await picks(p);different(deniedFirst,staticPair);
@@ -138,7 +165,7 @@ try{
   record("storage denied still rotates in current visit",{picks:await picks(p)});
   await denied.close();
   const offline=await newContext();
-  await offline.route("**/games/games-search.json",r=>r.abort());
+  await offline.route("**/games/games.json",r=>r.abort());
   const o=await offline.newPage();await o.goto(home,{waitUntil:"domcontentloaded"});await o.locator("[data-ccg-pulse-shuffle]:not([disabled])").waitFor();
   assert.deepEqual(await picks(o,{expectRotation:false}),staticPair);
   record("catalogue network failure retains real fallback cards");

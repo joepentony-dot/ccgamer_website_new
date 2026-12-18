@@ -33,7 +33,6 @@ html[data-ccg-page="home"].ccg-prepaint .ccg-bg-starfield,
 html[data-ccg-page="home"].ccg-prepaint .ccg-bg-starfield::after,
 html[data-ccg-page="home"].ccg-prepaint .ccg-bg-grid,
 html[data-ccg-page="home"].ccg-prepaint .ccg-bg-crt-overlay,
-html[data-ccg-page="home"].ccg-prepaint .home-hero__bg,
 html[data-ccg-page="home"].ccg-prepaint .home-hero__scanlines,
 html[data-ccg-page="home"].ccg-prepaint .home-hero__crt-overlay,
 html[data-ccg-page="home"].ccg-prepaint .home-hero__visual-glow,
@@ -45,11 +44,12 @@ html[data-ccg-page="home"].ccg-prepaint .home-visitor-callout__beam {
     transform: none;
 }
 
-html.ccg-mobile-defer-visuals .home-hero__bg {
-    opacity: 0;
+/* Keep the already-preloaded hero image paintable. Defer only decorative
+   overlays; the hero is an LCP candidate and must not wait for idle work. */
+html[data-ccg-page="home"].ccg-mobile-defer-visuals .home-hero__bg {
     filter: none;
     transform: none;
-    background-image: none;
+    transition: none;
 }
 
 html.ccg-mobile-defer-visuals .home-hero__scanlines,

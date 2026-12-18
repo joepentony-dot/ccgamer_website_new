@@ -61,9 +61,9 @@
 
   async function loadGameTitles() {
     try {
-      const response = await fetch("/games/games.json", { cache: "force-cache" });
-      if (!response.ok) return new Map();
-      const payload = await response.json();
+      const payload = typeof window.ccgLoadHomeCatalogue === "function"
+        ? await window.ccgLoadHomeCatalogue()
+        : await fetch("/games/games.json", { cache: "force-cache", priority: "low" }).then(response => response.ok ? response.json() : []);
       const games = Array.isArray(payload) ? payload : (Array.isArray(payload.games) ? payload.games : []);
       const map = new Map();
       games.forEach((game) => {
