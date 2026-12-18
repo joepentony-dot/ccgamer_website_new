@@ -60,7 +60,8 @@ export function createTempleResetTrace(){
 export const TEMPLE_RESTART_ANCHORS=Object.freeze({
  'alternate-timing':Object.freeze({artifact:17128479182,terminalFrame:15083,score:2690,zeroFrame:16091,zeroHash:'d1ecf035f3ecd72906db5ad06a4e76ff351bfa7a8b0efbf3c5f8d7b7b5fdad36',entryFrame:16214,entryHash:'dd72f0d3e04d0fdf8b21541b68710b7718ba6d0f69da305af4cc29264d2e01fa'}),
  'stop-and-jump':Object.freeze({artifact:17129414428,terminalFrame:15213,score:2700,zeroFrame:16221,zeroHash:'7fdec7418c6446a18ada5ca5dfcedefa3af4842fceeb59125389f0cf44fbe7e5',entryFrame:16344,entryHash:'3adf47309dfb650f51851ba580b58fc37575766a7697755a7de44991a135804e'}),
- 'falling-hazard-stop-bounded':Object.freeze({artifact:17149061235,terminalFrame:15761,score:2730,zeroFrame:16768,zeroHash:'41e5c810426c12b1fa8c5b62436152182a4ecad6b3813770f9cd12d2fa3264b7',entryFrame:16892,entryHash:'3978020a41fcf45393dab862a3619355989a1a55c0e9d7eae7af0e0006e2c2a1'})
+ 'falling-hazard-stop-bounded':Object.freeze({artifact:17149061235,terminalFrame:15761,score:2730,zeroFrame:16768,zeroHash:'41e5c810426c12b1fa8c5b62436152182a4ecad6b3813770f9cd12d2fa3264b7',entryFrame:16892,entryHash:'3978020a41fcf45393dab862a3619355989a1a55c0e9d7eae7af0e0006e2c2a1'}),
+ 'temple-fall-and-ground':Object.freeze({artifact:17177728939,terminalFrame:16042,score:2760,zeroFrame:17050,zeroHash:'c486aabcaff4f4ee86c29fbb01da00bb75a97af0ee9c173856d54d410c780c44',entryFrame:17173,entryHash:'e3622d6f06a09d50a9c6f0daac18056a49c209115bfd915565118d34407d75a0'})
 });
 export function matchesTempleRestartAnchor(route,original){
  if(!Object.hasOwn(TEMPLE_RESTART_ANCHORS,route))return null;
@@ -104,7 +105,8 @@ export function matchesTempleSecondAttempt({previousScore,entryFrame,candidate,c
 export const TEMPLE_SECOND_ATTEMPT_ANCHORS=Object.freeze({
  'alternate-timing':Object.freeze({artifact:17136960345,frame:16612,score:10,hash:'e1892c9f585c7b749aa01f5627448331f571e026164504c94d2595b508228f67'}),
  'stop-and-jump':Object.freeze({artifact:17134817622,frame:16746,score:10,hash:'4a741691e85075de6675f3fa8536b02afb1a8a1bd6bf928b14b15abcf6733e51'}),
- 'falling-hazard-stop-bounded':Object.freeze({artifact:17149061235,frame:17295,score:10,hash:'6a58f6a8e93e36259bebe20c099437696bbecab5bd390bb6104555585ea6c72c'})
+ 'falling-hazard-stop-bounded':Object.freeze({artifact:17149061235,frame:17295,score:10,hash:'6a58f6a8e93e36259bebe20c099437696bbecab5bd390bb6104555585ea6c72c'}),
+ 'temple-fall-and-ground':Object.freeze({artifact:17177728939,frame:17567,score:10,hash:'c4d99dac30a4a3a5a1d2a7ee66f11058a0015476e725e942927874d125f3d706'})
 });
 export function matchesTempleSecondAttemptAnchor(route,original){
  if(!Object.hasOwn(TEMPLE_SECOND_ATTEMPT_ANCHORS,route))return null;
