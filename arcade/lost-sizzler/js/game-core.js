@@ -698,9 +698,49 @@ function trainingQuestObjective(run,host,player){
   if(shrine?.active)return "QUEST PRACTICE · Activate the shrine";
   return "QUEST PRACTICE · Return to Sister Rowan for your reward";
 }
+// R413: authored practice chambers. Keep the engine's coordinate grid but
+// carve ONLY the lesson room; never run campaign generation/decorators here.
+function r413TrainingLayout(seed,run){
+  const id=run?.trainingChamber;
+  if(!run?.tutorialSandbox||!["combat-basics","equipment-basics","merchant-basics","trap-basics","alchemy-basics","recovery-basics","guardian-basics"].includes(id))return null;
+  let rng=W.hashString(seed);const random=()=>((rng=(Math.imul(1664525,rng)+1013904223)>>>0)/4294967296);
+  const sanctuary=["equipment-basics","merchant-basics","alchemy-basics"].includes(id);
+  const room={id:0,x:10,y:10,w:12,h:8,theme:sanctuary?"IRON_KEEP":"MOSS_CRYPT",depth:0,variant:0,signature:0,sanctuary,trainingRoom:true};
+  const map=Array.from({length:C.worldHeight},()=>Array(C.worldWidth).fill(1));
+  for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)map[y][x]=0;
+  const w={map,rooms:[room],edges:[],graph:[[]],start:{x:12,y:12},exit:{x:23,y:14},startRoomId:0,exitRoomId:-1,random,tunnelY:-1,doorSpecs:[],optionalCells:new Set(),lockedRooms:new Set(),hauntedCorridor:null,topology:{},floor:1,decor:[],fireplaces:[],sanctuaryRooms:sanctuary?[0]:[],sanctuaryPads:[],wallLights:[{x:16,y:10,roomId:0,radius:14,permanent:true,kind:"wall"}],r413Training:true};
+  const h={enemies:[],items:[],doors:[],chests:[],generators:[],npcs:[],shops:[],blockingDecor:[],hazardRooms:[],switches:[],shrines:[],traps:[],arenas:[],timedRooms:[],deathCaches:[],voidStalkers:[],defeatedDeathStalkers:[],sigilDefenderIds:[],enteredRoomIds:[],keysCollected:0,exitOpen:false,exitSigilCollected:false,revision:1,objective:{type:"training",progress:0,target:1,complete:false},guardian:null,stalker:null,rescue:null};
+  const enemy=(id,kind,hp,x,y)=>({id,kind,hp,maxHp:hp,x,y,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:900,attackCooldown:850,chargeCooldown:1200,healCooldown:999999,flash:0,hpBarMs:0});
+  if(id==="combat-basics"){
+    h.enemies.push(enemy("training-scout","scout",2,20,16));
+    ["health","ammo","torch"].forEach((kind,i)=>h.items.push({id:"training-"+kind,kind,active:true,x:19+i,y:17}));
+  }else if(id==="guardian-basics"){
+    h.guardian={...enemy("training-guardian","guardian",20,20,16),guardian:true,weakness:"fire"};h.enemies.push(h.guardian);
+  }
+  return {world:w,host:h};
+}
+function r413InstallInstructor(w,h,run,spawn){
+  if(!w?.r413Training||!spawn||!h?.trainingFixture)return false;
+  const plan=trainingChamberPlan(run.trainingChamber);
+  const occupied=[...(h.enemies||[]),...(h.items||[]),...(h.shops||[]),...(h.blockingDecor||[]),...(h.hazardRooms||[]).flatMap(q=>q.cells||[]),...w.wallLights,spawn];
+  const cell=[[0,-1],[-1,0],[0,1],[1,0],[-1,-1],[1,-1]].map(([dx,dy])=>({x:spawn.x+dx,y:spawn.y+dy})).find(q=>W.roomAt(w,q.x,q.y)===0&&W.playerWalkable(w.map,q.x,q.y,h)&&!occupied.some(o=>o.x===q.x&&o.y===q.y));
+  if(!cell)return false;
+  w.start={...spawn};h.r413Instructor={id:"training-instructor",name:"Master Garrick",...cell,roomId:0,active:true,title:plan.title,copy:plan.copy,near:true};
+  return true;
+}
+function r413InstructorInteraction(p){
+  const npc=host?.r413Instructor;if(!run?.tutorialSandbox||!world?.r413Training||!npc?.active||!p)return false;
+  const near=Math.abs(p.x-npc.x)+Math.abs(p.y-npc.y)<=1;
+  if(near&&!npc.near){showToast("MASTER GARRICK · "+npc.title,npc.copy,"gold",10000,{retain:true});}
+  npc.near=near;return near;
+}
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
-  const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
+  const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);
+  const authored=!preserve&&!checkpointRestore?r413TrainingLayout(seed,run):null;
+  if(authored){world=authored.world;host=authored.host;run.modifier=null;}else{world=W.generate(seed);world.floor=run?.floor||1;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());}
+  window.__CCG_WORLD=world;
   try{window.CCGLostSizzlerV142R58AuthoritativeTrapCore?.reset?.()}catch(_){}
+  if(!authored){
   /* Stage 6 normally owns the SYS.decorate wrapper, but later runtime owner
      adoption can replace that wrapper before a Solo run starts. Dedicated
      hazards and all three ordinary trap families are generated-floor invariants,
@@ -791,8 +831,10 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
   SYS.prepareSanctuaryPads(world,host);
   SYS.prepareSanctuaryResident(world,host,run);
+  }
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
+  if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn))delete host.trainingFixture;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
   if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(["guardian-basics","exit-basics","sigil-basics"].includes(run.trainingChamber)&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
@@ -803,6 +845,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   sync();
   try{const detail={floor:Number(run?.floor||1),preserve:Boolean(preserve),checkpointRestore:Boolean(checkpointRestore)};dispatchEvent(new CustomEvent("ccg:floor-start",{detail}));document.dispatchEvent(new CustomEvent("ccg:floor-start",{detail}))}catch(_){}
+  if(authored)return;
   const fi=PGR.floorInfo(run);showToast(`FLOOR ${run.floor}: ${fi.name}`,`${PGR.objectiveLabel(run)}${run.modifier?` • MODIFIER: ${run.modifier.name}`:""}`,"cyan",6500);
 }
 function savedRunLabel(data){if(!data)return "Resume Saved Run";const when=new Date(data.savedAt||Date.now()),time=Number.isFinite(when.getTime())?when.toLocaleString():"saved checkpoint";return `Resume Floor ${data.floor||data.run?.floor||1} — ${time}`}
@@ -819,7 +862,7 @@ function beginRun({seed=null,trainingChamber=null}={}){
   run=PGR.makeRun({difficulty:diff,seed:practice?.seed||seed});if(practice||window.CCGLostSizzlerOnboardingV120?.state?.tutorialRequested)run.tutorialSandbox=true;if(practice)run.trainingChamber=practice.id;run.modifier=PGR.chooseFloorModifier(run);score=0;won=false;playMode="solo";startWorld(PGR.floorSeed(run),false,false,false);mode="playing";UI.menu.classList.add("hidden");setRunPresentation(true);S.sfx("join");S.startMusic();floorEntryCheckpoint=null;
   try{window.dispatchEvent(new CustomEvent("ccg:run-started",{detail:{run,playMode,restored:false}}))}catch(_){}
   if(practice?.id==="sigil-basics"&&host.trainingFixture){SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));triggerSigilRoom(p1);sync()}
-  if(practice){showToast(practice.title,host.trainingFixture?practice.copy:"Practice layout unavailable. Return to the menu to retry.","cyan",9000)}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
+  if(practice){showToast(host.r413Instructor?"MASTER GARRICK · "+practice.title:practice.title,host.trainingFixture?practice.copy:"Practice layout unavailable. Return to the menu to retry.","cyan",10000,{retain:Boolean(host.r413Instructor)})}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
 }
 async function startSolo(){const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;return beginRun()}
 let trainingLaunchPending=false;
