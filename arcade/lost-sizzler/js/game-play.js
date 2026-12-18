@@ -292,8 +292,8 @@ function r417BumpNpc(p,target,dash){
     showToast("MASTER GARRICK · "+target.npc.title,target.npc.copy,"gold",10000,{retain:true});
     return true;
   }
-  // Existing approach-driven contracts remain intact until explicit dialogue
-  // ownership is introduced; never double-claim or auto-accept on a bump.
+  if(target.kind==="quest"||target.kind==="resident")return r418OpenDialogue(p,target);
+  // Rescue is a companion encounter, not a contract acceptance.
   if(target.kind==="rescue"){triggerRescue(p);return true}
   return false;
 }
@@ -530,70 +530,126 @@ function r414FloorResidentContracts(runState){
   const floor=String(runState?.floor);
   return Object.entries(runState?.r383ResidentContracts||{}).filter(([key])=>key===floor||key.startsWith(floor+":")).map(([,q])=>q).filter(Boolean);
 }
-function r383ResidentInteraction(p){
-  if(!p||mode!=="playing"||!run||run.floor<1||run.daily||run.specialMode||run.tutorial||run.tutorialSandbox)return false;
-  const roster=host.r414Residents||[host.r383Resident].filter(Boolean);
-  const npc=roster.find(n=>n?.active&&md(p,n)<=1);
-  for(const n of roster)if(n!==npc)n.r414Near=false;
-  if(!npc)return false;
-  const approaching=!npc.r414Near;npc.r414Near=true;
-  const key=String(run.floor),ledger=run.r383ResidentContracts||(run.r383ResidentContracts={}),contractKey=npc.contractKey||key,q=ledger[contractKey];
-  if(!q){
-    const existing=[...(run.r382ContractHistory?.[key]||[]),run.r349Contracts?.[key],...r414FloorResidentContracts(run)].filter(Boolean);
-    const spec=r350ContractOffer(npc.contractFloor,host,world,existing,W.roomAt(world,p.x,p.y));
-    if(!spec){if(approaching)showToast(r349ContractSpec(npc.contractFloor).name,"Rest here and recover your strength. I have no further work for you on this floor.","gold",6500);return false;}
-    const next={...spec,npcId:npc.id,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
-    if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
-      next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);if(next.encounterTargets.length<next.goal)return false;
-    }
-    if(next.stat==="rooms"){
-      const visited=new Set(host.enteredRoomIds||[]);visited.add(W.roomAt(world,p.x,p.y));
-      next.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
-      next.visitedRoomTargets=[];if(next.roomTargets.length<next.goal)return false;
-    }
-    ledger[contractKey]=next;showToast(spec.name+" — "+spec.title,spec.task+". Return to this Sanctuary for "+spec.gold+" Gold.","gold",6500);updateQuests();return true;
+// R418: pure preview, explicit commit and independent per-NPC contract ledger.
+function r418ContractPlan(p,target){
+  if(!p||!target?.npc||!run||run.daily||run.specialMode||run.tutorial||md(p,target.npc)!==1)return null;
+  const npc=target.npc,resident=target.kind==="resident",practice=Boolean(!resident&&run.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host.trainingFixture?.id==="quest-basics"&&npc.id===host.trainingFixture.npcId);
+  if(resident?(run.floor<1||run.tutorialSandbox||!(host.r414Residents||[host.r383Resident]).includes(npc)||!npc.active):(npc!==host.r349Questgiver||(run.floor<2&&!practice)||(run.tutorialSandbox&&!practice)))return null;
+  const key=String(run.floor),ledgerKey=resident?(npc.contractKey||key):key,ledgerName=resident?"r383ResidentContracts":"r349Contracts",q=run[ledgerName]?.[ledgerKey],history=run.r382ContractHistory?.[key]||[],floor=resident?npc.contractFloor:practice?5:run.floor;
+  if(resident&&q&&q.npcId!==npc.id)return null;
+  const followup=Boolean(!resident&&!practice&&q?.claimed&&q.r382Departed&&!history.length);
+  const base={name:r349ContractSpec(floor).name,key,ledgerKey,ledgerName,npcId:npc.id,previous:q,followup,runRef:run,hostRef:host};
+  if(q&&!followup){
+    const progress=r349ContractProgress(run,q,host),ready=!q.claimed&&progress>=q.goal&&(!practice||(host.shrines||[]).find(x=>x.id===host.trainingFixture.shrineId)?.active===false);
+    return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":"progress"};
   }
-  if(q.npcId!==npc.id)return false;
-  if(q.claimed||r349ContractProgress(run,q,host)<q.goal){if(approaching)showToast(q.name,q.claimed?"Thank you, adventurer. Rest here whenever you need to.":q.task+" · "+r349ContractProgress(run,q,host)+"/"+q.goal+". Return here for your reward.","gold",6500);return false;}
-  q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
-  showToast("SANCTUARY CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold.","green",6500);S.sfx("pickup");updateQuests();sync();return true;
+  const existing=[...history,...(resident?[run.r349Contracts?.[key]]:followup?[q]:[]),...r414FloorResidentContracts(run)].filter(Boolean);
+  const spec=practice?r349ContractSpec(5):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y));
+  if(!spec)return {...base,action:"none"};
+  const next={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
+  if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
+    next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);
+    if(next.encounterTargets.length<next.goal)return {...base,action:"none"};
+  }
+  if(next.stat==="rooms"){
+    const visited=new Set(host.enteredRoomIds||[]);visited.add(W.roomAt(world,p.x,p.y));
+    next.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
+    next.visitedRoomTargets=[];if(next.roomTargets.length<next.goal)return {...base,action:"none"};
+  }
+  return {...base,name:spec.name,quest:next,progress:0,action:"accept"};
+}
+function r418CommitContract(p,target,preview){
+  if(!preview||preview.runRef!==run||preview.hostRef!==host)return false;
+  const fresh=r418ContractPlan(p,target);
+  if(!fresh||fresh.action!==preview.action||fresh.npcId!==preview.npcId||fresh.ledgerKey!==preview.ledgerKey||fresh.ledgerName!==preview.ledgerName||fresh.previous!==preview.previous||fresh.quest?.title!==preview.quest?.title||fresh.quest?.stat!==preview.quest?.stat||fresh.quest?.goal!==preview.quest?.goal)return false;
+  if(fresh.action==="accept"){
+    if(fresh.followup){const history=run.r382ContractHistory||(run.r382ContractHistory={});history[fresh.key]=[{...fresh.previous}]}
+    (run[fresh.ledgerName]||(run[fresh.ledgerName]={}))[fresh.ledgerKey]=fresh.quest;
+    host.revision++;updateQuests();sync();return true;
+  }
+  if(fresh.action==="claim"){
+    const q=fresh.quest;q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
+    host.revision++;S.sfx("pickup");updateQuests();sync();return true;
+  }
+  return false;
+}
+// Keep departure bookkeeping separate from acceptance and reward ownership.
+function r418RecordQuestDeparture(p){
+  const q=run?.r349Contracts?.[String(run.floor)],npc=host?.r349Questgiver;
+  if(p&&npc&&q?.claimed&&!run.tutorialSandbox&&md(p,npc)>1)q.r382Departed=true;
+}
+// Retain the named interaction entry points for runtime/test compatibility;
+// they now require a deliberate adjacent dialogue action, never an approach.
+function r383ResidentInteraction(p){
+  const npc=(host.r414Residents||[host.r383Resident].filter(Boolean)).find(n=>n?.active&&md(p,n)===1);
+  return npc?r418OpenDialogue(p,{npc,kind:"resident"}):false;
 }
 function r349QuestgiverInteraction(p){
-  const practice=Boolean(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host?.trainingFixture?.id==="quest-basics"&&host.r349Questgiver?.id===host.trainingFixture.npcId);
-  if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||(run.tutorialSandbox&&!practice)||(run.floor<2&&!practice))return;
-  const npc=host.r349Questgiver;if(!npc)return;
-  const key=String(run.floor);
-  let q=run.r349Contracts?.[key];
-  if(md(p,npc)>1){if(!practice&&q?.claimed)q.r382Departed=true;return}
-  const history=run.r382ContractHistory?.[key]||[];
-  const followup=!practice&&q?.claimed&&q.r382Departed&&history.length===0;
-  if(!q||followup){
-    const other=r414FloorResidentContracts(run);
-    const spec=practice?r349ContractSpec(5):r350ContractOffer(run.floor,host,world,[...(followup?[q]:history),...other],W.roomAt(world,p.x,p.y));
-    if(!spec)return;
-    const previous=q;
-    const next={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
-    if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
-      next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);
-      if(next.encounterTargets.length<next.goal)return;
-    }
-    q=next;
-    if(q.stat==="rooms"){
-      const visited=new Set(host.enteredRoomIds||[]);
-      const currentRoom=W.roomAt(world,p.x,p.y);
-      visited.add(currentRoom);
-      q.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
-      q.visitedRoomTargets=[];
-      if(q.roomTargets.length<q.goal)return;
-    }
-    if(followup){const archive=run.r382ContractHistory||(run.r382ContractHistory={});archive[key]=[{...previous}];}
-    (run.r349Contracts||(run.r349Contracts={}))[key]=q;
-    showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
-  }
-  if(q.claimed||r349ContractProgress(run,q)<q.goal||(practice&&(host.shrines||[]).find(s=>s.id===host.trainingFixture.shrineId)?.active!==false))return;
-  q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
-  showToast("CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold."+(!practice&&!history.length?" Return later for further work, if available.":""),"green",6500);S.sfx("pickup");updateQuests();sync();
+  return host.r349Questgiver?r418OpenDialogue(p,{npc:host.r349Questgiver,kind:"quest"}):false;
 }
+let r418Dialogue=null,r418DialogueReopen=null;
+function r418CloseDialogue(){
+  const d=r418Dialogue;if(!d)return false;
+  r418Dialogue=null;d.panel.remove();r418DialogueReopen={npc:d.target.npc,until:performance.now()+450};
+  if(mode==="questdialogue")mode="playing";
+  input.clear();focusGameplayKeyboard();sync();return true;
+}
+function r418OpenDialogue(p,target){
+  if(mode!=="playing"||r418Dialogue)return false;
+  if(r418DialogueReopen?.npc===target.npc&&performance.now()<r418DialogueReopen.until)return false;
+  const preview=r418ContractPlan(p,target);if(!preview)return false;
+  const panel=document.createElement("div");panel.id="r418-quest-dialogue";panel.className="overlay";
+  panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-labelledby","r418-quest-name");
+  const card=document.createElement("div");card.className="panel v10-info-panel shop-panel-card";panel.append(card);
+  const add=(tag,txt,cls,parent=card)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=txt;parent.append(el);return el};
+  const header=add("div","","shop-panel-head"),identity=add("div","","",header);
+  add("span","DUNGEON CONTRACT","shop-kicker",identity);add("h2",preview.name,"",identity).id="r418-quest-name";
+  const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
+  const q=preview.quest;
+  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor."};
+  add("p",speech[preview.action],"shop-note");
+  if(q){
+    add("h3",q.title,"");add("p",q.task,"");
+    const wallet=add("div","","shop-wallet");add("span","REWARD · "+q.gold+" Gold","",wallet);
+    if(preview.action!=="accept")add("span","PROGRESS · "+preview.progress+"/"+q.goal,"",wallet);
+  }
+  const actions=add("div","","shop-controls"),buttons=[];
+  if(preview.action==="accept"||preview.action==="claim"){
+    const confirm=add("button",preview.action==="accept"?"ACCEPT QUEST":"CLAIM REWARD","primary",actions);confirm.type="button";
+    confirm.onclick=()=>{if(r418Dialogue?.panel!==panel)return;const accepted=r418CommitContract(p,target,preview);r418CloseDialogue();if(!accepted)showToast("CONTRACT UPDATED","Speak to the questgiver again to review the available work.","gold",4500)};
+    buttons.push(confirm);
+  }
+  const cancel=add("button",preview.action==="accept"?"DECLINE":"RETURN TO GAME","primary",actions);cancel.type="button";cancel.onclick=r418CloseDialogue;buttons.push(cancel,leave);
+  add("p","Keyboard: arrows / Tab, Enter, Esc · Controller: D-pad, A, B","shop-note");
+  (UI.shop?.parentElement||document.body).append(panel);
+  r418Dialogue={panel,buttons,p,target,padArmed:false,padPrevious:{},index:buttons.indexOf(cancel)};
+  mode="questdialogue";input.clear();fireBuffer1=fireBuffer2=0;
+  cancel.focus({preventScroll:true});return true;
+}
+function r418DialogueKey(e){
+  const d=r418Dialogue;if(!d||mode!=="questdialogue")return;
+  e.stopImmediatePropagation();
+  if(["Escape","Backspace","KeyX"].includes(e.code)){e.preventDefault();if(!e.repeat)r418CloseDialogue();return}
+  if(["Tab","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.code)){
+    e.preventDefault();const i=d.buttons.indexOf(document.activeElement),delta=e.shiftKey||["ArrowLeft","ArrowUp"].includes(e.code)?-1:1;
+    d.index=(Math.max(0,i)+delta+d.buttons.length)%d.buttons.length;d.buttons[d.index].focus();return;
+  }
+  if(["Enter","Space"].includes(e.code)){e.preventDefault();if(!e.repeat&&d.buttons.includes(document.activeElement))document.activeElement.click()}
+}
+function r418DialoguePad(){
+  const d=r418Dialogue;if(!d||mode!=="questdialogue")return;
+  const state=gamepadDirection(),gp=state?.gp;if(!gp){d.padArmed=false;return}
+  const now={confirm:Boolean(gp.buttons?.[0]?.pressed),cancel:Boolean(gp.buttons?.[1]?.pressed||gp.buttons?.[9]?.pressed),left:state.x<0||state.y<0,right:state.x>0||state.y>0};
+  if(!Object.values(now).some(Boolean)){d.padArmed=true;d.padPrevious=now;return}
+  if(!d.padArmed)return;
+  const prev=d.padPrevious;d.padPrevious=now;
+  if(now.cancel&&!prev.cancel){r418CloseDialogue();return}
+  if((now.left&&!prev.left)||(now.right&&!prev.right)){
+    d.index=(d.index+(now.left?-1:1)+d.buttons.length)%d.buttons.length;d.buttons[d.index].focus();
+  }
+  if(now.confirm&&!prev.confirm)d.buttons[d.index].click();
+}
+if(typeof addEventListener==="function")addEventListener("keydown",r418DialogueKey,true);
 function triggerTrader(p){const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);const t=shops.find(x=>x.active&&x.x===p.x&&x.y===p.y);if(t)openShop(t,p)}
 function triggerDeathCache(p){for(const c of host.deathCaches||[])if(c.active&&c.x===p.x&&c.y===p.y){const r=PGR.recoverDeathCache(p,run,c);score+=r.score||0;S.sfx("pickup");host.revision++;const restored=r.progressionRecovered?(r.restoredSkill?` Level/stat restored: ${r.restoredSkill}.`:r.pendingLevelRestored?" Lost level entitlement restored.":r.restoredLevel?" Lost level restored.":""):"";showToast("DEATH CACHE RECOVERED",`${r.recovered} carried item${r.recovered===1?"":"s"}, ${r.games} rescued game${r.games===1?"":"s"}, ${Number(r.score||0).toLocaleString()} score and ${Number(r.xp||0).toLocaleString()} XP recovered.${restored}${r.remaining?` ${r.remaining} item${r.remaining===1?"":"s"} remain because your inventory is full.`:""}`,r.remaining?"cyan":"green",10000);if(r.levels?.length){S.sfx("level");if(Math.max(0,Number(p.pendingLevels)||0)>0)queueLevelChoice(p)}}}
 function triggerSigilRoom(p){
@@ -947,7 +1003,7 @@ function movementTriggers(p,deliberate=false){
   // encounter/arena activation can mutate room state on the same movement step.
   if(trapBoundary)applyActiveTrapContact(p,trapBoundary,trapBoundaryAt);
   try{window.CCGLostSizzlerBugReporter?.observeMovementBoundary?.(p,"after",{deliberate:Boolean(deliberate)})}catch(_){}
-  r413InstructorInteraction(p);r349QuestgiverInteraction(p);r383ResidentInteraction(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
+  r413InstructorInteraction(p);r418RecordQuestDeparture(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
 function movePlayer(p,dx,dy,dash=false){
@@ -1628,6 +1684,7 @@ function updateSanctuaryRecovery(p,dt){
 }
 function updateLastResortHealth(p,dt){const healthRemains=(host.items||[]).some(i=>i.active&&i.kind==="health");if(healthRemains||p.health>=p.maxHealth){p.healthRegenMs=0;return}p.healthRegenMs=(p.healthRegenMs||0)+dt;if(p.healthRegenMs<120000)return;p.healthRegenMs-=120000;p.health=Math.min(p.maxHealth,p.health+1);p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+1 HP",P.green);showToast("LAST-RESORT RECOVERY","No health pickups remain on this floor. Two minutes survived: +1 health.","green",7000)}
 function update(dt){
+  if(mode==="questdialogue"){fireBuffer1=fireBuffer2=0;r418DialoguePad();return}
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   for(const p of localPlayers())if(p&&Number(p.health)<=0)enforceCanonicalDeathState(p);
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
@@ -1653,6 +1710,7 @@ function update(dt){
   // Movement is the first keyboard gameplay action in the frame. A busy or faulting
   // combat path must never stop an already-held movement command being serviced.
   if(move1<=0){const d=d1();if(d){movePlayer(p1,d.x,d.y);move1=C.player.moveDelay*(p1.moveMultiplier||1)}}if(p2&&move2<=0){const d=d2();if(d){movePlayer(p2,d.x,d.y);move2=C.player.moveDelay*(p2.moveMultiplier||1)}}
+  if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   const p1HeldAttack=isAttackHeldInput(p1)&&(input.has("Space")||input.has("Numpad0")),p2HeldAttack=Boolean(p2&&isAttackHeldInput(p2)&&input.has("Enter"));
   if((p1HeldAttack||p1BufferedAtFrameStart||fireBuffer1>0)&&fire1<=0){const fired=executeAuthoritativeFire(p1,d1(),"buffered");if(fired)fireBuffer1=0;else fire1=0}if(p2&&(p2HeldAttack||p2BufferedAtFrameStart||fireBuffer2>0)&&fire2<=0){const fired=executeAuthoritativeFire(p2,d2(),"buffered");if(fired)fireBuffer2=0;else fire2=0}
   if(pauseProjectileCadenceHeld){
