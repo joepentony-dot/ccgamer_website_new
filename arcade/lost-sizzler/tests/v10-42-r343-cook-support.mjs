@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const source=fs.readFileSync("arcade/lost-sizzler/js/ai.js","utf8"),render=fs.readFileSync("arcade/lost-sizzler/js/game-render.js","utf8");
+const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert.ok(i>=0&&j>i);return source.slice(i,j)};
+const notes=[],api=new Function("W","window","kind","man","roomEntered","lineOfSight","markAttackAnimation",cut("  function r299Ordinary(","  function r299RoleStep(")+cut("  function support(","  function retreatAndRestore(")+"return {step:r343CookStep,support}")({roomAt:(w,x,y)=>x>=10?2:1},{CCGSystems:{inSanctuary:(w,x,y)=>y===9}},e=>e.kind,(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),()=>true,(m,a,b)=>!b.blocked,()=>{});
+const make=(id,x,y,hp=4,maxHp=8,extra={})=>({id,kind:"hunter",x,y,hp,maxHp,alive:true,moveCooldown:0,attackCooldown:0,healCooldown:0,...extra});
+const cook=make("e1",4,4,8,8,{kind:"cook"}),p={x:5,y:4,health:8},a=make("e2",5,4,1),b=make("e3",4,5,2),c=make("e4",3,4,3),d=make("e5",4,3,4),boss=make("e6",6,4,1,8,{guardian:true}),blocked=make("e7",3,3,1,8,{blocked:true}),dead=make("e8",4,6,0,8,{alive:false});
+const h={enemies:[cook,a,b,c,d,boss,blocked,dead]},hooks={notice:x=>notes.push(x)},step=dt=>api.step(cook,p,dt,h,[],hooks,{});
+assert.equal(step(16),true);assert.equal(cook.r343HealMs,1050);assert.deepEqual(cook.r343HealIds,["e2","e3","e4"]);assert.equal(a.hp,1);
+assert.equal(api.support(cook,h,200,hooks),false);assert.equal(step(1000),true);assert.equal(a.hp,1);
+assert.equal(step(50),true);assert.equal(a.hp,3);assert.equal(b.hp,4);assert.equal(c.hp,5);assert.equal(d.hp,4);assert.equal(boss.hp,1);assert.equal(blocked.hp,1);assert.equal(dead.hp,0);assert.equal(cook.healCooldown,6500);assert.equal(cook.r343HealIds,null);
+assert.equal(step(100),false);assert.equal(a.hp,3);
+cook.healCooldown=0;assert.equal(step(16),true);a.blocked=true;b.alive=false;c.x=11;d.hp=8;assert.equal(step(1050),true);assert.equal(a.hp,3);assert.equal(b.hp,4);assert.equal(c.hp,5);
+cook.healCooldown=0;assert.equal(api.step(cook,{x:4,y:9,health:8},16,h,[],hooks,{}),false);
+const legacy=make("authored-cook",4,4,8,8,{kind:"cook"});assert.equal(api.step(legacy,p,16,h,[],hooks,{}),false);assert.equal(api.support(legacy,h,16,hooks),true);
+assert.match(source,/if\(e\.r343HealMs>0\)\{e\.r343HealMs=0;e\.r343HealIds=null;e\.healCooldown=2600\}/);
+assert.match(render,/r343DrawCookWarning\(e,cx,cy\);r303DrawMageWarning/);
+console.log("R343 ordinary cook heal windup, target limits, interruption ownership and legacy support PASS");

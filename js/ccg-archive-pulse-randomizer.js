@@ -1,293 +1,135 @@
-/* ============================================================
-   CCG ARCHIVE PULSE — EVERY-VISIT RANDOMIZER
-   ------------------------------------------------------------
-   The base engagement engine historically used a UTC-day hash,
-   which made the Home page Archive Pulse repeat all day despite
-   the "Something Different Every Visit" promise.
-
-   This small Home-only layer keeps the existing Omega cards and
-   styling intact while rotating their content on every page load.
-   It remembers the previous selection for the current browser tab
-   so a normal refresh cannot immediately return the same picks.
-============================================================ */
-
+/* Homepage-only discovery rotation. The first visit is an actual selection,
+   not a preparation for the next tab. No new catalogue or remote libraries. */
 (function () {
     "use strict";
-
     if (window.CCG_ARCHIVE_PULSE_RANDOMIZER_READY) return;
     window.CCG_ARCHIVE_PULSE_RANDOMIZER_READY = true;
-
-    const pathname = String(window.location.pathname || "/");
-    const pageId = String(document.documentElement.getAttribute("data-ccg-page") || "").toLowerCase();
-    const isHome = pageId === "home" || pathname === "/" || /\/home\.html$/i.test(pathname);
-    if (!isHome) return;
-
-    const GAMES_PATH = "/games/games-search.json";
-    const INDEX_PATH = "/games/games-index.json";
-    const SPECIALS_PATH = "/data/retro-specials.json";
-    const PREVIOUS_KEY = "ccgArchivePulsePreviousV2";
-    const PREPARED_KEY = "ccgArchivePulseNextVisitV1";
-    const TARGET_GAME_TYPES = ["game-of-the-day", "archive-pick"];
-
-    function toArray(value) {
-        if (Array.isArray(value)) return value.filter(Boolean);
-        return value === undefined || value === null || value === "" ? [] : [value];
-    }
-
-    function titleCase(value) {
-        return String(value || "")
-            .replace(/[-_]+/g, " ")
-            .split(/\s+/)
-            .filter(Boolean)
-            .map((part) => part.length <= 3 && part === part.toUpperCase()
-                ? part
-                : part.charAt(0).toUpperCase() + part.slice(1))
-            .join(" ");
-    }
-
-    function gameMeta(game) {
-        return [
-            game?.year,
-            ...toArray(game?.publisher).slice(0, 1),
-            ...toArray(game?.genres || game?.genre).slice(0, 1).map(titleCase)
-        ].filter(Boolean).join(" · ");
-    }
-
-    function secureRandomIndex(length) {
-        if (!Number.isInteger(length) || length <= 1) return 0;
+    const pulse = document.querySelector('[data-ccg-static-pulse="true"]');
+    if (!pulse || document.documentElement.getAttribute("data-ccg-page") !== "home") return;
+    const key = "ccgArchivePulseHistoryV3";
+    const types = ["game-of-the-day", "archive-pick"];
+    const cards = types.map(type => pulse.querySelector('[data-ccg-archive-pulse="' + type + '"]'));
+    const feature = pulse.querySelector('[data-ccg-archive-pulse="zzap-feature"]');
+    const featureImage = feature?.querySelector(".home-discovery-feature-thumb");
+    const button = pulse.querySelector("[data-ccg-pulse-shuffle]");
+    const status = pulse.querySelector("[data-ccg-pulse-status]");
+    if (cards.some(card => !card) || !feature || !button) return;
+    const slug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+    const current = () => cards.map(card => new URL(card.href, location.href).pathname.split("/")[2]).filter(slug);
+    const currentFeature = () => new URL(feature.href, location.href).pathname.split("/")[2];
+    let memory = {games:[],zzap:""};
+    let dataPromise, busy = false;
+    const previous = () => {
         try {
-            if (window.crypto?.getRandomValues) {
-                const values = new Uint32Array(1);
-                window.crypto.getRandomValues(values);
-                return values[0] % length;
-            }
-        } catch (error) {}
-        return Math.floor(Math.random() * length);
-    }
-
-    function shuffledCopy(items) {
-        const output = Array.from(items || []);
-        for (let index = output.length - 1; index > 0; index -= 1) {
-            const swapIndex = secureRandomIndex(index + 1);
-            [output[index], output[swapIndex]] = [output[swapIndex], output[index]];
-        }
-        return output;
-    }
-
-    function readPrevious() {
-        try {
-            const parsed = JSON.parse(sessionStorage.getItem(PREVIOUS_KEY) || "null");
-            return parsed && typeof parsed === "object"
-                ? {
-                    games: Array.isArray(parsed.games) ? parsed.games.map(String) : [],
-                    zzap: String(parsed.zzap || "")
-                }
-                : { games: [], zzap: "" };
-        } catch (error) {
-            return { games: [], zzap: "" };
-        }
-    }
-
-    function writePrevious(games, zzap) {
-        try {
-            sessionStorage.setItem(PREVIOUS_KEY, JSON.stringify({
-                games: games.map((game) => String(game?.slug || "")).filter(Boolean),
-                zzap: String(zzap?.slug || zzap?.id || "")
-            }));
-        } catch (error) {}
-    }
-
-    async function fetchJson(path) {
-        const response = await fetch(path, { cache: "force-cache" });
-        if (!response.ok) throw new Error(`${path} HTTP ${response.status}`);
-        return response.json();
-    }
-
-    async function loadData() {
-        const [gamesRaw, indexRaw, specialsRaw] = await Promise.all([
-            fetchJson(GAMES_PATH),
-            fetchJson(INDEX_PATH),
-            fetchJson(SPECIALS_PATH)
-        ]);
-
-        const games = (Array.isArray(gamesRaw) ? gamesRaw : [])
-            .filter((game) => game?.title && game?.slug);
-        const specials = (Array.isArray(specialsRaw) ? specialsRaw : [])
-            .filter((item) => item?.title && (item?.slug || item?.id));
-        const thumbnails = new Map();
-
-        (Array.isArray(indexRaw) ? indexRaw : []).forEach((row) => {
-            const slug = String(row?.slug || "").trim();
-            const thumbnail = String(row?.thumbnail || "").trim();
-            if (!slug || !thumbnail) return;
-            thumbnails.set(slug, /^https?:\/\//i.test(thumbnail)
-                ? thumbnail
-                : `/${thumbnail.replace(/^\/+/, "")}`);
-        });
-
-        return { games, specials, thumbnails };
-    }
-
-    function chooseGames(games, previousSlugs) {
-        if (!games.length) return [];
-        const previous = new Set(previousSlugs || []);
-        let pool = games.filter((game) => !previous.has(String(game.slug || "")));
-
-        // Only fall back to the full archive if excluding the previous visit
-        // would leave too few cards to fill the pulse.
-        if (pool.length < Math.min(2, games.length)) pool = games;
-        return shuffledCopy(pool).slice(0, Math.min(2, pool.length));
-    }
-
-    function chooseZzap(specials, previousSlug) {
-        const zzapItems = specials.filter((item) => /zzap/i.test(String(item?.title || item?.slug || "")));
-        if (!zzapItems.length) return null;
-
-        const filtered = previousSlug && zzapItems.length > 1
-            ? zzapItems.filter((item) => String(item?.slug || item?.id || "") !== previousSlug)
-            : zzapItems;
-        const pool = filtered.length ? filtered : zzapItems;
-        return pool[secureRandomIndex(pool.length)] || null;
-    }
-
-    function ensureThumbnail(card, src) {
-        const existing = card.querySelector(".ccg-archive-pulse__thumb");
-        if (!src) {
-            existing?.remove();
-            card.classList.remove("ccg-archive-pulse__card--has-thumb");
-            return;
-        }
-
-        const image = existing || document.createElement("img");
-        image.className = "ccg-archive-pulse__thumb";
-        image.src = src;
-        image.alt = "";
-        image.loading = "lazy";
-        image.decoding = "async";
-        image.width = 96;
-        image.height = 72;
-        image.onerror = () => {
-            card.classList.remove("ccg-archive-pulse__card--has-thumb");
-            image.remove();
-        };
-
-        if (!existing) card.insertBefore(image, card.firstChild);
-        card.classList.add("ccg-archive-pulse__card--has-thumb");
-    }
-
-    function updateGameCard(type, game, thumbnails) {
-        if (!game) return;
-        const card = document.querySelector(`.ccg-archive-pulse__card[data-ccg-archive-pulse="${type}"]`);
-        if (!card) return;
-
-        card.href = `/games/${game.slug}/`;
-        const label = card.querySelector(".ccg-archive-pulse__label");
-        const name = card.querySelector(".ccg-archive-pulse__name");
-        const meta = card.querySelector(".ccg-archive-pulse__meta");
-
-        if (label && type === "game-of-the-day") label.textContent = "Fresh Game Pick";
-        if (name) name.textContent = game.title;
-        if (meta) meta.textContent = gameMeta(game) || "Explore the archive";
-        ensureThumbnail(card, thumbnails.get(String(game.slug || "")) || "");
-    }
-
-    function updateZzapCard(item) {
-        if (!item) return;
-        const card = document.querySelector('.ccg-archive-pulse__card[data-ccg-archive-pulse="zzap-feature"]');
-        if (!card) return;
-
-        const slug = String(item.slug || item.id || "").replace(/^\/+|\/+$/g, "");
-        if (slug) card.href = `/retro-specials/${slug}/`;
-        const name = card.querySelector(".ccg-archive-pulse__name");
-        const meta = card.querySelector(".ccg-archive-pulse__meta");
-        if (name) name.textContent = item.title || "Zzap!64 Archive";
-        if (meta) meta.textContent = item.summary || "Sizzlers, Gold Medals and magazine history";
-    }
-
-    function waitForPulse() {
-        const existing = document.querySelector("[data-ccg-archive-pulse]");
-        if (existing) return Promise.resolve(existing);
-
-        return new Promise((resolve) => {
-            let settled = false;
-            const finish = (value) => {
-                if (settled) return;
-                settled = true;
-                observer.disconnect();
-                window.clearTimeout(timeout);
-                resolve(value);
-            };
-            const observer = new MutationObserver(() => {
-                const pulse = document.querySelector("[data-ccg-archive-pulse]");
-                if (pulse) finish(pulse);
+            const value = JSON.parse(localStorage.getItem(key) || "null");
+            if (value && Array.isArray(value.games)) return {games:value.games.filter(slug).slice(0,2),zzap:slug(value.zzap)?value.zzap:""};
+        } catch (_) {}
+        return memory;
+    };
+    const remember = (games, zzap) => {
+        memory = {games:games.slice(0,2),zzap};
+        try {localStorage.setItem(key,JSON.stringify(memory));} catch (_) {}
+    };
+    const index = length => {
+        if (length <= 1) return 0;
+        try {const v=new Uint32Array(1);crypto.getRandomValues(v);return v[0]%length;}catch(_){return Math.floor(Math.random()*length);}
+    };
+    const imagePath = value => {
+        if (typeof value !== "string") return "";
+        const candidate = "/" + value.replace(/^\/+/,"");
+        return /^\/resources\/images\/thumbnails\/all\/[a-zA-Z0-9_.% -]+\.(?:jpg|jpeg|png|webp)$/i.test(candidate) && !candidate.includes("..") ? candidate : "";
+    };
+    const list = value => Array.isArray(value)?value:typeof value==="string"?[value]:[];
+    // Both homepage consumers need the same authoritative catalogue. Share the
+    // in-flight request and parsed result; a failed request can be retried.
+    const get = async (url) => {
+        const r=await fetch(url,{cache:"force-cache",credentials:"same-origin",priority:"low"});
+        if(!r.ok)throw Error(url+" "+r.status);
+        return r.json();
+    };
+    let cataloguePromise;
+    const loadCatalogue = () => {
+        if (!cataloguePromise) cataloguePromise = get("/games/games.json").then(games=>{
+            if(!Array.isArray(games))throw Error("Invalid catalogue");
+            return games;
+        }).catch(error=>{cataloguePromise=null;throw error;});
+        return cataloguePromise;
+    };
+    window.ccgLoadHomeCatalogue = loadCatalogue;
+    const load = async () => {
+        if (!dataPromise) dataPromise = (async () => {
+            const [games,specials] = await Promise.all([loadCatalogue(),get("/data/retro-specials.json").catch(()=>[])]);
+            const seen=new Set();
+            const entries=(Array.isArray(games)?games:[]).filter(g=>{
+                if(!slug(g?.slug)||typeof g.title!=="string"||!imagePath(g.thumbnail)||seen.has(g.slug))return false;
+                seen.add(g.slug);return true;
             });
-            const timeout = window.setTimeout(() => finish(null), 10000);
-            observer.observe(document.body, { childList: true, subtree: true });
-        });
+            const zzap=(Array.isArray(specials)?specials:[]).filter(g=>slug(g?.slug)&&typeof g.title==="string"&&/zzap/i.test(g.title));
+            if(entries.length<2)throw Error("Insufficient discovery entries");
+            return {games:entries,zzap};
+        })().catch(error=>{dataPromise=null;throw error;});
+        return dataPromise;
+    };
+    function choose(games, exclude) {
+        let pool=games.filter(game=>!exclude.has(game.slug));
+        if(pool.length<2) pool=games.filter(game=>!current().includes(game.slug));
+        if(pool.length<2) pool=games.slice();
+        const first=pool.splice(index(pool.length),1)[0];
+        return [first,pool[index(pool.length)]];
     }
-
-    async function init() {
-        const pulse = await waitForPulse();
-        if (!pulse || (pulse.dataset.ccgStaticPulse !== "true" && pulse.dataset.ccgEveryVisitRandomized === "true")) return;
-
+    function render(card,game) {
+        const name=card.querySelector(".ccg-archive-pulse__name");
+        const meta=card.querySelector(".ccg-archive-pulse__meta");
+        const image=card.querySelector(".ccg-archive-pulse__thumb");
+        card.href="/games/"+game.slug+"/";
+        name.textContent=game.title;
+        meta.textContent=[game.system,game.year,list(game.credits?.publisher || game.publisher)[0],list(game.genres||game.genre)[0]].filter(Boolean).join(" · ");
+        // Preserve the reserved image box even on a broken thumbnail.
+        image.classList.remove("is-missing");
+        image.onerror=()=>image.classList.add("is-missing");
+        image.fetchPriority="low";
+        image.src=imagePath(game.thumbnail);
+        image.alt="";
+    }
+    if(featureImage){
+        featureImage.addEventListener("error",()=>featureImage.classList.add("is-missing"));
+        if(featureImage.complete&&!featureImage.naturalWidth)featureImage.classList.add("is-missing");
+    }
+    for(const card of cards){
+        const image=card.querySelector(".ccg-archive-pulse__thumb");
+        image.addEventListener("error",()=>image.classList.add("is-missing"));
+        if(image.complete&&!image.naturalWidth) image.classList.add("is-missing");
+    }
+    async function rotate(announce=false) {
+        if(busy)return;
+        busy=true;button.disabled=true;
         try {
-            const [{ games, specials, thumbnails }, previous] = await Promise.all([
-                loadData(),
-                Promise.resolve(readPrevious())
-            ]);
-            const selectedGames = chooseGames(games, previous.games);
-            const selectedZzap = chooseZzap(specials, previous.zzap);
-
-            if (pulse.dataset.ccgStaticPulse === "true") {
-                // Prepare the next visit without changing already-painted text.
-                // The same module applies these real catalogue picks synchronously
-                // beside the static cards during parsing on the next navigation.
-                sessionStorage.setItem(PREPARED_KEY, JSON.stringify({
-                    savedAt: Date.now(), games: selectedGames, zzap: selectedZzap,
-                    thumbnails: selectedGames.map(game => [game.slug, thumbnails.get(game.slug) || ""])
-                }));
-            } else {
-                TARGET_GAME_TYPES.forEach((type, index) => updateGameCard(type, selectedGames[index], thumbnails));
-                updateZzapCard(selectedZzap);
-                writePrevious(selectedGames, selectedZzap);
-                pulse.dataset.ccgEveryVisitRandomized = "true";
+            const data=await load();
+            const old=previous();
+            const picks=choose(data.games,new Set([...old.games,...current()]));
+            cards.forEach((card,i)=>render(card,picks[i]));
+            const features=data.zzap.filter(g=>g.slug!==old.zzap&&g.slug!==currentFeature());
+            const zzap=features.length?features[index(features.length)]:data.zzap[index(data.zzap.length)];
+            if(zzap){
+                feature.href="/retro-specials/"+zzap.slug+"/";
+                feature.querySelector(".ccg-archive-pulse__name").textContent=zzap.title;
+                feature.querySelector(".ccg-archive-pulse__meta").textContent=zzap.summary||"Explore Zzap!64 magazine history.";
+                if(featureImage){
+                    const thumbnail=typeof zzap.thumbnail==="string"&&/^https:\/\/img\.youtube\.com\/vi\/[A-Za-z0-9_-]{11}\/hqdefault\.jpg$/.test(zzap.thumbnail)?zzap.thumbnail:"";
+                    if(thumbnail){featureImage.classList.remove("is-missing");featureImage.fetchPriority="low";featureImage.src=thumbnail;}
+                    else {featureImage.classList.add("is-missing");featureImage.removeAttribute("src");}
+                }
             }
-        } catch (error) {
-            console.warn("[ccg-archive-pulse-randomizer] Could not rotate Archive Pulse", error);
-        }
+            remember(picks.map(g=>g.slug),currentFeature());
+            pulse.dataset.ccgEveryVisitRandomized="true";
+            window.dispatchEvent(new Event("ccg:home-discovery-rotated"));
+            if(status)status.textContent=announce?"Two new games selected.":"";
+        } catch(error) {
+            if(status)status.textContent=announce?"Unable to load more games. Try again online.":"";
+            console.warn("[ccg-archive-pulse-randomizer] Keeping available archive picks",error);
+        } finally {busy=false;button.disabled=false;}
     }
-
-    function applyPreparedVisit() {
-        const pulse = document.querySelector('[data-ccg-static-pulse="true"]');
-        if (!pulse) return;
-        try {
-            const prepared = JSON.parse(sessionStorage.getItem(PREPARED_KEY) || "null");
-            if (!prepared || Date.now() - prepared.savedAt > 86400000 || !Array.isArray(prepared.games) || prepared.games.length !== 2) return;
-            if (!prepared.games.every(game => /^[a-z0-9-]+$/.test(game?.slug || ""))) return;
-            const thumbnails = new Map(prepared.thumbnails || []);
-            TARGET_GAME_TYPES.forEach((type, index) => updateGameCard(type, prepared.games[index], thumbnails));
-            updateZzapCard(prepared.zzap);
-            writePrevious(prepared.games, prepared.zzap);
-            pulse.dataset.ccgEveryVisitRandomized = "true";
-            // Selection below prepares another non-repeating visit.
-            sessionStorage.removeItem(PREPARED_KEY);
-        } catch (_error) { /* Retain the real static, offline-safe cards. */ }
-    }
-
-    applyPreparedVisit();
-    const staticPulse = document.querySelector('[data-ccg-static-pulse="true"]');
-    if (staticPulse && staticPulse.dataset.ccgEveryVisitRandomized !== "true") {
-        const displayed = TARGET_GAME_TYPES.map(type => {
-            const card = staticPulse.querySelector(`[data-ccg-archive-pulse="${type}"]`);
-            return { slug: card ? new URL(card.href, location.href).pathname.split("/")[2] : "" };
-        });
-        const feature = staticPulse.querySelector('[data-ccg-archive-pulse="zzap-feature"]');
-        writePrevious(displayed, { slug: feature ? new URL(feature.href, location.href).pathname.split("/")[2] : "" });
-    }
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => void init(), { once: true });
-    } else {
-        void init();
-    }
+    button.addEventListener("click",()=>void rotate(true));
+    window.addEventListener("pageshow",event=>{if(event.persisted)void rotate();});
+    void rotate();
 })();

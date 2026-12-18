@@ -94,21 +94,19 @@ async function initHomeDynamic() {
     const skipAnimations = shouldSkipHomeAnimations();
     initHomeDebugPanel();
 
-    const asyncModules = [
-        { name: "Games data", fn: loadGamesForHome }
-    ];
-
-    await runAsyncModules(asyncModules);
+    // The hero mode should not depend on a catalogue download. Preserve
+    // the remaining visual initialization order for the dynamic cards.
+    runSyncModules([{
+        name: "Mode label sync",
+        fn: () => {
+            syncModeLabel();
+            initModeObserver();
+        }
+    }]);
+    await runAsyncModules([{ name: "Games data", fn: loadGamesForHome }]);
 
     const syncModules = [
         ...getHomeDataModules(),
-        {
-            name: "Mode label sync",
-            fn: () => {
-                syncModeLabel();
-                initModeObserver();
-            }
-        },
         { name: "Stay a while callout", fn: initStayAwhileCallout },
         { name: "Mobile dock effects", fn: initMobileDockEffects },
         { name: "Hero parallax", fn: initHeroParallaxLite },
@@ -530,11 +528,12 @@ async function loadGamesForHome() {
         const root = window.ccgGetSiteRoot ? window.ccgGetSiteRoot() : "/";
         const rootPrefix = root.endsWith("/") ? root : `${root}/`;
         const url = `${rootPrefix}games/games.json`;
-        const res = await fetch(url, { cache: "force-cache" });
-        if (!res.ok) {
-            throw new Error(`games.json fetch failed (${res.status})`);
-        }
-        const data = await res.json();
+        const data = typeof window.ccgLoadHomeCatalogue === "function"
+            ? await window.ccgLoadHomeCatalogue()
+            : await fetch(url, { cache: "force-cache", priority: "low" }).then(res => {
+                if (!res.ok) throw new Error(`games.json fetch failed (${res.status})`);
+                return res.json();
+            });
         if (!Array.isArray(data)) {
             throw new Error("games.json response was not an array");
         }

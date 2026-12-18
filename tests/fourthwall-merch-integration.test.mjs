@@ -9,35 +9,31 @@ const SHOP = "https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp";
 
 test("homepage displays the official Fourthwall shop after primary game discovery and community", () => {
     const html = read("home.html");
-    const start = html.indexOf('class="home-merch-promo"');
+    const start = html.indexOf('class="home-discovery-shops"');
     const hero = html.indexOf('class="home-hero home-hero--streamlined"');
     const archive = html.indexOf("<!-- PRIMARY ARCHIVE DISCOVERY DASHBOARD -->");
     const community = html.indexOf('class="home-community-latest ccg-chapter"');
     const support = html.indexOf('class="home-support-art home-cta-upgrade"');
-
     assert.ok(hero >= 0 && archive > hero && start > archive,
         "game discovery must appear before the optional merchandise promotion");
     assert.ok(community > archive && start > community && support > start,
-        "community discovery must precede merchandise, which remains before optional support");
-    assert.equal((html.match(/class="home-merch-promo"/g) || []).length, 1,
-        "only one merchandise panel should exist");
-    assert.ok(html.includes('rel="preload" href="/resources/css/home-fourthwall-merch.css" as="style"'),
-        "the existing non-blocking stylesheet contract must remain intact");
+        "community must precede merchandise, which remains before optional support");
+    assert.equal((html.match(/class="home-discovery-shops"/g) || []).length, 1);
+    assert.ok(html.includes('rel="preload" href="/resources/css/home-fourthwall-merch.css" as="style"'));
     assert.ok(html.includes('<noscript><link rel="stylesheet" href="/resources/css/home-fourthwall-merch.css"'));
     const panel = html.slice(html.lastIndexOf("<section", start), html.indexOf("</section>", start) + "</section>".length);
-    assert.match(panel, /<section[^>]*class="home-merch-promo"[^>]*>\s*<a class="home-merch-promo__link"/);
-    assert.doesNotMatch(panel, /class="home-merch-promo ccg-chapter"/,
-        "merchandise remains accessible without chapter reveal animations");
-    assert.match(panel, /The CCG Merch Shop/);
-    assert.match(panel, /Retro gaming T-shirts, mugs, hoodies, badges and more/);
-    assert.match(panel, /EXPLORE MERCH/);
+    assert.match(panel, /aria-label="Optional CCG shops"/);
+    assert.doesNotMatch(panel, /ccg-chapter|<iframe|<script|<img|fetch\(/i);
+    const links = [...panel.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
+    assert.equal(links.length, 2, "compact pair has exactly one link per shop");
+    assert.ok(links[0].includes('href="'+SHOP+'"'));
+    assert.match(links[0], /target="_blank" rel="noopener noreferrer"/);
+    assert.match(links[0], /data-ccg-revenue-link="fourthwall-merch"/);
+    assert.match(links[0], /aria-label="CCG Merch Shop \(opens in a new tab\)"/);
+    assert.match(links[0], /Official merchandise/);
+    assert.match(links[1], /href="\/retro-shop\.html"/);
+    assert.match(panel, /Some retro-shop links earn a commission\./);
     assert.doesNotMatch(panel, /New CCG Merch Coming Soon/);
-    assert.equal((panel.match(/<a\b/g) || []).length, 1, "the entire merchandise panel should remain one link");
-    assert.match(panel, /href="https:\/\/cheeky-commodore-gamer-shop\.fourthwall\.com\/en-gbp"/);
-    assert.match(panel, /target="_blank" rel="noopener noreferrer"/);
-    assert.match(panel, /data-ccg-revenue-link="fourthwall-merch"/);
-    assert.ok(panel.includes('id="home-merch-title"'));
-    assert.doesNotMatch(panel, /<iframe|<script|<img|fetch\(/i);
 });
 test("merch promotion leaves canonical homepage navigation untouched", () => {
     const html = read("home.html");

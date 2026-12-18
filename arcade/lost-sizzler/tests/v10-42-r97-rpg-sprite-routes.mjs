@@ -5,7 +5,8 @@ const source=fs.readFileSync(new URL("../js/game-render.js",import.meta.url),"ut
 const calls=[];
 class Image{constructor(){this.complete=true;this.naturalWidth=320;this.naturalHeight=320}set src(value){this.url=value;if(/shade-puny/.test(value)){this.naturalWidth=768;this.naturalHeight=256}}}
 const ctx={save(){},restore(){},translate(){},scale(){},rotate(){},drawImage(...args){calls.push(args)},globalAlpha:1};
-const sandbox={C:{tile:42},window:{},document:{querySelector:()=>({content:"r97-test"})},Image,ctx,performance:{now:()=>1000},P:{red:"#f00",cyan:"#0ff"},enemySpriteSeed:()=>0};
+let canvasEnabled=false;
+const sandbox={C:{tile:42},window:{},document:{querySelector:()=>({content:"r97-test"}),createElement(tag){assert.equal(tag,"canvas");const cell={pixels:0,getContext(){return canvasEnabled?{fillRect(){cell.pixels++}}:null}};return cell;}},Image,ctx,performance:{now:()=>1000},P:{red:"#f00",cyan:"#0ff"},enemySpriteSeed:()=>0};
 const setup=source.slice(0,source.indexOf("const chestRenderDiagnostics"));
 const routes=source.slice(source.indexOf("const PUNY_ENEMY_CELL="),source.indexOf("function drawEnemy(e)"));
 const attackFrames=source.slice(source.indexOf("const ENEMY_ATTACK_RENDER_FRAMES="),source.indexOf("function enemyAnimationPose("));
@@ -40,6 +41,13 @@ for(const entity of [{kind:"ghost",follower:{name:"AZALEA"}},{kind:"scout",follo
 }
 calls.at(-1)[0].complete=false;
 assert.equal(atlas.draw({kind:"firebreather"},32,34),false,"undecoded creature art must fall back");
+canvasEnabled=true;
+for(const kind of ["spider","skeleton","root","firebreather"]){
+  const actor={kind,facing:{x:1,y:0},_attackAnimAt:900};
+  assert.equal(atlas.draw(actor,32,34),true);
+  const draw=calls.at(-1);assert.equal(draw[0].width,28);assert.equal(draw[0].height,30);assert.ok(draw[0].pixels>60);assert.equal(draw.length,5);
+  const bitmap=draw[0];assert.equal(atlas.draw(actor,32,34),true);assert.equal(calls.at(-1)[0],bitmap,"same authored cell is cached");
+}
 assert.equal(puny.punyEnemyDirectionRow({facing:{x:0,y:-1}}),4);
 assert.equal(puny.punyEnemyDirectionRow({facing:{x:-1,y:0}}),6);
 console.log("R97 matching RPG enemy art, animation, direction and named-identity regressions passed.");
