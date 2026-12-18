@@ -332,36 +332,7 @@ html[data-ccg-page="home"] .home-archive-route--mobile-quick {
         font-size: .875rem;
         text-align: center;
     }
-    /* At this breakpoint the original support owner already provides all four
-       visible links and equivalent text. Do not duplicate its artwork on mobile. */
-    html[data-ccg-page="home"] .home-support-art__canvas { display: none; }
-    html[data-ccg-page="home"] .home-support-art__mobile {
-        display: block;
-        padding: 10px;
-    }
-    html[data-ccg-page="home"] .home-support-art__mobile p {
-        font-size: .875rem;
-        line-height: 1.4;
-        margin-bottom: 8px;
-    }
-    html[data-ccg-page="home"] .home-support-art__mobile-links {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 5px 8px;
-    }
-    html[data-ccg-page="home"] .home-support-art__mobile-links a {
-        justify-content: center;
-        min-height: 44px;
-        min-width: 0;
-        padding: 5px 6px;
-        font-size: .8rem;
-        text-align: center;
-        overflow-wrap: anywhere;
-        box-sizing: border-box;
-    }
-    html[data-ccg-page="home"] .home-support-art__mobile-links .home-support-art__mobile-primary {
-        padding: 7px 6px;
-    }
+    /* Mobile support artwork and links are owned by home-support-panel.css. */
     /* #3169 shape only: retain the small product image and all three links.
        Keep paragraphs and disclosure visible; no date or URL changes. */
     html[data-ccg-page="home"] .ccg-thea1200-home {
