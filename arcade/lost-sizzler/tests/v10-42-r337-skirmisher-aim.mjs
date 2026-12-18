@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const ai=fs.readFileSync("arcade/lost-sizzler/js/ai.js","utf8"),render=fs.readFileSync("arcade/lost-sizzler/js/game-render.js","utf8");
+const extract=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i);return s.slice(i,j)};
+const ordinary=extract(ai,"  function r299Ordinary(","  function r299RoleStep(");
+const aim=extract(ai,"  function r337SkirmisherAim(","  // R303:");
+const make=new Function("window","W","lineOfSight",`const kind=e=>e.kind,markAttackAnimation=()=>{};${ordinary}${aim}return r337SkirmisherAim;`);
+const map=Array.from({length:12},()=>Array(12).fill(0)),world={},host={blockingDecor:[]},shots=[],notes=[],hooks={shoot:q=>shots.push(q),notice:q=>notes.push(q)};
+let sanctuary=false,blocked=false,door=null;
+const step=make({CCGSystems:{inSanctuary:()=>sanctuary}},{doorAt:()=>door},()=>!blocked);
+const enemy=(extra={})=>({id:"e4",alive:true,kind:"ranger",r299Role:"skirmisher",x:2,y:2,attackCooldown:0,moveCooldown:0,...extra});
+const p={x:7,y:2,health:5};
+const e=enemy();
+assert.equal(step(e,p,50,host,map,hooks,world),true);
+assert.equal(e.r337AimMs,850);assert.deepEqual(e.r337AimDir,{x:1,y:0});assert.equal(shots.length,0);
+assert.equal(step(e,{...p,y:3},849,host,map,hooks,world),true);assert.equal(shots.length,0);
+assert.equal(step(e,null,1,host,map,hooks,world),true);assert.equal(shots.length,1);assert.equal(shots[0].power,2);assert.equal(shots[0].dx,1);assert.equal(shots[0].dy,0);
+assert.equal(e.r337AimDir,null);assert.equal(e.attackCooldown,2200);
+assert.equal(step(e,p,1,host,map,hooks,world),false);
+for(const [extra,target] of [[{follower:{}},p],[{guardian:true},p],[{kind:"knight"},p],[{r299Role:null},p],[{}, {...p,y:3}],[{}, {...p,x:3}],[{}, {...p,x:11}],[{}, {...p,health:0}]])assert.equal(step(enemy(extra),target,1,host,map,hooks,world),false);
+sanctuary=true;assert.equal(step(enemy(),p,1,host,map,hooks,world),false);sanctuary=false;
+blocked=true;assert.equal(step(enemy(),p,1,host,map,hooks,world),false);blocked=false;
+for(const obstruction of ["wall","door","furniture","sanctuary"]){
+ const q=enemy();assert.equal(step(q,p,1,host,map,hooks,world),true);
+ if(obstruction==="wall")map[2][3]=1;
+ if(obstruction==="door")door={open:false};
+ if(obstruction==="furniture")host.blockingDecor=[{x:3,y:2}];
+ if(obstruction==="sanctuary")sanctuary=true;
+ assert.equal(step(q,p,850,host,map,hooks,world),true);assert.equal(shots.length,1);
+ map[2][3]=0;door=null;host.blockingDecor=[];sanctuary=false;
+}
+const cancel=extract(ai,"if(e.r337AimMs>0){e.r337AimMs=0;","if(e.r334AlarmMs>0)");
+const interrupted=enemy({r337AimMs:400,r337AimDir:{x:1,y:0}});
+new Function("e",cancel)(interrupted);
+assert.equal(interrupted.r337AimMs,0);assert.equal(interrupted.r337AimDir,null);assert.equal(interrupted.attackCooldown,1100);
+assert.match(ai,/r335RallyMs>0\|\|e.r337AimMs>0/);assert.match(ai,/if\(r337SkirmisherAim\(e,seen,dt,host,map,hooks,world\)\)return true/);
+assert.match(render,/r337DrawSkirmisherAim\(e,cx,cy\);r343DrawCookWarning\(e,cx,cy\);r303DrawMageWarning/);assert.match(render,/"SKIRMISHER"/);
+console.log("R337 fixed-heading skirmisher aim, obstruction, interruption and actor isolation PASS");

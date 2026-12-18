@@ -152,6 +152,7 @@
     }
 
     diagnostics.trades++;
+    if(typeof noteTrainingDistillation==="function"&&typeof run!=="undefined"&&run?.tutorialSandbox&&typeof host!=="undefined"&&host?.trainingFixture)noteTrainingDistillation(run,host,activeShop,player,need);
     // The mobile dock owns inventory status separately from the game HUD.
     // Notify it only after the real transaction has committed one charge.
     try{window.dispatchEvent(new CustomEvent("ccg:dungeon-inventory-changed",{detail:{kind:"banishment",source:"alchemist",count:PGR.inventoryKindCount(player,"banishment")}}))}catch(_){}

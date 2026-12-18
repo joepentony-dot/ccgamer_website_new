@@ -93,6 +93,8 @@
     p._meleeSwingAt=performance.now();p._meleeSwingMs=Math.max(320,Math.min(460,Number(melee.cooldown||390)*.90));p._meleeSwingDir={...dir};p._meleeSwingColour=melee.colour||"#ffd85a";
     if(p===p2)fire2=Number(melee.cooldown||390);else fire1=Number(melee.cooldown||390);
     p.emergencyRechargeMs=0;
+    // Successful sword swings reveal the player, including empty-ammo and furniture paths.
+    PGR.breakSmoke(p);
     try{S.sfx("melee")}catch(_){}
     slashFx(p,dir,melee);
     const tx=p.x+dir.x,ty=p.y+dir.y;
@@ -101,7 +103,7 @@
     let hit=false;
     if(enemy){
       const damage=meleeDamageFor(p);
-      damageEnemy(enemy,damage,"physical",p);hit=true;
+      r302PlayerImpact(enemy,damage,"physical",p,{x:-dir.x,y:-dir.y});hit=true;
       try{floatText(tx,ty,melee.rarity==="STARTER"?"SLASH!":`${melee.short}!`,melee.colour||P.gold,{life:620})}catch(_){}
     }else if(generator){
       damageGenerator(generator,meleeDamageFor(p),p);hit=true;
@@ -250,15 +252,22 @@
 
   function installSurvival(){
     if(installed.survival||typeof usePotion!=="function"||typeof useInventorySlot!=="function"||typeof hurtPlayer!=="function")return;
+    function consumeRestorationPotion(p,index){
+      if(p?.inventory?.[index]?.kind!=="potion"||!PGR.inventoryRemove(p,index))return false;
+      const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0),before=p.health;
+      p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;S.sfx("potion");
+      if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPotion(run,host,p);
+      showToast("POTION USED",`+${p.health-before} health. Potions no longer restore firearm ammunition.`,"green");sync();return true;
+    }
     usePotion=function usePotionV125(p){
       const ix=PGR.firstInventory(p,"potion");if(ix<0){S.sfx("empty");showToast("NO POTION","There is no restoration potion in your inventory stacks.","red");return}
-      PGR.inventoryRemove(p,ix);const heal=4+(p.potionBonus||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;S.sfx("potion");showToast("POTION USED",`+${heal} health. Potions no longer restore firearm ammunition.`,"green");sync();
+      consumeRestorationPotion(p,ix);
     };
     const oldInventoryUse=useInventorySlot;
     useInventorySlot=function useInventorySlotV125(p,index){
       const it=p?.inventory?.[index];
       if(it?.kind!=="potion")return oldInventoryUse(p,index);
-      PGR.inventoryRemove(p,index);const heal=4+(p.potionBonus||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;S.sfx("potion");showToast("POTION USED",`+${heal} health. Ammunition must be found separately.`,"green");sync();try{renderInventoryPanel()}catch(_){}
+      if(consumeRestorationPotion(p,index)){try{renderInventoryPanel()}catch(_){}}
     };
     const oldHurt=hurtPlayer;
     hurtPlayer=function hurtPlayerV125(p,n,friendly=false,source="enemy"){

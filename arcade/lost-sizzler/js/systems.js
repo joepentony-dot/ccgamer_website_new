@@ -240,17 +240,19 @@ window.CCGSystems=(()=>{
     }
   }
   function installBoulderTrap(world,host,run){
-    host.boulderTrap=null;if((run?.floor||1)!==(C.dungeon.boulderFloor||4))return null;
+    host.boulderTrap=null;const floor=Number(run?.floor||1);if(!new Set([C.dungeon.boulderFloor||4,6,8,9,11,12,13,14,15]).has(floor))return null;
     const busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
     if(host.bloodClue)busy.add(host.bloodClue.roomId);if(host.memoryPuzzle)busy.add(host.memoryPuzzle.roomId);if(host.sequenceTorchPuzzle)busy.add(host.sequenceTorchPuzzle.roomId);if(host.weightBridge)busy.add(host.weightBridge.roomId);
     const occupied=(x,y)=>world.map[y]?.[x]!==0||(host.blockingDecor||[]).some(d=>d.x===x&&d.y===y)||(host.doors||[]).some(d=>d.x===x&&d.y===y)||(host.items||[]).some(i=>i.active&&i.x===x&&i.y===y)||(host.chests||[]).some(c=>c.active&&c.x===x&&c.y===y)||(host.enemies||[]).some(e=>e.alive&&e.x===x&&e.y===y);
-    const candidates=[...world.rooms].filter(r=>!busy.has(r.id)&&!r.sanctuary&&!r.sigilRoom).sort((a,b)=>Number(b.optional)-Number(a.optional)||(b.w*b.h-a.w*a.h));
+    if(floor!==(C.dungeon.boulderFloor||4)){for(const h of host.hazardRooms||[])busy.add(h.roomId);for(const h of [host.spiderNest,host.skeletonHorde,host.alchemist])if(h?.roomId!=null)busy.add(h.roomId)}
+    const candidates=[...world.rooms].filter(r=>!busy.has(r.id)&&!r.sanctuary&&!r.sigilRoom&&(floor===(C.dungeon.boulderFloor||4)||!r.dedicatedHazard&&!r.spiderNest&&!r.voidRoom&&!r.dedicatedHazardReserved&&!r.dangerous&&!r.boulderRoom)).sort((a,b)=>Number(b.optional)-Number(a.optional)||(b.w*b.h-a.w*a.h));
     for(const room of candidates){
       const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),lanes=[];
       if(room.w>=10)for(const y of [cy,cy-1,cy+1])lanes.push({axis:'horizontal',start:{x:room.x+2,y},end:{x:room.x+room.w-2,y}});
       if(room.h>=10)for(const x of [cx,cx-1,cx+1])lanes.push({axis:'vertical',start:{x,y:room.y+2},end:{x,y:room.y+room.h-2}});
       for(const lane of lanes){const cells=[];if(lane.axis==='horizontal'){for(let x=lane.start.x;x<=lane.end.x;x++)cells.push({x,y:lane.start.y})}else{for(let y=lane.start.y;y<=lane.end.y;y++)cells.push({x:lane.start.x,y})}if(cells.length<7||cells.some(q=>occupied(q.x,q.y)))continue;
+        if(floor!==(C.dungeon.boulderFloor||4)&&!cells.every(q=>[1,-1].some(side=>!occupied(q.x+(lane.axis==='vertical'?side:0),q.y+(lane.axis==='horizontal'?side:0)))))continue;
         room.boulderRoom=true;host.boulderTrap={id:`boulder-floor-${run.floor}`,roomId:room.id,axis:lane.axis,start:{...lane.start},end:{...lane.end},x:lane.start.x,y:lane.start.y,dx:0,dy:0,target:{...lane.end},active:false,triggered:false,cleared:false,warningMs:0,moveMs:0,stepMs:155,damage:2};return host.boulderTrap
       }
     }
@@ -342,6 +344,205 @@ window.CCGSystems=(()=>{
     room.weightBridgeRoom=true;
     return{id:"weight-bridge",roomId:room.id,entranceSide:side,pitTiles:pit,bridgeTiles:bridge,stabilized:false,collapsed:false,rebuilt:false,crossed:false,crossingPlayer:null,rewardPos:{...reward},chestId:chest.id,switchId,switchPos:{...bridgeSwitch},entryPos:{x:gate.x,y:gate.y},stolenItems:[],thiefId:null,thiefDefeated:false,rewardClaimed:false}
   }
+  // R366: native arrow-flight and boulder practice in a deliberately clear room.
+  // Practice uses the same wind corridor owner and actual torch extinguishing.
+  // Quest Hall: a genuine questgiver and shrine, using the campaign ledger.
+  // R369: select a native generated cracked-wall passage and its original chest.
+  // R371: relocate the actual generated campaign Guardian for repeatable combat.
+  function prepareTrainingGuardian(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="guardian-basics")return null;
+    const target=host.guardian;if(!target?.alive||!host.enemies.includes(target))return null;
+    const busy=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches,host.shrines,[host.stalker,host.rescue]])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))busy.add(cell(q.x,q.y));
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(cell(q.x,q.y));
+    const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId).sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&e!==target&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!busy.has(cell(q.x,q.y));
+      for(let y=room.y+2;y<room.y+room.h-1;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+        const lane=Array.from({length:5},(_,i)=>({x:x+i,y}));
+        if(!lane.every(safe)||!lane.slice(1,4).some(q=>safe({x:q.x,y:q.y-1})&&safe({x:q.x,y:q.y+1})))continue;
+        const spawn=lane[0],q=lane[4];Object.assign(target,q,{x0:q.x,y0:q.y,rx:q.x,ry:q.y,aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
+        room.dangerous=true;
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,enemyId:target.id,itemIds:[],collectedIds:[],defeated:false,complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
+  function prepareTrainingSecret(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="secret-basics")return null;
+    const blocked=new Set();
+    for(const list of [host.enemies,host.items,host.generators,host.npcs,host.shops,host.blockingDecor,host.switches,host.shrines,host.traps])for(const q of list||[])if(q&&q.alive!==false&&q.active!==false)blocked.add(cell(q.x,q.y));
+    for(const hazard of host.hazardRooms||[])for(const q of hazard.cells||[])blocked.add(cell(q.x,q.y));
+    for(const d of host.doors||[]){
+      if(d.type!=="secret"||!d.secretPassage||!d.hidden||!d.locked||d.open||d.opening)continue;
+      const chest=(host.chests||[]).find(c=>c.id===d.id+"-chest"&&c.active&&!c.opened&&!c.locked),room=world.rooms.find(r=>r.id===d.roomId);
+      if(!chest||!room||room.dangerous||room.dedicatedHazard)continue;
+      const vec={east:[1,0],west:[-1,0],south:[0,1],north:[0,-1]}[d.side];if(!vec)continue;
+      const [dx,dy]=vec,spawn={x:d.x-dx,y:d.y-dy};
+      if(W.roomAt(world,spawn.x,spawn.y)!==room.id||!W.playerWalkable(world.map,spawn.x,spawn.y,host)||blocked.has(cell(spawn.x,spawn.y)))continue;
+      const route=Array.from({length:5},(_,i)=>({x:d.x+dx*(i+1),y:d.y+dy*(i+1)}));
+      if(!route.every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!blocked.has(cell(q.x,q.y)))||route[4].x!==chest.x||route[4].y!==chest.y)continue;
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,doorId:d.id,chestId:chest.id,itemIds:[],collectedIds:[],complete:false};
+      host.revision=(host.revision||0)+1;return spawn;
+    }
+    return null;
+  }
+  function prepareTrainingQuest(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="quest-basics")return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches,host.shrines,host.traps]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    for(const room of world.rooms.filter(r=>r.id===world.startRoomId||r.sanctuary)){
+      if(room.dangerous||room.dedicatedHazard)continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+5<room.x+room.w;x++){
+        const lane=Array.from({length:6},(_,i)=>({x:x+i,y}));if(!lane.every(safe))continue;
+        const spawn=lane[0],npc={id:"training-questgiver",...lane[2],roomId:room.id,active:true},shrine={id:"training-quest-shrine",...lane[5],roomId:room.id,active:true};
+        host.r349Questgiver=npc;host.shrines=host.shrines||[];host.shrines.push(shrine);
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,npcId:npc.id,shrineId:shrine.id,itemIds:[],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
+  function prepareTrainingWind(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="wind-basics")return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    const rooms=world.rooms.filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId&&!roomHasCoreFeature(host,r.id));
+    rooms.sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+5<room.x+room.w;x++){
+        const lane=Array.from({length:6},(_,i)=>({x:x+i,y}));if(!lane.every(safe))continue;
+        const spawn=lane[0],goal=lane[5],corridorCells=lane.slice(1,5);
+        // Preserve an existing nest's gameplay fields; the practice lane is
+        // its only wind source in this isolated run.
+        host.spiderNest={...(host.spiderNest||{}),corridorCells,whistledPlayers:[],extinguishedPlayers:[]};
+        const item={id:"training-wind-torch",...goal,kind:"torch",active:true};host.items.push(item);
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,itemIds:[item.id],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
+  function prepareTrainingHazard(world,host,run){
+    const arrows=run?.trainingChamber==="crossbow-basics";
+    if(!run?.tutorialSandbox||(!arrows&&run.trainingChamber!=="boulder-basics"))return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    const rooms=world.rooms.filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId&&!roomHasCoreFeature(host,r.id));
+    rooms.sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
+      if(arrows){
+        // Two actual mechanical arrow rows in opposite directions, with an
+        // intermediate recovery row and an entry/exit outside the mechanism.
+        for(let y=room.y+1;y+4<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+          const grid=Array.from({length:5},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
+          if(!grid.every(safe))continue;
+          const cells=[];for(const [offset,direction,group] of [[1,1,0],[3,-1,2]])for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
+          const hazard={id:"training-crossbow-gallery",roomId:room.id,type:"arrows",r298ArrowMechanism:true,cells,groups:4,period:2050,warningMs:780,activeMs:560,phase:0,title:"TRAINING CROSSBOW GALLERY"};
+          const spawn={x:x+2,y},goal={x:x+2,y:y+4};
+          host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType="arrows";room.dangerous=true;
+          const item={id:"training-crossbow-torch",...goal,kind:"torch",active:true};host.items.push(item);
+          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:[{x:x+2,y:y+1},{x:x+2,y:y+3}],crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
+          host.revision=(host.revision||0)+1;return spawn;
+        }
+      }else{
+        for(const [dx,dy] of [[1,0],[0,1]])for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+          const lane=Array.from({length:7},(_,i)=>({x:x+i*dx,y:y+i*dy}));if(!lane.every(safe))continue;
+          const spawn=lane[0],end=lane[6],escape=[1,-1].map(side=>({x:spawn.x+dy*side,y:spawn.y+dx*side})).find(safe);
+          if(!escape)continue;
+          const b={id:"training-boulder",roomId:room.id,axis:dx?"horizontal":"vertical",start:{...spawn},end:{...end},x:spawn.x,y:spawn.y,dx:0,dy:0,target:{...end},active:false,triggered:false,cleared:false,warningMs:0,moveMs:0,stepMs:155,damage:2};
+          host.boulderTrap=b;room.boulderRoom=true;
+          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,escape,boulderId:b.id,itemIds:[],collectedIds:[],failed:false,complete:false};
+          host.revision=(host.revision||0)+1;return spawn;
+        }
+      }
+    }
+    return null;
+  }
+  // R365: use the campaign's weight bridge generator and real switch/thief owners.
+  function prepareTrainingBridge(world,host,run){
+    if(!run?.tutorialSandbox||run.trainingChamber!=="bridge-basics")return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches]){
+      for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))used.add(cell(q.x,q.y));
+    }
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])used.add(cell(q.x,q.y));
+    const candidates=world.rooms.filter(r=>r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&r.id!==host.sigilRoomId&&r.id!==host.trader?.roomId&&!roomHasCoreFeature(host,r.id));
+    for(const room of candidates){
+      const gate=(host.doors||[]).find(d=>d.roomId===room.id&&!d.sigilGate);if(!gate)continue;
+      const side=optionalEntranceSide(room,gate),dx=side==="west"?1:side==="east"?-1:0,dy=side==="north"?1:side==="south"?-1:0;
+      const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),spawn={x:cx-2*dx,y:cy-2*dy},landing={x:cx+2*dx,y:cy+2*dy};
+      if(![spawn,landing].every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y))))continue;
+      const b=makeWeightBridge(world,host,room,gate,new Set(used));if(!b)continue;
+      host.weightBridge=b;
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,landing,bridgeId:b.id,itemIds:[],collectedIds:[],complete:false};
+      host.revision=(host.revision||0)+1;return spawn;
+    }
+    return null;
+  }
+  // R364: place native puzzle fixtures only within a connected, unoccupied room.
+  function prepareTrainingPuzzle(world,host,run){
+    const memory=run?.trainingChamber==="memory-basics";
+    if(!run?.tutorialSandbox||(!memory&&run.trainingChamber!=="torch-basics"))return null;
+    const used=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+      for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))used.add(cell(item.x,item.y));
+    }
+    for(const hazard of host.hazardRooms||[])for(const q of hazard.cells||[])used.add(cell(q.x,q.y));
+    const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId&&!roomHasCoreFeature(host,r.id));
+    rooms.sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+    for(const room of rooms){
+      if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+      const blocked=new Set(used);
+      for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(!W.playerWalkable(world.map,x,y,host))blocked.add(cell(x,y));
+      const native=memory?(memoryPadLayout(world,room,blocked,5)||memoryPadLayout(world,room,blocked,3)):null;
+      const candidates=memory?(native?[native]:[]):[];
+      if(!memory){
+        const standard=torchSetForRoom(world,room,blocked);if(standard)candidates.push({torches:standard});
+        // Compact compass arrangement with two-tile spacing and an open centre.
+        for(let y=room.y+2;y<room.y+room.h-1;y++)for(let x=room.x+2;x<room.x+room.w-1;x++){
+          const torches=[{dir:"N",x,y:y-2},{dir:"E",x:x+2,y},{dir:"S",x,y:y+2},{dir:"W",x:x-2,y}];
+          if(torches.every(q=>W.roomAt(world,q.x,q.y)===room.id&&world.map[q.y]?.[q.x]===0&&!blocked.has(cell(q.x,q.y))))candidates.push({torches});
+        }
+      }
+      for(const layout of candidates){
+        const torches=layout.torches,points=memory?[...layout.pads,layout.activator]:torches;
+        const reserved=new Set(blocked);for(const p of points)reserved.add(cell(p.x,p.y));
+        const spawn=firstFreeCell(world,room,reserved);if(!spawn)continue;reserved.add(cell(spawn.x,spawn.y));
+        const reward=firstFreeCell(world,room,reserved);if(!reward)continue;
+        const reachable=target=>{
+          const forbidden=new Set(points.filter(p=>p!==target).map(p=>cell(p.x,p.y))),queue=[spawn],seen=new Set([cell(spawn.x,spawn.y)]);
+          for(let i=0;i<queue.length;i++){const q=queue[i];if(q.x===target.x&&q.y===target.y)return true;
+            for(const [dx,dy] of DIRS){const x=q.x+dx,y=q.y+dy,k=cell(x,y);if(seen.has(k)||forbidden.has(k)||W.roomAt(world,x,y)!==room.id||!W.playerWalkable(world.map,x,y,host)||used.has(k))continue;seen.add(k);queue.push({x,y})}
+          }return false;
+        };
+        if(![...points,reward].every(reachable))continue;
+        const chest={id:memory?"training-memory-chest":"training-torch-chest",...reward,locked:false,active:false,depth:room.depth||0,roomId:room.id,[memory?"memoryPuzzleReward":"torchPuzzleReward"]:true};
+        host.chests.push(chest);
+        if(memory){const count=layout.pads.length;host.memoryPuzzle={id:"training-memory-puzzle",roomId:room.id,tiles:layout.pads.map((q,i)=>({...q,index:i,label:String(i+1)})),activator:{...layout.activator},layout:layout.axis,sequence:count===5?[0,3,1,4,2]:[0,2,1],phase:"idle",flashElapsed:0,flashTile:-1,inputIndex:0,padEntryByPlayer:{},solved:false,failures:0,lockdownActive:false,lockdownEntries:0,rewardPos:{...reward},chestId:chest.id};room.memoryPuzzleRoom=true}
+        else{host.sequenceTorchPuzzle={id:"training-torch-puzzle",roomId:room.id,sequence:["N","E","S","W"],torches:torches.map(q=>({...q,lit:false})),progress:0,solved:false,failures:0,rewardPos:{...reward},chestId:chest.id};room.sequenceTorchRoom=true}
+        host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,puzzleId:memory?host.memoryPuzzle.id:host.sequenceTorchPuzzle.id,chestId:chest.id,itemIds:[],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+    }
+    return null;
+  }
   function installOptionalPuzzles(world,host,run,rooms,used){
     host.bloodClue=null;host.memoryPuzzle=null;host.sequenceTorchPuzzle=null;host.weightBridge=null;const floor=run?.floor||1,seq=torchSequenceFor(run),pool=puzzleRoomPool(world,host,rooms);
     if(floor===C.dungeon.clueFloor){const room=pool[0]||rooms[0],q=room&&freeInRoom(world,room,used);if(room&&q){host.bloodClue={id:"faded-blood-clue",...q,roomId:room.id,sequence:[...seq],seen:false};room.bloodClueRoom=true}}
@@ -350,9 +551,42 @@ window.CCGSystems=(()=>{
     if(floor===C.dungeon.torchPuzzleFloor){for(const room of pool){const torches=torchSetForRoom(world,room,used);if(!torches)continue;for(const q of torches)used.add(cell(q.x,q.y));let reward=firstFreeCell(world,room,used,q=>torches.every(t=>md(t,q)>2));if(!reward)continue;used.add(cell(reward.x,reward.y));const chest={id:"sequence-torch-vault",...reward,locked:false,active:false,depth:(room.depth||0)+9,roomId:room.id,torchPuzzleReward:true};host.chests.push(chest);host.sequenceTorchPuzzle={id:"sequence-torch-puzzle",roomId:room.id,sequence:[...seq],torches:torches.map(q=>({...q,lit:false})),progress:0,solved:false,failures:0,rewardPos:{...reward},chestId:chest.id};room.sequenceTorchRoom=true;break}}
     if(floor===C.dungeon.weightBridgeFloor){const choices=world.rooms.filter(r=>r.optional&&r.id!==host.sigilRoomId&&r.id!==host.trader?.roomId).map(room=>({room,gate:(host.doors||[]).find(d=>d.roomId===room.id&&!d.sigilGate)})).filter(x=>x.gate).sort((a,b)=>(b.room.depth||0)-(a.room.depth||0));for(const x of choices){const b=makeWeightBridge(world,host,x.room,x.gate,used);if(b){host.weightBridge=b;break}}}
   }
+  function r298ArrowCellState(hazard,cell,elapsed){
+    const period=hazard.period||2050,time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period;
+    const order=[0,2,1,3],group=order[step%4],warningMs=hazard.warningMs||780,flight=hazard.activeMs||560;
+    const selected=cell.group===group,progress=(within-warningMs)/flight;
+    const length=Math.max(1,cell.laneEnd-cell.laneStart+1),offset=cell.direction>0?cell.x-cell.laneStart:cell.laneEnd-cell.x;
+    const bolt=progress*length,active=selected&&progress>=0&&progress<1&&bolt>=offset&&bolt<offset+1;
+    return{active,warning:selected&&within<warningMs,group,firing:selected&&progress>=0&&progress<1,progress,bolt,length,direction:cell.direction};
+  }
+  function r298ArrowCells(room,map){
+    const cells=[];let lane=0;
+    for(let y=room.y+2;y<room.y+room.h-1;y+=2){
+      let start=null;
+      for(let x=room.x+1;x<=room.x+room.w;x++){
+        const open=x<room.x+room.w&&map?.[y]?.[x]===0;
+        if(open&&start===null)start=x;
+        if(!open&&start!==null){
+          const end=x-1;
+          if(end-start>=2){const direction=lane%2? -1:1;for(let k=start;k<=end;k++)cells.push({x:k,y,group:lane%4,laneStart:start,laneEnd:end,direction});lane++}
+          start=null;
+        }
+      }
+    }
+    return cells;
+  }
+  // Every block is a permutation: older quadratic modulo patterns could
+  // permanently omit entire blade banks (e.g. 3 groups, seed zero).
+  function r347HazardGroup(step,groups,seed){
+    const block=Math.floor(step/groups),index=step%groups;
+    const offset=(seed+block)%groups,reverse=(seed+block)%2===1;
+    return (offset+(reverse?groups-1-index:index))%groups;
+  }
   function hazardCellState(hazard,x,y,elapsed=0){
+    if(hazard?.type==="arrows"&&hazard.r298ArrowMechanism&&hazard.r341Disabled)return {active:false,warning:false,firing:false,group:-1,progress:0};
+    if(hazard?.r298ArrowMechanism&&hazard.type==="arrows"){const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(cell)return r298ArrowCellState(hazard,cell,elapsed);return{active:false,warning:false,group:-1}}
     if(!hazard||(hazard.cells||[]).every(q=>q.x!==x||q.y!==y))return{active:false,warning:false,group:-1};
-    const period=hazard.period||2300,warningMs=hazard.warningMs||700,activeMs=hazard.activeMs||620,groups=Math.max(2,hazard.groups||2),time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period,seed=Math.max(0,Math.floor(Number(hazard.r114PatternSeed)||0)),group=hazard.r114Unpredictable?Math.abs((step*step+step*(3+seed%5)+seed)%groups):step%groups,cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y),selected=cell?.group===group;
+    const period=hazard.period||2300,warningMs=hazard.warningMs||700,activeMs=hazard.activeMs||620,groups=Math.max(2,hazard.groups||2),time=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0)),step=Math.floor(time/period),within=time%period,seed=Math.max(0,Math.floor(Number(hazard.r114PatternSeed)||0)),group=hazard.r114Unpredictable?r347HazardGroup(step,groups,seed):step%groups,cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y),selected=cell?.group===group;
     return{active:Boolean(selected&&within>=warningMs&&within<warningMs+activeMs),warning:Boolean(selected&&within<warningMs),group}
   }
   // Blade galleries use spaced transverse banks with clear recovery lanes.
@@ -378,7 +612,8 @@ window.CCGSystems=(()=>{
         const group=type==="embers"?(x+y)%2:type==="blade"?(x-room.x)%3:(y-room.y)%4;cells.push({x,y,group})
       }
       if(type==="blade"&&!cells.length)continue;
-      const hazard={id:`hazard-${floor}-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
+      const mechanism=type==="arrows"?r298ArrowCells(room,world.map):[];if(mechanism.length)cells.splice(0,cells.length,...mechanism);
+      const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
       // Dedicated hazard rooms are the sole floor-hazard owner in R67.
       const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})
     }
@@ -422,7 +657,8 @@ window.CCGSystems=(()=>{
         cells.push({x,y,group});
       }
       if(!cells.length)cells.push({x:Math.max(room.x,Math.min(room.x+room.w,Math.floor(room.x+room.w/2))),y:Math.max(room.y,Math.min(room.y+room.h,Math.floor(room.y+room.h/2))),group:0});
-      const hazard={id:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
+      const mechanism=type==="arrows"?r298ArrowCells(room,world.map):[];if(mechanism.length)cells.splice(0,cells.length,...mechanism);
+      const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
       host.hazardRooms.push(hazard);
       room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
     }
@@ -721,7 +957,7 @@ window.CCGSystems=(()=>{
     // ordinary roaming population in deterministic host order.
     const populationScale=Math.max(.5,Math.min(1,Number(diff.enemyPopulation??1)));
     if(populationScale<1){
-      const ordinary=(host.enemies||[]).filter(e=>e&&!e.follower&&!e.guardian&&!e.champion&&!e.deathStalker&&!e.voidStalker&&!e.spider&&!e.skeleton&&!e.furnitureEnemy);
+      const ordinary=(host.enemies||[]).filter(e=>e&&!e.follower&&!e.guardian&&!e.champion&&!e.deathStalker&&!e.voidStalker&&!e.spider&&!e.skeleton&&!e.furnitureEnemy&&!e.sigilDefender&&!e.exitWarden);
       const keepCount=Math.max(8,Math.ceil(ordinary.length*populationScale)),keepIds=new Set(ordinary.slice(0,keepCount).map(e=>e.id));
       host.enemies=(host.enemies||[]).filter(e=>!ordinary.includes(e)||keepIds.has(e.id));
       host.v142DifficultyPopulation={difficulty:String(run.difficulty||"ARCADE"),scale:populationScale,before:ordinary.length,kept:keepCount};
@@ -767,6 +1003,21 @@ window.CCGSystems=(()=>{
     for(const e of host.enemies||[]){const r=world.rooms[W.roomAt(world,e.x,e.y)];if(!r)continue;if(e.voidStalker)r.voidRoom=true;if(["scout","ambusher","ghost"].includes(e.kind)&&!e.follower)r.verminRoom=true}
     if(host.trader){const r=world.rooms[host.trader.roomId];if(r)r.traderRoom=true}if(host.startShop){const r=world.rooms[host.startShop.roomId];if(r)r.shopRoom=true}
 
+    // R349: a separate non-blocking questgiver on a safe entrance tile.
+    host.r349Questgiver=null;
+    if(run.floor>=2&&!run.daily&&!run.specialMode&&!run.tutorial){
+      const entry=world.rooms[world.startRoomId],start=world.start;
+      const occupied=[...(world.decor||[]),...(host.items||[]),...(host.enemies||[]),...(host.doors||[]),...(host.chests||[]),...(host.shops||[]),...(host.traps||[]),...(host.switches||[]),...(host.shrines||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.hazardRooms||[]).flatMap(h=>h.cells||[]),host.guardian,host.stalker,host.rescue,world.exit].filter(Boolean);
+      const candidates=[];
+      if(entry&&start&&!entry.dangerous)for(let y=entry.y+1;y<entry.y+entry.h;y++)for(let x=entry.x+1;x<entry.x+entry.w;x++){
+        const distance=Math.abs(x-start.x)+Math.abs(y-start.y);
+        if(distance<2||distance>6||world.map?.[y]?.[x]!==0||!W.playerWalkable(world.map,x,y,host)||used.has(cell(x,y))||occupied.some(o=>Math.abs(o.x-x)+Math.abs(o.y-y)<=1))continue;
+        if(![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>W.playerWalkable(world.map,x+dx,y+dy,host)))continue;
+        candidates.push({x,y,distance});
+      }
+      candidates.sort((a,b)=>a.distance-b.distance||a.y-b.y||a.x-b.x);
+      if(candidates.length){const {x,y}=candidates[0];host.r349Questgiver={id:"questgiver-"+run.floor,x,y,roomId:entry.id,active:true};used.add(cell(x,y))}
+    }
     host.events=[];host.nextEvent=30000+Math.floor(world.random()*18000);host.alertLevel=0;host.floorElapsed=0;host.mapRewards={r75:false,r90:false,r100:false};world.archiveGames=PGR.persistentCollection().slice(-8);host.revision++;
     // Convert chest placeholders to data-driven loot.
     for(const chest of host.chests||[]){const room=world.rooms[chest.roomId];chest.depth=room?.depth||0;chest.loot=PGR.lootForChest(chest,run,world.random);chest.reward=null}
@@ -852,6 +1103,47 @@ window.CCGSystems=(()=>{
   }
 
   function isPermanentLit(world,x,y){return (world.wallLights||[]).some(l=>Math.hypot(x-l.x,y-l.y)<=l.radius&&W.roomAt(world,x,y)===l.roomId)}
+  // R375: one deterministic, unobstructed regeneration tile per genuine Sanctuary.
+  function prepareSanctuaryPads(world,host){
+    const blocked=new Set();
+    for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.shrines,host.switches,host.traps,[host.stalker,host.rescue,world.exit,world.start]])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))blocked.add(cell(q.x,q.y));
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])blocked.add(cell(q.x,q.y));
+    const pads=[];
+    for(const id of world.sanctuaryRooms||[]){
+      const room=world.rooms.find(r=>r.id===id);if(!room?.sanctuary||room.dangerous||room.dedicatedHazard)continue;
+      const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),cells=[];
+      const safe=(x,y)=>W.roomAt(world,x,y)===id&&W.playerWalkable(world.map,x,y,host)&&!blocked.has(cell(x,y));
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(!safe(x,y)||!isPermanentLit(world,x,y)||![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>safe(x+dx,y+dy)))continue;
+        cells.push({id:"sanctuary-pad-"+id,roomId:id,x,y});
+      }
+      cells.sort((a,b)=>Math.abs(a.x-cx)+Math.abs(a.y-cy)-Math.abs(b.x-cx)-Math.abs(b.y-cy)||a.y-b.y||a.x-b.x);
+      if(cells.length)pads.push(cells[0]);
+    }
+    world.sanctuaryPads=pads;return pads;
+  }
+  function sanctuaryPadAt(world,host,x,y){
+    const pad=(world?.sanctuaryPads||[]).find(q=>q.x===x&&q.y===y);
+    return pad&&inSanctuary(world,x,y)&&W.playerWalkable(world.map,x,y,host)?pad:null;
+  }
+  // R383: a second, non-blocking NPC in an actual Sanctuary away from the entrance.
+  function prepareSanctuaryResident(world,host,run){
+    host.r383Resident=null;
+    if(!run||run.floor<2||run.daily||run.specialMode||run.tutorial||run.tutorialSandbox)return null;
+    const occupied=[...(world.decor||[]),...(world.wallLights||[]),...(world.sanctuaryPads||[]),...(host.items||[]),...(host.enemies||[]),...(host.doors||[]),...(host.chests||[]),...(host.shops||[]),...(host.traps||[]),...(host.switches||[]),...(host.shrines||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.hazardRooms||[]).flatMap(h=>h.cells||[]),host.guardian,host.stalker,host.rescue,host.r349Questgiver,world.start,world.exit].filter(Boolean);
+    const rooms=(world.sanctuaryRooms||[]).map(id=>world.rooms.find(r=>r.id===id)).filter(r=>r&&r.id!==world.startRoomId&&r.id!==world.exitRoomId&&!r.dangerous&&!r.dedicatedHazard).sort((a,b)=>(b.depth||0)-(a.depth||0)||a.id-b.id);
+    for(const room of rooms){
+      const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),candidates=[];
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(W.roomAt(world,x,y)!==room.id||!W.playerWalkable(world.map,x,y,host)||!isPermanentLit(world,x,y)||occupied.some(o=>Math.abs(o.x-x)+Math.abs(o.y-y)<=1))continue;
+        if(![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>W.roomAt(world,x+dx,y+dy)===room.id&&W.playerWalkable(world.map,x+dx,y+dy,host)))continue;
+        candidates.push({x,y,distance:Math.abs(x-cx)+Math.abs(y-cy)});
+      }
+      candidates.sort((a,b)=>a.distance-b.distance||a.y-b.y||a.x-b.x);
+      if(candidates.length){const {x,y}=candidates[0];host.r383Resident={id:"sanctuary-resident-"+run.floor,x,y,roomId:room.id,active:true,contractFloor:2+((Number(run.floor)-2+3)%7)};return host.r383Resident}
+    }
+    return null;
+  }
   function inSanctuary(world,x,y){const id=W.roomAt(world,x,y);return (world.sanctuaryRooms||[]).includes(id)}
   function trapActive(t,now){const phase=(now+t.phase)%t.period;return phase<t.period*.46}
   function roomDoorIds(host,roomId){return (host.doors||[]).filter(d=>d.type==="room"&&d.roomId===roomId).map(d=>d.id)}
@@ -910,5 +1202,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,enforceDeathStalkerSingleton,isPermanentLit,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();
