@@ -129,6 +129,16 @@ function exploreFourth(m,entry,cabinet,entryHistory){
  assert.equal(cabinet.retained?.eligibleForSubmission,false);
  // Same real machine and cabinet; native restart remains exploratory until qualified.
  const reset=resetAfterFailure(m,outcome.frame,cabinet,outcome);
+ // Pin the independently observed native restart and consecutive finish (run 50321871754).
+ assert.equal(reset.initialLock,true);
+ assert.deepEqual(reset.zero,{frame:18522,ramSha256:'48cd5c2949576920fbda42795fce5e02ae56cf0664df385682425c7582c16d26',score:0,level:1});
+ assert.deepEqual(reset.cabinetReset,{frame:18522,score:0});
+ assert.deepEqual(reset.entered,{frame:18646,ramSha256:'ecb2d9e23c342af351a5b3506c5315c3aef233238167f3e4ca0c1a3d6d52a5d2',score:0});
+ assert.equal(reset.secondAttempt?.qualified,true);
+ assert.equal(reset.secondAttempt.candidate.score,10);
+ assert.equal(reset.secondAttempt.candidate.frame,19048);
+ assert.equal(reset.secondAttempt.terminalHash,'5a11683445327a0116fb5885d3a0db4d5b7137efdf700316057f6f70b9501bc1');
+ assert.equal(reset.secondAttempt.retainedFrames,100);
  return {entryHistory,outcome,lastHash,...evidence.snapshot(),qualified:false,localFinalQualified:true,reset};
 }
 function trial(){
