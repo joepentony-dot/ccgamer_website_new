@@ -526,6 +526,7 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
       if(roomTargets.length>=spec.goal)return {...spec,roomTargets};
       continue;
     }
+    if(spec.stat==="wardens"&&(hostState.sigilResolved||hostState.sigilRoomId==null))continue;
     const remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done);
     if(remaining.length<spec.goal)continue;
     const selected=spec.stat==="champions"?remaining.slice(0,spec.goal):remaining;
@@ -542,7 +543,7 @@ function r419RewardItem(quest){
 }
 function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
   if(quest.claimed)return quest.goal;
-  if(quest.stat==="wardens"&&Array.isArray(quest.encounterTargets)){const rows=r382ContractTargets(hostState,"wardens");const done=quest.encounterTargets.every(id=>rows.some(q=>q.id===id&&q.done));return done&&hostState?.sigilResolved===true?quest.goal:0;}
+  if(quest.stat==="wardens"&&Array.isArray(quest.encounterTargets)){const rows=r382ContractTargets(hostState,"wardens");const done=quest.encounterTargets.every(id=>rows.some(q=>q.id===id&&q.done));return done&&hostState?.sigilResolved===true&&rows.every(q=>q.done)?quest.goal:0;}
   if(Array.isArray(quest.encounterTargets)){const allowed=new Set(quest.encounterTargets);return Math.min(quest.goal,r382ContractTargets(hostState,quest.stat).filter(q=>q.done&&allowed.has(q.id)).length);}
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)&&Array.isArray(quest.visitedRoomTargets)){
     const allowed=new Set(quest.roomTargets);
