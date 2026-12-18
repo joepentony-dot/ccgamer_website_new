@@ -4463,9 +4463,8 @@ function drawSpecialObjects(){
     if(!r381DrawNpc(questNpc,s,P.gold,R381_QUEST_ART[spec.name]||spec.role))if(!drawR286NpcArtist(questNpc,s,P.gold,spec.role))drawMerchantNpc(questNpc,s,P.gold);
     if(md(questNpc,focus)<=3)label(spec.name+" — "+(q?.claimed?(!run.tutorialSandbox&&!run.r382ContractHistory?.[String(run.floor)]?.length?"MORE WORK?":"THANK YOU"):ready?"REWARD READY":q?"CONTRACT ACTIVE":"SIDE QUEST"),s,ready?P.green:P.gold);
   }
-  const resident=host.r383Resident;
-  if(resident?.active&&visibleTo(focus,resident.x,resident.y)&&tileInRenderView(resident.x,resident.y,2)){
-    const spec=r349ContractSpec(resident.contractFloor),q=run.r383ResidentContracts?.[String(run.floor)],s=ws(resident.x,resident.y),ready=q&&!q.claimed&&r349ContractProgress(run,q,host)>=q.goal;
+  for(const resident of host.r414Residents||[host.r383Resident].filter(Boolean))if(resident?.active&&visibleTo(focus,resident.x,resident.y)&&tileInRenderView(resident.x,resident.y,2)){
+    const spec=r349ContractSpec(resident.contractFloor),q=run.r383ResidentContracts?.[resident.contractKey||String(run.floor)],s=ws(resident.x,resident.y),ready=q&&!q.claimed&&r349ContractProgress(run,q,host)>=q.goal;
     if(!r381DrawNpc(resident,s,P.green,R381_QUEST_ART[spec.name]||spec.role))drawMerchantNpc(resident,s,P.green);
     if(md(resident,focus)<=3)label(spec.name+" — "+(q?.claimed?"THANK YOU":ready?"REWARD READY":q?"CONTRACT ACTIVE":"SANCTUARY QUEST"),s,ready?P.green:P.gold);
   }
