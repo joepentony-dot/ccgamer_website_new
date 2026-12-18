@@ -10,6 +10,7 @@
     const types = ["game-of-the-day", "archive-pick"];
     const cards = types.map(type => pulse.querySelector('[data-ccg-archive-pulse="' + type + '"]'));
     const feature = pulse.querySelector('[data-ccg-archive-pulse="zzap-feature"]');
+    const featureImage = feature?.querySelector(".home-discovery-feature-thumb");
     const button = pulse.querySelector("[data-ccg-pulse-shuffle]");
     const status = pulse.querySelector("[data-ccg-pulse-status]");
     if (cards.some(card => !card) || !feature || !button) return;
@@ -74,6 +75,10 @@
         image.src=imagePath(game.thumbnail);
         image.alt="";
     }
+    if(featureImage){
+        featureImage.addEventListener("error",()=>featureImage.classList.add("is-missing"));
+        if(featureImage.complete&&!featureImage.naturalWidth)featureImage.classList.add("is-missing");
+    }
     for(const card of cards){
         const image=card.querySelector(".ccg-archive-pulse__thumb");
         image.addEventListener("error",()=>image.classList.add("is-missing"));
@@ -93,6 +98,11 @@
                 feature.href="/retro-specials/"+zzap.slug+"/";
                 feature.querySelector(".ccg-archive-pulse__name").textContent=zzap.title;
                 feature.querySelector(".ccg-archive-pulse__meta").textContent=zzap.summary||"Explore Zzap!64 magazine history.";
+                if(featureImage){
+                    const thumbnail=typeof zzap.thumbnail==="string"&&/^https:\/\/img\.youtube\.com\/vi\/[A-Za-z0-9_-]{11}\/hqdefault\.jpg$/.test(zzap.thumbnail)?zzap.thumbnail:"";
+                    if(thumbnail){featureImage.classList.remove("is-missing");featureImage.src=thumbnail;}
+                    else {featureImage.classList.add("is-missing");featureImage.removeAttribute("src");}
+                }
             }
             remember(picks.map(g=>g.slug),currentFeature());
             pulse.dataset.ccgEveryVisitRandomized="true";

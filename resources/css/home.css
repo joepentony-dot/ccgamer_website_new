@@ -3649,3 +3649,6 @@ html[data-ccg-page="home"] :is(.home-discovery-platforms,.home-discovery-shops) 
 @media(max-width:980px){
     html[data-ccg-page="home"] .home-archive-launchpad > .home-discovery-primary {grid-column:span 1;}
 }
+
+html[data-ccg-page="home"] .home-discovery-platforms__systems a {grid-template-columns:minmax(72px,110px) minmax(0,1fr) auto;}
+html[data-ccg-page="home"] .home-discovery-system-art {width:100%;height:auto;aspect-ratio:460/215;object-fit:contain;border:1px solid rgba(var(--accent-rgb),.3);border-radius:6px;background:#050b16;}

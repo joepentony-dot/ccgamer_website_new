@@ -757,3 +757,5 @@ html[data-ccg-page="home"] #homeCommunityLatest .home-community-review-summary {
     html[data-ccg-page="home"] .home-mobile-originals__links {grid-template-columns:1fr;}
     html[data-ccg-page="home"] .home-discovery-shops {margin:12px 0;}
 }
+
+@media(max-width:520px){html[data-ccg-page="home"] .home-discovery-platforms__systems a {grid-template-columns:minmax(0,1fr);}}
