@@ -106,8 +106,32 @@ function recoverBridgeThiefStash(e=null,attacker=p1){
   }
   return{totalQty:bridge.recoveredItemCount,recoveredQty:returned,dropped,pending:bridge.pendingStolenItemCount};
 }
+const r302ImpactOrigins=new WeakMap();
+function r302ShieldActor(e){
+  return Boolean(e?.alive&&e.r299Role==="shield"&&e.kind==="knight"&&/^e\d+$/.test(String(e.id||""))&&!e.follower&&!e.guardian&&!e.keyGuardian&&!e.champion&&!e.championName&&!e.ccgBoss&&!e.exitWarden&&!e.sigilDefender&&!e.r115TrialTarget&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.timedHunter&&!e.arenaId&&!e.treasureGoblin);
+}
+function r302ShieldBlock(e,power,element,origin){
+  if(!r302ShieldActor(e)||!origin||!["physical","energy","fire","shock","ice","poison"].includes(element)||!Number.isFinite(power)||power<=0||!(e.r302ShieldCharges>0)||Number(e.hitStunMs||0)>0)return false;
+  const dx=Number(origin.x),dy=Number(origin.y),fx=Number(e.facing?.x)||0,fy=Number(e.facing?.y)||0,len=Math.hypot(dx,dy)*Math.hypot(fx,fy);
+  return Number.isFinite(len)&&len>0&&(dx*fx+dy*fy)/len>=.7071067;
+}
+// Only verified direct player contact or projectile owners may supply an
+// impact vector. Consume it once inside damageEnemy; recursive hazard damage
+// and old wrappers using positional arguments cannot inherit it.
+function r302PlayerImpact(e,power,element,attacker,origin){
+  if(!e||!attacker)return damageEnemy(e,power,element,attacker);
+  r302ImpactOrigins.set(e,origin);
+  try{return damageEnemy(e,power,element,attacker)}finally{r302ImpactOrigins.delete(e)}
+}
 function damageEnemy(e,power,element="energy",attacker=p1){
   if(!e?.alive)return;
+  // A finite directional shield is an ordinary actor trait, not armour or
+  // an invulnerable named boss. Side/rear hits and non-player hazards bypass.
+  const impactOrigin=r302ImpactOrigins.get(e);r302ImpactOrigins.delete(e);
+  if(r302ShieldBlock(e,power,element,impactOrigin)){
+    e.r302ShieldCharges--;e.flash=120;e.hpBarMs=1300;host.revision++;
+    S.sfx("armour");ring(e.x,e.y,P.blue,15);floatText(e.x,e.y,e.r302ShieldCharges?"SHIELD BLOCK":"SHIELD BROKEN",P.cyan);return;
+  }
   if(isDeathStalkerEnemy(e)){
     // A sealed Warden still repels every real hit. Only the repeated advisory
     // audio/floater/toast is throttled; immunity, knockback and hit feedback
@@ -128,7 +152,7 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   // Knockback can recursively apply lethal trap/vortex damage. If that call
   // already completed the death, it owns all defeat and reward accounting.
   if(!e.alive||e.hp>0)return;
-  e.hp=0;e.alive=false;if(e.treasureGoblin)e.treasureGoblinDefeated=true;host.revision++;run.stats.kills++;recordEnemyDefeat(e,attacker||p1);
+  e.hp=0;e.alive=false;if(e.treasureGoblin)e.treasureGoblinDefeated=true;host.revision++;run.stats.kills++;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingDefeat(run,host,e,attacker);recordEnemyDefeat(e,attacker||p1);
   let killScore=e.exitWarden?800:e.guardian?900:e.follower?500:e.champion?300:e.treasureGoblin?450:isDeathStalkerEnemy(e)?15000:e.spider?(e.scoreValue||15):120;
   let xp=e.follower?250:e.spider?(e.xpValue||10):100;
   let reason=e.exitWarden?"Sigil Warden defeated":e.guardian?"Guardian defeated":e.follower?`${e.follower.name} freed`:isDeathStalkerEnemy(e)?"Death Stalker banished":e.champion?"Champion defeated":e.spider?"Dustweb vermin destroyed":e.skeleton?"Crypt skeleton shattered":"Enemy defeated";
@@ -137,7 +161,7 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   if(e.champion)run.stats.champions++;
   if(e.follower){stats.elites++;run.stats.namedDefeats=(run.stats.namedDefeats||0)+1;PGR.recordNamedEncounter(e.follower.name,true)}
   if(isDeathStalkerEnemy(e)){run.stats.stalkerEscapes=(run.stats.stalkerEscapes||0)+1;host.defeatedDeathStalkers=host.defeatedDeathStalkers||[];if(!host.defeatedDeathStalkers.includes(e.id))host.defeatedDeathStalkers.push(e.id);if(e.timedHunter){const tr=(host.timedRooms||[]).find(t=>t.hunterId===e.id||`death-stalker-${t.id}`===e.id);if(tr)tr.stalkerDefeated=true}}
-  const fx={type:e.skeleton?"bones":"death",x:e.x,y:e.y,color:e.guardian?P.red:e.follower?P.gold:isDeathStalkerEnemy(e)?P.purple:e.champion?P.cyan:e.skeleton?"#e8dfbf":P.pink,elite:Boolean(e.follower||e.guardian||e.champion||isDeathStalkerEnemy(e)),kind:e.kind||"guardian",followerKind:e.follower?.kind||"",champion:Boolean(e.champion),guardian:Boolean(e.guardian),exitWarden:Boolean(e.exitWarden),deathStalker:Boolean(e.deathStalker),voidStalker:Boolean(e.voidStalker),facing:e.facing?{x:Number(e.facing.x||0),y:Number(e.facing.y||0)}:{x:1,y:0}};onFX(fx);
+  const fx={type:e.skeleton?"bones":"death",x:e.x,y:e.y,color:e.guardian?P.red:e.follower?P.gold:isDeathStalkerEnemy(e)?P.purple:e.champion?P.cyan:e.skeleton?"#e8dfbf":P.pink,elite:Boolean(e.follower||e.guardian||e.champion||isDeathStalkerEnemy(e)),kind:e.kind||"guardian",r299Role:e.r299Role,r302ShieldCharges:e.r302ShieldCharges,followerKind:e.follower?.kind||"",champion:Boolean(e.champion),guardian:Boolean(e.guardian),exitWarden:Boolean(e.exitWarden),deathStalker:Boolean(e.deathStalker),voidStalker:Boolean(e.voidStalker),facing:e.facing?{x:Number(e.facing.x||0),y:Number(e.facing.y||0)}:{x:1,y:0}};onFX(fx);
   if(e.bridgeThief)recoverBridgeThiefStash(e,attacker||p1);
   if(e.treasureGoblin){
     const loot=PGR.lootForChest({depth:9},run,Math.random);
@@ -192,7 +216,7 @@ function r297AutoTorchPickup(i){
   return i.kind==="torch"||(i.kind==="loot"&&i.loot?.kind==="torch");
 }
 function r297IgniteCollectedTorch(p,title="FLAMING TORCH"){
-  const before=Math.max(0,Number(p.torchMs)||0),duration=Math.max(1000,Number(C.player.torchMs||56000)+Number(p.torchBonusMs||0));
+  const before=Math.max(0,Number(p.torchMs)||0),duration=Math.max(1000,Number(C.player.torchMs||56000)+Number(p.torchBonusMs||0)+(PGR.wearableTorchBonus?.(p)||0));
   // Every legitimately collected torch adds its full burn duration. No reset
   // or arbitrary short cap that would silently discard an already-awarded chest.
   p.torchMs=before+duration;
@@ -200,8 +224,8 @@ function r297IgniteCollectedTorch(p,title="FLAMING TORCH"){
   S.sfx("torch");showToast(title,`${before>0?"Torch extended":"Torch lit automatically"} — ${Math.ceil(p.torchMs/1000)} seconds remaining. No inventory slot used.`,"gold");
   return true;
 }
-function floorItemNeedsSlot(i){if(!i)return false;if(i.carriedItem)return true;if(r297AutoTorchPickup(i))return false;if(["potion","torch","teleport","mapReveal","banishment"].includes(i.kind))return true;return i.kind==="loot"&&["potion","torch","teleport","mapReveal","banishment","artefact"].includes(i.loot?.kind)}
-function floorItemCarryCandidate(i){if(!i)return null;if(i.carriedItem)return{...i.carriedItem};if(["potion","torch","teleport","mapReveal","banishment"].includes(i.kind))return{kind:i.kind,name:i.title||i.kind,short:i.kind==="potion"?"POTION":i.kind==="torch"?"TORCH":i.kind==="teleport"?"WARP":i.kind==="mapReveal"?"MAP":"BANISH",qty:1};if(i.kind==="loot"&&["potion","torch","teleport","mapReveal","banishment","artefact"].includes(i.loot?.kind))return{kind:i.loot.kind,name:i.loot.name||i.title||i.loot.kind,short:i.loot.kind==="artefact"?"ARTEFACT":i.loot.kind==="teleport"?"WARP":i.loot.kind==="mapReveal"?"MAP":i.loot.kind.toUpperCase(),rarity:i.loot.rarity,qty:1};return null}
+function floorItemNeedsSlot(i){if(!i)return false;if(i.carriedItem||PGR.portableSupply(i.kind)||i.kind==="loot"&&PGR.portableSupply(i.loot?.kind))return true;if(r297AutoTorchPickup(i))return false;if(["potion","torch","teleport","mapReveal","banishment"].includes(i.kind))return true;return i.kind==="loot"&&["potion","torch","teleport","mapReveal","banishment","artefact"].includes(i.loot?.kind)}
+function floorItemCarryCandidate(i){if(!i)return null;if(i.carriedItem)return{...i.carriedItem};const portable=PGR.portableSupply(i.kind==="loot"?i.loot?.kind:i.kind);if(portable)return{kind:portable.kind,name:portable.name,short:portable.short,qty:1};if(["potion","torch","teleport","mapReveal","banishment"].includes(i.kind))return{kind:i.kind,name:i.title||i.kind,short:i.kind==="potion"?"POTION":i.kind==="torch"?"TORCH":i.kind==="teleport"?"WARP":i.kind==="mapReveal"?"MAP":"BANISH",qty:1};if(i.kind==="loot"&&["potion","torch","teleport","mapReveal","banishment","artefact"].includes(i.loot?.kind))return{kind:i.loot.kind,name:i.loot.name||i.title||i.loot.kind,short:i.loot.kind==="artefact"?"ARTEFACT":i.loot.kind==="teleport"?"WARP":i.loot.kind==="mapReveal"?"MAP":i.loot.kind.toUpperCase(),rarity:i.loot.rarity,qty:1};return null}
 function inventoryFullForPickup(i,p,snapshot=null){if(!floorItemNeedsSlot(i))return false;const candidate=floorItemCarryCandidate(i),holder=p||{inventory:Array.isArray(snapshot)?snapshot:[]};return !PGR.inventoryCanAdd(holder,candidate)}
 function resourcePickupBlock(i,p,snapshot=null){const holder=p||snapshot;if(!i||!holder)return null;if(i.kind==="health"&&Number(holder.health||0)>=Number(holder.maxHealth||C.player.maxHealth||1))return{title:"HEALTH FULL",text:"The health pack stays on the floor until you have taken damage."};if(i.kind==="ammo"||i.kind==="mana"){const max=Math.max(1,Number(holder.maxMana||C.player.maxMana||1)),free=Math.max(0,max-Number(holder.mana||0)),pack=Math.max(1,Number(i.ammoRounds||host?.ammoBudget?.packRounds||30));if(free<=0)return{title:"AMMO FULL",text:"The ammunition stays on the floor until there is room in your reserve."};if(free<Math.ceil(pack*.25))return{title:"SAVE THE AMMO",text:`Only ${free} round${free===1?"":"s"} would fit. The pack stays here until at least a quarter can be used.`}}return null}
 function reserveAmmoCollection(i,p,snapshot=null){if(!i?.v130ReserveAmmo)return null;const holder=p||snapshot,max=Math.max(1,Number(holder?.maxMana||C.player.maxMana||1)),free=Math.max(0,max-Number(holder?.mana||0)),available=Math.max(1,Number(i.ammoRounds||1)),rounds=Math.min(available,free),item={...i,ammoRounds:rounds,title:`FINAL OBJECTIVE AMMO RESERVE · ${rounds} ROUNDS`};i.ammoRounds=Math.max(0,available-rounds);i.active=i.ammoRounds>0;if(i.active)i.title=`FINAL OBJECTIVE AMMO RESERVE · ${i.ammoRounds} ROUNDS`;return item}
@@ -213,9 +237,10 @@ function collectedName(i,p=null){
   if(i.kind==="loot")return i.loot?.kind==="weaponLoot"&&evolvingWeaponMode()?"WEAPON CACHE":i.loot?.weapon?.displayName||i.loot?.name||"LOOT";
   if(i.kind==="weapon")return evolvingWeaponMode()?"WEAPON CACHE":resolvedPickupWeapon(i,p)?.displayName||"WEAPON CACHE";
   if(i.kind==="game")return i.title||"C64 GAME";
+  if(PGR.portableSupply(i.kind))return PGR.portableSupply(i.kind).name;
   return({health:"HEALTH POTION",mana:"AMMUNITION",ammo:"AMMUNITION",credits:"GOLD SCORE COIN",xpOrb:`+${pickupXP("xpOrb")} XP`,torch:"FLAMING TORCH",teleport:"TELEPORT SPELL",mapReveal:"CARTOGRAPHER'S EYE",magicSack:"MAGIC SACK",banishment:"BANISHMENT FLASK",armour:"+2 ARMOUR",potion:"RESTORATION POTION",rapid:"RAPID FIRE",bronze:"BRONZE KEY",exitSigil:"EXIT SIGIL",key:"MAIN VAULT KEY"}[i.kind]||i.kind)
 }
-function onCollected(ev){const i=ev?.item;if(!i)return;try{window.CCGLostSizzlerRareEvents?.noteActivity?.("pickup")}catch(_){}const p=findLocal(ev.collector);if(p){p._ccgPickupAudioAt=performance.now();try{window.dispatchEvent(new CustomEvent("ccg:item-collected",{detail:{kind:String(i.kind||""),name:collectedName(i,p),lootKind:String(i.loot?.kind||""),collector:String(ev.collector||""),floor:Number(run?.floor||0)}}))}catch(_){}}const col=(i.kind==="key"||i.kind==="exitSigil"||i.kind==="bronze")?P.gold:i.kind==="health"?P.green:i.kind==="ammo"||i.kind==="mana"?P.cyan:i.kind==="loot"&&i.loot?.rarity==="ZZAP! 97%"?P.pink:P.white;ring(i.x,i.y,col,34);burst(i.x,i.y,P.gold,14,1.2);if(!p){if(i.kind==="key"){S.sfx("mainKey");say(`<strong>TEAM KEY FOUND.</strong> ${host.keysCollected}/${C.keyTarget}.`,"gold")}return}floatPickupText(p,collectedName(i,p),col);applyItem(i,p);sync()}
+function onCollected(ev){const i=ev?.item;if(!i)return;try{window.CCGLostSizzlerRareEvents?.noteActivity?.("pickup")}catch(_){}const p=findLocal(ev.collector);if(p){p._ccgPickupAudioAt=performance.now();try{window.dispatchEvent(new CustomEvent("ccg:item-collected",{detail:{kind:String(i.kind||""),name:collectedName(i,p),lootKind:String(i.loot?.kind||""),collector:String(ev.collector||""),floor:Number(run?.floor||0)}}))}catch(_){}}const col=(i.kind==="key"||i.kind==="exitSigil"||i.kind==="bronze")?P.gold:i.kind==="health"?P.green:i.kind==="ammo"||i.kind==="mana"?P.cyan:i.kind==="loot"&&i.loot?.rarity==="ZZAP! 97%"?P.pink:P.white;ring(i.x,i.y,col,34);burst(i.x,i.y,P.gold,14,1.2);if(!p){if(i.kind==="key"){S.sfx("mainKey");say(`<strong>TEAM KEY FOUND.</strong> ${host.keysCollected}/${C.keyTarget}.`,"gold")}return}floatPickupText(p,collectedName(i,p),col);const applied=applyItem(i,p);if(applied!==false&&run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPickup(run,host,i,p);sync()}
 function storeConsumable(p,item,title,text,tone="gold"){
   if(!PGR.inventoryAdd(p,item)){showToast("INVENTORY FULL",`${title} cannot be carried. Free a slot and collect it again.`,"red");return false}
   S.sfx(item.kind==="potion"?"potion":item.kind==="torch"?"torch":"pickup");showToast(title,text,tone);return true
@@ -223,6 +248,7 @@ function storeConsumable(p,item,title,text,tone="gold"){
 function equipWeapon(p,weapon){const old=p.weapon;p.weapon={...weapon};p.weaponLevel=Math.max(1,1+PGR.RARITY.indexOf(weapon.rarity));stats.weapons++;S.sfx("weapon");const evolving=evolvingWeaponMode();showToast(evolving?"WEAPON CACHE":weapon.displayName,evolving?"Weapon cache processed by the evolving-firearm system.":`${weapon.desc} ${weapon.mods?.length?`Modifiers: ${weapon.mods.join(", ")}.`:""} Element: ${weapon.element.toUpperCase()}.`,weapon.rarity==="GOLD MEDAL"?"gold":weapon.rarity==="ZZAP! 97%"?"red":"cyan",7200);if(!evolving&&old&&old.rating>weapon.rating)logEvent(`You replaced a higher-rated ${old.displayName}. Inventory decisions can hurt.`,"red",7500)}
 function applyLoot(loot,p,sourceItem=null){
   if(!loot)return;
+  if(PGR.portableSupply(loot.kind)){const d=PGR.portableSupply(loot.kind);return storeConsumable(p,{kind:d.kind,name:d.name,short:d.short,qty:1},d.name.toUpperCase(),"Added to your inventory. Use when needed.","green")}
   if(loot.kind==="weaponLoot")equipWeapon(p,loot.weapon);
   else if(loot.kind==="armour"){const n=loot.amount||2;p.armor=Math.min(PGR.armourCap?.(p)||12,p.armor+n);S.sfx("armour");showToast(`+${n} ARMOUR`,"Armour increased.","cyan")}
   else if(loot.kind==="ammo"){const n=Math.round((loot.amount||40)*(1+(p.scavenger||0))*PGR.difficulty(run).ammo);p.mana=Math.min(p.maxMana,p.mana+n);p.ammoFlashMs=C.player.ammoFlashMs;showToast(`+${n} AMMO`,"Ammunition added.","cyan")}
@@ -243,7 +269,8 @@ function pickupXP(kind){return({carried:1,health:2,mana:3,ammo:3,game:5,credits:
 function applyItem(i,p){
   const who=p===p2?"P2":"P1";
   if(i.carriedItem){if(!PGR.inventoryAdd(p,{...i.carriedItem})){showToast("INVENTORY FULL","The dropped item stays on the floor until you free a slot.","red");return false}S.sfx("pickup");showToast("ITEM RECOVERED",`${i.carriedItem.name||i.carriedItem.kind} returned to your inventory.`,"green");awardXP(p,pickupXP("carried"),"Item recovered");updateQuests();return true}
-  if(i.kind==="loot")applyLoot(i.loot,p,i);
+  if(PGR.portableSupply(i.kind)){const d=PGR.portableSupply(i.kind);if(!storeConsumable(p,{kind:d.kind,name:d.name,short:d.short,qty:1},d.name.toUpperCase(),"Added to your inventory. Use when needed.","green"))return false}
+  else if(i.kind==="loot")applyLoot(i.loot,p,i);
   else if(i.kind==="health"){p.health=Math.min(p.maxHealth,p.health+3);p.hpBarMs=2800;S.sfx("pickup");showToast("HEALTH POTION",`+3 HEALTH for ${who}.`,"green")}
   else if(i.kind==="mana"||i.kind==="ammo"){const n=Math.round(30*(1+(p.scavenger||0))*PGR.difficulty(run).ammo);p.mana=Math.min(p.maxMana,p.mana+n);p.ammoFlashMs=C.player.ammoFlashMs;S.sfx("pickup");showToast(`+${n} AMMO`,`${who} ammunition increased.`,"cyan")}
   else if(i.kind==="game"){score+=250;stats.games++;run.floorGames.push(i.title);S.sfx("pickup");showToast(`C64 RESCUED: ${i.title}`,"Unbanked until this floor is cleared or you extract. +250 score.","gold",6500)}
@@ -267,7 +294,7 @@ function applyItem(i,p){
   else if(i.kind==="key"){score+=400;S.sfx("mainKey");shake=7;showToast("MAIN VAULT KEY",`${host.keysCollected}/${C.keyTarget} recovered. The Exit Sigil is a separate requirement.`,"gold",9000)}
   if(!(i.kind==="loot"&&i.loot?.kind==="bountyArtefact"))awardXP(p,pickupXP(i.kind),`${collectedName(i,p)} collected`);updateQuests();PGR.checkAchievements(run,p)
 }
-function usePotion(p){const ix=PGR.firstInventory(p,"potion");if(ix<0){S.sfx("empty");showToast("NO POTION","There is no restoration potion in your inventory stacks.","red");return}PGR.inventoryRemove(p,ix);const heal=4+(p.potionBonus||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;p.mana=Math.min(p.maxMana,p.mana+8);S.sfx("potion");showToast("POTION USED",`+${heal} health and +8 ammo.`,"green");sync()}
+function usePotion(p){const ix=PGR.firstInventory(p,"potion");if(ix<0){S.sfx("empty");showToast("NO POTION","There is no restoration potion in your inventory stacks.","red");return}PGR.inventoryRemove(p,ix);const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;p.mana=Math.min(p.maxMana,p.mana+8);S.sfx("potion");if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPotion(run,host,p);showToast("POTION USED",`+${heal} health and +8 ammo.`,"green");sync()}
 function banishmentState(p){const range=C.stalker.banishPromptDistance||8,hasFlask=PGR.firstInventory(p,"banishment")>=0,voids=(host?.enemies||[]).filter(e=>e.alive&&isDeathStalkerEnemy(e)&&md(e,p)<=range),count=host?.stalker?.awake&&!host.stalker.permanentlyBanished&&md(host.stalker,p)<=range?host.stalker:null,targets=[...voids,...(count?[count]:[])].sort((a,b)=>md(a,p)-md(b,p));return{ready:hasFlask&&targets.length>0,hasFlask,range,targets,nearest:targets[0]||null}}
 function dropBanishmentArtefact(target,sourceName){const loot={kind:"bountyArtefact",rarity:"GOLD MEDAL",name:`${sourceName} Banishment Artefact`,scoreValue:10000,xpValue:10};host.items.push({id:`banishment-artefact-${run.floor}-${Date.now()}`,x:target.x,y:target.y,kind:"loot",loot,active:true,title:loot.name})}
 function offerBanishmentArtefact(p,loot){pendingBanishmentReward={p,loot};mode="artefactchoice";input.clear();if(UI.artefactChoiceName)UI.artefactChoiceName.textContent=`${loot.name} can be converted into ${Number(loot.scoreValue||10000).toLocaleString()} SCORE for a Weekly High-Score Vault push, or ${Math.min(10,Math.max(1,Number(loot.xpValue||10)))} XP.`;UI.artefactChoice?.classList.remove("hidden");S.sfx("shrine")}
@@ -281,7 +308,7 @@ function activateBanishment(p){
   const ix=PGR.firstInventory(p,"banishment");if(ix<0){S.sfx("empty");showToast("NO BANISHMENT FLASK","Collect Banishment Essence and distil a Flask at a Banishment Alchemist.","red",6000);return false}const state=banishmentState(p);if(!state.ready){showToast("BANISHMENT OUT OF RANGE",`Move within ${state.range} tiles of a Death Stalker or Count Loadula. The B prompt will flash when the potion can kill it.`,"cyan",5600);return false}
   PGR.inventoryRemove(p,ix);S.sfx("shrine");shake=Math.max(shake,9);permanentlyBanish(state.nearest,p);sync();return true
 }
-function useUtility(p){const ix=PGR.firstInventory(p,"torch");if(ix>=0){const it=PGR.inventoryRemove(p,ix);p.torchMs=C.player.torchMs+(p.torchBonusMs||0);S.sfx("torch");run.alert=Math.min(100,run.alert+10);showToast(it.name||"FLAMING TORCH",`Visibility expands to ${C.player.torchRadius*2} tiles across for ${Math.ceil(p.torchMs/1000)} seconds. The flame increases dungeon alert.`,"gold");sync();return}S.sfx("empty");showToast("NO TORCH","Q is reserved for torches. Find a Flaming Torch or open TAB to check your stacks.","red",5200)}
+function useUtility(p){const ix=PGR.firstInventory(p,"torch");if(ix>=0){const it=PGR.inventoryRemove(p,ix);p.torchMs=C.player.torchMs+(p.torchBonusMs||0)+(PGR.wearableTorchBonus?.(p)||0);S.sfx("torch");run.alert=Math.min(100,run.alert+10);showToast(it.name||"FLAMING TORCH",`Visibility expands to ${C.player.torchRadius*2} tiles across for ${Math.ceil(p.torchMs/1000)} seconds. The flame increases dungeon alert.`,"gold");sync();return}S.sfx("empty");showToast("NO TORCH","Q is reserved for torches. Find a Flaming Torch or open TAB to check your stacks.","red",5200)}
 function teleportBlockedByChallenge(p){
   const roomId=W.roomAt(world,p.x,p.y);
   if(roomId<0)return false;
@@ -328,5 +355,13 @@ function useTeleport(p){const ix=PGR.firstInventory(p,"teleport");if(ix<0){S.sfx
 }const ex=explored.get(p.id)||new Set(),rooms=world.rooms.filter(r=>!r.optional&&r.id!==W.roomAt(world,p.x,p.y)).filter(r=>ex.has(`${Math.floor(r.x+r.w/2)},${Math.floor(r.y+r.h/2)}`)),room=rooms.sort((a,b)=>Math.random()-.5).find(r=>md(p,{x:Math.floor(r.x+r.w/2),y:Math.floor(r.y+r.h/2)})>10);if(!room){showToast("TELEPORT HAS NO ANCHOR","Explore another room before using this spell.","cyan",5600);return false}const cells=[];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(W.playerWalkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))cells.push({x,y});const q=cells[Math.floor(Math.random()*cells.length)];if(!q)return false;PGR.inventoryRemove(p,ix);burst(p.x,p.y,P.purple,22,1.5);p.x=p.rx=q.x;p.y=p.ry=q.y;burst(p.x,p.y,P.cyan,24,1.6);ring(p.x,p.y,P.purple,48);S.sfx("warp");showToast("TELEPORT SPELL",`Warped to ${W.themeAt(world,p.x,p.y).name}.`,"purple",6500);reveal(p);updateRoomMessage(p,true);sync();return true}
 function useMapReveal(p){const ix=PGR.firstInventory(p,"mapReveal");if(ix<0){S.sfx("empty");showToast("NO MAP REVEAL","Find a Cartographer's Eye in a rare cache or shop.","red",5200);return false}const ex=explored.get(p.id)||new Set();for(let y=0;y<world.map.length;y++)for(let x=0;x<(world.map[y]?.length||0);x++)if(world.map[y]?.[x]===0)ex.add(`${x},${y}`);for(const room of world.rooms||[])ex.add(`${Math.floor(room.x+room.w/2)},${Math.floor(room.y+room.h/2)}`);explored.set(p.id,ex);host.r114MapRevealed=true;PGR.inventoryRemove(p,ix);S.sfx("shrine");showToast("MAP REVEALED","The whole floor is now charted, including the map icons for known objectives, traders, sanctuaries and major threats.","cyan",9000);sync();return true}
 function useBanishment(p){return activateBanishment(p)}
-function useInventorySlot(p,index){const it=p?.inventory?.[index];if(!it)return;if(it.kind==="potion"){PGR.inventoryRemove(p,index);const heal=4+(p.potionBonus||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;p.mana=Math.min(p.maxMana,p.mana+8);p.ammoFlashMs=C.player.ammoFlashMs;S.sfx("potion");showToast("POTION USED",`+${heal} health and +8 ammo.`,"green")}else if(it.kind==="torch"){PGR.inventoryRemove(p,index);p.torchMs=C.player.torchMs+(p.torchBonusMs||0);run.alert=Math.min(100,run.alert+10);S.sfx("torch");showToast("TORCH LIT",`Visibility expands to ${C.player.torchRadius*2} tiles across for ${Math.ceil(p.torchMs/1000)} seconds.`,"gold")}else if(it.kind==="teleport"){useTeleport(p)}else if(it.kind==="mapReveal"){useMapReveal(p)}else if(it.kind==="banishment"){activateBanishment(p)}else{showToast("CANNOT QUICK-USE",`${it.name||it.kind} is not a consumable.`,"cyan")}sync();renderInventoryPanel()}
+function useInventorySlot(p,index){const it=p?.inventory?.[index];if(!it)return;if(PGR.portableSupply(it.kind)){
+  if(it.kind==="explorerCompass"&&!window.CCGLostSizzlerV142R115FloorTrials?.compassHint?.(world,host,p,explored.get(p.id),performance.now(),true)){showToast("NO KNOWN ROUTE","Explore a route to a known objective or Sanctuary first. Your compass is retained.","cyan",4500);return false}
+  const result=PGR.usePortableSupply(p,index);
+  if(!result){showToast("SUPPLY NOT NEEDED",["guardianCharm","smokeBomb","berserkerElixir","explorerCompass"].includes(it.kind)?"This effect is already active.":"Keep this supply until its resource is below its limit.","cyan",4500);return false}
+  if(result.kind==="ammoPouch")p.ammoFlashMs=C.player.ammoFlashMs;
+  if(result.kind==="greaterPotion")p.hpBarMs=3200;
+  const message=result.kind==="explorerCompass"?"Follow the Compass in active buffs for 45 seconds.":result.kind==="smokeBomb"?"Six seconds of concealment from ordinary distant enemies. Attacking reveals you.":result.kind==="berserkerElixir"?"Twelve seconds of +1 projectile damage.":result.kind==="guardianCharm"?"Protected from the next eligible hostile hit this floor.":`+${result.amount} ${result.kind==="repairKit"?"armour":result.kind==="greaterPotion"?"health":"ammo"}.`;
+  S.sfx(result.kind==="repairKit"?"armour":result.kind==="greaterPotion"?"potion":"pickup");showToast(result.name.toUpperCase(),message,"green",4500);sync();renderInventoryPanel();return true
+}if(it.kind==="potion"){PGR.inventoryRemove(p,index);const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;p.mana=Math.min(p.maxMana,p.mana+8);p.ammoFlashMs=C.player.ammoFlashMs;S.sfx("potion");showToast("POTION USED",`+${heal} health and +8 ammo.`,"green")}else if(it.kind==="torch"){PGR.inventoryRemove(p,index);p.torchMs=C.player.torchMs+(p.torchBonusMs||0)+(PGR.wearableTorchBonus?.(p)||0);run.alert=Math.min(100,run.alert+10);S.sfx("torch");showToast("TORCH LIT",`Visibility expands to ${C.player.torchRadius*2} tiles across for ${Math.ceil(p.torchMs/1000)} seconds.`,"gold")}else if(it.kind==="teleport"){useTeleport(p)}else if(it.kind==="mapReveal"){useMapReveal(p)}else if(it.kind==="banishment"){activateBanishment(p)}else{showToast("CANNOT QUICK-USE",`${it.name||it.kind} is not a consumable.`,"cyan")}sync();renderInventoryPanel()}
 function dropInventorySlot(p,index){const it=PGR.inventoryRemove(p,index);if(!it)return;const kind=it.kind==="artefact"?"loot":it.kind,drop={id:`dropped-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,x:p.x,y:p.y,kind,active:true,title:it.name||PGR.inventoryLabel(it),carriedItem:{...it}};if(kind==="loot")drop.loot={kind:"artefact",rarity:it.rarity||"SIZZLER",name:it.name||"Dropped Artefact",xp:0};host.items.push(drop);host.revision++;showToast("ITEM DROPPED",`${it.name||it.kind} is now on the floor here. You can come back for it later.`,"cyan");sync();renderInventoryPanel()}

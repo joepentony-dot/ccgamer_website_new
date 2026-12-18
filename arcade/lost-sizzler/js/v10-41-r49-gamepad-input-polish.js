@@ -94,6 +94,7 @@
     if(inputContext()!==context)return;
     if(edge(slot,1,pressed(b[1])))emit("Escape",true),emit("Escape",false);
     if(inputContext()!==context)return;
+    if(String(mode||"")==="paused"&&window.CCGDungeonControllerHost?.ownsGameplayContext())return;
     if(edge(slot,9,pressed(b[9]))){
       let shopOpen=false;try{shopOpen=String(mode||"")==="shop"}catch(_){}
       emit(shopOpen?"Escape":"KeyP",true);emit(shopOpen?"Escape":"KeyP",false)
@@ -135,15 +136,46 @@
     }
     processMenuPad(index,pad,now);return true
   }
+  // R301: the same assigned pause button resumes an eligible paused run.
+  // Use the installed host's actual slot reservation and remap, not array
+  // position. A neutral snapshot is mandatory after pausing or reconnecting.
+  function r301CreatePauseResume(){
+    const slots=[null,null];
+    const reset=()=>slots.fill(null);
+    function sample(pads,host,enabled,allowSplit){
+      if(!enabled||!host?.runtime){reset();return false}
+      const reserved=host.runtime.reserved(),all=Array.from(pads||[]).filter(Boolean);
+      let consume=false,resume=false;
+      for(let slot=0;slot<2;slot++){
+        const key=reserved[slot];
+        const matches=all.filter(p=>p.connected!==false&&JSON.stringify([p.index,String(p.id??""),String(p.mapping??""),p.axes?.length??0,p.buttons?.length??0])===key);
+        const pad=matches.length===1&&all.filter(p=>p.index===matches[0].index).length===1?matches[0]:null;
+        if(!pad||(!allowSplit&&slot===1)){slots[slot]=null;continue}
+        const button=pad.mapping==="standard"?host.runtime.getProfile(slot,pad)?.pause:9;
+        if(!Number.isInteger(button)||button<0||button>=pad.buttons.length){slots[slot]=null;continue}
+        const signature=key+"|"+button;
+        if(slots[slot]?.signature!==signature)slots[slot]={signature,armed:false};
+        const state=slots[slot],down=pressed(pad.buttons[button]);
+        if(down){consume=true;if(state.armed){state.armed=false;resume=true}}
+        else if(Array.from(pad.buttons).every(b=>b&&!pressed(b)&&Number.isFinite(Number(b.value??0))&&Number(b.value??0)<.25)&&Array.from(pad.axes||[]).slice(0,pad.mapping==="standard"?undefined:2).every(v=>Number.isFinite(v)&&Math.abs(v)<.20))state.armed=true;
+      }
+      if(resume){reset();return "resume"}
+      return consume?"consume":false;
+    }
+    return {sample,reset};
+  }
+  const r301PauseResume=r301CreatePauseResume();
   function tick(now){
     state.frames++;const pads=Array.from(navigator.getGamepads?.()||[]).filter(Boolean),usable=pads.filter(p=>p.connected!==false).slice(0,2);state.connected=usable.length;renderStatus(state.connected);
     const host=window.CCGDungeonControllerHost;
     if(host){
       const before=gameplay()&&host.ownsGameplayContext(),modalBefore=host.isSettingsOpen(),suspendedBefore=host.isSuspended();
       const result=host.frame(pads);
+      const pauseResult=r301PauseResume.sample(pads,host,!before&&!modalBefore&&!suspendedBefore&&!host.isSettingsOpen()&&!host.isSuspended()&&host.ownsGameplayContext()&&String(mode||"")==="paused"&&!editable(),split());
+      if(pauseResult==="resume"){releaseAll();state.deathConfirmArmed.fill(false);needsNeutral.fill(true);resumePausedRun()}
       // Never send a second synthetic gameplay action, including when the
       // host deliberately inhibits a frame or an action changed the mode.
-      if(before||(gameplay()&&host.ownsGameplayContext())||result.handled||modalBefore||result.modal||host.isSettingsOpen()||suspendedBefore||host.isSuspended()){
+      if(pauseResult||before||(gameplay()&&host.ownsGameplayContext())||result.handled||modalBefore||result.modal||host.isSettingsOpen()||suspendedBefore||host.isSuspended()){
         for(let i=0;i<2;i++){
           releaseSlot(i);
           state.deathConfirmArmed[i]=false;
@@ -163,13 +195,14 @@
   }
 
   function deviceChanged(event,disconnect){
+    r301PauseResume.reset();
     const host=window.CCGDungeonControllerHost;
     if(host){host.deviceEvent(event.gamepad?.index);releaseAll();state.deathConfirmArmed.fill(false);needsNeutral.fill(true);return;}
     if(disconnect)releaseAll();renderStatus(Array.from(navigator.getGamepads?.()||[]).filter(Boolean).length);
   }
   addEventListener("gamepadconnected",e=>deviceChanged(e,false));
   addEventListener("gamepaddisconnected",e=>deviceChanged(e,true));
-  const suspend=()=>{releaseAll();needsNeutral.fill(true);window.CCGDungeonControllerHost?.suspend()};
+  const suspend=()=>{r301PauseResume.reset();releaseAll();needsNeutral.fill(true);window.CCGDungeonControllerHost?.suspend()};
   const resume=()=>{if(!document.hidden&&(!document.hasFocus||document.hasFocus()))window.CCGDungeonControllerHost?.resume()};
   addEventListener("blur",suspend);addEventListener("focus",resume);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();else resume()});
