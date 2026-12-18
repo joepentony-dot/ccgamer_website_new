@@ -12,7 +12,7 @@
         }
         // The canonical static shop links already exist; do not replace the retired
         // hardware feature with an injected advertisement or fetch its catalogue.
-        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo")) return;
+        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo") || document.querySelector("section.home-discovery-shops")) return;
         if (document.querySelector('script[data-ccg-home-affiliate-loader="true"]')) {
             return;
         }
