@@ -11,12 +11,12 @@ import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_
 export {COMMUNITY_BOARD_LABEL};
 export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurrent=()=>true,prepareStart,onAbortStart=()=>{},onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||typeof prepareStart!=='function'||!observer)return null;
- let disposed=false,run=null,epoch=0,index=0,boardReader=null;
+ let disposed=false,run=null,activeTransport=null,epoch=0,index=0,boardReader=null;
  const current=()=>!disposed&&isCurrent();
  const create=()=>makeTransport({enabled:true,win,profile:PROFILE,fetchImpl});
  boardReader=createArenaBoardReader({openTransport:create,isCurrent:current,onBoard});
  function invalidate(){
-  epoch++;const old=run;run=null;
+  epoch++;const old=run;run=null;activeTransport=null;
   if(old){
    // Stop an already armed automatic F1 before its next emulated tick.
    // Invalidating the score receipt must not leave a delayed ranked key press.
@@ -32,7 +32,7 @@ export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurr
   // Community mode starts from the existing verified cartridge's observed
   // GAME OVER screen. No independent cold-boot proof is claimed.
   const next=makeRun({enabled:true,gameKey:GAME,transport,autoRecover:true,prepareStart:async()=>current()&&rev===epoch&&await prepare()===true,onStatus:s=>{if(current()&&rev===epoch){if(s.phase==='local-only'){try{onAbortStart();}catch{}}onStatus(s);}},onResult:diagnostic=>{if(current()&&rev===epoch)onResult(diagnostic);},onBoard:rows=>{if(current()&&rev===epoch){boardReader.publish(rows);}}});
-  if(!next){transport.close();return false;}run=next;
+  if(!next){transport.close();return false;}run=next;activeTransport=transport;
   return await next.start({publishName,consent:true});
  }
  async function reserve(publishName){
@@ -49,7 +49,7 @@ export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurr
  }
  function complete(final){if(current()&&run?.phase==='running'&&index>0)return run.complete(final,{frameIndex:index-1,terminalObserved:true});return null;}
  function dispose(){if(disposed)return;disposed=true;invalidate();boardReader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}
- function authChanged(e){if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();}
+ function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();}
  win.addEventListener?.('ccg:auth-changed',authChanged);
  return Object.freeze({start,reserve,readBoard,frame,complete,invalidate,dispose,checkStatus:()=>run?.checkStatus(),get phase(){return run?.phase??'idle';}});
 }

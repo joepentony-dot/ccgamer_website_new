@@ -24,6 +24,15 @@ function publicKey(key){
  if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return true;
  const p=claims(key);return p?.role==='anon'&&p?.ref==='lcslgxpgmttaexsorxik';
 }
+export function sameArenaSignIn(event,binding){
+ if(event?.detail?.event!=='SIGNED_IN'||!binding)return false;
+ const next=sessionBinding(event.detail.session);
+ return !!next&&next.id===binding.id&&next.sid===binding.sid;
+}
+export function arenaIdentity(session){
+ const b=sessionBinding(session);
+ return b?{id:b.id,sid:b.sid}:null;
+}
 function sessionBinding(s){
  const p=claims(s?.access_token),id=s?.user?.id;
  if(!UUID.test(id||'')||p?.sub!==id||!UUID.test(p?.session_id||'')||p.role!=='authenticated'||p.aud!=='authenticated'||p.iss!==SOURCE+'/auth/v1'||!Number.isInteger(p.exp)||p.exp*1000<=Date.now())return null;
@@ -129,6 +138,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(closed||!exact(r,['score','achievedAt'])||!Number.isSafeInteger(r.score)||r.score<p.minScore||r.score>p.maxScore||!Number.isFinite(Date.parse(r.achievedAt)))return null;
    return Object.freeze({score:r.score,achievedAt:r.achievedAt});
   },
+  repeatsSignIn:event=>!closed&&sameArenaSignIn(event,binding),
   close,invalidate:close
  });
 }
@@ -152,7 +162,7 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   for(const t of transports){transports.delete(t);try{t.close();}catch{}}
  }
  function revoke(){const was=admitted&&active;dispose();if(was){try{onRevoked();}catch{}}}
- function authChanged(e){if(e?.detail?.event!=='TOKEN_REFRESHED')revoke();}
+ function authChanged(e){if(e?.detail?.event!=='TOKEN_REFRESHED'&&!sameArenaSignIn(e,session))revoke();}
  async function recheck(){
   if(!current()){revoke();return false;}
   if(checking)return false;checking=true;let check;
@@ -173,7 +183,7 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
    if(!current()||!transports.has(t)){close();return null;}
    return result;
   };
-  return Object.freeze({get enabled(){return current()&&t.enabled;},get phase(){return t.phase;},pilotAdmitted:()=>call('pilotAdmitted',[]),start:(...args)=>call('start',args),finish:(...args)=>call('finish',args),status:(...args)=>call('status',args),cancel:(...args)=>call('cancel',args),board:(...args)=>call('board',args),personalBest:(...args)=>call('personalBest',args),close,invalidate:close});
+  return Object.freeze({get enabled(){return current()&&t.enabled;},get phase(){return t.phase;},repeatsSignIn:event=>current()&&transports.has(t)&&sameArenaSignIn(event,session),pilotAdmitted:()=>call('pilotAdmitted',[]),start:(...args)=>call('start',args),finish:(...args)=>call('finish',args),status:(...args)=>call('status',args),cancel:(...args)=>call('cancel',args),board:(...args)=>call('board',args),personalBest:(...args)=>call('personalBest',args),close,invalidate:close});
  }
  try{
   client=await win.ccgSupabase?.getClient?.();

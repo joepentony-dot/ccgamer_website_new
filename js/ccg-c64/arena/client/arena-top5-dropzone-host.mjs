@@ -15,7 +15,7 @@ const validTerminal=u=>['terminal','completed'].includes(u?.phase)&&Number.isInt
 const locked=new Set(['starting','booting','running','submitting','settling-zero','submission-unknown']);
 export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onDiagnostic=()=>{},now=()=>Date.now(),makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk')return null;
- let disposed=false,run=null,epoch=0,index=0,latest=null,armedAt=null,inGame=false,lastScore=0,boardReader=null,maxTerminalFrames=0;
+ let disposed=false,run=null,activeTransport=null,epoch=0,index=0,latest=null,armedAt=null,inGame=false,lastScore=0,boardReader=null,maxTerminalFrames=0;
  const current=()=>!disposed&&isCurrent();
  const make=()=>makeTransport({enabled:true,win,profile:PROFILE,fetchImpl});
  boardReader=createArenaBoardReader({openTransport:make,isCurrent:current,onBoard});
@@ -33,7 +33,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   const diagnostic=wasActive&&reason!=='zero-score-completed'?snapshot(lifecycle&&inGame?(maxTerminalFrames>0?'terminal-match-not-confirmed-on-exit':'no-terminal-match-observed-on-exit'):reason):null;
   // Local evidence must survive even when the mount is no longer current.
   if(diagnostic){try{onDiagnostic(diagnostic);}catch{}}
-  epoch++;run=null;armedAt=null;inGame=false;index=0;lastScore=0;maxTerminalFrames=0;
+  epoch++;run=null;activeTransport=null;armedAt=null;inGame=false;index=0;lastScore=0;maxTerminalFrames=0;
   if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only',...(diagnostic?{diagnostic}:reason==='zero-score-completed'?{localScore:0}:{})});}
  }
  function readBoard(){return boardReader.read();}
@@ -43,7 +43,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
    prepareStart:()=>{if(!current()||e!==epoch||!idle(latest))return false;armedAt=now();return Number.isFinite(armedAt);},
    onStatus:s=>{if(current()&&e===epoch)onStatus(s.phase==='running'&&!inGame?{...s,phase:'armed'}:s);},
    onResult:diagnostic=>{if(current()&&e===epoch)onResult(diagnostic);},onBoard:rows=>{if(current()&&e===epoch){boardReader.publish(rows);}}});
-  if(!next){t.close();return false;}run=next;
+  if(!next){t.close();return false;}run=next;activeTransport=t;
   return await next.start({publishName,consent:true});
  }
  async function reserve(publishName){
@@ -86,7 +86,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   return true;
  }
  function dispose(){if(disposed)return;disposed=true;invalidate('managed-teardown');boardReader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}
- function authChanged(e){if(e?.detail?.event!=='TOKEN_REFRESHED')invalidate('membership-session-changed');}
+ function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event!=='TOKEN_REFRESHED')invalidate('membership-session-changed');}
  win.addEventListener?.('ccg:auth-changed',authChanged);
  return Object.freeze({start,reserve,observe,readBoard,invalidate,dispose,diagnose,checkStatus:()=>run?.checkStatus(),get canArm(){return canArm();},get phase(){return run?.phase==='running'&&!inGame?'armed':run?.phase??'idle';}});
 }

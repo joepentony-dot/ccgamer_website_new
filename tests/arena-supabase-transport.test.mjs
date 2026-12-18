@@ -120,7 +120,7 @@ function pilotFixture({search='?arena-pilot=1',allowed=true,enabled=true,publicF
   removeEventListener:(n,fn)=>{if(n==='ccg:auth-changed'&&listener===fn)listener=null;if(n==='focus'&&focus===fn)focus=null;},
   setInterval:(fn,ms)=>{assert.equal(ms,30000);tick=fn;return 1;},clearInterval:n=>{assert.equal(n,1);tick=null;}};
  const makeTransport=args=>{calls++;assert.equal(args.pilotSession.id,id);assert.equal(args.pilotSession.sid,sid);assert.equal(args.profile.gameKey,gameKey);return {enabled:true,phase:'idle',pilotAdmitted:async()=>{if(changeAfterCheck)activeSession=session(aid);return permit;},board:async()=>await boardReply,close:()=>{closed++;}};};
- return {open:()=>openArenaHostedPilot({win,gameKey,makeTransport,isCurrent:()=>selected,onRevoked:()=>{revoked++;}}),fire:event=>listener?.({detail:{event}}),setPermit:v=>{permit=v;},setSelected:v=>{selected=v;},setBoard:v=>{boardReply=v;},focus:()=>focus?.(),tick:()=>tick?.(),timers:()=>({focus:Boolean(focus),interval:Boolean(tick)}),stats:()=>({calls,closed,revoked,listening:Boolean(listener)})};
+ return {open:()=>openArenaHostedPilot({win,gameKey,makeTransport,isCurrent:()=>selected,onRevoked:()=>{revoked++;}}),fire:(event,session)=>listener?.({detail:{event,session}}),setPermit:v=>{permit=v;},setSelected:v=>{selected=v;},setBoard:v=>{boardReply=v;},focus:()=>focus?.(),tick:()=>tick?.(),timers:()=>({focus:Boolean(focus),interval:Boolean(tick)}),stats:()=>({calls,closed,revoked,listening:Boolean(listener)})};
 }
 test('pilot entry requires explicit URL and exact disabled game; rejects false or stale server entitlement',async()=>{
  for(const options of [{search:''},{search:'?arena-pilot=1&arena-pilot=1'},{enabled:false},{publicFlag:true},{gameKey:cross.gameKey}]){
@@ -160,4 +160,15 @@ test('pilot failed focus recheck revokes access without a second scheduled reque
  const x=pilotFixture(),gate=await x.open();x.setPermit(false);
  assert.equal(await x.focus(),false);assert.equal(gate.active,false);assert.equal(x.tick(),undefined);
  assert.deepEqual(x.stats(),{calls:2,closed:2,revoked:1,listening:false});
+});
+
+
+test('pilot retains only the same authenticated sign-in and revokes every open handle on identity loss',async()=>{
+ for(const changed of [session(aid),session(sid,aid),null,{user:{id},access_token:'bad'}]){
+  const x=pilotFixture(),gate=await x.open(),t=gate.makeTransport();
+  x.fire('SIGNED_IN',session());
+  assert.equal(gate.active,true);assert.equal(t.enabled,true);
+  x.fire('SIGNED_IN',changed);
+  assert.equal(gate.active,false);assert.equal(t.enabled,false);assert.equal(x.stats().revoked,1);
+ }
 });
