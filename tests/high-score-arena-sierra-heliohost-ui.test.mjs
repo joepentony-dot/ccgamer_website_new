@@ -520,3 +520,32 @@ for(const change of ['sign-out','profile change','consent removal','session repl
   }finally{c.dispose();}
  });
 }
+test('Crossfire guest F1 before a fresh boundary preserves native fallback',async()=>{
+ const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest entry');
+ assert.equal(c.requestNativeF1(),false,'initial local input must not be swallowed');
+ assert.deepEqual(actions(x),['board']);c.dispose();
+});
+
+test('Crossfire rapid F1 cannot discard a ranked receipt; consecutive higher and lower scores retain best',async()=>{
+ const x=setup({personalBest:true}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ await enableRanked(x);
+ let previous=0;
+ for(const [score,best] of [[3500,3500],[3630,3630],[2900,3630],[4000,4000]]){
+  assert(c.requestNativeF1());
+  await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'fresh receipt');
+  for(let i=0;i<33;i++)c.observe(ram(previous,true),meta);
+  c.observe(ram(0),meta);c.observe(ram(score),meta);
+  for(let i=0;i<24;i++)c.observe(ram(score,true),meta);
+  assert(c.requestNativeF1(),'early F1 must not fall through to local input');
+  c.observe(ram(score,true),meta);
+  await until(()=>actions(x).filter(a=>a==='finish').length===([3500,3630,2900,4000].indexOf(score)+1),'final submitted');
+  await until(()=>actions(x).filter(a=>a==='board').length===([3500,3630,2900,4000].indexOf(score)+2),'board refreshed');
+  await until(()=>x.stage.find(el=>el.className==='ccg-arena-cabinet-board').find(el=>el.tag==='strong'&&el.textContent===best.toLocaleString('en-GB')),'best displayed');
+  c.observe(ram(score,true),meta);previous=score;
+ }
+ assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),[3500,3630,2900,4000]);
+ assert.equal(actions(x).filter(a=>a==='start').length,4);assert(!actions(x).includes('cancel'));c.dispose();
+});
