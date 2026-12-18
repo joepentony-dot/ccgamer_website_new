@@ -21,6 +21,8 @@ on:
       - 'scripts/verify-game-box-preview.mjs'
       - 'tests/game-hero-credits-first-paint.test.mjs'
       - 'tests/sitewide-cls-repair.test.mjs'
+      - 'tests/game-catalogue-sort-work.test.cjs'
+      - 'js/load-single-game.js'
   workflow_dispatch:
 
 permissions:
@@ -43,7 +45,7 @@ jobs:
       - name: Verify fail-closed release regressions
         run: |
           python3 -m unittest discover -v -s tests -p test_ccg_game_page_release_audit.py
-          node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs
+          node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs tests/game-catalogue-sort-work.test.cjs
       - name: Qualify exact Pages staging without publishing
         run: node tests/qualify-pages-staging.mjs --run
       - name: Verify exact served staging artwork and font assets
