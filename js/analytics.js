@@ -392,6 +392,8 @@
       else if (link.closest('.ccg-retro-shop__pick')) placement = 'retro_shop_product';
       else if (link.closest('.ccg-retro-shop__card')) placement = 'retro_shop_collection';
       else if (link.closest('.ccg-retro-shop__all')) placement = 'retro_shop_storefront';
+      else if (link.closest('.affiliate-product-card__photo')) placement = 'game_page_pick_photo';
+      else if (link.closest('.affiliate-product-card__cta')) placement = 'game_page_pick_button';
       else if (marketplace && window.location.pathname.indexOf('/games/') === 0) placement = 'game_page_pick';
 
       window.gtag('event', 'ccg_revenue_click', {
