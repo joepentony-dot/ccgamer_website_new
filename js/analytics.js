@@ -388,6 +388,7 @@
       }
       if (link.closest('.thea1200-hero')) placement = 'thea1200_hero';
       else if (link.closest('.thea1200-buy')) placement = 'thea1200_buying';
+      else if (link.closest('.ccg-retro-shop__photo')) placement = 'retro_shop_photo';
       else if (link.closest('.ccg-retro-shop__pick')) placement = 'retro_shop_product';
       else if (link.closest('.ccg-retro-shop__card')) placement = 'retro_shop_collection';
       else if (link.closest('.ccg-retro-shop__all')) placement = 'retro_shop_storefront';
