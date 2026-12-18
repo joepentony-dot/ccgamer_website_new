@@ -42,16 +42,21 @@ try{
   requests.delete(request);
   const responseOrder=++sequence;
   queue=queue.then(async()=>{
+   let data=null,status=0;
    try{
-    const status=response.status(),headers=response.headers(),length=headers['content-length'];
-    let data=null;
+    status=response.status();
+    const headers=response.headers(),length=headers['content-length'];
     if(status>=200&&status<300&&/^application\/json(?:;|$)/i.test(headers['content-type']||'')&&(length===undefined||(/^\d+$/.test(length)&&Number(length)<=8192))){
      const raw=await response.body();
      if(raw.length<=8192)data=JSON.parse(raw.toString('utf8'));
     }
-    const next=evidence.observe({...observed,responseOrder,response:data,httpStatus:status});
-    console.log(JSON.stringify(next));
-   }catch{}
+   }catch{
+    // A missing or malformed reply still belongs to the observed request.
+    // Dropping a failed start would join two unrelated score sequences.
+    data=null;
+   }
+   const next=evidence.observe({...observed,responseOrder,response:data,httpStatus:status});
+   console.log(JSON.stringify(next));
   });
  }
  page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);

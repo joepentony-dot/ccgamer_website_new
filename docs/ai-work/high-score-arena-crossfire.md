@@ -1,3 +1,7 @@
+## 18 December 2026 — Paradroid consecutive FIRE qualification
+
+#3370 exercises the native controller, actual screen reader and shared receipt lifecycle against synthetic screens with isolated transport. 350, 100, 0, 600 produced three board and best refreshes, one zero cancellation and no duplicate finish. The hosted collector also breaks continuity after an unreadable admission or when the next start precedes prior refresh confirmation. Combined local #3367 and #3370 Node run passed 144 checks, excluding the two binary-dependent CRT cases. Neither native hardware nor hosted account acceptance is inferred. No flag changes.
+
 ## 18 December 2026 — Consecutive hosted acceptance
 
 #3351 merged at 7c578532 and Pages succeeded. #3367 aligned to that main at dff59365, v331. The separate read-only browser verifier now requires adjacent positive receipts with fresh board and private best evidence, both replacement and lower-score retention. The first observed best is the baseline. Account continuity and original cartridge gameplay still require independent verification. No public flag, server, credential or scoring changes. All 16 hosted evidence tests passed locally, including interrupted sequences and stale personal bests. Real hosted sessions are still outstanding. Aztec remains excluded pending native qualification.

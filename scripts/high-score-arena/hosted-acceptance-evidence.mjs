@@ -23,7 +23,7 @@ export function createHostedAcceptanceEvidence(game){
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
- let streak=0,prior=null,observedBest=null,replaced=false,retained=false;
+ let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
  }
@@ -37,7 +37,7 @@ export function createHostedAcceptanceEvidence(game){
   lastResponse=responseOrder;
   const ok=Number.isInteger(httpStatus)&&httpStatus>=200&&httpStatus<300;
   if(rpc==='ccg_arena_top5_attempt'&&body.p_request?.action==='start'){
-   if(!confirmed||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
+   if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
    else prior={name:accepted.name,score:observedBest};
    current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;
    if(!ok)breakSequence();
@@ -79,7 +79,7 @@ export function createHostedAcceptanceEvidence(game){
     if(accepted.score>prior.score)replaced=true;
     if(accepted.score<prior.score)retained=true;
    }
-   confirmed=true;confirmedRuns++;streak++;
+   confirmed=true;confirmedAt=responseOrder;confirmedRuns++;streak++;
   }
   return snapshot();
  }

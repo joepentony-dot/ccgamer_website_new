@@ -115,3 +115,21 @@ test('a cancelled start between receipts breaks continuity and zero cannot quali
  assert.equal(sequenceRun(e,'crossfire',2,1250,1250).consecutiveRuns,1);
  assert.equal(sequenceRun(e,'crossfire',3,0,1250).receiptAndRefreshConfirmed,false);
 });
+
+test('a start requested before the prior best arrived cannot extend a confirmed sequence',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');
+ start(e);finish(e);board(e,[row(name,280)]);best(e,280);
+ call(e,'attempt',{p_request:{action:'start',gameKey:game,publishName:name}},
+  {status:'started',verification:trust,attemptId:id2,nonce,expiresAt:date,publicRankingUpdated:false},200,7);
+ finish(e,'not-ranked',id2);board(e,[row(name,280)]);best(e,280);
+ assert.equal(e.snapshot().confirmedRuns,2);
+ assert.equal(e.snapshot().consecutiveRuns,1);
+});
+
+test('an unreadable admission response interrupts consecutive receipt evidence',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');
+ sequenceRun(e,'crossfire',1,930,930);
+ call(e,'attempt',{p_request:{action:'start',gameKey:game,publishName:name}},null);
+ const next=sequenceRun(e,'crossfire',2,1250,1250);
+ assert.equal(next.consecutiveRuns,1);assert.equal(next.bestReplaced,false);
+});
