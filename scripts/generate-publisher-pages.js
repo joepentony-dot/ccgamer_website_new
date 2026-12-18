@@ -177,7 +177,7 @@ ${jsonForHtml(schema)}
     </script>
 
     <link rel="icon" href="/favicon.ico">
-    <link rel="stylesheet" href="/resources/css/ccg-master.css">
+    ${directoryFirstPaint ? "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n    " : ""}<link rel="stylesheet" href="/resources/css/ccg-master.css">
     <link rel="stylesheet" href="/resources/css/ccg-mode.css">
     <link rel="stylesheet" href="/resources/css/ccg-effects.css">
     <link rel="stylesheet" href="/resources/css/ccg-hero.css">

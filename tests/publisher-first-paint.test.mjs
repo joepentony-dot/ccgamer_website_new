@@ -10,12 +10,15 @@ const { buildPublisherGroups } = require('../scripts/publisher-utils.js');
 const groups = buildPublisherGroups(JSON.parse(fs.readFileSync('games/games.json', 'utf8')));
 const pilots = new Set(['konami', 'melbourne-house']);
 const link = '<link rel="stylesheet" href="/resources/css/ccg-archive-directory.css" data-ccg-archive-directory-style="true">';
+const fontHints = "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>";
 const marker = 'data-ccg-directory="publisher-record"';
 
 test('every publisher record renders the qualified directory contract, preserving staged archive content', () => {
   for (const group of groups) {
     const generated = renderPublisherPage(group, {});
     const expected = 1;
+    assert.equal(generated.split(fontHints).length - 1, 1, group.slug);
+    assert.ok(generated.indexOf(fontHints) < generated.indexOf('href="/resources/css/ccg-master.css"'));
     assert.equal(generated.split(link).length - 1, expected, group.slug);
     assert.equal(generated.split(marker).length - 1, expected, group.slug);
     const normalized = normaliseHtml(generated);
@@ -31,13 +34,15 @@ test('every publisher record renders the qualified directory contract, preservin
     assert.ok(staged.html.indexOf(link) < staged.html.indexOf('data-ccg-public-header-first-paint-style'));
     assert.equal(normaliseHtml(staged.html,{publisherRecordFirstPaint:true}).html, staged.html);
     const upgraded = applyPublisherRecordFirstPaint(page);
+    assert.equal(upgraded.split(fontHints).length - 1, 1, group.slug);
+    assert.ok(upgraded.indexOf(fontHints) < upgraded.indexOf('href="/resources/css/ccg-master.css"'));
     const media = 'class="ccg-publisher-game-card__media"';
     const framed = 'class="ccg-publisher-game-card__media ccg-publisher-game-card__image"';
     assert.equal(generated.split(framed).length - 1, group.games.length, group.slug);
     assert.equal(upgraded.split(media).length - 1, 0, group.slug);
     assert.equal(upgraded.split(framed).length - 1,
       page.split(media).length + page.split(framed).length - 2, group.slug);
-    const strip = html => html.replaceAll(framed,media).replace(' '+marker,'').replace(/^[ \t]*<link rel="stylesheet" href="\/resources\/css\/ccg-archive-directory\.css" data-ccg-archive-directory-style="true">\r?\n/m,'');
+    const strip = html => html.replace(fontHints + '\n    ', '').replaceAll(framed,media).replace(' '+marker,'').replace(/^[ \t]*<link rel="stylesheet" href="\/resources\/css\/ccg-archive-directory\.css" data-ccg-archive-directory-style="true">\r?\n/m,'');
     assert.equal(strip(upgraded),strip(page),group.slug+' content must be untouched');
     assert.match(staged.html, /data-publisher-game-card/);
   }

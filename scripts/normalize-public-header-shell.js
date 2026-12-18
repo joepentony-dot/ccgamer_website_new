@@ -394,6 +394,15 @@ function applyPublisherRecordFirstPaint(html) {
   // used __media while the owning stylesheet targets __image.
   output = output.replace(/<article\b[^>]*\bdata-publisher-game-card\b[^>]*>[\s\S]*?<\/article>/gi, card =>
     card.replace(/class="ccg-publisher-game-card__media"/g, 'class="ccg-publisher-game-card__media ccg-publisher-game-card__image"'));
+  const fontHints = "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>";
+  const existingHints = [...output.matchAll(/<link\b[^>]*>/gi)].filter(m => /\brel=["\']preconnect["\']/i.test(m[0]) && /\bhref=["\']https:\/\/fonts\.(?:googleapis|gstatic)\.com["\']/i.test(m[0]));
+  if (existingHints.length === 0) {
+    const master = /<link\b[^>]*href=["\']\/resources\/css\/ccg-master\.css["\'][^>]*>/i;
+    if (!master.test(output)) throw new Error("Publisher master stylesheet missing");
+    output = output.replace(master, match => fontHints + "\n    " + match);
+  } else if (existingHints.length !== 2 || !output.includes(fontHints)) {
+    throw new Error("Ambiguous publisher font preconnect hints");
+  }
   const href = "/resources/css/ccg-archive-directory.css";
   const links = [...output.matchAll(/<link\b[^>]*>/gi)].filter(m => core.normaliseAssetPath(m[0].match(/href=["']([^"']+)/i)?.[1]) === href);
   if (links.length > 1 || (links.length === 1 && !hasDirectStylesheet(output,href))) throw new Error("Ambiguous publisher directory stylesheet");
