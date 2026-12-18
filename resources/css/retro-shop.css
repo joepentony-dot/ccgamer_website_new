@@ -154,3 +154,10 @@
 .ccg-retro-shop-page .ccg-retro-shop__pick .ccg-retro-shop__pick-button { align-self:stretch; min-width:0; }
 .ccg-retro-shop-page .ccg-retro-shop__pick > a:not(.ccg-retro-shop__button) { color:#bdeaff; }
 .ccg-retro-shop-page .ccg-retro-shop__pick:target { outline:2px solid #a5e6ff; outline-offset:3px; }
+
+.ccg-retro-shop-page .ccg-retro-shop__filters { display:flex; flex-wrap:wrap; align-items:end; gap:14px; padding:18px; margin-bottom:20px; border:1px solid #37536b; border-radius:14px; background:#101e30; }
+.ccg-retro-shop-page .ccg-retro-shop__filters label { display:grid; gap:6px; flex:1 1 190px; color:#e1efff; }
+.ccg-retro-shop-page .ccg-retro-shop__filters input,.ccg-retro-shop-page .ccg-retro-shop__filters select,.ccg-retro-shop-page .ccg-retro-shop__filters button { min-height:44px; padding:8px 12px; border:1px solid #6588a5; border-radius:8px; background:#091424; color:#fff; font:inherit; max-width:100%; }
+.ccg-retro-shop-page .ccg-retro-shop__filters :focus-visible { outline:2px solid #a5e6ff; outline-offset:3px; }
+.ccg-retro-shop-page .ccg-retro-shop__filters p { flex-basis:100%; margin:0; color:#cbddeb; }
+.ccg-retro-shop-page .ccg-retro-shop__filters[hidden],.ccg-retro-shop-page .ccg-retro-shop__pick[hidden] { display:none !important; }
