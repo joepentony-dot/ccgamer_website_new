@@ -1,7 +1,7 @@
 /** Default-off verified Paradroid cabinet bridge. Shared ranked lifecycle, no new transport. */
 import {createParadroidNativeController} from './native-ranked-controller.mjs';
 import {createArenaParticipation} from '../../client/arena-participation.mjs';
-import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261217_auto_entry_v4';
+import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261218_mobile_entry_v5';
 import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs?ccg_rev=20261216_shared_refresh_v1';
 import {normaliseArenaBoard} from '../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9';
 const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challengeSlug:null,maxScore:9999999};
