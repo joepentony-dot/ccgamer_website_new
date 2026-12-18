@@ -230,7 +230,9 @@ export async function mountCrossfirePreview({
   function requestNativeF1(){
     if(!nativeGate||disposed)return false;
     if(nativeGate.pending||pendingReceipt()||["waiting","holding"].includes(rankedStarter?.phase)||localRun.phase==="armed")return true;
-    if(!freshBoundary())return false;
+    // Protect an active ranked receipt during terminal confirmation, but
+    // preserve native input for local play and initial emulator loading.
+    if(!freshBoundary())return ["starting","booting","running"].includes(top5?.phase);
     automaticLink=false;void nativeGate.requestStart();return true;
   }
   let shownRunPhase;
