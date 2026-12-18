@@ -468,44 +468,75 @@ function r349ContractSpec(floor){
   ];
   return roles[(floor-2)%roles.length];
 }
-// Offer only contracts with sufficient remaining floor targets. R382 expands
-// the original seven contracts with three alternatives for each giver.
+// Offer only contracts with sufficient remaining floor targets.
 function r382ContractCatalogue(floor){
-  const base=r349ContractSpec(floor),extra={
-    "MARA STONEWARD":[["Hold the Line","kills",9,"Defeat 9 enemies",6],["The Fighting Pit","arena",1,"Clear a combat arena",7],["Bring Them Home","rescue",1,"Escort the scout to safety",6]],
-    "ELARA QUILL":[["The Sealed Archive","memory",1,"Solve the memory vault",7],["Pages in the Dust","rooms",4,"Explore 4 new rooms",4],["The Hidden Collection","secrets",2,"Discover 2 secrets",6]],
-    "GARRICK ASH":[["A Trial of Nerves","timed",1,"Survive a timed chamber",7],["Hunt the Elite","champions",2,"Defeat 2 champions",7],["Break Their Ranks","kills",8,"Defeat 8 enemies",5]],
-    "SISTER ROWAN":[["Light the Dark","torches",1,"Solve the torch sequence",7],["Consecrated Stone","shrines",2,"Activate 2 shrines",5],["Cleanse the Crypt","kills",5,"Defeat 5 enemies",4]],
-    "BRAM COPPERHAND":[["A Bridge Too Far","bridge",1,"Defeat the bridge thief",8],["Shut Down the Works","generators",2,"Destroy 2 monster generators",7],["Tools of the Trade","chests",3,"Open 3 treasure chests",5]],
-    "TAMSIN VEIL":[["The Missing Scout","rescue",1,"Escort the scout to safety",6],["The Hidden Passage","secrets",2,"Discover 2 secrets",6],["Beyond the Gate","rooms",6,"Explore 6 new rooms",6]],
-    "OSRIC FEN":[["The Silent Vault","memory",1,"Solve the memory vault",7],["Against the Clock","timed",1,"Survive a timed chamber",7],["A Cartographer's Due","rooms",3,"Explore 3 new rooms",3]]
+  const base=r349ContractSpec(floor);
+  // R419: purpose-led, floor-local adventures. No routine kill/chest quotas.
+  const adventures={
+    arena:["The Sealed Fighting Pit","arena",1,"Enter the sealed arena and defeat every wave to free the chamber.","The gates have shut behind the last expedition. End the ambush and make the chamber safe again.",7,"hands","Pitwarden Grips"],
+    rescue:["The Missing Expedition","rescue",1,"Find the trapped scout and escort them into a lit sanctuary.","A scout never returned from the lower passages. Bring them back alive; I will be waiting here.",7,"feet","Pathfinder Boots"],
+    memory:["The Sealed Archive","memory",1,"Reproduce the ancient vault's memory sequence.","An old vault contains the records of this dungeon. Its stones remember a pattern. Discover it.",7,"head","Lorekeeper Circlet"],
+    torches:["The Fourfold Flame","torches",1,"Light the four ritual torches in the correct order.","The old flamekeepers sealed their treasury with a ritual. Restore their lights in the right order.",7,"trinket","Emberheart Talisman"],
+    bridge:["The Stolen Relics","bridge",1,"Cross the weight bridge, rebuild the crossing and defeat the thief.","A thief has been raiding the far-side cache. Find a way across and recover what was stolen.",8,"hands","Thiefbane Gloves"],
+    timed:["The Bell of Dread","timed",1,"Enter the timed chamber and survive its trial.","The cursed chamber closes around those who enter. Survive until its curse releases you.",7,"body","Dreadguard Cuirass"],
+    champions:["The Corrupted Guard","champions",1,"Defeat the named corrupted champion.","One of the dungeon's corrupted champions still holds the halls. Seek out the named foe and put an end to its reign.",5,"body","Oathkeeper Mail"],
+    generators:["Silence the Foundry","generators",1,"Destroy the remaining summoning source.","Creatures pour out of a foul source deep in these halls. Destroy it before more arrive.",5,"hands","Runebreaker Gauntlets"],
+    shrines:["Forgotten Blessings","shrines",1,"Restore the power of the remaining shrine.","An ancient shrine lies untouched. Awaken its blessing and tell me what you find.",3,"trinket","Rowan's Blessing"],
+    secrets:["Behind the Stone","secrets",1,"Uncover the remaining concealed passage.","The builders left a hidden passage in these halls. Find its entrance; the stonework will give it away.",5,"head","Veilseeker Hood"],
+    rooms:["The Uncharted Halls","rooms",3,"Survey three unexplored chambers beyond the sanctuary.","Our maps have blank spaces. Visit the unexplored halls and return with knowledge of what lies beyond.",4,"feet","Cartographer Boots"]
   };
-  return [base,...(extra[base.name]||[]).map(([title,stat,goal,task,gold])=>({...base,title,stat,goal,task,gold}))];
+  const preferences={
+    "MARA STONEWARD":["arena","rescue","champions","timed"],
+    "ELARA QUILL":["memory","secrets","rooms","torches"],
+    "GARRICK ASH":["champions","timed","arena","generators"],
+    "SISTER ROWAN":["torches","shrines","rescue","memory"],
+    "BRAM COPPERHAND":["bridge","generators","arena","secrets"],
+    "TAMSIN VEIL":["rescue","secrets","rooms","timed"],
+    "OSRIC FEN":["memory","timed","rooms","torches"]
+  };
+  const order=[...new Set([...(preferences[base.name]||[]),...Object.keys(adventures)])];
+  return order.map(key=>{
+    const [title,stat,goal,task,brief,gold,slot,rewardName]=adventures[key];
+    const rarity=floor>=11?"GOLD MEDAL":floor>=6?"SIZZLER":"UNCOMMON";
+    return {...base,title,stat,goal,task,brief,gold,reward:{slot,name:rewardName,rarity}};
+  });
 }
 function r382ContractTargets(hostState,stat){
   if(!hostState)return [];
-  if(stat==="arena"||stat==="timed")return (stat==="arena"?hostState.arenas||[]:hostState.timedRooms||[]).filter(q=>q&&q.id!=null).map(q=>({id:String(q.id),done:q.cleared===true}));
+  const targets=(rows,done,valid=()=>true)=>(rows||[]).filter(q=>q&&q.id!=null&&valid(q)).map(q=>({id:String(q.id),done:done(q),roomId:q.roomId,label:q.championName||null}));
+  if(stat==="arena"||stat==="timed")return targets(stat==="arena"?hostState.arenas:hostState.timedRooms,q=>q.cleared===true);
+  if(stat==="champions")return targets(hostState.enemies,q=>q.alive===false,q=>q.champion&&!q.deathStalker&&!q.voidStalker);
+  if(stat==="generators")return targets(hostState.generators,q=>q.alive===false);
+  if(stat==="shrines")return targets(hostState.shrines,q=>q.active===false);
+  if(stat==="secrets")return targets(hostState.doors,q=>q.discovered===true||(q.hidden===false&&!q.locked),q=>q.type==="secret"||q.secretPassage);
   const q=({rescue:hostState.rescue,memory:hostState.memoryPuzzle,torches:hostState.sequenceTorchPuzzle,bridge:hostState.weightBridge})[stat];
   if(!q)return [];
-  return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true}];
+  return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true,roomId:q.roomId}];
 }
 function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null){
-  const catalogue=r382ContractCatalogue(floor),base=catalogue[0];
-  const enemies=(hostState.enemies||[]).filter(e=>e?.alive&&e.hp>0&&!e.deathStalker&&!e.voidStalker);
-  const counts={kills:enemies.length,champions:enemies.filter(e=>e.champion).length,
-    chests:(hostState.chests||[]).filter(c=>c?.active&&!c.opened).length,
-    shrines:(hostState.shrines||[]).filter(s=>s?.active).length,
-    generators:(hostState.generators||[]).filter(g=>g?.alive).length,
-    secrets:(hostState.doors||[]).filter(d=>d?.hidden&&!d.discovered).length,
-    rooms:(worldState?.rooms||[]).filter(r=>r&&!r.optional&&r.id!==worldState.startRoomId&&r.id!==currentRoom&&!(hostState.enteredRoomIds||[]).includes(r.id)).length};
-  for(const stat of ["arena","timed","rescue","memory","torches","bridge"])counts[stat]=r382ContractTargets(hostState,stat).filter(q=>!q.done).length;
-  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat)),eligible=q=>!used.has(q.title)&&!priorStats.has(q.stat)&&counts[q.stat]>=q.goal;
-  // The first seven campaign floors keep their established contract if
-  // available; deeper floors and follow-ups prefer the new alternatives.
-  const order=floor>=9||history.length?[...catalogue.slice(1),base]:catalogue;
-  const available=order.find(eligible);if(available)return available;
-  const fallbacks=[{...base,title:"Clear the Passage",stat:"kills",goal:3,task:"Defeat 3 enemies",gold:3},{...base,title:"Recover the Supplies",stat:"chests",goal:1,task:"Open 1 treasure chest",gold:2},{...base,title:"Survey the Passage",stat:"rooms",goal:2,task:"Explore 2 new rooms",gold:2}];
-  return fallbacks.find(eligible)||null;
+  const catalogue=r382ContractCatalogue(floor);
+  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat));
+  const visited=new Set(hostState.enteredRoomIds||[]);visited.add(currentRoom);
+  const roomTargets=(worldState?.rooms||[]).filter(r=>r&&!r.optional&&!r.sanctuary&&r.id!==worldState.startRoomId&&!visited.has(r.id)).map(r=>r.id);
+  for(const spec of catalogue){
+    if(used.has(spec.title)||priorStats.has(spec.stat))continue;
+    if(spec.stat==="rooms"){
+      if(roomTargets.length>=spec.goal)return {...spec,roomTargets};
+      continue;
+    }
+    const remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done);
+    if(remaining.length<spec.goal)continue;
+    const selected=spec.stat==="champions"?remaining.slice(0,spec.goal):remaining;
+    return {...spec,encounterTargets:selected.map(q=>q.id),targetHints:selected.map(q=>q.label).filter(Boolean)};
+  }
+  return null;
+}
+function r419RewardItem(quest){
+  const reward=quest?.reward;
+  if(!reward)return null;
+  const owner=window.CCGLostSizzlerV142R80WearableEquipment;
+  if(!owner?.effectValues||!["head","body","hands","feet","trinket"].includes(reward.slot))return null;
+  return {kind:"wearable",slot:reward.slot,rarity:reward.rarity,name:reward.name,short:reward.name,qty:1,...owner.effectValues(reward.slot,reward.rarity),desc:"Earned for completing "+quest.title+"."};
 }
 function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
   if(quest.claimed)return quest.goal;
@@ -546,29 +577,30 @@ function r418ContractPlan(p,target){
   const existing=[...history,...(resident?[run.r349Contracts?.[key]]:followup?[q]:[]),...r414FloorResidentContracts(run)].filter(Boolean);
   const spec=practice?r349ContractSpec(5):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y));
   if(!spec)return {...base,action:"none"};
-  const next={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
-  if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
-    next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);
-    if(next.encounterTargets.length<next.goal)return {...base,action:"none"};
-  }
-  if(next.stat==="rooms"){
-    const visited=new Set(host.enteredRoomIds||[]);visited.add(W.roomAt(world,p.x,p.y));
-    next.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
-    next.visitedRoomTargets=[];if(next.roomTargets.length<next.goal)return {...base,action:"none"};
+  const next={...spec,...(spec.reward?{reward:{...spec.reward,rarity:run.floor>=11?"GOLD MEDAL":run.floor>=6?"SIZZLER":"UNCOMMON"}}:{}),baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
+  if(Array.isArray(next.roomTargets)){
+    next.visitedRoomTargets=[];
   }
   return {...base,name:spec.name,quest:next,progress:0,action:"accept"};
 }
 function r418CommitContract(p,target,preview){
   if(!preview||preview.runRef!==run||preview.hostRef!==host)return false;
   const fresh=r418ContractPlan(p,target);
-  if(!fresh||fresh.action!==preview.action||fresh.npcId!==preview.npcId||fresh.ledgerKey!==preview.ledgerKey||fresh.ledgerName!==preview.ledgerName||fresh.previous!==preview.previous||fresh.quest?.title!==preview.quest?.title||fresh.quest?.stat!==preview.quest?.stat||fresh.quest?.goal!==preview.quest?.goal||fresh.quest?.gold!==preview.quest?.gold||JSON.stringify(fresh.quest?.encounterTargets||[])!==JSON.stringify(preview.quest?.encounterTargets||[])||JSON.stringify(fresh.quest?.roomTargets||[])!==JSON.stringify(preview.quest?.roomTargets||[]))return false;
+  if(!fresh||fresh.action!==preview.action||fresh.npcId!==preview.npcId||fresh.ledgerKey!==preview.ledgerKey||fresh.ledgerName!==preview.ledgerName||fresh.previous!==preview.previous||fresh.quest?.title!==preview.quest?.title||fresh.quest?.stat!==preview.quest?.stat||fresh.quest?.goal!==preview.quest?.goal||fresh.quest?.gold!==preview.quest?.gold||JSON.stringify(fresh.quest?.reward||null)!==JSON.stringify(preview.quest?.reward||null)||JSON.stringify(fresh.quest?.encounterTargets||[])!==JSON.stringify(preview.quest?.encounterTargets||[])||JSON.stringify(fresh.quest?.roomTargets||[])!==JSON.stringify(preview.quest?.roomTargets||[]))return false;
   if(fresh.action==="accept"){
     if(fresh.followup){const history=run.r382ContractHistory||(run.r382ContractHistory={});history[fresh.key]=[{...fresh.previous}]}
     (run[fresh.ledgerName]||(run[fresh.ledgerName]={}))[fresh.ledgerKey]=fresh.quest;
     host.revision++;updateQuests();sync();return true;
   }
   if(fresh.action==="claim"){
-    const q=fresh.quest;q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
+    const q=fresh.quest;
+    // A full inventory leaves the reward owed, with neither gold nor claim
+    // committed. Existing saved contracts without equipment remain valid.
+    if(q.reward){
+      const item=r419RewardItem(q);
+      if(!item||!PGR.inventoryAdd(p,item))return false;
+    }
+    q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
     host.revision++;S.sfx("pickup");updateQuests();sync();return true;
   }
   return false;
@@ -607,16 +639,23 @@ function r418OpenDialogue(p,target){
   const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
   const q=preview.quest;
   const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor."};
-  add("p",speech[preview.action],"shop-note");
+  const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action],"shop-note");
   if(q){
     add("h3",q.title,"");add("p",q.task,"");
+    if(q.targetHints?.length)add("p","Target: "+q.targetHints.join(", "),"shop-note");
+    if(q.roomTargets?.length)add("p","Any previously unexplored non-sanctuary chamber counts.","shop-note");
     const wallet=add("div","","shop-wallet");add("span","REWARD · "+q.gold+" Gold","",wallet);
+    if(q.reward){
+      const item=r419RewardItem(q),owner=window.CCGLostSizzlerV142R80WearableEquipment;
+      add("span",q.reward.name,"",wallet);
+      if(item&&owner?.effectText)add("p",owner.effectText(item),"shop-note");
+    }
     if(preview.action!=="accept")add("span","PROGRESS · "+preview.progress+"/"+q.goal,"",wallet);
   }
   const actions=add("div","","shop-controls"),buttons=[];
   if(preview.action==="accept"||preview.action==="claim"){
     const confirm=add("button",preview.action==="accept"?"ACCEPT QUEST":"CLAIM REWARD","primary",actions);confirm.type="button";
-    confirm.onclick=()=>{if(r418Dialogue?.panel!==panel)return;const accepted=r418CommitContract(p,target,preview);r418CloseDialogue();if(!accepted)showToast("CONTRACT UPDATED","Speak to the questgiver again to review the available work.","gold",4500)};
+    confirm.onclick=()=>{if(r418Dialogue?.panel!==panel)return;const accepted=r418CommitContract(p,target,preview);if(!accepted&&preview.action==="claim"&&q.reward){message.textContent="The reward is still owed. Check your inventory space or speak to me again.";return}r418CloseDialogue();if(!accepted)showToast("CONTRACT UPDATED","Speak to the questgiver again to review the available work.","gold",4500)};
     buttons.push(confirm);
   }
   const cancel=add("button",preview.action==="accept"?"DECLINE":"RETURN TO GAME","primary",actions);cancel.type="button";cancel.onclick=r418CloseDialogue;buttons.push(cancel,leave);
