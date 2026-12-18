@@ -77,3 +77,41 @@ test('status without observed finish and repeated receipt ID cannot create anoth
  assert.equal(e.snapshot().accepted,null);finish(e);board(e,[row(name,280)]);best(e,280);
  start(e);finish(e);board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().confirmedRuns,1);assert.equal(e.snapshot().attempts,1);
 });
+
+function sequenceRun(e,key,i,score,pb,publicScore=pb){
+ const attemptId=id.slice(0,-1)+i,p_game_key=GAMES[key];
+ const send=(rpc,body,result)=>call(e,rpc,{p_game_key,...body},result);
+ send('attempt',{p_request:{action:'start',gameKey:p_game_key,publishName:name}},{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+ const updated=score===publicScore;
+ send('attempt',{p_request:{action:'finish',attemptId,nonce,score}},{status:updated?'recorded':'not-ranked',verification:trust,attemptId,publicRankingUpdated:updated});
+ send('board',{p_limit:5},[row(name,publicScore)]);
+ return send('personal_best',{}, {score:pb,achievedAt:date});
+}
+for(const key of Object.keys(GAMES)){
+ test(key+' requires observed best replacement and lower-score retention on adjacent receipts',()=>{
+  const e=createHostedAcceptanceEvidence(key);
+  sequenceRun(e,key,1,930,930);
+  const lower=sequenceRun(e,key,2,280,930);
+  assert.equal(lower.consecutiveRuns,2);assert.equal(lower.lowerScoreRetained,true);assert.equal(lower.bestReplaced,false);
+  const higher=sequenceRun(e,key,3,1250,1250);
+  assert.equal(higher.consecutiveRuns,3);assert.equal(higher.bestReplaced,true);assert.equal(higher.lowerScoreRetained,true);
+  assert.doesNotMatch(JSON.stringify(higher),/PRIVATE_|33333333|aaaaaaaa/);
+ });
+ test(key+' rejects a regressed best and breaks the sequence after incomplete evidence',()=>{
+  const e=createHostedAcceptanceEvidence(key);
+  sequenceRun(e,key,1,930,930);
+  const stale=sequenceRun(e,key,2,280,280,930);
+  assert.equal(stale.receiptAndRefreshConfirmed,false);
+  const next=sequenceRun(e,key,3,1250,1250);
+  assert.equal(next.confirmedRuns,2);assert.equal(next.consecutiveRuns,1);
+  assert.equal(next.bestReplaced,false);assert.equal(next.lowerScoreRetained,false);
+ });
+}
+test('a cancelled start between receipts breaks continuity and zero cannot qualify',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');
+ sequenceRun(e,'crossfire',1,930,930);
+ start(e,{attemptId:id2});
+ call(e,'attempt',{p_request:{action:'cancel',attemptId:id2,nonce}},{status:'cancelled',publicRankingUpdated:false});
+ assert.equal(sequenceRun(e,'crossfire',2,1250,1250).consecutiveRuns,1);
+ assert.equal(sequenceRun(e,'crossfire',3,0,1250).receiptAndRefreshConfirmed,false);
+});

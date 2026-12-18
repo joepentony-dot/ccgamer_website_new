@@ -55,7 +55,7 @@ try{
   });
  }
  page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);
- console.log('Sign in normally. For Dropzone or Paradroid, return to the same explicit pilot URL after sign-in; the server must already have granted access. Load the selected original CRT and play two genuine games. Close the emulator tab after both accepted receipts, board and personal best are visible. No account details are exported.');
+ console.log('Sign in normally. For Dropzone or Paradroid, return to the same explicit pilot URL after sign-in; the server must already have granted access. Load the selected original CRT and play consecutive positive-score games on one account. Include a new personal best and a lower score. Close the emulator tab after the accepted receipts, board and personal best are visible. No account details are exported.');
  try{
   await page.goto(hostedAcceptanceUrl(game),{waitUntil:'domcontentloaded'});
   await stopped;
@@ -68,4 +68,4 @@ try{
  writeFileSync(resolve(out),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
 }finally{await browser.close().catch(()=>{});}
 console.log(JSON.stringify(report));
-if(!report?.receiptAndRefreshConfirmed||report.confirmedRuns<2)process.exitCode=1;
+if(!report?.receiptAndRefreshConfirmed||report.consecutiveRuns<2||!report.bestReplaced||!report.lowerScoreRetained)process.exitCode=1;
