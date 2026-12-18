@@ -109,6 +109,7 @@ class TestClock extends Date {
 let currentSpotlight = null;
 let canonicalFeature = null;
 let canonicalShop = null;
+let compactShop = null;
 const timerQueue = [];
 const listeners = {};
 const element = (tag) => ({
@@ -140,6 +141,7 @@ const documentMock = {
     if (selector === ".home-hero") return hero;
     if (selector === "section.ccg-thea1200-home") return canonicalFeature;
     if (selector === "section.ccg-amazon-home-promo") return canonicalShop;
+    if (selector === "section.home-discovery-shops") return compactShop;
     return null;
   },
   addEventListener(name, callback) { listeners[name] = callback; }
@@ -214,6 +216,16 @@ assert.equal(currentSpotlight, null, "Canonical shop suppresses stale launch ban
 clock = Date.parse("2026-12-15T00:00:00Z");
 listeners.pageshow();
 assert.equal(currentSpotlight, null, "Canonical shop suppresses replacement advertising banner");
+// The new compact shop pair must likewise suppress old cached enabled campaigns.
+canonicalShop = null;
+compactShop = element("section");
+clock = Date.parse("2026-12-14T23:59:59.999Z");
+listeners.visibilitychange();
+assert.equal(currentSpotlight, null, "Compact shop suppresses stale launch banner");
+clock = Date.parse("2026-12-15T00:00:00Z");
+listeners.pageshow();
+assert.equal(currentSpotlight, null, "Compact shop suppresses replacement banner");
+compactShop = null;
 // Live disabled flags also prevent both campaigns without any static guard.
 canonicalShop = null;
 historicalConfig.homepageSpotlight.enabled = config.homepageSpotlight.enabled;
@@ -225,8 +237,12 @@ clock = Date.parse("2026-12-15T00:00:00Z");
 listeners.pageshow();
 assert.equal(currentSpotlight, null);
 assert.doesNotMatch(home, /ccg-thea1200-home|home-thea1200\.css/);
-assert.match(home, /section class="ccg-amazon-home-promo"/);
+const compactPanel = home.match(/<section class="home-discovery-shops"[\s\S]*?<\/section>/)?.[0];
+assert.ok(compactPanel, "Compact canonical shop pair must be present");
+assert.match(compactPanel, /href="\/retro-shop\.html"/);
+assert.match(compactPanel, /Some retro-shop links earn a commission\./);
 assert.ok(homeAffiliateLoader.includes('document.querySelector("section.ccg-amazon-home-promo")'));
+assert.ok(homeAffiliateLoader.includes('document.querySelector("section.home-discovery-shops")'));
 const thea = productCards.find(match => match[1] === "thea1200")[2];
 assert.ok(thea.includes('href="https://www.amazon.com/dp/B0G2T59RMN"'));
 assert.ok(thea.includes('non-affiliate link'));

@@ -15,7 +15,7 @@ const render=read("js/game-render.js");
 assert.match(systems,/host\.traps=\[\];/,"R67 base floor generation must leave ordinary procedural traps empty");
 assert.doesNotMatch(systems,/kind:i%3===0\?"fire":i%3===1\?"spike":"shock"/,"R67 must not procedurally scatter ordinary FIRE/SPIKE/SHOCK traps");
 assert.match(systems,/types=\["blade","embers","arrows"\];host\.hazardRooms=\[\];/,"dedicated blade, ember and arrow rooms must remain the generated hazard families");
-assert.match(systems,/const hazard=\{id:\`hazard-\$\{floor\}-\$\{i\}\`[\s\S]*host\.hazardRooms\.push\(hazard\)[\s\S]*room\.dedicatedHazard=true/,"dedicated hazards must be owned by marked hazard rooms");
+assert.match(systems,/const hazard=\{r298ArrowMechanism:mechanism\.length>0,id:\`hazard-\$\{floor\}-\$\{i\}\`[\s\S]*host\.hazardRooms\.push\(hazard\)[\s\S]*room\.dedicatedHazard=true/,"dedicated hazards must be owned by marked hazard rooms");
 assert.match(systems,/while\(\(host\.hazardRooms\|\|\[\]\)\.length<count\)/,"compact floors must still receive the required dedicated hazard-room count");
 assert.match(systems,/R67 intentionally does not restore ordinary FIRE\/SPIKE\/SHOCK traps/,"the base decorator must document the retired ordinary-trap boundary");
 assert.match(stage6,/hostState\.traps=\[\];[\s\S]*ensureDedicatedHazard\(worldState,hostState,runState,profile,seed\)/,"Stage 6 must clear ordinary traps and then preserve/restore only a dedicated hazard room");

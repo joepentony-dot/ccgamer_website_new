@@ -77,6 +77,10 @@
       }
       #ccg-tutorial-info-tour{position:fixed;z-index:10150;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(880px,calc(100vw - 28px));max-height:min(46dvh,430px);overflow:auto;padding:15px 17px;border:2px solid rgba(255,216,90,.75);border-radius:14px;background:linear-gradient(150deg,rgba(20,12,30,.98),rgba(4,12,20,.98));box-shadow:0 18px 60px rgba(0,0,0,.72),0 0 32px rgba(255,216,90,.16)}
       #ccg-tutorial-info-tour.hidden{display:none!important}#ccg-tutorial-info-tour .tour-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}#ccg-tutorial-info-tour .tour-head-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#ccg-tutorial-info-tour small{color:#6cecff;font-weight:900;letter-spacing:.14em}#ccg-tutorial-info-tour h3{margin:3px 0 5px;color:#ffd85a}#ccg-tutorial-info-tour p{margin:0;color:#ddd5e5;font-size:.84rem;line-height:1.4}#ccg-tutorial-info-tour .tour-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}#ccg-tutorial-info-tour .tour-item{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:center;padding:9px;border:1px solid rgba(108,236,255,.28);border-radius:9px;background:rgba(255,255,255,.045)}#ccg-tutorial-info-tour .tour-symbol{display:grid;place-items:center;width:38px;height:38px;border:1px solid #ffd85a;border-radius:8px;color:#fff3b0;background:#20152c;font:900 .78rem/1 monospace;box-shadow:inset 0 0 12px rgba(255,216,90,.12)}#ccg-tutorial-info-tour .tour-item b{display:block;color:#fff;font-size:.72rem}#ccg-tutorial-info-tour .tour-item span:last-child{display:block;color:#bfb5c9;font-size:.65rem;line-height:1.3}#ccg-tutorial-info-tour button{min-height:42px;padding:9px 15px}
+      #menu #training-grounds-toggle{border-color:#e5c17a!important;min-height:48px}
+      #menu #training-grounds-chambers{flex:1 1 100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px;padding:12px;border:1px solid rgba(229,193,122,.55);border-radius:10px;background:rgba(20,14,25,.96)}
+      #menu #training-grounds-chambers.hidden{display:none!important}
+      #menu #training-grounds-chambers button{min-height:46px;text-align:left;white-space:normal}
       #menu #tutorial-zone-btn.tutorial-primary-option{
         border-color:rgba(108,236,255,.72)!important;box-shadow:0 0 16px rgba(108,236,255,.14)!important;
       }
@@ -243,6 +247,70 @@
     return true;
   }
 
+  // R356: retain the original Tutorial and expose a separate practice entry.
+  function ensureTrainingButton(){
+    const tutorial=document.getElementById("tutorial-zone-btn"),row=tutorial?.closest?.(".menu-buttons");
+    if(!row)return false;
+    let button=document.getElementById("training-combat-btn");
+    if(!button){
+      button=document.createElement("button");
+      button.id="training-combat-btn";button.type="button";
+      button.textContent="Training Grounds: Combat";
+      button.dataset.menuKicker="PRACTISE COMBAT";
+      button.dataset.menuCopy="REPEATABLE PRACTICE · NO CAMPAIGN SAVE";
+      button.className="tutorial-primary-option";
+      button.title="Practise movement, combat and supplies without affecting campaign progress";
+      tutorial.insertAdjacentElement("afterend",button);
+    }
+    const state=tutorialState();
+    button.disabled=window.CCGLostSizzlerV142Bootstrap?.ready!==true||!state||Boolean(state.active||state.tutorialRequested)||firstRunTutorialRequired();
+    let equipment=document.getElementById("training-equipment-btn");
+    if(!equipment){equipment=document.createElement("button");equipment.id="training-equipment-btn";equipment.type="button";equipment.className="tutorial-primary-option";equipment.textContent="Training Grounds: Equipment";equipment.dataset.menuKicker="PRACTISE EQUIPMENT";equipment.dataset.menuCopy="EQUIP · SWAP · HEAL";button.insertAdjacentElement("afterend",equipment)}
+    equipment.disabled=button.disabled||!window.CCGLostSizzlerV142R80WearableEquipment?.makeTrainingKit;
+    let merchant=document.getElementById("training-merchant-btn");if(!merchant){merchant=document.createElement("button");merchant.id="training-merchant-btn";merchant.type="button";merchant.className="tutorial-primary-option";merchant.textContent="Training Grounds: Merchant";merchant.dataset.menuKicker="PRACTISE TRADING";merchant.dataset.menuCopy="SELL · BUY · MAGIC SACK";equipment.insertAdjacentElement("afterend",merchant)}
+    merchant.disabled=button.disabled;
+    let traps=document.getElementById("training-traps-btn");if(!traps){traps=document.createElement("button");traps.id="training-traps-btn";traps.type="button";traps.className="tutorial-primary-option";traps.textContent="Training Grounds: Traps";traps.dataset.menuKicker="PRACTISE HAZARDS";traps.dataset.menuCopy="WATCH · CROSS · SURVIVE";merchant.insertAdjacentElement("afterend",traps)}
+    traps.disabled=button.disabled;
+    let rescue=document.getElementById("training-rescue-btn");if(!rescue){rescue=document.createElement("button");rescue.id="training-rescue-btn";rescue.type="button";rescue.className="tutorial-primary-option";rescue.textContent="Scout rescue";rescue.dataset.menuKicker="PRACTISE RESCUE";rescue.dataset.menuCopy="FIND · ESCORT · SANCTUARY";traps.insertAdjacentElement("afterend",rescue)}
+    rescue.disabled=button.disabled;
+    let death=document.getElementById("training-death-stalker-btn");if(!death){death=document.createElement("button");death.id="training-death-stalker-btn";death.type="button";death.className="tutorial-primary-option";death.textContent="Death Stalker";death.dataset.menuKicker="WARDEN COMBAT";death.dataset.menuCopy="BREAK WARD · DEFEAT";rescue.insertAdjacentElement("afterend",death)}
+    let count=document.getElementById("training-count-loadula-btn");if(!count){count=document.createElement("button");count.id="training-count-loadula-btn";count.type="button";count.className="tutorial-primary-option";count.textContent="Count Loadula";count.dataset.menuKicker="WARDEN COMBAT";count.dataset.menuCopy="BREAK WARD · DEFEAT";death.insertAdjacentElement("afterend",count)}
+    death.disabled=count.disabled=button.disabled||!window.CCGLostSizzlerV142WardenPurposeOverhaul;
+    let alchemy=document.getElementById("training-alchemy-btn");if(!alchemy){alchemy=document.createElement("button");alchemy.id="training-alchemy-btn";alchemy.type="button";alchemy.className="tutorial-primary-option";alchemy.textContent="Banishment alchemy";alchemy.dataset.menuKicker="ALCHEMY";alchemy.dataset.menuCopy="VESSEL · ESSENCE · DISTIL";count.insertAdjacentElement("afterend",alchemy)}
+    alchemy.disabled=button.disabled||!window.CCGLostSizzlerV142ArtefactShopStability?.isInstalled?.();
+    let memory=document.getElementById("training-memory-btn");if(!memory){memory=document.createElement("button");memory.id="training-memory-btn";memory.type="button";memory.className="tutorial-primary-option";memory.textContent="Memory vault";memory.dataset.menuKicker="PUZZLE PRACTICE";memory.dataset.menuCopy="WATCH · REMEMBER · REPEAT";alchemy.insertAdjacentElement("afterend",memory)}
+    let torch=document.getElementById("training-torch-btn");if(!torch){torch=document.createElement("button");torch.id="training-torch-btn";torch.type="button";torch.className="tutorial-primary-option";torch.textContent="Torch sequence";torch.dataset.menuKicker="PUZZLE PRACTICE";torch.dataset.menuCopy="NORTH · EAST · SOUTH · WEST";memory.insertAdjacentElement("afterend",torch)}
+    memory.disabled=torch.disabled=button.disabled;
+    let bridge=document.getElementById("training-bridge-btn");if(!bridge){bridge=document.createElement("button");bridge.id="training-bridge-btn";bridge.type="button";bridge.className="tutorial-primary-option";bridge.textContent="Weight bridge";bridge.dataset.menuKicker="TRICK AND TREAT";bridge.dataset.menuCopy="DROP · CROSS · REBUILD · RECOVER";torch.insertAdjacentElement("afterend",bridge)}
+    bridge.disabled=button.disabled;
+    let crossbow=document.getElementById("training-crossbow-btn");if(!crossbow){crossbow=document.createElement("button");crossbow.id="training-crossbow-btn";crossbow.type="button";crossbow.className="tutorial-primary-option";crossbow.textContent="Crossbow gallery";crossbow.dataset.menuKicker="DIRECTIONAL HAZARDS";crossbow.dataset.menuCopy="WATCH · CROSS · RECOVER";bridge.insertAdjacentElement("afterend",crossbow)}
+    let boulder=document.getElementById("training-boulder-btn");if(!boulder){boulder=document.createElement("button");boulder.id="training-boulder-btn";boulder.type="button";boulder.className="tutorial-primary-option";boulder.textContent="Rolling boulder";boulder.dataset.menuKicker="ENVIRONMENTAL HAZARDS";boulder.dataset.menuCopy="TRIGGER · DODGE · SURVIVE";crossbow.insertAdjacentElement("afterend",boulder)}
+    crossbow.disabled=boulder.disabled=button.disabled;
+    let wind=document.getElementById("training-wind-btn");if(!wind){wind=document.createElement("button");wind.id="training-wind-btn";wind.type="button";wind.className="tutorial-primary-option";wind.textContent="Wind tunnel";wind.dataset.menuKicker="ENVIRONMENTAL HAZARDS";wind.dataset.menuCopy="ENTER · EXTINGUISH · RELIGHT";boulder.insertAdjacentElement("afterend",wind)}
+    wind.disabled=button.disabled;
+    let quest=document.getElementById("training-quest-btn");if(!quest){quest=document.createElement("button");quest.id="training-quest-btn";quest.type="button";quest.className="tutorial-primary-option";quest.textContent="Quest Hall";quest.dataset.menuKicker="NPC CONTRACT";quest.dataset.menuCopy="ACCEPT · ACTIVATE · CLAIM";wind.insertAdjacentElement("afterend",quest)}
+    quest.disabled=button.disabled;
+    let secret=document.getElementById("training-secret-btn");if(!secret){secret=document.createElement("button");secret.id="training-secret-btn";secret.type="button";secret.className="tutorial-primary-option";secret.textContent="Chamber of Secrets";secret.dataset.menuKicker="HIDDEN PASSAGES";secret.dataset.menuCopy="DISCOVER · ENTER · LOOT";quest.insertAdjacentElement("afterend",secret)}
+    secret.disabled=button.disabled;
+    let recovery=document.getElementById("training-recovery-btn");if(!recovery){recovery=document.createElement("button");recovery.id="training-recovery-btn";recovery.type="button";recovery.className="tutorial-primary-option";recovery.textContent="Death and recovery";recovery.dataset.menuKicker="SURVIVAL PRACTICE";recovery.dataset.menuCopy="DEFEAT · RESPAWN · RECOVER";secret.insertAdjacentElement("afterend",recovery)}
+    recovery.disabled=button.disabled;
+    let guardian=document.getElementById("training-guardian-btn");if(!guardian){guardian=document.createElement("button");guardian.id="training-guardian-btn";guardian.type="button";guardian.className="tutorial-primary-option";guardian.textContent="Guardian arena";guardian.dataset.menuKicker="GUARDIAN COMBAT";guardian.dataset.menuCopy="DODGE · ATTACK · DEFEAT";recovery.insertAdjacentElement("afterend",guardian)}
+    guardian.disabled=button.disabled;
+    let sanctuary=document.getElementById("training-sanctuary-btn");if(!sanctuary){sanctuary=document.createElement("button");sanctuary.id="training-sanctuary-btn";sanctuary.type="button";sanctuary.className="tutorial-primary-option";sanctuary.textContent="Sanctuary";sanctuary.dataset.menuKicker="SAFE REFUGE";sanctuary.dataset.menuCopy="FIND · ENTER · HEAL";guardian.insertAdjacentElement("afterend",sanctuary)}
+    sanctuary.disabled=button.disabled;
+    let exit=document.getElementById("training-exit-btn");if(!exit){exit=document.createElement("button");exit.id="training-exit-btn";exit.type="button";exit.className="tutorial-primary-option";exit.textContent="Exit chamber";exit.dataset.menuKicker="FLOOR PROGRESSION";exit.dataset.menuCopy="OBJECTIVE · UNLOCK · STAIRS";sanctuary.insertAdjacentElement("afterend",exit)}
+    exit.disabled=button.disabled;
+    let sigil=document.getElementById("training-sigil-btn");if(!sigil){sigil=document.createElement("button");sigil.id="training-sigil-btn";sigil.type="button";sigil.className="tutorial-primary-option";sigil.textContent="Final Sigil escape";sigil.dataset.menuKicker="CITADEL PRACTICE";sigil.dataset.menuCopy="LOCKDOWN · SIGIL · ESCAPE";exit.insertAdjacentElement("afterend",sigil)}
+    sigil.disabled=button.disabled;
+    let toggle=document.getElementById("training-grounds-toggle"),panel=document.getElementById("training-grounds-chambers");
+    if(!toggle){toggle=document.createElement("button");toggle.id="training-grounds-toggle";toggle.type="button";toggle.className="tutorial-primary-option";toggle.textContent="Training Grounds";toggle.dataset.menuKicker="REPEATABLE PRACTICE";toggle.dataset.menuCopy="CHOOSE A LESSON · NO CAMPAIGN SAVE";toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls","training-grounds-chambers");tutorial.insertAdjacentElement("afterend",toggle)}
+    if(!panel){panel=document.createElement("div");panel.id="training-grounds-chambers";panel.className="menu-buttons hidden";panel.setAttribute("role","group");panel.setAttribute("aria-label","Training Grounds chambers");toggle.insertAdjacentElement("afterend",panel);toggle.addEventListener("click",()=>{const open=panel.classList.contains("hidden");panel.classList.toggle("hidden",!open);toggle.setAttribute("aria-expanded",String(open));if(open)panel.querySelector("button:not([disabled])")?.focus?.({preventScroll:true})})}
+    toggle.disabled=button.disabled;
+    for(const [node,label] of [[button,"Combat and movement"],[equipment,"Inventory and equipment"],[merchant,"Merchant trading"],[traps,"Blade traps"],[rescue,"Scout rescue"],[death,"Death Stalker"],[count,"Count Loadula"],[alchemy,"Banishment alchemy"],[memory,"Memory vault"],[torch,"Torch sequence"],[bridge,"Weight bridge"],[crossbow,"Crossbow gallery"],[boulder,"Rolling boulder"],[wind,"Wind tunnel"],[quest,"Quest Hall"],[secret,"Chamber of Secrets"],[recovery,"Death and recovery"],[guardian,"Guardian arena"],[sanctuary,"Sanctuary"],[exit,"Exit chamber"],[sigil,"Final Sigil escape"]]){if(node.parentElement!==panel)panel.appendChild(node);if(node.textContent!==label)node.textContent=label}
+    if(toggle.disabled&&!panel.classList.contains("hidden")){panel.classList.add("hidden");toggle.setAttribute("aria-expanded","false")}
+    return true;
+  }
+
   function bindSoloDirect(){
     if(soloBound)return;
     const solo=document.getElementById("solo-btn");
@@ -382,7 +450,7 @@
   }
 
   function tick(){
-    ensureStyle();ensurePrimaryTutorialButton();bindSoloDirect();hideRedundantChoices();
+    ensureStyle();ensurePrimaryTutorialButton();ensureTrainingButton();bindSoloDirect();hideRedundantChoices();
     const state=tutorialState();
     if(queuedLaunch!==null&&state&&typeof startSolo==="function"){
       const requested=queuedLaunch;queuedLaunch=null;launchSolo(requested);return;
