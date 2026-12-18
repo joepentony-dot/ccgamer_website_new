@@ -82,6 +82,8 @@ try{
     const c=await newContext({viewport:{width,height}});
     await c.addInitScript(mode=>{try{localStorage.setItem("ccg-mode",mode);}catch{}},mode);
     const p=await c.newPage();await p.goto(home,{waitUntil:"domcontentloaded"});await picks(p);
+    await p.locator(".home-archive-launchpad").screenshot({path:path.join(out,width+"-"+mode+"-launchpad.png"),animations:"disabled"});
+    await p.locator(".home-discovery-shops").screenshot({path:path.join(out,width+"-"+mode+"-shops.png"),animations:"disabled"});
     const primary=p.locator(".home-archive-launchpad > .home-discovery-primary");
     assert.equal(await primary.count(),4);
     const boxes=await primary.evaluateAll(nodes=>nodes.map(a=>{const r=a.getBoundingClientRect();return {href:a.getAttribute("href"),x:r.x,y:r.y,w:r.width,h:r.height,visible:getComputedStyle(a).display!=="none"};}));
@@ -95,9 +97,12 @@ try{
     // navigation copies, and separately preserve the drawer destination.
     assert.equal(await p.locator('main a[data-ccg-revenue-link="fourthwall-merch"]').count(),1);
     assert.equal(await p.locator('.home-discovery-shops a[data-ccg-revenue-link="fourthwall-merch"]').count(),1);
-    const drawerMerch=p.locator('a.ccg-nav__link--merch[data-ccg-revenue-link="fourthwall-merch"]');
-    assert.equal(await drawerMerch.count(),1);
-    assert.equal(await drawerMerch.getAttribute("href"),"https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp");
+    // Both adaptive navigation owners may supply this same link. The
+    // desktop overflow owner uses ccg-nav-fit__link, not --merch.
+    const navMerch=p.locator('header a[data-ccg-revenue-link="fourthwall-merch"]');
+    await navMerch.first().waitFor({state:"attached"});
+    const navLinks=await navMerch.evaluateAll(nodes=>nodes.map(a=>({href:a.getAttribute("href"),target:a.target,rel:a.rel})));
+    assert.ok(navLinks.every(a=>a.href==="https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp"&&a.target==="_blank"&&a.rel.includes("noopener")));
     assert.equal(await p.locator('.home-discovery-shops a[href="/retro-shop.html"]').count(),1);
     assert.equal(await p.locator(".home-merch-promo,.ccg-amazon-home-promo").count(),0);
     const shop=await p.locator(".home-discovery-shops__links a").evaluateAll(nodes=>nodes.map(a=>a.getBoundingClientRect().toJSON()));
