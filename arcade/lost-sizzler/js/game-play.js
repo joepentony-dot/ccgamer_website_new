@@ -1610,18 +1610,28 @@ function updateNamedEncounters(){
 function reconcileClearedSigilLockdown(){
   if(!host?.sigilLockdown||host.sigilResolved||host.sigilRoomId==null||!host.objective?.complete)return false;
   if(SYS.sigilDefendersAlive(host).length>0)return false;
-  host.sigilResolved=true;
-  host.sigilLockdown=false;
   const hasSigil=Boolean(host.exitSigilCollected)||(host.items||[]).some(item=>item?.active&&item.kind==="exitSigil");
   if(!hasSigil){
     const room=world.rooms?.[host.sigilRoomId];
     const fallback=room?{x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)}:null;
-    const drop=host.sigilDropPos||fallback;
+    const origin=host.sigilDropPos||fallback;
+    let drop=origin?r423LocalLootCell(origin):null;
+    if(!drop&&room){
+      for(let y=room.y+1;y<room.y+room.h&&!drop;y++)for(let x=room.x+1;x<room.x+room.w&&!drop;x++){
+        if(W.roomAt(world,x,y)!==host.sigilRoomId)continue;
+        const q=r423LocalLootCell({x,y});
+        if(q&&W.roomAt(world,q.x,q.y)===host.sigilRoomId)drop=q;
+      }
+    }
+    // Keep recovery pending instead of marking a missing mandatory item dropped.
+    if(!drop)return false;
     if(drop){
       host.items=host.items||[];
       host.items.push({id:`exit-sigil-recovered-${Number(run?.floor||1)}-${host.sigilRoomId}`,x:drop.x,y:drop.y,kind:"exitSigil",active:true,title:"EXIT SIGIL"});
     }
   }
+  host.sigilResolved=true;
+  host.sigilLockdown=false;
   host.exitSigilDropped=true;
   for(const door of host.doors||[])if(door.sigilGate){
     door.locked=false;
