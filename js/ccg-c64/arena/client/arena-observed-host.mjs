@@ -1,19 +1,19 @@
 /** Shared observed-game host. Paradroid is currently the only explicitly admitted adapter. */
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
-import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261216_registry_v1';
+import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261217_receipt_close_v1';
 import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_shared_board_v1';
 export function createObservedArenaHost({enabled=false,paradroidAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  const profile=arenaScoreProfile(gameKey);
  if(enabled!==true||paradroidAdmission!==true||gameKey!=='c64-paradroid'||!profile||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!observer)return null;
- let disposed=false,epoch=0,run=null,index=0,nativeArmed=false;
+ let disposed=false,epoch=0,run=null,activeTransport=null,index=0,nativeArmed=false;
  const current=()=>!disposed&&isCurrent();
  const transport=()=>makeTransport({enabled:true,win,profile,fetchImpl,paradroidAdmission:true});
  const reader=createArenaBoardReader({openTransport:transport,isCurrent:current,onBoard});
  const locked=()=>['starting','booting','running','submitting','settling-zero','submission-unknown'].includes(run?.phase);
  const ready=()=>current()&&observer.canArm===true&&!locked();
  function invalidate(){
-  epoch++;const old=run;run=null;index=0;nativeArmed=false;
+  epoch++;const old=run;run=null;activeTransport=null;index=0;nativeArmed=false;
   if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only'});}
  }
  async function reserve(publishName){
@@ -24,7 +24,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
    onBoard:rows=>{if(current()&&rev===epoch)reader.publish(rows);},
    onResult:d=>{if(current()&&rev===epoch)onResult(d);}});
   if(!next){t.close();return null;}
-  run=next;
+  run=next;activeTransport=t;
   const ok=await next.start({publishName,consent:true});
   if(!ok||!current()||epoch!==rev||run!==next)return null;
   if(!observer.canArm){invalidate();return null;}
@@ -44,7 +44,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
   if(observer.phase==='completed')return run.completeZero({frameIndex:completedIndex,terminalObserved:true,stableFrames:25});
   return null;
  }
- function authChanged(e){if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();observer.reset();}
+ function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();observer.reset();}
  win.addEventListener?.('ccg:auth-changed',authChanged);
  return Object.freeze({reserve,arm,observe,readBoard:reader.read,invalidate,checkStatus:()=>run?.checkStatus(),get canArm(){return ready();},get phase(){return run?.phase??'idle';},dispose(){if(disposed)return;disposed=true;invalidate();observer.reset();reader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}});
 }

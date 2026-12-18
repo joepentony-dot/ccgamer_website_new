@@ -238,12 +238,6 @@ test('mounted Sierra all-busy finish cancels the bound receipt and allows anothe
  c.dispose();
 });
 
-test('Crossfire guest F1 before a fresh boundary preserves native fallback',async()=>{
- const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
- await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest entry');
- assert.equal(c.requestNativeF1(),false,'initial local input must not be swallowed');
- assert.deepEqual(actions(x),['board']);c.dispose();
-});
 test('prominent guest invitation appears above game; local completion retains score without receipt',async()=>{
  const x=setup({guest:true}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
  await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest entry');
@@ -483,6 +477,55 @@ test('Crossfire consecutive ranked games keep personal best and retain latest lo
  c.dispose();
 });
 
+
+async function repeatMemberSignIn(x){
+ const {data:{session}}=await (await x.win.ccgSupabase.getClient()).auth.getSession();
+ x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_IN',session,user:session.user}}));
+ await new Promise(resolve=>setTimeout(resolve,0));
+}
+test('Dropzone consecutive FIRE attempts preserve receipts across sign-in repeats and refresh the best',async()=>{
+ const x=setup({personalBest:true}),f=dropFixture(x),c=await f.mount();
+ try{
+  await until(()=>actions(x).length===1,'board');f.tick(c);
+  const scores=[930,280,1250];
+  for(const [i,score] of scores.entries()){
+   await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
+   f.tick(c,0);f.tick(c,score);await repeatMemberSignIn(x);
+   f.tick(c,score,true,25);
+   await until(()=>actions(x).filter(a=>a==='board').length===i+2,'automatic board refresh');
+   const best=Math.max(...scores.slice(0,i+1)).toLocaleString('en-GB');
+   await until(()=>x.stage.find(el=>el.className==='ccg-arena-cabinet-board').find(el=>el.tag==='strong'&&el.textContent===best),'best displayed');
+  }
+  assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),scores);
+  assert.equal(actions(x).filter(a=>a==='start').length,3);assert(!actions(x).includes('cancel'));
+ }finally{c.dispose();}
+});
+
+for(const change of ['sign-out','profile change','consent removal','session replacement']){
+ test('Dropzone stops score submission on '+change,async()=>{
+  const x=setup(),f=dropFixture(x),c=await f.mount();
+  try{
+   await until(()=>actions(x).length===1,'board');f.tick(c);
+   await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
+   f.tick(c,0);f.tick(c,930);
+   if(change==='sign-out')x.logout();
+   if(change==='profile change'){x.win.ccgCommunityAuth.getProfile=()=>({id:ID,display_name:'Changed'});await repeatMemberSignIn(x);}
+   if(change==='consent removal'){x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'no');await repeatMemberSignIn(x);}
+   if(change==='session replacement'){
+    const session={user:{id:ID},access_token:jwt({sub:ID,session_id:AID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
+    x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_IN',session}}));
+   }
+   f.tick(c,930,true,30);await new Promise(resolve=>setTimeout(resolve,10));
+   assert.equal(actions(x).filter(a=>a==='start').length,1);assert(!actions(x).includes('finish'));
+  }finally{c.dispose();}
+ });
+}
+test('Crossfire guest F1 before a fresh boundary preserves native fallback',async()=>{
+ const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest entry');
+ assert.equal(c.requestNativeF1(),false,'initial local input must not be swallowed');
+ assert.deepEqual(actions(x),['board']);c.dispose();
+});
 
 test('Crossfire rapid F1 cannot discard a ranked receipt; consecutive higher and lower scores retain best',async()=>{
  const x=setup({personalBest:true}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
