@@ -520,7 +520,7 @@ window.CCGWorld=(()=>{
     visual.v293VisualAxis=Math.abs(delta)<.035?null:axis;
   }
   function woodenObjectiveProp(p){
-    return Boolean(p&&!p.destroyed&&/(?:^|[-_])(?:crate|box|barrel|cask)$/.test(String(p.kind||"")));
+    return Boolean(p&&!p.destroyed&&/(?:^|[-_])(?:crate|box|barrel|cask|pot|urn|vase)$/.test(String(p.kind||"")));
   }
   function woodenObjectiveAt(host,x,y){
     const entries=host?.v293WoodenObjectiveCells?.get(x+","+y)||[];
@@ -577,7 +577,11 @@ window.CCGWorld=(()=>{
       };
       const candidates=[];
       for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(floor(x,y)&&!reserved.has(key(x,y)))candidates.push({x,y,d:Math.abs(x-prop.x)+Math.abs(y-prop.y)});
-      candidates.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
+      // Containers favour the perimeter and corners rather than lining up at the same origin.
+      const edge=q=>Math.min(q.x-room.x,room.x+room.w-q.x,q.y-room.y,room.y+room.h-q.y);
+      const corner=q=>Math.min(q.x-room.x,room.x+room.w-q.x)+Math.min(q.y-room.y,room.y+room.h-q.y);
+      const score=q=>edge(q)*4+corner(q)*.35+q.d*.5+(hash(String(prop.id)+"|"+q.x+","+q.y)%11)*.18;
+      candidates.sort((a,b)=>score(a)-score(b)||a.y-b.y||a.x-b.x);
       return candidates.find(q=>safe(q.x,q.y))||null;
     }
     // First retain original room ownership/position wherever safe. Queue
