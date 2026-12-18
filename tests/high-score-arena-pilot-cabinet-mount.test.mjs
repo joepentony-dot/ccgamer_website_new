@@ -49,3 +49,25 @@ test('Paradroid denied pilot and Aztec never mount ranked controller',async()=>{
   const x=fixture(options),c=await x.future(entry);assert(c);assert.equal(c.filterNativeFire,null);assert.equal(x.stats().opens,opens);assert.equal(x.stats().rankedMounts,0);c.dispose();
  }
 });
+
+
+test('automatic entry follows mobile SCORE state and closes on new gameplay without losing status',async()=>{
+ const {createArenaAutomaticEntryPanel}=await import('../js/ccg-c64/arena/view/arena-entry-panel.mjs');
+ let observer,disconnected=false,mediaListener;
+ const media={matches:true,addEventListener(_k,f){mediaListener=f;},removeEventListener(){mediaListener=null;}};
+ function element(){return {children:[],attrs:{},events:{},style:{setProperty(k,v){this[k]=v;},removeProperty(k){delete this[k];}},append(...v){this.children.push(...v);},setAttribute(k,v){this.attrs[k]=v;},getAttribute(k){return this.attrs[k]??null;},addEventListener(k,f){this.events[k]=f;},removeEventListener(k){delete this.events[k];},click(){this.events.click?.();},remove(){this.removed=true;}};}
+ const button=element();button.setAttribute('aria-expanded','false');button.addEventListener('click',()=>{button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')==='true'?'false':'true');observer?.();});
+ const stage={closest:()=>({querySelector:()=>button}),insertAdjacentElement(_where,p){this.panel=p;}};
+ const win={matchMedia:()=>media,MutationObserver:class{constructor(f){observer=f;}observe(){}disconnect(){disconnected=true;observer=null;}},addEventListener(){},removeEventListener(){}};
+ const participation={getState:()=>({mode:'ranked',memberId:'member',displayName:'Player'})};
+ const controller=createArenaAutomaticEntryPanel({doc:{createElement:element},stage,game:'Crossfire',gameKey:'c64-crossfire-sierra-online',win,participation,makeBestTransport:()=>null});
+ const panel=stage.panel,close=panel.children.find(e=>e.textContent==='CLOSE');
+ assert.equal(panel.hidden,true);assert.equal(panel.style.display,'none');
+ button.click();assert.equal(panel.hidden,false);assert.equal(panel.style.display,undefined);
+ close.click();assert.equal(button.getAttribute('aria-expanded'),'false');assert.equal(panel.hidden,true);
+ button.click();controller.sync(true,true);assert.equal(panel.hidden,true);
+ controller.status('recorded','SCORE SAVED',100);controller.finish(100);assert.equal(panel.hidden,true);
+ button.click();assert.equal(panel.hidden,false);assert(panel.children.some(e=>e.textContent==='SCORE SAVED'));
+ media.matches=false;mediaListener();assert.equal(panel.hidden,false);assert.equal(close.hidden,true);
+ controller.dispose();assert.equal(disconnected,true);assert.equal(mediaListener,null);assert.equal(panel.removed,true);
+});
