@@ -206,15 +206,45 @@ function tryDoor(p,x,y){
 }
 function chestScoreReward(chest){if(chest?.weightBridgeReward)return 1500;return 100+Math.min(400,Math.max(0,Math.floor(Number(chest?.depth)||0))*25)}
 function chestBronzeDoorAlreadyPaid(chest){const roomId=Number(chest?.roomId);if(!Number.isFinite(roomId))return false;return(host.doors||[]).some(d=>d.type==="bronze"&&Number(d.roomId)===roomId&&!d.locked)}
+// R310: the two fixed adventure caches use the canonical atomic inventory
+// writer before committing chest score or opening. A full bag cannot eat
+// a prize, and the vault's two potions are a single all-or-nothing claim.
+function r310ClaimAdventureCache(p,chest,inventory){
+  if(!chest?.r305VaultCache&&!chest?.r309RuneCache)return null;
+  const loot=chest.loot;
+  // Only an explicitly authored R336 vault can substitute a canonical portable supply.
+  if(chest.r305VaultCache&&chest.r336VariedVault&&loot?.kind!=="potion"){
+    const def=inventory.portableSupply(loot?.kind);
+    if(!chest.active||chest.opened||!p||!def||loot.qty!==1)return false;
+    return inventory.inventoryAdd(p,{kind:def.kind,name:def.name,short:def.short,qty:1});
+  }
+  const kind=chest.r305VaultCache?"potion":"mapReveal",qty=chest.r305VaultCache?2:1;
+  if(!chest.active||chest.opened||!p||loot?.kind!==kind||loot.qty!==qty)return false;
+  return inventory.inventoryAdd(p,{kind,name:loot.name,short:kind==="potion"?"POTION":"MAP",qty});
+}
 function openChest(p,chest){
   if(!chest?.active)return true;const roomKeyPaid=chestBronzeDoorAlreadyPaid(chest);if(chest.locked&&!roomKeyPaid&&p.bronzeKeys<=0){const now=performance.now();if(!chest._lockedFeedbackAt||now-chest._lockedFeedbackAt>=1200){chest._lockedFeedbackAt=now;S.sfx("locked");showToast("LOCKED CHEST","A bronze key opens it. Come back after finding one.","red",4200,{dropIfBusy:true})}return false}
+  if(!chest.loot&&!chest.weightBridgeReward)chest.loot=PGR.lootForChest(chest,run,Math.random);
+  const def=PGR.portableSupply(chest.loot?.kind);
+  let adventureClaim=r310ClaimAdventureCache(p,chest,PGR);
+  if(def&&adventureClaim===null){
+    adventureClaim=Boolean(!chest.opened&&chest.loot.qty===1&&PGR.inventoryAdd(p,{kind:def.kind,name:def.name,short:def.short,qty:1}));
+    if(adventureClaim)chest.r317PortableLootDelivered=true;
+  }
+  if(adventureClaim===false){
+    const now=performance.now();
+    if(!Number.isFinite(chest._r310FullAt)||now-chest._r310FullAt>=1200){chest._r310FullAt=now;showToast("INVENTORY FULL","Free enough space for the complete cache reward. The chest has not been claimed.","red",4500,{dropIfBusy:true})}
+    return false;
+  }
+  // The late R1 confirmation owner must not recover loot already delivered here.
+  if(adventureClaim===true&&(chest.r305VaultCache||chest.r309RuneCache))chest.r312AdventureLootDelivered=true;
   const paidBronzeKey=Boolean(chest.locked&&!roomKeyPaid);if(chest.locked&&!roomKeyPaid)p.bronzeKeys--;if(paidBronzeKey)try{window.CCGLostSizzlerVoice?.say?.("chestUnlocked",{cooldown:0})}catch(_){}chest.locked=false;
   chest.opened=true;chest.openedAt=performance.now();chest.active=false;host.revision++;run.stats.chests++;S.sfx("chest");shake=4;
   const loot=chest.loot||(chest.weightBridgeReward?(PGR.magicSackTier?.(p)||0)<3?{kind:"magicSack",rarity:"GOLD MEDAL",name:"Magic Sack"}:{kind:"mapReveal",rarity:"GOLD MEDAL",name:"Cartographer's Eye"}:PGR.lootForChest(chest,run,Math.random)),evolvingWeapon=loot.kind==="weaponLoot"&&Boolean(window.CCGLostSizzlerV142R47FirearmEvolution),name=evolvingWeapon?"WEAPON CACHE":loot.weapon?.displayName||loot.name||loot.kind.toUpperCase(),col=loot.rarity==="GOLD MEDAL"?P.gold:loot.rarity==="ZZAP! 97%"?P.pink:P.cyan,scoreReward=chestScoreReward(chest);
   chest.rewardScore=scoreReward;score+=scoreReward;
   showToast(chest.weightBridgeReward?"TRICKSTER CACHE OPENED":"CHEST OPENED",chest.weightBridgeReward?`The far-side prize pays off: ${name}, +${scoreReward.toLocaleString()} score and a high-tier bridge reward.`:`Inside: ${name}. +${scoreReward.toLocaleString()} score.`,loot.rarity==="GOLD MEDAL"?"gold":loot.rarity==="ZZAP! 97%"?"red":"cyan",chest.weightBridgeReward?9000:7000);
   floatText(chest.x,chest.y,`+${scoreReward.toLocaleString()} SCORE`,P.gold,{life:2600});
-  setTimeout(()=>{if(["playing","inventory"].includes(mode)){floatPickupText(p,name,col);applyLoot(loot,p)}},500);
+  setTimeout(()=>{if(["playing","inventory"].includes(mode)){floatPickupText(p,name,col);if(adventureClaim!==true)applyLoot(loot,p)}},500);
   return true
 }
 function tryChest(p,x,y){
@@ -241,6 +271,11 @@ function tryChest(p,x,y){
 function diagonalClear(dx,dy,p){if(!dx||!dy)return true;return W.playerWalkable(world.map,p.x+dx,p.y,host)&&W.playerWalkable(world.map,p.x,p.y+dy,host)}
 function activateSwitch(s,p,shot=false){
   if(!s?.active)return false;
+  if(s.r321Reset){
+    const reset=window.CCGLostSizzlerV142R115FloorTrials?.resetStone?.(world,host,p,s,shot,localPlayers());
+    if(reset){S.sfx("door");showToast("STONEWORK RESET","The stone returned to its starting position.","cyan",4500);updateQuests()}
+    return Boolean(reset);
+  }
   if(s.weightBridgeSwitch){
     const b=host.weightBridge;
     if(!shot){if(b?.collapsed)showToast("BRIDGE SWITCH — SHOOT IT","The mechanism is mounted out of reach. Fire one shot into the switch to deploy the replacement bridge.","cyan",6500);return false}
@@ -340,7 +375,16 @@ const authoritativeTrapApi=Object.freeze({
 });
 window.CCGLostSizzlerV142R19MobileTrapLayoutStability=authoritativeTrapApi;
 window.CCGLostSizzlerV142R58AuthoritativeTrapCore=authoritativeTrapApi;
-function triggerRescue(p){const r=host.rescue;if(!r||r.rescued)return;if(!r.following&&md(p,r)<=1){r.following=true;r.found=true;showToast("CCG SCOUT FOUND","Escort the scout itself into one of the permanently lit sanctuary rooms. It follows the nearest player.","green",9000);const activeRun=run;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&r.following&&!r.rescued)window.CCGLostSizzlerVoice?.say?.("escortScout",{cooldown:0})}catch(_){}},2400)}}
+// R348: the escort is a world NPC, never part of the player's death loot.
+function r348LeaveScoutAtDeathCache(hostState,cache){
+  const scout=hostState?.rescue;
+  if(!scout?.following||scout.rescued||!Number.isFinite(cache?.x)||!Number.isFinite(cache?.y))return false;
+  scout.x=scout.rx=cache.x;scout.y=scout.ry=cache.y;
+  scout.following=false;scout.found=true;scout.rescued=false;scout.r348WaitingAtDeath=true;
+  delete scout._ccgLaggingVoiceAt;delete scout._ccgSanctuaryVoice;
+  return true;
+}
+function triggerRescue(p){const r=host.rescue;if(!r||r.rescued)return;if(!r.following&&md(p,r)<=1){const recovering=r.r348WaitingAtDeath===true;r.following=true;r.found=true;delete r.r348WaitingAtDeath;showToast(recovering?"CCG SCOUT REJOINED":"CCG SCOUT FOUND","Escort the scout itself into one of the permanently lit sanctuary rooms. It follows the nearest player.","green",9000);const activeRun=run;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&r.following&&!r.rescued)window.CCGLostSizzlerVoice?.say?.("escortScout",{cooldown:0})}catch(_){}},2400)}}
 function triggerArena(p){for(const a of host.arenas||[])if(!a.triggered&&W.roomAt(world,p.x,p.y)===a.roomId){a.triggered=true;a.wave=1;SYS.lockRoomDoors(host,a.roomId,true);showToast("ARENA LOCKDOWN","Doors sealed. Survive the ambush to reopen them and earn a bonus chest.","red",7000);spawnArenaWave(a,4)}}
 function timedChamberCountdown(t=null){const node=document.getElementById("timed-chamber-countdown");if(!node)return;const active=t||((host?.timedRooms||[]).find(row=>row?.triggered&&!row?.cleared));if(!active){node.classList.add("hidden");node.textContent="TIMED CHAMBER · 30s";return}const seconds=Math.max(0,Math.ceil(Number(active.timeLeft||0)/1000));node.textContent=`TIMED CHAMBER · ${seconds}s`;node.classList.remove("hidden")}
 function triggerTimed(p){
@@ -381,6 +425,135 @@ function timedHunterSpawnCell(roomId,player,stalker){
     const db=Math.abs(b.x-centre.x)+Math.abs(b.y-centre.y);
     return da-db||a.y-b.y||a.x-b.x;
   })[0]||null;
+}
+// R349: optional campaign contracts, held in the run ledger rather than loot.
+function r349ContractSpec(floor){
+  const roles=[
+    {name:"MARA STONEWARD",role:"orin",title:"The Broken Patrol",stat:"kills",goal:6,task:"Defeat 6 enemies",gold:4},
+    {name:"ELARA QUILL",role:"nix",title:"The Lost Records",stat:"chests",goal:2,task:"Open 2 treasure chests",gold:4},
+    {name:"GARRICK ASH",role:"bex",title:"The Corrupted Guard",stat:"champions",goal:1,task:"Defeat 1 champion",gold:5},
+    {name:"SISTER ROWAN",role:"alchemist",title:"Forgotten Blessings",stat:"shrines",goal:1,task:"Activate 1 shrine",gold:3},
+    {name:"BRAM COPPERHAND",role:"merchant",title:"Silence the Foundry",stat:"generators",goal:1,task:"Destroy 1 monster generator",gold:5},
+    {name:"TAMSIN VEIL",role:"scout",title:"Behind the Stone",stat:"secrets",goal:1,task:"Discover 1 secret",gold:5},
+    {name:"OSRIC FEN",role:"orin",title:"Uncharted Depths",stat:"rooms",goal:5,task:"Explore 5 new rooms",gold:4}
+  ];
+  return roles[(floor-2)%roles.length];
+}
+// Offer only contracts with sufficient remaining floor targets. R382 expands
+// the original seven contracts with three alternatives for each giver.
+function r382ContractCatalogue(floor){
+  const base=r349ContractSpec(floor),extra={
+    "MARA STONEWARD":[["Hold the Line","kills",9,"Defeat 9 enemies",6],["The Fighting Pit","arena",1,"Clear a combat arena",7],["Bring Them Home","rescue",1,"Escort the scout to safety",6]],
+    "ELARA QUILL":[["The Sealed Archive","memory",1,"Solve the memory vault",7],["Pages in the Dust","rooms",4,"Explore 4 new rooms",4],["The Hidden Collection","secrets",2,"Discover 2 secrets",6]],
+    "GARRICK ASH":[["A Trial of Nerves","timed",1,"Survive a timed chamber",7],["Hunt the Elite","champions",2,"Defeat 2 champions",7],["Break Their Ranks","kills",8,"Defeat 8 enemies",5]],
+    "SISTER ROWAN":[["Light the Dark","torches",1,"Solve the torch sequence",7],["Consecrated Stone","shrines",2,"Activate 2 shrines",5],["Cleanse the Crypt","kills",5,"Defeat 5 enemies",4]],
+    "BRAM COPPERHAND":[["A Bridge Too Far","bridge",1,"Defeat the bridge thief",8],["Shut Down the Works","generators",2,"Destroy 2 monster generators",7],["Tools of the Trade","chests",3,"Open 3 treasure chests",5]],
+    "TAMSIN VEIL":[["The Missing Scout","rescue",1,"Escort the scout to safety",6],["The Hidden Passage","secrets",2,"Discover 2 secrets",6],["Beyond the Gate","rooms",6,"Explore 6 new rooms",6]],
+    "OSRIC FEN":[["The Silent Vault","memory",1,"Solve the memory vault",7],["Against the Clock","timed",1,"Survive a timed chamber",7],["A Cartographer's Due","rooms",3,"Explore 3 new rooms",3]]
+  };
+  return [base,...(extra[base.name]||[]).map(([title,stat,goal,task,gold])=>({...base,title,stat,goal,task,gold}))];
+}
+function r382ContractTargets(hostState,stat){
+  if(!hostState)return [];
+  if(stat==="arena"||stat==="timed")return (stat==="arena"?hostState.arenas||[]:hostState.timedRooms||[]).filter(q=>q&&q.id!=null).map(q=>({id:String(q.id),done:q.cleared===true}));
+  const q=({rescue:hostState.rescue,memory:hostState.memoryPuzzle,torches:hostState.sequenceTorchPuzzle,bridge:hostState.weightBridge})[stat];
+  if(!q)return [];
+  return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true}];
+}
+function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null){
+  const catalogue=r382ContractCatalogue(floor),base=catalogue[0];
+  const enemies=(hostState.enemies||[]).filter(e=>e?.alive&&e.hp>0&&!e.deathStalker&&!e.voidStalker);
+  const counts={kills:enemies.length,champions:enemies.filter(e=>e.champion).length,
+    chests:(hostState.chests||[]).filter(c=>c?.active&&!c.opened).length,
+    shrines:(hostState.shrines||[]).filter(s=>s?.active).length,
+    generators:(hostState.generators||[]).filter(g=>g?.alive).length,
+    secrets:(hostState.doors||[]).filter(d=>d?.hidden&&!d.discovered).length,
+    rooms:(worldState?.rooms||[]).filter(r=>r&&!r.optional&&r.id!==worldState.startRoomId&&r.id!==currentRoom&&!(hostState.enteredRoomIds||[]).includes(r.id)).length};
+  for(const stat of ["arena","timed","rescue","memory","torches","bridge"])counts[stat]=r382ContractTargets(hostState,stat).filter(q=>!q.done).length;
+  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat)),eligible=q=>!used.has(q.title)&&!priorStats.has(q.stat)&&counts[q.stat]>=q.goal;
+  // The first seven campaign floors keep their established contract if
+  // available; deeper floors and follow-ups prefer the new alternatives.
+  const order=floor>=9||history.length?[...catalogue.slice(1),base]:catalogue;
+  const available=order.find(eligible);if(available)return available;
+  const fallbacks=[{...base,title:"Clear the Passage",stat:"kills",goal:3,task:"Defeat 3 enemies",gold:3},{...base,title:"Recover the Supplies",stat:"chests",goal:1,task:"Open 1 treasure chest",gold:2},{...base,title:"Survey the Passage",stat:"rooms",goal:2,task:"Explore 2 new rooms",gold:2}];
+  return fallbacks.find(eligible)||null;
+}
+function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
+  if(quest.claimed)return quest.goal;
+  if(Array.isArray(quest.encounterTargets)){const allowed=new Set(quest.encounterTargets);return Math.min(quest.goal,r382ContractTargets(hostState,quest.stat).filter(q=>q.done&&allowed.has(q.id)).length);}
+  if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)&&Array.isArray(quest.visitedRoomTargets)){
+    const allowed=new Set(quest.roomTargets);
+    return Math.min(quest.goal,new Set(quest.visitedRoomTargets.filter(id=>allowed.has(id))).size);
+  }
+  return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
+}
+function r351RecordContractRoom(runState,roomId){
+  const key=String(runState?.floor),quests=[runState?.r349Contracts?.[key],runState?.r383ResidentContracts?.[key]];let changed=false;
+  for(const q of quests){
+    if(!q||q.claimed||q.stat!=="rooms"||!Array.isArray(q.roomTargets)||!q.roomTargets.includes(roomId))continue;
+    q.visitedRoomTargets=Array.isArray(q.visitedRoomTargets)?q.visitedRoomTargets:[];
+    if(q.visitedRoomTargets.includes(roomId))continue;
+    q.visitedRoomTargets.push(roomId);changed=true;
+  }
+  return changed;
+}
+function r383ResidentInteraction(p){
+  if(!p||mode!=="playing"||!run||run.floor<2||run.daily||run.specialMode||run.tutorial||run.tutorialSandbox)return false;
+  const npc=host.r383Resident;if(!npc?.active||md(p,npc)>1)return false;
+  const key=String(run.floor),ledger=run.r383ResidentContracts||(run.r383ResidentContracts={}),q=ledger[key];
+  if(!q){
+    const existing=[...(run.r382ContractHistory?.[key]||[]),run.r349Contracts?.[key]].filter(Boolean);
+    const spec=r350ContractOffer(npc.contractFloor,host,world,existing,W.roomAt(world,p.x,p.y));if(!spec)return false;
+    const next={...spec,npcId:npc.id,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
+    if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
+      next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);if(next.encounterTargets.length<next.goal)return false;
+    }
+    if(next.stat==="rooms"){
+      const visited=new Set(host.enteredRoomIds||[]);visited.add(W.roomAt(world,p.x,p.y));
+      next.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
+      next.visitedRoomTargets=[];if(next.roomTargets.length<next.goal)return false;
+    }
+    ledger[key]=next;showToast(spec.name+" — "+spec.title,spec.task+". Return to this Sanctuary for "+spec.gold+" Gold.","gold",6500);updateQuests();return true;
+  }
+  if(q.npcId!==npc.id||q.claimed||r349ContractProgress(run,q,host)<q.goal)return false;
+  q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
+  showToast("SANCTUARY CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold.","green",6500);S.sfx("pickup");updateQuests();sync();return true;
+}
+function r349QuestgiverInteraction(p){
+  const practice=Boolean(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host?.trainingFixture?.id==="quest-basics"&&host.r349Questgiver?.id===host.trainingFixture.npcId);
+  if(!p||mode!=="playing"||!run||run.daily||run.specialMode||run.tutorial||(run.tutorialSandbox&&!practice)||(run.floor<2&&!practice))return;
+  const npc=host.r349Questgiver;if(!npc)return;
+  const key=String(run.floor);
+  let q=run.r349Contracts?.[key];
+  if(md(p,npc)>1){if(!practice&&q?.claimed)q.r382Departed=true;return}
+  const history=run.r382ContractHistory?.[key]||[];
+  const followup=!practice&&q?.claimed&&q.r382Departed&&history.length===0;
+  if(!q||followup){
+    const other=run.r383ResidentContracts?.[key];
+    const spec=practice?r349ContractSpec(5):r350ContractOffer(run.floor,host,world,[...(followup?[q]:history),...(other?[other]:[])],W.roomAt(world,p.x,p.y));
+    if(!spec)return;
+    const previous=q;
+    const next={...spec,baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false};
+    if(["arena","timed","rescue","memory","torches","bridge"].includes(next.stat)){
+      next.encounterTargets=r382ContractTargets(host,next.stat).filter(v=>!v.done).map(v=>v.id);
+      if(next.encounterTargets.length<next.goal)return;
+    }
+    q=next;
+    if(q.stat==="rooms"){
+      const visited=new Set(host.enteredRoomIds||[]);
+      const currentRoom=W.roomAt(world,p.x,p.y);
+      visited.add(currentRoom);
+      q.roomTargets=(world.rooms||[]).filter(r=>r&&!r.optional&&r.id!==world.startRoomId&&!visited.has(r.id)).map(r=>r.id);
+      q.visitedRoomTargets=[];
+      if(q.roomTargets.length<q.goal)return;
+    }
+    if(followup){const archive=run.r382ContractHistory||(run.r382ContractHistory={});archive[key]=[{...previous}];}
+    (run.r349Contracts||(run.r349Contracts={}))[key]=q;
+    showToast(spec.name+" — "+spec.title,spec.task+". Return here for "+spec.gold+" Gold.","gold",6500);updateQuests();return;
+  }
+  if(q.claimed||r349ContractProgress(run,q)<q.goal||(practice&&(host.shrines||[]).find(s=>s.id===host.trainingFixture.shrineId)?.active!==false))return;
+  q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
+  showToast("CONTRACT COMPLETE",q.title+" — "+q.gold+" Gold."+(!practice&&!history.length?" Return later for further work, if available.":""),"green",6500);S.sfx("pickup");updateQuests();sync();
 }
 function triggerTrader(p){const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);const t=shops.find(x=>x.active&&x.x===p.x&&x.y===p.y);if(t)openShop(t,p)}
 function triggerDeathCache(p){for(const c of host.deathCaches||[])if(c.active&&c.x===p.x&&c.y===p.y){const r=PGR.recoverDeathCache(p,run,c);score+=r.score||0;S.sfx("pickup");host.revision++;const restored=r.progressionRecovered?(r.restoredSkill?` Level/stat restored: ${r.restoredSkill}.`:r.pendingLevelRestored?" Lost level entitlement restored.":r.restoredLevel?" Lost level restored.":""):"";showToast("DEATH CACHE RECOVERED",`${r.recovered} carried item${r.recovered===1?"":"s"}, ${r.games} rescued game${r.games===1?"":"s"}, ${Number(r.score||0).toLocaleString()} score and ${Number(r.xp||0).toLocaleString()} XP recovered.${restored}${r.remaining?` ${r.remaining} item${r.remaining===1?"":"s"} remain because your inventory is full.`:""}`,r.remaining?"cyan":"green",10000);if(r.levels?.length){S.sfx("level");if(Math.max(0,Number(p.pendingLevels)||0)>0)queueLevelChoice(p)}}}
@@ -552,7 +725,7 @@ function bossEnemyForFight(fight=bossFightState()){return fight?(host.enemies||[
 function triggerBossFight(p){
   const fight=bossFightState(),boss=bossEnemyForFight(fight);if(!fight||fight.cleared||!boss?.alive||W.roomAt(world,p.x,p.y)!==fight.roomId)return false;
   if(fight.triggered)return true;
-  fight.triggered=true;fight.phase=1;fight.attackMs=2200;fight.lastPhase=1;
+  fight.triggered=true;fight.phase=1;fight.attackMs=2200;fight.lastPhase=1;fight.r344BurstIndex=0;
   SYS.lockRoomDoors(host,fight.roomId,true);boss.aiState="chase";boss.lastSeen={x:p.x,y:p.y};boss.memoryMs=999999;boss.searchMs=0;boss.moveCooldown=220;boss.attackCooldown=500;
   S.sfx("alert");shake=Math.max(shake,8);showToast(`BOSS — ${fight.name}`,`${fight.subtitle||"The chamber seals."} Defeat it to reopen the room. Teleport is suppressed while the boss lives.`,"red",10500);host.revision++;return true
 }
@@ -561,7 +734,7 @@ function bossBurst(fight,boss,phase){
   // reach WORLD.walkable(map, x, y) with non-integer indexes and throw in
   // phase two/three, stopping the gameplay tick mid-Guardian fight.
   const dirs=phase>=2?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
-  const style=phase>=3&&fight.floor===15?(Math.floor(performance.now()/900)%2?"fire":"shock"):fight.style||"shock",power=phase>=3?3:2,ttl=phase>=3?12:10;
+  const style=phase>=3&&fight.floor===15?(Math.max(0,Math.floor(Number(fight.r344BurstIndex)||0))%2?"fire":"shock"):fight.style||"shock",power=phase>=3?3:2,ttl=phase>=3?12:10;
   for(const [dx,dy] of dirs)spawnEnemyShot({x:boss.x,y:boss.y,dx,dy,power,style,ttl,source:fight.name,enemyId:boss.id,damageScale:1});
   try{window.CCGRecordBossBurst?.(boss,phase,performance.now())}catch(_){}
   S.sfx(style==="fire"?"flame":"enemy");shake=Math.max(shake,phase>=3?10:6)
@@ -677,10 +850,51 @@ function updateBossFight(dt){
     S.sfx("alert");showToast(`${fight.name} — PHASE ${phase}`,phase===3?"The boss is badly wounded and the arena pattern has intensified.":"The boss changes attack pattern and calls in reinforcements.","red",7200)
   }
   fight.attackMs=Math.max(-1000,Number(fight.attackMs||0)-dt);
-  if(fight.attackMs<=0){bossBurst(fight,boss,phase);fight.attackMs=phase===3?1850:phase===2?2450:3100}
+  if(fight.attackMs<=0){
+    bossBurst(fight,boss,phase);
+    // Alternate the final phase by actual bursts, never by wall-clock time.
+    // The displayed warning is authoritative for the next attack.
+    if(phase===3&&fight.floor===15)fight.r344BurstIndex=(Math.max(0,Math.floor(Number(fight.r344BurstIndex)||0))+1)%2;
+    fight.attackMs=phase===3?1850:phase===2?2450:3100;
+  }
 }
 function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
-function updateBoulder(dt){const b=host.boulderTrap;if(!b?.active||b.cleared)return;if(b.warningMs>0){b.warningMs=Math.max(0,b.warningMs-dt);return}b.moveMs-=dt;if(b.moveMs>0)return;b.moveMs=b.stepMs||155;b.x+=b.dx;b.y+=b.dy;shake=Math.max(shake,3);for(const p of localPlayers())if(p.x===b.x&&p.y===b.y){hurtPlayer(p,b.damage||2,false,"rolling boulder");const nx=p.x+b.dx,ny=p.y+b.dy;if(W.playerWalkable(world.map,nx,ny,host)){p.x=nx;p.y=ny}}if(b.x===b.target.x&&b.y===b.target.y){b.active=false;b.cleared=true;score+=250;S.sfx("door");showToast("BOULDER CORRIDOR SURVIVED","The boulder crashes into the far wall. +250 score.","green",7000)}host.revision++}
+// R340: preserve warning time and roll cadence across slow frames. Every
+// crossed cell is checked, with a bounded catch-up window and no off-lane roll.
+function updateBoulder(dt){
+  const b=host.boulderTrap;if(!b?.active||b.cleared||mode!=="playing"||!Number.isFinite(dt)||dt<=0)return;
+  const dx=b.dx,dy=b.dy,tx=b.target?.x,ty=b.target?.y;
+  if(![b.x,b.y,dx,dy,tx,ty].every(Number.isSafeInteger)||Math.abs(dx)+Math.abs(dy)!==1)return;
+  const remaining=(tx-b.x)*dx+(ty-b.y)*dy;
+  if(remaining<1||remaining>64||(tx-b.x)*dy!==(ty-b.y)*dx)return;
+  let elapsed=Math.min(dt,500);
+  if(b.warningMs>0){
+    const used=Math.min(elapsed,b.warningMs);b.warningMs-=used;elapsed-=used;
+    if(elapsed<=0)return;
+  }
+  const step=Math.max(100,Math.min(500,Number(b.stepMs)||155));
+  let wait=Math.max(0,Math.min(step,Number(b.moveMs)||0)),steps=0;
+  while(b.active&&!b.cleared&&mode==="playing"&&elapsed>=wait&&steps<6){
+    elapsed-=wait;wait=step;b.moveMs=step;steps++;
+    b.x+=dx;b.y+=dy;shake=Math.max(shake,3);
+    for(const p of localPlayers()){
+      if(!(p?.health>0)||p.x!==b.x||p.y!==b.y||mode!=="playing")continue;
+      const x=p.x,y=p.y;
+      authoritativeDamagePlayer(p,b.damage||2,false,"rolling boulder");
+      // A death/teleport may relocate the player inside the damage owner.
+      // Never shove a respawned player or push into another live actor.
+      if(mode!=="playing"||!(p.health>0)||p.x!==x||p.y!==y)continue;
+      const nx=x+dx,ny=y+dy;
+      if(W.playerWalkable(world.map,nx,ny,host)&&!localPlayers().some(q=>q!==p&&q.health>0&&q.x===nx&&q.y===ny)&&!(host.enemies||[]).some(q=>q.alive&&q.x===nx&&q.y===ny)){p.x=nx;p.y=ny}
+    }
+    if(b.x===tx&&b.y===ty){
+      b.active=false;b.cleared=true;
+      if(mode==="playing"){score+=250;S.sfx("door");showToast("BOULDER CORRIDOR SURVIVED","The boulder crashes into the far wall. +250 score.","green",7000)}
+    }
+    host.revision++;
+  }
+  if(b.active&&!b.cleared)b.moveMs=Math.max(0,wait-elapsed);
+}
 function triggerHauntedCorridor(p){const nest=host.spiderNest;if(!nest||(nest.corridorCells||[]).every(q=>q.x!==p.x||q.y!==p.y))return;nest.whistledPlayers=nest.whistledPlayers||[];nest.extinguishedPlayers=nest.extinguishedPlayers||[];if(!nest.whistledPlayers.includes(p.id)){nest.whistledPlayers.push(p.id);S.windWhistle?.();showToast("A WIND WHISTLES THROUGH THE STONE","A one-in-twenty haunted corridor is feeding air into a nearby Dustweb Nest. The draught can extinguish an active torch.","cyan",9000)}if(p.torchMs>0&&!nest.extinguishedPlayers.includes(p.id)){nest.extinguishedPlayers.push(p.id);p.torchMs=0;S.sfx("pssst");for(let i=0;i<26;i++)particles.push({x:p.x*C.tile+C.tile/2,y:p.y*C.tile+C.tile/2,vx:1.2+Math.random()*3.2,vy:(Math.random()-.5)*2.2,life:300+Math.random()*520,col:i%2?"#c8d7e8":"#6cecff",size:1+Math.random()*3,drag:.975});floatText(p.x,p.y,"TORCH OUT!",P.cyan);showToast("PSST — TORCH EXTINGUISHED","The windy corridor has blown out your active torch. Spare torches in your inventory are untouched.","red",8500)}host.revision++}
 function movementTriggers(p,deliberate=false){
   // Snapshot an occupied ACTIVE floor trap at the exact movement boundary. The
@@ -694,7 +908,7 @@ function movementTriggers(p,deliberate=false){
   // encounter/arena activation can mutate room state on the same movement step.
   if(trapBoundary)applyActiveTrapContact(p,trapBoundary,trapBoundaryAt);
   try{window.CCGLostSizzlerBugReporter?.observeMovementBoundary?.(p,"after",{deliberate:Boolean(deliberate)})}catch(_){}
-  triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
+  r349QuestgiverInteraction(p);r383ResidentInteraction(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
 function movePlayer(p,dx,dy,dash=false){
@@ -715,9 +929,15 @@ function movePlayer(p,dx,dy,dash=false){
       break
     }
     if(weightBridgeBlocks(p,nx,ny)||!tryDoor(p,nx,ny)||!tryChest(p,nx,ny))break;
+    if(host.r321Stone?.block?.x===nx&&host.r321Stone.block.y===ny){
+      const result=dash?false:window.CCGLostSizzlerV142R115FloorTrials?.pushStone?.(world,host,p,dx,dy,localPlayers());
+      if(!result){if(n===0)S.sfx("wall");break}
+      S.sfx(result==="solved"?"door":"wall");
+      if(result==="solved"){showToast("STONEWORK VAULT OPEN","The pressure plate releases the supply chest.","gold",6000);updateQuests()}
+    }
     if(!W.playerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
-    p.x=nx;p.y=ny;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
-    const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)damageEnemy(collision,p.dashDamage,"physical",p);collideWithEnemy(p,collision,ox,oy);break}
+    p.x=nx;p.y=ny;p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
+    const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)r302PlayerImpact(collision,p.dashDamage,"physical",p,{x:-dx,y:-dy});collideWithEnemy(p,collision,ox,oy);break}
     if(host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)hurtPlayer(p,C.stalker.hitDamage,false,C.stalker.name);
     if(nx===world.exit.x&&ny===world.exit.y){
       if(host.exitOpen){floorComplete(p.name);return}
@@ -757,7 +977,7 @@ function firePlayer(p,d){
   const isP2=p===p2,cd=isP2?fire2:fire1;
   if(cd>0){traceAuthoritativeFire("rejection",p,{reason:"cooldown",cooldown:Number(cd)});return false}
   const meleeResult=canonicalMeleeAttackIfRequired(p,d);
-  if(meleeResult!==null)return meleeResult;
+  if(meleeResult!==null){if(meleeResult)PGR.breakSmoke(p);return meleeResult}
   const w=p.weapon||baseWeapon();
   const active=bullets.filter(b=>b.owner===p.id&&b.ttl>0).length;
   const max=C.player.maxProjectiles+Math.max(0,(w.shots||1)-1);
@@ -780,7 +1000,7 @@ function firePlayer(p,d){
   const shotIds=[],beforeMana=Number(p.mana||0),beforeCount=bullets.filter(b=>b.owner===p.id&&b.ttl>0).length;
   try{
     for(const z of dirs){
-      const b={id:`${p.id}-${Date.now()}-${Math.random()}`,owner:p.id,ownerName:p.name,x:p.x,y:p.y,dx:z.x,dy:z.y,ttl:w.ttl||18,power:(w.power||1)+(p.damageBonus||0),pierce:w.pierce||0,element:w.element||"energy",style:w.id||"pulse"};
+      const b={id:`${p.id}-${Date.now()}-${Math.random()}`,owner:p.id,ownerName:p.name,x:p.x,y:p.y,dx:z.x,dy:z.y,ttl:w.ttl||18,power:(w.power||1)+(p.damageBonus||0)+PGR.tacticalShotBonus(p),pierce:w.pierce||0,element:w.element||"energy",style:w.id||"pulse"};
       shotIds.push(b.id);
       authoritativeLocalProjectileInsert(b,false);
     }
@@ -802,7 +1022,7 @@ function firePlayer(p,d){
   traceAuthoritativeFire("projectiles-inserted",p,{beforeCount,afterCount,inserted:afterCount-beforeCount});
 
   p.dir=d;
-  p.mana=beforeMana-ammoCost;
+  p.mana=beforeMana-ammoCost;PGR.breakSmoke(p);
   traceAuthoritativeFire("ammo-committed",p,{beforeMana,afterMana:Number(p.mana||0),ammoCost});
   p.ammoFlashMs=C.player.ammoFlashMs;
   p._fireAnimAt=performance.now();
@@ -946,7 +1166,7 @@ function stepProjectiles(){
     if(hitStalker(b)){b.ttl=0;continue}
     const g=(host.generators||[]).find(g=>g.alive&&g.x===Math.round(nx)&&g.y===Math.round(ny));if(g){damageGenerator(g,b.power,findLocal(b.owner)||p1);if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
     // Projectile collision is authoritative and never checks visibleTo: blind fire can hit an enemy in darkness.
-    const e=host.enemies.find(e=>e.alive&&e.x===Math.round(nx)&&e.y===Math.round(ny));if(e){const impactCol=e.deathStalker&&e.voidStalker?P.purple:b.element==="shock"?P.cyan:b.element==="fire"?P.orange:P.gold;if(projectileImpactFxAllowed()){burst(e.x,e.y,impactCol,20,1.35);ring(e.x,e.y,impactCol,28)}const owner=findLocal(b.owner)||p1;if(owner)damageEnemy(e,b.power,b.element,owner);if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
+    const e=host.enemies.find(e=>e.alive&&e.x===Math.round(nx)&&e.y===Math.round(ny));if(e){const impactCol=e.deathStalker&&e.voidStalker?P.purple:b.element==="shock"?P.cyan:b.element==="fire"?P.orange:P.gold;if(projectileImpactFxAllowed()){burst(e.x,e.y,impactCol,20,1.35);ring(e.x,e.y,impactCol,28)}const owner=findLocal(b.owner)||p1;if(owner)r302PlayerImpact(e,b.power,b.element,owner,{x:-b.dx,y:-b.dy});if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
     for(const lp of localPlayers())if(lp.id!==b.owner&&Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,1,true,b.ownerName||"your co-op partner",b.owner);break}
   }
   for(const b of enemyBullets){if(Number.isFinite(Number(b?.__v142BornAt))&&projectileNow-Number(b.__v142BornAt)>MAX_PROJECTILE_WALL_MS)b.ttl=0;if(b.ttl<=0)continue;const nx=b.x+b.dx,ny=b.y+b.dy;if(!projectilePathClear(b,nx,ny)){b.ttl=0;continue}b.x=nx;b.y=ny;b.ttl--;if(b.style==="fire")burst(nx,ny,Math.random()<.5?P.orange:P.gold,3,.6);let deflected=false;for(const lp of localPlayers()){if(deflectEnemyProjectile(lp,b,nx,ny,projectileNow)){deflected=true;break}if(Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,Number(b.power||1),false,b.source||"enemy");const push=W.movementDirection?.(b.dx,b.dy,lp.dir)||{x:b.dx,y:b.dy},px=lp.x+push.x,py=lp.y+push.y;if(W.playerWalkable(world.map,px,py,host)){lp.x=px;lp.y=py}break}}if(deflected)continue}
@@ -972,6 +1192,7 @@ function finishPendingDeathRespawn(detail={}){
   const p=pending.player;
   if(!p)return false;
   mode="playing";p.hitStunMs=0;p.controlLocked=false;p.controlsLocked=false;input.clear();
+  if(run?.tutorialSandbox&&host?.trainingFixture?.id==="recovery-basics")noteTrainingRecoveryConfirmation(run,host,p);
   try{focusGameplayKeyboard()}catch(_){}
   try{sync()}catch(_){}
   if(S.isEnabled())S.sfx("respawn");
@@ -992,10 +1213,15 @@ function hurtPlayer(p,n,friendly=false,source="enemy"){
     if(!trap)return false;
     return applyActiveTrapContact(p,trap,now)
   }
-  if(!p||mode!=="playing"||(!environmentDamage&&p.invuln>0))return false;const damageAt=performance.now();p.__ccgLastHurtAt=damageAt;p.__ccgLastDamageAt=damageAt;p.__ccgLastDamageSource=damageSource;try{dispatchEvent(new CustomEvent("ccg:player-damage",{detail:{playerId:String(p.id||p.name||"P1"),source:damageSource,x:Number(p.x),y:Number(p.y),at:damageAt}}))}catch(_){}p.hitStunMs=Math.max(p.hitStunMs||0,C.player.hitStunMs||180);let left=n;if(!trapDamage&&p.armor>0){const a=Math.min(p.armor,left);p.armor-=a;left-=a;if(a){S.sfx("armour");floatText(p.x,p.y,"ARMOUR",P.cyan)}}if(left<=0){p.invuln=350;sync();return}
+  if(!p||mode!=="playing"||(!environmentDamage&&p.invuln>0))return false;
+  if(p.health>0&&PGR.absorbGuardianCharm(p,n,friendly,damageSource,environmentDamage)){
+    S.sfx("armour");floatText(p.x,p.y,"CHARM BROKEN",P.gold);showToast("GUARDIAN’S CHARM BROKEN","The charm absorbed the hostile hit.","gold",4500);sync();return false;
+  }
+  const damageAt=performance.now();p.__ccgLastHurtAt=damageAt;p.__ccgLastDamageAt=damageAt;p.__ccgLastDamageSource=damageSource;try{dispatchEvent(new CustomEvent("ccg:player-damage",{detail:{playerId:String(p.id||p.name||"P1"),source:damageSource,x:Number(p.x),y:Number(p.y),at:damageAt}}))}catch(_){}p.hitStunMs=Math.max(p.hitStunMs||0,C.player.hitStunMs||180);let left=n;if(!trapDamage&&p.armor>0){const a=Math.min(p.armor,left);p.armor-=a;left-=a;if(a){S.sfx("armour");floatText(p.x,p.y,"ARMOUR",P.cyan)}}if(left<=0){p.invuln=350;sync();return}
   p.health-=left;p.hpBarMs=3000;run.stats.damageTaken+=left;if(friendly)run.stats.friendlyFire+=left;const damageGraceMs=Math.max(500,Number(PGR.difficulty(run)?.damageGraceMs||800));p.invuln=damageGraceMs;shake=10;damageFlash=.5;S.sfx("hurt");burst(p.x,p.y,P.red,16,1.4);ring(p.x,p.y,P.red,30);
   if(friendly){showToast("FRIENDLY FIRE",`${source} just shot a team-mate. The monsters are delighted.`,"red");say("<strong>FRIENDLY FIRE.</strong> Try pointing the dangerous end elsewhere.","red")}
   if(p.health<=0){
+    p.r314GuardianCharm=false;p.r315SmokeMs=0;p.r315ElixirMs=0;p.r316CompassMs=0;
     if(/death stalker/i.test(String(source))){for(const stalker of host.enemies||[])if(stalker.alive&&stalker.deathStalker){stalker.x=Number(stalker.x0??stalker.x);stalker.y=Number(stalker.y0??stalker.y);stalker.aiState="idle";stalker.hunting=false;stalker.lastSeen=null;stalker.memoryMs=0;stalker.searchMs=0;stalker.moveCooldown=3200;stalker.attackCooldown=3200}}
     if(new RegExp(C.stalker.name,"i").test(String(source))&&host.stalker){host.stalker.x=Number(host.stalker.x0??host.stalker.x);host.stalker.y=Number(host.stalker.y0??host.stalker.y);host.stalker.moveCooldown=3200;host.stalker.near=false}
     S.sfx("playerDeath");if(run.daily){run.dailyFailed=true;p.health=0;showToast("WEEKLY VAULT — RUN OVER","Death is final in the Weekly High-Score Vault. Your score is being recorded; try again after the next weekly reset.","red",9000);endRun("Weekly High-Score Vault ended on death");return}
@@ -1007,14 +1233,16 @@ function hurtPlayer(p,n,friendly=false,source="enemy"){
       S.sfx("dooropen");showToast("SIGIL LOCKDOWN RESET","The reinforced gate reopened. Your death cache has been moved outside and surviving defenders have reset for another attempt.","gold",10000)
     }
     const priorCacheLost=(host.deathCaches||[]).some(c=>c?.active);if(priorCacheLost)host.deathCaches=[];const cache=PGR.createDeathCache(p,run,cacheX,cacheY),penalty=PGR.applyDeathPenalty(p,score,run);score=penalty.score;cache.score=penalty.scoreLost||0;cache.xp=penalty.xpLost||0;cache.progressionRecovery=penalty.progressionRecovery?JSON.parse(JSON.stringify(penalty.progressionRecovery)):null;cache.active=cache.active||cache.score>0||cache.xp>0||Boolean(cache.progressionRecovery);run.stats.deaths=(run.stats.deaths||0)+1;run.consecutiveDeaths=(run.consecutiveDeaths||0)+1;
-    if(penalty.gameOver){p.health=0;run.xpGameOver=true;host.deathCaches=[];PGR.clearCheckpoint();showToast("XP RESERVE EXHAUSTED — GAME OVER","This is the second death that left your XP reserve at zero. Your final XP warning was already used, so the run is over.","red",12000);endRun("Game over: XP reached zero for the second time after the final warning");return}
+    if(penalty.gameOver){p.health=0;run.xpGameOver=true;host.deathCaches=[];if(!run.tutorialSandbox)PGR.clearCheckpoint();showToast("XP RESERVE EXHAUSTED — GAME OVER","This is the second death that left your XP reserve at zero. Your final XP warning was already used, so the run is over.","red",12000);endRun("Game over: XP reached zero for the second time after the final warning");return}
     releaseSealedDeathRoom(W.roomAt(world,deathX,deathY));
     const bridgeRepaired=restoreWeightBridgeAfterRespawn();
     if(cache.active){host.deathCaches=host.deathCaches||[];host.deathCaches.push(cache)}
+    if(run?.tutorialSandbox&&host?.trainingFixture?.id==="recovery-basics")noteTrainingRecoveryDeath(run,host,p,cache,damageSource);
+    const scoutWaiting=r348LeaveScoutAtDeathCache(host,cache);
     const playerId=String(p.id||p.name||"P1");
     mode="respawning";if(window.CCGDungeonControllerHost?.ownsGameplayContext())window.CCGDungeonControllerHost.reset();p.health=p.maxHealth;p.hpBarMs=3200;p.mana=Math.max(35,Math.floor(p.maxMana*.6));p.ammoFlashMs=C.player.ammoFlashMs;p.hitStunMs=0;p.controlLocked=false;p.controlsLocked=false;p.invuln=Math.max(2200,Number(p.invuln)||0);p.controlLocked=true;p.controlsLocked=true;if(p===p1){fire1=0;fireBuffer1=0;input.delete("Space");input.delete("KeyF");input.delete("Numpad0")}else if(p===p2){fire2=0;fireBuffer2=0;input.delete("Enter")}p.x=world.start.x;p.y=world.start.y;p.rx=p.x;p.ry=p.y;
     const explore=Math.round(PGR.roomCompletion(explored.get(p.id)||new Set(),world)*100),objective=SYS.objectiveText(host,run,explore),cacheText=cache.active?` Your death box holds ${Number(cache.score||0).toLocaleString()} score, ${Number(cache.xp||0).toLocaleString()} XP and dropped loot. Recover it before another death or the whole cache is destroyed.`:" You had nothing to cache.",xpText=penalty.xpLost?` ${penalty.xpLost} XP moved to the death box.${penalty.levelLost?` Level ${penalty.levelBefore} fell to ${penalty.levelAfter}; ${penalty.lostSkill||"the latest upgrade"} is held by that death cache and returns with its XP if recovered in time.`:" Your current level was retained."}`:" No XP was available to lose.",priorText=priorCacheLost?" YOUR PREVIOUS DEATH CACHE WAS DESTROYED — any unrecovered loot, XP and stripped progression in it are permanently lost.":"",zeroText=penalty.zeroWarning?" FINAL XP WARNING: your XP reserve has reached zero once. Recover this death cache or earn more XP. If a later death leaves XP at zero again, the run ends.":"";
-    pendingDeathConfirmation={player:p,playerId,toastTitle:penalty.zeroWarning?`${p.name.toUpperCase()} RESPAWNS — FINAL XP WARNING`:`${p.name.toUpperCase()} RESPAWNS — SCORE HALVED`,toastText:`OBJECTIVE: ${objective}.${xpText}${cacheText}${priorText}${zeroText}${bridgeRepaired?" The Trickster Bridge has rebuilt after your death; your cache and the Dungeon Thief remain accessible.":""}`,toastDuration:penalty.zeroWarning?13000:10000,offerFloorSave:run.consecutiveDeaths>=5};
+    pendingDeathConfirmation={player:p,playerId,toastTitle:penalty.zeroWarning?`${p.name.toUpperCase()} RESPAWNS — FINAL XP WARNING`:`${p.name.toUpperCase()} RESPAWNS — SCORE HALVED`,toastText:`OBJECTIVE: ${objective}.${xpText}${cacheText}${scoutWaiting?(cache.active?" The scout is waiting at your death box. Return and escort them to sanctuary.":" The scout is waiting where you died. Return and escort them to sanctuary."):""}${priorText}${zeroText}${bridgeRepaired?" The Trickster Bridge has rebuilt after your death; your cache and the Dungeon Thief remain accessible.":""}`,toastDuration:penalty.zeroWarning?13000:10000,offerFloorSave:run.consecutiveDeaths>=5};
     host.revision++;
     try{dispatchEvent(new CustomEvent("ccg:player-death",{detail:{playerId,playerName:String(p.name||"Player"),source:String(source||"enemy"),floor:Number(run.floor||1),deathX:Number(deathX),deathY:Number(deathY),cacheActive:Boolean(cache.active),scoreLost:Number(penalty.scoreLost||0),xpLost:Number(penalty.xpLost||0),levelLost:Boolean(penalty.levelLost),recoverableProgression:Boolean(penalty.progressionRecovery),priorCacheLost:Boolean(priorCacheLost),zeroWarning:Boolean(penalty.zeroWarning),requiresConfirmation:true}}))}catch(_){}
   }sync()
@@ -1070,7 +1298,24 @@ function updateRoomMessage(p,force){
   try{window.CCGLostSizzlerStage8NpcDialogue?.onRoomEntered?.(p,r,room,{force:false})}catch(_){}
 }
 
-function updateDedicatedHazards(dt){for(const p of localPlayers()){p.hazardHitCooldown=Math.max(0,(p.hazardHitCooldown||0)-dt);let activeContactKey="";for(const hazard of host.hazardRooms||[]){if(W.roomAt(world,p.x,p.y)!==hazard.roomId)continue;const elapsed=host.floorElapsed||run.elapsed,state=SYS.hazardCellState(hazard,p.x,p.y,elapsed),period=Math.max(1,Number(hazard.period||2300)),cycle=Math.floor((Math.max(0,Number(elapsed||0))+Number(hazard.phase||0))/period),warningKey=`${hazard.id}:${cycle}:${state.group}`;if(state.warning&&p._ccgHazardWarningKey!==warningKey){p._ccgHazardWarningKey=warningKey;try{S.sfx("hazardwarn")}catch(_){}try{window.CCGLostSizzlerVoice?.say?.("hazardWarning")}catch(_){}}if(!state.active)continue;activeContactKey=`${hazard.id}:${Number(p.x)}:${Number(p.y)}:${cycle}`;if(p._ccgDedicatedHazardContactKey===activeContactKey)break;if(p.hazardHitCooldown>0)break;const contactX=Number(p.x),contactY=Number(p.y),damageBefore=Number(p.__ccgLastDamageAt||0);p._ccgDedicatedHazardContactKey=activeContactKey;p.hazardHitCooldown=1050;S.sfx(hazard.type==="blade"?"bladehit":"trap");burst(p.x,p.y,hazard.type==="embers"?P.orange:P.red,18,1.3);floatText(p.x,p.y,"HAZARD -1",P.red);authoritativeDamagePlayer(p,1,false,`${hazard.title||"hazard chamber"} trap`);const damageAfter=Number(p.__ccgLastDamageAt||0);if(damageAfter>damageBefore)try{dispatchEvent(new CustomEvent("ccg:hazard-damage",{detail:{playerId:String(p.id||p.name||"P1"),hazardId:String(hazard.id||""),type:String(hazard.type||"hazard"),x:contactX,y:contactY,at:damageAfter}}))}catch(_){}break}if(!activeContactKey)p._ccgDedicatedHazardContactKey=""}}
+// R298: a fast bolt can cross a stationary player's tile between simulation samples.
+// Only sweep a short, continuous interval at the same tile and on the same floor.
+const r298HazardSamples=new WeakMap();
+function r298SweptArrowCycle(hazard,x,y,previous,elapsed){
+  if(!hazard?.r298ArrowMechanism||hazard.type!=="arrows"||hazard.r341Disabled||!Number.isFinite(previous)||!Number.isFinite(elapsed)||elapsed<=previous||elapsed-previous>250)return null;
+  const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(!cell)return null;
+  const period=Number(hazard.period||2050),warning=Number(hazard.warningMs||780),flight=Number(hazard.activeMs||560),phase=Number(hazard.phase||0);
+  const length=cell.laneEnd-cell.laneStart+1,offset=cell.direction>0?cell.x-cell.laneStart:cell.laneEnd-cell.x;
+  if(!(period>0&&flight>0&&length>0&&offset>=0&&offset<length))return null;
+  const from=Math.max(0,previous+phase),to=Math.max(0,elapsed+phase),order=[0,2,1,3];
+  for(let cycle=Math.floor(from/period);cycle<=Math.floor(to/period);cycle++){
+    if(order[cycle%4]!==cell.group)continue;
+    const start=cycle*period+warning+flight*offset/length,end=start+flight/length;
+    if(start<=to&&end>from)return cycle;
+  }
+  return null;
+}
+function updateDedicatedHazards(dt){for(const p of localPlayers()){const elapsedNow=Number(host.floorElapsed||run.elapsed||0),prior=r298HazardSamples.get(p);r298HazardSamples.set(p,{host,x:p.x,y:p.y,elapsed:elapsedNow});p.hazardHitCooldown=Math.max(0,(p.hazardHitCooldown||0)-dt);let activeContactKey="";for(const hazard of host.hazardRooms||[]){if(W.roomAt(world,p.x,p.y)!==hazard.roomId)continue;const elapsed=elapsedNow,state=SYS.hazardCellState(hazard,p.x,p.y,elapsed),period=Math.max(1,Number(hazard.period||2300)),cycle=Math.floor((Math.max(0,Number(elapsed||0))+Number(hazard.phase||0))/period),warningKey=`${hazard.id}:${cycle}:${state.group}`;if(state.warning&&p._ccgHazardWarningKey!==warningKey){p._ccgHazardWarningKey=warningKey;try{S.sfx("hazardwarn")}catch(_){}try{window.CCGLostSizzlerVoice?.say?.("hazardWarning")}catch(_){}}const sweptCycle=!state.active&&prior?.host===host&&prior.x===p.x&&prior.y===p.y?r298SweptArrowCycle(hazard,p.x,p.y,prior.elapsed,elapsed):null;if(!state.active&&sweptCycle===null)continue;activeContactKey=`${hazard.id}:${Number(p.x)}:${Number(p.y)}:${sweptCycle??cycle}`;if(p._ccgDedicatedHazardContactKey===activeContactKey)break;if(p.hazardHitCooldown>0)break;const contactX=Number(p.x),contactY=Number(p.y),damageBefore=Number(p.__ccgLastDamageAt||0);p._ccgDedicatedHazardContactKey=activeContactKey;p.hazardHitCooldown=1050;S.sfx(hazard.type==="blade"?"bladehit":"trap");burst(p.x,p.y,hazard.type==="embers"?P.orange:P.red,18,1.3);floatText(p.x,p.y,"HAZARD -1",P.red);authoritativeDamagePlayer(p,1,false,`${hazard.title||"hazard chamber"} trap`);const damageAfter=Number(p.__ccgLastDamageAt||0);if(damageAfter>damageBefore)try{dispatchEvent(new CustomEvent("ccg:hazard-damage",{detail:{playerId:String(p.id||p.name||"P1"),hazardId:String(hazard.id||""),type:String(hazard.type||"hazard"),x:contactX,y:contactY,at:damageAfter}}))}catch(_){}break}if(!activeContactKey)p._ccgDedicatedHazardContactKey=""}}
 function surroundingsTick(){
   if(!p1)return;const room=W.roomAt(world,p1.x,p1.y),hidden=host.enemies.filter(e=>e.alive&&W.roomAt(world,e.x,e.y)===room&&!visibleTo(p1,e.x,e.y)).length;
   if(hidden>0)try{window.CCGLostSizzlerVoice?.say?.("movementNearby")}catch(_){}
@@ -1165,7 +1410,7 @@ function updateRescue(){
   }
   if(distance>1){const next=SYS.pathStep(world,host,r,target,true);if(next){const fromX=r.x,fromY=r.y;r.x=next.x;r.y=next.y;try{window.CCGRecordScoutMotion?.(r,fromX,fromY,r.x,r.y,now)}catch(_){}}}
   if(SYS.inSanctuary(world,r.x,r.y)){
-    r.rescued=true;r.following=false;
+    r.rescued=true;r.following=false;delete r.r348WaitingAtDeath;
     // The rescue state changes here (not in triggerRescue): give the scout,
     // rather than the sanctuary keeper, ownership of the completion line.
     try{window.CCGLostSizzlerStage8NpcDialogue?.presentScout?.(null,{force:true,stateKey:"rescued"})}catch(_){}
@@ -1321,6 +1566,21 @@ function updateEmergencyAmmo(p,dt){
     showToast("EMERGENCY CAPACITOR READY",`${C.player.emergencyAmmo} reserve shots restored. It is enough to keep fighting, not enough to ignore ammunition.`,"cyan",8000);
   }
 }
+// R375: real elapsed simulation time, no stacking with last-resort regeneration.
+function updateSanctuaryRecovery(p,dt){
+  if(!p)return false;
+  const pad=SYS.sanctuaryPadAt(world,host,p.x,p.y);
+  if(!pad||p.health<=0||p.health>=p.maxHealth){p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;return Boolean(pad)}
+  if(p.sanctuaryHealPad!==pad.id){p.sanctuaryHealPad=pad.id;p.sanctuaryHealMs=0}
+  p.sanctuaryHealMs=(Number(p.sanctuaryHealMs)||0)+Math.max(0,Number(dt)||0);
+  const healed=Math.min(Math.floor(p.sanctuaryHealMs/3000),p.maxHealth-p.health);
+  if(healed>0){
+    p.sanctuaryHealMs-=healed*3000;p.health+=healed;p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+"+healed+" HP",P.green);
+    const f=host.trainingFixture;if(run?.tutorialSandbox&&f?.id==="sanctuary-basics"&&p.id==="P1"&&pad.roomId===f.roomId){f.entered=true;f.padHealed=true}
+    if(p.health>=p.maxHealth)p.sanctuaryHealMs=0;
+  }
+  return true;
+}
 function updateLastResortHealth(p,dt){const healthRemains=(host.items||[]).some(i=>i.active&&i.kind==="health");if(healthRemains||p.health>=p.maxHealth){p.healthRegenMs=0;return}p.healthRegenMs=(p.healthRegenMs||0)+dt;if(p.healthRegenMs<120000)return;p.healthRegenMs-=120000;p.health=Math.min(p.maxHealth,p.health+1);p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+1 HP",P.green);showToast("LAST-RESORT RECOVERY","No health pickups remain on this floor. Two minutes survived: +1 health.","green",7000)}
 function update(dt){
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
@@ -1341,7 +1601,7 @@ function update(dt){
   sendCD-=dt;worldCD-=dt;surroundCD-=dt;specialCD-=dt;move1-=dt;move2-=dt;fire1=Math.max(0,fire1-dt);fire2=Math.max(0,fire2-dt);fireBuffer1=Math.max(0,fireBuffer1-dt);fireBuffer2=Math.max(0,fireBuffer2-dt);lowHealthCD-=dt;updateToast(dt);updateDoors();updateGamepad();
   for(const p of localPlayers()){
     if(p.invuln>0)p.invuln-=dt;if(p.hitStunMs>0)p.hitStunMs=Math.max(0,p.hitStunMs-dt);if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(p.torchMs>0)p.torchMs=Math.max(0,p.torchMs-dt);if(p.rapidMs>0)p.rapidMs=Math.max(0,p.rapidMs-dt);if(p.ammoFlashMs>0)p.ammoFlashMs=Math.max(0,p.ammoFlashMs-dt);
-    updateEmergencyAmmo(p,dt);updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
+    PGR.tickTacticalSupplies(p,dt);updateEmergencyAmmo(p,dt);if(updateSanctuaryRecovery(p,dt))p.healthRegenMs=0;else updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
   }
   for(const p of remote.values()){if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.28);else{p.rx+=(p.x-p.rx)*.28;p.ry+=(p.y-p.ry)*.28}}
   for(const e of host.enemies||[])if(e.hpBarMs>0)e.hpBarMs=Math.max(0,e.hpBarMs-dt);for(const g of host.generators||[])if(g.hpBarMs>0)g.hpBarMs=Math.max(0,g.hpBarMs-dt)

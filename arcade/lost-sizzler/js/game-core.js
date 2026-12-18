@@ -44,18 +44,26 @@ const allPlayers=()=>{const a=[...localPlayers()],now=performance.now();for(cons
 function playerName(){if(run?.daily&&window.CCGWeeklyChallenge?.state?.playerName)return String(window.CCGWeeklyChallenge.state.playerName).slice(0,18);return String(UI.name.value||"CCG Player").trim().slice(0,18)||"CCG Player"}
 
 function itemHelp(kind){
+  if(kind==="explorerCompass")return "For 45 seconds, follows explored, passable routes towards a known objective or Sanctuary. Does not reveal hidden doors or unknown tiles.";
+  if(kind==="smokeBomb")return "Obscures you from ordinary enemies more than two tiles away for six seconds. Attacking ends the effect. Bosses, ward hunters and existing projectiles are unaffected.";
+  if(kind==="berserkerElixir")return "Adds one damage to each newly fired projectile for twelve seconds. Does not increase firearm tier, ammunition or projectile cap.";
+  if(kind==="greaterPotion")return "Restores up to 8 health. Kept in the pack if health is full.";
+  if(kind==="guardianCharm")return "Absorbs the next eligible hostile hit this floor. Does not protect against traps, environmental hazards or ward-dependent hunters. Only one may be active.";
+  if(kind==="repairKit")return "Portable armour repair: restores up to 3 armour when used from inventory. Not consumed when armour is full.";
+  if(kind==="ammoPouch")return "Portable reserve ammunition: restores up to 30 rounds when used from inventory. Not consumed when ammunition is full.";
   if(kind==="xpOrb")return `Awards up to ${pickupXP("xpOrb")} XP, subject to the current floor level cap.`;
   return {
     health:"Restores 3 HP immediately.",ammo:"Restores roughly 30 shots (more with Scavenger).",mana:"Restores ammunition.",potion:"Stored healing item. Base stack is 5; each Magic Sack adds one potion per stack, up to three extra.",torch:`Found torches ignite automatically; purchased and reserve torches can be stored. Base stack is 3; Magic Sacks increase stack limits. Q gives ${C.player.torchRadius*2}-tile light for about ${Math.ceil(C.player.torchMs/1000)}s.`,teleport:"Stored spell. Up to five Warps fit in a single slot (plus one per Magic Sack, maximum eight). Press R or use it from inventory to warp to a safe explored room. Teleport is disabled inside sealed challenge rooms.",mapReveal:"Rare Cartographer's Eye. Use it from TAB to reveal the whole current floor and every known map icon.",magicSack:"Rare permanent run upgrade. Each Sack adds one per stack for potions, torches, Teleport Spells and Cartographer's Eyes. Maximum: three Sacks.",banishment:`Distil a Banishment Flask from Banishment Essence at a Banishment Alchemist. When a Death Stalker or Count Loadula is within ${C.stalker.banishPromptDistance||8} tiles, a flashing B prompt permanently destroys that nearby threat. Q always remains Torch.`,inventorySlot:`Permanently expands this run's inventory by one slot, up to ${C.player.inventorySlots}. Locked slots are shown in TAB and can be bought at dungeon shops.`,bronze:"Opens one optional bronze door or locked chest.",key:"Main vault key used by the floor objective.",exitSigil:"Mandatory exit key exposed only after every Sigil defender is defeated.",armour:"Absorbs incoming damage before HP.",weapon:"Equips a randomized weapon/upgrade.",rapid:"Temporary faster firing rate.",game:"C64 rescue collectible; bank it by clearing/extracting. Any granted ability is announced above your character.",credits:"Gold score coin.",chest:"Contains randomized gear or supplies.",shrine:"One-use blessing, sometimes with a drawback.",deathCache:"Your missing half-score, lost XP and dropped carried loot. Recover it before another death erases it.",artefact:`Banishment Essence harvested from major threats and rare supernatural rewards. Current V10.42 runs store it in the Vessel rather than an inventory slot; legacy physical Artefacts are still accepted by the Alchemist.`
   }[kind]||"Dungeon item or objective object."
 }
-function itemIconSVG(kind,label=""){
+function itemIconSVG(kind,label="",item=null){
+  if(item?.kind==="wearable"){const icon=window.CCGLostSizzlerV142R80WearableEquipment?.gearSVG?.(item);if(icon)return icon;}
   const k=kind==="mana"?"ammo":kind==="artefact"?"loot":kind;
-  const svg={magicSack:`<path d="M7 5h10l2 5-2 10H7L5 10z"/><path d="M9 5c0-2 6-2 6 0M9 12h6M12 9v6"/>`,mapReveal:`<circle cx="12" cy="12" r="8"/><path d="M12 6v12M6 12h12M8 8l8 8M16 8l-8 8"/>`,health:`<path d="M12 3v18M3 12h18"/>`,ammo:`<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10v4M12 10v4M17 10v4"/>`,potion:`<path d="M9 3h6v4l3 4v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8l3-4z"/><path d="M8 15h8"/>`,teleport:`<path d="M12 2a10 10 0 1 1-7.1 2.9"/><path d="M3 3v6h6M8 12h8M12 8v8"/>`,banishment:`<path d="M9 3h6v4l4 5v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7l4-5z"/><path d="m8 14 3 3 6-7"/>`,torch:`<path d="M11 10h3v11h-3z"/><path d="M12.5 3c4 3 3 6 0 8-3-2-4-5 0-8z"/>`,armour:`<path d="M12 3 20 7v5c0 5-3 8-8 10-5-2-8-5-8-10V7z"/>`,bronze:`<circle cx="7" cy="10" r="4"/><path d="M11 10h10M17 10v4M20 10v3"/>`,key:`<circle cx="7" cy="10" r="4"/><path d="M11 10h10M17 10v4M20 10v3"/>`,exitSigil:`<circle cx="8" cy="12" r="6"/><circle cx="8" cy="12" r="3"/><path d="M14 12h7M18 12v4M21 12v3"/>`,weapon:`<path d="M3 9h12v5H3zM15 10h6v3h-6M7 14v6h4v-6"/>`,rapid:`<path d="M14 2 5 13h6l-2 9 10-13h-6z"/>`,xpOrb:`<circle cx="12" cy="12" r="8"/><path d="m8 8 8 8m0-8-8 8"/>`,chest:`<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 11h18M10 12h4v4h-4z"/>`,shrine:`<path d="M12 3 21 20H3z"/><circle cx="12" cy="13" r="2"/>`,game:`<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M6 8h12v3H6zM7 14h10v3H7z"/><circle cx="9" cy="15.5" r="1.5"/><circle cx="15" cy="15.5" r="1.5"/>`,credits:`<circle cx="12" cy="12" r="9"/><path d="M14 7c-4-1-6 1-5 4 1 2 5 1 5 4 0 2-3 3-6 1M12 5v14"/>`,loot:`<path d="m12 2 2.5 6.5L21 11l-6.5 2.5L12 22l-2.5-8.5L3 11l6.5-2.5z"/>`}[k]||`<circle cx="12" cy="12" r="8"/>`;
-  const colour={magicSack:P.gold,mapReveal:P.cyan,health:P.green,ammo:P.cyan,potion:P.green,teleport:P.purple,banishment:P.purple,torch:P.gold,armour:P.blue,bronze:P.gold,key:P.gold,exitSigil:P.gold,weapon:P.orange,rapid:P.orange,xpOrb:P.cyan,chest:P.gold,shrine:P.purple,game:P.white,credits:P.gold,loot:P.cyan}[k]||P.white;
+  const svg={explorerCompass:`<circle cx="12" cy="12" r="9"/><path d="m15 5-1 9-5 5 1-9zM12 1v2M12 21v2M1 12h2M21 12h2"/>`,smokeBomb:`<circle cx="12" cy="14" r="7"/><path d="M12 7V4h5M17 4l2-2M6 3l2 2M3 7l3 1"/>`,berserkerElixir:`<path d="M9 2h6v5l5 6v7H4v-7l5-6z"/><path d="m13 9-5 6h4l-1 5 6-7h-4z"/>`,greaterPotion:`<path d="M8 3h8v4l4 6v6l-3 3H7l-3-3v-6l4-6z"/><path d="M12 10v8M8 14h8"/>`,guardianCharm:`<path d="M12 2 21 7v8l-9 7-9-7V7z"/><path d="m12 6 2 5 5 1-5 2-2 5-2-5-5-2 5-1z"/>`,repairKit:`<path d="M5 7h14v13H5zM9 7V4h6v3M12 10v7M8.5 13.5h7"/>`,ammoPouch:`<path d="M5 8h14l2 12H3zM7 8V4h3v4M14 8V4h3v4M5 12h14"/>`,magicSack:`<path d="M7 5h10l2 5-2 10H7L5 10z"/><path d="M9 5c0-2 6-2 6 0M9 12h6M12 9v6"/>`,mapReveal:`<circle cx="12" cy="12" r="8"/><path d="M12 6v12M6 12h12M8 8l8 8M16 8l-8 8"/>`,health:`<path d="M12 3v18M3 12h18"/>`,ammo:`<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10v4M12 10v4M17 10v4"/>`,potion:`<path d="M9 3h6v4l3 4v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8l3-4z"/><path d="M8 15h8"/>`,teleport:`<path d="M12 2a10 10 0 1 1-7.1 2.9"/><path d="M3 3v6h6M8 12h8M12 8v8"/>`,banishment:`<path d="M9 3h6v4l4 5v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7l4-5z"/><path d="m8 14 3 3 6-7"/>`,torch:`<path d="M11 10h3v11h-3z"/><path d="M12.5 3c4 3 3 6 0 8-3-2-4-5 0-8z"/>`,armour:`<path d="M12 3 20 7v5c0 5-3 8-8 10-5-2-8-5-8-10V7z"/>`,bronze:`<circle cx="7" cy="10" r="4"/><path d="M11 10h10M17 10v4M20 10v3"/>`,key:`<circle cx="7" cy="10" r="4"/><path d="M11 10h10M17 10v4M20 10v3"/>`,exitSigil:`<circle cx="8" cy="12" r="6"/><circle cx="8" cy="12" r="3"/><path d="M14 12h7M18 12v4M21 12v3"/>`,weapon:`<path d="M3 9h12v5H3zM15 10h6v3h-6M7 14v6h4v-6"/>`,rapid:`<path d="M14 2 5 13h6l-2 9 10-13h-6z"/>`,xpOrb:`<circle cx="12" cy="12" r="8"/><path d="m8 8 8 8m0-8-8 8"/>`,chest:`<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 11h18M10 12h4v4h-4z"/>`,shrine:`<path d="M12 3 21 20H3z"/><circle cx="12" cy="13" r="2"/>`,game:`<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M6 8h12v3H6zM7 14h10v3H7z"/><circle cx="9" cy="15.5" r="1.5"/><circle cx="15" cy="15.5" r="1.5"/>`,credits:`<circle cx="12" cy="12" r="9"/><path d="M14 7c-4-1-6 1-5 4 1 2 5 1 5 4 0 2-3 3-6 1M12 5v14"/>`,loot:`<path d="m12 2 2.5 6.5L21 11l-6.5 2.5L12 22l-2.5-8.5L3 11l6.5-2.5z"/>`}[k]||`<circle cx="12" cy="12" r="8"/>`;
+  const colour={explorerCompass:P.gold,smokeBomb:P.white,berserkerElixir:P.orange,greaterPotion:P.green,guardianCharm:P.gold,repairKit:P.blue,ammoPouch:P.cyan,magicSack:P.gold,mapReveal:P.cyan,health:P.green,ammo:P.cyan,potion:P.green,teleport:P.purple,banishment:P.purple,torch:P.gold,armour:P.blue,bronze:P.gold,key:P.gold,exitSigil:P.gold,weapon:P.orange,rapid:P.orange,xpOrb:P.cyan,chest:P.gold,shrine:P.purple,game:P.white,credits:P.gold,loot:P.cyan}[k]||P.white;
   return `<span class="item-svg-wrap item-${esc(k)}" title="${esc(label||k)}" style="color:${colour}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg></span>`;
 }
-function guideDefinitions(){return[{kind:"health",name:"HEALTH PACK",desc:itemHelp("health")},{kind:"ammo",name:"AMMO PACK",desc:itemHelp("ammo")},{kind:"potion",name:"RESTORATION POTION",desc:itemHelp("potion")},{kind:"magicSack",name:"MAGIC SACK",desc:itemHelp("magicSack")},{kind:"mapReveal",name:"CARTOGRAPHER'S EYE",desc:itemHelp("mapReveal")},{kind:"teleport",name:"TELEPORT SPELL",desc:itemHelp("teleport")},{kind:"banishment",name:"BANISHMENT FLASK",desc:itemHelp("banishment")},{kind:"inventorySlot",name:"INVENTORY EXPANSION",desc:itemHelp("inventorySlot")},{kind:"torch",name:"FLAMING TORCH",desc:itemHelp("torch")},{kind:"armour",name:"ARMOUR",desc:itemHelp("armour")},{kind:"credits",name:"GOLD SCORE COIN",desc:itemHelp("credits")},{kind:"xpOrb",name:"XP ORB",desc:itemHelp("xpOrb")},{kind:"bronze",name:"BRONZE KEY",desc:itemHelp("bronze")},{kind:"key",name:"MAIN KEY",desc:itemHelp("key")},{kind:"exitSigil",name:"EXIT SIGIL",desc:itemHelp("exitSigil")},{kind:"weapon",name:"WEAPON",desc:itemHelp("weapon")},{kind:"rapid",name:"RAPID FIRE",desc:itemHelp("rapid")},{kind:"chest",name:"CHEST",desc:itemHelp("chest")},{kind:"shrine",name:"SHRINE",desc:itemHelp("shrine")},{kind:"game",name:"C64 GAME",desc:itemHelp("game")},{kind:"loot",name:"BANISHMENT ESSENCE",desc:`Banishment Essence is stored in your Vessel. Distil ${C.stalker.flaskArtefacts} Essence at a Banishment Alchemist to create one Banishment Flask; legacy physical Artefacts remain compatible.`}]}
+function guideDefinitions(){return[{kind:"explorerCompass",name:"EXPLORER’S COMPASS",desc:itemHelp("explorerCompass")},{kind:"smokeBomb",name:"SMOKE BOMB",desc:itemHelp("smokeBomb")},{kind:"berserkerElixir",name:"BERSERKER’S ELIXIR",desc:itemHelp("berserkerElixir")},{kind:"greaterPotion",name:"GREATER RESTORATION POTION",desc:itemHelp("greaterPotion")},{kind:"guardianCharm",name:"GUARDIAN’S CHARM",desc:itemHelp("guardianCharm")},{kind:"repairKit",name:"FIELD REPAIR KIT",desc:itemHelp("repairKit")},{kind:"ammoPouch",name:"RESERVE AMMO POUCH",desc:itemHelp("ammoPouch")},{kind:"health",name:"HEALTH PACK",desc:itemHelp("health")},{kind:"ammo",name:"AMMO PACK",desc:itemHelp("ammo")},{kind:"potion",name:"RESTORATION POTION",desc:itemHelp("potion")},{kind:"magicSack",name:"MAGIC SACK",desc:itemHelp("magicSack")},{kind:"mapReveal",name:"CARTOGRAPHER'S EYE",desc:itemHelp("mapReveal")},{kind:"teleport",name:"TELEPORT SPELL",desc:itemHelp("teleport")},{kind:"banishment",name:"BANISHMENT FLASK",desc:itemHelp("banishment")},{kind:"inventorySlot",name:"INVENTORY EXPANSION",desc:itemHelp("inventorySlot")},{kind:"torch",name:"FLAMING TORCH",desc:itemHelp("torch")},{kind:"armour",name:"ARMOUR",desc:itemHelp("armour")},{kind:"credits",name:"GOLD SCORE COIN",desc:itemHelp("credits")},{kind:"xpOrb",name:"XP ORB",desc:itemHelp("xpOrb")},{kind:"bronze",name:"BRONZE KEY",desc:itemHelp("bronze")},{kind:"key",name:"MAIN KEY",desc:itemHelp("key")},{kind:"exitSigil",name:"EXIT SIGIL",desc:itemHelp("exitSigil")},{kind:"weapon",name:"WEAPON",desc:itemHelp("weapon")},{kind:"rapid",name:"RAPID FIRE",desc:itemHelp("rapid")},{kind:"chest",name:"CHEST",desc:itemHelp("chest")},{kind:"shrine",name:"SHRINE",desc:itemHelp("shrine")},{kind:"game",name:"C64 GAME",desc:itemHelp("game")},{kind:"loot",name:"BANISHMENT ESSENCE",desc:`Banishment Essence is stored in your Vessel. Distil ${C.stalker.flaskArtefacts} Essence at a Banishment Alchemist to create one Banishment Flask; legacy physical Artefacts remain compatible.`}]}
 function inventoryVisualKind(it){return !it?"empty":it.kind==="artefact"?"loot":it.kind}
 let pendingPlayFullscreenRequest=null;
 function fullscreenRequiredNotice(){
@@ -124,7 +132,7 @@ function followerLightVisibleTo(p,x,y){
 }
 function visibleTo(p,x,y){const r=effectiveSight(p);return permanentLightVisibleTo(p,x,y)||followerLightVisibleTo(p,x,y)||(Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host))}
 function reveal(p){let ex=explored.get(p.id);if(!ex){ex=new Set();explored.set(p.id,ex)}const r=effectiveSight(p),y0=Math.max(0,Math.floor(p.y-r)),y1=Math.min(C.worldHeight-1,Math.ceil(p.y+r)),x0=Math.max(0,Math.floor(p.x-r)),x1=Math.min(C.worldWidth-1,Math.ceil(p.x+r));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host))ex.add(`${x},${y}`);for(const l of world.wallLights||[])if(md(p,l)<=l.radius+2)for(let y=Math.max(0,Math.floor(l.y-l.radius));y<=Math.min(C.worldHeight-1,Math.ceil(l.y+l.radius));y++)for(let x=Math.max(0,Math.floor(l.x-l.radius));x<=Math.min(C.worldWidth-1,Math.ceil(l.x+l.radius));x++)if(W.roomAt(world,x,y)===l.roomId)ex.add(`${x},${y}`)}
-function markRoomVisit(p){const id=W.roomAt(world,p.x,p.y);if(id<0)return;host.enteredRoomIds=host.enteredRoomIds||[];if(!host.enteredRoomIds.includes(id))host.enteredRoomIds.push(id);let set=roomVisits.get(p.id);if(!set){set=new Set();roomVisits.set(p.id,set)}if(!set.has(id)){set.add(id);const ex=explored.get(p.id)||new Set(),room=world.rooms[id],cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);ex.add(`${cx},${cy}`);explored.set(p.id,ex);run.stats.rooms++;checkMapRewards(p)}}
+function markRoomVisit(p){const id=W.roomAt(world,p.x,p.y);if(id<0)return;host.enteredRoomIds=host.enteredRoomIds||[];if(!host.enteredRoomIds.includes(id))host.enteredRoomIds.push(id);r351RecordContractRoom(run,id);let set=roomVisits.get(p.id);if(!set){set=new Set();roomVisits.set(p.id,set)}if(!set.has(id)){set.add(id);const ex=explored.get(p.id)||new Set(),room=world.rooms[id],cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);ex.add(`${cx},${cy}`);explored.set(p.id,ex);run.stats.rooms++;checkMapRewards(p)}}
 // Adopt only safe ordinary decorative crates/barrels; leave R8 objectives and rewards separate.
 function r286AdoptScenery(w,h,r,profile){
   if(!w||!h||!r||profile!=="solo"||r.daily||r.v142ObjectiveLayout||h.v286NativeSceneryProps)return 0;
@@ -173,6 +181,522 @@ function r286AdoptScenery(w,h,r,profile){
     }
   }
   h.v286NativeSceneryProps=adopted;return adopted.size;
+}
+// R355: explicit, deterministic combat practice using the existing world, actors and pickups.
+function trainingChamberPlan(chamber){
+  if(chamber==="sigil-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"FINAL SIGIL PRACTICE",copy:"A practice version of the final escape on Floor 1. The main objective is prepared. Clear every defender, collect the Sigil and reach the real exit. No campaign progress is saved."};
+  if(chamber==="exit-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"EXIT CHAMBER",copy:"The practice map is already explored. Check the sealed stairs, defeat the Guardian, then step onto the exit. Only the final campaign escape requires the Awakened Sigil."};
+  if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Follow the short passage into the permanently lit Sanctuary. Stand on the green healing square to regain health, or use your restoration potion inside the refuge."};
+  if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
+  if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Stand on the ember tile until you die. Confirm respawn, then return to your death box and recover your potion, XP and score."};
+  if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
+  if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Approach Sister Rowan, accept her contract, activate the shrine, then return to collect your Gold reward."};
+  if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Enter the draught with a lit torch. Watch it extinguish, then collect a fresh torch beyond the wind."};
+  if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
+  if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
+  if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Drop your potion using the inventory, cross empty-handed, shoot the rebuild switch and defeat the thief to recover your potion."};
+  if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Stand on the purple console. Watch the numbered pads, then repeat their order. Step off and on to replay."};
+  if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Follow the compass clue: North, East, South, West. Step onto each torch in order."};
+  if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
+  if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
+  if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
+  if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
+  if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Visit the merchant. Sell one potion, buy a potion, then buy a Magic Sack."};
+  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open inventory. Equip the rare jacket, swap to the superior cuirass, remove it, then use a potion."};
+  return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"COMBAT TRAINING",copy:"Move, defeat the scout, then collect the supplies."}:null;
+}
+function prepareTrainingCombat(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="combat-basics")return null;
+  const scout=(host.enemies||[]).find(e=>e?.alive&&e.kind==="scout"&&!e.follower&&!e.deathStalker&&!e.r299Role);
+  const supplies=["health","ammo","torch"].map(kind=>(host.items||[]).find(it=>it?.active&&it.kind===kind));
+  if(!scout||supplies.some(it=>!it))return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.blockingDecor,world.decor]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId)
+    .sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+  for(const room of rooms){
+    if((host.enemies||[]).some(e=>e!==scout&&e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===room.id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    // Use one contiguous five-tile lane. Never create an actor on blocked or hazardous terrain.
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+      const cells=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!cells.every(p=>safe(p.x,p.y)))continue;
+      Object.assign(scout,cells[4],{aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
+      supplies.forEach((item,i)=>Object.assign(item,cells[i+1]));
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,enemyId:scout.id,itemIds:supplies.map(it=>it.id),spawn:cells[0],collectedIds:[],moved:false,defeated:false,complete:false};
+      host.revision=(host.revision||0)+1;
+      return cells[0];
+    }
+  }
+  return null;
+}
+// R358: a sanctuary-based lesson with actual carried gear and a potion stack.
+function prepareTrainingEquipment(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="equipment-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.blockingDecor,world.decor]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room||room.dangerous||room.dedicatedHazard)continue;
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+      if(W.roomAt(world,x,y)!==id||!W.playerWalkable(world.map,x,y,host)||busy.has(x+","+y))continue;
+      const spawn={x,y};host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,itemIds:[],collectedIds:[],gearStage:0,potionUsed:false,complete:false};
+      return spawn;
+    }
+  }
+  return null;
+}
+function seedTrainingEquipment(player,run,host){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="equipment-basics"||host?.trainingFixture?.id!=="equipment-basics")return false;
+  const kit=window.CCGLostSizzlerV142R80WearableEquipment?.makeTrainingKit?.();
+  if(!Array.isArray(kit)||kit.length!==2)return false;
+  const before=(player.inventory||[]).map(item=>({...item}));
+  for(const item of [...kit,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:2}]){
+    if(!PGR.inventoryAdd(player,item)){player.inventory=before;return false}
+  }
+  return true;
+}
+function prepareTrainingMerchant(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="merchant-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room||room.dangerous||room.dedicatedHazard)continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+1<room.x+room.w;x++){
+      if(!safe(x,y)||!safe(x+1,y))continue;
+      const spawn={x,y},shop={id:"training-supply-merchant",x:x+1,y,roomId:id,active:true,shopType:"entrance",title:"TRAINING SUPPLY DESK",scorePurchases:0,goldPurchases:0,sold:{}};
+      host.shops=host.shops||[];host.shops.push(shop);
+      host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,shopId:shop.id,itemIds:[],collectedIds:[],merchantStage:0,complete:false};
+      host.revision=(host.revision||0)+1;
+      return spawn;
+    }
+  }
+  return null;
+}
+function seedTrainingMerchant(player,run,host){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="merchant-basics"||host?.trainingFixture?.id!=="merchant-basics")return false;
+  if(!PGR.inventoryAdd(player,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:2}))return false;
+  run.gold=12;return true;
+}
+// R360: authored blade bank inside the actual dedicated-hazard runtime.
+function prepareTrainingTrap(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="trap-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId)
+    .sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+  for(const room of rooms){
+    if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===room.id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+      const lane=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!lane.every(p=>safe(p.x,p.y)))continue;
+      const crossing=lane[2],goal=lane[4],cells=[{...crossing,group:0}];
+      for(const dy of [-1,1])if(safe(crossing.x,crossing.y+dy))cells.push({x:crossing.x,y:crossing.y+dy,group:0});
+      const hazard={id:"training-blade-bank",roomId:room.id,type:"blade",cells,groups:2,period:2300,warningMs:700,activeMs:560,phase:0,title:"TRAINING BLADE GALLERY"};
+      host.hazardRooms=host.hazardRooms||[];host.hazardRooms.push(hazard);
+      room.dedicatedHazard=true;room.hazardType="blade";room.dangerous=true;
+      const item={id:"training-trap-torch",...goal,kind:"torch",active:true};host.items.push(item);
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn:lane[0],crossing,goal,hazardId:hazard.id,itemIds:[item.id],collectedIds:[],crossed:false,failed:false,complete:false};
+      host.revision=(host.revision||0)+1;return lane[0];
+    }
+  }
+  return null;
+}
+function trainingTrapObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="trap-basics"||!player)return null;
+  if(!f.complete&&Number(player.health)<Number(player.maxHealth))f.failed=true;
+  if(f.failed)return "BLADE PRACTICE · Damage taken. Pause and restart to try again.";
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(player.x===f.crossing.x&&player.y===f.crossing.y){
+    const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
+    if(hazard&&!SYS.hazardCellState(hazard,player.x,player.y,Number(host.floorElapsed||run.elapsed||0)).active)f.crossed=true;
+  }
+  if(f.crossed&&f.itemIds.every(id=>f.collectedIds.includes(id))){f.complete=true;return "TRAINING COMPLETE · Pause to restart or return to menu"}
+  return "BLADE PRACTICE · "+(f.crossed?"Reach the torch":"Cross the middle blade tile when inactive");
+}
+// R361: an actual stranded rescue NPC with a verified traversable path to Sanctuary.
+function prepareTrainingRescue(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="rescue-basics")return null;
+  const busy=new Set(),hazards=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])hazards.add(cell.x+","+cell.y);
+  const safe=(x,y)=>W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y)&&!hazards.has(x+","+y);
+  const directions=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room)continue;
+    // Search outward from Sanctuary through passable cells only. Retain a short
+    // authored approach route instead of placing the scout behind a locked door.
+    const queue=[],seen=new Set();
+    for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
+      if(!safe(x,y)||!SYS.inSanctuary(world,x,y))continue;
+      const p={x,y,path:[{x,y}]};queue.push(p);seen.add(x+","+y);
+    }
+    for(let i=0;i<queue.length;i++){
+      const current=queue[i];
+      if(current.path.length>=5&&!SYS.inSanctuary(world,current.x,current.y)){
+        const target=current.path[0],spawn=current.path[current.path.length-2],scout=current.path[current.path.length-1];
+        if(SYS.inSanctuary(world,spawn.x,spawn.y)||!SYS.pathStep(world,host,scout,target,true))continue;
+        const threatened=(host.enemies||[]).some(e=>e.alive&&current.path.some(p=>Math.abs(p.x-e.x)+Math.abs(p.y-e.y)<3));
+        if(threatened)continue;
+        host.rescue={id:"training-stranded-scout",...scout,roomId:W.roomAt(world,scout.x,scout.y),name:"Trapped CCG Scout",found:false,following:false,rescued:false,x0:scout.x,y0:scout.y};
+        host.trainingFixture={id:run.trainingChamber,roomId:id,spawn:{...spawn},target:{...target},route:current.path.map(p=>({...p})),scoutId:host.rescue.id,itemIds:[],collectedIds:[],complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+      if(current.path.length>=9)continue;
+      for(const [dx,dy] of directions){const x=current.x+dx,y=current.y+dy,k=x+","+y;if(seen.has(k)||!safe(x,y))continue;seen.add(k);queue.push({x,y,path:[...current.path,{x,y}]})}
+    }
+  }
+  return null;
+}
+function trainingRescueObjective(run,host,player){
+  const f=host?.trainingFixture,r=host?.rescue;
+  if(!run?.tutorialSandbox||f?.id!=="rescue-basics"||!player)return null;
+  if(r?.id!==f.scoutId)return "SCOUT PRACTICE · Scout unavailable. Restart practice.";
+  if(r.rescued&&!r.following&&SYS.inSanctuary(world,r.x,r.y))f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(r.r348WaitingAtDeath)return "SCOUT PRACTICE · Return to the death box and recover the scout";
+  if(r.following)return "SCOUT PRACTICE · Escort the scout into Sanctuary";
+  return "SCOUT PRACTICE · Approach the stranded scout";
+}
+// R362: reuse the generated Wardens, rather than creating competing boss actors.
+function prepareTrainingWarden(world,host,run){
+  if(!run?.tutorialSandbox||!["death-stalker","count-loadula"].includes(run.trainingChamber))return null;
+  const count=run.trainingChamber==="count-loadula",death=(host.enemies||[]).find(e=>e.alive&&e.deathStalker&&e.voidStalker),target=count?host.stalker:death;
+  if(!target||!death||!host.stalker)return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,[host.stalker]]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  const rooms=(world.rooms||[]).filter(r=>!r.optional&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!(world.sanctuaryRooms||[]).includes(r.id)&&r.id!==world.exitRoomId)
+    .sort((a,b)=>Number(a.id!==world.startRoomId)-Number(b.id!==world.startRoomId)||a.depth-b.depth||a.id-b.id);
+  for(const room of rooms){
+    if((host.enemies||[]).some(e=>e!==target&&e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===room.id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+      const lane=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!lane.every(p=>safe(p.x,p.y)))continue;
+      const spawn=lane[0],q=lane[4];
+      // Keep the second Warden outside charge range so B cannot select it.
+      const other=count?death:host.stalker;
+      if(Math.abs(other.x-spawn.x)+Math.abs(other.y-spawn.y)<=Math.max(8,Number(C.stalker.banishPromptDistance)||8)+4)continue;
+      Object.assign(target,q,{x0:q.x,y0:q.y,rx:q.x,ry:q.y,aiState:"idle",lastSeen:null,facing:{x:-1,y:0},v142WardBroken:false,v142WardState:"sealed",v142WardenDefeated:false,v142WardenRewarded:false,permanentlyBanished:false});
+      if(count){target.awake=true;target.active=true;target.seen=true;target.near=true;target.spawnTimer=0;host.countLoadulaSpawn={...q,roomId:room.id}}
+      else{host.deathStalkerSpawn={...q,roomId:room.id};host.stalker.spawnTimer=Number.POSITIVE_INFINITY}
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,wardenId:target.id,wardenType:count?"count":"death",itemIds:[],collectedIds:[],wardBroken:false,complete:false};
+      host.revision=(host.revision||0)+1;return spawn;
+    }
+  }
+  return null;
+}
+function seedTrainingWarden(player,run,host){
+  if(!run?.tutorialSandbox||!["death-stalker","count-loadula"].includes(run.trainingChamber)||host?.trainingFixture?.id!==run.trainingChamber)return false;
+  if(!PGR.inventoryAdd(player,{kind:"banishment",name:"Ward-Break Charge",short:"WARD BREAK",qty:1}))return false;
+  player.health=player.maxHealth;player.mana=player.maxMana;return true;
+}
+function trainingWardenObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player)return null;
+  const target=f.wardenType==="count"?host.stalker:(host.enemies||[]).find(e=>e.id===f.wardenId);
+  if(!target||target.id!==f.wardenId)return "WARDEN PRACTICE · Target unavailable. Restart practice.";
+  if(target.v142WardBroken||target.v142WardenDefeated)f.wardBroken=true;
+  if(f.wardBroken&&target.v142WardenDefeated&&target.v142WardState==="defeated"&&(f.wardenType==="count"?target.awake===false:target.alive===false))f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return f.wardBroken?"WARDEN PRACTICE · Finish the fight with weapons":"WARDEN PRACTICE · Use Ward-Break Charge in range and sight";
+}
+// R363: reuse the Sanctuary merchant placement but expose only the Alchemist lesson.
+function prepareTrainingAlchemy(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="alchemy-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights]){
+    for(const item of list||[])if(item&&Number.isFinite(item.x)&&Number.isFinite(item.y))busy.add(item.x+","+item.y);
+  }
+  for(const hazard of host.hazardRooms||[])for(const cell of hazard.cells||[])busy.add(cell.x+","+cell.y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);if(!room||room.dangerous||room.dedicatedHazard)continue;
+    const safe=(x,y)=>W.roomAt(world,x,y)===id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+1<room.x+room.w;x++){
+      if(!safe(x,y)||!safe(x+1,y))continue;
+      const spawn={x,y},shop={id:"training-banishment-alchemist",x:x+1,y,roomId:id,active:true,shopType:"hidden",title:"TRAINING BANISHMENT ALCHEMIST",v142Alchemist:true,scorePurchases:0,sold:{}};
+      host.shops=host.shops||[];host.shops.push(shop);
+      host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,shopId:shop.id,itemIds:[],collectedIds:[],distilled:false,complete:false};
+      host.revision=(host.revision||0)+1;return spawn;
+    }
+  }
+  return null;
+}
+function seedTrainingAlchemy(player,run,host){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||run.trainingChamber!=="alchemy-basics"||f?.id!=="alchemy-basics")return false;
+  if(PGR.inventoryKindCount(player,"banishment")!==0)return false;
+  const need=Math.max(1,Math.floor(Number(window.CCGLostSizzlerV142ProceduralOverhaul?.essenceCost?.(player))||Number(C.stalker.flaskArtefacts)||3));
+  player.banishmentVessel=true;player.banishmentEssence=need;f.essenceCost=need;return true;
+}
+function noteTrainingDistillation(run,host,shop,player,need){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||f?.id!=="alchemy-basics"||shop?.id!==f.shopId||player?.id!=="P1"||need!==f.essenceCost||PGR.inventoryKindCount(player,"banishment")!==1||Number(player.banishmentEssence)!==0)return false;
+  f.distilled=true;return true;
+}
+function trainingAlchemyObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="alchemy-basics"||!player)return null;
+  if(f.distilled)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return "ALCHEMY PRACTICE · Vessel "+Math.max(0,Number(player.banishmentEssence)||0)+"/"+f.essenceCost+" · Distil one Ward-Break Charge";
+}
+function trainingPuzzleObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player)return null;
+  const memory=f.id==="memory-basics",z=memory?host.memoryPuzzle:host.sequenceTorchPuzzle;
+  if(z?.id!==f.puzzleId)return "PUZZLE PRACTICE · Restart practice";
+  const chest=(host.chests||[]).find(c=>c.id===f.chestId);
+  if(z.solved&&(chest?.active||chest?.opened))f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(memory)return z.phase==="show"?"MEMORY PRACTICE · Watch the sequence":z.phase==="input"?"MEMORY PRACTICE · Repeat the pads "+z.inputIndex+"/"+z.sequence.length:"MEMORY PRACTICE · Step onto the purple replay console";
+  return "TORCH PRACTICE · N → E → S → W · "+z.progress+"/"+z.sequence.length;
+}
+function seedTrainingBridge(player,run,host){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="bridge-basics"||host?.trainingFixture?.id!=="bridge-basics")return false;
+  if(!PGR.inventoryAdd(player,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:1}))return false;
+  player.firearmUnlocked=true;player.health=player.maxHealth;player.mana=player.maxMana;return true;
+}
+function trainingBridgeObjective(run,host,player){
+  const f=host?.trainingFixture,b=host?.weightBridge;
+  if(!run?.tutorialSandbox||f?.id!=="bridge-basics"||!player)return null;
+  if(!b||b.id!==f.bridgeId)return "BRIDGE PRACTICE · Restart practice";
+  if(b.crossed&&b.rebuilt&&b.thiefDefeated&&Number(b.recoveredItemCount)>0&&!(b.stolenItems||[]).length&&PGR.inventoryKindCount(player,"potion")>0)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(!b.crossed)return PGR.inventoryCount(player)>0?"BRIDGE PRACTICE · Drop your potion using inventory":"BRIDGE PRACTICE · Cross empty-handed";
+  if(!b.rebuilt)return "BRIDGE PRACTICE · Shoot the far-side rebuild switch";
+  if(!b.thiefDefeated)return "BRIDGE PRACTICE · Find and defeat the Dungeon Thief";
+  return "BRIDGE PRACTICE · Recover the stolen potion";
+}
+function trainingHazardObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player)return null;
+  const arrows=f.id==="crossbow-basics",label=arrows?"CROSSBOW PRACTICE":"BOULDER PRACTICE";
+  if(!f.complete&&Number(player.health)<Number(player.maxHealth))f.failed=true;
+  if(f.failed)return label+" · Damage taken. Pause and restart.";
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(arrows){
+    const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
+    if(!hazard)return label+" · Restart practice";
+    for(const [i,q] of f.crossings.entries())if(player.x===q.x&&player.y===q.y&&!SYS.hazardCellState(hazard,q.x,q.y,Number(host.floorElapsed||run.elapsed||0)).active&&!f.crossedRows.includes(i))f.crossedRows.push(i);
+    if(f.crossedRows.length===f.crossings.length&&f.itemIds.every(id=>f.collectedIds.includes(id)))f.complete=true;
+    if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+    return label+" · Cross lanes "+f.crossedRows.length+"/"+f.crossings.length+" · Reach the torch";
+  }
+  const b=host.boulderTrap;if(!b||b.id!==f.boulderId)return label+" · Restart practice";
+  if(b.triggered&&b.cleared&&!b.active)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return label+" · "+(b.triggered?"Get clear of the rolling stone":"Move to trigger the boulder");
+}
+function trainingWindObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="wind-basics"||!player)return null;
+  const extinguished=(host.spiderNest?.extinguishedPlayers||[]).includes(player.id);
+  if(extinguished&&f.itemIds.every(id=>f.collectedIds.includes(id))&&player.torchMs>0)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return extinguished?"WIND PRACTICE · Collect the fresh torch beyond the draught":"WIND PRACTICE · Enter the wind with your torch lit";
+}
+// R370: native hazard close to the actual floor respawn.
+// R372: a real Sanctuary and a short, passable approach from outside.
+// R373: train the actual Threshold stairs, not the final Citadel Sigil gate.
+// R374: rehearse the final Sigil transaction on a Floor 1 sandbox, not paid-depth content.
+function prepareTrainingSigil(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="sigil-basics"||Number(run.floor)!==1||host.objective?.type!=="explore_guardian")return null;
+  const room=world.rooms[host.sigilRoomId],gate=(host.doors||[]).find(d=>d.sigilGate&&d.roomId===room?.id),warden=host.sigilWarden,defenders=SYS.sigilDefendersAlive(host);
+  if(!room||!gate||!warden?.alive||!defenders.includes(warden)||defenders.length<2||!host.guardian||room.dedicatedHazard)return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.chests,host.generators,host.blockingDecor,world.decor,world.wallLights,host.shops,host.shrines,host.switches])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))busy.add(q.x+","+q.y);
+  for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(q.x+","+q.y);
+  const released={...host,doors:host.doors.map(d=>d.sigilGate?{...d,locked:false,open:true}:d)};
+  const directions=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(const [dx,dy] of directions){
+    const spawn={x:gate.x+dx,y:gate.y+dy};
+    if(W.roomAt(world,spawn.x,spawn.y)!==room.id||!W.playerWalkable(world.map,spawn.x,spawn.y,released)||busy.has(spawn.x+","+spawn.y))continue;
+    const queue=[{...spawn,d:0}],seen=new Set([spawn.x+","+spawn.y]);let distance=-1;
+    for(let i=0;i<queue.length;i++){
+      const q=queue[i];if(q.x===world.exit.x&&q.y===world.exit.y){distance=q.d;break}
+      for(const [sx,sy] of directions){const x=q.x+sx,y=q.y+sy,k=x+","+y;if(seen.has(k)||!W.playerWalkable(world.map,x,y,released))continue;seen.add(k);queue.push({x,y,d:q.d+1})}
+    }
+    if(distance<1)continue;
+    // Explicit scenario precondition; no score, XP or defeat is awarded for this.
+    host.guardian.alive=false;host.guardian.hp=0;host.exitOpen=false;
+    host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,wardenId:warden.id,gateId:gate.id,itemIds:[],collectedIds:[],sigilCollected:false,complete:false,exitDistance:distance};
+    host.revision=(host.revision||0)+1;return spawn;
+  }
+  return null;
+}
+function trainingSigilObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="sigil-basics"||!player)return null;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  const remaining=SYS.sigilDefendersAlive(host).length;
+  if(remaining)return "SIGIL PRACTICE · Defeat every defender · "+remaining+" remaining";
+  if(!host.sigilResolved||!f.sigilCollected)return "SIGIL PRACTICE · Collect the released Exit Sigil";
+  return host.exitOpen?"SIGIL PRACTICE · Reach the unlocked exit":"SIGIL PRACTICE · Wait for the gate to release";
+}
+function prepareTrainingExit(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="exit-basics"||Number(run.floor)!==1||host.objective?.type!=="explore_guardian")return null;
+  const guardian=host.guardian,exit=world.exit,room=world.rooms.find(r=>r.id===world.exitRoomId);
+  if(!guardian?.alive||!host.enemies.includes(guardian)||!room||room.sanctuary||room.dedicatedHazard)return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches,host.shrines,[host.stalker,host.rescue]])for(const q of list||[])if(q&&q!==guardian&&Number.isFinite(q.x)&&Number.isFinite(q.y))busy.add(q.x+","+q.y);
+  for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(q.x+","+q.y);
+  const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!busy.has(q.x+","+q.y);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const lane=Array.from({length:5},(_,i)=>({x:exit.x+dx*i,y:exit.y+dy*i}));
+    if(!lane.every(safe)||!lane.slice(1,4).some(q=>safe({x:q.x-dy,y:q.y+dx})&&safe({x:q.x+dy,y:q.y-dx})))continue;
+    const spawn=lane[1],target=lane[4];Object.assign(guardian,target,{x0:target.x,y0:target.y,rx:target.x,ry:target.y,aiState:"idle",lastSeen:null,facing:{x:-dx,y:-dy}});
+    host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,enemyId:guardian.id,itemIds:[],collectedIds:[],defeated:false,complete:false};
+    host.revision=(host.revision||0)+1;return spawn;
+  }
+  return null;
+}
+function seedTrainingExitMap(world,host,run,player,exploration){
+  if(!run?.tutorialSandbox||!["exit-basics","sigil-basics"].includes(host?.trainingFixture?.id)||!player)return false;
+  const seen=new Set(exploration.get(player.id)||[]);
+  for(const room of world.rooms.filter(r=>!r.optional&&r.id!==world.exitRoomId))seen.add(Math.floor(room.x+room.w/2)+","+Math.floor(room.y+room.h/2));
+  exploration.set(player.id,seen);return PGR.roomCompletion(seen,world)>=.7;
+}
+function completeTrainingExit(run,host,world,player){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||!["exit-basics","sigil-basics"].includes(f?.id)||player?.id!=="P1"||!host.objective?.complete||!host.exitOpen||player.x!==world.exit.x||player.y!==world.exit.y)return false;
+  if(f.id==="exit-basics"&&(!f.defeated||host.guardian?.alive!==false))return false;
+  if(f.id==="sigil-basics"&&(!f.sigilCollected||!host.exitSigilCollected||!host.sigilResolved||SYS.sigilDefendersAlive(host).length))return false;
+  if(f.complete)return false;f.complete=true;return true;
+}
+function trainingExitObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="exit-basics"||!player)return null;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(!f.defeated||host.guardian?.alive!==false)return "EXIT PRACTICE · Map prepared; defeat the Guardian to unlock the stairs";
+  return host.exitOpen?"EXIT PRACTICE · Step onto the unlocked stairs":"EXIT PRACTICE · Wait for the objective to update";
+}
+function prepareTrainingSanctuary(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="sanctuary-basics")return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,world.decor,world.wallLights,host.switches,host.shrines,[host.stalker,host.rescue]])for(const q of list||[])if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))busy.add(q.x+","+q.y);
+  for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(q.x+","+q.y);
+  const safe=(x,y)=>W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
+  for(const id of world.sanctuaryRooms||[]){
+    const room=world.rooms.find(r=>r.id===id);
+    if(!room||!room.sanctuary||room.dangerous||room.dedicatedHazard||!(world.wallLights||[]).some(l=>l.roomId===id&&l.permanent))continue;
+    const queue=[],seen=new Set();
+    for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
+      if(!safe(x,y)||!SYS.inSanctuary(world,x,y))continue;
+      queue.push({x,y,path:[{x,y}]});seen.add(x+","+y);
+    }
+    for(let i=0;i<queue.length;i++){
+      const q=queue[i];
+      if(q.path.length>=4&&!SYS.inSanctuary(world,q.x,q.y)){
+        if((host.enemies||[]).some(e=>e.alive&&q.path.some(t=>Math.abs(e.x-t.x)+Math.abs(e.y-t.y)<3)))continue;
+        const spawn={x:q.x,y:q.y};
+        host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,target:q.path[0],route:q.path,itemIds:[],collectedIds:[],entered:false,potionUsed:false,complete:false};
+        host.revision=(host.revision||0)+1;return spawn;
+      }
+      if(q.path.length>=9)continue;
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=q.x+dx,y=q.y+dy,k=x+","+y;if(seen.has(k)||!safe(x,y))continue;seen.add(k);queue.push({x,y,path:[...q.path,{x,y}]})}
+    }
+  }
+  return null;
+}
+function seedTrainingSanctuary(player,run,host){
+  if(!run?.tutorialSandbox||host?.trainingFixture?.id!=="sanctuary-basics"||!player)return false;
+  if(!PGR.inventoryAdd(player,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:1}))return false;
+  player.health=Math.max(1,player.maxHealth-4);player.torchMs=0;return true;
+}
+function trainingSanctuaryObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="sanctuary-basics"||!player)return null;
+  const w=host.worldRef,inside=Boolean(w&&W.roomAt(w,player.x,player.y)===f.roomId&&SYS.inSanctuary(w,player.x,player.y));
+  if(inside)f.entered=true;
+  if(f.entered&&(f.potionUsed||f.padHealed))f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(!inside)return "SANCTUARY PRACTICE · Enter the permanently lit refuge";
+  if(!PGR.inventoryKindCount(player,"potion"))return "SANCTUARY PRACTICE · Stand on the green healing square";
+  return "SANCTUARY PRACTICE · Use your potion or stand on the green healing square";
+}
+function seedTrainingGuardian(player,run,host){
+  if(!run?.tutorialSandbox||!["guardian-basics","exit-basics","sigil-basics"].includes(host?.trainingFixture?.id)||!player)return false;
+  if(!PGR.inventoryAdd(player,{kind:"potion",name:"Potion",short:"POT",qty:1}))return false;
+  player.weapon=baseWeapon();player.firearmUnlocked=true;player.health=player.maxHealth;player.mana=player.maxMana;
+  return true;
+}
+function trainingGuardianObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="guardian-basics"||!player)return null;
+  const target=host.guardian;
+  if(!target||target.id!==f.enemyId)return "GUARDIAN PRACTICE · Target unavailable. Return to menu to retry";
+  if(f.defeated&&target.alive===false&&target.hp===0)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return "GUARDIAN PRACTICE · Defeat the Citadel Guardian · HP "+Math.max(0,Number(target.hp)||0)+"/"+target.maxHp;
+}
+function prepareTrainingRecovery(world,host,run){
+  if(!run?.tutorialSandbox||run.trainingChamber!=="recovery-basics")return null;
+  const room=world.rooms.find(r=>r.id===world.startRoomId),spawn={...world.start};
+  if(!room||room.dangerous||room.dedicatedHazard||SYS.inSanctuary(world,spawn.x,spawn.y)||!W.playerWalkable(world.map,spawn.x,spawn.y,host))return null;
+  const busy=new Set();
+  for(const list of [host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.shops,host.blockingDecor,host.switches,host.shrines,world.decor,world.wallLights])for(const q of list||[])if(q)busy.add(q.x+","+q.y);
+  for(const h of host.hazardRooms||[])for(const q of h.cells||[])busy.add(q.x+","+q.y);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const lane=[1,2,3].map(i=>({x:spawn.x+dx*i,y:spawn.y+dy*i}));
+    if(!lane.every(q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!busy.has(q.x+","+q.y)))continue;
+    const target=lane[2],hazard={id:"training-recovery-embers",roomId:room.id,type:"embers",cells:[{...target,group:0}],groups:2,period:2550,warningMs:700,activeMs:760,phase:0,title:"TRAINING RECOVERY EMBERS"};
+    host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType="embers";room.dangerous=true;
+    host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,target,hazardId:hazard.id,itemIds:[],collectedIds:[],cacheId:null,confirmed:false,failed:false,complete:false};
+    host.revision=(host.revision||0)+1;return spawn;
+  }
+  return null;
+}
+function seedTrainingRecovery(player,run,host){
+  if(!run?.tutorialSandbox||host?.trainingFixture?.id!=="recovery-basics"||!player)return false;
+  if(!PGR.inventoryAdd(player,{kind:"potion",name:"Potion",short:"POT",qty:1}))return false;
+  player.health=1;player.armor=0;player.invuln=0;PGR.gainXP(player,run,600,"Recovery practice");return true;
+}
+function noteTrainingRecoveryDeath(run,host,player,cache,source){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||player?.id!=="P1"||f.complete)return false;
+  if(f.cacheId||!cache?.active||cache.x!==f.target.x||cache.y!==f.target.y||source!=="TRAINING RECOVERY EMBERS trap"){f.failed=true;return false}
+  f.cacheId=cache.id;return true;
+}
+function noteTrainingRecoveryConfirmation(run,host,player){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||player?.id!=="P1"||!f.cacheId||f.failed)return false;
+  f.confirmed=true;return true;
+}
+function trainingRecoveryObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||!player)return null;
+  if(f.failed)return "RECOVERY PRACTICE · Retry from the menu";
+  const cache=(host.deathCaches||[]).find(c=>c.id===f.cacheId);
+  if(f.confirmed&&cache?.active===false&&PGR.inventoryKindCount(player,"potion")>=1)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(f.cacheId&&!cache)return "RECOVERY PRACTICE · Cache lost. Return to menu to retry";
+  if(f.cacheId&&!f.confirmed)return "RECOVERY PRACTICE · Confirm your respawn";
+  if(f.confirmed)return "RECOVERY PRACTICE · Return to your death box and recover your supplies";
+  return "RECOVERY PRACTICE · Stand on the ember tile until you die";
+}
+function trainingSecretObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="secret-basics"||!player)return null;
+  const door=(host.doors||[]).find(d=>d.id===f.doorId),chest=(host.chests||[]).find(c=>c.id===f.chestId);
+  if(door?.hidden===false&&door.open&&!door.locked&&chest?.opened&&chest.active===false)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(!door||!chest)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(door.hidden||door.locked)return "SECRET PRACTICE · Walk into the cracked wall";
+  if(!door.open)return "SECRET PRACTICE · Wait for the hidden door to open";
+  return "SECRET PRACTICE · Enter the passage and open the chest";
+}
+function trainingQuestObjective(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="quest-basics"||!player)return null;
+  const q=run.r349Contracts?.[String(run.floor)],shrine=(host.shrines||[]).find(s=>s.id===f.shrineId);
+  if(q?.claimed&&shrine?.active===false)f.complete=true;
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  if(!q)return "QUEST PRACTICE · Approach Sister Rowan to accept the contract";
+  if(shrine?.active)return "QUEST PRACTICE · Activate the shrine";
+  return "QUEST PRACTICE · Return to Sister Rowan for your reward";
 }
 function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);world=W.generate(seed);world.floor=run?.floor||1;window.__CCG_WORLD=world;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());
@@ -265,9 +789,14 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(r286AdoptScenery(world,host,run,playMode))host.revision=(host.revision||0)+1;
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
-  p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),world.start.x,world.start.y);p2=null;
+  SYS.prepareSanctuaryPads(world,host);
+  SYS.prepareSanctuaryResident(world,host,run);
+  const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
+  const spawn=practiceSpawn||world.start;
+  p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
+  if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(["guardian-basics","exit-basics","sigil-basics"].includes(run.trainingChamber)&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
-  host.worldRef=world;host.enteredRoomIds=[];for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
+  host.worldRef=world;host.enteredRoomIds=[];if(["exit-basics","sigil-basics"].includes(host.trainingFixture?.id)&&!seedTrainingExitMap(world,host,run,p1,explored))delete host.trainingFixture;for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
   // may be restored by late world staging or compatibility code.
   host.traps=[];
@@ -278,19 +807,38 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 }
 function savedRunLabel(data){if(!data)return "Resume Saved Run";const when=new Date(data.savedAt||Date.now()),time=Number.isFinite(when.getTime())?when.toLocaleString():"saved checkpoint";return `Resume Floor ${data.floor||data.run?.floor||1} — ${time}`}
 function updateSavedRunButton(){const b=$("continue-save-btn"),raw=PGR.loadCheckpoint(),data=Number(raw?.floor||raw?.run?.floor||1)>1?raw:null;if(!b)return;b.classList.toggle("hidden",!data);if(data)b.textContent=savedRunLabel(data)}
-function captureFloorEntryCheckpoint(){if(!run||run.floor<=1){floorEntryCheckpoint=null;return null}floorEntryCheckpoint=PGR.makeCheckpoint(run,p1,null,score,playMode);return floorEntryCheckpoint}
-function saveFloorCheckpoint(returnToMenu=false){const data=floorEntryCheckpoint||captureFloorEntryCheckpoint();if(!data)return false;const ok=PGR.saveCheckpointData(data);updateSavedRunButton();if(ok)showToast("FLOOR CHECKPOINT SAVED",`Floor ${data.floor} entry saved. Loading it later restarts this floor from its entrance state.`,"green",7500);if(returnToMenu)setTimeout(()=>quitToMenu(),180);return ok}
+function captureFloorEntryCheckpoint(){if(!run||run.tutorialSandbox||run.floor<=1){floorEntryCheckpoint=null;return null}floorEntryCheckpoint=PGR.makeCheckpoint(run,p1,null,score,playMode);return floorEntryCheckpoint}
+function saveFloorCheckpoint(returnToMenu=false){if(run?.tutorialSandbox)return false;const data=floorEntryCheckpoint||captureFloorEntryCheckpoint();if(!data)return false;const ok=PGR.saveCheckpointData(data);updateSavedRunButton();if(ok)showToast("FLOOR CHECKPOINT SAVED",`Floor ${data.floor} entry saved. Loading it later restarts this floor from its entrance state.`,"green",7500);if(returnToMenu)setTimeout(()=>quitToMenu(),180);return ok}
 function offerFloorSave(restPrompt=false){if(!run||!UI.savePanel||run.floor<=1)return false;savePromptReason=restPrompt?"rest":"entry";UI.saveTitle.textContent=restPrompt?"FIVE DEATHS — SAVE FOR ANOTHER DAY?":`FLOOR ${run.floor} CHECKPOINT`;UI.saveCopy.textContent=restPrompt?"That was five deaths on this floor. Save the floor-entry checkpoint and return when you are feeling braver, or keep going now.":"Save this floor-entry checkpoint so you can leave the game and resume from the start of this floor later.";UI.saveNow.classList.toggle("hidden",restPrompt);UI.saveContinue.textContent=restPrompt?"Continue the Run":"Continue Without Saving";UI.saveReturn.classList.toggle("hidden",!restPrompt);UI.saveNote.textContent="Checkpoint saves deliberately return you to the floor entrance; they are not mid-battle quick saves.";mode="saveprompt";input.clear();UI.savePanel.classList.remove("hidden");return true}
 function closeSavePrompt(){UI.savePanel?.classList.add("hidden");if(mode==="saveprompt")mode="playing";savePromptReason=""}
 async function resumeSavedRun(){const saved=PGR.loadCheckpoint();if(!saved||Number(saved.floor||saved.run?.floor||1)<=1){updateSavedRunButton();return false}const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;run=saved.run;score=Math.max(0,Number(saved.score)||0);p1=saved.player;p2=null;playMode="solo";mode="playing";startWorld(PGR.floorSeed(run),false,true,true);floorEntryCheckpoint=saved;UI.menu.classList.add("hidden");setRunPresentation(true);S.startMusic();try{window.dispatchEvent(new CustomEvent("ccg:run-started",{detail:{run,playMode,restored:true}}))}catch(_){}showToast("CHECKPOINT RESTORED",`Floor ${run.floor}: ${PGR.floorInfo(run).name}. You are back at the floor entrance with the saved loadout.`,"green",9000);sync();return true}
 function refreshCollection(){if(UI.collection)UI.collection.textContent=`Unique C64 titles permanently saved on this device: ${PGR.persistentCollection().length}. Duplicates count once; clearing browser data resets this list.`;updateSavedRunButton()}
-function beginRun({seed=null}={}){
+function beginRun({seed=null,trainingChamber=null}={}){
+  const practice=trainingChamberPlan(trainingChamber);if(trainingChamber&&!practice)return false;
   const diff=UI.difficulty?.value||"ARCADE";
-  run=PGR.makeRun({difficulty:diff,seed});run.modifier=PGR.chooseFloorModifier(run);score=0;won=false;playMode="solo";startWorld(PGR.floorSeed(run),false,false,false);mode="playing";UI.menu.classList.add("hidden");setRunPresentation(true);S.sfx("join");S.startMusic();floorEntryCheckpoint=null;
+  run=PGR.makeRun({difficulty:diff,seed:practice?.seed||seed});if(practice||window.CCGLostSizzlerOnboardingV120?.state?.tutorialRequested)run.tutorialSandbox=true;if(practice)run.trainingChamber=practice.id;run.modifier=PGR.chooseFloorModifier(run);score=0;won=false;playMode="solo";startWorld(PGR.floorSeed(run),false,false,false);mode="playing";UI.menu.classList.add("hidden");setRunPresentation(true);S.sfx("join");S.startMusic();floorEntryCheckpoint=null;
   try{window.dispatchEvent(new CustomEvent("ccg:run-started",{detail:{run,playMode,restored:false}}))}catch(_){}
-  say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
+  if(practice?.id==="sigil-basics"&&host.trainingFixture){SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));triggerSigilRoom(p1);sync()}
+  if(practice){showToast(practice.title,host.trainingFixture?practice.copy:"Practice layout unavailable. Return to the menu to retry.","cyan",9000)}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
 }
 async function startSolo(){const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;return beginRun()}
+let trainingLaunchPending=false;
+async function startTrainingChamber(chamber){
+  if(trainingLaunchPending||mode!=="menu"||!trainingChamberPlan(chamber)||window.CCGLostSizzlerV142Bootstrap?.ready!==true)return false;
+  const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
+  if(!onboarding||onboarding.active||onboarding.tutorialRequested)return false;
+  trainingLaunchPending=true;
+  const previous={forceTutorial:onboarding.forceTutorial,choiceAccepted:onboarding.choiceAccepted};
+  onboarding.forceTutorial=false;onboarding.choiceAccepted=true;
+  try{
+    const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);
+    if(!fullscreen||mode!=="menu")return false;
+    return beginRun({trainingChamber:chamber});
+  }finally{
+    onboarding.forceTutorial=previous.forceTutorial;onboarding.choiceAccepted=previous.choiceAccepted;
+    trainingLaunchPending=false;
+  }
+}
 function inventoryText(p){const slots=Array.from({length:PGR.inventoryCapacity(p)},(_,i)=>PGR.inventoryLabel(p.inventory?.[i]));return slots.map((x,i)=>`${i+1}:${x}`).join(" • ")}
 function formatRunTime(ms){const total=Math.max(0,Math.floor((ms||0)/1000)),m=Math.floor(total/60),sec=total%60;return `${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`}
 let quickSlotsRenderSignature="",itemShortcutsRenderSignature="";
@@ -303,15 +851,87 @@ function renderInventoryHudIfChanged(player,useKeys){
   const inventorySignature=inventoryUiSignature(player);
   if(UI.quickSlots&&quickSlotsRenderSignature!==inventorySignature){
     quickSlotsRenderSignature=inventorySignature;
-    UI.quickSlots.innerHTML=Array.from({length:PGR.inventoryCapacity(player)},(_,i)=>{const it=player.inventory?.[i],qty=it?Math.max(1,Number(it.qty)||1):0,code=it?({potion:"POT",torch:"TOR",teleport:"WARP",mapReveal:"MAP",banishment:"BAN",artefact:"ART"}[it.kind]||(it.short||it.kind||"ITEM").slice(0,4).toUpperCase()):"",key=it?useKeys[it.kind]:"";return `<span class="quick-slot ${it?"filled":"empty"}" title="${esc(it?PGR.inventoryLabel(it):`Empty slot ${i+1}`)}"><b>${i+1}</b>${key?`<kbd class="quick-slot-key">${key}</kbd>`:""}${it?itemIconSVG(inventoryVisualKind(it),PGR.inventoryLabel(it)):`<i></i>`}${it?`<em class="stack-name">${esc(code)}</em>`:""}${qty>1?`<strong class="stack-count">×${qty}</strong>`:""}</span>`}).join("");
+    UI.quickSlots.innerHTML=Array.from({length:PGR.inventoryCapacity(player)},(_,i)=>{const it=player.inventory?.[i],qty=it?Math.max(1,Number(it.qty)||1):0,code=it?({potion:"POT",torch:"TOR",teleport:"WARP",mapReveal:"MAP",banishment:"BAN",artefact:"ART"}[it.kind]||(it.short||it.kind||"ITEM").slice(0,4).toUpperCase()):"",key=it?useKeys[it.kind]:"";return `<span class="quick-slot ${it?"filled":"empty"}" title="${esc(it?PGR.inventoryLabel(it):`Empty slot ${i+1}`)}"><b>${i+1}</b>${key?`<kbd class="quick-slot-key">${key}</kbd>`:""}${it?itemIconSVG(inventoryVisualKind(it),PGR.inventoryLabel(it),it):`<i></i>`}${it?`<em class="stack-name">${esc(code)}</em>`:""}${qty>1?`<strong class="stack-count">×${qty}</strong>`:""}</span>`}).join("");
   }
   if(UI.itemShortcuts){
     const usable=(player.inventory||[]).filter(it=>useKeys[it.kind]),shortcutSignature=usable.map((it,i)=>[i,it.kind||"",Math.max(1,Number(it.qty)||1),PGR.inventoryLabel(it),inventoryVisualKind(it)].join(":")).join("|");
     if(itemShortcutsRenderSignature!==shortcutSignature){
       itemShortcutsRenderSignature=shortcutSignature;
-      UI.itemShortcuts.innerHTML=usable.map(it=>`<span class="item-command item-command-${esc(it.kind)}">${itemIconSVG(inventoryVisualKind(it),PGR.inventoryLabel(it))}<kbd>${useKeys[it.kind]}</kbd><b>${esc(PGR.inventoryLabel(it))}</b><em>×${Math.max(1,Number(it.qty)||1)}</em></span>`).join("")||`<p>Collect usable items to reveal their coloured action buttons here.</p>`;
+      UI.itemShortcuts.innerHTML=usable.map(it=>`<span class="item-command item-command-${esc(it.kind)}">${itemIconSVG(inventoryVisualKind(it),PGR.inventoryLabel(it),it)}<kbd>${useKeys[it.kind]}</kbd><b>${esc(PGR.inventoryLabel(it))}</b><em>×${Math.max(1,Number(it.qty)||1)}</em></span>`).join("")||`<p>Collect usable items to reveal their coloured action buttons here.</p>`;
     }
   }
+}
+// R357: observe real player actions; no rewards or campaign progress are granted.
+function noteTrainingPickup(run,host,item,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player||player.id!=="P1")return false;
+  if(f.id==="sigil-basics"&&item?.kind==="exitSigil"&&host.sigilResolved&&host.exitSigilCollected&&!SYS.sigilDefendersAlive(host).length&&(host.items||[]).some(q=>q.id===item.id&&q.active===false)){f.sigilCollected=true;return true}
+  if(!f.itemIds.includes(item?.id))return false;
+  f.collectedIds=f.collectedIds||[];if(f.collectedIds.includes(item.id))return false;
+  f.collectedIds.push(item.id);return true;
+}
+function noteTrainingDefeat(run,host,enemy,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player||player.id!=="P1"||enemy?.id!==f.enemyId||enemy.alive!==false)return false;
+  f.defeated=true;return true;
+}
+function noteTrainingGear(run,host,player,action,item,old=null){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="equipment-basics"||player?.id!=="P1")return false;
+  if(f.gearStage===0&&action==="equip"&&item?.trainingGearId==="rare-body")f.gearStage=1;
+  else if(f.gearStage===1&&action==="equip"&&item?.trainingGearId==="superior-body"&&old?.trainingGearId==="rare-body")f.gearStage=2;
+  else if(f.gearStage===2&&action==="unequip"&&item?.trainingGearId==="superior-body")f.gearStage=3;
+  else return false;
+  return true;
+}
+function noteTrainingPotion(run,host,player){
+  const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||player?.id!=="P1")return false;
+  if(f.id==="sanctuary-basics"){
+    const w=host.worldRef;if(!w||W.roomAt(w,player.x,player.y)!==f.roomId||!SYS.inSanctuary(w,player.x,player.y))return false;
+    f.entered=true;f.potionUsed=true;return true;
+  }
+  if(f.id!=="equipment-basics")return false;
+  f.potionUsed=true;return true;
+}
+function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||f?.id!=="merchant-basics"||shop?.id!==f.shopId)return false;
+  if(f.merchantStage===0&&action==="sell"&&kind==="potion"&&quantity===1)f.merchantStage=1;
+  else if(f.merchantStage===1&&action==="buy"&&kind==="potion")f.merchantStage=2;
+  else if(f.merchantStage===2&&action==="buy"&&kind==="magicSack")f.merchantStage=3;
+  else return false;
+  return true;
+}
+function trainingObjective(run,host,player){
+  if(!run?.tutorialSandbox||!run.trainingChamber)return null;
+  const f=host?.trainingFixture;if(!f)return "TRAINING UNAVAILABLE · Return to menu to retry";
+  if(f.id==="sigil-basics")return trainingSigilObjective(run,host,player);
+  if(f.id==="exit-basics")return trainingExitObjective(run,host,player);
+  if(f.id==="sanctuary-basics")return trainingSanctuaryObjective(run,host,player);
+  if(f.id==="guardian-basics")return trainingGuardianObjective(run,host,player);
+  if(f.id==="recovery-basics")return trainingRecoveryObjective(run,host,player);
+  if(f.id==="secret-basics")return trainingSecretObjective(run,host,player);
+  if(f.id==="quest-basics")return trainingQuestObjective(run,host,player);
+  if(f.id==="wind-basics")return trainingWindObjective(run,host,player);
+  if(f.id==="crossbow-basics"||f.id==="boulder-basics")return trainingHazardObjective(run,host,player);
+  if(f.id==="bridge-basics")return trainingBridgeObjective(run,host,player);
+  if(f.id==="memory-basics"||f.id==="torch-basics")return trainingPuzzleObjective(run,host,player);
+  if(f.id==="alchemy-basics")return trainingAlchemyObjective(run,host,player);
+  if(f.id==="death-stalker"||f.id==="count-loadula")return trainingWardenObjective(run,host,player);
+  if(f.id==="rescue-basics")return trainingRescueObjective(run,host,player);
+  if(f.id==="trap-basics")return trainingTrapObjective(run,host,player);
+  if(f.id==="merchant-basics"){
+    if(f.merchantStage===3)f.complete=true;
+    if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+    return "MERCHANT PRACTICE · "+(["Sell one potion","Buy one potion","Buy a Magic Sack"][f.merchantStage]||"Trade complete");
+  }
+  if(f.id==="equipment-basics"){
+    if(f.gearStage===3&&f.potionUsed)f.complete=true;
+    if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+    return "EQUIPMENT PRACTICE · "+(["Equip rare jacket","Swap to superior cuirass","Remove superior cuirass","Gear complete"][f.gearStage]||"Equip gear")+" · Potion "+(f.potionUsed?"1":"0")+"/1";
+  }
+  if(player&&(player.x!==f.spawn.x||player.y!==f.spawn.y))f.moved=true;
+  const count=f.itemIds.filter(id=>(f.collectedIds||[]).includes(id)).length;
+  if(f.moved&&f.defeated&&count===f.itemIds.length&&!f.complete){f.complete=true;return "TRAINING COMPLETE · Pause to restart or return to menu"}
+  if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
+  return "COMBAT PRACTICE · Move "+(f.moved?"1":"0")+"/1 · Scout "+(f.defeated?"1":"0")+"/1 · Supplies "+count+"/"+f.itemIds.length;
 }
 function sync(){
   if(!p1||!host||!run)return;const weapon=p1.weapon||baseWeapon(),explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100);
@@ -322,10 +942,12 @@ function sync(){
   if(UI.quickUtility){UI.quickUtility.textContent=p1.torchMs>0?`ACTIVE ${Math.ceil(p1.torchMs/1000)}s • ${torches} SPARE`:`${torches} HELD`;UI.quickUtility.closest?.(".critical-card")?.classList.toggle("available",torches>0||p1.torchMs>0)}if(UI.quickKeyring)UI.quickKeyring.textContent=`MAIN ${host.keysCollected||0}/${C.keyTarget}${host.exitSigilCollected?" • SIGIL 1":" • SIGIL 0"}`;
   const useKeys={potion:"E",torch:"Q",teleport:"R",banishment:"B"};
   renderInventoryHudIfChanged(p1,useKeys);
-  if(UI.quickSpecials){const badges=[];if(p1.torchMs>0)badges.push(`TORCH ${Math.ceil(p1.torchMs/1000)}s`);if(p1.rapidMs>0)badges.push(`RAPID ${Math.ceil(p1.rapidMs/1000)}s`);if(flasks)badges.push(`BANISH ×${flasks}`);UI.quickSpecials.textContent=badges.join(" · ")||"NO ACTIVE BUFFS"}
+  if(UI.quickSpecials){const badges=[];if(p1.torchMs>0)badges.push(`TORCH ${Math.ceil(p1.torchMs/1000)}s`);if(p1.rapidMs>0)badges.push(`RAPID ${Math.ceil(p1.rapidMs/1000)}s`);if(flasks)badges.push(`BANISH ×${flasks}`);if(p1.r314GuardianCharm===true)badges.push("GUARDIAN CHARM");if(p1.r315SmokeMs>0)badges.push(`SMOKE ${Math.ceil(p1.r315SmokeMs/1000)}s`);if(p1.r315ElixirMs>0)badges.push(`BERSERKER ${Math.ceil(p1.r315ElixirMs/1000)}s`);if(p1.r316CompassMs>0){const route=window.CCGLostSizzlerV142R115FloorTrials?.compassHint?.(world,host,p1,explored.get(p1.id),performance.now());badges.push(`COMPASS ${Math.ceil(p1.r316CompassMs/1000)}s${route?" · "+route:""}`)}UI.quickSpecials.textContent=badges.join(" · ")||"NO ACTIVE BUFFS"}
   const bs=typeof banishmentState==="function"?banishmentState(p1):{ready:false};document.querySelector(".ccg-game")?.classList.toggle("banish-ready",Boolean(bs.ready));if(UI.banishAlert){UI.banishAlert.classList.toggle("hidden",!bs.ready);if(bs.ready&&UI.banishAlertText){const threat=bs.nearest===host.stalker?C.stalker.name:"DEATH STALKER",dist=Math.max(0,Math.round(md(bs.nearest,p1)));UI.banishAlertText.textContent=`${threat.toUpperCase()} ${dist} TILE${dist===1?"":"S"} AWAY — PRESS B`}}
   UI.net.textContent="READY";UI.net.classList.remove("online");UI.sound.textContent=S.isEnabled()?"SOUND ON":"SOUND OFF";
-  UI.mission.textContent=`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`;
+  const trainingText=trainingObjective(run,host,p1);
+  UI.mission.textContent=trainingText||`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`;
+  if(typeof syncTrainingRestartButton==="function")syncTrainingRestartButton();
   UI.loadout.innerHTML=`<b>${esc(weapon.displayName||weapon.name)}</b><br>LV ${p1.level}/${cap} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana}<br>${inventoryText(p1)}`;
   UI.list.innerHTML="";updateQuests();
 }
@@ -424,6 +1046,14 @@ function updateQuests(){
     q.splice(1,0,{id:"bridge-trick",label,v:bridge.thiefDefeated?1:0,t:1})
   }
   for(const x of q.slice(1))if(x.v>=x.t&&!questDone.has(x.id)){questDone.add(x.id);score+=350;showToast("SIDE QUEST COMPLETE",`${x.label} — +350 score. Side quests do not add pickup XP.`,"green")}
+  const contract=run.r349Contracts?.[String(run.floor)];
+  if(contract&&host.r349Questgiver){
+    for(const past of run.r382ContractHistory?.[String(run.floor)]||[])q.push({id:"npc-past-"+run.floor,label:past.title+" — Reward collected",v:1,t:1});
+    const progress=r349ContractProgress(run,contract);
+    q.push({id:"npc-contract-"+run.floor,label:contract.title+" — "+(contract.claimed?(!run.tutorialSandbox&&!run.r382ContractHistory?.[String(run.floor)]?.length?"Reward collected · Return later for more work":"Reward collected"):progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")"),v:contract.claimed?1:0,t:1});
+  }
+  const residentContract=run.r383ResidentContracts?.[String(run.floor)];
+  if(residentContract&&host.r383Resident){const progress=r349ContractProgress(run,residentContract,host);q.push({id:"npc-resident-"+run.floor,label:residentContract.title+" — "+(residentContract.claimed?"Reward collected":progress>=residentContract.goal?"Return to "+residentContract.name+" in the Sanctuary":residentContract.task+" ("+progress+"/"+residentContract.goal+")"),v:residentContract.claimed?1:0,t:1});}
   UI.quests.innerHTML=q.map(x=>`<div class="${x.v>=x.t?"quest-done":""}">${x.v>=x.t?"✓ ":""}${esc(x.label)} ${x.t>1?`<b>${Math.min(x.v,x.t)}/${x.t}</b>`:""}</div>`).join("");
 }
 function awardXP(p,amount,reason){if(!p||!run)return;const r=PGR.gainXP(p,run,amount,reason);if(r.debtPaid)floatText(p.x,p.y,`-${r.debtPaid} XP DEBT`,P.purple);if(r.amount)floatText(p.x,p.y,`+${r.amount} XP`,P.cyan);if(r.discarded&&p._capNoticeFloor!==run.floor){p._capNoticeFloor=run.floor;showToast(`FLOOR ${run.floor} LEVEL CAP ${r.cap}`,"Further XP on this floor is discarded. Descend to raise the cap and continue levelling.","cyan",8000)}if(r.levels.length){const pickupAt=Number(p._ccgPickupAudioAt||0),pickupAge=performance.now()-pickupAt,levelDelay=pickupAt>0&&pickupAge>=0&&pickupAge<240?Math.ceil(260-pickupAge):0;if(levelDelay>0)setTimeout(()=>S.sfx("level"),levelDelay);else S.sfx("level");try{window.dispatchEvent(new CustomEvent("ccg:level-up",{detail:{player:p,levels:[...r.levels],level:p.level,floor:run.floor,reason:String(reason||"")}}))}catch(_){}showToast(`LEVEL ${p.level}`,p.level>=r.cap?`Upgrade earned. Floor ${run.floor} is now capped at Level ${r.cap}. Descend for further progression.`:"Choose a permanent upgrade for this run.","gold",7000);queueLevelChoice(p)}sync()}
@@ -455,14 +1085,14 @@ function r297RenderMerchantTabs(){
   UI.shopScore.textContent=String(PGR.merchantGoldBalance(run));
   const next=UI.shopNextPrice?.parentElement;if(next?.firstChild)next.firstChild.textContent="NEXT GOLD PRICE ";
   UI.shopNextPrice.textContent=String(r297MerchantGoldPrice(shop));
-  UI.shopCopy.textContent="Buy supplies, sell surplus items or upgrade your equipment. Sales never increase leaderboard Score.";
-  const nav=document.createElement("div");nav.className="menu-buttons";nav.setAttribute("aria-label","Merchant sections");
+  const profile=PGR.portableMerchantProfile(run,shop);UI.shopCopy.textContent=[profile.label,shop.stage7Interaction?.text,"Trade with Gold. Sales never increase Score."].filter(Boolean).join(" · ");
+  const nav=document.createElement("div");nav.className="menu-buttons r345-merchant-tabs";nav.setAttribute("aria-label","Merchant sections");
   for(const [key,name] of [["buy","BUY"],["sell","SELL"],["upgrade","UPGRADE"]]){
     const b=document.createElement("button");b.type="button";b.textContent=name;b.dataset.merchantTab=key;b.setAttribute("aria-pressed",String(r297ShopTab===key));b.classList.toggle("primary",r297ShopTab===key);
     b.addEventListener("click",()=>{if(mode!=="shop"||activeShop!==shop)return;r297ShopTab=key;renderShop();UI.shopItems.querySelector('[data-merchant-tab="'+key+'"]')?.focus?.({preventScroll:true})});
     nav.appendChild(b);
   }
-  root.prepend(nav);
+  root.dataset.r345Tab=r297ShopTab;root.prepend(nav);
   for(const card of root.querySelectorAll(".shop-item")){
     const b=card.querySelector("[data-shop-buy]"),key=b?.dataset.shopBuy;if(!key)continue;
     const upgrade=["inventorySlot","weapon","magicSack"].includes(key);
@@ -474,19 +1104,19 @@ function r297RenderMerchantTabs(){
   for(const [index,item] of (player.inventory||[]).entries()){
     const q=PGR.merchantQuote(player,index,1);if(!q||(Number(run.floor)===7&&item.kind==="torch"))continue;count++;
     const card=document.createElement("article");card.className="shop-item";
-    const icon=document.createElement("div");icon.className="shop-item-icon";icon.innerHTML=itemIconSVG(item.kind==="wearable"?"armour":item.kind,item.name||item.kind);
+    const icon=document.createElement("div");icon.className="shop-item-icon";icon.innerHTML=itemIconSVG(item.kind==="wearable"?"armour":item.kind,item.name||item.kind,item);
     const detail=document.createElement("div"),name=document.createElement("h3"),price=document.createElement("span"),sell=document.createElement("button");
     name.textContent=item.name||PGR.inventoryLabel(item);price.className="price";price.textContent=q.unit+" GOLD EACH · "+q.quantity+" HELD";
-    const choices=document.createElement("div");choices.className="slot-actions";
+    const choices=document.createElement("div");choices.className="slot-actions r345-sale-quantity";
     let amount=1;const minus=document.createElement("button"),plus=document.createElement("button"),quantity=document.createElement("span");
-    minus.type=plus.type=sell.type="button";minus.textContent="−";plus.textContent="+";minus.setAttribute("aria-label","Decrease sale quantity");plus.setAttribute("aria-label","Increase sale quantity");
+    quantity.className="r345-quantity-value";sell.className="r345-sell-action";minus.type=plus.type=sell.type="button";minus.textContent="−";plus.textContent="+";minus.setAttribute("aria-label","Decrease sale quantity");plus.setAttribute("aria-label","Increase sale quantity");
     const refresh=()=>{minus.disabled=amount<=1;plus.disabled=amount>=q.quantity;quantity.textContent=amount+" / "+q.quantity;sell.textContent="SELL "+amount+" · "+(amount*q.unit)+" GOLD"};
     minus.addEventListener("click",()=>{amount=Math.max(1,amount-1);refresh()});plus.addEventListener("click",()=>{amount=Math.min(q.quantity,amount+1);refresh()});
     sell.addEventListener("click",()=>{
       if(mode!=="shop"||activeShop!==shop||p1!==player)return;
       const quote={...q,amount,proceeds:q.unit*amount},result=PGR.merchantSell(run,player,quote);
       if(!result){r297MerchantStatus("SALE BLOCKED","The item or quantity changed. Select it again.","red");renderShop();return}
-      if(host)host.revision++;S.sfx("pickup");r297MerchantStatus("ITEM SOLD",result.quantity+" × "+result.name+" · +"+result.proceeds+" Gold");
+      if(host)host.revision++;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,shop,"sell",result.kind,result.quantity);S.sfx("pickup");r297MerchantStatus("ITEM SOLD",result.quantity+" × "+result.name+" · +"+result.proceeds+" Gold");
       renderShop();sync();UI.shopItems.querySelector('[data-merchant-tab="sell"]')?.focus?.({preventScroll:true})
     });
     refresh();choices.append(minus,quantity,plus);detail.append(name,price,choices,sell);card.append(icon,detail);list.append(card);
@@ -495,15 +1125,16 @@ function r297RenderMerchantTabs(){
   root.append(list);
 }
 function shopScorePrice(shop){return 1000*(2**Math.max(0,Math.floor(Number(shop?.scorePurchases)||0)))}
-function renderShop(){if(!activeShop||!p1||!UI.shopItems)return;const artefacts=PGR.inventoryKindCount(p1,"artefact"),price=shopScorePrice(activeShop),sold=activeShop.sold||{},inventoryFull=PGR.inventoryCapacity(p1)>=C.player.inventorySlots,stage7=window.CCGLostSizzlerV142Stage7NpcMerchant?.describeShop?.(activeShop),isAlchemist=Boolean(activeShop.v142Alchemist||String(activeShop.title||"").includes("ALCHEMIST"));UI.shopTitle.textContent=stage7?.heading||activeShop.title||"DUNGEON SUPPLY SHOP";UI.shopCopy.textContent=stage7?.copy||(activeShop.shopType==="hidden"?"You found the hidden floor trader. Normal score stock can be bought repeatedly; this shop keeps its own doubling price ladder.":"Entrance supply desk. Normal score stock can be bought repeatedly, and this shop has a fresh doubling price ladder.");UI.shopScore.textContent=pad(score);UI.shopArtefacts.textContent=String(artefacts);UI.shopNextPrice.textContent=String(price);const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),currency=goldMerchant?"GOLD":"SCORE",stockPrice=goldMerchant?r297MerchantGoldPrice(activeShop):price;const defs=[
+function renderShop(){if(!activeShop||!p1||!UI.shopItems)return;delete UI.shopItems.dataset.r345Tab;const artefacts=PGR.inventoryKindCount(p1,"artefact"),price=shopScorePrice(activeShop),sold=activeShop.sold||{},inventoryFull=PGR.inventoryCapacity(p1)>=C.player.inventorySlots,stage7=window.CCGLostSizzlerV142Stage7NpcMerchant?.describeShop?.(activeShop),isAlchemist=Boolean(activeShop.v142Alchemist||String(activeShop.title||"").includes("ALCHEMIST"));UI.shopTitle.textContent=stage7?.heading||activeShop.title||"DUNGEON SUPPLY SHOP";UI.shopCopy.textContent=stage7?.copy||(activeShop.shopType==="hidden"?"You found the hidden floor trader. Normal score stock can be bought repeatedly; this shop keeps its own doubling price ladder.":"Entrance supply desk. Normal score stock can be bought repeatedly, and this shop has a fresh doubling price ladder.");UI.shopScore.textContent=pad(score);UI.shopArtefacts.textContent=String(artefacts);UI.shopNextPrice.textContent=String(price);const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),currency=goldMerchant?"GOLD":"SCORE",stockPrice=goldMerchant?r297MerchantGoldPrice(activeShop):price;const defs=[
   ...(isAlchemist?[{id:"banishment",name:"BANISHMENT FLASK · ESSENCE",kind:"banishment",price:`${Math.max(1,Math.floor(Number(window.CCGLostSizzlerV142ProceduralOverhaul?.essenceCost?.(p1))||Number(C.stalker.flaskArtefacts)||3))} ESSENCE`,desc:"Distil one Flask from Banishment Essence at an Alchemist. Score and Gold are unchanged.",sold:false}]:[]),
-  {id:"potion",name:"RESTORATION POTION",kind:"potion",price:`${stockPrice} ${currency}`,desc:"Adds one Health Potion to the Potion stack. Buy again whenever the stack has room.",sold:false},
-  {id:"torch",name:"FLAMING TORCH",kind:"torch",price:`${stockPrice} ${currency}`,desc:"Adds one Torch to the Torch stack. Buy again whenever an inventory slot is available.",sold:false},
-  {id:"teleport",name:"TELEPORT SPELL",kind:"teleport",price:`${stockPrice} ${currency}`,desc:"Adds one safe-room Teleport Spell. Press R to cast. Repeat purchases are allowed.",sold:false},
-  ...(goldMerchant?[{id:"magicSack",name:"MAGIC SACK · STACK UPGRADE",kind:"magicSack",price:`${PGR.merchantSackPrice(p1)} GOLD`,desc:"Increases eligible stack limits and consolidates your backpack immediately. No free slot required. Maximum three.",sold:PGR.magicSackTier(p1)>=3,maxed:PGR.magicSackTier(p1)>=3}]:[]),
-  {id:"inventorySlot",name:"INVENTORY SLOT",kind:"inventorySlot",price:`${stockPrice} ${currency}`,desc:`Expands this run's inventory by one slot. Repeat purchases are allowed until all ${C.player.inventorySlots} slots are open.`,sold:inventoryFull,maxed:inventoryFull},
-  {id:"ammo",name:"AMMO CRATE",kind:"ammo",price:`${stockPrice} ${currency}`,desc:"Restores 50 ammunition immediately. Repeat purchases are allowed.",sold:false},
-  {id:"armour",name:"ARMOUR REPAIR",kind:"armour",price:`${stockPrice} ${currency}`,desc:"Adds 3 armour immediately, up to your current armour limit. Repeat purchases are allowed.",sold:false},
+  {id:"potion",name:"RESTORATION POTION",kind:"potion",price:`${stockPrice} ${currency}`,desc:"Adds one restoration potion.",sold:false},
+  {id:"torch",name:"FLAMING TORCH",kind:"torch",price:`${stockPrice} ${currency}`,desc:"Adds one spare torch.",sold:false},
+  {id:"teleport",name:"TELEPORT SPELL",kind:"teleport",price:`${stockPrice} ${currency}`,desc:"Adds one safe-room teleport spell.",sold:false},
+  ...(goldMerchant?PGR.portableMerchantProfile(run,activeShop).stock.map(({id})=>{const stock=PGR.portableMerchantStock(run,activeShop,id);return {id,name:PGR.portableSupply(id).name.toUpperCase(),kind:id,price:`${stockPrice} GOLD`,desc:itemHelp(id)+(stock?.remaining==null?" · REGULAR STOCK":" · "+stock.remaining+" REMAINING"),sold:stock?.remaining===0}}):[]),
+  ...(goldMerchant?[{id:"magicSack",name:"MAGIC SACK · STACK UPGRADE",kind:"magicSack",price:`${PGR.merchantSackPrice(p1)} GOLD`,desc:"Larger stacks; consolidates your pack. Max 3 sacks.",sold:PGR.magicSackTier(p1)>=3,maxed:PGR.magicSackTier(p1)>=3}]:[]),
+  {id:"inventorySlot",name:"INVENTORY SLOT",kind:"inventorySlot",price:`${stockPrice} ${currency}`,desc:`Unlocks one inventory slot (max ${C.player.inventorySlots}).`,sold:inventoryFull,maxed:inventoryFull},
+  {id:"ammo",name:"AMMO CRATE",kind:"ammo",price:`${stockPrice} ${currency}`,desc:"Restores up to 50 ammo.",sold:false},
+  {id:"armour",name:"ARMOUR REPAIR",kind:"armour",price:`${stockPrice} ${currency}`,desc:"Restores 3 armour, up to your current armour limit.",sold:false},
   {id:"weapon",name:"WEAPON CACHE",kind:"weapon",price:`${stockPrice} ${currency}`,desc:"Rolls a fresh weapon scaled to this floor. Repeat purchases are allowed.",sold:false}];
   UI.shopItems.innerHTML=defs.map(d=>`<article class="shop-item ${d.sold?"sold":""}"><div class="shop-item-icon">${itemIconSVG(d.kind,d.name)}</div><div><h3>${esc(d.name)}</h3><span class="price">${esc(d.price)}</span><p>${esc(d.desc)}</p><button data-shop-buy="${d.id}" ${d.sold?"disabled":""}>${d.maxed?"MAXIMUM REACHED":d.sold?"SOLD / TRADED":"BUY / TRADE"}</button></div></article>`).join("");UI.shopItems.querySelectorAll?.("[data-shop-buy]").forEach(b=>b.addEventListener("click",()=>buyShopItem(b.dataset.shopBuy)));r297RenderMerchantTabs()}
 function openShop(shop,p=p1){if(!shop?.active||!p||!UI.shop)return false;activeShop=shop;r297ShopTab="buy";try{const stage7=window.CCGLostSizzlerV142Stage7NpcMerchant;stage7?.enterShop?.(shop,stage7.contextFor?.(world,run,shop)||{})}catch(_){}mode="shop";input.clear();renderShop();UI.shop.classList.remove("hidden");requestAnimationFrame(()=>{const first=UI.shopItems?.querySelector?.("[data-shop-buy]:not([disabled])")||UI.shopItems?.querySelector?.("[data-merchant-tab]")||$("shop-close");first?.focus?.({preventScroll:true})});S.sfx("shrine");return true}
@@ -524,13 +1155,21 @@ function buyShopItem(id){
     S.sfx("shrine");showToast("BANISHMENT FLASK DISTILLED",`${need} Essence consumed. Exactly one Banishment Flask has been added; Score is unchanged.`,"gold",8000);
     host.revision++;renderShop();sync();return true
   }
-  if(id==="magicSack"){if(!r297MerchantUsesGold()||!r297NormalMerchant(activeShop))return false;const result=PGR.merchantBuySack(run,p1);if(!result){r297MerchantStatus("MAGIC SACK UNAVAILABLE",PGR.magicSackTier(p1)>=3?"Maximum +3 stack bonus reached.":"Not enough Gold.","red");return false}host.revision++;S.sfx("pickup");r297MerchantStatus("MAGIC SACK PURCHASED","Stack bonus +"+result.tier+" · "+result.price+" Gold paid.");renderShop();sync();return true}
-  {if(!["potion","torch","teleport","inventorySlot","ammo","armour","weapon"].includes(id))return false;const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),price=goldMerchant?r297MerchantGoldPrice(activeShop):shopScorePrice(activeShop);if(id==="inventorySlot"&&PGR.inventoryCapacity(p1)>=C.player.inventorySlots){showToast("INVENTORY FULLY EXPANDED",`All ${C.player.inventorySlots} inventory slots are already open.`,"cyan",5200);return false}if((goldMerchant?PGR.merchantGoldBalance(run):score)<price){const currency=goldMerchant?"Gold":"Score";showToast("NOT ENOUGH "+currency.toUpperCase(),`${id.toUpperCase()} costs ${price.toLocaleString()} ${currency}.`,"red",6000);return false}if(["potion","torch","teleport"].includes(id)&&!PGR.inventoryCanAdd(p1,{kind:id})){showToast("INVENTORY FULL",`The ${id} cannot fit under its stack rule. Free or expand a slot.`,"red",6000);return false}if(id==="ammo"&&p1.mana>=p1.maxMana||id==="armour"&&p1.armor>=(PGR.armourCap?.(p1)||12)){showToast("ALREADY FULL","No purchase was necessary.","cyan");return false}if(goldMerchant)run.gold=PGR.merchantGoldBalance(run)-price;else score-=price;let boughtName=id.toUpperCase();if(id==="potion"){PGR.inventoryAdd(p1,{kind:"potion",name:"Restoration Potion",short:"POTION"});boughtName="Restoration Potion"}else if(id==="torch"){PGR.inventoryAdd(p1,{kind:"torch",name:"Flaming Torch",short:"TORCH"});boughtName="Flaming Torch"}else if(id==="teleport"){PGR.inventoryAdd(p1,{kind:"teleport",name:"Teleport Spell",short:"WARP"});boughtName="Teleport Spell"}else if(id==="inventorySlot"){p1.inventorySlots=Math.min(C.player.inventorySlots,PGR.inventoryCapacity(p1)+1);boughtName=`Inventory Expansion (${p1.inventorySlots} slots)`}else if(id==="ammo"){const before=p1.mana;p1.mana=Math.min(p1.maxMana,p1.mana+50);p1.ammoFlashMs=C.player.ammoFlashMs;boughtName=`Ammo Crate (+${p1.mana-before})`}else if(id==="armour"){const before=p1.armor||0,cap=PGR.armourCap?.(p1)||12;p1.armor=Math.min(cap,before+3);boughtName=`Armour Repair (+${p1.armor-before})`}else if(id==="weapon"){const w=PGR.generateWeapon(6+(run.floor||1)*2,run.floor||1,Math.random,.08);equipWeapon(p1,w);boughtName="Weapon Cache"}else return false;if(goldMerchant)activeShop.goldPurchases=(activeShop.goldPurchases||0)+1;else activeShop.scorePurchases=(activeShop.scorePurchases||0)+1;S.sfx("pickup");showToast("SHOP PURCHASE",`${boughtName} purchased for ${price.toLocaleString()} ${goldMerchant?"Gold":"score"}.`,"green",7500)}host.revision++;try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}renderShop();sync();return true}
+  if(PGR.portableSupply(id)){
+    if(!r297MerchantUsesGold()||!r297NormalMerchant(activeShop))return false;
+    const stock=PGR.portableMerchantStock(run,activeShop,id);
+    if(!stock||stock.remaining===0){r297MerchantStatus("SUPPLY UNAVAILABLE","This merchant does not have any of that item remaining.","cyan");return false}
+    const result=PGR.buyPortableSupply(run,p1,activeShop,id);
+    if(!result){r297MerchantStatus("SUPPLY PURCHASE BLOCKED","Not enough Gold or inventory capacity for this supply.","red");return false}
+    host.revision++;S.sfx("pickup");try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}r297MerchantStatus("SUPPLY PURCHASED",result.name+" · "+result.price+" Gold paid.");renderShop();sync();return true
+  }
+  if(id==="magicSack"){if(!r297MerchantUsesGold()||!r297NormalMerchant(activeShop))return false;const result=PGR.merchantBuySack(run,p1);if(!result){r297MerchantStatus("MAGIC SACK UNAVAILABLE",PGR.magicSackTier(p1)>=3?"Maximum +3 stack bonus reached.":"Not enough Gold.","red");return false}host.revision++;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,activeShop,"buy","magicSack");S.sfx("pickup");r297MerchantStatus("MAGIC SACK PURCHASED","Stack bonus +"+result.tier+" · "+result.price+" Gold paid.");renderShop();sync();return true}
+  {if(!["potion","torch","teleport","inventorySlot","ammo","armour","weapon"].includes(id))return false;const goldMerchant=r297MerchantUsesGold()&&r297NormalMerchant(activeShop),price=goldMerchant?r297MerchantGoldPrice(activeShop):shopScorePrice(activeShop);if(id==="inventorySlot"&&PGR.inventoryCapacity(p1)>=C.player.inventorySlots){showToast("INVENTORY FULLY EXPANDED",`All ${C.player.inventorySlots} inventory slots are already open.`,"cyan",5200);return false}if((goldMerchant?PGR.merchantGoldBalance(run):score)<price){const currency=goldMerchant?"Gold":"Score";showToast("NOT ENOUGH "+currency.toUpperCase(),`${id.toUpperCase()} costs ${price.toLocaleString()} ${currency}.`,"red",6000);return false}if(["potion","torch","teleport"].includes(id)&&!PGR.inventoryCanAdd(p1,{kind:id})){showToast("INVENTORY FULL",`The ${id} cannot fit under its stack rule. Free or expand a slot.`,"red",6000);return false}if(id==="ammo"&&p1.mana>=p1.maxMana||id==="armour"&&p1.armor>=(PGR.armourCap?.(p1)||12)){showToast("ALREADY FULL","No purchase was necessary.","cyan");return false}if(goldMerchant)run.gold=PGR.merchantGoldBalance(run)-price;else score-=price;let boughtName=id.toUpperCase();if(id==="potion"){PGR.inventoryAdd(p1,{kind:"potion",name:"Restoration Potion",short:"POTION"});boughtName="Restoration Potion"}else if(id==="torch"){PGR.inventoryAdd(p1,{kind:"torch",name:"Flaming Torch",short:"TORCH"});boughtName="Flaming Torch"}else if(id==="teleport"){PGR.inventoryAdd(p1,{kind:"teleport",name:"Teleport Spell",short:"WARP"});boughtName="Teleport Spell"}else if(id==="inventorySlot"){p1.inventorySlots=Math.min(C.player.inventorySlots,PGR.inventoryCapacity(p1)+1);boughtName=`Inventory Expansion (${p1.inventorySlots} slots)`}else if(id==="ammo"){const before=p1.mana;p1.mana=Math.min(p1.maxMana,p1.mana+50);p1.ammoFlashMs=C.player.ammoFlashMs;boughtName=`Ammo Crate (+${p1.mana-before})`}else if(id==="armour"){const before=p1.armor||0,cap=PGR.armourCap?.(p1)||12;p1.armor=Math.min(cap,before+3);boughtName=`Armour Repair (+${p1.armor-before})`}else if(id==="weapon"){const w=PGR.generateWeapon(6+(run.floor||1)*2,run.floor||1,Math.random,.08);equipWeapon(p1,w);boughtName="Weapon Cache"}else return false;if(goldMerchant){activeShop.goldPurchases=(activeShop.goldPurchases||0)+1;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,activeShop,"buy",id)}else activeShop.scorePurchases=(activeShop.scorePurchases||0)+1;S.sfx("pickup");showToast("SHOP PURCHASE",`${boughtName} purchased for ${price.toLocaleString()} ${goldMerchant?"Gold":"score"}.`,"green",7500)}host.revision++;try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}renderShop();sync();return true}
 
 function itemInfoDetails(it){
   if(!it)return{name:"EMPTY SLOT",kind:"empty",desc:"Free inventory slot.",why:"Nothing is being carried here."};const name=PGR.inventoryLabel(it),kind=inventoryVisualKind(it),desc=itemHelp(it.kind),why=it.kind==="artefact"?`BANISHMENT ESSENCE: current runs store this in the Vessel instead of a slot. Distil the current Essence cost at a Banishment Alchemist for one Flask; Score cannot buy it.`:it.kind==="torch"?`TORCHES MATTER: Q is always Torch. Current stack limit: ${PGR.stackLimit({kind:"torch"},p1)} per slot.`:it.kind==="banishment"?`BANISHMENT MATTERS: Q never consumes it. Move within ${C.stalker.banishPromptDistance||8} tiles of a Death Stalker or Count Loadula and use the flashing B prompt.`:it.kind==="potion"?`POTIONS MATTER: current stack limit is ${PGR.stackLimit({kind:"potion"},p1)} per slot. Press E for a fast heal without opening this screen.`:it.kind==="teleport"?`TELEPORT MATTERS: current stack limit is ${PGR.stackLimit({kind:"teleport"},p1)} per slot. Press R to cast outside sealed challenge rooms.`:it.kind==="mapReveal"?`MAP REVEALS MATTER: current stack limit is ${PGR.stackLimit({kind:"mapReveal"},p1)} per slot. Use from TAB to reveal the current floor.`:`This item occupies one of ${PGR.inventoryCapacity(p1)} current slots. The late-game weight bridge still requires the entire inventory to be empty.`;return{name,kind,desc,why}
 }
-function showItemInfo(index){const it=p1?.inventory?.[index];if(!it||!UI.itemInfo)return;const d=itemInfoDetails(it);UI.itemInfoTitle.textContent=d.name;UI.itemInfoIcon.innerHTML=itemIconSVG(d.kind,d.name);UI.itemInfoText.innerHTML=`<p>${esc(d.desc)}</p><h3>WHY IT MATTERS</h3><p>${esc(d.why)}</p>`;UI.itemInfo.classList.remove("hidden")}
+function showItemInfo(index){const it=p1?.inventory?.[index];if(!it||!UI.itemInfo)return;const d=itemInfoDetails(it);UI.itemInfoTitle.textContent=d.name;UI.itemInfoIcon.innerHTML=itemIconSVG(d.kind,d.name,it);UI.itemInfoText.innerHTML=`<p>${esc(d.desc)}</p><h3>WHY IT MATTERS</h3><p>${esc(d.why)}</p>`;UI.itemInfo.classList.remove("hidden")}
 function hideItemInfo(){UI.itemInfo?.classList.add("hidden")}
 let dossierFocusName="";
 function renderNamedDossier(){if(!UI.namedDossierList)return;const dossier=PGR.readDossier();UI.namedDossierList.innerHTML=C.followerElites.map(f=>{const row=dossier[f.name]||{encounters:0,defeats:0},freed=(row.defeats||0)>0,seen=(row.encounters||0)>0||freed,state=freed?"FREED FROM THE DUNGEON":seen?"ENCOUNTERED":"NOT ENCOUNTERED",focus=dossierFocusName===f.name?" focused":"",portrait=OVERRIDES.images?.namedEnemies?.[f.name]||f.avatar||C.logoFallback;return `<article class="dossier-entry ${freed?"freed":seen?"encountered":"unknown"}${focus}"><img src="${esc(portrait)}" alt="${esc(f.name)}"><div><b>${esc(f.name)}</b><span class="dossier-type">${esc(f.kind.toUpperCase())} • ARM ${f.armor||0} • TORCH CARRIER</span><span class="dossier-state">${state}</span><div class="dossier-stats"><span class="dossier-stat"><span>ENCOUNTERS</span><strong>${row.encounters||0}</strong></span><span class="dossier-stat"><span>FREED</span><strong>${row.defeats||0}</strong></span></div><p class="dossier-trait"><strong>STRENGTH:</strong> ${esc(f.strength||"Adaptive combat behaviour.")}</p><p class="dossier-trait weakness"><strong>WEAKNESS:</strong> ${esc(f.weakness||"No confirmed weakness.")}</p>${freed?`<p class="dossier-lore">You did not kill ${esc(f.name)}. Breaking the dungeon corruption freed them from its control.</p>`:""}</div></article>`}).join("");if(dossierFocusName)setTimeout(()=>UI.namedDossierList?.querySelector?.(".focused")?.scrollIntoView?.({block:"center"}),40)}
@@ -541,7 +1180,7 @@ function renderInventoryPanel(){if(!p1)return;PGR.compactInventory?.(p1);
   const explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100),weapon=p1.weapon||baseWeapon(),clue=run.torchClueSeen&&Array.isArray(run.torchSequence)?`<small class="clue-log">CLUE LOG • FADED BLOOD: ${run.torchSequence.join(" → ")}</small>`:"";
   if(UI.inventoryObjective)UI.inventoryObjective.innerHTML=`<b>CURRENT OBJECTIVE</b><span>${esc(SYS.objectiveText(host,run,explore))}</span><small>${esc(PGR.floorInfo(run).name)}${run.modifier?` • ${esc(run.modifier.name)}`:""}</small>${clue}`;
   const cap=PGR.floorLevelCap(run),atCap=p1.level>=cap,load=document.getElementById("inventory-loadout");if(load)load.innerHTML=`<b>PLAYER STATUS</b><span>LV ${p1.level}/${cap} FLOOR CAP • HP ${p1.health}/${p1.maxHealth} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana} • EARNED XP ${p1.totalXp||0} • ${atCap?"XP STOPPED AT CAP":`LEVEL XP ${p1.xp}/${PGR.xpNeed(p1.level)}`}</span><small>${esc(weapon.displayName||weapon.name)} • MAP ${explore}% • ${p1.torchMs>0?`TORCH ${Math.ceil(p1.torchMs/1000)}s`:"NO ACTIVE TORCH"}</small>`;
-  const currentSlots=PGR.inventoryCapacity(p1);UI.inventoryList.innerHTML=Array.from({length:C.player.inventorySlots},(_,i)=>{const locked=i>=currentSlots,it=locked?null:p1.inventory?.[i],kind=inventoryVisualKind(it),usable=it&&["potion","torch","teleport","banishment","mapReveal"].includes(it.kind);return `<div class="inventory-slot ${locked?"locked":it?"filled":"empty"}"${locked?' aria-disabled="true"':""}><div class="inventory-slot-icon">${locked?`<span class="locked-slot-mark" aria-hidden="true">×</span>`:it?itemIconSVG(kind,PGR.inventoryLabel(it)):`<span class="empty-slot-mark">${i+1}</span>`}</div><div class="inventory-slot-copy"><b>SLOT ${i+1}${locked?" · LOCKED":""}</b><span>${locked?"BUY AT SHOPS":esc(it?PGR.inventoryLabel(it):"EMPTY")}</span>${locked?"<small>Purchase an Inventory Slot expansion at a dungeon shop to unlock this position.</small>":it?`<small>${esc(itemHelp(it.kind))}</small><div class="slot-actions">${usable?`<button data-use="${i}">USE</button>`:""}<button data-info="${i}">INFO</button><button data-drop="${i}">DROP</button></div>`:"<small>Free inventory slot.</small>"}</div></div>`}).join("");
+  const currentSlots=PGR.inventoryCapacity(p1);UI.inventoryList.innerHTML=Array.from({length:C.player.inventorySlots},(_,i)=>{const locked=i>=currentSlots,it=locked?null:p1.inventory?.[i],kind=inventoryVisualKind(it),usable=it&&(["potion","torch","teleport","banishment","mapReveal"].includes(it.kind)||Boolean(PGR.portableSupply(it.kind)));return `<div class="inventory-slot ${locked?"locked":it?"filled":"empty"}"${locked?' aria-disabled="true"':""}><div class="inventory-slot-icon">${locked?`<span class="locked-slot-mark" aria-hidden="true">×</span>`:it?itemIconSVG(kind,PGR.inventoryLabel(it),it):`<span class="empty-slot-mark">${i+1}</span>`}</div><div class="inventory-slot-copy"><b>SLOT ${i+1}${locked?" · LOCKED":""}</b><span>${locked?"BUY AT SHOPS":esc(it?PGR.inventoryLabel(it):"EMPTY")}</span>${locked?"<small>Purchase an Inventory Slot expansion at a dungeon shop to unlock this position.</small>":it?`<small>${esc(itemHelp(it.kind))}</small><div class="slot-actions">${usable?`<button data-use="${i}">USE</button>`:""}<button data-info="${i}">INFO</button><button data-drop="${i}">DROP</button></div>`:"<small>Free inventory slot.</small>"}</div></div>`}).join("");
   const guide=document.getElementById("inventory-guide");if(guide)guide.innerHTML=guideDefinitions().map(r=>`<div class="inventory-guide-entry"><div class="inventory-guide-icon">${itemIconSVG(r.kind,r.name)}</div><div><b>${esc(r.name)}</b><span>${esc(r.desc)}</span></div></div>`).join("");
   UI.inventoryList.querySelectorAll?.("[data-use]").forEach(b=>b.addEventListener("click",()=>useInventorySlot(p1,Number(b.dataset.use))));UI.inventoryList.querySelectorAll?.("[data-info]").forEach(b=>b.addEventListener("click",()=>showItemInfo(Number(b.dataset.info))));UI.inventoryList.querySelectorAll?.("[data-drop]").forEach(b=>b.addEventListener("click",()=>dropInventorySlot(p1,Number(b.dataset.drop))));UI.inventoryList.querySelectorAll?.(".inventory-slot.locked").forEach(slot=>slot.addEventListener("click",()=>inventoryUnavailableNotice("INVENTORY SLOT LOCKED","Buy an Inventory Slot expansion at a dungeon shop to unlock this position.","red")));UI.inventoryList.querySelectorAll?.(".inventory-slot.empty").forEach(slot=>slot.addEventListener("click",()=>inventoryUnavailableNotice("EMPTY INVENTORY SLOT","You do not currently have an item stored in this slot.","cyan")))
 }
@@ -556,14 +1195,14 @@ function bankClearedFloorProgress(){
   if(run?.stats)run.stats.floors=countedFloors;
   return collection
 }
-function floorComplete(by){if(run.floorComplete||mode!=="playing")return;run.floorComplete=true;mode="floorcomplete";input.clear();const collection=bankClearedFloorProgress();PGR.checkAchievements(run,p1);UI.floorTitle.textContent=`FLOOR ${run.floor} CLEARED`;UI.floorSummary.innerHTML=`${esc(PGR.floorInfo(run).name)} cleared by ${esc(by)}.<br><br>XP safely kept from cleared floors: ${run.bankedXP}<br>Unique C64 titles permanently saved on this device: ${collection.length}<br><small>Duplicates count once.</small><br>Kills: ${run.stats.kills} • Secrets: ${run.stats.secrets} • Chests: ${run.stats.chests}<br><br>${run.floor<C.maxFloors?"Descend when ready, stay on this floor to finish optional business, or bank your loot and exit.":"The Citadel is finished. You can still stay on this floor before ending the run."}`;UI.descend.style.display=run.floor<C.maxFloors?"":"none";if(UI.stay)UI.stay.style.display="";UI.extract.textContent=run.floor<C.maxFloors?"Save Loot & Exit":"Finish Run";UI.floorComplete.classList.remove("hidden");S.sfx("win")}
+function floorComplete(by){if(run.tutorialSandbox){if(mode==="playing"&&completeTrainingExit(run,host,world,p1)){S.sfx("win");showToast("TRAINING COMPLETE","You opened the stairs and reached the exit. No campaign progress has been saved.","green",8000);sync()}return}if(run.floorComplete||mode!=="playing")return;run.floorComplete=true;mode="floorcomplete";input.clear();const collection=bankClearedFloorProgress();PGR.checkAchievements(run,p1);UI.floorTitle.textContent=`FLOOR ${run.floor} CLEARED`;UI.floorSummary.innerHTML=`${esc(PGR.floorInfo(run).name)} cleared by ${esc(by)}.<br><br>XP safely kept from cleared floors: ${run.bankedXP}<br>Unique C64 titles permanently saved on this device: ${collection.length}<br><small>Duplicates count once.</small><br>Kills: ${run.stats.kills} • Secrets: ${run.stats.secrets} • Chests: ${run.stats.chests}<br><br>${run.floor<C.maxFloors?"Descend when ready, stay on this floor to finish optional business, or bank your loot and exit.":"The Citadel is finished. You can still stay on this floor before ending the run."}`;UI.descend.style.display=run.floor<C.maxFloors?"":"none";if(UI.stay)UI.stay.style.display="";UI.extract.textContent=run.floor<C.maxFloors?"Save Loot & Exit":"Finish Run";UI.floorComplete.classList.remove("hidden");S.sfx("win")}
 function stayOnFloor(){if(!run||mode!=="floorcomplete")return false;UI.floorComplete.classList.add("hidden");run.floorComplete=false;mode="playing";input.clear();S.startMusic();focusGameplayKeyboard();showToast("FLOOR CLEARED — EXPLORATION CONTINUES","Optional rooms, caches and unresolved objectives remain available. Return to the exit when you are ready to descend.","cyan",7600);sync();return true}
 function descendFloor(){if(!run?.floorComplete||mode!=="floorcomplete")return false;if(run.floor>=C.maxFloors)return endRun("Citadel cleared");UI.floorComplete.classList.add("hidden");run.floor++;run.deepest=Math.max(run.deepest,run.floor);run.floorComplete=false;run.consecutiveDeaths=0;run.modifier=PGR.chooseFloorModifier(run);startWorld(PGR.floorSeed(run),false,true);mode="playing";S.startMusic();try{window.CCGLostSizzlerVoice?.say?.("descending",{cooldown:0})}catch(_){}const enteredFloor=run.floor;if(enteredFloor>=3)setTimeout(()=>{if(mode!=="playing"||run?.floor!==enteredFloor)return;try{window.CCGLostSizzlerVoice?.say?.(enteredFloor>=5?"buriedWarning":"deepeningDungeon",{cooldown:0})}catch(_){}},3300);captureFloorEntryCheckpoint();setTimeout(()=>offerFloorSave(false),120);PGR.checkAchievements(run,p1)}
 function extractRun(){if(!run?.floorComplete||mode!=="floorcomplete")return false;UI.floorComplete.classList.add("hidden");return endRun(run.floor===C.maxFloors?"Citadel cleared":"Loot banked and run extracted")}
 function weeklyResultPayload(){return{score:Math.floor(score),deepestFloor:run?.deepest||run?.floor||1,durationMs:Math.floor(run?.elapsed||0),level:p1?.level||1,completed:Boolean(run?.campaignComplete),kills:run?.stats?.kills||0,secrets:run?.stats?.secrets||0}}
-async function submitWeeklyResultOnce(){if(!run?.daily||run.weeklySubmitted)return null;run.weeklySubmitted=true;return window.CCGWeeklyChallenge?.finish?.(weeklyResultPayload())||null}
+async function submitWeeklyResultOnce(){if(!run?.daily||run.tutorialSandbox||window.CCGLostSizzlerOnboardingV120?.state?.active||window.CCGLostSizzlerOnboardingV120?.state?.tutorialRequested||run.weeklySubmitted)return null;run.weeklySubmitted=true;return window.CCGWeeklyChallenge?.finish?.(weeklyResultPayload())||null}
 function endRun(reason){
-  if(!run)return;mode="ended";run.runComplete=!run.dailyFailed&&!run.xpGameOver;run.campaignComplete=Boolean(run.runComplete&&run.floorComplete&&run.floor===C.maxFloors);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.stopMusic();if(!run.daily)PGR.clearCheckpoint();updateSavedRunButton();
+  if(!run)return;if(run.tutorialSandbox){void quitToMenu();return false;}mode="ended";run.runComplete=!run.dailyFailed&&!run.xpGameOver;run.campaignComplete=Boolean(run.runComplete&&run.floorComplete&&run.floor===C.maxFloors);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.stopMusic();if(!run.daily)PGR.clearCheckpoint();updateSavedRunButton();
   const dailyBest=run.daily?PGR.recordDailyResult(run,score,p1):null;if(run.daily)submitWeeklyResultOnce();
   UI.endTitle.textContent=run.xpGameOver?"GAME OVER — XP DEPLETED":run.campaignComplete?"CITADEL CLEARED":run.daily?(run.dailyFailed?"WEEKLY VAULT ATTEMPT ENDED":"WEEKLY VAULT COMPLETE"):"RUN EXTRACTED";
   UI.endText.innerHTML=`${esc(reason)}.<br><br><strong>FINAL SCORE ${pad(score)}</strong><br>Deepest floor: ${run.deepest}/${C.maxFloors}<br>XP safely kept from cleared floors: ${run.bankedXP}<br>Kills: ${run.stats.kills}<br>Champions: ${run.stats.champions}<br>Secrets: ${run.stats.secrets}<br>Damage taken: ${run.stats.damageTaken}<br>Unique C64 titles permanently saved on this device: ${PGR.persistentCollection().length}<br><small>Duplicates count once. Clearing this website's browser data resets the saved collection.</small>${run.daily&&dailyBest?`<br><br><strong>WEEKLY RESULT</strong>: ${dailyBest.score} points • floor ${dailyBest.deepest} • level ${dailyBest.level}<br>Try again after the next Monday 00:00 UTC reset.`:""}`;

@@ -106,7 +106,11 @@ window.CCGProgression=(()=>{
     if(roll<weaponCut)return{kind:"weaponLoot",weapon:generateWeapon(depth,run?.floor||1,r,bonus),rarity};
     if(roll<weaponCut+.06)return{kind:"armour",amount:2+idx,rarity,name:`${rarity} Armour Plate`};
     if(roll<weaponCut+.07)return{kind:"potion",amount:1,rarity,name:`${rarity} Restoration Potion`};
-    if(roll<.76)return{kind:"ammo",amount:38+idx*10,rarity,name:`${rarity} Ammo Cache`};
+    if(roll<.76){
+      const portable=r317PortableChestLoot(chest,run);
+      if(portable)return portable;
+      return{kind:"ammo",amount:38+idx*10,rarity,name:`${rarity} Ammo Cache`};
+    }
     if(roll<.84)return{kind:"torch",rarity,name:`${rarity} Flaming Torch`};
     if(roll<.89)return{kind:"teleport",rarity,name:`${rarity} Teleport Spell`};
     if(roll<.93)return{kind:"rapid",rarity,name:`${rarity} Rapid-Fire Module`};
@@ -166,7 +170,7 @@ window.CCGProgression=(()=>{
   function applySkill(player,id){const s=skills.find(x=>x.id===id);if(!s)return null;s.apply(player);player.pendingLevels=Math.max(0,(player.pendingLevels||1)-1);player.skills=player.skills||[];player.skills.push(id);return s}
   function removeLastSkill(player){player.skills=player.skills||[];const id=player.skills.pop();if(!id)return null;const s=skills.find(x=>x.id===id);s?.undo?.(player);return s||null}
 
-  const stackableKinds=new Set(["potion","torch","teleport","banishment","mapReveal","artefact"]);
+  const stackableKinds=new Set(["potion","torch","teleport","banishment","mapReveal","artefact","repairKit","ammoPouch","greaterPotion","guardianCharm","smokeBomb","berserkerElixir","explorerCompass"]);
   function itemQty(item){return Math.max(1,Math.floor(Number(item?.qty)||1))}
   function stackKey(item){if(!item||!stackableKinds.has(item.kind))return null;return item.kind}
   // Capacity revision 2 adds two starting slots without removing purchased upgrades.
@@ -186,11 +190,14 @@ window.CCGProgression=(()=>{
     const bonus=gear.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item?.armourBonus)||0)),0);
     return 12+Math.min(9,bonus)
   }
+  // R377: read the currently equipped item, not a mutable copy of skill bonuses.
+  function wearableTorchBonus(player){return Math.max(0,Math.min(18000,Number(player?.wearables?.head?.torchBonusMs)||0))}
+  function wearablePotionBonus(player){return Math.max(0,Math.min(3,Math.floor(Number(player?.wearables?.trinket?.potionBonus)||0)))}
   function magicSackTier(player){return Math.max(0,Math.min(3,Math.floor(Number(player?.magicSacks)||0)))}
   function stackLimit(item,player=null){
     if(item?.kind==="artefact")return Number.POSITIVE_INFINITY;
     if(item?.kind==="banishment")return 1;
-    const base=({potion:5,torch:3,teleport:5,mapReveal:2})[item?.kind];
+    const base=({potion:5,torch:3,teleport:5,mapReveal:2,repairKit:3,ammoPouch:3,greaterPotion:2,guardianCharm:2,smokeBomb:2,berserkerElixir:2,explorerCompass:2})[item?.kind];
     return base==null?Number.POSITIVE_INFINITY:base+magicSackTier(player)
   }
   function compactInventory(player){
@@ -236,7 +243,7 @@ window.CCGProgression=(()=>{
     }
     // Standard supply begins at 2 Gold; one Gold resale can never profit
     // against the current price ladder. Map stock costs 5 Gold.
-    return ({potion:1,torch:1,teleport:1,mapReveal:2})[item.kind]||0;
+    return ({potion:1,torch:1,teleport:1,mapReveal:2,repairKit:1,ammoPouch:1,greaterPotion:1,guardianCharm:1,smokeBomb:1,berserkerElixir:1,explorerCompass:1})[item.kind]||0;
   }
   function merchantSaleQuote(player,index,amount=1){
     if(!player||!Number.isSafeInteger(index)||index<0||!Number.isSafeInteger(amount)||amount<=0)return null;
@@ -271,12 +278,125 @@ window.CCGProgression=(()=>{
     player.magicSacks=magicSackTier(player)+1;run.gold=gold-price;compactInventory(player);
     return {tier:player.magicSacks,price,gold:run.gold};
   }
+  // R313: portable supplies, shared by merchant, pack and use owners.
+  const portableSupplies=Object.freeze({
+    repairKit:Object.freeze({kind:"repairKit",name:"Field Repair Kit",short:"REPAIR",amount:3}),
+    ammoPouch:Object.freeze({kind:"ammoPouch",name:"Reserve Ammo Pouch",short:"AMMO POUCH",amount:30}),
+    greaterPotion:Object.freeze({kind:"greaterPotion",name:"Greater Restoration Potion",short:"GREATER POTION",amount:8}),
+    guardianCharm:Object.freeze({kind:"guardianCharm",name:"Guardian’s Charm",short:"CHARM",amount:1}),
+    smokeBomb:Object.freeze({kind:"smokeBomb",name:"Smoke Bomb",short:"SMOKE",amount:6000}),
+    berserkerElixir:Object.freeze({kind:"berserkerElixir",name:"Berserker’s Elixir",short:"ELIXIR",amount:12000}),
+    explorerCompass:Object.freeze({kind:"explorerCompass",name:"Explorer’s Compass",short:"COMPASS",amount:45000})
+  });
+  function portableSupplyPool(run){
+    const f=Number(run?.floor);
+    if(!run||run.daily||run.specialMode||run.tutorial||!Number.isInteger(f)||f<3||f>15)return [];
+    return ["repairKit","ammoPouch",...(f>=4?["explorerCompass"]:[]),...(f>=5?["greaterPotion","guardianCharm","smokeBomb"]:[]),...(f>=7?["berserkerElixir"]:[])];
+  }
+  function portableSupplyHash(value){let n=2166136261;for(const ch of String(value)){n^=ch.charCodeAt(0);n=Math.imul(n,16777619)}return n>>>0}
+  function portableLootForFloor(run,salt){
+    const pool=portableSupplyPool(run);if(!pool.length)return null;
+    const def=portableSupply(pool[portableSupplyHash(String(run.seed)+"|"+run.floor+"|"+salt)%pool.length]);
+    return {kind:def.kind,name:def.name,short:def.short,qty:1,rarity:"UNCOMMON"};
+  }
+  function r317PortableChestLoot(chest,run){
+    if(!/^chest\d+$/.test(String(chest?.id||""))||chest.loot||chest.weightBridgeReward||chest.memoryPuzzleReward||chest.torchPuzzleReward||chest.secretPassage||chest.r115TrialReward||chest.v142WardenCache||chest.r300ExpeditionCache||chest.r305VaultCache||chest.r309RuneCache)return null;
+    if(portableSupplyHash(String(run?.seed)+"|"+run?.floor+"|"+chest.id+"|supply-chest")%100>=35)return null;
+    return portableLootForFloor(run,chest.id+"|chest-kind");
+  }
+  function portableSupply(kind){return Object.hasOwn(portableSupplies,kind)?portableSupplies[kind]:null}
+  // R319: existing NPC identities now determine their portable stock.
+  // Essential base stock is unchanged and no shop restocks by reopening.
+  function portableMerchantProfile(run,shop){
+    const pool=portableSupplyPool(run),kind=shop?.shopType;
+    if(!shop||shop.v142Alchemist||/ALCHEMIST/i.test(String(shop.title||"")))return {label:"ALCHEMIST",stock:[]};
+    if(kind!=="entrance"&&kind!=="hidden")return {label:"GENERAL SUPPLIES",stock:pool.map(id=>({id,limit:null}))};
+    const floor=Number(run?.floor)||1,service=shop.stage7Service;
+    const role=kind==="entrance"?"supply":service==="artefact"||service==="research"?service:floor%2===0?"research":"artefact";
+    const order=role==="supply"?["repairKit","ammoPouch","greaterPotion","smokeBomb","explorerCompass","guardianCharm","berserkerElixir"]:role==="artefact"?["guardianCharm","berserkerElixir","smokeBomb","repairKit","greaterPotion","explorerCompass","ammoPouch"]:["explorerCompass","smokeBomb","greaterPotion","guardianCharm","berserkerElixir","ammoPouch","repairKit"];
+    const available=order.filter(id=>pool.includes(id)),fixed=available.slice(0,role==="supply"?2:3),rotate=available.slice(fixed.length);
+    if(rotate.length){const pick=portableSupplyHash(String(run?.seed)+"|"+floor+"|"+String(shop.id)+"|stock")%rotate.length;fixed.push(rotate[pick])}
+    const stock=fixed.map((id,i)=>({id,limit:role==="supply"&&i<2?null:role==="supply"?1:2}));
+    return {label:role==="supply"?"QUARTERMASTER SUPPLIES":role==="artefact"?"RELIC & COMBAT SUPPLIES":"EXPLORER & ALCHEMY SUPPLIES",stock};
+  }
+  function portableMerchantStock(run,shop,kind){
+    const row=portableMerchantProfile(run,shop).stock.find(q=>q.id===kind);
+    if(!row)return null;
+    const purchased=Number(shop?.r319PortablePurchases?.[kind]||0);
+    if(!Number.isSafeInteger(purchased)||purchased<0)return null;
+    return {...row,remaining:row.limit===null?null:Math.max(0,row.limit-purchased)};
+  }
+  function buyPortableSupply(run,player,shop,kind){
+    const def=portableSupply(kind);if(!def||!run||!player||!shop)return null;
+    const stock=portableMerchantStock(run,shop,kind);if(!stock||stock.remaining===0)return null;
+    const purchases=Number(shop.goldPurchases??0);
+    if(!Number.isSafeInteger(purchases)||purchases<0||!Number.isSafeInteger(purchases+2))return null;
+    const price=purchases+2,gold=merchantGoldBalance(run);
+    if(gold<price||!inventoryAdd(player,{kind,name:def.name,short:def.short,qty:1}))return null;
+    run.gold=gold-price;shop.goldPurchases=purchases+1;if(stock.limit!==null){shop.r319PortablePurchases=shop.r319PortablePurchases||{};shop.r319PortablePurchases[kind]=(shop.r319PortablePurchases[kind]||0)+1}return {price,gold:run.gold,name:def.name};
+  }
+  function usePortableSupply(player,index){
+    const item=player?.inventory?.[index],def=portableSupply(item?.kind);
+    if(!def||!Number.isFinite(player.health)||player.health<=0)return null;
+    if(def.kind==="smokeBomb"||def.kind==="berserkerElixir"||def.kind==="explorerCompass"){
+      const key=def.kind==="smokeBomb"?"r315SmokeMs":def.kind==="explorerCompass"?"r316CompassMs":"r315ElixirMs";
+      if(Number(player[key])>0||!inventoryRemove(player,index,1))return null;
+      player[key]=def.amount;return {kind:def.kind,name:def.name,amount:def.amount};
+    }
+    if(def.kind==="guardianCharm"){
+      if(player.r314GuardianCharm===true||!inventoryRemove(player,index,1))return null;
+      player.r314GuardianCharm=true;return {kind:def.kind,name:def.name,amount:1};
+    }
+    const key=def.kind==="repairKit"?"armor":def.kind==="greaterPotion"?"health":"mana",cap=def.kind==="repairKit"?armourCap(player):def.kind==="greaterPotion"?player.maxHealth:player.maxMana;
+    const before=Number(player[key]);if(!Number.isFinite(before)||!Number.isFinite(cap)||before<0||cap<=before)return null;
+    const amount=Math.min(def.amount,cap-before);if(amount<=0||!inventoryRemove(player,index,1))return null;
+    player[key]=before+amount;return {kind:def.kind,name:def.name,amount};
+  }
+  // A charm absorbs one valid ordinary hostile hit, never environmental
+  // damage, friendly fire or mandatory ward-dependent hunter attacks.
+  function absorbGuardianCharm(player,damage,friendly,source,environment){
+    if(player?.r314GuardianCharm!==true||!Number.isFinite(damage)||damage<=0||friendly||environment||/death stalker|count loadula|ward[- ]?break|boulder|lava|poison|burn|hazard/i.test(String(source||"")))return false;
+    player.r314GuardianCharm=false;return true;
+  }
+  function tickTacticalSupplies(player,dt){
+    if(!player||!Number.isFinite(dt)||dt<=0)return;
+    for(const key of ["r315SmokeMs","r315ElixirMs","r316CompassMs"])if(Number(player[key])>0)player[key]=Math.max(0,Number(player[key])-dt);
+  }
+  function tacticalShotBonus(player){return Number(player?.r315ElixirMs)>0?1:0}
+  function breakSmoke(player){if(Number(player?.r315SmokeMs)>0)player.r315SmokeMs=0}
+  // R318: read-only pack presentation. The canonical render owner has
+  // already normalised capacity; never compact or reorder in a UI query.
+  function inventoryOverview(player){
+    const inv=Array.isArray(player?.inventory)?player.inventory:[],max=Math.max(0,Number(C.player.inventorySlots)||0),raw=Number(player?.inventorySlots),capacity=Math.max(0,Math.min(max,Number.isFinite(raw)?Math.floor(raw):Number(C.player.startingInventorySlots)||0));
+    const used=inv.filter(Boolean).length;
+    return {used,capacity,free:Math.max(0,capacity-used),locked:Math.max(0,max-capacity),sacks:magicSackTier(player),full:used>=capacity};
+  }
+  function inventoryStackDisplay(player,item){
+    if(!item)return null;
+    const quantity=itemQty(item),limit=stackLimit(item,player),stackable=Boolean(stackKey(item)&&Number.isFinite(limit));
+    return {quantity,limit:stackable?limit:null,spare:stackable?Math.max(0,limit-quantity):0,fill:stackable?Math.min(100,Math.round(quantity*100/limit)):0};
+  }
+  function portableSupplyStatus(player,item){
+    const def=portableSupply(item?.kind);if(!def)return "";
+    if(Number(player?.health)<=0)return "UNAVAILABLE";
+    if(item.kind==="guardianCharm")return player.r314GuardianCharm===true?"ALREADY ACTIVE":"READY";
+    const timer=({smokeBomb:"r315SmokeMs",berserkerElixir:"r315ElixirMs",explorerCompass:"r316CompassMs"})[item.kind];
+    if(timer)return Number(player[timer])>0?"ALREADY ACTIVE":item.kind==="explorerCompass"?"CHECK ROUTE":"READY";
+    const key=item.kind==="repairKit"?"armor":item.kind==="greaterPotion"?"health":"mana",cap=item.kind==="repairKit"?armourCap(player):item.kind==="greaterPotion"?player.maxHealth:player.maxMana;
+    return Number(player[key])>=Number(cap)?"RESOURCE FULL":"READY";
+  }
   function firstInventory(player,kind){return (player.inventory||[]).findIndex(x=>x.kind===kind)}
   function inventoryCount(player){return (player?.inventory||[]).reduce((n,it)=>n+itemQty(it),0)}
   function inventoryKindCount(player,kind){return (player?.inventory||[]).filter(it=>it.kind===kind).reduce((n,it)=>n+itemQty(it),0)}
   function inventoryLabel(item){if(!item)return "EMPTY";const base=item.short||item.name||item.kind.toUpperCase(),qty=itemQty(item);return qty>1?`${base} ×${qty}`:base}
 
+  // R352: training may use the real economy/combat, but never campaign storage.
+  function isTrainingSandbox(runState){
+    const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
+    return Boolean(runState?.tutorialSandbox||onboarding?.active||onboarding?.tutorialRequested);
+  }
   function bankFloor(run){
+    if(isTrainingSandbox(run))return persistentCollection();
     run.bankedXP+=run.floorXP;run.floorXP=0;run.bankedGames.push(...run.floorGames);run.floorGames=[];run.stats.floors++;run.deepest=Math.max(run.deepest,run.floor);
     const key="ccg-quest-collection";let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||"[]")}catch(_){}for(const g of run.bankedGames)if(!saved.includes(g))saved.push(g);try{localStorage.setItem(key,JSON.stringify(saved))}catch(_){}
     return saved;
@@ -339,7 +459,7 @@ window.CCGProgression=(()=>{
   function persistentCollection(){try{return JSON.parse(localStorage.getItem("ccg-quest-collection")||"[]")}catch(_){return[]}}
   function dailyResultKey(run){return `ccg-daily-result-${run?.dailyKey||localDailyKey()}`}
   function recordDailyResult(run,score,player){
-    if(!run?.daily)return null;
+    if(!run?.daily||isTrainingSandbox(run))return null;
     const result={date:run.dailyKey||localDailyKey(),score:Math.floor(score||0),deepest:run.deepest||run.floor||1,timeMs:Math.floor(run.elapsed||0),level:player?.level||1,completed:Boolean(run.runComplete&&run.deepest>=C.maxFloors)};
     try{
       const key=dailyResultKey(run),old=JSON.parse(localStorage.getItem(key)||"null");
@@ -351,21 +471,22 @@ window.CCGProgression=(()=>{
   function dailyBest(date=localDailyKey()){try{return JSON.parse(localStorage.getItem(`ccg-daily-result-${date}`)||"null")}catch(_){return null}}
   function dailyAttemptKey(date=localDailyKey()){return `ccg-daily-attempt-${date}`}
   function hasDailyAttempt(date=localDailyKey()){try{return localStorage.getItem(dailyAttemptKey(date))==="1"}catch(_){return false}}
-  function claimDailyAttempt(date=localDailyKey()){if(hasDailyAttempt(date))return false;try{localStorage.setItem(dailyAttemptKey(date),"1")}catch(_){}return true}
+  function claimDailyAttempt(date=localDailyKey()){if(isTrainingSandbox()||hasDailyAttempt(date))return false;try{localStorage.setItem(dailyAttemptKey(date),"1")}catch(_){}return true}
 
   const checkpointStorageKey="ccg-quest-v10.3-checkpoint";
   function checkpointClone(value){try{return JSON.parse(JSON.stringify(value))}catch(_){return null}}
   function makeCheckpoint(run,player,player2,score,playMode="solo"){if(player)inventoryCapacity(player);if(player2)inventoryCapacity(player2);return{version:"V10.3",savedAt:Date.now(),floor:run?.floor||1,score:Math.max(0,Math.floor(score||0)),playMode,run:checkpointClone(run),player:checkpointClone(player),player2:checkpointClone(player2)}}
-  function saveCheckpointData(data){if(!data)return false;try{localStorage.setItem(checkpointStorageKey,JSON.stringify(data));return true}catch(_){return false}}
-  function loadCheckpoint(){try{const data=JSON.parse(localStorage.getItem(checkpointStorageKey)||"null");if(!(data?.version==="V10.3"&&data.run&&data.player))return null;inventoryCapacity(data.player);compactInventory(data.player);if(data.player2){inventoryCapacity(data.player2);compactInventory(data.player2)}return data}catch(_){return null}}
-  function clearCheckpoint(){try{localStorage.removeItem(checkpointStorageKey)}catch(_){}return true}
+  function saveCheckpointData(data){if(!data||isTrainingSandbox(data.run))return false;try{localStorage.setItem(checkpointStorageKey,JSON.stringify(data));return true}catch(_){return false}}
+  function loadCheckpoint(){try{const data=JSON.parse(localStorage.getItem(checkpointStorageKey)||"null");if(!(data?.version==="V10.3"&&data.run&&data.player)||data.run.tutorialSandbox)return null;inventoryCapacity(data.player);compactInventory(data.player);if(data.player2){inventoryCapacity(data.player2);compactInventory(data.player2)}return data}catch(_){return null}}
+  function clearCheckpoint(){if(isTrainingSandbox())return false;try{localStorage.removeItem(checkpointStorageKey)}catch(_){}return true}
   function dossierKey(){return "ccg-named-enemy-dossier-v1"}
   function readDossier(){try{return JSON.parse(localStorage.getItem(dossierKey())||"{}")||{}}catch(_){return{}}}
   function recordNamedEncounter(name,defeated=false){
-    if(!name)return null;const d=readDossier(),row=d[name]||{encounters:0,defeats:0};if(defeated)row.defeats++;else row.encounters++;d[name]=row;try{localStorage.setItem(dossierKey(),JSON.stringify(d))}catch(_){}return row;
+    if(!name||isTrainingSandbox())return null;const d=readDossier(),row=d[name]||{encounters:0,defeats:0};if(defeated)row.defeats++;else row.encounters++;d[name]=row;try{localStorage.setItem(dossierKey(),JSON.stringify(d))}catch(_){}return row;
   }
 
   function achievement(run,id,title){
+    if(isTrainingSandbox(run))return false;
     const key=`ccg-achievement-${id}`;try{if(localStorage.getItem(key))return false;localStorage.setItem(key,"1")}catch(_){}run.achievementQueue.push({id,title});return true;
   }
   function checkAchievements(run,player){
@@ -379,5 +500,5 @@ window.CCGProgression=(()=>{
     if(!world?.rooms?.length)return 0;let seen=0;for(const room of world.rooms.filter(r=>!r.optional)){const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);if(explored.has(`${cx},${cy}`))seen++}return seen/Math.max(1,world.rooms.filter(r=>!r.optional).length);
   }
 
-  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,merchantGoldBalance,merchantSaleUnit,merchantQuote,merchantSell,merchantSackPrice,merchantBuySack,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
+  return{makeRun,floorInfo,floorSeed,chooseFloorModifier,objectiveFor,objectiveLabel,difficulty,effectiveSight,generateWeapon,lootForChest,colourForRarity,gainXP,xpNeed,floorLevelCap,skillChoices,applySkill,removeLastSkill,inventoryCapacity,armourCap,wearableTorchBonus,wearablePotionBonus,magicSackTier,stackLimit,compactInventory,inventoryCanAdd,inventoryAdd,inventoryRemove,merchantGoldBalance,merchantSaleUnit,merchantQuote,merchantSell,merchantSackPrice,merchantBuySack,portableSupply,portableSupplyPool,portableSupplyHash,portableLootForFloor,portableMerchantProfile,portableMerchantStock,buyPortableSupply,usePortableSupply,absorbGuardianCharm,tickTacticalSupplies,tacticalShotBonus,breakSmoke,inventoryOverview,inventoryStackDisplay,portableSupplyStatus,firstInventory,inventoryCount,inventoryKindCount,inventoryLabel,bankFloor,loseFloorProgress,deathDebtFor,applyDeathPenalty,createDeathCache,recoverDeathCache,persistentCollection,localDailyKey,seededRandom,recordDailyResult,dailyBest,dailyAttemptKey,hasDailyAttempt,claimDailyAttempt,makeCheckpoint,saveCheckpointData,loadCheckpoint,clearCheckpoint,readDossier,recordNamedEncounter,checkAchievements,roomCompletion,RARITY};
 })();
