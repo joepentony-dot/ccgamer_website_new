@@ -4300,9 +4300,18 @@ function merchantVisual(t){
   if(id==="archivist_orin")return{skin:"#c59a7b",hair:"#6b625b",coat:"#61583c",trim:P.gold,apron:"#343327",prop:"book"};
   return{skin:"#b88969",hair:"#302327",coat:entrance?"#365b68":"#5b4537",trim:entrance?P.cyan:P.gold,apron:"#2a2528",prop:"pack"}
 }
+// R416: compact, non-flashing service/quest marker; never enqueue an overhead text label.
 function merchantInteractionLabel(t){
-  const merchant=t.stage7NpcName?String(t.stage7NpcName).toUpperCase():"MERCHANT",isAlchemist=Boolean(t.v142Alchemist||String(t.title||"").includes("ALCHEMIST"));
-  return isAlchemist?"ALCHEMIST — STEP ON":`${merchant} — STEP ON`;
+  return Boolean(t.v142Alchemist||String(t.title||"").includes("ALCHEMIST"))?"A":"$";
+}
+function r416NpcMarker(s,col,glyph){
+  const x=s.x+C.tile/2,y=s.y-6,r=Math.max(5,Math.min(8,C.tile*.18));
+  ctx.save();try{
+    ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.fillStyle="#19171e";ctx.strokeStyle=col;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle=col;ctx.font=`bold ${Math.max(8,Math.round(r*1.55))}px monospace`;
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(glyph,x,y+.5);
+  }finally{ctx.restore()}
 }
 // R286: original 0x72 DungeonTileset II v1.7 sprite sheet (CC0).
 // Source coordinates are the artist's tile_list_v1.7 entries. No entity state,
@@ -4455,20 +4464,20 @@ function drawSpecialObjects(){
   if(run?.tutorialSandbox&&world?.r413Training&&instructor?.active&&visibleTo(focus,instructor.x,instructor.y)&&tileInRenderView(instructor.x,instructor.y,2)){
     const s=ws(instructor.x,instructor.y);
     if(!r381DrawNpc(instructor,s,P.gold,"garrick"))drawMerchantNpc(instructor,s,P.gold);
-    if(md(instructor,focus)<=3)label("MASTER GARRICK — TRAINER",s,P.gold);
+    if(md(instructor,focus)<=2)r416NpcMarker(s,P.gold,"i");
   }
   const questNpc=host.r349Questgiver;
   if(questNpc&&(run?.floor>=2||run?.tutorialSandbox&&run.trainingChamber==="quest-basics")&&visibleTo(focus,questNpc.x,questNpc.y)&&tileInRenderView(questNpc.x,questNpc.y,2)){
     const spec=r349ContractSpec(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"?5:run.floor),q=run.r349Contracts?.[String(run.floor)],s=ws(questNpc.x,questNpc.y),ready=q&&!q.claimed&&r349ContractProgress(run,q)>=q.goal;
     if(!r381DrawNpc(questNpc,s,P.gold,R381_QUEST_ART[spec.name]||spec.role))if(!drawR286NpcArtist(questNpc,s,P.gold,spec.role))drawMerchantNpc(questNpc,s,P.gold);
-    if(md(questNpc,focus)<=3)label(spec.name+" — "+(q?.claimed?(!run.tutorialSandbox&&!run.r382ContractHistory?.[String(run.floor)]?.length?"MORE WORK?":"THANK YOU"):ready?"REWARD READY":q?"CONTRACT ACTIVE":"SIDE QUEST"),s,ready?P.green:P.gold);
+    if(md(questNpc,focus)<=2&&(!q?.claimed||(!run.tutorialSandbox&&!run.r382ContractHistory?.[String(run.floor)]?.length)))r416NpcMarker(s,ready?P.green:P.gold,ready?"?":q&&!q.claimed?"…":"!");
   }
   for(const resident of host.r414Residents||[host.r383Resident].filter(Boolean))if(resident?.active&&visibleTo(focus,resident.x,resident.y)&&tileInRenderView(resident.x,resident.y,2)){
     const spec=r349ContractSpec(resident.contractFloor),q=run.r383ResidentContracts?.[resident.contractKey||String(run.floor)],s=ws(resident.x,resident.y),ready=q&&!q.claimed&&r349ContractProgress(run,q,host)>=q.goal;
     if(!r381DrawNpc(resident,s,P.green,R381_QUEST_ART[spec.name]||spec.role))drawMerchantNpc(resident,s,P.green);
-    if(md(resident,focus)<=3)label(spec.name+" — "+(q?.claimed?"THANK YOU":ready?"REWARD READY":q?"CONTRACT ACTIVE":"SANCTUARY QUEST"),s,ready?P.green:P.gold);
+    if(md(resident,focus)<=2&&!q?.claimed)r416NpcMarker(s,ready?P.green:P.gold,ready?"?":q?"…":"!");
   }
-  const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=3)label(merchantInteractionLabel(t),s,col)}
+  const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=2)r416NpcMarker(s,col,merchantInteractionLabel(t))}
   for(const c of host.deathCaches||[])if(c.active&&visibleTo(focus,c.x,c.y)){const s=ws(c.x,c.y);ctx.save();ctx.fillStyle="#2a1c31";ctx.strokeStyle=P.red;ctx.lineWidth=2;ctx.shadowColor=P.red;ctx.shadowBlur=9;ctx.fillRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.strokeRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.fillStyle=P.white;ctx.fillRect(s.x+10,s.y+12,C.tile-20,3);ctx.fillStyle=P.red;ctx.fillRect(s.x+C.tile/2-2,s.y+18,4,5);ctx.restore();if(md(c,focus)<=3)label("DEATH CACHE — RECOVER SCORE, XP & LOOT",s,P.red)}
   const clue=host.bloodClue;if(clue&&visibleTo(focus,clue.x,clue.y)){const s=ws(clue.x,clue.y);ctx.save();ctx.globalAlpha=.42;ctx.strokeStyle="#7f2637";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x+7,s.y+10);ctx.lineTo(s.x+15,s.y+6);ctx.lineTo(s.x+21,s.y+15);ctx.lineTo(s.x+28,s.y+9);ctx.moveTo(s.x+10,s.y+27);ctx.lineTo(s.x+18,s.y+22);ctx.lineTo(s.x+25,s.y+30);ctx.lineTo(s.x+34,s.y+24);ctx.stroke();ctx.restore();if(md(clue,focus)<=2)label(clue.seen?`BLOOD CLUE — ${(clue.sequence||[]).join(" → ")}`:"FADED BLOOD MARKS",s,P.red)}
   const mem=host.memoryPuzzle;if(mem){
@@ -4496,12 +4505,12 @@ function drawSpecialObjects(){
 }
 function drawRescue(){
   const r=host.rescue;if(!r||r.rescued||!visibleTo(focus,r.x,r.y))return;const s=ws(r.x,r.y);
-  if(r381DrawNpc(r,s,P.green,"scout",Boolean(r.following))){label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green);return}
-  if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(r,s,P.green,"scout",Boolean(r.following))){label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green);return}
+  if(r381DrawNpc(r,s,P.green,"scout",Boolean(r.following))){if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!");return}
+  if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(r,s,P.green,"scout",Boolean(r.following))){if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!");return}
   const phase=performance.now()/120+(r.x+r.y),walking=Boolean(r.following),step=walking?Math.sin(phase)*3:0,bob=walking?-Math.abs(Math.sin(phase))*2:Math.sin(phase*.2)*.5,cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,12,4,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=P.green;ctx.shadowBlur=walking?11:6;
   px(cx,cy,-7,-14,14,4,"#2a1d2c");px(cx,cy,-6,-10,12,6,"#bd8e6c");px(cx,cy,-8,-4,16,14,"#285b52");px(cx,cy,-7,-3,14,12,"#38a878");px(cx,cy,-11,-3-step*.25,4,12,"#22483f");px(cx,cy,7,-3+step*.25,4,12,"#22483f");px(cx,cy,-7+step,10,5,7,"#28232e");px(cx,cy,2-step,10,5,7,"#28232e");px(cx,cy,-8+step,15,6,3,"#111015");px(cx,cy,2-step,15,6,3,"#111015");
-  ctx.fillStyle="#101719";ctx.fillRect(cx-5,cy-1,10,7);ctx.strokeStyle=P.green;ctx.strokeRect(cx-5,cy-1,10,7);ctx.fillStyle=P.green;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);ctx.restore();label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green)
+  ctx.fillStyle="#101719";ctx.fillRect(cx-5,cy-1,10,7);ctx.strokeStyle=P.green;ctx.strokeRect(cx-5,cy-1,10,7);ctx.fillStyle=P.green;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);ctx.restore();if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!")
 }
 // Hostile shots retain their elemental trail, but use a solid, outlined
 // diamond rather than the player's round luminous head. Normal composition
