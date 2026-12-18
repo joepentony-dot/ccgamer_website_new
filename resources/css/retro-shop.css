@@ -143,3 +143,14 @@
         transition: none;
     }
 }
+
+/* Product-first storefront; scoped to shop only. */
+.ccg-retro-shop-page .ccg-retro-shop__jump { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 22px; }
+.ccg-retro-shop-page .ccg-retro-shop__jump a { display:inline-flex; align-items:center; min-height:44px; padding:8px 15px; border:1px solid rgba(114,215,255,.45); border-radius:10px; color:#d8f4ff; background:#14283c; text-decoration:none; }
+.ccg-retro-shop-page .ccg-retro-shop__jump a:focus-visible { outline:3px solid white; outline-offset:3px; }
+.ccg-retro-shop-page .ccg-retro-shop__pick { scroll-margin-top:100px; }
+.ccg-retro-shop-page .ccg-retro-shop__pick#thea1200 { grid-column:1/-1; border-color:#b68de8; background:linear-gradient(120deg,#302044,#111b31); }
+.ccg-retro-shop-page .ccg-retro-shop__pick#thea1200 h3 { font-size:clamp(1.6rem,3vw,2.4rem); }
+.ccg-retro-shop-page .ccg-retro-shop__pick .ccg-retro-shop__pick-button { align-self:stretch; min-width:0; }
+.ccg-retro-shop-page .ccg-retro-shop__pick > a:not(.ccg-retro-shop__button) { color:#bdeaff; }
+.ccg-retro-shop-page .ccg-retro-shop__pick:target { outline:2px solid #a5e6ff; outline-offset:3px; }
