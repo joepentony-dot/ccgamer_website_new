@@ -1,0 +1,55 @@
+name: Isolated homepage discovery qualification
+on:
+  push:
+    branches: [feat/home-discovery-refresh-20261217]
+permissions:
+  contents: read
+jobs:
+  homepage:
+    if: github.ref == 'refs/heads/feat/home-discovery-refresh-20261217'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate source and stage the exact Pages artifact
+        run: |
+          node --check js/ccg-archive-pulse-randomizer.js
+          node tests/qualify-pages-staging.mjs --run
+      - name: Install pinned browser driver
+        run: npm install --prefix "$RUNNER_TEMP/ccg-home-driver" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+      - name: Exercise homepage layouts and discovery visits
+        env:
+          CCG_BROWSER_MODULE: ${{ runner.temp }}/ccg-home-driver/node_modules/playwright-core
+          CCG_HOME_REPORT: ${{ runner.temp }}/ccg-home-discovery
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node tests/home-discovery-refresh-browser.mjs
+      - name: Prepare exact baseline staging from reconciled main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 8d2569eb234f361ddbb102bbcc7913d8163269e5
+          test "$(git rev-parse FETCH_HEAD)" = "8d2569eb234f361ddbb102bbcc7913d8163269e5"
+          git worktree add --detach "$RUNNER_TEMP/ccg-home-baseline" FETCH_HEAD
+          cd "$RUNNER_TEMP/ccg-home-baseline"
+          node tests/qualify-pages-staging.mjs --run
+      - name: Install pinned Lighthouse driver
+        run: npm install --prefix "$RUNNER_TEMP/ccg-home-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+      - name: Paired cold homepage Lighthouse comparison
+        env:
+          CCG_HOME_BASELINE: ${{ runner.temp }}/ccg-home-baseline/_site
+          CCG_LIGHTHOUSE_CLI: ${{ runner.temp }}/ccg-home-lighthouse/node_modules/lighthouse/cli/index.js
+          CCG_HOME_REPORT: ${{ runner.temp }}/ccg-home-discovery
+        run: node tests/home-discovery-refresh-lighthouse.mjs
+      - name: Retain browser screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-discovery-browser
+          path: ${{ runner.temp }}/ccg-home-discovery
+          if-no-files-found: warn
+          retention-days: 14

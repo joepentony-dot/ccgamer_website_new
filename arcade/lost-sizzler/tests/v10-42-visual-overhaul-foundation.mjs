@@ -115,7 +115,12 @@ const stoneSandbox={window:{},document:{querySelector:()=>null,getElementById:()
   }},C:{tile:48},run:{floor:1},world:null,W:{themeAt:()=>material},
   ctx:{drawImage(...args){submitted.push(args)}}};
 vm.createContext(stoneSandbox);
-vm.runInContext(renderer,stoneSandbox,{timeout:1000});
+// The browser loads the shared combat owner before rendering. Load the actual
+// shield identity predicate in this isolated renderer fixture as well.
+const combatOwner=readFileSync(new URL("../js/game-local-runtime.js",import.meta.url),"utf8");
+const shieldStart=combatOwner.indexOf("function r302ShieldActor("),shieldEnd=combatOwner.indexOf("function r302ShieldBlock(",shieldStart);
+assert.ok(shieldStart>=0&&shieldEnd>shieldStart,"shared shield identity predicate must exist");
+vm.runInContext(combatOwner.slice(shieldStart,shieldEnd)+ "\n"+renderer,stoneSandbox,{timeout:1000});
 
 // R131 charger telegraph renderer regression: exercise the real renderer's
 // sprite preference chain, not a duplicate warning implementation.
@@ -348,6 +353,6 @@ assert.ok(wearCase(15,44,false,"WARP_GALLERY").length>0,"citadel floor insignia 
 assert.equal(wearCase(11,36,true,"EMBER_DUNGEON",{sanctuary:true}).length,0,"ember must not obscure sanctuary rooms");
 assert.equal(wearCase(15,40,false,"BLOOD_CITADEL",{traderRoom:true}).length,0,"citadel relief must not obscure traders");
 assert.equal(wearCase(15,40,true,"BLOOD_CITADEL",{grandHall:true}).length,0,"citadel must preserve grand-hall identity");
-assert.doesNotMatch(renderer.slice(renderer.indexOf("function drawCampaignSurfaceWear"),renderer.indexOf("function drawTilePerformance")),/createElement|OffscreenCanvas|new Image|createLinearGradient/,"surface wear must not allocate canvas/images/gradients");
+assert.doesNotMatch(String(wearPainter),/createElement|OffscreenCanvas|new Image|createLinearGradient/,"surface wear must not allocate canvas/images/gradients");
 
 console.log("Dungeon Carnage visual-overhaul asset-registry and cached stonework contracts passed.");

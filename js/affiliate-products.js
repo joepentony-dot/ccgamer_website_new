@@ -537,7 +537,7 @@
         const existing = document.querySelector(HOME_SPOTLIGHT_SELECTOR);
         // The canonical homepage already owns its permanent shop route.
         // Never replace retired hardware space with a second advertisement.
-        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo")) {
+        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo") || document.querySelector("section.home-discovery-shops")) {
             existing?.remove();
             return;
         }
@@ -577,7 +577,7 @@
         if (document.documentElement.getAttribute("data-ccg-page") !== "home") return;
         if (homeSwitchTimer !== null) window.clearTimeout(homeSwitchTimer);
         homeSwitchTimer = null;
-        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo")) return;
+        if (document.querySelector("section.ccg-thea1200-home") || document.querySelector("section.ccg-amazon-home-promo") || document.querySelector("section.home-discovery-shops")) return;
 
         const switchAt = Date.parse(toSafeString(config?.homepageRetroShop?.start));
         const remaining = switchAt - Date.now();
