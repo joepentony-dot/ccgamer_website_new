@@ -709,7 +709,7 @@ function r413TrainingLayout(seed,run){
   const map=Array.from({length:C.worldHeight},()=>Array(C.worldWidth).fill(1));
   for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)map[y][x]=0;
   const w={map,rooms:[room],edges:[],graph:[[]],start:{x:12,y:12},exit:{x:23,y:14},startRoomId:0,exitRoomId:-1,random,tunnelY:-1,doorSpecs:[],optionalCells:new Set(),lockedRooms:new Set(),hauntedCorridor:null,topology:{},floor:1,decor:[],fireplaces:[],sanctuaryRooms:sanctuary?[0]:[],sanctuaryPads:[],wallLights:[{x:16,y:10,roomId:0,radius:14,permanent:true,kind:"wall"}],r413Training:true};
-  const h={enemies:[],items:[],doors:[],chests:[],generators:[],npcs:[],shops:[],blockingDecor:[],hazardRooms:[],switches:[],shrines:[],traps:[],arenas:[],timedRooms:[],deathCaches:[],voidStalkers:[],defeatedDeathStalkers:[],sigilDefenderIds:[],enteredRoomIds:[],keysCollected:0,exitOpen:false,exitSigilCollected:false,revision:1,objective:{type:"training",progress:0,target:1,complete:false},guardian:null,stalker:null,rescue:null};
+  const h={enemies:[],items:[],doors:[],chests:[],generators:[],npcs:[],shops:[],blockingDecor:[],hazardRooms:[],switches:[],shrines:[],traps:[],arenas:[],timedRooms:[],deathCaches:[],voidStalkers:[],defeatedDeathStalkers:[],sigilDefenderIds:[],enteredRoomIds:[],events:[],floorElapsed:0,alertLevel:0,nextEvent:30000,keysCollected:0,exitOpen:false,exitSigilCollected:false,revision:1,objective:{type:"training",progress:0,target:1,complete:false},guardian:null,stalker:null,rescue:null};
   const enemy=(id,kind,hp,x,y)=>({id,kind,hp,maxHp:hp,x,y,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:900,attackCooldown:850,chargeCooldown:1200,healCooldown:999999,flash:0,hpBarMs:0});
   if(id==="combat-basics"){
     h.enemies.push(enemy("training-scout","scout",2,20,16));
@@ -1108,7 +1108,29 @@ function trimLevelQueue(){while(levelQueue.length&&pendingLevelCount(levelQueue[
 function queueLevelChoice(p){if(!rememberPendingLevelChoice(p))return false;if(mode==="playing")showNextLevelChoice();return true}
 function deferLevelChoice(){const p=trimLevelQueue();if(mode!=="levelup"||!p)return false;const pending=pendingLevelCount(p),index=levelQueue.indexOf(p);if(index>=0)levelQueue.splice(index,1);UI.levelUp.classList.add("hidden");mode="playing";input.clear();showToast("LEVEL-UP SAVED",pending===1?"Your unused upgrade is still available from the XP panel.":`${pending} unused upgrades are still available from the XP panel.`,"gold",6500);sync();return true}
 function reopenPendingLevelChoice(p=p1){if(!rememberPendingLevelChoice(p))return false;if(mode==="playing"){showNextLevelChoice();return true}if(mode==="levelup"){UI.levelUp?.classList.remove("hidden");return true}return false}
-function showNextLevelChoice(){const p=trimLevelQueue();if(!p||mode==="levelup")return;const pending=pendingLevelCount(p);mode="levelup";input.clear();const choices=PGR.skillChoices(p);UI.levelCopy.textContent=pending===1?`${p.name} has an unused level-up. Pick one upgrade now or choose later.`:`${p.name} has ${pending} unused level-ups. Pick one upgrade now or choose later.`;UI.levelChoices.innerHTML="";for(const s of choices){const b=document.createElement("button");b.innerHTML=`<b>${esc(s.name)}</b>${esc(s.desc)}`;b.addEventListener("click",()=>{const chosen=PGR.applySkill(p,s.id);if(!chosen)return;showToast(chosen.name,chosen.desc,"green");if(pendingLevelCount(p)<=0){const index=levelQueue.indexOf(p);if(index>=0)levelQueue.splice(index,1)}UI.levelUp.classList.add("hidden");mode="playing";sync();if(trimLevelQueue())setTimeout(showNextLevelChoice,120)});UI.levelChoices.appendChild(b)}UI.levelUp.classList.remove("hidden")}
+// R415: concise stat cards display the actual attribute increment and its
+// immediate benefit, while keeping the complete rules available to assistive
+// technology and the existing skill application owner.
+function r415LevelCard(p,s){
+  const id=String(s?.id||"").replace(/^v142-stat-/,"");
+  const now=Math.max(5,Math.floor(Number(p?.rpgStats?.[id])||5)),next=now+1;
+  const data={
+    might:["MIGHT","MGT",Math.floor((next-5)/2)>Math.floor((now-5)/2)?"+1 weapon damage":"Next damage bonus at "+(next+1),"blade"],
+    vitality:["VITALITY","VIT","+1 max health · heal 1","heart"],
+    agility:["AGILITY","AGI","3% lower movement delay","wing"],
+    endurance:["ENDURANCE","END","+14 ammo reserve · +1 armour","shield"],
+    luck:["LUCK","LCK","Better chest and equipment rolls","gem"],
+    arcana:["ARCANA","ARC","Stronger Sigil and alchemy","rune"]
+  }[id];
+  if(!String(s?.id||"").startsWith("v142-stat-")||!data)return {name:String(s?.name||"Upgrade"),short:"",change:"",benefit:String(s?.desc||""),art:"rune",milestone:"",id:"legacy"};
+  const milestone=next===10&&!p?.v142R23BuildMilestones?.[id]?({vitality:"+2 extra max health · heal 2",agility:"Extra movement bonus · +1 dash damage",endurance:"+40 extra ammo · +2 armour",arcana:"+1 sight · Ward recharge ≤18s"}[id]||""):"";
+  return {name:data[0],short:data[1],change:now+" → "+next,benefit:data[2],art:data[3],milestone,id};
+}
+function r415LevelArt(kind){
+  const shapes={blade:'<path d="M10 26 26 6l-3 10L13 29m-7-9 13 10M5 31l5-6"/>',heart:'<path d="M16 29C10 24 3 18 3 11c0-8 10-10 13-2 4-8 13-6 13 2 0 7-7 13-13 18Z"/>',wing:'<path d="m5 26 6-15L27 4l-7 11 7-2-9 10-13 3Zm6-5 9-6"/>',shield:'<path d="m16 3 12 5v10c0 7-7 11-12 14C11 29 4 25 4 18V8l12-5Zm0 5v17m-7-9h14"/>',gem:'<path d="m16 3 12 10-12 19L4 13 16 3ZM4 13h24M16 3 12 13l4 19 4-19-4-10"/>',rune:'<path d="M16 3 4 17l12 14 12-14L16 3Zm0 0v28M4 17h24"/> '};
+  return '<svg viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+(shapes[kind]||shapes.rune)+'</svg>';
+}
+function showNextLevelChoice(){const p=trimLevelQueue();if(!p||mode==="levelup")return;const pending=pendingLevelCount(p);mode="levelup";input.clear();const choices=PGR.skillChoices(p);UI.levelCopy.textContent=`LEVEL ${p.level||1} · ${pending} ${pending===1?"POINT":"POINTS"} AVAILABLE · Choose one attribute`;UI.levelChoices.innerHTML="";for(const s of choices){const b=document.createElement("button"),card=r415LevelCard(p,s);b.type="button";b.className="r415-stat-card";b.dataset.attribute=card.id;b.title=s.desc;b.setAttribute("aria-label",s.name+". "+s.desc);b.innerHTML=`<span class="r415-stat-art">${r415LevelArt(card.art)}</span><b>${esc(card.name)}</b><span class="r415-stat-change">${esc(card.change||card.short)}</span><span class="r415-stat-benefit">${esc(card.benefit)}</span>${card.milestone?`<span class="r415-stat-milestone">SPECIALISATION · ${esc(card.milestone)}</span>`:""}`;b.addEventListener("click",()=>{const chosen=PGR.applySkill(p,s.id);if(!chosen)return;showToast(chosen.name,chosen.desc,"green");if(pendingLevelCount(p)<=0){const index=levelQueue.indexOf(p);if(index>=0)levelQueue.splice(index,1)}UI.levelUp.classList.add("hidden");mode="playing";sync();if(trimLevelQueue())setTimeout(showNextLevelChoice,120)});UI.levelChoices.appendChild(b)}UI.levelUp.classList.remove("hidden")}
 
 // R297: a single merchant view layered on the canonical shop owner.
 // Tutorial/special modes keep their authored score-based purchases.
