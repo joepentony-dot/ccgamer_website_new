@@ -17,6 +17,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  if(enabled!==true||!profile||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
  let state='idle',invalid=false,closed=false,started=false,finishing=false,score=null,checking=false,checks=0,pollStartedAt=0,lastCheck=-Infinity,confirmed=0,frames=0,readySeen=false,busyRecovery=false,zeroRecovery=false;
  let displayName=null,observedScore=null,submittedScore=null,receiptStatus=null,boardScore=null,boardChecked=false,statusTimer=null;
+ let startPending=false,cleanupPending=false,transportClosed=false;
  const diagnostic=()=>Object.freeze({gameKey,observedScore,submittedScore,receiptStatus,boardScore,boardChecked});
  const reportResult=()=>{try{onResult(diagnostic());}catch{}};
  function stopStatusTimer(){if(statusTimer!==null){unschedule(statusTimer);statusTimer=null;}}
@@ -30,21 +31,35 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   statusTimer?.unref?.();
  }
  const notify=(phase,extra={})=>{state=phase;if(phase!=='submission-unknown')stopStatusTimer();try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}if(phase==='submission-unknown')queueStatus();};
- const stopTransport=()=>{try{transport.close();}catch{}};
- async function cancelStarted(){if(started&&!finishing){started=false;try{await transport.cancel();}catch{}}stopTransport();}
+ const stopTransport=()=>{if(transportClosed)return;transportClosed=true;try{transport.close();}catch{}};
+ // Cancel a known unfinished session-bound receipt once, never an ambiguous finish.
+ async function cancelStarted(){
+  if(cleanupPending)return;
+  if(started&&!finishing){
+   started=false;cleanupPending=true;
+   try{await transport.cancel();}catch{}finally{cleanupPending=false;stopTransport();}
+  }else stopTransport();
+ }
  function invalidate(){
   if(closed||invalid||finishing||TERMINAL.has(state))return false;
   invalid=true;const awaiting=state==='starting';notify('local-only');
   if(!awaiting)void cancelStarted();return true;
  }
- function close(){if(closed)return;closed=true;invalid=true;stopStatusTimer();stopTransport();notify('closed');}
+ function close(){
+  if(closed)return;closed=true;invalid=true;stopStatusTimer();
+  // Pending admission may already have committed. Wait for its definitive
+  // acknowledgement, but never cancel/retry an in-flight finish.
+  if(!startPending&&!cleanupPending){if(started&&!finishing)void cancelStarted();else stopTransport();}
+  notify('closed');
+ }
  async function start({publishName,consent=false}={}){
   if(closed||invalid||state!=='idle'||consent!==true)return false;
   displayName=publishName;
-  notify('starting');if(closed||invalid){stopTransport();return false;}let ack;try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}
-  if(closed)return false;
+  notify('starting');if(closed||invalid){stopTransport();return false;}
+  let ack;startPending=true;
+  try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}finally{startPending=false;}
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
-  if(!started||invalid){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only');return false;}
+  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only');return false;}
   notify('booting');if(closed||invalid)return false;
   let ok=false;try{ok=await prepareStart()===true;}catch{}
   if(closed||invalid)return false;

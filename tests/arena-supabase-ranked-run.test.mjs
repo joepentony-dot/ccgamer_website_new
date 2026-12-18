@@ -50,3 +50,40 @@ test('unavailable or invalid private best never fabricates a confirmed score',as
  for(const b of [null,{score:1,achievedAt:'2026-12-16T12:00:00Z'},{score:450,achievedAt:'invalid'}]){const x=setup();x.t.finish=async()=>receipt('not-ranked');x.t.personalBest=async()=>b;await start(x);frame(x);assert.equal((await complete(x)).status,'not-ranked');assert.equal(x.states.at(-1).personalBest,undefined);}
 });
 test('rejected score never requests private best',async()=>{const x=setup();let reads=0;x.t.finish=async()=>receipt('rejected');x.t.personalBest=async()=>{reads++;return null};await start(x);frame(x);await complete(x);assert.equal(reads,0);});
+
+test('close of unfinished run cancels one known receipt before closing transport for all admitted games',async()=>{
+ for(const gameKey of [CROSS,'c64-dropzone','c64-paradroid']){
+  const x=setup({gameKey,dropzoneAdmission:true,paradroidAdmission:true}),d=deferred();
+  x.t.cancel=()=>{x.calls.push(['cancel']);return d.promise;};
+  await start(x);x.run.close();x.run.close();
+  assert.equal(x.run.phase,'closed');assert.deepEqual(x.calls.map(c=>c[0]),['start','boot','cancel']);
+  assert.equal(x.run.recordFrame({index:0,mask:0,canonical:true,ready:true}),false);
+  d.resolve(true);await flush();
+  assert.deepEqual(x.calls.map(c=>c[0]),['start','boot','cancel','close']);
+ }
+});
+test('close during admission waits for definitive receipt, cancels it, never boots',async()=>{
+ const x=setup(),d=deferred();x.t.start=()=>{x.calls.push(['start']);return d.promise;};
+ const p=x.run.start(consent);x.run.close();
+ assert.equal(x.run.phase,'closed');assert.deepEqual(x.calls.map(c=>c[0]),['start']);
+ d.resolve(receipt('started'));assert.equal(await p,false);
+ assert.deepEqual(x.calls.map(c=>c[0]),['start','cancel','close']);
+ assert.equal(x.run.phase,'closed');
+});
+test('close during ambiguous admission never invents or retries a receipt',async()=>{
+ const x=setup(),d=deferred();x.t.start=()=>{x.calls.push(['start']);return d.promise;};
+ const p=x.run.start(consent);x.run.close();d.resolve(null);assert.equal(await p,false);
+ assert.deepEqual(x.calls.map(c=>c[0]),['start','close']);
+});
+test('invalidate then close during cancellation cannot abort known-receipt cleanup',async()=>{
+ const x=setup(),d=deferred();x.t.cancel=()=>{x.calls.push(['cancel']);return d.promise;};
+ await start(x);x.run.invalidate();x.run.close();
+ assert.deepEqual(x.calls.map(c=>c[0]),['start','boot','cancel']);
+ d.resolve(false);await flush();assert.deepEqual(x.calls.map(c=>c[0]),['start','boot','cancel','close']);
+});
+test('close during asynchronous finish never cancels or resubmits possible accepted score',async()=>{
+ const x=setup(),d=deferred();x.t.finish=()=>{x.calls.push(['finish']);return d.promise;};
+ await start(x);frame(x);const p=complete(x);x.run.close();d.resolve(receipt('recorded',true));
+ assert.equal(await p,null);assert.deepEqual(x.calls.map(c=>c[0]),['start','boot','finish','close']);
+ assert.equal(x.boards.length,0);assert.equal(await x.run.checkStatus(),null);
+});

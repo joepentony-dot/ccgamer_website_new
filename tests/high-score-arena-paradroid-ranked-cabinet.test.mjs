@@ -60,7 +60,7 @@ import {createArenaAutomaticEntryPanel} from '../js/ccg-c64/arena/view/arena-ent
 test('private personal best loads before play and discards previous account response',async()=>{
  const x=setup();let member='a';const pending=[];
  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest({expectedMemberId}){return new Promise(resolve=>pending.push({expectedMemberId,resolve}));}})});
- const label=x.stage.children[0].children.at(-1);assert.equal(pending[0].expectedMemberId,'a');
+ const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');assert.equal(pending[0].expectedMemberId,'a');
  member='b';entry.paint();assert.equal(label.hidden,true);assert.equal(pending[1].expectedMemberId,'b');
  pending[1].resolve({score:200});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
  pending[0].resolve({score:999});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
@@ -70,7 +70,7 @@ test('private personal best loads before play and discards previous account resp
 test('settlement reuses session-bound lifecycle best without a second private request',async()=>{
  const x=setup();let member='a';const pending=[];
  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest({expectedMemberId}){return new Promise(resolve=>pending.push({expectedMemberId,resolve}));}})});
- const label=x.stage.children[0].children.at(-1);
+ const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');
  assert.equal(pending.length,1);
  entry.status('starting','PREPARING');entry.status('running','ACTIVE');entry.status('submitting','SUBMITTING',50);
  entry.status('recorded','SCORE ACCEPTED',50);
@@ -93,7 +93,7 @@ test('settlement reuses session-bound lifecycle best without a second private re
 test('personal-best outcome is independent of top five and only claims unchanged with supporting evidence',async()=>{
  const x=setup();let member='a';const pending=[];
  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest(){return new Promise(resolve=>pending.push(resolve));}})});
- const label=x.stage.children[0].children.at(-1);
+ const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');
  pending[0]({score:200});await Promise.resolve();
  const settle=(score,best)=>{entry.status('starting','PREPARING');entry.sync(true,true);entry.finish(score);entry.status('submitting','SUBMITTING',score);return entry.status('not-ranked','RECEIVED',score,best);};
  assert.equal(settle(200,200),'SCORE ACCEPTED · COMMUNITY TOP FIVE UNCHANGED');
@@ -106,4 +106,14 @@ test('personal-best outcome is independent of top five and only claims unchanged
  member=null;entry.paint();assert.equal(label.hidden,true);
  entry.status('not-ranked','RECEIVED',100,250);assert.equal(label.hidden,true);
  entry.dispose();
+});
+
+test('private Paradroid cabinet forwards only scoped transport and retires previous receipt UI',()=>{
+ const x=setup(),makeTransport=()=>({close(){}});
+ const c=mountParadroidRankedCabinet({...x.args,makeTransport,pilot:true});
+ assert(c);assert.equal(x.callbacks.makeTransport,makeTransport);
+ assert.equal(x.board.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
+ assert.equal(x.phoneBoard.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
+ const old=x.board.children;c.dispose();x.callbacks.onBoard([{displayName:'Late private',score:80}]);assert.equal(x.board.children,old);
+ assert.equal(x.disposed,1);
 });
