@@ -1047,6 +1047,17 @@ window.CCGSystems=(()=>{
         if(world.map[y]?.[x]===0&&!forbiddenLoot.has(k)&&!lootOccupied.has(k)&&W.playerWalkable(world.map,x,y,host))candidates.push({x,y});
       }
       candidates.sort((a,b)=>md(a,item)-md(b,item)||a.y-b.y||a.x-b.x);
+      if(!candidates.length&&["ammo","health","credits","xpOrb","torch","potion"].includes(item.kind)){
+        // Prefer a nearby alternative room over leaving a pickup on a hazard.
+        for(const other of world.rooms||[]){
+          if(!other||other.id===room.id||other.optional||other.sigilRoom||other.dangerous||other.id===world.exitRoomId)continue;
+          for(let y=other.y+1;y<other.y+other.h;y++)for(let x=other.x+1;x<other.x+other.w;x++){
+            const k=cell(x,y);
+            if(world.map[y]?.[x]===0&&!forbiddenLoot.has(k)&&!lootOccupied.has(k)&&W.playerWalkable(world.map,x,y,host))candidates.push({x,y});
+          }
+        }
+        candidates.sort((a,b)=>md(a,item)-md(b,item)||a.y-b.y||a.x-b.x);
+      }
       if(candidates.length){const q=candidates[0];item.x=q.x;item.y=q.y;lootOccupied.add(cell(q.x,q.y))}
     }
     // Convert chest placeholders to data-driven loot.
