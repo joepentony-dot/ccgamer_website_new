@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
+const src=read("ai.js"),i=src.indexOf("  function r303MageStep("),j=src.indexOf("  function stepOne(",i);
+assert.ok(i>=0&&j>i);
+const make=(sanctuary=false,los=true)=>new Function("kind","r299Ordinary","window","lineOfSight","markAttackAnimation",src.slice(i,j)+"return r303MageStep")(e=>e.kind,e=>!e.follower,{CCGSystems:{inSanctuary:()=>sanctuary}},()=>los,()=>{});
+const actor=()=>({kind:"hexMage",x:4,y:4,attackCooldown:0,moveCooldown:0});
+for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){
+ const mage=actor(),p={x:4+3*d[0],y:4+3*d[1],health:5},shots=[],notices=[];
+ const hooks={shoot:b=>shots.push(b),notice:m=>notices.push(m)},step=make();
+ assert.equal(step(mage,p,16,{},[],hooks,{}),true);
+ assert.equal(mage.r303CastMs,950);assert.equal(notices.length,1);assert.equal(shots.length,0);
+ p.x=4-3*d[0];p.y=4-3*d[1];
+ assert.equal(step(mage,p,949,{},[],hooks,{}),true);assert.equal(shots.length,0);
+ assert.equal(step(mage,p,1,{},[],hooks,{}),true);assert.equal(shots.length,3);
+ assert.ok(shots.every(b=>b.dx*d[0]+b.dy*d[1]===1));
+ assert.equal(shots[1].power,2);assert.equal(shots[0].power,1);assert.equal(shots[2].power,1);
+ assert.equal(mage.attackCooldown,3000);assert.equal(mage.r303CastDir,null);
+ assert.equal(step(mage,p,16,{},[],hooks,{}),false);
+ mage.attackCooldown=0;assert.equal(step(mage,p,16,{},[],hooks,{}),true);
+ assert.equal(step(mage,null,1000,{},[],hooks,{}),false);assert.equal(shots.length,3);
+ assert.equal(mage.r303CastMs,0);
+ assert.equal(make(true)(actor(),p,16,{},[],hooks,{}),false);
+ assert.equal(make(false,false)(actor(),p,16,{},[],hooks,{}),false);
+}
+assert.match(src,/if\(e\.r303CastMs>0\)\{e\.r303CastMs=0;e\.r303CastDir=null/);
+assert.match(read("game-render.js"),/hexMage:"mage"/);
+assert.match(read("game-render.js"),/r303DrawMageWarning\(e,cx,cy\)/);
+const world=read("world.js"),hp=world.match(/kind=profile\.kind,hp=([^;]+);/);
+assert.ok(hp,"ordinary encounter HP owner must exist");
+const baseHP=new Function("kind","return "+hp[1]);
+assert.equal(baseHP("hexMage"),4);assert.equal(baseHP("bombardier"),4);
+console.log("R303 Hex Mage telegraph, locked fan, cooldown, sanctuary and cancellation PASS");

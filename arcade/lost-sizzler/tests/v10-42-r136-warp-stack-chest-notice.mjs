@@ -99,7 +99,7 @@ let clock=2000;
 const ui={toast:{classList:{add(){},remove(){}},className:""},toastTitle:{textContent:""},toastText:{textContent:""},toastIcon:null};
 const e={UI:ui,toastQueue:[],toastTimer:0,retainedToast:false,Math,
   performance:{now:()=>clock},host:{doors:[],enemies:[],chests:[]},
-  PGR:{},S:{sfx(){}},W:{chestAt:(_,x,y)=>e.host.chests.find(c=>c.active&&c.x===x&&c.y===y)||null},
+  PGR:{...PGR},S:{sfx(){}},W:{chestAt:(_,x,y)=>e.host.chests.find(c=>c.active&&c.x===x&&c.y===y)||null},
   itemIconSVG(){return""},requestAnimationFrame(fn){fn()},window:{dispatchEvent(){}},CustomEvent:class{},
   console,displayed
 };

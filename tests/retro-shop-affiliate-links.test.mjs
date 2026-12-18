@@ -58,11 +58,14 @@ for (const href of listLinks) {
   assert.equal(url.searchParams.get("tag"), "joepentony-20");
   assert.equal(url.searchParams.get("originMarketplaceId"), "A1F83G8C2ARO7P");
 }
-assert.equal(
-  (html.match(/rel="sponsored nofollow noopener noreferrer"/g) || []).length,
-  14,
-  "All ten products and the four storefront / collection links must be marked sponsored"
-);
+const ukAnchors = [...html.matchAll(/<a\b[^>]*href="https:\/\/www\.amazon\.co\.uk\/[^"]+"[^>]*>/g)].map(m => m[0]);
+assert.equal(ukAnchors.length, 24, "Ten photo links, ten purchase buttons and four storefront links");
+for (const anchor of ukAnchors) {
+  assert.match(anchor, /rel="sponsored nofollow noopener noreferrer"/);
+  assert.match(anchor, /data-ccg-revenue-link="amazon-(?:associates-2026|influencer)"/);
+}
+assert.equal((html.match(/rel="sponsored nofollow noopener noreferrer"/g) || []).length, ukAnchors.length);
+
 
 assert.equal(config.homepageSpotlight.end, "2026-12-14T23:59:59.999Z");
 assert.equal(config.products.thea1200.releaseDate, "2026-12-15T00:00:00Z");
@@ -85,18 +88,24 @@ assert.match(sharedCss, /\.ccg-home-retro-shop__links/);
 // The shop must list every unique game-page affiliate product with the same
 // live URL, ASIN and original CCG Associates tracking ID.
 const products = Object.entries(config.products);
-const productCards = [...html.matchAll(/<article class="ccg-retro-shop__pick"(?: id="thea1200")? data-ccg-game-pick="([^"]+)">([\s\S]*?)<\/article>/g)];
+const productCards = [...html.matchAll(/<article class="ccg-retro-shop__pick" id="([^"]+)" data-ccg-game-pick="\1">([\s\S]*?)<\/article>/g)];
 assert.equal(products.length, 10);
 assert.equal(productCards.length, products.length);
-assert.deepEqual(productCards.map((match) => match[1]), products.map(([id]) => id));
-for (const [index, [id, product]] of products.entries()) {
-  const article = productCards[index][2];
-  const href = article.match(/href="(https:\/\/www\.amazon\.co\.uk\/[^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
-  assert.ok(href, "Missing Amazon URL on " + id);
-  assert.equal(href, product.url, "Existing URL parameters changed for " + id);
-  assert.equal(new URL(href).searchParams.get("tag"), config.account.activeTag);
-  assert.match(article, /rel="sponsored nofollow noopener noreferrer"/);
-  assert.match(article, /data-ccg-revenue-link="amazon-associates-2026"/);
+assert.equal(productCards[0][1], "thea1200", "Featured product must lead");
+assert.deepEqual(productCards.map(m => m[1]).sort(), products.map(([id]) => id).sort());
+for (const [id, product] of products) {
+  const article = productCards.find(m => m[1] === id)[2];
+  const anchors = [...article.matchAll(/<a\b[^>]*href="(https:\/\/www\.amazon\.co\.uk\/[^"]+)"[^>]*>/g)];
+  assert.equal(anchors.length, 2, "Photo and purchase links required for " + id);
+  for (const [anchor, rawHref] of anchors) {
+    const href = rawHref.replaceAll("&amp;", "&");
+    assert.equal(href, product.url, "Existing URL parameters changed for " + id);
+    assert.equal(new URL(href).searchParams.get("tag"), config.account.activeTag);
+    assert.match(anchor, /rel="sponsored nofollow noopener noreferrer"/);
+    assert.match(anchor, /data-ccg-revenue-link="amazon-associates-2026"/);
+  }
+  assert.match(article, /<figure class="ccg-retro-shop__photo">[\s\S]*?<a\b[^>]*>[\s\S]*?<img\b[^>]*>[\s\S]*?<\/a>/);
+  assert.match(anchors[1][0], /ccg-retro-shop__pick-button/);
 }
 assert.match(css, /\.ccg-retro-shop__picks-grid/);
 
@@ -109,6 +118,7 @@ class TestClock extends Date {
 let currentSpotlight = null;
 let canonicalFeature = null;
 let canonicalShop = null;
+let compactShop = null;
 const timerQueue = [];
 const listeners = {};
 const element = (tag) => ({
@@ -140,6 +150,7 @@ const documentMock = {
     if (selector === ".home-hero") return hero;
     if (selector === "section.ccg-thea1200-home") return canonicalFeature;
     if (selector === "section.ccg-amazon-home-promo") return canonicalShop;
+    if (selector === "section.home-discovery-shops") return compactShop;
     return null;
   },
   addEventListener(name, callback) { listeners[name] = callback; }
@@ -214,6 +225,16 @@ assert.equal(currentSpotlight, null, "Canonical shop suppresses stale launch ban
 clock = Date.parse("2026-12-15T00:00:00Z");
 listeners.pageshow();
 assert.equal(currentSpotlight, null, "Canonical shop suppresses replacement advertising banner");
+// The new compact shop pair must likewise suppress old cached enabled campaigns.
+canonicalShop = null;
+compactShop = element("section");
+clock = Date.parse("2026-12-14T23:59:59.999Z");
+listeners.visibilitychange();
+assert.equal(currentSpotlight, null, "Compact shop suppresses stale launch banner");
+clock = Date.parse("2026-12-15T00:00:00Z");
+listeners.pageshow();
+assert.equal(currentSpotlight, null, "Compact shop suppresses replacement banner");
+compactShop = null;
 // Live disabled flags also prevent both campaigns without any static guard.
 canonicalShop = null;
 historicalConfig.homepageSpotlight.enabled = config.homepageSpotlight.enabled;
@@ -225,8 +246,12 @@ clock = Date.parse("2026-12-15T00:00:00Z");
 listeners.pageshow();
 assert.equal(currentSpotlight, null);
 assert.doesNotMatch(home, /ccg-thea1200-home|home-thea1200\.css/);
-assert.match(home, /section class="ccg-amazon-home-promo"/);
+const compactPanel = home.match(/<section class="home-discovery-shops"[\s\S]*?<\/section>/)?.[0];
+assert.ok(compactPanel, "Compact canonical shop pair must be present");
+assert.match(compactPanel, /href="\/retro-shop\.html"/);
+assert.match(compactPanel, /Some retro-shop links earn a commission\./);
 assert.ok(homeAffiliateLoader.includes('document.querySelector("section.ccg-amazon-home-promo")'));
+assert.ok(homeAffiliateLoader.includes('document.querySelector("section.home-discovery-shops")'));
 const thea = productCards.find(match => match[1] === "thea1200")[2];
 assert.ok(thea.includes('href="https://www.amazon.com/dp/B0G2T59RMN"'));
 assert.ok(thea.includes('non-affiliate link'));

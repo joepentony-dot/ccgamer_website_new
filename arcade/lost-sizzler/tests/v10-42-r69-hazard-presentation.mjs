@@ -39,7 +39,7 @@ assert.match(render,/if\(active&&!reduced\)\{ctx\.save\(\);ctx\.globalCompositeO
    const a=sample(100),b=sample(625),animated=q==="rich"&&motion;
    assert.equal(a.filter(v=>v[0]==="drawImage").length,2);
    assert.equal(a.filter(v=>v[0]==="globalCompositeOperation"&&v[1]==="lighter").length,animated&&state==="active"?1:0);
-   assert.equal(a.filter(v=>v[0]==="rotate").length,1);
+   const rotations=a.filter(v=>v[0]==="rotate");assert.equal(rotations.length,5);assert.deepEqual(rotations.slice(1).map(v=>v[1]),[0,Math.PI/2,Math.PI,Math.PI*1.5]);
    if(!animated||state==="idle")assert.equal(a.find(v=>v[0]==="rotate")[1],0);
    if(!animated)assert.deepEqual(a,b);
    if(animated&&state!=="idle")assert.notEqual(a.find(v=>v[0]==="rotate")[1],b.find(v=>v[0]==="rotate")[1]);

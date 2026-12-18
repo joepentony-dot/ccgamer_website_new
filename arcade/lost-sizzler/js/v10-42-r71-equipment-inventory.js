@@ -94,6 +94,7 @@
     const powers=sigilPowers(player),rpgStats=Array.isArray(RPG?.rpgStats)?RPG.rpgStats:[],relicDefs=Array.isArray(RPG?.relics)?RPG.relics:[],ownedRelics=Array.isArray(player.relics)?player.relics:[];
     const relicRows=ownedRelics.map(id=>relicDefs.find(row=>row.id===id)||{id,name:String(id).replace(/-/g," ").toUpperCase(),desc:"Passive run relic."});
     const cap=runState?PGR.floorLevelCap(runState):player.level||1,atCap=(player.level||1)>=cap;
+    const xpNeed=Math.max(1,Number(PGR.xpNeed(player.level||1))||1),xp=Math.max(0,Number(player.xp)||0),xpPercent=atCap?100:Math.min(100,Math.round(xp/xpNeed*100));
     let explore=0;try{explore=Math.round(PGR.roomCompletion(explored.get(player.id)||new Set(),worldState)*100)}catch(_){}
     const essenceCost=Math.max(1,Number(RPG?.essenceCost?.(player)||player.banishmentEssenceCost||3));
     // R145: Magic Sacks are persistent run-wide capacity upgrades, not
@@ -110,7 +111,7 @@
     const utility=player.torchMs>0?`TORCH ${Math.ceil(Number(player.torchMs)/1000)}s`:"NO ACTIVE TORCH";
     const powersText=powers.length?powers.join(" · "):"DORMANT";
     target.innerHTML=`
-      <div class="r71-loadout-head"><div><span>CHARACTER LOADOUT</span><b>LEVEL ${Number(player.level||1)} <em>/ CAP ${cap}</em></b></div><div class="r71-xp-mini"><span>${atCap?"FLOOR CAP":"LEVEL XP"}</span><b>${atCap?"CAPPED":`${Number(player.xp||0)}/${PGR.xpNeed(player.level||1)}`}</b></div></div>
+      <div class="r71-loadout-head"><div><span>CHARACTER LOADOUT</span><b>LEVEL ${Number(player.level||1)} <em>/ CAP ${cap}</em></b></div><div class="r71-xp-mini"><span>${atCap?"FLOOR CAP":"LEVEL XP"}</span><b>${atCap?"CAPPED":`${xp.toLocaleString("en-GB")} / ${xpNeed.toLocaleString("en-GB")}`}</b><div class="r345-xp-track" role="progressbar" aria-label="Level experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${xpPercent}"><span style="width:${xpPercent}%"></span></div></div></div>
       <div class="r71-equipment-board">
         <div class="r71-equip-card r71-equip-weapon"><span class="r71-slot-label">WEAPON</span><div class="r71-slot-icon">${icon("weapon",weapon.name)}</div><b>${escHtml(weapon.name)}</b><small>${escHtml(weapon.sub)}</small></div>
         <div class="r71-character-stage armour-tier-${tier}" aria-label="Current CCG character and equipped gear">
@@ -140,12 +141,24 @@
     target.innerHTML=`<div class="r71-objective-copy"><small>CURRENT OBJECTIVE</small><b>${escHtml(objective)}</b></div><div class="r71-quest-strip">${quest}</div>`;
   }
 
-  function compactInventoryList(){
+  function compactInventoryList(player){
     const list=document.getElementById("inventory-list");if(!list)return;
-    list.setAttribute("aria-label","Carried inventory slots");
+    const pack=PGR.inventoryOverview(player),notice=document.getElementById("inventory-mobile-notice");
+    const summary=pack.used+"/"+pack.capacity+" SLOTS USED · "+pack.free+" FREE · "+pack.locked+" LOCKED · MAGIC SACKS "+pack.sacks+"/3";
+    list.setAttribute("aria-label","Carried inventory slots. "+summary);
+    if(notice){notice.dataset.r318PackFull=String(pack.full);const returnHint=document.body?.classList?.contains?.("v104-touch-device")?"BACK TO GAME":"TAB closes inventory";notice.textContent=summary+" — "+returnHint+" · "+(pack.full?"Matching stacks can still accept items; sell or drop surplus.":"USE activates supplies · INFO shows details.");}
+
     list.querySelectorAll(".inventory-slot").forEach((slot,index)=>{
       slot.dataset.r71Slot=String(index+1);
-      const copy=slot.querySelector(".inventory-slot-copy>b");if(copy)copy.textContent=slot.classList.contains("locked")?`SLOT ${index+1} · LOCKED`:`SLOT ${index+1}`;
+      const item=index<pack.capacity?player.inventory?.[index]:null,stack=PGR.inventoryStackDisplay(player,item),status=PGR.portableSupplyStatus(player,item);
+      const copy=slot.querySelector(".inventory-slot-copy>b");
+      if(copy){
+        copy.textContent=slot.classList.contains("locked")?"SLOT "+(index+1)+" · LOCKED":"SLOT "+(index+1)+(stack?.limit!=null?" · "+stack.quantity+"/"+stack.limit:"");
+        if(stack?.limit!=null){copy.classList.add("r318-stack");copy.style.setProperty("--r318-stack-fill",stack.fill+"%");copy.dataset.r318StackFull=String(stack.spare===0);copy.title=stack.spare+" additional items fit in this stack"}
+      }
+      const use=slot.querySelector("[data-use]"),drop=slot.querySelector("[data-drop]");
+      if(use&&status){use.dataset.r318Readiness=status;use.title=status==="CHECK ROUTE"?"Requires a known reachable route":status;use.setAttribute("aria-label","Use "+item.name+". "+use.title);}
+      if(drop&&stack?.quantity>1){drop.textContent="DROP 1";drop.title="Drop one item from this stack";drop.setAttribute("aria-label","Drop one "+(item.name||item.kind));}
       slot.querySelectorAll(".inventory-slot-copy>small").forEach(node=>node.classList.add("r71-long-copy"));
     });
   }
@@ -153,7 +166,7 @@
   function renderR71(){
     const player=currentPlayer();if(!player)return;
     const panel=ensureLayout();if(!panel)return;
-    renderObjective(player);renderLoadout(player);compactInventoryList();
+    renderObjective(player);renderLoadout(player);compactInventoryList(player);
   }
 
   const baseRenderInventoryPanel=renderInventoryPanel;
