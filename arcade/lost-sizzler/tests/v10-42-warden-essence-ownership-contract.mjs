@@ -543,9 +543,13 @@ const wardRender={
   drawEnemyChargeTelegraph(){},drawTransientHealth:e=>wardBars.push(e.id||"count"),
   label:text=>wardLabels.push(text),px(){}
 };
+// The live renderer shares the canonical Shield Knight identity predicate.
+const shieldOwner=readOwner("game-local-runtime");
+const shieldFrom=shieldOwner.indexOf("function r302ShieldActor("),shieldTo=shieldOwner.indexOf("function r302ShieldBlock(",shieldFrom);
+assert.ok(shieldFrom>=0&&shieldTo>shieldFrom,"Missing canonical shield identity predicate");
 vm.createContext(wardRender);
 vm.runInContext(
-  "const dungeonRenderPerformance={quality:\"rich\"};\n"+
+  shieldOwner.slice(shieldFrom,shieldTo)+"\n"+  "const dungeonRenderPerformance={quality:\"rich\"};\n"+
   rendererSection("function dungeonRenderQuality(){","window.CCGLostSizzlerV142R70RenderPerformance=")+
   // Include the real warning owner introduced by R192; the Ward-Break fixture
   // has no active arena encounter and must not paint a Guardian burst warning.

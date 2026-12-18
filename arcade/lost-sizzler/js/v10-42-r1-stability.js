@@ -120,7 +120,7 @@
 
   function chestLootName(loot){return loot?.weapon?.displayName||loot?.name||String(loot?.kind||"CHEST REWARD").toUpperCase()}
   function chestInventoryCanTake(player,loot){
-    if(!CARRIED_CHEST_LOOT.has(String(loot?.kind||"")))return true;
+    if(!CARRIED_CHEST_LOOT.has(String(loot?.kind||""))&&!PGR.portableSupply(loot?.kind))return true;
     // Match applyLoot for ordinary auto-lit torches; reserve/tutorial loot still needs space.
     if(loot?.kind==="torch"&&typeof r297AutoTorchPickup==="function"&&r297AutoTorchPickup({kind:"loot",loot}))return true;
     try{return typeof PGR?.inventoryCanAdd==="function"?Boolean(PGR.inventoryCanAdd(player,loot)):true}catch(_){return true}
@@ -194,7 +194,7 @@
           setTimeout(()=>{
             try{
               if(!loot||typeof loot!=="object")return;
-              if(!appliedChestLoot.has(loot)&&chestPlayerStillActive(player)){
+              if(!(chest.r312AdventureLootDelivered===true&&(chest.r305VaultCache||chest.r309RuneCache))&&!(chest.r317PortableLootDelivered===true&&PGR.portableSupply(loot.kind))&&!appliedChestLoot.has(loot)&&chestPlayerStillActive(player)){
                 applyLoot(loot,player);diagnostics.chestLootRecoveries++;
                 try{floatPickupText(player,name,loot.rarity==="GOLD MEDAL"?P.gold:loot.rarity==="ZZAP! 97%"?P.pink:P.cyan)}catch(_){}
               }

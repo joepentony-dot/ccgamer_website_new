@@ -33,7 +33,7 @@ try{
  await page.locator('[data-merchant-tab="upgrade"]').click();
  assert.deepEqual(await page.locator("#shop-items [data-shop-buy]").evaluateAll(nodes=>nodes.map(n=>n.dataset.shopBuy).sort()),["inventorySlot","magicSack","weapon"]);
  await page.locator('[data-merchant-tab="buy"]').click();
- assert.equal(fit.gridColumns,4,`desktop Shop must render four compact columns, got ${fit.gridColumns}`);
+ assert.equal(fit.gridColumns,3,`desktop Shop must render three compact columns, got ${fit.gridColumns}`);
  assert.ok(fit.scrollHeight<=fit.clientHeight+1,`desktop Shop must not require an outer scrollbar: ${JSON.stringify(fit)}`);
  assert.equal(fit.allInside,true,`every Shop item must remain visible in the one-screen panel: ${JSON.stringify(fit)}`);
  await page.keyboard.press("Escape");await page.waitForFunction(()=>document.getElementById("shop-panel")?.classList.contains("hidden")&&String(mode)==="playing");
@@ -53,6 +53,8 @@ try{
  let account=await page.evaluate(()=>({gold:run.gold,score,potions:PGR.inventoryKindCount(p1,"potion"),purchases:activeShop.goldPurchases}));
  assert.deepEqual(account,{gold:18,score:12345,potions:1,purchases:1});
  await page.locator('[data-merchant-tab="sell"]').click();
+ const saleLayout=await page.evaluate(()=>{const grid=document.querySelector("#shop-items"),tabs=grid.querySelector(".r345-merchant-tabs"),list=grid.querySelector(".r297-merchant-sale-list");return {grid:grid.clientWidth,tabs:tabs.getBoundingClientRect().width,tabHeight:tabs.getBoundingClientRect().height,sales:list.getBoundingClientRect().width,columns:getComputedStyle(list).gridTemplateColumns.split(" ").length,quantity:getComputedStyle(list.querySelector(".r345-quantity-value")).whiteSpace}});
+ assert.ok(saleLayout.tabs>=saleLayout.grid-12&&saleLayout.sales>=saleLayout.grid-12,JSON.stringify(saleLayout));assert.ok(saleLayout.tabHeight<=54,JSON.stringify(saleLayout));assert.equal(saleLayout.columns,3);assert.equal(saleLayout.quantity,"nowrap");
  await page.locator("#shop-items button").filter({hasText:/^SELL 1 · 1 GOLD$/}).click();
  account=await page.evaluate(()=>({gold:run.gold,score,potions:PGR.inventoryKindCount(p1,"potion"),purchases:activeShop.goldPurchases}));
  assert.deepEqual(account,{gold:19,score:12345,potions:0,purchases:1});

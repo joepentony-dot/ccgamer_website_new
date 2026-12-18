@@ -52,11 +52,12 @@ function installFloorCheckpointContinuity(){
     if(data)b.textContent=savedRunLabel(data);
   };
   captureFloorEntryCheckpoint=function(){
-    if(!run||Number(run.floor||0)<1){floorEntryCheckpoint=null;return null}
+    if(!run||run.tutorialSandbox||Number(run.floor||0)<1){floorEntryCheckpoint=null;return null}
     floorEntryCheckpoint=PGR.makeCheckpoint(run,p1,p2,score,playMode);
     return floorEntryCheckpoint;
   };
   saveFloorCheckpoint=function(returnToMenu=false){
+    if(run?.tutorialSandbox)return false;
     const data=floorEntryCheckpoint||captureFloorEntryCheckpoint();
     if(!data)return false;
     const ok=PGR.saveCheckpointData(data);
@@ -67,7 +68,7 @@ function installFloorCheckpointContinuity(){
     return ok;
   };
   offerFloorSave=function(restPrompt=false){
-    if(!run||!UI.savePanel||Number(run.floor||0)<1)return false;
+    if(!run||run.tutorialSandbox||!UI.savePanel||Number(run.floor||0)<1)return false;
     savePromptReason=restPrompt?"rest":"entry";
     UI.saveTitle.textContent=restPrompt?"FIVE DEATHS — SAVE FOR ANOTHER DAY?":`FLOOR ${run.floor} CHECKPOINT`;
     UI.saveCopy.textContent=restPrompt?"That was five deaths on this floor. Save the floor-entry checkpoint and return when you are feeling braver, or keep going now.":"Save this floor-entry checkpoint so you can leave the game and resume from the start of this floor later.";
@@ -79,7 +80,7 @@ function installFloorCheckpointContinuity(){
   };
   resumeSavedRun=async function(){
     const saved=PGR.loadCheckpoint(),floor=Number(saved?.floor||saved?.run?.floor||0);
-    if(!saved||floor<1){updateSavedRunButton();return false}
+    if(!saved||saved.run?.tutorialSandbox||floor<1){updateSavedRunButton();return false}
     const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);
     if(!fullscreen)return false;
     run=saved.run;score=Math.max(0,Number(saved.score)||0);p1=saved.player;p2=null;playMode="solo";mode="playing";
@@ -113,6 +114,33 @@ function clearAbandonedRun(){
 async function quitToMenu(){
   hideStaticPanels();closeInventoryForMenu();UI.pause.classList.add("hidden");UI.floorComplete?.classList.add("hidden");UI.levelUp?.classList.add("hidden");UI.end.classList.add("hidden");
   mode="menu";clearAbandonedRun();setRunPresentation(false);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.startMusic();UI.menu.classList.remove("hidden");refreshCollection();syncFullscreenState()
+}
+// R357: restart only an explicit practice run, never the campaign.
+function syncTrainingRestartButton(){
+  const quit=$("pause-quit-btn");if(!quit)return;
+  let button=$("training-restart-btn");
+  const available=Boolean(run?.tutorialSandbox&&trainingChamberPlan(run.trainingChamber));
+  if(!button&&available){
+    button=document.createElement("button");button.id="training-restart-btn";button.type="button";button.textContent="Restart Practice";
+    button.addEventListener("click",()=>{void restartTrainingChamber()});
+    quit.insertAdjacentElement("beforebegin",button);
+  }
+  if(button){button.classList.toggle("hidden",!available);button.disabled=!available}
+}
+let trainingRestartPending=false;
+async function restartTrainingChamber(){
+  const previousRun=run,chamber=run?.trainingChamber;
+  if(trainingRestartPending||mode!=="paused"||!run?.tutorialSandbox||!trainingChamberPlan(chamber))return false;
+  trainingRestartPending=true;
+  try{
+    const fullscreen=document.fullscreenElement?true:await requestPlayFullscreen();
+    if(!fullscreen||mode!=="paused"||run!==previousRun)return false;
+    await quitToMenu();
+    if(mode!=="menu"||run)return false;
+    const started=beginRun({trainingChamber:chamber});
+    if(started!==false){settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
+    return started;
+  }finally{trainingRestartPending=false}
 }
 function showRulebook(){UI.support?.classList.add("hidden");UI.rulebook?.classList.remove("hidden")}
 function showSupport(){UI.rulebook?.classList.add("hidden");UI.support?.classList.remove("hidden")}

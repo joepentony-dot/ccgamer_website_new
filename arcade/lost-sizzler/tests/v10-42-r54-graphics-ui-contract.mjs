@@ -57,7 +57,12 @@ assert.match(render,/health:"HEALTH POTION"/,"ground health label must be litera
 const xpOwner=local.match(/function pickupXP\(kind\)\{[^\n]+\}/)?.[0];
 const groundOwner=render.match(/function groundItemLabel\(i\)\{[\s\S]*?\n\}/)?.[0];
 assert.ok(xpOwner&&groundOwner,"XP label and reward owners must exist");
-const xpLabel=new Function(xpOwner+"\n"+groundOwner+"\nreturn groundItemLabel({kind:'xpOrb'});")();
+const PGR=new Function("window","localStorage",read("js/config.js")+"\n"+read("js/progression.js")+"\nreturn window.CCGProgression;")({}, {getItem:()=>null});
+const labelFor=new Function("PGR",xpOwner+"\n"+groundOwner+"\nreturn groundItemLabel;")(PGR);
+const xpLabel=labelFor({kind:"xpOrb"});
+assert.equal(labelFor({kind:"health"}),"HEALTH POTION");
+assert.equal(labelFor({kind:"repairKit"}),PGR.portableSupply("repairKit").name.toUpperCase());
+assert.equal(labelFor({kind:"repairKit",title:"CUSTOM KIT"}),"CUSTOM KIT");
 assert.equal(xpLabel,"+500 XP","ground XP label must expose the actual R206 value");
 assert.match(render,/armour:"\+2 ARMOUR"/,"ground armour label must expose its value");
 assert.match(render,/weapon:"FIREARM UPGRADE CACHE"/,"ground weapon caches must identify the evolving firearm upgrade explicitly");

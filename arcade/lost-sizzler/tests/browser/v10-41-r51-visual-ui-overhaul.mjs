@@ -558,7 +558,8 @@ try{
     // R286: the standard floor view starts far from the boss. Capture
     // original monster art from actual generated encounters, not mock actors.
     const bossSamples=[];
-    const captureR286Boss=async(page,label,floor)=>{
+    // The baseline job deliberately substitutes the R297 renderer. Retain its real sprite evidence rather than expecting the candidate-only artwork.
+    const captureLegacyR286Boss=async(page,label,floor)=>{
       const result=await page.evaluate(floor=>{
         const boss=host.enemies.find(e=>e.alive&&e.r114GrotesqueBoss&&Number(e.r114BossFloor)===floor);
         if(!boss)throw Error("Generated boss missing on floor "+floor);
@@ -598,6 +599,51 @@ try{
       },floor);
       const {pixels,...metrics}=result;
       assert.ok(metrics.calls.every(c=>c.source[1]===metrics.sourceRow&&c.dest[2]===88&&c.dest[3]===99),"Original boss cell geometry");
+      fs.writeFileSync(path.join(output,label+"-r286-boss-floor-"+floor+".png"),Buffer.from(pixels.split(",")[1],"base64"));
+      bossSamples.push({device:label,...metrics});
+    };
+    const captureR286Boss=async(page,label,floor)=>{
+      const result=await page.evaluate(floor=>{
+        const boss=host.enemies.find(e=>e.alive&&e.r114GrotesqueBoss&&Number(e.r114BossFloor)===floor);
+        if(!boss)throw Error("Generated boss missing on floor "+floor);
+        const kind=floor===5?"maw":floor===10?"furnace":"archivist";
+        if(typeof r380BossCells==="undefined"||typeof r380BossCell!=="function")throw Error("R380 boss artwork unavailable");
+        const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
+        const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+        const before=JSON.stringify(boss),calls=[];
+        try{
+          const positions=[];
+          for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+            if(Math.abs(dx)+Math.abs(dy)<1||Math.abs(dx)+Math.abs(dy)>3)continue;
+            const x=boss.x+dx,y=boss.y+dy;
+            if(W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))positions.push({x,y});
+          }
+          const q=positions.find(q=>{Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});return visibleTo(p1,boss.x,boss.y)});
+          if(!q)throw Error("No visible boss vantage on floor "+floor);
+          dungeonRenderPerformance.quality="rich";
+          ctx.drawImage=function(image,...args){
+            const cell=Array.from(r380BossCells.entries()).find(([key,bitmap])=>bitmap===image&&key.startsWith(kind+":"));
+            if(cell&&args.length===4&&image.width===48&&image.height===54){
+              const t=ctx.getTransform(),x=args[0]+args[2]/2,y=args[1]+args[3]/2;
+              const screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+              const data=image.getContext("2d").getImageData(0,0,48,54).data;
+              let opaque=0;for(let i=3;i<data.length;i+=4)if(data[i])opaque++;
+              if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height&&opaque>400)calls.push({source:[0,0,48,54],cell:cell[0],dest:args.slice(),screen,opaque});
+            }
+            return originalDraw.call(this,image,...args);
+          };
+          renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+          if(!calls.length)throw Error("Actual boss sprite not visible on floor "+floor);
+          return {floor,name:boss.r114BossName,seed:String(PGR.floorSeed(run)),position:q,artKind:kind,reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+        }finally{
+          Object.assign(p1,saved);dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
+          cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
+          if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+          if(JSON.stringify(boss)!==before)throw Error("Boss capture mutated combat actor");
+        }
+      },floor);
+      const {pixels,...metrics}=result;
+      assert.ok(metrics.calls.length&&metrics.calls.every(c=>c.cell.startsWith(metrics.artKind+":")&&c.source[2]===48&&c.source[3]===54&&c.opaque>400&&c.dest[2]===88&&c.dest[3]===99),"Actual R380 boss cell identity, geometry and nonempty pixels");
       fs.writeFileSync(path.join(output,label+"-r286-boss-floor-"+floor+".png"),Buffer.from(pixels.split(",")[1],"base64"));
       bossSamples.push({device:label,...metrics});
     };
@@ -929,7 +975,11 @@ try{
         await capturePage.locator("#game").screenshot({path:path.join(output,`${label}-floor-${floor}-canvas.png`)});
         await capturePage.screenshot({path:path.join(output,`${label}-floor-${floor}-hud.png`)});
 
-        if([5,10,15].includes(floor)&&await capturePage.evaluate(()=>typeof r286BossArtistCell==="function"))await captureR286Boss(capturePage,label,floor);
+        if([5,10,15].includes(floor)){
+          const historical=path.basename(output)==="dungeon-r125-visual-before";
+          if(historical){await captureLegacyR286Boss(capturePage,label,floor);}
+          else{await captureR286Boss(capturePage,label,floor);}
+        }
         if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function"))for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await captureR286Room(capturePage,label,kind)}
 
         if(isR285)for(const kind of r285Kinds){

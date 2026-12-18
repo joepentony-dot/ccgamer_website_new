@@ -1067,16 +1067,21 @@ async function main() {
 
     await openHome(sessionId, 1440);
     const merchPanel = await execute(sessionId, `
-      const panel = document.querySelector('.home-merch-promo');
+      const panel = document.querySelector('.home-discovery-shops');
       const hero = document.querySelector('.home-hero--streamlined');
       const archive = document.querySelector('.home-section--archive-dashboard');
+      const community = document.querySelector('.home-community-latest');
       const rect = panel?.getBoundingClientRect();
       const style = panel ? getComputedStyle(panel) : null;
-      const link = panel?.querySelector('a[href]');
+      const link = panel?.querySelector('a[data-ccg-revenue-link="fourthwall-merch"]');
       const linkRect = link?.getBoundingClientRect();
       const linkStyle = link ? getComputedStyle(link) : null;
       return {
-        count: document.querySelectorAll('.home-merch-promo').length,
+        count: document.querySelectorAll('.home-discovery-shops').length,
+        linkCount: panel?.querySelectorAll('a[href]').length || 0,
+        afterCommunity: !!(panel && community && (community.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        retroDestination: panel?.querySelector('a[href="/retro-shop.html"]')?.getAttribute('href') || '',
+        safeTarget: link?.target === '_blank' && link?.relList.contains('noopener') && link?.relList.contains('noreferrer'),
         afterHero: !!(panel && hero && (hero.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)),
         afterArchive: !!(panel && archive && (archive.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)),
         visible: !!(rect && rect.width > 1 && rect.height > 1 && style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0),
@@ -1084,7 +1089,7 @@ async function main() {
         destination: link?.getAttribute('href') || ''
       };
     `);
-    if (merchPanel.count !== 1 || !merchPanel.afterHero || !merchPanel.afterArchive || !merchPanel.visible || !merchPanel.linkVisible || merchPanel.destination !== "https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp") {
+    if (merchPanel.count !== 1 || merchPanel.linkCount !== 2 || !merchPanel.afterCommunity || !merchPanel.safeTarget || merchPanel.retroDestination !== '/retro-shop.html' || !merchPanel.afterHero || !merchPanel.afterArchive || !merchPanel.visible || !merchPanel.linkVisible || merchPanel.destination !== "https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp") {
       throw new Error(`Homepage Merch Shop panel is missing or hidden: ${JSON.stringify(merchPanel)}`);
     }
 
