@@ -117,3 +117,68 @@ test('private Paradroid cabinet forwards only scoped transport and retires previ
  const old=x.board.children;c.dispose();x.callbacks.onBoard([{displayName:'Late private',score:80}]);assert.equal(x.board.children,old);
  assert.equal(x.disposed,1);
 });
+
+
+import {createParadroidNativeController} from '../js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs';
+import {createLocalScoreReader} from '../js/ccg-c64/arena/view/future-local-score.mjs';
+
+// Synthetic screen frames exercise the real reader, admission and settlement.
+// Transport is isolated from the live pilot and never publishes a score.
+test('Paradroid FIRE rearms after lower and zero scores and refreshes both best and board exactly once',async()=>{
+ const win=Object.assign(new EventTarget(),{location:{origin:'https://www.cheekycommodoregamer.co.uk'}});
+ const reader=createLocalScoreReader('paradroid'),screenBase=0x4800,vic={d011:16,d016:200,d018:45};
+ const calls=[],boards=[],bests=[];
+ let best=0;
+ const receipt=(status)=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
+ const c=createParadroidNativeController({enabled:true,mediaVerified:true,win,
+  getParticipation:()=>({mode:'ranked',consent:true,memberId:'fixture',displayName:'Pilot'}),
+  onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);},
+  onBoard:rows=>boards.push(rows[0].score),
+  makeTransport:()=>({enabled:true,close(){},async status(){calls.push('status');return null;},
+   async start(){calls.push('start');return receipt('started');},
+   async finish({score}){calls.push(score);const higher=score>best;best=Math.max(score,best);return receipt(higher?'recorded':'not-ranked');},
+   async cancel(){calls.push('cancel');return true;},
+   async board(limit){calls.push('board-'+limit);return [{displayName:'Pilot',score:best}];},
+   async personalBest(){calls.push('best');return {score:best,achievedAt:'2026-12-18T12:00:00Z'};}
+  })
+ });
+ function frames(mode,score,count){
+  const ram=new Uint8Array(65536);
+  function pair(row,col,bytes){
+   const a=screenBase+40*row+col;
+   ram.set(bytes,a);ram.set(Array.from(bytes,v=>v+128),a+40);
+  }
+  pair(2,15,Buffer.from('313233323433353637','hex'));
+  pair(2,38,[48,124]);
+  pair(2,24,Array.from(String(score).padStart(14),v=>v===' '?48:Number(v)));
+  pair(2,2,Buffer.from({ready:'3b5b1b120e0f121710',playing:'40600a42620e30181725',over:'40600a42620e30181f0e1b'}[mode],'hex'));
+  if(mode==='over'){
+   pair(10,13,Buffer.from('4d6d1b0a171c4262121c1c121817','hex'));
+   pair(22,14,Buffer.from('4d6d0e1b426212170a1d0e0d','hex'));
+  }
+  let result;
+  for(let n=0;n<count;n++){
+   const mask=(~c.filterNativeFire(255))&31;
+   const observation=reader.observe({ram,screenBase,vic,ran:true});
+   assert.equal(observation.score,score);
+   result=c.observe({ram,screenBase,vic,observation,meta:{ran:true,mask}});
+  }
+  return result;
+ }
+ try{
+  let previous=0;
+  for(const score of [350,100,0,600]){
+   frames('ready',previous,25);assert(c.canArm);
+   assert.equal(c.filterNativeFire(239),255);
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(c.filterNativeFire(255),239,JSON.stringify([score,c.phase,c.observerPhase,calls]));
+   frames('playing',0,10);frames('playing',score,2);
+   frames('over',score,24);assert.equal(c.phase,'running');
+   await frames('over',score,1);
+   assert.equal(c.phase,score===0?'zero-score':score===100?'not-ranked':'recorded');
+   frames('over',score,30);previous=score;
+  }
+  assert.deepEqual(boards,[350,350,600]);assert.deepEqual(bests,boards);
+  assert.deepEqual(calls,['start',350,'board-5','best','start',100,'board-5','best','start','cancel','start',600,'board-5','best']);
+ }finally{c.dispose();}
+});

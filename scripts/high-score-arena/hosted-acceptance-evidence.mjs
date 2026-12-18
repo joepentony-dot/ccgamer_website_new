@@ -21,8 +21,14 @@ export function createHostedAcceptanceEvidence(game){
  const gameKey=GAMES[game],max=game==='crossfire'?999999:9999999,min=game==='crossfire'?0:1;
  const scoreOK=n=>Number.isSafeInteger(n)&&n>=min&&n<=max;
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
+ // Compare only adjacent, fully observed runs. A matching public name is
+ // a continuity check, never proof of account ownership.
+ let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
+ function breakSequence(){
+  streak=0;prior=null;replaced=retained=false;
+ }
  const seen=new Set();
- const snapshot=()=>({game,attempts,failures,confirmedRuns,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
+ const snapshot=()=>({game,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
  function observe({origin,url,method,body,response,httpStatus,requestOrder,responseOrder}={}){
   if(origin!==SITE||method!=='POST'||typeof url!=='string'||!url.startsWith(SOURCE)||body?.p_game_key!==gameKey)return snapshot();
   const rpc=url.slice(SOURCE.length);
@@ -30,6 +36,12 @@ export function createHostedAcceptanceEvidence(game){
   if(!positive(requestOrder)||!positive(responseOrder)||requestOrder>=responseOrder||responseOrder<=lastResponse)return snapshot();
   lastResponse=responseOrder;
   const ok=Number.isInteger(httpStatus)&&httpStatus>=200&&httpStatus<300;
+  if(rpc==='ccg_arena_top5_attempt'&&body.p_request?.action==='start'){
+   if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
+   else prior={name:accepted.name,score:observedBest};
+   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;
+   if(!ok)breakSequence();
+  }
   if(!ok){failures++;if(rpc!=='ccg_arena_top5_attempt'||body.p_request?.action!=='finish')return snapshot();}
   if(rpc==='ccg_arena_top5_attempt'){
    const p=body.p_request;
@@ -37,9 +49,9 @@ export function createHostedAcceptanceEvidence(game){
     if(exact(response,['status','verification','attemptId','nonce','expiresAt','publicRankingUpdated'])&&response.status==='started'&&response.verification===TRUST&&UUID.test(response.attemptId||'')&&!seen.has(response.attemptId)&&NONCE.test(response.nonce||'')&&dateOK(response.expiresAt)&&response.publicRankingUpdated===false&&nameOK(p.publishName)&&p.gameKey===gameKey){
      if(seen.size>=128){failures++;return snapshot();}
      seen.add(response.attemptId);attempts++;current={id:response.attemptId,nonce:response.nonce,name:p.publishName,after:responseOrder};accepted=pendingFinish=null;board=best=confirmed=false;
-    }else failures++;
+    }else{failures++;breakSequence();}
    }else if(p?.action==='finish'){
-    const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&scoreOK(p.score);
+    const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&positive(p.score)&&scoreOK(p.score);
     if(matched&&ok&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&['recorded','not-ranked'].includes(response.status)&&response.publicRankingUpdated===(response.status==='recorded')){
      accepted={score:p.score,status:response.status,updated:response.publicRankingUpdated,name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
     }else if(matched&&(!ok||response===null)){
@@ -58,9 +70,17 @@ export function createHostedAcceptanceEvidence(game){
    const valid=response.every((r,i)=>exact(r,['displayName','score','achievedAt'])&&nameOK(r.displayName)&&scoreOK(r.score)&&dateOK(r.achievedAt)&&(!i||r.score<response[i-1].score||(r.score===response[i-1].score&&Date.parse(r.achievedAt)>=Date.parse(response[i-1].achievedAt))));
    board=valid&&(accepted.updated?response.some(r=>r.displayName===accepted.name&&r.score===accepted.score):response.some(r=>r.displayName===accepted.name&&r.score>=accepted.score)||(response.length===5&&response[4].score>=accepted.score));
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_personal_best'){
-   best=exact(response,['score','achievedAt'])&&scoreOK(response.score)&&response.score>=accepted.score&&dateOK(response.achievedAt);
+   best=exact(response,['score','achievedAt'])&&scoreOK(response.score)&&response.score>=accepted.score&&dateOK(response.achievedAt)
+    &&(!prior||response.score===Math.max(prior.score,accepted.score));
+   observedBest=best?response.score:null;
   }
-  if(accepted&&board&&best&&!confirmed){confirmed=true;confirmedRuns++;}
+  if(accepted&&board&&best&&!confirmed){
+   if(prior){
+    if(accepted.score>prior.score)replaced=true;
+    if(accepted.score<prior.score)retained=true;
+   }
+   confirmed=true;confirmedAt=responseOrder;confirmedRuns++;streak++;
+  }
   return snapshot();
  }
  return Object.freeze({observe,snapshot});
