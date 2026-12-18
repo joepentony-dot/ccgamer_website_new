@@ -350,3 +350,10 @@
         transform: none;
     }
 }
+
+/* Expanded guide: chapter links, comparison and mobile-friendly catalogue. */
+.thea1200-section a:not(.thea1200-button), .thea1200-source-note a { color:#a5eaff; text-decoration:underline; text-underline-offset:.2em; }
+.thea1200-section a:focus-visible, .thea1200-source-note a:focus-visible, .thea1200-button:focus-visible { outline:2px solid #a5eaff; outline-offset:4px; }
+.thea1200-section[aria-labelledby="compare-amiga"] .thea1200-feature-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.thea1200-section[aria-labelledby="thea1200-games"] .thea1200-list li { padding-block:.15rem; overflow-wrap:anywhere; }
+@media(max-width:850px) { .thea1200-section[aria-labelledby="compare-amiga"] .thea1200-feature-grid { grid-template-columns:1fr; } }
