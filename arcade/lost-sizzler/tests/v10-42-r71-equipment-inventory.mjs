@@ -71,7 +71,7 @@ actualPGR.xpNeed=()=>10;
 const loadout={innerHTML:""},objective={innerHTML:""};
 const inventoryList={setAttribute(){},querySelectorAll(){return[]}};
 const layout={appendChild(){}};
-const heading={textContent:""},notice={textContent:"",nextSibling:null};
+const heading={textContent:""},notice={textContent:"",nextSibling:null,dataset:{}};
 const panel={
   classList:{add(){}},
   querySelector(selector){return selector===".mobile-panel-head h2"?heading:selector===".r71-inventory-layout"?layout:null},

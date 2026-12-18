@@ -26,10 +26,11 @@ try{
   page.setDefaultTimeout(45000);
   await page.goto(`${origin}/arcade/lost-sizzler/?v142-floor-exit-owner-diagnostic=1`,{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("solo-btn")),null,{timeout:90000});
-  await page.evaluate(()=>{try{localStorage.removeItem("ccg-quest-collection");window.CCGProgression?.clearCheckpoint?.()}catch(_){}});
+  await page.evaluate(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true");try{localStorage.removeItem("ccg-quest-collection");window.CCGProgression?.clearCheckpoint?.()}catch(_){}});
   await page.click("#solo-btn");
   await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing"&&playMode==="solo"&&Boolean(run)&&Boolean(host)&&Boolean(p1)&&Boolean(world),null,{timeout:20000});
 
+  assert.equal(await page.evaluate(()=>Boolean(run?.tutorialSandbox)),false,"Campaign qualification must not run inside the tutorial sandbox");
   const diagnostic=await page.evaluate(()=>{
     const exploredCells=explored.get(p1.id)||new Set();
     for(const room of world.rooms.filter(room=>!room.optional)){

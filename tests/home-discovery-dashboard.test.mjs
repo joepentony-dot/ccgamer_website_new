@@ -24,7 +24,7 @@ test("home discovery dashboard exposes the primary archive routes", () => {
     });
 });
 
-test("home discovery dashboard stays compact without taking over thumbnail rendering", () => {
+test("home discovery dashboard stays compact; platform art is the only new thumbnail owner", () => {
     const css = read("resources/css/home.css");
     const marker = "HOME ARCHIVE DISCOVERY DASHBOARD";
     const start = css.indexOf(marker);
@@ -35,7 +35,12 @@ test("home discovery dashboard stays compact without taking over thumbnail rende
     assert.match(dashboardCss, /\.home-archive-launchpad/);
     assert.match(dashboardCss, /repeat\(4, minmax\(0, 1fr\)\)/);
     assert.match(dashboardCss, /repeat\(2, minmax\(0, 1fr\)\)/);
-    assert.doesNotMatch(dashboardCss, /object-fit\s*:/i);
+    const platformRule = dashboardCss.match(/html\[data-ccg-page="home"\] \.home-discovery-system-art\s*\{[^}]+\}/)?.[0];
+    assert.ok(platformRule, "platform artwork must retain its scoped rule");
+    assert.match(platformRule, /aspect-ratio:460\/215/);
+    assert.match(platformRule, /object-fit:contain/);
+    assert.doesNotMatch(dashboardCss.replace(platformRule, ""), /object-fit\s*:/i,
+        "dashboard may not take over existing game, video or archive thumbnails");
     assert.doesNotMatch(dashboardCss, /^\s*transform\s*:/im);
 });
 
@@ -90,11 +95,16 @@ test("refined homepage keeps all canonical routes and prepaint Pulse below archi
     const originals = home.indexOf('class="home-mobile-originals"');
     const community = home.indexOf('id="homeCommunityLatest"');
     const hardware = home.indexOf('class="ccg-thea1200-home"');
-    const merch = home.indexOf('class="home-merch-promo"');
+    const merch = home.indexOf('class="home-discovery-shops"');
     assert.equal(hardware, -1, "retired THEA1200 promotion must not return");
     assert.ok(hero >= 0 && hero < archive && archive < pulse && pulse < videos && videos < originals && originals < community && community < merch);
-    assert.match(home, /<\/section>\n<script src="\/js\/ccg-archive-pulse-randomizer\.js"><\/script>/);
+    assert.match(home, /<\/section>\n<script src="\/js\/ccg-archive-pulse-randomizer\.js\?v=20261218-home-discovery-1" defer><\/script>/);
     assert.match(home, /class="home-mobile-originals__links"/);
+    assert.equal((home.match(/class="home-archive-route home-discovery-primary"/g)||[]).length,4);
+    assert.match(home, /href="\/games\/platforms\/c64\/"/);
+    assert.match(home, /href="\/games\/platforms\/amiga\/"/);
+    assert.match(home, /href="\/retro-shop\.html"/);
+    assert.match(home, /Some retro-shop links earn a commission\./);
     assert.match(home, /href="\/arcade\/c64-dungeon-carnage\/"/);
     assert.match(home, /href="\/choose-your-own-adventure\/"/);
     assert.equal((home.match(/https:\/\/cheeky-commodore-gamer-shop\.fourthwall\.com\/en-gbp/g)||[]).length,1);
