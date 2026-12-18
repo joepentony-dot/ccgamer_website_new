@@ -181,7 +181,7 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   if(e.spider&&host.spiderNest&&!host.enemies.some(enemy=>enemy.alive&&enemy.spiderNestId===e.spiderNestId)){host.spiderNest.cleared=true;score+=100;showToast("DUSTWEB NEST CLEARED","The last set of legs stops moving. +100 score; each fragile spider awarded only 10 XP so the swarm cannot become a levelling shortcut.","green",8500)}
   if(e.skeleton&&host.skeletonHorde&&!host.enemies.some(enemy=>enemy.alive&&enemy.skeletonHordeId===e.skeletonHordeId)){host.skeletonHorde.cleared=true;score+=250;showToast("BONE HORDE SHATTERED","The final skeleton collapses. +250 score; this floor's single horde will not return.","green",8500)}
   if(e.exitWarden){host.sigilDropPos={x:e.x,y:e.y};const remaining=SYS.sigilDefendersAlive(host).length;if(remaining>0){showToast("SIGIL WARDEN DOWN",`${remaining} Sigil defender${remaining===1?"":"s"} still hold the chamber. The Exit Sigil remains sealed.`,"red",8500)}}
-  if(e.sigilDefender){const remaining=SYS.sigilDefendersAlive(host);if(remaining.length===0&&!host.sigilResolved){host.sigilLockdown=true;reconcileClearedSigilLockdown();}}
+  if(e.sigilDefender){const remaining=SYS.sigilDefendersAlive(host);if(remaining.length===0&&!host.sigilResolved){host.sigilLockdown=true;reconcileClearedSigilLockdown(true);}}
   if(e.follower){
     const guaranteed=Math.random()<.45?{kind:"artefact",rarity:"SIZZLER",name:`${e.follower.name} Dossier Artefact`,xp:220}:PGR.lootForChest({depth:10+(run.floor||1)},run,()=>Math.random()*.72);
     host.items.push({id:`named-loot-${Date.now()}-${Math.random()}`,x:e.x,y:e.y,kind:"loot",loot:guaranteed,active:true,title:guaranteed.weapon?.displayName||guaranteed.name||"Named Enemy Cache"});
