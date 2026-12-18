@@ -70,6 +70,9 @@ html.ccg-mobile-lite[data-ccg-page="single-game"] .game-hero__bg {
 @media (max-width: 900px), (prefers-reduced-motion: reduce), (pointer: coarse) {
     html[data-ccg-page="single-game"] .game-hero__bg {
         filter: none !important;
+        /* The decorative background is already sized to cover its hero.
+           Avoid scaling the full paint surface on mobile. */
+        transform: none !important;
     }
 }
 
