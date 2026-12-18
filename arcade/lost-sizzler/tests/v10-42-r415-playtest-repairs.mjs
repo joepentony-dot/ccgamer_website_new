@@ -129,3 +129,23 @@ npcTest.move(0,1);assert.equal(npcTest.p.y,2);assert.equal(npcTest.counts()[3],1
 npcTest.host.rescue.following=true;assert.equal(npcTest.walk(6,1),true);
 npcTest.host.shops[0].active=false;assert.equal(npcTest.walk(2,1),true);
 console.log("R417 solid NPC movement checks PASS");
+// R418 popup integration using real owners with a minimal DOM/controller adapter.
+const dialogue=new Function(play.slice(i,j)+`
+let run={floor:2,stats:{kills:0},gold:0},mode="playing",fireBuffer1=1,fireBuffer2=1;
+const npc={id:"a",x:2,y:1},host={revision:1,r349Questgiver:npc,enemies:Array.from({length:12},()=>({alive:true,hp:1})),enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:1,y:1},target={npc,kind:"quest"},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+let time=1,pad=null;const performance={now:()=>time},input={clear(){}},focusGameplayKeyboard=()=>{},sync=()=>{},updateQuests=()=>{},showToast=()=>{},S={sfx(){}},gamepadDirection=()=>pad;
+const document={activeElement:null,createElement(tag){return {tag,children:[],append(el){this.children.push(el)},setAttribute(){},focus(){document.activeElement=this},click(){this.onclick?.()},remove(){this.removed=true}}},body:{append(){}}};
+const UI={shop:{parentElement:document.body}};
+return {run,open:()=>r418OpenDialogue(p,target),dialog:()=>r418Dialogue,mode:()=>mode,focus:()=>document.activeElement,tick:()=>{time+=500},key:code=>r418DialogueKey({code,stopImmediatePropagation(){},preventDefault(){}}),pad:value=>{pad=value;r418DialoguePad()}};
+`)();
+assert.ok(dialogue.open());assert.equal(dialogue.mode(),"questdialogue");
+assert.equal(dialogue.focus().textContent,"DECLINE");assert.equal(dialogue.run.r349Contracts,undefined);
+dialogue.key("Escape");assert.equal(dialogue.mode(),"playing");assert.equal(dialogue.run.r349Contracts,undefined);
+dialogue.tick();assert.ok(dialogue.open());dialogue.key("ArrowLeft");assert.equal(dialogue.focus().textContent,"ACCEPT QUEST");
+dialogue.key("Enter");assert.ok(dialogue.run.r349Contracts["2"]&&!dialogue.run.r349Contracts["2"].claimed);
+dialogue.run.stats.kills=6;dialogue.tick();assert.ok(dialogue.open());assert.equal(dialogue.dialog().buttons[0].textContent,"CLAIM REWARD");
+const held={x:0,y:0,gp:{buttons:[{pressed:true}]}},neutral={x:0,y:0,gp:{buttons:[]}},left={x:-1,y:0,gp:{buttons:[]}};
+dialogue.pad(held);assert.equal(dialogue.run.gold,0);
+dialogue.pad(neutral);dialogue.pad(left);dialogue.pad(neutral);dialogue.pad(held);
+assert.ok(dialogue.run.gold===4&&dialogue.mode()==="playing");
+console.log("R418 popup keyboard and controller adapter checks PASS");
