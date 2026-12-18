@@ -1,3 +1,5 @@
+import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs';
+import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
 /** Presentation only. All ranked admission remains in the existing host.
  * Registration is paused on the current site; link to the real status page.
  * Do not adopt a previous local score or start a receipt on auth change.
@@ -16,7 +18,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
  const cancel=doc.createElement('button');cancel.type='button';cancel.className='ccg-arena-entry__secondary';cancel.textContent='CANCEL RANKED START';cancel.hidden=true;
  controls.append(name,compete,login,register,casual,check,cancel);panel.append(title,message,controls,consent,status);
  let disposed=false,authEpoch=0,member=null,ready=false,playing=false,dismissed=false,finalScore=null,phase='idle',statusText='',generation=0,receiptGeneration=null,receiptScore=null,diagnosticStatus=false;
- const busy=()=>['starting','booting','armed','running','submitting','submission-unknown'].includes(phase);
+ const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
  const set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
  const receiptLabel=()=>receiptGeneration!==null&&receiptGeneration!==generation&&statusText?'PREVIOUS RANKED GAME · '+receiptScore.toLocaleString('en-GB')+' POINTS · '+statusText:statusText;
  function paint(){
@@ -26,7 +28,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
   panel.hidden=dismissed&&!final&&!busy();
   panel.setAttribute('data-ccg-arena-playing',String(playing&&!final));
   set(title,final?'GAME OVER · '+game.toUpperCase()+' · '+finalScore.toLocaleString('en-GB')+' POINTS':game.toUpperCase()+' · HIGH SCORE ARENA');
-  set(message,sameReceipt&&phase==='recorded'?'Your score is saved. See the Community Top 5 below.':sameReceipt&&phase==='submission-unknown'?'Check score status before starting another game.':sameReceipt&&phase==='not-ranked'?'Your score was received but did not improve the Community Top 5. Only your best qualifying score can appear on the board.':sameReceipt&&phase==='review-required'?'Your score was not recorded. Contact the site administrator.':sameReceipt&&phase==='submitting'?'Your qualifying score is being checked.':sameReceipt&&['busy-cancelled','expired','cancelled','status-window-ended'].includes(phase)?'This score was not confirmed as saved. Start a fresh game to compete again.':final?(member===true?'Compete on your next fresh game. Local games cannot be submitted afterwards.':'Sign in to compete on your next game. This local score cannot be submitted afterwards.'):member===true?'Choose Play & Compete for each leaderboard attempt. Just Play is local only.':member===false?'Sign in with your CCG membership to compete. New registrations are currently paused.':'Checking CCG membership…');
+  set(message,sameReceipt&&phase==='recorded'?'Your score is saved. See the Community Top 5 below.':sameReceipt&&phase==='submission-unknown'?'Check score status before starting another game.':sameReceipt&&phase==='not-ranked'?'Your score was received but did not improve the Community Top 5. Only your best qualifying score can appear on the board.':sameReceipt&&['rejected','review-required'].includes(phase)?'Your score did not pass the automatic checks and was not recorded. Start a fresh game to try again.':sameReceipt&&phase==='submitting'?'Your qualifying score is being checked.':sameReceipt&&['busy-cancelled','expired','cancelled','status-window-ended'].includes(phase)?'This score was not confirmed as saved. Start a fresh game to compete again.':final?(member===true?'Compete on your next fresh game. Local games cannot be submitted afterwards.':'Sign in to compete on your next game. This local score cannot be submitted afterwards.'):member===true?'Choose Play & Compete for each leaderboard attempt. Just Play is local only.':member===false?'Sign in with your CCG membership to compete. New registrations are currently paused.':'Checking CCG membership…');
   name.hidden=member!==true||busy();compete.hidden=member!==true;compete.disabled=member!==true||!available||!canStart();
   login.hidden=member!==false||busy();register.hidden=member!==false||busy();consent.hidden=member!==true;casual.hidden=busy();check.hidden=phase!=='submission-unknown'||typeof checkStatus!=='function';cancel.hidden=!['starting','booting','armed'].includes(phase)||typeof cancelRanked!=='function';
   set(casual,final?'PLAY AGAIN LOCALLY':'JUST PLAY');
@@ -62,4 +64,49 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
   reset(){generation++;ready=false;playing=false;finalScore=null;dismissed=false;phase='idle';if(!diagnosticStatus)statusText='';receiptGeneration=null;receiptScore=null;onReceiptStatus(receiptLabel()||'LOCAL PLAY ONLY');paint();},
   dispose(){if(disposed)return;disposed=true;authEpoch++;win?.removeEventListener?.('ccg:auth-changed',authChanged);win?.removeEventListener?.('focus',refreshMember);sourceName.removeEventListener('input',fromSource);name.removeEventListener('input',syncName);panel.remove();}
  });
+}
+
+/** Compact, persistent participation switch; no per-game name or compete input. */
+export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,startHint='Press F1 to play.',makeBestTransport=createArenaSupabaseTransport}){
+ const panel=doc.createElement('section');panel.className='ccg-arena-entry';
+ panel.setAttribute('data-ccg-arena-entry',game);
+ const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),check=doc.createElement('button'),disclosure=doc.createElement('p');
+ title.className='ccg-arena-entry__title';message.className='ccg-arena-entry__message';status.className='ccg-arena-entry__status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ toggle.type=check.type='button';toggle.className=check.className='ccg-arena-entry__secondary';
+ login.href='/auth/login.html';login.rel='noopener';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
+ disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
+ const bestLabel=doc.createElement('p');bestLabel.className='ccg-arena-entry__status';bestLabel.hidden=true;
+ check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status,bestLabel);
+ let phase='idle',playing=false,final=null,words='',disposed=false,runSequence=0,receiptSequence=null;
+ let bestMember=null,best=null,bestEpoch=0,bestTransport=null,receiptMember=null,receiptBestBefore=null;
+ const profile=arenaScoreProfile(gameKey);
+ function cancelBestRead(){bestEpoch++;bestTransport?.close();bestTransport=null;}
+ function setBest(score,settledScore=null){best=profile&&Number.isSafeInteger(score)&&score>=profile.minScore&&score<=profile.maxScore?score:null;bestLabel.hidden=best===null;const unchanged=best!==null&&Number.isSafeInteger(settledScore)&&(settledScore<best||(settledScore===best&&receiptBestBefore===best));bestLabel.textContent=best===null?'':'PERSONAL BEST · '+best.toLocaleString('en-GB')+' POINTS'+(unchanged?' · UNCHANGED BY THIS GAME':'');}
+ function clearBest(){cancelBestRead();receiptMember=null;receiptBestBefore=null;setBest(null);}
+ async function refreshBest(){
+  if(disposed||!profile||!bestMember)return;
+  const member=bestMember,epoch=++bestEpoch;
+  bestTransport?.close();let transport;
+  try{
+   transport=makeBestTransport({enabled:true,win,profile,paradroidAdmission:gameKey==='c64-paradroid'});
+   if(!transport)return;bestTransport=transport;
+   const result=await transport.personalBest({expectedMemberId:member});
+   if(disposed||epoch!==bestEpoch||participation.getState().memberId!==member)return;
+   setBest(result?.score);
+  }catch{}finally{transport?.close();if(bestTransport===transport)bestTransport=null;}
+ }
+ const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
+ function paint(){
+  if(disposed)return;
+  const p=participation.getState();const signed=Boolean(p.memberId);
+  const member=p.memberId||null;if(member!==bestMember){clearBest();bestMember=member;void refreshBest();}
+  title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
+  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?'Sign in to join the leaderboard.':p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
+  toggle.hidden=!signed;toggle.disabled=playing||busy();toggle.textContent=p.mode==='ranked'?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS';toggle.setAttribute('aria-pressed',String(p.mode==='ranked'));
+  login.hidden=p.mode!=='guest';disclosure.hidden=!signed;check.hidden=phase!=='submission-unknown';status.textContent=words;
+ }
+ const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
+ const focus=()=>{const member=bestMember;void participation.refresh().then(()=>{if(!disposed&&member===bestMember&&!busy()&&!bestTransport)void refreshBest();});};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
+ stage.insertAdjacentElement('beforebegin',panel);paint();
+ return Object.freeze({paint,refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){if(Boolean(nextPlaying)&&!playing){final=null;runSequence++;setBest(best);}playing=Boolean(nextPlaying);paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text,localScore,personalBest){if(next==='starting'){receiptMember=bestMember;receiptBestBefore=best;cancelBestRead();setBest(best);}if(['local-only','closed'].includes(next)){receiptMember=null;receiptBestBefore=null;setBest(best);}if(['recorded','not-ranked'].includes(next)&&receiptMember&&receiptMember===bestMember&&receiptMember===participation.getState().memberId&&profile&&Number.isSafeInteger(personalBest)&&personalBest>=profile.minScore&&personalBest<=profile.maxScore&&Number.isSafeInteger(localScore)&&localScore>=profile.minScore&&localScore<=personalBest){cancelBestRead();setBest(personalBest,localScore);}if(['submitting','settling-zero'].includes(next))receiptSequence=runSequence;phase=next;words=next==='not-ranked'?'SCORE ACCEPTED · COMMUNITY TOP FIVE UNCHANGED':text||'';if(receiptSequence!==null&&receiptSequence!==runSequence&&Number.isSafeInteger(localScore)&&['recorded','not-ranked','rejected','review-required','submission-unknown','busy-cancelled','zero-score','expired','cancelled'].includes(next))words='PREVIOUS RANKED GAME · '+localScore.toLocaleString('en-GB')+' POINTS · '+words;paint();return words;},reset(){phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;receiptMember=null;receiptBestBefore=null;setBest(best);paint();},dispose(){if(disposed)return;disposed=true;clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
 }

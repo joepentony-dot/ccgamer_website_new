@@ -109,7 +109,8 @@ test('all 15 genre banners retain their baseline first-paint markup', () => {
     const banners = html.match(/<img\b[^>]*\bclass=["'][^"']*\bccg-genre-hero__img\b[^"']*["'][^>]*>/gi) || [];
     assert.equal(banners.length, 1, file + ': retain the original genre banner');
     assert.doesNotMatch(banners[0], /\b(?:loading|fetchpriority)=/i, file + ': no unqualified banner priority');
-    const expectedFontPreconnects = file === 'arcade-games.html' ? 1 : 0;
+    // Sports has its own measured, narrowly scoped first-paint pilot.
+    const expectedFontPreconnects = ['arcade-games.html', 'sports-games.html'].includes(file) ? 1 : 0;
     assert.equal((html.match(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">/g) || []).length, expectedFontPreconnects, file + ': preserve existing Google CSS preconnect count');
     assert.equal((html.match(/<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/g) || []).length, expectedFontPreconnects, file + ': preserve existing Google font preconnect count');
     assert.match(html, /\bccg-game-card\b/, file + ': retain the catalogue cards');
@@ -169,7 +170,8 @@ test('Qualified genre routes render established Omega layout before deferred enh
     ['action-adventure-games.html', 'action-adventure', 'A', ['adventure-games.html', 'platform-games.html', 'role-playing-games.html', 'shooting-games.html']],
     ['horror-games.html', 'horror', 'X', ['adventure-games.html', 'action-adventure-games.html', 'shooting-games.html', 'role-playing-games.html']],
     ['role-playing-games.html', 'rpg', 'RPG', ['adventure-games.html', 'strategy-games.html', 'action-adventure-games.html', 'horror-games.html']],
-    ['quiz-games.html', 'quiz', '?', ['puzzle-games.html', 'casino-games.html', 'miscellaneous.html', 'strategy-games.html']]
+    ['quiz-games.html', 'quiz', '?', ['puzzle-games.html', 'casino-games.html', 'miscellaneous.html', 'strategy-games.html']],
+    ['sports-games.html', 'sports', 'O', ['racing-games.html', 'fighting-games.html', 'arcade-games.html', 'strategy-games.html']]
   ]) {
     const page = fs.readFileSync('games/genres/' + file, 'utf8');
     assert.ok(page.includes('data-ccg-category-theme="' + theme + '"'));
@@ -183,4 +185,94 @@ test('Qualified genre routes render established Omega layout before deferred enh
   }
   assert.match(runtime, /heroInner\.querySelector\("\.ccg-category-omega__kicker"\)/);
   assert.match(runtime, /document\.querySelector\("\[data-ccg-category-discovery\]"\)/);
+});
+
+
+test('Sports first paint declares the settled responsive stack in order without duplicate links', () => {
+  const page = fs.readFileSync('games/genres/sports-games.html', 'utf8');
+  const head = page.slice(0, page.indexOf('</head>'));
+  const links = ["<link rel=\"stylesheet\" href=\"/resources/css/ccg-inner-page-density.css\" data-ccg-inner-page-density=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-safety.css\" data-ccg-responsive-safety=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-responsive-page-polish.css\" data-ccg-responsive-page-polish=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-sitewide-layout-optimization.css\" data-ccg-sitewide-layout-optimization=\"true\">","<link rel=\"stylesheet\" href=\"/resources/css/ccg-nav-labelled-bridge.css\" data-ccg-nav-labelled-bridge=\"true\">"];
+  let previous = head.indexOf('data-ccg-archive-directory-style');
+  assert.ok(previous >= 0);
+  for (const link of links) {
+    assert.equal(page.split(link).length - 1, 1);
+    const index = head.indexOf(link);
+    assert.ok(index > previous, link + ': ordered blocking style');
+    previous = index;
+  }
+  for (const hint of ["<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">","<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"]) {
+    assert.equal(page.split(hint).length - 1, 1);
+    assert.ok(head.indexOf(hint) >= 0 && head.indexOf(hint) < head.indexOf('<!-- REQUIRED FONT RESTORE -->'));
+  }
+});
+
+
+test('Top Picks renders the existing collection Omega layout before deferred enhancement', () => {
+  const page = fs.readFileSync('games/collections/top-picks.html', 'utf8');
+  assert.match(page, /data-ccg-category-theme="top-picks" data-ccg-category-kind="collection" data-ccg-directory="collection-record"/);
+  assert.ok(page.includes('ccg-genre-hero ccg-collection-hero ccg-category-omega__hero" data-ccg-category-icon="*"'));
+  assert.equal((page.match(/class="ccg-category-omega__kicker"/g) || []).length, 1);
+  assert.ok(page.includes('Curated C64 &amp; Amiga archive'));
+  assert.equal((page.match(/data-ccg-category-discovery="true"/g) || []).length, 1);
+  assert.ok(page.includes('<h2>More from CCG Top Picks</h2>'));
+  assert.equal((page.match(/href="\/resources\/css\/ccg-archive-directory.css"/g) || []).length, 1);
+  assert.ok(page.indexOf('data-ccg-category-discovery="true"') < page.indexOf('<section class="ccg-genre-main">'));
+  for (const route of ['licensed-games.html', 'cartridge-games.html', 'retro-specials.html']) assert.ok(page.includes('href="/games/collections/' + route + '"'));
+});
+
+test('Top Picks stages the existing responsive styles in settled order', () => {
+  const page = fs.readFileSync('games/collections/top-picks.html', 'utf8');
+  const head = page.slice(0, page.indexOf('</head>'));
+  let previous = head.indexOf('data-ccg-archive-directory-style');
+  assert.ok(previous >= 0);
+  for (const file of ['ccg-inner-page-density','ccg-responsive-safety','ccg-responsive-page-polish','ccg-sitewide-layout-optimization','ccg-nav-labelled-bridge']) {
+    const link = 'href="/resources/css/' + file + '.css"';
+    assert.equal(page.split(link).length - 1, 1);
+    const index = head.indexOf(link);
+    assert.ok(index > previous, file + ': ordered first-paint stylesheet');
+    previous = index;
+  }
+});
+
+// Every generated category record inherits the same initial layout as its runtime.
+test('all 15 genre and seven collection records have static first-paint parity', () => {
+  const groups = [['genres','genre',15],['collections','collection',7]];
+  const link = 'href="/resources/css/ccg-archive-directory.css"';
+  for (const [folder,kind,count] of groups) {
+    const pattern = new RegExp('const '+(kind==='genre'?'genres':'collections')+' = \\{([\\s\\S]*?)\\n\\};');
+    const block = generator.match(pattern);
+    assert.ok(block);
+    const files = [...block[1].matchAll(/^\s*"([^"]+\.html)":/gm)].map(m=>m[1]);
+    assert.equal(files.length,count);
+    for(const file of files){
+      const html = fs.readFileSync('games/'+folder+'/'+file,'utf8');
+      assert.equal(html.split(link).length-1,1,file);
+      assert.ok(html.indexOf(link)<html.indexOf('</head>'),file);
+      let previous=html.indexOf(link);
+      for(const stylesheet of ["ccg-inner-page-density","ccg-responsive-safety","ccg-responsive-page-polish","ccg-sitewide-layout-optimization","ccg-nav-labelled-bridge"]){
+        const href='href="/resources/css/'+stylesheet+'.css"';
+        assert.equal(html.split(href).length-1,1,file+":"+stylesheet);
+        const position=html.indexOf(href);
+        assert.ok(position>previous && position<html.indexOf("</head>"),file+":"+stylesheet);
+        previous=position;
+      }
+      assert.equal(html.split('data-ccg-directory="'+kind+'-record"').length-1,1,file);
+      assert.equal(html.split('class="ccg-category-omega__kicker"').length-1,1,file);
+      assert.equal(html.split('data-ccg-category-discovery="true"').length-1,1,file);
+      assert.ok(html.indexOf('data-ccg-category-discovery="true"')<html.indexOf('<section class="ccg-genre-main">'),file);
+      assert.match(html,/data-ccg-category-icon=/,file);
+    }
+  }
+});
+
+test('multi-route Lighthouse comparisons cannot overwrite or misattribute route evidence', () => {
+  const workflow = fs.readFileSync('.github/workflows/category-omega-validation.yml', 'utf8');
+  assert.ok(workflow.includes('reportdir="reports/${target//\\//_}"'));
+  assert.doesNotMatch(workflow, /reportdir=reports\s*\n/);
+  assert.ok(workflow.includes("const dir = `reports/${target.replaceAll('/', '_')}`;"));
+  assert.ok(workflow.includes("Duplicate Lighthouse report directory"));
+  assert.ok(workflow.includes("report.requestedUrl !== expectedUrl"));
+  assert.ok(workflow.includes("(report.finalDisplayedUrl || report.finalUrl) !== expectedUrl"));
+  assert.ok(workflow.includes("samples(dir, target, 'baseline', mode)"));
+  assert.ok(workflow.includes("samples(dir, target, 'candidate', mode)"));
 });

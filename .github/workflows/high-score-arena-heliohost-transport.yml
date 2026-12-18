@@ -9,7 +9,22 @@ on:
       - "js/ccg-c64/arena/client/auto-run-controller.mjs"
       - "js/ccg-c64/arena-preview.js"
       - "js/ccg-c64/arena/view/future-local-score.mjs"
+      - "scripts/high-score-arena/qualify-dropzone-community.mjs"
       - "scripts/high-score-arena/qualify-paradroid-positive.mjs"
+      - "scripts/high-score-arena/qualify-aztec-progression.mjs"
+      - "scripts/high-score-arena/probe-aztec-later-stage.mjs"
+      - "scripts/high-score-arena/aztec-gauntlet-input-policy.mjs"
+      - "scripts/high-score-arena/aztec-stairs-input-policy.mjs"
+      - "scripts/high-score-arena/hosted-acceptance-evidence.mjs"
+      - "scripts/high-score-arena/observe-hosted-acceptance.mjs"
+      - "tests/high-score-arena-hosted-acceptance-evidence.test.mjs"
+      - "scripts/high-score-arena/probe-aztec-stairs.mjs"
+      - "tests/high-score-arena-aztec-stairs-input-policy.test.mjs"
+      - "tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs"
+      - "tests/high-score-arena-aztec-stage-boundary.test.mjs"
+      - "js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs"
+      - "tests/fixtures/aztec-*-native-input.json"
+      - "js/ccg-c64/arena/games/paradroid/ranked-observer.mjs"
       - "js/ccg-c64/arena/client/arena-supabase-*.mjs"
       - "js/ccg-c64/arena/client/arena-top5-*.mjs"
       - "tests/arena-supabase-*.test.mjs"
@@ -48,6 +63,22 @@ on:
       - "tests/high-score-arena-heliohost-member-session.test.mjs"
       - "tests/high-score-arena-auto-run-controller.test.mjs"
       - "tests/high-score-arena-board-model.test.mjs"
+      - "tests/high-score-arena-shared-board-reader.test.mjs"
+      - "tests/high-score-arena-native-start-gate.test.mjs"
+      - "tests/high-score-arena-participation.test.mjs"
+      - "tests/high-score-arena-native-host.test.mjs"
+      - "tests/high-score-arena-native-fire-gate.test.mjs"
+      - "tests/high-score-arena-result-diagnostics.test.mjs"
+      - "tests/high-score-arena-score-profiles.test.mjs"
+      - "tests/high-score-arena-paradroid-ranked-observer.test.mjs"
+      - "tests/high-score-arena-paradroid-observed-host.test.mjs"
+      - "js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs"
+      - "tests/high-score-arena-paradroid-native-controller.test.mjs"
+      - "js/ccg-c64/arena/games/paradroid/ranked-cabinet.mjs"
+      - "js/ccg-c64/arena/view/future-cabinet.mjs"
+      - "tests/high-score-arena-paradroid-ranked-cabinet.test.mjs"
+      - "tests/high-score-arena-dropzone-zero-replay.test.mjs"
+      - "tests/high-score-arena-auto-refresh.test.mjs"
       - "tests/high-score-arena-preview-integration.test.mjs"
       - "tests/high-score-arena-auto-mount.test.mjs"
       - ".github/workflows/high-score-arena-heliohost-transport.yml"
@@ -84,6 +115,7 @@ jobs:
           node --test tests/high-score-arena-heliohost-member-session.test.mjs
           node --test tests/high-score-arena-auto-run-controller.test.mjs
           node --test tests/high-score-arena-board-model.test.mjs
+          node --test tests/high-score-arena-shared-board-reader.test.mjs tests/high-score-arena-native-start-gate.test.mjs tests/high-score-arena-auto-refresh.test.mjs tests/high-score-arena-participation.test.mjs tests/high-score-arena-native-host.test.mjs tests/high-score-arena-native-fire-gate.test.mjs tests/high-score-arena-result-diagnostics.test.mjs tests/high-score-arena-score-profiles.test.mjs tests/high-score-arena-paradroid-ranked-observer.test.mjs tests/high-score-arena-paradroid-observed-host.test.mjs tests/high-score-arena-dropzone-zero-replay.test.mjs tests/high-score-arena-paradroid-native-controller.test.mjs tests/high-score-arena-paradroid-ranked-cabinet.test.mjs tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs tests/high-score-arena-aztec-stage-boundary.test.mjs tests/high-score-arena-aztec-stairs-input-policy.test.mjs
           node --test tests/high-score-arena-preview-integration.test.mjs
           node --check js/ccg-c64/arena/client/sierra-heliohost-attempt.mjs
           node --check js/ccg-c64/arena/client/sierra-heliohost-board.mjs
@@ -100,6 +132,8 @@ jobs:
           node --test tests/high-score-arena-sierra-heliohost-ui.test.mjs
           node tests/high-score-arena-auto-mount.test.mjs
           node --test tests/arena-supabase-*.test.mjs tests/arena-top5-*.test.mjs
+          node --check scripts/high-score-arena/observe-hosted-acceptance.mjs
+          node --test tests/high-score-arena-hosted-acceptance-evidence.test.mjs
       - name: Ensure legacy transport remains isolated from Supabase
         shell: bash
         run: |
@@ -120,6 +154,25 @@ jobs:
           if grep -E 'readHelioHostCrtBoard|SierraHelioHostScoreBridge|watchWebsiteScoreMode|heliohost-score-login' js/ccg-c64/arena-preview.js js/ccg-c64/arena/games/dropzone/preview.mjs; then
             echo "Legacy network route must not be active in community overlays"; exit 1
           fi
+
+  dropzone-original-community:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Replay genuine Dropzone terminal through shared host and simulated receipt
+        run: node scripts/high-score-arena/qualify-dropzone-community.mjs "$RUNNER_TEMP/dropzone-community"
+      - name: Preserve native score and simulated settlement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dropzone-original-community-evidence
+          path: ${{ runner.temp }}/dropzone-community/
+          if-no-files-found: ignore
+          retention-days: 7
 
   paradroid-original-positive:
     runs-on: ubuntu-latest
@@ -149,12 +202,64 @@ jobs:
         with:
           node-version: "22"
       - name: Obtain and reproduce a genuine positive terminal score through normal input only
-        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal
-      - name: Preserve terminal qualification evidence
+        run: node scripts/high-score-arena/qualify-paradroid-positive.mjs "$RUNNER_TEMP/paradroid-terminal" --terminal --boundaries --mounted
+      - name: Preserve terminal and native-boundary qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: paradroid-original-terminal-evidence
           path: ${{ runner.temp }}/paradroid-terminal/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  aztec-original-first-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Reproduce first five-life loss and reject native continued-score extension
+        run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-single" tests/fixtures/aztec-first-failure-native-input.json
+      - name: Reproduce exact archived 300-point first failure and continued native play
+        run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-300" tests/fixtures/aztec-300-first-failure-native-input.json
+      - name: Reproduce two-player game and exclude every candidate
+        run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-two" tests/fixtures/aztec-two-player-native-input.json
+      - name: Preserve original Aztec boundary evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aztec-original-first-failure-evidence
+          path: |
+            ${{ runner.temp }}/aztec-single/
+            ${{ runner.temp }}/aztec-300/
+            ${{ runner.temp }}/aztec-two/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  aztec-original-later-stage-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Seek next original challenge by normal joystick only, never level skip
+        run: node scripts/high-score-arena/probe-aztec-later-stage.mjs "$RUNNER_TEMP/aztec-later"
+      - name: Reproduce archived successful route and observe level two through native FIRE
+        run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-level2" tests/fixtures/aztec-level2-native-input.json
+      - name: Explore original Stairs with bounded normal joystick inputs
+        run: node scripts/high-score-arena/probe-aztec-stairs.mjs "$RUNNER_TEMP/aztec-stairs" --new-routes
+      - name: Preserve successful or unsuccessful bounded exploration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aztec-original-later-stage-evidence
+          path: |
+            ${{ runner.temp }}/aztec-later/
+            ${{ runner.temp }}/aztec-level2/
+            ${{ runner.temp }}/aztec-stairs/
           if-no-files-found: ignore
           retention-days: 7

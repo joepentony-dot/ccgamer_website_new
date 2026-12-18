@@ -232,8 +232,10 @@ assert(frameStart >= 0 && frameEnd > frameStart, "Frame loop must be present");
 let runs = 0;
 let ticks = 0;
 let audioFlushes = 0;
+let nativeFireUpdates = 0;
 const frameContext = vm.createContext({
-  machine: { runFrame() { runs++; } }, running: true, paused: false,
+  activeArenaPreview: null, applyJoystickInput() { nativeFireUpdates++; },
+  machine: { joyPort2: 0xff, runFrame() { runs++; return true; } }, running: true, paused: false,
   warpLoadActive: true, automaticWarpActive: false, automaticWarpFramesRemaining: 0,
   lastFrameTime: 0, frameAccumulator: 0,
   PAL_FRAME_MS: 1000 / 50.125,
@@ -255,7 +257,15 @@ frameContext.lastFrameTime = 1000;
 frameContext.runTick(1020);
 assert.equal(runs - warpRuns, 1, "Normal mode must retain near-50Hz PAL speed");
 assert.equal(audioFlushes, 2, "SID transport must flush once per RAF in warp and normal mode");
-
+assert.equal(nativeFireUpdates, 0, 'Ordinary games do not invoke Arena FIRE filtering');
+frameContext.activeArenaPreview = { filterNativeFire(byte) { return byte; } };
+frameContext.runTick(1040);
+assert.equal(nativeFireUpdates, 1, 'An active native FIRE gate refreshes input for each executed PAL frame');
+frameContext.activeArenaPreview = null;
+frameContext.activeVisualArenaCabinet = { filterNativeFire(byte) { return byte; } };
+frameContext.runTick(1060);
+assert.equal(nativeFireUpdates, 2, 'A staged Paradroid cabinet refreshes FIRE per PAL frame');
+frameContext.activeVisualArenaCabinet = null;
 
 // The user's gamepad and touch bytes must reach exactly the selected C64 port
 // without interfering with the other port. Switching must be reversible.
@@ -286,6 +296,7 @@ const keyboardModeButton = {
   addEventListener(type, handler) { this.listeners[type] = handler; },
 };
 const joystickContext = vm.createContext({
+  activeArenaPreview: null, running: true, paused: false,
   joystickPort: 2, joystickPortIndicator: joystickStatus,
   joystickSwapButton: joystickButton, mobileJoystickSwapButton: mobileJoystickButton,
   keyboardJoystickButton: keyboardModeButton,
@@ -311,6 +322,10 @@ vm.runInContext(app.slice(joystickStart, joystickEnd) +
 joystickContext.routeJoystick();
 assert.equal(joystickMachine.joyPort1, 255);
 assert.equal(joystickMachine.joyPort2, 0xee);
+joystickContext.activeArenaPreview={filterNativeFire:byte=>byte|16};
+joystickContext.routeJoystick();assert.equal(joystickMachine.joyPort2,0xfe,'Arena filters FIRE without altering directions');
+joystickContext.paused=true;joystickContext.routeJoystick();assert.equal(joystickMachine.joyPort2,0xee,'Paused emulator does not initiate ranked admission');
+joystickContext.paused=false;joystickContext.activeArenaPreview=null;joystickContext.routeJoystick();
 joystickContext.swapPort();
 assert.equal(joystickMachine.joyPort1, 0xee, "Selected port 1 must receive combined joystick inputs");
 assert.equal(joystickMachine.joyPort2, 255, "Unselected port 2 must be idle");

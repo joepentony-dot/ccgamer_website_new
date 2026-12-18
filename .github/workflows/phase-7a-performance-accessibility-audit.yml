@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: phase-7a-performance-accessibility-${{ github.ref }}
@@ -29,7 +29,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.head_ref || github.ref_name }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
           fetch-depth: 1
           show-progress: false
 
@@ -44,7 +45,10 @@ jobs:
           node-version: "22"
 
       - name: Record protected hashes
+        env:
+          AUDIT_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_SOURCE_SHA"
           sha256sum \
             index.html \
             home.html \
@@ -130,6 +134,8 @@ jobs:
               "scripts/phase7a_live_audit.mjs",
               "scripts/sitewide_lighthouse_audit.mjs",
               "scripts/sitewide_lighthouse_aggregate.mjs",
+              "scripts/sitewide_lighthouse_cls.mjs",
+              "tests/sitewide-lighthouse-cls.test.mjs",
               "docs/seo-baseline/phase-7a-performance-accessibility-audit.md",
               "docs/seo-baseline/phase-7a-performance-accessibility-evidence.json",
               "docs/ai-work/lighthouse-sitewide.md",
@@ -158,19 +164,5 @@ jobs:
           PY
           git diff --check
 
-      - name: Commit audit report and evidence summary
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          git add \
-            docs/seo-baseline/phase-7a-performance-accessibility-audit.md \
-            docs/seo-baseline/phase-7a-performance-accessibility-evidence.json
-
-          if git diff --cached --quiet; then
-            echo "Phase 7A report is already current."
-            exit 0
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Record Phase 7A performance and accessibility audit"
-          git push origin "HEAD:${GITHUB_HEAD_REF}"
+      # Qualification is read-only. Fresh reports are retained in the artifact
+      # above; never move the reviewed PR head with a bot-generated commit.

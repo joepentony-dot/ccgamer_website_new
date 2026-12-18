@@ -280,3 +280,6 @@ assert.equal(listenerCounts.get('click'), 1, 'duplicate script execution does no
 assert.equal(audioInstances.length, firstAudioCount, 'duplicate script execution does not create duplicate audio cues');
 
 console.log('Mode engine runtime test passed: C64 → Amiga → C64 state changes still work, the Amiga cue plays normally, and the C64 return cue is limited to the short Another Visitor phrase.');
+
+// Run mobile game audio coverage through the existing mode/UI CI entrypoint.
+require('node:child_process').execFileSync(process.execPath, ['--test', 'tests/game-mobile-mode-audio.test.mjs'], { stdio: 'inherit' });

@@ -110,3 +110,19 @@ test('new player run can begin after prior completion and explicit new F1',()=>{
  assert.equal(obs.phase,'invalid');
  assert.equal(obs.armFromUserF1(),false);
 });
+
+test('terminal HUD conflicts are not silently submitted',async()=>{await (async(Observer,memory)=>{
+ const checks=[];const assert=(v,m)=>{if(!v)throw Error(m);checks.push(m);};
+ function start(score){const o=new Observer();o.observe(memory(0,0,true));o.armFromUserF1();o.observe(memory(0));o.observe(memory(score));return o;}
+ let o=start(300),result=null;for(let i=0;i<25;i++)result=o.observe(memory(300,300,true));
+ assert(result?.score===300&&result.stableFrames===25,"matching final 300 captured");
+ o=start(150);for(let i=0;i<25;i++)result=o.observe(memory(300,300,true));
+ assert(result===null&&o.phase==='invalid'&&o.terminalDiagnostic.lastGameplayScore===150&&o.terminalDiagnostic.terminalHudScore===300,"conflict never submits stale 150");
+ o=start(300);for(let i=0;i<24;i++)o.observe(memory(300,300,true));
+ assert(o.observe(memory(310,310,true))===null&&o.consecutiveGameOver===1,"changed terminal score restarts confirmation");
+ for(let i=0;i<24;i++)o.observe(memory(310,310,true));
+ assert(o.phase==='invalid'&&o.terminalDiagnostic.terminalHudScore===310,"stable mismatch reported");
+ o.observe(memory(310,310,true));assert(o.armFromUserF1()&&o.terminalDiagnostic===null,"fresh F1 clears diagnostic");
+ o.observe(memory(0));o.observe(memory(80));for(let i=0;i<25;i++)result=o.observe(memory(80,310,true));assert(result?.score===80,"second attempt uses own score, not historical high");
+ return checks;
+})(SierraCrossfireLocalRunObserver,memory);});

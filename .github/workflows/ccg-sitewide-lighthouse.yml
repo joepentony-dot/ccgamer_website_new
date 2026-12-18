@@ -2,6 +2,14 @@ name: CCG Site-wide Lighthouse Matrix
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ccg-sitewide-lighthouse.yml"
+      - "scripts/sitewide_lighthouse_audit.mjs"
+      - "scripts/sitewide_lighthouse_aggregate.mjs"
+      - "scripts/sitewide_lighthouse_cls.mjs"
+      - "tests/sitewide-lighthouse-cls.test.mjs"
   push:
     branches:
       - main
@@ -9,6 +17,8 @@ on:
       - ".github/workflows/ccg-sitewide-lighthouse.yml"
       - "scripts/sitewide_lighthouse_audit.mjs"
       - "scripts/sitewide_lighthouse_aggregate.mjs"
+      - "scripts/sitewide_lighthouse_cls.mjs"
+      - "tests/sitewide-lighthouse-cls.test.mjs"
       - "docs/ai-work/lighthouse-sitewide.md"
       # Keep production performance evidence current after shared runtime/CSS changes.
       - "home.html"
@@ -25,7 +35,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-cls-tooling:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate CLS diagnostics and aggregate integration
+        run: |
+          node --check scripts/sitewide_lighthouse_audit.mjs
+          node --check scripts/sitewide_lighthouse_aggregate.mjs
+          node --check scripts/sitewide_lighthouse_cls.mjs
+          node --test tests/sitewide-lighthouse-cls.test.mjs
+
   lighthouse:
+    if: github.event_name != 'pull_request'
     name: Lighthouse ${{ matrix.device }} shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -55,7 +85,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.head_ref || github.ref_name }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 1
           show-progress: false
 
@@ -69,6 +100,7 @@ jobs:
 
       - name: Validate audit tooling
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           google-chrome --version
           node --check scripts/sitewide_lighthouse_audit.mjs
 
@@ -88,7 +120,7 @@ jobs:
           retention-days: 21
 
   aggregate:
-    if: always()
+    if: always() && github.event_name != 'pull_request'
     name: Aggregate site-wide Lighthouse
     needs:
       - lighthouse
@@ -100,7 +132,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.head_ref || github.ref_name }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 1
           show-progress: false
 
@@ -113,7 +146,9 @@ jobs:
 
       - name: Aggregate evidence
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --check scripts/sitewide_lighthouse_aggregate.mjs
+          node --test tests/sitewide-lighthouse-cls.test.mjs
           node scripts/sitewide_lighthouse_aggregate.mjs --input-dir "$RUNNER_TEMP/ccg-sitewide" --output-json "$RUNNER_TEMP/sitewide-lighthouse-aggregate.json" --output-md "$RUNNER_TEMP/sitewide-lighthouse-aggregate.md"
           cat "$RUNNER_TEMP/sitewide-lighthouse-aggregate.md" >> "$GITHUB_STEP_SUMMARY"
 

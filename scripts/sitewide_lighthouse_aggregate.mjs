@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { mobileClsQueue, mobileClsCoverage, mobilePerformanceQueue, performanceCoverage } from "./sitewide_lighthouse_cls.mjs";
 
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -113,6 +114,10 @@ function main() {
     ])),
     families: familySummary,
     worst_pages: worst,
+    mobile_cls_queue: mobileClsQueue(results),
+    mobile_cls_coverage: mobileClsCoverage(payloads, results),
+    mobile_performance_queue: mobilePerformanceQueue(results),
+    performance_coverage: performanceCoverage(payloads, results),
     errors,
   };
 
@@ -128,6 +133,11 @@ function main() {
     `| ${item.device} | ${item.family} | ${item.scores?.performance ?? "n/a"} | ${fmt(item.metrics?.lcp_ms)} | ${fmt(item.metrics?.cls, 3)} | ${fmt(item.metrics?.tbt_ms)} | ${item.url} |`
   );
 
+  const clsQueue = aggregate.mobile_cls_queue;
+  const clsCoverage = aggregate.mobile_cls_coverage;
+  const clsRows = clsQueue.slice(0, 30).map(item =>
+    `| ${item.family} | ${fmt(item.cls, 3)} | ${item.priority} | ${item.evidence_available ? "yes" : "no"} | ${item.url} |`
+  );
   const overallRows = devices.map((device) => {
     const item = aggregate.overall[device];
     return `| ${device} | ${item.pages} | ${item.errors} | ${fmt(item.performance_median)} | ${fmt(item.performance_p25)} | ${fmt(item.lcp_p75_ms)} | ${fmt(item.cls_p75, 3)} | ${fmt(item.tbt_p75_ms)} |`;
@@ -161,6 +171,27 @@ ${familyRows.join("\n")}
 | Device | Family | Perf | LCP ms | CLS | TBT ms | URL |
 |---|---|---:|---:|---:|---:|---|
 ${worstRows.join("\n")}
+
+## Mobile CLS remediation queue
+
+- Mobile CLS coverage: **${clsCoverage.complete ? "complete" : "incomplete"}** — ${clsCoverage.measured_routes} / ${clsCoverage.expected_routes ?? "unknown"} expected routes measured. Incomplete coverage cannot establish site-wide completion.
+- Observed routes with no valid CLS: **${clsCoverage.unmeasured_observed_routes}** (exact URLs in aggregate JSON).
+- Mobile routes above 0.10: **${clsQueue.length}**
+- Mobile routes above 0.25: **${clsQueue.filter(item => item.priority === "poor").length}**
+- Routes with compact shift attribution: **${clsQueue.filter(item => item.evidence_available).length}**
+- All affected routes and available attribution are in the aggregate JSON. Below are the 30 highest CLS values. Shifted elements are observations, not proven causes.
+
+| Family | CLS | Priority | Shift evidence | URL |
+|---|---:|---|---|---|
+${clsRows.join("\n")}
+
+## Complete performance target accounting
+
+- Exact two-device inventory and metric coverage: **${aggregate.performance_coverage.complete ? "complete" : "incomplete"}**.
+- Mobile routes with a failed target or missing metric: **${aggregate.mobile_performance_queue.length}**.
+- Missing or invalid metrics: **${aggregate.mobile_performance_queue.filter(row=>row.missing_metrics.length).length}** routes.
+- Every affected route, failed target and available compact diagnostic is retained in aggregate JSON.
+- Complete measurement coverage does not mean performance targets have been achieved.
 
 ## Programme rule
 

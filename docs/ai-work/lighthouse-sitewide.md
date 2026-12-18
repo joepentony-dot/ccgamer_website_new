@@ -1,3 +1,11 @@
+## 16 December 2026 — Top Picks collection first-paint pilot (reconciled; not live)
+
+- Fresh production mobile audit 49785666915: Top Picks score 43, CLS .6853558, worst measured CLS. Raw artifact 16994297570 attributes .535448 to hero, .117260 to intro, .032647 to main; existing archive-directory stylesheet request 385ms, existing responsive stack requested 101–104ms. Prepared static Omega collection layout recovered from 8b7b255; generator reconciled on current main 658258b without overwriting Sports safeguards. Actual generator executed in isolated filesystem, exact prepared HTML parity, idempotent, grid unchanged, other collection layouts no-op. Native CI, paired Lighthouse, review and visual parity outstanding; no measured candidate uplift claimed. Keep detached pending shared Category Omega workflow coordination. £0.
+
+## 16 December 2026 — Sports genre first-paint follow-up (prepared; not live)
+
+- Quiz #3326 fresh paired Lighthouse at 0d130d8 passed both gates: mobile CLS .398283→.073859, desktop .149856→.077801, LCP within original limits. Sports production audit score 48, CLS .459768. Prepared only Sports generator allowlist, generated HTML and matching existing regression case on the Quiz candidate, 14 isolated assertions including exact fallback parity and idempotence. No public runtime/CSS, cache, other category or catalogue changes. Keep detached until Quiz is merged, reconstruct on fresh main and run exact-head native qualification/paired measurement and review. No live uplift claim or paid expenditure.
+
 ## 16 December 2026 — Quiz genre first-paint pilot (prepared, not live)
 
 - Latest production site-wide Lighthouse run 49730567389: 1,322 unique mobile URLs scored; median 72, 406 below 70, median LCP 5.27s, 269 CLS >0.1. Quiz genre 49 / CLS 0.528624, sports 48 / 0.459768. Extend existing generator first-paint allowlist to Quiz only, so existing Category Omega paired gate selects the actual changed page. Retain original exact runtime profile, links, game fallback block and Omega design. Existing regression extended. Full generator per-file routine executed in isolated V8 against exact main source with mock filesystem, 14 assertions pass including idempotence and exact fallback parity; not native Node or measured browser qualification. No public CSS/JS, cache or other category changes; sports prepared separately but not integrated. Fresh-main reconciliation, native CI, independent review, real paired mobile/desktop metrics and guarded release mandatory. Master Control register #3216 comment 7765687807; no Arena/Dungeon implementation or paid expenditure.
@@ -208,3 +216,6 @@ Known regression classes are now enforced separately by the permanent `CCG Light
 - Lighthouse evidence is read-only against the public website.
 - Optimisation changes remain isolated PRs with normal repository qualification.
 - The existing Home mobile/desktop reports are a baseline, not a ceiling or a substitute for page-specific measurements.
+
+### Sports follow-up (16 December 2026)
+Exact-head 58034ab paired mobile CLS delta +0.089513 exceeded +0.03 allowance. Reports show hero/main displacement and late Roboto shifts; network audit confirms density and responsive sheets requested after deferred scripts. Candidate declares existing density and ordered responsive styles in the Sports head plus font connection hints, retaining original fonts, assets, grid and thresholds. This is a bounded hypothesis, not measured uplift. Fresh paired comparison and independent review required.

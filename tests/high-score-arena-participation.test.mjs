@@ -1,0 +1,23 @@
+import test from 'node:test';
+import {createArenaParticipation} from '../js/ccg-c64/arena/client/arena-participation.mjs';
+const runChecks=async(create)=>{
+ const checks=[];const assert=(v,m)=>{if(!v)throw Error(m);checks.push(m);};
+ const storage=new Map(),events=new Map();let id="a",profile={id:"a",display_name:"Alice"},invalidations=0;
+ const client={auth:{getSession:async()=>({data:{session:id?{user:{id}}:null}})}};
+ const win={ccgSupabase:{getClient:async()=>client},ccgCommunityAuth:{getProfile:()=>profile},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},addEventListener:(k,f)=>events.set(k,f),removeEventListener:(k,f)=>{if(events.get(k)===f)events.delete(k);}};
+ const make=()=>create({win,onInvalidate:()=>invalidations++});
+ let p=make();await p.refresh();assert(p.getState().mode==="local","no default public consent");
+ assert(p.setEnabled(true)&&p.getState().mode==="ranked","explicit opt in");
+ p.dispose();p=make();await p.refresh();assert(p.getState().mode==="ranked","preference survives remount");
+ id="b";profile={id:"b",display_name:"Bob"};await p.refresh();assert(p.getState().mode==="local"&&p.getState().displayName==="Bob","account scoped preference");
+ profile={id:"a",display_name:"Alice"};await p.refresh();assert(p.getState().mode==="checking","stale profile rejected");
+ id="a";await p.refresh();assert(p.getState().mode==="ranked","original member preference recovered");
+ assert(p.setEnabled(false)&&p.getState().mode==="local","opt out immediate");
+ await p.refresh();assert(p.getState().consent===false,"opt out persisted");
+ id=null;await p.refresh();assert(p.getState().mode==="guest","guest local play");
+ assert(!p.setEnabled(true),"guest cannot opt in");
+ assert(invalidations>=4,"identity changes invalidate");
+ p.dispose();assert(events.size===0,"listeners removed");
+ return checks;
+};
+test('account-bound participation preference',async()=>{await runChecks(createArenaParticipation);});

@@ -1,0 +1,29 @@
+{
+  "frames": 2200,
+  "observeFrom": 940,
+  "inputs": [
+    {
+      "frame": 950,
+      "key": "F1",
+      "hold": 8
+    },
+    {
+      "frame": 1000,
+      "port": 2,
+      "mask": 16,
+      "hold": 100
+    },
+    {
+      "frame": 1650,
+      "port": 2,
+      "mask": 16,
+      "hold": 100
+    }
+  ],
+  "expectedOutcome": {
+    "kind": "single-first-failure",
+    "score": 10,
+    "frame": 1423,
+    "minimumContinuedScore": 20
+  }
+}
