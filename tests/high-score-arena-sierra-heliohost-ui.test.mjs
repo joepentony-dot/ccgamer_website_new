@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {isSierraCrossfireGameOver} from '../js/ccg-c64/arena/observe-sierra-crossfire-run.mjs';
 import { mountCrossfirePreview } from '../js/ccg-c64/arena-preview.js';
 import {SIERRA_CROSSFIRE_CRT} from '../js/ccg-c64/game-catalog.js';
 const ORIGIN='https://www.cheekycommodoregamer.co.uk';
@@ -147,7 +148,7 @@ test('actual Sierra CRT and integrated mounted Top Five UI complete one genuine 
  assert(c);await until(()=>actions(x).length===1,'initial board');
  await enableRanked(x);
  let requested=false;
- for(let i=0;i<3600&&!requested;i++){frame(machine,c);requested=c.requestNativeF1();}
+ for(let i=0;i<3600&&!requested;i++){frame(machine,c);if(isSierraCrossfireGameOver(machine.mem.ram))requested=c.requestNativeF1();}
  assert(requested,'native F1 available at original GAME OVER screen');
  await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'receipt accepted before F1');
  for(let i=0;i<3600&&!status(x,'RECORDING SCORE');i++){
@@ -475,4 +476,28 @@ test('Crossfire consecutive ranked games keep personal best and retain latest lo
  assert(status(x,'LOCAL GAME OVER · 90 POINTS · NOT SUBMITTED'));
  assert.equal(actions(x).filter(a=>a==='finish').length,2);
  c.dispose();
+});
+
+
+test('Crossfire rapid F1 cannot discard a ranked receipt; consecutive higher and lower scores retain best',async()=>{
+ const x=setup({personalBest:true}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ await enableRanked(x);
+ let previous=0;
+ for(const [score,best] of [[3500,3500],[3630,3630],[2900,3630],[4000,4000]]){
+  assert(c.requestNativeF1());
+  await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'fresh receipt');
+  for(let i=0;i<33;i++)c.observe(ram(previous,true),meta);
+  c.observe(ram(0),meta);c.observe(ram(score),meta);
+  for(let i=0;i<24;i++)c.observe(ram(score,true),meta);
+  assert(c.requestNativeF1(),'early F1 must not fall through to local input');
+  c.observe(ram(score,true),meta);
+  await until(()=>actions(x).filter(a=>a==='finish').length===([3500,3630,2900,4000].indexOf(score)+1),'final submitted');
+  await until(()=>actions(x).filter(a=>a==='board').length===([3500,3630,2900,4000].indexOf(score)+2),'board refreshed');
+  await until(()=>x.stage.find(el=>el.className==='ccg-arena-cabinet-board').find(el=>el.tag==='strong'&&el.textContent===best.toLocaleString('en-GB')),'best displayed');
+  c.observe(ram(score,true),meta);previous=score;
+ }
+ assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),[3500,3630,2900,4000]);
+ assert.equal(actions(x).filter(a=>a==='start').length,4);assert(!actions(x).includes('cancel'));c.dispose();
 });
