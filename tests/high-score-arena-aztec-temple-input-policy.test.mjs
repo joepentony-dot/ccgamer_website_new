@@ -87,3 +87,27 @@ test('ground timing rejects malformed player geometry and bounds an unacknowledg
  for(let i=0;i<8;i++)assert.equal(p.observe(s),0);
  r[2]=66;assert.equal(p.observe(s),0);r[2]=64;assert.equal(p.observe(s),8);
 });
+
+import {TEMPLE_FOURTH_ENTRY,matchesTempleFourthEntry,FOURTH_STAGE_WINDOW,fourthStageInput,createFourthStageEvidence} from '../scripts/high-score-arena/aztec-temple-input-policy.mjs';
+test('the reproduced fourth entry is mandatory, never a ranked terminal',()=>{
+ const a=TEMPLE_FOURTH_ENTRY,make=()=>({route:TEMPLE_GROUND_TIMING_ROUTE,firstActive:a.firstActive,maxDeaths:0,lastFrame:a.frame,lossWindows:[],terminal:{kind:'fourth-entry',frame:a.frame,score:a.score,level:4,stableFrames:25,eligibleForSubmission:false},samples:[{frame:a.frame,stage:52,players:1,deaths:0,score:a.score,card:{slot:1,level:4,phase:1,score:a.score},ramSha256:a.hash}]});
+ assert.equal(matchesTempleFourthEntry(make()),true);
+ for(const change of [x=>x.maxDeaths=1,x=>x.lossWindows.push({frame:1}),x=>x.terminal.score++,x=>x.terminal.eligibleForSubmission=true,x=>x.samples[0].ramSha256='bad',x=>x.samples[0].card.level=3,x=>x.samples[0].players=2]){const x=make();change(x);assert.equal(matchesTempleFourthEntry(x),false);}
+});
+test('fourth exploration uses exactly one bounded normal FIRE pulse',()=>{
+ for(let age=1;age<=FOURTH_STAGE_WINDOW;age++)assert.equal(fourthStageInput(age),age>=100&&age<200?16:0);
+ assert.throws(()=>fourthStageInput(0));assert.throws(()=>fourthStageInput(FOURTH_STAGE_WINDOW+1));
+});
+test('fourth trace requires departure, witnessed fifth loss and matching stable return',()=>{
+ const e=createFourthStageEvidence(1000);
+ const row=(frame,extra={})=>({frame,stage:52,players:1,codeOK:true,deaths:0,score:3760,card:{slot:1,phase:1,level:4,score:3760},...extra});
+ for(let i=1001;i<1101;i++)assert.equal(e.observe(row(i)),null);
+ assert.equal(e.observe(row(1101,{card:null})),null);
+ assert.equal(e.observe(row(1102,{card:null,deaths:5})),null);
+ for(let i=1103;i<1127;i++)assert.equal(e.observe(row(i)),null);
+ assert.deepEqual(e.observe(row(1127)),{kind:'fourth-failure-observed',frame:1127,score:3760,stableFrames:25,eligibleForSubmission:false});
+ assert.equal(e.snapshot().departure,1101);assert.equal(e.snapshot().fiveLoss,1102);assert.throws(()=>e.observe(row(1129)));
+ const other=createFourthStageEvidence(2000);
+ for(let i=2001;i<2150;i++)assert.equal(other.observe(row(i)),null);
+ assert.equal(other.snapshot().outcome,null);
+});

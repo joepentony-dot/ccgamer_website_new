@@ -261,3 +261,39 @@ export function createGroundTimingTempleInput(){
   return 0;
  }});
 }
+
+
+// Original native artifact 17182236910, exact ground-timing clear in two cold trials.
+// This anchors observed entry, not a ranked terminal or fourth-stage qualification.
+export const TEMPLE_FOURTH_ENTRY=Object.freeze({artifact:17182236910,firstActive:13911,frame:15314,score:3760,hash:'97e3b34ca211ad514efec67a2285746ed83545897151005b6ca6c96ed31d105a'});
+export function matchesTempleFourthEntry(original){
+ const a=TEMPLE_FOURTH_ENTRY,t=original?.terminal,s=original?.samples?.at(-1);
+ return Boolean(original?.route===TEMPLE_GROUND_TIMING_ROUTE&&original.firstActive===a.firstActive&&original.maxDeaths===0&&original.lastFrame===a.frame&&original.lossWindows?.length===0&&t?.kind==='fourth-entry'&&t.frame===a.frame&&t.score===a.score&&t.level===4&&t.stableFrames===25&&t.eligibleForSubmission===false&&s?.frame===a.frame&&s.stage===0x34&&s.players===1&&s.deaths===0&&s.score===a.score&&s.card?.slot===1&&s.card?.level===4&&s.card?.phase===1&&s.card?.score===a.score&&s.ramSha256===a.hash);
+}
+export const FOURTH_STAGE_WINDOW=3600;
+export function fourthStageInput(age){
+ if(!Number.isSafeInteger(age)||age<1||age>FOURTH_STAGE_WINDOW)throw new TypeError('Invalid fourth stage frame');
+ return age>=100&&age<200?16:0;
+}
+// Capture consecutive state changes and bounded heartbeats, not a production
+// score detector. The candidate is deliberately unranked even if five losses occur.
+export function createFourthStageEvidence(entry){
+ if(!Number.isSafeInteger(entry)||entry<1)throw new TypeError('Invalid entry frame');
+ let lastFrame=entry,lastSig=null,departure=null,fiveLoss=null,streak=0,previousCard=null,outcome=null;
+ const rows=[];
+ return Object.freeze({observe(row){
+  if(!Number.isSafeInteger(row?.frame)||row.frame!==lastFrame+1||row.frame>entry+FOURTH_STAGE_WINDOW)throw new TypeError('Invalid fourth stage evidence frame');
+  lastFrame=row.frame;
+  const s=JSON.parse(JSON.stringify(row)),sig=JSON.stringify({...s,frame:0});
+  if(sig!==lastSig||(s.frame-entry)%100===0){rows.push(s);lastSig=sig;}
+  if(s.players!==1||s.codeOK!==true){streak=0;previousCard=null;return null;}
+  if(departure===null&&s.frame>=entry+100&&s.stage===0x34&&!s.card)departure=s.frame;
+  if(departure!==null&&s.stage===0x34&&s.deaths===5&&fiveLoss===null)fiveLoss=s.frame;
+  const p=s.card,kind=departure!==null&&s.deaths===0&&p?.slot===1&&p.phase===1&&Number.isSafeInteger(s.score)&&s.score>=TEMPLE_FOURTH_ENTRY.score&&p.score===s.score?
+    (s.stage===0x34&&p.level===4&&fiveLoss!==null?'fourth-failure-observed':s.stage===0x35&&p.level===5&&fiveLoss===null?'fifth-entry-observed':null):null;
+  const key=kind?JSON.stringify([kind,s.score]):null;
+  streak=key===null?0:key===previousCard?streak+1:1;previousCard=key;
+  if(streak===25&&!outcome)outcome=Object.freeze({kind,frame:s.frame,score:s.score,stableFrames:25,eligibleForSubmission:false});
+  return outcome;
+ },snapshot(){return JSON.parse(JSON.stringify({departure,fiveLoss,outcome,lastFrame,rows}));}});
+}

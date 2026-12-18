@@ -1,3 +1,7 @@
+## 18 December 2026 — Arena native fourth-stage entry checkpoint (not live)
+
+- Independent Arena checkpoint branch `checkpoint/arena-v323-20261217`: run50196563089 at6007606e passed all11 jobs; original Aztec Temple cleared without losses, stable level4 entry3760 at15314, exact cold replay. Pin this entry and extend evidence-only fourth-stage trace on existing route; native extension pending, no ranking or public changes. Four mandatory restart/consecutive anchors preserved. PR #3351 not mergeable at inspection, 21/21 exact-head workflow families passed but independent head review and hosted acceptance outstanding. Preserve separate Dungeon/Master Control development; no deploy or paid expenditure. See [Arena workstream](ai-work/high-score-arena-crossfire.md).
+
 ## 15 December 2026 — Aztec Challenge and Paradroid cabinet qualification
 
 - Master Control register PR #3216 comment 7735198059 allocates the exclusive website slot to the two visual cabinets. Dungeon R297 PR #3314 is parked as a draft at `855fc50d27b38ffeef9365202346dc607654de19`, with its cumulative successor work preserved. Crossfire/Dropzone PR #3293 is deployed at `e619ad467bc28f0aff74782f72f75c03ed4df2c2` (Pages run 49529145283); genuine signed-in Dropzone submission remains open.

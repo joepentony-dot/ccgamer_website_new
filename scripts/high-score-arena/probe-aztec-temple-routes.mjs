@@ -10,7 +10,7 @@ import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {readAztecScorecard,readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 import {createAztecFirstGauntletBoundary,hasAztecBoundaryCode} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
 import {createAztecCabinetScore} from '../../js/ccg-c64/arena/view/aztec-cabinet-score.mjs';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput,matchesBoundedTempleFailure,createTempleLossRecorder,TEMPLE_MIXED_HAZARD_ROUTE,createMixedTempleHazardInput,matchesMixedTempleFailure,createTempleObserverTrace,TEMPLE_GROUND_TIMING_ROUTE,createGroundTimingTempleInput} from './aztec-temple-input-policy.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput,matchesBoundedTempleFailure,createTempleLossRecorder,TEMPLE_MIXED_HAZARD_ROUTE,createMixedTempleHazardInput,matchesMixedTempleFailure,createTempleObserverTrace,TEMPLE_GROUND_TIMING_ROUTE,createGroundTimingTempleInput,matchesTempleFourthEntry,fourthStageInput,FOURTH_STAGE_WINDOW,createFourthStageEvidence} from './aztec-temple-input-policy.mjs';
 const out=process.argv[2];assert(out,'Output directory required');const requested=process.argv[3]??'neutral-control';const route=TEMPLE_ROUTES.find(x=>x.name===requested)??([TEMPLE_HAZARD_ROUTE,TEMPLE_BOUNDED_HAZARD_ROUTE,TEMPLE_MIXED_HAZARD_ROUTE,TEMPLE_GROUND_TIMING_ROUTE].includes(requested)?{name:requested}:null);assert(route,'Choose a known bounded route');
 const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
 const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
@@ -105,9 +105,25 @@ function resetAfterFailure(m,start,cabinet,terminal){
  m.cia1.setKey(...KEY_MAP.F9,false);m.cia1.setKey(...KEY_MAP.F1,false);
  return {zero,entered:null,events,initialLock,cabinetReset,repeat,trace:resetTrace.snapshot()};
 }
+function captureNative(m,s,mask){
+ return {frame:s.frame,stage:s.ram[3],players:s.ram[8],deaths:s.ram[2],score:s.points,scoreBytes:Array.from(s.ram.subarray(0x60,0x68)),screenBase:s.base,vic:s.vic,card:s.card,codeOK:hasAztecBoundaryCode(s.ram),mask,enabled:m.vic2.regs[0x15],xy:Array.from(m.vic2.regs).slice(0,16),highX:m.vic2.regs[0x10]};
+}
+function exploreFourth(m,entry,cabinet,entryHistory){
+ const evidence=createFourthStageEvidence(entry);
+ let outcome=null;
+ for(let age=1;age<=FOURTH_STAGE_WINDOW;age++){
+  const frame=entry+age,mask=fourthStageInput(age);
+  m.joyPort1=255;m.joyPort2=255^mask;
+  assert.equal(m.runFrame(),true);
+  const s=state(m,frame),display=cabinet.observe({ram:s.ram,screenBase:s.base,vic:s.vic,ran:true});
+  outcome=evidence.observe({...captureNative(m,s,mask),cabinetFinal:cabinet.final,cabinetDisplay:display});
+  if(outcome)break;
+ }
+ return {entryHistory,outcome,lastHash:hash(m.mem.ram),...evidence.snapshot(),qualified:false};
+}
 function trial(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
- const evidence=createTempleEvidence(),cabinet=createAztecCabinetScore(),boundedHazard=createBoundedTempleHazardInput(),mixedHazard=createMixedTempleHazardInput(),groundTiming=createGroundTimingTempleInput(),lossRecorder=createTempleLossRecorder(),mirror=route.name===TEMPLE_MIXED_HAZARD_ROUTE?createAztecFirstGauntletBoundary():null,observerTrace=mirror?createTempleObserverTrace():null;let cursor=0,mask=0,firstActive=null,terminal=null,previous=null,trace=[],samples=[],maxDeaths=0,lastFrame=0;
+ const evidence=createTempleEvidence(),cabinet=createAztecCabinetScore(),boundedHazard=createBoundedTempleHazardInput(),mixedHazard=createMixedTempleHazardInput(),groundTiming=createGroundTimingTempleInput(),lossRecorder=createTempleLossRecorder(),mirror=route.name===TEMPLE_MIXED_HAZARD_ROUTE?createAztecFirstGauntletBoundary():null,observerTrace=mirror?createTempleObserverTrace():null;let entryHistory=[],cursor=0,mask=0,firstActive=null,terminal=null,previous=null,trace=[],samples=[],maxDeaths=0,lastFrame=0;
  for(let frame=1;frame<=LIMIT;frame++){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
@@ -132,6 +148,9 @@ function trial(){
   }
   if(s.active&&firstActive===null)firstActive=frame;
   if(firstActive!==null){lossRecorder.observe({frame,stage:s.ram[3],players:s.ram[8],deaths:s.ram[2],active:s.active,mask,regs:m.vic2.regs});if(s.ram[3]===0x33)maxDeaths=Math.max(maxDeaths,s.ram[2]);}
+  if(route.name===TEMPLE_GROUND_TIMING_ROUTE&&firstActive!==null){
+   entryHistory.push(captureNative(m,s,mask));if(entryHistory.length>64)entryHistory.shift();
+  }
   terminal=evidence.observe({stage:s.ram[3],players:s.ram[8],deaths:s.ram[2],card:p,active:s.active,score:s.points,frame});
   if(frame%100===0||terminal||samples.at(-1)?.stage!==s.ram[3]||samples.at(-1)?.deaths!==s.ram[2]){
    samples.push({frame,stage:s.ram[3],deaths:s.ram[2],players:s.ram[8],vic:s.vic,score:s.points,card:p,ramSha256:hash(s.ram)});
@@ -144,7 +163,11 @@ function trial(){
   if(route.name==='neutral-control'){assert.equal(cabinet.final?.score,terminal.score,'Known native route must retain cabinet first failure');assert.equal(cabinet.retained?.eligibleForSubmission,false);}
   reset=resetAfterFailure(m,lastFrame,cabinet,terminal);
  }
- return {route:route.name,firstActive,terminal,maxDeaths,lastFrame,reset,trace,samples,lossWindows:lossRecorder.snapshot(),observerTrace:observerTrace?.snapshot()??null};
+ const base={route:route.name,firstActive,terminal,maxDeaths,lastFrame,reset,trace,samples,lossWindows:lossRecorder.snapshot(),observerTrace:observerTrace?.snapshot()??null};
+ const fourthEntryRegression=route.name===TEMPLE_GROUND_TIMING_ROUTE?matchesTempleFourthEntry(base):null;
+ assert.notEqual(fourthEntryRegression,false,'Native fourth entry score, zero losses, time and RAM hash must reproduce');
+ const fourth=fourthEntryRegression?exploreFourth(m,lastFrame,cabinet,entryHistory):null;
+ return {...base,fourthEntryRegression,fourth};
 }
 const original=trial(),replay=trial();assert.deepEqual(replay,original,'Cold replay must match actual route and reset evidence');
 const restartRegression=matchesTempleRestartAnchor(route.name,original);
@@ -157,7 +180,7 @@ const mixedFailureRegression=route.name===TEMPLE_MIXED_HAZARD_ROUTE?matchesMixed
 assert.notEqual(mixedFailureRegression,false,'Known mixed native route must reproduce terminal and loss frames');
 const manifest={restartRegression,secondAttemptRegression,boundedFailureRegression,mixedFailureRegression,secondAttemptQualified:original.reset?.secondAttempt?.qualified===true,mediaSha256:expected,evidenceOnly:true,replayMatched:true,original,level4EntryObserved:original.terminal?.kind==='fourth-entry',level4Qualified:false,resetQualified:Boolean(original.reset?.zero&&original.reset?.entered&&original.reset?.initialLock&&original.reset?.cabinetReset)};
 writeFileSync(resolve(out,route.name+'-manifest.json'),JSON.stringify(manifest,null,2));
-console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,level4Qualified:false,resetQualified:manifest.resetQualified,secondAttemptQualified:manifest.secondAttemptQualified}));
+console.log('AZTEC_TEMPLE_ROUTE_EVIDENCE',JSON.stringify({route:route.name,firstActive:original.firstActive,terminal:original.terminal,maxDeaths:original.maxDeaths,reset:original.reset?{...original.reset,trace:undefined,traceSamples:original.reset.trace.length}:null,level4EntryObserved:manifest.level4EntryObserved,fourthEntryRegression:original.fourthEntryRegression,fourth:original.fourth?{departure:original.fourth.departure,fiveLoss:original.fourth.fiveLoss,outcome:original.fourth.outcome,lastFrame:original.fourth.lastFrame,lastHash:original.fourth.lastHash}:null,level4Qualified:false,resetQualified:manifest.resetQualified,secondAttemptQualified:manifest.secondAttemptQualified}));
 
 if(route.name===TEMPLE_MIXED_HAZARD_ROUTE){
  assert.equal(original.observerTrace?.firstInvalid,null,'Mixed native boundary must remain valid');
