@@ -1,5 +1,13 @@
 (function () {
   'use strict';
+  document.querySelectorAll('.ccg-retro-shop__photo img').forEach(function (img) {
+    function hideUnavailablePhoto() {
+      const photo = img.closest('.ccg-retro-shop__photo');
+      if (photo) photo.hidden = true;
+    }
+    img.addEventListener('error', hideUnavailablePhoto);
+    if (img.complete && img.naturalWidth === 0) hideUnavailablePhoto();
+  });
   const form = document.getElementById('retro-shop-filters');
   if (!form) return;
   const search = document.getElementById('retro-shop-search');
@@ -12,7 +20,7 @@
     cards.forEach(function (card) {
       const label = card.querySelector('.ccg-retro-shop__pick-meta span').textContent.toLowerCase();
       const group = label.includes('book') ? 'books' : label.includes('controller') ? 'controller' : 'hardware';
-      const matches = (category.value === 'all' || category.value === group) && card.textContent.toLowerCase().includes(query);
+      const matches = (category.value === 'all' || category.value === group) && [label, card.querySelector('h3').textContent, card.querySelector('p').textContent].join(' ').toLowerCase().includes(query);
       card.hidden = !matches;
       if (matches) visible++;
     });
