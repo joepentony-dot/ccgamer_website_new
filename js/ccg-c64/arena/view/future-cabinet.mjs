@@ -30,7 +30,7 @@ function loadStyle(doc){
 }
 export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
   loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261217_hosted_pilot_v1')}) {
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261218_mobile_entry_v5')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
