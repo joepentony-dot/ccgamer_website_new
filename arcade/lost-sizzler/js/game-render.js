@@ -4451,6 +4451,12 @@ function drawMerchantNpc(t,s,col){
   ctx.restore()
 }
 function drawSpecialObjects(){
+  const instructor=host.r413Instructor;
+  if(run?.tutorialSandbox&&world?.r413Training&&instructor?.active&&visibleTo(focus,instructor.x,instructor.y)&&tileInRenderView(instructor.x,instructor.y,2)){
+    const s=ws(instructor.x,instructor.y);
+    if(!r381DrawNpc(instructor,s,P.gold,"garrick"))drawMerchantNpc(instructor,s,P.gold);
+    if(md(instructor,focus)<=3)label("MASTER GARRICK — TRAINER",s,P.gold);
+  }
   const questNpc=host.r349Questgiver;
   if(questNpc&&(run?.floor>=2||run?.tutorialSandbox&&run.trainingChamber==="quest-basics")&&visibleTo(focus,questNpc.x,questNpc.y)&&tileInRenderView(questNpc.x,questNpc.y,2)){
     const spec=r349ContractSpec(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"?5:run.floor),q=run.r349Contracts?.[String(run.floor)],s=ws(questNpc.x,questNpc.y),ready=q&&!q.claimed&&r349ContractProgress(run,q)>=q.goal;
