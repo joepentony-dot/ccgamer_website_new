@@ -17,10 +17,18 @@ function enemyDefeatIdentity(e){
   if(isDeathStalkerEnemy(e))return{key:"death-stalker",name:"Death Stalker",kind:"stalker",initials:"DS",avatar:"",named:false};
   if(e?.horrorCreature)return{key:"archive-wraith",name:"Archive Wraith",kind:"ghost",initials:"AW",avatar:"",named:false};
   if(e?.exitWarden)return{key:"sigil-warden",name:e.championName||"Sigil Warden",kind:"warden",initials:"SW",avatar:"",named:false};
+  // R401: boss identity must win over the generic champion/guardian branches.
+  if(e?.r114GrotesqueBoss){
+    const floor=Math.max(1,Math.min(15,Math.floor(Number(e.r114BossFloor||run?.floor)||1))),name=String(e.r114BossName||e.championName||`Floor ${floor} Boss`);
+    return{key:`boss:${floor}`,name,kind:e.kind||"guardian",bossFloor:floor,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
+  }
   if(e?.championName)return{key:`champion:${e.championName}`,name:e.championName,kind:e.kind||"champion",initials:String(e.championName).split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
   if(e?.guardian)return{key:"citadel-guardian",name:"Zzap! Citadel Guardian",kind:"guardian",initials:"ZG",avatar:"",named:false};
   if(e?.treasureGoblin)return{key:"treasure-goblin",name:"Treasure Goblin",kind:"treasure",initials:"TG",avatar:"",named:false};
-  const kind=e?.kind||"enemy",name=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e?.v142Floor||1)})||ENEMY_LABELS[kind]||kind.replace(/(^|[-_])\w/g,m=>m.replace(/[-_]/,"").toUpperCase());return{key:`kind:${kind}`,name,kind,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false}
+  const kind=e?.kind||"enemy",role=String(e?.r299Role||"");
+  const specialist=kind==="knight"&&role==="shield"?"Shield Knight":kind==="hunter"&&role==="vanguard"?"Vanguard":kind==="scout"&&role==="alarm"?"Alarm Scout":kind==="ranger"&&role==="skirmisher"?"Skirmisher":kind==="ghost"&&role==="wraith"?"Wraith":kind==="hexMage"?"Hex Mage":kind==="berserker"?"Berserker":kind==="bombardier"?"Bombardier":"";
+  if(specialist)return{key:`specialist:${kind}:${role||"base"}`,name:specialist,kind,role,initials:specialist.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
+  const name=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e?.v142Floor||1)})||ENEMY_LABELS[kind]||kind.replace(/(^|[-_])\w/g,m=>m.replace(/[-_]/,"").toUpperCase());return{key:`kind:${kind}`,name,kind,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false}
 }
 function recordEnemyDefeat(e,attacker,displayName=""){
   if(!run||!e)return;run.enemyDefeats=Array.isArray(run.enemyDefeats)?run.enemyDefeats:[];const identity=enemyDefeatIdentity(e);let row=run.enemyDefeats.find(x=>x.key===identity.key);

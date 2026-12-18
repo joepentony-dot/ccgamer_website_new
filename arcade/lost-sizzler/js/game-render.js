@@ -1954,6 +1954,8 @@ function drawPixelEnemySprite(e,cx,cy){
 }
 function enemyCreditPreviewEntity(row){
   const key=String(row?.key||""),kind=String(row?.kind||"guardian"),name=String(row?.name||"Enemy"),enemy={id:`credit-${key||kind}`,kind,alive:true,aiState:"idle",facing:{x:1,y:0},armor:0,flash:0};
+  if(Number.isInteger(row?.bossFloor)&&row.bossFloor>=1&&row.bossFloor<=15){enemy.r114GrotesqueBoss=true;enemy.r114BossFloor=row.bossFloor}
+  if(typeof row?.role==="string"&&row.role){enemy.r299Role=row.role;if(row.role==="shield")enemy.r302ShieldCharges=1}
   if(row?.named&&key!=="count-loadula")enemy.follower={name,kind,initials:row.initials||name.slice(0,2).toUpperCase(),avatar:row.avatar||""};
   if(key==="death-stalker"){enemy.deathStalker=true;enemy.voidStalker=true;enemy.stalker=true}
   if(key==="archive-wraith")enemy.horrorCreature=true;
@@ -1969,11 +1971,49 @@ function drawCountLoadulaCreditSprite(cx,cy){
   px(0,0,-20,-5,8,10,"#2b1324");px(0,0,12,-5,8,10,"#2b1324");px(0,0,-18,-7,6,4,"#ff314f");px(0,0,12,-7,6,4,"#ff314f");px(0,0,-12,-16,24,8,"#160a16");px(0,0,-9,-20,18,12,"#eee6ef");px(0,0,-7,-17,14,6,"#b8aebb");px(0,0,-6,-15,4,3,"#ff314f");px(0,0,2,-15,4,3,"#ff314f");px(0,0,-5,-14,2,1,"#fff");px(0,0,3,-14,2,1,"#fff");
   ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle="#ff314f";ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);ctx.restore()
 }
+// R399: use the actual cached combat cells for ordinary modern enemies.
+function r399CreditCombatCell(preview){
+  if(preview.r114GrotesqueBoss)return r380BossCanvas(preview.r114BossFloor,"idle",0,0);
+  if(preview.follower||preview.treasureGoblin||preview.guardian||preview.exitWarden||preview.champion||preview.deathStalker||preview.voidStalker)return null;
+  const kind=r329EnemyArtKind(preview);
+  if(!Object.prototype.hasOwnProperty.call(r322EnemyPalettes,kind))return null;
+  return r322EnemyCanvas(kind,punyEnemyDirectionRow(preview),"idle",0);
+}
+function r399CreditBackdrop(g,size,named){
+  const glow=g.createRadialGradient(32,27,3,32,32,38);glow.addColorStop(0,named?"#342347":"#202a42");glow.addColorStop(1,"#06040a");
+  g.fillStyle=glow;g.fillRect(0,0,size,size);
+  g.fillStyle="rgba(0,0,0,.42)";g.beginPath();g.ellipse(32,54,18,5,0,0,Math.PI*2);g.fill();
+}
 function renderEnemyCreditAvatar(target,row){
-  if(!target?.getContext||!row)return false;const out=target.getContext("2d");if(!out)return false;const size=64;
-  target.width=size;target.height=size;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,size,size);const glow=ctx.createRadialGradient(32,27,3,32,32,38);glow.addColorStop(0,row.named?"#342347":"#202a42");glow.addColorStop(1,"#06040a");ctx.fillStyle=glow;ctx.fillRect(0,0,size,size);ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(32,54,18,5,0,0,Math.PI*2);ctx.fill();
-  if(String(row.key||"")==="count-loadula")drawCountLoadulaCreditSprite(32,35);else{const preview=enemyCreditPreviewEntity(row);if(!drawPunyEnemySprite(preview,32,34)&&!drawAuthoredDungeonEnemySprite(preview,32,34))drawPixelEnemySprite(preview,32,34);}
-  out.clearRect(0,0,size,size);out.imageSmoothingEnabled=false;out.drawImage(canvas,0,0,size,size,0,0,size,size);ctx.restore();return true
+  if(!target?.getContext||!row||target===canvas)return false;
+  const out=target.getContext("2d");if(!out||out===ctx)return false;
+  const size=64,preview=enemyCreditPreviewEntity(row),count=String(row.key||"")==="count-loadula";
+  const cell=count?null:r399CreditCombatCell(preview);
+  if(cell){
+    target.width=size;target.height=size;out.imageSmoothingEnabled=false;
+    r399CreditBackdrop(out,size,row.named);
+    const w=48,h=Math.round(w*cell.height/cell.width);
+    out.drawImage(cell,Math.round((size-w)/2),53-h,w,h);
+    return true;
+  }
+  // Legacy/named painters own the shared context. Preserve its exact pixels
+  // and clip the temporary portrait so even oversized art cannot spill.
+  // If the canvas cannot be read, decline rather than erase gameplay.
+  let prior;
+  try{prior=ctx.getImageData(0,0,size,size)}catch(_){return false}
+  target.width=size;target.height=size;
+  ctx.save();
+  try{
+    ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip();
+    ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.filter="none";
+    ctx.clearRect(0,0,size,size);r399CreditBackdrop(ctx,size,row.named);
+    if(count)drawCountLoadulaCreditSprite(32,35);
+    else if(!drawPunyEnemySprite(preview,32,34)&&!drawAuthoredDungeonEnemySprite(preview,32,34))drawPixelEnemySprite(preview,32,34);
+    out.imageSmoothingEnabled=false;out.drawImage(canvas,0,0,size,size,0,0,size,size);
+    return true;
+  }catch(_){return false}finally{
+    ctx.restore();ctx.putImageData(prior,0,0);
+  }
 }
 window.CCGRenderEnemyCreditAvatar=renderEnemyCreditAvatar;
 const enemyDefeatVisuals=[];
@@ -2480,7 +2520,14 @@ const R380_BOSS_PALETTES=Object.freeze({
   furnace:["#211922","#49303a","#7d4136","#b4613c","#e6a057","#f2c58d","#ffad45","#fff1b0","#564a48","#9f8d73"],
   archivist:["#1d1527","#402538","#773449","#ae5366","#d58c96","#e6c9aa","#d865c5","#f8e0f0","#4c4869","#a189c4"]
 });
-function r380BossCell(floor,state,frame){
+// R398: cosmetic damage stages follow actual remaining health, never a new combat clock.
+function r398BossDamageBand(e){
+  const hp=Number(e?.hp),max=Number(e?.maxHp);
+  if(!Number.isFinite(hp)||!Number.isFinite(max)||max<=0)return 0;
+  const ratio=Math.max(0,Math.min(1,hp/max));
+  return ratio<=.33?2:ratio<=.66?1:0;
+}
+function r380BossCell(floor,state,frame,damageBand=0){
   const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",pal=R380_BOSS_PALETTES[kind],width=48,height=54,colours=["",...pal],pixels=new Uint8Array(width*height),f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const put=(x,y,c)=>{if(x>=0&&x<width&&y>=0&&y<height)pixels[y*width+x]=c};
   const rect=(x,y,w,h,c)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)put(i,j,c)};
@@ -2561,14 +2608,30 @@ function r380BossCell(floor,state,frame){
     for(let i=0;i<2;i++){rect(18,by+2+i*2,4,1,attack?7:3);rect(26,by+2+i*2,4,1,attack?7:3)}
     rect(12+stride,49,7,2,2);rect(29-stride,49,7,2,2);
   }
+  // Distinct chipped surfaces and fissures. Keep every mark inside opaque
+  // body pixels so the original pose, attack silhouette and hitbox stay intact.
+  const band=damageBand===2?2:damageBand===1?1:0;
+  if(band){
+    const mark=(x,yy,c)=>{const py=yy+y;if(x>=0&&x<width&&py>=0&&py<height&&pixels[py*width+x]>1)put(x,py,c)};
+    const cracks=kind==="maw"
+      ? [[[17,9],[18,10],[18,11],[19,12],[20,12],[21,13]],[[30,14],[29,15],[29,16],[28,17],[27,17]],[[12,26],[13,27],[13,28],[14,29]]]
+      :kind==="furnace"
+      ? [[[15,16],[16,17],[16,18],[17,19]],[[32,34],[31,35],[30,35],[29,36],[29,37]],[[7,14],[8,15],[9,15],[10,16]]]
+      : [[[17,24],[18,25],[18,26],[17,27],[16,28]],[[31,26],[30,27],[30,28],[31,29],[32,30]],[[13,38],[14,39],[15,39],[16,40]]];
+    for(let i=0;i<(band===1?1:cracks.length);i++)for(const [x,yy] of cracks[i]){
+      mark(x,yy,1);
+      mark(x+1,yy,kind==="furnace"?7:kind==="archivist"?4:5);
+    }
+  }
   return {kind,width,height,pixels,colours};
 }
 const r380BossCells=new Map();
-function r380BossCanvas(floor,state,frame){
-  const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",key=[kind,state,frame].join(":");
+function r380BossCanvas(floor,state,frame,damageBand=0){
+  const band=damageBand===2?2:damageBand===1?1:0;
+  const kind=floor>=15?"archivist":floor>=10?"furnace":"maw",key=[kind,state,frame,band].join(":");
   if(r380BossCells.has(key))return r380BossCells.get(key);
   if(typeof document==="undefined")return null;
-  const cell=r380BossCell(floor,state,frame),image=document.createElement("canvas");
+  const cell=r380BossCell(floor,state,frame,band),image=document.createElement("canvas");
   image.width=cell.width;image.height=cell.height;const c=image.getContext("2d");if(!c)return null;
   for(let y=0;y<cell.height;y++)for(let x=0;x<cell.width;x++){const i=cell.pixels[y*cell.width+x];if(i){c.fillStyle=cell.colours[i];c.fillRect(x,y,1,1)}}
   r380BossCells.set(key,image);return image;
@@ -2579,7 +2642,7 @@ function r380BossFrame(pose,now,still){
   return {state,frame};
 }
 function r380DrawBossArt(e,floor,pose,now,still){
-  const {state,frame}=r380BossFrame(pose,now,still),image=r380BossCanvas(floor,state,frame);
+  const {state,frame}=r380BossFrame(pose,now,still),image=r380BossCanvas(floor,state,frame,r398BossDamageBand(e));
   if(!image)return false;
   ctx.save();try{ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.scale(Number(e?.facing?.x)<0?-1:1,1);
     if(Number(e?.flash||0)>0&&!still)ctx.filter="brightness(1.35)";
@@ -2647,6 +2710,18 @@ function drawEnemyChargeTelegraph(e,cx,cy){
     if(!vx&&!vy)vx=1;
   }
   const length=Math.hypot(vx,vy)||1,ux=vx/length,uy=vy/length,radius=Math.max(19,Math.round(C.tile*.45));
+  // R402: indicate all three cells of the committed Vanguard charge.
+  // The original arrow remains for every other charger and named enemy.
+  if(e.r402ChargeDir){
+    const d=e.r402ChargeDir,t=C.tile;
+    ctx.save();try{
+      ctx.lineWidth=2;ctx.strokeStyle="#ffbd68";ctx.fillStyle="rgba(255,109,53,.16)";
+      for(let i=1;i<=3;i++){
+        const x=cx+d.x*t*i-t*.40,y=cy+d.y*t*i-t*.40;
+        ctx.fillRect(x,y,t*.80,t*.80);ctx.strokeRect(x,y,t*.80,t*.80);
+      }
+    }finally{ctx.restore()}
+  }
   const tipX=cx+ux*(radius+10),tipY=cy+uy*(radius+10);
   const baseX=cx+ux*(radius-7),baseY=cy+uy*(radius-7);
   ctx.save();ctx.imageSmoothingEnabled=false;

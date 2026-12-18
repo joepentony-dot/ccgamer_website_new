@@ -38,7 +38,7 @@ assert.equal(scout.r299AlarmSpent,true);assert.equal(notices,3);assert.equal(api
 assert.ok(ai.includes("if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}"));
 assert.ok(ai.includes("if(r334AlarmStep(e,seen,dt,host,map,hooks,world))return true;"));
 const hunter=make("e5","hunter","vanguard");los=false;assert.equal(api.r299RoleStep(hunter,p,2,host,[],hooks,{}),false);los=true;
-assert.equal(api.r299RoleStep(hunter,p,2,host,[],hooks,{}),true);assert.equal(hunter.chargeTelegraphMs,360);
+assert.equal(api.r299RoleStep(hunter,p,2,host,[],hooks,{}),true);assert.equal(hunter.chargeTelegraphMs,650);assert.deepEqual(hunter.r402ChargeDir,{x:1,y:0});
 const ranger=make("e6","ranger","skirmisher");blocked=true;assert.equal(api.r299RoleStep(ranger,p,2,host,[],hooks,{}),false);blocked=false;
 sanctuary=true;assert.equal(api.r299RoleStep(ranger,p,2,host,[],hooks,{}),false);sanctuary=false;
 assert.equal(api.r299RoleStep(ranger,p,2,host,[],hooks,{}),true);assert.deepEqual([ranger.x,ranger.y],[2,3]);assert.equal(shots,1);
