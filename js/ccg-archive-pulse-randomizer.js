@@ -122,6 +122,7 @@
             }
             remember(picks.map(g=>g.slug),currentFeature());
             pulse.dataset.ccgEveryVisitRandomized="true";
+            window.dispatchEvent(new Event("ccg:home-discovery-rotated"));
             if(status)status.textContent=announce?"Two new games selected.":"";
         } catch(error) {
             if(status)status.textContent=announce?"Unable to load more games. Try again online.":"";

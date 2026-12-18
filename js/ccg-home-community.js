@@ -106,7 +106,7 @@
     return node;
   }
 
-  function renderCommunity(mount, pick, score, reviewState, row, titles) {
+  function renderCommunity(mount, pick, score, reviewState, row, titles, scorePending = false) {
     const copy = element("div", "home-community-latest__copy", "");
     copy.append(element("strong", "", "Rate the games you remember"));
     copy.append(element("p", "home-community-latest__review", "Your scores out of 10 help other Commodore gamers discover their next favourite."));
@@ -115,7 +115,7 @@
       feature.append(element("span", "home-community-rating-pick__title", pick.title));
       const status = score
         ? score.count ? score.average.toFixed(1) + "/10 · " + score.count + (score.count === 1 ? " community vote" : " community votes") : "Not rated yet"
-        : "Community score unavailable";
+        : scorePending ? "Checking community score…" : "Community score unavailable";
       feature.append(element("span", "home-community-rating-pick__score", status));
       const rate = element("a", "ccg-community-btn", "Rate this game");
       rate.href = gameUrl(pick.key) + "#ccg-community-game-title";
@@ -138,38 +138,82 @@
       const body = text(row.body).trim();
       recent.append(game, element("p", "home-community-latest__review", body ? "“" + (body.length > 140 ? body.slice(0, 137) + "…" : body) + "”" : "Read the latest member review."));
     } else {
-      recent.append(element("p", "home-community-latest__review", reviewState === "empty" ? "No public reviews yet. Share your first verdict." : "Reviews are temporarily unavailable."));
+      recent.append(element("p", "home-community-latest__review", reviewState === "empty" ? "No public reviews yet. Share your first verdict." : reviewState === "loading" ? "Checking the latest community review…" : "Reviews are temporarily unavailable."));
     }
     copy.append(recent);
     mount.replaceChildren(copy);
   }
 
-  async function init() {
+  function init() {
     installLostSizzlerHeroLogo();
     const mount = document.getElementById(mountId);
     if (!mount) return;
-    const pick = selectedGame();
-    let score = null, row = null, reviewState = "unavailable", titles = new Map();
-    try {
-      if (!window.ccgSupabase) throw Error("Community client unavailable");
-      const supabase = await window.ccgSupabase.getClient();
-      const [scoreResult, reviewResult] = await Promise.allSettled([
-        pick ? supabase.rpc("ccg_game_rating_summary", { p_game_key: pick.key }) : Promise.resolve(null),
-        supabase.from("comments").select("game_key,body,created_at").eq("deleted", false).not("game_key", "is", null).order("created_at", { ascending: false }).limit(1)
-      ]);
-      if (scoreResult.status === "fulfilled" && scoreResult.value && !scoreResult.value.error) {
-        const data = scoreResult.value.data;
-        score = ratingSummary(Array.isArray(data) ? data[0] : data);
+    let pick = null, score = null, scorePending = false, row = null;
+    let reviewState = "loading", titles = new Map();
+    let generation = 0, clientPromise;
+    const paint = () => renderCommunity(mount, pick, score, reviewState, row, titles, scorePending);
+
+    function client() {
+      if (!clientPromise) {
+        clientPromise = Promise.resolve().then(() => {
+          if (!window.ccgSupabase) throw Error("Community client unavailable");
+          return window.ccgSupabase.getClient();
+        }).catch(error => {
+          clientPromise = null;
+          throw error;
+        });
       }
-      if (reviewResult.status === "fulfilled" && !reviewResult.value.error && Array.isArray(reviewResult.value.data)) {
-        row = reviewResult.value.data[0] || null;
-        reviewState = row && safeGameKey(row.game_key) ? "ready" : row ? "unavailable" : "empty";
-        if (reviewState === "ready") titles = await loadGameTitles();
-      }
-    } catch (error) {
-      console.warn("[CCG HOME COMMUNITY] Read unavailable", error);
+      return clientPromise;
     }
-    renderCommunity(mount, pick, score, reviewState, row, titles);
+
+    async function refreshPick() {
+      const next = selectedGame();
+      if (generation && next?.key === pick?.key && next?.title === pick?.title) return;
+      const requestedGeneration = ++generation;
+      pick = next;
+      score = null;
+      scorePending = Boolean(next);
+      paint(); // The title and rate link follow the visible card immediately.
+      if (!next) return;
+      let resultScore = null;
+      try {
+        const supabase = await client();
+        // A newer rotation may have occurred even before the client was ready.
+        if (requestedGeneration !== generation) return;
+        const result = await supabase.rpc("ccg_game_rating_summary", { p_game_key: next.key });
+        if (result && !result.error) {
+          const data = result.data;
+          resultScore = ratingSummary(Array.isArray(data) ? data[0] : data);
+        }
+      } catch (error) {
+        console.warn("[CCG HOME COMMUNITY] Rating unavailable", error);
+      }
+      // A slow response from a previous pick must never update the newer card.
+      if (requestedGeneration !== generation) return;
+      score = resultScore;
+      scorePending = false;
+      paint();
+    }
+
+    async function loadReview() {
+      try {
+        const supabase = await client();
+        const result = await supabase.from("comments").select("game_key,body,created_at").eq("deleted", false).not("game_key", "is", null).order("created_at", { ascending: false }).limit(1);
+        if (!result.error && Array.isArray(result.data)) {
+          row = result.data[0] || null;
+          reviewState = row && safeGameKey(row.game_key) ? "ready" : row ? "unavailable" : "empty";
+          if (reviewState === "ready") titles = await loadGameTitles();
+        } else reviewState = "unavailable";
+      } catch (error) {
+        reviewState = "unavailable";
+        console.warn("[CCG HOME COMMUNITY] Review unavailable", error);
+      }
+      paint(); // Independent of rotation; never fetch the latest review per shuffle.
+    }
+
+    window.addEventListener("ccg:home-discovery-rotated", refreshPick);
+    void refreshPick();
+    void loadReview();
   }
 
   if (document.readyState === "loading") {
