@@ -1133,7 +1133,10 @@ function damageFurnitureAt(x,y,power=1,attacker=null){
       host.items=host.items||[];
       if(!host.items.some(row=>row.id===id))host.items.push(item);
     }
-    S.sfx(result.destroyed?"woodbreak":"woodhit");host.revision=(host.revision||0)+1;return true;
+    const ceramic=/(?:^|[-_])(?:pot|urn|vase)$/.test(String(target.prop.kind||""));
+    S.sfx(result.destroyed?(ceramic?"potbreak":"woodbreak"):"woodhit");
+    if(ceramic)onFX({type:result.destroyed?"furniture":"furniture-hit",x:target.prop.x,y:target.prop.y,color:"#b47c58",material:"ceramic"});
+    host.revision=(host.revision||0)+1;return true;
   }
   if(blocker.structural){S.sfx("wall");floatText(blocker.x,blocker.y,"SOLID",P.grey);return true}
   blocker.hp=Math.max(0,Number(blocker.hp??2)-Math.max(1,Number(power)||1));const decor=(world.decor||[]).find(d=>d.id===blocker.id);if(decor)decor.hp=blocker.hp;
