@@ -15,7 +15,7 @@ function tryKnockPosition(ent,dx,dy){
   ent.x=nx;ent.y=ny;return true
 }
 function knockEnemyAway(e,from){if(!e||!from)return;const dx=Math.sign(e.x-from.x),dy=Math.sign(e.y-from.y);if(dx||dy){if(!tryKnockPosition(e,dx,dy)){if(dx)tryKnockPosition(e,dx,0);else if(dy)tryKnockPosition(e,0,dy)}}}
-function knockPlayerAway(p,from){if(!p||!from)return;const direction=W.movementDirection?.(p.x-from.x,p.y-from.y,p.dir)||{x:Math.sign(p.x-from.x),y:Math.sign(p.y-from.y)},dx=direction.x,dy=direction.y,nx=p.x+dx,ny=p.y+dy;if((dx||dy)&&W.playerWalkable(world.map,nx,ny,host)){p.x=nx;p.y=ny}}
+function knockPlayerAway(p,from){if(!p||!from)return;const direction=W.movementDirection?.(p.x-from.x,p.y-from.y,p.dir)||{x:Math.sign(p.x-from.x),y:Math.sign(p.y-from.y)},dx=direction.x,dy=direction.y,nx=p.x+dx,ny=p.y+dy;if((dx||dy)&&r417PlayerWalkable(world.map,nx,ny,host)){p.x=nx;p.y=ny}}
 function collideWithEnemy(p,e,fromX,fromY){
   if(!p||!e)return;
   if(e.treasureBat){
@@ -40,7 +40,7 @@ function collideWithEnemy(p,e,fromX,fromY){
   }
   // Contact pushes both combatants apart. The player takes the impact damage; the enemy does not.
   p.x=fromX;p.y=fromY;p.rx=p.x;p.ry=p.y;tryKnockPosition(e,dx,dy);
-  const backX=fromX-dx,backY=fromY-dy;if(W.playerWalkable(world.map,backX,backY,host)&&!host.enemies.some(o=>o.alive&&o!==e&&o.x===backX&&o.y===backY)){p.x=backX;p.y=backY;p.rx=backX;p.ry=backY}
+  const backX=fromX-dx,backY=fromY-dy;if(r417PlayerWalkable(world.map,backX,backY,host)&&!host.enemies.some(o=>o.alive&&o!==e&&o.x===backX&&o.y===backY)){p.x=backX;p.y=backY;p.rx=backX;p.ry=backY}
   hurtPlayer(p,1,false,e.follower?.name||e.championName||e.kind);S.sfx("hit");showToast("COLLISION",`${e.follower?.name||e.championName||"An enemy"} knocks you back. -1 health.`,"red",5200)
 }
 function d1(){const l=input.has("ArrowLeft")||input.has("KeyA"),r=input.has("ArrowRight")||input.has("KeyD"),u=input.has("ArrowUp")||input.has("KeyW"),d=input.has("ArrowDown")||input.has("KeyS");const x=(r?1:0)-(l?1:0),y=(d?1:0)-(u?1:0);return x||y?{x,y}:null}
@@ -268,7 +268,36 @@ function tryChest(p,x,y){
      (typeof tileInRenderView==="function"&&!tileInRenderView(x,y,2)))return true;
   return openChest(p,c)
 }
-function diagonalClear(dx,dy,p){if(!dx||!dy)return true;return W.playerWalkable(world.map,p.x+dx,p.y,host)&&W.playerWalkable(world.map,p.x,p.y+dy,host)}
+// R417: stationary friendly actors block player movement only. Do not change
+// the world's generation, projectile or enemy pathfinding walkability contract.
+function r417NpcAt(h,x,y){
+  if(!h)return null;
+  const at=n=>n&&n.active!==false&&n.x===x&&n.y===y;
+  const shops=h.shops?.length?h.shops:[h.trader].filter(Boolean);
+  const shop=shops.find(n=>n?.active&&at(n));
+  if(shop)return {npc:shop,kind:"shop"};
+  if(at(h.r413Instructor))return {npc:h.r413Instructor,kind:"instructor"};
+  if(at(h.r349Questgiver))return {npc:h.r349Questgiver,kind:"quest"};
+  const resident=(h.r414Residents||[h.r383Resident].filter(Boolean)).find(n=>n?.active&&at(n));
+  if(resident)return {npc:resident,kind:"resident"};
+  // The escorted scout remains a moving companion, not a permanent obstacle.
+  if(at(h.rescue)&&!h.rescue.rescued&&!h.rescue.following)return {npc:h.rescue,kind:"rescue"};
+  return null;
+}
+function r417PlayerWalkable(map,x,y,h){return W.playerWalkable(map,x,y,h)&&!r417NpcAt(h,x,y)}
+function r417BumpNpc(p,target,dash){
+  if(!p||!target||mode!=="playing"||dash||md(p,target.npc)!==1)return false;
+  if(target.kind==="shop")return Boolean(openShop(target.npc,p));
+  if(target.kind==="instructor"){
+    showToast("MASTER GARRICK · "+target.npc.title,target.npc.copy,"gold",10000,{retain:true});
+    return true;
+  }
+  // Existing approach-driven contracts remain intact until explicit dialogue
+  // ownership is introduced; never double-claim or auto-accept on a bump.
+  if(target.kind==="rescue"){triggerRescue(p);return true}
+  return false;
+}
+function diagonalClear(dx,dy,p){if(!dx||!dy)return true;return r417PlayerWalkable(world.map,p.x+dx,p.y,host)&&r417PlayerWalkable(world.map,p.x,p.y+dy,host)}
 function activateSwitch(s,p,shot=false){
   if(!s?.active)return false;
   if(s.r321Reset){
@@ -895,7 +924,7 @@ function updateBoulder(dt){
       // Never shove a respawned player or push into another live actor.
       if(mode!=="playing"||!(p.health>0)||p.x!==x||p.y!==y)continue;
       const nx=x+dx,ny=y+dy;
-      if(W.playerWalkable(world.map,nx,ny,host)&&!localPlayers().some(q=>q!==p&&q.health>0&&q.x===nx&&q.y===ny)&&!(host.enemies||[]).some(q=>q.alive&&q.x===nx&&q.y===ny)){p.x=nx;p.y=ny}
+      if(r417PlayerWalkable(world.map,nx,ny,host)&&!localPlayers().some(q=>q!==p&&q.health>0&&q.x===nx&&q.y===ny)&&!(host.enemies||[]).some(q=>q.alive&&q.x===nx&&q.y===ny)){p.x=nx;p.y=ny}
     }
     if(b.x===tx&&b.y===ty){
       b.active=false;b.cleared=true;
@@ -926,8 +955,10 @@ function movePlayer(p,dx,dy,dash=false){
   const direction=W.movementDirection?.(dx,dy,p.dir)||{x:dx,y:dy};dx=direction.x;dy=direction.y;if(!dx&&!dy)return;p.dir={x:dx,y:dy};const ox=p.x,oy=p.y;
   for(let n=0;n<(dash?2:1);n++){
     if(dx&&dy&&!diagonalClear(dx,dy,p)){if(n===0)S.sfx("wall");break}
-    const warp=(!dy)?W.tunnelDestination(world,p.x,p.y,dx,dy):null;if(warp){if(!W.playerWalkable(world.map,warp.x,warp.y,host)){if(n===0)S.sfx("wall");break}p.x=warp.x;p.y=warp.y;p.rx=warp.x;p.ry=warp.y;S.sfx("warp");burst(p.x,p.y,P.cyan,18,1.2);movementTriggers(p,true);continue}
+    const warp=(!dy)?W.tunnelDestination(world,p.x,p.y,dx,dy):null;if(warp){if(!r417PlayerWalkable(world.map,warp.x,warp.y,host)){if(n===0)S.sfx("wall");break}p.x=warp.x;p.y=warp.y;p.rx=warp.x;p.ry=warp.y;S.sfx("warp");burst(p.x,p.y,P.cyan,18,1.2);movementTriggers(p,true);continue}
     const nx=p.x+dx,ny=p.y+dy;
+    const npcTarget=r417NpcAt(host,nx,ny);
+    if(npcTarget){r417BumpNpc(p,npcTarget,dash);break}
     const liveGenerator=W.generatorAt(host,nx,ny);
     if(liveGenerator){
       if(n===0)S.sfx("wall");
@@ -945,7 +976,7 @@ function movePlayer(p,dx,dy,dash=false){
       S.sfx(result==="solved"?"door":"wall");
       if(result==="solved"){showToast("STONEWORK VAULT OPEN","The pressure plate releases the supply chest.","gold",6000);updateQuests()}
     }
-    if(!W.playerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
+    if(!r417PlayerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
     p.x=nx;p.y=ny;p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
     const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)r302PlayerImpact(collision,p.dashDamage,"physical",p,{x:-dx,y:-dy});collideWithEnemy(p,collision,ox,oy);break}
     if(host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)hurtPlayer(p,C.stalker.hitDamage,false,C.stalker.name);
