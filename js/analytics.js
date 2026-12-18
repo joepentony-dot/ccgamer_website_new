@@ -372,7 +372,8 @@
 
       // Preserve the existing event and consent gate; add stable reporting fields.
       var productCard = link.closest('[data-ccg-game-pick]');
-      var productId = productCard ? productCard.getAttribute('data-ccg-game-pick') : '';
+      var productKey = productCard ? productCard.getAttribute('data-ccg-game-pick') : '';
+      var productId = '';
       var placement = 'other';
       var marketplace = '';
       try {
@@ -380,7 +381,7 @@
         if (/^(www\.)?amazon\.(co\.uk|com)$/.test(destination.hostname)) {
           marketplace = destination.hostname.endsWith('.co.uk') ? 'UK' : 'US';
           var asin = destination.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/|$)/i);
-          if (!productId && asin) productId = asin[1].toUpperCase();
+          if (asin) productId = asin[1].toUpperCase();
         }
       } catch (error) {
         // Unknown destination: retain legacy click reporting.
@@ -396,7 +397,7 @@
         revenue_route: link.getAttribute('data-ccg-revenue-link') || 'unknown',
         link_url: link.href,
         page_path: window.location.pathname,
-        product_id: productId || 'not_applicable',
+        product_id: productId || productKey || 'not_applicable',
         marketplace: marketplace || 'not_applicable',
         placement: placement
       });
