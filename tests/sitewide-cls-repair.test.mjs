@@ -157,12 +157,12 @@ test('Home owns real mode status, Archive Pulse and artwork in its initial HTML'
   const videos = home.indexOf('class="home-featured-videos"');
   assert(hero >= 0 && hero < archive && archive < pulse && pulse < videos,
     'static Archive Pulse belongs after the primary discovery routes, before featured videos');
-  assert.match(home, /<\/section>\n<script src="\/js\/ccg-archive-pulse-randomizer\.js"><\/script>/);
+  assert.match(home, /<\/section>\n<script src="\/js\/ccg-archive-pulse-randomizer\.js\?v=20261218-home-discovery-1" defer><\/script>/);
   const games = JSON.parse(fs.readFileSync('games/games-index.json'));
   for (const slug of ['ace-of-aces', '20-tons']) {
     const game = games.find(row => row.slug === slug);
     assert(home.includes(`href="/games/${slug}/"`));
-    assert(home.includes(`src="/${game.thumbnail}" width="96" height="72"`));
+    assert(home.includes(`src="/${game.thumbnail}" width="460" height="215"`));
     assert(home.includes(game.title));
   }
 });
@@ -173,15 +173,25 @@ test('approved CLS additions cannot exempt unrelated homepage content or executa
   const baseline = execFileSync('git', ['show', 'origin/main:home.html'], { encoding: 'utf8' });
   const home = fs.readFileSync('home.html', 'utf8');
   assert(isApprovedHomeClsChange(baseline, home));
-  assert(home.includes('href="/choose-your-own-adventure/" class="home-archive-route"'));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('Your brother, your Commodore 64 and 26 endings.', 'Your brother, your Commodore 64 and 99 endings.')));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('href="/choose-your-own-adventure/"', 'href="/external-adventure/"')));
-
-  assert(!isApprovedHomeClsChange(baseline, home.replace('Find Your Way Around CCG', 'Unreviewed redesign')));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('Bitmap Books, Evercade collections', 'unreviewed commercial claims')));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('Fresh Game Pick', 'Unreviewed pick')));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('0000</output>', '9999</output>')));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('/resources/audio/easter-eggs/ccg-ice-cream-speedbal.mp3', '/external.mp3')));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('ccg-do-not-press.css', 'unreviewed.css')));
-  assert(!isApprovedHomeClsChange(baseline, home.replace('data-ccg-first-paint-mode="true">', 'data-ccg-first-paint-mode="true">alert(1);')));
+  assert(home.includes('href="/choose-your-own-adventure/" class="home-archive-route home-discovery-primary"'));
+  const mutations = [
+    ['Your brother, your Commodore 64 and 26 endings.', 'Your brother, your Commodore 64 and 99 endings.'],
+    ['href="/choose-your-own-adventure/"', 'href="/external-adventure/"'],
+    ['Explore the Commodore Archive', 'Unreviewed redesign'],
+    ['Some retro-shop links earn a commission.', 'unreviewed commercial claims'],
+    ['Fresh Game Pick', 'Unreviewed pick'],
+    ['0000</output>', '9999</output>'],
+    ['/resources/audio/easter-eggs/ccg-ice-cream-speedbal.mp3', '/external.mp3'],
+    ['ccg-do-not-press.css', 'unreviewed.css'],
+    ['data-ccg-first-paint-mode="true">', 'data-ccg-first-paint-mode="true">alert(1);'],
+    ['ccg-archive-pulse-randomizer.js?v=20261218-home-discovery-1', 'unreviewed.js'],
+    ['class="home-discovery-shops"', 'class="unreviewed-shops"'],
+    ['href="/games/platforms/c64/"', 'href="/external/"'],
+  ];
+  for (const [from,to] of mutations) {
+    const changed = home.replace(from,to);
+    assert.notEqual(changed,home,'mutation must actually change protected markup: '+from);
+    assert(!isApprovedHomeClsChange(baseline,changed),'unapproved mutation was accepted: '+from);
+  }
+  assert(!isApprovedHomeClsChange(baseline,home.replace('</body>','<script>alert(1)</script></body>')));
 });
