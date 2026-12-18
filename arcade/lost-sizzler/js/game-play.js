@@ -473,6 +473,7 @@ function r382ContractCatalogue(floor){
   const base=r349ContractSpec(floor);
   // R419: purpose-led, floor-local adventures. No routine kill/chest quotas.
   const adventures={
+    wardens:["The Sigil Guard","wardens",1,"Defeat every remaining Sigil defender and clear their chamber.","The Sigil guard still holds the chamber. Break their defence and return alive.",8,"body","Sigilguard Cuirass"],
     arena:["The Sealed Fighting Pit","arena",1,"Enter the sealed arena and defeat every wave to free the chamber.","The gates have shut behind the last expedition. End the ambush and make the chamber safe again.",7,"hands","Pitwarden Grips"],
     rescue:["The Missing Expedition","rescue",1,"Find the trapped scout and escort them into a lit sanctuary.","A scout never returned from the lower passages. Bring them back alive; I will be waiting here.",7,"feet","Pathfinder Boots"],
     memory:["The Sealed Archive","memory",1,"Reproduce the ancient vault's memory sequence.","An old vault contains the records of this dungeon. Its stones remember a pattern. Discover it.",7,"head","Lorekeeper Circlet"],
@@ -486,9 +487,9 @@ function r382ContractCatalogue(floor){
     rooms:["The Uncharted Halls","rooms",3,"Survey three unexplored chambers beyond the sanctuary.","Our maps have blank spaces. Visit the unexplored halls and return with knowledge of what lies beyond.",4,"feet","Cartographer Boots"]
   };
   const preferences={
-    "MARA STONEWARD":["arena","rescue","champions","timed"],
+    "MARA STONEWARD":["wardens","arena","rescue","champions","timed"],
     "ELARA QUILL":["memory","secrets","rooms","torches"],
-    "GARRICK ASH":["champions","timed","arena","generators"],
+    "GARRICK ASH":["wardens","champions","timed","arena","generators"],
     "SISTER ROWAN":["torches","shrines","rescue","memory"],
     "BRAM COPPERHAND":["bridge","generators","arena","secrets"],
     "TAMSIN VEIL":["rescue","secrets","rooms","timed"],
@@ -504,6 +505,7 @@ function r382ContractCatalogue(floor){
 function r382ContractTargets(hostState,stat){
   if(!hostState)return [];
   const targets=(rows,done,valid=()=>true)=>(rows||[]).filter(q=>q&&q.id!=null&&valid(q)).map(q=>({id:String(q.id),done:done(q),roomId:q.roomId,label:q.championName||null}));
+  if(stat==="wardens")return targets(hostState.enemies,q=>q.alive===false,q=>q.sigilDefender===true||(hostState.sigilDefenderIds||[]).includes(q.id));
   if(stat==="arena"||stat==="timed")return targets(stat==="arena"?hostState.arenas:hostState.timedRooms,q=>q.cleared===true);
   if(stat==="champions")return targets(hostState.enemies,q=>q.alive===false,q=>q.champion&&!q.deathStalker&&!q.voidStalker);
   if(stat==="generators")return targets(hostState.generators,q=>q.alive===false);
@@ -527,7 +529,7 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
     const remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done);
     if(remaining.length<spec.goal)continue;
     const selected=spec.stat==="champions"?remaining.slice(0,spec.goal):remaining;
-    return {...spec,encounterTargets:selected.map(q=>q.id),targetHints:selected.map(q=>q.label).filter(Boolean)};
+    return {...spec,...(spec.stat==="wardens"?{goal:selected.length}:{}),encounterTargets:selected.map(q=>q.id),targetHints:selected.map(q=>q.label).filter(Boolean)};
   }
   return null;
 }
@@ -540,6 +542,7 @@ function r419RewardItem(quest){
 }
 function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
   if(quest.claimed)return quest.goal;
+  if(quest.stat==="wardens"&&Array.isArray(quest.encounterTargets)){const rows=r382ContractTargets(hostState,"wardens");const done=quest.encounterTargets.every(id=>rows.some(q=>q.id===id&&q.done));return done&&hostState?.sigilResolved===true?quest.goal:0;}
   if(Array.isArray(quest.encounterTargets)){const allowed=new Set(quest.encounterTargets);return Math.min(quest.goal,r382ContractTargets(hostState,quest.stat).filter(q=>q.done&&allowed.has(q.id)).length);}
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)&&Array.isArray(quest.visitedRoomTargets)){
     const allowed=new Set(quest.roomTargets);
