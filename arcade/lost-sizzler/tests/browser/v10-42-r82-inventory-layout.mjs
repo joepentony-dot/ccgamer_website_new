@@ -67,6 +67,8 @@ async function audit(viewport,label){
   }
   await page.evaluate(()=>{p1.magicSacks=0;renderInventoryPanel()});
 
+  assert.equal(await page.locator("#inventory-loadout .r345-xp-track").count(),1);
+  assert.equal(await page.locator("#r80-wearable-strip .r345-gear-icon").count(),5);
   const layout=await page.evaluate(()=>{
     const rect=selector=>{
       const node=document.querySelector(selector),r=node?.getBoundingClientRect();

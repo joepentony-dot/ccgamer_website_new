@@ -1,3 +1,11 @@
+## 18 December 2026 — live homepage support and CCG Games Home follow-up (candidate only)
+
+Owner screenshots show the mobile CCG Games hub lacks a direct top Home button, and the original homepage support artwork has disappeared. Fresh main `8455a8bf0779b2886ea9818bfd04022cce4bbd7b` (#3361) has all 13 observed push workflow families successful, including Pages. The existing mobile-launchpad stylesheet deliberately hid the support canvas at <=520px; the original 2172x724 local WebP remains intact and was decoded/visually inspected. Restore its central C64/pint/joystick artwork as a reserved mobile crop, with accessible visible four-link card, identical approved URLs/tracking, C64/Amiga styling and desktop original/hotspots unchanged. Add a normal-flow 44px page-local Home anchor immediately before CCG Games hero, retaining canonical header/drawer. No catalogue, intro, Arena, Dungeon or backend changes.
+
+First candidate `fd8564b900acf6cdd9b39fe1cf951bdf7ef88477` passed all 16 local existing homepage/merch/render-blocking source tests and independent review, but native Game Page Release Safeguards rejected the changed Home copy prefix at `sitewide-cls-repair.test.mjs:175`. The precise reversible support heading/prefix normalization is added to the existing strict `home-cls-contract.js`; three new actual mutation checks reject unapproved heading, injected executable and changed support link. Local direct before/after comparison and all three mutation probes pass. New exact-head CI/review and rendered visual checks remain mandatory; no merge or live claim.
+
+Branch `fix/home-support-games-return-20261218` from the verified main. Public code cache advances v324→v325; reconcile other pending cache-owning PRs before release, never overwrite a newer namespace. Local Python test syntax checked; local Chromium binary missing (launcher exists, executable absent), so no local rendered result claimed. Existing Site Safety gains actual source HTML/CSS/artwork browser test at 320/390/430/600/1440 in both modes, four exact links, tap/focus/geometry and real Home click, blocking scripts/external services; captures retained. Require exact-head CI, independent review, fresh-main alignment and guarded merge/deployed review. No paid expenditure.
+
 # CCG Fourthwall merchandising — 15 October 2026
 
 ## Owner request

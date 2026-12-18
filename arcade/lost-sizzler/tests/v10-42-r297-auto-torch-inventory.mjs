@@ -4,9 +4,12 @@ import vm from "node:vm";
 const read=name=>fs.readFileSync(new URL("../js/"+name,import.meta.url),"utf8");
 const source=read("game-local-runtime.js"),i=source.indexOf("function r297AutoTorchPickup("),j=source.indexOf("function floorItemCarryCandidate(",i);
 assert.ok(i>=0&&j>i);
+const box={window:{},Math,Date,console};vm.createContext(box);
+for(const name of ["config.js","progression.js"])vm.runInContext(read(name),box);
+const P=box.window.CCGProgression;
 const C={player:{torchMs:56000}},run={alert:0},document={body:{dataset:{}}},p={torchMs:0,torchBonusMs:1000};
 let effects=0,checks=0;
-const api=new Function("C","run","document","S","showToast",source.slice(i,j)+"return {r297AutoTorchPickup,r297IgniteCollectedTorch,floorItemNeedsSlot}")(C,run,document,{sfx(){effects++}},()=>{});
+const api=new Function("C","run","document","S","showToast","PGR",source.slice(i,j)+"return {r297AutoTorchPickup,r297IgniteCollectedTorch,floorItemNeedsSlot}")(C,run,document,{sfx(){effects++}},()=>{},P);
 const ok=(v,m)=>{assert.ok(v,m);checks++};
 for(const item of [{kind:"torch"},{kind:"loot",loot:{kind:"torch"}}]){
  ok(api.r297AutoTorchPickup(item),"ordinary torch");
@@ -27,7 +30,7 @@ assert.ok(ci>=0&&cj>ci);
 let capacityChecks=0,hasCapacity=false;
 const canTake=new Function("CARRIED_CHEST_LOOT","PGR","r297AutoTorchPickup",stability.slice(ci,cj)+"return chestInventoryCanTake")(
  new Set(["potion","torch","teleport","banishment","artefact"]),
- {inventoryCanAdd(){capacityChecks++;return hasCapacity}},api.r297AutoTorchPickup);
+ {portableSupply:P.portableSupply,inventoryCanAdd(){capacityChecks++;return hasCapacity}},api.r297AutoTorchPickup);
 ok(canTake(p,{kind:"torch"})&&capacityChecks===0,"ordinary torch chest bypasses full backpack");
 ok(!canTake(p,{kind:"torch",r115TrialSupply:true})&&capacityChecks===1,"reserve chest still blocked");
 document.body.dataset.tutorialActive="true";
@@ -38,9 +41,6 @@ delete document.body.dataset.tutorialActive;
 hasCapacity=false;
 ok(!canTake(p,{kind:"potion"})&&capacityChecks===4,"other carried loot still blocked");
 ok(canTake(p,{kind:"armour"})&&capacityChecks===4,"non-carried loot unaffected");
-const box={window:{},Math,Date,console};vm.createContext(box);
-for(const name of ["config.js","progression.js"])vm.runInContext(read(name),box);
-const P=box.window.CCGProgression;
 for(let tier=0;tier<=3;tier++){
  const player={magicSacks:tier,inventory:[],inventorySlots:5,inventoryCapacityVersion:2};
  for(const [kind,base] of [["potion",5],["torch",3],["teleport",5],["mapReveal",2],["banishment",1]]){
