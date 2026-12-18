@@ -880,6 +880,13 @@ function bossBurst(fight,boss,phase){
 function r422ForbiddenLootCell(hostState,x,y){
   return [hostState?.doors,hostState?.traps].some(rows=>(rows||[]).some(o=>o&&Number(o.x)===x&&Number(o.y)===y));
 }
+function r423LocalLootCell(origin){
+  const roomId=W.roomAt(world,origin.x,origin.y);
+  const valid=(x,y)=>world.map[y]?.[x]===0&&!r422ForbiddenLootCell(host,x,y)&&W.playerWalkable(world.map,x,y,host)&&!(host.items||[]).some(o=>o.active!==false&&o.x===x&&o.y===y)&&!(host.chests||[]).some(o=>o.active!==false&&o.x===x&&o.y===y);
+  if(valid(origin.x,origin.y))return {x:origin.x,y:origin.y};
+  for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){const x=origin.x+dx,y=origin.y+dy;if(W.roomAt(world,x,y)===roomId&&valid(x,y))return {x,y};}
+  return null;
+}
 function bossRewardCell(fight){
   const room=world.rooms?.[fight.roomId];if(!room)return null;
   const player=localPlayers().find(p=>p&&p.health>0&&W.roomAt(world,p.x,p.y)===fight.roomId);
@@ -1196,7 +1203,7 @@ function spawnEnemyShot(b){if(!b)return;enemyBullets.push({...b,__v142BornAt:Num
 function damageGenerator(g,power,p){
   if(!g?.alive)return;g.hp-=power;g.hpBarMs=2800;S.sfx("generator");floatText(g.x,g.y,`-${power}`,P.orange);if(g.hp>0)return;
   g.alive=false;run.stats.generators++;stats.generators++;score+=700;let artefact=false;
-  if(Math.random()<.42){const loot={kind:"artefact",rarity:"SIZZLER",name:"Generator Core Artefact",xp:190};host.items.push({id:`gen-artefact-${Date.now()}-${Math.random()}`,x:g.x,y:g.y,kind:"loot",loot,active:true,title:loot.name});artefact=true}
+  const dropCell=r423LocalLootCell(g);if(dropCell&&Math.random()<.42){const loot={kind:"artefact",rarity:"SIZZLER",name:"Generator Core Artefact",xp:190};host.items.push({id:`gen-artefact-${Date.now()}-${Math.random()}`,...dropCell,kind:"loot",loot,active:true,title:loot.name});artefact=true}
   showToast("GENERATOR DESTROYED",`Reinforcements from this machine have stopped. +700 score${artefact?". Its core dropped a rare artefact.":"."}`,"green",8500);SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p.id)||new Set(),world)*100));host.revision++;
 }
 function hitStalker(b){
@@ -1247,7 +1254,8 @@ function furnitureAmbush(blocker,attacker){
 function furnitureItem(blocker){
   host.v131FurnitureItems=Number(host.v131FurnitureItems||0);if(host.v131FurnitureItems>=FURNITURE_ITEM_LIMIT||Math.random()>=FURNITURE_ITEM_CHANCE)return false;
   const roll=Math.random(),kind=roll<.45?"credits":roll<.7?"health":roll<.99?"ammo":"potion",title={credits:"HIDDEN GOLD SCORE COIN",health:"HIDDEN HEALTH PACK",ammo:"HIDDEN AMMO PACK",potion:"HIDDEN RESTORATION POTION"}[kind];
-  host.items.push({id:`furniture-item-${Date.now()}-${Math.random()}`,x:blocker.x,y:blocker.y,kind,active:true,title,furnitureDrop:true});host.v131FurnitureItems++;
+  const dropCell=r423LocalLootCell(blocker);if(!dropCell)return false;
+  host.items.push({id:`furniture-item-${Date.now()}-${Math.random()}`,...dropCell,kind,active:true,title,furnitureDrop:true});host.v131FurnitureItems++;
   floatText(blocker.x,blocker.y,"FOUND!",kind==="health"?P.green:kind==="ammo"?P.cyan:P.gold);return true;
 }
 function damageFurnitureAt(x,y,power=1,attacker=null){
@@ -1640,7 +1648,7 @@ function updateRoomEvents(dt){
   host.nextEvent=(host.nextEvent||30000)-dt;if(host.nextEvent>0)return;host.nextEvent=42000+Math.random()*28000;const r=Math.random();
   if(r<.25){const live=(host.generators||[]).filter(g=>g.alive);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
   else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of host.enemies.filter(e=>e.alive&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}
-  else if(r<.72){const room=world.rooms[Math.floor(Math.random()*world.rooms.length)];if(room&&!room.optional){const q={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared somewhere in the explored dungeon.","cyan",6500)}}
+  else if(r<.72){const room=world.rooms[Math.floor(Math.random()*world.rooms.length)];if(room&&!room.optional){const q=r423LocalLootCell({x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)});if(!q)return;host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared somewhere in the explored dungeon.","cyan",6500)}}
   else{showToast("THE DUNGEON SHIFTS","Lights flicker, mechanisms turn and the patrol pattern changes. Nothing here intends to stay static.","gold",6500);run.alert=Math.min(100,run.alert+8)}host.revision++;
 }
 function processAchievements(){if(!run)return;PGR.checkAchievements(run,p1);const a=run.achievementQueue.shift();if(a)showToast("ACHIEVEMENT UNLOCKED",a.title,"gold",7600)}
