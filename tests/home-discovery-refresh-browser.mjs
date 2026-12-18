@@ -111,6 +111,11 @@ try{
       assert.equal(await p.locator('.home-discovery-platforms a[href="'+route+'"]').count(),1);
       assert.ok((await c.request.get(origin+route)).ok(),"Broken discovery route "+route);
     }
+    const textGeometry=await p.locator(".home-discovery-pulse .ccg-archive-pulse__card").evaluateAll(nodes=>nodes.map(card=>{
+      const title=card.querySelector(".ccg-archive-pulse__name"),meta=card.querySelector(".ccg-archive-pulse__meta"),c=card.getBoundingClientRect(),t=title.getBoundingClientRect(),m=meta.getBoundingClientRect();
+      return {titleHeight:t.height,metaHeight:m.height,titleLine:parseFloat(getComputedStyle(title).lineHeight),metaLine:parseFloat(getComputedStyle(meta).lineHeight),overlap:t.bottom-m.top,clipped:m.bottom-c.bottom};
+    }));
+    assert.ok(textGeometry.every(g=>g.titleHeight<=2*g.titleLine+1&&g.metaHeight<=2*g.metaLine+1&&g.overlap<=1&&g.clipped<=1),JSON.stringify(textGeometry));
     const thumb=p.locator(cards).first().locator("img");
     await thumb.scrollIntoViewIfNeeded();
     await thumb.evaluate(img=>img.decode());
