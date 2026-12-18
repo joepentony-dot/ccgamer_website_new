@@ -95,3 +95,24 @@ assert.match(render,/md\(questNpc,focus\)<=2[^\n]*r416NpcMarker/);
 assert.match(render,/md\(resident,focus\)<=2[^\n]*r416NpcMarker/);
 assert.match(render,/md\(t,focus\)<=2\)r416NpcMarker/);
 console.log("R416 compact NPC marker checks PASS");
+// R417: solid stationary NPCs, adjacent shop entry and movement guard.
+const npcStart=play.indexOf("function r417NpcAt("),npcEnd=play.indexOf("\nfunction ",play.indexOf("function diagonalClear(",npcStart)+10);
+const moveStart=play.indexOf("function movePlayer("),moveEnd=play.indexOf("function dashPlayer(",moveStart);
+assert.ok(npcStart>=0&&npcEnd>npcStart&&moveStart>=0&&moveEnd>moveStart);
+const npcTest=new Function(play.slice(npcStart,npcEnd)+"\n"+play.slice(moveStart,moveEnd)+`
+ let mode="playing",opens=0,spoken=0,rescued=0,steps=0;
+ const host={shops:[{x:2,y:1,active:true}],r349Questgiver:{x:3,y:1},r413Instructor:{x:4,y:1,active:true},r414Residents:[{x:5,y:1,active:true}],rescue:{x:6,y:1},items:[],enemies:[]};
+ const world={map:[],exit:{x:99,y:99}},W={playerWalkable:()=>true,tunnelDestination:()=>null,generatorAt:()=>null},S={sfx(){}},P={cyan:"cyan",green:"green"},p2=null,p={x:1,y:1};
+ const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),openShop=()=>{opens++;mode="shop";return true},showToast=()=>{spoken++},triggerRescue=()=>{rescued++};
+ const weightBridgeBlocks=()=>false,tryDoor=()=>true,tryChest=()=>true,updateRoomMessage=()=>{},reveal=()=>{},movementTriggers=()=>{steps++},trailBetween=()=>{};
+ return {host,p,walk:(x,y)=>r417PlayerWalkable([],x,y,host),bump:(x,y,dash)=>r417BumpNpc(p,r417NpcAt(host,x,y),dash),move:(dx,dy,dash)=>movePlayer(p,dx,dy,dash),resume:()=>{mode="playing"},counts:()=>[opens,spoken,rescued,steps]};`)();
+for(let x=2;x<=6;x++)assert.equal(npcTest.walk(x,1),false);
+assert.equal(npcTest.walk(1,1),true);
+npcTest.move(1,0);assert.equal(npcTest.p.x,1);assert.equal(npcTest.counts()[0],1);
+npcTest.resume();npcTest.move(1,0,true);assert.equal(npcTest.p.x,1);assert.equal(npcTest.counts()[0],1);
+npcTest.move(1,1);assert.equal(npcTest.p.x,1);assert.equal(npcTest.p.y,1);
+assert.equal(npcTest.bump(4,1,false),false);
+npcTest.move(0,1);assert.equal(npcTest.p.y,2);assert.equal(npcTest.counts()[3],1);
+npcTest.host.rescue.following=true;assert.equal(npcTest.walk(6,1),true);
+npcTest.host.shops[0].active=false;assert.equal(npcTest.walk(2,1),true);
+console.log("R417 solid NPC movement checks PASS");
