@@ -51,6 +51,12 @@
                 <p>Browse retro computers, controllers and books. Each product links directly to its Amazon listing.</p>
             </div>
             <nav class="ccg-retro-shop__jump" aria-label="Browse products"><a href="#thea1200">Featured Amiga hardware</a><a href="#thec64-mini-black">C64 hardware</a><a href="#c64-micro-switch-joystick">Controllers</a><a href="#c64-visual-compendium">Books</a></nav>
+            <form class="ccg-retro-shop__filters" id="retro-shop-filters" hidden role="search" aria-label="Filter retro products">
+                <label>Search products <input type="search" id="retro-shop-search" placeholder="e.g. Amiga, joystick, books" /></label>
+                <label>Category <select id="retro-shop-category"><option value="all">All products</option><option value="hardware">Hardware</option><option value="controller">Controllers</option><option value="books">Books</option></select></label>
+                <button type="reset">Clear filters</button>
+                <p id="retro-shop-count" role="status" aria-live="polite"></p>
+            </form>
             <div class="ccg-retro-shop__picks-grid"><article class="ccg-retro-shop__pick" id="thea1200" data-ccg-game-pick="thea1200">
                 <div class="ccg-retro-shop__pick-meta"><span>Amiga hardware</span><span>AMIGA HARDWARE PICK</span></div>
                 <h3>THEA1200</h3>
@@ -168,5 +174,6 @@
         <p>Independent retro gaming website. Some Amazon links are affiliate links; manufacturers and publishers have not endorsed this page.</p>
     </footer>
     <script>document.querySelectorAll('[data-ccg-year]').forEach(function (node) { node.textContent = new Date().getFullYear(); });</script>
+    <script src="/resources/js/retro-shop.js" defer></script>
 </body>
 </html>
