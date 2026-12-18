@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
+const box={window:{},Math,Date,console};vm.createContext(box);
+for(const n of ["config.js","progression.js","world.js","systems.js"])vm.runInContext(read(n),box);
+const {CCGWorld:W,CCGSystems:SYS,CCGProgression:P,CCG_CONFIG:C}=box.window;
+const core=read("game-core.js"),play=read("game-play.js"),render=read("game-render.js");
+let rooms=0,first=0,decor=0,ceramics=0;
+const retired=new Set(["terminal","console","driveBench","tapeStack","slotRack","speaker","lightBar","reactor","coil","cable","pipe"]);
+for(let i=0;i<24;i++){
+ const run=P.makeRun({seed:"R414-resident-"+i});run.floor=1+i%4;
+ const world=W.generate(P.floorSeed(run));world.floor=run.floor;
+ const h=W.createHostState(world);SYS.decorate(world,h,run);
+ SYS.prepareSanctuaryPads(world,h);SYS.prepareSanctuaryResident(world,h,run);
+ const expected=world.sanctuaryRooms.filter(id=>id!==world.exitRoomId&&!world.rooms[id].dangerous&&!world.rooms[id].dedicatedHazard);
+ assert.equal(h.r414Residents.length,expected.length);
+ assert.equal(new Set(h.r414Residents.map(n=>n.contractKey)).size,expected.length);
+ for(const id of expected){
+  const npc=h.r414Residents.find(n=>n.roomId===id);
+  assert.ok(npc?.active&&W.playerWalkable(world.map,npc.x,npc.y,h)&&SYS.isPermanentLit(world,npc.x,npc.y));
+  rooms++;if(run.floor===1)first++;
+ }
+ for(const d of world.decor){assert.ok(!retired.has(d.type));decor++;}
+ const room=world.rooms.find(q=>!q.optional&&!q.sanctuary&&!q.dedicatedHazard&&!q.dangerous&&q.id!==world.startRoomId&&q.id!==world.exitRoomId);
+ if(room){
+  const prop={id:"pot",kind:"burial-urn",x:room.x+2,y:room.y+2,hp:1,destroyed:false};
+  h.v142BreakableInteractions={rooms:[{roomId:room.id,props:new Map([["pot",prop]])}]};
+  W.placeWoodenObjectives(world,h);
+  if(!prop.v293UnplacedWood){ceramics++;assert.ok(W.woodenObjectiveAt(h,prop.x,prop.y));assert.ok(!W.walkable(world.map,prop.x,prop.y,h));prop.destroyed=true;assert.equal(W.woodenObjectiveAt(h,prop.x,prop.y),null);}
+ }
+ for(const flag of ["tutorialSandbox","daily","specialMode","tutorial"]){SYS.prepareSanctuaryResident(world,h,{...run,[flag]:true});assert.equal(h.r414Residents.length,0);}
+}
+assert.ok(rooms>=24&&first>0&&ceramics>0);
+const start=core.indexOf("function trainingChamberPlan("),end=core.indexOf("function startWorld(",start);
+const training=new Function("C","W","SYS",core.slice(start,end)+"return {r413TrainingLayout,r413InstallInstructor,prepareTrainingCombat,prepareTrainingEquipment,prepareTrainingMerchant,prepareTrainingTrap,prepareTrainingAlchemy,prepareTrainingRecovery};")(C,W,SYS);
+for(const [id,fn,counts] of [
+ ["combat-basics","prepareTrainingCombat",[1,3,0,0]],["equipment-basics","prepareTrainingEquipment",[0,0,0,0]],
+ ["merchant-basics","prepareTrainingMerchant",[0,0,1,0]],["trap-basics","prepareTrainingTrap",[0,1,0,1]],
+ ["alchemy-basics","prepareTrainingAlchemy",[0,0,1,0]],["recovery-basics","prepareTrainingRecovery",[0,0,0,1]],
+ ["guardian-basics","prepareTrainingGuardian",[1,0,0,0]]
+]){
+ const run={tutorialSandbox:true,trainingChamber:id,floor:1};
+ const a=training.r413TrainingLayout("R413-"+id,run),spawn=(training[fn]||SYS[fn])(a.world,a.host,run);
+ assert.ok(spawn&&training.r413InstallInstructor(a.world,a.host,run,spawn));
+ assert.equal(a.world.rooms.length,1);assert.equal(a.world.map.flat().filter(x=>x===0).length,117);
+ assert.equal(JSON.stringify([a.host.enemies.length,a.host.items.length,a.host.shops.length,a.host.hazardRooms.length]),JSON.stringify(counts));
+ assert.equal(a.host.floorElapsed,0);assert.ok(W.playerWalkable(a.world.map,spawn.x,spawn.y,a.host));
+ assert.ok(Math.abs(a.host.r413Instructor.x-spawn.x)+Math.abs(a.host.r413Instructor.y-spawn.y)<=2);
+}
+assert.equal(training.r413TrainingLayout("campaign",{tutorialSandbox:false,trainingChamber:"combat-basics"}),null);
+const i=play.indexOf("function r349ContractSpec("),j=play.indexOf("function triggerTrader(",i);
+const contract=new Function(play.slice(i,j)+
+ `let run={floor:1,stats:{kills:0,chests:0,rooms:0},gold:0},mode="playing";
+ const residents=[{id:"a",contractKey:"1",contractFloor:2,x:4,y:4,active:true},{id:"b",contractKey:"1:3",contractFloor:3,x:8,y:8,active:true}];
+ const host={r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
+ return {run,p,interact:()=>r383ResidentInteraction(p)};`)();
+assert.equal(contract.interact(),true);contract.p.x=8;contract.p.y=7;assert.equal(contract.interact(),true);
+const ledger=contract.run.r383ResidentContracts,a=ledger["1"],b=ledger["1:3"];
+assert.ok(a&&b&&a.stat!==b.stat&&a.npcId!==b.npcId);
+contract.run.stats[a.stat]=a.goal;contract.run.stats[b.stat]=b.goal;
+assert.equal(contract.interact(),true);assert.equal(contract.run.gold,b.gold);
+assert.equal(contract.interact(),false);contract.p.x=4;contract.p.y=3;
+assert.equal(contract.interact(),true);assert.equal(contract.run.gold,a.gold+b.gold);
+assert.equal(contract.interact(),false);
+assert.match(render,/for\(const resident of host\.r414Residents/);
+assert.match(play,/r413InstructorInteraction\(p\);r349QuestgiverInteraction\(p\);r383ResidentInteraction\(p\)/);
+assert.match(play,/if\(run\?\.tutorialSandbox&&world\?\.r413Training\)return;/);
+const lo=core.indexOf("function r415LevelCard("),hi=core.indexOf("function showNextLevelChoice(",lo);
+const ui=new Function(core.slice(lo,hi)+"return {card:r415LevelCard,art:r415LevelArt}")();
+for(const id of ["might","vitality","agility","endurance","luck","arcana"])for(const value of [5,6,9,10,15]){
+ const card=ui.card({rpgStats:{[id]:value}},{id:"v142-stat-"+id,name:id,desc:"full"});
+ assert.equal(card.change,value+" → "+(value+1));assert.ok(card.benefit&&ui.art(card.art).startsWith("<svg"));
+}
+assert.ok(ui.card({rpgStats:{vitality:9}},{id:"v142-stat-vitality"}).milestone);
+assert.match(core,/PGR\.applySkill\(p,s\.id\)/);
+assert.match(read("v10-42-procedural-overhaul.js"),/POINTS?[^\n]*AVAILABLE|POINTS"\} AVAILABLE/);
+assert.match(read("v10-42-r9-breakable-presentation-director.js"),/prop\.destroyed&&\/\(\?:\^\|\[-_\]\)\(\?:pot\|urn\|vase\)/);
+console.log("R412–R415 authored practice, fantasy scenery, Sanctuary resident and level card checks PASS",rooms,first,decor,ceramics);
