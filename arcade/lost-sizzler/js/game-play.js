@@ -1607,7 +1607,7 @@ function updateNamedEncounters(){
 // chamber sealed after every actual Sigil defender is already dead. Recover
 // ONLY that impossible state; living defenders and incomplete objectives keep
 // all their normal doors and encounter rules.
-function reconcileClearedSigilLockdown(){
+function reconcileClearedSigilLockdown(normalVictory=false){
   if(!host?.sigilLockdown||host.sigilResolved||host.sigilRoomId==null||!host.objective?.complete)return false;
   if(SYS.sigilDefendersAlive(host).length>0)return false;
   const hasSigil=Boolean(host.exitSigilCollected)||(host.items||[]).some(item=>item?.active&&item.kind==="exitSigil");
@@ -1639,7 +1639,7 @@ function reconcileClearedSigilLockdown(){
   }
   host.revision=(Number(host.revision)||0)+1;
   try{S.sfx("dooropen")}catch(_){}
-  showToast("SIGIL CHAMBER RECOVERED","All Sigil defenders are gone. The stalled chamber doors have reopened; the Exit Sigil is available.","gold",9000);
+  showToast(normalVictory?"SIGIL CHAMBER CLEARED":"SIGIL CHAMBER RECOVERED",normalVictory?"Every defender is down. Recover the Exit Sigil and return to the exit.":"All Sigil defenders are gone. The reinforced doors are releasing; the Exit Sigil is available.","gold",9000);
   return true
 }
 function updateFloorObjective(){
