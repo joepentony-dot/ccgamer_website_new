@@ -10,6 +10,8 @@ on:
       - ".github/workflows/year-platform-archives.yml"
       - "scripts/generate-year-platform-pages.js"
       - "tests/year-singleton-seo.test.mjs"
+      - "tests/year-platform-filter-mutations.test.cjs"
+      - "tests/year-platform-filter-browser.cjs"
       - "scripts/integrate-year-platform-discovery.js"
       - "scripts/validate-year-platform-discovery.js"
       - "scripts/validate-search-home-contract.js"
@@ -36,6 +38,8 @@ on:
       - ".github/workflows/year-platform-archives.yml"
       - "scripts/generate-year-platform-pages.js"
       - "tests/year-singleton-seo.test.mjs"
+      - "tests/year-platform-filter-mutations.test.cjs"
+      - "tests/year-platform-filter-browser.cjs"
       - "scripts/integrate-year-platform-discovery.js"
       - "scripts/validate-year-platform-discovery.js"
       - "scripts/validate-search-home-contract.js"
@@ -140,8 +144,8 @@ jobs:
           node --check tools/seo/generate-sitemap.js
           node --check js/year-platform-archives.js
 
-      - name: Validate source-backed singleton-year SEO
-        run: node --test tests/year-singleton-seo.test.mjs
+      - name: Validate source-backed singleton-year SEO and archive filter mutations
+        run: node --test tests/year-singleton-seo.test.mjs tests/year-platform-filter-mutations.test.cjs
 
       - name: Regenerate Phase 4B archive foundations
         run: node scripts/generate-year-platform-pages.js
@@ -310,3 +314,42 @@ jobs:
             docs/seo-baseline/phase-4b-year-platform-archives.md \
             docs/seo-baseline/phase-4c-year-platform-discovery.md \
             docs/seo-baseline/phase-4d-year-platform-validation.md
+
+  native-filter-mutations:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify actual archive filtering in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ccg-archive-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory baseline >/tmp/ccg-archive-base.log 2>&1 &
+          BASE=$!
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate >/tmp/ccg-archive-head.log 2>&1 &
+          HEAD=$!
+          trap 'kill "$BASE" "$HEAD" 2>/dev/null || true' EXIT
+          for port in 8123 8124; do
+            for i in $(seq 1 30); do
+              if curl -fsS -o /dev/null "http://127.0.0.1:$port/games/platforms/c64/"; then break; fi
+              sleep 1
+            done
+            curl -fsS -o /dev/null "http://127.0.0.1:$port/games/platforms/c64/"
+          done
+          CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-archive-browser/node_modules/playwright-core" CHROME_BIN="$(command -v google-chrome || command -v chromium)" node candidate/tests/year-platform-filter-browser.cjs
