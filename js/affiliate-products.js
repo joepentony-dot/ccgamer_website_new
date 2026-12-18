@@ -216,6 +216,40 @@
         );
         if (!cta) return null;
 
+        const photos = {
+            "thea1200": "https://retrogames.biz/images/thea1200/showcase-05-1.jpg",
+            "thec64-mini-black": "https://retrogames.biz/images/thec64-mini-black/showcase/1.png",
+            "thec64-handheld": "https://www.hypermegatech.com/wp-content/uploads/2026/04/C64-Handheld-Console-Open.png",
+            "c64-micro-switch-joystick": "https://retrogames.biz/images/thejoystick/showcase/1.jpg",
+            "quickshot-ii": "https://retrogames.biz/images/thequickshot-ii/showcase/2.png",
+            "8bitdo-m30": "https://www.8bitdo.com/images/2023/m30-bluetooth/m30-bluetooth-black.png?00=",
+            "8bitdo-ultimate-2": "https://www.8bitdo.com/images/2025/ultimate-2-wireless/ultimate-2-wireless-black.png?00=",
+            "c64-visual-compendium": "https://www.bitmapbooks.com/cdn/shop/products/DSCF5434_2000x1334.jpg?v=1652878121",
+            "amiga-visual-compendium": "https://www.bitmapbooks.com/cdn/shop/products/DSCF8643_1800x1200.jpg?v=1652876481",
+            "the-spectrum": "https://retrogames.biz/images/thespectrum/showcase/1.jpg"
+        };
+        const photoUrl = photos[entry.id];
+        if (photoUrl) {
+            const photo = createAffiliateLink(product, config, "affiliate-product-card__photo");
+            if (photo) {
+                photo.textContent = "";
+                photo.setAttribute("aria-label", "View " + toSafeString(product.title) + " on Amazon UK (affiliate link)");
+                const img = document.createElement("img");
+                img.src = photoUrl;
+                img.alt = toSafeString(product.title);
+                img.width = 640;
+                img.height = 360;
+                img.loading = "lazy";
+                img.decoding = "async";
+                img.referrerPolicy = "no-referrer";
+                img.addEventListener("error", () => photo.remove(), { once: true });
+                photo.appendChild(img);
+                article.appendChild(photo);
+            }
+        }
+        cta.setAttribute("data-ccg-product-id", entry.id);
+        cta.setAttribute("data-ccg-placement", "game-picks-button");
+        cta.setAttribute("data-ccg-marketplace", "UK");
         article.append(topLine, heading);
         if (description.textContent) article.appendChild(description);
         article.appendChild(cta);
