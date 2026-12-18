@@ -35,6 +35,15 @@ try{
   const origin="http://127.0.0.1:"+server.address().port;
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||"/usr/bin/chromium",args:["--no-sandbox","--disable-dev-shm-usage"]});
   const home=origin+"/home.html";
+  const versionedAssets=["/resources/css/home.css","/resources/css/ccg-archive-pulse-thumbnails.css","/resources/css/home-mobile-launchpad.css","/js/ccg-archive-pulse-randomizer.js","/js/home-dynamic.js","/js/ccg-home-community.js"];
+  const revision="20261218-home-discovery-1";
+  const stagedHome=fs.readFileSync(path.join(root,"home.html"),"utf8");
+  for(const asset of versionedAssets){
+    const escaped=asset.replace(/[^a-zA-Z0-9/_-]/g,c=>"\\"+c);
+    const references=[...stagedHome.matchAll(new RegExp('(?:href|src)="(?:'+escaped+'|'+escaped.slice(1)+')(?:\\?([^"]+))?"',"g"))];
+    assert.ok(references.length&&references.every(m=>m[1]==="v="+revision),"Staged homepage must reference the new exact cache key for "+asset);
+  }
+  record("versioned homepage code references survive Pages staging",{assets:versionedAssets.length,revision});
   const newContext=async(options={})=>{
     const c=await browser.newContext({viewport:{width:898,height:900},serviceWorkers:"block",reducedMotion:"reduce",...options});
     await c.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
