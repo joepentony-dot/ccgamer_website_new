@@ -540,8 +540,14 @@ const f5GenStart=gameplaySource.indexOf("function damageGenerator(g,power,p){");
 const f5GenEnd=gameplaySource.indexOf("function hitStalker(",f5GenStart);
 assert.ok(f5DoorStart>=0&&f5DoorEnd>f5DoorStart&&f5GenStart>=0&&f5GenEnd>f5GenStart,
   "Extract real door and generator owners for scripted route regression");
+const f5LootStart=gameplaySource.indexOf("function r422ForbiddenLootCell(");
+const f5LootEnd=gameplaySource.indexOf("function bossRewardCell(",f5LootStart);
+const f5NpcStart=gameplaySource.indexOf("function r417NpcAt(");
+const f5NpcEnd=gameplaySource.indexOf("function r417BumpNpc(",f5NpcStart);
+assert.ok(f5LootStart>=0&&f5LootEnd>f5LootStart&&f5NpcStart>=0&&f5NpcEnd>f5NpcStart);
 const f5Owners=gameplaySource.slice(f5DoorStart,f5DoorEnd)+
-  gameplaySource.slice(f5GenStart,f5GenEnd);
+  gameplaySource.slice(f5GenStart,f5GenEnd)+gameplaySource.slice(f5LootStart,f5LootEnd)+
+  gameplaySource.slice(f5NpcStart,f5NpcEnd);
 const f5Dirs=[[1,0],[-1,0],[0,1],[0,-1]],f5Key=(x,y)=>x+","+y;
 let f5Routes=0,f5DoorCount=0;
 for(let sample=0;sample<12;sample++){
@@ -665,7 +671,7 @@ function emergencySupplyCase({blockLeft=true,blockNorth=true,blockSouth=true,wit
     bridge={switchPos:{x:4,y:4},collapsed:true,rebuilt:false,pitTiles:[{x:5,y:4}],bridgeTiles:[{x:5,y:4}]},
     hostState={items:withLoot?[{id:"standing-loot",x:6,y:4,active:true,kind:"potion"}]:[],
       enemies:[],generators:[],chests:[],deathCaches:[],switches:[],shrines:[],shops:[],doors:[],revision:0},
-    ctx=vm.createContext({host:hostState,world:{map},p1:player,Date,localPlayers:()=>[player],
+    ctx=vm.createContext({host:hostState,world:{map},p1:player,Date,SYS:generatedSystems,localPlayers:()=>[player],
       W:{walkable:(m,x,y)=>m[y]?.[x]===0,playerWalkable:(m,x,y)=>m[y]?.[x]===0},
       S:{sfx(){}},showToast(){}});
   vm.runInContext(bridgeReachCode+";"+bridgeSupplyCode,ctx,{timeout:1200});
@@ -815,7 +821,7 @@ function bridgeCase({sealed=false,occupied=false,items=["banishment"],capacity=0
     chests:occupied?[{x:4,y:5,active:true}]:[],
     deathCaches:occupied?[{x:5,y:4,active:true}]:[],revision:0};
   let now=1000,ctx;
-  ctx=vm.createContext({host:hostState,world:{map},p1:player,score:0,
+  ctx=vm.createContext({host:hostState,world:{map},p1:player,score:0,SYS:generatedSystems,
     Date:{now:()=>now},console,
     W:{walkable:(m,x,y)=>m[y]?.[x]===0,
       playerWalkable:(m,x,y,h)=>m[y]?.[x]===0&&!h.generators.some(g=>g.alive&&g.x===x&&g.y===y)},

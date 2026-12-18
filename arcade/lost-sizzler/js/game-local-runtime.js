@@ -45,7 +45,7 @@ function bridgeThiefRecoveryCells(player,bridge){
   // replacement is deployed. Only the bridge span itself changes state.
   // W.playerWalkable checks terrain and doors, not this floor's special pit.
   const blocked=[...(bridge.pitTiles||[]),...(bridge.collapsed&&!bridge.rebuilt?bridge.bridgeTiles||[]:[])],
-    inaccessible=new Set(blocked.map(cell=>cell.x+","+cell.y));
+    inaccessible=new Set(blocked.map(cell=>cell.x+","+cell.y)),footprint=SYS.lootForbiddenCells(host,bridge);
   for(let i=0;i<q.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
     const x=q[i].x+dx,y=q[i].y+dy,key=x+","+y;
     if(seen.has(key)||inaccessible.has(key)||!walk(x,y))continue;
@@ -54,7 +54,7 @@ function bridgeThiefRecoveryCells(player,bridge){
   const occupied=(p,rows,active)=>Array.isArray(rows)&&rows.some(row=>row&&active(row)&&row.x===p.x&&row.y===p.y);
   const players=typeof localPlayers==="function"?localPlayers():[player];
   return q.filter(p=>
-    !inaccessible.has(p.x+","+p.y)&&walk(p.x,p.y)&&
+    !inaccessible.has(p.x+","+p.y)&&!footprint.has(p.x+","+p.y)&&walk(p.x,p.y)&&
     !occupied(p,players,()=>true)&&
     !occupied(p,host.enemies,e=>e.alive===true)&&
     !occupied(p,[host.guardian,host.stalker,host.rescue,host.trader],e=>e.alive!==false&&!e.rescued&&!e.permanentlyBanished)&&
@@ -372,4 +372,4 @@ function useInventorySlot(p,index){const it=p?.inventory?.[index];if(!it)return;
   const message=result.kind==="explorerCompass"?"Follow the Compass in active buffs for 45 seconds.":result.kind==="smokeBomb"?"Six seconds of concealment from ordinary distant enemies. Attacking reveals you.":result.kind==="berserkerElixir"?"Twelve seconds of +1 projectile damage.":result.kind==="guardianCharm"?"Protected from the next eligible hostile hit this floor.":`+${result.amount} ${result.kind==="repairKit"?"armour":result.kind==="greaterPotion"?"health":"ammo"}.`;
   S.sfx(result.kind==="repairKit"?"armour":result.kind==="greaterPotion"?"potion":"pickup");showToast(result.name.toUpperCase(),message,"green",4500);sync();renderInventoryPanel();return true
 }if(it.kind==="potion"){PGR.inventoryRemove(p,index);const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;p.mana=Math.min(p.maxMana,p.mana+8);p.ammoFlashMs=C.player.ammoFlashMs;S.sfx("potion");showToast("POTION USED",`+${heal} health and +8 ammo.`,"green")}else if(it.kind==="torch"){PGR.inventoryRemove(p,index);p.torchMs=C.player.torchMs+(p.torchBonusMs||0)+(PGR.wearableTorchBonus?.(p)||0);run.alert=Math.min(100,run.alert+10);S.sfx("torch");showToast("TORCH LIT",`Visibility expands to ${C.player.torchRadius*2} tiles across for ${Math.ceil(p.torchMs/1000)} seconds.`,"gold")}else if(it.kind==="teleport"){useTeleport(p)}else if(it.kind==="mapReveal"){useMapReveal(p)}else if(it.kind==="banishment"){activateBanishment(p)}else{showToast("CANNOT QUICK-USE",`${it.name||it.kind} is not a consumable.`,"cyan")}sync();renderInventoryPanel()}
-function dropInventorySlot(p,index){const it=PGR.inventoryRemove(p,index);if(!it)return;const kind=it.kind==="artefact"?"loot":it.kind,drop={id:`dropped-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,x:p.x,y:p.y,kind,active:true,title:it.name||PGR.inventoryLabel(it),carriedItem:{...it}};if(kind==="loot")drop.loot={kind:"artefact",rarity:it.rarity||"SIZZLER",name:it.name||"Dropped Artefact",xp:0};host.items.push(drop);host.revision++;showToast("ITEM DROPPED",`${it.name||it.kind} is now on the floor here. You can come back for it later.`,"cyan");sync();renderInventoryPanel()}
+function dropInventorySlot(p,index){const spot=r423LocalLootCell(p);if(!spot){showToast("NO SAFE DROP SPACE","Move to clear ground before dropping an item.","gold");return;}const it=PGR.inventoryRemove(p,index);if(!it)return;const kind=it.kind==="artefact"?"loot":it.kind,drop={id:`dropped-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,...spot,kind,active:true,title:it.name||PGR.inventoryLabel(it),carriedItem:{...it}};if(kind==="loot")drop.loot={kind:"artefact",rarity:it.rarity||"SIZZLER",name:it.name||"Dropped Artefact",xp:0};host.items.push(drop);host.revision++;showToast("ITEM DROPPED",`${it.name||it.kind} is now on safe ground nearby. You can come back for it later.`,"cyan");sync();renderInventoryPanel()}

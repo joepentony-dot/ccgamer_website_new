@@ -189,3 +189,41 @@ for(let floor=1;floor<=15;floor++)for(let seed=0;seed<3;seed++){
 }
 assert.ok(offers>=90&&unique.size>=7);
 console.log("R419 generated floor contract availability / exact target and reward checks PASS",offers,unique.size);
+
+// R429: canonical forbidden footprint includes the entire hazard lane.
+const localRuntime=read("game-local-runtime.js");
+const hazardHost={doors:[{x:2,y:2,open:true}],traps:[{x:3,y:2,active:false}],
+ hazardRooms:[{cells:[{x:4,y:2},{x:5,y:2}]}],
+ boulderTrap:{start:{x:2,y:4},end:{x:6,y:4},x:4,y:4,cleared:true},
+ weightBridge:{pitTiles:[{x:2,y:6}],bridgeTiles:[{x:3,y:6}]},
+ items:[],chests:[],enemies:[],shops:[]};
+const forbidden=SYS.lootForbiddenCells(hazardHost);
+for(const k of ["2,2","3,2","4,2","5,2","2,4","3,4","4,4","5,4","6,4","2,6","3,6"])assert.ok(forbidden.has(k),k);
+assert.ok(!forbidden.has("4,5"));
+hazardHost.weightBridge.rebuilt=true;
+assert.ok(!SYS.lootForbiddenCells(hazardHost).has("3,6"));
+assert.ok(SYS.lootForbiddenCells(hazardHost).has("2,6"));
+const a0=play.indexOf("function r422ForbiddenLootCell("),a1=play.indexOf("function bossRewardCell(",a0);
+const d0=localRuntime.indexOf("function dropInventorySlot("),d1=localRuntime.indexOf("\nfunction ",d0+10);
+const testDrop=new Function("SYS","host",play.slice(npcStart,play.indexOf("function r417BumpNpc(",npcStart))+play.slice(a0,a1)+localRuntime.slice(d0,d1<0?undefined:d1)+`
+ const world={map:Array.from({length:9},()=>Array(9).fill(0))},W={roomAt:()=>0,playerWalkable:(map,x,y)=>map[y]?.[x]===0};
+ const p={x:4,y:4,inventory:[{kind:"potion",name:"Potion",qty:1}]};
+ const PGR={inventoryRemove:(p,index)=>p.inventory.splice(index,1)[0],inventoryLabel:i=>i.name};
+ const showToast=()=>{},sync=()=>{},renderInventoryPanel=()=>{};
+ return {world,p,drop:()=>dropInventorySlot(p,0),cell:o=>r423LocalLootCell(o)};
+`)(SYS,hazardHost);
+assert.deepEqual(testDrop.cell({x:4,y:4}),{x:4,y:3});
+testDrop.drop();assert.equal(testDrop.p.inventory.length,0);
+assert.equal(hazardHost.items.length,1);assert.deepEqual([hazardHost.items[0].x,hazardHost.items[0].y],[4,3]);
+testDrop.p.inventory=[{kind:"potion",qty:1}];hazardHost.traps.push({x:4,y:5});
+testDrop.drop();assert.equal(testDrop.p.inventory.length,1);assert.equal(hazardHost.items.length,1);
+// Actual R87 bridge flood-fill must exclude traps, open doors and complete boulder lanes.
+const b0=localRuntime.indexOf("function bridgeThiefRecoveryCells("),b1=localRuntime.indexOf("function recoverBridgeThiefStash(",b0);
+const recovery=new Function("SYS","host",localRuntime.slice(b0,b1)+`
+ const world={map:Array.from({length:9},()=>Array(9).fill(0))};
+ const W={playerWalkable:(m,x,y)=>m[y]?.[x]===0};const localPlayers=()=>[];
+ return ()=>bridgeThiefRecoveryCells({x:1,y:1},host.weightBridge);
+`)(SYS,hazardHost);
+for(const q of recovery())assert.ok(!SYS.lootForbiddenCells(hazardHost).has(q.x+","+q.y));
+assert.ok(recovery().some(q=>q.x===3&&q.y===6));
+console.log("R429 full hazard footprint, bridge recovery and non-destructive inventory drop checks PASS");

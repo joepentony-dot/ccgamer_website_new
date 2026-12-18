@@ -7,6 +7,27 @@ window.CCGSystems=(()=>{
   const inside=(r,p)=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h;
   const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 
+  // R429: one bounded footprint used by generation and live loot placement.
+  // Positions of inactive/cleared mechanisms remain reserved; a repaired
+  // bridge is ordinary walkable ground, but the pit never is.
+  function lootForbiddenCells(host,bridge=host?.weightBridge){
+    const forbidden=new Set();
+    const add=q=>{if(q&&Number.isInteger(Number(q.x))&&Number.isInteger(Number(q.y))&&q.x!=null&&q.y!=null)forbidden.add(cell(Number(q.x),Number(q.y)))};
+    for(const rows of [host?.doors,host?.traps,bridge?.pitTiles])for(const q of rows||[])add(q);
+    for(const h of host?.hazardRooms||[])for(const q of h.cells||[])add(q);
+    if(bridge&&!bridge.rebuilt&&!bridge.stabilized)for(const q of bridge.bridgeTiles||[])add(q);
+    const b=host?.boulderTrap,a=b?.start,z=b?.end;
+    if(b){
+      add(b);add(a);add(z);
+      if(a&&z&&[a.x,a.y,z.x,z.y].every(Number.isInteger)&&(a.x===z.x||a.y===z.y)){
+        const length=Math.abs(z.x-a.x)+Math.abs(z.y-a.y);
+        // Reject malformed saved endpoints rather than running an unbounded loop.
+        if(length<=256)for(let n=0;n<=length;n++)add({x:a.x+n*Math.sign(z.x-a.x),y:a.y+n*Math.sign(z.y-a.y)});
+      }
+    }
+    return forbidden;
+  }
+
   function uniquePush(arr,obj,keyFn=o=>`${o.x},${o.y}`){const k=keyFn(obj);if(!arr.some(x=>keyFn(x)===k))arr.push(obj)}
   function edgeDoorForRoom(edge,room){
     const path=edge.a===room.id?edge.path:[...edge.path].reverse();
@@ -1035,7 +1056,7 @@ window.CCGSystems=(()=>{
     }
     host.events=[];host.nextEvent=30000+Math.floor(world.random()*18000);host.alertLevel=0;host.floorElapsed=0;host.mapRewards={r75:false,r90:false,r100:false};world.archiveGames=PGR.persistentCollection().slice(-8);host.revision++;
     // R425: preserve generated pickups while removing door/trap overlaps.
-    const forbiddenLoot=new Set([...(host.doors||[]),...(host.traps||[]),...(host.hazardRooms||[]).flatMap(h=>h.cells||[])].filter(Boolean).map(q=>cell(q.x,q.y)));
+    const forbiddenLoot=lootForbiddenCells(host);
     const lootOccupied=new Set([...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.shops||[]),...(host.npcs||[]),...(host.switches||[]),...(host.shrines||[]),world.start,world.exit].filter(Boolean).map(q=>cell(q.x,q.y)));
     for(const item of host.items||[]){
       if(!item||!forbiddenLoot.has(cell(item.x,item.y)))continue;
@@ -1247,5 +1268,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,lootForbiddenCells,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();

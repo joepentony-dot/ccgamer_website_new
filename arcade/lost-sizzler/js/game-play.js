@@ -877,12 +877,21 @@ function bossBurst(fight,boss,phase){
   try{window.CCGRecordBossBurst?.(boss,phase,performance.now())}catch(_){}
   S.sfx(style==="fire"?"flame":"enemy");shake=Math.max(shake,phase>=3?10:6)
 }
-function r422ForbiddenLootCell(hostState,x,y){
-  return [hostState?.doors,hostState?.traps].some(rows=>(rows||[]).some(o=>o&&Number(o.x)===x&&Number(o.y)===y));
+function r422ForbiddenLootCell(hostState,x,y,footprint=SYS.lootForbiddenCells(hostState)){
+  return footprint.has(x+","+y);
+}
+function r429LootCellValid(x,y,footprint){
+  const occupied=(rows,available)=>Array.isArray(rows)&&rows.some(o=>o&&available(o)&&o.x===x&&o.y===y);
+  const active=o=>o.active!==false,alive=o=>o.alive===true;
+  return world.map[y]?.[x]===0&&!r422ForbiddenLootCell(host,x,y,footprint)&&
+    r417PlayerWalkable(world.map,x,y,host)&&!occupied(host.items,active)&&
+    !occupied(host.chests,active)&&!occupied(host.enemies,alive)&&
+    !occupied([host.guardian,host.stalker],alive)&&!occupied(host.generators,alive)&&
+    !occupied(host.deathCaches,active)&&!occupied(host.switches,active)&&!occupied(host.shrines,active);
 }
 function r423LocalLootCell(origin){
-  const roomId=W.roomAt(world,origin.x,origin.y);
-  const valid=(x,y)=>world.map[y]?.[x]===0&&!r422ForbiddenLootCell(host,x,y)&&W.playerWalkable(world.map,x,y,host)&&!(host.items||[]).some(o=>o.active!==false&&o.x===x&&o.y===y)&&!(host.chests||[]).some(o=>o.active!==false&&o.x===x&&o.y===y);
+  const roomId=W.roomAt(world,origin.x,origin.y),footprint=SYS.lootForbiddenCells(host);
+  const valid=(x,y)=>r429LootCellValid(x,y,footprint);
   if(valid(origin.x,origin.y))return {x:origin.x,y:origin.y};
   for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){const x=origin.x+dx,y=origin.y+dy;if(W.roomAt(world,x,y)===roomId&&valid(x,y))return {x,y};}
   return null;
@@ -898,13 +907,13 @@ function bossRewardCell(fight){
   const occupied=(q,rows,valid)=>Array.isArray(rows)&&rows.some(o=>o&&valid(o)&&o.x===q.x&&o.y===q.y);
   const active=o=>o.active!==false,alive=o=>o.alive===true;
   const specials=[host.guardian,host.stalker,host.rescue,host.trader,host.startShop];
-  const centre={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)},candidates=[];
+  const centre={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)},candidates=[],footprint=SYS.lootForbiddenCells(host);
   for(let i=0;i<queue.length;i++){
     const q=queue[i];
     if(q.x>room.x&&q.y>room.y&&q.x<room.x+room.w&&q.y<room.y+room.h&&
        !occupied(q,localPlayers(),()=>true)&&!occupied(q,host.enemies,alive)&&
        !occupied(q,specials,o=>o.alive!==false&&!o.permanentlyBanished&&!o.rescued&&o.active!==false)&&
-       !r422ForbiddenLootCell(host,q.x,q.y)&&
+       !r422ForbiddenLootCell(host,q.x,q.y,footprint)&&!r417NpcAt(host,q.x,q.y)&&
        !occupied(q,host.generators,alive)&&!occupied(q,host.items,active)&&
        !occupied(q,host.chests,active)&&!occupied(q,host.deathCaches,active)&&
        !occupied(q,host.switches,active)&&!occupied(q,host.shrines,active)&&
