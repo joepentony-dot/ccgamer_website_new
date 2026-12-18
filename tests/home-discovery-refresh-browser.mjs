@@ -90,7 +90,14 @@ try{
     assert.ok(Math.abs(boxes[0].y-boxes[1].y)<=2&&Math.abs(boxes[2].y-boxes[3].y)<=2,"Two-by-two grid is not symmetrical");
     assert.ok(Math.abs(boxes[0].x-boxes[2].x)<=2&&Math.abs(boxes[1].x-boxes[3].x)<=2);
     assert.equal(await p.locator(".home-discovery-shops__links a").count(),2);
-    assert.equal(await p.locator('a[data-ccg-revenue-link="fourthwall-merch"]').count(),1);
+    // The shared mobile navigation drawer intentionally retains its own
+    // shop link. Check the homepage content rather than counting hidden
+    // navigation copies, and separately preserve the drawer destination.
+    assert.equal(await p.locator('main a[data-ccg-revenue-link="fourthwall-merch"]').count(),1);
+    assert.equal(await p.locator('.home-discovery-shops a[data-ccg-revenue-link="fourthwall-merch"]').count(),1);
+    const drawerMerch=p.locator('a.ccg-nav__link--merch[data-ccg-revenue-link="fourthwall-merch"]');
+    assert.equal(await drawerMerch.count(),1);
+    assert.equal(await drawerMerch.getAttribute("href"),"https://cheeky-commodore-gamer-shop.fourthwall.com/en-gbp");
     assert.equal(await p.locator('.home-discovery-shops a[href="/retro-shop.html"]').count(),1);
     assert.equal(await p.locator(".home-merch-promo,.ccg-amazon-home-promo").count(),0);
     const shop=await p.locator(".home-discovery-shops__links a").evaluateAll(nodes=>nodes.map(a=>a.getBoundingClientRect().toJSON()));
