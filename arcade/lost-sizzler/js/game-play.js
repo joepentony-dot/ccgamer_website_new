@@ -877,6 +877,9 @@ function bossBurst(fight,boss,phase){
   try{window.CCGRecordBossBurst?.(boss,phase,performance.now())}catch(_){}
   S.sfx(style==="fire"?"flame":"enemy");shake=Math.max(shake,phase>=3?10:6)
 }
+function r422ForbiddenLootCell(hostState,x,y){
+  return [hostState?.doors,hostState?.traps].some(rows=>(rows||[]).some(o=>o&&Number(o.x)===x&&Number(o.y)===y));
+}
 function bossRewardCell(fight){
   const room=world.rooms?.[fight.roomId];if(!room)return null;
   const player=localPlayers().find(p=>p&&p.health>0&&W.roomAt(world,p.x,p.y)===fight.roomId);
@@ -894,6 +897,7 @@ function bossRewardCell(fight){
     if(q.x>room.x&&q.y>room.y&&q.x<room.x+room.w&&q.y<room.y+room.h&&
        !occupied(q,localPlayers(),()=>true)&&!occupied(q,host.enemies,alive)&&
        !occupied(q,specials,o=>o.alive!==false&&!o.permanentlyBanished&&!o.rescued&&o.active!==false)&&
+       !r422ForbiddenLootCell(host,q.x,q.y)&&
        !occupied(q,host.generators,alive)&&!occupied(q,host.items,active)&&
        !occupied(q,host.chests,active)&&!occupied(q,host.deathCaches,active)&&
        !occupied(q,host.switches,active)&&!occupied(q,host.shrines,active)&&
