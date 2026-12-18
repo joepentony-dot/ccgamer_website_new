@@ -561,7 +561,7 @@ function r418ContractPlan(p,target){
 function r418CommitContract(p,target,preview){
   if(!preview||preview.runRef!==run||preview.hostRef!==host)return false;
   const fresh=r418ContractPlan(p,target);
-  if(!fresh||fresh.action!==preview.action||fresh.npcId!==preview.npcId||fresh.ledgerKey!==preview.ledgerKey||fresh.ledgerName!==preview.ledgerName||fresh.previous!==preview.previous||fresh.quest?.title!==preview.quest?.title||fresh.quest?.stat!==preview.quest?.stat||fresh.quest?.goal!==preview.quest?.goal)return false;
+  if(!fresh||fresh.action!==preview.action||fresh.npcId!==preview.npcId||fresh.ledgerKey!==preview.ledgerKey||fresh.ledgerName!==preview.ledgerName||fresh.previous!==preview.previous||fresh.quest?.title!==preview.quest?.title||fresh.quest?.stat!==preview.quest?.stat||fresh.quest?.goal!==preview.quest?.goal||fresh.quest?.gold!==preview.quest?.gold||JSON.stringify(fresh.quest?.encounterTargets||[])!==JSON.stringify(preview.quest?.encounterTargets||[])||JSON.stringify(fresh.quest?.roomTargets||[])!==JSON.stringify(preview.quest?.roomTargets||[]))return false;
   if(fresh.action==="accept"){
     if(fresh.followup){const history=run.r382ContractHistory||(run.r382ContractHistory={});history[fresh.key]=[{...fresh.previous}]}
     (run[fresh.ledgerName]||(run[fresh.ledgerName]={}))[fresh.ledgerKey]=fresh.quest;
@@ -1701,6 +1701,7 @@ function update(dt){
   }else projectileCD=Math.max(0,projectileCD-dt);
   const p1BufferedAtFrameStart=fireBuffer1>0,p2BufferedAtFrameStart=fireBuffer2>0;
   sendCD-=dt;worldCD-=dt;surroundCD-=dt;specialCD-=dt;move1-=dt;move2-=dt;fire1=Math.max(0,fire1-dt);fire2=Math.max(0,fire2-dt);fireBuffer1=Math.max(0,fireBuffer1-dt);fireBuffer2=Math.max(0,fireBuffer2-dt);lowHealthCD-=dt;updateToast(dt);updateDoors();updateGamepad();
+  if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   for(const p of localPlayers()){
     if(p.invuln>0)p.invuln-=dt;if(p.hitStunMs>0)p.hitStunMs=Math.max(0,p.hitStunMs-dt);if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(p.torchMs>0)p.torchMs=Math.max(0,p.torchMs-dt);if(p.rapidMs>0)p.rapidMs=Math.max(0,p.rapidMs-dt);if(p.ammoFlashMs>0)p.ammoFlashMs=Math.max(0,p.ammoFlashMs-dt);
     PGR.tickTacticalSupplies(p,dt);updateEmergencyAmmo(p,dt);if(updateSanctuaryRecovery(p,dt))p.healthRegenMs=0;else updateLastResortHealth(p,dt);if(W.interpolateMovement)W.interpolateMovement(p,p,.32);else{p.rx+=(p.x-p.rx)*.32;p.ry+=(p.y-p.ry)*.32}updateCamping(p,dt);reveal(p);markRoomVisit(p);rememberTrail(p)
