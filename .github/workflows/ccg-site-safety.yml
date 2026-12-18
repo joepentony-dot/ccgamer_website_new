@@ -248,6 +248,20 @@ jobs:
           python -m pip install playwright==1.55.0
           python tests/browser/single-game-presentation-polish.py
 
+      - name: Verify homepage support artwork and CCG Games Home link
+        env:
+          CCG_SUPPORT_REPORT: ${{ runner.temp }}/ccg-support-report
+        run: python tests/browser/home-support-and-games-home.py
+
+      - name: Retain CCG Games and support visual checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccg-support-and-games-home
+          path: ${{ runner.temp }}/ccg-support-report
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Verify Ask CCG in real desktop and mobile Chromium
         run: python tests/browser/ccg-retro-assistant-smoke.py
 
