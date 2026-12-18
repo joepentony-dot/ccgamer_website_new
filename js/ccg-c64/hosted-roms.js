@@ -32,9 +32,9 @@ export async function fetchVerifiedHostedROMs({
   fetchImpl = fetch,
   digestImpl = (bytes) => crypto.subtle.digest("SHA-256", bytes),
 } = {}) {
-  const files = {};
-  // Validate ALL three files before allowing even one to reach the emulator.
-  for (const spec of HOSTED_C64_ROMS) {
+  // Fetch the three independent, small same-origin ROMs together, but never
+  // expose a partial set. Every response must still pass size and SHA-256.
+  const verified = await Promise.all(HOSTED_C64_ROMS.map(async (spec) => {
     const url = HOSTED_ROM_ROOT + spec.file;
     const response = await fetchImpl(url, {
       credentials: "same-origin", cache: "force-cache",
@@ -49,9 +49,9 @@ export async function fetchVerifiedHostedROMs({
     if (hash !== spec.sha256) {
       throw new Error(`The hosted ${spec.key} ROM did not pass SHA-256 verification.`);
     }
-    files[spec.key] = bytes;
-  }
-  return files;
+    return [spec.key, bytes];
+  }));
+  return Object.fromEntries(verified);
 }
 
 export function installHostedROMs(vault, files) {
