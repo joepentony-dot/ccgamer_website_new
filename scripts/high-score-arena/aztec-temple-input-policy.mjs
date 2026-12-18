@@ -218,3 +218,46 @@ export function createTempleObserverTrace(){
   }
  },snapshot(){return clone({transitions,firstInvalid,last: ring.at(-1)??null});}});
 }
+
+// Native artifact 17177728939 (run50188160187), inspected loss histories:
+// 14228/15640/15925: enabled 07, stationary trap x96/y218,
+// player x64/y192. The mixed route ignored this sprite mode entirely.
+// 14881: player x112/y192, second obstacle x160/y211. Jump launched
+// with 48px lead; descent overlapped its trailing edge at14908 (172/176).
+// 15206 repeats the same geometry. Test a later 24–34px launch and
+// recognise incremental sprite enabling. Keep the qualified mixed route
+// unchanged. This is a test-only physical input hypothesis.
+export const TEMPLE_GROUND_TIMING_ROUTE='temple-ground-timing';
+export function createGroundTimingTempleInput(){
+ let family=null,jump=0,airborne=false,awaitTakeoff=0;
+ let overhead=createMixedTempleHazardInput();
+ const resetGround=()=>{jump=0;airborne=false;awaitTakeoff=0;};
+ const reset=()=>{family=null;resetGround();overhead=createMixedTempleHazardInput();};
+ return Object.freeze({observe(state={}){
+  const {active,regs}=state;
+  if(active!==true||!regs||regs.length<0x19){reset();return 0;}
+  const enabled=regs[0x15];
+  const next=enabled===0xff?'overhead':[0x03,0x07,0x0f,0x1f].includes(enabled)?'ground':null;
+  if(!next){reset();return 0;}
+  if(family!==next){resetGround();overhead=createMixedTempleHazardInput();family=next;}
+  if(next==='overhead')return overhead.observe(state);
+  const x=i=>regs[i*2]+((regs[0x10]&(1<<i))?256:0),y=i=>regs[i*2+1],px=x(0),py=y(0);
+  if(!Number.isInteger(px)||!Number.isInteger(py)||x(1)!==px||y(1)-py!==21||py<100||py>192){resetGround();return 0;}
+  if(py<192)airborne=true;
+  if(jump>0){jump--;return 8;}
+  if(airborne){
+   if(py!==192)return 0;
+   airborne=false;awaitTakeoff=0;
+  }
+  if(awaitTakeoff>0){awaitTakeoff--;return 0;}
+  if(py!==192)return 0;
+  for(let i=2;i<=4;i++){
+   if(!(enabled&(1<<i)))continue;
+   const dx=x(i)-px,hy=y(i);
+   if(dx>=24&&dx<=34&&hy>=205&&hy<234){
+    jump=7;awaitTakeoff=8;return 8;
+   }
+  }
+  return 0;
+ }});
+}

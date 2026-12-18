@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,TEMPLE_RESTART_ANCHORS,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,TEMPLE_SECOND_ATTEMPT_ANCHORS,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput,BOUNDED_TEMPLE_FAILURE,matchesBoundedTempleFailure,createTempleLossRecorder,TEMPLE_PRE_LOSS_FRAMES,TEMPLE_MIXED_HAZARD_ROUTE,createMixedTempleHazardInput,MIXED_TEMPLE_FAILURE,matchesMixedTempleFailure,createTempleObserverTrace} from '../scripts/high-score-arena/aztec-temple-input-policy.mjs';
+import {TEMPLE_ROUTES,templeInput,createTempleEvidence,templeResetInput,createTempleResetTrace,TEMPLE_RESTART_ANCHORS,matchesTempleRestartAnchor,TEMPLE_HAZARD_ROUTE,templeHazardInput,matchesTempleSecondAttempt,TEMPLE_SECOND_ATTEMPT_ANCHORS,matchesTempleSecondAttemptAnchor,TEMPLE_BOUNDED_HAZARD_ROUTE,createBoundedTempleHazardInput,BOUNDED_TEMPLE_FAILURE,matchesBoundedTempleFailure,createTempleLossRecorder,TEMPLE_PRE_LOSS_FRAMES,TEMPLE_MIXED_HAZARD_ROUTE,createMixedTempleHazardInput,MIXED_TEMPLE_FAILURE,matchesMixedTempleFailure,createTempleObserverTrace,TEMPLE_GROUND_TIMING_ROUTE,createGroundTimingTempleInput} from '../scripts/high-score-arena/aztec-temple-input-policy.mjs';
 test('bounded routes use only native neutral, stop and high-jump inputs',()=>{for(const r of TEMPLE_ROUTES){for(let i=0;i<3000;i++)assert.ok([0,4,8].includes(templeInput(r,i)));}assert.throws(()=>templeInput({},0));assert.throws(()=>templeInput(TEMPLE_ROUTES[0],-1));});
 test('all active hypotheses differ and repeat exactly',()=>{const signatures=TEMPLE_ROUTES.map(r=>Array.from({length:200},(_,i)=>templeInput(r,i)).join(','));assert.equal(new Set(signatures).size,TEMPLE_ROUTES.length);for(const r of TEMPLE_ROUTES)assert.equal(templeInput(r,0),templeInput(r,r.period));});
 const state=(frame,extra={})=>({stage:0x33,players:1,deaths:0,card:null,active:true,score:2660,frame,...extra});
@@ -61,3 +61,29 @@ test('mixed native terminal anchor does not require or excuse missing cabinet lo
 test('observer trace preserves exact first invalid phase and detached bounded prehistory',()=>{const p=createTempleObserverTrace();const scoreBytes=[0,0,0,0];for(let frame=1;frame<=30;frame++){scoreBytes[0]=frame;p.observe({frame,phase:frame<10?'ready':frame<20?'level3-active':'invalid',scoreBytes});}const out=p.snapshot();assert.equal(out.firstInvalid.from,'level3-active');assert.equal(out.firstInvalid.frame,20);assert.equal(out.firstInvalid.history.length,13);assert.equal(out.firstInvalid.history[0].frame,8);assert.equal(out.firstInvalid.history[12].scoreBytes[0],20);out.firstInvalid.history[12].scoreBytes[0]=255;assert.equal(p.snapshot().firstInvalid.history[12].scoreBytes[0],20);assert.equal(out.transitions.length,3);assert.equal(out.last.frame,30);assert.throws(()=>p.observe({frame:32,phase:'invalid'}));});
 
 test('mixed route is permanently mandatory with exact native terminal, restart and consecutive anchors',()=>{assert.equal(Object.keys(TEMPLE_RESTART_ANCHORS).length,4);assert.equal(Object.keys(TEMPLE_SECOND_ATTEMPT_ANCHORS).length,4);assert.equal(TEMPLE_RESTART_ANCHORS[TEMPLE_MIXED_HAZARD_ROUTE].score,2760);assert.equal(TEMPLE_RESTART_ANCHORS[TEMPLE_MIXED_HAZARD_ROUTE].zeroFrame,17050);assert.equal(TEMPLE_RESTART_ANCHORS[TEMPLE_MIXED_HAZARD_ROUTE].entryFrame,17173);assert.equal(TEMPLE_SECOND_ATTEMPT_ANCHORS[TEMPLE_MIXED_HAZARD_ROUTE].frame,17567);assert.equal(matchesTempleSecondAttemptAnchor(TEMPLE_MIXED_HAZARD_ROUTE,null),false);});
+
+test('ground timing recognises the archived newly enabled stationary floor trap',()=>{
+ const p=createGroundTimingTempleInput();
+ const a=mixedRegs([61,192,61,213,96,218,192,218,32,218,128,234,61,18,0,0,16],3);
+ assert.equal(p.observe({active:true,regs:a}),0);
+ const b=mixedRegs([64,192,64,213,96,218,192,218,32,218,128,234,61,18,0,0,16],7);
+ const before=Array.from(b);assert.equal(p.observe({active:true,regs:b}),8);
+ b[0]=67;b[2]=67;b[1]=188;b[3]=209;b[0x15]=15;
+ for(let i=0;i<7;i++)assert.equal(p.observe({active:true,regs:b}),8);
+ assert.equal(p.observe({active:true,regs:b}),0);
+ assert.equal(before[4],96);assert.equal(matchesTempleRestartAnchor(TEMPLE_GROUND_TIMING_ROUTE,null),null);
+});
+test('ground timing delays an early jump, ignores disabled sprites and allows a new jump only after landing',()=>{
+ const p=createGroundTimingTempleInput(),r=mixedRegs([112,192,112,213,80,210,160,211,255,211,17,234,12,234,54,45,0],31),s={active:true,regs:r};
+ assert.equal(p.observe(s),0);r[0]=r[2]=130;const before=Array.from(r);assert.equal(p.observe(s),8);assert.deepEqual(Array.from(r),before);
+ r[1]=188;r[3]=209;for(let i=0;i<7;i++)assert.equal(p.observe(s),8);
+ r[0]=r[2]=223;r[1]=176;r[3]=197;assert.equal(p.observe(s),0);
+ r[1]=192;r[3]=213;r[0x15]=15;assert.equal(p.observe(s),0);
+ r[0x15]=31;assert.equal(p.observe(s),8);assert.equal(p.observe({active:false,regs:r}),0);
+});
+test('ground timing rejects malformed player geometry and bounds an unacknowledged jump',()=>{
+ const p=createGroundTimingTempleInput(),r=mixedRegs([64,192,64,213,96,218,192,218,32,218,128,234,61,18,0,0,16],7),s={active:true,regs:r};
+ for(let i=0;i<8;i++)assert.equal(p.observe(s),8);
+ for(let i=0;i<8;i++)assert.equal(p.observe(s),0);
+ r[2]=66;assert.equal(p.observe(s),0);r[2]=64;assert.equal(p.observe(s),8);
+});

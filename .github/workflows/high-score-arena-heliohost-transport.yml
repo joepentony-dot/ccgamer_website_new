@@ -278,7 +278,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        route: [neutral-control, temple-fall-and-ground, stop-and-jump, alternate-timing, falling-hazard-stop-bounded]
+        route: [temple-ground-timing, temple-fall-and-ground, stop-and-jump, alternate-timing, falling-hazard-stop-bounded]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
