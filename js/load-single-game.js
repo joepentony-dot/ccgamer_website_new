@@ -550,6 +550,8 @@ function buildLegacyCompareMap(legacyMap) {
 }
 
 function runSlugAudit(games, slugIndex) {
+    if (!isDevMode()) return;
+
     const missing = [];
     const duplicates = [];
     const counts = new Map();
@@ -566,8 +568,6 @@ function runSlugAudit(games, slugIndex) {
     counts.forEach((count, slug) => {
         if (count > 1) duplicates.push(slug);
     });
-
-    if (!isDevMode()) return;
 
     if (missing.length || duplicates.length) {
         console.warn("[CCG SLUG AUDIT]", {
@@ -3599,12 +3599,21 @@ function resolveRatingValue(game) {
     return ratingData?.isRated ? ratingData.value : null;
 }
 
-function compareCandidatesByScore(a, b) {
-    const scoreDiff = getPopularityScore(b) - getPopularityScore(a);
-    if (scoreDiff !== 0) return scoreDiff;
-    const titleA = String(a?.title || "").toLowerCase();
-    const titleB = String(b?.title || "").toLowerCase();
-    return titleA.localeCompare(titleB);
+function createPopularityComparator() {
+    // One cache per sort: catalogue records and scoring rules remain unchanged.
+    // Avoid recomputing the same genre, rating and year for every comparison.
+    const scores = new Map();
+    const score = (game) => {
+        if (!scores.has(game)) scores.set(game, getPopularityScore(game));
+        return scores.get(game);
+    };
+    return (a, b) => {
+        const scoreDiff = score(b) - score(a);
+        if (scoreDiff !== 0) return scoreDiff;
+        const titleA = String(a?.title || "").toLowerCase();
+        const titleB = String(b?.title || "").toLowerCase();
+        return titleA.localeCompare(titleB);
+    };
 }
 
 function getPopularityScore(game) {
@@ -3636,7 +3645,7 @@ function buildSuggestedGames(game, limit = 10) {
         if (suggestions.length >= limit) return;
         candidates
             .filter(filter)
-            .sort(compareCandidatesByScore)
+            .sort(createPopularityComparator())
             .forEach((candidate) => {
                 if (suggestions.length >= limit) return;
                 if (used.has(candidate.id)) return;
@@ -3684,7 +3693,7 @@ function buildRelatedMatches(game, limit = 12) {
         if (matches.length >= limit) return;
         candidates
             .filter(candidate => !used.has(candidate.id) && filter(candidate))
-            .sort(compareCandidatesByScore)
+            .sort(createPopularityComparator())
             .forEach(candidate => {
                 if (matches.length >= limit) return;
                 used.add(candidate.id);

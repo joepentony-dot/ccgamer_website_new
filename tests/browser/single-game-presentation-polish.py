@@ -165,14 +165,26 @@ def run(browser, width, height):
             f"{width}: actions prematurely hidden"
         )
         page.locator("#support-cta").scroll_into_view_if_needed()
-        page.wait_for_timeout(180)
+        # The production guard schedules on requestAnimationFrame, then CSS
+        # transitions visibility over 160ms. Wait for the required end state,
+        # not a fixed 180ms delay that can expire during the transition.
+        page.wait_for_function("""() => {
+          const n=document.querySelector('.game-quick-actions');
+          return n.classList.contains('is-near-footer') &&
+            getComputedStyle(n).visibility === 'hidden' &&
+            getComputedStyle(n).pointerEvents === 'none';
+        }""", timeout=2000)
         assert page.locator(".game-quick-actions").evaluate("(n)=>n.classList.contains('is-near-footer')"), (
             f"{width}: quick actions must retire before footer support message"
         )
         assert page.locator(".game-quick-actions").evaluate("(n)=>getComputedStyle(n).visibility") == "hidden"
         assert page.locator("#support-cta").is_visible()
         page.evaluate("window.scrollTo(0,0)")
-        page.wait_for_timeout(160)
+        page.wait_for_function("""() => {
+          const n=document.querySelector('.game-quick-actions');
+          return !n.classList.contains('is-near-footer') &&
+            getComputedStyle(n).visibility === 'visible';
+        }""", timeout=2000)
         assert page.locator(".game-quick-actions").evaluate("(n)=>getComputedStyle(n).visibility") == "visible", (
             f"{width}: scroll-up must restore quick actions"
         )
