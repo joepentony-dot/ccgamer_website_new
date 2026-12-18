@@ -48,18 +48,18 @@ test('five-life failure retains original one-shot final semantics',()=>{
 
 function level2(){const x=fixture();x.live(1);x.transition(1);x.transition(0,200);for(let i=0;i<25;i++)x.card(2,1060);x.transition(0,200);assert.equal(x.o.phase,'level2-entering');x.observe(216,30,17);assert.equal(x.o.phase,'level2-active');return x;}
 test('native scrolling second challenge loses five lives then freezes 1080 once',()=>{
- const x=level2();for(let i=1;i<=4;i++){x.ram[2]=i;for(const d of [16,17,18,19,20,21,22,23,149,150,151])assert.equal(x.observe(216,30,d),null);}
+ const x=level2();for(let i=1;i<=4;i++){x.ram[2]=i;for(const d of [16,17,18,19,20,21,22,23,145,146,149,150,151])assert.equal(x.observe(216,30,d),null);}
  x.ram[2]=5;x.observe(216,20,18);assert.equal(x.o.phase,'level2-returning');x.bcd(1080);x.transition(0,200);
  let f;for(let i=0;i<25;i++)f=x.card(2,1080);assert.equal(f.score,1080);assert.equal(f.kind,'aztec-second-challenge-evidence');assert.equal(x.o.phase,'completed');assert.equal(x.card(2,1100),null);assert.equal(x.o.final.score,1080);
 });
-test('second challenge rejects skipped life count, invalid BCD, stage substitution and unknown success',()=>{
- for(const alter of [x=>{x.ram[2]=2;x.observe(216,30,18)},x=>{x.ram[0x60]=0xfa;x.observe(216,30,18)},x=>{x.ram[3]=0x33;x.observe(216,30,18)},x=>{x.observe(216,20,18)}]){const x=level2();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}
+test('second challenge rejects skipped life count, invalid BCD, stage substitution and inconsistent success',()=>{
+ for(const alter of [x=>{x.ram[2]=2;x.observe(216,30,18)},x=>{x.ram[0x60]=0xfa;x.observe(216,30,18)},x=>{x.ram[3]=0x33;x.observe(216,30,18)},x=>{x.observe(216,20,18);x.card(2,1060)}]){const x=level2();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}
 });
 
 test('native Stairs mode reads the retained packed score through scrolling register changes',()=>{
  const x=level2(),ram=x.ram,reader=createLocalScoreReader('aztec-challenge');
  for(let i=0;i<25;i++){
-  const d=[16,17,18,19,20,21,22,23,149,150,151][i%11];
+  const d=[16,17,18,19,20,21,22,23,145,146,149,150,151][i%13];
   const o=reader.observe({ram,screenBase:0x400,vic:{d011:d,d016:216,d018:30},ran:true});
   assert.equal(o.kind,'live-ram');assert.equal(o.players[0].score,1060);assert.equal(o.stableFrames,i+1);assert.equal(o.terminalDisplayStable,false);
  }
@@ -72,3 +72,58 @@ test('Stairs local reader rejects unqualified stage, mode, player count and inva
  }
  const x=level2();assert.equal(readAztecLocalScore(x.ram,0x400,{d011:18,d016:216,d018:20}),null);assert.equal(readAztecLocalScore(x.ram,0x400,{d011:24,d016:216,d018:30}),null);
 });
+
+test('native Stairs success with two losses reaches stable level 3 without a final',()=>{
+ const x=level2();
+ for(const n of [1,2]){x.ram[2]=n;assert.equal(x.observe(216,30,151),null);}
+ x.ram[2]=2;x.observe(216,20,151);assert.equal(x.o.phase,'level2-success-returning');
+ x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);
+ for(let i=0;i<24;i++)assert.equal(x.card(3,2660),null);
+ assert.equal(x.o.stairsClear,null);assert.equal(x.card(3,2660),null);
+ assert.deepEqual(x.o.stairsClear,{kind:'aztec-stairs-clear-evidence',level:3,phase:1,score:2660,deaths:2,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ assert.equal(x.o.phase,'stairs-cleared');assert.equal(x.o.stageClear.score,1060);assert.equal(x.o.final,null);
+ x.transition(0,200);assert.equal(x.o.phase,'level3-entering');assert.equal(x.o.final,null);
+ x.observe(216,30);assert.equal(x.o.phase,'invalid');
+});
+test('Stairs success rejects incorrect level, decreasing score, altered stage byte and unstable card',()=>{
+ for(const alter of [
+  x=>x.card(2,2660),x=>x.card(4,2660),x=>x.card(3,1050),
+  x=>{x.card(3,2660);x.ram[3]=0x32;x.observe(200,20)},
+  x=>{x.card(3,2660);x.card(3,2670)},
+  x=>{x.ram[8]=2;x.card(3,2660)}
+ ]){
+  const x=level2();x.ram[2]=1;x.observe(216,30,151);x.ram[2]=1;x.observe(216,20,151);x.transition(0,200);alter(x);
+  assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);assert.equal(x.o.stairsClear,null);
+ }
+});
+test('a real fifth Stairs loss cannot be treated as level-three success',()=>{
+ const x=level2();
+ for(let i=1;i<=4;i++){x.ram[2]=i;x.observe(216,30,151);}
+ x.ram[2]=5;x.observe(216,20,151);assert.equal(x.o.phase,'level2-returning');x.transition(0,200);x.card(3,2660);
+ assert.equal(x.o.phase,'invalid');assert.equal(x.o.stairsClear,null);assert.equal(x.o.final,null);
+});
+
+test('archived Stairs post-loss scroll values 0x91 and 0x92 retain score and permit clearance',()=>{
+ const x=level2();
+ for(const [loss,scroll] of [[1,145],[2,146]]){
+  x.ram[2]=loss;x.observe(216,30,151);
+  assert.equal(x.observe(216,30,scroll),null);
+  assert.equal(x.o.phase,'level2-active');
+  assert.equal(readAztecLocalScore(x.ram,0x400,{d011:scroll,d016:216,d018:30}).players[0].score,1060);
+ }
+ x.observe(216,20,151);x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);
+ for(let i=0;i<25;i++)x.card(3,2660);
+ assert.equal(x.o.stairsClear.score,2660);assert.equal(x.o.final,null);
+});
+test('unobserved scroll values remain rejected by observer and local score reader',()=>{
+ for(const d011 of [24,144,147,148,152,255]){
+  const x=level2();
+  assert.equal(readAztecLocalScore(x.ram,0x400,{d011,d016:216,d018:30}),null);
+  assert.equal(x.observe(216,30,d011),null);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+});
+
+function level3(){const x=level2();for(const n of [1,2]){x.ram[2]=n;x.observe(216,30,151);}x.observe(216,20,151);x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);for(let i=0;i<25;i++)x.card(3,2660);x.transition(0,200);x.observe(216,28);assert.equal(x.o.phase,'level3-active');return x;}
+test('third challenge original mode retains live score and freezes only after the fifth loss and stable same-level card',()=>{const x=level3();assert.equal(readAztecLocalScore(x.ram,0x400,{d011:27,d016:216,d018:28}).players[0].score,2660);for(let n=1;n<=4;n++){x.ram[2]=n;assert.equal(x.observe(216,28),null);}x.transition(5);assert.equal(x.o.phase,'level3-returning');x.bcd(2700);x.transition(0,200);assert.equal(x.o.phase,'level3-reset-return');for(let i=0;i<24;i++)assert.equal(x.card(3,2700),null);const f=x.card(3,2700);assert.deepEqual(f,{kind:'aztec-third-challenge-evidence',score:2700,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});assert.equal(x.card(3,2710),null);assert.equal(x.o.final.score,2700);});
+test('third challenge rejects unknown mode, two players, skipped lives, premature return, and decreasing score',()=>{for(const alter of [x=>x.observe(216,28,26),x=>{x.ram[8]=2;x.observe(216,28)},x=>{x.ram[2]=2;x.observe(216,28)},x=>x.transition(0),x=>{x.bcd(2650);x.observe(216,28)},x=>{x.ram[3]=0x34;x.observe(216,28)}]){const x=level3();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}});
+test('third challenge never publishes a stage-four or inconsistent return card, and reset starts a fresh observer',()=>{for(const alter of [x=>x.card(4,2700),x=>{x.card(3,2700);x.card(3,2710)},x=>x.transition(5),x=>{x.ram[8]=2;x.card(3,2700)}]){const x=level3();for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(216,28);}x.transition(5);x.bcd(2700);x.transition(0,200);alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}const fresh=fixture();assert.equal(fresh.o.phase,'gauntlet');assert.equal(fresh.o.final,null);});
