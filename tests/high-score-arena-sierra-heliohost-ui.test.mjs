@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isSierraCrossfireGameOver} from '../js/ccg-c64/arena/observe-sierra-crossfire-run.mjs';
 import { mountCrossfirePreview } from '../js/ccg-c64/arena-preview.js';
 import {SIERRA_CROSSFIRE_CRT} from '../js/ccg-c64/game-catalog.js';
 const ORIGIN='https://www.cheekycommodoregamer.co.uk';
@@ -148,7 +147,7 @@ test('actual Sierra CRT and integrated mounted Top Five UI complete one genuine 
  assert(c);await until(()=>actions(x).length===1,'initial board');
  await enableRanked(x);
  let requested=false;
- for(let i=0;i<3600&&!requested;i++){frame(machine,c);if(isSierraCrossfireGameOver(machine.mem.ram))requested=c.requestNativeF1();}
+ for(let i=0;i<3600&&!requested;i++){frame(machine,c);requested=c.requestNativeF1();}
  assert(requested,'native F1 available at original GAME OVER screen');
  await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'receipt accepted before F1');
  for(let i=0;i<3600&&!status(x,'RECORDING SCORE');i++){
@@ -239,6 +238,12 @@ test('mounted Sierra all-busy finish cancels the bound receipt and allows anothe
  c.dispose();
 });
 
+test('Crossfire guest F1 before a fresh boundary preserves native fallback',async()=>{
+ const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
+ await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest entry');
+ assert.equal(c.requestNativeF1(),false,'initial local input must not be swallowed');
+ assert.deepEqual(actions(x),['board']);c.dispose();
+});
 test('prominent guest invitation appears above game; local completion retains score without receipt',async()=>{
  const x=setup({guest:true}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});assert(c);
  await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest entry');
