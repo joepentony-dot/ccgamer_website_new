@@ -1034,6 +1034,21 @@ window.CCGSystems=(()=>{
       if(candidates.length){const {x,y}=candidates[0];host.r349Questgiver={id:"questgiver-"+run.floor,x,y,roomId:entry.id,active:true};used.add(cell(x,y))}
     }
     host.events=[];host.nextEvent=30000+Math.floor(world.random()*18000);host.alertLevel=0;host.floorElapsed=0;host.mapRewards={r75:false,r90:false,r100:false};world.archiveGames=PGR.persistentCollection().slice(-8);host.revision++;
+    // R425: preserve generated pickups while removing door/trap overlaps.
+    const forbiddenLoot=new Set([...(host.doors||[]),...(host.traps||[]),...(host.hazardRooms||[]).flatMap(h=>h.cells||[])].filter(Boolean).map(q=>cell(q.x,q.y)));
+    const lootOccupied=new Set([...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.shops||[]),...(host.npcs||[]),...(host.switches||[]),...(host.shrines||[]),world.start,world.exit].filter(Boolean).map(q=>cell(q.x,q.y)));
+    for(const item of host.items||[]){
+      if(!item||!forbiddenLoot.has(cell(item.x,item.y)))continue;
+      const room=world.rooms[W.roomAt(world,item.x,item.y)];
+      if(!room)continue;
+      const candidates=[];
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        const k=cell(x,y);
+        if(world.map[y]?.[x]===0&&!forbiddenLoot.has(k)&&!lootOccupied.has(k)&&W.playerWalkable(world.map,x,y,host))candidates.push({x,y});
+      }
+      candidates.sort((a,b)=>md(a,item)-md(b,item)||a.y-b.y||a.x-b.x);
+      if(candidates.length){const q=candidates[0];item.x=q.x;item.y=q.y;lootOccupied.add(cell(q.x,q.y))}
+    }
     // Convert chest placeholders to data-driven loot.
     for(const chest of host.chests||[]){const room=world.rooms[chest.roomId];chest.depth=room?.depth||0;chest.loot=PGR.lootForChest(chest,run,world.random);chest.reward=null}
     return host;
