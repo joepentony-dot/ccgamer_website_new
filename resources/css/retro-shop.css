@@ -171,3 +171,18 @@
 .ccg-retro-shop-page .ccg-retro-shop__photo figcaption a { color:#bdeaff; }
 .ccg-retro-shop-page .ccg-retro-shop__photo--collection { padding:12px 12px 0; }
 .ccg-retro-shop-page .ccg-retro-shop__photo[hidden] { display:none !important; }
+
+/* Put the featured product photo beside its buying options on wider screens. */
+.ccg-retro-shop-page .ccg-retro-shop__pick#thea1200:has(.ccg-retro-shop__photo:not([hidden])) {
+    display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    align-items:start;
+    column-gap:clamp(18px,3vw,32px);
+}
+.ccg-retro-shop-page #thea1200 .ccg-retro-shop__photo:not([hidden]) { grid-column:1; grid-row:1 / span 6; }
+.ccg-retro-shop-page #thea1200 .ccg-retro-shop__photo:not([hidden]) img { aspect-ratio:4/3; }
+.ccg-retro-shop-page #thea1200:has(.ccg-retro-shop__photo:not([hidden])) > :not(.ccg-retro-shop__photo) { grid-column:2; }
+.ccg-retro-shop-page .ccg-retro-shop__photo .ccg-retro-shop__photo-credit { color:#cbddeb; }
+@media (max-width:680px) {
+  .ccg-retro-shop-page .ccg-retro-shop__pick#thea1200:has(.ccg-retro-shop__photo:not([hidden])) { display:flex; }
+}
