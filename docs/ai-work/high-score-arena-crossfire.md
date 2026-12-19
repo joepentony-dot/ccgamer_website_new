@@ -1,3 +1,7 @@
+## 19 December 2026 — Aztec continuation versus fresh attempt
+
+#3382 merged 3f50932a after 15 green workflows and clean review. Live v336 worker and entry panel matched GitHub exactly. node scripts/high-score-arena/probe-aztec-restart.mjs reproduced two cold boots with identical sampled hashes. First five losses yield one 10-point final at frame 1425. F1 at 1500 retains 10 and FIRE at 1700 continues to 20 at 2106. Neither the original nor a newly attached observer emits a second final. Use a verified fresh boot and zero card for a new ranked attempt. Never treat this continuation as a fresh game. Local node --test tests/*.test.mjs passed all 164 selected tests. No live writes. Later stages, integrated fresh starts and authenticated qualification still open.
+
 ## 19 December 2026 — Preserve the personal best explanation on focus
 
 #3380 merged 2900495a after six green workflows and clean revised review. Returning to the tab erased UNCHANGED BY THIS GAME when the private best read returned the identical score. Reproduced in all three registered profiles. Preserve the settled label for identical reads and continue rendering changed values and clearing on account changes. Regression covers 930 then 280, focus, then a refreshed 1250. Local node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 162 selected tests. v336 candidate pending checks. No write or entitlement change. Hosted member acceptance and Aztec later stages remain open.
