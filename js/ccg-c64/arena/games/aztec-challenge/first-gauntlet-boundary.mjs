@@ -65,7 +65,7 @@ export function createAztecFirstGauntletBoundary(){
     return null;
    }
    const p=card.players[0];
-   if(ram[2]!==0||p.level!==1||p.phase!==1||p.score<score)return fail();
+   if(ram[2]!==0||p.level!==1||p.phase!==1||ram[3]!==0x31||scoreBCD(ram)!==p.score||p.score<score)return fail();
    score=p.score;streak=1;phase="confirming";return null;
   }
   if(phase==="success-returning"){
@@ -227,7 +227,7 @@ export function createAztecFirstGauntletBoundary(){
   }
   if(phase==="confirming"){
    const p=card?.players[0];
-   if(!p||ram[2]!==0||p.level!==1||p.phase!==1||p.score!==score)return fail();
+   if(!p||ram[2]!==0||p.level!==1||p.phase!==1||ram[3]!==0x31||scoreBCD(ram)!==p.score||p.score!==score)return fail();
    if(++streak===STABLE){
     final=Object.freeze({kind:"aztec-first-gauntlet-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
     phase="completed";return final;

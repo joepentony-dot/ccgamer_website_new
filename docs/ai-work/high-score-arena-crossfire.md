@@ -1,3 +1,7 @@
+## 18 December 2026 — First Gauntlet score consistency
+
+Crossfire #3367 merged 6d199442 after 15 successful workflows including six Dungeon Chromium shards and clean exact review. Qualification #3370 merged ad7988c7 after six successful workflows, clean exact review and disjoint main comparison. First Gauntlet previously accepted a contradictory packed score on a fifth-loss return. Require the stage byte and packed score to match the displayed card throughout all 25 frames. Twelve first/middle/last-frame corruptions covered. Combined 145 local Node tests passed excluding two native cartridge cases. Require native 300-point run and later-stage qualification before merge. No Aztec admission or new backend access.
+
 ## 18 December 2026 — Paradroid consecutive FIRE qualification
 
 #3370 exercises the native controller, actual screen reader and shared receipt lifecycle against synthetic screens with isolated transport. 350, 100, 0, 600 produced three board and best refreshes, one zero cancellation and no duplicate finish. The hosted collector also breaks continuity after an unreadable admission or when the next start precedes prior refresh confirmation. Combined local #3367 and #3370 Node run passed 144 checks, excluding the two binary-dependent CRT cases. Neither native hardware nor hosted account acceptance is inferred. No flag changes.
