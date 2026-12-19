@@ -82,7 +82,14 @@ export function createHostedAcceptanceEvidence(game){
    }else if(p?.action==='cancel'&&current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','publicRankingUpdated'])&&response.status==='cancelled'&&response.publicRankingUpdated===false){current=pendingFinish=null;}
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&body.p_limit===5&&Array.isArray(response)&&response.length<=5){
    const valid=response.every((r,i)=>exact(r,['displayName','score','achievedAt'])&&nameOK(r.displayName)&&scoreOK(r.score)&&dateOK(r.achievedAt)&&(!i||r.score<response[i-1].score||(r.score===response[i-1].score&&Date.parse(r.achievedAt)>=Date.parse(response[i-1].achievedAt))));
-   board=valid&&(accepted.updated?response.some(r=>r.displayName===accepted.name&&r.score===accepted.score):response.some(r=>r.displayName===accepted.name&&r.score>=accepted.score)||(response.length===5&&response[4].score>=accepted.score));
+   // A lower replay cannot displace a previously observed personal best.
+   // If the player drops out of the Top Five, the cutoff must explain it.
+   const expected=Math.max(accepted.score,prior?.score??0);
+   const listed=response.some(r=>r.displayName===accepted.name&&r.score===expected);
+   const excluded=response.length===5&&response[4].score>=expected;
+   board=valid&&(accepted.updated
+    ?accepted.score===expected&&listed
+    :listed||excluded||(!prior&&response.some(r=>r.displayName===accepted.name&&r.score>expected)));
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_personal_best'){
    best=exact(response,['score','achievedAt'])&&scoreOK(response.score)&&response.score>=accepted.score&&dateOK(response.achievedAt)
     &&(!prior||response.score===Math.max(prior.score,accepted.score));

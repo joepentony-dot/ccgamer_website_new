@@ -163,3 +163,29 @@ for(const [key,p_game_key] of Object.entries(GAMES)){
   }
  });
 }
+
+for(const key of Object.keys(GAMES)){
+ test(key+' rejects a lower public row after an observed best even when private best survives',()=>{
+  for(const stale of [280,500]){
+   const e=createHostedAcceptanceEvidence(key);
+   sequenceRun(e,key,1,930,930);
+   const lower=sequenceRun(e,key,2,280,930,stale);
+   assert.equal(lower.personalBestConfirmed,true);
+   assert.equal(lower.boardConfirmed,false);
+   assert.equal(lower.lowerScoreRetained,false);
+   assert.equal(lower.confirmedRuns,1);
+  }
+ });
+ test(key+' requires the fifth row to exclude the retained best, not just the latest score',()=>{
+  const e=createHostedAcceptanceEvidence(key);
+  sequenceRun(e,key,1,930,930);
+  sequenceRun(e,key,2,280,930,500);
+  const refresh=cutoff=>call(e,'board',{p_game_key:GAMES[key],p_limit:5},
+   [1500,1300,1200,1100,cutoff].map((score,i)=>row('Other '+i,score)));
+  assert.equal(refresh(900).receiptAndRefreshConfirmed,false);
+  const valid=refresh(950);
+  assert.equal(valid.receiptAndRefreshConfirmed,true);
+  assert.equal(valid.lowerScoreRetained,true);
+  assert.equal(valid.consecutiveRuns,2);
+ });
+}
