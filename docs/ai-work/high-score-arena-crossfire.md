@@ -1,3 +1,116 @@
+## 19 December 2026 — Aztec Gauntlet clearance consistency
+
+Live Dropzone preview and service worker v334 matched 659554ed byte for byte. #3377 merged e9d67b73 after clean review and six successful workflows. Main had only an unrelated video feed refresh. Gauntlet clearance previously accepted a contradictory first Stairs card. Require the stage byte and packed score to match from first card through confirmation and departure. Regression failed on old code. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs in the selected Arena workspace passed 152 tests including 18 Aztec tests. node scripts/high-score-arena/probe-aztec-third-stage.mjs /tmp/aztec-verify reproduced the same transitions and hashes on two original CRT cold boots, 2660 at 13787 and one 2700 final at 15124 after five losses. Candidate v335 pending review. No submission. Stages four through seven, restart and authenticated acceptance remain open.
+
+## 19 December 2026 — Hosted receipt media checks
+
+#3376 merged 659554ed after 16 successful workflows including both Dungeon Carnage checks and clean revised review. Initial production reads still showed v333. Recheck v334 and Dropzone preview against 659554ed. Hosted observer previously counted incomplete requests. Require exact registered start media, rules and board, plus matching 25-frame final diagnostics for Crossfire, Dropzone and Paradroid before counting a receipt or recovering a lost reply. Local node --test tests/*hosted* tests/arena-supabase-transport.test.mjs passed 61/61. Evidence remains client-reported and cannot establish identity or native gameplay. No member data, live attempts or eligibility changes. Aztec still outside hosted registration.
+
+## 19 December 2026 — Dropzone FIRE release during replay wait
+
+#3376 at 27eb8663 passed 16 workflows including both Dungeon Carnage checks. Review identified a missed release when FIRE was held through completion. Reproduced the failed second admission before fixing the filter to track edges while masking FIRE. The title guard still blocks early reservations. Local node --test on tests/high-score-arena-sierra-heliohost-ui.test.mjs with --test-name-pattern='Dropzone|dropzone|both community|both cabinet|F1' passed 17/17 including two native 280 finishes. Added guest pulse coverage and reran 'Dropzone guest release|Dropzone consecutive|F1' 4/4. A held transition press cannot trigger automatic replay. Isolated transport only. Await fresh head review and checks before merge. No project ownership or eligibility changes.
+
+## 19 December 2026 — Dropzone early restart admission
+
+#3375 merged 969025a1 after five green workflows and clean review. Native trace after first 280 showed terminal video clear at +685, RAM clear +689, HUD gone +692 and $F000 +703. Admission at that switch still produced zero active frames. Wait for the original CRT's man/planter/android labels before allowing another FIRE receipt. Latch through later attract screens. No fixed delay or score/auth changes. Native trial and final replay each scored 280 twice. Final node --test --test-name-pattern='Dropzone|dropzone|both community|both cabinet' tests/high-score-arena-sierra-heliohost-ui.test.mjs passed 15/15 including no receipt during GAME OVER or early title transition, automatic board reads and synthetic best replacement. Mocked transport only. Cache v334 candidate pending review and hosted qualification. Check alternate endings including high score entry before enabling public play.
+
+## 19 December 2026 — Dropzone restart timing
+
+#3374 merged at 956a1f14 after clean head review and six successful workflows. Original Dropzone CRT on one mounted cabinet with isolated RPC produced 280 twice with 1850 settling frames before each FIRE. Each finish refreshed the board. Local node --test --test-name-pattern='actual Dropzone|Dropzone consecutive' tests/high-score-arena-sierra-heliohost-ui.test.mjs passed both tests including synthetic best replacement. Immediate second FIRE and a 450-frame wait both admitted a second start without a finish within 4400 and 7200 frames respectively. Next trace native readiness and fresh zero before changing the gate. No arbitrary production delay. Hosted acceptance remains open and pilot eligibility unchanged.
+
+## 19 December 2026 — Two consecutive original Paradroid finishes
+
+#3373 merged at 110211e6 with six workflows green, clean review and successful Pages. Extend the existing native restart trial using ordinary directional input towards nearby targets. Original and cold replay both produced 50 then 75, second terminal 11469 frames after stable positive, RAM hash 8dd21d94ac83c1683d131cd9fe8f5e9f7b0684e40f91ad77e17c7e9e7865ea16. Two distinct starts and finishes, exactly two board reads and two private best reads on isolated transport. Fixed patrol alone timed out. Final candidate removes exploratory captures, labels the restart as started and explicitly requires improvement. Exact CI pending. Read-only backend check found Crossfire enabled with four bests and no inconsistent board rows, Dropzone and Paradroid disabled with no active pilot, Aztec unregistered. No production writes. Hosted acceptance remains open.
+
+## 19 December 2026 — Native Paradroid second score
+
+#3372 merged 5f91c34e, Pages successful, all five public modules and v333 worker matched GitHub. Two cold boots of the verified original Paradroid CRT reproduced a 50-point first finish, simulated board and private best reads, second FIRE admission, then a 25-frame stable 75 at offset 1881 (RAM SHA256 d2d049f6d3cd1b2675f6e129872b83fe05a05d1dd0273cb6ce8c63819bf00771). An initial transient 1 at offset 1635 is insufficient. Two exploratory 18000-frame runs with idle and patrol did not obtain a second terminal. Next investigate normal approach movement. One simulated finish only, no hosted or public admission claims.
+
+## 19 December 2026 — Refresh identity continuity
+
+#3371 merged at 95e54ec7 after 15 successful checks and clean independent review. #3367 deployed with v331 and production module matched GitHub blob ba294649c183c0d164bd507f373d8da4e268f025. New regression tests reproduced a pilot handle remaining open and a Dropzone finish proceeding after a refresh notification carrying a different session. Validate supplied refresh identity with the existing account and session matcher. Preserve normal token rotation and legacy notifications without session data. Transport still validates every authenticated request. No new public admission. Continue native Aztec progression and authenticated receipt qualification separately.
+
+## 18 December 2026 — First Gauntlet score consistency
+
+Crossfire #3367 merged 6d199442 after 15 successful workflows including six Dungeon Chromium shards and clean exact review. Qualification #3370 merged ad7988c7 after six successful workflows, clean exact review and disjoint main comparison. First Gauntlet previously accepted a contradictory packed score on a fifth-loss return. Require the stage byte and packed score to match the displayed card throughout all 25 frames. Twelve first/middle/last-frame corruptions covered. Combined 145 local Node tests passed excluding two native cartridge cases. Require native 300-point run and later-stage qualification before merge. No Aztec admission or new backend access.
+
+## 18 December 2026 — Paradroid consecutive FIRE qualification
+
+#3370 exercises the native controller, actual screen reader and shared receipt lifecycle against synthetic screens with isolated transport. 350, 100, 0, 600 produced three board and best refreshes, one zero cancellation and no duplicate finish. The hosted collector also breaks continuity after an unreadable admission or when the next start precedes prior refresh confirmation. Combined local #3367 and #3370 Node run passed 144 checks, excluding the two binary-dependent CRT cases. Neither native hardware nor hosted account acceptance is inferred. No flag changes.
+
+## 18 December 2026 — Consecutive hosted acceptance
+
+#3351 merged at 7c578532 and Pages succeeded. #3367 aligned to that main at dff59365, v331. The separate read-only browser verifier now requires adjacent positive receipts with fresh board and private best evidence, both replacement and lower-score retention. The first observed best is the baseline. Account continuity and original cartridge gameplay still require independent verification. No public flag, server, credential or scoring changes. All 16 hosted evidence tests passed locally, including interrupted sequences and stale personal bests. Real hosted sessions are still outstanding. Aztec remains excluded pending native qualification.
+
+## 18 December 2026 — Session continuity and Dropzone regression on #3351
+
+Based on cc1fa0a5, continuing dbe126df without replacing pilot or mobile work. Ignore repeated SIGNED_IN only for a matching valid account and session binding. Participation rechecks profile and consent. Authenticated RPCs retain existing validation. Mounted Dropzone FIRE sequence 930 → 280 → 1250 verifies three submissions, automatic refresh and best retention. Added invalidation cases and pilot revocation cases. Paradroid tests now locate the best label independently of the CLOSE button. Local Node on six suites with mocked RPC passed 123 tests excluding two binary CRT cases. No public activation. Keep #3367 F1 release isolated, then reconcile main and cache before release. Require native cartridge checks, backend qualification, mobile acceptance, independent review and hosted verification. Aztec progression and first-failure admission remain outstanding.
+
+## 17 December 2026 — third challenge live score and first-failure observer
+
+- Inspected exact native CI artifact 17079962937 ZIP SHA256 2e8d1ad7b1e7cd0dc51b4d3fd61a1d49dee1c7f3cea511d3d39991e5bbfd3f9c: 618 sparse state samples, 13 full RAM captures all match both original score code signatures. Stage 0x33 single-player gameplay exact base 1024 VIC 27/216/28 from frame13911. Losses at 14090/14354/14763/14946; fifth loss at 15095 return mode 27/216/20; reset card mode 15097 score2700; stable same-level card15124. Added exact mode local live reader and fail-closed third-stage observer, requires consecutive frames, monotonic BCD, five losses, reset, stable25 card; unknown modes, stage4, two players rejected. Strengthened native replay script to require actual one-shot third-stage event and live reader, retains original card RAM hash. 16 isolated V8 source-level tests passed (not Node CI or native rerun). Still evidence-only; no rank admission. New main a5fa002b contains 23 disjoint category files preserved by exact blobs. Keep #3351 retry uninterrupted and reconcile before publishing; no flags, DB writes or paid expenditure.
+
+## 17 December 2026 — reconcile V323 without interrupting V322 qualification
+
+- Exact V322 035bb86543b75c7c0cf2d2b060c6a1f6d4d5480a: native Arena transport run 49974079206 all six jobs successful. Native Aztec job 154039133990 confirms stage-three card 2660 at frame13787, entry and fifth loss, 2700 return card at frame15124 stable25, exact replay matched. Evidence artifact 17079962937. First live sample null; this is evidence-only, not qualified general stage-three observer or ranked admission.
+- V322 14/15 workflow families successful; Dungeon shared Chromium shard 4 job154043683618 failed R57 live trap crossing 3000ms timeout; failed-only retry requested on public standard GitHub-hosted Ubuntu workflow 49974079119. Do not bypass. Existing PR head unchanged. V323 reconciliation uses exact existing pilot blobs plus V322 native correction and both histories; no new full build or production flags. Hosted test-member enrollment still requires explicit approval; no member or score data accessed. £0.
+
+## 17 December 2026 — fix native successful Stairs scrolling qualification
+
+- Independent review of e9df9f51 reproduced actual native replay failure at frame8415: D011 0x91 missing from observer. Inspected preserved artifact 17071722043 ZIP SHA256 618a4e3f650d9ad23eb5f2f30dce1e41b9a317be5f58ad4292115d0e6abc4c12, target-300-timed-cross-trace.json with 6112 recorded changes. Exact stage 0x32 / base0x400 / D016 216 / D018 30 observed D011 16–23,145,146,149–151; new values at 8415 (one loss) and 9991 (two losses), once each. Add only these two observed values to both observer and reader; retain all stage/player/code/score/life checks and original stable level3 assertion. First invalid phase now reports exact frame/mode/score bytes, not a weakened test.
+- 13/13 isolated source-level observer/reader checks passed (not original-cartridge replay). New regression covers both post-loss modes and rejects other unobserved register values. Exact native replay and fresh CI/review required. Existing V323 checkpoint branch remains preserved; carry this fix forward on the next cumulative reconciliation. No ranked admission or live changes. £0.
+
+## 17 December 2026 — hosted acceptance runner and ambiguous finish evidence
+
+- Backend #43 merged 98843b657e29b75004986b35ea1a76a14be43b28 and exact default-off migration installed/verified live; no enrolment, no public activation, existing Crossfire score/PB preserved. V321 Pages deployed, V322 reconciled e9df9f51 pending exact CI.
+- Detached V323 acceptance runner now opens the explicit pilot URL for Dropzone/Paradroid, ordinary URL for Crossfire, records failed network requests and requires two distinct accepted runs with fresh board/PB evidence. Lost finish response alone never qualifies; matching later authoritative terminal status required. Distinct attempt identifiers deduplicated transiently, no identifiers/credentials exported. Nine isolated collector tests passed. Not a live gameplay test; runner itself not executed. No runtime flags, DB writes, or paid expenditure during this pass.
+
+## 17 December 2026 — cabinet mount and immediate revocation regressions
+
+- V322 #3351 exact 2f05d52a: independent review clean, 5/15 workflow families passed, remainder queued or running at last read. Backend #43 15761240 review clean, CI queued.
+- Pilot Dropzone rejects stale non-null board responses, removes refresh action and entry on revocation, native input passes through and local score label resets. Paradroid local score status immediately resets even with no following emulator frame. Explicit loader seams preserve production defaults; mock cabinet integration checks cover denied/default-off, admitted/revoked and Aztec non-admission. Added exact CI test path. New tests authored; execution pending. No production grants or flags. Detached successor only, reconcile after V322 merge.
+
+## 17 December 2026 — focused pilot scope qualification
+
+- Exact V322 2f05d52a and backend #43 corrected 15761240 both independent code reviews clean, CI queued/in progress. Preserve active heads.
+- Pilot scoped close idempotent; a late private result is suppressed after logout, cabinet departure or explicit transport disposal. New timer/focus mock regressions and Paradroid scoped cabinet test. Five scope tests passed isolated V8 with mocked transport and browser primitives (not Node CI, native or actual hosted browser). Additional transport/Paradroid mount tests authored, not yet executed.
+- No activation, enrollment or production write. Detached successor pending V322. £0.
+
+## 17 December 2026 — restricted pilot cabinet wiring
+
+- Backend #43 corrected literal SQL fixture helper delimiters at 15761240155c5d680194aad79bca07b86ca2612a; finding resolved, CI/re-review outstanding. V322 #3351 exact 2f05d52a still in CI queue, independent review clean.
+- Detached successor mounts only exact SHA-verified Dropzone/Paradroid on explicit pilot URL and server-confirmed scoped entitlement, normal public flags unchanged. Existing native FIRE gates, existing membership consent, existing shared submission and personal-best panel reused; all pilot transports scoped to admitted session and authenticated board. On logout/revocation/failed periodic or focus recheck, remove private panel/board data, stop scoped ranking, retain local gameplay; polling at 30s only in explicit pilot, server authoritative at expiry. No production grant, public flag or database write.
+- New cabinet wiring and timer paths not yet executed; require dedicated mock mounting/revocation regression, normal nonpilot regression, Node CI and exact independent review. Proposed cache v323; reconcile with then-current main only after V322. No paid expenditure.
+
+## 17 December 2026 — scoped hosted pilot client candidate
+
+- Backend #43 candidate 11cd8eb79263da743d53c68b28ea0e7d1ef49a89 provides default-off bounded Dropzone/Paradroid entitlement and private reads; SQL fixture and security review outstanding. No live grant or flags changed.
+- Detached website successor implements explicit /emulator/c64/?arena-pilot=1 entry, exact game/global flag/disabled public flag, existing session and server boolean entitlement, same member and session recheck, authenticated pilot board, normal public board remains anonymous, closes scoped transports on auth changes. Every scoped operation also checks current cabinet selection before use. No mounting integration or public flags yet; caller must clear private UI synchronously on revocation and check gate before native reserve. Backend expiry authoritative.
+- New Node regression source authored; not executed yet. Active V322 #3351 exact 2f05d52a remains unchanged, clean independent review, CI queued. Do not publish detached successor until reconcile after qualification; revise imports/cache and implement cabinet mounting/clearing first. No production writes or paid expenditure.
+
+## 17 December 2026 — V321 merged and shared receipt cleanup successor
+
+- #3347 head 7021e3e85984296c03827f05dfa3ed58dfd5189b: all 17 workflows passed and exact independent review clean. Squash merged 77373511849d68baf83aadb737e2e0326bd5b8c5; main verified identical; deployment not yet confirmed at checkpoint.
+- Read-only production aggregate from preceding continuation showed one cancelled Crossfire receipt, confirming admission reached server; cause unknown. Shared lifecycle close previously aborted a pending start or unfinished known receipt without cancellation, including a repeated invalidate/close cleanup race. Retain pending acknowledgement long enough to cancel an unfinished known nonce exactly once, only via existing session-bound transport; do not cancel or retry an in-flight/ambiguous finish. No assertion that this explains reported production symptom. Cannot recover lost acknowledgement or cancellation after actual tab/network termination; server expiry remains safety fallback.
+- Five focused isolated V8 regression cases passed for all three admitted games, close during admission, ambiguous start, invalidation/cancellation race and close during finish; full Node/CI pending. Three shared host imports revised, proposed cache v322. Preserves prior Aztec native replay/observer and hosted collector work. No production DB writes or public activation; actual signed-in acceptance still outstanding. £0.
+
+## 17 December 2026 — harden hosted acceptance evidence
+
+- V321 7021e3e8 exact Arena transport and native first-failure/Dropzone/Paradroid jobs green; later-stage Aztec and unrelated full Dungeon check outstanding at last read. Independent review clean.
+- Read-only hosted observer hardened against late pre-settlement board/PB responses: request and response event order, sequential response processing, exact receipt UUID/nonce and shape, strict board rows and game bounds, actual post-receipt private best. For a not-ranked receipt require own existing equal/higher public row or full board with qualifying cutoff, not arbitrary empty array. Count distinct fully confirmed runs without exporting identity, nonces or credentials. Conservative false negatives possible under concurrent board changes; not a proof of native gameplay. No login automation or direct RPCs.
+- Six targeted regression cases authored and run with isolated V8 assertion shim before publishing detached successor. Actual headed browser acceptance and native third-stage validation remain outstanding. No runtime changes beyond previously recorded offline Aztec observer. No production writes or activation. £0.
+
+## 17 December 2026 — native Stairs success boundary implementation
+
+- Recovered actual original artifact 17071722043: at 13757 stage 0x32, two losses, score 1060, VIC 151/216/30; 13758 same loss count in return mode 151/216/20; 13760 counter resets in card mode; 13761 stage byte 0x33; 13763 card level3 score2660, 13787 stable25 and exact RAM hash. The terminal card RAM BCD matches 2660, both original score code signatures remain checked.
+- Extend evidence-stage observer to distinguish Stairs success from fifth-loss failure. Require bounded transition, same death count before reset, next stage byte, stable 25-frame card, matching monotonic BCD and single player. Keep first stage milestone and second-stage terminal semantics. Preserve no final on success and fail closed entering unqualified third-stage. New unit regression and actual third-stage native replay assertion. No new rank admission or browser wiring. This observer is evidence-stage only; review any code-cache implications before release.
+- Candidate remains detached atop preserved fef03ce7, pending V321 qualification. No deployment, backend writes or paid expenditure.
+
+## 17 December 2026 — preserve successful native Stairs trace and qualify next challenge
+
+- V321 #3347 exact 20b9fd5b passed Arena workflow 49961570037 and 16/17 workflow families; unrelated full Dungeon queued. New head 7021e3e85984296c03827f05dfa3ed58dfd5189b reconciles current main 0fce1333 and retains all eight Arena paths. Do not supersede or interrupt this qualification to publish offline evidence.
+- Retrieved actual artifact 17071722043 (ZIP SHA256 618a4e3f650d9ad23eb5f2f30dce1e41b9a317be5f58ad4292115d0e6abc4c12), successful-input-trace.json SHA256 b8b0d775b3b544a5a540ade35b5bea0ca82b549a63567489baf90b51dbba4636. Preserve all 175 normal port-2 mask transitions plus F1 timing as a pinned fixture, not an injected state. Replay from original CRT boot; require exact stable level-three 2660 card at frame13787, then native FIRE and bounded neutral third-stage observation, independently repeated from cold boot. Save actual RAM/video/mode/death/score transitions; do not claim qualification until executed. Existing original first-stage/second-stage checks retained, replace repeated exploratory Stairs search with pinned replay and third-stage evidence. No score submission, runtime or public activation changes. Detached successor pending V321 qualification; reconcile before publishing. £0.
+
 ## 17 December 2026 — Aztec Stairs breakthrough and V321 scoring feedback candidate
 
 - Exact #3346 f613ae122fed639df9fdae52e9d5078bbeb5f405 all six workflow families and independent Codex review passed. Merged 1c1dbb05c7095ab159db134fc3ea40cce10a36d1; push deployment not yet verified at this checkpoint.

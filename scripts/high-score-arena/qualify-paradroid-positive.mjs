@@ -128,7 +128,7 @@ function neutralControl(){
 // in-memory transport, never a real account or score service. No fixture scores
 // enter the observer; all frame evidence comes from the original cartridge.
 function mountedFixture(){
- const requests=[],receipts=[],results=[],boardRows=[],statuses=[];
+ const bests=[],requests=[],receipts=[],results=[],boardRows=[],statuses=[];
  const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},addEventListener(){},removeEventListener(){}};
  const member={mode:'ranked',memberId:'native-fixture-member',displayName:'Native Pilot',consent:true};
  const reply=(status,publicRankingUpdated=false)=>({status,verification:'community-unverified',publicRankingUpdated});
@@ -138,11 +138,12 @@ function mountedFixture(){
   async finish(f){assert(!closed&&active);active=false;requests.push('finish');receipts.push(f.score);const prior=boardRows[0]?.score??-1;if(f.score>prior){boardRows.splice(0,1,{displayName:member.displayName,score:f.score});return reply('recorded',true);}return reply('not-ranked');},
   async cancel(){requests.push('cancel');active=false;return true;},
   async status(){return reply(active?'started':'recorded');},
+  async personalBest(){requests.push('best');return {...boardRows[0],achievedAt:'2026-12-19T00:00:00Z'};},
   async board(){requests.push('board');return boardRows.map(r=>({...r}));},
   close(){closed=true;}
  };};
- const controller=createParadroidNativeController({enabled:true,mediaVerified:true,win,getParticipation:()=>member,makeTransport,onStatus:s=>statuses.push(s.phase),onResult:r=>results.push(r)});
- assert(controller);return {controller,requests,receipts,results,statuses,boardRows};
+ const controller=createParadroidNativeController({enabled:true,mediaVerified:true,win,getParticipation:()=>member,makeTransport,onStatus:s=>{statuses.push(s.phase);if(s.personalBest!==undefined)bests.push(s.personalBest);},onResult:r=>results.push(r)});
+ assert(controller);return {controller,bests,requests,receipts,results,statuses,boardRows};
 }
 async function settleAdmission(){for(let i=0;i<32;i++)await Promise.resolve();}
 async function mountedInput(fixture,mask,start=false){
@@ -204,6 +205,62 @@ async function probeRestart(m,reader,terminal,terminalObservation,tag,fixture=nu
  m.joyPort2=255;
  return {terminalRejected,firstReady,armed,inputs,firstZero,phase:observer.phase,trace,qualified:terminalRejected&&armed&&firstZero?.score===0&&firstZero.boundary==="game-on"};
 }
+function aimedInput(m,tactic,frame,mask){
+  if((frame-tactic.start)%tactic.cycle===0){
+   const target=aim(m);
+   const phase=Math.floor((frame-tactic.start)/tactic.cycle);
+   if(target){
+    const toward=direction(target.dx,target.dy);
+    if(target.dist<22&&phase%3===0)mask=direction(-target.dx,-target.dy);
+    else if(target.dist>tactic.approach&&phase%3===0)mask=toward;
+    else mask=toward|16;
+   }else mask=tactic.patrol[Math.floor(phase/4)%tactic.patrol.length]|(phase%4===3?16:0);
+  }else if((frame-tactic.start)%tactic.cycle===tactic.cycle-2)mask=0;
+ return mask;
+}
+async function qualifyRestart(m,reader,fixture,tactic,restart){
+ const pulseEnd=restart.inputs.at(-1).offset+8;
+ const remaining=Math.max(0,pulseEnd-restart.firstZero.offset-1);
+ let mask=0,scoring=false;
+ for(let offset=0;offset<3000;offset++){
+  mask=offset<remaining?16:offset<330?0:scoring?tactic.patrol[Math.floor(offset/90)%tactic.patrol.length]:aimedInput(m,tactic,tactic.start+offset-330,mask);
+  m.joyPort2=255^await mountedInput(fixture,mask);
+  assert.equal(m.runFrame(),true);
+  const seen=sample(m,reader);
+  const result=await mountedFrame(fixture,m,seen,mask);
+  if(seen?.score>0)scoring=true;
+  if(seen?.kind==='displayed'&&seen.score>0&&seen.stableFrames===25){
+   assert.equal(fixture.controller.observerPhase,'running');
+   assert.deepEqual(fixture.requests,['start','finish','board','best','start']);
+   assert.deepEqual(fixture.bests,[fixture.receipts[0]]);
+   assert.equal(result,null);
+   const positive={offset,score:seen.score,phase:'running',ramSha256:hash(m.mem.ram)};
+   for(let elapsed=1;elapsed<=12000;elapsed++){
+    const target=elapsed%30===1?aim(m):null;
+    if(target)mask=direction(target.dx,target.dy);
+    else if(elapsed%30===0)mask=0;
+    m.joyPort2=255^await mountedInput(fixture,mask);
+    assert.equal(m.runFrame(),true);
+    const displayed=sample(m,reader);
+    const settled=await mountedFrame(fixture,m,displayed,mask);
+
+    if(!displayed?.terminalDisplayStable)continue;
+    const score=displayed.score,first=fixture.receipts[0],best=Math.max(score,first);
+    assert.ok(score>first,'Second terminal must improve the first personal best');
+    assert.equal(settled?.localScore,score);
+    assert.equal(settled.status,score>first?'recorded':'not-ranked');
+    assert.deepEqual(fixture.receipts,[first,score]);
+    assert.deepEqual(fixture.requests,['start','finish','board','best','start','finish','board','best']);
+    assert.deepEqual(fixture.bests,[first,best]);
+    assert.equal(fixture.results.at(-1)?.boardScore,best);
+    return {...positive,terminal:{elapsed,score,best,status:settled.status,ramSha256:hash(m.mem.ram)}};
+   }
+   assert.fail('Second native terminal not observed');
+  }
+  assert.ok(!seen?.terminalDisplayStable,'Unexpected zero terminal on restart');
+ }
+ assert.fail('Second native positive score not observed');
+}
 async function run(tactic,replay,afterScore="idle"){
  const m=createMachine(),reader=createLocalScoreReader("paradroid");
  const nativeObserver=requireBoundaries?createParadroidRunObserver():null;
@@ -223,16 +280,7 @@ async function run(tactic,replay,afterScore="idle"){
    else mask=tactic.patrol[Math.floor(elapsed/90)%tactic.patrol.length];
   }else if(frame<1250){mask=frame>=950&&frame<958?16:0;}
   else if(frame<tactic.start)mask=0;
-  else if((frame-tactic.start)%tactic.cycle===0){
-   const target=aim(m);
-   const phase=Math.floor((frame-tactic.start)/tactic.cycle);
-   if(target){
-    const toward=direction(target.dx,target.dy);
-    if(target.dist<22&&phase%3===0)mask=direction(-target.dx,-target.dy);
-    else if(target.dist>tactic.approach&&phase%3===0)mask=toward;
-    else mask=toward|16;
-   }else mask=tactic.patrol[Math.floor(phase/4)%tactic.patrol.length]|(phase%4===3?16:0);
-  }else if((frame-tactic.start)%tactic.cycle===tactic.cycle-2)mask=0;
+  else mask=aimedInput(m,tactic,frame,mask);
   if(nativeObserver&&frame===950)coldArmed=nativeObserver.arm();
   if(fixture)await mountedInput(fixture,mask,frame===950);
   if(mask!==lastMask){trace.push({frame,mask});lastMask=mask;}
@@ -283,7 +331,7 @@ async function run(tactic,replay,afterScore="idle"){
    assert.equal(fixture.requests.filter(r=>r==='start').length,2,'Consecutive game must reserve distinct receipt');
    assert.equal(fixture.results.at(-1)?.boardScore,terminal.score,'Final score must refresh leaderboard');
    assert.equal(fixture.controller.observerPhase,'running','Second game must be genuinely running');
-   mounted={submitted:fixture.receipts[0],boardScore:fixture.results.at(-1).boardScore,starts:2,finishes:1,secondGameRunning:true};
+   mounted={submitted:fixture.receipts[0],boardScore:fixture.results.at(-1).boardScore,starts:2,finishes:2,secondGameStarted:true,secondPositive:await qualifyRestart(m,reader,fixture,tactic,boundaries.restart)};
   }finally{fixture.controller.dispose();}
  }
  return {name:tactic.name,positive,maxScore,trace,terminal,...(requireBoundaries?{boundaries}: {}),...(requireMounted?{mounted}: {})};

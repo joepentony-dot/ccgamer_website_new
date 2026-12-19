@@ -15,7 +15,7 @@ import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sier
 
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261216_registry_v1";
 
-import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261217_auto_entry_v4";
+import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261218_mobile_entry_v5";
 import {createArenaNativeStartGate} from "./arena/client/arena-native-start-gate.mjs";
 import {createArenaParticipation} from "./arena/client/arena-participation.mjs";
 const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261211_arena_terminal_v9";
@@ -230,7 +230,9 @@ export async function mountCrossfirePreview({
   function requestNativeF1(){
     if(!nativeGate||disposed)return false;
     if(nativeGate.pending||pendingReceipt()||["waiting","holding"].includes(rankedStarter?.phase)||localRun.phase==="armed")return true;
-    if(!freshBoundary())return false;
+    // Protect an active ranked receipt during terminal confirmation, but
+    // preserve native input for local play and initial emulator loading.
+    if(!freshBoundary())return ["starting","booting","running"].includes(top5?.phase);
     automaticLink=false;void nativeGate.requestStart();return true;
   }
   let shownRunPhase;

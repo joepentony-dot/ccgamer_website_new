@@ -366,14 +366,43 @@
 
   function trackRevenueLinks() {
     document.addEventListener('click', function (event) {
-      var link = event.target.closest('a[data-ccg-revenue-link]');
+      var link = event.target && event.target.closest && event.target.closest('a[data-ccg-revenue-link]');
       if (!link) return;
       if (!window.ccgConsentState || !window.ccgConsentState.analytics) return;
+
+      // Preserve the existing event and consent gate; add stable reporting fields.
+      var productCard = link.closest('[data-ccg-game-pick]');
+      var productKey = productCard ? productCard.getAttribute('data-ccg-game-pick') : '';
+      var productId = '';
+      var placement = 'other';
+      var marketplace = '';
+      try {
+        var destination = new URL(link.href);
+        if (/^(www\.)?amazon\.(co\.uk|com)$/.test(destination.hostname)) {
+          marketplace = destination.hostname.endsWith('.co.uk') ? 'UK' : 'US';
+          var asin = destination.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/|$)/i);
+          if (asin) productId = asin[1].toUpperCase();
+        }
+      } catch (error) {
+        // Unknown destination: retain legacy click reporting.
+      }
+      if (link.closest('.thea1200-hero')) placement = 'thea1200_hero';
+      else if (link.closest('.thea1200-buy')) placement = 'thea1200_buying';
+      else if (link.closest('.ccg-retro-shop__photo')) placement = 'retro_shop_photo';
+      else if (link.closest('.ccg-retro-shop__pick')) placement = 'retro_shop_product';
+      else if (link.closest('.ccg-retro-shop__card')) placement = 'retro_shop_collection';
+      else if (link.closest('.ccg-retro-shop__all')) placement = 'retro_shop_storefront';
+      else if (link.closest('.affiliate-product-card__photo')) placement = 'game_page_pick_photo';
+      else if (link.closest('.affiliate-product-card__cta')) placement = 'game_page_pick_button';
+      else if (marketplace && window.location.pathname.indexOf('/games/') === 0) placement = 'game_page_pick';
 
       window.gtag('event', 'ccg_revenue_click', {
         revenue_route: link.getAttribute('data-ccg-revenue-link') || 'unknown',
         link_url: link.href,
-        page_path: window.location.pathname
+        page_path: window.location.pathname,
+        product_id: productId || productKey || 'not_applicable',
+        marketplace: marketplace || 'not_applicable',
+        placement: placement
       });
     });
   }
