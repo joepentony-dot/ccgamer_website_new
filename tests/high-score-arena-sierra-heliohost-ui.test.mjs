@@ -161,19 +161,32 @@ test('actual Sierra CRT and integrated mounted Top Five UI complete one genuine 
  assert(x.requests[2].body.p_request.score>0);assert.equal(x.requests[2].body.p_game_key,'c64-crossfire-sierra-online');
  assert(status(x,'SCORE ACCEPTED · SEE TOP FIVE'));c.dispose();
 });
-test('actual Dropzone CRT and integrated mounted Top Five UI complete genuine zero-to-terminal run with mocked RPC',async()=>{
+test('actual Dropzone CRT and integrated mounted Top Five UI complete two consecutive zero-to-terminal runs after settling with mocked RPC',async()=>{
  const x=setup(),{machine,crt}=realMachine('dropzone.crt',DROPZONE_CRT.sha256,DROPZONE_CRT.bytes);
  const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:crt,stage:x.stage,doc:x.doc,subtle:globalThis.crypto.subtle,websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});assert(c);
- await until(()=>actions(x).length===1,'initial board');
- for(let i=0;i<1850;i++)frame(machine,c);
- await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'admission before fire');
- await turn();assert(!entryControl(x,'PLAY & COMPETE'));
- for(let i=0;i<4400;i++){machine.joyPort2=c.filterNativeFire(0xff);frame(machine,c);if(status(x,'RECORDING SCORE'))break;}
- machine.joyPort2=0xff;
- await until(()=>actions(x).includes('finish'),'actual Dropzone terminal submits');
- await until(()=>actions(x).filter(a=>a==='board').length===2,'one fresh board');
- assert.deepEqual(actions(x),['board','start','finish','board']);assert.equal(x.requests[2].body.p_game_key,'c64-dropzone');assert.equal(x.requests[2].body.p_request.score,280);
- assert(status(x,'SCORE ACCEPTED · SEE TOP FIVE'));c.dispose();
+ try{
+  await until(()=>actions(x).length===1,'initial board');
+  const expected=['board'];
+  for(const score of [280,280]){
+   for(let i=0;i<1850;i++)frame(machine,c);
+   await startRanked(x,c);
+   await until(()=>status(x,'STARTING GAME'),'admission before fire');
+   await turn();assert(!entryControl(x,'PLAY & COMPETE'));
+   for(let i=0;i<4900;i++){
+    machine.joyPort2=c.filterNativeFire(0xff);
+    frame(machine,c);
+    if(status(x,'RECORDING SCORE'))break;
+   }
+   machine.joyPort2=0xff;
+   expected.push('start','finish','board');
+   await until(()=>actions(x).length>=expected.length,'terminal submission and fresh board');
+   assert.deepEqual(actions(x),expected);
+   const finish=x.requests.at(-2).body;
+   assert.equal(finish.p_game_key,'c64-dropzone');
+   assert.equal(finish.p_request.score,score);
+   assert(status(x,'SCORE ACCEPTED · SEE TOP FIVE'));
+  }
+ }finally{c.dispose();}
 });
 
 test('mobile Arena keeps a compact score strip and an independently scrolling expanded panel',async()=>{
