@@ -26,10 +26,35 @@ const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFile
 mkdirSync(out,{recursive:true});
 // Exploratory native input only; a later card is not ranked qualification.
 const LIMIT=22000,FIRE=13887;
-// Prior run covers the six constant policies; the eight-pulse expansion runs independently.
-// Focus the next pass on a visual baseline and early-release inputs.
-const policies=[0,{direction:8,period:16,hold:24},{direction:16,period:16,hold:24}];
-const label=d=>typeof d==='number'?String(d):`${d.direction}-pulse-${d.period}-hold-${d.hold}`;
+// Prior artifacts 17333914640 and 17334351733 show that constant and
+// pulse inputs do not clear level 3. The native instruction card tells the
+// player to hold left to stop and right to jump. Frame samples identify
+// falling white vertical hazards and the brown player sprite.
+const policies=[0,{mode:'vision-stop',distance:64,hold:24},{mode:'vision-stop',distance:100,hold:24}];
+const label=d=>typeof d==='number'?String(d):`vision-stop-${d.distance}-hold-${d.hold}`;
+function screenMask(m,policy){
+ // Read only the already rendered framebuffer; never alter game memory.
+ assert.equal(CANVAS_W,384);assert.equal(CANVAS_H,272);
+ const b=m.vic2.frameBuffer,w=CANVAS_W;
+ let left=w,right=-1;
+ const streak=new Uint8Array(w),hazards=new Uint8Array(w);
+ for(let y=30;y<219;y++){
+  for(let x=32;x<352;x++){
+   const i=4*(y*w+x),r=b[i],g=b[i+1],bl=b[i+2];
+   if(r===85&&g===56&&bl===0){left=Math.min(left,x);right=Math.max(right,x);}
+   if(r===255&&g===255&&bl===255){if(++streak[x]>=12)hazards[x]=1;}
+   else streak[x]=0;
+  }
+ }
+ // Sprite absent or ambiguous (e.g. card, transition, overlapping objects):
+ // allow native automatic movement rather than infer a position.
+ if(right<left||right-left>48)return 0;
+ const center=(left+right)/2;
+ for(let x=Math.max(32,Math.ceil(center));x<=Math.min(351,right+policy.distance);x++){
+  if(hazards[x]&&hazards[x+1])return 4; // LEFT: temporarily stop
+ }
+ return 0; // resume normal movement after the observed hazard passes
+}
 function capture(m,dir,frame){
  const rgba=m.vic2.frameBuffer;assert.equal(rgba.length,CANVAS_W*CANVAS_H*4);
  const rgb=Buffer.alloc(CANVAS_W*CANVAS_H*3);
@@ -40,16 +65,17 @@ function capture(m,dir,frame){
 function trial(direction,replay=null){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
  let cursor=0,mask=0,streak=0,sig=null,entered=false,lastMask=-1,ri=0,terminal=null;
- const inputs=[],changes=[];let prior='',entryFrame=null;
+ const inputs=[],changes=[];let prior='',entryFrame=null,decisionCaptures=0;
  const boundary=createAztecFirstGauntletBoundary(); let observedFinal=null;
  for(let frame=1;frame<=LIMIT;frame++){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(replay){if(replay[ri]?.frame===frame)mask=replay[ri++].mask;}
   else if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
   else {const hold=typeof direction==='number'?100:direction.hold;
-   mask=frame<FIRE?0:frame<FIRE+hold?16:typeof direction==='number'?direction:Math.floor((frame-FIRE-hold)/direction.period)%2===0?direction.direction:0;
+   mask=frame<FIRE?0:frame<FIRE+hold?16:typeof direction==='number'?direction:screenMask(m,direction);
   }
-  if(mask!==lastMask){inputs.push({frame,mask});lastMask=mask;}
+  const inputChanged=mask!==lastMask;
+  if(inputChanged){inputs.push({frame,mask});lastMask=mask;}
   m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
   const ram=m.mem.ram,r=m.vic2.regs,base=(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535,vic={d011:r[0x11],d016:r[0x16],d018:r[0x18]},card=readAztecScorecard(ram,base,vic),local=readAztecLocalScore(ram,base,vic);
   const boundaryResult=boundary.observe({ram,screenBase:base,vic,ran:true,frame});
@@ -64,7 +90,9 @@ function trial(direction,replay=null){
   const changed=key!==prior;
   if(changed){changes.push({frame,...state,ramSha256:hash(ram)});prior=key;}
   // Original native video only, sampled across initial movement and each loss/card transition.
-  if(!replay&&(changed||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)))capture(m,direction,frame);
+  const captureDecision=inputChanged&&decisionCaptures<64;
+  if(captureDecision)decisionCaptures++;
+  if(!replay&&(changed||captureDecision||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)))capture(m,direction,frame);
   if(streak===25){terminal={frame,...state,ramSha256:hash(ram)};break;}
  }
  assert(entered,'Third challenge must be entered');
