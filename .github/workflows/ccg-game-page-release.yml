@@ -8,6 +8,8 @@ on:
       - 'scripts/ccg_game_page_release_audit.py'
       - 'scripts/link-c64-emulator-games.js'
       - 'scripts/normalize-public-header-shell*.js'
+      - 'scripts/derive-single-game-regression-css.cjs'
+      - 'tests/single-game-regression-css-*.mjs'
       - 'tests/test_ccg_game_page_release_audit.py'
       - 'tests/game-page-release-deployment.test.mjs'
       - 'tests/qualify-pages-staging.mjs'
@@ -24,6 +26,11 @@ on:
       - 'tests/game-catalogue-sort-work.test.cjs'
       - 'js/load-single-game.js'
   workflow_dispatch:
+    inputs:
+      scoped_css:
+        description: Run the extended scoped stylesheet comparison
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,7 +52,7 @@ jobs:
       - name: Verify fail-closed release regressions
         run: |
           python3 -m unittest discover -v -s tests -p test_ccg_game_page_release_audit.py
-          node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs tests/game-catalogue-sort-work.test.cjs
+          node --test tests/game-page-release-deployment.test.mjs tests/sitewide-cls-repair.test.mjs tests/game-hero-credits-first-paint.test.mjs tests/single-game-regression-css-scoping.test.mjs tests/game-catalogue-sort-work.test.cjs
       - name: Qualify exact Pages staging without publishing
         run: node tests/qualify-pages-staging.mjs --run
       - name: Verify exact served staging artwork and font assets
@@ -93,3 +100,60 @@ jobs:
           name: ccg-game-page-release-qualification
           path: ${{ runner.temp }}/ccg-game-page-release/
           if-no-files-found: warn
+
+  scoped-regression-css:
+    if: (github.event_name == 'pull_request' && github.head_ref == 'perf/game-font-rollout-20261217') || (github.event_name == 'workflow_dispatch' && inputs.scoped_css)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source reduction
+        run: node --test tests/single-game-regression-css-scoping.test.mjs tests/game-page-release-deployment.test.mjs tests/content-publisher-live-verification.test.mjs
+      - name: Fetch authoritative homepage baseline
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+      - name: Qualify exact Pages staging without publishing
+        run: node tests/qualify-pages-staging.mjs --run
+      - name: Verify all scoped routes and exact served release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ccg-css-scope"
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory _site > "$RUNNER_TEMP/ccg-css-scope/http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
+            sleep 1
+          done
+          CCG_BOX_BASE_URL=http://127.0.0.1:8124 CCG_BOX_ATTEMPTS=1 CCG_BOX_RECEIPT="$RUNNER_TEMP/ccg-css-scope/served-artwork-font-css.json" node scripts/verify-game-box-preview.mjs
+      - name: Install pinned browser measurement driver
+        run: npm install --prefix "$RUNNER_TEMP/ccg-cls-driver" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+      - name: Compare full and page-scoped stylesheet in real Chromium
+        env:
+          CCG_BROWSER_MODULE: ${{ runner.temp }}/ccg-cls-driver/node_modules/playwright-core
+          CCG_CSS_SCOPE_REPORT_DIR: ${{ runner.temp }}/ccg-css-scope
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node tests/single-game-regression-css-browser.mjs
+      - name: Install pinned Lighthouse comparison
+        run: npm install --prefix "$RUNNER_TEMP/ccg-css-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+      - name: Measure paired cold staged stylesheet variants
+        env:
+          CCG_CSS_SCOPE_REPORT_DIR: ${{ runner.temp }}/ccg-css-scope
+          CCG_LIGHTHOUSE_CLI: ${{ runner.temp }}/ccg-css-lighthouse/node_modules/lighthouse/cli/index.js
+        run: node tests/single-game-regression-css-lighthouse.mjs
+      - name: Confirm source and protected files unchanged
+        run: git diff --exit-code
+      - name: Preserve scope measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-regression-css-scope
+          path: ${{ runner.temp }}/ccg-css-scope/
+          if-no-files-found: warn
+          retention-days: 14

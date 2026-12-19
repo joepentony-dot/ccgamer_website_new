@@ -228,17 +228,20 @@ test('actual Pages staging output for 720 Degrees verifies against pinned catalo
   }
 });
 
-test('two-page font pilot is strictly reversible without changing publication ancestry or editorial parity', async () => {
+test('catalogue-wide font rollout is strictly reversible without changing publication ancestry or editorial parity', async () => {
   const {createRequire}=await import('node:module');
   const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
   const comparison={status:'ahead',behind_by:0,ahead_by:1};
+  const catalogue=JSON.parse(fs.readFileSync('games/games.json','utf8'));
+  const games=new Map(catalogue.map(game=>[game.slug,game]));
+  const compositionSamples=new Set(['20-tons','zeewolf','1942','another-world','ace-of-aces','wasteland','agony','gloom']);
   for(const route of owner.GAME_FONT_PILOT_ROUTES){
     const slug=route.split('/')[1];
     const repositoryHtml=fs.readFileSync(route,'utf8');
     const liveHtml=owner.applyGameFontPilot(repositoryHtml,route);
     assert.notEqual(liveHtml,repositoryHtml);
     const fixture={slug,repositoryHtml,comparison,pageCommitComparison:comparison};
-    const sourceGameForAbsent=JSON.parse(fs.readFileSync('games/games.json','utf8')).find(game=>game.slug===slug);
+    const sourceGameForAbsent=games.get(slug);
     const absent=liveHtml.replace('data-ccg-prefilled="true"','data-ccg-prefilled="true" data-ccg-box3d-lookup="'+slug+':none"');
     assert.notEqual(absent,liveHtml);
     assert.equal(savedRevisionMatchesLive({...fixture,sourceGame:sourceGameForAbsent,liveHtml:absent}),true);
@@ -256,9 +259,12 @@ test('two-page font pilot is strictly reversible without changing publication an
       assert.notEqual(changed,liveHtml);
       assert.equal(savedRevisionMatchesLive({...fixture,liveHtml:changed}),false);
     }
-    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:'gloom'}),false);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:slug==='gloom'?'1942':'gloom'}),false);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:'not-in-audited-catalogue'}),false);
     assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,pageCommitComparison:{status:'identical',behind_by:0,ahead_by:0}}),false);
-    // The existing strict box/credits staging reversal must still compose.
+    // The full catalogue above checks exact font reversal and tampering.
+    // Exercise real subprocess box/credits composition on eight stratified routes.
+    if(!compositionSamples.has(slug)) continue;
     const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-publisher-'));
     try{
       const gameDir=path.join(temp,'games',slug);
@@ -277,5 +283,32 @@ test('two-page font pilot is strictly reversible without changing publication an
       assert.equal(savedRevisionMatchesLive({...fixture,sourceGame,liveHtml:staged}),true);
       assert.equal(savedRevisionMatchesLive({...fixture,sourceGame,liveHtml:staged.replace('boxes-3d/'+slug+'.webp','boxes-3d/wrong.webp')}),false);
     }finally{fs.rmSync(temp,{recursive:true,force:true});}
+  }
+});
+
+test('scoped CSS deployment reversal is exact for all audited canonical routes', async () => {
+  const {createRequire}=await import('node:module');
+  const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
+  const comparison={status:'ahead',behind_by:0,ahead_by:1};
+  for(const route of owner.GAME_FONT_PILOT_ROUTES){
+    const slug=route.split('/')[1];
+    const source=fs.readFileSync(route,'utf8');
+    const repositoryHtml=owner.normaliseHtml(source,{root:process.cwd(),relativePath:route}).html;
+    const font=owner.applyGameFontPilot(repositoryHtml,route);
+    const liveHtml=owner.applyScopedGameRegressionCss(font,route);
+    assert.notEqual(liveHtml,font);
+    assert.equal(normaliseDeployedGameHtml(liveHtml,slug),repositoryHtml);
+    assert.equal(savedRevisionMatchesLive({slug,repositoryHtml,liveHtml,comparison,pageCommitComparison:comparison}),true);
+    assert.equal(savedRevisionMatchesLive({slug:'new-unapproved-game',repositoryHtml,liveHtml,comparison,pageCommitComparison:comparison}),false);
+    for(const tampered of [
+      liveHtml.replace('href="'+owner.SCOPED_REGRESSION_PATH+'"','href="'+owner.SCOPED_REGRESSION_PATH+'?unexpected"'),
+      liveHtml.replace('</head>','<link rel="stylesheet" href="'+owner.ORIGINAL_REGRESSION_PATH+'"></head>'),
+      liveHtml.replace('</head>','<link rel="stylesheet" href="'+owner.SCOPED_REGRESSION_PATH+'"></head>'),
+      liveHtml.replace('href="'+owner.SCOPED_REGRESSION_PATH+'" data-ccg-public-header-first-paint-style="true"','href="'+owner.SCOPED_REGRESSION_PATH+'" data-unowned="true"'),
+      liveHtml.replace('/games/'+slug+'/"','/games/not-the-same-game/"')
+    ]){
+      assert.notEqual(tampered,liveHtml);
+      assert.equal(savedRevisionMatchesLive({slug,repositoryHtml,liveHtml:tampered,comparison,pageCommitComparison:comparison}),false);
+    }
   }
 });

@@ -51,11 +51,17 @@ test('qualification executes complete original shell blocks, with no upload/depl
 const require = createRequire(import.meta.url);
 const fontPilot = require('../scripts/normalize-public-header-shell.js');
 
-test('game font pilot preserves every master CSS rule and font weight on only two owned routes', () => {
+test('game font rollout preserves every master CSS rule and font weight on all audited routes', () => {
   const {
     GAME_FONT_PILOT_ROUTES, GAME_FONT_PILOT_MASTER, GAME_FONT_ORIGINAL_LINK,
     GAME_FONT_COMBINED_LINK, GAME_FONT_MASTER_IMPORT, deriveGameFontPilotCss, applyGameFontPilot
   } = fontPilot;
+  const catalogue = JSON.parse(fs.readFileSync('games/games.json','utf8'));
+  const known = new Set(catalogue.map(game=>'games/'+game.slug+'/index.html'));
+  assert.equal(GAME_FONT_PILOT_ROUTES.length,669);
+  assert.equal(new Set(GAME_FONT_PILOT_ROUTES).size,669);
+  assert.ok(GAME_FONT_PILOT_ROUTES.every(route=>known.has(route)));
+  assert.deepEqual(GAME_FONT_PILOT_ROUTES.slice(0,4), ['20-tons','zeewolf','1942','another-world'].map(slug=>'games/'+slug+'/index.html'));
   const master = fs.readFileSync('resources/css/ccg-master.css', 'utf8');
   const derived = deriveGameFontPilotCss(master);
   assert.equal(derived, master.replace(GAME_FONT_MASTER_IMPORT, ''));
@@ -70,7 +76,7 @@ test('game font pilot preserves every master CSS rule and font weight on only tw
       .replace('/resources/css/ccg-master.css', GAME_FONT_PILOT_MASTER));
     assert.equal(applyGameFontPilot(next, route), next);
     assert.equal(fontPilot.normaliseHtml(next, {root: process.cwd(), relativePath: route}).html, next);
-    assert.equal(applyGameFontPilot(staged, 'games/wasteland/index.html'), staged);
+    assert.equal(applyGameFontPilot(staged, 'games/not-in-audited-catalogue/index.html'), staged);
     assert.throws(() => applyGameFontPilot(staged.replace(GAME_FONT_ORIGINAL_LINK, GAME_FONT_COMBINED_LINK), route), /partially applied/);
   }
   assert.throws(() => deriveGameFontPilotCss(master.replace(GAME_FONT_MASTER_IMPORT, '')), /contract changed/);
@@ -98,4 +104,33 @@ test('font pilot is generated in disposable staging and checked without rewritin
   } finally {
     fs.rmSync(root,{recursive:true,force:true});
   }
+});
+
+test('scoped regression CSS is generated only for audited staging and is byte-reversible',()=>{
+  const owner=fontPilot;
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-scoped-game-css-'));
+  try{
+    const css=fs.readFileSync(owner.ORIGINAL_REGRESSION_PATH.slice(1),'utf8');
+    const route=owner.GAME_FONT_PILOT_ROUTES[0];
+    fs.mkdirSync(path.join(root,'resources/css'),{recursive:true});
+    fs.writeFileSync(path.join(root,owner.ORIGINAL_REGRESSION_PATH.slice(1)),css);
+    assert.equal(owner.prepareScopedGameRegressionCss(root),false);
+    fs.mkdirSync(path.dirname(path.join(root,route)),{recursive:true});
+    fs.copyFileSync(route,path.join(root,route));
+    const output=path.join(root,owner.SCOPED_REGRESSION_PATH.slice(1));
+    assert.throws(()=>owner.prepareScopedGameRegressionCss(root,true),/missing or stale/);
+    assert.equal(owner.prepareScopedGameRegressionCss(root),true);
+    assert.equal(owner.prepareScopedGameRegressionCss(root,true),true);
+    assert.ok(fs.statSync(output).size<Buffer.byteLength(css));
+    fs.appendFileSync(output,'/* stale */');
+    assert.throws(()=>owner.prepareScopedGameRegressionCss(root,true),/missing or stale/);
+    assert.equal(fs.readFileSync(path.join(root,owner.ORIGINAL_REGRESSION_PATH.slice(1)),'utf8'),css);
+    for(const route of owner.GAME_FONT_PILOT_ROUTES){
+      const original=owner.normaliseHtml(fs.readFileSync(route,'utf8'),{root:process.cwd(),relativePath:route}).html;
+      const scoped=owner.applyScopedGameRegressionCss(original,route);
+      assert.equal(scoped,original.replace(owner.ORIGINAL_REGRESSION_PATH,owner.SCOPED_REGRESSION_PATH));
+      assert.equal(owner.applyScopedGameRegressionCss(scoped,route),scoped);
+      assert.equal(owner.applyScopedGameRegressionCss(scoped,route,true),original);
+    }
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

@@ -6,6 +6,7 @@ on:
     paths:
       - resources/css/game-pages.css
       - scripts/normalize-public-header-shell.js
+      - scripts/audit-game-font-rollout.mjs
       - js/load-single-game.js
       - tests/single-game-dense-layout-oct2026.test.mjs
       - tests/single-game-shared-catalogue.test.mjs
@@ -68,12 +69,30 @@ jobs:
             for device in mobile desktop; do
               preset=()
               if [ "$device" = desktop ]; then preset=(--preset=desktop); fi
-              npx --yes lighthouse@13.5.0 "http://127.0.0.1:8976/games/${slug}/" \
-                --only-categories=performance,seo,accessibility \
-                --chrome-flags="--headless --no-sandbox --disable-gpu" \
-                --output=json --output-path="reports/${slug}-${device}.json" \
-                --quiet "${preset[@]}"
-              node -e 'const fs=require("fs"); const a=JSON.parse(fs.readFileSync(process.argv[1])); console.log(process.argv[2], "Performance",Math.round(a.categories.performance.score*100), "SEO",Math.round(a.categories.seo.score*100),"Accessibility",Math.round(a.categories.accessibility.score*100));' "reports/${slug}-${device}.json" "${slug}-${device}"
+              report="reports/${slug}-${device}.json"
+              log="reports/${slug}-${device}-launch.log"
+              # Chrome startup can fail before a measurement exists. Retry only
+              # that explicit launch failure once; never retry an actual audit or
+              # accept a partial/stale report.
+              for attempt in 1 2; do
+                rm -f "$report"
+                if npx --yes lighthouse@13.5.0 "http://127.0.0.1:8976/games/${slug}/" \
+                  --only-categories=performance,seo,accessibility \
+                  --chrome-flags="--headless --no-sandbox --disable-gpu --disable-dev-shm-usage" \
+                  --output=json --output-path="$report" \
+                  --quiet "${preset[@]}" >"$log" 2>&1; then
+                  cat "$log"
+                  break
+                else
+                  cat "$log"
+                  if [ "$attempt" -eq 2 ] || ! grep -Fq 'waiting for dynamic debugging port in chrome-err.log' "$log"; then
+                    exit 1
+                  fi
+                  echo "Chrome failed before the audit; retrying once."
+                  mv "$log" "reports/${slug}-${device}-launch-attempt-1.log"
+                fi
+              done
+              node -e 'const fs=require("fs"); const a=JSON.parse(fs.readFileSync(process.argv[1])); if(a.runtimeError) throw Error(JSON.stringify(a.runtimeError)); for(const k of ["performance","seo","accessibility"]) if(!Number.isFinite(a.categories?.[k]?.score)) throw Error("Missing audit score: "+k); console.log(process.argv[2], "Performance",Math.round(a.categories.performance.score*100), "SEO",Math.round(a.categories.seo.score*100),"Accessibility",Math.round(a.categories.accessibility.score*100));' "$report" "${slug}-${device}"
             done
           done
       - name: Upload audit reports
@@ -114,19 +133,48 @@ jobs:
         if: steps.scope.outputs.measure == 'true'
         with:
           node-version: '22'
+      - name: Inventory every canonical game font contract before broader rollout
+        if: steps.scope.outputs.measure == 'true'
+        run: |
+          mkdir -p font-pilot-reports
+          node candidate/scripts/audit-game-font-rollout.mjs candidate font-pilot-reports/catalogue-font-contract.json
+      - name: Select new rollout routes, otherwise retain original pilot samples
+        if: steps.scope.outputs.measure == 'true'
+        id: routes
+        run: |
+          node <<'NODE'
+          const path=require('node:path');
+          const before=require(path.resolve('baseline/scripts/normalize-public-header-shell.js')).GAME_FONT_PILOT_ROUTES||[];
+          const after=require(path.resolve('candidate/scripts/normalize-public-header-shell.js')).GAME_FONT_PILOT_ROUTES||[];
+          if(before.some(route=>!after.includes(route))) throw Error('Existing pilot route lost');
+          const added=after.filter(route=>!before.includes(route));
+          const census=JSON.parse(require('node:fs').readFileSync('font-pilot-reports/catalogue-font-contract.json','utf8'));
+          const eligible=new Set(census.eligibleRoutes.map(row=>'games/'+row.slug+'/index.html'));
+          if(after.some(route=>!eligible.has(route))) throw Error('Unqualified rollout route');
+          const preferred=['ace-of-aces','wasteland','agony','gloom'].map(slug=>'games/'+slug+'/index.html');
+          const routes=added.length>4?preferred.filter(route=>added.includes(route)):added.length?added:after.slice(0,2);
+          if(added.length>4&&routes.length!==4) throw Error('Expected four new platform/route samples');
+          if(!routes.length||routes.length>4||routes.some(route=>{const parts=route.split('/');return parts.length!==3||parts[0]!=='games'||!/^[a-z0-9-]+$/.test(parts[1])||parts[2]!=='index.html';})) throw Error('Unexpected bounded benchmark routes');
+          require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'slugs='+routes.map(route=>route.split('/')[1]).join(' ')+'\n');
+          NODE
       - name: Stage exact selected routes and derive pilot master from source
         if: steps.scope.outputs.measure == 'true'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const path = require('node:path');
           const os = require('node:os');
+          const selected=process.env.CCG_FONT_SLUGS.split(' ').map(slug=>'games/'+slug+'/index.html');
           for (const version of ['baseline','candidate']) {
             const root=path.resolve(version);
             const owner=require(path.join(root,'scripts/normalize-public-header-shell.js'));
             const stage=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-pilot-'));
             try {
-              for (const rel of ['resources/css/ccg-master.css','games/20-tons/index.html','games/zeewolf/index.html']) {
+              const scope=typeof owner.prepareScopedGameRegressionCss==='function';
+              const sourceStyles=['resources/css/ccg-master.css',...(scope?[owner.ORIGINAL_REGRESSION_PATH.slice(1)]:[])];
+              for (const rel of [...sourceStyles,...selected,...(owner.GAME_FONT_PILOT_ROUTES||[]).slice(0,1).filter(route=>!selected.includes(route))]) {
                 fs.mkdirSync(path.dirname(path.join(stage,rel)),{recursive:true});
                 fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
               }
@@ -137,11 +185,18 @@ jobs:
                 const relative=owner.GAME_FONT_PILOT_MASTER.slice(1);
                 fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
               }
-              for (const rel of ['games/20-tons/index.html','games/zeewolf/index.html']) {
+              if(scope) {
+                if(!owner.prepareScopedGameRegressionCss(stage)) throw Error('Scoped CSS failed to stage');
+                owner.prepareScopedGameRegressionCss(stage,true);
+                const relative=owner.SCOPED_REGRESSION_PATH.slice(1);
+                fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
+              }
+              for (const rel of selected) {
                 const source=fs.readFileSync(path.join(stage,rel),'utf8');
                 const normalised=owner.normaliseHtml(source,{root,relativePath:rel});
                 if (normalised.malformed || !normalised.applicable) throw Error('Invalid canonical shell');
-                const output=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
+                const font=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
+                const output=scope?owner.applyScopedGameRegressionCss(font,rel):font;
                 fs.writeFileSync(path.join(root,rel),output);
               }
             } finally {fs.rmSync(stage,{recursive:true,force:true});}
@@ -152,6 +207,8 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/ccg-font-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
       - name: Measure all paired cold device and route runs
         if: steps.scope.outputs.measure == 'true'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
         shell: bash
         run: |
           set -euo pipefail
@@ -165,7 +222,7 @@ jobs:
             if curl -fsS -o /dev/null http://127.0.0.1:8123/games/20-tons/ && curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
             sleep 1
           done
-          for slug in 20-tons zeewolf; do
+          for slug in $CCG_FONT_SLUGS; do
             for mode in mobile desktop; do
               for rep in 1 2 3 4; do
                 versions=(baseline candidate)
@@ -184,11 +241,13 @@ jobs:
           done
       - name: Verify the single font stylesheet and existing non-regression gates
         if: steps.scope.outputs.measure == 'true'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
         run: |
           node <<'NODE'
           const fs=require('node:fs');
           const median=xs=>{const a=[...xs].sort((a,b)=>a-b);return(a[1]+a[2])/2;};
-          const introduced=!fs.readFileSync('baseline/scripts/normalize-public-header-shell.js','utf8').includes('function prepareGameFontPilot');
+          const beforeRoutes=require(require('node:path').resolve('baseline/scripts/normalize-public-header-shell.js')).GAME_FONT_PILOT_ROUTES||[];
           const combined='family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
           const sample=(slug,mode,version,i)=>{
             const r=JSON.parse(fs.readFileSync('font-pilot-reports/'+slug+'-'+mode+'-'+version+'-'+i+'.json','utf8'));
@@ -201,7 +260,8 @@ jobs:
             return row;
           };
           const summary=[];
-          for(const slug of ['20-tons','zeewolf'])for(const mode of ['mobile','desktop']){
+          for(const slug of process.env.CCG_FONT_SLUGS.split(' '))for(const mode of ['mobile','desktop']){
+            const introduced=!beforeRoutes.includes('games/'+slug+'/index.html');
             const before=[1,2,3,4].map(i=>sample(slug,mode,'baseline',i));
             const after=[1,2,3,4].map(i=>sample(slug,mode,'candidate',i));
             const med=rows=>Object.fromEntries(['lcp','cls','tbt','performance','fontRequests','fontBytes'].map(k=>[k,median(rows.map(r=>r[k]))]));
