@@ -75,12 +75,12 @@ export function createAztecFirstGauntletBoundary(){
     return null;
    }
    const p=card.players[0];
-   if(ram[2]!==0||p.level!==2||p.phase!==1||p.score<score)return fail();
+   if(ram[2]!==0||ram[3]!==0x32||p.level!==2||p.phase!==1||p.score<score||scoreBCD(ram)!==p.score)return fail();
    score=p.score;streak=1;phase="success-confirming";return null;
   }
   if(phase==="success-confirming"){
    const p=card?.players[0];
-   if(!p||ram[2]!==0||p.level!==2||p.phase!==1||p.score!==score)return fail();
+   if(!p||ram[2]!==0||ram[3]!==0x32||p.level!==2||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
    if(++streak===STABLE){
     stageClear=Object.freeze({kind:"aztec-gauntlet-clear-evidence",level:2,phase:1,score,deaths,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
     phase="stage-cleared";
@@ -90,7 +90,7 @@ export function createAztecFirstGauntletBoundary(){
   if(phase==="stage-cleared"){
    if(card){
     const p=card.players[0];
-    if(p.level!==2||p.phase!==1||p.score!==score||ram[2]!==0)return fail();
+    if(p.level!==2||p.phase!==1||p.score!==score||ram[2]!==0||ram[3]!==0x32||scoreBCD(ram)!==score)return fail();
    }else{
     // Native scorecard disappears at 7127; scrolling challenge starts 7129.
     if(ram[3]!==0x32||ram[2]!==0||scoreBCD(ram)!==score)return fail();
