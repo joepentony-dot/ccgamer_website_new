@@ -224,8 +224,8 @@ export async function mountCrossfirePreview({
       return true;
     },
     onStatus:status=>{
-      if(status==="preparing")remoteHint.textContent="PREPARING AUTOMATIC SCORE";
-      if(status==="not-ready"||status==="start-failed")remoteHint.textContent="SCORE SERVICE NOT READY · PRESS F1 TO RETRY";
+      if(status==="preparing"){failureReason=null;remoteHint.textContent="PREPARING AUTOMATIC SCORE";}
+      if(status==="not-ready"||status==="start-failed"){if(failureReason)updateStatus({phase:"local-only"});else remoteHint.textContent="SCORE SERVICE NOT READY · PRESS F1 TO RETRY";}
       if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS F1 TO RETRY";
     }
   });
