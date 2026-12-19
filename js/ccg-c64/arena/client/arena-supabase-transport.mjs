@@ -25,7 +25,10 @@ function publicKey(key){
  const p=claims(key);return p?.role==='anon'&&p?.ref==='lcslgxpgmttaexsorxik';
 }
 export function sameArenaSignIn(event,binding){
- if(event?.detail?.event!=='SIGNED_IN'||!binding)return false;
+ // Legacy refresh notifications carry no session. A supplied session
+ // must match both identifiers, even when the account has not changed.
+ if(event?.detail?.event==='TOKEN_REFRESHED'&&event.detail.session===undefined)return true;
+ if(!['SIGNED_IN','TOKEN_REFRESHED'].includes(event?.detail?.event)||!binding)return false;
  const next=sessionBinding(event.detail.session);
  return !!next&&next.id===binding.id&&next.sid===binding.sid;
 }
@@ -162,7 +165,7 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   for(const t of transports){transports.delete(t);try{t.close();}catch{}}
  }
  function revoke(){const was=admitted&&active;dispose();if(was){try{onRevoked();}catch{}}}
- function authChanged(e){if(e?.detail?.event!=='TOKEN_REFRESHED'&&!sameArenaSignIn(e,session))revoke();}
+ function authChanged(e){if(!sameArenaSignIn(e,session))revoke();}
  async function recheck(){
   if(!current()){revoke();return false;}
   if(checking)return false;checking=true;let check;

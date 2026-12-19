@@ -1,3 +1,7 @@
+## 19 December 2026 — Refresh identity continuity
+
+#3371 merged at 95e54ec7 after 15 successful checks and clean independent review. #3367 deployed with v331 and production module matched GitHub blob ba294649c183c0d164bd507f373d8da4e268f025. New regression tests reproduced a pilot handle remaining open and a Dropzone finish proceeding after a refresh notification carrying a different session. Validate supplied refresh identity with the existing account and session matcher. Preserve normal token rotation and legacy notifications without session data. Transport still validates every authenticated request. No new public admission. Continue native Aztec progression and authenticated receipt qualification separately.
+
 ## 18 December 2026 — First Gauntlet score consistency
 
 Crossfire #3367 merged 6d199442 after 15 successful workflows including six Dungeon Chromium shards and clean exact review. Qualification #3370 merged ad7988c7 after six successful workflows, clean exact review and disjoint main comparison. First Gauntlet previously accepted a contradictory packed score on a fifth-loss return. Require the stage byte and packed score to match the displayed card throughout all 25 frames. Twelve first/middle/last-frame corruptions covered. Combined 145 local Node tests passed excluding two native cartridge cases. Require native 300-point run and later-stage qualification before merge. No Aztec admission or new backend access.
