@@ -110,3 +110,5 @@ test('closing from receipt diagnostic preserves authoritative outcome without an
  let x;const reported=[];x=setup({onResult:d=>{reported.push(d.receiptStatus);if(d.receiptStatus==='recorded')x.run.close();}});
  await start(x);frame(x);assert.equal(await complete(x),null);assert.equal(x.run.resultDiagnostic.receiptStatus,'recorded');assert.equal(reported.includes('submission-unknown'),false);assert.equal(x.run.phase,'closed');
 });
+
+ test('local-only diagnostics distinguish admission, boot and frame failures',async()=>{const a=setup();a.t.start=async()=>null;assert.equal(await a.run.start(consent),false);assert.equal(a.states.at(-1).reason,'admission-failed');const b=setup({coldBoot:()=>false});assert.equal(await b.run.start(consent),false);assert.equal(b.states.at(-1).reason,'boot-failed');const c=setup();await start(c);assert.equal(c.run.recordFrame({index:2,mask:0,canonical:true,ready:true}),false);assert.equal(c.states.at(-1).reason,'frame-sequence-invalid');});

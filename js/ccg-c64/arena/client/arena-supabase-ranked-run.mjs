@@ -40,9 +40,9 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    try{await transport.cancel();}catch{}finally{cleanupPending=false;stopTransport();}
   }else stopTransport();
  }
- function invalidate(){
+ function invalidate(reason='session-invalidated'){
   if(closed||invalid||finishing||TERMINAL.has(state))return false;
-  invalid=true;const awaiting=state==='starting';notify('local-only');
+  invalid=true;const awaiting=state==='starting';notify('local-only',{reason});
   if(!awaiting)void cancelStarted();return true;
  }
  function close(){
@@ -59,21 +59,21 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   let ack;startPending=true;
   try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}finally{startPending=false;}
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
-  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only');return false;}
+  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only',{reason:'admission-failed'});return false;}
   notify('booting');if(closed||invalid)return false;
   let ok=false;try{ok=await prepareStart()===true;}catch{}
   if(closed||invalid)return false;
-  if(!ok){invalidate();return false;}
+  if(!ok){invalidate('boot-failed');return false;}
   notify('running');return !closed&&!invalid;
  }
  function recordFrame({index,mask,canonical=false,ready=false}={}){
   if(closed||invalid||!['booting','running'].includes(state))return false;
-  if(canonical!==true||typeof ready!=='boolean'||(readySeen&&!ready)||(!ready&&mask!==0)||!maskOK(mask)||!Number.isSafeInteger(index)||index!==frames||index!==confirmed){invalidate();return false;}
+  if(canonical!==true||typeof ready!=='boolean'||(readySeen&&!ready)||(!ready&&mask!==0)||!maskOK(mask)||!Number.isSafeInteger(index)||index!==frames||index!==confirmed){invalidate('frame-sequence-invalid');return false;}
   readySeen ||= ready;frames++;return true;
  }
  function afterFrame({index,ran=false}={}){
   if(closed||invalid||!['booting','running'].includes(state))return false;
-  if(ran!==true||index!==confirmed||frames!==confirmed+1){invalidate();return false;}
+  if(ran!==true||index!==confirmed||frames!==confirmed+1){invalidate('frame-execution-invalid');return false;}
   confirmed++;return true;
  }
  function applyReceipt(r,fromStatus){
@@ -108,7 +108,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  // A confirmed zero-point loss in any admitted game is a settled cancellation, never a finish.
  async function completeZero({frameIndex,terminalObserved=false,stableFrames}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
-  if(terminalObserved!==true||stableFrames!==25||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
+  if(terminalObserved!==true||stableFrames!==25||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate('terminal-evidence-invalid');return null;}
   score=0;observedScore=0;finishing=true;zeroRecovery=true;busyRecovery=true;pollStartedAt=now();reportResult();
   notify('settling-zero',{localScore:0});
   if(closed)return null;
@@ -118,7 +118,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed||invalid||state!=='running'||finishing)return null;
   observedScore=Number.isSafeInteger(final?.score)?final.score:null;reportResult();
   if(closed||invalid||state!=='running'||finishing)return null;
-  if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
+  if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate('terminal-evidence-invalid');return null;}
   if(final.score===0)return completeZero({frameIndex,terminalObserved,stableFrames:final.stableFrames});
   const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
   score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
