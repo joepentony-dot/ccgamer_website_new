@@ -25,7 +25,7 @@ const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFile
 mkdirSync(out,{recursive:true});
 // Exploratory native input only; a later card is not ranked qualification.
 const LIMIT=22000,FIRE=13887;
-const policies=[0,1,2,4,8,16];
+const policies=[0,1,2,4,8,16,...[8,16].flatMap(direction=>[8,16,32,64].map(period=>({direction,period})))];
 function trial(direction,replay=null){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
  let cursor=0,mask=0,streak=0,sig=null,entered=false,lastMask=-1,ri=0,terminal=null;
@@ -34,7 +34,7 @@ function trial(direction,replay=null){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(replay){if(replay[ri]?.frame===frame)mask=replay[ri++].mask;}
   else if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
-  else mask=frame<FIRE?0:frame<FIRE+100?16:direction;
+  else mask=frame<FIRE?0:frame<FIRE+100?16:typeof direction==='number'?direction:Math.floor((frame-FIRE-100)/direction.period)%2===0?direction.direction:0;
   if(mask!==lastMask){inputs.push({frame,mask});lastMask=mask;}
   m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
   const ram=m.mem.ram,r=m.vic2.regs,base=(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535,vic={d011:r[0x11],d016:r[0x16],d018:r[0x18]},card=readAztecScorecard(ram,base,vic),local=readAztecLocalScore(ram,base,vic);
@@ -53,7 +53,7 @@ function trial(direction,replay=null){
 }
 const results=[];let reproduced=false;
 for(const direction of policies){
- const t=trial(direction);writeFileSync(resolve(out,'direction-'+direction+'.json'),JSON.stringify(t,null,2));
+ const t=trial(direction);writeFileSync(resolve(out,'direction-'+(typeof direction==='number'?direction:direction.direction+'-pulse-'+direction.period)+'.json'),JSON.stringify(t,null,2));
  results.push({direction,terminal:t.terminal});
  if(t.terminal?.card?.level===4){assert.deepEqual(trial(direction,t.inputs),t);reproduced=true;break;}
 }
