@@ -27,22 +27,23 @@ mkdirSync(out,{recursive:true});
 // Exploratory native input only; a later card is not ranked qualification.
 const LIMIT=22000,FIRE=13887;
 // Prior artifacts 17333914640 and 17334351733 show that constant and
-// pulse inputs do not clear level 3. The native instruction card tells the
+// pulse inputs do not clear level 3. Vision stops in artifact 17335038358
+// reached additional rooms but stalled at ground hazards. The native card tells the
 // player to hold left to stop and right to jump. Frame samples identify
 // falling white vertical hazards and the brown player sprite.
-const policies=[0,{mode:'vision-stop',distance:64,hold:24},{mode:'vision-stop',distance:100,hold:24}];
-const label=d=>typeof d==='number'?String(d):`vision-stop-${d.distance}-hold-${d.hold}`;
+const policies=[0,{mode:'vision-jump',distance:64,jump:32,hold:24},{mode:'vision-jump',distance:100,jump:48,hold:24}];
+const label=d=>typeof d==='number'?String(d):`vision-jump-${d.distance}-${d.jump}-hold-${d.hold}`;
 function screenMask(m,policy){
  // Read only the already rendered framebuffer; never alter game memory.
  assert.equal(CANVAS_W,384);assert.equal(CANVAS_H,272);
  const b=m.vic2.frameBuffer,w=CANVAS_W;
  let left=w,right=-1;
- const streak=new Uint8Array(w),hazards=new Uint8Array(w);
+ const streak=new Uint8Array(w),hazards=new Uint8Array(w),groundWhite=new Uint8Array(w),pit=new Uint8Array(w);
  for(let y=30;y<219;y++){
   for(let x=32;x<352;x++){
    const i=4*(y*w+x),r=b[i],g=b[i+1],bl=b[i+2];
    if(r===85&&g===56&&bl===0){left=Math.min(left,x);right=Math.max(right,x);}
-   if(r===255&&g===255&&bl===255){if(++streak[x]>=12)hazards[x]=1;}
+   if(r===255&&g===255&&bl===255){if(++streak[x]>=12){hazards[x]=1;if(y-streak[x]+1>=180)groundWhite[x]=1;}}
    else streak[x]=0;
   }
  }
@@ -50,8 +51,21 @@ function screenMask(m,policy){
  // allow native automatic movement rather than infer a position.
  if(right<left||right-left>48)return 0;
  const center=(left+right)/2;
+ // The grey second room opens a narrow black floor gap; seek the
+ // contiguous dark columns in the floor, not the ordinary checkerboard.
+ for(let x=56;x<329;x++){
+  let black=0;
+  for(let y=205;y<235;y++){const i=4*(y*w+x);if(b[i]===0&&b[i+1]===0&&b[i+2]===0)black++;}
+  if(black>=26)pit[x]=1;
+ }
+ for(let x=Math.max(56,Math.ceil(center));x<=Math.min(320,right+policy.jump);x++){
+  if(pit.subarray(x,x+8).every(v=>v===1))return 8; // RIGHT: jump across floor opening
+  if(groundWhite[x]&&groundWhite[x+1]&&groundWhite[x+2])return 8; // jump over ground hazard
+ }
  for(let x=Math.max(32,Math.ceil(center));x<=Math.min(351,right+policy.distance);x++){
-  if(hazards[x]&&hazards[x+1])return 4; // LEFT: temporarily stop
+  // A three-column low hazard is approached for a jump, not held forever.
+  if(groundWhite[x]&&groundWhite[x+1]&&groundWhite[x+2]){x+=2;continue;}
+  if(hazards[x]&&hazards[x+1])return 4;
  }
  return 0; // resume normal movement after the observed hazard passes
 }
@@ -92,7 +106,7 @@ function trial(direction,replay=null){
   // Original native video only, sampled across initial movement and each loss/card transition.
   const captureDecision=inputChanged&&decisionCaptures<64;
   if(captureDecision)decisionCaptures++;
-  if(!replay&&(changed||captureDecision||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)))capture(m,direction,frame);
+  if(!replay&&(changed||captureDecision||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)||(typeof direction!=='number'&&(frame-entryFrame)%120===0)||frame===LIMIT))capture(m,direction,frame);
   if(streak===25){terminal={frame,...state,ramSha256:hash(ram)};break;}
  }
  assert(entered,'Third challenge must be entered');
