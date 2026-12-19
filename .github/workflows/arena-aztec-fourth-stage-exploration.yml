@@ -1,0 +1,30 @@
+name: Arena Aztec fourth-stage exploration
+on:
+  pull_request:
+    paths:
+      - 'scripts/high-score-arena/probe-aztec-fourth-stage.mjs'
+      - '.github/workflows/arena-aztec-fourth-stage-exploration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-exploration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check exploration syntax
+        run: node --check scripts/high-score-arena/probe-aztec-fourth-stage.mjs
+      - name: Explore native third challenge without altering game memory
+        run: node scripts/high-score-arena/probe-aztec-fourth-stage.mjs "$RUNNER_TEMP/aztec-fourth"
+      - name: Preserve evidence including unsuccessful routes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aztec-fourth-stage-exploration
+          path: ${{ runner.temp }}/aztec-fourth
+          if-no-files-found: warn
+          retention-days: 7
