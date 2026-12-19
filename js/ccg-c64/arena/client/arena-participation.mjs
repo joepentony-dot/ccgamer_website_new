@@ -39,7 +39,7 @@ export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{
   if(state.consent!==enabled){const prior=identity;invalidate();identity=prior;}
   publish({mode:enabled?"ranked":"local",memberId:id,displayName:name,consent:enabled});return true;
  }
- function authChanged(e){if(e?.detail?.event==="TOKEN_REFRESHED")return;
+ function authChanged(e){if(e?.detail?.event==="TOKEN_REFRESHED"&&sameArenaSignIn(e,identity))return;
   if(sameArenaSignIn(e,identity)&&state.memberId===identity.id&&read(identity.id)===state.consent){void refresh();return;}
   invalidate();publish({mode:"checking"});void refresh();}
  function storageChanged(e){if(e?.key===null||e?.key===key(state.memberId)){invalidate();publish({mode:"checking"});void refresh();}}

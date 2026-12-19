@@ -491,6 +491,8 @@ test('Dropzone consecutive FIRE attempts preserve receipts across sign-in repeat
   for(const [i,score] of scores.entries()){
    await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
    f.tick(c,0);f.tick(c,score);await repeatMemberSignIn(x);
+   const renewed={user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+1200})};
+   x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'TOKEN_REFRESHED',session:renewed}}));
    f.tick(c,score,true,25);
    await until(()=>actions(x).filter(a=>a==='board').length===i+2,'automatic board refresh');
    const best=Math.max(...scores.slice(0,i+1)).toLocaleString('en-GB');
@@ -501,7 +503,7 @@ test('Dropzone consecutive FIRE attempts preserve receipts across sign-in repeat
  }finally{c.dispose();}
 });
 
-for(const change of ['sign-out','profile change','consent removal','session replacement']){
+for(const change of ['sign-out','profile change','consent removal','session replacement','refresh replacement']){
  test('Dropzone stops score submission on '+change,async()=>{
   const x=setup(),f=dropFixture(x),c=await f.mount();
   try{
@@ -511,9 +513,9 @@ for(const change of ['sign-out','profile change','consent removal','session repl
    if(change==='sign-out')x.logout();
    if(change==='profile change'){x.win.ccgCommunityAuth.getProfile=()=>({id:ID,display_name:'Changed'});await repeatMemberSignIn(x);}
    if(change==='consent removal'){x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'no');await repeatMemberSignIn(x);}
-   if(change==='session replacement'){
+   if(change.endsWith('replacement')){
     const session={user:{id:ID},access_token:jwt({sub:ID,session_id:AID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
-    x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_IN',session}}));
+    x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:change==='refresh replacement'?'TOKEN_REFRESHED':'SIGNED_IN',session}}));
    }
    f.tick(c,930,true,30);await new Promise(resolve=>setTimeout(resolve,10));
    assert.equal(actions(x).filter(a=>a==='start').length,1);assert(!actions(x).includes('finish'));

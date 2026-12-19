@@ -86,7 +86,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   return true;
  }
  function dispose(){if(disposed)return;disposed=true;invalidate('managed-teardown');boardReader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}
- function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event!=='TOKEN_REFRESHED')invalidate('membership-session-changed');}
+ function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event!=='TOKEN_REFRESHED'||e.detail.session!==undefined)invalidate('membership-session-changed');}
  win.addEventListener?.('ccg:auth-changed',authChanged);
  return Object.freeze({start,reserve,observe,readBoard,invalidate,dispose,diagnose,checkStatus:()=>run?.checkStatus(),get canArm(){return canArm();},get phase(){return run?.phase==='running'&&!inGame?'armed':run?.phase??'idle';}});
 }
