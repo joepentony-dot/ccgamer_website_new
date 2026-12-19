@@ -37,6 +37,7 @@ export function createHostedAcceptanceEvidence(game){
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
+ let boardRows=null;
  let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
@@ -53,10 +54,15 @@ export function createHostedAcceptanceEvidence(game){
   if(rpc==='ccg_arena_top5_attempt'&&body.p_request?.action==='start'){
    if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
    else prior={name:accepted.name,score:observedBest};
-   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;
+   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;
    if(!ok)breakSequence();
   }
-  if(!ok){failures++;if(rpc!=='ccg_arena_top5_attempt'||body.p_request?.action!=='finish')return snapshot();}
+  if(!ok){failures++;
+   if(accepted&&requestOrder>accepted.after){
+    if(rpc==='ccg_arena_top5_board'&&body.p_limit===5){board=false;boardRows=null;}
+    if(rpc==='ccg_arena_top5_personal_best'){best=false;observedBest=null;}
+   }
+   if(rpc!=='ccg_arena_top5_attempt'||body.p_request?.action!=='finish')return snapshot();}
   if(rpc==='ccg_arena_top5_attempt'){
    const p=body.p_request;
    if(p?.action==='start'){
@@ -81,10 +87,11 @@ export function createHostedAcceptanceEvidence(game){
     }else if(['rejected','review-required','expired','cancelled'].includes(response.status)){current=pendingFinish=null;}
    }else if(p?.action==='cancel'&&current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','publicRankingUpdated'])&&response.status==='cancelled'&&response.publicRankingUpdated===false){current=pendingFinish=null;}
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&body.p_limit===5){
-   board=false;
+   board=false;boardRows=null;
    if(!Array.isArray(response)||response.length>5)return snapshot();
    const valid=response.every((r,i)=>exact(r,['displayName','score','achievedAt'])&&nameOK(r.displayName)&&scoreOK(r.score)&&dateOK(r.achievedAt)&&(!i||r.score<response[i-1].score||(r.score===response[i-1].score&&Date.parse(r.achievedAt)>=Date.parse(response[i-1].achievedAt))));
    if(!valid)return snapshot();
+   boardRows=response.map(r=>({displayName:r.displayName,score:r.score}));
    // A lower replay cannot displace a previously observed personal best.
    // If the player drops out of the Top Five, the cutoff must explain it.
    const expected=Math.max(accepted.score,prior?.score??0);
@@ -97,6 +104,11 @@ export function createHostedAcceptanceEvidence(game){
    best=exact(response,['score','achievedAt'])&&scoreOK(response.score)&&response.score>=accepted.score&&dateOK(response.achievedAt)
     &&(!prior||response.score===Math.max(prior.score,accepted.score));
    observedBest=best?response.score:null;
+  }
+  if(accepted&&boardRows&&best){
+   const listed=boardRows.some(r=>r.displayName===accepted.name&&r.score===observedBest);
+   const excluded=boardRows.length===5&&boardRows[4].score>=observedBest;
+   board=accepted.updated?accepted.score===observedBest&&listed:listed||excluded;
   }
   if(accepted&&board&&best&&!confirmed){
    if(prior){

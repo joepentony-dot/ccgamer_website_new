@@ -26,10 +26,10 @@ test('matching accepted receipt, own public row and private best confirm refresh
  const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
  board(e,[row('Other',280)]);assert.equal(e.snapshot().boardConfirmed,false);
- board(e,[row(name,280)]);best(e,300);
+ board(e,[row(name,280)]);best(e,280);
  const r=e.snapshot();assert.equal(r.receiptAndRefreshConfirmed,true);assert.equal(r.accepted.score,280);assert.equal(r.confirmedRuns,1);
  assert.doesNotMatch(JSON.stringify(r),/PRIVATE_|33333333|aaaaaaaa/);
- best(e,300);assert.equal(e.snapshot().confirmedRuns,1);
+ best(e,280);assert.equal(e.snapshot().confirmedRuns,1);
 });
 test('not-ranked requires consistent public ranking evidence and private best',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e,'not-ranked');
@@ -203,3 +203,22 @@ test('malformed refreshes clear prior board evidence and permit a clean retry',(
   assert.equal(retry.confirmedRuns,1);
  }
 });
+
+ test('failed post-receipt refresh invalidates evidence and recovery never double counts',()=>{
+  const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);board(e,[row(name,280)]);best(e,280);
+  assert.equal(call(e,'board',{p_limit:5},null,503).receiptAndRefreshConfirmed,false);
+  assert.equal(board(e,[row(name,280)]).receiptAndRefreshConfirmed,true);
+  assert.equal(call(e,'personal_best',{},null,401).receiptAndRefreshConfirmed,false);
+  assert.equal(best(e,280).receiptAndRefreshConfirmed,true);
+  assert.equal(e.snapshot().confirmedRuns,1);
+ });
+ test('first retained best must agree with public row or cutoff in either refresh order',()=>{
+  for(const reverse of [false,true]){
+   const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e,'not-ranked');
+   const b=()=>board(e,[row(name,500)]),p=()=>best(e,930);
+   if(reverse){p();b();}else{b();p();}
+   assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+   assert.equal(board(e,[900,800,700,600,500].map((v,i)=>row('Other '+i,v))).receiptAndRefreshConfirmed,false);
+   assert.equal(board(e,[row(name,930)]).receiptAndRefreshConfirmed,true);
+  }
+ });
