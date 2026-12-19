@@ -103,7 +103,8 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
    if(!transport)return;bestTransport=transport;
    const result=await transport.personalBest({expectedMemberId:member});
    if(disposed||epoch!==bestEpoch||participation.getState().memberId!==member)return;
-   setBest(result?.score);
+   // An unchanged focus refresh must preserve the last game's explanation.
+   if(result?.score!==best)setBest(result?.score);
   }catch{}finally{transport?.close();if(bestTransport===transport)bestTransport=null;}
  }
  const busy=()=>['starting','booting','armed','running','submitting','settling-zero','submission-unknown'].includes(phase);
