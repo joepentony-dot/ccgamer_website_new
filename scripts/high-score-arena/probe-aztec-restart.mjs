@@ -20,8 +20,11 @@ const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFile
 
 // A retry on the original machine carries points forward. It must never
 // become a second ranked final, even if a new observer is attached.
-function trial(){
+function boot(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
+ return m;
+}
+function trial(m){
  const attempt=createAztecFirstGauntletBoundary(),retry=createAztecFirstGauntletBoundary();
  const finals=[],losses=[],cards=[];
  for(let frame=1;frame<=2130;frame++){
@@ -53,6 +56,10 @@ function trial(){
  assert.deepEqual(finals,[{kind:'aztec-first-gauntlet-evidence',score:10,frame:1425,stableFrames:25,verified:false,eligibleForSubmission:false}]);
  return {cards,losses,finals};
 }
-const first=trial();
-assert.deepEqual(trial(),first,'A fresh cartridge boot must reproduce the independent attempt');
-console.log('AZTEC_RESTART_EVIDENCE',JSON.stringify({coldBoots:2,firstFinal:10,continuation:20,finalsPerBoot:first.finals.length,evidenceOnly:true}));
+const machine=boot(),first=trial(machine);
+assert.deepEqual(trial(boot()),first,'A fresh cartridge boot must reproduce the independent attempt');
+// Exercise the emulator's normal power cycle on the same mounted cartridge.
+machine.reset();
+const restarted=trial(machine);
+assert.deepEqual(restarted,first,'Reset must reproduce a fresh zero card and independent five-life final');
+console.log('AZTEC_RESTART_EVIDENCE',JSON.stringify({coldBoots:2,mountedResets:1,firstFinal:10,continuation:20,finalsPerBoot:first.finals.length,evidenceOnly:true}));
