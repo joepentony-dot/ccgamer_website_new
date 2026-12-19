@@ -234,7 +234,28 @@ async function qualifyRestart(m,reader,fixture,tactic,restart){
    assert.deepEqual(fixture.requests,['start','finish','board','best','start']);
    assert.deepEqual(fixture.bests,[fixture.receipts[0]]);
    assert.equal(result,null);
-   return {offset,score:seen.score,phase:'running',ramSha256:hash(m.mem.ram)};
+   const positive={offset,score:seen.score,phase:'running',ramSha256:hash(m.mem.ram)};
+   for(let elapsed=1;elapsed<=12000;elapsed++){
+    const target=elapsed%30===1?aim(m):null;
+    if(target)mask=direction(target.dx,target.dy);
+    else if(elapsed%30===0)mask=0;
+    m.joyPort2=255^await mountedInput(fixture,mask);
+    assert.equal(m.runFrame(),true);
+    const displayed=sample(m,reader);
+    const settled=await mountedFrame(fixture,m,displayed,mask);
+
+    if(!displayed?.terminalDisplayStable)continue;
+    const score=displayed.score,first=fixture.receipts[0],best=Math.max(score,first);
+    assert.ok(score>first,'Second terminal must improve the first personal best');
+    assert.equal(settled?.localScore,score);
+    assert.equal(settled.status,score>first?'recorded':'not-ranked');
+    assert.deepEqual(fixture.receipts,[first,score]);
+    assert.deepEqual(fixture.requests,['start','finish','board','best','start','finish','board','best']);
+    assert.deepEqual(fixture.bests,[first,best]);
+    assert.equal(fixture.results.at(-1)?.boardScore,best);
+    return {...positive,terminal:{elapsed,score,best,status:settled.status,ramSha256:hash(m.mem.ram)}};
+   }
+   assert.fail('Second native terminal not observed');
   }
   assert.ok(!seen?.terminalDisplayStable,'Unexpected zero terminal on restart');
  }
@@ -310,7 +331,7 @@ async function run(tactic,replay,afterScore="idle"){
    assert.equal(fixture.requests.filter(r=>r==='start').length,2,'Consecutive game must reserve distinct receipt');
    assert.equal(fixture.results.at(-1)?.boardScore,terminal.score,'Final score must refresh leaderboard');
    assert.equal(fixture.controller.observerPhase,'running','Second game must be genuinely running');
-   mounted={submitted:fixture.receipts[0],boardScore:fixture.results.at(-1).boardScore,starts:2,finishes:1,secondGameRunning:true,secondPositive:await qualifyRestart(m,reader,fixture,tactic,boundaries.restart)};
+   mounted={submitted:fixture.receipts[0],boardScore:fixture.results.at(-1).boardScore,starts:2,finishes:2,secondGameStarted:true,secondPositive:await qualifyRestart(m,reader,fixture,tactic,boundaries.restart)};
   }finally{fixture.controller.dispose();}
  }
  return {name:tactic.name,positive,maxScore,trace,terminal,...(requireBoundaries?{boundaries}: {}),...(requireMounted?{mounted}: {})};
