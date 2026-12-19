@@ -49,7 +49,7 @@ export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurr
  }
  function complete(final){if(current()&&run?.phase==='running'&&index>0)return run.complete(final,{frameIndex:index-1,terminalObserved:true});return null;}
  function dispose(){if(disposed)return;disposed=true;invalidate();boardReader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}
- function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();}
+ function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event==='TOKEN_REFRESHED'&&e.detail.session===undefined)return;invalidate();}
  win.addEventListener?.('ccg:auth-changed',authChanged);
  return Object.freeze({start,reserve,readBoard,frame,complete,invalidate,dispose,checkStatus:()=>run?.checkStatus(),get phase(){return run?.phase??'idle';}});
 }

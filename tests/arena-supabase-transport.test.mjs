@@ -172,3 +172,14 @@ test('pilot retains only the same authenticated sign-in and revokes every open h
   assert.equal(gate.active,false);assert.equal(t.enabled,false);assert.equal(x.stats().revoked,1);
  }
 });
+
+test('pilot token renewal preserves only the bound session and closes private handles on replacement',async()=>{
+ for(const replacement of [session(aid),session(sid,aid),null,{user:{id},access_token:'invalid'}]){
+  const x=pilotFixture(),gate=await x.open(),t=gate.makeTransport();
+  x.fire('TOKEN_REFRESHED',session());
+  assert.equal(t.enabled,true);assert.equal(gate.active,true);
+  x.fire('TOKEN_REFRESHED',replacement);
+  assert.equal(t.enabled,false);assert.equal(gate.active,false);
+  assert.equal(x.stats().revoked,1);assert.equal(gate.makeTransport(),null);
+ }
+});

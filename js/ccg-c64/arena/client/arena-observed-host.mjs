@@ -44,7 +44,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
   if(observer.phase==='completed')return run.completeZero({frameIndex:completedIndex,terminalObserved:true,stableFrames:25});
   return null;
  }
- function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event==='TOKEN_REFRESHED')return;invalidate();observer.reset();}
+ function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event==='TOKEN_REFRESHED'&&e.detail.session===undefined)return;invalidate();observer.reset();}
  win.addEventListener?.('ccg:auth-changed',authChanged);
  return Object.freeze({reserve,arm,observe,readBoard:reader.read,invalidate,checkStatus:()=>run?.checkStatus(),get canArm(){return ready();},get phase(){return run?.phase??'idle';},dispose(){if(disposed)return;disposed=true;invalidate();observer.reset();reader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}});
 }
