@@ -1,3 +1,11 @@
+## 19 December 2026 — Malformed board recovery
+
+#3380 review identified a null row dereference despite six successful workflows. Reproduced TypeError before correction. Validate before row lookups and clear stale board evidence on malformed or oversized responses. Test covers null first and fifth rows, wrong response types, six rows and successful recovery without duplicate confirmation. Local node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 159 selected tests. Fresh review pending. No public or backend change.
+
+## 19 December 2026 — Retained best and public board
+
+#3379 merged 9e611a9e after 15 successful workflows and clean review. Live v335 worker and Aztec observer matched GitHub byte for byte. Hosted verifier previously accepted a 500 public row after 930 then 280 with private best still 930. Require the retained score or a full board whose fifth score explains exclusion. Six new regression cases failed before correction. Local node --test on selected tests/*.test.mjs passed 158 excluding actual Sierra and Dropzone, then both native tests passed separately with mocked RPC. No live score writes. Hosted acceptance, Aztec progression beyond stage three and restart remain open.
+
 ## 19 December 2026 — Aztec Gauntlet clearance consistency
 
 Live Dropzone preview and service worker v334 matched 659554ed byte for byte. #3377 merged e9d67b73 after clean review and six successful workflows. Main had only an unrelated video feed refresh. Gauntlet clearance previously accepted a contradictory first Stairs card. Require the stage byte and packed score to match from first card through confirmation and departure. Regression failed on old code. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs in the selected Arena workspace passed 152 tests including 18 Aztec tests. node scripts/high-score-arena/probe-aztec-third-stage.mjs /tmp/aztec-verify reproduced the same transitions and hashes on two original CRT cold boots, 2660 at 13787 and one 2700 final at 15124 after five losses. Candidate v335 pending review. No submission. Stages four through seven, restart and authenticated acceptance remain open.
