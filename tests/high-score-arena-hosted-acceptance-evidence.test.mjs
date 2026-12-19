@@ -189,3 +189,17 @@ for(const key of Object.keys(GAMES)){
   assert.equal(valid.consecutiveRuns,2);
  });
 }
+
+test('malformed refreshes clear prior board evidence and permit a clean retry',()=>{
+ for(const invalid of [[null],[row(name,280),row('B',250),row('C',200),row('D',150),null],
+  null,{},Array.from({length:6},()=>row(name,280))]){
+  const e=createHostedAcceptanceEvidence('crossfire');
+  start(e);finish(e);
+  assert.equal(board(e,[row(name,280)]).boardConfirmed,true);
+  assert.equal(board(e,invalid).boardConfirmed,false);
+  assert.equal(best(e,280).receiptAndRefreshConfirmed,false);
+  const retry=board(e,[row(name,280)]);
+  assert.equal(retry.receiptAndRefreshConfirmed,true);
+  assert.equal(retry.confirmedRuns,1);
+ }
+});
