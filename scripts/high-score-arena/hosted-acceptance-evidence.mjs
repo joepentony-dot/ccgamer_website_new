@@ -1,3 +1,4 @@
+import {arenaScoreProfile} from '../../js/ccg-c64/arena/client/arena-score-profiles.mjs';
 /** Read-only receipt/refresh evidence, not proof of native gameplay or identity.
  * Request/response order is assigned at the browser events, before async body reads.
  * Never export account details, raw payloads, attempt identifiers or nonces.
@@ -18,7 +19,20 @@ const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=128;
 const dateOK=d=>typeof d==='string'&&Number.isFinite(Date.parse(d));
 export function createHostedAcceptanceEvidence(game){
  if(!Object.hasOwn(GAMES,game))throw Error('Unsupported pilot game');
- const gameKey=GAMES[game],max=game==='crossfire'?999999:9999999,min=game==='crossfire'?0:1;
+ const gameKey=GAMES[game],profile=arenaScoreProfile(gameKey);
+ const {minScore:min,maxScore:max,catalogId,mediaSha256,mediaBytes,finalKind}=profile;
+ function validStart(p){
+  return exact(p,['action','gameKey','catalogId','mediaSha256','mediaBytes','rulesVersion','board','publishName'])&&
+   p.gameKey===gameKey&&p.catalogId===catalogId&&p.mediaSha256===mediaSha256&&
+   p.mediaBytes===mediaBytes&&p.rulesVersion===1&&p.board==='alltime'&&nameOK(p.publishName);
+ }
+ function validFinish(p){
+  const d=p.diagnostic;
+  return exact(p,['action','attemptId','nonce','score','diagnostic'])&&
+   exact(d,['kind','gameId','mediaSha256','score','stableGameOverFrames','trust'])&&
+   d.kind===finalKind&&d.gameId===catalogId&&d.mediaSha256===mediaSha256&&
+   d.score===p.score&&d.stableGameOverFrames===25&&d.trust==='unverified-client-session';
+ }
  const scoreOK=n=>Number.isSafeInteger(n)&&n>=min&&n<=max;
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
  // Compare only adjacent, fully observed runs. A matching public name is
@@ -46,12 +60,12 @@ export function createHostedAcceptanceEvidence(game){
   if(rpc==='ccg_arena_top5_attempt'){
    const p=body.p_request;
    if(p?.action==='start'){
-    if(exact(response,['status','verification','attemptId','nonce','expiresAt','publicRankingUpdated'])&&response.status==='started'&&response.verification===TRUST&&UUID.test(response.attemptId||'')&&!seen.has(response.attemptId)&&NONCE.test(response.nonce||'')&&dateOK(response.expiresAt)&&response.publicRankingUpdated===false&&nameOK(p.publishName)&&p.gameKey===gameKey){
+    if(exact(response,['status','verification','attemptId','nonce','expiresAt','publicRankingUpdated'])&&response.status==='started'&&response.verification===TRUST&&UUID.test(response.attemptId||'')&&!seen.has(response.attemptId)&&NONCE.test(response.nonce||'')&&dateOK(response.expiresAt)&&response.publicRankingUpdated===false&&validStart(p)){
      if(seen.size>=128){failures++;return snapshot();}
      seen.add(response.attemptId);attempts++;current={id:response.attemptId,nonce:response.nonce,name:p.publishName,after:responseOrder};accepted=pendingFinish=null;board=best=confirmed=false;
     }else{failures++;breakSequence();}
    }else if(p?.action==='finish'){
-    const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&positive(p.score)&&scoreOK(p.score);
+    const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&positive(p.score)&&scoreOK(p.score)&&validFinish(p);
     if(matched&&ok&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&['recorded','not-ranked'].includes(response.status)&&response.publicRankingUpdated===(response.status==='recorded')){
      accepted={score:p.score,status:response.status,updated:response.publicRankingUpdated,name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
     }else if(matched&&(!ok||response===null)){
