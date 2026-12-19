@@ -1,15 +1,24 @@
+import {arenaScoreProfile} from '../js/ccg-c64/arena/client/arena-score-profiles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
 const origin='https://www.cheekycommodoregamer.co.uk',root='https://lcslgxpgmttaexsorxik.supabase.co/rest/v1/rpc/ccg_arena_top5_',game=GAMES.crossfire,trust='community-unverified';
 const id='33333333-3333-4333-8333-333333333333',nonce='a'.repeat(64),name='PRIVATE_TEST_NAME',date='2026-12-16T00:00:00Z';
 const counters=new WeakMap();const id2='44444444-4444-4444-8444-444444444444';
+function startBody(gameKey){
+ const {catalogId,mediaBytes,mediaSha256}=arenaScoreProfile(gameKey);
+ return {action:'start',gameKey,catalogId,mediaBytes,mediaSha256,rulesVersion:1,board:'alltime',publishName:name};
+}
+function finishBody(gameKey,attemptId,score,token=nonce){
+ const {catalogId,mediaSha256,finalKind}=arenaScoreProfile(gameKey);
+ return {action:'finish',attemptId,nonce:token,score,diagnostic:{kind:finalKind,gameId:catalogId,mediaSha256,score,stableGameOverFrames:25,trust:'unverified-client-session'}};
+}
 function call(e,rpc,body,response,httpStatus=200,requestOrder=null){
  const prior=counters.get(e)||0,order=prior+2;counters.set(e,order);
  return e.observe({origin,url:root+rpc,method:'POST',body:{p_game_key:game,...body},response,httpStatus,requestOrder:requestOrder??order-1,responseOrder:order});
 }
-function start(e,overrides={}){return call(e,'attempt',{p_request:{action:'start',gameKey:game,publishName:name}},{status:'started',verification:trust,attemptId:id,nonce,expiresAt:date,publicRankingUpdated:false,...overrides});}
-function finish(e,status='recorded',attemptId=id,token=nonce){return call(e,'attempt',{p_request:{action:'finish',attemptId,nonce:token,score:280}},{status,verification:trust,attemptId,publicRankingUpdated:status==='recorded'});}
+function start(e,overrides={}){return call(e,'attempt',{p_request:startBody(game)},{status:'started',verification:trust,attemptId:id,nonce,expiresAt:date,publicRankingUpdated:false,...overrides});}
+function finish(e,status='recorded',attemptId=id,token=nonce){return call(e,'attempt',{p_request:finishBody(game,attemptId,280,token)},{status,verification:trust,attemptId,publicRankingUpdated:status==='recorded'});}
 const row=(displayName,score)=>({displayName,score,achievedAt:date});
 const board=(e,rows,order=null)=>call(e,'board',{p_limit:5},rows,200,order);
 const best=(e,score,order=null)=>call(e,'personal_best',{}, {score,achievedAt:date},200,order);
@@ -64,7 +73,7 @@ test('hosted URL selects explicit pilot entry only for disabled eligible games',
 });
 test('lost finish reply requires matching terminal status and fresh reads',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');start(e);
- call(e,'attempt',{p_request:{action:'finish',attemptId:id,nonce,score:280}},null,0);
+ call(e,'attempt',{p_request:finishBody(game,id,280)},null,0);
  board(e,[row(name,280)]);best(e,280);assert.equal(e.snapshot().accepted,null);
  const status=(attemptId=id,token=nonce,requestOrder=null)=>call(e,'attempt',{p_request:{action:'status',attemptId,nonce:token}},{status:'recorded',verification:trust,attemptId,publicRankingUpdated:false},200,requestOrder);
  status(id,'b'.repeat(64));status(id,nonce,3);assert.equal(e.snapshot().accepted,null);
@@ -81,9 +90,9 @@ test('status without observed finish and repeated receipt ID cannot create anoth
 function sequenceRun(e,key,i,score,pb,publicScore=pb){
  const attemptId=id.slice(0,-1)+i,p_game_key=GAMES[key];
  const send=(rpc,body,result)=>call(e,rpc,{p_game_key,...body},result);
- send('attempt',{p_request:{action:'start',gameKey:p_game_key,publishName:name}},{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+ send('attempt',{p_request:startBody(p_game_key)},{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
  const updated=score===publicScore;
- send('attempt',{p_request:{action:'finish',attemptId,nonce,score}},{status:updated?'recorded':'not-ranked',verification:trust,attemptId,publicRankingUpdated:updated});
+ send('attempt',{p_request:finishBody(p_game_key,attemptId,score)},{status:updated?'recorded':'not-ranked',verification:trust,attemptId,publicRankingUpdated:updated});
  send('board',{p_limit:5},[row(name,publicScore)]);
  return send('personal_best',{}, {score:pb,achievedAt:date});
 }
@@ -119,7 +128,7 @@ test('a cancelled start between receipts breaks continuity and zero cannot quali
 test('a start requested before the prior best arrived cannot extend a confirmed sequence',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');
  start(e);finish(e);board(e,[row(name,280)]);best(e,280);
- call(e,'attempt',{p_request:{action:'start',gameKey:game,publishName:name}},
+ call(e,'attempt',{p_request:startBody(game)},
   {status:'started',verification:trust,attemptId:id2,nonce,expiresAt:date,publicRankingUpdated:false},200,7);
  finish(e,'not-ranked',id2);board(e,[row(name,280)]);best(e,280);
  assert.equal(e.snapshot().confirmedRuns,2);
@@ -129,7 +138,28 @@ test('a start requested before the prior best arrived cannot extend a confirmed 
 test('an unreadable admission response interrupts consecutive receipt evidence',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');
  sequenceRun(e,'crossfire',1,930,930);
- call(e,'attempt',{p_request:{action:'start',gameKey:game,publishName:name}},null);
+ call(e,'attempt',{p_request:startBody(game)},null);
  const next=sequenceRun(e,'crossfire',2,1250,1250);
  assert.equal(next.consecutiveRuns,1);assert.equal(next.bestReplaced,false);
 });
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ test(key+' rejects mismatched media, rules and finish diagnostics',()=>{
+  for(const edit of [{mediaBytes:1},{mediaSha256:'0'.repeat(64)},{catalogId:'other'},{rulesVersion:2},{board:'weekly'}]){
+   const e=createHostedAcceptanceEvidence(key);
+   call(e,'attempt',{p_game_key,p_request:{...startBody(p_game_key),...edit}},
+    {status:'started',verification:trust,attemptId:id,nonce,expiresAt:date,publicRankingUpdated:false});
+   assert.equal(e.snapshot().attempts,0);
+  }
+  for(const edit of [null,{score:281},{stableGameOverFrames:24},{kind:'other'},{gameId:'other'},{mediaSha256:'0'.repeat(64)},{trust:'verified'}]){
+   const e=createHostedAcceptanceEvidence(key);
+   call(e,'attempt',{p_game_key,p_request:startBody(p_game_key)},
+    {status:'started',verification:trust,attemptId:id,nonce,expiresAt:date,publicRankingUpdated:false});
+   assert.equal(e.snapshot().attempts,1);
+   const p_request=finishBody(p_game_key,id,280);
+   if(edit)Object.assign(p_request.diagnostic,edit);else delete p_request.diagnostic;
+   call(e,'attempt',{p_game_key,p_request},{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:true});
+   assert.equal(e.snapshot().accepted,null);
+  }
+ });
+}
