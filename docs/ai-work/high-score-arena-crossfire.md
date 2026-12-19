@@ -1,3 +1,7 @@
+## 19 December 2026 — Native Paradroid second score
+
+#3372 merged 5f91c34e, Pages successful, all five public modules and v333 worker matched GitHub. Two cold boots of the verified original Paradroid CRT reproduced a 50-point first finish, simulated board and private best reads, second FIRE admission, then a 25-frame stable 75 at offset 1881 (RAM SHA256 d2d049f6d3cd1b2675f6e129872b83fe05a05d1dd0273cb6ce8c63819bf00771). An initial transient 1 at offset 1635 is insufficient. Two exploratory 18000-frame runs with idle and patrol did not obtain a second terminal. Next investigate normal approach movement. One simulated finish only, no hosted or public admission claims.
+
 ## 19 December 2026 — Refresh identity continuity
 
 #3371 merged at 95e54ec7 after 15 successful checks and clean independent review. #3367 deployed with v331 and production module matched GitHub blob ba294649c183c0d164bd507f373d8da4e268f025. New regression tests reproduced a pilot handle remaining open and a Dropzone finish proceeding after a refresh notification carrying a different session. Validate supplied refresh identity with the existing account and session matcher. Preserve normal token rotation and legacy notifications without session data. Transport still validates every authenticated request. No new public admission. Continue native Aztec progression and authenticated receipt qualification separately.
