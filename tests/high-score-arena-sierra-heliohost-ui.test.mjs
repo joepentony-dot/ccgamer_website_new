@@ -59,7 +59,7 @@ const ID='11111111-1111-4111-8111-111111111111',SID='22222222-2222-4222-8222-222
 const TRUST='community-unverified';
 const jwt=v=>'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture';
 const json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
-function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false,deferFinish=null,deferStart=null,personalBest=false}={}){
+function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false,deferFinish=null,deferStart=null,personalBest=false,refuseStart=false}={}){
  const doc=fakeDocument(),stage=doc.createElement('div'),win=new EventTarget(),requests=[];
  let current=guest?null:{user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
  let recorded=null;const storage=new Map();
@@ -72,7 +72,7 @@ function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],
   requests.push({action,body,headers:options.headers});
   if(action==='board'){assert.equal(body.p_limit,5);assert.equal(options.headers.Authorization,undefined);return json(recorded?[recorded]:initialRows);}
   assert(current);assert.equal(options.headers.Authorization,'Bearer '+current.access_token);
-  if(action==='start'){assert.equal(body.p_request.publishName,'Fixture Player');assert.equal(Object.keys(body.p_request).length,8);if(deferStart)await deferStart;return json({status:'started',attemptId:AID,nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString(),verification:TRUST,publicRankingUpdated:false});}
+  if(action==='start'){assert.equal(body.p_request.publishName,'Fixture Player');assert.equal(Object.keys(body.p_request).length,8);if(deferStart)await deferStart;if(refuseStart)return json({status:'rejected',publicRankingUpdated:false});return json({status:'started',attemptId:AID,nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString(),verification:TRUST,publicRankingUpdated:false});}
   if(action==='cancel')return json({status:'cancelled',publicRankingUpdated:false});
   assert.equal(action,'finish');assert.equal(body.p_request.attemptId,AID);assert.equal(body.p_request.nonce,'a'.repeat(64));assert.equal(Object.keys(body.p_request).length,5);assert.equal(body.p_request.diagnostic.stableGameOverFrames,25);
   if(finishBusy)return json({status:'busy'});
@@ -623,4 +623,18 @@ test('Crossfire rapid F1 cannot discard a ranked receipt; consecutive higher and
  }
  assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),[3500,3630,2900,4000]);
  assert.equal(actions(x).filter(a=>a==='start').length,4);assert(!actions(x).includes('cancel'));c.dispose();
+});
+
+test('Crossfire refused ranked admission retains actionable local-only status',async()=>{
+ const x=setup({refuseStart:true}),c=await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});
+ assert(c);try{
+ await until(()=>actions(x).length===1,'initial board');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ await startRanked(x,c);
+ await until(()=>actions(x).includes('start'),'ranked admission requested');
+ await until(()=>status(x,'RANKED GAME UNAVAILABLE · TRY AGAIN'),'specific admission failure visible');
+ await turn();await turn();
+ assert(status(x,'RANKED GAME UNAVAILABLE · TRY AGAIN'));
+ assert(!actions(x).includes('finish'));
+ }finally{c.dispose();}
 });
