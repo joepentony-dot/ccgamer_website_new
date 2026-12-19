@@ -9,11 +9,20 @@ import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_re
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261216_zero_replay_v1";
 import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261216_zero_replay_v1";
-import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261217_auto_entry_v4";
+import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261218_mobile_entry_v5";
 import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs";
 import {createArenaParticipation} from "../../client/arena-participation.mjs";
 const GAME_KEY="c64-dropzone";
+function hasRestartLegend(ram,screenBase){
+  if(screenBase!==0xf000)return false;
+  function matches(offset,text){
+    for(let i=0;i<text.length;i++)if(ram[offset+i]!==text.charCodeAt(i))return false;
+    return true;
+  }
+  return matches(0xf234,"man")&&matches(0xf2d2,"planter")&&matches(0xf372,"android");
+}
+
 export const DROPZONE_CRT=Object.freeze({
   id:"owner-crt-more-dropzone",title:"Dropzone",format:"crt",filename:"dropzone.crt",
   bytes:82144,sha256:"0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7",
@@ -37,15 +46,27 @@ export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto
 
 export async function mountDropzoneArenaPreview({
   entry,bytes,stage,doc=globalThis.document,subtle,
-  getMachine=()=>null,isCurrent=()=>true,websiteOrigin="",scoreQuery="",scoreFetchImpl=globalThis.fetch
+  getMachine=()=>null,isCurrent=()=>true,websiteOrigin="",scoreQuery="",scoreFetchImpl=globalThis.fetch,
+  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1")
 }={}) {
   if (!stage || !doc?.createElement || !doc.head ||
       !(await verifyDropzoneMedia(entry,bytes,subtle??globalThis.crypto?.subtle)) ||
       !isCurrent()) return null;
   const win=doc.defaultView;
-  const scoreRequested=win?.CCG_ARENA_TOP5_ENABLED===true &&
+  const publicScoring=win?.CCG_ARENA_TOP5_ENABLED===true &&
     win.CCG_ARENA_TOP5_DROPZONE_ENABLED===true &&
     websiteOrigin==="https://www.cheekycommodoregamer.co.uk" && win.location?.origin===websiteOrigin;
+  let pilot=null,revokePilot=()=>{};
+  if(!publicScoring&&win?.CCG_ARENA_TOP5_ENABLED===true&&websiteOrigin==="https://www.cheekycommodoregamer.co.uk"&&win.location?.origin===websiteOrigin&&new URLSearchParams(win.location.search||"").get("arena-pilot")==="1"){
+    try{
+      if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
+      if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
+      const {openArenaHostedPilot}=await loadPilot();
+      pilot=await openArenaHostedPilot({win,gameKey:GAME_KEY,fetchImpl:scoreFetchImpl,isCurrent,onRevoked:()=>revokePilot()});
+    }catch{}
+    if(!isCurrent()){pilot?.dispose();return null;}
+  }
+  const scoreRequested=publicScoring||pilot?.active===true;
   const stylesheet=doc.createElement("link");
   stylesheet.rel="stylesheet";
   stylesheet.href=CSS_URL;
@@ -144,11 +165,12 @@ export async function mountDropzoneArenaPreview({
   syncPhoneToggle();
   mobileToggle?.addEventListener("click",onToggle);
   doc.head.append(stylesheet);
+  let awaitingTitle=false;
   let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null,statusRevision=0,participation=null,nativeGate=null,fireGate=null,latest=null,nativeStartRevision=0;
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
   const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
-  const showRows=rows=>{if(disposed)return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,refreshButton:boardRefresh?.button});cabinetBoard.update(model);};
+  const showRows=rows=>{if(disposed||!isCurrent()||(pilot&&!pilot.active&&rows!==null))return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,refreshButton:(!pilot||pilot.active)?boardRefresh?.button:null});cabinetBoard.update(model);};
   showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"settling-zero":"GAME OVER · 0 POINTS · GETTING NEXT GAME READY","zero-score":"GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN","busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"GET READY · PLEASE WAIT",booting:"GET READY · PLEASE WAIT",armed:"STARTING GAME",running:"GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE","not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE",rejected:"SCORE NOT ACCEPTED · AUTOMATIC CHECK", "review-required":"SCORE NOT ACCEPTED · AUTOMATIC CHECK","submission-unknown":"CHECKING SCORE RECEIPT AUTOMATICALLY","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
@@ -162,7 +184,7 @@ export async function mountDropzoneArenaPreview({
     diagnosticHint.hidden=false;
     diagnosticHint.textContent=d.reason.replaceAll("-"," ").toUpperCase()+" · "+d.lastScore+" POINTS · MAX TERMINAL MATCH "+d.maxTerminalFrames+"/25 FRAMES · HUD "+d.hudPhase.toUpperCase();
   };
-  const updateStatus=v=>{if(disposed)return;statusRevision++;
+  const updateStatus=v=>{if(disposed||!isCurrent()||(pilot&&!pilot.active))return;statusRevision++;
     if(v.phase==="starting"){diagnosticHint.hidden=true;diagnosticHint.textContent="";}
     if(["local-only","closed","expired","cancelled"].includes(v.phase))fireGate?.cancel();
     diagnosticButton.hidden=v.phase!=="running";
@@ -172,20 +194,20 @@ export async function mountDropzoneArenaPreview({
     try{
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
-      if(disposed||!isCurrent())return;
-      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,isCurrent,onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
+      if(disposed||!isCurrent()||(pilot&&!pilot.active))return;
+      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,...(pilot?{makeTransport:pilot.makeTransport}:{}),isCurrent:()=>isCurrent()&&(!pilot||pilot.active),onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
       void top5?.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
   }
   const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled||!top5.canArm)return;rankedStart.disabled=true;const revision=statusRevision;void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed&&statusRevision===revision)updateStatus({phase:"local-only"});});};
   rankedStart?.addEventListener("click",beginRanked);
-  const atBoundary=()=>!disposed&&Boolean(latest&&(latest.phase==="inactive"&&latest.score===null||latest.phase==="completed"&&Number.isInteger(latest.score)));
+  const atBoundary=()=>!awaitingTitle&&!disposed&&Boolean(latest&&(latest.phase==="inactive"&&latest.score===null||latest.phase==="completed"&&Number.isInteger(latest.score)));
   const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
-    nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent(),
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,...(pilot?{makeBestTransport:pilot.makeTransport}:{}),startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
+    nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent()&&(!pilot||pilot.active),
       reserve:member=>top5?.reserve(member.displayName),
       startNative:()=>fireGate.begin(),
       onStatus:status=>{if(status==="preparing"){nativeStartRevision=statusRevision;remoteHint.textContent="PREPARING AUTOMATIC SCORE";}if((status==="not-ready"||status==="start-failed")&&(!remoteHint.textContent.startsWith('RANKED RUN ENDED')||statusRevision===nativeStartRevision))remoteHint.textContent="SCORE SERVICE NOT READY · PRESS FIRE TO RETRY";if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS FIRE TO RETRY";}
@@ -195,9 +217,30 @@ export async function mountDropzoneArenaPreview({
   diagnosticButton.addEventListener("click",()=>{const d=top5?.diagnose();if(d)reportDiagnostic(d);});
   cancel?.addEventListener("click",()=>{nativeGate?.invalidate();fireGate?.cancel();top5?.invalidate();});
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
+  if(pilot){
+    title.textContent="DROPZONE · PRIVATE QUALIFICATION";
+    notice.textContent="TEMPORARY MEMBER TEST · PUBLIC COMPETITION CLOSED";
+    revokePilot=()=>{
+      if(disposed)return;
+      top5?.dispose();entryPanel?.dispose();nativeGate?.dispose();fireGate?.dispose();participation?.dispose();boardRefresh?.dispose();
+      top5=entryPanel=nativeGate=fireGate=participation=null;
+      showRows(null);section.removeAttribute("data-ccg-arena-online");
+      stage.removeAttribute("data-ccg-arena-result");
+      title.textContent="DROPZONE · HIGH SCORE ARENA";
+      notice.textContent="QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY";
+      hint.textContent="LOCAL SCORE · NOT SUBMITTED";
+      remoteHint.textContent="LOCAL PLAY ONLY";diagnosticHint.textContent="";diagnosticHint.hidden=true;diagnosticButton.hidden=true;
+      modes.hidden=true;
+    };
+  }
   void initialiseTop5();
   return Object.freeze({
-    filterNativeFire:scoreRequested?byte=>fireGate.filter(byte):null,
+    filterNativeFire:scoreRequested?byte=>{
+      // Track both edges while the cartridge ignores FIRE. atBoundary blocks
+      // admission here, and the mask keeps the physical press out of play.
+      const filtered=fireGate?.filter(byte)??byte;
+      return awaitingTitle?(filtered|16):filtered;
+    }:null,
     syncMobileVisibility(){if(!disposed&&phoneMedia?.matches&&!mobileConsole?.classList?.contains?.("is-mobile-playing"))setOpen(false);},
     observe(ram,frameMeta){
       if(disposed||!isCurrent())return;
@@ -210,6 +253,11 @@ export async function mountDropzoneArenaPreview({
       const update=localRun.observe({
         ram,screenBase,frameBuffer:machine.vic2.frameBuffer
       });
+      // GAME OVER persists after submission. Even the first $F000 frames
+      // ignore FIRE. Latch readiness when the original CRT draws its legend
+      // so later attract screens can still start a game.
+      if(update.justCompleted)awaitingTitle=true;
+      if(awaitingTitle&&(update.phase!=="completed"||hasRestartLegend(ram,screenBase)))awaitingTitle=false;
       latest=update;fireGate?.afterFrame(frameMeta?.ran);
       void top5?.observe(update,frameMeta,localRun.terminalCount);
       if(rankedStart){rankedStart.disabled=!top5?.canArm;entryPanel?.sync(!rankedStart.disabled,update.phase==="active"||update.phase==="terminal");}
@@ -219,7 +267,7 @@ export async function mountDropzoneArenaPreview({
           entryPanel?.finish(update.score);
           cabinet.set(update.score.toLocaleString("en-GB"));
           score.setAttribute("aria-label","Local Dropzone GAME OVER score "+update.score);
-          hint.textContent=scoreRequested
+          hint.textContent=(publicScoring||pilot?.active===true)
             ?"GAME OVER · LOCAL FINAL · SEE SCORE STATUS"
             :"GAME OVER · LOCAL FINAL SCORE · NOT SUBMITTED";
         }
@@ -237,7 +285,7 @@ export async function mountDropzoneArenaPreview({
         :"LOCAL HUD SCORE · NOT VERIFIED FOR SUBMISSION";
     },
     invalidate(){if(!disposed){
-      nativeGate?.invalidate();fireGate?.cancel();latest=null;
+      nativeGate?.invalidate();fireGate?.cancel();latest=null;awaitingTitle=false;
       top5?.invalidate();
       localRun.reset();
       entryPanel?.reset();
@@ -262,7 +310,7 @@ export async function mountDropzoneArenaPreview({
         mobileToggle.setAttribute("aria-expanded","false");
         mobileToggle.textContent="SCORE";
       }
-      boardRefresh?.dispose();
+      boardRefresh?.dispose();pilot?.dispose();
       cabinetBoard.dispose();
       cabinet.dispose();
       stage.removeAttribute("data-ccg-arena-frame");
