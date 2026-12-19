@@ -11,12 +11,13 @@ function fixture(){
  ram[8]=1;
  function observe(d016,d018,d011=27){return o.observe({ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame});}
  function bcd(score){let n=score;for(let i=0;i<4;i++){const pair=n%100;ram[0x60+i]=Math.floor(pair/10)*16+pair%10;n=Math.floor(n/100);}}
- function card(level,score,phase=1){
+ function card(level,score,phase=1,beforeObserve){
   ram[2]=0;ram[3]=0x30+level;bcd(score);ram.fill(32,0x400,0x400+1000);
   function write(row,col,s){ram.set(Array.from(s,c=>{const n=c.charCodeAt(0);return n>=65&&n<=90?n-64:n;}),0x400+row*40+col);}
   for(const [slot,col] of [[1,2],[2,28]]){
    write(3,col,'PLAYER '+slot);write(5,col,'LEVEL'+String(slot===1?level:1));write(7,col,'PHASE'+String(phase));write(10,col,'SCORE');write(12,col,String(slot===1?score:0).padStart(8,'0'));
   }
+  beforeObserve?.(ram);
   return observe(200,20);
  }
  function live(deaths,score=0){ram[2]=deaths;let n=score;for(let i=0;i<4;i++){const pair=n%100;ram[0x60+i]=Math.floor(pair/10)*16+pair%10;n=Math.floor(n/100);}return observe(216,30);}
@@ -147,6 +148,28 @@ test('Gauntlet fifth loss requires the same packed score throughout the return c
     }
    }
    assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+  }
+ }
+});
+
+test('Gauntlet clearance requires consistent Stairs RAM from the first card through departure',()=>{
+ for(const frames of [0,1,24,25,40]){
+  for(const corrupt of [
+   ram=>{ram[3]=0x31;},
+   ram=>{ram[0x60]=0x70;},
+   ram=>{ram[0x60]=0xfa;},
+   ram=>{ram[0x64]=1;}
+  ]){
+   const x=fixture();
+   x.live(1);x.transition(1);x.transition(0,200);
+   for(let i=0;i<frames;i++)x.card(2,1060);
+   assert.notEqual(x.o.phase,'invalid');
+   assert.equal(x.card(2,1060,1,corrupt),null);
+   assert.equal(x.o.phase,'invalid','contradiction after '+frames+' matching frames');
+   if(frames<25)assert.equal(x.o.stageClear,null);
+   x.card(2,1060);
+   assert.equal(x.o.phase,'invalid');
+   assert.equal(x.o.final,null);
   }
  }
 });
