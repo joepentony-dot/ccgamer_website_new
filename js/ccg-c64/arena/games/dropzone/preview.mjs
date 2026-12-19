@@ -235,7 +235,12 @@ export async function mountDropzoneArenaPreview({
   }
   void initialiseTop5();
   return Object.freeze({
-    filterNativeFire:scoreRequested?byte=>awaitingTitle?(byte|16):(fireGate?.filter(byte)??byte):null,
+    filterNativeFire:scoreRequested?byte=>{
+      // Track both edges while the cartridge ignores FIRE. atBoundary blocks
+      // admission here, and the mask keeps the physical press out of play.
+      const filtered=fireGate?.filter(byte)??byte;
+      return awaitingTitle?(filtered|16):filtered;
+    }:null,
     syncMobileVisibility(){if(!disposed&&phoneMedia?.matches&&!mobileConsole?.classList?.contains?.("is-mobile-playing"))setOpen(false);},
     observe(ram,frameMeta){
       if(disposed||!isCurrent())return;
