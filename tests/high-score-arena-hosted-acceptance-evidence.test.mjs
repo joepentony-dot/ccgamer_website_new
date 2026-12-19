@@ -222,3 +222,27 @@ test('malformed refreshes clear prior board evidence and permit a clean retry',(
    assert.equal(board(e,[row(name,930)]).receiptAndRefreshConfirmed,true);
   }
  });
+
+test('a start requested while prior refresh is invalid cannot extend continuity after recovery',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');
+ start(e);finish(e);board(e,[row(name,280)]);best(e,280); // confirmed at response 8
+ call(e,'board',{p_limit:5},null,503); // failure at response 10
+ // Start requested at 11, but its reply arrives after a fresh board at 13.
+ const recovered=e.observe({origin,url:root+'board',method:'POST',body:{p_game_key:game,p_limit:5},response:[row(name,280)],httpStatus:200,requestOrder:12,responseOrder:13});
+ assert.equal(recovered.receiptAndRefreshConfirmed,true);
+ assert.equal(recovered.confirmedRuns,1);
+ counters.set(e,13);
+ call(e,'attempt',{p_request:startBody(game)},{status:'started',verification:trust,attemptId:id2,nonce,expiresAt:date,publicRankingUpdated:false},200,11);
+ finish(e,'not-ranked',id2);board(e,[row(name,280)]);best(e,280);
+ assert.equal(e.snapshot().confirmedRuns,2);
+ assert.equal(e.snapshot().consecutiveRuns,1);
+});
+test('a later start after recovered refresh can extend continuity without double counting',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');
+ start(e);finish(e);board(e,[row(name,280)]);best(e,280);
+ call(e,'personal_best',{},null,503);
+ assert.equal(best(e,280).confirmedRuns,1);
+ start(e,{attemptId:id2});finish(e,'not-ranked',id2);board(e,[row(name,280)]);best(e,280);
+ assert.equal(e.snapshot().confirmedRuns,2);
+ assert.equal(e.snapshot().consecutiveRuns,2);
+});
