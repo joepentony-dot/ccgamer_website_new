@@ -161,14 +161,33 @@ test('actual Sierra CRT and integrated mounted Top Five UI complete one genuine 
  assert(x.requests[2].body.p_request.score>0);assert.equal(x.requests[2].body.p_game_key,'c64-crossfire-sierra-online');
  assert(status(x,'SCORE ACCEPTED · SEE TOP FIVE'));c.dispose();
 });
-test('actual Dropzone CRT and integrated mounted Top Five UI complete two consecutive zero-to-terminal runs after settling with mocked RPC',async()=>{
+test('actual Dropzone CRT and integrated mounted Top Five UI complete two consecutive zero-to-terminal runs with FIRE blocked until the restart legend with mocked RPC',async()=>{
  const x=setup(),{machine,crt}=realMachine('dropzone.crt',DROPZONE_CRT.sha256,DROPZONE_CRT.bytes);
  const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:crt,stage:x.stage,doc:x.doc,subtle:globalThis.crypto.subtle,websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});assert(c);
  try{
   await until(()=>actions(x).length===1,'initial board');
   const expected=['board'];
   for(const score of [280,280]){
-   for(let i=0;i<1850;i++)frame(machine,c);
+   if(expected.length===1)for(let i=0;i<1850;i++)frame(machine,c);
+   else{
+    assert.equal(c.filterNativeFire(0xef),0xff);
+    c.filterNativeFire(0xff);await turn();
+    assert.deepEqual(actions(x),expected);
+    let sawTransition=false;
+    for(let i=0;i<1850;i++){
+     frame(machine,c);
+     if(machine.cia2.vicBank+((machine.vic2.regs[24]>>4)*1024)===0xf000){
+      if(machine.mem.ram[0xf372]===97)break;
+      if(!sawTransition){
+       sawTransition=true;
+       assert.equal(c.filterNativeFire(0xef),0xff);
+       c.filterNativeFire(0xff);await turn();
+       assert.deepEqual(actions(x),expected);
+      }
+     }
+    }
+    assert(sawTransition);
+   }
    await startRanked(x,c);
    await until(()=>status(x,'STARTING GAME'),'admission before fire');
    await turn();assert(!entryControl(x,'PLAY & COMPETE'));
@@ -293,7 +312,16 @@ function dropFixture(x){
   for(let i=0;i<n;i++)c.observe(ram,meta);
  }
  const mount=()=>mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});
- return {mount,tick};
+ function title(c){
+  machine.cia2.vicBank=0xc000;machine.vic2.regs[24]=0xc0;
+  tick(c);
+  ram.set(Buffer.from('man'),0xf234);
+  ram.set(Buffer.from('planter'),0xf2d2);
+  ram.set(Buffer.from('android'),0xf372);
+  c.observe(ram,meta);
+  machine.cia2.vicBank=0x8000;machine.vic2.regs[24]=0xe0;
+ }
+ return {mount,tick,title};
 }
 test('mounted Dropzone delayed ranked result identifies previous run, never labels a later casual score saved',async()=>{
  let release;const x=setup({deferFinish:new Promise(r=>release=r)}),f=dropFixture(x),c=await f.mount();
@@ -496,16 +524,48 @@ async function repeatMemberSignIn(x){
  x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_IN',session,user:session.user}}));
  await new Promise(resolve=>setTimeout(resolve,0));
 }
+test('Dropzone guest release during GAME OVER allows a fresh native FIRE without a receipt',async()=>{
+ const x=setup({guest:true}),f=dropFixture(x),c=await f.mount();
+ try{
+  await until(()=>actions(x).length===1,'guest board');
+  f.tick(c);await turn();
+  assert.equal(c.filterNativeFire(0xef),0xff);
+  await turn();
+  assert.equal(c.filterNativeFire(0xff),0xef,'first native pulse');
+  f.tick(c,0,false,10);f.tick(c,280);
+  assert.equal(c.filterNativeFire(0xef),0xef);
+  f.tick(c,280,true,25);
+  assert.equal(c.filterNativeFire(0xff),0xff);
+  f.title(c);
+  assert.equal(c.filterNativeFire(0xef),0xff);
+  await turn();
+  assert.equal(c.filterNativeFire(0xff),0xef,'second native pulse');
+  assert.deepEqual(actions(x),['board']);
+ }finally{c.dispose();}
+});
+
 test('Dropzone consecutive FIRE attempts preserve receipts across sign-in repeats and refresh the best',async()=>{
  const x=setup({personalBest:true}),f=dropFixture(x),c=await f.mount();
  try{
   await until(()=>actions(x).length===1,'board');f.tick(c);
   const scores=[930,280,1250];
   for(const [i,score] of scores.entries()){
+   if(i){
+    if(i===1)assert.equal(c.filterNativeFire(0xff),0xff,'release during GAME OVER');
+    else assert.equal(c.filterNativeFire(0xeb),0xfb,'mask early FIRE only');
+    f.title(c);
+    if(i===2){
+     assert.equal(c.filterNativeFire(0xeb),0xfb,'held FIRE is not a fresh press');
+     c.filterNativeFire(0xff);
+    }
+    await turn();
+    assert.equal(actions(x).filter(a=>a==='start').length,i);
+   }
    await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
    f.tick(c,0);f.tick(c,score);await repeatMemberSignIn(x);
    const renewed={user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+1200})};
    x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'TOKEN_REFRESHED',session:renewed}}));
+   if(i===0)assert.equal(c.filterNativeFire(0xef),0xef,'hold FIRE through completion');
    f.tick(c,score,true,25);
    await until(()=>actions(x).filter(a=>a==='board').length===i+2,'automatic board refresh');
    const best=Math.max(...scores.slice(0,i+1)).toLocaleString('en-GB');

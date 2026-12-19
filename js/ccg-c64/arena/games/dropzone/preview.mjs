@@ -14,6 +14,15 @@ import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.m
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs";
 import {createArenaParticipation} from "../../client/arena-participation.mjs";
 const GAME_KEY="c64-dropzone";
+function hasRestartLegend(ram,screenBase){
+  if(screenBase!==0xf000)return false;
+  function matches(offset,text){
+    for(let i=0;i<text.length;i++)if(ram[offset+i]!==text.charCodeAt(i))return false;
+    return true;
+  }
+  return matches(0xf234,"man")&&matches(0xf2d2,"planter")&&matches(0xf372,"android");
+}
+
 export const DROPZONE_CRT=Object.freeze({
   id:"owner-crt-more-dropzone",title:"Dropzone",format:"crt",filename:"dropzone.crt",
   bytes:82144,sha256:"0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7",
@@ -156,6 +165,7 @@ export async function mountDropzoneArenaPreview({
   syncPhoneToggle();
   mobileToggle?.addEventListener("click",onToggle);
   doc.head.append(stylesheet);
+  let awaitingTitle=false;
   let disposed=false,lastScore=null,lastPhase="inactive",top5=null,entryPanel=null,statusRevision=0,participation=null,nativeGate=null,fireGate=null,latest=null,nativeStartRevision=0;
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
@@ -192,7 +202,7 @@ export async function mountDropzoneArenaPreview({
   }
   const beginRanked=()=>{if(!top5||disposed||rankedStart.disabled||!top5.canArm)return;rankedStart.disabled=true;const revision=statusRevision;void top5.start(nameInput.value).then(ok=>{if(!ok&&!disposed&&statusRevision===revision)updateStatus({phase:"local-only"});});};
   rankedStart?.addEventListener("click",beginRanked);
-  const atBoundary=()=>!disposed&&Boolean(latest&&(latest.phase==="inactive"&&latest.score===null||latest.phase==="completed"&&Number.isInteger(latest.score)));
+  const atBoundary=()=>!awaitingTitle&&!disposed&&Boolean(latest&&(latest.phase==="inactive"&&latest.score===null||latest.phase==="completed"&&Number.isInteger(latest.score)));
   const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
@@ -225,7 +235,12 @@ export async function mountDropzoneArenaPreview({
   }
   void initialiseTop5();
   return Object.freeze({
-    filterNativeFire:scoreRequested?byte=>fireGate?.filter(byte)??byte:null,
+    filterNativeFire:scoreRequested?byte=>{
+      // Track both edges while the cartridge ignores FIRE. atBoundary blocks
+      // admission here, and the mask keeps the physical press out of play.
+      const filtered=fireGate?.filter(byte)??byte;
+      return awaitingTitle?(filtered|16):filtered;
+    }:null,
     syncMobileVisibility(){if(!disposed&&phoneMedia?.matches&&!mobileConsole?.classList?.contains?.("is-mobile-playing"))setOpen(false);},
     observe(ram,frameMeta){
       if(disposed||!isCurrent())return;
@@ -238,6 +253,11 @@ export async function mountDropzoneArenaPreview({
       const update=localRun.observe({
         ram,screenBase,frameBuffer:machine.vic2.frameBuffer
       });
+      // GAME OVER persists after submission. Even the first $F000 frames
+      // ignore FIRE. Latch readiness when the original CRT draws its legend
+      // so later attract screens can still start a game.
+      if(update.justCompleted)awaitingTitle=true;
+      if(awaitingTitle&&(update.phase!=="completed"||hasRestartLegend(ram,screenBase)))awaitingTitle=false;
       latest=update;fireGate?.afterFrame(frameMeta?.ran);
       void top5?.observe(update,frameMeta,localRun.terminalCount);
       if(rankedStart){rankedStart.disabled=!top5?.canArm;entryPanel?.sync(!rankedStart.disabled,update.phase==="active"||update.phase==="terminal");}
@@ -265,7 +285,7 @@ export async function mountDropzoneArenaPreview({
         :"LOCAL HUD SCORE · NOT VERIFIED FOR SUBMISSION";
     },
     invalidate(){if(!disposed){
-      nativeGate?.invalidate();fireGate?.cancel();latest=null;
+      nativeGate?.invalidate();fireGate?.cancel();latest=null;awaitingTitle=false;
       top5?.invalidate();
       localRun.reset();
       entryPanel?.reset();
