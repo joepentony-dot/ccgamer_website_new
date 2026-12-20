@@ -8,7 +8,7 @@ Original CRT from cold: two runs matched motion.jsonl SHA 828db81a38072df6d09b5c
 
 ## 20 December 2026 — Overlapping hosted refresh evidence
 
-#3399 Temple fixture is on main 39ad8b75. Vermin exploration already in progress separately. Fixed the read-only hosted observer so older Top Five and personal-best replies cannot restore failed evidence or invalidate a newer recovery. Each channel follows its own request order. Late HTTP errors remain counted. node --test tests/high-score-arena-hosted-acceptance-evidence.test.mjs reproduced six failures on main and passed 38/38 with the fix across Crossfire, Dropzone and Paradroid. No runtime, score writes or pilot changes. Still require genuine hosted consecutive runs, higher PB and lower-score retention. Aztec remains gated.
+#3399 Temple fixture is on main 39ad8b75. Vermin exploration already in progress separately. Fixed the read-only hosted observer so older Top Five and personal-best replies cannot restore failed evidence or invalidate a newer recovery. Each channel follows its own request order. Late HTTP errors remain counted. node --test tests/high-score-arena-hosted-acceptance-evidence.test.mjs reproduced six failures on main and passed 38/38 with the fix across Crossfire, Dropzone and Paradroid. Merged main e484c1e2 into #3408 to preserve the Vermin entries. Added late private-best teardown coverage for three admitted game profiles. node --test tests/arena-supabase-ranked-run.test.mjs tests/high-score-arena-hosted-acceptance-evidence.test.mjs passed 76/76 using simulated responses. No runtime, score writes or pilot changes. Still require genuine hosted consecutive runs, higher PB and lower-score retention. Aztec remains gated.
 
 ## 20 December 2026 — Temple cleared with all five lives
 

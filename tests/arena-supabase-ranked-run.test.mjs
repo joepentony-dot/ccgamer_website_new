@@ -112,3 +112,33 @@ test('closing from receipt diagnostic preserves authoritative outcome without an
 });
 
  test('local-only diagnostics distinguish admission, boot and frame failures',async()=>{const a=setup();a.t.start=async()=>null;assert.equal(await a.run.start(consent),false);assert.equal(a.states.at(-1).reason,'admission-failed');const b=setup({coldBoot:()=>false});assert.equal(await b.run.start(consent),false);assert.equal(b.states.at(-1).reason,'boot-failed');const c=setup();await start(c);assert.equal(c.run.recordFrame({index:2,mask:0,canonical:true,ready:true}),false);assert.equal(c.states.at(-1).reason,'frame-sequence-invalid');});
+
+for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+ test(gameKey+' ignores a late private best after teardown and retains the next attempt result',async()=>{
+  const opts={gameKey,dropzoneAdmission:true,paradroidAdmission:true};
+  const old=setup(opts),next=setup(opts),pending=deferred();
+  const achievedAt='2026-12-20T10:00:00Z';
+  const settle=(x,score)=>x.run.complete({...FINAL,kind,score},{frameIndex:0,terminalObserved:true});
+  let reads=0;
+  old.t.personalBest=()=>{reads++;return pending.promise;};
+  await start(old);frame(old);
+  const first=settle(old,260);
+  await flush();
+  assert.equal(reads,1);
+  assert.equal(old.boards.length,1);
+  old.run.close();
+  const count=old.states.length;
+  next.t.board=async()=>[{displayName:'Pilot',score:930}];
+  next.t.personalBest=async()=>({score:930,achievedAt});
+  await start(next);frame(next);
+  assert.equal((await settle(next,930)).status,'recorded');
+  pending.resolve({score:3630,achievedAt});
+  assert.equal(await first,null);
+  assert.equal(old.states.length,count);
+  assert.equal(old.states.at(-1).phase,'closed');
+  assert.equal(old.states.some(s=>s.personalBest!==undefined),false);
+  assert.equal(next.states.at(-1).personalBest,930);
+  assert.equal(next.boards[0][0].score,930);
+  for(const x of [old,next])assert.equal(x.calls.filter(c=>c[0]==='finish').length,1);
+ });
+}
