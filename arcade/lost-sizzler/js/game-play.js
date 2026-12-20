@@ -818,6 +818,9 @@ function r418DialoguePad(){
   if(!d.padArmed)return;
   const prev=d.padPrevious;d.padPrevious=now;
   if(now.cancel&&!prev.cancel){r418CloseDialogue();return}
+  // Keyboard, pointer or accessibility focus may have changed since the
+  // previous hardware sample. Confirm the actual selected dialogue button.
+  const focused=d.buttons.indexOf(document.activeElement);if(focused>=0)d.index=focused;
   if((now.left&&!prev.left)||(now.right&&!prev.right)){
     d.index=(d.index+(now.left?-1:1)+d.buttons.length)%d.buttons.length;d.buttons[d.index].focus();
   }

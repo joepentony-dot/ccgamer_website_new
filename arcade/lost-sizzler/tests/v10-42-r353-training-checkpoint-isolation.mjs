@@ -692,3 +692,6 @@ await import("./v10-42-r483-enemy-species.mjs");
 await import("./v10-42-r484-enemy-species.mjs");
 await import("./v10-42-r485-new-galleries.mjs");
 await import("./v10-42-r486-triggered-galleries.mjs");
+
+// R487: actual native quest dialogue and R49 frame ownership regression.
+await import("./v10-42-r487-dialogue-controller-owner.mjs");
