@@ -58,7 +58,7 @@ test('profile bootstrap never publishes an email local-part and preserves select
 
 test('community signup requires a public name and uses shared auth; fallback writes do not overwrite existing profiles', () => {
   assert.match(community, /name="username" required minlength="2" maxlength="24"/);
-  assert.match(community, /core\.registerUser\(email, password, \{\}, username\)/);
+  assert.match(community, /core\.registerUser\(email, password, \{\}, username, displayName\)/);
   assert.doesNotMatch(community, /auth\.signUp|Math\.random\(\)|metadata\.full_name/);
   assert.match(community, /if \(!selectedUsername\) return null;/);
   assert.match(community, /\.insert\(payload\)/);

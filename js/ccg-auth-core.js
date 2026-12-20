@@ -17,6 +17,19 @@ export function validatePublicName(value, maxLength = 24) {
   return name;
 }
 
+// Advisory client copy of the existing server email admission rule. The
+// server must still enforce it and confirm mailbox ownership independently.
+export function signupEmailIsAdmissible(value) {
+  const email = String(value || '').trim();
+  if (Array.from(email).length < 5 || Array.from(email).length > 254) return false;
+  if (!/^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(email)) return false;
+  const [local, rawDomain] = email.split('@');
+  if (Array.from(local).length > 64) return false;
+  const domain = rawDomain.toLowerCase();
+  if (/(^|\.)(invalid|test|localhost|example)$/.test(domain)) return false;
+  return !/(^|\.)(example\.com|example\.net|example\.org|mailinator\.com|guerrillamail\.com|guerrillamail\.net|guerrillamail\.org|10minutemail\.com|yopmail\.com|temp-mail\.org|sharklasers\.com|getnada\.com|trashmail\.com|maildrop\.cc)$/.test(domain);
+}
+
 function bool(value) {
   return value === true || String(value ?? '').toLowerCase() === 'true';
 }
@@ -68,6 +81,12 @@ function buildErrorInfo(error, context) {
   } else if (lower.includes('already registered') || lower.includes('user already registered')) {
     category = 'duplicate_email';
     userMessage = 'This email is already registered. Use Forgot password to reset your password.';
+  } else if (context === 'register' && (lower.includes('meaningful username') || lower.includes('meaningful display name'))) {
+    category = 'public_name';
+    userMessage = 'Choose a meaningful public username and display name, not an ID or placeholder.';
+  } else if (context === 'register' && (lower.includes('permanent email') || lower.includes('invalid email') || lower.includes('email address is invalid'))) {
+    category = 'invalid_email';
+    userMessage = 'Please use a valid, permanent email address.';
   } else if (context === 'register' && lower.includes('database error saving new user')) {
     category = 'signup_rejected';
     userMessage = 'Registration could not be completed. Check your permanent email address and public username, then try again.';
@@ -193,7 +212,7 @@ function sanitizeEmailPassword(email, password) {
   return { safeEmail, safePassword, error: null };
 }
 
-export async function registerUser(email, password, notificationPreferences = {}, publicName = null) {
+export async function registerUser(email, password, notificationPreferences = {}, publicName = null, publicDisplayName = null) {
   const { safeEmail, safePassword, error: inputError } = sanitizeEmailPassword(email, password);
   if (inputError) return { data: null, error: inputError };
 
@@ -208,9 +227,16 @@ export async function registerUser(email, password, notificationPreferences = {}
     };
   }
 
+  if (!signupEmailIsAdmissible(safeEmail)) {
+    return { data: null, error: { category: 'invalid_email', message: 'Please use a valid, permanent email address.' } };
+  }
   const selectedName = validatePublicName(publicName);
   if (publicName !== null && !selectedName) {
     return { data: null, error: { category: 'public_name', message: 'Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).' } };
+  }
+  const selectedDisplayName = clean(publicDisplayName) ? validatePublicName(publicDisplayName, 64) : selectedName;
+  if (clean(publicDisplayName) && (!selectedName || !selectedDisplayName)) {
+    return { data: null, error: { category: 'public_name', message: 'Choose a meaningful public display name (2–64 characters).' } };
   }
   const preferences = normalizeNotificationPreferences(notificationPreferences);
 
@@ -221,7 +247,7 @@ export async function registerUser(email, password, notificationPreferences = {}
       password: safePassword,
       options: {
         data: {
-          ...(selectedName ? { username: selectedName, display_name: selectedName } : {}),
+          ...(selectedName ? { username: selectedName, display_name: selectedDisplayName } : {}),
           notify_new_games: preferences.notifyNewGames,
           notify_newsletter: preferences.notifyNewsletter,
           notification_preferences_presented: preferences.choiceRecorded

@@ -261,9 +261,10 @@
       '  </section>' +
       '  <section data-ccg-auth-view="signup" hidden>' +
       '    <form id="ccg-signup-form" class="ccg-community-form">' +
-      '      <label>Email<input type="email" name="email" required autocomplete="email"></label>' +
+      '      <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>' +
       '      <label>Public username<input type="text" name="username" required minlength="2" maxlength="24" autocomplete="username"></label>' +
-      '      <p>Choose a public name or gaming alias, not your email address.</p>' +
+      '      <label>Public display name (optional)<input type="text" name="display_name" minlength="2" maxlength="64" autocomplete="nickname"></label>' +
+      '      <p>Choose a public name or gaming alias, not your email address. Leave the display name blank to use your chosen username.</p>' +
       '      <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>' +
       '      <button type="submit" class="ccg-community-btn">Create account</button>' +
       '    </form>' +
@@ -302,24 +303,41 @@
     });
 
     const signupForm = wrap.querySelector('#ccg-signup-form');
+    let signupPending = false;
     signupForm.addEventListener('submit', async function (event) {
       event.preventDefault();
+      if (signupPending) return;
+      // Lock before the first await (including loading shared identity validation).
+      signupPending = true;
+      const submit = signupForm.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
       setMessage('Creating account…');
-      const formData = new FormData(signupForm);
-      const email = String(formData.get('email') || '').trim();
-      const password = String(formData.get('password') || '');
-      const core = await loadAuthCore();
-      if (!core) return setMessage(communityUnavailableMessage(), 'error');
-      const username = formData.get('username');
-      if (!core.validatePublicName(username)) return setMessage('Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
-      const result = await core.registerUser(email, password, {}, username);
-      if (result.error) return setMessage(result.error.message, 'error');
-      if (result.data?.session) {
-        closeModal();
-        await refreshCurrentUser();
-      } else {
-        toggleView('signin');
-        setMessage('Check your email for the confirmation link before signing in.', 'success');
+      try {
+        const formData = new FormData(signupForm);
+        const email = String(formData.get('email') || '').trim();
+        const password = String(formData.get('password') || '');
+        const core = await loadAuthCore();
+        if (!core) return setMessage(communityUnavailableMessage(), 'error');
+        const username = formData.get('username');
+        const displayName = String(formData.get('display_name') || '').trim();
+        if (!core.validatePublicName(username)) return setMessage('Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
+        if (displayName && !core.validatePublicName(displayName, 64)) return setMessage('Choose a meaningful public display name (2–64 characters).', 'error');
+        if (!core.signupEmailIsAdmissible(email)) return setMessage('Please use a valid, permanent email address.', 'error');
+        const result = await core.registerUser(email, password, {}, username, displayName);
+        if (result.error) return setMessage(result.error.message, 'error');
+        signupForm.reset();
+        if (result.data?.session) {
+          closeModal();
+          await refreshCurrentUser();
+        } else {
+          toggleView('signin');
+          setMessage('Check your email for the confirmation link before signing in.', 'success');
+        }
+      } catch (error) {
+        setMessage(normalizeAuthError(error, 'modal-signup'), 'error');
+      } finally {
+        signupPending = false;
+        if (submit) submit.disabled = false;
       }
     });
 

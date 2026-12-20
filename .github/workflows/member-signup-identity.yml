@@ -6,6 +6,7 @@ on:
       - 'js/ccg-community-auth.js'
       - 'auth/register.html'
       - 'tests/member-signup-identity.test.mjs'
+      - 'tests/community-signup-security.test.mjs'
       - 'tests/auth-registration-contract.test.mjs'
       - 'tests/community-profile-identity.test.mjs'
       - '.github/workflows/member-signup-identity.yml'
@@ -22,4 +23,4 @@ jobs:
           node-version: '22'
       - run: |
           node --check js/ccg-community-auth.js
-          node --test tests/member-signup-identity.test.mjs tests/auth-registration-contract.test.mjs tests/community-profile-identity.test.mjs
+          node --test tests/member-signup-identity.test.mjs tests/auth-registration-contract.test.mjs tests/community-profile-identity.test.mjs tests/community-signup-security.test.mjs
