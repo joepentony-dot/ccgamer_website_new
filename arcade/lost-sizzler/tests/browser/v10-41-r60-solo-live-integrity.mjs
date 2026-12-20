@@ -102,19 +102,32 @@ try{
       return{depth:chain.length,r60Layers:chain.filter(row=>row.markers.includes("__ccgV141R60CadenceSeal")).length,spyFinalLayers:chain.filter(row=>row.markers.includes("__ccgV141SpyFinal")).length,chain};
     };
     const dirs=[{dx:1,dy:0,code:"ArrowRight"},{dx:-1,dy:0,code:"ArrowLeft"},{dx:0,dy:1,code:"ArrowDown"},{dx:0,dy:-1,code:"ArrowUp"}],blocked=host.blockingDecor||[],enemies=host.enemies||[];
-    const open=(x,y)=>window.CCGWorld.walkable(world.map,x,y,host)&&!SYS.inSanctuary(world,x,y)&&!blocked.some(row=>Number(row.x)===x&&Number(row.y)===y)&&!enemies.some(row=>row?.alive&&Number(row.x)===x&&Number(row.y)===y);
+    // R417 made friendly NPCs solid only to players; the old generic
+    // walkable() fixture also admitted live generators, chests and bridges.
+    // Choose a real unobstructed gameplay lane before measuring cadence.
+    const forbidden=SYS.lootForbiddenCells(host),same=(q,x,y)=>q&&q.x===x&&q.y===y;
+    const occupied=(x,y)=>[world.start,world.exit,host.guardian,host.stalker,host.rescue,...(host.chests||[]),...(host.switches||[]),...(host.items||[]),...(host.weightBridge?.bridgeTiles||[]),...(host.weightBridge?.pitTiles||[])].some(q=>same(q,x,y)&&q.active!==false&&q.alive!==false);
+    const open=(x,y)=>r417PlayerWalkable(world.map,x,y,host)&&!SYS.inSanctuary(world,x,y)&&!forbidden.has(x+","+y)&&!occupied(x,y)&&!blocked.some(row=>Number(row.x)===x&&Number(row.y)===y)&&!enemies.some(row=>row?.alive&&Number(row.x)===x&&Number(row.y)===y);
     let choice=null;
-    for(let y=2;y<world.map.length-2&&!choice;y++)for(let x=2;x<world.map[y].length-2&&!choice;x++)for(const dir of dirs){if(open(x,y)&&open(x+dir.dx,y+dir.dy)&&open(x+dir.dx*2,y+dir.dy*2)){choice={x,y,...dir};break}}
+    for(let y=2;y<world.map.length-2&&!choice;y++)for(let x=2;x<world.map[y].length-2&&!choice;x++)for(const dir of dirs){
+      const roomId=W.roomAt(world,x,y),room=world.rooms?.[roomId];
+      if(!room||room.dedicatedHazard||room.dangerous||room.weightBridgeRoom||room.memoryPuzzleRoom||room.sequenceTorchRoom||room.sigilRoom)continue;
+      if([0,1,2].every(k=>open(x+dir.dx*k,y+dir.dy*k)&&W.roomAt(world,x+dir.dx*k,y+dir.dy*k)===roomId)&&!W.tunnelDestination(world,x,y,dir.dx,dir.dy)&&!W.tunnelDestination(world,x+dir.dx,y+dir.dy,dir.dx,dir.dy)){choice={x,y,...dir};break}
+    }
     if(!choice)throw new Error("R60 Solo cadence fixture could not find a three-cell open lane");
     p1.x=choice.x;p1.y=choice.y;p1.rx=choice.x;p1.ry=choice.y;p1.hitStunMs=0;move1=0;input.clear();input.add(choice.code);
     const api=window.CCGLostSizzlerV141R60LivePlayIntegrity,r30=window.CCGLostSizzlerV141R30,seal=window.CCGLostSizzlerV141R30OwnerSeal;
     const blocksBefore=Number(api.state.movementBlocks||0),callAt=performance.now(),ownership=inspectChain(window.movePlayer);
-    movePlayer(p1,choice.dx,choice.dy,false);movePlayer(p1,choice.dx,choice.dy,false);
-    const first={x:Number(p1.x),y:Number(p1.y),blocks:Number(api.state.movementBlocks||0)-blocksBefore,cadence:Number(api.movementCadence(p1)),callAt,ownership,r30GoldenSame:Boolean(r30?.state?.goldenMove===window.movePlayer),r30GoldenPromotions:Number(r30?.state?.goldenMovePromotions||0),r30Repairs:Number(r30?.state?.ownershipRepairs||0),sealRepairs:Number(seal?.state?.repairs||0),sealBlockedWrites:Number(seal?.state?.blockedWrites||0)};
+    movePlayer(p1,choice.dx,choice.dy,false);
+    const single={x:Number(p1.x),y:Number(p1.y),mode:String(mode||""),hitStun:Number(p1.hitStunMs||0),blocks:Number(api.state.movementBlocks||0)-blocksBefore};
+    movePlayer(p1,choice.dx,choice.dy,false);
+    const first={single,x:Number(p1.x),y:Number(p1.y),blocks:Number(api.state.movementBlocks||0)-blocksBefore,cadence:Number(api.movementCadence(p1)),callAt,ownership,r30GoldenSame:Boolean(r30?.state?.goldenMove===window.movePlayer),r30GoldenPromotions:Number(r30?.state?.goldenMovePromotions||0),r30Repairs:Number(r30?.state?.ownershipRepairs||0),sealRepairs:Number(seal?.state?.repairs||0),sealBlockedWrites:Number(seal?.state?.blockedWrites||0)};
     input.delete(choice.code);return{choice,first};
   });
-  assert.equal(movement.first.x,movement.choice.x+movement.choice.dx,"two immediate move calls may advance only one physical tile on X");
-  assert.equal(movement.first.y,movement.choice.y+movement.choice.dy,"two immediate move calls may advance only one physical tile on Y");
+  assert.equal(movement.first.single.x,movement.choice.x+movement.choice.dx,`the first eligible move must advance exactly one physical tile on X: ${JSON.stringify(movement)}`);
+  assert.equal(movement.first.single.y,movement.choice.y+movement.choice.dy,`the first eligible move must advance exactly one physical tile on Y: ${JSON.stringify(movement)}`);
+  assert.equal(movement.first.x,movement.first.single.x,`the second immediate move must not advance on X: ${JSON.stringify(movement)}`);
+  assert.equal(movement.first.y,movement.first.single.y,`the second immediate move must not advance on Y: ${JSON.stringify(movement)}`);
   assert.ok(movement.first.blocks>=1,`the duplicate post-pause move must be rejected by the cadence owner: ${JSON.stringify(movement)}`);
   await page.waitForTimeout(Math.ceil(movement.first.cadence)+30);
   const dossierBoundary=await page.evaluate(()=>{
