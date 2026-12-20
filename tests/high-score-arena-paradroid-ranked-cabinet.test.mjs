@@ -60,7 +60,7 @@ import {createArenaAutomaticEntryPanel} from '../js/ccg-c64/arena/view/arena-ent
 test('private personal best loads before play and discards previous account response',async()=>{
  const x=setup();let member='a';const pending=[];
  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest({expectedMemberId}){return new Promise(resolve=>pending.push({expectedMemberId,resolve}));}})});
- const label=x.stage.children[0].children.at(-1);assert.equal(pending[0].expectedMemberId,'a');
+ const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');assert.equal(pending[0].expectedMemberId,'a');
  member='b';entry.paint();assert.equal(label.hidden,true);assert.equal(pending[1].expectedMemberId,'b');
  pending[1].resolve({score:200});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
  pending[0].resolve({score:999});await Promise.resolve();assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS');
@@ -70,7 +70,7 @@ test('private personal best loads before play and discards previous account resp
 test('settlement reuses session-bound lifecycle best without a second private request',async()=>{
  const x=setup();let member='a';const pending=[];
  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest({expectedMemberId}){return new Promise(resolve=>pending.push({expectedMemberId,resolve}));}})});
- const label=x.stage.children[0].children.at(-1);
+ const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');
  assert.equal(pending.length,1);
  entry.status('starting','PREPARING');entry.status('running','ACTIVE');entry.status('submitting','SUBMITTING',50);
  entry.status('recorded','SCORE ACCEPTED',50);
@@ -93,7 +93,7 @@ test('settlement reuses session-bound lifecycle best without a second private re
 test('personal-best outcome is independent of top five and only claims unchanged with supporting evidence',async()=>{
  const x=setup();let member='a';const pending=[];
  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:{getState:()=>member?{memberId:member,mode:'ranked',displayName:member}:{mode:'guest'}},checkStatus(){},makeBestTransport:()=>({close(){},personalBest(){return new Promise(resolve=>pending.push(resolve));}})});
- const label=x.stage.children[0].children.at(-1);
+ const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');
  pending[0]({score:200});await Promise.resolve();
  const settle=(score,best)=>{entry.status('starting','PREPARING');entry.sync(true,true);entry.finish(score);entry.status('submitting','SUBMITTING',score);return entry.status('not-ranked','RECEIVED',score,best);};
  assert.equal(settle(200,200),'SCORE ACCEPTED · COMMUNITY TOP FIVE UNCHANGED');
@@ -107,3 +107,102 @@ test('personal-best outcome is independent of top five and only claims unchanged
  entry.status('not-ranked','RECEIVED',100,250);assert.equal(label.hidden,true);
  entry.dispose();
 });
+
+test('private Paradroid cabinet forwards only scoped transport and retires previous receipt UI',()=>{
+ const x=setup(),makeTransport=()=>({close(){}});
+ const c=mountParadroidRankedCabinet({...x.args,makeTransport,pilot:true});
+ assert(c);assert.equal(x.callbacks.makeTransport,makeTransport);
+ assert.equal(x.board.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
+ assert.equal(x.phoneBoard.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
+ const old=x.board.children;c.dispose();x.callbacks.onBoard([{displayName:'Late private',score:80}]);assert.equal(x.board.children,old);
+ assert.equal(x.disposed,1);
+});
+
+
+import {createParadroidNativeController} from '../js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs';
+import {createLocalScoreReader} from '../js/ccg-c64/arena/view/future-local-score.mjs';
+
+// Synthetic screen frames exercise the real reader, admission and settlement.
+// Transport is isolated from the live pilot and never publishes a score.
+test('Paradroid FIRE rearms after lower and zero scores and refreshes both best and board exactly once',async()=>{
+ const win=Object.assign(new EventTarget(),{location:{origin:'https://www.cheekycommodoregamer.co.uk'}});
+ const reader=createLocalScoreReader('paradroid'),screenBase=0x4800,vic={d011:16,d016:200,d018:45};
+ const calls=[],boards=[],bests=[];
+ let best=0;
+ const receipt=(status)=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
+ const c=createParadroidNativeController({enabled:true,mediaVerified:true,win,
+  getParticipation:()=>({mode:'ranked',consent:true,memberId:'fixture',displayName:'Pilot'}),
+  onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);},
+  onBoard:rows=>boards.push(rows[0].score),
+  makeTransport:()=>({enabled:true,close(){},async status(){calls.push('status');return null;},
+   async start(){calls.push('start');return receipt('started');},
+   async finish({score}){calls.push(score);const higher=score>best;best=Math.max(score,best);return receipt(higher?'recorded':'not-ranked');},
+   async cancel(){calls.push('cancel');return true;},
+   async board(limit){calls.push('board-'+limit);return [{displayName:'Pilot',score:best}];},
+   async personalBest(){calls.push('best');return {score:best,achievedAt:'2026-12-18T12:00:00Z'};}
+  })
+ });
+ function frames(mode,score,count){
+  const ram=new Uint8Array(65536);
+  function pair(row,col,bytes){
+   const a=screenBase+40*row+col;
+   ram.set(bytes,a);ram.set(Array.from(bytes,v=>v+128),a+40);
+  }
+  pair(2,15,Buffer.from('313233323433353637','hex'));
+  pair(2,38,[48,124]);
+  pair(2,24,Array.from(String(score).padStart(14),v=>v===' '?48:Number(v)));
+  pair(2,2,Buffer.from({ready:'3b5b1b120e0f121710',playing:'40600a42620e30181725',over:'40600a42620e30181f0e1b'}[mode],'hex'));
+  if(mode==='over'){
+   pair(10,13,Buffer.from('4d6d1b0a171c4262121c1c121817','hex'));
+   pair(22,14,Buffer.from('4d6d0e1b426212170a1d0e0d','hex'));
+  }
+  let result;
+  for(let n=0;n<count;n++){
+   const mask=(~c.filterNativeFire(255))&31;
+   const observation=reader.observe({ram,screenBase,vic,ran:true});
+   assert.equal(observation.score,score);
+   result=c.observe({ram,screenBase,vic,observation,meta:{ran:true,mask}});
+  }
+  return result;
+ }
+ try{
+  let previous=0;
+  for(const score of [350,100,0,600]){
+   frames('ready',previous,25);assert(c.canArm);
+   assert.equal(c.filterNativeFire(239),255);
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(c.filterNativeFire(255),239,JSON.stringify([score,c.phase,c.observerPhase,calls]));
+   frames('playing',0,10);frames('playing',score,2);
+   frames('over',score,24);assert.equal(c.phase,'running');
+   await frames('over',score,1);
+   assert.equal(c.phase,score===0?'zero-score':score===100?'not-ranked':'recorded');
+   frames('over',score,30);previous=score;
+  }
+  assert.deepEqual(boards,[350,350,600]);assert.deepEqual(bests,boards);
+  assert.deepEqual(calls,['start',350,'board-5','best','start',100,'board-5','best','start','cancel','start',600,'board-5','best']);
+ }finally{c.dispose();}
+});
+
+for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroid']){
+ test(gameKey+' retains the lower-score explanation when focus confirms the same best',async()=>{
+  const x=setup();let score=930;
+  const participation={getState:()=>({memberId:'a',mode:'ranked',displayName:'Pilot'}),async refresh(){}};
+  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:gameKey,gameKey,
+   win:x.args.doc.defaultView,participation,checkStatus(){},
+   makeBestTransport:()=>({close(){},async personalBest(){return {score};}})});
+  const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');
+  const focus=async()=>{x.listeners.get('focus')();await new Promise(resolve=>setImmediate(resolve));};
+  try{
+   await Promise.resolve();
+   entry.status('starting','PREPARING');
+   entry.status('submitting','SUBMITTING',280);
+   entry.status('not-ranked','RECEIVED',280,930);
+   await focus();
+   assert.equal(label.textContent,'PERSONAL BEST · 930 POINTS · UNCHANGED BY THIS GAME');
+   score=1250;await focus();
+   assert.equal(label.textContent,'PERSONAL BEST · 1,250 POINTS');
+   entry.status('starting','PREPARING');
+   assert.doesNotMatch(label.textContent,/UNCHANGED/);
+  }finally{entry.dispose();}
+ });
+}
