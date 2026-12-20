@@ -262,11 +262,52 @@
         }
     }
 
+    // The full release fingerprint deliberately re-fetches all shared assets
+    // with no-store. It is maintenance work, not a first-paint dependency.
+    // Keep the exact fingerprint, throttle and cache/update actions unchanged,
+    // but let the requested page finish loading before starting this work.
+    let releaseCheckScheduled = false;
+    let releaseCheckRunning = false;
+
+    function scheduleReleaseCheck() {
+        if (releaseCheckScheduled || releaseCheckRunning || isPrivateArea() || !navigator.onLine) return;
+        releaseCheckScheduled = true;
+
+        const run = async () => {
+            releaseCheckScheduled = false;
+            releaseCheckRunning = true;
+            try { await checkRelease(); }
+            finally { releaseCheckRunning = false; }
+        };
+        const afterLoad = () => {
+            if (typeof window.requestIdleCallback === "function") {
+                window.requestIdleCallback(() => void run(), { timeout: 2000 });
+            } else {
+                window.setTimeout(() => void run(), 100);
+            }
+        };
+
+        if (document.readyState === "complete") afterLoad();
+        else {
+            // A third-party resource must not postpone update detection forever.
+            // Lead with load/idle, but keep a bounded fallback on a stalled page.
+            let started = false;
+            const startOnce = () => {
+                if (started) return;
+                started = true;
+                window.clearTimeout(watchdog);
+                afterLoad();
+            };
+            const watchdog = window.setTimeout(startOnce, 10000);
+            window.addEventListener("load", startOnce, { once: true });
+        }
+    }
+
     function init() {
-        void checkRelease();
-        window.addEventListener("focus", () => void checkRelease(), { passive: true });
+        scheduleReleaseCheck();
+        window.addEventListener("focus", scheduleReleaseCheck, { passive: true });
         document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") void checkRelease();
+            if (document.visibilityState === "visible") scheduleReleaseCheck();
         });
     }
 

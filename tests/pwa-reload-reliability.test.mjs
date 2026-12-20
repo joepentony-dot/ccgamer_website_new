@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 
 const serviceWorker = fs.readFileSync("service-worker.js", "utf8");
 const releaseCheck = fs.readFileSync("js/ccg-release-check.js", "utf8");
@@ -89,4 +90,130 @@ test("Aliens thumbnail exception does not change Dungeon or unrelated asset rout
   assert.equal(route("/arcade/c64-dungeon-carnage/music.ogg"), "network");
   assert.equal(route("/resources/images/thumbnails/all/another_game.jpg"), "cache");
   assert.equal(route("/resources/images/thumbnails/all/aliens_the_computer_game.jpg.png"), "cache");
+});
+
+
+// Run the actual release checker with a deterministic document/load/idle
+// lifecycle. No network access or live storage is used by this test.
+function releaseSchedulerFixture({readyState="loading", idle=true, online=true, pathname="/games/another-world/", previous=null}={}) {
+  const events = new Map(), idleCallbacks = [], timers = [], requests = [], writes = [];
+  const stored = new Map();
+  if (previous) stored.set("ccg_public_release_fingerprint", previous);
+  let time = 1_000_000, updateProbes = 0;
+  const on = (area, name, callback) => {
+    const key = area+":"+name;
+    events.set(key,[...(events.get(key)||[]),callback]);
+  };
+  const fire = (area,name) => {
+    for(const callback of events.get(area+":"+name)||[]) callback();
+  };
+  const document = {
+    readyState, visibilityState:"visible",
+    addEventListener(name,callback){on("document",name,callback)},
+    querySelector(selector) {
+      assert.equal(selector,".ccg-pwa-panel--update");
+      updateProbes++;
+      return {}; // Existing notice: deduplication remains authoritative.
+    }
+  };
+  const window = {
+    location:{pathname},
+    localStorage:{getItem:key=>stored.get(key)||null,
+      setItem(key,value){stored.set(key,value);writes.push([key,value])}},
+    addEventListener(name,callback){on("window",name,callback)},
+    setTimeout(callback,ms){const timer={callback,ms};timers.push(timer);return timer},
+    clearTimeout(timer){const i=timers.indexOf(timer);if(i>=0)timers.splice(i,1)}
+  };
+  if(idle) window.requestIdleCallback=(callback,options)=>idleCallbacks.push({callback,options});
+  const navigator={onLine:online};
+  const fetch=async(url,options)=>{
+    requests.push({url,options});
+    return {ok:true,text:async()=>url.split("?")[0]};
+  };
+  class TestDate extends Date { static now(){return time} }
+  vm.runInNewContext(releaseCheck,{window,document,navigator,fetch,Date:TestDate,console:{warn(){}}});
+  const drain=()=>new Promise(resolve=>setImmediate(resolve));
+  return {document,window,navigator,stored,requests,writes,idleCallbacks,timers,fire,drain,
+    advance:ms=>{time+=ms},updateProbes:()=>updateProbes};
+}
+
+test("cold release fingerprint waits for page load and a bounded idle slot; all nineteen fresh requests still run", async()=>{
+  const h=releaseSchedulerFixture();
+  h.document.readyState="interactive";
+  h.fire("document","DOMContentLoaded");
+  h.fire("window","focus");
+  h.fire("document","visibilitychange");
+  assert.equal(h.requests.length,0);
+  assert.equal(h.idleCallbacks.length,0);
+  assert.equal(h.timers.length,1);
+  assert.equal(h.timers[0].ms,10000);
+  h.document.readyState="complete";
+  h.fire("window","load");
+  assert.equal(h.timers.length,0);
+  assert.equal(h.idleCallbacks.length,1);
+  assert.equal(h.idleCallbacks[0].options.timeout,2000);
+  assert.equal(h.requests.length,0);
+  h.idleCallbacks.shift().callback();
+  h.fire("window","focus");
+  await h.drain();
+  assert.equal(h.requests.length,19);
+  const paths=h.requests.map(r=>r.url.split("?")[0]);
+  assert.equal(new Set(paths).size,19);
+  for(const required of ["/service-worker.js","/js/ccg-release-check.js","/resources/css/ccg-master.css"]) assert.ok(paths.includes(required));
+  for(const {url,options} of h.requests){
+    assert.match(url,/\?ccg-release-check=\d+$/);
+    assert.equal(options.cache,"no-store");
+    assert.equal(options.credentials,"same-origin");
+    assert.equal(options.headers["cache-control"],"no-cache");
+  }
+  assert.ok(h.stored.get("ccg_public_release_fingerprint"));
+  assert.equal(h.stored.get("ccg_public_release_checked_at"),"1000000");
+  assert.equal(h.updateProbes(),0);
+  assert.equal(h.idleCallbacks.length,0);
+});
+
+test("fallback works without requestIdleCallback, preserves five-minute throttle and detects changed fingerprint",async()=>{
+  const h=releaseSchedulerFixture({readyState:"complete",idle:false,previous:"stale-fingerprint"});
+  assert.equal(h.requests.length,0);
+  assert.equal(h.timers.length,1);
+  assert.equal(h.timers[0].ms,100);
+  h.timers.shift().callback();
+  await h.drain();
+  assert.equal(h.requests.length,19);
+  assert.equal(h.updateProbes(),1);
+  assert.equal(h.stored.get("ccg_public_release_fingerprint"),"stale-fingerprint");
+  h.advance(299999);
+  h.fire("window","focus");h.fire("document","visibilitychange");
+  assert.equal(h.timers.length,1);
+  h.timers.shift().callback();
+  await h.drain();
+  assert.equal(h.requests.length,19);
+  h.advance(1);
+  h.fire("window","focus");
+  h.timers.shift().callback();
+  await h.drain();
+  assert.equal(h.requests.length,38);
+  assert.equal(h.updateProbes(),2);
+});
+
+test("private pages and offline visits never start maintenance requests",()=>{
+  for(const options of [{pathname:"/auth/login.html"},{pathname:"/admin/dashboard.html"},{online:false}]){
+    const h=releaseSchedulerFixture({readyState:"complete",...options});
+    h.fire("window","focus");h.fire("document","visibilitychange");
+    assert.equal(h.requests.length,0);assert.equal(h.idleCallbacks.length,0);assert.equal(h.timers.length,0);
+  }
+});
+
+test("stalled page load has a bounded fallback without double checking when load eventually fires",async()=>{
+  const h=releaseSchedulerFixture({readyState:"interactive"});
+  assert.equal(h.timers.length,1);
+  assert.equal(h.timers[0].ms,10000);
+  h.timers.shift().callback();
+  assert.equal(h.idleCallbacks.length,1);
+  h.document.readyState="complete";
+  h.fire("window","load");
+  assert.equal(h.idleCallbacks.length,1);
+  h.idleCallbacks.shift().callback();
+  await h.drain();
+  assert.equal(h.requests.length,19);
 });
