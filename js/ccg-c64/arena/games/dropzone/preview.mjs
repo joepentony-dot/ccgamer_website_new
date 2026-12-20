@@ -171,7 +171,13 @@ export async function mountDropzoneArenaPreview({
   const localRun=new DropzoneLocalRunObserver();
   const expected={community:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,maxScore:9999999};
   const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
-  const showRows=rows=>{if(disposed||!isCurrent()||(pilot&&!pilot.active&&rows!==null))return;const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,privateBoard:Boolean(pilot),refreshButton:(!pilot||pilot.active)?boardRefresh?.button:null});cabinetBoard.update(model);};
+  const showRows=rows=>{
+    if(disposed||!isCurrent()||(pilot&&!pilot.active&&rows!==null))return;
+    const ended=Boolean(pilot&&!pilot.active),closedNote=ended?"PRIVATE ACCESS ENDED":null;
+    const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
+    renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,privateBoard:Boolean(pilot)&&!ended,closedNote,refreshButton:!ended?boardRefresh?.button:null});
+    cabinetBoard.update(model,{closedNote});
+  };
   showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"settling-zero":"GAME OVER · 0 POINTS · GETTING NEXT GAME READY","zero-score":"GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN","busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"GET READY · PLEASE WAIT",booting:"GET READY · PLEASE WAIT",armed:"STARTING GAME",running:"GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP 10","not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP 10",rejected:"SCORE NOT ACCEPTED · AUTOMATIC CHECK", "review-required":"SCORE NOT ACCEPTED · AUTOMATIC CHECK","submission-unknown":"CHECKING SCORE RECEIPT AUTOMATICALLY","status-window-ended":"STATUS WINDOW ENDED","local-only":"LOCAL PLAY ONLY",expired:"RECEIPT EXPIRED",cancelled:"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
@@ -240,6 +246,10 @@ export async function mountDropzoneArenaPreview({
   void initialiseTop5();
   return Object.freeze({
     filterNativeFire:scoreRequested?byte=>{
+      // The wrapper remains attached until the cabinet is unmounted. Once
+      // ranked access is revoked or the cabinet is disposed, never consume
+      // native input, even while the original title readiness latch is false.
+      if(disposed||!fireGate||(pilot&&!pilot.active))return byte;
       // Track both edges while the cartridge ignores FIRE. atBoundary blocks
       // admission here, and the mask keeps the physical press out of play.
       if(fireGate&&!everPlayed&&!titleReady&&(byte&16)===0&&!earlyHintShown){

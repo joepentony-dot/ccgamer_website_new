@@ -74,6 +74,9 @@ export function latestPublicationLogTransition(logText) {
     text.lastIndexOf('Preparing new game:'),
     text.lastIndexOf('Preparing game update:')
   );
+  const latestOtherStart = Math.max(text.lastIndexOf('Preparing new feature:'), text.lastIndexOf('Preparing feature update:'),
+    text.lastIndexOf('Preparing Zzap!64 award year:'), text.lastIndexOf('Preparing Zzap!64 awards year:'));
+  if (latestOtherStart > latestStart) return null;
   const failure = text.lastIndexOf('Automated publishing check failed:');
   const live = Math.max(
     text.lastIndexOf('Live page confirmed:'),
