@@ -56,8 +56,9 @@ function seededMask(m,policy,frame){
 // reached additional rooms but stalled at ground hazards. The native card tells the
 // player to hold left to stop and right to jump. Frame samples identify
 // falling white vertical hazards and the brown player sprite.
-const policies=[0,...[8,16,24,32].map(gap=>({mode:'seeded-vision',firstJump:25,gap,secondJump:25,distance:100,jump:48}))];
-const label=d=>typeof d==='number'?String(d):`seeded-jump-${d.firstJump}-gap-${d.gap}-jump-${d.secondJump}`;
+// Gap 24 cleared the red pit room and reached the blue room, artifact 17358225670.
+const policies=[0,...[0,56,64,72].map(darkJump=>({mode:'seeded-vision',firstJump:25,gap:24,secondJump:25,distance:100,jump:48,darkJump}))];
+const label=d=>typeof d==='number'?String(d):`seeded-jump-${d.firstJump}-gap-${d.gap}-jump-${d.secondJump}-dark-${d.darkJump}`;
 function screenMask(m,policy){
  // Read only the already rendered framebuffer; never alter game memory.
  assert.equal(CANVAS_W,384);assert.equal(CANVAS_H,272);
@@ -76,6 +77,22 @@ function screenMask(m,policy){
  // allow native automatic movement rather than infer a position.
  if(right<left||right-left>48)return 0;
  const center=(left+right)/2;
+ // The blue room in artifact 17358225670 contains black low vertical
+ // obstacles (x=184..187, y=197..217), not white ones. Restrict the
+ // dark-streak scan to this room and the ground band, outside the logo.
+ const blue=(x,y)=>{const i=4*(y*w+x);return b[i]===46&&b[i+1]===44&&b[i+2]===155;};
+ if(policy.darkJump>0&&blue(70,50)&&blue(310,50)){
+  const dark=new Uint8Array(w);
+  for(let x=56;x<329;x++){
+   let run=0;for(let y=185;y<219;y++){
+    const i=4*(y*w+x);run=b[i]===0&&b[i+1]===0&&b[i+2]===0?run+1:0;
+    if(run>=12)dark[x]=1;
+   }
+  }
+  for(let x=Math.max(56,Math.ceil(center));x<=Math.min(320,right+policy.darkJump);x++){
+   if(dark[x]&&dark[x+1]&&dark[x+2])return 8;
+  }
+ }
  // The grey second room opens a narrow black floor gap; seek the
  // contiguous dark columns in the floor, not the ordinary checkerboard.
  for(let x=56;x<329;x++){
@@ -135,7 +152,8 @@ function trial(direction,replay=null){
   // Original native video only, sampled across initial movement and each loss/card transition.
   const captureDecision=inputChanged&&decisionCaptures<64;
   if(captureDecision)decisionCaptures++;
-  if(!replay&&(changed||captureDecision||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)||(typeof direction!=='number'&&(frame-entryFrame)%120===0)||frame===LIMIT))capture(m,direction,frame);
+  const seedDetail=direction?.mode==='seeded-vision'&&frame>=seedEnd&&frame<=seedEnd+400&&(frame-seedEnd)%8===0;
+  if(!replay&&(changed||captureDecision||seedDetail||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)||(typeof direction!=='number'&&(frame-entryFrame)%120===0)||frame===LIMIT))capture(m,direction,frame);
   if(streak===25){terminal={frame,...state,ramSha256:hash(ram)};break;}
  }
  assert(entered,'Third challenge must be entered');
@@ -146,6 +164,7 @@ for(const direction of policies){
  const t=trial(direction);writeFileSync(resolve(out,'direction-'+label(direction)+'.json'),JSON.stringify(t,null,2));
  results.push({direction,terminal:t.terminal,observerPhase:t.observerPhase,observedFinal:t.observedFinal});
  if(direction===0){assert.equal(t.terminal?.card?.score,2700);assert.equal(t.terminal?.card?.level,3);assert.equal(t.observedFinal?.score,2700);assert.equal(t.observedFinal?.eligibleForSubmission,false);}
+ if(direction?.darkJump===0){assert.equal(t.terminal?.card?.score,2820);assert.equal(t.terminal?.frame,17627);}
  if(t.terminal?.card?.level===4){assert.deepEqual(trial(direction,t.inputs),t);reproduced=true;break;}
 }
 writeFileSync(resolve(out,'manifest.json'),JSON.stringify({mediaSha256:expected,evidenceOnly:true,level4CandidateReproduced:reproduced,results},null,2));
