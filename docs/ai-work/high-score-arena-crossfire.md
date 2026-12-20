@@ -1,3 +1,7 @@
+## 20 December 2026 — Temple sixth room with five lives
+
+#3397 merged 46b3e469 after five green workflows and clean review. node scripts/high-score-arena/trace-aztec-temple.mjs NEW_DIR tests/fixtures/aztec-temple-sixth-room.txt reached frame 14570 with zero losses and 2660 points on the original CRT. Cold replay matched all 783 motion.jsonl rows and RAM hash 88bc1769ed1f2a9c0fdec2bc69aa50e7ad6275d93ffd8f71003d9499633d87e6. Rows record frame, mask, stage byte, loss count and enabled sprite slot/X/Y triples. Three timed jumps cleared the spikes, UP for 25 frames before jumping avoided the fourth exit arrow. Holding RIGHT after 14570 landed in the second pit. Next delay the second jump. This is still challenge three. 174 selected non-native tests passed. No production score writes.
+
 ## 20 December 2026 — Timed Temple inputs
 
 #3396 merged d5c88aa9 after six successful workflows and clean review. New local exploration command node scripts/high-score-arena/trace-aztec-temple.mjs NEW_DIR tests/fixtures/aztec-temple-first-spikes.txt reproduces the verified Stairs clearance and reaches the third Temple room without loss at 14115. The last three RIGHT blocks hit spikes. At 14333 one loss, RAM hash 26bb282e8f4c5a9a44b9fbcf9dc96fd15ed8d456daf1060188d2ab7ab73ccc13. Two clean boots produced byte-identical trace.json and current.ppm. Existing directory refusal tested. Omit input file to stream frame counts and masks. Next vary the 52-frame neutral block to jump earlier at x42 before spikes at x80,160,255. No snapshot, score submission or stage-four claim.
