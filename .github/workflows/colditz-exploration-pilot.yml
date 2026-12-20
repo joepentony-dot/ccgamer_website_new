@@ -80,6 +80,7 @@ jobs:
             /tests/browser/colditz-controller-probe.js
             /tests/colditz-controller-probe.test.mjs
             /tests/browser/colditz-private-save-transfer.py
+            /tests/browser/colditz-private-gameplay-probe.py
             /tests/test_colditz_private_save.py
             /tests/browser/colditz_audio_diagnostics.py
             /tests/test_colditz_audio_diagnostics.py

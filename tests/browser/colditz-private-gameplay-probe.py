@@ -11,20 +11,15 @@ from pathlib import Path
 import subprocess
 from urllib.parse import urlsplit
 
-from PIL import Image
-from playwright.sync_api import sync_playwright, expect
-
 REPO = Path(__file__).resolve().parents[2]
+PRIVATE_APP = "ccg-colditz-private.zip"
 # Filename is consistent with other private Colditz probes (hyphenated).
 save_spec = importlib.util.spec_from_file_location("colditz_save_transfer", Path(__file__).with_name("colditz-private-save-transfer.py"))
 save_transfer = importlib.util.module_from_spec(save_spec)
 save_spec.loader.exec_module(save_transfer)
-perf_spec = importlib.util.spec_from_file_location("colditz_performance", Path(__file__).with_name("colditz-private-performance-probe.py"))
-perf_probe = importlib.util.module_from_spec(perf_spec)
-perf_spec.loader.exec_module(perf_probe)
 
 
-def run(args):
+def private_host_command(args):
     if bool(args.preload_generated_save) != bool(args.save_sha256):
         raise ValueError("Provide both the private generated save and its independently recorded SHA-256")
     if args.sample_host_performance and not args.manual:
@@ -33,13 +28,39 @@ def run(args):
         raise ValueError("Save transfer requires a private headed manual qualification")
     if args.experimental_drop_guard and not args.experimental_audio:
         raise ValueError("Drop guard trial requires explicit experimental audio mode")
+    if args.browser_local_folder:
+        # This exact existing candidate always applies the opt-in guard and
+        # pinned audio worklet. Do not silently switch the package variant.
+        if not args.experimental_drop_guard or not args.experimental_audio:
+            raise ValueError("Browser-local folder mode requires explicit audio and drop guard opt-in")
+        return ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
+                "--reviewed-runtime-browser-folder-rehearsal", str(args.runtime), str(args.manifest)]
+    return ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
+            ("--reviewed-runtime-drop-guard-rehearsal" if args.experimental_drop_guard else
+             "--reviewed-runtime-audio-rehearsal" if args.experimental_audio else
+             "--reviewed-runtime-rehearsal"), str(args.original), str(args.runtime), str(args.manifest)]
+
+
+def request_allowed(url, method, origin, browser_local_folder):
+    # For the browser-local route, not even a same-origin application ZIP
+    # fetch is permitted. The only app bytes come from the folder picker.
+    if not url.startswith(origin + "/"):
+        return False
+    if browser_local_folder:
+        return method == "GET" and PRIVATE_APP not in urlsplit(url).path
+    return method in ("GET", "HEAD")
+
+
+def run(args):
+    from PIL import Image
+    from playwright.sync_api import sync_playwright, expect
+    perf_spec = importlib.util.spec_from_file_location("colditz_performance", Path(__file__).with_name("colditz-private-performance-probe.py"))
+    perf_probe = importlib.util.module_from_spec(perf_spec)
+    perf_spec.loader.exec_module(perf_probe)
+    command = private_host_command(args)
     save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
                   if args.preload_generated_save else None)
-    host = subprocess.Popen(
-        ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
-         ("--reviewed-runtime-drop-guard-rehearsal" if args.experimental_drop_guard else
-          "--reviewed-runtime-audio-rehearsal" if args.experimental_audio else "--reviewed-runtime-rehearsal"), str(args.original),
-         str(args.runtime), str(args.manifest)], stdout=subprocess.PIPE, text=True)
+    host = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
     try:
         url = next((line.strip() for line in host.stdout if line.startswith("http://127.0.0.1:")), None)
         if not url:
@@ -62,7 +83,7 @@ def run(args):
                 page.on("pageerror", lambda error: errors.append(str(error)))
 
                 def guard(route):
-                    if route.request.url.startswith(origin + "/"):
+                    if request_allowed(route.request.url, route.request.method, origin, args.browser_local_folder):
                         route.continue_()
                     else:
                         external.append(route.request.url)
@@ -70,6 +91,12 @@ def run(args):
                 ctx.route("**/*", guard)
                 page.goto(url, timeout=90000)
                 start = page.locator("#startbtn")
+                if args.browser_local_folder:
+                    picker = page.locator("#ccg-local-folder")
+                    expect(picker).to_be_enabled(timeout=240000)
+                    assert not start.is_visible() or not start.is_enabled()
+                    picker.set_input_files(str(args.original))
+                    expect(page.locator("#ccg-local-status")).to_contain_text("Verified local files", timeout=120000)
                 expect(start).to_be_visible(timeout=240000)
                 expect(start).to_be_enabled(timeout=240000)
                 for marker in ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY",
@@ -79,6 +106,7 @@ def run(args):
                 assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
                 if save_bytes is not None:
                     print("Private generated save preloaded:", save_transfer.preload_first_slot(page, save_bytes, args.save_sha256))
+                    print("Preload only; use the original game's ordinary Load menu to resume and verify the checkpoint.")
                 start.click()
                 # Ignore pre-game boot/loader frames. Wait for Wine to report
                 # the actual guest window before checking its pixel output.
@@ -124,7 +152,7 @@ def run(args):
                 print("Texture type errors:", sum("texImage2D: invalid type" in l for l in logs))
                 print("Framebuffer copy errors:", sum("Invalid copy texture format combination" in l for l in logs))
                 print("Audio underrun messages:", sum("starving for" in l for l in logs))
-                print("External requests attempted / JavaScript exceptions:", len(external), len(errors))
+                print("Disallowed requests attempted / JavaScript exceptions:", len(external), len(errors))
                 assert not external and not errors
                 assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
                 assert exact_game, "No confirmation of actual game process"
@@ -143,7 +171,7 @@ def run(args):
                     input("When finished, press Enter in this terminal to close the private session: ")
                     assert not external and not errors
                     assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
-                    print("End-of-session safety: no external requests, exceptions or IndexedDB. "
+                    print("End-of-session safety: no disallowed requests, exceptions or IndexedDB. "
                           "Visual acceptance must be recorded separately.")
                 return 3
             finally:
@@ -163,6 +191,7 @@ if __name__ == "__main__":
     parser.add_argument("--experimental-gl", action="store_true")
     parser.add_argument("--experimental-audio", action="store_true")
     parser.add_argument("--experimental-drop-guard", action="store_true", help="Opt-in exact private no-slot inventory-preservation candidate; previous fixed package remains default")
+    parser.add_argument("--browser-local-folder", action="store_true", help="Use the isolated local-folder picker; no app bytes in the server (requires explicit audio and drop guard opt-in)")
     parser.add_argument("--experimental-controller", action="store_true", help="Opt-in private standard-gamepad bridge controls")
     parser.add_argument("--preload-generated-save", type=Path, help="Private exact first-slot save from your own isolated session; only before Start")
     parser.add_argument("--save-sha256", help="Independently recorded SHA-256 of that generated save")
