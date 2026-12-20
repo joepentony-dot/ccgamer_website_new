@@ -724,38 +724,69 @@ try{
             startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
             dungeonRenderPerformance.quality="rich";
             for(const type of [...wanted]){
-              const prop=(host.blockingDecor||[]).find(d=>d.v286SceneryOnly&&d.type===type&&[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dy])=>W.walkable(world.map,d.x+dx,d.y+dy,host)&&!host.enemies.some(e=>e.alive&&e.x===d.x+dx&&e.y===d.y+dy)));
+              // R455 makes normal generated furniture authoritative.
+              // A legacy scenery-only marker is not required for real breakables.
+              const open=q=>r417PlayerWalkable(world.map,q.x,q.y,host)&&!host.enemies.some(e=>e.alive&&e.x===q.x&&e.y===q.y);
+              let prop=null,pos=null;
+              for(const d of (host.blockingDecor||[])){
+                if(d.type!==type||d.structural||!(d.hp>0))continue;
+                const room=world.rooms[d.roomId];
+                if(!room||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall)continue;
+                const q=[[-1,0],[1,0],[0,-1],[0,1]].map(([dx,dy])=>({x:d.x+dx,y:d.y+dy})).find(q=>{
+                  if(!open(q))return false;
+                  Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});
+                  return visibleTo(p1,d.x,d.y);
+                });
+                if(q){prop=d;pos=q;break;}
+              }
               if(!prop)continue;
-              const pos=[[-1,0],[1,0],[0,-1],[0,1]].map(([dx,dy])=>({x:prop.x+dx,y:prop.y+dy})).find(q=>W.walkable(world.map,q.x,q.y,host)&&!host.enemies.some(e=>e.alive&&e.x===q.x&&e.y===q.y));
-              Object.assign(p1,{x:pos.x,y:pos.y,rx:pos.x,ry:pos.y});
-              if(!visibleTo(p1,prop.x,prop.y))continue;
               const decor=world.decor.find(d=>d.id===prop.id),balance=()=>JSON.stringify({score,gold:p1.gold,xp:p1.xp,items:host.items.length,enemies:host.enemies.length});
               if(!decor||decor.destroyed||W.walkable(world.map,prop.x,prop.y,host))throw Error("R286 scenery intact ownership");
               const beforeBalance=balance(),id=prop.id,originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
-              const keys=new Map(Object.entries(assets).map(([k,v])=>[v,k]));let calls=[];
+              const keys=new Map(Object.entries(assets).map(([k,v])=>[v,k]));let calls=[],targetDepth=0;
+              // Scope actual authored draw calls to this specific prop, not an
+              // unrelated crate or pot elsewhere in the viewport.
+              const painters=[
+                [drawR286SceneryArt,fn=>{drawR286SceneryArt=fn}],
+                [r294DrawNativeWoodWreckage,fn=>{r294DrawNativeWoodWreckage=fn}],
+                [drawDungeonBiomeFurnitureR210,fn=>{drawDungeonBiomeFurnitureR210=fn}]
+              ];
+              for(const [original,set] of painters)set(function(d,...args){
+                const target=d?.id===id;
+                if(target)targetDepth++;
+                try{return original.call(this,d,...args)}finally{if(target)targetDepth--}
+              });
               const camera={x:0,y:0,w:canvas.width,h:canvas.height};
               const snap=()=>{cameras.clear();calls=[];renderView(p1,camera);return {png:canvas.toDataURL("image/png"),calls:[...calls]}};
               try{
                 ctx.drawImage=function(image,...args){
                   const originalCrate=image===lostSizzlerPixelAssets.npcArtistR286&&args.length===8&&args[0]>=288&&args[1]>=408&&args[0]+args[2]<=304&&args[1]+args[3]<=432;
-                  const key=keys.get(image)||(originalCrate?(args[0]===288&&args[1]===408&&args[2]===16&&args[3]===24?"crate-original":"crate-boards"):null);
-                  if(key){const d=args.length===8?args.slice(4):args.length===4?args:null;if(d){
+                  const cell=args.length===8&&args[2]===42&&args[3]===42&&args[1]===(floor-2)*42?args[0]/42:-1;
+                  const biome=image===r210FurnitureRaster?(cell===0||cell===1?"biome-crate":cell===2||cell===3?"biome-barrel":null):null;
+                  const key=keys.get(image)||biome||(originalCrate?(args[0]===288&&args[1]===408&&args[2]===16&&args[3]===24?"crate-original":"crate-boards"):null);
+                  if(targetDepth>0&&key){const d=args.length===8?args.slice(4):args.length===4?args:null;if(d){
                     const tr=ctx.getTransform(),x=d[0]+d[2]/2,y=d[1]+d[3]/2,screen={x:tr.a*x+tr.c*y+tr.e,y:tr.b*x+tr.d*y+tr.f};
                     if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({key,source:args.length===8?args.slice(0,4):null,screen});
                   }}
                   return originalDraw.call(this,image,...args);
                 };
-                const before=snap(),intact=type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original"]:["closed-barrel"];
+                const before=snap(),intact=type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original","biome-crate"]:["closed-barrel","biome-barrel"];
                 if(!before.calls.some(c=>intact.includes(c.key)))throw Error("R286 intact artist pixels not visible: "+type);
-                if(!damageFurnitureAt(prop.x,prop.y,Math.max(1,Number(prop.hp)||1),p1))throw Error("R286 real damage rejected");
+                // Exercise the real deterministic no-random-reward branch. Native furniture
+                // may legitimately spawn loot or an ambush on other rolls.
+                const originalRandom=Math.random;
+                try{
+                  Math.random=()=>.99;
+                  if(!damageFurnitureAt(prop.x,prop.y,Math.max(1,Number(prop.hp)||1),p1))throw Error("R286 real damage rejected");
+                }finally{Math.random=originalRandom}
                 if(host.blockingDecor.some(d=>d.id===id)||!decor.destroyed||!W.walkable(world.map,prop.x,prop.y,host)||balance()!==beforeBalance)throw Error("R286 destroyed scenery changed collision/economy incorrectly");
                 // Separate persistent wreckage from temporary particle overlays.
                 const impact=snap();particles.length=0;rings.length=0;floaters.length=0;shake=0;
                 const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:type==="crate"&&typeof r293DrawCrateBoards==="function"?["crate-boards"]:["broken-barrel"];
                 if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type+" expected "+broken.join(",")+" observed "+JSON.stringify(after.calls.map(c=>c.key)));
-                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
+                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,owner:prop.v286SceneryOnly?"legacy-adopted":"native",position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
                 wanted.delete(type);
-              }finally{if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage}
+              }finally{for(const [original,set] of painters)set(original);if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage}
             }
           }
         }
