@@ -214,3 +214,57 @@ test("composer refresh preserves commerce sitemap bytes and rejects incomplete h
     assert.equal(fs.readFileSync(path.join(full,"sitemap-commerce.xml"),"utf8"),expected);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test("publisher sitemap regeneration uses complete source history and refuses unrelated commerce changes",()=>{
+  const workflow=fs.readFileSync(new URL("../.github/workflows/publisher-archives.yml",import.meta.url),"utf8");
+  const checkout=workflow.slice(workflow.indexOf("      - name: Check out source branch"),workflow.indexOf("      - name: Set up Node.js"));
+  assert.match(checkout,/fetch-depth: 0\b/,"publisher source must include complete history");
+  const rebuild=workflow.slice(workflow.indexOf("      - name: Rebuild sitemaps"),workflow.indexOf("      - name: Require unrelated commerce sitemap to remain unchanged"));
+  const historyCheck='test "$(git rev-parse --is-shallow-repository)" = false';
+  assert.ok(rebuild.includes(historyCheck));
+  assert.ok(rebuild.indexOf(historyCheck)<rebuild.indexOf("node scripts/generate-sitemaps.js"),"history guard precedes generation");
+  const guard=workflow.slice(workflow.indexOf("      - name: Require unrelated commerce sitemap to remain unchanged"),workflow.indexOf("      - name: Validate sitemaps"));
+  const commerceCheck="git diff --exit-code HEAD -- sitemap-commerce.xml";
+  assert.ok(guard.includes(commerceCheck));
+  const commitScope=workflow.split("\n").find(line=>line.trim().startsWith("git add games/publishers "));
+  assert.ok(commitScope?.includes("sitemap.xml") && !commitScope.includes("sitemap-commerce.xml"),"publisher output scope unchanged");
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ccg-publisher-commerce-history-"));
+  try{
+    const original=path.join(root,"original");fs.mkdirSync(original);
+    git(original,["init","-q","-b","main"]);
+    git(original,["config","user.name","CCG fixture"]);
+    git(original,["config","user.email","fixture@example.invalid"]);
+    for(const loc of locs){
+      const page=path.join(original,pathFor(loc));fs.mkdirSync(path.dirname(page),{recursive:true});
+      fs.writeFileSync(page,html(loc,"original"));
+    }
+    const expected=xml(["2026-11-12","2024-05-10","2024-05-10","2024-05-10"]);
+    fs.writeFileSync(path.join(original,"sitemap-commerce.xml"),xml(locs.map(()=>"2024-05-10")));
+    git(original,["add","."]);commit(original,"base commerce content","2024-05-10");
+    fs.writeFileSync(path.join(original,"support.html"),html(locs[0],"updated support"));
+    fs.writeFileSync(path.join(original,"sitemap-commerce.xml"),expected);
+    git(original,["add","."]);commit(original,"support","2026-11-12");
+    fs.mkdirSync(path.join(original,"games/publishers"),{recursive:true});
+    fs.writeFileSync(path.join(original,"games/publishers/index.html"),"publisher archive");
+    git(original,["add","."]);commit(original,"unrelated publisher change","2026-12-19");
+    const shallow=path.join(root,"shallow"),full=path.join(root,"full");
+    git(root,["clone","--quiet","--no-local","--depth=1",original,shallow]);
+    git(root,["clone","--quiet","--no-local",original,full]);
+    assert.equal(git(shallow,["rev-parse","--is-shallow-repository"]),"true");
+    assert.throws(()=>execFileSync("bash",["-e","-c",historyCheck],{cwd:shallow}),"shallow publisher regeneration must stop");
+    // Reproduce the previous defect on the same content and tip.
+    refreshCommerceSitemapLastmods(shallow,()=>"2026-12-20");
+    assert.notEqual(fs.readFileSync(path.join(shallow,"sitemap-commerce.xml"),"utf8"),expected);
+    assert.throws(()=>execFileSync("bash",["-e","-c",commerceCheck],{cwd:shallow}),"never allow a dirty child sitemap to be omitted from the index commit");
+    execFileSync("bash",["-e","-c",historyCheck],{cwd:full});
+    assert.equal(refreshCommerceSitemapLastmods(full,()=>"2026-12-20"),"2026-11-12");
+    assert.equal(fs.readFileSync(path.join(full,"sitemap-commerce.xml"),"utf8"),expected);
+    execFileSync("bash",["-e","-c",commerceCheck],{cwd:full});
+    assert.equal(git(full,["status","--porcelain"]),"");
+    // Guard rejects unexpected staged as well as unstaged child modifications.
+    fs.writeFileSync(path.join(full,"sitemap-commerce.xml"),xml(locs.map(()=>"2026-12-19")));
+    assert.throws(()=>execFileSync("bash",["-e","-c",commerceCheck],{cwd:full}));
+    git(full,["add","sitemap-commerce.xml"]);
+    assert.throws(()=>execFileSync("bash",["-e","-c",commerceCheck],{cwd:full}));
+  } finally { fs.rmSync(root,{recursive:true,force:true}); }
+});
