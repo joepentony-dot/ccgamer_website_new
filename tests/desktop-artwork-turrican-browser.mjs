@@ -40,7 +40,7 @@ try{
   await page.route("http://127.0.0.1:8766/**",async route=>{
     const p=new URL(route.request().url()).pathname;
     requests.push(p);
-    if(p==="/")return route.fulfill({headers:documentHeaders,contentType:"text/html",body:'<!doctype html><div class="ccg-c64-console"><div class="ccg-c64-screen-stage" style="width:1000px"><div class="ccg-c64-screen-bezel"></div></div></div>'});
+    if(p==="/")return route.fulfill({headers:documentHeaders,contentType:"text/html",body:'<!doctype html><div class="ccg-c64-console"><div class="ccg-c64-screen-stage" style="width:1000px;position:relative"><div class="ccg-c64-screen-bezel"><canvas id="screen" width="384" height="272" style="width:100%;display:block;image-rendering:pixelated"></canvas></div></div></div>'});
     if(p==="/emulator/c64/desktop-cabinets.json")return route.fulfill({json:manifest});
     if(assets.has(p))return route.fulfill({contentType:"image/webp",body:assets.get(p)});
     if(p==="/"+crtPath)return route.fulfill({contentType:"application/octet-stream",body:crt});
@@ -67,6 +67,7 @@ try{
     const frames=n=>{for(let i=0;i<n;i++)if(!m.runFrame())throw Error("frame stopped");};
     window.resetFixture=async()=>{mod.unmountDesktopCabinet(stage);m.reset();frames(240);
       await mod.mountTurricanCabinet({entry,bytes:crt,stage,machine:m,isCurrent:()=>true});};
+    window.paintFixture=()=>document.querySelector("#screen").getContext("2d").putImageData(new ImageData(m.vic2.frameBuffer,384,272),0,0);
     window.selectFixture=(slot,n)=>{const k=KEY_MAP["Digit"+slot];m.cia1.setKey(...k,true);frames(5);
       m.cia1.setKey(...k,false);frames(n-5);};
     frames(240);
@@ -82,6 +83,11 @@ try{
     await page.waitForFunction(slug=>document.querySelector(".ccg-c64-screen-stage").dataset.ccgDesktopCabinet===slug,slugs[i]);
     assert.match(await stage.evaluate(el=>getComputedStyle(el).backgroundImage),/blob:/);
     assert.equal(requests.filter(p=>p.endsWith("/"+slugs[i]+"/overlay.webp")).length,1);
+    // Capture actual emulator framebuffer, not staged box art or a simulated game.
+    await page.evaluate(()=>window.paintFixture());
+    if(process.env.CCG_DESKTOP_SCREENSHOT_DIR){
+      await stage.screenshot({path:path.join(process.env.CCG_DESKTOP_SCREENSHOT_DIR,slugs[i]+".png")});
+    }
   }
   await page.evaluate(()=>window.resetFixture());await page.waitForTimeout(700);
   await page.evaluate(()=>window.selectFixture(3,450));await page.waitForTimeout(700);

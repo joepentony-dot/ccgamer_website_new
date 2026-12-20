@@ -89,3 +89,54 @@ The three replacements are permitted only for the individually pinned existing e
 **Actual revised batch**: all 449 candidates rerendered offline (437 exact-slug catalogue covers, 3 pinned aliases, 7 LaunchBox candidates, 2 CCG preview substitutes); 111 unresolved emulator links remain outside the target. Total 122,114,846 bytes, maximum 364,930 bytes; all 449 SHA-256-unique source and output images, byte counts and exact 1600×900/832×624 opaque black aperture verified. `docs/desktop-artwork-refined-candidate-evidence.json` contains the latest local candidate digest ledger and review sheet hashes; the previous per-title evidence file is retained as historical evidence rather than overwritten. All 23 updated candidate-only sheets and pending decision rows were regenerated against the revised full report. The review script never writes a production manifest or assets, refuses repository output, requires exact distinct hashes, validates path and image bytes, and binds review entries to the source/media/candidate digests. The CI job retains the sheets and full candidate images separately.
 
 A real local Chrome for Testing 143.0.7499.4 executable was recovered, allowing actual Chromium runs instead of awaiting CI. The exact checked-in emulator markup, CSS and fit function passed five desktop resolutions (960, 1280, 1600, 1920, 1100 pixels) and restored ordinary geometry with touch/Arena exclusion. The ordinary runtime fixture passed actual candidate decode, one request, blob CSS and teardown; Turrican I/II passed actual native core selection and correct real image switching, menu/reset/third selection exclusion and viewport teardown. Both now exercise unchanged checked-in `_headers` CSP and scoped emulator isolation headers, observing zero violations. A separate new Chromium test actually fetched, SHA-256-verified, decoded and painted every one of the 449 revised WebPs, individually inspected every aperture pixel, verified exactly one same-origin request per image, and observed no CSP violations. It does not imply 449 playable ROMs were executed; actual media bytes remain verified at mount time by the adapter. The hosted commit preview returned HTTP 405 to both HEAD and GET from this environment; deployed response policy and end-to-end site acceptance remain unverified. No public artwork approval, release flag, Arena code, shared cache bump or production merge. All source/edition exceptions and fresh-main/independent review remain mandatory. £0 expenditure.
+
+## Owner design correction — immersive arcade bezels (20 December)
+
+**Supersedes the visual direction of the earlier 449 catalogue-panel candidates.**
+The owner supplied the existing Crossfire cabinet as the visual example:
+full-bleed, title-specific artwork integrated into an arcade frame, prominent
+game logo, unobstructed live emulator picture; no separate box-cover, preview,
+publisher or credit panels. Existing Crossfire/Aztec Challenge/Dropzone/Paradroid
+Arena cabinets and score widgets are unchanged. Non-Arena bezels have no scoring
+widgets. Desktop-only gates, source permissions, exact active media identity,
+1 MiB runtime limit and empty production manifest/disabled release flag remain.
+
+New `scripts/build-desktop-immersive-overlays.py` renders the first three
+corrected design candidates using checked, hash-pinned C64 LaunchBox backgrounds
+and original clear-logo images (1942, Turrican, Turrican II). Per-title crop
+choices preserve recognisable aircraft or characters in the side regions; the
+original images are neither stretched into cards nor duplicated as thumbnails.
+The custom chassis leaves the exact 832×624 aperture opaque black. Candidate
+WebPs retain exact media identity, full original source URL/sha/dimensions,
+LaunchBox C64 record and metadata ID. Regional/publisher release differences
+remain review items; the three records are C64 fan-art backgrounds, not claims
+of original commercial packaging. No paid resources or production changes.
+
+`scripts/audit-desktop-launchbox-immersive.py` audits an operator-supplied
+official LaunchBox Metadata.zip against the 449 eligible media-linked titles.
+Use the exact prior identity report and the catalogue snapshot. The streaming
+parser restricts matches to Commodore 64, retains differing editions and
+ambiguous titles, and inventories image types without downloading bulk artwork.
+The website page ID is not interchangeable with metadata DatabaseID; the three
+pilot assets were verified against both. Actual discovery on the official
+archive: 449 titles; 156 exact name/year/publisher leads, 135 publisher-review,
+55 year-review, 51 alternate-title review, 14 ambiguous C64 titles and 38 manual
+title research. 150 unique-title records have a fanart background and clear
+logo; 1 background only; 246 have box/flyer artwork; 52 need manual artwork
+research (including no unique record). These are leads, not cleared artwork.
+The complete per-title status, archive and candidate hashes are in
+`docs/desktop-immersive-source-audit.json`. Do not use catalogue-panel artefacts
+or preview fallbacks as substitutes for verified corrected-style bezels.
+
+Local verification: three actual corrected WebPs rendered; exact image geometry,
+black opening, pinned source digest and runtime byte budget checked. Chromium
+ordinary mount/decode/resize/touch checks passed using 1942's corrected asset.
+Both Turrican WebPs passed real native CRT selection, automatic switching,
+reset, third-title/menu exclusion, touch/resize teardown and CSP checks.
+Native fixture screenshots show the real loaded trainer/start screens in the
+correct bezels (not a full gameplay playthrough). Five new Python tests passed.
+The workflow retains the corrected pilot separately and clearly marks the old
+catalogue layouts as legacy. Final individual composition, visual approval,
+all-449 corrected-style rendering and qualification, fresh-main alignment,
+independent review and production merge remain outstanding. No production
+enablement. £0 additional expenditure.

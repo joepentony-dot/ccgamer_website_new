@@ -632,7 +632,7 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
                                candidateSHA256=digest(target),bytes=target.stat().st_size))
         except (OSError, ValueError) as e:
             report.append({"slug":slug,"status":"render-failed","reason":str(e)})
-    result={"version":1,"desktopOnly":True,"size":[W,H],"aperture":list(APERTURE),"productionApproved":False,"auditOnly":audit_only,"entries":sorted(report,key=lambda r:r["slug"])}
+    result={"version":1,"design":"legacy-catalogue-panels-unapproved","desktopOnly":True,"size":[W,H],"aperture":list(APERTURE),"productionApproved":False,"auditOnly":audit_only,"entries":sorted(report,key=lambda r:r["slug"])}
     (output/"candidate-report.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(Counter(r["status"] for r in report),indent=2))
 

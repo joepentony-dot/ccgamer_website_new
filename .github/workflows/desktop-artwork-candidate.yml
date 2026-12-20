@@ -6,6 +6,9 @@ on:
       - '.github/workflows/desktop-artwork-candidate.yml'
       - 'scripts/build-desktop-game-overlays.py'
       - 'scripts/build-desktop-artwork-review.py'
+      - 'scripts/build-desktop-immersive-overlays.py'
+      - 'scripts/audit-desktop-launchbox-immersive.py'
+      - 'tests/test_desktop_immersive_overlays.py'
       - 'tests/desktop-artwork-all-browser.mjs'
       - 'tests/desktop-artwork-browser-csp.mjs'
       - '_headers'
@@ -97,7 +100,7 @@ jobs:
       - name: Retain non-production artwork pilots
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-artwork-unapproved-pilots
+          name: desktop-artwork-legacy-catalogue-pilots
           path: ${{ runner.temp }}/desktop-artwork-pilots/
           if-no-files-found: error
           retention-days: 30
@@ -242,7 +245,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-artwork-visual-review-unapproved
+          name: desktop-artwork-legacy-catalogue-visual-review
           path: ${{ runner.temp }}/desktop-artwork-review/
           if-no-files-found: ignore
           retention-days: 7
@@ -250,7 +253,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-artwork-catalogue-unapproved-batch
+          name: desktop-artwork-legacy-catalogue-batch
           path: ${{ runner.temp }}/desktop-artwork-batch/
           if-no-files-found: ignore
           retention-days: 7
@@ -274,3 +277,48 @@ jobs:
               assert rows[slug]['compilationSlot']==slot and rows[slug]['runtimeApproved'] is False
           assert sum(r['status']=='candidate-not-approved' for r in rows.values())==449, '449 linked-title baseline requires exact reconciliation'
           PY
+
+      - name: Verify corrected immersive-bezel renderer and metadata discovery safeguards
+        run: python -m unittest discover -s tests -p test_desktop_immersive_overlays.py -v
+      - name: Render the three source-verified immersive bezel pilots
+        run: |
+          python scripts/build-desktop-immersive-overlays.py --fetch --source "$RUNNER_TEMP/immersive-source" --output "$RUNNER_TEMP/immersive-pilot"
+          python - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from PIL import Image
+          out=Path(os.environ['RUNNER_TEMP'])/'immersive-pilot'
+          report=json.loads((out/'candidate-report.json').read_text())
+          assert report['design']=='immersive-arcade-bezel-v1'
+          assert report['productionApproved'] is False and report['desktopOnly'] is True
+          assert {r['slug'] for r in report['entries']}=={'1942','turrican','turrican-2-the-final-fight'}
+          for row in report['entries']:
+              assert row['status']=='candidate-not-approved' and row['sourceOrigin']=='launchbox'
+              assert row['sourceRecord'].startswith('https://gamesdb.launchbox-app.com/games/images/')
+              assert {r['type'] for r in row['sourceAssets']}=={'Fanart - Background','Clear Logo'}
+              p=out/row['candidate']
+              assert 0<p.stat().st_size==row['bytes']<=1024*1024
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==row['candidateSHA256']
+              with Image.open(p) as im:
+                  assert im.size==(1600,900)
+                  assert im.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
+          assert not json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries']
+          PY
+      - name: Qualify corrected bezel mounting and real compilation switching
+        run: |
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          CCG_DESKTOP_PILOT_DIR="$RUNNER_TEMP/immersive-pilot" node tests/desktop-game-artwork-runtime-browser.mjs
+          mkdir "$RUNNER_TEMP/immersive-native"
+          CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-pilot" CCG_DESKTOP_SCREENSHOT_DIR="$RUNNER_TEMP/immersive-native" node tests/desktop-artwork-turrican-browser.mjs
+          git diff --exit-code
+      - name: Retain distinct corrected-style review candidates
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-immersive-bezel-pilot-unapproved
+          path: |
+            ${{ runner.temp }}/immersive-pilot/
+            ${{ runner.temp }}/immersive-native/
+          if-no-files-found: error
+          retention-days: 7
