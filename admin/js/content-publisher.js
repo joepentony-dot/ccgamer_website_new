@@ -1,14 +1,14 @@
-import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=20261220-source-recovery';
+import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=20261220-artwork-recovery';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-dashboard';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-source-recovery';
+import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-artwork-recovery';
 import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, sameGameRecord } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-source-recovery';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-artwork-recovery';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
-import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-source-recovery';
+import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-artwork-recovery';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -2067,7 +2067,7 @@ function forgetSelectedSource() {
     if(row && window.confirm('Forget only this browser receipt? GitHub commits, reviews, saved builds and live content will not be cancelled or rolled back. Inspect unresolved work first.')) { store.forget(row);renderSourceReceiptOptions(); }
   } catch(error){sourceReceiptMessage(error.message);}
 }
-async function verifyGameReceiptLive(config,{receipt,revision,expected,assets}) {
+async function verifyGameReceiptLive(config,{receipt,revision,expected,assets,boxArtworkOnly}) {
   // Verify exact deployed catalogue and every newly supplied/rolled-back image.
   const publicGames=await fetchJson('/games/games.json');
   const matches=Array.isArray(publicGames)?publicGames.filter(game=>game?.slug===receipt.slug):[];
@@ -2079,17 +2079,10 @@ async function verifyGameReceiptLive(config,{receipt,revision,expected,assets}) 
     const expectedBytes=fileBytes(asset.file),live=new Uint8Array(await response.arrayBuffer());
     if(live.length!==expectedBytes.length||!live.every((byte,index)=>byte===expectedBytes[index]))return false;
   }
-  // For asset-only changes, the canonical page need not have been rebuilt;
-  // use its actual immutable history while still requiring source and image parity.
-  let sourceRevision=revision;
-  const prior=await fetchGithubJsonFile({...config,branch:receipt.baseSha},GAME_PATH);
-  const submitted=await fetchGithubJsonFile({...config,branch:receipt.sourceSha},GAME_PATH);
-  if(sameGameRecord(prior,submitted) && assets.every(asset=>asset.file && asset.path.startsWith(BOX3D_PREFIX))) {
-    const head=await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch);
-    const history=await githubRequest(config,'/commits?sha='+head+'&path='+encodeURIComponent('games/'+receipt.slug+'/index.html')+'&per_page=1');
-    sourceRevision=history?.[0]?.sha;
-  }
-  return verifyPublishedGameRevision({slug:receipt.slug,sourceSha:sourceRevision,request:endpoint=>githubRequest(config,endpoint),siteOrigin:SITE_ORIGIN});
+  // Artwork-only receipts retain the actual saved/merged revision as the
+  // ancestry anchor; catalogue edits still require a newer generated page.
+  const verify = boxArtworkOnly ? verifyPublishedBoxArtworkRevision : verifyPublishedGameRevision;
+  return verify({slug:receipt.slug,sourceSha:revision,request:endpoint=>githubRequest(config,endpoint),siteOrigin:SITE_ORIGIN});
 }
 async function inspectSelectedSource(resume) {
   if(document.body.dataset.publisherOperation||isGamePublisherBusy())return sourceReceiptMessage('Another publishing operation is active.');

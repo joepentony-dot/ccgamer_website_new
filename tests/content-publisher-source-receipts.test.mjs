@@ -95,6 +95,38 @@ test('game recovery checks changed editor fields, artwork and live verifier; new
   const stale=fake({files:{[base]:{[GAME_PATH]:file([previous])},[source]:{[GAME_PATH]:file([edited])},[head]:{[GAME_PATH]:file([{...later,title:'Changed again'}])}}});
   assert.equal((await checkSourceReceipt({receipt:receipt(),config,request:stale.request,verifyGame:()=>{throw Error('must not verify')}})).status,'unconfirmed');
 });
+test('receipt classifies only exact box-only edits for canonical-page verification, including reviewed removal', async()=>{
+  const box='resources/images/games/boxes-3d/alpha.webp';
+  const art=file('artwork',sha('1'));
+  const cases=[
+    {assets:[box],paths:[box],submitted:previous,asset:art,boxOnly:true},
+    {assets:[box],paths:[GAME_PATH,box],submitted:edited,asset:art,boxOnly:false},
+    {assets:[box],paths:[GAME_PATH],submitted:previous,asset:art,boxOnly:false},
+    {assets:[],paths:[GAME_PATH],submitted:edited,boxOnly:false},
+    {assets:[previous.thumbnail],paths:[previous.thumbnail],submitted:previous,asset:art,boxOnly:false},
+    {assets:[box],paths:[box],submitted:previous,rollback:true,boxOnly:true},
+    {assets:[box],paths:[box],submitted:previous,boxOnly:false}
+  ];
+  for(const c of cases){
+    const files={
+      [base]:{[GAME_PATH]:file([previous]),[box]:art},
+      [source]:{[GAME_PATH]:file([c.submitted])},
+      [head]:{[GAME_PATH]:file([c.submitted])}
+    };
+    if(c.asset){for(const key of [source,head])files[key][c.assets[0]]=c.asset;}
+    const row={...receipt('game-edit','alpha',c.assets),...(c.rollback?{rollbackOf:sha('f')}:{})};
+    let called=false;
+    const result=await checkSourceReceipt({receipt:row,config,request:fake({files,paths:c.paths}).request,
+      verifyGame:async options=>{called=true;assert.equal(options.boxArtworkOnly,c.boxOnly);assert.equal(options.revision,source);return true;}});
+    assert.equal(called,true);assert.equal(result.status,'live');
+  }
+  const stale={ [base]:{[GAME_PATH]:file([previous])},
+    [source]:{[GAME_PATH]:file([previous]),[box]:art},
+    [head]:{[GAME_PATH]:file([previous]),[box]:file('newer',sha('2'))} };
+  assert.equal((await checkSourceReceipt({receipt:receipt('game-edit','alpha',[box]),config,request:fake({files:stale,paths:[box]}).request,
+    verifyGame:()=>{throw Error('must not verify mismatched asset')}})).status,'unconfirmed');
+});
+
 test('intake verification tolerates added source links and credits without losing supplied editorial data',async()=>{
   const f=fake({files:{[base]:{[GAME_PATH]:file([])},[source]:{[GAME_PATH]:file([edited]),[edited.thumbnail]:file('image')},[head]:{[GAME_PATH]:file([later]),[edited.thumbnail]:file('image')}}});
   assert.equal((await checkSourceReceipt({receipt:receipt('game-intake'),config,request:f.request,verifyGame:async()=>true})).status,'live');

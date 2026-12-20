@@ -99,6 +99,7 @@ export async function verifyReceiptCommit(request, receipt) {
   if (comparison?.ahead_by!==1 || comparison.behind_by!==0 || !Array.isArray(comparison.files) || !comparison.files.length ||
       comparison.files.some(file=>!allowed.has(file.filename)||file.previous_filename) ||
       (receipt.kind==='game-intake'&&!comparison.files.some(file=>file.filename===GAME_PATH))) throw new Error('Prepared commit changes paths outside the selected publication or could not be verified.');
+  return comparison;
 }
 export async function readReceiptFile(request, path, sha) {
   try {
@@ -220,9 +221,9 @@ export async function planSourceRollback({ receipt, request, head }) {
   return {files,title:'Restore prior fields and artwork for ' + plan.restored.title,videoId:plan.restored.videoid};
 }
 export async function checkSourceReceipt({receipt,config,request,verifyGame,verifyAwards}) {
-  await verifyReceiptCommit(request, receipt);
+  const preparedComparison=await verifyReceiptCommit(request, receipt);
   const head = await readPublishingHead(request,config.branch);
-  let matches = false, expected, assets = [];
+  let matches = false, expected, assets = [], boxArtworkOnly = false;
   if (receipt.kind === 'awards') {
     const path = 'data/zzap64-awards/' + receipt.slug + '.json';
     expected = fileJson(await readReceiptFile(request,path,receipt.sourceSha));
@@ -250,6 +251,12 @@ export async function checkSourceReceipt({receipt,config,request,verifyGame,veri
       if (shaOf(wanted)!==shaOf(now) || (path===intended.thumbnail && !wanted)) matches=false;
       assets.push({path,file:wanted});
     }
+    // A box-only edit creates no source HTML revision. Classify it from the
+    // verified immutable source snapshots, never from mutable UI fields.
+    boxArtworkOnly = receipt.kind === 'game-edit' && sameGameRecord(previous,submitted) &&
+      assets.length === 1 && assets[0].path === BOX + receipt.slug + '.webp' &&
+      preparedComparison.files.some(file=>file.filename===assets[0].path) &&
+      Boolean(assets[0].file || receipt.rollbackOf);
     if (receipt.kind === 'game-intake' && !matches && !latest) {
       try {
         const ref=await request('/git/ref/heads/admin/intake-'+receipt.slug);
@@ -281,7 +288,7 @@ export async function checkSourceReceipt({receipt,config,request,verifyGame,veri
   }
   if (matches) {
     if (!isProduction(config)) return {status:'accepted',message:'Exact intended source saved outside production main. Live verification not attempted.'};
-    const live=receipt.kind==='awards' ? await verifyAwards(receipt.slug,expected) : await verifyGame({receipt,revision,expected,assets});
+    const live=receipt.kind==='awards' ? await verifyAwards(receipt.slug,expected) : await verifyGame({receipt,revision,expected,assets,boxArtworkOnly});
     if (live && await readPublishingHead(request,config.branch)===head) return {status:'live',message:'Current source and public deployment verified.'};
     return {status:'accepted',message:'Intended source matches current main. Public deployment is not yet confirmed.'};
   }

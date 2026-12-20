@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision } from '../admin/js/content-publisher-live-verification.mjs';
+import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision } from '../admin/js/content-publisher-live-verification.mjs';
 
 const url = 'https://www.cheekycommodoregamer.co.uk/games/gloom/';
 const published = `<!doctype html><html lang="en" data-ccg-page="single-game"><head>
@@ -169,6 +169,41 @@ test('new and edited publications require direct canonical content and pinned re
     pageCommitComparison: { status: 'ahead', behind_by: 0, ahead_by: 1 } }), false);
 });
 
+
+test('box-only verification keeps the actual receipt revision and accepts an older canonical page only on pinned main', async () => {
+  const sourceSha = 'a'.repeat(40), mainSha = 'b'.repeat(40), pageSha = 'c'.repeat(40);
+  const sourceCompare = '/compare/' + sourceSha + '...' + mainSha;
+  const pageCompare = '/compare/' + pageSha + '...' + mainSha;
+  const records = {
+    '/git/ref/heads/main': { object: { sha: mainSha } },
+    ['/contents/games/gloom/index.html?ref=' + mainSha]: { content: published },
+    ['/commits?sha=' + mainSha + '&path=games%2Fgloom%2Findex.html&per_page=1']: [{sha: pageSha}],
+    [sourceCompare]: {status:'ahead', behind_by:0, ahead_by:2},
+    [pageCompare]: {status:'ahead', behind_by:0, ahead_by:3},
+    ['/compare/' + sourceSha + '...' + pageSha]: {status:'behind', behind_by:1, ahead_by:0}
+  };
+  const request = async key => { assert.ok(Object.hasOwn(records,key), key); return records[key]; };
+  const fixture = {slug:'gloom', sourceSha, request, decodeRepositoryHtml:value=>value, fetcher:async()=>response()};
+  assert.equal(await verifyPublishedBoxArtworkRevision(fixture), true);
+  assert.equal(await verifyPublishedGameRevision(fixture), false);
+  for (const invalid of [
+    {status:'behind',behind_by:1,ahead_by:0},
+    {status:'diverged',behind_by:2,ahead_by:3},
+    {status:'ahead',behind_by:null,ahead_by:1}
+  ]) {
+    const original = records[sourceCompare]; records[sourceCompare] = invalid;
+    assert.equal(await verifyPublishedBoxArtworkRevision(fixture), false);
+    records[sourceCompare] = original;
+    const previous = records[pageCompare]; records[pageCompare] = invalid;
+    assert.equal(await verifyPublishedBoxArtworkRevision(fixture), false);
+    records[pageCompare] = previous;
+  }
+  assert.equal(await verifyPublishedBoxArtworkRevision({...fixture,fetcher:async()=>response(published.replace('>Gloom</h1>','>Wrong title</h1>'))}), false);
+  assert.equal(await verifyPublishedBoxArtworkRevision({...fixture,fetcher:async()=>response(published,{redirected:true})}), false);
+  // A publication at the current head also requires exact page bytes.
+  records[sourceCompare]={status:'identical',behind_by:0,ahead_by:0};
+  assert.equal(await verifyPublishedBoxArtworkRevision(fixture), true);
+});
 
 test('actual Pages staging output for 720 Degrees verifies against pinned catalogue credits', async () => {
   const root = path.resolve(import.meta.dirname, '..');

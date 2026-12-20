@@ -97,9 +97,9 @@ test('publisher keeps the established 3D-box path and removes the unavailable ga
 });
 
 test('existing-game updates can add 3D boxes without retaining game-music upload code or creating empty commits', () => {
-  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-source-recovery/);
+  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-artwork-recovery/);
   const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
-  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-source-recovery/);
+  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-artwork-recovery/);
   assert.match(editJs, /data-game-box3d-file/);
   assert.match(editJs, /resources\/images\/games\/boxes-3d\//);
   assert.doesNotMatch(editJs, /game-music|ccgUploadMusic|ccgValidateMusic|data-game-music-file/i);
@@ -222,4 +222,17 @@ test('new game publishing enforces the Lighthouse image contract', () => {
   assert.match(js, /New game thumbnails must use WebP/);
   assert.match(js, /Thumbnail optimisation must finish as WebP before publishing/);
   assert.match(rebuildGames, /validate-game-performance-contract\.mjs/);
+});
+
+test('receipt and reconciler module URLs stay single-instance across all publisher entrypoints', () => {
+  const files = ['admin/content-publisher.html','admin/js/content-publisher.js','admin/js/content-publisher-status-reconciler.js',
+    'admin/js/content-publisher-existing-game-update.js','admin/js/content-publisher-image-optimizer.js'];
+  const byModule = new Map();
+  for (const file of files) {
+    for (const match of fs.readFileSync(file,'utf8').matchAll(/(?:\.\/|\/admin\/js\/)(content-publisher-(?:source-receipts\.mjs|live-verification\.mjs|status-reconciler\.js|existing-game-update\.js|image-optimizer\.js))\?v=([^'"]+)/g)) {
+      const versions=byModule.get(match[1])||new Set();versions.add(match[2]);byModule.set(match[1],versions);
+    }
+  }
+  assert.equal(byModule.size,5);
+  for(const [name,versions] of byModule)assert.equal(versions.size,1,name);
 });

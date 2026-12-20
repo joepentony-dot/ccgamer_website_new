@@ -57,10 +57,22 @@ function decodeGitHubHtml(value) {
 
 // Shared owner for initial publication, existing-game updates and recovery.
 // No successful HTTP request alone can mark a saved source revision live.
-export async function verifyPublishedGameRevision({
+export function verifyPublishedGameRevision(options) {
+  return verifyCanonicalRevision(options, false);
+}
+
+// Only the verified box-art-only receipt path may use this entry point.
+// Its caller has already checked the immutable catalogue and exact image bytes.
+// The actual saved/merged revision must still be on main; only the requirement
+// for a newer generated HTML commit is replaced by current-page ancestry.
+export function verifyPublishedBoxArtworkRevision(options) {
+  return verifyCanonicalRevision(options, true);
+}
+
+async function verifyCanonicalRevision({
   slug, sourceSha, request, fetcher = fetch, decodeRepositoryHtml = decodeGitHubHtml,
   siteOrigin = 'https://www.cheekycommodoregamer.co.uk'
-} = {}) {
+} = {}, boxArtworkOnly) {
   if (!/^[a-f0-9]{40}$/i.test(String(sourceSha || '')) || typeof request !== 'function') return false;
   const liveHtml = await fetchCanonicalGameHtml(slug, { siteOrigin, fetcher });
   if (!liveHtml) return false;
@@ -74,7 +86,9 @@ export async function verifyPublishedGameRevision({
     request(`/commits?sha=${encodeURIComponent(mainSha)}&path=${encodeURIComponent(path)}&per_page=1`)
   ]);
   if (!page?.content || !Array.isArray(history) || !/^[a-f0-9]{40}$/i.test(String(history[0]?.sha || ''))) return false;
-  const pageCommitComparison = await request(`/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
+  const pageCommitComparison = await request(boxArtworkOnly
+    ? `/compare/${encodeURIComponent(history[0].sha)}...${encodeURIComponent(mainSha)}`
+    : `/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
   const repositoryHtml = decodeRepositoryHtml(page.content);
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
   let sourceGame;
@@ -96,7 +110,10 @@ export async function verifyPublishedGameRevision({
       return false;
     }
   }
-  return savedRevisionMatchesLive({ liveHtml, repositoryHtml, comparison, pageCommitComparison, slug, sourceGame });
+  const evidence = { liveHtml, repositoryHtml, comparison, pageCommitComparison, slug, sourceGame };
+  return boxArtworkOnly
+    ? mainContainsRevision(pageCommitComparison) && revisionAndHtmlMatch(evidence)
+    : savedRevisionMatchesLive(evidence);
 }
 
 function normaliseCreditValue(value) {
@@ -251,9 +268,6 @@ export function savedRevisionMatchesLive({
   slug = '',
   sourceGame
 } = {}) {
-  const status = String(comparison?.status || '').toLowerCase();
-  const behindBy = Number(comparison?.behind_by);
-  const sourceIsInMain = (status === 'ahead' || status === 'identical') && behindBy === 0;
   // Existing-game edits already have a page at the canonical URL. Its last
   // committed generated revision must be *after* the saved source commit.
   // Comparing only current-main HTML to live HTML can otherwise match the
@@ -262,7 +276,16 @@ export function savedRevisionMatchesLive({
   const pageBehind = Number(pageCommitComparison?.behind_by);
   const pageAhead = Number(pageCommitComparison?.ahead_by);
   const pageRebuiltAfterSource = pageStatus === 'ahead' && pageBehind === 0 && pageAhead >= 1;
-  return sourceIsInMain && pageRebuiltAfterSource && Boolean(liveHtml) && Boolean(repositoryHtml) &&
+  return pageRebuiltAfterSource && revisionAndHtmlMatch({ liveHtml, repositoryHtml, comparison, slug, sourceGame });
+}
+
+function mainContainsRevision(comparison) {
+  const status = String(comparison?.status || '').toLowerCase();
+  return (status === 'ahead' || status === 'identical') && comparison?.behind_by === 0;
+}
+
+function revisionAndHtmlMatch({ liveHtml, repositoryHtml, comparison, slug, sourceGame }) {
+  return mainContainsRevision(comparison) && Boolean(liveHtml) && Boolean(repositoryHtml) &&
     (String(liveHtml) === String(repositoryHtml) ||
       normaliseDeployedGameHtml(liveHtml, slug, sourceGame) === String(repositoryHtml));
 }
