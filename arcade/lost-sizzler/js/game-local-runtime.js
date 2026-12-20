@@ -23,7 +23,7 @@ function enemyDefeatIdentity(e){
     return{key:`boss:${floor}`,name,kind:e.kind||"guardian",bossFloor:floor,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
   }
   if(e?.championName){const name=window.CCGDungeonEnemyIdentity?.label?.(e)||e.championName;return{key:`champion:${e.championName}`,name,kind:e.kind||"champion",initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false}}
-  if(e?.guardian)return{key:"citadel-guardian",name:"Zzap! Citadel Guardian",kind:"guardian",initials:"ZG",avatar:"",named:false};
+  if(e?.guardian){const name=window.CCGDungeonEnemyIdentity?.label?.(e,{guardianName:"Floor Guardian"})||"Floor Guardian";return{key:"citadel-guardian",name,kind:"guardian",initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};}
   if(e?.treasureGoblin)return{key:"treasure-goblin",name:"Treasure Goblin",kind:"treasure",initials:"TG",avatar:"",named:false};
   const kind=e?.kind||"enemy",role=String(e?.r299Role||"");
   const specialist=kind==="knight"&&role==="shield"?"Shield Knight":kind==="hunter"&&role==="vanguard"?"Vanguard":kind==="scout"&&role==="alarm"?"Alarm Scout":kind==="ranger"&&role==="skirmisher"?"Skirmisher":kind==="ghost"&&role==="wraith"?"Wraith":kind==="hexMage"?"Hex Mage":kind==="berserker"?"Berserker":kind==="bombardier"?"Bombardier":"";
@@ -32,7 +32,7 @@ function enemyDefeatIdentity(e){
 }
 function recordEnemyDefeat(e,attacker,displayName=""){
   if(!run||!e)return;run.enemyDefeats=Array.isArray(run.enemyDefeats)?run.enemyDefeats:[];const identity=enemyDefeatIdentity(e);let row=run.enemyDefeats.find(x=>x.key===identity.key);
-  if(!row){row={...identity,count:0,killers:[],floors:[]};run.enemyDefeats.push(row)}row.count++;
+  if(!row){row={...identity,count:0,killers:[],floors:[]};run.enemyDefeats.push(row)}else if(!identity.key.startsWith("kind:")){Object.assign(row,identity)}row.count++;
   const killerId=String(attacker?.id||displayName||"dungeon"),killerName=String(attacker?.name||displayName||"The Dungeon");let killer=row.killers.find(x=>x.id===killerId);if(!killer){killer={id:killerId,name:killerName,count:0};row.killers.push(killer)}killer.count++;
   const floor=Math.max(1,Number(run.floor||1));let floorRow=row.floors.find(x=>x.floor===floor);if(!floorRow){floorRow={floor,count:0};row.floors.push(floorRow)}floorRow.count++
 }

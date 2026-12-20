@@ -1902,7 +1902,7 @@ function drawCountLoadulaCreditSprite(cx,cy){
 // R399: use the actual cached combat cells for ordinary modern enemies.
 function r399CreditCombatCell(preview){
   if(preview.r114GrotesqueBoss)return r380BossCanvas(preview.r114BossFloor,"idle",0,0);
-  if(preview.follower||preview.treasureGoblin||preview.guardian||preview.exitWarden||preview.champion||preview.deathStalker||preview.voidStalker)return null;
+  if(preview.follower||preview.treasureGoblin||preview.deathStalker||preview.voidStalker)return null;
   const kind=r329EnemyArtKind(preview);
   if(!Object.prototype.hasOwnProperty.call(r322EnemyPalettes,kind))return null;
   return r322EnemyCanvas(kind,punyEnemyDirectionRow(preview),"idle",0);
