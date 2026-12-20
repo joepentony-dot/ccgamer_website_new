@@ -31,6 +31,7 @@ mkdirSync(out);
 // Standard active-high masks: up 1, down 2, left 4, right 8, FIRE 16.
 const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
 const observer=createAztecFirstGauntletBoundary();
+const traceScoreCode=process.argv[4]==="--trace-score-code";
 let frame=0,mask=0,cursor=0,previous=0;
 const inputs=[],losses=[],motion=[],transitions=[];
 let lastMode=null;
@@ -61,7 +62,7 @@ function advance(){
   // A card can appear and disappear inside a single joystick block.
   // Save observed changes for later comparison without accepting a new stage.
   const state={screenBase,vic,stage:ram[3],players:ram[8],deaths:ram[2],
-   packed:Array.from(ram.subarray(0x60,0x68)),kind:score?.kind??null,
+   packed:Array.from(ram.subarray(0x60,0x68)),...(traceScoreCode?{scoreCode:[Buffer.from(ram.subarray(0x11ba,0x11ba+56)).toString("hex"),Buffer.from(ram.subarray(0x1456,0x1456+26)).toString("hex")]}:{}),kind:score?.kind??null,
    card:score?.kind==='scorecard'?score.players:null};
   const signature=JSON.stringify(state);
   if(signature!==lastMode){
