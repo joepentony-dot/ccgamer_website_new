@@ -17,6 +17,14 @@ W, H = 1600, 900
 APERTURE = (384, 138, 1216, 762)
 SAFE = re.compile(r"^[a-z0-9][a-z0-9-]{0,100}$")
 
+# Individually inspected existing catalogue assets; not fuzzy matches or artwork approval.
+# Pin title, system, year, exact filename and file bytes. Changed identity fails closed.
+REVIEWED_BOX_ALIASES = {
+    "mule": ("M.U.L.E.", "C64", 1983, "m-u-l-e.webp", "21ea45871bf8a96103e4054ee3c977200613c340344f2f1450e83dffad996157"),
+    "night-driver": ("Night Driver", "C64", 1982, "night-driver+.webp", "68439b077f7acdfa293a8b3cbd0716863541350988640f42b7ebc31cdce3a2b3"),
+    "sid-meiers-pirates": ("Sid Meier's Pirates!", "C64", 1987, "sid-meier-s-pirates.webp", "7be720da0225e6cd110c482300b1722199b158eecce75e84a07fd1c34a1b7c14"),
+}
+
 def parse_target(target):
     if not isinstance(target, str) or not target or any(ord(c) < 32 for c in target):
         return None
@@ -226,6 +234,37 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
         assert check.size == (W,H)
         assert check.crop(APERTURE).getextrema() == ((0,0),(0,0),(0,0))
 
+def resolve_box_art(game, boxes, index):
+    """Resolve a unique canonical asset or a pinned, individually inspected alias."""
+    slug = game.get("slug", "")
+    if not SAFE.fullmatch(slug) or game.get("system") != "C64":
+        return None
+    exact = index.get(slug.casefold() + ".webp", [])
+    alias = REVIEWED_BOX_ALIASES.get(slug)
+    if exact:
+        # If a second differently named reviewed source appears, require reconciliation.
+        if len(exact) != 1 or (alias and index.get(alias[3].casefold())):
+            return None
+        path = exact[0]
+        kind = "exact-slug"
+    elif alias:
+        title, system, year, filename, checksum = alias
+        if (game.get("title"), game.get("system"), game.get("year")) != (title, system, year):
+            return None
+        matches = index.get(filename.casefold(), [])
+        if len(matches) != 1 or matches[0].name != filename:
+            return None
+        path = matches[0]
+        kind = "reviewed-alias"
+    else:
+        return None
+    if (path.parent != boxes or not path.is_file() or path.is_symlink()
+            or path.resolve() != path):
+        return None
+    if kind == "reviewed-alias" and digest(path) != checksum:
+        return None
+    return path, kind
+
 def build(root, output, font_path, only):
     games=json.loads((root/"games/games.json").read_text(encoding="utf-8"))
     pending={e["slug"] for e in json.loads((root/"data/c64-emulator-links-pending.json").read_text(encoding="utf-8"))["entries"]}
@@ -257,14 +296,14 @@ def build(root, output, font_path, only):
             continue
         linked_ids.append(entry)
         if not selected: continue
-        art=index.get(slug.casefold()+".webp",[])
-        if len(art)!=1:
+        art=resolve_box_art(g,boxes,index)
+        if art is None:
             report.append({"slug":slug,"status":"artwork-match-unresolved"})
             continue
-        candidates.append((g,entry,art[0]))
+        candidates.append((g,entry,*art))
     # Compilation IDs can represent multiple releases; never guess the art.
     counts=Counter(linked_ids)
-    for g,entry,art in candidates:
+    for g,entry,art,match_kind in candidates:
         slug=g["slug"]
         if counts[entry]!=1:
             report.append({"slug":slug,"entryId":entry,"status":"shared-emulator-id"})
@@ -283,7 +322,7 @@ def build(root, output, font_path, only):
             musicians=g.get("credits",{}).get("musician",[])
             musician=" / ".join(musicians) if isinstance(musicians,list) else str(musicians or "")
             render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician)
-            row={"slug":slug,"entryId":entry,"status":"candidate-not-approved","mediaSHA256":media_sha,"mediaFormat":media_format,"source":art.relative_to(root).as_posix(),"sourceSHA256":digest(art),"candidate":target.relative_to(output).as_posix(),"candidateSHA256":digest(target),"bytes":target.stat().st_size}
+            row={"slug":slug,"entryId":entry,"status":"candidate-not-approved","mediaSHA256":media_sha,"mediaFormat":media_format,"source":art.relative_to(root).as_posix(),"sourceSHA256":digest(art),"artworkMatch":match_kind,"candidate":target.relative_to(output).as_posix(),"candidateSHA256":digest(target),"bytes":target.stat().st_size}
             if preview:
                 row.update(previewSource=preview.relative_to(root).as_posix(),previewSHA256=digest(preview))
             report.append(row)

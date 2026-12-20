@@ -276,3 +276,31 @@ test('multi-route Lighthouse comparisons cannot overwrite or misattribute route 
   assert.ok(workflow.includes("samples(dir, target, 'baseline', mode)"));
   assert.ok(workflow.includes("samples(dir, target, 'candidate', mode)"));
 });
+
+
+test('Top Picks early discovery pilot preserves existing font and banner sources', () => {
+  const page=fs.readFileSync('games/collections/top-picks.html','utf8');
+  const hints=["<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">","<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>","<link rel=\"preload\" href=\"https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMaxKUBHMdazTgWw.woff2\" as=\"font\" type=\"font/woff2\" crossorigin fetchpriority=\"high\">","<link rel=\"preload\" href=\"/resources/images/genres/banners/top-picks-banner.png\" as=\"image\" fetchpriority=\"high\">"];
+  for(const hint of hints){
+    assert.equal(page.split(hint).length-1,1);
+    assert.ok(page.indexOf(hint)<page.indexOf('<!-- REQUIRED FONTS -->'));
+  }
+  assert.ok(page.includes('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap'));
+  const css=fs.readFileSync('resources/css/genre.css','utf8');
+  assert.match(css,/body\[data-collection="Top Picks"\][^{}]*\{[^}]*url\("\.\.\/images\/genres\/banners\/top-picks-banner\.png"\)/);
+  for(const file of fs.readdirSync('games/collections').filter(x=>x.endsWith('.html')&&x!=='top-picks.html')){
+    assert.ok(!fs.readFileSync('games/collections/'+file,'utf8').includes(hints[3]),file);
+    assert.ok(!fs.readFileSync('games/collections/'+file,'utf8').includes(hints[2]),file);
+  }
+});
+
+
+test('Top Picks preloads the measured Roboto file once, before the banner and existing stylesheet', () => {
+  const page=fs.readFileSync('games/collections/top-picks.html','utf8');
+  const font="<link rel=\"preload\" href=\"https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMaxKUBHMdazTgWw.woff2\" as=\"font\" type=\"font/woff2\" crossorigin fetchpriority=\"high\">";
+  const banner="<link rel=\"preload\" href=\"/resources/images/genres/banners/top-picks-banner.png\" as=\"image\" fetchpriority=\"high\">";
+  assert.equal(page.split(font).length-1,1);
+  assert.ok(page.indexOf(font)<page.indexOf(banner));
+  assert.ok(page.indexOf(font)<page.indexOf('<!-- REQUIRED FONTS -->'));
+  assert.equal((page.match(/rel="preload"[^>]*as="font"/g)||[]).length,1);
+});

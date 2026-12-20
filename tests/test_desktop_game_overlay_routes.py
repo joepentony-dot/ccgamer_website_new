@@ -108,5 +108,39 @@ class VisualSourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"safe panel"):
             builder.bounded_text(draw,"W"*100,(0,0,10,10),24,font,"white")
 
+    def test_pinned_alias_requires_exact_identity_unique_asset_and_bytes(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            boxes=pathlib.Path(tmp).resolve()
+            path=boxes/"m-u-l-e.webp"
+            path.write_bytes(b"fixture")
+            row={"slug":"mule","title":"M.U.L.E.","system":"C64","year":1983}
+            pin=("M.U.L.E.","C64",1983,path.name,hashlib.sha256(b"fixture").hexdigest())
+            with patch.dict(builder.REVIEWED_BOX_ALIASES, {"mule":pin}):
+                index={path.name.casefold():[path]}
+                self.assertEqual(builder.resolve_box_art(row,boxes,index),(path,"reviewed-alias"))
+                for change in [{"title":"Another game"},{"year":1984},{"system":"Amiga"},{"slug":"mule-2"}]:
+                    self.assertIsNone(builder.resolve_box_art(dict(row,**change),boxes,index))
+                self.assertIsNone(builder.resolve_box_art(row,boxes,{}))
+                self.assertIsNone(builder.resolve_box_art(row,boxes,{path.name:[path,path]}))
+                exact=boxes/"mule.webp"
+                exact.write_bytes(b"another candidate")
+                self.assertIsNone(builder.resolve_box_art(row,boxes,{**index,"mule.webp":[exact]}))
+                path.write_bytes(b"changed bytes")
+                self.assertIsNone(builder.resolve_box_art(row,boxes,index))
+
+    def test_exact_asset_unique_regular_and_unmatched_names_stay_unresolved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            boxes=pathlib.Path(tmp).resolve()
+            path=boxes/"demo.webp"
+            path.write_bytes(b"fixture")
+            row={"slug":"demo","title":"Demo","system":"C64","year":1986}
+            self.assertEqual(builder.resolve_box_art(row,boxes,{"demo.webp":[path]}),(path,"exact-slug"))
+            self.assertIsNone(builder.resolve_box_art(row,boxes,{"demo.webp":[path,path]}))
+            self.assertIsNone(builder.resolve_box_art(dict(row,slug="de-mo"),boxes,{"demo.webp":[path]}))
+            link=boxes/"other.webp"
+            link.symlink_to(path)
+            self.assertIsNone(builder.resolve_box_art(dict(row,slug="other"),boxes,{"other.webp":[link]}))
+
 if __name__ == "__main__":
     unittest.main()

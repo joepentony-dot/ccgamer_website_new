@@ -480,17 +480,20 @@ test("homepage prioritises playable archive discovery before optional merchandis
     const hero = html.indexOf('<section class="home-hero home-hero--streamlined"');
     const discovery = html.indexOf('class="home-section home-section--highlights');
     const emulator = html.indexOf('class="home-c64-emulator-promo"');
-    const merch = html.indexOf('<section class="home-merch-promo"');
+    const merch = html.indexOf('<section class="home-discovery-shops"');
     const community = html.indexOf('<section class="home-community-latest');
     assert.ok(hero >= 0 && hero < discovery && discovery < emulator && emulator < community && community < merch,
         "hero and core archive links come before community ratings, with optional merchandise afterwards");
-    assert.equal(html.match(/class="home-merch-promo"/g)?.length, 1, "merchandise CTA exists exactly once");
+    assert.equal(html.match(/class="home-discovery-shops"/g)?.length, 1, "merchandise CTA exists exactly once");
     assert.equal(html.match(/class="home-c64-emulator-promo"/g)?.length, 1, "emulator CTA stays unique");
     const merchEnd = html.indexOf("</section>", merch);
     assert.ok(merchEnd > merch, "merchandise panel has a closing section");
     const merchPanel = html.slice(merch, merchEnd);
-    assert.match(merchPanel, /The CCG Merch Shop/);
-    assert.match(merchPanel, /EXPLORE MERCH/);
+    assert.match(merchPanel, /CCG Merch Shop/);
+    assert.match(merchPanel, /Official merchandise/);
+    assert.match(merchPanel, /href="\/retro-shop\.html"/);
+    assert.match(merchPanel, /Some retro-shop links earn a commission\./);
+    assert.equal((merchPanel.match(/<a\b/g) || []).length, 2, "the compact pair contains exactly two shop links");
     assert.doesNotMatch(merchPanel, /New CCG Merch Coming Soon/);
     assert.match(merchPanel, /href="https:\/\/cheeky-commodore-gamer-shop\.fourthwall\.com\/en-gbp"/,
         "merchandise panel should preserve the official Fourthwall destination");

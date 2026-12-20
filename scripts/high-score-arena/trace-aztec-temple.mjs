@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// Original cartridge evidence only. No snapshot restore, level skip, memory write or submission.
+import {createInterface} from 'node:readline';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync,writeFileSync,mkdirSync,appendFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {C64Machine} from '../../js/ccg-c64/core/machine.js';
+import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
+import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
+import {readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
+import {createAztecFirstGauntletBoundary} from '../../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
+const out=process.argv[2];assert(out,'Output directory required');
+const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixture=JSON.parse(readFileSync(resolve(root,'tests/fixtures/aztec-level3-native-input.json'),'utf8'));
+const expected='5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795';
+assert.equal(fixture.mediaSha256,expected);assert.equal(fixture.artifactId,17071722043);
+assert.equal(fixture.inputs.length,175);assert.deepEqual(fixture.inputs[0],{frame:1,mask:0});
+for(const [i,e] of fixture.inputs.entries()){assert(Number.isInteger(e.frame)&&e.frame>=1&&e.frame<=fixture.expected.frame);assert([0,1,2,4,8,16].includes(e.mask));if(i)assert(e.frame>fixture.inputs[i-1].frame);}
+assert.equal(fixture.inputs.at(-1).mask,0);
+const media=resolve(root,'emulator/c64/media/cartridge-replacements');
+const cat=JSON.parse(readFileSync(resolve(media,'active.json'),'utf8'));assert.equal(cat.ownerRedistributionAttested,true);
+assert.deepEqual(cat.games.filter(x=>x[0]==='Aztec Challenge'&&x[1]==='aztec-challenge.crt'),[['Aztec Challenge','aztec-challenge.crt',65728,expected,19]]);
+const crt=new Uint8Array(readFileSync(resolve(media,'aztec-challenge.crt')));assert.equal(crt.length,65728);assert.equal(hash(crt),expected);
+const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFileSync(resolve(root,'emulator/c64/firmware',spec.file)));assert.equal(b.length,spec.bytes);assert.equal(hash(b),spec.sha256);roms[spec.key]=b;}
+// Use a fresh destination so replay never truncates the input or earlier evidence.
+mkdirSync(out);
+
+// node trace-aztec-temple.mjs OUTPUT [INPUT.txt]
+// Feed "frames mask" lines on stdin or replay a saved inputs.txt file.
+// Standard active-high masks: up 1, down 2, left 4, right 8, FIRE 16.
+const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
+const observer=createAztecFirstGauntletBoundary();
+let frame=0,mask=0,cursor=0,previous=0;
+const inputs=[],losses=[],motion=[],transitions=[];
+let lastMode=null;
+function advance(){
+ frame++;
+ if(frame===950||frame===958)m.cia1.setKey(...KEY_MAP.F1,frame===950);
+ m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
+ const ram=m.mem.ram,r=m.vic2.regs,screenBase=(m.cia2.vicBank+((r[24]>>>4)*1024))&65535;
+ const vic={d011:r[17],d016:r[22],d018:r[24]};
+ if(frame>=940&&frame<=fixture.expected.frame){
+  assert.equal(observer.observe({ram,screenBase,vic,frame,ran:true}),null);
+ }
+ // Keep exact VIC positions around each jump and collision without saving
+ // snapshots. X uses a ninth bit per sprite in register 16.
+ if(frame>fixture.expected.frame){
+  const sprites=[];
+  for(let slot=0;slot<8;slot++){
+   const bit=1<<slot;
+   if(r[21]&bit)sprites.push([slot,r[slot*2]+((r[16]&bit)?256:0),r[slot*2+1]]);
+  }
+  motion.push([frame,mask,ram[3],ram[2],sprites]);
+ }
+ if(frame>fixture.expected.frame&&ram[2]!==previous){
+  losses.push({frame,from:previous,to:ram[2],stage:ram[3]});previous=ram[2];
+ }
+ const score=readAztecLocalScore(ram,screenBase,vic);
+ if(frame>=fixture.expected.frame){
+  // A card can appear and disappear inside a single joystick block.
+  // Save observed changes for later comparison without accepting a new stage.
+  const state={screenBase,vic,stage:ram[3],players:ram[8],deaths:ram[2],
+   packed:Array.from(ram.subarray(0x60,0x68)),kind:score?.kind??null,
+   card:score?.kind==='scorecard'?score.players:null};
+  const signature=JSON.stringify(state);
+  if(signature!==lastMode){
+   transitions.push({frame,...state,ramSha256:hash(ram)});
+   lastMode=signature;
+  }
+ }
+ return score;
+}
+let display;
+while(frame<fixture.expected.frame){
+ if(fixture.inputs[cursor]?.frame===frame+1)mask=fixture.inputs[cursor++].mask;
+ display=advance();
+}
+assert.equal(observer.phase,'stairs-cleared');
+assert.equal(hash(m.mem.ram),fixture.expected.ramSha256);
+assert.equal(display.players[0].level,3);
+const replay=process.argv[3]?readFileSync(process.argv[3],'utf8').split(/\r?\n/):null;
+const lines=replay??createInterface({input:process.stdin});
+function save(){
+ const data={frame,inputs,losses,display,ramSha256:hash(m.mem.ram),evidenceOnly:true,level4Qualified:false};
+ const rgba=Buffer.from(m.vic2.frameBuffer),rgb=Buffer.alloc(384*272*3);
+ for(let i=0,j=0;i<rgba.length;i+=4)for(let k=0;k<3;k++)rgb[j++]=rgba[i+k];
+ if(transitions.length){
+  appendFileSync(resolve(out,'transitions.jsonl'),transitions.map(row=>JSON.stringify(row)).join('\n')+'\n');
+  transitions.length=0;
+ }
+ if(motion.length){
+  appendFileSync(resolve(out,'motion.jsonl'),motion.map(row=>JSON.stringify(row)).join('\n')+'\n');
+  motion.length=0;
+ }
+ writeFileSync(resolve(out,'current.ppm'),Buffer.concat([Buffer.from('P6\n384 272\n255\n'),rgb]));
+ writeFileSync(resolve(out,'trace.json'),JSON.stringify(data,null,2));
+ writeFileSync(resolve(out,'inputs.txt'),inputs.map(x=>x.frames+' '+x.mask).join('\n')+'\n');
+ console.log(frame,m.mem.ram[3],m.mem.ram[2],display?.players[0]?.score,data.ramSha256);
+}
+save();
+for await(const line of lines){
+ if(!line.trim())continue;
+ assert(/^\d+\s+\d+$/.test(line.trim()),'Expected frames and joystick mask');
+ const [frames,next]=line.trim().split(/\s+/).map(Number);
+ assert(frames>=1&&frame+frames<=35000&&next<=31&&(next&3)!==3&&(next&12)!==12);
+ mask=next;inputs.push({frames,mask});
+ for(let i=0;i<frames;i++)display=advance();
+ save();
+}

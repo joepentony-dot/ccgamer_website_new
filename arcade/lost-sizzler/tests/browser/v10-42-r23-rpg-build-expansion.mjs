@@ -49,10 +49,11 @@ try{
   assert.ok(bootstrap.loaded.includes("v10-42-r23-rpg-build-focus.js"),"Ordered bootstrap must retain the qualified r23 RPG build-focus runtime.");
   assert.ok(bootstrap.loaded.includes("v10-42-r23-rpg-build-expansion.js"),"Ordered bootstrap must load the r23 RPG expansion after build focus.");
 
-  await page.evaluate(()=>{try{window.CCGProgression?.clearCheckpoint?.()}catch(_){}});
+  await page.evaluate(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true");try{window.CCGProgression?.clearCheckpoint?.()}catch(_){}});
   await page.click("#solo-btn");
   await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing"&&playMode==="solo"&&Boolean(p1)&&Boolean(run),null,{timeout:20000});
 
+  assert.equal(await page.evaluate(()=>Boolean(run?.tutorialSandbox)),false,"Campaign qualification must not run inside the tutorial sandbox");
   const built=await page.evaluate(()=>{
     p1.rpgStats={might:5,vitality:9,agility:9,endurance:9,luck:5,arcana:9};
     p1.v142R23BuildMilestones={};p1.maxHealth=8;p1.health=8;p1.maxMana=240;p1.mana=240;p1.armor=0;p1.moveMultiplier=1;p1.dashDamage=0;p1.v142SightBonus=0;p1.v142WardCooldownMs=30000;p1.banishmentEssenceCost=3;

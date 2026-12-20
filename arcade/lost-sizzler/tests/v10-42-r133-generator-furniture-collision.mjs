@@ -82,8 +82,16 @@ assert.match(play,/const push=W\.movementDirection\?\.\(b\.dx,b\.dy,lp\.dir\)\|\
   "Enemy projectile knockback must use solid-generator player collision");
 assert.match(play,/if\(!W\.playerWalkable\(world\.map,warp\.x,warp\.y,host\)\)/,
   "Tunnel travel must not place a player on a live generator");
-assert.match(play,/if\(W\.playerWalkable\(world\.map,nx,ny,host\)\)\{p\.x=nx;p\.y=ny\}/,
-  "Moving boulders may not push a player through a generator");
+// Exercise the current boulder update with actual generator collision.
+const boulderOwner=part(play,"function updateBoulder(dt){","function triggerHauntedCorridor(");
+for(const solid of [true,false]){
+  const boulderPlayer={id:"P1",x:3,y:4,health:8},hits=[];
+  const boulderHost={...worldHost,generators:[{...generator,alive:solid}],boulderTrap:{x:2,y:4,dx:1,dy:0,target:{x:8,y:4},active:true,warningMs:0,moveMs:0,stepMs:155,damage:2}};
+  const env={W,world,host:boulderHost,mode:"playing",shake:0,score:0,localPlayers:()=>[boulderPlayer],authoritativeDamagePlayer:(p,n)=>hits.push(n),showToast(){},S:{sfx(){}}};
+  vm.createContext(env);vm.runInContext(boulderOwner+";this.tick=updateBoulder;",env);env.tick(1);
+  assert.equal(hits.length,1,"Boulder contact must occur");
+  assert.deepEqual([boulderPlayer.x,boulderPlayer.y],[solid?3:4,4],"Boulder push respects live generator, not destroyed generator");
+}
 assert.match(play,/if\(W\.playerWalkable\(world\.map,backX,backY,host\)/,
   "Collision recoil must respect a live generator");
 
