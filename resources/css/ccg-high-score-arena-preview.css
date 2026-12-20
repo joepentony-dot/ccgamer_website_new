@@ -358,7 +358,7 @@
   .ccg-c64-screen-stage[data-ccg-arena-frame]:not(:fullscreen)
   > .ccg-arena-cabinet-board:not([hidden]){
    display:flex!important;position:absolute;z-index:2;right:3%;bottom:13%;
-   width:14.5%;height:48%;box-sizing:border-box;container-type:size;
+   width:14.5%;height:34%;box-sizing:border-box;container-type:size;
    flex-direction:column;align-items:stretch;justify-content:space-between;
    gap:0;overflow:hidden;padding:.45%;border:1px solid #7d9db5;
    border-radius:clamp(3px,.55vw,8px);

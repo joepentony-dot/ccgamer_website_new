@@ -302,12 +302,13 @@ try {
       return {count:rows.length,compact:rows.every(x=>x.getBoundingClientRect().height<=32&&x.getBoundingClientRect().height>=18),
         numeric:rows.every(x=>x.querySelector('.ccg-arena-compact-points')&&getComputedStyle(x.querySelector('.ccg-arena-compact-points')).fontFamily.includes('monospace')),
         bezelCount:bezel?.querySelector('.ccg-arena-compact-rows')?.children.length??0,
+        bezelCompact:!!(r&&f&&f.height>0&&r.height/f.height<=0.36),
         bezelOutside:!!(r&&f&&canvas&&r.width>0&&r.height>0&&r.left>=f.left-1&&r.right<=f.right+1&&r.top>=f.top-1&&r.bottom<=f.bottom+1&&(r.left>=canvas.right||r.right<=canvas.left||r.top>=canvas.bottom||r.bottom<=canvas.top))};
     `);
-      if(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside)break;
+      if(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside&&result.bezelCompact)break;
       await sleep(100);
     }
-    assert(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside,
+    assert(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside&&result.bezelCompact,
       `${id} uses the same compact ten-row layout and keeps the board outside the CRT: ${JSON.stringify(result)}`);
   }
   await checkCompactDesktopBoard("crossfire",".ccg-arena-preview__board",".ccg-arena-cabinet-board");
