@@ -43,6 +43,22 @@ async function geometry(page){
     return [selector,{style:Object.fromEntries(props.map(p=>[p,style[p]])),rect:[rect.x,rect.y,rect.width,rect.height].map(n=>Math.round(n*100)/100)}];
   })),{selectors,props});
 }
+// The related carousel first renders a fallback and then asynchronously swaps
+// in the smart recommendations. Comparing those different content phases
+// confounds CSS parity (card heights can differ even with identical CSS).
+// Require the real smart renderer and its stylesheet, then record the same
+// content contract in both variants. A missing enhancement still fails closed.
+async function awaitSmartDiscovery(page){
+  await page.waitForFunction(()=>{
+    const track=document.getElementById("relatedGamesTrack");
+    const style=document.querySelector('link[href="/resources/css/ccg-smart-discovery.css"]');
+    const cards=track?.querySelectorAll(".related-card--smart");
+    return track?.dataset.ccgSmartDiscovery==="true" && cards?.length>0 &&
+      cards.length===track.children.length && Boolean(style?.sheet);
+  },null,{timeout:15000});
+  return page.locator("#relatedGamesTrack .related-card--smart").evaluateAll(cards=>
+    cards.map(card=>({href:card.getAttribute("href"),text:card.textContent})));
+}
 async function visit(slug,width,mode,variant,interactive){
   const context=await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,deviceScaleFactor:1,serviceWorkers:"block",reducedMotion:"reduce",javaScriptEnabled:interactive});
   if(interactive)await context.addInitScript(mode=>{
@@ -67,7 +83,11 @@ async function visit(slug,width,mode,variant,interactive){
   page.on("pageerror",e=>errors.push(e.message));
   try{
     await page.goto(base+"/games/"+slug+"/",{waitUntil:"load",timeout:45000});
-    if(interactive)await page.waitForFunction(()=>window.CCG_SINGLE_GAME_READY===true,null,{timeout:15000});
+    let smartDiscovery=null;
+    if(interactive){
+      await page.waitForFunction(()=>window.CCG_SINGLE_GAME_READY===true,null,{timeout:15000});
+      smartDiscovery=await awaitSmartDiscovery(page);
+    }
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(500);
     assert.equal(stylesheetRequests,1,"Expected exactly one regression stylesheet request");
@@ -100,7 +120,7 @@ async function visit(slug,width,mode,variant,interactive){
       await page.screenshot({path:path.join(dir,name+"-footer.png"),animations:"disabled"});
     }
     assert.deepEqual(errors,[],"Unexpected page JavaScript errors");
-    return {initial,menu,hover,footer,perf,stylesheetRequests};
+    return {initial,menu,hover,footer,perf,stylesheetRequests,smartDiscovery};
   }finally{await context.close();}
 }
 function parity(a,b){
@@ -121,6 +141,7 @@ try{
       const b=await visit(slug,width,mode,"scoped",interactive);
       report.rows.push({slug,width,mode,interactive,baseline:a,candidate:b});
       save();
+      assert.deepEqual(a.smartDiscovery,b.smartDiscovery,"Equivalent completed smart-related content");
       parity(a.initial,b.initial);
       assert.deepEqual(a.menu,b.menu,"Menu styles and dimensions");
       assert.deepEqual(a.hover,b.hover,"CTA hover styles");
