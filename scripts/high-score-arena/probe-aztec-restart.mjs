@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import {createAztecLocalAttempt} from '../../js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs';
+import {createLocalScoreReader} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 // Original cartridge evidence only. No snapshot restore, level skip, memory write or submission.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -24,7 +26,8 @@ function boot(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
  return m;
 }
-function trial(m){
+function trial(m,local=createAztecLocalAttempt()){
+ const reader=createLocalScoreReader('aztec-challenge');
  const attempt=createAztecFirstGauntletBoundary(),retry=createAztecFirstGauntletBoundary();
  const finals=[],losses=[],cards=[];
  for(let frame=1;frame<=2130;frame++){
@@ -33,10 +36,19 @@ function trial(m){
   const fire=(frame>=1000&&frame<1029)||(frame>=1700&&frame<1820);
   m.joyPort1=255;m.joyPort2=fire?239:255;
   assert.equal(m.runFrame(),true);
-  if(frame<940)continue;
+
   const ram=m.mem.ram,r=m.vic2.regs,screenBase=(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535;
   const vic={d011:r[0x11],d016:r[0x16],d018:r[0x18]};
   const sample={ram,screenBase,vic,ran:true,frame};
+  const display=reader.observe(sample);
+  const retained=local.observe(sample,display);
+  if(frame>=952&&frame<1425)assert.equal(retained,null);
+  if(frame>=1425){
+   assert.equal(retained?.score,10);
+   assert.equal(retained.eligibleForSubmission,false);
+  }
+  if(frame===2130)assert.equal(display.players[0].score,20);
+  if(frame<940)continue;
   const event=attempt.observe(sample);
   if(event)finals.push(event);
   if(frame>=1500){
@@ -56,10 +68,10 @@ function trial(m){
  assert.deepEqual(finals,[{kind:'aztec-first-gauntlet-evidence',score:10,frame:1425,stableFrames:25,verified:false,eligibleForSubmission:false}]);
  return {cards,losses,finals};
 }
-const machine=boot(),first=trial(machine);
+const local=createAztecLocalAttempt(),machine=boot(),first=trial(machine,local);
 assert.deepEqual(trial(boot()),first,'A fresh cartridge boot must reproduce the independent attempt');
 // Exercise the emulator's normal power cycle on the same mounted cartridge.
 machine.reset();
-const restarted=trial(machine);
+const restarted=trial(machine,local);
 assert.deepEqual(restarted,first,'Reset must reproduce a fresh zero card and independent five-life final');
 console.log('AZTEC_RESTART_EVIDENCE',JSON.stringify({coldBoots:2,mountedResets:1,firstFinal:10,continuation:20,finalsPerBoot:first.finals.length,evidenceOnly:true}));
