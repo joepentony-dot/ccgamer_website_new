@@ -269,3 +269,22 @@ for(const [key,p_game_key] of Object.entries(GAMES)){
   });
  }
 }
+
+for(const key of ['dropzone','paradroid']){
+ test(key+' distinguishes missing, refused and failed pilot checks without claiming a start',()=>{
+  const e=createHostedAcceptanceEvidence(key),body={p_game_key:GAMES[key]};
+  const check=(response,status=200,order)=>call(e,'pilot_admitted',body,response,status,order);
+  assert.equal(e.snapshot().pilotCheck,'unobserved');
+  assert.equal(call(e,'pilot_admitted',{},true).pilotCheck,'unobserved');
+  assert.equal(check(false).pilotCheck,'denied');
+  assert.equal(check(true,503).pilotCheck,'unavailable');
+  assert.equal(check({name}).pilotCheck,'unavailable');
+  assert.equal(check(true).pilotCheck,'admitted');
+  const result=check(false,200,8);
+  assert.equal(result.pilotCheck,'admitted');
+  assert.equal(result.attempts,0);
+  assert.equal(result.receiptAndRefreshConfirmed,false);
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE_TEST_NAME/);
+  assert.equal(check(false).pilotCheck,'denied');
+ });
+}

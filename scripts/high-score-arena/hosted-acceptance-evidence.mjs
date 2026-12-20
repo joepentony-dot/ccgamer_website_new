@@ -43,10 +43,19 @@ export function createHostedAcceptanceEvidence(game){
   streak=0;prior=null;replaced=retained=false;
  }
  const seen=new Set();
- const snapshot=()=>({game,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
+ let pilotCheck=game==='crossfire'?'not-required':'unobserved',lastPilotRequest=0;
+ const snapshot=()=>({game,pilotCheck,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
  function observe({origin,url,method,body,response,httpStatus,requestOrder,responseOrder}={}){
   if(origin!==SITE||method!=='POST'||typeof url!=='string'||!url.startsWith(SOURCE)||body?.p_game_key!==gameKey)return snapshot();
   const rpc=url.slice(SOURCE.length);
+  if(rpc==='ccg_arena_top5_pilot_admitted'&&game!=='crossfire'){
+   // Diagnostic only. Never substitute an admission check for a ranked start.
+   if(exact(body,['p_game_key'])&&positive(requestOrder)&&positive(responseOrder)&&requestOrder>lastPilotRequest&&requestOrder<responseOrder&&responseOrder>lastResponse){
+    lastPilotRequest=requestOrder;
+    pilotCheck=httpStatus===200&&typeof response==='boolean'?(response?'admitted':'denied'):'unavailable';
+   }
+   return snapshot();
+  }
   if(!['ccg_arena_top5_attempt','ccg_arena_top5_board','ccg_arena_top5_personal_best'].includes(rpc))return snapshot();
   if(!positive(requestOrder)||!positive(responseOrder)||requestOrder>=responseOrder||responseOrder<=lastResponse)return snapshot();
   lastResponse=responseOrder;
