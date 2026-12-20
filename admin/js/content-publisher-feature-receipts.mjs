@@ -2,7 +2,7 @@
 // artwork, descriptions or authorisation to make repository changes are stored.
 import { reviewIdentity, readSavedPublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { sameGameRecord, readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { featureKey } from './content-publisher-feature-identity.mjs?v=publisher-20261220-feature-related-proof';
+import { featureKey } from './content-publisher-feature-identity.mjs?v=publisher-20261220-feature-related-strict';
 const SHA = /^[a-f0-9]{40}$/;
 const ID = /^[A-Za-z0-9_-]{11}$/;
 const STATES = ['prepared', 'accepted', 'review', 'unconfirmed', 'live'];

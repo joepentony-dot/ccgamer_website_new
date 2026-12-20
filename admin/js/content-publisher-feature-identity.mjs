@@ -98,8 +98,22 @@ export function parseYoutubeReference(value) {
 // the actual public source record and the generated canonical/video/SEO fields.
 const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 function attributes(tag) {
-  const values = {};
-  for (const match of String(tag || '').matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) values[match[1].toLowerCase()] = match[2] ?? match[3];
+  // Generated HTML uses quoted attributes, but browsers also understand
+  // unquoted values and keep the first duplicate case-insensitive attribute.
+  // Refuse ambiguous or malformed markup rather than verify a different URL.
+  const empty=()=>Object.create(null);
+  const values=empty();
+  const opening=String(tag||'').match(/^<[a-z][a-z0-9:-]*\b([\s\S]*?)\/?\s*>$/i);
+  if(!opening) return empty();
+  let rest=opening[1];
+  while(rest.trim()) {
+    const match=rest.match(/^\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/);
+    if(!match) return empty();
+    const key=match[1].toLowerCase();
+    if(Object.hasOwn(values,key)) return empty();
+    values[key]=match[2]??match[3]??match[4]??'';
+    rest=rest.slice(match[0].length);
+  }
   return values;
 }
 
@@ -148,8 +162,8 @@ export function publishedRelatedFeaturesMatch({entry,records,expectedRecords=rec
   const grids=[...section.matchAll(/<ul\b([^>]*)>([\s\S]*?)<\/ul>/gi)]
     .filter(match=>attributes('<ul'+match[1]+'>').class?.split(/\s+/).includes('retro-video-page__related-grid'));
   if(grids.length!==1) return false;
-  const cards=[...grids[0][2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
-    .filter(match=>attributes('<a'+match[1]+'>').class?.split(/\s+/).includes('retro-video-page__related-card'));
+  const cards=[...grids[0][2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
+  if(cards.some(match=>!attributes('<a'+match[1]+'>').class?.split(/\s+/).includes('retro-video-page__related-card'))) return false;
   const leaf=(source,tag,cls,value)=>{
     const matches=[...source.matchAll(new RegExp(`<${tag}\\b([^>]*)>([^<>]*)<\\/${tag}>`,'gi'))]
       .filter(match=>attributes('<'+tag+match[1]+'>').class?.split(/\s+/).includes(cls));

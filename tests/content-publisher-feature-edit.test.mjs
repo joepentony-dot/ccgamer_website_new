@@ -264,3 +264,21 @@ test('related-only edit refuses stale generated HTML, ordered href drift, stale 
     nextSection.replace(/<img src="[^"]+"/,'<img src="https://example.org/stale.webp"')
   ]) assert.equal(verify(oldHtml.replace(oldSection,section)),false);
 });
+
+test('related-card proof rejects ambiguous duplicate attributes and extra grid links',()=>{
+  const records=catalogues()['retro-specials'];
+  const entry=records.find(record=>record.slug==='50-essential-commodore-64-games');
+  const html=fs.readFileSync(entry.type+'/'+entry.slug+'/index.html','utf8');
+  const section=html.match(/<section class="retro-video-page__related">[\s\S]*?<\/section>/)[0];
+  const verify=part=>publishedFeatureMatches({entry,records,expectedRecords:records,html:html.replace(section,()=>part)});
+  assert.equal(verify(section),true);
+  for (const invalid of [
+    section.replace(/<a class="retro-video-page__related-card" href="([^"]+)"/,'<a class="retro-video-page__related-card" href="/wrong/" HREF="$1"'),
+    section.replace(/<img src="([^"]+)"/,'<img src="/wrong.webp" SRC="$1"'),
+    section.replace(/<a class="retro-video-page__related-card" href="([^"]+)"/,'<a class="retro-video-page__related-card" href=/wrong/ HREF="$1"'),
+    section.replace('</ul>','<li><a href="/unexpected/">Unverified extra link</a></li></ul>')
+  ]) {
+    assert.notEqual(invalid,section);
+    assert.equal(verify(invalid),false);
+  }
+});

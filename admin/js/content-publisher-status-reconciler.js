@@ -1,5 +1,5 @@
-import { publisherScope, publisherAccount, isProduction, resolveReceiptContent, sourceReceipts } from './content-publisher-source-receipts.mjs?v=publisher-20261220-feature-related-proof';
-import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-feature-related-proof';
+import { publisherScope, publisherAccount, isProduction, resolveReceiptContent, sourceReceipts } from './content-publisher-source-receipts.mjs?v=publisher-20261220-feature-related-strict';
+import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-feature-related-strict';
 import { readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs?v=20261220-feature-edit';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
