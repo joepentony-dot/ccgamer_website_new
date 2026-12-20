@@ -1,5 +1,6 @@
+import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
-import { parseYoutubeReference } from './content-publisher-feature-identity.mjs?v=20261220-receipts';
+import { parseYoutubeReference } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, requireCurrentGameBaseline, updatedSourceUrls } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
@@ -23,6 +24,7 @@ export async function ccgUpdateExistingGame(baseline) {
 
   // Capture the selection, form and files synchronously before any repository request.
   const entry = ccgBuildEditedGame(baseline);
+  const youtubeUrl = ccgGameValue('youtubeUrl');
   const thumbnailFile = document.querySelector('[data-game-thumbnail-file]')?.files?.[0] || null;
   const boxFile = document.querySelector('[data-game-box3d-file]')?.files?.[0] || null;
   const button = document.querySelector('[data-publish-game]');
@@ -34,21 +36,8 @@ export async function ccgUpdateExistingGame(baseline) {
 
   try {
     const baseSha = await readPublishingHead(endpoint => ccgEditRequest(config, endpoint), config.branch);
-    const snapshot = { ...config, branch: baseSha };
-    const source = await ccgEditFetchJsonFile(snapshot, CCG_EDIT_SOURCE_PATH);
-    const index = source.data.findIndex((game) => String(game?.slug || '').toLowerCase() === originalSlug.toLowerCase());
-    if (index < 0) throw new Error('The selected game is no longer present in GitHub. Refresh the publisher and select it again.');
-
-    const original = source.data[index];
-    requireCurrentGameBaseline(baseline, original, originalSlug);
-    const errors = ccgValidateEditedGame(entry, source.data, index);
-    ccgEditValidation(errors);
-    if (errors.length) {
-      ccgEditStep('source', 'error', 'Validation failed');
-      return;
-    }
-
-    if (boxFile && boxFile.type !== 'image/webp') throw new Error('3D box optimisation has not finished. Wait for the “3D box ready” message and try again.');
+    const { source, index, original } = await checkExistingGame({ baseline, config, baseSha, originalSlug, entry, thumbnailFile, boxFile, youtubeUrl });
+    ccgEditValidation([]);
     const sourceChanged = JSON.stringify(entry) !== JSON.stringify(original);
     const files = [];
     if (sourceChanged) {
@@ -60,8 +49,6 @@ export async function ccgUpdateExistingGame(baseline) {
 
     if (thumbnailFile) {
       files.push({ path: entry.thumbnail, base64: await ccgFileBase64(thumbnailFile) });
-    } else if (entry.thumbnail !== original.thumbnail && !(await ccgEditFileExists(snapshot, entry.thumbnail))) {
-      throw new Error(`Thumbnail does not exist at ${entry.thumbnail}. Select the image file or restore the previous path.`);
     }
 
     const boxPath = `${CCG_EDIT_BOX_PREFIX}${ccgSlugify(entry.slug)}.webp`;
@@ -70,7 +57,7 @@ export async function ccgUpdateExistingGame(baseline) {
     if (!files.length) {
       ccgEditStep('source', 'ok', 'No changes');
       ccgEditNotNeeded();
-      ccgEditStep('live', 'ok', 'Already live');
+      ccgEditStep('live', 'running', 'Not reverified');
       ccgEditLog('No game data or asset changes were detected. Nothing was committed.');
       return;
     }
@@ -95,7 +82,7 @@ export async function ccgUpdateExistingGame(baseline) {
 
     if (result.mode === 'noop') {
       ccgEditNotNeeded();
-      ccgEditStep('live', 'ok', 'Already live');
+      ccgEditStep('live', 'running', 'Not reverified');
       return;
     }
 
@@ -121,6 +108,49 @@ export async function ccgUpdateExistingGame(baseline) {
   } finally {
     ccgEditButton(button, false, 'Update Game');
   }
+}
+
+// The submit path and the dashboard preflight share these pinned-read checks.
+export async function preflightExistingGame(baseline, config, baseSha) {
+  const originalSlug = String(document.querySelector('[data-game-edit-select]')?.value || '').trim();
+  if (!baseline || baseline.slug !== originalSlug) throw new Error('Choose an existing game before updating.');
+  return checkExistingGame({
+    baseline, config, baseSha, originalSlug,
+    entry: ccgBuildEditedGame(baseline),
+    youtubeUrl: ccgGameValue('youtubeUrl'),
+    thumbnailFile: document.querySelector('[data-game-thumbnail-file]')?.files?.[0] || null,
+    boxFile: document.querySelector('[data-game-box3d-file]')?.files?.[0] || null
+  });
+}
+
+async function checkExistingGame({ baseline, config, baseSha, originalSlug, entry, thumbnailFile, boxFile, youtubeUrl }) {
+  const snapshot = { ...config, branch: baseSha };
+  const source = await ccgEditFetchJsonFile(snapshot, CCG_EDIT_SOURCE_PATH);
+  if (!Array.isArray(source.data)) throw new Error('The current game catalogue is not an array.');
+  const indexes = source.data.map((game, index) => String(game?.slug || '').toLowerCase() === originalSlug.toLowerCase() ? index : -1).filter(index => index >= 0);
+  if (indexes.length !== 1) throw new Error('The selected game is missing or duplicated in GitHub.');
+  const index = indexes[0], original = source.data[index];
+  requireCurrentGameBaseline(baseline, original, originalSlug);
+  const errors = ccgValidateEditedGame(entry, source.data, index, youtubeUrl);
+  if (errors.length) throw new Error(errors.join(' '));
+  // Existing legacy artwork remains unchanged; new/changed artwork must obey today's budget.
+  if (thumbnailFile) await verifyEditArtwork(entry.thumbnail, thumbnailFile);
+  else if (entry.thumbnail !== original.thumbnail) {
+    const payload = await ccgEditRequest(snapshot, '/contents/' + ccgEncodePath(entry.thumbnail) + '?ref=' + encodeURIComponent(baseSha));
+    if (payload?.encoding !== 'base64' || typeof payload.content !== 'string') throw new Error('Changed thumbnail bytes could not be verified.');
+    const bytes = Uint8Array.from(atob(payload.content.replace(/\s+/g, '')), char => char.charCodeAt(0));
+    validateEditArtworkBytes(entry.thumbnail, bytes);
+  }
+  if (boxFile) await verifyEditArtwork(CCG_EDIT_BOX_PREFIX + ccgSlugify(entry.slug) + '.webp', boxFile);
+  return { source, index, original };
+}
+function validateEditArtworkBytes(path, bytes) {
+  const result = validateGameArtwork(bytes, { path, maxBytes: 500 * 1024 });
+  if (!result.ok) throw new Error('Changed artwork cannot publish: ' + result.errors.join(' '));
+}
+async function verifyEditArtwork(path, file) {
+  if (file.type !== 'image/webp') throw new Error('Wait until changed artwork is optimised as WebP.');
+  validateEditArtworkBytes(path, new Uint8Array(await file.arrayBuffer()));
 }
 
 function ccgBuildEditedGame(original) {
@@ -161,7 +191,7 @@ function ccgBuildEditedGame(original) {
   return entry;
 }
 
-function ccgValidateEditedGame(entry, games, index) {
+function ccgValidateEditedGame(entry, games, index, youtubeUrl) {
   const errors = [];
   if (!entry.title) errors.push('Title is required.');
   if (!['C64', 'AMIGA'].includes(entry.system)) errors.push('System must be C64 or AMIGA.');
@@ -173,8 +203,8 @@ function ccgValidateEditedGame(entry, games, index) {
   if (words > 165) errors.push('Description must be 165 words or fewer.');
   if (!/[.!?][”"']?$/.test(entry.description)) errors.push('Description must end at a sentence boundary.');
   if (!/^[A-Za-z0-9_-]{11}$/.test(entry.videoid)) errors.push('A valid 11-character YouTube video ID is required.');
-  if (ccgGameValue('youtubeUrl') && parseYoutubeReference(ccgGameValue('youtubeUrl')) !== entry.videoid) errors.push('The YouTube URL and ID must match a supported YouTube address.');
-  if (!entry.thumbnail.startsWith(CCG_EDIT_THUMB_PREFIX) || !/\.(?:png|jpe?g|webp)$/i.test(entry.thumbnail)) errors.push(`Thumbnail must be inside ${CCG_EDIT_THUMB_PREFIX}`);
+  if (youtubeUrl && parseYoutubeReference(youtubeUrl) !== entry.videoid) errors.push('The YouTube URL and ID must match a supported YouTube address.');
+  if (!isSafePublisherThumbnailPath(entry.thumbnail)) errors.push(`Thumbnail must be inside ${CCG_EDIT_THUMB_PREFIX}`);
   if (!entry.genres.length) errors.push('Choose at least one genre.');
   if (!entry.credits.publisher.length) errors.push('Publisher is required.');
   if (!Number.isInteger(entry.ccg_rating) || entry.ccg_rating < 1 || entry.ccg_rating > 10) errors.push('CCG rating must be 1–10.');
@@ -269,11 +299,6 @@ async function ccgEditFetchJsonFile(config, path) {
   const payload = await ccgEditRequest(config, `/contents/${ccgEncodePath(path)}?ref=${encodeURIComponent(config.branch)}`);
   if (!payload?.content) throw new Error(`GitHub did not return ${path}.`);
   return { data: JSON.parse(ccgDecode(payload.content)), sha: payload.sha };
-}
-
-async function ccgEditFileExists(config, path) {
-  try { await ccgEditRequest(config, `/contents/${ccgEncodePath(path)}?ref=${encodeURIComponent(config.branch)}`); return true; }
-  catch (error) { if (error.status === 404) return false; throw error; }
 }
 
 async function ccgEditRequest(config, endpoint, options = {}) {

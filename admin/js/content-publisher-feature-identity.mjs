@@ -143,3 +143,24 @@ export function publishedFeatureMatches({ entry, records, html, siteOrigin = 'ht
     primary.length === 1 && exactText('p', 'retro-video-page__description', entry.description, primary[0][2]) &&
     membersLabel === Boolean(entry.membersOnly);
 }
+
+
+// Restore only the specific edited record, never replace a whole historical catalogue.
+export function planFeatureRollback({ receipt, previousRecords, preparedRecords, datasets }) {
+  requireFeatureDatasets(datasets);
+  const key = receipt.type + ':' + receipt.slug;
+  if (!Array.isArray(previousRecords) || !Array.isArray(preparedRecords)) throw new Error('Both immutable catalogue revisions are required.');
+  const before = previousRecords.filter(record => featureKey(record) === key);
+  const submitted = preparedRecords.filter(record => featureKey(record) === key);
+  if (before.length !== 1) throw new Error('No unique previous record exists. Removing newly created features requires a separate reviewed change.');
+  if (submitted.length !== 1 || submitted[0].youtubeId !== receipt.videoId ||
+      before[0].id !== submitted[0].id || sameGameRecord(before[0], submitted[0])) throw new Error('The saved revision is not a verified feature edit.');
+  const current = datasets[receipt.type];
+  const indexes = current.map((record, index) => featureKey(record) === key ? index : -1).filter(index => index >= 0);
+  if (indexes.length !== 1 || !sameGameRecord(current[indexes[0]], submitted[0])) throw new Error('The current feature differs from the saved edit. Rollback would overwrite newer work; nothing was changed.');
+  const duplicate = findFeatureDuplicate(before[0], datasets, { type: receipt.type, index: indexes[0] });
+  if (duplicate) throw new Error('Restoring this record would create a duplicate ' + duplicate.reason + '.');
+  const nextEntries = current.slice();
+  nextEntries[indexes[0]] = before[0];
+  return { previous: before[0], submitted: submitted[0], nextEntries };
+}

@@ -2,7 +2,7 @@
 // artwork, descriptions or authorisation to make repository changes are stored.
 import { reviewIdentity, readSavedPublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { sameGameRecord, readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { featureKey } from './content-publisher-feature-identity.mjs?v=20261220-receipts';
+import { featureKey } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 const SHA = /^[a-f0-9]{40}$/;
 const ID = /^[A-Za-z0-9_-]{11}$/;
 const STATES = ['prepared', 'accepted', 'review', 'unconfirmed', 'live'];
@@ -15,9 +15,10 @@ function cleanReceipt(value) {
   let identity;
   try { identity = reviewIdentity('feature', value.slug, value.type); } catch { return null; }
   if (value.identity !== identity || (value.prNumber != null && (!Number.isSafeInteger(value.prNumber) || value.prNumber < 1))) return null;
+  if (value.rollbackOf != null && !SHA.test(value.rollbackOf)) return null;
   return { version: SCHEMA, identity, type: value.type, slug: value.slug, videoId: value.videoId,
     sourceSha: value.sourceSha, baseSha: value.baseSha, treeSha: value.treeSha, status: value.status,
-    createdAt: value.createdAt, updatedAt: value.updatedAt, ...(value.prNumber ? { prNumber: value.prNumber } : {}) };
+    createdAt: value.createdAt, updatedAt: value.updatedAt, ...(value.prNumber ? { prNumber: value.prNumber } : {}), ...(value.rollbackOf ? { rollbackOf: value.rollbackOf } : {}) };
 }
 function safeScope(userId, config) {
   if (!userId || !/^[A-Za-z0-9-]+$/.test(config?.owner || '') || !/^[A-Za-z0-9_.-]+$/.test(config?.repo || '') ||
@@ -59,6 +60,21 @@ export function openFeatureReceipts({ storage, userId, config, now = Date.now })
       storage.setItem(key(record.type, record.slug), JSON.stringify(record));
       // A failed storage write must stop the Git ref operation.
       if (read(record.type, record.slug)?.sourceSha !== sourceSha) throw new Error('Could not retain the publication receipt. No Git ref was updated.');
+      return record;
+    },
+    // The caller must first prove the original exact source is still current.
+    // Persist the rollback revision before creating its review branch, retaining
+    // the original commit pointer for audit and recovery.
+    prepareRollback(prior, { entry, sourceSha, baseSha, treeSha }) {
+      const latest = read(prior.type, prior.slug);
+      if (!latest || latest.sourceSha !== prior.sourceSha || latest.baseSha !== prior.baseSha || latest.treeSha !== prior.treeSha ||
+          entry.type !== prior.type || entry.slug !== prior.slug) throw new Error('The selected publication receipt changed. Reopen it before rollback.');
+      const time = now();
+      const record = cleanReceipt({ version: SCHEMA, identity: prior.identity, type: prior.type, slug: prior.slug,
+        videoId: entry.youtubeId, sourceSha, baseSha, treeSha, status: 'prepared', createdAt: time, updatedAt: time, rollbackOf: prior.sourceSha });
+      if (!record) throw new Error('Cannot retain the exact rollback revision.');
+      storage.setItem(key(record.type, record.slug), JSON.stringify(record));
+      if (read(record.type, record.slug)?.sourceSha !== sourceSha) throw new Error('Could not retain rollback receipt. No Git ref was updated.');
       return record;
     },
     update(record, status, prNumber = record.prNumber) {

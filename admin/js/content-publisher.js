@@ -1,11 +1,12 @@
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
-import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-receipts';
+import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-dashboard';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy } from './content-publisher-status-reconciler.js?v=publisher-20261220-receipts';
-import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches } from './content-publisher-feature-identity.mjs?v=20261220-receipts';
+import { getExistingGameDraftBaseline, isGamePublisherBusy } from './content-publisher-status-reconciler.js?v=publisher-20261220-dashboard';
+import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-dashboard';
+import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
@@ -54,6 +55,7 @@ const FEATURE_LABELS = {
   'amiga-demo-music': 'Amiga Demo / Music'
 };
 
+const preflightGeneration = { game: 0, feature: 0, zzap: 0 };
 const state = {
   games: [],
   sections: {
@@ -70,7 +72,7 @@ const state = {
   publisherUserId: null,
   featureBusy: false,
   featureEditVersion: 0,
-  currentTab: 'game',
+  currentTab: 'overview',
   lastPublish: null,
   gameDescriptionTouched: false
 };
@@ -145,6 +147,7 @@ async function init() {
       canUseFeatureDraft: () => el.featureMode?.value !== 'edit',
       featureMode: el.featureMode,
       onRestore(kind) {
+        invalidatePreflight(kind);
         if (kind === 'game') {
           state.gameSlugTouched = true; state.gameIdTouched = true; state.gameDescriptionTouched = true;
           updateGameCanonicalPreview(); renderVideoPreview('game');
@@ -163,6 +166,7 @@ async function init() {
       form: el.gameForm,
       getBaseline: getExistingGameDraftBaseline,
       onRestore() {
+        invalidatePreflight('game');
         state.gameSlugTouched = true; state.gameIdTouched = true; state.gameDescriptionTouched = true;
         updateGameCanonicalPreview(); renderVideoPreview('game');
         document.querySelector('[data-game-field="description"]')?.dispatchEvent(new Event('input', { bubbles: true }));
@@ -171,13 +175,14 @@ async function init() {
     installExistingFeatureDrafts({
       userId: access.session?.user?.id, form: el.featureForm,
       getBaseline: getFeatureEditBaseline,
-      onRestore() { state.featureEditVersion++; state.featureSlugTouched = true; renderVideoPreview('feature'); }
+      onRestore() { invalidatePreflight('feature'); state.featureEditVersion++; state.featureSlugTouched = true; renderVideoPreview('feature'); }
     });
     // Reset only after the creation-draft mode listener flushes its old snapshot.
     el.featureMode?.addEventListener('change', () => {
       if (el.featureMode.value === 'create') resetFeatureForm();
     });
     renderFeatureReceiptOptions();
+    renderDashboard();
     document.body.dataset.publisherReady = 'true';
   } catch (error) {
     document.body.dataset.publisherReady = 'true';
@@ -191,6 +196,15 @@ function bindEvents() {
     button.addEventListener('click', () => activateTab(button.dataset.tab || 'game'));
   });
 
+  document.querySelectorAll('[data-open-publisher-tab]').forEach(button => button.addEventListener('click', () => activateTab(button.dataset.openPublisherTab)));
+  document.querySelectorAll('[data-preflight]').forEach(button => button.addEventListener('click', () => void runPublishingPreflight(button.dataset.preflight)));
+  for (const kind of ['game', 'feature', 'zzap']) {
+    for (const event of ['input', 'change', 'reset']) el[kind + 'Form']?.addEventListener(event, () => invalidatePreflight(kind));
+  }
+  document.addEventListener('ccg:game-edit-selection', () => invalidatePreflight('game'));
+  document.addEventListener('ccg:feature-edit-selection', () => invalidatePreflight('feature'));
+  for (const node of [el.githubOwner, el.githubRepo, el.githubBranch, el.githubToken]) node?.addEventListener('input', () => { for (const kind of ['game','feature','zzap']) invalidatePreflight(kind); renderDashboard(); });
+  document.querySelector('[data-action="rollback-feature-receipt"]')?.addEventListener('click', () => void rollbackSelectedFeature());
   el.refresh?.addEventListener('click', refreshLiveData);
   el.showUnverified?.addEventListener('click', toggleUnverifiedList);
   el.resetGame?.addEventListener('click', resetGameForm);
@@ -263,13 +277,14 @@ function bindEvents() {
 
 function tabFromHash() {
   const value = String(window.location.hash || '').replace(/^#/, '').toLowerCase();
-  if (value === 'video' || value === 'zzap' || value === 'status' || value === 'game') return value;
-  return 'game';
+  if (['overview','game','video','zzap','status'].includes(value)) return value;
+  return 'overview';
 }
 
 function activateTab(tabName, updateHash = true) {
-  const tab = ['game', 'video', 'zzap', 'status'].includes(tabName) ? tabName : 'game';
+  const tab = ['overview','game', 'video', 'zzap', 'status'].includes(tabName) ? tabName : 'overview';
   state.currentTab = tab;
+  if (tab === 'overview') renderDashboard();
 
   el.tabs.forEach((button) => {
     const active = button.dataset.tab === tab;
@@ -330,6 +345,8 @@ function clearSavedToken() {
   if (el.rememberToken) el.rememberToken.checked = false;
   setGithubStatus('Saved GitHub publishing token cleared from this browser.', false);
   setHealthBadge('GitHub token needed', 'warning');
+  for (const kind of ['game','feature','zzap']) invalidatePreflight(kind);
+  renderDashboard();
 }
 
 function getGithubConfig() {
@@ -372,8 +389,10 @@ async function refreshLiveData() {
     renderVideoPreview('game');
     renderVideoPreview('feature');
     setHealthBadge('Live data loaded', 'ok');
+    document.querySelector('[data-dashboard-refresh]').textContent = 'Public data refreshed ' + new Date().toLocaleString();
   } catch (error) {
     setHealthBadge('Live data error', 'warning');
+    document.querySelector('[data-dashboard-refresh]').textContent = 'Public data refresh failed; displayed counts may be stale.';
     if (el.healthSummary) el.healthSummary.textContent = `Could not refresh one or more data files: ${error.message}`;
     writeLog(`Live data refresh failed: ${error.message}`, true);
   }
@@ -530,6 +549,7 @@ function renderVideoPreview(kind) {
 }
 
 function resetGameForm() {
+  invalidatePreflight('game');
   el.gameForm?.reset();
   state.gameSlugTouched = false;
   state.gameIdTouched = false;
@@ -657,6 +677,7 @@ async function reloadFeatureFromGithub() {
 }
 
 function resetFeatureForm() {
+  invalidatePreflight('feature');
   el.featureForm?.reset();
   state.featureSlugTouched = false;
   setFeatureValue('type', 'retro-specials');
@@ -665,6 +686,7 @@ function resetFeatureForm() {
 }
 
 function resetZzapForm() {
+  invalidatePreflight('zzap');
   el.zzapForm?.reset();
   clearValidation(el.zzapValidation);
   updateZzapPreview();
@@ -951,9 +973,25 @@ async function publishGame(event) {
 
   try {
     if (config.branch !== 'main') throw new Error('Select main in the publishing connection for a new game.');
-    const ref = await githubRequest(config, '/git/ref/heads/main');
-    const sourceBase = ref?.object?.sha;
-    if (!sourceBase) throw new Error('Could not resolve the game catalogue revision.');
+    const sourceBase = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
+    const files = await prepareNewGameFiles(config, sourceBase, entry, thumbnailFile, box3dFile);
+    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { sourceBase });
+    state.lastPublish = { type: 'game', entry, result };
+    setPipelineStep('source', 'ok', 'Source saved');
+    writeLog(`Game source saved for build: ${result.commitSha}`);
+    document.dispatchEvent(new CustomEvent('ccg:game-intake-saved', {
+      detail: { title: entry.title, slug: entry.slug, videoId: entry.videoid, sourceSha: result.commitSha }
+    }));
+  } catch (error) {
+    setPipelineStep('source', 'error', 'Failed');
+    writeLog(`Game publish failed: ${error.message}`, true);
+  } finally {
+    delete document.body.dataset.publisherOperation;
+    setButtonBusy(publishButton, false, 'Publish Game');
+  }
+}
+
+async function prepareNewGameFiles(config, sourceBase, entry, thumbnailFile, box3dFile) {
     const latestGames = await fetchGithubJsonFile({ ...config, branch: sourceBase }, SOURCE_PATHS.games);
     if (!Array.isArray(latestGames)) throw new Error('GitHub games/games.json is not an array.');
 
@@ -992,20 +1030,7 @@ async function publishGame(event) {
       // Optional: existing slug-based box artwork is discovered by the public page.
       await validateRepositoryArtwork({ ...config, branch: sourceBase }, boxPath, NEW_GAME_BOX3D_MAX_BYTES, '3D box', false);
     }
-    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { sourceBase });
-    state.lastPublish = { type: 'game', entry, result };
-    setPipelineStep('source', 'ok', 'Source saved');
-    writeLog(`Game source saved for build: ${result.commitSha}`);
-    document.dispatchEvent(new CustomEvent('ccg:game-intake-saved', {
-      detail: { title: entry.title, slug: entry.slug, videoId: entry.videoid, sourceSha: result.commitSha }
-    }));
-  } catch (error) {
-    setPipelineStep('source', 'error', 'Failed');
-    writeLog(`Game publish failed: ${error.message}`, true);
-  } finally {
-    delete document.body.dataset.publisherOperation;
-    setButtonBusy(publishButton, false, 'Publish Game');
-  }
+    return files;
 }
 
 function box3dPathForSlug(slug) {
@@ -1106,7 +1131,7 @@ function renderFeatureReceiptOptions(preferred) {
     const selected = preferred || select.value;
     const rows = featureReceiptStore().list();
     select.replaceChildren(new Option('Select saved feature publication…', ''));
-    for (const row of rows) select.add(new Option(`${row.type} / ${row.slug} · ${row.status}`, row.identity));
+    for (const row of rows) select.add(new Option(`${row.type} / ${row.slug} · ${row.rollbackOf ? 'rollback · ' : ''}${row.status}`, row.identity));
     select.value = rows.some(row => row.identity === selected) ? selected : rows[0]?.identity || '';
     renderFeatureReceiptDetails();
   } catch (error) { setFeatureReceiptMessage(`Local publication recovery unavailable: ${error.message}`); }
@@ -1116,10 +1141,15 @@ function selectedFeatureReceipt(store = featureReceiptStore()) {
   return store.list().find(row => row.identity === identity) || null;
 }
 function renderFeatureReceiptDetails() {
+  renderDashboard();
+  const rollback = document.querySelector('[data-action="rollback-feature-receipt"]');
+  const rollbackLink = document.querySelector('[data-feature-rollback-link]');
+  if (rollbackLink) rollbackLink.hidden = true;
   const check = document.querySelector('[data-action="check-feature-receipt"]');
   const forget = document.querySelector('[data-action="forget-feature-receipt"]');
   const link = document.querySelector('[data-feature-receipt-link]');
   const row = selectedFeatureReceipt();
+  if (rollback) rollback.disabled = !row;
   if (check) check.disabled = !row;
   if (forget) forget.disabled = !row;
   if (link) {
@@ -1130,7 +1160,7 @@ function renderFeatureReceiptDetails() {
       link.textContent = row.prNumber ? 'Open saved review' : 'Open prepared commit';
     }
   }
-  setFeatureReceiptMessage(row ? `Saved revision ${row.sourceSha.slice(0, 8)} · ${row.status}. Check the current GitHub source and live page without submitting again.` : 'No feature publication receipt is saved for this account and repository.');
+  setFeatureReceiptMessage(row ? `Saved revision ${row.sourceSha.slice(0, 8)} · ${row.status}${row.rollbackOf ? ' · rollback of ' + row.rollbackOf.slice(0, 8) : ''}. Check the current GitHub source and live page without submitting again.` : 'No feature publication receipt is saved for this account and repository.');
 }
 async function checkSelectedFeatureReceipt() {
   if (document.body.dataset.publisherOperation || isGamePublisherBusy() || state.featureBusy) return setFeatureReceiptMessage('Another publishing operation is active. Wait before checking this receipt.');
@@ -1154,6 +1184,54 @@ async function checkSelectedFeatureReceipt() {
   } catch (error) { setFeatureReceiptMessage(`Not confirmed: ${error.message}. The saved receipt was retained.`); }
   finally { delete document.body.dataset.publisherOperation; }
 }
+async function rollbackSelectedFeature() {
+  if (document.body.dataset.publisherOperation || isGamePublisherBusy() || state.featureBusy) return setFeatureReceiptMessage('Another publishing operation is active.');
+  let config, row, store, prepared;
+  try {
+    config = getGithubConfig();
+    store = featureReceiptStore(config);
+    row = selectedFeatureReceipt(store);
+    if (!row) throw new Error('Select a saved feature receipt.');
+    if (config.branch !== 'main' || config.owner.toLowerCase() !== DEFAULT_GITHUB_OWNER || config.repo.toLowerCase() !== DEFAULT_GITHUB_REPO) throw new Error('Rollback is restricted to the production repository main.');
+  } catch (error) { return setFeatureReceiptMessage(error.message); }
+  document.body.dataset.publisherOperation = 'rollback';
+  const button = document.querySelector('[data-action="rollback-feature-receipt"]');
+  button.disabled = true;
+  try {
+    setFeatureReceiptMessage('Checking prior, prepared and current immutable revisions…');
+    const commit = await githubRequest(config, '/git/commits/' + row.sourceSha);
+    if (commit?.sha !== row.sourceSha || commit.tree?.sha !== row.treeSha || commit.parents?.length !== 1 || commit.parents[0].sha !== row.baseSha) throw new Error('The saved commit identity could not be verified.');
+    const baseSha = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
+    const fetchRecords = (type, sha) => fetchGithubJsonFile({ ...config, branch: sha }, SOURCE_PATHS[type]);
+    const [previousRecords, preparedRecords, datasets] = await Promise.all([
+      fetchRecords(row.type, row.baseSha), fetchRecords(row.type, row.sourceSha),
+      Promise.all(FEATURE_TYPES.map(async type => [type, await fetchRecords(type, baseSha)])).then(Object.fromEntries)
+    ]);
+    const plan = planFeatureRollback({ receipt: row, previousRecords, preparedRecords, datasets });
+    if (selectedFeatureReceipt()?.sourceSha !== row.sourceSha || !sameConnection(config)) throw new Error('The selected receipt or connection changed. Reopen it before continuing.');
+    if (!window.confirm('Open a reviewed rollback for "' + plan.submitted.title + '" to restore "' + plan.previous.title + '" (previous video ' + plan.previous.youtubeId + ')? Only this record is restored. Newer or unrelated changes are never reverted. Nothing will merge automatically.')) {
+      setFeatureReceiptMessage('Rollback cancelled. No changes were made.'); return;
+    }
+    const result = await commitFiles(config, [{ path: SOURCE_PATHS[row.type], text: JSON.stringify(plan.nextEntries, null, 2) + '\n' }],
+      'Rollback feature edit: ' + row.slug, row.slug, { baseSha, identity: row.identity, reviewOnly: true, onPrepared: revision => {
+        prepared = store.prepareRollback(row, { entry: plan.previous, ...revision });
+      } });
+    if (result.mode !== 'pr') throw new Error('A reviewed rollback was not confirmed.');
+    prepared = store.update(prepared, 'review', result.prNumber);
+    if (sameConnection(config)) {
+      renderFeatureReceiptOptions(prepared.identity);
+      const link = document.querySelector('[data-feature-rollback-link]');
+      link.href = result.prUrl; link.hidden = false;
+      setFeatureReceiptMessage('Rollback review opened. Main and the live website have not been changed by this action. Independent review and deployment verification are required.');
+    }
+    writeLog('Feature rollback review: ' + result.prUrl);
+  } catch (error) {
+    if (prepared && sameConnection(config)) renderFeatureReceiptOptions(prepared.identity);
+    setFeatureReceiptMessage('Rollback not confirmed: ' + error.message + (prepared ? ' The exact rollback receipt was retained.' : '') + ' Inspect GitHub before retrying.');
+  }
+  finally { delete document.body.dataset.publisherOperation; button.disabled = false; }
+}
+
 function forgetSelectedFeatureReceipt() {
   if (document.body.dataset.publisherOperation) return;
   try {
@@ -1426,7 +1504,8 @@ async function validateRepositoryArtwork(config, path, maxBytes, label, required
   writeLog(`Existing ${label.toLowerCase()} verified in GitHub: ${result.width}×${result.height}, ${Math.ceil(result.byteLength / 1024)} KB; no duplicate upload needed.`);
 }
 
-async function commitFiles(config, files, message, slugHint, { sourceBase, baseSha, identity, onPrepared } = {}) {
+async function commitFiles(config, files, message, slugHint, { sourceBase, baseSha, identity, onPrepared, reviewOnly = false } = {}) {
+  if (reviewOnly && (sourceBase || config.branch !== 'main')) throw new Error('Reviewed changes must target main and cannot use intake.');
   const headSha = sourceBase || baseSha;
   if (!headSha) throw new Error(`Could not resolve ${config.branch} head commit.`);
 
@@ -1476,7 +1555,7 @@ async function commitFiles(config, files, message, slugHint, { sourceBase, baseS
   const existing = config.branch === 'main' ? await inspectPublisherReview(review) : null;
   // The receipt must be durable before any mutable ref or review operation.
   onPrepared?.({ sourceSha: commit.sha, baseSha: headSha, treeSha: tree.sha });
-  if (existing) return ensurePublisherReview(review);
+  if (reviewOnly || existing) return ensurePublisherReview(review);
   return advancePublishingRef({
     request, branch: config.branch, baseSha: headSha, commitSha: commit.sha,
     fallback: () => ensurePublisherReview(review)
@@ -1722,7 +1801,7 @@ function normalizeThumbnailPath(value, slug) {
 }
 
 function isSafeThumbnailPath(value) {
-  return String(value || '').startsWith(ALLOWED_THUMBNAIL_PREFIX) && /\.(?:png|jpe?g|webp)$/i.test(value);
+  return isSafePublisherThumbnailPath(value);
 }
 
 function extractYoutubeId(value) {
@@ -1828,4 +1907,90 @@ function escapeHtml(value) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function preflightResult(kind, stateName, message) {
+  const result = document.querySelector('[data-preflight-result="' + kind + '"]');
+  if (result) { result.dataset.state = stateName; result.textContent = message; }
+}
+function invalidatePreflight(kind) {
+  if (!Object.hasOwn(preflightGeneration, kind)) return;
+  preflightGeneration[kind]++;
+  preflightResult(kind, 'stale', 'Not checked for the current form. Run preflight again.');
+}
+function sameConnection(config) {
+  try { const now = getGithubConfig(); return ['owner','repo','branch','token'].every(key => config[key] === now[key]); } catch { return false; }
+}
+function formSnapshot(kind) {
+  return JSON.stringify(Array.from(el[kind + 'Form']?.querySelectorAll('input, select, textarea') || []).map(node =>
+    [node.value, node.checked, Array.from(node.selectedOptions || []).map(option => option.value)]));
+}
+function renderDashboard() {
+  const connection = document.querySelector('[data-dashboard-connection]');
+  if (connection) {
+    const target = featureReceiptConnection();
+    const token = el.githubToken?.value.trim();
+    connection.textContent = (target.owner || DEFAULT_GITHUB_OWNER) + '/' + (target.repo || DEFAULT_GITHUB_REPO) + ' · ' + (target.branch || DEFAULT_GITHUB_BRANCH) + ' · ' + (token ? 'Token entered (not verified)' : 'No token entered');
+  }
+  const activity = document.querySelector('[data-dashboard-activity]');
+  if (activity) {
+    try { const rows = featureReceiptStore().list(); activity.textContent = rows.length + ' saved feature receipt(s); ' + rows.filter(row => row.status !== 'live').length + ' not confirmed live. Inspect saved game jobs in Publishing Status too.'; }
+    catch { activity.textContent = 'Saved receipts unavailable for this connection.'; }
+  }
+}
+async function runPublishingPreflight(kind) {
+  if (document.body.dataset.publisherOperation || isGamePublisherBusy() || state.featureBusy) return preflightResult(kind, 'blocked', 'Wait for the active publishing operation.');
+  const button = document.querySelector('[data-preflight="' + kind + '"]');
+  const revision = ++preflightGeneration[kind];
+  const snapshot = formSnapshot(kind);
+  const gameBaseline = getExistingGameDraftBaseline();
+  const featureBaseline = getFeatureEditBaseline();
+  const thumbnailFile = el.gameThumbnailFile?.files?.[0];
+  const boxFile = el.gameBox3dFile?.files?.[0];
+  let config;
+  document.body.dataset.publisherOperation = 'preflight';
+  button.disabled = true;
+  preflightResult(kind, 'pending', 'Checking form and immutable GitHub source. No writes…');
+  try {
+    config = getGithubConfig();
+    const head = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
+    const pinned = { ...config, branch: head };
+    let detail;
+    if (kind === 'game') {
+      if (document.querySelector('[data-game-edit-mode]')?.value === 'edit') {
+        if (!gameBaseline) throw new Error('Choose an existing game first.');
+        await preflightExistingGame(gameBaseline, config, head);
+        detail = 'Existing record baseline, fields, duplicates and changed artwork checked.';
+      } else {
+        if (config.branch !== 'main') throw new Error('Select main for a new game.');
+        const entry = buildGameEntry();
+        const errors = validateGameEntry(entry);
+        if (errors.length) throw new Error(errors.join(' '));
+        await prepareNewGameFiles(config, head, entry, thumbnailFile, boxFile);
+        detail = 'Required fields, catalogue identity and WebP artwork checked.';
+      }
+    } else if (kind === 'feature') {
+      if (el.featureMode?.value === 'edit' && !featureBaseline) throw new Error('Choose an existing feature first.');
+      const entry = buildFeatureEntry();
+      const errors = validateFeatureEntry(entry, featureBaseline);
+      if (errors.length) throw new Error(errors.join(' '));
+      const prior = featureReceiptStore(config).get(entry.type, entry.slug);
+      if (prior && prior.status !== 'live') throw new Error('An unresolved receipt exists. Inspect Publishing Status first.');
+      const datasets = Object.fromEntries(await Promise.all(FEATURE_TYPES.map(async type => [type, await fetchGithubJsonFile(pinned, SOURCE_PATHS[type])])));
+      const planned = prepareFeatureWrite(entry, datasets, featureBaseline);
+      detail = planned.changed ? 'Fields, current baseline, cross-section duplicates and receipt checked.' : 'No source changes detected.';
+    } else if (kind === 'zzap') {
+      const year = Number(zzapValue('year'));
+      const parsed = parseZzapAwardsInput(zzapValue('records'), year);
+      if (parsed.errors.length) throw new Error(parsed.errors.join(' '));
+      if (await githubFileExists(pinned, 'data/zzap64-awards/' + year + '.json')) throw new Error('This historical award year already exists. No overwrite is allowed.');
+      detail = parsed.records.length + ' award records checked; year is not present at this revision.';
+    }
+    if (await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch) !== head) throw new Error('The source changed during preflight. Run it again.');
+    if (revision !== preflightGeneration[kind] || snapshot !== formSnapshot(kind) || !sameConnection(config) ||
+        (kind === 'game' && (gameBaseline !== getExistingGameDraftBaseline() || thumbnailFile !== el.gameThumbnailFile?.files?.[0] || boxFile !== el.gameBox3dFile?.files?.[0])) ||
+        (kind === 'feature' && featureBaseline !== getFeatureEditBaseline())) throw new Error('Form or connection changed during preflight. Run it again.');
+    preflightResult(kind, 'pass', 'Preflight passed at ' + head.slice(0, 8) + '. ' + detail + ' Metadata, review, deployment and live checks still follow submission.');
+  } catch (error) { if (revision === preflightGeneration[kind]) preflightResult(kind, 'blocked', 'Preflight blocked: ' + error.message); }
+  finally { delete document.body.dataset.publisherOperation; button.disabled = false; }
 }

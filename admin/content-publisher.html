@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="../resources/css/ccg-mode.css" />
   <link rel="stylesheet" href="../resources/css/ccg-admin.css" />
   <link rel="stylesheet" href="../resources/css/ccg-mobile-lite.css" />
-  <link rel="stylesheet" href="../resources/css/ccg-content-publisher.css?v=20261220-feature-edit" />
+  <link rel="stylesheet" href="../resources/css/ccg-content-publisher.css?v=20261220-dashboard" />
   <link rel="stylesheet" href="../resources/css/ccg-publisher-seo-preview.css" />
 </head>
 <body class="ccg-body ccg-admin" data-ccg-mode="c64" data-mode="c64" data-publisher-ready="false">
@@ -76,13 +76,25 @@
     </section>
 
     <nav class="publisher-tabs" aria-label="Publisher sections">
-      <button class="publisher-tab is-active" type="button" data-tab="game" aria-selected="true">Add Game</button>
+      <button class="publisher-tab is-active" type="button" data-tab="overview" aria-selected="true">Overview</button>
+      <button class="publisher-tab" type="button" data-tab="game" aria-selected="false">Games</button>
       <button class="publisher-tab" type="button" data-tab="video" aria-selected="false">Videos / Features</button>
       <button class="publisher-tab" type="button" data-tab="zzap" aria-selected="false">Zzap!64 Awards Year</button>
       <button class="publisher-tab" type="button" data-tab="status" aria-selected="false">Publishing Status</button>
     </nav>
 
-    <section class="publisher-panel is-active" data-panel="game">
+    <section class="publisher-panel is-active" data-panel="overview">
+      <div class="publisher-section-heading"><div><h2>Publishing dashboard</h2><p>Create, validate and track your catalogue updates in one place.</p></div></div>
+      <div class="publisher-dashboard-grid">
+        <article class="publisher-card"><h3>Games</h3><p>Add or edit C64 and Amiga records, artwork, credits and reviews.</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="game">Manage games</button></article>
+        <article class="publisher-card"><h3>Videos &amp; features</h3><p>Manage retro specials, events and Amiga demo/music pages.</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="video">Manage features</button></article>
+        <article class="publisher-card"><h3>Magazine awards</h3><p>Validate and add historical Zzap!64 award years.</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="zzap">Manage awards</button></article>
+        <article class="publisher-card"><h3>Recovery &amp; release status</h3><p data-dashboard-activity>Checking saved feature receipts…</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="status">Inspect publications</button></article>
+      </div>
+      <div class="publisher-card publisher-card--subtle"><h3>Publishing destination</h3><p data-dashboard-connection>Loading configuration…</p><p data-dashboard-refresh role="status">Public data has not been refreshed yet.</p><p>Run preflight before submitting. Preflight is read-only; each submission checks the current source again. Source acceptance is not proof of deployment.</p></div>
+    </section>
+
+    <section class="publisher-panel" data-panel="game" hidden>
       <div class="publisher-section-heading">
         <div>
           <h2>Add a C64 or Amiga game</h2>
@@ -248,6 +260,7 @@
           </div>
         </div>
 
+        <div class="publisher-preflight"><button class="ccg-btn ccg-btn--secondary" type="button" data-preflight="game">Run read-only preflight</button><div class="publisher-preflight-result" data-preflight-result="game" role="status" aria-live="polite">Not checked. Publishing will revalidate the current source.</div></div>
         <div class="publisher-validation" data-game-validation hidden></div>
 
         <div class="publisher-submit-row">
@@ -366,6 +379,7 @@
           </label>
         </div>
 
+        <div class="publisher-preflight"><button class="ccg-btn ccg-btn--secondary" type="button" data-preflight="feature">Run read-only preflight</button><div class="publisher-preflight-result" data-preflight-result="feature" role="status" aria-live="polite">Not checked. Publishing will revalidate the current source.</div></div>
         <div class="publisher-validation" data-feature-validation hidden></div>
 
         <div class="publisher-submit-row">
@@ -416,6 +430,7 @@
           <p>No magazine page numbers are required here; those are verified automatically against the official Zzap Bible.</p>
         </div>
 
+        <div class="publisher-preflight"><button class="ccg-btn ccg-btn--secondary" type="button" data-preflight="zzap">Run read-only preflight</button><div class="publisher-preflight-result" data-preflight-result="zzap" role="status" aria-live="polite">Not checked. Publishing will revalidate the current source.</div></div>
         <div class="publisher-validation" data-zzap-validation hidden></div>
 
         <div class="publisher-submit-row">
@@ -444,6 +459,8 @@
         <div class="publisher-header-actions">
           <button type="button" class="ccg-btn ccg-btn--secondary" data-action="check-feature-receipt" disabled>Check saved publication</button>
           <a class="ccg-btn ccg-btn--ghost" data-feature-receipt-link target="_blank" rel="noopener noreferrer" hidden>Open prepared commit</a>
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-action="rollback-feature-receipt" disabled>Prepare reviewed edit rollback</button>
+          <a class="ccg-btn ccg-btn--ghost" data-feature-rollback-link target="_blank" rel="noopener noreferrer" hidden>Open rollback review</a>
           <button type="button" class="ccg-btn ccg-btn--ghost" data-action="forget-feature-receipt" disabled>Forget local receipt</button>
         </div>
         <small role="status" data-feature-receipt-status>Checking saved publication receipts…</small>
@@ -512,8 +529,8 @@
   <script src="/js/ccg-supabase-client.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-auth-ui.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-game-seo-snippet.js" defer></script>
-  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-receipts"></script>
-  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-receipts"></script>
+  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-dashboard"></script>
+  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-dashboard"></script>
   <!-- ADMIN AUTH ISOLATION: do not include /js/ccg-global.js or /js/ccg-community-*.js on admin pages. -->
 </body>
 </html>

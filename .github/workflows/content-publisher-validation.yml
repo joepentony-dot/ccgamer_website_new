@@ -14,6 +14,7 @@ on:
       - "admin/js/content-publisher-review.mjs"
       - "admin/js/content-publisher-feature-receipts.mjs"
       - "tests/content-publisher-review-receipts.test.mjs"
+      - "tests/content-publisher-dashboard.test.mjs"
       - "tests/content-publisher-drafts.test.mjs"
       - "tests/content-publisher-feature-edit.test.mjs"
       - "admin/js/content-publisher-write-guard.mjs"
@@ -75,6 +76,7 @@ on:
       - "admin/js/content-publisher-review.mjs"
       - "admin/js/content-publisher-feature-receipts.mjs"
       - "tests/content-publisher-review-receipts.test.mjs"
+      - "tests/content-publisher-dashboard.test.mjs"
       - "tests/content-publisher-drafts.test.mjs"
       - "tests/content-publisher-feature-edit.test.mjs"
       - "admin/js/content-publisher-write-guard.mjs"
@@ -178,6 +180,7 @@ jobs:
           node --test tests/content-publisher-drafts.test.mjs
           node --test tests/content-publisher-feature-edit.test.mjs
           node --test tests/content-publisher-review-receipts.test.mjs
+          node --test tests/content-publisher-dashboard.test.mjs
           node --test tests/content-publisher-write-guard.test.mjs
           node --test tests/content-publisher-box3d-optimizer.test.mjs
           node --test tests/content-publisher-asset-preflight.test.mjs

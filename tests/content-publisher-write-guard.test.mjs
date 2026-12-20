@@ -84,7 +84,7 @@ test('all source writers retain the immutable source revision for the resulting 
   assert.match(js, /validateRepositoryArtwork\(\{ \.\.\.config, branch: sourceBase \}, entry.thumbnail/);
   assert.match(js, /validateRepositoryArtwork\(\{ \.\.\.config, branch: sourceBase \}, boxPath/);
   assert.match(edit, /ccgEditFetchJsonFile\(snapshot, CCG_EDIT_SOURCE_PATH\)/);
-  assert.match(edit, /ccgEditFileExists\(snapshot, entry.thumbnail\)/);
+  assert.match(edit, /validateEditArtworkBytes\(entry.thumbnail, bytes\)/);
   assert.match(edit, /ccgEditCommit\(config, files, .*entry.slug, baseSha, originalSlug\)/);
   assert.match(edit, /parents: \[headSha\]/);
   assert.match(js, /return advancePublishingRef\(/);
@@ -119,7 +119,8 @@ test('single edit submit owner captures original baseline and blocks before Git 
   assert.match(status, /ccgUpdateExistingGame\(recoveryState.originalGame\)/);
   assert.doesNotMatch(status, /async function (?:updateExistingGame|commitFiles)\(/);
   assert.doesNotMatch(edit, /addEventListener\('submit'/);
-  assert.ok(edit.indexOf('requireCurrentGameBaseline(baseline, original, originalSlug)') < edit.indexOf('await ccgEditCommit(config'));
+  assert.ok(edit.indexOf('await checkExistingGame({ baseline') < edit.indexOf('await ccgEditCommit(config'));
+  assert.match(edit, /requireCurrentGameBaseline\(baseline, original, originalSlug\)/);
   assert.match(status, /readPublishingHead\(endpoint => githubRequest\(config, endpoint\), config.branch\)/);
   assert.match(status, /window.confirm\('Reload this game from GitHub/);
   assert.match(status, /recoveryState.editBusy \|\| recoveryState.reloadBusy/);
