@@ -165,7 +165,20 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   for(const t of transports){transports.delete(t);try{t.close();}catch{}}
  }
  function revoke(){const was=admitted&&active;dispose();if(was){try{onRevoked();}catch{}}}
- function authChanged(e){if(!sameArenaSignIn(e,session))revoke();}
+ function authChanged(e){
+  // Supabase may dispatch INITIAL_SESSION / SIGNED_IN while getClient or
+  // the first getSession is still resolving. Only provisionally bind a
+  // valid authenticated identity; never grant admission from an event.
+  if(!admitted){
+   const event=e?.detail?.event,next=sessionBinding(e?.detail?.session);
+   if(['INITIAL_SESSION','SIGNED_IN','TOKEN_REFRESHED'].includes(event)&&next){
+    if(session&&(session.id!==next.id||session.sid!==next.sid)){revoke();return;}
+    session??=next;
+    return;
+   }
+  }
+  if(!sameArenaSignIn(e,session))revoke();
+ }
  async function recheck(){
   if(!current()){revoke();return false;}
   if(checking)return false;checking=true;let check;
@@ -191,8 +204,9 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
  try{
   client=await win.ccgSupabase?.getClient?.();
   const first=await client?.auth?.getSession?.();
-  session=!first?.error&&sessionBinding(first?.data?.session);
-  if(!session||!current())return null;
+  const observed=!first?.error&&sessionBinding(first?.data?.session);
+  if(!observed||!current()||(session&&(session.id!==observed.id||session.sid!==observed.sid)))return null;
+  session=observed;
   const check=open();if(!check)return null;
   let allowed=false;try{allowed=await check.pilotAdmitted();}finally{check.close();}
   if(!allowed||!current())return null;
