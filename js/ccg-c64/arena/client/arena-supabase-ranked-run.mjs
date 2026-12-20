@@ -1,3 +1,5 @@
+import {ARENA_BOARD_CAPACITY} from '../arena-board-capacity.mjs';
+import {readArenaRateLimit} from './arena-rate-limit.mjs';
 /** Staged community leaderboard lifecycle. Existing Crossfire and explicitly admitted Dropzone hosts.
  * Local frame sequencing prevents accidental invalid runs, not deliberate cheating.
  * No trace recorder, replay payload or independent processor; optional bounded status-only recovery.
@@ -6,7 +8,7 @@ import {admittedArenaRunProfile} from './arena-score-profiles.mjs?ccg_rev=202612
 const TRUST='community-unverified';
 
 export const STATUS_WINDOW_MS=3600000,STATUS_MAX_CHECKS=72;
-export const COMMUNITY_BOARD_LABEL='Community Top 5 — scores not independently verified';
+export const COMMUNITY_BOARD_LABEL='Community Top 10 — scores not independently verified';
 function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:60000;}
 const TERMINAL=new Set(['recorded','not-ranked','rejected','review-required','expired','cancelled','busy-cancelled','zero-score']);
 const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
@@ -59,7 +61,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   let ack;startPending=true;
   try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}finally{startPending=false;}
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
-  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only',{reason:'admission-failed'});return false;}
+  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid){const rate=readArenaRateLimit(ack);notify('local-only',rate?{reason:'rate-limited',retryAfterSeconds:rate.retryAfterSeconds}:{reason:'admission-failed'});}return false;}
   notify('booting');if(closed||invalid)return false;
   let ok=false;try{ok=await prepareStart()===true;}catch{}
   if(closed||invalid)return false;
@@ -85,7 +87,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  }
  async function refreshBoard(){
   if(closed)return;
-  try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows);}}catch{}
+  try{const rows=await transport.board(ARENA_BOARD_CAPACITY);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows);}}catch{}
  }
  // Do not infer a private best from a public name or from the submitted score.
  async function refreshPersonalBest(){

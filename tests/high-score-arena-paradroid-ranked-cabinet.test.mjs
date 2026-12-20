@@ -5,18 +5,18 @@ function setup(){
  const listeners=new Map(),created=[];
  const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},addEventListener(k,f){listeners.set(k,f)},removeEventListener(k){listeners.delete(k)},ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:null}})}})}};
  const doc={defaultView:win,visibilityState:'hidden',createElement(tag){const e={tag,children:[],attrs:{},textContent:'',append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},setAttribute(k,v){this.attrs[k]=v},addEventListener(){},removeEventListener(){},remove(){this.removed=true;},insertAdjacentElement(_where,v){this.children.push(v)}};created.push(e);return e;}};
- const stage=doc.createElement('div'),board=doc.createElement('div'),phoneBoard=doc.createElement('div');
- let callbacks,read=0,disposed=0,observerPhase='running';
- const makeController=o=>{callbacks=o;return {readBoard(){read++;o.onBoard([{displayName:'Pilot',score:50}]);return Promise.resolve(true)},checkStatus(){},filterNativeFire(b){return b|16},participationChanged(){},get observerPhase(){return observerPhase},get canArm(){return false},observe(){return null},dispose(){disposed++}};};
- const args={doc,stage,board,phoneBoard,mediaVerified:true,makeController};
- return {args,stage,board,phoneBoard,created,listeners,get callbacks(){return callbacks},setObserverPhase(value){observerPhase=value;},get reads(){return read},get disposed(){return disposed}};
+ const stage=doc.createElement('div'),board=doc.createElement('div'),phoneBoard=doc.createElement('div'),lowerBoard=doc.createElement('div');
+ let callbacks,read=0,disposed=0,observerPhase='running',displayBoundary=null;
+ const makeController=o=>{callbacks=o;return {readBoard(){read++;o.onBoard([{displayName:'Pilot',score:50}]);return Promise.resolve(true)},checkStatus(){},filterNativeFire(b){return b|16},participationChanged(){},get observerPhase(){return observerPhase},get displayBoundary(){return displayBoundary},get canArm(){return false},observe(){return null},dispose(){disposed++}};};
+ const args={doc,stage,board,phoneBoard,lowerBoard,mediaVerified:true,makeController};
+ return {args,stage,board,phoneBoard,lowerBoard,created,listeners,get callbacks(){return callbacks},setObserverPhase(value){observerPhase=value;},setDisplayBoundary(value){displayBoundary=value;},get reads(){return read},get disposed(){return disposed}};
 }
 test('ranked cabinet requires exact verified media and production origin',()=>{
  const x=setup();assert.equal(mountParadroidRankedCabinet({...x.args,mediaVerified:false}),null);x.args.doc.defaultView.location.origin='https://example.invalid';assert.equal(mountParadroidRankedCabinet(x.args),null);assert.equal(x.reads,0);
 });
-test('shared board updates desktop and phone with five safe text rows',()=>{
+test('shared board updates desktop and phone with ten safe text rows',()=>{
  const x=setup(),c=mountParadroidRankedCabinet(x.args);assert(c);assert.equal(x.reads,1);
- for(const board of [x.board,x.phoneBoard]){assert.equal(board.children[0].textContent,'COMMUNITY TOP 5');assert.equal(board.children[1].children.length,5);assert.equal(board.children[1].children[0].children[0].textContent,'#1 Pilot');assert.equal(board.children[1].children[0].children[1].textContent,'50');}
+ for(const board of [x.board,x.phoneBoard,x.lowerBoard]){assert.equal(board.children[0].textContent,'COMMUNITY TOP 10');assert.equal(board.children[1].children.length,10);assert.equal(board.children[1].children[0].children[0].textContent,'#1 Pilot');assert.equal(board.children[1].children[0].children[1].textContent,'50');}
  assert.equal(c.filterNativeFire(239),255);x.callbacks.onBoard([]);assert.equal(x.board.children[2].textContent,'AWAITING FIRST SCORE');
  c.dispose();assert.equal(x.disposed,1);assert.equal(x.listeners.size,0);
  const after=x.board.children;x.callbacks.onBoard([{displayName:'Late',score:90}]);assert.equal(x.board.children,after);
@@ -31,7 +31,7 @@ test('marquee shows only matching current receipt and never claims guest score s
  x.setObserverPhase('completed');x.callbacks.onStatus({phase:'submitting',localScore:50});
  assert.equal(c.scoreNote(final),'SUBMITTING SCORE');assert.equal(c.scoreNote({...final,score:80}),null);
  x.callbacks.onStatus({phase:'recorded',localScore:50});assert.equal(c.scoreNote(final),'SCORE ACCEPTED');
- x.callbacks.onStatus({phase:'not-ranked',localScore:50});assert.equal(c.scoreNote(final),'SCORE RECEIVED · TOP FIVE UNCHANGED');
+ x.callbacks.onStatus({phase:'not-ranked',localScore:50});assert.equal(c.scoreNote(final),'SCORE RECEIVED · TOP 10 UNCHANGED');
  x.callbacks.onStatus({phase:'rejected',localScore:50});assert.equal(c.scoreNote(final),'SCORE NOT ACCEPTED');
  c.observe({observation:final});c.observe({observation:live});x.callbacks.onStatus({phase:'recorded',localScore:50});c.observe({observation:final});assert.equal(c.scoreNote(final),null,'Same-score later local game must not inherit the earlier receipt');
  x.callbacks.onStatus({phase:'starting'});assert.equal(c.scoreNote(final),null);
@@ -80,7 +80,7 @@ test('settlement reuses session-bound lifecycle best without a second private re
  pending[0].resolve({score:10});await Promise.resolve();
  assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS · UNCHANGED BY THIS GAME','pre-play response cannot replace settlement value');
  entry.status('starting','PREPARING');entry.status('submitting','SUBMITTING',50);entry.status('not-ranked','RECEIVED',50);
- assert.equal(entry.status('not-ranked','RECEIVED',50,200),'SCORE ACCEPTED · COMMUNITY TOP FIVE UNCHANGED');
+ assert.equal(entry.status('not-ranked','RECEIVED',50,200),'SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED');
  assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS · UNCHANGED BY THIS GAME');
  assert.equal(pending.length,1,'not-ranked also reuses lifecycle result');
  member='b';entry.paint();assert.equal(label.hidden,true);assert.equal(pending.length,2);
@@ -96,7 +96,7 @@ test('personal-best outcome is independent of top five and only claims unchanged
  const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');
  pending[0]({score:200});await Promise.resolve();
  const settle=(score,best)=>{entry.status('starting','PREPARING');entry.sync(true,true);entry.finish(score);entry.status('submitting','SUBMITTING',score);return entry.status('not-ranked','RECEIVED',score,best);};
- assert.equal(settle(200,200),'SCORE ACCEPTED · COMMUNITY TOP FIVE UNCHANGED');
+ assert.equal(settle(200,200),'SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED');
  assert.match(label.textContent,/UNCHANGED BY THIS GAME/);
  settle(250,250);assert.equal(label.textContent,'PERSONAL BEST · 250 POINTS','off-board improvement is not labelled unchanged');
  settle(100,250);assert.match(label.textContent,/UNCHANGED BY THIS GAME/);
@@ -112,8 +112,8 @@ test('private Paradroid cabinet forwards only scoped transport and retires previ
  const x=setup(),makeTransport=()=>({close(){}});
  const c=mountParadroidRankedCabinet({...x.args,makeTransport,pilot:true});
  assert(c);assert.equal(x.callbacks.makeTransport,makeTransport);
- assert.equal(x.board.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
- assert.equal(x.phoneBoard.children[0].textContent,'PRIVATE QUALIFICATION · TOP 5');
+ assert.equal(x.board.children[0].textContent,'PRIVATE TOP 10');
+ assert.equal(x.phoneBoard.children[0].textContent,'PRIVATE TEST TOP 10');
  const old=x.board.children;c.dispose();x.callbacks.onBoard([{displayName:'Late private',score:80}]);assert.equal(x.board.children,old);
  assert.equal(x.disposed,1);
 });
@@ -179,7 +179,7 @@ test('Paradroid FIRE rearms after lower and zero scores and refreshes both best 
    frames('over',score,30);previous=score;
   }
   assert.deepEqual(boards,[350,350,600]);assert.deepEqual(bests,boards);
-  assert.deepEqual(calls,['start',350,'board-5','best','start',100,'board-5','best','start','cancel','start',600,'board-5','best']);
+  assert.deepEqual(calls,['start',350,'board-10','best','start',100,'board-10','best','start','cancel','start',600,'board-10','best']);
  }finally{c.dispose();}
 });
 
@@ -206,3 +206,78 @@ for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroi
   }finally{entry.dispose();}
  });
 }
+
+test('tenth place is rendered in all three Paradroid displays',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);
+ x.callbacks.onBoard(Array.from({length:10},(_,i)=>({displayName:'Player '+(i+1),score:1000-i*25})));
+ for(const b of [x.board,x.phoneBoard,x.lowerBoard]){
+  assert.equal(b.children[1].children.length,10);
+  const row=b.children[1].children[9];assert.equal(row.children[0].textContent,'#10 Player 10');assert.equal(row.children[1].textContent,'775');
+ }
+ c.dispose();
+});
+
+test('automatic panel does not touch DOM or participation on unchanged PAL frames',()=>{
+ const x=setup();let reads=0;
+ const p={getState:()=>{reads++;return {mode:'guest'};}};
+ const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:p,checkStatus(){}});
+ const panel=x.stage.children[0],title=panel.children[0];
+ let writes=0,t=title.textContent;
+ Object.defineProperty(title,'textContent',{get:()=>t,set:v=>{writes++;t=v;}});
+ const before=reads;
+ for(let n=0;n<1000;n++)entry.sync(false,false);
+ assert.equal(reads,before);assert.equal(writes,0);
+ entry.sync(true,true);assert.equal(reads,before+1);
+ for(let n=0;n<1000;n++)entry.sync(true,true);
+ assert.equal(reads,before+1);
+ entry.finish(350);assert.match(title.textContent,/350 POINTS/);
+ entry.sync(true,true);assert.match(title.textContent,/HIGH SCORE ARENA/);
+ entry.dispose();
+});
+
+test('accepted Paradroid final survives genuine initials screen but not a subsequent same-score local game',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);
+ const final={score:175,terminalDisplayStable:true},initials={score:175,terminalDisplayStable:false};
+ x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'running'});
+ x.setObserverPhase('completed');x.setDisplayBoundary('terminal');
+ x.callbacks.onStatus({phase:'submitting',localScore:175});c.observe({observation:final});
+ x.callbacks.onStatus({phase:'recorded',localScore:175});assert.equal(c.scoreNote(final),'SCORE ACCEPTED');
+ x.setDisplayBoundary('game-over-other');c.observe({observation:initials});
+ assert.equal(c.isReceiptFinal(initials),true);assert.equal(c.scoreNote(initials),'SCORE ACCEPTED');
+ x.setDisplayBoundary('briefing');c.observe({observation:{score:175,terminalDisplayStable:false}});
+ assert.equal(c.isReceiptFinal(initials),false);
+ x.setDisplayBoundary('terminal');c.observe({observation:final});assert.equal(c.scoreNote(final),null);
+ c.dispose();
+});
+
+test('immersive tablet relocates the original refresh and participation controls without extra requests',()=>{
+ const x=setup(),phonePanel=x.args.doc.createElement('section');
+ // Model DOM move semantics, not append-only fixture logs.
+ const originalAppend=phonePanel.append.bind(phonePanel),originalInsert=x.stage.insertAdjacentElement.bind(x.stage);
+ const removeFrom=(node,child)=>{node.children=node.children.filter(e=>e!==child);};
+ phonePanel.append=child=>{removeFrom(x.stage,child);originalAppend(child);};
+ x.stage.insertAdjacentElement=(where,child)=>{removeFrom(phonePanel,child);originalInsert(where,child);};
+ const c=mountParadroidRankedCabinet({...x.args,phonePanel});
+ const refresh=x.stage.children.find(el=>el.className==='ccg-future-ranked-refresh');
+ const entry=x.stage.children.find(el=>el.className==='ccg-arena-entry');
+ assert(refresh&&entry);assert.equal(x.reads,1);
+ c.syncMobileVisibility(true);assert.deepEqual(phonePanel.children,[refresh,entry]);
+ assert(!x.stage.children.includes(refresh)&&!x.stage.children.includes(entry));
+ c.syncMobileVisibility(true);assert.deepEqual(phonePanel.children,[refresh,entry]);assert.equal(x.reads,1);
+ c.syncMobileVisibility(false);assert.equal(phonePanel.children.length,0);
+ assert(x.stage.children.includes(refresh)&&x.stage.children.includes(entry));assert.equal(x.reads,1);
+ c.syncMobileVisibility(true);c.dispose();assert(refresh.removed&&entry.removed);assert.equal(x.disposed,1);
+});
+
+test('Paradroid rate limit notice survives generic start failure callback',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);assert(c);
+ x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'local-only',reason:'rate-limited',retryAfterSeconds:61});x.callbacks.onStartStatus('start-failed');
+ assert(x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
+ x.callbacks.onStartStatus('local-started');
+ assert(x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='LOCAL PLAY · SCORE NOT SUBMITTED'));
+ assert(!x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
+ // Generic local host updates may not resurrect the old ranked cap notice.
+ x.callbacks.onStatus({phase:'local-only'});
+ assert(!x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
+ c.dispose();
+});
