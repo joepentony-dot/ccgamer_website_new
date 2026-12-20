@@ -420,19 +420,19 @@ window.CCGWorld=(()=>{
   // draws, actors or rewards; authored enemies and early tutorial stay intact.
   const r299LegacyRoster=["scout","scout","ambusher","hunter","scout","guard","ghost","ranger","scout","charger","ambusher","hunter","scout","guard","ghost","root","scout","ranger","cook","firebreather"];
   const r299FloorRosters=[
-    ["guard","scout","ranger","hunter","guard","ambusher","charger","scout"],
-    ["spider","ambusher","root","spider","hunter","ghost","scout","ranger","caveToad","cofferMimic"],
+    ["guard","scout","ranger","hunter","guard","ambusher","charger","scout","carrionRat"],
+    ["spider","ambusher","root","spider","hunter","ghost","scout","ranger","caveToad","cofferMimic","copperScorpion"],
     ["knight","ranger","guard","hunter","knight","scout","charger","cook","sporecap","cofferMimic","boneHound"],
-    ["ghost","skeleton","root","graveMoth","ambusher","skeleton","ranger","scout","caveToad","shellbackBeetle"],
-    ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight","bloodLeech","sporecap","boneHound"],
-    ["skeleton","knight","cook","ranger","stoneGolem","ghost","hunter","hexMage","bloodLeech","cofferMimic"],
-    ["ranger","root","guard","berserker","graveMoth","knight","scout","firebreather","caveToad","sporecap","shellbackBeetle"],
-    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout","stoneGolem","boneHound"],
-    ["spider","ghost","root","berserker","skeleton","graveMoth","hunter","ranger","shellbackBeetle"],
-    ["hunter","charger","knight","guard","bombardier","ranger","stoneGolem","hexMage","shellbackBeetle"],
-    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout","graveMoth","caveToad","bloodLeech","boneHound"],
-    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage","graveMoth","sporecap","cofferMimic"],
-    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage","stoneGolem","bloodLeech","boneHound","shellbackBeetle"]
+    ["ghost","skeleton","root","graveMoth","ambusher","skeleton","ranger","scout","caveToad","shellbackBeetle","carrionRat"],
+    ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight","bloodLeech","sporecap","boneHound","stormIdol"],
+    ["skeleton","knight","cook","ranger","stoneGolem","ghost","hunter","hexMage","bloodLeech","cofferMimic","carrionRat"],
+    ["ranger","root","guard","berserker","graveMoth","knight","scout","firebreather","caveToad","sporecap","shellbackBeetle","copperScorpion"],
+    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout","stoneGolem","boneHound","stormIdol"],
+    ["spider","ghost","root","berserker","skeleton","graveMoth","hunter","ranger","shellbackBeetle","copperScorpion"],
+    ["hunter","charger","knight","guard","bombardier","ranger","stoneGolem","hexMage","shellbackBeetle","carrionRat","copperScorpion"],
+    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout","graveMoth","caveToad","bloodLeech","boneHound","stormIdol"],
+    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage","graveMoth","sporecap","cofferMimic","carrionRat"],
+    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage","stoneGolem","bloodLeech","boneHound","shellbackBeetle","stormIdol","copperScorpion"]
   ];
   function r299EncounterRole(floor,index,rosterSeed){
     const f=Math.max(1,Math.min(15,Math.floor(Number(floor)||1)));
@@ -464,7 +464,7 @@ window.CCGWorld=(()=>{
     for(const room of enemyRooms.slice(0,Math.min(34,enemyRooms.length))){
       const area=room.w*room.h,count=area>100&&w.random()<.48?3:area>65&&w.random()<.62?2:1;
       for(let n=0;n<count&&ei<standardTarget;n++,ei++){
-        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,rosterSeed),kind=profile.kind,hp=kind==="berserker"?6:kind==="stoneGolem"?7:kind==="graveMoth"?3:kind==="caveToad"?4:kind==="bloodLeech"?4:kind==="sporecap"?5:kind==="cofferMimic"?5:kind==="boneHound"?4:kind==="shellbackBeetle"?6:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
+        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,rosterSeed),kind=profile.kind,hp=kind==="berserker"?6:kind==="stoneGolem"?7:kind==="graveMoth"?3:kind==="caveToad"?4:kind==="bloodLeech"?4:kind==="sporecap"?5:kind==="cofferMimic"?5:kind==="boneHound"?4:kind==="shellbackBeetle"?6:kind==="carrionRat"?4:kind==="stormIdol"?7:kind==="copperScorpion"?5:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
         enemies.push({id:`e${ei}`,...p,kind,hp,maxHp:hp,alive:true,...(profile.role?{r299Role:profile.role}:{}),...(profile.role==="shield"?{r302ShieldCharges:3}:{}),...aiFields(w)});
       }
     }

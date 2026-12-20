@@ -28,7 +28,7 @@
     spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Dungeon Scout",
     hunter:"Dungeon Hunter",ambusher:"Shadow Ambusher",guard:"Dungeon Guard",charger:"Orc Reaver",
     ranger:"Dungeon Ranger",root:"Root Caster",cook:"Orc Scavenger",firebreather:"Firebreather",
-    ghost:"Dungeon Wraith",stoneGolem:"Stone Golem",graveMoth:"Grave Moth",caveToad:"Cave Toad",bloodLeech:"Blood Leech",sporecap:"Sporecap",cofferMimic:"Coffer Mimic",boneHound:"Bone Hound",shellbackBeetle:"Shellback Beetle",champion:"Citadel Champion",treasure:"Treasure Goblin"
+    ghost:"Dungeon Wraith",stoneGolem:"Stone Golem",graveMoth:"Grave Moth",caveToad:"Cave Toad",bloodLeech:"Blood Leech",sporecap:"Sporecap",cofferMimic:"Coffer Mimic",boneHound:"Bone Hound",shellbackBeetle:"Shellback Beetle",carrionRat:"Carrion Rat",stormIdol:"Storm Idol",copperScorpion:"Copper Scorpion",champion:"Citadel Champion",treasure:"Treasure Goblin"
   });
 
   function floorOf(enemy,context){

@@ -21,7 +21,8 @@ for(let floor=1;floor<=15;floor++)for(let seed=0;seed<2;seed++){
   if(kind==="cofferMimic")assert(rows.every(e=>!h.chests.some(ch=>ch.active&&ch.x===e.x&&ch.y===e.y)),"not actual loot chests");
  }
 }
-assert.equal(distinct.size,24);
+for(const k of ["cofferMimic","boneHound","shellbackBeetle"])assert(distinct.has(k));
+assert(distinct.size>=24,"Previously generated roster retained");
 const make=(kind,extra={})=>({id:"e1",kind,alive:true,x:8,y:8,hp:hp[kind],maxHp:hp[kind],aiState:"idle",facing:{x:1,y:0},attackCooldown:0,chargeCooldown:9999,moveCooldown:0,healCooldown:9999,flash:0,...extra});
 const player=(x,y,id="P1",extra={})=>({x,y,id,health:8,maxHealth:8,torchMs:0,dir:{x:1,y:0},...extra});
 function fixture(kind,extra={}){

@@ -2043,6 +2043,9 @@ function r286PunyPresentation(e,now,still){
 // Paint each directional/action cell once; normal render only blits the cache.
 // All dimensions are integer source pixels; no filtered vector art in gameplay.
 const r322EnemyPalettes=Object.freeze({
+  carrionRat:["#241f22","#45363a","#6e5151","#987167","#c6a48a","#e9d3a4","#e69376"],
+  stormIdol:["#202934","#344758","#4d697c","#7799a7","#b6c8be","#83d8e6","#f0ffff"],
+  copperScorpion:["#2d231f","#54382a","#854e30","#b57443","#ddaa69","#f1cf90","#f3e6b2"],
   cofferMimic:["#292122","#4a3029","#775039","#a3784b","#d0a15b","#f0d086","#fff0c3"],
   cofferMimicDormant:["#292122","#4a3029","#775039","#a3784b","#d0a15b","#f0d086","#fff0c3"],
   boneHound:["#29282b","#423e3b","#6e6355","#998c74","#c7baa0","#f0deba","#e79c6c"],
@@ -2082,6 +2085,56 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // R483: individually drawn rat, carved storm idol and jointed scorpion.
+  if(["carrionRat","stormIdol","copperScorpion"].includes(kind)){
+    const y=bob+(hurt?2:death?3:0),strike=attack?[0,1,4,2][f]:0;
+    const mirror=()=>{if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}};
+    if(kind==="carrionRat"){
+      if(death&&f>=2){poly([[3,23],[10,20],[20,21],[26,24],[22,28],[5,28]],1);rect(6,23,13,3,3);rect(21,24,5,2,5);rect(3,25,5,1,4);return {width,height,pixels,colours}}
+      // A long bare tail, hunched fur and pointed muzzle; four feet move.
+      if(side){
+        const hy=11+y-strike;
+        poly([[2,18+y],[5,12+y],[13,10+y],[19,14+y],[22,hy+2],[27,hy+8],[24,hy+11],[16,22+y],[6,22+y]],1);
+        poly([[5,18+y],[7,13+y],[13,12+y],[19,16+y],[18,21+y],[8,21+y]],3);rect(8,13+y,7,1,4);rect(6,19+y,9,2,2);
+        poly([[16,hy+3],[21,hy],[23,hy+3],[25,hy+5],[27,hy+8],[20,hy+9],[17,hy+7]],4);
+        rect(17,hy-1,4,5,2);rect(18,hy,2,3,6);put(23,hy+4,7);rect(25,hy+8,2,1,1);put(26,hy+9,6);
+        for(const [x,dy] of [[7,step],[12,-step],[19,step]]){rect(x,21+y,3,3+dy,2);rect(x,24+y+dy,4,2,5)}
+        rect(0,19+y,5,1,4);rect(0,20+y,1,4,4);rect(1,24+y,4,1,5);
+      }else{
+        const hy=10+y-strike;
+        poly([[8,12+y],[20,12+y],[24,19+y],[20,25+y],[8,25+y],[4,19+y]],1);
+        poly([[9,13+y],[19,13+y],[22,19+y],[19,23+y],[9,23+y],[6,19+y]],3);
+        rect(9,14+y,10,2,4);rect(11,19+y,6,4,5);
+        rect(5,23+y+step,5,3,5);rect(18,23+y-step,5,3,5);
+        poly([[7,hy+2],[10,hy],[18,hy],[21,hy+2],[20,hy+7],[17,hy+11],[11,hy+11],[8,hy+7]],1);
+        rect(9,hy+2,10,6,4);rect(8,hy-1,4,4,2);rect(16,hy-1,4,4,2);rect(9,hy,2,2,6);rect(17,hy,2,2,6);
+        if(!back){put(11,hy+4,7);put(16,hy+4,7);rect(12,hy+8,4,2,5);rect(13,hy+10,2,1,1);if(attack){put(12,hy+11,6);put(15,hy+11,6)}}
+        else{rect(11,hy+3,6,5,3);rect(13,hy+4,2,16,2);rect(14,24+y,6,1,5)}
+      }
+    }else if(kind==="stormIdol"){
+      if(death&&f>=2){poly([[3,24],[7,19],[15,21],[21,20],[26,25],[24,28],[4,28]],1);rect(6,23,6,4,3);rect(16,22,7,4,4);rect(11,23,4,2,6);return {width,height,pixels,colours}}
+      const by=7+y,core=attack?7:6;
+      // Heavy carved pedestal, shoulder horns, inset crystal and rune bands.
+      poly([[3,24+y],[7,19+y],[7,by+1],[4,by-3],[9,by-5],[12,by-1],[16,by-1],[19,by-5],[24,by-3],[21,by+1],[21,19+y],[25,24+y],[23,29],[5,29]],1);
+      rect(6,24+y,16,3,3);rect(7,25+y,14,1,4);rect(8,by+1,12,15,3);rect(9,by+2,10,13,4);rect(8,by+5,12,2,2);rect(8,by+11,12,2,2);
+      rect(6,by-3,3,4,4);rect(19,by-3,3,4,4);rect(10,by-1,8,4,5);
+      if(side){rect(11,by+2,6,6,2);rect(15,by+3,4,2,core);rect(17,by+7,2,4,5)}
+      else if(back){rect(10,by+2,8,5,2);rect(12,by+3,4,1,5);rect(13,by+6,2,8,2)}
+      else{rect(10,by+2,8,5,2);rect(10,by+3,3,1,core);rect(15,by+3,3,1,core);poly([[14,by+8],[18,by+12],[14,by+16],[10,by+12]],2);poly([[14,by+8],[17,by+12],[14,by+15],[11,by+12]],core);put(14,by+11,7)}
+      if(attack&&f>=1){for(const [x,dx] of [[2,1],[25,-1]]){rect(x,by+3-strike,2,2,7);put(x+dx,by+4-strike,6);put(x+dx*2,by+6-strike,7)}rect(13,by-5-strike,2,4,core)}
+    }else{
+      if(death&&f>=2){poly([[2,24],[7,21],[14,22],[21,21],[26,25],[22,28],[6,28]],1);rect(5,23,7,3,4);rect(16,23,7,3,3);rect(13,24,3,2,5);return {width,height,pixels,colours}}
+      const by=9+y,claw=attack?strike:0,ty=by-5-strike;
+      // Six articulated legs, two broad pincers and segmented raised tail.
+      for(let i=0;i<3;i++){const ly=by+5+i*3,shift=i%2?step:-step;
+        poly([[8,ly],[4,ly-1],[1,ly+2+shift],[2,ly+3+shift],[5,ly+1],[9,ly+2]],2);poly([[20,ly],[24,ly-1],[27,ly+2-shift],[26,ly+3-shift],[23,ly+1],[19,ly+2]],2);put(2,ly+2+shift,5);put(25,ly+2-shift,5)}
+      poly([[9,by],[19,by],[22,by+8],[19,by+14],[10,by+14],[6,by+8]],1);rect(10,by+2,8,10,4);rect(9,by+5,10,2,3);rect(9,by+9,10,2,3);
+      const tx=side?8:13;rect(tx,by-2,3,7,3);rect(tx,ty,3,5,4);rect(tx+2,ty,4,2,5);rect(tx+4,ty+1,2,3,4);put(tx+5,ty+4,7);
+      if(!back){put(11,by+3,7);put(16,by+3,7)}else rect(11,by+2,6,3,3);
+      for(const [x,sgn] of [[4,-1],[19,1]]){const cy=by+10+claw;rect(x,cy-4,5,5,3);poly([[x-1,cy],[x+5,cy],[x+6,cy+4],[x+3,cy+7],[x+2,cy+4],[x,cy+7],[x-2,cy+3]],1);rect(x,cy+1,5,3,4);put(x+1,cy+1,6);put(x+4,cy+2,5)}
+    }
+    mirror();return {width,height,pixels,colours};
+  }
   // R482: original chest-monster, bone hound and armoured beetle
   // silhouettes. Dormant/awake and closed/open are real runtime states.
   if(["cofferMimic","cofferMimicDormant","boneHound","shellbackBeetle","shellbackOpen"].includes(kind)){
@@ -2548,7 +2601,7 @@ function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="cofferMimic"?1.20:e.kind==="boneHound"?1.22:e.kind==="shellbackBeetle"?1.23:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="carrionRat"?1.14:e.kind==="stormIdol"?1.38:e.kind==="copperScorpion"?1.24:e.kind==="cofferMimic"?1.20:e.kind==="boneHound"?1.22:e.kind==="shellbackBeetle"?1.23:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
@@ -3082,6 +3135,29 @@ function r320DrawBombardierWarnings(){
 // Geometry and warning/active distinction remain visible with reduced motion.
 // R482: dormant wake progress is not a damage tile. Bite and shot
 // warnings draw the saved, exact footprint without animation flashing.
+// R483: feed mark is green and not a damaging footprint. The cross and
+// sting use the exact frozen warning tiles, even at reduced-motion quality.
+function r483DrawSpeciesWarnings(){
+  const t=C.tile;
+  for(const e of host.enemies||[]){
+    if(!e.alive||!(e.r483WindupMs>0)||!["carrionRat","stormIdol","copperScorpion"].includes(e.kind))continue;
+    const feeding=e.kind==="carrionRat"&&e.r483FeedId,storm=e.kind==="stormIdol",color=feeding?"#9bdf9e":storm?"#93e7fc":"#f1c181";
+    const progress=Math.max(0,Math.min(1,1-e.r483WindupMs/Math.max(1,e.r483WindupDuration)));
+    for(const q of e.r483Cells||[]){
+      if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+      const p=ws(q.x,q.y),cx=p.x+t*.5,cy=p.y+t*.5;
+      ctx.save();try{
+        ctx.shadowBlur=0;ctx.fillStyle=feeding?"rgba(89,145,78,.30)":storm?"rgba(52,145,188,.34)":"rgba(157,95,48,.35)";
+        ctx.fillRect(p.x+2,p.y+2,t-4,t-4);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);
+        ctx.beginPath();
+        if(feeding){ctx.moveTo(cx-t*.16,cy);ctx.lineTo(cx+t*.16,cy);ctx.moveTo(cx,cy-t*.16);ctx.lineTo(cx,cy+t*.16)}
+        else if(storm){ctx.moveTo(cx+t*.05,cy-t*.24);ctx.lineTo(cx-t*.15,cy+t*.02);ctx.lineTo(cx+t*.12,cy+t*.02);ctx.lineTo(cx-t*.06,cy+t*.24)}
+        else{ctx.moveTo(cx-t*.18,cy-t*.16);ctx.lineTo(cx,cy+t*.2);ctx.lineTo(cx+t*.18,cy-t*.16)}
+        ctx.stroke();ctx.fillStyle=color;ctx.fillRect(p.x+4,p.y+t-6,(t-8)*progress,3);
+      }finally{ctx.restore()}
+    }
+  }
+}
 function r482DrawSpeciesWarnings(){
   const t=C.tile;
   for(const e of host.enemies||[]){
@@ -5676,7 +5752,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r483DrawSpeciesWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){

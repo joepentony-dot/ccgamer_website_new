@@ -688,3 +688,4 @@ await import("./v10-42-r481-enemy-species.mjs");
 
 // R482: dormant mimic, bounded hound scent, vulnerable shellback and art.
 await import("./v10-42-r482-enemy-species.mjs");
+await import("./v10-42-r483-enemy-species.mjs");
