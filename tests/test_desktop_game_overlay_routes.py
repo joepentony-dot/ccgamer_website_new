@@ -142,5 +142,81 @@ class VisualSourceTests(unittest.TestCase):
             link.symlink_to(path)
             self.assertIsNone(builder.resolve_box_art(dict(row,slug="other"),boxes,{"other.webp":[link]}))
 
+class CatalogueCoverageTests(unittest.TestCase):
+    def fixture(self, root):
+        from PIL import Image
+        MediaIdentityTests().fixture(root)
+        boxes=root/"resources/images/games/boxes-3d"
+        boxes.mkdir(parents=True)
+        rows=[]
+        routes=[]
+        for slug, entry in [
+            ("ready","archive-00001"),("crossfire","blast-0001"),
+            ("conflicting","blast-0001"),("missing-art","owner-crt-more-demo"),
+            ("pending",None),("missing-link",None),("unavailable","not-present")]:
+            rows.append({"slug":slug,"title":slug,"year":1986,"system":"C64","videoid":slug})
+            if entry:
+                target="/emulator/c64/?game="+entry+"&autoplay=1"
+                routes.append({"slug":slug,"videoId":slug,"status":"play","target":target,
+                               "fallback":"/games/"+slug+"/"})
+                page=root/"games"/slug/"index.html"
+                page.parent.mkdir(parents=True)
+                page.write_text('<a data-ccg-play-in-emulator="true" href="'+target+'">Play</a>')
+            if slug!="missing-art":
+                Image.new("RGB",(110,110),"red").save(boxes/(slug+".webp"),"WEBP")
+        (root/"games/games.json").write_text(json.dumps(rows))
+        (root/"play-links.json").write_text(json.dumps({"routes":routes}))
+        pending=root/"data/c64-emulator-links-pending.json"
+        pending.parent.mkdir()
+        pending.write_text(json.dumps({"entries":[{"slug":"pending"}]}))
+
+    def report(self, root, only=None, audit=True):
+        out=root.parent/("audit" if audit else "render")
+        out.mkdir()
+        font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+        builder.build(root,out,font,only or set(),audit_only=audit)
+        result=json.loads((out/"candidate-report.json").read_text())
+        self.assertEqual(result["auditOnly"],audit)
+        self.assertFalse(result["productionApproved"])
+        return out,{row["slug"]:row for row in result["entries"]}
+
+    def test_catalogue_audit_includes_every_non_arena_and_no_render(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)/"repository"
+            self.fixture(root)
+            with patch.object(builder,"render",side_effect=AssertionError("audit must not render")):
+                out, rows=self.report(root)
+            self.assertEqual({slug:row["status"] for slug,row in rows.items()},{
+                "ready":"candidate-ready","conflicting":"shared-emulator-id",
+                "missing-art":"artwork-match-unresolved","pending":"emulator-match-pending",
+                "missing-link":"verified-link-missing-or-inconsistent","unavailable":"media-identity-unresolved"})
+            self.assertFalse((out/"images").exists())
+            self.assertEqual(rows["ready"]["mediaSHA256"],"b"*64)
+            self.assertEqual(rows["missing-art"]["entryId"],"owner-crt-more-demo")
+
+    def test_single_title_cannot_bypass_arena_duplicate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)/"repository"
+            self.fixture(root)
+            _,rows=self.report(root,{"conflicting"})
+            self.assertEqual(set(rows),{"conflicting"})
+            self.assertEqual(rows["conflicting"]["status"],"shared-emulator-id")
+
+    def test_audit_and_render_bind_same_media_and_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)/"repository"
+            self.fixture(root)
+            font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+            if not font.is_file():
+                self.skipTest("native pilot font unavailable")
+            _,audit=self.report(root,{"ready"})
+            output,render=self.report(root,{"ready"},False)
+            row=render["ready"]
+            self.assertEqual(row["status"],"candidate-not-approved")
+            for key in ("entryId","source","sourceSHA256","mediaSHA256","mediaFormat","artworkMatch"):
+                self.assertEqual(row[key],audit["ready"][key])
+            self.assertEqual(builder.digest(output/row["candidate"]),row["candidateSHA256"])
+
 if __name__ == "__main__":
     unittest.main()

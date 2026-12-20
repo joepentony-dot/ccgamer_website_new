@@ -18,7 +18,7 @@ concurrency:
 jobs:
   offline-pilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,3 +87,94 @@ jobs:
           path: ${{ runner.temp }}/desktop-artwork-pilots/
           if-no-files-found: error
           retention-days: 30
+      - name: Inventory every additional C64 catalogue title without rendering
+        run: |
+          python scripts/build-desktop-game-overlays.py --audit-only --output "$RUNNER_TEMP/desktop-artwork-audit"
+          python - <<'PY'
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-audit'
+          report=json.loads((root/'candidate-report.json').read_text())
+          games=json.loads(Path('games/games.json').read_text())
+          arena={'crossfire','dropzone','aztec-challenge','paradroid'}
+          expected={g['slug'] for g in games if g.get('system')=='C64' and g.get('videoid') and g['slug'] not in arena}
+          rows=report['entries']
+          assert report['desktopOnly'] is True and report['auditOnly'] is True and report['productionApproved'] is False
+          assert len(rows)==len(expected) and {r['slug'] for r in rows}==expected
+          assert not (root/'images').exists()
+          counts=Counter(r['status'] for r in rows)
+          print('Full catalogue:', len(expected), 'statuses:', dict(counts))
+          assert counts['candidate-ready']>=6,counts
+          PY
+      - name: Retain exact catalogue inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-catalogue-audit
+          path: ${{ runner.temp }}/desktop-artwork-audit/candidate-report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Render all source-matched catalogue candidates offline
+        run: |
+          python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-batch" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+      - name: Verify every candidate and inventory correspondence
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from collections import Counter
+          from pathlib import Path
+          from PIL import Image
+          root=Path(os.environ['RUNNER_TEMP'])
+          audit=json.loads((root/'desktop-artwork-audit/candidate-report.json').read_text())
+          batch=root/'desktop-artwork-batch'
+          report=json.loads((batch/'candidate-report.json').read_text())
+          assert report['desktopOnly'] is True and report['productionApproved'] is False and report['auditOnly'] is False
+          assert report['size']==[1600,900] and report['aperture']==[384,138,1216,762]
+          def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+          expected={r['slug']:r for r in audit['entries']}
+          rows=report['entries']
+          assert len(rows)==len(expected) and {r['slug'] for r in rows}==set(expected)
+          rendered=set()
+          media_ids=set()
+          failed=[]
+          for row in rows:
+              before=expected[row['slug']]
+              if before['status']!='candidate-ready':
+                  assert row==before,(row,before)
+                  continue
+              if row['status']=='render-failed':
+                  failed.append(row)
+                  continue
+              assert row['status']=='candidate-not-approved',row
+              for key,value in before.items():
+                  if key!='status':
+                      assert row.get(key)==value,(row,key)
+              assert row['entryId'] not in media_ids,row
+              media_ids.add(row['entryId'])
+              assert digest(Path(row['source']))==row['sourceSHA256'],row
+              if row.get('previewSource'):
+                  assert digest(Path(row['previewSource']))==row['previewSHA256'],row
+              path=batch/'images'/row['slug']/'overlay.webp'
+              assert row['candidate']==path.relative_to(batch).as_posix(),row
+              assert path.is_file() and path.stat().st_size==row['bytes']
+              assert digest(path)==row['candidateSHA256'],row
+              with Image.open(path) as image:
+                  assert image.size==(1600,900)
+                  assert image.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
+              rendered.add(path)
+          assert set(batch.glob('images/*/overlay.webp'))==rendered
+          assert not json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries']
+          print('Catalogue candidate results:',dict(Counter(r['status'] for r in rows)))
+          print('Verified candidate images:',len(rendered),'bytes:',sum(p.stat().st_size for p in rendered))
+          for row in failed: print('RENDER FAILED',row)
+          assert not failed,'One or more source-matched renders failed; inspect retained report'
+          PY
+          git diff --exit-code
+      - name: Retain unapproved full catalogue candidates
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-catalogue-unapproved-batch
+          path: ${{ runner.temp }}/desktop-artwork-batch/
+          if-no-files-found: ignore
+          retention-days: 7

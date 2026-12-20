@@ -265,7 +265,7 @@ def resolve_box_art(game, boxes, index):
         return None
     return path, kind
 
-def build(root, output, font_path, only):
+def build(root, output, font_path, only, *, audit_only=False):
     games=json.loads((root/"games/games.json").read_text(encoding="utf-8"))
     pending={e["slug"] for e in json.loads((root/"data/c64-emulator-links-pending.json").read_text(encoding="utf-8"))["entries"]}
     routes=index_routes(json.loads((root/"play-links.json").read_text(encoding="utf-8")))
@@ -278,27 +278,35 @@ def build(root, output, font_path, only):
     candidates=[]
     report=[]
     linked_ids=[]
+    seen_slugs=set()
     for g in games:
         slug=g.get("slug","")
-        if g.get("system")!="C64" or not g.get("videoid") or slug in ARENA or not SAFE.fullmatch(slug):
+        if g.get("system")!="C64" or not g.get("videoid") or not SAFE.fullmatch(slug):
             continue
-        selected=not only or slug in only
+        if slug in seen_slugs:
+            raise ValueError("duplicate C64 catalogue slug: " + slug)
+        seen_slugs.add(slug)
+        selected=slug not in ARENA and (not only or slug in only)
+        page=root/"games"/slug/"index.html"
+        page_id=game_id(page) if page.is_file() else None
+        entry=verified_route_id(routes.get(slug),slug,g["videoid"],page_id)
+        # Count every corroborated route, including protected Arena routes and
+        # unselected titles. A conflicting identity must not become eligible
+        # merely because the competing title is outside the requested batch.
+        if entry:
+            linked_ids.append(entry)
         if slug in pending:
             if not selected: continue
             report.append({"slug":slug,"status":"emulator-match-pending"})
             continue
-        page=root/"games"/slug/"index.html"
-        page_id=game_id(page) if page.is_file() else None
-        entry=verified_route_id(routes.get(slug),slug,g["videoid"],page_id)
         if not entry:
             if not selected: continue
             report.append({"slug":slug,"status":"verified-link-missing-or-inconsistent"})
             continue
-        linked_ids.append(entry)
         if not selected: continue
         art=resolve_box_art(g,boxes,index)
         if art is None:
-            report.append({"slug":slug,"status":"artwork-match-unresolved"})
+            report.append({"slug":slug,"entryId":entry,"status":"artwork-match-unresolved"})
             continue
         candidates.append((g,entry,*art))
     # Compilation IDs can represent multiple releases; never guess the art.
@@ -312,23 +320,35 @@ def build(root, output, font_path, only):
             report.append({"slug":slug,"entryId":entry,"status":"media-identity-unresolved"})
             continue
         media_sha, media_format = media[entry]
+        try:
+            source_row={"slug":slug,"entryId":entry,"mediaSHA256":media_sha,
+                        "mediaFormat":media_format,"source":art.relative_to(root).as_posix(),
+                        "sourceSHA256":digest(art),"artworkMatch":match_kind}
+            preview=thumbnail_source(root,g.get("thumbnail"))
+            if preview:
+                source_row.update(previewSource=preview.relative_to(root).as_posix(),
+                                  previewSHA256=digest(preview))
+        except OSError as e:
+            report.append({"slug":slug,"entryId":entry,"status":"source-read-failed","reason":str(e)})
+            continue
+        if audit_only:
+            report.append(dict(source_row,status="candidate-ready"))
+            continue
         target=output/"images"/slug/"overlay.webp"
         if target.exists():
             raise FileExistsError(f"Refusing to overwrite candidate {target}")
         try:
             pubs=g.get("credits",{}).get("publisher",[])
             publisher=" / ".join(pubs) if isinstance(pubs,list) else str(pubs or "")
-            preview=thumbnail_source(root,g.get("thumbnail"))
             musicians=g.get("credits",{}).get("musician",[])
             musician=" / ".join(musicians) if isinstance(musicians,list) else str(musicians or "")
             render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician)
-            row={"slug":slug,"entryId":entry,"status":"candidate-not-approved","mediaSHA256":media_sha,"mediaFormat":media_format,"source":art.relative_to(root).as_posix(),"sourceSHA256":digest(art),"artworkMatch":match_kind,"candidate":target.relative_to(output).as_posix(),"candidateSHA256":digest(target),"bytes":target.stat().st_size}
-            if preview:
-                row.update(previewSource=preview.relative_to(root).as_posix(),previewSHA256=digest(preview))
-            report.append(row)
+            report.append(dict(source_row,status="candidate-not-approved",
+                               candidate=target.relative_to(output).as_posix(),
+                               candidateSHA256=digest(target),bytes=target.stat().st_size))
         except (OSError, ValueError) as e:
             report.append({"slug":slug,"status":"render-failed","reason":str(e)})
-    result={"version":1,"desktopOnly":True,"size":[W,H],"aperture":list(APERTURE),"productionApproved":False,"entries":sorted(report,key=lambda r:r["slug"])}
+    result={"version":1,"desktopOnly":True,"size":[W,H],"aperture":list(APERTURE),"productionApproved":False,"auditOnly":audit_only,"entries":sorted(report,key=lambda r:r["slug"])}
     (output/"candidate-report.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(Counter(r["status"] for r in report),indent=2))
 
@@ -336,8 +356,9 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--root",type=Path,default=Path(__file__).resolve().parents[1])
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--font",type=Path,required=True,help="Path to an installed, licensed bold font")
+    p.add_argument("--font",type=Path,help="Path to an installed, licensed bold font (required for rendering)")
     p.add_argument("--only",nargs="*",default=[])
+    p.add_argument("--audit-only",action="store_true",help="Inventory all targets without rendering images")
     a=p.parse_args()
     root=a.root.resolve()
     out=a.output.resolve()
@@ -345,7 +366,7 @@ if __name__=="__main__":
         p.error("Use a candidate output directory outside the repository")
     if out.exists():
         p.error("Use a new empty output directory; do not overwrite candidates")
-    if not a.font.is_file():
+    if not a.audit_only and (a.font is None or not a.font.is_file()):
         p.error("Font is missing")
     out.mkdir(parents=True)
-    build(root,out,a.font,set(a.only))
+    build(root,out,a.font,set(a.only),audit_only=a.audit_only)
