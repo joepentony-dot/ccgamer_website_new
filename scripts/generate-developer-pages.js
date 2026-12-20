@@ -120,7 +120,7 @@ function yearSummary(group) {
     return `${group.firstYear}–${group.lastYear}`;
 }
 
-function renderHead({ title, description, canonicalUrl, robots = "index,follow", schema }) {
+function renderHead({ title, description, canonicalUrl, robots = "index,follow", schema, fontOriginPilot = false }) {
     return `<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -157,7 +157,9 @@ function renderHead({ title, description, canonicalUrl, robots = "index,follow",
 ${jsonForHtml(schema)}
     </script>
 
-    <link rel="icon" href="/favicon.ico">
+${fontOriginPilot ? `    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+` : ""}    <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="/resources/css/ccg-master.css">
     <link rel="stylesheet" href="/resources/css/ccg-mode.css">
     <link rel="stylesheet" href="/resources/css/ccg-effects.css">
@@ -513,7 +515,7 @@ function renderDeveloperPage(group) {
 
     return `<!DOCTYPE html>
 <html lang="en" data-ccg-page="developer-single">
-${renderHead({ title, description, canonicalUrl, robots, schema })}
+${renderHead({ title, description, canonicalUrl, robots, schema, fontOriginPilot: ["mastertronic", "3-2-1-software"].includes(group.slug) })}
 <body class="ccg-body ccg-developers-page ccg-developer-single" data-ccg-mode="c64" data-mode="c64" data-developer="${htmlEscape(group.slug)}" id="top">
     <div class="ccg-bg" aria-hidden="true">
         <div class="ccg-bg-starfield" aria-hidden="true"></div>
