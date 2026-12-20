@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/high-score-arena/probe-aztec-fourth-stage.mjs'
+      - 'tests/fixtures/aztec-temple-sixth-room.txt'
       - '.github/workflows/arena-aztec-fourth-stage-exploration.yml'
   workflow_dispatch:
 permissions:

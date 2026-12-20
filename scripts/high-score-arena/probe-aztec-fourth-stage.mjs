@@ -26,13 +26,38 @@ const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFile
 mkdirSync(out,{recursive:true});
 // Exploratory native input only; a later card is not ranked qualification.
 const LIMIT=32000,FIRE=13887;
+// Reuse the independently replayed main-branch sixth-room fixture (#3398).
+// This is ordinary joystick input from a cold boot, never a restored snapshot.
+const seedBytes=readFileSync(resolve(root,'tests/fixtures/aztec-temple-sixth-room.txt'));
+assert.equal(hash(seedBytes),'292793f44004904a3dd8ccedf934d89a5cbe463b22ff141d52836192221b94d8');
+const seedMasks=[];
+for(const line of seedBytes.toString('utf8').trim().split(/\r?\n/)){
+ assert(/^\d+\s+\d+$/.test(line));const [frames,mask]=line.split(/\s+/).map(Number);
+ assert(Number.isSafeInteger(frames)&&frames>0&&frames<=200&&[0,1,2,4,8,16].includes(mask));
+ for(let i=0;i<frames;i++)seedMasks.push(mask);
+}
+assert.equal(seedMasks.length,783);
+const seedEnd=fixture.expected.frame+seedMasks.length;
+assert.equal(seedEnd,14570);
+const seedHash='88bc1769ed1f2a9c0fdec2bc69aa50e7ad6275d93ffd8f71003d9499633d87e6';
+function seededMask(m,policy,frame){
+ const offset=frame-fixture.expected.frame-1;
+ if(offset<seedMasks.length)return seedMasks[offset];
+ const t=frame-seedEnd-1;
+ // Native trace notes a held RIGHT landed in the second pit. Release
+ // between the first and second jump, then return to the vision policy.
+ if(t<policy.firstJump)return 8;
+ if(t<policy.firstJump+policy.gap)return 0;
+ if(t<policy.firstJump+policy.gap+policy.secondJump)return 8;
+ return screenMask(m,policy);
+}
 // Prior artifacts 17333914640 and 17334351733 show that constant and
 // pulse inputs do not clear level 3. Vision stops in artifact 17335038358
 // reached additional rooms but stalled at ground hazards. The native card tells the
 // player to hold left to stop and right to jump. Frame samples identify
 // falling white vertical hazards and the brown player sprite.
-const policies=[0,{mode:'vision-jump',distance:100,jump:48,hold:24},{mode:'vision-jump',distance:100,jump:64,hold:24},{mode:'vision-jump',distance:80,jump:56,hold:24}];
-const label=d=>typeof d==='number'?String(d):`vision-jump-${d.distance}-${d.jump}-hold-${d.hold}`;
+const policies=[0,...[8,16,24,32].map(gap=>({mode:'seeded-vision',firstJump:25,gap,secondJump:25,distance:100,jump:48}))];
+const label=d=>typeof d==='number'?String(d):`seeded-jump-${d.firstJump}-gap-${d.gap}-jump-${d.secondJump}`;
 function screenMask(m,policy){
  // Read only the already rendered framebuffer; never alter game memory.
  assert.equal(CANVAS_W,384);assert.equal(CANVAS_H,272);
@@ -89,9 +114,8 @@ function trial(direction,replay=null){
   if(frame===950)m.cia1.setKey(...KEY_MAP.F1,true);if(frame===958)m.cia1.setKey(...KEY_MAP.F1,false);
   if(replay){if(replay[ri]?.frame===frame)mask=replay[ri++].mask;}
   else if(frame<=fixture.expected.frame){if(fixture.inputs[cursor]?.frame===frame)mask=fixture.inputs[cursor++].mask;}
-  else {const hold=typeof direction==='number'?100:direction.hold;
-   mask=frame<FIRE?0:frame<FIRE+hold?16:typeof direction==='number'?direction:screenMask(m,direction);
-  }
+  else if(direction?.mode==='seeded-vision')mask=seededMask(m,direction,frame);
+  else mask=frame<FIRE?0:frame<FIRE+100?16:direction;
   const inputChanged=mask!==lastMask;
   if(inputChanged){inputs.push({frame,mask});lastMask=mask;}
   m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
@@ -99,7 +123,8 @@ function trial(direction,replay=null){
   const boundaryResult=boundary.observe({ram,screenBase:base,vic,ran:true,frame});
   if(boundaryResult)observedFinal=boundaryResult;
   if(frame===fixture.expected.frame){assert.equal(hash(ram),fixture.expected.ramSha256);assert.equal(card?.players[0]?.level,3);}
-  if(frame>=FIRE&&!card&&ram[8]===1&&ram[3]===0x33&&!entered){entered=true;entryFrame=frame;}
+  if(direction?.mode==='seeded-vision'&&frame===seedEnd){assert.equal(hash(ram),seedHash);assert.equal(ram[3],0x33);assert.equal(ram[2],0);assert.equal(local?.players[0]?.score,2660);}
+  if(frame>fixture.expected.frame&&!card&&ram[8]===1&&ram[3]===0x33&&!entered){entered=true;entryFrame=frame;}
   if(!entered)continue;
   const p=card?.selectedPlayers===1?card.players[0]:null,s=p?JSON.stringify(p):null;
   streak=s&&s===sig?streak+1:s?1:0;sig=s;

@@ -1,3 +1,4 @@
+import {createAztecLocalAttempt} from '../js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAztecFirstGauntletBoundary} from '../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
@@ -5,11 +6,11 @@ import {readAztecLocalScore,createLocalScoreReader} from '../js/ccg-c64/arena/vi
 const code=[
 [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
 [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']];
-function fixture(){
+function fixture(onSample){
  const o=createAztecFirstGauntletBoundary(),ram=new Uint8Array(65536);let frame=0;
  for(const [a,h] of code)ram.set(Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),a);
  ram[8]=1;
- function observe(d016,d018,d011=27){return o.observe({ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame});}
+ function observe(d016,d018,d011=27){const sample={ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame};onSample?.(sample);return o.observe(sample);}
  function bcd(score){let n=score;for(let i=0;i<4;i++){const pair=n%100;ram[0x60+i]=Math.floor(pair/10)*16+pair%10;n=Math.floor(n/100);}}
  function card(level,score,phase=1,beforeObserve){
   ram[2]=0;ram[3]=0x30+level;bcd(score);ram.fill(32,0x400,0x400+1000);
@@ -172,4 +173,40 @@ test('Gauntlet clearance requires consistent Stairs RAM from the first card thro
    assert.equal(x.o.final,null);
   }
  }
+});
+
+test('Aztec retains a confirmed local final across idle callbacks without counting idle frames',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+ let retained,last;
+ const x=fixture(sample=>{
+  last=sample;
+  retained=tracker.observe(sample,reader.observe(sample));
+ });
+ for(let n=1;n<=4;n++)x.live(n);
+ x.transition(5);x.transition(0,200);
+ for(let i=0;i<25;i++)x.card(1,10);
+ assert.equal(retained.score,10);
+ const frozen=retained;
+ for(let i=0;i<30;i++)assert.equal(tracker.observe({...last,ran:false},null),frozen);
+ x.card(1,20);
+ assert.equal(retained,frozen);
+ assert.equal(retained.eligibleForSubmission,false);
+ x.ram[8]=2;
+ assert.equal(tracker.observe({...last,ran:false},null),null);
+ x.ram[8]=1;x.card(1,20);
+ assert.equal(retained,null);
+});
+
+test('idle callbacks cannot complete an unconfirmed Aztec fifth loss',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+ let last;
+ const x=fixture(sample=>{
+  last=sample;
+  assert.equal(tracker.observe(sample,reader.observe(sample)),null);
+ });
+ for(let n=1;n<=4;n++)x.live(n);
+ x.transition(5);x.transition(0,200);
+ for(let i=0;i<24;i++)x.card(1,10);
+ assert.equal(tracker.observe({...last,ran:false},null),null);
+ x.card(1,10);
 });
