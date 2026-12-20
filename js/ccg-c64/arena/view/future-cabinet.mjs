@@ -20,7 +20,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_rate_limit_v4';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_aztec_bezel_v1';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -53,21 +53,17 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   label.textContent='CURRENT SCORE';value.textContent='—';status.textContent='WAITING FOR SCORE';
   panel.append(label,value,status);
   const board=doc.createElement('div');board.className='ccg-future-local-board';
-  const heading=doc.createElement('strong');heading.textContent='COMMUNITY TOP 10';
-  const pending=doc.createElement('span');pending.textContent='LEADERBOARD PENDING';
-  board.append(heading,pending);
+  renderArenaCompactRows(doc,board,null,{closedNote:'SCORING CLOSED'});
   stage.append(panel,board);
   // Both games expose a complete accessible Top 10 below desktop play,
   // or in the on-demand SCORE panel during immersive touch play.
-  // Aztec is still closed for ranked play; its small bezel aperture shows
-  // a status label rather than squeezing unreadable rows into the artwork.
+  // The expanded Aztec display uses the same ten-row renderer; closed
+  // competition stays explicitly labelled and never loads a ranked bridge.
   const lowerBoard=doc.createElement('section');
   lowerBoard.className='ccg-future-board-below ccg-arena-board ccg-arena-board--community';
   lowerBoard.setAttribute('aria-label',profile.title+' leaderboard');
   stage.insertAdjacentElement('afterend',lowerBoard);
   renderArenaCompactRows(doc,lowerBoard,null,{closedNote:'SCORING CLOSED',full:true});
-  if(profile.key==='paradroid')renderArenaCompactRows(doc,board,null,{closedNote:'SCORING CLOSED'});
-  else pending.textContent='SCORING CLOSED · SEE BELOW';
   const mobileConsole=stage.closest?.('.ccg-c64-console');
   const mobileToggle=mobileConsole?.querySelector('[data-mobile-arena-toggle]');
   const touchMedia=doc.defaultView?.matchMedia?.('(pointer: coarse)');
@@ -90,7 +86,6 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     if(!phonePanel)return;
     const available=touchMedia.matches&&mobileConsole.classList.contains('is-mobile-playing');
     ranked?.syncMobileVisibility?.(available);
-    if(aztec)pending.textContent=available?'SCORING CLOSED · SEE SCORE':'SCORING CLOSED · SEE BELOW';
     phoneOpen=Boolean(requested&&available);
     phonePanel.hidden=!phoneOpen;
     mobileToggle.hidden=!available;
