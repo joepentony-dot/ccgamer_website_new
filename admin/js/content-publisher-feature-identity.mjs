@@ -118,11 +118,17 @@ export function publishedFeatureMatches({ entry, records, html, siteOrigin = 'ht
     const found = metas.filter(meta => meta[key] === name);
     return found.length === 1 && found[0].content === escapeHtml(value);
   };
-  const exactText = (tag, className, value) => {
+  const exactText = (tag, className, value, scope = markup) => {
     const pattern = new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)<\\/${tag}>`, 'gi');
-    const found = [...markup.matchAll(pattern)].filter(match => attributes('<' + tag + match[1] + '>').class?.split(/\s+/).includes(className));
+    const found = [...scope.matchAll(pattern)].filter(match => attributes('<' + tag + match[1] + '>').class?.split(/\s+/).includes(className));
     return found.length === 1 && found[0][2].trim() === escapeHtml(value);
   };
+  // The manuals section reuses the description CSS class. Only the
+  // generator's uniquely labelled primary About this feature block proves
+  // deployed editorial content; secondary captions cannot satisfy it.
+  const primary = [...markup.matchAll(/<section\b([^>]*)>([\s\S]*?)<\/section>/gi)].filter(match =>
+    attributes('<section' + match[1] + '>').class?.split(/\s+/).includes('retro-video-page__description-block') &&
+    /<h2>About this feature<\/h2>/.test(match[2]));
   const membersLabel = [...markup.matchAll(/<p\b([^>]*)>Members only<\/p>/gi)].some(match => attributes('<p' + match[1] + '>').class?.split(/\s+/).includes('game-tag'));
   const canonicals = links.filter(link => link.rel === 'canonical');
   return canonicals.length === 1 && canonicals[0].href === url &&
@@ -134,6 +140,6 @@ export function publishedFeatureMatches({ entry, records, html, siteOrigin = 'ht
     String(head.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '') === escapeHtml(entry.seo?.title) &&
     exactText('h1', 'retro-video-page__title', entry.title) &&
     exactText('p', 'retro-video-page__summary', entry.summary) &&
-    exactText('p', 'retro-video-page__description', entry.description) &&
+    primary.length === 1 && exactText('p', 'retro-video-page__description', entry.description, primary[0][2]) &&
     membersLabel === Boolean(entry.membersOnly);
 }

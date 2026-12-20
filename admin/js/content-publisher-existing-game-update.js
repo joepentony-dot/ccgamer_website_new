@@ -1,4 +1,5 @@
-import { parseYoutubeReference } from './content-publisher-feature-identity.mjs?v=20261220-feature-edit';
+import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
+import { parseYoutubeReference } from './content-publisher-feature-identity.mjs?v=20261220-receipts';
 import { readPublishingHead, advancePublishingRef, requireCurrentGameBaseline, updatedSourceUrls } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
@@ -75,7 +76,7 @@ export async function ccgUpdateExistingGame(baseline) {
     }
 
     let result = { mode: 'noop', commitSha: '' };
-    if (files.length) result = await ccgEditCommit(config, files, `Update ${entry.title} via CCG Content Publisher`, entry.slug, baseSha);
+    if (files.length) result = await ccgEditCommit(config, files, `Update ${entry.title} via CCG Content Publisher`, entry.slug, baseSha, originalSlug);
 
     if (result.mode === 'pr') {
       ccgEditStep('source', 'ok', 'PR opened');
@@ -187,7 +188,7 @@ function ccgValidateEditedGame(entry, games, index) {
   return errors;
 }
 
-async function ccgEditCommit(config, files, message, slugHint, headSha) {
+async function ccgEditCommit(config, files, message, slugHint, headSha, originalSlug = slugHint) {
   if (!headSha) throw new Error('Missing original source revision. Refresh before retrying.');
   const headCommit = await ccgEditRequest(config, `/git/commits/${headSha}`);
   const baseTree = headCommit?.tree?.sha;
@@ -207,16 +208,12 @@ async function ccgEditCommit(config, files, message, slugHint, headSha) {
   }
 
   const commit = await ccgEditRequest(config, '/git/commits', { method: 'POST', body: { message, tree: tree.sha, parents: [headSha] } });
+  const request = (endpoint, options) => ccgEditRequest(config, endpoint, options);
+  const review = { request, config, identity: reviewIdentity('game-edit', originalSlug), baseSha: headSha, treeSha: tree.sha, commitSha: commit.sha, title: message };
+  if (config.branch === 'main' && await inspectPublisherReview(review)) return ensurePublisherReview(review);
   return advancePublishingRef({
-    request: (endpoint, options) => ccgEditRequest(config, endpoint, options),
-    branch: config.branch, baseSha: headSha, commitSha: commit.sha,
-    fallback: async () => {
-      const safeSlug = ccgSlugify(slugHint).slice(0, 42) || 'game';
-      const branch = `admin/update-${safeSlug}-${Date.now()}`;
-      await ccgEditRequest(config, '/git/refs', { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: commit.sha } });
-      const pr = await ccgEditRequest(config, '/pulls', { method: 'POST', body: { title: message, head: branch, base: 'main', body: 'Created by the CCG Content Publisher while editing an existing game.' } });
-      return { mode: 'pr', commitSha: commit.sha, branch, prUrl: pr?.html_url || '' };
-    }
+    request, branch: config.branch, baseSha: headSha, commitSha: commit.sha,
+    fallback: () => ensurePublisherReview(review)
   });
 }
 

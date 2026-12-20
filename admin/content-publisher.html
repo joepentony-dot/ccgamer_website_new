@@ -436,6 +436,19 @@
         </div>
       </div>
 
+      <div class="publisher-card publisher-card--subtle">
+        <h3>Saved video / feature publications</h3>
+        <label>Receipt
+          <select data-feature-receipt-select><option value="">Select saved feature publication…</option></select>
+        </label>
+        <div class="publisher-header-actions">
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-action="check-feature-receipt" disabled>Check saved publication</button>
+          <a class="ccg-btn ccg-btn--ghost" data-feature-receipt-link target="_blank" rel="noopener noreferrer" hidden>Open prepared commit</a>
+          <button type="button" class="ccg-btn ccg-btn--ghost" data-action="forget-feature-receipt" disabled>Forget local receipt</button>
+        </div>
+        <small role="status" data-feature-receipt-status>Checking saved publication receipts…</small>
+      </div>
+
       <ol class="publisher-pipeline" data-pipeline>
         <li data-pipeline-step="source"><span>1</span><div><strong>Source committed</strong><small>games.json or the selected video data file</small></div><b>Waiting</b></li>
         <li data-pipeline-step="metadata"><span>2</span><div><strong>YouTube metadata</strong><small>verified upload date, duration, title and thumbnail</small></div><b>Waiting</b></li>
@@ -499,8 +512,8 @@
   <script src="/js/ccg-supabase-client.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-auth-ui.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-game-seo-snippet.js" defer></script>
-  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-feature-edit"></script>
-  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-feature-edit"></script>
+  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-receipts"></script>
+  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-receipts"></script>
   <!-- ADMIN AUTH ISOLATION: do not include /js/ccg-global.js or /js/ccg-community-*.js on admin pages. -->
 </body>
 </html>

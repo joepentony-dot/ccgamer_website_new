@@ -93,7 +93,7 @@ test('existing feature draft identity includes account, section, original slug a
 });
 test('real generated watch pages match their exact source; stale body/SEO/video, wrong route and source drift are rejected', () => {
   const data = catalogues();
-  const examples = ['retro-specials:50-essential-commodore-64-games', 'retro-events:north-west-computer-museum-leigh', 'amiga-demo-music:state-of-the-art', 'retro-specials:commodore-64-memories-1982', 'retro-specials:50-commodore-64-sid-tunes-zzap64'];
+  const examples = ['retro-specials:50-essential-commodore-64-games', 'retro-events:north-west-computer-museum-leigh', 'amiga-demo-music:state-of-the-art', 'retro-specials:commodore-64-memories-1982', 'retro-specials:50-commodore-64-sid-tunes-zzap64', 'retro-specials:light-fantastic-toolbox'];
   for (const key of examples) {
     const [type, slug] = key.split(':');
     const entry = data[type].find(record => record.slug === slug);
@@ -120,7 +120,7 @@ test('publisher editor uses pinned catalogue reads and no-op before Git writes; 
   assert.match(publish, /fetchGithubJsonFile\(snapshot, SOURCE_PATHS\[type\]\)/);
   assert.ok(publish.indexOf('if (!planned.changed)') < publish.indexOf('await commitFiles'));
   assert.match(publish, /await monitorPublish/);
-  assert.match(source, /publishedFeatureMatches\(\{ entry: job.entry, records, html:/);
+  assert.match(source, /publishedFeatureMatches\(\{ entry, records, html:/);
   assert.match(source, /installExistingFeatureDrafts\(/);
   assert.match(html, /data-feature-edit-mode/);
   assert.match(html, /data-existing-feature-draft hidden/);
@@ -199,4 +199,14 @@ test('a late GitHub reload cannot overwrite the reopened game or feature, or new
       if (change !== 'none') assert.match(message, /newer edits were retained/);
     }
   }
+});
+
+test('Toolbox manuals caption cannot satisfy the primary feature description check', () => {
+  const records = catalogues()['retro-specials'];
+  const entry = records.find(record => record.slug === 'light-fantastic-toolbox');
+  const html = fs.readFileSync('retro-specials/light-fantastic-toolbox/index.html', 'utf8');
+  assert.equal(publishedFeatureMatches({ entry, records, html }), true);
+  const primary = html.match(/<h2>About this feature<\/h2>\s*<p class="retro-video-page__description">([\s\S]*?)<\/p>/)[1];
+  const moved = html.replace(primary, 'Stale primary description').replace('Read the original user guides alongside the video.', primary);
+  assert.equal(publishedFeatureMatches({ entry, records, html: moved }), false);
 });

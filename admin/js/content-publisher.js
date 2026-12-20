@@ -1,7 +1,9 @@
+import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
+import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-receipts';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy } from './content-publisher-status-reconciler.js?v=publisher-20261220-feature-edit';
-import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches } from './content-publisher-feature-identity.mjs?v=20261220-feature-edit';
+import { getExistingGameDraftBaseline, isGamePublisherBusy } from './content-publisher-status-reconciler.js?v=publisher-20261220-receipts';
+import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches } from './content-publisher-feature-identity.mjs?v=20261220-receipts';
 import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
@@ -65,6 +67,7 @@ const state = {
   gameIdTouched: false,
   featureSlugTouched: false,
   featureEditBaseline: null,
+  publisherUserId: null,
   featureBusy: false,
   featureEditVersion: 0,
   currentTab: 'game',
@@ -125,6 +128,7 @@ async function init() {
     const access = await ensureRole(['editor', 'admin', 'superadmin']);
     if (!access) return;
     await startAccessMonitor();
+    state.publisherUserId = access.session?.user?.id || null;
 
     hydrateGithubConfig();
     bindEvents();
@@ -173,6 +177,7 @@ async function init() {
     el.featureMode?.addEventListener('change', () => {
       if (el.featureMode.value === 'create') resetFeatureForm();
     });
+    renderFeatureReceiptOptions();
     document.body.dataset.publisherReady = 'true';
   } catch (error) {
     document.body.dataset.publisherReady = 'true';
@@ -213,6 +218,9 @@ function bindEvents() {
   document.querySelector('[data-zzap-field="records"]')?.addEventListener('input', updateZzapPreview);
   el.testGithub?.addEventListener('click', testGithubConnection);
   el.clearToken?.addEventListener('click', clearSavedToken);
+  document.querySelector('[data-action="check-feature-receipt"]')?.addEventListener('click', () => void checkSelectedFeatureReceipt());
+  document.querySelector('[data-action="forget-feature-receipt"]')?.addEventListener('click', forgetSelectedFeatureReceipt);
+  document.querySelector('[data-feature-receipt-select]')?.addEventListener('change', () => { try { renderFeatureReceiptDetails(); } catch (error) { setFeatureReceiptMessage(error.message); } });
   el.clearLog?.addEventListener('click', () => {
     if (el.log) el.log.textContent = 'Publisher log cleared.';
   });
@@ -245,7 +253,7 @@ function bindEvents() {
   document.querySelector('[data-feature-field="youtubeId"]')?.addEventListener('input', () => renderVideoPreview('feature'));
 
   [el.githubOwner, el.githubRepo, el.githubBranch].forEach((node) => {
-    node?.addEventListener('change', persistGithubConfig);
+    node?.addEventListener('change', () => { persistGithubConfig(); renderFeatureReceiptOptions(); });
   });
   el.githubToken?.addEventListener('change', persistGithubToken);
   el.rememberToken?.addEventListener('change', persistGithubToken);
@@ -852,7 +860,7 @@ async function publishZzapAwards(event) {
     const result = await commitFiles(config, [{
       path: sourcePath,
       text: `${JSON.stringify(parsed.records, null, 2)}\n`
-    }], `Add Zzap64 ${year} award archive via CCG Content Publisher`, `zzap64-${year}`, { baseSha });
+    }], `Add Zzap64 ${year} award archive via CCG Content Publisher`, `zzap64-${year}`, { baseSha, identity: reviewIdentity('awards', String(year)) });
 
     state.lastPublish = { type: 'zzap', year, records: parsed.records, result };
     setPipelineStep('source', 'ok', result.mode === 'direct' ? 'Committed' : 'PR opened');
@@ -1022,6 +1030,13 @@ async function publishFeature(event) {
   try { config = getGithubConfig(); }
   catch (error) { renderValidation(el.featureValidation, [error.message]); return; }
 
+  let receipts;
+  try {
+    receipts = openFeatureReceipts({ storage: window.localStorage, userId: state.publisherUserId, config });
+    const prior = receipts.get(entry.type, entry.slug);
+    if (prior && prior.status !== 'live') throw new Error('An earlier publication for this feature is unresolved. Check its receipt in Publishing Status before submitting again.');
+  } catch (error) { renderValidation(el.featureValidation, [error.message]); return; }
+  let prepared = null;
   state.featureBusy = true; document.body.dataset.publisherOperation = 'feature'; updateFeatureEditControls();
   resetPipeline();
   setPipelineStep('source', 'running', 'Checking');
@@ -1041,25 +1056,111 @@ async function publishFeature(event) {
     }
     entry = planned.entry;
     const files = [{ path: sourcePath, text: `${JSON.stringify(planned.nextEntries, null, 2)}\n` }];
-    const result = await commitFiles(config, files, `${editing ? 'Update' : 'Add'} ${entry.title} via CCG Content Publisher`, entry.slug, { baseSha });
+    const result = await commitFiles(config, files, `${editing ? 'Update' : 'Add'} ${entry.title} via CCG Content Publisher`, entry.slug, {
+      baseSha, identity: reviewIdentity('feature', entry.slug, entry.type),
+      onPrepared: revision => { prepared = receipts.prepare({ entry, ...revision }); renderFeatureReceiptOptions(prepared.identity); }
+    });
     state.lastPublish = { type: 'feature', entry, result };
+    prepared = receipts.update(prepared, result.mode === 'pr' ? 'review' : 'accepted', result.prNumber);
+    renderFeatureReceiptOptions(prepared.identity);
     setPipelineStep('source', 'ok', result.mode === 'direct' ? 'Committed' : 'PR opened');
     writeLog(result.mode === 'direct'
       ? `Feature source committed: ${result.commitSha}`
       : `Feature pull request created: ${result.prUrl}`);
 
     if (result.mode === 'pr') { markPipelineWaitingForMerge(); return; }
-    await monitorPublish(config, {
+    if (config.branch !== 'main' || config.owner.toLowerCase() !== DEFAULT_GITHUB_OWNER.toLowerCase() || config.repo.toLowerCase() !== DEFAULT_GITHUB_REPO.toLowerCase()) { writeLog('Source saved outside the production repository/main; production verification was not attempted.'); return; }
+    const live = await monitorPublish(config, {
       type: 'feature', entry,
       sourceSha: result.commitSha,
       liveUrl: `${SITE_ORIGIN}/${entry.type}/${entry.slug}/`,
       videoId: entry.youtubeId
     });
+    if (live) prepared = receipts.update(prepared, 'live');
+    renderFeatureReceiptOptions(prepared.identity);
   } catch (error) {
-    setPipelineStep('source', 'error', 'Failed');
+    setPipelineStep('source', 'error', prepared ? 'Check receipt' : 'Failed');
+    if (prepared) {
+      writeLog('A prepared commit receipt was saved. Check Publishing Status before another attempt; the ref or PR may already exist.', true);
+      renderFeatureReceiptOptions(prepared.identity);
+    }
     renderValidation(el.featureValidation, [error.message]);
     writeLog(`Feature publish failed: ${error.message}`, true);
   } finally { delete document.body.dataset.publisherOperation; state.featureBusy = false; updateFeatureEditControls(); }
+}
+
+function featureReceiptConnection() {
+  return { owner: el.githubOwner?.value.trim(), repo: el.githubRepo?.value.trim(), branch: el.githubBranch?.value.trim() };
+}
+function featureReceiptStore(config = featureReceiptConnection()) {
+  return openFeatureReceipts({ storage: window.localStorage, userId: state.publisherUserId, config });
+}
+function setFeatureReceiptMessage(message) {
+  const status = document.querySelector('[data-feature-receipt-status]');
+  if (status) status.textContent = message;
+}
+function renderFeatureReceiptOptions(preferred) {
+  const select = document.querySelector('[data-feature-receipt-select]');
+  if (!select) return;
+  try {
+    const selected = preferred || select.value;
+    const rows = featureReceiptStore().list();
+    select.replaceChildren(new Option('Select saved feature publication…', ''));
+    for (const row of rows) select.add(new Option(`${row.type} / ${row.slug} · ${row.status}`, row.identity));
+    select.value = rows.some(row => row.identity === selected) ? selected : rows[0]?.identity || '';
+    renderFeatureReceiptDetails();
+  } catch (error) { setFeatureReceiptMessage(`Local publication recovery unavailable: ${error.message}`); }
+}
+function selectedFeatureReceipt(store = featureReceiptStore()) {
+  const identity = document.querySelector('[data-feature-receipt-select]')?.value;
+  return store.list().find(row => row.identity === identity) || null;
+}
+function renderFeatureReceiptDetails() {
+  const check = document.querySelector('[data-action="check-feature-receipt"]');
+  const forget = document.querySelector('[data-action="forget-feature-receipt"]');
+  const link = document.querySelector('[data-feature-receipt-link]');
+  const row = selectedFeatureReceipt();
+  if (check) check.disabled = !row;
+  if (forget) forget.disabled = !row;
+  if (link) {
+    link.hidden = !row;
+    if (row) {
+      const config = featureReceiptConnection();
+      link.href = `https://github.com/${config.owner}/${config.repo}/${row.prNumber ? 'pull/' + row.prNumber : 'commit/' + row.sourceSha}`;
+      link.textContent = row.prNumber ? 'Open saved review' : 'Open prepared commit';
+    }
+  }
+  setFeatureReceiptMessage(row ? `Saved revision ${row.sourceSha.slice(0, 8)} · ${row.status}. Check the current GitHub source and live page without submitting again.` : 'No feature publication receipt is saved for this account and repository.');
+}
+async function checkSelectedFeatureReceipt() {
+  if (document.body.dataset.publisherOperation || isGamePublisherBusy() || state.featureBusy) return setFeatureReceiptMessage('Another publishing operation is active. Wait before checking this receipt.');
+  let store, row, config;
+  try { config = getGithubConfig(); store = featureReceiptStore(config); row = selectedFeatureReceipt(store); }
+  catch (error) { setFeatureReceiptMessage(error.message); return; }
+  if (!row) return;
+  document.body.dataset.publisherOperation = 'feature';
+  setFeatureReceiptMessage('Checking immutable source, current branch and public page…');
+  try {
+    const result = await checkFeatureReceipt({
+      receipt: row, config, request: endpoint => githubRequest(config, endpoint),
+      fetchRecords: (type, sha) => fetchGithubJsonFile({ ...config, branch: sha }, SOURCE_PATHS[type]),
+      verifyLive: verifyFeatureLiveOnce
+    });
+    store.update(row, result.status, result.prNumber);
+    const current = featureReceiptConnection();
+    if (current.owner.toLowerCase() === config.owner.toLowerCase() && current.repo.toLowerCase() === config.repo.toLowerCase() && current.branch === config.branch) {
+      renderFeatureReceiptOptions(row.identity); setFeatureReceiptMessage(result.message);
+    }
+  } catch (error) { setFeatureReceiptMessage(`Not confirmed: ${error.message}. The saved receipt was retained.`); }
+  finally { delete document.body.dataset.publisherOperation; }
+}
+function forgetSelectedFeatureReceipt() {
+  if (document.body.dataset.publisherOperation) return;
+  try {
+    const store = featureReceiptStore(), row = selectedFeatureReceipt(store);
+    if (!row || !window.confirm('Forget only this browser receipt? This does not cancel a GitHub pull request, undo a source commit or roll back the website. Inspect any unresolved publication first.')) return;
+    store.forget(row); renderFeatureReceiptOptions();
+  } catch (error) { setFeatureReceiptMessage(error.message); }
 }
 
 function buildAutoGameDescription() {
@@ -1325,7 +1426,7 @@ async function validateRepositoryArtwork(config, path, maxBytes, label, required
   writeLog(`Existing ${label.toLowerCase()} verified in GitHub: ${result.width}×${result.height}, ${Math.ceil(result.byteLength / 1024)} KB; no duplicate upload needed.`);
 }
 
-async function commitFiles(config, files, message, slugHint, { sourceBase, baseSha } = {}) {
+async function commitFiles(config, files, message, slugHint, { sourceBase, baseSha, identity, onPrepared } = {}) {
   const headSha = sourceBase || baseSha;
   if (!headSha) throw new Error(`Could not resolve ${config.branch} head commit.`);
 
@@ -1370,32 +1471,16 @@ async function commitFiles(config, files, message, slugHint, { sourceBase, baseS
     }
     return { mode: 'intake', commitSha: commit.sha };
   }
+  const request = (endpoint, options) => githubRequest(config, endpoint, options);
+  const review = { request, config, identity, baseSha: headSha, treeSha: tree.sha, commitSha: commit.sha, title: message };
+  const existing = config.branch === 'main' ? await inspectPublisherReview(review) : null;
+  // The receipt must be durable before any mutable ref or review operation.
+  onPrepared?.({ sourceSha: commit.sha, baseSha: headSha, treeSha: tree.sha });
+  if (existing) return ensurePublisherReview(review);
   return advancePublishingRef({
-    request: (endpoint, options) => githubRequest(config, endpoint, options),
-    branch: config.branch, baseSha: headSha, commitSha: commit.sha,
-    fallback: () => createFallbackPullRequest(config, commit.sha, slugHint, message)
+    request, branch: config.branch, baseSha: headSha, commitSha: commit.sha,
+    fallback: () => ensurePublisherReview(review)
   });
-}
-
-async function createFallbackPullRequest(config, commitSha, slugHint, title) {
-  const safeSlug = slugify(slugHint || 'content').slice(0, 42) || 'content';
-  const branch = `admin/publish-${safeSlug}-${Date.now()}`;
-  await githubRequest(config, '/git/refs', {
-    method: 'POST',
-    body: { ref: `refs/heads/${branch}`, sha: commitSha }
-  });
-
-  const pr = await githubRequest(config, '/pulls', {
-    method: 'POST',
-    body: {
-      title,
-      head: branch,
-      base: 'main',
-      body: 'Created by the CCG Content Publisher because the configured main branch could not be updated directly. Merge after the repository checks pass.'
-    }
-  });
-
-  return { mode: 'pr', commitSha, branch, prUrl: pr?.html_url || '' };
 }
 
 async function githubRequest(config, endpoint, options = {}) {
@@ -1467,12 +1552,14 @@ async function monitorPublish(config, job) {
       setPipelineStep('metadata', 'running', 'Awaiting YouTube verification');
       writeLog(`YouTube metadata pending for ${job.videoId}. Scheduled/private videos are accepted and do not block publishing; automatic retries will add VideoObject metadata after YouTube exposes the video.`);
     }
+    return live;
   } catch (error) {
     ['metadata', 'pages', 'library', 'sitemaps', 'validation'].forEach((step) => {
       const node = pipelineNode(step);
       if (node && !node.classList.contains('is-ok')) setPipelineStep(step, 'error', 'Check failed');
     });
     writeLog(job.type === 'feature' ? `Feature automation failed: ${error.message}` : `Automated publishing check failed: ${error.message}`, true);
+    return false;
   }
 }
 
@@ -1494,6 +1581,15 @@ async function waitForWorkflow(config, workflowFile, sourceSha) {
   throw new Error(`${workflowFile} was not confirmed within ${Math.round(WORKFLOW_POLL_TIMEOUT_MS / 60000)} minutes.`);
 }
 
+async function verifyFeatureLiveOnce(entry) {
+  const url = `${SITE_ORIGIN}/${entry.type}/${entry.slug}/`;
+  const [response, records] = await Promise.all([
+    fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store' }), fetchJson(LIVE_PATHS[entry.type])
+  ]);
+  return response.ok && new URL(response.url).origin === SITE_ORIGIN && new URL(response.url).pathname === new URL(url).pathname &&
+    publishedFeatureMatches({ entry, records, html: await response.text(), siteOrigin: SITE_ORIGIN });
+}
+
 async function waitForLiveUrl(url, job = null, config = null) {
   const attempts = 6;
   for (let index = 0; index < attempts; index += 1) {
@@ -1501,14 +1597,7 @@ async function waitForLiveUrl(url, job = null, config = null) {
       if (job?.type === 'game') {
         if (config && await verifyPublishedGameRevision({ slug: job.slug, sourceSha: job.sourceSha,
           request: endpoint => githubRequest(config, endpoint), siteOrigin: SITE_ORIGIN })) return true;
-      } else if (job?.type === 'feature' && job.entry) {
-        const [response, records] = await Promise.all([
-          fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store' }),
-          fetchJson(LIVE_PATHS[job.entry.type])
-        ]);
-        if (response.ok && new URL(response.url).origin === SITE_ORIGIN && new URL(response.url).pathname === new URL(url).pathname &&
-            publishedFeatureMatches({ entry: job.entry, records, html: await response.text(), siteOrigin: SITE_ORIGIN })) return true;
-      }
+      } else if (job?.type === 'feature' && job.entry && await verifyFeatureLiveOnce(job.entry)) return true;
     } catch (_error) {
       // Retry below.
     }
