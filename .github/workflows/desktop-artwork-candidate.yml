@@ -7,6 +7,9 @@ on:
       - 'scripts/build-desktop-game-overlays.py'
       - 'tests/test_desktop_game_overlay_routes.py'
       - 'tests/desktop-game-artwork-cabinet.test.mjs'
+      - 'tests/desktop-game-artwork-runtime.test.mjs'
+      - 'tests/desktop-game-artwork-runtime-browser.mjs'
+      - 'js/ccg-c64/app.js'
       - 'tests/desktop-game-artwork-geometry.mjs'
       - 'resources/css/ccg-c64-desktop-cabinets.css'
       - 'js/ccg-c64/artwork/**'
@@ -40,7 +43,7 @@ jobs:
       - name: Execute offline identity and artwork adapter tests
         run: |
           python -m unittest discover -s tests -p test_desktop_game_overlay_routes.py -v
-          node --test tests/desktop-game-artwork-cabinet.test.mjs
+          node --test tests/desktop-game-artwork-cabinet.test.mjs tests/desktop-game-artwork-runtime.test.mjs
       - name: Render six source-art pilots outside the checkout
         run: |
           python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-pilots" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf --only 1942 720-degrees ace-of-aces mule night-driver sid-meiers-pirates
@@ -79,7 +82,10 @@ jobs:
       - name: Validate native desktop screen geometry
         run: |
           npm install --prefix "$RUNNER_TEMP/ccg-cabinet-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
-          CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core" CHROME_BIN="$(command -v google-chrome || command -v chromium)" node tests/desktop-game-artwork-geometry.mjs
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node tests/desktop-game-artwork-geometry.mjs
+          CCG_DESKTOP_PILOT_DIR="$RUNNER_TEMP/desktop-artwork-pilots" node tests/desktop-game-artwork-runtime-browser.mjs
       - name: Retain non-production artwork pilots
         uses: actions/upload-artifact@v4
         with:
@@ -87,9 +93,26 @@ jobs:
           path: ${{ runner.temp }}/desktop-artwork-pilots/
           if-no-files-found: error
           retention-days: 30
+      - name: Stage two individually matched owner-authorised LaunchBox source sets
+        id: launchbox-stage
+        continue-on-error: true
+        run: |
+          python scripts/build-desktop-game-overlays.py --stage-launchbox --output "$RUNNER_TEMP/desktop-launchbox-intake"
+      - name: Retain candidate-only original source records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-launchbox-intake-unapproved
+          path: ${{ runner.temp }}/desktop-launchbox-intake/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Inventory every additional C64 catalogue title without rendering
         run: |
-          python scripts/build-desktop-game-overlays.py --audit-only --output "$RUNNER_TEMP/desktop-artwork-audit"
+          args=()
+          if [ "${{ steps.launchbox-stage.outcome }}" = success ]; then
+            args+=(--launchbox-intake "$RUNNER_TEMP/desktop-launchbox-intake")
+          fi
+          python scripts/build-desktop-game-overlays.py --audit-only --output "$RUNNER_TEMP/desktop-artwork-audit" "${args[@]}"
           python - <<'PY'
           import json, os
           from collections import Counter
@@ -116,7 +139,11 @@ jobs:
           retention-days: 30
       - name: Render all source-matched catalogue candidates offline
         run: |
-          python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-batch" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+          args=()
+          if [ "${{ steps.launchbox-stage.outcome }}" = success ]; then
+            args+=(--launchbox-intake "$RUNNER_TEMP/desktop-launchbox-intake")
+          fi
+          python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-batch" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "${args[@]}"
       - name: Verify every candidate and inventory correspondence
         run: |
           python - <<'PY'
@@ -154,6 +181,10 @@ jobs:
               assert digest(Path(row['source']))==row['sourceSHA256'],row
               if row.get('previewSource'):
                   assert digest(Path(row['previewSource']))==row['previewSHA256'],row
+              if row.get('sourceOrigin')=='launchbox':
+                  assert row['sourcePermission'].startswith('CCG owner attestation 2026-12-20'),row
+                  assert digest(Path(row['logoSource']))==row['logoSHA256'],row
+                  assert row['sourceRecord'].startswith('https://gamesdb.launchbox-app.com/games/images/'),row
               path=batch/'images'/row['slug']/'overlay.webp'
               assert row['candidate']==path.relative_to(batch).as_posix(),row
               assert path.is_file() and path.stat().st_size==row['bytes']
@@ -178,3 +209,16 @@ jobs:
           path: ${{ runner.temp }}/desktop-artwork-batch/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Require exact LaunchBox candidate source qualification
+        if: always()
+        run: |
+          test "${{ steps.launchbox-stage.outcome }}" = success
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report=json.loads((Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-batch/candidate-report.json').read_text())
+          rows={row['slug']:row for row in report['entries']}
+          for slug in ('20-tons','knightmare'):
+              assert rows[slug]['status']=='candidate-not-approved',rows[slug]
+              assert rows[slug]['sourceOrigin']=='launchbox',rows[slug]
+          PY

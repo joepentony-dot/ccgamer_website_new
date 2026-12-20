@@ -129,6 +129,44 @@ const crtButton = document.querySelector("[data-crt-toggle]");
 const sizeButton = document.querySelector("[data-size-toggle]");
 const screenStage = document.querySelector(".ccg-c64-screen-stage");
 
+// Desktop artwork has an independent lifecycle; never change Arena, input,
+// score or media ownership. The reviewed release flag is OFF by default.
+// No manifest, import, styling or image network work on mobile or Arena.
+let desktopArtworkGeneration = 0;
+let desktopArtworkModule = null;
+function clearDesktopArtwork() {
+  desktopArtworkGeneration++;
+  desktopArtworkModule?.unmountDesktopCabinet(screenStage);
+}
+function canMountDesktopArtwork(entry) {
+  return window.CCG_DESKTOP_CABINETS_ENABLED === true && screenStage &&
+    window.matchMedia?.("(min-width: 960px) and (hover: hover) and (pointer: fine)")?.matches &&
+    entry?.approved === true &&
+    !["blast-0448","owner-crt-more-crossfiresierraonline-0c60e852f438","owner-crt-more-dropzone",
+      "owner-crt-more-aztec-challenge","owner-crt-more-paradroid"].includes(entry.id) &&
+    !["dropzone","crossfire","paradroid","aztecchallenge"].some(name =>
+      String(entry.title || "").toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(name));
+}
+async function mountSelectedDesktopArtwork(entry, bytes) {
+  if (!canMountDesktopArtwork(entry)) return;
+  const generation = desktopArtworkGeneration;
+  const verifiedMachine = machine;
+  const isCurrent = () => generation === desktopArtworkGeneration &&
+    canMountDesktopArtwork(entry) && running && machine === verifiedMachine &&
+    activeLibraryEntryId === entry.id && currentSessionGame.gameKey === "library:" + entry.id;
+  if (!isCurrent()) return;
+  try {
+    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261220_desktop_artwork_v2");
+    if (!isCurrent()) return;
+    desktopArtworkModule = module;
+    const controller = await module.mountDesktopCabinet({entry, bytes, stage: screenStage, isCurrent});
+    if (!isCurrent()) controller?.dispose();
+  } catch {
+    // Optional cabinets must never interrupt the verified game load.
+  }
+}
+
+
 // Game-specific Arena registration: exact hosted CRT identity only.
 // The lazy Dropzone module independently verifies every media byte again.
 const isDropzoneArenaEntry = entry => Boolean(entry &&
@@ -1917,6 +1955,7 @@ function frameLoop(now) {
 
 function powerOff() {
   clearArenaPreview();
+  if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   if (typeof setMobilePlaying === "function") setMobilePlaying(false);
   captureMutableMedia();
   releaseAllInput();
@@ -1983,6 +2022,7 @@ async function powerOn() {
 function resetMachine() {
   if (!machine || !running) return;
   clearArenaPreview();
+  if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   cancelAutoStart();
   machine.reset();
   resetAudioForMachine();
@@ -2174,6 +2214,11 @@ finishSetup?.addEventListener("click", async () => {
         if (await openMediaBytes(media)) {
           currentSessionGame = sessionForMedia(media);
           void refreshVaultGameList("__current__");
+          if (typeof mountSelectedDesktopArtwork === "function" &&
+              media.gameKey === "library:" + activeLibraryEntryId) {
+            const entry = onlineLibraryEntries.find(item => item.id === activeLibraryEntryId);
+            if (entry) void mountSelectedDesktopArtwork(entry, media.bytes);
+          }
         }
       } catch (error) {
         if (stageNote) stageNote.textContent = error?.message || "The queued media could not be opened.";
@@ -2473,6 +2518,7 @@ async function openMediaBytes(media) {
 
 async function queueMedia(media, { freshBoot = false } = {}) {
   clearArenaPreview();
+  if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   // LOAD must wait if a first-time visitor is still receiving the verified
   // original firmware. The chosen game is only queued after it has finished.
   if (typeof hostedFirmwareReadyPromise !== "undefined" && hostedFirmwareReadyPromise) {
@@ -3010,6 +3056,8 @@ async function loadSelectedLibraryEntry() {
     } else if (queued && isFutureArenaCabinetEntry(entry)) {
       // Visual only: no score observation or online session is enabled.
       void mountSelectedArenaPreview(entry, bytes);
+    } else if (queued && typeof mountSelectedDesktopArtwork === "function") {
+      void mountSelectedDesktopArtwork(entry, bytes);
     }
     if (!queued && !pendingMedia) activeLibraryEntryId = null;
     updateOnlineDiskUi();
@@ -3082,6 +3130,7 @@ swapDiskInput?.addEventListener("change", async () => {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     swapMountedDisk({ name: file.name, type: mediaTypeFromName(file.name), bytes });
+    if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
     activeLibraryEntryId = null;
     activeLibraryDiskIndex = 0;
     updateOnlineDiskUi();
@@ -3151,6 +3200,7 @@ cartridgeInput?.addEventListener("change", async () => {
 ejectCartridgeButton?.addEventListener("click", () => {
   if (!machine || !mountedCartridge) return;
   machine.ejectCartridge();
+  if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   resetAudioForMachine();
   mountedCartridge = null;
   if (cartridgeSlotStatus) cartridgeSlotStatus.textContent = "CRT / EasyFlash ready";
@@ -3394,6 +3444,7 @@ async function saveGameVaultSlot() {
 async function loadGameVaultSlot() {
   // Any restore attempt invalidates a fresh-run preview.
   clearArenaPreview();
+  if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   if (!vault.snapshot().allRequiredReady) {
     showVaultFeedback("System ROMs are needed before a saved game can resume. Open ROM SETTINGS.", true);
     showSetup();
@@ -3954,6 +4005,7 @@ hostedFirmwareReadyPromise = bootWithHostedFirmware();
 
 window.addEventListener("pagehide", () => {
   clearArenaPreview();
+  if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   releaseAllInput();
   setAudioPaused(true);
   stopFrameLoop();

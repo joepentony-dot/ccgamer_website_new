@@ -9,6 +9,7 @@ from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 
 ARENA = {"aztec-challenge", "crossfire", "dropzone", "paradroid"}
@@ -24,6 +25,101 @@ REVIEWED_BOX_ALIASES = {
     "night-driver": ("Night Driver", "C64", 1982, "night-driver+.webp", "68439b077f7acdfa293a8b3cbd0716863541350988640f42b7ebc31cdce3a2b3"),
     "sid-meiers-pirates": ("Sid Meier's Pirates!", "C64", 1987, "sid-meier-s-pirates.webp", "7be720da0225e6cd110c482300b1722199b158eecce75e84a07fd1c34a1b7c14"),
 }
+
+# CCG owner confirmed permission to republish new LaunchBox artwork on 2026-12-20.
+# These individually researched C64 records are candidate-only, not approval of
+# the actual image pixels, regional edition, gameplay fit or live release.
+LAUNCHBOX_PILOTS = {
+    "20-tons": {
+        "identity": ("20 Tons", "C64", 1985, "64 Tape Computing"),
+        "record": "https://gamesdb.launchbox-app.com/games/images/86410-20-tons",
+        "cover": ("https://images.launchbox-app.com/4bcc2c1e-0141-4fb8-b74d-a1f3cf5b6265.jpg", "JPEG", (1860,1929)),
+        "logo": ("https://images.launchbox-app.com/0437a743-f246-476e-9ae5-9bddbf98b50a.png", "PNG", (849,238)),
+    },
+    "knightmare": {
+        "identity": ("Knightmare", "C64", 1987, "Activision"),
+        "record": "https://gamesdb.launchbox-app.com/games/images/34262-knightmare-activision",
+        "cover": ("https://images.launchbox-app.com/bf19e9b7-4581-48b2-b764-2e25afb6357e.jpg", "JPEG", (1212,1542)),
+        "logo": ("https://images.launchbox-app.com/8abcc647-7653-4aa1-8dd3-30eedb11798a.png", "PNG", (400,175)),
+    },
+}
+MAX_SOURCE_BYTES=12*1024*1024
+OWNER_PERMISSION="CCG owner attestation 2026-12-20: permission to republish new LaunchBox artwork."
+
+def validate_launchbox_identity(game, spec):
+    title, system, year, publisher=spec["identity"]
+    publishers=game.get("credits",{}).get("publisher",[])
+    return (game.get("title"),game.get("system"),game.get("year"))==(title,system,year) and isinstance(publishers,list) and publisher in publishers
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def fetch_launchbox_image(url):
+    u=urlsplit(url)
+    if u.scheme!="https" or u.netloc!="images.launchbox-app.com" or u.query or u.fragment or not re.fullmatch(r"/[a-f0-9-]{36}\.(jpg|png)",u.path):
+        raise ValueError("unexpected LaunchBox source URL")
+    with build_opener(NoRedirect()).open(Request(url,headers={"User-Agent":"CCG desktop artwork qualification"}), timeout=30) as response:
+        if response.geturl()!=url or response.status!=200:
+            raise ValueError("unexpected LaunchBox response")
+        data=response.read(MAX_SOURCE_BYTES+1)
+    if not data or len(data)>MAX_SOURCE_BYTES:
+        raise ValueError("LaunchBox source size outside bounds")
+    return data
+
+def verify_launchbox_image(path, spec):
+    _,fmt,size=spec
+    if not path.is_file() or path.is_symlink() or path.resolve()!=path or not 0<path.stat().st_size<=MAX_SOURCE_BYTES:
+        raise ValueError("invalid staged LaunchBox image")
+    with Image.open(path) as image:
+        if image.format!=fmt or image.size!=size:
+            raise ValueError("LaunchBox source type or dimensions changed")
+        image.verify()
+    return digest(path)
+
+def stage_launchbox(root, output, fetcher=fetch_launchbox_image):
+    games=json.loads((root/"games/games.json").read_text())
+    indexed={g["slug"]:g for g in games if g.get("system")=="C64"}
+    result={"version":1,"productionApproved":False,"permission":OWNER_PERMISSION,"entries":[]}
+    for slug,spec in LAUNCHBOX_PILOTS.items():
+        if not validate_launchbox_identity(indexed.get(slug,{}),spec):
+            raise ValueError("LaunchBox identity changed: "+slug)
+        row={"slug":slug,"record":spec["record"]}
+        for role in ("cover","logo"):
+            url,fmt,_=spec[role]
+            path=output/slug/(role+(".jpg" if fmt=="JPEG" else ".png"))
+            path.parent.mkdir(parents=True,exist_ok=True)
+            with path.open("xb") as f:
+                f.write(fetcher(url))
+            row[role]={"url":url,"path":path.relative_to(output).as_posix(),"sha256":verify_launchbox_image(path,spec[role])}
+        result["entries"].append(row)
+    (output/"launchbox-intake.json").write_text(json.dumps(result,indent=2)+"\n")
+    return result
+
+def load_launchbox_intake(directory):
+    result=json.loads((directory/"launchbox-intake.json").read_text())
+    if result.get("version")!=1 or result.get("productionApproved") is not False or result.get("permission")!=OWNER_PERMISSION:
+        raise ValueError("invalid candidate LaunchBox intake")
+    entries=result.get("entries")
+    if not isinstance(entries,list) or len(entries)!=len(LAUNCHBOX_PILOTS) or {row["slug"] for row in entries}!=set(LAUNCHBOX_PILOTS):
+        raise ValueError("invalid LaunchBox intake coverage")
+    indexed={}
+    for row in entries:
+        slug=row["slug"]
+        spec=LAUNCHBOX_PILOTS[slug]
+        if row.get("record")!=spec["record"]:
+            raise ValueError("LaunchBox record mismatch")
+        paths={}
+        for role in ("cover","logo"):
+            url,fmt,_=spec[role]
+            expected=slug+"/"+role+(".jpg" if fmt=="JPEG" else ".png")
+            supplied=row[role]
+            path=directory/expected
+            if supplied.get("url")!=url or supplied.get("path")!=expected or verify_launchbox_image(path,spec[role])!=supplied.get("sha256"):
+                raise ValueError("LaunchBox staged source mismatch")
+            paths[role]=path
+        indexed[slug]=(paths,row)
+    return indexed
 
 def parse_target(target):
     if not isinstance(target, str) or not target or any(ord(c) < 32 for c in target):
@@ -181,7 +277,7 @@ def bounded_text(draw, text, box, size, font_path, fill):
     raise ValueError("text exceeds safe panel bounds")
 
 
-def render(source, title, publisher, year, destination, font_path, preview=None, musician=""):
+def render(source, title, publisher, year, destination, font_path, preview=None, musician="", *, logo=None):
     with Image.open(source) as opened:
         cover = ImageOps.exif_transpose(opened).convert("RGBA")
     if min(cover.size) < 100:
@@ -202,7 +298,7 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
     left = ImageOps.contain(cover, (284, 510), Image.Resampling.LANCZOS)
     background.paste(left, (196-left.width//2, 438-left.height//2), left)
     d = ImageDraw.Draw(background)
-    bounded_text(d,"ORIGINAL RELEASE", (55,161,337,192), 21,font_path,"#f4f6fa")
+    bounded_text(d,"RELEASE ARTWORK" if logo else "ORIGINAL RELEASE", (55,161,337,192), 21,font_path,"#f4f6fa")
     d.rounded_rectangle((1250,145,1558,754), radius=12, fill="#101720", outline=accent, width=2)
     bounded_text(d,"GAME PREVIEW" if preview else "GAME DETAILS",(1264,160,1544,192),21,font_path,"#f4f6fa")
     if preview:
@@ -223,7 +319,13 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
     x0,y0,x1,y1 = APERTURE
     d.rectangle((x0,y0,x1-1,y1-1), fill="#000000")
     d.rounded_rectangle((160,40,1440,116), radius=13, fill="#070a10", outline=accent, width=2)
-    bounded_text(d,title.upper(),(190,47,1410,109),54,font_path,"#f5f5f5")
+    if logo:
+        with Image.open(logo) as opened:
+            logo_image=ImageOps.contain(opened.convert("RGBA"),(850,62),Image.Resampling.LANCZOS)
+        background.paste(logo_image,(800-logo_image.width//2,78-logo_image.height//2),logo_image)
+        d=ImageDraw.Draw(background)
+    else:
+        bounded_text(d,title.upper(),(190,47,1410,109),54,font_path,"#f5f5f5")
     # Both lines sit comfortably inside the outer frame, with a solid contrast panel.
     d.rounded_rectangle((370,786,1230,854),radius=12,fill="#0a1018",outline=accent,width=1)
     bounded_text(d,"CHEEKY COMMODORE GAMER",(390,792,1210,826),30,font_path,"#f4f6fa")
@@ -265,7 +367,7 @@ def resolve_box_art(game, boxes, index):
         return None
     return path, kind
 
-def build(root, output, font_path, only, *, audit_only=False):
+def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=None):
     games=json.loads((root/"games/games.json").read_text(encoding="utf-8"))
     pending={e["slug"] for e in json.loads((root/"data/c64-emulator-links-pending.json").read_text(encoding="utf-8"))["entries"]}
     routes=index_routes(json.loads((root/"play-links.json").read_text(encoding="utf-8")))
@@ -275,6 +377,7 @@ def build(root, output, font_path, only, *, audit_only=False):
     for p in boxes.iterdir():
         if p.is_file() and p.suffix.lower()==".webp":
             index.setdefault(p.name.casefold(), []).append(p)
+    intake=load_launchbox_intake(launchbox_intake) if launchbox_intake else {}
     candidates=[]
     report=[]
     linked_ids=[]
@@ -305,6 +408,11 @@ def build(root, output, font_path, only, *, audit_only=False):
             continue
         if not selected: continue
         art=resolve_box_art(g,boxes,index)
+        external=intake.get(slug)
+        if external:
+            if art is not None or index.get(slug.casefold()+".webp") or not validate_launchbox_identity(g,LAUNCHBOX_PILOTS[slug]):
+                raise ValueError("LaunchBox source collision or changed catalogue identity: "+slug)
+            art=(external[0]["cover"],"launchbox-candidate")
         if art is None:
             report.append({"slug":slug,"entryId":entry,"status":"artwork-match-unresolved"})
             continue
@@ -321,9 +429,15 @@ def build(root, output, font_path, only, *, audit_only=False):
             continue
         media_sha, media_format = media[entry]
         try:
+            external=intake.get(slug)
+            logo=external[0]["logo"] if external else None
             source_row={"slug":slug,"entryId":entry,"mediaSHA256":media_sha,
-                        "mediaFormat":media_format,"source":art.relative_to(root).as_posix(),
+                        "mediaFormat":media_format,"source":str(art) if external else art.relative_to(root).as_posix(),
                         "sourceSHA256":digest(art),"artworkMatch":match_kind}
+            if external:
+                source_row.update(sourceOrigin="launchbox",sourceRecord=external[1]["record"],
+                                  sourceURL=external[1]["cover"]["url"],logoURL=external[1]["logo"]["url"],
+                                  logoSource=str(logo),logoSHA256=digest(logo),sourcePermission=OWNER_PERMISSION)
             preview=thumbnail_source(root,g.get("thumbnail"))
             if preview:
                 source_row.update(previewSource=preview.relative_to(root).as_posix(),
@@ -342,7 +456,7 @@ def build(root, output, font_path, only, *, audit_only=False):
             publisher=" / ".join(pubs) if isinstance(pubs,list) else str(pubs or "")
             musicians=g.get("credits",{}).get("musician",[])
             musician=" / ".join(musicians) if isinstance(musicians,list) else str(musicians or "")
-            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician)
+            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician,logo=logo)
             report.append(dict(source_row,status="candidate-not-approved",
                                candidate=target.relative_to(output).as_posix(),
                                candidateSHA256=digest(target),bytes=target.stat().st_size))
@@ -359,6 +473,8 @@ if __name__=="__main__":
     p.add_argument("--font",type=Path,help="Path to an installed, licensed bold font (required for rendering)")
     p.add_argument("--only",nargs="*",default=[])
     p.add_argument("--audit-only",action="store_true",help="Inventory all targets without rendering images")
+    p.add_argument("--stage-launchbox",action="store_true",help="Fetch only the individually recorded candidate source images")
+    p.add_argument("--launchbox-intake",type=Path,help="Verified candidate-only intake directory outside the checkout")
     a=p.parse_args()
     root=a.root.resolve()
     out=a.output.resolve()
@@ -366,7 +482,15 @@ if __name__=="__main__":
         p.error("Use a candidate output directory outside the repository")
     if out.exists():
         p.error("Use a new empty output directory; do not overwrite candidates")
-    if not a.audit_only and (a.font is None or not a.font.is_file()):
+    intake=a.launchbox_intake.resolve() if a.launchbox_intake else None
+    if intake and (intake==root or root in intake.parents):
+        p.error("LaunchBox intake must be outside the repository")
+    if a.stage_launchbox and (a.audit_only or intake or a.only):
+        p.error("Source staging is separate from audit/render")
+    if not a.stage_launchbox and not a.audit_only and (a.font is None or not a.font.is_file()):
         p.error("Font is missing")
     out.mkdir(parents=True)
-    build(root,out,a.font,set(a.only),audit_only=a.audit_only)
+    if a.stage_launchbox:
+        stage_launchbox(root,out)
+    else:
+        build(root,out,a.font,set(a.only),audit_only=a.audit_only,launchbox_intake=intake)
