@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 const code = readFileSync(new URL('./browser/colditz-controller-probe.js', import.meta.url), 'utf8');
-function fixture() {
-  const sync = {value:"0"};
+function fixture({synced=true}={}) {
+  const sync = {value:""};
   const events = [], callbacks = new Map(), documentCallbacks = new Map();
   let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad;
   const document = {
@@ -19,6 +19,7 @@ function fixture() {
     KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
     setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
   });
+  if (synced) callbacks.get("keydown")({code:"F1"});
   const pad=(x=0,y=0,pressed=[])=>({connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   return {bridge:window.ccgPrivateController,sync,events,callbacks,documentCallbacks,pad,
@@ -69,6 +70,7 @@ test('all standard controller buttons map to distinct controls; opposite D-pad i
     f.bridge.step(f.pad(0,0,[button]));assert.equal(f.events.at(-1).code,key);
     f.bridge.step(f.pad());assert.equal(f.events.at(-1).type,'keyup');
   }
+  f.callbacks.get('keydown')({code:'F1'});
   const count=f.events.length;
   f.bridge.step(f.pad(0,0,[12,13,14,15]));assert.equal(f.events.length,count);
   f.bridge.step(f.pad(0,0,[4,5]));assert.equal(f.events.length,count);
@@ -89,4 +91,16 @@ test('shoulder selection updates displayed prisoner independently of SDL keyboar
   f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'2');
   f.callbacks.get('keydown')({code:'F4'}); assert.equal(f.sync.value,'3');
   f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'0');
+});
+
+test('unknown or possibly loaded prisoner never cycles on a guessed shoulder baseline',()=>{
+  const f=fixture({synced:false});
+  f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.length,0);
+  f.bridge.step(f.pad(0.8));assert.equal(f.events.at(-1).code,'Numpad6');
+  f.bridge.step(f.pad());f.callbacks.get('keydown')({code:'F3'});
+  f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.at(-1).code,'F4');
+  f.bridge.step(f.pad());f.bridge.step(f.pad(0,0,[9]));assert.equal(f.sync.value,'');
+  f.bridge.step(f.pad());const n=f.events.length;f.bridge.step(f.pad(0,0,[4]));assert.equal(f.events.length,n);
+  f.bridge.step(f.pad());f.callbacks.get('keydown')({code:'F2'});
+  f.bridge.step(f.pad(0,0,[4]));assert.equal(f.events.at(-1).code,'F1');
 });

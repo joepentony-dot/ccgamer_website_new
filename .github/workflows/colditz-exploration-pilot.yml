@@ -19,6 +19,11 @@ on:
       - 'scripts/colditz-keypad-audio-reserve.patch'
       - 'scripts/colditz-audio-reserve180.patch'
       - 'scripts/colditz-audio-prime.patch'
+      - 'scripts/colditz-audio-reserve220.patch'
+      - 'tests/colditz-audio-reserve.test.mjs'
+      - 'docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json'
+      - 'tests/browser/colditz_audio_diagnostics.py'
+      - 'tests/test_colditz_audio_diagnostics.py'
       - 'scripts/colditz-drop-guard.mjs'
       - 'tests/colditz-drop-guard.test.mjs'
       - 'tests/colditz-audio-prime.test.mjs'
@@ -62,6 +67,10 @@ jobs:
             /scripts/colditz-local-shell.mjs
             /scripts/colditz-browser-local-folder.mjs
             /tests/colditz-local-shell.test.mjs
+            /tests/colditz-audio-reserve.test.mjs
+            /scripts/colditz-audio-reserve220.patch
+            /docs/ai-work/colditz-boxedwine-164-keypad-audio-prime-candidate.json
+            /docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json
             /scripts/colditz-audio-worklet.mjs
             /scripts/colditz-drop-guard.mjs
             /tests/colditz-drop-guard.test.mjs
@@ -70,12 +79,18 @@ jobs:
             /tests/colditz-controller-probe.test.mjs
             /tests/browser/colditz-private-save-transfer.py
             /tests/test_colditz_private_save.py
+            /tests/browser/colditz_audio_diagnostics.py
+            /tests/test_colditz_audio_diagnostics.py
       - name: Verify package boundaries
-        run: node --test tests/colditz-exploration.test.mjs tests/colditz-local-runtime.test.mjs tests/colditz-legacy-gl-probe.test.mjs tests/colditz-controller-probe.test.mjs tests/colditz-drop-guard.test.mjs tests/colditz-audio-prime.test.mjs tests/colditz-local-shell.test.mjs
+        run: node --test tests/colditz-exploration.test.mjs tests/colditz-local-runtime.test.mjs tests/colditz-legacy-gl-probe.test.mjs tests/colditz-controller-probe.test.mjs tests/colditz-drop-guard.test.mjs tests/colditz-audio-prime.test.mjs tests/colditz-local-shell.test.mjs tests/colditz-audio-reserve.test.mjs
       - name: Validate synthetic generated-save boundaries
         run: python -m unittest discover -s tests -p test_colditz_private_save.py -v
+      - name: Validate audio output-clock diagnostics
+        run: python -m unittest discover -s tests -p test_colditz_audio_diagnostics.py -v
       - name: Install existing CCG browser-test dependency
         run: python -m pip install playwright==1.55.0
+      - name: Install Playwright-pinned headless Chromium for directory selection
+        run: python -m playwright install chromium --only-shell
       - name: Verify desktop and mobile preparation with synthetic inputs
         run: python tests/browser/colditz-exploration.py
 

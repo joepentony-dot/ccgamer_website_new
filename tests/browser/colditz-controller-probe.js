@@ -12,12 +12,17 @@
     Escape: ['Escape',27,0]
   });
   const active = new Set();
-  let prisoner = 0, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
+  let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false;
+  function activeStatus() {
+    return prisoner === null ? 'Controller active; select current prisoner' : 'Controller active';
+  }
   function setPrisoner(value) {
-    prisoner = value;
+    prisoner = Number.isInteger(value) && value >= 0 && value <= 3 ? value : null;
+    if (prisoner === null) shoulderKey = null;
     const sync = document.querySelector('select[aria-label="Current prisoner (for shoulder cycling)"]');
-    if (sync) sync.value = String(prisoner);
+    if (sync) sync.value = prisoner === null ? "" : String(prisoner);
+    if (status && timer !== null && !waitingNeutral) status.textContent = activeStatus();
   }
   function emit(code, down) {
     const [key,keyCode,location] = keys[code];
@@ -51,8 +56,11 @@
     // Opposite D-pad buttons must never emit contradictory inventory actions.
     if (button(12) !== button(13)) desired.add(button(12) ? 'ArrowUp' : 'ArrowDown');
     if (button(14) !== button(15)) desired.add(button(14) ? 'ArrowLeft' : 'ArrowRight');
+    // The original menu may load a save with a different current nation.
+    // No private guest-memory inspection or guessed initial prisoner.
+    if (button(9) && !active.has('Escape')) setPrisoner(null);
     const left = button(4), right = button(5);
-    if (left !== right && !lastLeft && !lastRight) {
+    if (prisoner !== null && !button(9) && left !== right && !lastLeft && !lastRight) {
       setPrisoner((prisoner + (right && !lastRight ? 1 : 3)) % 4);
       shoulderKey = 'F' + (prisoner + 1);
     }
@@ -82,7 +90,7 @@
         if (waitingNeutral) {
           if (pad.buttons.some(b => b.pressed) || pad.axes.some((a,i) => i < 2 && Math.abs(a) > 0.35)) return;
           waitingNeutral = false;
-          if (status) status.textContent = 'Controller active';
+          if (status) status.textContent = activeStatus();
         }
         step(pad);
       } catch { stop(); }
@@ -93,7 +101,8 @@
   addEventListener('blur', stop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   addEventListener('keydown', e => {
-    if (/^F[1-4]$/.test(e.code)) {
+    if (e.code === 'Escape') setPrisoner(null);
+    else if (/^F[1-4]$/.test(e.code)) {
       setPrisoner(Number(e.code[1]) - 1);
     }
   }, true);
@@ -104,11 +113,13 @@
     if (!container) throw Error('Missing private runtime controls');
     const sync = document.createElement('select');
     sync.setAttribute('aria-label', 'Current prisoner (for shoulder cycling)');
+    const placeholder = document.createElement('option');
+    placeholder.value = ''; placeholder.textContent = 'Select current prisoner'; sync.append(placeholder);
     for (const [i,name] of ['British','French','American','Polish'].entries()) {
       const option = document.createElement('option'); option.value = String(i); option.textContent = name; sync.append(option);
     }
-    sync.value = String(prisoner);
-    sync.addEventListener('change', () => { prisoner = Number(sync.value); });
+    sync.value = prisoner === null ? '' : String(prisoner);
+    sync.addEventListener('change', () => setPrisoner(sync.value === '' ? null : Number(sync.value)));
     const enable = document.createElement('button');
     const disable = document.createElement('button');
     status = document.createElement('span');
@@ -123,7 +134,7 @@
         status.textContent = pads.length ? 'Connect only one standard controller' : 'No standard controller detected';
         return;
       }
-      prisoner = Number(sync.value);
+      setPrisoner(sync.value === '' ? null : Number(sync.value));
       start(pads[0].index);
       enable.blur();
     });

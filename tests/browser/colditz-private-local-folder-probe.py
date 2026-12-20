@@ -6,6 +6,8 @@ completion of an escape are separate manual acceptance checks.
 import argparse
 import subprocess
 import tempfile
+import time
+import colditz_audio_diagnostics as audio_diagnostics
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -100,7 +102,7 @@ def run(args):
                 page.wait_for_timeout(350)
                 expect(controller_status).to_have_text("Release controller buttons to start")
                 page.evaluate("()=>window.testPad.axes[0]=0")
-                expect(controller_status).to_have_text("Controller active")
+                expect(controller_status).to_have_text("Controller active; select current prisoner")
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(700)
                 page.keyboard.press("Space")
@@ -108,6 +110,20 @@ def run(args):
                 page.keyboard.press("Space")
                 page.wait_for_timeout(700)
                 sync = page.get_by_label("Current prisoner (for shoulder cycling)")
+                # Initial/loaded current nation is unknown: no guessed shoulder
+                # cycling until an explicit keyboard selection. The original
+                # guest handles F1; select state follows the actual input.
+                expect(sync).to_have_value("")
+                page.evaluate("()=>window.testPad.buttons[5].pressed=true")
+                page.wait_for_timeout(350)
+                expect(sync).to_have_value("")
+                page.evaluate("()=>window.testPad.buttons[5].pressed=false")
+                page.wait_for_timeout(250)
+                page.keyboard.down("F1")
+                page.wait_for_timeout(200)
+                page.keyboard.up("F1")
+                expect(sync).to_have_value("0")
+                expect(controller_status).to_have_text("Controller active")
                 for expected in ("1", "2", "3", "0"):
                     page.evaluate("()=>window.testPad.buttons[5].pressed=true")
                     expect(sync).to_have_value(expected)
@@ -115,13 +131,47 @@ def run(args):
                     expect(sync).to_have_value(expected)
                     page.evaluate("()=>window.testPad.buttons[5].pressed=false")
                     page.wait_for_timeout(250)
+                # A menu can change the guest's current nation via Load.
+                # Keep movement available, but refuse blind next-prisoner input.
+                page.evaluate("()=>window.testPad.buttons[9].pressed=true")
+                expect(sync).to_have_value("")
+                expect(controller_status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("()=>window.testPad.buttons[9].pressed=false")
+                page.wait_for_timeout(250)
+                page.evaluate("()=>window.testPad.buttons[5].pressed=true")
+                page.wait_for_timeout(350)
+                expect(sync).to_have_value("")
+                page.evaluate("()=>window.testPad.buttons[5].pressed=false")
+                page.wait_for_timeout(250)
                 page.evaluate("()=>window.testPad.axes[0]=0.9")
                 page.wait_for_timeout(500)
                 page.evaluate("()=>window.testPad=null")
                 expect(controller_status).to_have_text("Controller off")
-                print("Actual polling: held-stick arm gate, four shoulder selections, no repeated selection, disconnect stops.", flush=True)
+                print("Actual polling: held-stick arm gate, unknown/menu selection gated, explicit F1 sync, four shoulder selections, no repeated selection, disconnect stops.", flush=True)
                 page.wait_for_timeout(3000)
-                print("Audio:", page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null"), flush=True)
+                snapshot = page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null")
+                print("Audio (output-frame units):", audio_diagnostics.summarise(snapshot), flush=True)
+                # Optional isolated measurement. Keep raw cumulative starvation
+                # counters and report resets, never hide an interrupted stream.
+                if args.audio_seconds:
+                    page.evaluate("""()=>{window.ccgLongTasks=[];if(PerformanceObserver.supportedEntryTypes.includes('longtask')){
+                        const observer=new PerformanceObserver(list=>{for(const entry of list.getEntries()){
+                            window.ccgLongTasks.push({start:entry.startTime,duration:entry.duration});
+                            if(window.ccgLongTasks.length>1024)window.ccgLongTasks.shift();
+                        }});observer.observe({type:'longtask'});}}""")
+                    started=time.monotonic()
+                    previous=snapshot
+                    while time.monotonic()-started < args.audio_seconds:
+                        page.wait_for_timeout(min(5000, max(1,int(1000*(args.audio_seconds-(time.monotonic()-started))))))
+                        current = page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null")
+                        delta = audio_diagnostics.compare_samples(previous,current)
+                        if delta.get("deviceReset") or delta.get("starvedOutputMs",0):
+                            print("Audio observation", round(time.monotonic()-started,2), delta, flush=True)
+                        previous=current
+                    print("End audio:", audio_diagnostics.summarise(previous), flush=True)
+                    print("Observed browser long tasks:", page.evaluate("""()=>({count:ccgLongTasks.length,
+                        maxMs:Math.max(0,...ccgLongTasks.map(x=>x.duration))})"""), flush=True)
+                    print("This is numerical output evidence, not physical audible qualification.", flush=True)
                 print("Guest starvation warnings:", sum("starving for" in line for line in logs), flush=True)
                 assert not rejected and not errors and not failed
                 assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
@@ -140,4 +190,8 @@ if __name__ == "__main__":
     parser.add_argument("--runtime", required=True, type=Path)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--chromium", type=Path)
-    run(parser.parse_args())
+    parser.add_argument("--audio-seconds", type=int, default=0)
+    args = parser.parse_args()
+    if not 0 <= args.audio_seconds <= 900:
+        parser.error("audio sample must be between 0 and 900 seconds")
+    run(args)

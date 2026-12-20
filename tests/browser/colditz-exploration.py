@@ -10,7 +10,6 @@ import hashlib
 import http.server
 import io
 import os
-import shutil
 import tempfile
 import threading
 import zipfile
@@ -140,7 +139,10 @@ def main():
             fixture = Path(directory, "synthetic")
             fixture.mkdir()
             (fixture / "fixture.txt").write_text("not game data")
-            executable = os.environ.get("COLDITZ_CHROMIUM") or shutil.which("google-chrome")
+            # Use Playwright's pinned headless Chromium by default. New system
+            # Chrome versions can hang at CDP directory selection with this
+            # Playwright version. Local exact test binaries remain opt-in.
+            executable = os.environ.get("COLDITZ_CHROMIUM")
             launch = {"headless": True}
             if executable:
                 launch["executable_path"] = executable
