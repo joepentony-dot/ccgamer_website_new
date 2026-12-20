@@ -107,7 +107,7 @@ test('publisher keeps the established 3D-box path and removes the unavailable ga
 });
 
 test('existing-game updates can add 3D boxes without retaining game-music upload code or creating empty commits', () => {
-  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-receipt-qualification/);
+  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-collections-receipt/);
   const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
   assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-receipt-qualification/);
   assert.match(editJs, /data-game-box3d-file/);

@@ -1,4 +1,4 @@
-import { publisherScope, publisherAccount, isProduction, resolveReceiptContent, sourceReceipts } from './content-publisher-source-receipts.mjs?v=20261220-retirement';
+import { publisherScope, publisherAccount, isProduction, resolveReceiptContent, sourceReceipts } from './content-publisher-source-receipts.mjs?v=publisher-20261220-collections-receipt';
 import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-receipt-qualification';
 import { readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs?v=20261220-feature-edit';

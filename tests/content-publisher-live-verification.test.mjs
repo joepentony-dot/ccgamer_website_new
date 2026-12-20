@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision } from '../admin/js/content-publisher-live-verification.mjs';
+import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision, verifyPublishedCatalogueOnlyRevision } from '../admin/js/content-publisher-live-verification.mjs';
 
 const url = 'https://www.cheekycommodoregamer.co.uk/games/gloom/';
 const published = `<!doctype html><html lang="en" data-ccg-page="single-game"><head>
@@ -356,4 +356,46 @@ test('same-dimension thumbnail recovery requires current canonical hero and soci
   }
   records[page]={content:real};
   assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(real+' stale')}),false);
+});
+
+test('collections-only recovery accepts older canonical commit only for unchanged parent page and exact current live content',async()=>{
+  const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),pageSha='c'.repeat(40),baseSha='d'.repeat(40);
+  const sourceCompare='/compare/'+sourceSha+'...'+mainSha, pageCompare='/compare/'+pageSha+'...'+mainSha;
+  const baseCompare='/compare/'+baseSha+'...'+mainSha, basePage='/contents/games/gloom/index.html?ref='+baseSha;
+  const valid={status:'ahead',behind_by:0,ahead_by:2};
+  const records={
+    '/git/ref/heads/main':{object:{sha:mainSha}},
+    ['/contents/games/gloom/index.html?ref='+mainSha]:{content:published},
+    [basePage]:{content:published},
+    ['/commits?sha='+mainSha+'&path=games%2Fgloom%2Findex.html&per_page=1']:[{sha:pageSha}],
+    [sourceCompare]:valid,[pageCompare]:valid,[baseCompare]:valid,
+    ['/compare/'+sourceSha+'...'+pageSha]:{status:'behind',behind_by:1,ahead_by:0}
+  };
+  const request=async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key];};
+  const fixture={slug:'gloom',sourceSha,catalogueOnlyBaseSha:baseSha,request,decodeRepositoryHtml:v=>v,fetcher:async()=>response()};
+  assert.equal(await verifyPublishedGameRevision(fixture),false);
+  assert.equal(await verifyPublishedCatalogueOnlyRevision(fixture),true);
+  for(const key of [sourceCompare,pageCompare,baseCompare]){
+    records[key]={status:'diverged',behind_by:1,ahead_by:1};
+    assert.equal(await verifyPublishedCatalogueOnlyRevision(fixture),false);
+    records[key]=valid;
+  }
+  records[basePage]={content:published+' different'};
+  assert.equal(await verifyPublishedCatalogueOnlyRevision(fixture),false);
+  records[basePage]={content:published};
+  assert.equal(await verifyPublishedCatalogueOnlyRevision({...fixture,catalogueOnlyBaseSha:''}),false);
+  assert.equal(await verifyPublishedCatalogueOnlyRevision({...fixture,fetcher:async()=>response(published+' stale')}),false);
+  assert.equal(await verifyPublishedCatalogueOnlyRevision({...fixture,fetcher:async()=>response(published,{redirected:true})}),false);
+});
+
+test('actual canonical page generator leaves Gloom unchanged for a collections-only edit',async()=>{
+  const {createRequire}=await import('node:module');
+  const {buildCanonicalPage}=createRequire(import.meta.url)('../scripts/prepare-seo-game-routes.js');
+  const games=JSON.parse(fs.readFileSync('games/games.json','utf8'));
+  const original=games.find(game=>game.slug==='gloom');
+  const shell=fs.readFileSync('games/game.html','utf8');
+  const modified={...original,collections:[...(original.collections||[]),'__verified-collections-fixture__']};
+  assert.ok(original);
+  assert.equal(buildCanonicalPage(shell,original),buildCanonicalPage(shell,modified));
+  assert.notEqual(buildCanonicalPage(shell,original),buildCanonicalPage(shell,{...original,title:'Changed editorial title'}));
 });

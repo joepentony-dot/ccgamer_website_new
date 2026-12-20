@@ -196,3 +196,33 @@ test('same-path thumbnail receipt permits unchanged page only for genuine same-s
     assert.equal(result.status,'live');
   }
 });
+
+test('only a single immutable collections edit gets the unchanged-canonical-page proof',async()=>{
+  const collected={...previous,collections:['adventure']};
+  for(const [submitted,current,priorRecords,submittedRecords,paths,wanted] of [
+    [collected,collected,[previous,sibling],[collected,sibling],[GAME_PATH],base],
+    [collected,{...collected,title:'Later'},[previous],[collected],[GAME_PATH],null],
+    [{...collected,title:'Edited'},{...collected,title:'Edited'},[previous],[{...collected,title:'Edited'}],[GAME_PATH],null],
+    [collected,collected,[previous,sibling],[collected,{...sibling,title:'Other edit'}],[GAME_PATH],null],
+    [collected,collected,[previous],[collected],['resources/images/games/boxes-3d/alpha.webp'],null],
+    [{...previous,disk:['https://example.org/game.d64']},{...previous,disk:['https://example.org/game.d64']},[previous],[{...previous,disk:['https://example.org/game.d64']}],[GAME_PATH],null],
+    [previous,previous,[previous],[previous],[GAME_PATH],null]
+  ]){
+    const assets=paths.filter(path=>path!==GAME_PATH);
+    const files={[base]:{[GAME_PATH]:file(priorRecords)},[source]:{[GAME_PATH]:file(submittedRecords)},[head]:{[GAME_PATH]:file([current])}};
+    const result=await checkSourceReceipt({receipt:receipt('game-edit','alpha',assets),config,request:fake({files,paths}).request,
+      verifyGame:async options=>{assert.deepEqual(options.expected,current);assert.equal(options.catalogueOnlyBaseSha,wanted);return true;}});
+    assert.equal(result.status,'live');
+  }
+});
+
+test('publisher and optimiser share one reconciler version and one receipt account module',()=>{
+  const main=readFileSync('admin/js/content-publisher.js','utf8'),optimiser=readFileSync('admin/js/content-publisher-image-optimizer.js','utf8'),reconciler=readFileSync('admin/js/content-publisher-status-reconciler.js','utf8'),html=readFileSync('admin/content-publisher.html','utf8');
+  const version=(source,stem)=>source.match(new RegExp(stem.replaceAll('.','\\.')+'\\?v=([^"\\x27]+)'))?.[1];
+  assert.ok(version(main,'content-publisher-status-reconciler.js'));
+  assert.equal(version(main,'content-publisher-status-reconciler.js'),version(optimiser,'content-publisher-status-reconciler.js'));
+  assert.ok(version(main,'content-publisher-source-receipts.mjs'));
+  assert.equal(version(main,'content-publisher-source-receipts.mjs'),version(reconciler,'content-publisher-source-receipts.mjs'));
+  assert.equal(version(html,'content-publisher.js'),version(html,'content-publisher-image-optimizer.js'));
+  assert.match(main,/await verifyPublishedCatalogueOnlyRevision\(options\)/);
+});

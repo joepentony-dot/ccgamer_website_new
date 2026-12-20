@@ -80,6 +80,15 @@ export function verifyPublishedThumbnailArtworkRevision(options) {
   return verifyCanonicalRevision(options, true, proof);
 }
 
+// Only an immutable receipt proving a collection-only edit may use this
+// path. Require the actual canonical HTML at its saved parent to match the
+// current repository page, as well as source and page ancestry and live HTML.
+export function verifyPublishedCatalogueOnlyRevision(options) {
+  const baseSha=options?.catalogueOnlyBaseSha;
+  if (!/^[a-f0-9]{40}$/i.test(String(baseSha || ''))) return Promise.resolve(false);
+  return verifyCanonicalRevision(options, true, null, baseSha);
+}
+
 function thumbnailMarkupMatches(html, {path,width,height}, siteOrigin) {
   const parse = tag => {
     const result = new Map();
@@ -109,7 +118,7 @@ function thumbnailMarkupMatches(html, {path,width,height}, siteOrigin) {
 async function verifyCanonicalRevision({
   slug, sourceSha, request, fetcher = fetch, decodeRepositoryHtml = decodeGitHubHtml,
   siteOrigin = 'https://www.cheekycommodoregamer.co.uk'
-} = {}, boxArtworkOnly, thumbnailEvidence=null) {
+} = {}, boxArtworkOnly, thumbnailEvidence=null, catalogueOnlyBaseSha=null) {
   if (!/^[a-f0-9]{40}$/i.test(String(sourceSha || '')) || typeof request !== 'function') return false;
   const liveHtml = await fetchCanonicalGameHtml(slug, { siteOrigin, fetcher });
   if (!liveHtml) return false;
@@ -128,6 +137,13 @@ async function verifyCanonicalRevision({
     : `/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
   const repositoryHtml = decodeRepositoryHtml(page.content);
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
+  if (catalogueOnlyBaseSha) {
+    const [basePage,baseComparison]=await Promise.all([
+      request(`/contents/${path}?ref=${encodeURIComponent(catalogueOnlyBaseSha)}`),
+      request(`/compare/${encodeURIComponent(catalogueOnlyBaseSha)}...${encodeURIComponent(mainSha)}`)
+    ]);
+    if (!basePage?.content || !mainContainsRevision(baseComparison) || decodeRepositoryHtml(basePage.content)!==repositoryHtml) return false;
+  }
   if(thumbnailEvidence && (!thumbnailMarkupMatches(repositoryHtml,thumbnailEvidence,siteOrigin) || !thumbnailMarkupMatches(liveHtml,thumbnailEvidence,siteOrigin)))return false;
   let sourceGame;
   if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=') || liveHtml.includes('data-ccg-box3d-lookup=')) {

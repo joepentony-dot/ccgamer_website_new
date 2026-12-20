@@ -223,7 +223,7 @@ export async function planSourceRollback({ receipt, request, head }) {
 export async function checkSourceReceipt({receipt,config,request,verifyGame,verifyAwards}) {
   const preparedComparison=await verifyReceiptCommit(request, receipt);
   const head = await readPublishingHead(request,config.branch);
-  let matches = false, expected, assets = [], boxArtworkOnly = false, thumbnailArtworkOnly = null;
+  let matches = false, expected, assets = [], boxArtworkOnly = false, thumbnailArtworkOnly = null, catalogueOnlyBaseSha = null;
   if (receipt.kind === 'awards') {
     const path = 'data/zzap64-awards/' + receipt.slug + '.json';
     expected = fileJson(await readReceiptFile(request,path,receipt.sourceSha));
@@ -236,6 +236,17 @@ export async function checkSourceReceipt({receipt,config,request,verifyGame,veri
     permittedGameAssets(before,intended,receipt.assets);
     matches = receipt.kind === 'game-intake' ? !before && gameIntakeMatches(intended,latest) : gameEditMatches(before,intended,latest);
     expected=latest;
+    // Collections are runtime catalogue metadata; the canonical page generator
+    // does not consume them. Restrict the unchanged-page proof to an exact
+    // single-record, collection-only edit, with no asset mutation or newer
+    // version of that game. Unknown fields stay on the newer-page path.
+    if (receipt.kind === 'game-edit' && before && intended && matches &&
+        sameGameRecord(intended,latest) && receipt.assets.length === 0 &&
+        preparedComparison.files.length === 1 && preparedComparison.files[0].filename === GAME_PATH &&
+        sameGameRecord(editedKeys(before,intended),['collections']) &&
+        sameGameRecord(previous.filter(game=>game!==before),submitted.filter(game=>game!==intended))) {
+      catalogueOnlyBaseSha=receipt.baseSha;
+    }
     const verifyPaths=new Set(receipt.assets);
     if(receipt.kind==='game-intake' || before?.thumbnail!==intended.thumbnail) {
       if(!isSafePublisherThumbnailPath(intended.thumbnail))throw new Error('Prepared thumbnail path is invalid.');
@@ -302,7 +313,7 @@ export async function checkSourceReceipt({receipt,config,request,verifyGame,veri
   }
   if (matches) {
     if (!isProduction(config)) return {status:'accepted',message:'Exact intended source saved outside production main. Live verification not attempted.'};
-    const live=receipt.kind==='awards' ? await verifyAwards(receipt.slug,expected) : await verifyGame({receipt,revision,expected,assets,boxArtworkOnly,thumbnailArtworkOnly});
+    const live=receipt.kind==='awards' ? await verifyAwards(receipt.slug,expected) : await verifyGame({receipt,revision,expected,assets,boxArtworkOnly,thumbnailArtworkOnly,catalogueOnlyBaseSha});
     if (live && await readPublishingHead(request,config.branch)===head) return {status:'live',message:'Current source and public deployment verified.'};
     return {status:'accepted',message:'Intended source matches current main. Public deployment is not yet confirmed.'};
   }
