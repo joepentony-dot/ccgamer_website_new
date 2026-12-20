@@ -22,7 +22,7 @@ function scoreBCD(ram){
  return total;
 }
 export function createAztecFirstGauntletBoundary(){
- let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null,templeClear=null;
+ let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null,templeClear=null,verminClear=null;
  const fail=()=>{phase="invalid";streak=0;return null;};
  function observe({ram,screenBase,vic,ran,frame}={}){
   if(["invalid","completed","unqualified-stage"].includes(phase))return null;
@@ -235,7 +235,42 @@ export function createAztecFirstGauntletBoundary(){
    if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xc0,0x14)){
     score=points;transition=0;phase="level4-returning";return null;
    }
+   // Native successful route: D7/14 at 21836, unchanged loss count;
+   // next-level card at 21840, 4350 points. This must NOT end an attempt.
+   if(ram[2]===deaths&&mode(screenBase,vic,0xd7,0x14)){
+    score=points;transition=0;phase="level4-success-returning";return null;
+   }
    return fail();
+  }
+  if(phase==="level4-success-returning"||phase==="level4-success-reset"){
+   if(++transition>MAX_TRANSITION)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   if(phase==="level4-success-returning"&&!card&&ram[3]===0x34&&ram[2]===deaths&&mode(screenBase,vic,0xd7,0x14)){
+    score=points;return null;
+   }
+   if(ram[3]!==0x35||ram[2]!==0||!mode(screenBase,vic,0xc8,0x14))return fail();
+   score=points;
+   if(!card){phase="level4-success-reset";return null;}
+   const p=card.players[0];
+   if(phase!=="level4-success-reset"||p.level!==5||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level4-success-confirming";return null;
+  }
+  if(phase==="level4-success-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x35||ram[2]!==0||p.level!==5||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    verminClear=Object.freeze({kind:"aztec-vermin-clear-evidence",level:5,phase:1,score,deaths,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="vermin-cleared";
+   }
+   return null;
+  }
+  if(phase==="vermin-cleared"){
+   if(ram[3]!==0x35||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   const p=card?.players[0];
+   if(p){if(p.level!==5||p.phase!==1||p.score!==score)return fail();return null;}
+   // Stage five active modes are not yet qualified. Do not infer a final.
+   phase="unqualified-stage";return null;
   }
   if(["level4-returning","level4-card-mode","level4-reset-return"].includes(phase)){
    if(++transition>MAX_TRANSITION||ram[3]!==0x34)return fail();
@@ -317,5 +352,5 @@ export function createAztecFirstGauntletBoundary(){
   }
   return null;
  }
- return Object.freeze({observe,get phase(){return phase;},get final(){return final;},get stageClear(){return stageClear;},get stairsClear(){return stairsClear;},get templeClear(){return templeClear;}});
+ return Object.freeze({observe,get phase(){return phase;},get final(){return final;},get stageClear(){return stageClear;},get stairsClear(){return stairsClear;},get templeClear(){return templeClear;},get verminClear(){return verminClear;}});
 }

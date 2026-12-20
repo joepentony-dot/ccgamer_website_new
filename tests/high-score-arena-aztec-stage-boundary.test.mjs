@@ -227,3 +227,25 @@ test('Vermin cannot freeze without exactly five losses, the observed return mode
 test('Aztec local tracker retains Vermin final through idle and continuation but never exposes a rankable result',()=>{const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');let latest,lastSample;const x=verminReturn(sample=>{lastSample=sample;latest=tracker.observe(sample,reader.observe(sample));});for(let i=0;i<24;i++){x.card(4,3910);assert.equal(latest,null);}x.card(4,3910);const frozen=latest;assert.equal(frozen.score,3910);assert.equal(frozen.eligibleForSubmission,false);for(let i=0;i<20;i++)assert.equal(tracker.observe({...lastSample,ran:false},null),frozen);x.card(4,4200);assert.equal(latest,frozen);x.ram[8]=2;assert.equal(tracker.observe({...lastSample,ran:false},null),null);});
 
 test('mixed Vermin input supports D016=212 and direct C0 fifth-loss to C8 reset, then retains first 3930 final',()=>{const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');let result;const x=level4(sample=>{result=tracker.observe(sample,reader.observe(sample));});for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(212,30);assert.equal(x.o.phase,'level4-active');assert.equal(result,null);}x.transition(5,192);assert.equal(x.o.phase,'level4-returning');x.bcd(3930);x.transition(0,200);assert.equal(x.o.phase,'level4-reset-return');for(let i=0;i<24;i++){x.card(4,3930);assert.equal(result,null);}x.card(4,3930);const first=result;assert.equal(first.score,3930);assert.equal(first.eligibleForSubmission,false);assert.equal(x.o.final.score,3930);x.transition(0,200);x.observe(212,30);x.bcd(4050);x.observe(208,30);assert.equal(result,first);});
+
+function verminSuccess(onSample){
+ const x=level4(onSample);for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(211,30);}
+ x.transition(4,215);assert.equal(x.o.phase,'level4-success-returning');
+ x.transition(4,215);x.ram[3]=0x35;x.bcd(4350);x.transition(0,200);
+ assert.equal(x.o.phase,'level4-success-reset');return x;
+}
+test('native Vermin clearance with one life remaining confirms stage five without freezing a final',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');let result;
+ const x=verminSuccess(sample=>{result=tracker.observe(sample,reader.observe(sample));});
+ for(let i=0;i<24;i++){assert.equal(x.card(5,4350),null);assert.equal(x.o.verminClear,null);}
+ assert.equal(x.card(5,4350),null);
+ assert.deepEqual(x.o.verminClear,{kind:'aztec-vermin-clear-evidence',level:5,phase:1,score:4350,deaths:4,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ assert.equal(x.o.final,null);assert.equal(result,null);
+ x.card(5,4350);x.transition(0,200);assert.equal(x.o.phase,'unqualified-stage');assert.equal(x.o.final,null);
+});
+test('Vermin clearance rejects wrong cards, changing score, phase, player count and skipped transition',()=>{
+ for(const alter of [x=>x.card(4,4350),x=>x.card(5,4350,2),x=>x.card(5,4350,1,ram=>{ram[8]=2}),x=>x.card(5,4350,1,ram=>{ram[0x60]=0xfa}),x=>{x.card(5,4350);x.card(5,4360)},x=>{for(let i=0;i<13;i++)x.transition(0,200)}]){
+  const x=verminSuccess();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.verminClear,null);assert.equal(x.o.final,null);
+ }
+ const x=level4();x.transition(5,215);assert.equal(x.o.phase,'invalid');
+});

@@ -129,7 +129,13 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       // qualified ranked result may override the local-only label.
       if(last===observation)note=ranked?.scoreNote?.(observation)??note;
     }
-    if(firstFailure)note='FIRST FINAL · '+firstFailure.score.toLocaleString('en-GB')+' · NOT SUBMITTED';
+    if(firstFailure){
+      // The cartridge permits continuation after five losses. Its later
+      // scorecard is not the settled competition result. Freeze the main
+      // result as well as the status, including the mirrored phone panel.
+      name='FIRST FINAL SCORE';score=firstFailure.score.toLocaleString('en-GB');
+      note='FIRST FINAL · '+score+' · NOT SUBMITTED';
+    }
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
   }

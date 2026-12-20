@@ -64,7 +64,7 @@ for(let f=1;f<=4500;f++){
  const mask=(f>=1000&&f<1029)||(f>=1525&&f<1555)?16:0;
  sample=first.step(mask,f===1455?true:f===1463?false:null);
  if(f<1425)assert(!sample.status.startsWith('FIRST FINAL'));
- else assert.equal(sample.status,'FIRST FINAL · 10 · NOT SUBMITTED');
+ else {assert.equal(sample.status,'FIRST FINAL · 10 · NOT SUBMITTED');assert.equal(first.panel.children[0].textContent,'FIRST FINAL SCORE');assert.equal(first.panel.children[1].textContent,'10');}
 }
 assert.deepEqual(first.finals,[{frame:1425,status:'FIRST FINAL · 10 · NOT SUBMITTED'}]);
 assert.deepEqual(sample.score,{kind:'scorecard',selectedPlayers:1,players:[{slot:1,score:20,level:1,phase:1}]});
@@ -79,6 +79,7 @@ const second=await load();
 for(let f=1;f<=2200;f++){
  const mask=f>=1000&&f<1029?16:f>=1084&&f<1104?1:0;
  sample=second.step(mask);
+ if(f>=1641){assert.equal(sample.status,'FIRST FINAL · 20 · NOT SUBMITTED');assert.equal(second.panel.children[0].textContent,'FIRST FINAL SCORE');assert.equal(second.panel.children[1].textContent,'20');}
 }
 assert.deepEqual(second.finals,[{frame:1641,status:'FIRST FINAL · 20 · NOT SUBMITTED'}]);
 assert.deepEqual(second.losses,[1341,1408,1474,1543,1612].map((frame,i)=>({frame,from:i,to:i+1})).concat({frame:1615,from:5,to:0}));
