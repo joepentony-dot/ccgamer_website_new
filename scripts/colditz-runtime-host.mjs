@@ -54,7 +54,7 @@ export async function buildLocalGamePackage(originalFolder) {
 // An independently reviewed exact upstream build must have its revision and file
 // digests pinned separately. Pinning bytes alone does not prove trust or compatibility.
 export async function readPinnedRuntime(runtimeFolder, manifest) {
-  if (manifest?.schema !== 1 || manifest.source !== 'https://github.com/danoon2/Boxedwine' ||
+  if (manifest?.schema !== 1 || manifest.mode !== 'single-threaded-non-jit' || manifest.source !== 'https://github.com/danoon2/Boxedwine' ||
       !/^[a-f0-9]{40}$/.test(manifest.revision || '') ||
       !NAME.test(manifest.root || '') || !manifest.root.endsWith('.zip') ||
       !Array.isArray(manifest.files) || !manifest.files.length || manifest.files.length > 200) {
@@ -117,6 +117,12 @@ export async function launchLocalRuntime(runtime, applicationZip) {
   if (files.has(PRIVATE_APP)) throw Error('Reserved application path');
   files.set(PRIVATE_APP, applicationZip);
   const prefix = '/' + randomBytes(24).toString('hex') + '/';
+  const params = new URLSearchParams({
+    root: runtime.rootName, app: PRIVATE_APP, p: fixedName,
+    w: 'c:/files', storage:'memory', rootfs:'memory', network:'off',
+    auto:'false', 'jit-record':'false', 'wine-override':'nomono'
+  });
+  const launchPath = prefix + 'boxedwine.html?' + params;
   let origin, host;
   const server = createServer((request, response) => {
     const reject = code => { response.writeHead(code, headers); response.end(); };
@@ -130,6 +136,9 @@ export async function launchLocalRuntime(runtime, applicationZip) {
     const path = (request.url || '').split('?')[0];
     if (!path.startsWith(prefix)) return reject(404);
     const name = path.slice(prefix.length);
+    // Prevent altered launch parameters from enabling networking, persistence,
+    // arbitrary images, overlays or an alternate executable.
+    if (name === 'boxedwine.html' && request.url !== launchPath) return reject(403);
     const bytes = files.get(name);
     if (!bytes) return reject(404);
     const range = getRange(request.headers.range, bytes.length);
@@ -152,12 +161,8 @@ export async function launchLocalRuntime(runtime, applicationZip) {
   });
   host = '127.0.0.1:' + server.address().port;
   origin = 'http://' + host;
-  const params = new URLSearchParams({
-    root: runtime.rootName, app: PRIVATE_APP, p: fixedName,
-    w: 'c:/files', storage:'memory', auto:'false', 'wine-override':'nomono'
-  });
   return {
-    url: origin + prefix + 'boxedwine.html?' + params,
+    url: origin + launchPath,
     close: () => new Promise((ok, fail) => {
       server.close(error => error ? fail(error) : ok());
       server.closeAllConnections();
@@ -178,7 +183,7 @@ async function main() {
   const app = await buildLocalGamePackage(original);
   const pilot = await launchLocalRuntime(runtime, app);
   console.log('Private loopback rehearsal only — NOT qualified or published.');
-  console.log('Open the following URL in your browser on this computer, then select Start.');
+  console.log('Open the following URL in a fresh private browser window on this computer, then select Start.');
   console.log(pilot.url);
   console.log('Close the browser tab and press Ctrl+C to discard the in-memory session.');
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal, async () => { await pilot.close(); });

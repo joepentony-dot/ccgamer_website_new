@@ -21,7 +21,7 @@ async function makeFixture(t) {
     await writeFile(join(dir,path),bytes);
     files.push({path,size:bytes.length,sha256:sha(bytes)});
   }
-  return {dir,manifest:{schema:1, source:'https://github.com/danoon2/Boxedwine',
+  return {dir,manifest:{schema:1, mode:'single-threaded-non-jit', source:'https://github.com/danoon2/Boxedwine',
     revision:'0'.repeat(40),root:'root.zip',files}};
 }
 
@@ -29,6 +29,7 @@ test('exact runtime manifest rejects tampering, unpinned and reserved files',asy
   const {dir,manifest}=await makeFixture(t);
   assert.equal((await readPinnedRuntime(dir,manifest)).files.size,4);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,revision:'master'}),/exact reviewed/);
+  await assert.rejects(readPinnedRuntime(dir,{...manifest,mode:'jit'}),/exact reviewed/);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,root:'../root.zip'}),/exact reviewed/);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,manifest.files[0]]}),/Invalid runtime/);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,{...manifest.files[0],path:'ccg-colditz-private.zip'}]}),/Invalid runtime/);
@@ -57,6 +58,9 @@ test('private loopback startup contract, memory-only flags, exact bytes and requ
   assert.equal(url.searchParams.get('p'),'COLDITZ_ALL_ITEMS_FIXED.EXE');
   assert.equal(url.searchParams.get('w'),'c:/files');
   assert.equal(url.searchParams.get('storage'),'memory');
+  assert.equal(url.searchParams.get('rootfs'),'memory');
+  assert.equal(url.searchParams.get('network'),'off');
+  assert.equal(url.searchParams.get('jit-record'),'false');
   assert.equal(url.searchParams.get('auto'),'false');
   assert.equal(url.searchParams.get('wine-override'),'nomono');
   assert(!url.search.includes(zip.toString()));
@@ -80,6 +84,12 @@ test('private loopback startup contract, memory-only flags, exact bytes and requ
   assert.equal((await fetch(app,{headers:{Origin:'https://example.invalid'}})).status,403);
   assert.equal((await fetch(app,{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
   assert.equal((await fetch(app,{method:'POST'})).status,405);
+  const changed=new URL(url);
+  changed.searchParams.set('storage','indexeddb');
+  assert.equal((await fetch(changed)).status,403);
+  changed.searchParams.set('storage','memory');
+  changed.searchParams.set('network','true');
+  assert.equal((await fetch(changed)).status,403);
   assert.equal((await fetch(new URL('not-allowlisted.js',url))).status,404);
   assert.equal((await fetch(url.origin+'/ccg-colditz-private.zip')).status,404);
   assert.equal((await fetch(new URL('%2e%2e/ccg-colditz-private.zip',url))).status,404);
