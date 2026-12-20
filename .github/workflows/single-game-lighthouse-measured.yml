@@ -7,6 +7,9 @@ on:
       - resources/css/game-pages.css
       - scripts/normalize-public-header-shell.js
       - scripts/audit-game-font-rollout.mjs
+      - scripts/prefill-canonical-game-boxes.mjs
+      - scripts/stage-paired-game-font-fixtures.mjs
+      - tests/paired-font-staging.test.mjs
       - js/load-single-game.js
       - js/ccg-engagement-engine.js
       - scripts/verify-single-game-catalogue-network.mjs
@@ -114,7 +117,7 @@ jobs:
       - name: Scope to game font staging changes
         id: scope
         run: |
-          if cmp -s baseline/scripts/normalize-public-header-shell.js candidate/scripts/normalize-public-header-shell.js || ! grep -q 'function prepareGameFontPilot' candidate/scripts/normalize-public-header-shell.js; then
+          if ! grep -q 'function prepareGameFontPilot' candidate/scripts/normalize-public-header-shell.js || { cmp -s baseline/scripts/normalize-public-header-shell.js candidate/scripts/normalize-public-header-shell.js && cmp -s baseline/scripts/prefill-canonical-game-boxes.mjs candidate/scripts/prefill-canonical-game-boxes.mjs && cmp -s baseline/scripts/stage-paired-game-font-fixtures.mjs candidate/scripts/stage-paired-game-font-fixtures.mjs && cmp -s baseline/tests/paired-font-staging.test.mjs candidate/tests/paired-font-staging.test.mjs; }; then
             echo "measure=false" >> "$GITHUB_OUTPUT"
           else
             echo "measure=true" >> "$GITHUB_OUTPUT"
@@ -147,42 +150,15 @@ jobs:
           if(!routes.length||routes.length>4||routes.some(route=>{const parts=route.split('/');return parts.length!==3||parts[0]!=='games'||!/^[a-z0-9-]+$/.test(parts[1])||parts[2]!=='index.html';})) throw Error('Unexpected bounded benchmark routes');
           require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'slugs='+routes.map(route=>route.split('/')[1]).join(' ')+'\n');
           NODE
-      - name: Stage exact selected routes and derive pilot master from source
+      - name: Verify production first-paint staging contract
+        if: steps.scope.outputs.measure == 'true'
+        run: node --test candidate/tests/paired-font-staging.test.mjs
+      - name: Stage exact selected routes with production font, artwork and credits transforms
         if: steps.scope.outputs.measure == 'true'
         env:
           CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
         run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const os = require('node:os');
-          const selected=process.env.CCG_FONT_SLUGS.split(' ').map(slug=>'games/'+slug+'/index.html');
-          for (const version of ['baseline','candidate']) {
-            const root=path.resolve(version);
-            const owner=require(path.join(root,'scripts/normalize-public-header-shell.js'));
-            const stage=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-pilot-'));
-            try {
-              for (const rel of ['resources/css/ccg-master.css',...selected,...(owner.GAME_FONT_PILOT_ROUTES||[]).slice(0,1).filter(route=>!selected.includes(route))]) {
-                fs.mkdirSync(path.dirname(path.join(stage,rel)),{recursive:true});
-                fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
-              }
-              const pilot=typeof owner.prepareGameFontPilot==='function';
-              if (pilot) {
-                if (!owner.prepareGameFontPilot(stage)) throw Error('Pilot failed to stage');
-                owner.prepareGameFontPilot(stage,true);
-                const relative=owner.GAME_FONT_PILOT_MASTER.slice(1);
-                fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
-              }
-              for (const rel of selected) {
-                const source=fs.readFileSync(path.join(stage,rel),'utf8');
-                const normalised=owner.normaliseHtml(source,{root,relativePath:rel});
-                if (normalised.malformed || !normalised.applicable) throw Error('Invalid canonical shell');
-                const output=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
-                fs.writeFileSync(path.join(root,rel),output);
-              }
-            } finally {fs.rmSync(stage,{recursive:true,force:true});}
-          }
-          NODE
+          node candidate/scripts/stage-paired-game-font-fixtures.mjs baseline candidate $CCG_FONT_SLUGS
       - name: Validate paired catalogue evidence contract
         if: steps.scope.outputs.measure == 'true'
         run: node --test candidate/tests/paired-font-catalogue-network.test.mjs
