@@ -236,3 +236,31 @@ composition, runtime regression tests and the production-empty guard
 remain intact. Final owner visual inspection, fresh-main reconciliation,
 independent review, CI and separately authorised live activation remain
 required. No new service, paid artwork or expenditure was authorised.
+
+### FaceOff! artwork-only completion and explicit media hold
+
+The 449th design has now been rendered separately using the exact
+Commodore 64 GameStar/MindSpan **FaceOff!** LaunchBox record (public
+100120, archived metadata 150120). Its 545x700 front cover explicitly
+states Commodore 64/128 and disk-drive requirements; the clear logo
+is 603x271. Both exact official UUIDs, image IDs, live-page hash and
+downloaded SHA-256/CRC match the archived metadata. LaunchBox lists
+1987 while CCG lists 1989 with Activision; the year/publisher
+discrepancy is documented rather than edited.
+
+**449 designs exist; only 448 are media-identity-bound review
+candidates.** The FaceOff! builder verifies the currently known
+incorrect archive-02972 PRG and deliberately creates no normal
+candidate-report, no images/slug/overlay.webp path, and no approved
+runtime binding. The isolated preview has passed actual Chromium
+decode, digest, aperture, same-origin review path, and unchanged
+CSP qualification. The four dedicated hold tests and unchanged
+immersive regression suite pass. The existing production manifest
+remains empty.
+
+The exact authorized C64 ice-hockey disk image still needs to be
+provided or identified within owner-approved media, verified by
+actual native gameplay and addressed through separate emulator
+qualification. No media, catalogue metadata, Arena behavior,
+mobile layout or live configuration has changed. The draft PR
+has not been approved or deployed.

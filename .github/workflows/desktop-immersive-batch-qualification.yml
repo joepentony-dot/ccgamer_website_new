@@ -8,10 +8,12 @@ on:
       - 'scripts/build-desktop-game-overlays.py'
       - 'tests/test_desktop_immersive*.py'
       - 'tests/desktop-artwork-all-browser.mjs'
+      - 'tests/desktop-artwork-face-off-hold-browser.mjs'
       - 'docs/desktop-immersive-source-pins/**'
       - 'docs/desktop-immersive-manual-records.json'
       - 'docs/desktop-immersive-live-recovery.json'
       - 'docs/desktop-immersive-source-audit.json'
+      - 'docs/desktop-immersive-face-off-artwork-hold.json'
 permissions:
   contents: read
 concurrency:
@@ -49,6 +51,8 @@ jobs:
           python scripts/build-desktop-immersive-batch.py --source "$RUNNER_TEMP/immersive-source" --registry docs/desktop-immersive-source-pins --output "$RUNNER_TEMP/immersive-batch" --fetch --workers 8
       - name: Build separately authorised Android Nim candidate from exact CCG artwork
         run: python scripts/build-desktop-immersive-android-exception.py --output "$RUNNER_TEMP/immersive-android"
+      - name: Build FaceOff! isolated artwork-only hold (no media binding)
+        run: python scripts/build-desktop-immersive-face-off-hold.py --source "$RUNNER_TEMP/face-off-held-source" --output "$RUNNER_TEMP/face-off-artwork-hold" --fetch
       - name: Validate all actual corrected WebPs in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/ccg-cabinet-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
@@ -57,6 +61,7 @@ jobs:
           export CCG_EXPECTED_IMMERSIVE_COUNT="$(python -c 'import json;print(json.load(open("docs/desktop-immersive-source-pins/index.json"))["entryCount"])')"
           CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-batch" node tests/desktop-artwork-all-browser.mjs
           CCG_EXPECTED_IMMERSIVE_COUNT=1 CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-android" node tests/desktop-artwork-all-browser.mjs
+          CCG_FACE_OFF_HOLD_DIR="$RUNNER_TEMP/face-off-artwork-hold" node tests/desktop-artwork-face-off-hold-browser.mjs
           git diff --exit-code
       - name: Retain review-only cabinet assets and exact source/render evidence
         if: always()
@@ -66,5 +71,6 @@ jobs:
           path: |
             ${{ runner.temp }}/immersive-batch/
             ${{ runner.temp }}/immersive-android/
+            ${{ runner.temp }}/face-off-artwork-hold/
           if-no-files-found: error
           retention-days: 7

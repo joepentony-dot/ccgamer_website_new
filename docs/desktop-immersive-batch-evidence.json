@@ -78,7 +78,10 @@
         "https://www.commodore.ca/gallery/magazines/gazette/Compute-Gazette-Issue-Best-Of.pdf#page=42",
         "https://gamesdb.launchbox-app.com/games/details/100121-face-off"
       ],
-      "observation": "Native game shows FACE-OFF and READING DATA... PLEASE WAIT, matching original COMPUTE! instructions; archive-02972 is only Face-Off PRG found. Do not overlay or change media/catalogue on this PR."
+      "observation": "Native game shows FACE-OFF and READING DATA... PLEASE WAIT, matching original COMPUTE! instructions; archive-02972 is only Face-Off PRG found. Do not overlay or change media/catalogue on this PR.",
+      "artworkStatus": "rendered-review-only-unbound",
+      "artworkSource": "https://gamesdb.launchbox-app.com/games/details/100120-faceoff",
+      "previewSHA256": "4b5a554179d3da547d9857e4c7b919c1fbe1b2597f8af03abba2d0f71497e5f9"
     }
   ],
   "localRenderDigests": [
@@ -2450,5 +2453,82 @@
     "independentC64Record": "https://www.lemon64.com/game/android-nim-argus",
     "ownerAuthorisedAlternative": true,
     "note": "Existing CCG catalogue title and robot artwork; corroborated with matching native C64 sprites, not an official original release package or LaunchBox image."
+  },
+  "artworkDesignRenderCount": 449,
+  "identityBoundReviewCandidateCount": 448,
+  "unboundArtworkReviewCount": 1,
+  "faceOffArtworkHold": {
+    "previewReport": {
+      "version": 1,
+      "slug": "face-off",
+      "desktopOnly": true,
+      "productionApproved": false,
+      "mediaBindingApproved": false,
+      "status": "artwork-review-only-unbound",
+      "sourceRecord": "https://gamesdb.launchbox-app.com/games/details/100120-faceoff",
+      "sourceAssets": [
+        {
+          "filename": "b320ec2e-700b-4155-8511-ccefb8b9f565.png",
+          "type": "Clear Logo",
+          "region": null,
+          "crc32": "2589591236",
+          "sha256": "58403c50773b949a67aeec48908dcb048cb1ae902697a5bfca39c0837d8540f2",
+          "dimensions": [
+            603,
+            271
+          ],
+          "format": "PNG",
+          "role": "logo",
+          "livePageURL": "https://gamesdb.launchbox-app.com/games/images/100120-faceoff",
+          "livePageSHA256": "b619aeec8410f8378a3be5dc4ba55048299cfcb03dad2cf3651bbe85435dddc0",
+          "livePageTitle": "FaceOff!",
+          "liveImageID": "873233",
+          "archiveCRC32": "2589591236",
+          "repeatDownloadVerified": false,
+          "opaque": false
+        },
+        {
+          "filename": "a3f566b9-35f8-4c89-85e0-e6c76a7b45c4.jpg",
+          "type": "Box - Front",
+          "region": "North America",
+          "crc32": "3036942911",
+          "sha256": "46f4dd21b5667bc708a6766f4ddf5df2afca10b9e8491893e575fe70cb3f6779",
+          "dimensions": [
+            545,
+            700
+          ],
+          "format": "JPEG",
+          "role": "art",
+          "livePageURL": "https://gamesdb.launchbox-app.com/games/images/100120-faceoff",
+          "livePageSHA256": "b619aeec8410f8378a3be5dc4ba55048299cfcb03dad2cf3651bbe85435dddc0",
+          "livePageTitle": "FaceOff!",
+          "liveImageID": "627710",
+          "archiveCRC32": "3036942911",
+          "repeatDownloadVerified": false,
+          "opaque": true
+        }
+      ],
+      "preview": "review/face-off/cabinet-preview.webp",
+      "previewSHA256": "4b5a554179d3da547d9857e4c7b919c1fbe1b2597f8af03abba2d0f71497e5f9",
+      "bytes": 389722,
+      "size": [
+        1600,
+        900
+      ],
+      "aperture": [
+        384,
+        138,
+        1216,
+        762
+      ],
+      "blockedEntryId": "archive-02972",
+      "wrongMediaSHA256": "a54a6afa12e97b409d144b7b7818336b22ba82debfb2fb7d170bf5686fabc834"
+    },
+    "localBrowserQualification": "passed: exact SHA-256, 1600x900 decode, 832x624 opaque-black aperture, same-origin review path only, no CSP violation",
+    "sourceCRCMatch": true,
+    "runtimeCandidate": false,
+    "sourceRecordYear": 1987,
+    "ccgCatalogueYear": 1989,
+    "nextGate": "Owner-authorised correct GameStar/Activision C64 media, actual native gameplay identity and separate emulator review; no existing media or catalogue mutation."
   }
 }
