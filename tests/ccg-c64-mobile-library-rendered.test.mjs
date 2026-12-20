@@ -705,12 +705,29 @@ try {
           }),
           slots:document.querySelector('.ccg-future-board-below .ccg-future-ranked-rows')?.children.length,
           bezelSlots:stage.querySelector('.ccg-future-local-board .ccg-future-ranked-rows')?.children.length??0,
+          lowerHidden:getComputedStyle(document.querySelector('.ccg-future-board-below')).display==='none',
+          refreshOutside:[...document.querySelectorAll('.ccg-c64-console.is-mobile-playing > .ccg-future-ranked-refresh')].some(el=>getComputedStyle(el).display!=='none'),
+          scoreAvailable:!document.querySelector('[data-mobile-arena-toggle]').hidden&&getComputedStyle(document.querySelector('[data-mobile-arena-toggle]')).display!=='none',
+          scoreClosed:stage.querySelector('.ccg-future-phone-score').hidden,
+          geometry:[frame.x,frame.y,frame.width,frame.height,fire.x,fire.y,fire.width,fire.height],
           sierraStartHidden:document.querySelector('.ccg-c64-touch-start').hidden
         };
       `);
       assert(layout.art.includes(id+"/overlay.webp") && Math.abs(layout.ratio-4/3)<0.02 &&
-        layout.inside && layout.fire && layout.scoreOutside && layout.slots===10 && layout.bezelSlots===(id==="paradroid"?10:0) && layout.sierraStartHidden,
+        layout.inside && layout.fire && layout.scoreOutside && layout.slots===10 && layout.bezelSlots===(id==="paradroid"?10:0) && layout.sierraStartHidden && layout.lowerHidden && !layout.refreshOutside && layout.scoreAvailable && layout.scoreClosed,
         `${id} touch tablet ${width}×${height} cabinet or input geometry: ${JSON.stringify(layout)}`);
+      await tap('[data-mobile-arena-toggle]');
+      const openLayout=await evaluate(session,`
+        const stage=document.querySelector(${stageQuery}),panel=stage.querySelector('.ccg-future-phone-score');
+        const frame=stage.getBoundingClientRect(),fire=document.querySelector('.ccg-c64-touch-fire').getBoundingClientRect();
+        return {open:!panel.hidden&&getComputedStyle(panel).display!=='none',
+          rows:panel.querySelector('.ccg-arena-compact-rows').children.length,
+          geometry:[frame.x,frame.y,frame.width,frame.height,fire.x,fire.y,fire.width,fire.height]};
+      `);
+      assert(openLayout.open&&openLayout.rows===10,`${id} tablet SCORE presents all ten rows`);
+      assert.deepEqual(openLayout.geometry,layout.geometry,`${id} tablet SCORE must never reflow the stage or FIRE`);
+      await tap('[data-mobile-arena-toggle]');
+      assert.equal(await evaluate(session,`return document.querySelector('.ccg-future-phone-score').hidden`),true,`${id} tablet SCORE closes`);
     }
     for (const [width, height] of [[390, 844], [844, 390]]) {
       await emulate(session, width, height, true);

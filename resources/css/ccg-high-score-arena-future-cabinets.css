@@ -117,9 +117,9 @@
 }
 .ccg-future-local-score>strong{white-space:normal;overflow-wrap:anywhere;text-align:center}
 
-/* Native phone SCORE control: no layout footprint while closed. */
+/* On-demand touch SCORE control: no layout footprint while closed. */
 .ccg-future-phone-score,.ccg-future-phone-score[hidden]{display:none!important}
-@media (pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:599px){
+@media (pointer:coarse){
  .ccg-c64-console.is-mobile-playing:has(.ccg-future-phone-score) .ccg-c64-mobile-arena-toggle:not([hidden]){
   color:#d9ecff;background:#102a59;border:1px solid #63bdff;border-radius:5px;
  }
@@ -138,8 +138,11 @@
 /* Shared community boards; only surface geometry is game-specific. */
 .ccg-future-ranked-refresh{display:flex;justify-content:center;margin:.4rem 0}
 .ccg-future-board-below{margin:10px 0}
-@media (pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:599px){
- .ccg-c64-console.is-mobile-playing .ccg-future-board-below{display:none}
+@media (pointer:coarse){
+ .ccg-c64-console.is-mobile-playing > .ccg-future-board-below,
+ .ccg-c64-console.is-mobile-playing > .ccg-future-ranked-refresh{display:none!important}
+ .ccg-future-phone-score > :is(.ccg-arena-board,.ccg-future-ranked-refresh,.ccg-arena-entry){flex:none;width:100%;box-sizing:border-box}
+ .ccg-future-phone-score > .ccg-arena-entry{position:static;inset:auto;max-height:none;margin:0;overflow:visible}
  .ccg-c64-console.is-mobile-playing .ccg-c64-screen-stage>.ccg-future-phone-score:not([hidden]){justify-content:flex-start}
  .ccg-future-phone-score .ccg-arena-compact-rows li{min-height:20px}
 }

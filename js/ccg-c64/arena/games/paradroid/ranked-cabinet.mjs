@@ -5,7 +5,7 @@ import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?c
 import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs?ccg_rev=20261220_top10_v3';
 import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs?ccg_rev=20261220_top10_v3';
 const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challengeSlug:null,maxScore:9999999};
-export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoard,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController,makeTransport,pilot=false}={}){
+export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoard,phonePanel,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController,makeTransport,pilot=false}={}){
  const win=doc?.defaultView;
  if(mediaVerified!==true||!stage||!board||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!isCurrent())return null;
  let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false,currentObservation=null;
@@ -24,6 +24,17 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoa
  entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',gameKey:expected.gameKey,win,participation,...(makeTransport?{makeBestTransport:makeTransport}:{}),startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
  refresh=createArenaBoardRefresh({doc,read:controller.readBoard,isCurrent:current,automatic:true});
  const wrapper=doc.createElement('div');wrapper.className='ccg-future-ranked-refresh';wrapper.append(refresh.button);stage.insertAdjacentElement('afterend',wrapper);
+ // The same controls move into the on-demand touch panel; no second
+ // refresh button, participation panel or leaderboard request is created.
+ let controlsInTouchPanel=false;
+ function syncMobileVisibility(immersive){
+  const next=Boolean(immersive&&phonePanel);
+  if(disposed||next===controlsInTouchPanel)return;
+  controlsInTouchPanel=next;
+  if(next)phonePanel.append(wrapper);
+  else stage.insertAdjacentElement('afterend',wrapper);
+  entry.placeInTouchPanel(next?phonePanel:null);
+ }
  showRows(null);
  void controller.readBoard();void entry.refreshMember();
  // Only describe the receipt belonging to the currently displayed final.
@@ -42,7 +53,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoa
   return Boolean(current()&&o&&receiptCurrent&&controller.observerPhase==='completed'&&receiptScore===o.score&&
    (o.terminalDisplayStable||(o===currentObservation&&['terminal','game-over-other'].includes(controller.displayBoundary))));
  }
- return Object.freeze({filterNativeFire:controller.filterNativeFire,scoreNote,isReceiptFinal,observe(frame){
+ return Object.freeze({filterNativeFire:controller.filterNativeFire,scoreNote,isReceiptFinal,syncMobileVisibility,observe(frame){
   if(!current())return null;
   const result=controller.observe(frame),o=frame.observation;
   playing=controller.observerPhase==='running';

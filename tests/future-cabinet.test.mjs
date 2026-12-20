@@ -91,3 +91,22 @@ test('closed Paradroid still has ten empty rows in bezel and separate lower boar
  }
  c.dispose();assert.equal(bezel.removed,true);assert.equal(below.removed,true);
 });
+
+test('SCORE remains available on immersive coarse tablets, closes on layout changes and clears on exit',async()=>{
+ for(const e of [a,p]){
+  const f=fake(),toggle=Object.assign(new EventTarget(),{attrs:{},hidden:true,setAttribute(k,v){this.attrs[k]=v;}});
+  const touch=Object.assign(new EventTarget(),{matches:true}),phone=Object.assign(new EventTarget(),{matches:false});
+  let playing=true;
+  f.stage.closest=()=>({querySelector:()=>toggle,classList:{contains:()=>playing}});
+  f.stage.ownerDocument.defaultView={matchMedia:q=>q==='(pointer: coarse)'?touch:phone};
+  const c=await mountFutureCabinet({...f,entry:e,bytes,subtle:digest(e.sha256),isCurrent:()=>true});
+  const panel=f.panels[2];assert.equal(toggle.hidden,false);assert.equal(panel.hidden,true);assert.equal(toggle.attrs['aria-expanded'],'false');
+  if(e===a)assert.equal(f.panels[1].children[1].textContent,'SCORING CLOSED · SEE SCORE');
+  toggle.dispatchEvent(new Event('click'));assert.equal(panel.hidden,false);assert.equal(panel.children[4].children[1].children.length,10);
+  toggle.dispatchEvent(new Event('click'));assert.equal(panel.hidden,true);
+  toggle.dispatchEvent(new Event('click'));phone.matches=true;phone.dispatchEvent(new Event('change'));assert.equal(panel.hidden,true);
+  toggle.dispatchEvent(new Event('click'));playing=false;c.syncMobileVisibility();assert.equal(panel.hidden,true);assert.equal(toggle.hidden,true);
+  if(e===a)assert.equal(f.panels[1].children[1].textContent,'SCORING CLOSED · SEE BELOW');
+  c.dispose();assert.equal(panel.removed,true);assert.equal(toggle.hidden,true);touch.dispatchEvent(new Event('change'));assert.equal(toggle.hidden,true);
+ }
+});

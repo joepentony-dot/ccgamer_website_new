@@ -249,3 +249,22 @@ test('accepted Paradroid final survives genuine initials screen but not a subseq
  x.setDisplayBoundary('terminal');c.observe({observation:final});assert.equal(c.scoreNote(final),null);
  c.dispose();
 });
+
+test('immersive tablet relocates the original refresh and participation controls without extra requests',()=>{
+ const x=setup(),phonePanel=x.args.doc.createElement('section');
+ // Model DOM move semantics, not append-only fixture logs.
+ const originalAppend=phonePanel.append.bind(phonePanel),originalInsert=x.stage.insertAdjacentElement.bind(x.stage);
+ const removeFrom=(node,child)=>{node.children=node.children.filter(e=>e!==child);};
+ phonePanel.append=child=>{removeFrom(x.stage,child);originalAppend(child);};
+ x.stage.insertAdjacentElement=(where,child)=>{removeFrom(phonePanel,child);originalInsert(where,child);};
+ const c=mountParadroidRankedCabinet({...x.args,phonePanel});
+ const refresh=x.stage.children.find(el=>el.className==='ccg-future-ranked-refresh');
+ const entry=x.stage.children.find(el=>el.className==='ccg-arena-entry');
+ assert(refresh&&entry);assert.equal(x.reads,1);
+ c.syncMobileVisibility(true);assert.deepEqual(phonePanel.children,[refresh,entry]);
+ assert(!x.stage.children.includes(refresh)&&!x.stage.children.includes(entry));
+ c.syncMobileVisibility(true);assert.deepEqual(phonePanel.children,[refresh,entry]);assert.equal(x.reads,1);
+ c.syncMobileVisibility(false);assert.equal(phonePanel.children.length,0);
+ assert(x.stage.children.includes(refresh)&&x.stage.children.includes(entry));assert.equal(x.reads,1);
+ c.syncMobileVisibility(true);c.dispose();assert(refresh.removed&&entry.removed);assert.equal(x.disposed,1);
+});
