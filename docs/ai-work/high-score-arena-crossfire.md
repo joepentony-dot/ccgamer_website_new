@@ -1,3 +1,7 @@
+## 20 December 2026 — Native Aztec cabinet display
+
+#3393 merged e08c08fe after 15 successful workflows and clean review. Live v341 worker and local-attempt module matched the merge byte for byte. Extended node scripts/high-score-arena/probe-aztec-restart.mjs to mount the verified CRT cabinet with a minimal DOM. Desktop and mobile text passed on two boots and a remount after reset. Zero at 960, no early final at 1424, first final 10 at 1425 through idle, live 20 and first final 10 at 2130. Local only, no submitted score. Selected node --test suite passed 174 plus separate native Sierra and Dropzone tests with mocked RPC. Physical device layout, later Aztec stages and authenticated production acceptance remain open.
+
 ## 20 December 2026 — Retain confirmed Aztec final on idle frames
 
 #3391 and #3392 merged. Live v340 worker, local attempt, future cabinet and arena-preview matched 492a342c. Reproduced a confirmed final disappearing on ran=false. Preserve only an already confirmed single-player result. Incomplete evidence still invalidates and two-player mode clears it. Regression failed before correction. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 174 selected tests. node scripts/high-score-arena/probe-aztec-restart.mjs passed two cold boots and a mounted reset with first final 10 and continuation 20. Candidate v341 awaits review. No ranked activation or live score writes. Later stages and authenticated production acceptance remain open.
