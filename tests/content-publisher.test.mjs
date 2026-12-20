@@ -97,9 +97,9 @@ test('publisher keeps the established 3D-box path and removes the unavailable ga
 });
 
 test('existing-game updates can add 3D boxes without retaining game-music upload code or creating empty commits', () => {
-  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-edit-drafts/);
+  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-feature-edit/);
   const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
-  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-edit-baseline/);
+  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-feature-edit/);
   assert.match(editJs, /data-game-box3d-file/);
   assert.match(editJs, /resources\/images\/games\/boxes-3d\//);
   assert.doesNotMatch(editJs, /game-music|ccgUploadMusic|ccgValidateMusic|data-game-music-file/i);
@@ -144,8 +144,10 @@ test('publisher supports a new Zzap awards year without hand-editing archive cod
 });
 
 test('YouTube URLs are normalised without exposing credentials', () => {
-  assert.match(js, /host === 'youtu\.be'/);
-  assert.match(js, /\['shorts', 'live', 'embed'\]/);
+  const identity = fs.readFileSync('admin/js/content-publisher-feature-identity.mjs', 'utf8');
+  assert.match(identity, /host === 'youtu\.be'/);
+  assert.match(identity, /\['shorts', 'live', 'embed'\]/);
+  assert.match(js, /return parseYoutubeReference\(value\)/);
   assert.match(js, /\^\[A-Za-z0-9_-\]\{11\}\$/);
   assert.match(js, /VideoObject markup stays withheld until YouTube exposes verified metadata/);
 });

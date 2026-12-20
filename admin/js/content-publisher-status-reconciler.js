@@ -1,6 +1,6 @@
-import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-edit-baseline';
+import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-feature-edit';
 import { readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs';
+import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs?v=20261220-feature-edit';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
 
@@ -29,7 +29,15 @@ const recoveryState = {
   retryBusy: false,
   editBusy: false,
   reloadBusy: false,
+  resumeBusy: false,
+  editVersion: 0,
 };
+
+export function isGamePublisherBusy() {
+  return recoveryState.monitorBusy || recoveryState.retryBusy || recoveryState.editBusy || recoveryState.reloadBusy || recoveryState.resumeBusy;
+}
+function mainPublisherBusy() { return Boolean(document.body?.dataset.publisherOperation); }
+function nonGamePublisherBusy() { return ['feature', 'zzap'].includes(document.body?.dataset.publisherOperation); }
 
 if (log && typeof MutationObserver === 'function') {
   installPublishingStatusReconciler(log);
@@ -46,6 +54,7 @@ if (gameForm) {
   // Reconcile the public page when the admin returns without requiring a retry.
   let lastLiveCheck = 0;
   const refreshOnReturn = () => {
+    if (mainPublisherBusy()) return;
     const job = readStoredJob();
     if (!job?.slug || job.status === 'live' || Date.now() - lastLiveCheck < 30000) return;
     let config = null;
@@ -124,7 +133,7 @@ async function refreshEnrichmentStatus(job) {
     const report = await response.json();
     if (report.version !== 1 || !Array.isArray(report.entries)) return;
     const entry = report.entries.find(item => item.key === 'c64:' + job.slug || item.key === 'amiga:' + job.slug);
-    setPublisherPipelineStep('metadata', entry ? 'running' : 'ok', entry ? 'Enrichment pending' : 'Enrichment checked');
+    if (!nonGamePublisherBusy()) setPublisherPipelineStep('metadata', entry ? 'running' : 'ok', entry ? 'Enrichment pending' : 'Enrichment checked');
     if (entry) setRecoveryMessage(`Deployed live. Optional enrichment pending · ${entry.reasons.join(' · ')}`, false);
   } catch (_error) {
     // The verified deployment state survives a temporary status lookup failure.
@@ -136,7 +145,7 @@ function installPublishingStatusReconciler(logNode) {
   let lastReconciledSha = '';
 
   const reconcile = async () => {
-    if (inFlight) return;
+    if (inFlight || nonGamePublisherBusy()) return;
 
     const text = String(logNode.textContent || '');
     const failureIndex = text.lastIndexOf('Automated publishing check failed: Reliable Games Publishing finished with failure.');
@@ -148,7 +157,8 @@ function installPublishingStatusReconciler(logNode) {
       text.lastIndexOf('Preparing new game:'),
       text.lastIndexOf('Preparing game update:'),
       text.lastIndexOf('Preparing new feature:'),
-      text.lastIndexOf('Preparing Zzap!64 awards year:')
+      text.lastIndexOf('Preparing feature update:'),
+      text.lastIndexOf('Preparing Zzap!64 award year:')
     );
 
     if (!sourceSha || failureIndex < latestStartIndex || sourceSha === lastReconciledSha) return;
@@ -241,6 +251,7 @@ function setLaterStagesNotConfirmed() {
 
 function installGameEditControls(form) {
   if (document.querySelector('[data-game-edit-controls]')) return;
+  for (const event of ['input', 'change', 'reset']) form.addEventListener(event, () => { recoveryState.editVersion++; });
 
   const card = document.createElement('div');
   card.className = 'publisher-card publisher-card--subtle';
@@ -282,7 +293,7 @@ function installGameEditControls(form) {
 
 function installGameSubmitGuard(form) {
   form.addEventListener('submit', (event) => {
-    if (recoveryState.monitorBusy || recoveryState.retryBusy || recoveryState.editBusy || recoveryState.reloadBusy) {
+    if (recoveryState.monitorBusy || recoveryState.retryBusy || recoveryState.editBusy || recoveryState.reloadBusy || recoveryState.resumeBusy || mainPublisherBusy()) {
       event.preventDefault();
       event.stopImmediatePropagation();
       renderGameValidation(['A saved game is being monitored. Use the Status tab to follow its release before submitting another game.']);
@@ -343,10 +354,12 @@ function installPublicationPersistence(logNode) {
     const sourceMatches = [...text.matchAll(/Source commit created:\s*([0-9a-f]{40})/gi)];
     const latestStart = starts.at(-1);
     const latestCommit = sourceMatches.at(-1);
+    const latestOtherStart = Math.max(text.lastIndexOf('Preparing game update:'), text.lastIndexOf('Preparing new feature:'),
+      text.lastIndexOf('Preparing feature update:'), text.lastIndexOf('Preparing Zzap!64 award year:'));
     const sourceSha = latestCommit?.[1] || '';
 
     // Never associate an old game's commit with a new form submission.
-    if (latestStart && sourceSha && latestCommit.index > latestStart.index) {
+    if (latestStart && latestStart.index > latestOtherStart && sourceSha && latestCommit.index > latestStart.index) {
       const current = readStoredJob();
       if (!current || current.sourceSha !== sourceSha) {
         saveStoredJob({
@@ -371,7 +384,7 @@ function installPublicationPersistence(logNode) {
         updatedAt: new Date().toISOString()
       });
     }
-    if (/YouTube did not provide verified metadata for\s+[A-Za-z0-9_-]{11}/i.test(text)) {
+    if (!nonGamePublisherBusy() && /YouTube did not provide verified metadata for\s+[A-Za-z0-9_-]{11}/i.test(text)) {
       setPublisherPipelineStep('metadata', 'running', 'Unavailable / withheld');
     }
     updateRecoveryCard();
@@ -508,8 +521,10 @@ async function reloadSelectedGame() {
   if (recoveryState.editBusy || recoveryState.reloadBusy) return;
   const select = document.querySelector('[data-game-edit-select]');
   const slug = String(select?.value || '');
-  if (!slug || recoveryState.mode !== 'edit') return setEditMessage('Choose a game before reloading.');
+  const baseline = getExistingGameDraftBaseline();
+  if (!slug || !baseline) return setEditMessage('Choose a game before reloading.');
   if (!window.confirm('Reload this game from GitHub? Unsaved fields and selected artwork will be discarded.')) return;
+  const version = recoveryState.editVersion;
   const button = document.querySelector('[data-game-edit-reload]');
   recoveryState.reloadBusy = true;
   if (button) button.disabled = true;
@@ -520,7 +535,10 @@ async function reloadSelectedGame() {
     if (!Array.isArray(source.data)) throw new Error('GitHub returned invalid game data.');
     const game = source.data.find(item => item?.slug === slug);
     if (!game) throw new Error('This game no longer exists on the configured branch.');
-    if (recoveryState.mode !== 'edit' || select.value !== slug) return;
+    if (getExistingGameDraftBaseline() !== baseline || recoveryState.editVersion !== version) {
+      setEditMessage('Reload ignored because the selection or form changed. Your newer edits were retained.');
+      return;
+    }
     recoveryState.games = source.data;
     loadExistingGame(game);
     setEditMessage(`Loaded ${game.title || slug} from GitHub revision ${base.slice(0, 8)}. Review the fields before updating.`);
@@ -533,6 +551,13 @@ async function reloadSelectedGame() {
 }
 
 async function resumeStoredPublication() {
+  if (mainPublisherBusy() || isGamePublisherBusy()) return;
+  recoveryState.resumeBusy = true;
+  try { await resumeStoredPublicationInternal(); }
+  finally { recoveryState.resumeBusy = false; }
+}
+
+async function resumeStoredPublicationInternal() {
   const job = readStoredJob();
   if (!job?.sourceSha) {
     setRecoveryMessage('No saved source commit is available in this browser. Recovery requires the original committed game record; do not add it again.', true);
@@ -564,7 +589,7 @@ async function resumeStoredPublication() {
 }
 
 async function retryCurrentGamesPublishing() {
-  if (recoveryState.monitorBusy || recoveryState.retryBusy) return;
+  if (mainPublisherBusy() || isGamePublisherBusy()) return;
   const saved = readStoredJob();
   if (saved?.intake && saved.status !== 'live') return resumeGameIntake(saved, true);
   recoveryState.retryBusy = true;
@@ -815,8 +840,10 @@ async function refreshStoredLivePublication(job, config = null) {
     const current = readStoredJob();
     if (!current || current.slug !== job.slug || current.sourceSha !== job.sourceSha) return;
     updateStoredJob({ status: 'live', recoveryMessage: '', updatedAt: new Date().toISOString() });
-    setPublisherPipelineStep('pages', 'ok', 'Deployed');
-    setPublisherPipelineStep('live', 'ok', 'Verified live');
+    if (!nonGamePublisherBusy()) {
+      setPublisherPipelineStep('pages', 'ok', 'Deployed');
+      setPublisherPipelineStep('live', 'ok', 'Verified live');
+    }
     writePublisherLog(`Live canonical game page confirmed from a previously saved publication: ${SITE_ORIGIN}/games/${job.slug}/`);
     await refreshEnrichmentStatus(job);
   } catch (_error) {

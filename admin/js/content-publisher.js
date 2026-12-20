@@ -1,7 +1,7 @@
 import { ensureRole, startAccessMonitor } from './guard.js';
-import { installPublisherDrafts, installExistingGameDrafts } from './content-publisher-drafts.mjs?v=20261220-edit-drafts';
-import { getExistingGameDraftBaseline } from './content-publisher-status-reconciler.js?v=publisher-20261220-edit-drafts';
-import { findFeatureDuplicate } from './content-publisher-feature-identity.mjs?v=20261220';
+import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
+import { getExistingGameDraftBaseline, isGamePublisherBusy } from './content-publisher-status-reconciler.js?v=publisher-20261220-feature-edit';
+import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches } from './content-publisher-feature-identity.mjs?v=20261220-feature-edit';
 import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
@@ -64,6 +64,9 @@ const state = {
   gameSlugTouched: false,
   gameIdTouched: false,
   featureSlugTouched: false,
+  featureEditBaseline: null,
+  featureBusy: false,
+  featureEditVersion: 0,
   currentTab: 'game',
   lastPublish: null,
   gameDescriptionTouched: false
@@ -83,6 +86,10 @@ const el = {
   statVerified: document.querySelector('[data-stat="verified"]'),
   gameForm: document.querySelector('[data-game-form]'),
   featureForm: document.querySelector('[data-feature-form]'),
+  featureMode: document.querySelector('[data-feature-edit-mode]'),
+  featureSelect: document.querySelector('[data-feature-edit-select]'),
+  featureReload: document.querySelector('[data-feature-edit-reload]'),
+  featureEditMessage: document.querySelector('[data-feature-edit-message]'),
   zzapForm: document.querySelector('[data-zzap-form]'),
   zzapValidation: document.querySelector('[data-zzap-validation]'),
   zzapPreview: document.querySelector('[data-zzap-preview]'),
@@ -131,6 +138,8 @@ async function init() {
       forms: { game: el.gameForm, feature: el.featureForm, zzap: el.zzapForm },
       canUseGameDraft: () => document.querySelector('[data-game-edit-mode]')?.value !== 'edit',
       gameMode: document.querySelector('[data-game-edit-mode]'),
+      canUseFeatureDraft: () => el.featureMode?.value !== 'edit',
+      featureMode: el.featureMode,
       onRestore(kind) {
         if (kind === 'game') {
           state.gameSlugTouched = true; state.gameIdTouched = true; state.gameDescriptionTouched = true;
@@ -155,6 +164,15 @@ async function init() {
         document.querySelector('[data-game-field="description"]')?.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
+    installExistingFeatureDrafts({
+      userId: access.session?.user?.id, form: el.featureForm,
+      getBaseline: getFeatureEditBaseline,
+      onRestore() { state.featureEditVersion++; state.featureSlugTouched = true; renderVideoPreview('feature'); }
+    });
+    // Reset only after the creation-draft mode listener flushes its old snapshot.
+    el.featureMode?.addEventListener('change', () => {
+      if (el.featureMode.value === 'create') resetFeatureForm();
+    });
     document.body.dataset.publisherReady = 'true';
   } catch (error) {
     document.body.dataset.publisherReady = 'true';
@@ -177,7 +195,16 @@ function bindEvents() {
     syncAutoGameDescription(true);
     document.querySelector('[data-game-field="description"]')?.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  el.resetVideo?.addEventListener('click', resetFeatureForm);
+  el.resetVideo?.addEventListener('click', () => {
+    if (state.featureBusy) return;
+    if (el.featureMode) el.featureMode.value = 'create';
+    setFeatureEditMode();
+    resetFeatureForm();
+  });
+  el.featureMode?.addEventListener('change', setFeatureEditMode);
+  el.featureSelect?.addEventListener('change', selectFeatureForEdit);
+  el.featureReload?.addEventListener('click', () => void reloadFeatureFromGithub());
+  for (const event of ['input', 'change', 'reset']) el.featureForm?.addEventListener(event, () => { state.featureEditVersion++; });
   el.resetZzap?.addEventListener('click', resetZzapForm);
   el.gameForm?.addEventListener('submit', publishGame);
   el.featureForm?.addEventListener('submit', publishFeature);
@@ -332,6 +359,7 @@ async function refreshLiveData() {
     state.videoMetadata = metadata?.videos && typeof metadata.videos === 'object' ? metadata.videos : {};
 
     renderDynamicOptions();
+    renderFeatureEditOptions();
     renderHealth();
     renderVideoPreview('game');
     renderVideoPreview('feature');
@@ -440,7 +468,7 @@ function onGameTitleInput() {
 }
 
 function onFeatureTitleInput() {
-  if (state.featureSlugTouched) return;
+  if (state.featureSlugTouched || el.featureMode?.value === 'edit') return;
   setFeatureValue('slug', slugify(featureValue('title')));
 }
 
@@ -452,10 +480,8 @@ function updateGameCanonicalPreview() {
 function syncYoutubeFromUrl(kind) {
   const url = kind === 'game' ? gameValue('youtubeUrl') : featureValue('youtubeUrl');
   const id = extractYoutubeId(url);
-  if (id) {
-    if (kind === 'game') setGameValue('videoId', id);
-    else setFeatureValue('youtubeId', id);
-  }
+  if (kind === 'game') setGameValue('videoId', id);
+  else setFeatureValue('youtubeId', id);
   renderVideoPreview(kind);
 }
 
@@ -508,6 +534,118 @@ function resetGameForm() {
   clearValidation(el.gameValidation);
   updateGameCanonicalPreview();
   renderVideoPreview('game');
+}
+
+function getFeatureEditBaseline() {
+  const baseline = state.featureEditBaseline;
+  return el.featureMode?.value === 'edit' && baseline && featureKey(baseline) === el.featureSelect?.value ? baseline : null;
+}
+
+function notifyFeatureEditSelection() {
+  document.dispatchEvent(new Event('ccg:feature-edit-selection'));
+}
+
+function setFeatureEditMessage(message) {
+  if (el.featureEditMessage) el.featureEditMessage.textContent = message;
+}
+
+function renderFeatureEditOptions() {
+  if (!el.featureSelect) return;
+  const selected = el.featureSelect.value;
+  el.featureSelect.replaceChildren(new Option('Select a feature…', ''));
+  for (const type of FEATURE_TYPES) {
+    const group = document.createElement('optgroup');
+    group.label = FEATURE_LABELS[type];
+    const records = (state.sections[type] || []).slice().sort((a, b) => String(a.title || a.slug).localeCompare(String(b.title || b.slug), 'en-GB'));
+    for (const record of records) {
+      const key = featureKey(record);
+      if (key) group.append(new Option(record.title || record.slug, key));
+    }
+    el.featureSelect.append(group);
+  }
+  el.featureSelect.value = selected;
+  if (!el.featureSelect.value && state.featureEditBaseline) {
+    state.featureEditBaseline = null; notifyFeatureEditSelection();
+    setFeatureEditMessage('The selected feature is no longer available. Select another record.');
+  }
+  updateFeatureEditControls();
+}
+
+function updateFeatureEditControls() {
+  const editing = el.featureMode?.value === 'edit';
+  document.querySelector('[data-feature-edit-picker]')?.toggleAttribute('hidden', !editing);
+  if (el.featureMode) el.featureMode.disabled = state.featureBusy;
+  if (el.featureSelect) el.featureSelect.disabled = state.featureBusy;
+  if (el.featureReload) { el.featureReload.hidden = !editing; el.featureReload.disabled = state.featureBusy || !getFeatureEditBaseline(); }
+  if (el.resetVideo) el.resetVideo.disabled = state.featureBusy;
+  const section = document.querySelector('[data-feature-field="type"]');
+  const slug = document.querySelector('[data-feature-field="slug"]');
+  if (section) section.disabled = editing;
+  if (slug) slug.readOnly = editing;
+  const button = document.querySelector('[data-publish-feature]');
+  if (button) {
+    button.disabled = state.featureBusy || (editing && !getFeatureEditBaseline());
+    button.textContent = state.featureBusy ? 'Working…' : editing ? 'Update Video / Feature' : 'Publish Video / Feature';
+  }
+}
+
+function setFeatureEditMode() {
+  if (state.featureBusy) return;
+  state.featureEditBaseline = null;
+  if (el.featureSelect) el.featureSelect.value = '';
+  notifyFeatureEditSelection();
+  updateFeatureEditControls();
+  clearValidation(el.featureValidation);
+  setFeatureEditMessage(el.featureMode?.value === 'edit' ? 'Select an existing feature. Its section and page address cannot be changed here.' : 'Add a new video or feature.');
+}
+
+function loadFeatureForEdit(record) {
+  state.featureEditBaseline = structuredClone(record);
+  state.featureSlugTouched = true;
+  const fields = {
+    type: record.type, title: record.title, slug: record.slug, youtubeId: record.youtubeId,
+    youtubeUrl: record.youtubeId ? `https://www.youtube.com/watch?v=${record.youtubeId}` : '',
+    summary: record.summary, description: record.description, seoTitle: record.seo?.title, seoDescription: record.seo?.description,
+    relatedSlugs: record.relatedSlugs?.join(', '), relatedGameSlugs: record.relatedGameSlugs?.join(', ')
+  };
+  for (const [name, value] of Object.entries(fields)) setFeatureValue(name, value ?? '');
+  const visibility = document.querySelector('[data-feature-field="membersOnly"]');
+  if (visibility) visibility.checked = Boolean(record.membersOnly);
+  clearValidation(el.featureValidation);
+  renderVideoPreview('feature');
+  updateFeatureEditControls();
+  notifyFeatureEditSelection();
+  setFeatureEditMessage(`Editing ${record.title || record.slug}. Existing editorial and catalogue fields are retained.`);
+}
+
+function selectFeatureForEdit() {
+  if (state.featureBusy || el.featureMode?.value !== 'edit') return;
+  const record = Object.values(state.sections).flat().find(item => featureKey(item) === el.featureSelect?.value);
+  if (record) loadFeatureForEdit(record);
+  else { state.featureEditBaseline = null; notifyFeatureEditSelection(); updateFeatureEditControls(); }
+}
+
+async function reloadFeatureFromGithub() {
+  const original = getFeatureEditBaseline();
+  if (state.featureBusy || !original || !window.confirm('Reload this feature from GitHub? Unsaved form values will be replaced.')) return;
+  const version = state.featureEditVersion;
+  state.featureBusy = true; updateFeatureEditControls();
+  try {
+    const config = getGithubConfig();
+    const baseSha = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
+    const records = await fetchGithubJsonFile({ ...config, branch: baseSha }, SOURCE_PATHS[original.type]);
+    if (!Array.isArray(records)) throw new Error('Invalid feature catalogue returned by GitHub.');
+    const matches = records.filter(record => featureKey(record) === featureKey(original));
+    if (matches.length !== 1) throw new Error('The selected feature is missing or ambiguous in GitHub.');
+    if (getFeatureEditBaseline() !== original || state.featureEditVersion !== version) {
+      setFeatureEditMessage('Reload ignored because the selection or form changed. Your newer edits were retained.'); return;
+    }
+    state.sections[original.type] = records;
+    renderFeatureEditOptions();
+    loadFeatureForEdit(matches[0]);
+    setFeatureEditMessage(`Loaded authoritative feature revision ${baseSha.slice(0, 8)}. Review your changes before updating.`);
+  } catch (error) { setFeatureEditMessage(`Could not reload: ${error.message}`); }
+  finally { state.featureBusy = false; updateFeatureEditControls(); }
 }
 
 function resetFeatureForm() {
@@ -682,6 +820,7 @@ function updateZzapPreview() {
 
 async function publishZzapAwards(event) {
   event.preventDefault();
+  if (document.body.dataset.publisherOperation || isGamePublisherBusy()) return renderValidation(el.zzapValidation, ['Another publication is being processed in this admin tab. Check Publishing Status before starting another.']);
   const year = Number(zzapValue('year'));
   const parsed = parseZzapAwardsInput(zzapValue('records'), year);
   renderValidation(el.zzapValidation, parsed.errors);
@@ -697,6 +836,7 @@ async function publishZzapAwards(event) {
 
   const sourcePath = `data/zzap64-awards/${year}.json`;
   const publishButton = document.querySelector('[data-publish-zzap]');
+  document.body.dataset.publisherOperation = 'zzap';
   setButtonBusy(publishButton, true, 'Publishing…');
   resetPipeline();
   setPipelineStep('source', 'running', 'Checking');
@@ -732,11 +872,12 @@ async function publishZzapAwards(event) {
     setPipelineStep('pages', 'running', 'Refreshing archive');
     setPipelineStep('validation', 'running', 'Resolving scans');
     setPipelineStep('live', 'running', 'Deploy pending');
-    void monitorZzapAwardsLive(year, parsed.records.length);
+    await monitorZzapAwardsLive(year, parsed.records.length);
   } catch (error) {
     setPipelineStep('source', 'error', 'Failed');
     writeLog(`Zzap award publish failed: ${error.message}`, true);
   } finally {
+    delete document.body.dataset.publisherOperation;
     setButtonBusy(publishButton, false, 'Publish Zzap Awards Year');
   }
 }
@@ -776,6 +917,7 @@ async function monitorZzapAwardsLive(year, expectedCount) {
 
 async function publishGame(event) {
   event.preventDefault();
+  if (document.body.dataset.publisherOperation || isGamePublisherBusy()) return renderValidation(el.gameValidation, ['Another publication is being processed in this admin tab. Check Publishing Status before starting another.']);
   const entry = buildGameEntry();
   const errors = validateGameEntry(entry);
   renderValidation(el.gameValidation, errors);
@@ -792,6 +934,7 @@ async function publishGame(event) {
   const thumbnailFile = el.gameThumbnailFile?.files?.[0] || null;
   const box3dFile = el.gameBox3dFile?.files?.[0] || null;
   const publishButton = document.querySelector('[data-publish-game]');
+  document.body.dataset.publisherOperation = 'game';
   setButtonBusy(publishButton, true, 'Publishing…');
   resetPipeline();
   setPipelineStep('source', 'running', 'Committing');
@@ -852,6 +995,7 @@ async function publishGame(event) {
     setPipelineStep('source', 'error', 'Failed');
     writeLog(`Game publish failed: ${error.message}`, true);
   } finally {
+    delete document.body.dataset.publisherOperation;
     setButtonBusy(publishButton, false, 'Publish Game');
   }
 }
@@ -862,63 +1006,60 @@ function box3dPathForSlug(slug) {
 
 async function publishFeature(event) {
   event.preventDefault();
-  const entry = buildFeatureEntry();
-  const errors = validateFeatureEntry(entry);
+  if (document.body.dataset.publisherOperation || isGamePublisherBusy()) return renderValidation(el.featureValidation, ['Another publication is being processed in this admin tab. Check Publishing Status before starting another.']);
+  if (state.featureBusy) return;
+  const editing = el.featureMode?.value === 'edit';
+  const baseline = getFeatureEditBaseline();
+  if (editing && !baseline) return renderValidation(el.featureValidation, ['Choose an existing feature before updating.']);
+  let entry = buildFeatureEntry();
+  const errors = validateFeatureEntry(entry, baseline);
   renderValidation(el.featureValidation, errors);
   if (errors.length) return;
+  if (baseline && (entry.youtubeId !== baseline.youtubeId || entry.membersOnly !== baseline.membersOnly) &&
+      !window.confirm('This edit changes the YouTube video or members-only flag. Confirm the new video and intended visibility before continuing.')) return;
 
   let config;
-  try {
-    config = getGithubConfig();
-  } catch (error) {
-    renderValidation(el.featureValidation, [error.message]);
-    return;
-  }
+  try { config = getGithubConfig(); }
+  catch (error) { renderValidation(el.featureValidation, [error.message]); return; }
 
-  const publishButton = document.querySelector('[data-publish-feature]');
-  setButtonBusy(publishButton, true, 'Publishing…');
+  state.featureBusy = true; document.body.dataset.publisherOperation = 'feature'; updateFeatureEditControls();
   resetPipeline();
-  setPipelineStep('source', 'running', 'Committing');
+  setPipelineStep('source', 'running', 'Checking');
   activateTab('status');
-  writeLog(`Preparing ${FEATURE_LABELS[entry.type] || 'video feature'}: ${entry.title} (${entry.slug})`);
+  writeLog(`Preparing ${editing ? 'feature update' : 'new feature'}: ${entry.title} (${entry.slug})`);
 
   try {
     const sourcePath = SOURCE_PATHS[entry.type];
     const baseSha = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
     const snapshot = { ...config, branch: baseSha };
     const datasets = Object.fromEntries(await Promise.all(Object.keys(FEATURE_LABELS).map(async type => [type, await fetchGithubJsonFile(snapshot, SOURCE_PATHS[type])])));
-    const duplicate = findFeatureDuplicate(entry, datasets);
-    if (duplicate) throw new Error(`${duplicate.reason} already exists in ${duplicate.type}: ${duplicate.record.title || duplicate.record.slug}. Nothing was saved.`);
-    const latestEntries = datasets[entry.type];
-
-    entry.order = getNextOrder(latestEntries);
-    const nextEntries = [...latestEntries, entry];
-    const files = [{ path: sourcePath, text: `${JSON.stringify(nextEntries, null, 2)}\n` }];
-
-    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { baseSha });
+    const planned = prepareFeatureWrite(entry, datasets, baseline);
+    if (!planned.changed) {
+      setPipelineStep('source', 'ok', 'No changes');
+      writeLog('The saved feature already matches this edit. No Git commit or publishing workflow was created.');
+      return;
+    }
+    entry = planned.entry;
+    const files = [{ path: sourcePath, text: `${JSON.stringify(planned.nextEntries, null, 2)}\n` }];
+    const result = await commitFiles(config, files, `${editing ? 'Update' : 'Add'} ${entry.title} via CCG Content Publisher`, entry.slug, { baseSha });
     state.lastPublish = { type: 'feature', entry, result };
     setPipelineStep('source', 'ok', result.mode === 'direct' ? 'Committed' : 'PR opened');
     writeLog(result.mode === 'direct'
-      ? `Source commit created: ${result.commitSha}`
-      : `Direct main update was unavailable. Pull request created: ${result.prUrl}`);
+      ? `Feature source committed: ${result.commitSha}`
+      : `Feature pull request created: ${result.prUrl}`);
 
-    if (result.mode === 'pr') {
-      markPipelineWaitingForMerge();
-      return;
-    }
-
-    void monitorPublish(config, {
-      type: 'feature',
+    if (result.mode === 'pr') { markPipelineWaitingForMerge(); return; }
+    await monitorPublish(config, {
+      type: 'feature', entry,
       sourceSha: result.commitSha,
       liveUrl: `${SITE_ORIGIN}/${entry.type}/${entry.slug}/`,
       videoId: entry.youtubeId
     });
   } catch (error) {
     setPipelineStep('source', 'error', 'Failed');
+    renderValidation(el.featureValidation, [error.message]);
     writeLog(`Feature publish failed: ${error.message}`, true);
-  } finally {
-    setButtonBusy(publishButton, false, 'Publish Video / Feature');
-  }
+  } finally { delete document.body.dataset.publisherOperation; state.featureBusy = false; updateFeatureEditControls(); }
 }
 
 function buildAutoGameDescription() {
@@ -1000,6 +1141,7 @@ function validateGameEntry(entry) {
   if (!entry.id || entry.id !== gameValue('id')) errors.push('ID must be lowercase snake_case.');
   if (!entry.description || entry.description.length < 70) errors.push('Description should be at least 70 characters for useful page/search copy.');
   if (!entry.videoid || !isYoutubeId(entry.videoid)) errors.push('A valid 11-character YouTube video ID is required.');
+  if (gameValue('youtubeUrl') && parseYoutubeReference(gameValue('youtubeUrl')) !== entry.videoid) errors.push('The YouTube URL and ID must match a supported YouTube address.');
   if (!entry.thumbnail || !isSafeThumbnailPath(entry.thumbnail)) errors.push(`Thumbnail must be an image inside ${ALLOWED_THUMBNAIL_PREFIX}`);
   if (entry.thumbnail && !/\.webp$/i.test(entry.thumbnail)) {
     errors.push('New game thumbnails must use WebP so the published page stays inside the Lighthouse image-delivery budget.');
@@ -1075,20 +1217,22 @@ function buildFeatureEntry() {
   return entry;
 }
 
-function validateFeatureEntry(entry) {
+function validateFeatureEntry(entry, baseline = null) {
   const errors = [];
   if (!Object.hasOwn(FEATURE_LABELS, entry.type)) errors.push('Choose a supported video section.');
   if (!entry.title) errors.push('Title is required.');
+  if (baseline && featureKey(entry) !== featureKey(baseline)) errors.push('Existing feature section and slug are fixed.');
   if (!entry.slug || entry.slug !== featureValue('slug')) errors.push('Slug must be lowercase kebab-case.');
   if (entry.type === 'retro-specials' && entry.slug.length > RETRO_SPECIAL_MAX_SLUG_LENGTH) errors.push(`Retro Special slugs must be ${RETRO_SPECIAL_MAX_SLUG_LENGTH} characters or fewer.`);
   if (!entry.youtubeId || !isYoutubeId(entry.youtubeId)) errors.push('A valid 11-character YouTube video ID is required.');
+  if (featureValue('youtubeUrl') && parseYoutubeReference(featureValue('youtubeUrl')) !== entry.youtubeId) errors.push('The YouTube URL and ID must match a supported YouTube address.');
   if (!entry.summary || entry.summary.length < 30) errors.push('Summary should be at least 30 characters.');
   if (!entry.description || entry.description.length < 70) errors.push('Description should be at least 70 characters.');
-  if (!entry.seo.title || entry.seo.title.length > 110) errors.push('SEO title is missing or unusually long.');
+  if (!entry.seo.title || (entry.seo.title.length > 110 && entry.seo.title !== baseline?.seo?.title)) errors.push('SEO title is missing or unusually long.');
   if (!entry.seo.description || entry.seo.description.length < 70 || entry.seo.description.length > 180) errors.push('SEO description should be between 70 and 180 characters.');
 
   const current = state.sections[entry.type] || [];
-  if (current.some((item) => String(item?.slug || '').toLowerCase() === entry.slug.toLowerCase())) errors.push('Slug already exists in the selected video section.');
+  if (!baseline && current.some((item) => String(item?.slug || '').toLowerCase() === entry.slug.toLowerCase())) errors.push('Slug already exists in the selected video section.');
   return errors;
 }
 
@@ -1115,13 +1259,7 @@ function compareGameEntries(a, b) {
   return left.localeCompare(right, 'en', { numeric: true, sensitivity: 'base' });
 }
 
-function getNextOrder(entries) {
-  if (!entries.length) return 0;
-  return entries.reduce((max, item) => {
-    const value = Number(item?.order);
-    return Number.isFinite(value) && value >= max ? value + 1 : max;
-  }, 0);
-}
+
 
 async function testGithubConnection() {
   try {
@@ -1308,7 +1446,7 @@ async function monitorPublish(config, job) {
       throw new Error(`Reliable Games Publishing finished with ${gamesRun.conclusion || 'an unknown result'}.`);
     }
 
-    setPipelineStep('metadata', 'ok', 'Verified');
+    setPipelineStep('metadata', 'running', 'Checking live metadata');
     setPipelineStep('pages', 'ok', 'Generated');
     setPipelineStep('library', 'ok', 'Updated');
     setPipelineStep('sitemaps', 'ok', 'Updated');
@@ -1318,13 +1456,15 @@ async function monitorPublish(config, job) {
     await sleep(8000);
     const live = await waitForLiveUrl(job.liveUrl, job, config);
     setPipelineStep('live', live ? 'ok' : 'running', live ? 'Live' : 'Deploy pending');
-    if (live) writeLog(`Live page confirmed: ${job.liveUrl}`);
+    if (live) writeLog(job.type === 'feature' ? `Feature live page confirmed: ${job.liveUrl}` : `Live page confirmed: ${job.liveUrl}`);
     await refreshLiveData();
     const metadata = state.videoMetadata[job.videoId];
     if (metadata) {
+      setPipelineStep('metadata', 'ok', 'Verified');
       const chapterCount = countTimestampLines(metadata.description || '');
       writeLog(`YouTube verified: ${metadata.title || job.videoId}${metadata.duration ? ` · ${formatIsoDuration(metadata.duration)}` : ''}${chapterCount ? ` · ${chapterCount} chapters detected` : ''}`);
     } else {
+      setPipelineStep('metadata', 'running', 'Awaiting YouTube verification');
       writeLog(`YouTube metadata pending for ${job.videoId}. Scheduled/private videos are accepted and do not block publishing; automatic retries will add VideoObject metadata after YouTube exposes the video.`);
     }
   } catch (error) {
@@ -1332,7 +1472,7 @@ async function monitorPublish(config, job) {
       const node = pipelineNode(step);
       if (node && !node.classList.contains('is-ok')) setPipelineStep(step, 'error', 'Check failed');
     });
-    writeLog(`Automated publishing check failed: ${error.message}`, true);
+    writeLog(job.type === 'feature' ? `Feature automation failed: ${error.message}` : `Automated publishing check failed: ${error.message}`, true);
   }
 }
 
@@ -1361,9 +1501,13 @@ async function waitForLiveUrl(url, job = null, config = null) {
       if (job?.type === 'game') {
         if (config && await verifyPublishedGameRevision({ slug: job.slug, sourceSha: job.sourceSha,
           request: endpoint => githubRequest(config, endpoint), siteOrigin: SITE_ORIGIN })) return true;
-      } else {
-        const response = await fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store' });
-        if (response.ok) return true;
+      } else if (job?.type === 'feature' && job.entry) {
+        const [response, records] = await Promise.all([
+          fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store' }),
+          fetchJson(LIVE_PATHS[job.entry.type])
+        ]);
+        if (response.ok && new URL(response.url).origin === SITE_ORIGIN && new URL(response.url).pathname === new URL(url).pathname &&
+            publishedFeatureMatches({ entry: job.entry, records, html: await response.text(), siteOrigin: SITE_ORIGIN })) return true;
       }
     } catch (_error) {
       // Retry below.
@@ -1493,26 +1637,7 @@ function isSafeThumbnailPath(value) {
 }
 
 function extractYoutubeId(value) {
-  const raw = String(value || '').trim();
-  if (!raw) return '';
-  if (isYoutubeId(raw)) return raw;
-
-  try {
-    const url = new URL(raw);
-    const host = url.hostname.replace(/^www\./i, '').toLowerCase();
-    if (host === 'youtu.be') return normalizeYoutubeId(url.pathname.split('/').filter(Boolean)[0] || '');
-    if (host.endsWith('youtube.com')) {
-      const queryId = url.searchParams.get('v');
-      if (queryId) return normalizeYoutubeId(queryId);
-      const parts = url.pathname.split('/').filter(Boolean);
-      if (['shorts', 'live', 'embed'].includes(parts[0])) return normalizeYoutubeId(parts[1] || '');
-    }
-  } catch (_error) {
-    // Fall through to regex parsing.
-  }
-
-  const match = raw.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([A-Za-z0-9_-]{11})/i);
-  return match ? match[1] : '';
+  return parseYoutubeReference(value);
 }
 
 function normalizeYoutubeId(value) {

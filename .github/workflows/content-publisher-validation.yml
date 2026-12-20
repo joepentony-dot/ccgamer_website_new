@@ -12,6 +12,7 @@ on:
       - "admin/js/content-publisher-drafts.mjs"
       - "admin/js/content-publisher-feature-identity.mjs"
       - "tests/content-publisher-drafts.test.mjs"
+      - "tests/content-publisher-feature-edit.test.mjs"
       - "admin/js/content-publisher-write-guard.mjs"
       - "tests/content-publisher-write-guard.test.mjs"
       - "admin/js/content-publisher-asset-preflight.mjs"
@@ -38,6 +39,8 @@ on:
       - "js/ccg-zzap64-matcher.js"
       - "data/zzap64-review-links.json"
       - "data/retro-specials.json"
+      - "data/retro-events.json"
+      - "data/amiga-demo-music.json"
       - "js/retro-specials-loader.js"
       - "scripts/discover-new-lemon-source.js"
       - "scripts/audit-admin-runtime-bootstrap.js"
@@ -67,6 +70,7 @@ on:
       - "admin/js/content-publisher-drafts.mjs"
       - "admin/js/content-publisher-feature-identity.mjs"
       - "tests/content-publisher-drafts.test.mjs"
+      - "tests/content-publisher-feature-edit.test.mjs"
       - "admin/js/content-publisher-write-guard.mjs"
       - "tests/content-publisher-write-guard.test.mjs"
       - "admin/js/content-publisher-asset-preflight.mjs"
@@ -93,6 +97,8 @@ on:
       - "js/ccg-zzap64-matcher.js"
       - "data/zzap64-review-links.json"
       - "data/retro-specials.json"
+      - "data/retro-events.json"
+      - "data/amiga-demo-music.json"
       - "js/retro-specials-loader.js"
       - "scripts/discover-new-lemon-source.js"
       - "scripts/audit-admin-runtime-bootstrap.js"
@@ -162,6 +168,7 @@ jobs:
         run: |
           node --test tests/content-publisher.test.mjs
           node --test tests/content-publisher-drafts.test.mjs
+          node --test tests/content-publisher-feature-edit.test.mjs
           node --test tests/content-publisher-write-guard.test.mjs
           node --test tests/content-publisher-box3d-optimizer.test.mjs
           node --test tests/content-publisher-asset-preflight.test.mjs

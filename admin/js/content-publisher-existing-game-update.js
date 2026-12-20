@@ -1,3 +1,4 @@
+import { parseYoutubeReference } from './content-publisher-feature-identity.mjs?v=20261220-feature-edit';
 import { readPublishingHead, advancePublishingRef, requireCurrentGameBaseline, updatedSourceUrls } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
@@ -171,6 +172,7 @@ function ccgValidateEditedGame(entry, games, index) {
   if (words > 165) errors.push('Description must be 165 words or fewer.');
   if (!/[.!?][”"']?$/.test(entry.description)) errors.push('Description must end at a sentence boundary.');
   if (!/^[A-Za-z0-9_-]{11}$/.test(entry.videoid)) errors.push('A valid 11-character YouTube video ID is required.');
+  if (ccgGameValue('youtubeUrl') && parseYoutubeReference(ccgGameValue('youtubeUrl')) !== entry.videoid) errors.push('The YouTube URL and ID must match a supported YouTube address.');
   if (!entry.thumbnail.startsWith(CCG_EDIT_THUMB_PREFIX) || !/\.(?:png|jpe?g|webp)$/i.test(entry.thumbnail)) errors.push(`Thumbnail must be inside ${CCG_EDIT_THUMB_PREFIX}`);
   if (!entry.genres.length) errors.push('Choose at least one genre.');
   if (!entry.credits.publisher.length) errors.push('Publisher is required.');

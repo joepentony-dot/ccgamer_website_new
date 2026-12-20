@@ -146,3 +146,14 @@ New-game, feature and awards drafts are saved locally after role validation. Exi
 When the catalogue record has changed, the old draft cannot be restored automatically. Choose **View saved edit**, compare it to the current catalogue record, and manually reapply only the intended changes. Use **Discard saved edit** to remove the browser copy once it is no longer needed. Browser storage is not a server backup; a different device, cleared storage, or a browser closed before a pending save completes may not retain recent changes.
 
 When editing an existing game, metadata changes do not regenerate its curated description. **Regenerate factual description** is an explicit operation and confirms replacement of existing manually edited or loaded copy.
+
+
+## Editing an existing video or feature
+
+Open **Videos / Features**, choose **Edit an existing video or feature**, and select its title in the appropriate section. The form preserves the section, page slug, original catalogue ID and order, and existing authored content and credits not represented by editable fields. Use **Reload selected feature from GitHub** to obtain an authoritative current version. An edit is refused if the underlying source record changed; review the latest record and reapply only your intended changes. An unchanged edit does not create a commit.
+
+Local feature edit drafts are isolated by account, section and original slug, and stale drafts can be viewed for manual comparison but cannot be restored automatically. The publisher confirms a video or members-only flag change before submission. Replacing a video with authored chapters, chapter guides, play-along or editorial metadata requires a separate reviewed update, to avoid invalidating that work. Changing a page address or section also requires a separate reviewed route migration.
+
+After source acceptance the publisher waits for existing SEO automation, then verifies the exact publicly deployed source entry and matching canonical watch page, YouTube ID, SEO fields, title and descriptive copy. It reports pending rather than declaring a feature live on the basis of a generic HTTP success. Verified video metadata remains separate from publication: newly scheduled/private video metadata may still be pending. The displayed members-only label is checked, not the accessibility of the video or enforcement of a paywall.
+
+Only one main publisher operation may use the shared status panel in a tab while it is active. This is not a distributed lock; immutable source and ref checks still protect repository writes.

@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="../resources/css/ccg-mode.css" />
   <link rel="stylesheet" href="../resources/css/ccg-admin.css" />
   <link rel="stylesheet" href="../resources/css/ccg-mobile-lite.css" />
-  <link rel="stylesheet" href="../resources/css/ccg-content-publisher.css" />
+  <link rel="stylesheet" href="../resources/css/ccg-content-publisher.css?v=20261220-feature-edit" />
   <link rel="stylesheet" href="../resources/css/ccg-publisher-seo-preview.css" />
 </head>
 <body class="ccg-body ccg-admin" data-ccg-mode="c64" data-mode="c64" data-publisher-ready="false">
@@ -77,7 +77,7 @@
 
     <nav class="publisher-tabs" aria-label="Publisher sections">
       <button class="publisher-tab is-active" type="button" data-tab="game" aria-selected="true">Add Game</button>
-      <button class="publisher-tab" type="button" data-tab="video" aria-selected="false">Add Video / Feature</button>
+      <button class="publisher-tab" type="button" data-tab="video" aria-selected="false">Videos / Features</button>
       <button class="publisher-tab" type="button" data-tab="zzap" aria-selected="false">Zzap!64 Awards Year</button>
       <button class="publisher-tab" type="button" data-tab="status" aria-selected="false">Publishing Status</button>
     </nav>
@@ -263,12 +263,29 @@
     <section class="publisher-panel" data-panel="video" hidden>
       <div class="publisher-section-heading">
         <div>
-          <h2>Add a video or feature</h2>
+          <h2>Add or edit a video or feature</h2>
           <p>Use this for Retro Specials, Zzap!64 videos, Retro Events and Amiga Demo/Music pages.</p>
         </div>
         <button class="ccg-btn ccg-btn--ghost" type="button" data-action="reset-video">Reset Video Form</button>
       </div>
 
+      <div class="publisher-card">
+        <div class="publisher-grid publisher-grid--2">
+          <label>Video action
+            <select data-feature-edit-mode>
+              <option value="create">Add a new video or feature</option>
+              <option value="edit">Edit an existing video or feature</option>
+            </select>
+          </label>
+          <label data-feature-edit-picker hidden>Existing feature
+            <select data-feature-edit-select><option value="">Select a feature…</option></select>
+          </label>
+        </div>
+        <div class="publisher-header-actions">
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-feature-edit-reload hidden disabled>Reload selected feature from GitHub</button>
+          <small data-feature-edit-message role="status">Select Add or Edit. Existing page addresses and catalogue order are preserved.</small>
+        </div>
+      </div>
       <form class="publisher-form" data-feature-form novalidate>
         <div class="publisher-card publisher-card--subtle" data-publisher-draft>
           <div class="publisher-header-actions">
@@ -276,6 +293,15 @@
             <button type="button" class="ccg-btn ccg-btn--ghost" data-draft-discard disabled>Discard saved draft</button>
           </div>
           <small data-draft-status role="status">Checking browser draft storage…</small>
+        </div>
+        <div class="publisher-card publisher-card--subtle" data-existing-feature-draft hidden>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-restore disabled>Restore saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-view disabled>View saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-edit-draft-discard disabled>Discard saved edit</button>
+          </div>
+          <small data-edit-draft-status role="status">Checking recovery for this feature…</small>
+          <textarea data-edit-draft-text aria-label="Saved feature edit contents for manual comparison" readonly rows="8" hidden></textarea>
         </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Section *
@@ -473,8 +499,8 @@
   <script src="/js/ccg-supabase-client.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-auth-ui.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-game-seo-snippet.js" defer></script>
-  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-edit-drafts"></script>
-  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-edit-drafts"></script>
+  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-feature-edit"></script>
+  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-feature-edit"></script>
   <!-- ADMIN AUTH ISOLATION: do not include /js/ccg-global.js or /js/ccg-community-*.js on admin pages. -->
 </body>
 </html>

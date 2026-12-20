@@ -99,7 +99,8 @@ test('authenticated integration installs draft controls only after role guard, a
   assert.equal([...html.matchAll(/data-publisher-draft>/g)].length, 3);
   const featureWriter = js.slice(js.indexOf('async function publishFeature'), js.indexOf('function buildAutoGameDescription'));
   assert.match(featureWriter, /fetchGithubJsonFile\(snapshot, SOURCE_PATHS\[type\]\)/);
-  assert.ok(featureWriter.indexOf('findFeatureDuplicate(entry, datasets)') < featureWriter.indexOf('await commitFiles'));
+  assert.ok(featureWriter.includes('prepareFeatureWrite(entry, datasets, baseline)'));
+  assert.ok(featureWriter.indexOf('prepareFeatureWrite(entry, datasets, baseline)') < featureWriter.indexOf('await commitFiles'));
 });
 
 test('draft controls restore and discard saved content without publishing', async () => {

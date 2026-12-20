@@ -583,3 +583,9 @@ body[data-publisher-ready="false"] .publisher-app {
     grid-template-columns: 1fr;
   }
 }
+
+/* Publisher controls toggle native hidden state; author flex/grid styles must
+   not accidentally reveal inactive edit selectors or draft recovery panels. */
+.publisher-app [hidden] {
+  display: none !important;
+}
