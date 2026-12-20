@@ -1,21 +1,21 @@
 /** Dropzone community mode: admit a receipt BEFORE a natural zero-score start.
  * No synthetic input, replay, external worker or polling. Exact CRT checked by mount.
  */
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261217_receipt_close_v1';
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_shared_board_v1';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261220_top10_v3';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261220_top10_v3';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_top10_v3';
 export {COMMUNITY_BOARD_LABEL};
 const GAME='c64-dropzone';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const PROFILE=arenaScoreProfile(GAME);
-const WAIT_MS=90000;
+const WAIT_MS=90000,MAX_NATIVE_START_FRAMES=150;
 const idle=u=>u?.phase==='inactive'&&u.score===null||u?.phase==='completed'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const active=u=>u?.phase==='active'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const validTerminal=u=>['terminal','completed'].includes(u?.phase)&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const locked=new Set(['starting','booting','running','submitting','settling-zero','submission-unknown']);
 export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onDiagnostic=()=>{},now=()=>Date.now(),makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk')return null;
- let disposed=false,run=null,activeTransport=null,epoch=0,index=0,latest=null,armedAt=null,inGame=false,lastScore=0,boardReader=null,maxTerminalFrames=0;
+ let disposed=false,run=null,activeTransport=null,epoch=0,index=0,latest=null,armedAt=null,armedFrames=0,inGame=false,lastScore=0,boardReader=null,maxTerminalFrames=0;
  const current=()=>!disposed&&isCurrent();
  const make=()=>makeTransport({enabled:true,win,profile:PROFILE,fetchImpl});
  boardReader=createArenaBoardReader({openTransport:make,isCurrent:current,onBoard});
@@ -33,7 +33,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   const diagnostic=wasActive&&reason!=='zero-score-completed'?snapshot(lifecycle&&inGame?(maxTerminalFrames>0?'terminal-match-not-confirmed-on-exit':'no-terminal-match-observed-on-exit'):reason):null;
   // Local evidence must survive even when the mount is no longer current.
   if(diagnostic){try{onDiagnostic(diagnostic);}catch{}}
-  epoch++;run=null;activeTransport=null;armedAt=null;inGame=false;index=0;lastScore=0;maxTerminalFrames=0;
+  epoch++;run=null;activeTransport=null;armedAt=null;armedFrames=0;inGame=false;index=0;lastScore=0;maxTerminalFrames=0;
   if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only',...(diagnostic?{diagnostic}:reason==='zero-score-completed'?{localScore:0}:{})});}
  }
  function readBoard(){return boardReader.read();}
@@ -65,7 +65,13 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   if(!inGame){
    const elapsed=now()-armedAt;
    if(armedAt===null||!Number.isFinite(elapsed)||elapsed<0||elapsed>=WAIT_MS){invalidate('start-window-expired');return false;}
-   if(idle(update))return false;
+   if(idle(update)){
+    // After a definitive receipt acknowledgement, the original title FIRE
+    // reaches a zero HUD in roughly 15–16 native frames. A missing native
+    // start must cancel its known receipt, not monopolise the account.
+    if(++armedFrames>=MAX_NATIVE_START_FRAMES)invalidate('native-start-not-observed');
+    return false;
+   }
    if(!idle(previous)||!active(update)||update.score!==0){invalidate('fresh-zero-not-observed');return false;}
    inGame=true;lastScore=0;onStatus({phase:'running',verification:'community-unverified'});
   }
