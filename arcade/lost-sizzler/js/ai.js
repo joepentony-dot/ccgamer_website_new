@@ -66,7 +66,7 @@ window.CCGAI=(()=>{
     // The floor's roaming Death Stalker is intentionally global. Ordinary enemies
     // sleep outside the player's room neighbourhood and wake before they can interact.
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief)return true;
-    if(e.r481WindupMs>0||e.r481CloudMs>0||e.r480WindupMs>0||e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
+    if(e.r482WakeMs>0||e.r482WindupMs>0||e.r481WindupMs>0||e.r481CloudMs>0||e.r480WindupMs>0||e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
     // A spotted Goblin's escape countdown remains live after the player leaves.
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     const roomId=W.roomAt(world,e.x,e.y);if(roomId>=0&&activeRooms.has(roomId))return true;
@@ -77,7 +77,7 @@ window.CCGAI=(()=>{
   }
   function crowdPriority(e){
     if(!e?.alive)return true;
-    if(e.r481WindupMs>0||e.r481CloudMs>0||e.r480WindupMs>0||e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
+    if(e.r482WakeMs>0||e.r482WindupMs>0||e.r481WindupMs>0||e.r481CloudMs>0||e.r480WindupMs>0||e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId)return true;
     let nearest=Infinity;for(const p of activePlayers)nearest=Math.min(nearest,dist(e,p));
@@ -668,16 +668,123 @@ window.CCGAI=(()=>{
     hooks.notice?.(k==="caveToad"?"<strong>CAVE TOAD — LEAP!</strong> Leave the marked landing and impact tiles.":k==="bloodLeech"?"<strong>BLOOD LEECH — BITE!</strong> Dodge or interrupt its feeding strike.":"<strong>SPORECAP — SPORE CLOUD!</strong> Leave the marked tiles until the spores disperse.","alert",e);
     return true;
   }
+  // R482: proximity-awakened mimic, bounded wounded-track hound, and
+  // a shellback that exposes its carapace when firing a real short shot.
+  function r482ClearWindup(e){e.r482WindupMs=0;e.r482Origin=null;e.r482Cells=null;e.r482Dir=null}
+  function r482SafeSquare(q,host,map,world,forbidden){
+    return q&&Number.isInteger(q.x)&&Number.isInteger(q.y)&&map[q.y]?.[q.x]===0&&W.playerWalkable(map,q.x,q.y,host)&&!forbidden.has(cellKey(q.x,q.y))&&!window.CCGSystems?.inSanctuary?.(world,q.x,q.y);
+  }
+  function r482Lane(e,d,room,host,map,world,forbidden,max=5){
+    const cells=[];
+    if(!d||Math.abs(d.x)+Math.abs(d.y)!==1||!Number.isInteger(d.x)||!Number.isInteger(d.y)||room<0)return cells;
+    for(let n=1;n<=max;n++){
+      const q={x:e.x+d.x*n,y:e.y+d.y*n};if(!r481SafeCell(q,room,host,map,world,forbidden))break;cells.push(q);
+    }
+    return cells;
+  }
+  function r482HoundPath(e,p,host,map,world,forbidden){
+    if(!p||p.health<=0||man(e,p)>8||window.CCGSystems?.inSanctuary?.(world,p.x,p.y))return null;
+    const targetRoom=W.roomAt(world,p.x,p.y);if(targetRoom>=0&&!roomEntered(host,targetRoom))return null;
+    const start=cellKey(e.x,e.y),visited=new Set([start]),queue=[{x:e.x,y:e.y,n:0,first:null}];
+    for(let i=0;i<queue.length;i++){
+      const cur=queue[i];if(cur.n>=9)continue;
+      for(const [dx,dy] of DIRS){
+        const q={x:cur.x+dx,y:cur.y+dy},key=cellKey(q.x,q.y);if(visited.has(key))continue;visited.add(key);
+        const r=W.roomAt(world,q.x,q.y),goal=q.x===p.x&&q.y===p.y;
+        if((r>=0&&!roomEntered(host,r))||!r482SafeSquare(q,host,map,world,forbidden)||!passable(e,host,map,q.x,q.y,world,goal))continue;
+        const first=cur.first||q;if(goal)return {first,length:cur.n+1};queue.push({...q,n:cur.n+1,first});
+      }
+    }
+    return null;
+  }
+  function r482HoundTarget(e,seen,players,host,map,world,forbidden){
+    const wounded=(players||[]).filter(p=>p?.health>0&&Number.isFinite(p.maxHealth)&&p.maxHealth>0&&p.health/p.maxHealth<=.6&&man(e,p)<=7&&!smokeConceals(e,p)&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y)).sort((a,b)=>man(e,a)-man(e,b)||String(a.id).localeCompare(String(b.id)));
+    for(const p of wounded){const route=r482HoundPath(e,p,host,map,world,forbidden);if(route)return {p,route,scent:true}}
+    return {p:seen,route:seen?r482HoundPath(e,seen,host,map,world,forbidden):null,scent:false};
+  }
+  function r482SpeciesStep(e,seen,players,dt,host,map,hooks,world){
+    const k=kind(e);if(!r299Ordinary(e)||!["cofferMimic","boneHound","shellbackBeetle"].includes(k))return false;
+    const room=W.roomAt(world,e.x,e.y),valid=p=>p?.health>0&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y);
+    if(k==="cofferMimic"&&!e.r482MimicAwake){
+      if(e.r482WakeMs>0){
+        e.r482WakeMs=Math.max(0,e.r482WakeMs-dt);if(e.r482WakeMs===0){e.r482MimicAwake=true;e.attackCooldown=Math.max(e.attackCooldown,250);e.moveCooldown=Math.max(e.moveCooldown,350);e.aiState="chase"}
+        return true;
+      }
+      e.aiState="idle";
+      if(valid(seen)&&room>=0&&W.roomAt(world,seen.x,seen.y)===room&&man(e,seen)<=2&&lineOfSight(map,e,seen,2,host)){
+        e.r482WakeMs=1100;e.r482WakeDuration=1100;e.facing=shotDirection(e,seen);e.moveCooldown=1100;markAttackAnimation(e,"cast",1100);
+        hooks.notice?.("<strong>COFFER MIMIC — AWAKENING!</strong> That is a monster, not a treasure chest.","alert",e);
+      }
+      return true;
+    }
+    if(e.r482WindupMs>0){
+      e.r482WindupMs=Math.max(0,e.r482WindupMs-dt);if(e.r482WindupMs>0)return true;
+      const origin=e.r482Origin,marked=e.r482Cells||[],d=e.r482Dir;r482ClearWindup(e);
+      e.attackCooldown=k==="shellbackBeetle"?2500:k==="cofferMimic"?2200:1500;e.moveCooldown=Math.max(e.moveCooldown,k==="shellbackBeetle"?950:500);
+      if(k==="shellbackBeetle")e.r482ShellOpenMs=1500;
+      if(!origin||origin.x!==e.x||origin.y!==e.y||window.CCGSystems?.inSanctuary?.(world,e.x,e.y))return true;
+      const forbidden=window.CCGSystems?.lootForbiddenCells?.(host,host?.weightBridge,k!=="boneHound")||new Set();
+      if(k==="shellbackBeetle"){
+        // Revalidate the original, contiguous shot lane. The live projectile
+        // uses its regular collision lifecycle and cannot home or extend.
+        const lane=r482Lane(e,d,room,host,map,world,forbidden,Math.min(5,marked.length));
+        let n=0;while(n<lane.length&&lane[n].x===marked[n]?.x&&lane[n].y===marked[n]?.y)n++;
+        if(n>0){markAttackAnimation(e,"ranged",420);hooks.shoot?.({x:e.x,y:e.y,dx:d.x,dy:d.y,power:2,style:"root",ttl:n,source:"Shellback Beetle",enemyId:e.id,damageScale:1})}
+      }else{
+        const range=k==="cofferMimic"?2:1;
+        const cells=k==="cofferMimic"?r482Lane(e,d,room,host,map,world,forbidden,range).filter(q=>marked.some(v=>v.x===q.x&&v.y===q.y)):marked.filter(q=>man(e,q)<=range&&r482SafeSquare(q,host,map,world,forbidden)&&lineOfSight(map,e,q,range,host));
+        markAttackAnimation(e,"melee",440);
+        for(const p of players||[])if(valid(p)&&cells.some(q=>q.x===p.x&&q.y===p.y))hooks.melee?.(e,p,k==="cofferMimic"?2:1);
+      }
+      return true;
+    }
+    if(k==="boneHound"){
+      e.r482ScentProbeMs=Math.max(0,(Number(e.r482ScentProbeMs)||0)-dt);
+      // Probe scent at most every 450 simulation ms, and on a movement
+      // decision. This is bounded local BFS, not global omniscient pursuit.
+      let target=(players||[]).find(p=>String(p.id)===e.r482ScentTarget&&valid(p)&&p.maxHealth>0&&p.health/p.maxHealth<=.6&&man(e,p)<=7&&!smokeConceals(e,p));
+      let route=null;
+      const forbidden=window.CCGSystems?.lootForbiddenCells?.(host,host?.weightBridge,false)||new Set();
+      if(e.r482ScentProbeMs<=0||e.moveCooldown<=0){
+        const pick=r482HoundTarget(e,seen,players,host,map,world,forbidden);target=pick.p;route=pick.route;e.r482ScentTarget=pick.scent?String(target.id):null;e.r482ScentProbeMs=450;
+        if(pick.scent&&!e.r482ScentWarned){e.r482ScentWarned=true;hooks.notice?.("<strong>BONE HOUND — ON THE SCENT!</strong> It follows wounded adventurers through explored passages.","alert",e)}
+      }else if(!target){e.r482ScentTarget=null;target=seen}
+      if(!valid(target)||(!e.r482ScentTarget&&man(e,target)>8))return false;
+      if(man(e,target)===1&&e.attackCooldown<=0&&r482SafeSquare(target,host,map,world,forbidden)&&lineOfSight(map,e,target,1,host)){
+        e.r482Origin={x:e.x,y:e.y};e.r482Cells=[{x:target.x,y:target.y}];e.r482WindupDuration=950;e.r482WindupMs=950;e.facing=shotDirection(e,target);e.aiState="chase";e.moveCooldown=950;
+        markAttackAnimation(e,"melee",950);hooks.notice?.("<strong>BONE HOUND — BITE!</strong> Dodge its marked strike.","alert",e);return true;
+      }
+      if(e.moveCooldown>0)return true;
+      if(!route)route=r482HoundPath(e,target,host,map,world,forbidden);
+      if(route&&man(e,route.first)===1&&!occupiedByPlayer(route.first.x,route.first.y)){
+        const q=route.first;e.facing={x:q.x-e.x,y:q.y-e.y};e.x=q.x;e.y=q.y;e.aiState="chase";e.moveCooldown=e.r482ScentTarget?480:620;return true;
+      }
+      e.moveCooldown=620;return true;
+    }
+    if(!valid(seen)||room<0||W.roomAt(world,seen.x,seen.y)!==room||e.attackCooldown>0)return false;
+    const forbidden=window.CCGSystems?.lootForbiddenCells?.(host)||new Set(),dx=seen.x-e.x,dy=seen.y-e.y;
+    if((dx&&dy)||(!dx&&!dy))return false;
+    const d={x:Math.sign(dx),y:Math.sign(dy)},range=k==="cofferMimic"?2:5;
+    if(man(e,seen)>range)return false;
+    const lane=r482Lane(e,d,room,host,map,world,forbidden,range);if(!lane.some(q=>q.x===seen.x&&q.y===seen.y))return false;
+    const cells=k==="cofferMimic"?[{x:seen.x,y:seen.y}]:lane;
+    e.r482Origin={x:e.x,y:e.y};e.r482Cells=cells;e.r482Dir=d;e.r482WindupDuration=k==="cofferMimic"?1250:1200;e.r482WindupMs=e.r482WindupDuration;
+    if(k==="shellbackBeetle")e.r482ShellOpenMs=e.r482WindupMs+1500;
+    e.aiState="chase";e.facing=d;e.coverTarget=null;e.flankTarget=null;e.moveCooldown=e.r482WindupMs;
+    markAttackAnimation(e,k==="cofferMimic"?"melee":"ranged",e.r482WindupMs);
+    hooks.notice?.(k==="cofferMimic"?"<strong>COFFER MIMIC — SNAP!</strong> Move off the marked tile.":"<strong>SHELLBACK — SHELL OPEN!</strong> Dodge its acid shot or strike while exposed. Melee and fire bypass its shell.","alert",e);return true;
+  }
   function stepOne(e,host,map,players,dt,hooks,world){
-    if(!e.alive)return false;e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
+    if(!e.alive)return false;if(e.kind==="shellbackBeetle")e.r482ShellOpenMs=Math.max(0,(Number(e.r482ShellOpenMs)||0)-dt);e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
     const r481CloudWasActive=e.r481CloudMs>0;if(r481CloudWasActive)r481CloudTick(e,players,dt,host,map,hooks,world);
-    if((e.hitStunMs||0)>0){if(e.r481WindupMs>0){r481ClearWarning(e);e.attackCooldown=Math.max(e.attackCooldown,1200)}if(e.r480WindupMs>0){r480ClearWindup(e);e.attackCooldown=Math.max(e.attackCooldown,1200)}if(e.r402ChargeDir){e.r402ChargeDir=null;e.chargeTarget=null;e.chargeTelegraphMs=0;e.chargeCooldown=Math.max(Number(e.chargeCooldown)||0,1100)}if(e.r343HealMs>0){e.r343HealMs=0;e.r343HealIds=null;e.healCooldown=2600}if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
+    if((e.hitStunMs||0)>0){if(r299Ordinary(e)&&e.kind==="cofferMimic"){e.r482MimicAwake=true;e.r482WakeMs=0}if(e.r482WindupMs>0){r482ClearWindup(e);e.attackCooldown=Math.max(e.attackCooldown,1200);if(e.kind==="shellbackBeetle")e.r482ShellOpenMs=Math.max(e.r482ShellOpenMs||0,1500)}if(e.r481WindupMs>0){r481ClearWarning(e);e.attackCooldown=Math.max(e.attackCooldown,1200)}if(e.r480WindupMs>0){r480ClearWindup(e);e.attackCooldown=Math.max(e.attackCooldown,1200)}if(e.r402ChargeDir){e.r402ChargeDir=null;e.chargeTarget=null;e.chargeTelegraphMs=0;e.chargeCooldown=Math.max(Number(e.chargeCooldown)||0,1100)}if(e.r343HealMs>0){e.r343HealMs=0;e.r343HealIds=null;e.healCooldown=2600}if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
     if(r481CloudWasActive)return true;
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
     let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(r482SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r481SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r480SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r343CookStep(e,seen,dt,host,map,hooks,world))return true;

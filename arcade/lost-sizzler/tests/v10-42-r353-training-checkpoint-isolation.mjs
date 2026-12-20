@@ -685,3 +685,6 @@ await import("./v10-42-r480-enemy-species.mjs");
 
 // R481: actual leap, bite and cloud species and original native art cells.
 await import("./v10-42-r481-enemy-species.mjs");
+
+// R482: dormant mimic, bounded hound scent, vulnerable shellback and art.
+await import("./v10-42-r482-enemy-species.mjs");

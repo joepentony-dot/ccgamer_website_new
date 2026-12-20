@@ -21,7 +21,9 @@ for(let floor=1;floor<=15;floor++)for(let seed=0;seed<2;seed++){
   assert(rows.every(e=>!SYS.inSanctuary(w,e.x,e.y)));
  }
 }
-assert.equal(distinct.size,21);
+// This revision established these 21 distinct standard kinds; later
+// revisions may extend the roster but must not remove any of them.
+for(const kind of ["ambusher","berserker","bloodLeech","bombardier","caveToad","charger","cook","firebreather","ghost","graveMoth","guard","hexMage","hunter","knight","ranger","root","scout","skeleton","spider","sporecap","stoneGolem"])assert(distinct.has(kind),"missing R481 roster kind "+kind);
 const make=(kind,extra={})=>({id:"e1",kind,alive:true,x:8,y:8,hp:hp[kind],maxHp:hp[kind],aiState:"idle",facing:{x:1,y:0},attackCooldown:0,chargeCooldown:9999,moveCooldown:0,healCooldown:9999,flash:0,...extra});
 const player=(x,y,id="P1",extra={})=>({x,y,id,health:8,torchMs:0,dir:{x:1,y:0},...extra});
 function fixture(kind,extra={}){

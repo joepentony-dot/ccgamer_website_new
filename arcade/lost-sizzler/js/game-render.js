@@ -1891,6 +1891,7 @@ function enemyCreditPreviewEntity(row){
   if(key.startsWith("champion:"))enemy.champion=true;
   if(key==="citadel-guardian")enemy.guardian=true;
   if(key==="treasure-goblin")enemy.treasureGoblin=true;
+  if(kind==="cofferMimic")enemy.r482MimicAwake=true;
   return enemy
 }
 function drawCountLoadulaCreditSprite(cx,cy){
@@ -2042,6 +2043,11 @@ function r286PunyPresentation(e,now,still){
 // Paint each directional/action cell once; normal render only blits the cache.
 // All dimensions are integer source pixels; no filtered vector art in gameplay.
 const r322EnemyPalettes=Object.freeze({
+  cofferMimic:["#292122","#4a3029","#775039","#a3784b","#d0a15b","#f0d086","#fff0c3"],
+  cofferMimicDormant:["#292122","#4a3029","#775039","#a3784b","#d0a15b","#f0d086","#fff0c3"],
+  boneHound:["#29282b","#423e3b","#6e6355","#998c74","#c7baa0","#f0deba","#e79c6c"],
+  shellbackBeetle:["#242c29","#36483b","#53684a","#829665","#b8be7f","#d7b679","#f4e3a3"],
+  shellbackOpen:["#242c29","#36483b","#53684a","#829665","#b8be7f","#d7b679","#f4e3a3"],
   caveToad:["#1d2822","#354938","#53734b","#7d975a","#b0bd74","#dfb85c","#fff0a5"],
   bloodLeech:["#241c25","#4c2e39","#79464e","#a6605c","#d58b74","#f4c6a1","#fff0c0"],
   sporecap:["#25242a","#4b3b4a","#79525e","#ac7975","#d8a999","#c9cc93","#f6e6bd"],
@@ -2076,6 +2082,93 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // R482: original chest-monster, bone hound and armoured beetle
+  // silhouettes. Dormant/awake and closed/open are real runtime states.
+  if(["cofferMimic","cofferMimicDormant","boneHound","shellbackBeetle","shellbackOpen"].includes(kind)){
+    const y=bob+(hurt?2:death?3:0),mirror=()=>{if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}};
+    if(kind==="cofferMimic"||kind==="cofferMimicDormant"){
+      const dormant=kind==="cofferMimicDormant";
+      if(death&&f>=2){
+        poly([[1,23],[7,20],[14,23],[20,20],[27,24],[25,28],[4,29]],1);rect(4,24,7,3,3);rect(14,24,10,3,4);rect(7,24,2,2,6);rect(20,22,3,3,2);if(dormant)rect(12,25,3,2,5);return {width,height,pixels,colours};
+      }
+      const bx=side?6:3,bw=side?16:22,by=12+y,raise=attack?[0,3,6,1][f]:dormant?0:3;
+      // Jointed claws are visible even on the closed coffer.
+      for(const x of [bx+1,bx+bw-5]){rect(x,by+9+step,4,5,1);rect(x+1,by+10+step,2,3,3);rect(x-1,by+13+step,6,2,4);put(x,by+14+step,7)}
+      poly([[bx,by],[bx+bw,by],[bx+bw,by+10],[bx+bw-2,by+12],[bx+2,by+12],[bx,by+10]],1);
+      rect(bx+1,by+1,bw-2,9,3);rect(bx+2,by+2,bw-4,1,4);rect(bx+1,by+6,bw-2,1,2);
+      for(const x of [bx+3,bx+bw-5]){rect(x,by+1,2,10,5);rect(x,by+2,1,8,6)}
+      const ly=by-5-raise;
+      poly([[bx,ly+3],[bx+3,ly],[bx+bw-3,ly],[bx+bw,ly+3],[bx+bw,ly+6],[bx,ly+6]],1);
+      rect(bx+2,ly+1,bw-4,4,4);rect(bx+3,ly+1,bw-6,1,5);rect(bx+3,ly+2,2,4,6);rect(bx+bw-5,ly+2,2,4,6);
+      if(!back){
+        if(dormant&&!attack){rect(bx+4,by-1,bw-8,2,1);put(bx+6,by,7);put(bx+bw-7,by,7);rect(bx+Math.floor(bw/2)-1,by+4,3,3,5)}
+        else{
+          rect(bx+2,ly+7,bw-4,Math.max(2,by-ly-4),1);
+          for(let x=bx+3;x<bx+bw-2;x+=3){put(x,ly+7,7);put(x,by+1,7)}
+          rect(bx+Math.floor(bw/2)-2,by-1,4,2,2);put(bx+5,ly+4,7);put(bx+bw-6,ly+4,7);
+        }
+      }else{rect(bx+3,by+1,3,5,5);rect(bx+bw-6,by+1,3,5,5);rect(bx+Math.floor(bw/2)-2,by+7,4,2,2)}
+      if(attack&&f===2){rect(bx-1,by+9,6,3,4);rect(bx+bw-5,by+9,6,3,4)}
+      mirror();return {width,height,pixels,colours};
+    }
+    if(kind==="boneHound"){
+      if(death&&f>=2){
+        poly([[2,25],[7,21],[14,23],[19,21],[26,24],[24,28],[5,28]],1);rect(5,23,6,3,5);rect(14,24,8,2,4);rect(10,25,3,2,2);return {width,height,pixels,colours};
+      }
+      const lunge=attack?[0,2,4,1][f]:0,hy=7+y-lunge;
+      if(side){
+        // Lateral skull, visible spine, ribs and four articulated legs.
+        poly([[2,14+y],[9,11+y],[19,12+y],[23,hy+7],[25,hy+10],[22,hy+14],[15,20+y],[6,21+y]],1);
+        rect(5,13+y,14,3,4);for(let i=0;i<5;i++){rect(6+i*2,16+y,1,5-(i%2),5);put(6+i*2,20+y,3)}
+        for(const [x,dy] of [[5,step],[8,-step],[16,-step],[19,step]]){rect(x,19+y,3,5+dy,2);rect(x+1,20+y,1,4+dy,5);rect(x-1,24+y+dy,4,2,4)}
+        poly([[20,hy+1],[25,hy],[27,hy+5],[27,hy+10],[22,hy+12],[18,hy+8]],1);rect(20,hy+2,5,6,5);rect(25,hy+6,3,4,3);
+        put(24,hy+5,7);rect(23,hy+9,4,1,1);put(25,hy+10,6);rect(20,hy-1,2,4,4);
+        rect(2,13+y,4,1,4);put(1,12+y,5);
+      }else{
+        // Frontal skull, tucked ribs and bony forelegs.
+        poly([[7,12+y],[21,12+y],[24,20+y],[19,23+y],[8,23+y],[4,20+y]],1);
+        rect(8,13+y,12,7,3);for(let i=0;i<3;i++){rect(8,15+y+i*2,4,1,6);rect(16,15+y+i*2,4,1,6)}
+        for(const [x,dy] of [[6,step],[11,-step],[16,step],[21,-step]]){rect(x,20+y,2,5+dy,2);rect(x,24+y+dy,3,2,5)}
+        poly([[8,hy-2],[12,hy],[16,hy],[20,hy-2],[21,hy+5],[19,hy+10],[15,hy+13],[11,hy+13],[8,hy+10],[6,hy+5]],1);
+        rect(9,hy+2,10,6,5);rect(11,hy+8,6,3,4);
+        if(!back){rect(9,hy+4,3,2,1);rect(16,hy+4,3,2,1);put(10,hy+4,7);put(17,hy+4,7);rect(13,hy+7,2,2,1);rect(11,hy+10,6,1,1);put(12,hy+11,6);put(16,hy+11,6)}
+        else{rect(11,hy+3,6,4,3);rect(13,hy+3,2,8,4)}
+      }
+      if(attack&&f===2){put(side?27:14,hy+12,7);put(side?26:12,hy+13,6)}
+      mirror();return {width,height,pixels,colours};
+    }
+    const open=kind==="shellbackOpen";
+    if(death&&f>=2){
+      poly([[2,24],[6,21],[13,23],[19,20],[26,24],[25,28],[5,28]],1);
+      rect(5,24,7,3,3);rect(16,23,8,3,4);rect(9,23,2,2,5);if(open)rect(13,24,2,2,6);return {width,height,pixels,colours};
+    }
+    const by=8+y,spread=open?3:0,thrust=attack?[0,2,4,1][f]:0,face=side?2:0;
+    // Jointed six legs remain distinct from the shell.
+    for(let i=0;i<3;i++){
+      const ly=by+4+i*4,shift=(i%2?step:-step);
+      poly([[6,ly],[3,ly-1],[1,ly+3+shift],[2,ly+4+shift],[5,ly+2],[8,ly+2]],1);
+      poly([[21,ly],[24,ly-1],[26,ly+3-shift],[25,ly+4-shift],[22,ly+2],[19,ly+2]],1);
+      put(2,ly+3+shift,5);put(25,ly+3-shift,5);rect(4,ly,3,1,3);rect(21,ly,3,1,3);
+    }
+    poly([[9,by],[19,by],[23,by+7],[22,by+13],[17,by+17],[10,by+17],[5,by+13],[4,by+7]],1);
+    poly([[10,by+1],[18,by+1],[21,by+7],[20,by+13],[16,by+16],[11,by+16],[7,by+12],[6,by+7]],3);
+    if(open){
+      rect(11,by+3,6,12,2);rect(12,by+4,4,10,6);rect(13,by+5,2,7,7);
+      poly([[12-spread,by],[8-spread,by+1],[6-spread,by+7],[7-spread,by+14],[11-spread,by+15],[12-spread,by+7]],4);
+      poly([[16+spread,by],[20+spread,by+1],[22+spread,by+7],[21+spread,by+14],[17+spread,by+15],[16+spread,by+7]],4);
+      rect(7,by+4,2,6,5);rect(20,by+4,2,6,5);
+    }else{
+      rect(13,by+1,2,15,1);rect(14,by+2,1,12,5);
+      for(let i=0;i<3;i++){rect(8,by+4+i*4,5,1,5);rect(15,by+4+i*4,5,1,4);put(9,by+3+i*4,6)}
+      rect(9,by+2,3,2,4);rect(16,by+2,3,2,4);
+    }
+    const hy=by-4-thrust;
+    poly([[10,hy],[18,hy],[21,hy+5],[18,hy+8],[10,hy+8],[7,hy+5]],1);rect(10,hy+1,8,5,3);
+    if(!back){put(11+face,hy+3,7);if(!side)put(17,hy+3,7);rect(12+face,hy+5,4-face,1,2);rect(9,hy-1,2,3,4);rect(18,hy-1,2,3,4)}
+    else{rect(11,hy+2,6,3,4);rect(13,hy+1,2,5,2)}
+    if(attack&&f===2&&open){put(14,Math.max(0,hy-2),7);put(12,Math.max(0,hy-3),6);put(16,Math.max(0,hy-3),6)}
+    mirror();return {width,height,pixels,colours};
+  }
   // R481: squat amphibian, segmented leech and walking fungal cap.
   // Each has its own shape, action, death silhouette and direction cells.
   if(["caveToad","bloodLeech","sporecap"].includes(kind)){
@@ -2447,7 +2540,7 @@ function r322EnemyCanvas(kind,row,state,frame){
   }
   r322EnemyCells.set(key,canvas);return canvas;
 }
-function r329EnemyArtKind(e){if(e?.exitWarden)return "sigilWarden";if(e?.guardian)return "floorGuardian";if(e?.champion)return "eliteChampion";if(e?.kind==="knight"&&e.r299Role==="shield")return e.r302ShieldCharges>0?"shieldKnight":"shieldKnightBroken";return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
+function r329EnemyArtKind(e){if(e?.exitWarden)return "sigilWarden";if(e?.guardian)return "floorGuardian";if(e?.champion)return "eliteChampion";if(e?.kind==="cofferMimic"&&!e.r482MimicAwake&&!e.r482WakeMs)return "cofferMimicDormant";if(e?.kind==="shellbackBeetle"&&(e.r482ShellOpenMs>0||e.r482WindupMs>0))return "shellbackOpen";if(e?.kind==="knight"&&e.r299Role==="shield")return e.r302ShieldCharges>0?"shieldKnight":"shieldKnightBroken";return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
 function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const artKind=r329EnemyArtKind(e);
   if(["spider","skeleton","root","firebreather"].includes(artKind)&&!creatureOwner)return false;
@@ -2455,7 +2548,7 @@ function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="cofferMimic"?1.20:e.kind==="boneHound"?1.22:e.kind==="shellbackBeetle"?1.23:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
@@ -2987,6 +3080,31 @@ function r320DrawBombardierWarnings(){
 // R480: show only the engine's saved footprint, even in reduced motion.
 // R481: show saved attack tiles, landing marker and lingering cloud.
 // Geometry and warning/active distinction remain visible with reduced motion.
+// R482: dormant wake progress is not a damage tile. Bite and shot
+// warnings draw the saved, exact footprint without animation flashing.
+function r482DrawSpeciesWarnings(){
+  const t=C.tile;
+  for(const e of host.enemies||[]){
+    if(!e.alive||!["cofferMimic","boneHound","shellbackBeetle"].includes(e.kind))continue;
+    const waking=e.kind==="cofferMimic"&&e.r482WakeMs>0;
+    if(waking&&tileInRenderView(e.x,e.y,1)&&visibleTo(focus,e.x,e.y)){
+      const p=ws(e.x,e.y);ctx.save();try{ctx.strokeStyle="#f0ca82";ctx.lineWidth=2;ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);ctx.fillStyle="#f0ca82";ctx.fillRect(p.x+4,p.y+t-6,(t-8)*Math.max(0,Math.min(1,1-e.r482WakeMs/Math.max(1,e.r482WakeDuration))),3)}finally{ctx.restore()}
+    }
+    if(!(e.r482WindupMs>0))continue;
+    const shell=e.kind==="shellbackBeetle",color=shell?"#c5ef9d":e.kind==="boneHound"?"#ead4a6":"#f0ca82";
+    for(const q of e.r482Cells||[]){
+      if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+      const p=ws(q.x,q.y),cx=p.x+t*.5,cy=p.y+t*.5;
+      ctx.save();try{
+        ctx.shadowBlur=0;ctx.fillStyle=shell?"rgba(102,154,65,.31)":"rgba(162,103,54,.30)";ctx.fillRect(p.x+2,p.y+2,t-4,t-4);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);
+        ctx.beginPath();
+        if(shell&&e.r482Dir){const d=e.r482Dir;ctx.moveTo(cx-d.x*t*.23,cy-d.y*t*.23);ctx.lineTo(cx+d.x*t*.21,cy+d.y*t*.21);ctx.lineTo(cx+d.x*t*.02-d.y*t*.15,cy+d.y*t*.02+d.x*t*.15);ctx.moveTo(cx+d.x*t*.21,cy+d.y*t*.21);ctx.lineTo(cx+d.x*t*.02+d.y*t*.15,cy+d.y*t*.02-d.x*t*.15)}
+        else{ctx.moveTo(cx-t*.2,cy-t*.15);ctx.lineTo(cx,cy+t*.17);ctx.lineTo(cx+t*.2,cy-t*.15)}
+        ctx.stroke();ctx.fillStyle=color;ctx.fillRect(p.x+4,p.y+t-6,(t-8)*Math.max(0,Math.min(1,1-e.r482WindupMs/Math.max(1,e.r482WindupDuration))),3);
+      }finally{ctx.restore()}
+    }
+  }
+}
 function r481DrawSpeciesWarnings(){
   const t=C.tile;
   for(const e of host.enemies||[]){
@@ -5558,7 +5676,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){

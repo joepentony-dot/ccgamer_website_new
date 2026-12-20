@@ -421,26 +421,31 @@ window.CCGWorld=(()=>{
   const r299LegacyRoster=["scout","scout","ambusher","hunter","scout","guard","ghost","ranger","scout","charger","ambusher","hunter","scout","guard","ghost","root","scout","ranger","cook","firebreather"];
   const r299FloorRosters=[
     ["guard","scout","ranger","hunter","guard","ambusher","charger","scout"],
-    ["spider","ambusher","root","spider","hunter","ghost","scout","ranger","caveToad"],
-    ["knight","ranger","guard","hunter","knight","scout","charger","cook","sporecap"],
-    ["ghost","skeleton","root","graveMoth","ambusher","skeleton","ranger","scout","caveToad"],
-    ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight","bloodLeech","sporecap"],
-    ["skeleton","knight","cook","ranger","stoneGolem","ghost","hunter","hexMage","bloodLeech"],
-    ["ranger","root","guard","berserker","graveMoth","knight","scout","firebreather","caveToad","sporecap"],
-    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout","stoneGolem"],
-    ["spider","ghost","root","berserker","skeleton","graveMoth","hunter","ranger"],
-    ["hunter","charger","knight","guard","bombardier","ranger","stoneGolem","hexMage"],
-    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout","graveMoth","caveToad","bloodLeech"],
-    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage","graveMoth","sporecap"],
-    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage","stoneGolem","bloodLeech"]
+    ["spider","ambusher","root","spider","hunter","ghost","scout","ranger","caveToad","cofferMimic"],
+    ["knight","ranger","guard","hunter","knight","scout","charger","cook","sporecap","cofferMimic","boneHound"],
+    ["ghost","skeleton","root","graveMoth","ambusher","skeleton","ranger","scout","caveToad","shellbackBeetle"],
+    ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight","bloodLeech","sporecap","boneHound"],
+    ["skeleton","knight","cook","ranger","stoneGolem","ghost","hunter","hexMage","bloodLeech","cofferMimic"],
+    ["ranger","root","guard","berserker","graveMoth","knight","scout","firebreather","caveToad","sporecap","shellbackBeetle"],
+    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout","stoneGolem","boneHound"],
+    ["spider","ghost","root","berserker","skeleton","graveMoth","hunter","ranger","shellbackBeetle"],
+    ["hunter","charger","knight","guard","bombardier","ranger","stoneGolem","hexMage","shellbackBeetle"],
+    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout","graveMoth","caveToad","bloodLeech","boneHound"],
+    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage","graveMoth","sporecap","cofferMimic"],
+    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage","stoneGolem","bloodLeech","boneHound","shellbackBeetle"]
   ];
-  function r299EncounterRole(floor,index,roomId){
+  function r299EncounterRole(floor,index,rosterSeed){
     const f=Math.max(1,Math.min(15,Math.floor(Number(floor)||1)));
     if(f<=2)return {kind:r299LegacyRoster[index%r299LegacyRoster.length]};
-    const roster=r299FloorRosters[f-3],phase=(Math.max(0,Number(roomId)||0)+f)%roster.length;
-    // Each second actor in a room follows the same composition offset,
-    // allowing mixed groups rather than every room starting identically.
-    const kind=roster[(index+phase)%roster.length];
+    // R482: the room-id offset could alias the actor index and skip a
+    // designated species entirely as rosters grew. Each cycle now walks
+    // every slot exactly once, using a seed-derived phase and coprime
+    // stride. Different cycles/floor seeds vary order without PRNG draws.
+    const roster=r299FloorRosters[f-3],n=roster.length,cycle=Math.floor(index/n),key=rosterSeed+"|"+f+"|"+cycle;
+    const gcd=(a,b)=>{while(b){const r=a%b;a=b;b=r}return a};
+    const strides=[];for(let v=1;v<n;v++)if(gcd(v,n)===1)strides.push(v);
+    const phase=hash(key+"|phase")%n,stride=strides[hash(key+"|stride")%strides.length]||1;
+    const kind=roster[(phase+(index%n)*stride)%n];
     let role=null;
     if(f>=5&&kind==="knight"&&(index+f)%2===0)role="shield";
     if(f>=6&&kind==="scout"&&(index+f)%3!==0)role="alarm";
@@ -453,12 +458,13 @@ window.CCGWorld=(()=>{
     const used=[w.start,w.exit,{x:1,y:w.tunnelY},{x:C.worldWidth-2,y:w.tunnelY}],enemies=[];
     const openRooms=w.rooms.filter(r=>!r.optional&&r.id!==w.startRoomId),enemyRooms=[...openRooms].sort(()=>w.random()-.5);
     const encounterFloor=Math.max(1,Math.min(C.maxFloors||15,Number(w.floor)||1));
+    const rosterSeed=hash(enemyRooms.map(r=>r.id).join(","));
     let ei=0;
     const standardTarget=C.dungeon.standardEnemyTarget||44;
     for(const room of enemyRooms.slice(0,Math.min(34,enemyRooms.length))){
       const area=room.w*room.h,count=area>100&&w.random()<.48?3:area>65&&w.random()<.62?2:1;
       for(let n=0;n<count&&ei<standardTarget;n++,ei++){
-        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,room.id),kind=profile.kind,hp=kind==="berserker"?6:kind==="stoneGolem"?7:kind==="graveMoth"?3:kind==="caveToad"?4:kind==="bloodLeech"?4:kind==="sporecap"?5:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
+        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,rosterSeed),kind=profile.kind,hp=kind==="berserker"?6:kind==="stoneGolem"?7:kind==="graveMoth"?3:kind==="caveToad"?4:kind==="bloodLeech"?4:kind==="sporecap"?5:kind==="cofferMimic"?5:kind==="boneHound"?4:kind==="shellbackBeetle"?6:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
         enemies.push({id:`e${ei}`,...p,kind,hp,maxHp:hp,alive:true,...(profile.role?{r299Role:profile.role}:{}),...(profile.role==="shield"?{r302ShieldCharges:3}:{}),...aiFields(w)});
       }
     }

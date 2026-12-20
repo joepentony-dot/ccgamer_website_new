@@ -126,6 +126,13 @@ function r302ShieldBlock(e,power,element,origin){
   const dx=Number(origin.x),dy=Number(origin.y),fx=Number(e.facing?.x)||0,fy=Number(e.facing?.y)||0,len=Math.hypot(dx,dy)*Math.hypot(fx,fy);
   return Number.isFinite(len)&&len>0&&(dx*fx+dy*fy)/len>=.7071067;
 }
+// R482: the beetle's closed carapace reduces verified non-fire elemental
+// player shots, never negates them. Melee, fire and hazards retain full
+// damage. The shell opens for the attack and recovery window.
+function r482ShellPower(e,power,element,origin){
+  if(!e?.alive||e.kind!=="shellbackBeetle"||!/^e\d+$/.test(String(e.id||""))||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.deathStalker||e.voidStalker||e.bridgeThief||e.timedHunter||e.arenaId||e.r115Trial||e.r115TrialTarget||e.treasureGoblin||(e.r482ShellOpenMs>0||e.r482WindupMs>0)||!origin||!Number.isFinite(origin.x)||!Number.isFinite(origin.y)||Math.hypot(origin.x,origin.y)===0||!["energy","shock","ice","poison"].includes(element)||!Number.isFinite(power)||power<=0)return power;
+  return Math.max(1,Math.ceil(power/2));
+}
 // Only verified direct player contact or projectile owners may supply an
 // impact vector. Consume it once inside damageEnemy; recursive hazard damage
 // and old wrappers using positional arguments cannot inherit it.
@@ -156,6 +163,8 @@ function damageEnemy(e,power,element="energy",attacker=p1){
     }
     return
   }
+  const shellPower=r482ShellPower(e,power,element,impactOrigin);
+  if(shellPower!==power){power=shellPower;S.sfx("armour");floatText(e.x,e.y,"SHELL REDUCES HIT",P.cyan)}
   power=elementalDamage(e,power,element);e.flash=160;e.hpBarMs=2800;e.hitStunMs=Math.max(e.hitStunMs||0,C.enemy.hitStunMs||1000);
   let hpDamage=power;
   if((e.armor||0)>0){const absorbed=Math.min(e.armor,hpDamage);e.armor-=absorbed;hpDamage-=absorbed;S.sfx("armour");burst(e.x,e.y,P.blue,7,1.0);ring(e.x,e.y,P.blue,18);floatText(e.x,e.y,`ARM -${absorbed}`,P.cyan)}
