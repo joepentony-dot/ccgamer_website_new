@@ -173,7 +173,9 @@ export async function mountCrossfirePreview({
   alltime.setAttribute("aria-pressed","true");showRows(null);
   alltime.addEventListener("click",()=>{void top5?.readBoard();});
   const phaseWords={"settling-zero":"GAME OVER · 0 POINTS · GETTING NEXT GAME READY","zero-score":"GAME OVER · 0 POINTS · PRESS F1 TO PLAY AGAIN","busy-cancelled":"SCORE NOT SAVED · SERVER BUSY · START AGAIN",starting:"REQUESTING SCORE RECEIPT",booting:"STARTING RANKED GAME",running:"COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED",submitting:"RECORDING SCORE",recorded:"SCORE ACCEPTED · SEE TOP FIVE", "not-ranked":"SCORE RECEIVED · DID NOT IMPROVE COMMUNITY TOP FIVE", rejected:"SCORE NOT ACCEPTED · AUTOMATIC CHECK", "review-required":"SCORE NOT ACCEPTED · AUTOMATIC CHECK", "submission-unknown":"CHECKING SCORE RECEIPT AUTOMATICALLY", "status-window-ended":"STATUS WINDOW ENDED", "local-only":"LOCAL PLAY ONLY",closed:"LOCAL PLAY ONLY"};
-  const updateStatus=v=>{if(disposed)return;remoteHint.textContent=v.phase==="local-only"&&Number.isSafeInteger(v.localScore)?"LOCAL GAME OVER · "+v.localScore.toLocaleString("en-GB")+" POINTS · NOT SUBMITTED":v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);remoteHint.textContent=entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,v.personalBest)??remoteHint.textContent;};
+  const failureWords=Object.freeze({"admission-failed":"RANKED GAME UNAVAILABLE · TRY AGAIN","boot-failed":"RANKED GAME FAILED TO START","frame-sequence-invalid":"GAME INTERRUPTED · SCORE NOT SUBMITTED","frame-execution-invalid":"GAME INTERRUPTED · SCORE NOT SUBMITTED","terminal-evidence-invalid":"FINAL SCORE NOT ACCEPTED","session-invalidated":"RANKED SESSION ENDED · SCORE NOT SUBMITTED"});
+  let failureReason=null;
+  const updateStatus=v=>{if(disposed)return;if(v.phase!=="local-only")failureReason=null;else if(Object.hasOwn(failureWords,v.reason))failureReason=v.reason;remoteHint.textContent=v.phase==="local-only"&&failureReason?failureWords[failureReason]:v.phase==="local-only"&&Number.isSafeInteger(v.localScore)?"LOCAL GAME OVER · "+v.localScore.toLocaleString("en-GB")+" POINTS · NOT SUBMITTED":v.busyRecovery?"SERVER BUSY · RECOVERING SCORE RECEIPT":phaseWords[v.phase]||"LOCAL PLAY ONLY";if(statusCheck)statusCheck.hidden=v.phase!=="submission-unknown";if(scoreRequested)modes.hidden=Boolean(statusCheck?.hidden);remoteHint.textContent=entryPanel?.status(v.phase,remoteHint.textContent,v.localScore,v.personalBest)??remoteHint.textContent;};
   async function initialiseTop5(){
     if(!scoreRequested||bootingHost)return;bootingHost=true;
     try{
@@ -222,8 +224,8 @@ export async function mountCrossfirePreview({
       return true;
     },
     onStatus:status=>{
-      if(status==="preparing")remoteHint.textContent="PREPARING AUTOMATIC SCORE";
-      if(status==="not-ready"||status==="start-failed")remoteHint.textContent="SCORE SERVICE NOT READY · PRESS F1 TO RETRY";
+      if(status==="preparing"){failureReason=null;remoteHint.textContent="PREPARING AUTOMATIC SCORE";}
+      if(status==="not-ready"||status==="start-failed"){if(failureReason)updateStatus({phase:"local-only"});else remoteHint.textContent="SCORE SERVICE NOT READY · PRESS F1 TO RETRY";}
       if(status==="membership-not-ready")remoteHint.textContent="CHECKING MEMBERSHIP · PRESS F1 TO RETRY";
     }
   });

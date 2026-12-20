@@ -90,3 +90,31 @@ assert.equal(context.onlineLibraryStatus.textContent,"LOAD FAILED");
 assert.equal(mounts,1,"Mismatched CRT SHA must never mount Arena");
 assert.equal(queuings,5,"Wrong SHA fails before emulator media is queued");
 console.log("Crossfire normal LOAD auto-mount, Tron isolation and digest refusal passed.");
+
+// The existing C64 reset action must restore the local Aztec cabinet after
+// disposing the old score reader, without loading media or enabling ranking.
+const resetStart=app.indexOf("function resetMachine() {");
+const resetEnd=app.indexOf("function setWarpLoad(value)",resetStart);
+assert(resetStart>=0&&resetEnd>resetStart);
+const aztec={id:"owner-crt-more-aztec-challenge",format:"crt"};
+function resetFixture({entry=aztec,media=true,running=true,session="library:"+entry.id,catalogued=true}={}){
+ const events=[],bytes=new Uint8Array(65728);
+ const ctx=createContext({
+  running,machine:{reset(){events.push("reset");}},paused:true,warpLoadActive:true,frameAccumulator:1,lastFrameTime:1,
+  activeLibraryEntryId:entry.id,currentSessionGame:{gameKey:session},mountedCartridge:media?{kind:"crt",bytes}:null,
+  onlineLibraryEntries:catalogued?[entry]:[],Uint8Array,machineState:{},stageNote:{},vault:{snapshot(){return {};}},
+  clearArenaPreview(){events.push("dispose");},cancelAutoStart(){},resetAudioForMachine(){},setAudioPaused(){},
+  applyJoystickInput(){},setControlState(){},
+  mountSelectedArenaPreview(e,b){assert.equal(e,entry);assert.equal(b,bytes);events.push("remount");}
+ });
+ runInContext(app.slice(resetStart,resetEnd)+"\nglobalThis.reset=resetMachine;",ctx);
+ ctx.reset();
+ return events;
+}
+assert.deepEqual(resetFixture(),["dispose","reset","remount"]);
+assert.deepEqual(resetFixture({entry:{id:"owner-crt-more-paradroid"}}),["dispose","reset"]);
+assert.deepEqual(resetFixture({media:false}),["dispose","reset"]);
+assert.deepEqual(resetFixture({session:"session:other"}),["dispose","reset"]);
+assert.deepEqual(resetFixture({catalogued:false}),["dispose","reset"]);
+assert.deepEqual(resetFixture({running:false}),[]);
+console.log("Aztec local cabinet remount after native reset and isolation checks passed.");

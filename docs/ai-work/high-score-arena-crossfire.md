@@ -1,3 +1,51 @@
+## 20 December 2026 — Temple sixth room with five lives
+
+#3397 merged 46b3e469 after five green workflows and clean review. node scripts/high-score-arena/trace-aztec-temple.mjs NEW_DIR tests/fixtures/aztec-temple-sixth-room.txt reached frame 14570 with zero losses and 2660 points on the original CRT. Cold replay matched all 783 motion.jsonl rows and RAM hash 88bc1769ed1f2a9c0fdec2bc69aa50e7ad6275d93ffd8f71003d9499633d87e6. Rows record frame, mask, stage byte, loss count and enabled sprite slot/X/Y triples. Three timed jumps cleared the spikes, UP for 25 frames before jumping avoided the fourth exit arrow. Holding RIGHT after 14570 landed in the second pit. Next delay the second jump. This is still challenge three. 174 selected non-native tests passed. No production score writes.
+
+## 20 December 2026 — Timed Temple inputs
+
+#3396 merged d5c88aa9 after six successful workflows and clean review. New local exploration command node scripts/high-score-arena/trace-aztec-temple.mjs NEW_DIR tests/fixtures/aztec-temple-first-spikes.txt reproduces the verified Stairs clearance and reaches the third Temple room without loss at 14115. The last three RIGHT blocks hit spikes. At 14333 one loss, RAM hash 26bb282e8f4c5a9a44b9fbcf9dc96fd15ed8d456daf1060188d2ab7ab73ccc13. Two clean boots produced byte-identical trace.json and current.ppm. Existing directory refusal tested. Omit input file to stream frame counts and masks. Next vary the 52-frame neutral block to jump earlier at x42 before spikes at x80,160,255. No snapshot, score submission or stage-four claim.
+
+## 20 December 2026 — Stage-three local tracker qualification
+
+#3395 merged d86e659d after six successful workflows and clean review. Extended node scripts/high-score-arena/probe-aztec-third-stage.mjs to exercise the cabinet's local tracker from boot, check no premature final, confirm non-submittable score and preserve loss frames. Default and --mixed both passed cold replay with 2700 and 2750 respectively. Mixed live entry pinned to 13803. Separate joystick exploration held RIGHT to 14887 then UP through 18187, neutral to 18837 and FIRE through 19787. UP held player at x33 y192 for over 3000 frames without another loss. RIGHT causes repeated jumps. Try timed stops and jumps instead of holding directions. No stage-four entry or hosted acceptance claim.
+
+## 20 December 2026 — Directional Aztec stage-three entry
+
+#3394 merged 9c42e875 after six successful workflows and clean review. Both Dungeon Carnage workflows passed on #3393. Ran node scripts/high-score-arena/probe-aztec-third-stage.mjs with separate output directories for default and --mixed. Both matched cold replays. RIGHT from 13788 started stage three at 13803 before FIRE at 13887. The prior FIRE-based sampling missed this. Do not rely on FIRE alone for admission. Mixed five losses froze 2750 once at 16494 versus 2700 at 15124 idle. Stage four not reached. Next investigate jumping floor gaps and avoiding falling arrows. Evidence only, no submission.
+
+## 20 December 2026 — Native Aztec cabinet display
+
+#3393 merged e08c08fe after 15 successful workflows and clean review. Live v341 worker and local-attempt module matched the merge byte for byte. Extended node scripts/high-score-arena/probe-aztec-restart.mjs to mount the verified CRT cabinet with a minimal DOM. Desktop and mobile text passed on two boots and a remount after reset. Zero at 960, no early final at 1424, first final 10 at 1425 through idle, live 20 and first final 10 at 2130. Local only, no submitted score. Selected node --test suite passed 174 plus separate native Sierra and Dropzone tests with mocked RPC. Physical device layout, later Aztec stages and authenticated production acceptance remain open.
+
+## 20 December 2026 — Retain confirmed Aztec final on idle frames
+
+#3391 and #3392 merged. Live v340 worker, local attempt, future cabinet and arena-preview matched 492a342c. Reproduced a confirmed final disappearing on ran=false. Preserve only an already confirmed single-player result. Incomplete evidence still invalidates and two-player mode clears it. Regression failed before correction. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 174 selected tests. node scripts/high-score-arena/probe-aztec-restart.mjs passed two cold boots and a mounted reset with first final 10 and continuation 20. Candidate v341 awaits review. No ranked activation or live score writes. Later stages and authenticated production acceptance remain open.
+
+## 19 December 2026 — Aztec first failure in the cabinet
+
+#3388 merged with five workflows green. The 10-point event was explicitly ineligible for submission. Wire the existing five-life detector into the verified Aztec cabinet for local display only. Keep the first final alongside the continuing score. node scripts/high-score-arena/probe-aztec-restart.mjs passed two cold boots and one mounted reset with the same local tracker across reset, 10 retained alongside 20 and no premature final after fresh zero. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 170 selected tests. Candidate v339 awaits review. Later stages and authenticated acceptance remain open. No network scoring or automatic reset added.
+
+## 19 December 2026 — Aztec mounted reset
+
+Recovered main 5abfe139 with #3383 and #3386 merged. Public v338 worker, arena-preview.js and arena-supabase-ranked-run.mjs matched main byte for byte. Local node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 170 selected tests including F1, auth continuity and board checks. Extended node scripts/high-score-arena/probe-aztec-restart.mjs. After the 20-point continuation, the same machine's reset() with cartridge still mounted reproduced the independent zero card, sampled RAM hashes, loss frames and single 10-point final of both cold boots. Use this path for an explicit fresh attempt with a new observer. Ordinary FIRE remains a continuation. No live writes or automatic resets. Integrated restart, later stages and hosted member qualification remain open.
+
+## 19 December 2026 — Aztec continuation versus fresh attempt
+
+#3382 merged 3f50932a after 15 green workflows and clean review. Live v336 worker and entry panel matched GitHub exactly. node scripts/high-score-arena/probe-aztec-restart.mjs reproduced two cold boots with identical sampled hashes. First five losses yield one 10-point final at frame 1425. F1 at 1500 retains 10 and FIRE at 1700 continues to 20 at 2106. Neither the original nor a newly attached observer emits a second final. Use a verified fresh boot and zero card for a new ranked attempt. Never treat this continuation as a fresh game. Local node --test tests/*.test.mjs passed all 164 selected tests. No live writes. Later stages, integrated fresh starts and authenticated qualification still open.
+
+## 19 December 2026 — Preserve the personal best explanation on focus
+
+#3380 merged 2900495a after six green workflows and clean revised review. Returning to the tab erased UNCHANGED BY THIS GAME when the private best read returned the identical score. Reproduced in all three registered profiles. Preserve the settled label for identical reads and continue rendering changed values and clearing on account changes. Regression covers 930 then 280, focus, then a refreshed 1250. Local node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 162 selected tests. v336 candidate pending checks. No write or entitlement change. Hosted member acceptance and Aztec later stages remain open.
+
+## 19 December 2026 — Malformed board recovery
+
+#3380 review identified a null row dereference despite six successful workflows. Reproduced TypeError before correction. Validate before row lookups and clear stale board evidence on malformed or oversized responses. Test covers null first and fifth rows, wrong response types, six rows and successful recovery without duplicate confirmation. Local node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 159 selected tests. Fresh review pending. No public or backend change.
+
+## 19 December 2026 — Retained best and public board
+
+#3379 merged 9e611a9e after 15 successful workflows and clean review. Live v335 worker and Aztec observer matched GitHub byte for byte. Hosted verifier previously accepted a 500 public row after 930 then 280 with private best still 930. Require the retained score or a full board whose fifth score explains exclusion. Six new regression cases failed before correction. Local node --test on selected tests/*.test.mjs passed 158 excluding actual Sierra and Dropzone, then both native tests passed separately with mocked RPC. No live score writes. Hosted acceptance, Aztec progression beyond stage three and restart remain open.
+
 ## 19 December 2026 — Aztec Gauntlet clearance consistency
 
 Live Dropzone preview and service worker v334 matched 659554ed byte for byte. #3377 merged e9d67b73 after clean review and six successful workflows. Main had only an unrelated video feed refresh. Gauntlet clearance previously accepted a contradictory first Stairs card. Require the stage byte and packed score to match from first card through confirmation and departure. Regression failed on old code. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs in the selected Arena workspace passed 152 tests including 18 Aztec tests. node scripts/high-score-arena/probe-aztec-third-stage.mjs /tmp/aztec-verify reproduced the same transitions and hashes on two original CRT cold boots, 2660 at 13787 and one 2700 final at 15124 after five losses. Candidate v335 pending review. No submission. Stages four through seven, restart and authenticated acceptance remain open.

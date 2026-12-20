@@ -34,6 +34,10 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
+  const aztec=profile.key==='aztec-challenge'
+    ?(await import('../games/aztec-challenge/local-attempt.mjs')).createAztecLocalAttempt()
+    :null;
+  if(!isCurrent())return null;
   const link=await load(doc);
   if (!link) return null;
   if (!isCurrent() || stage.hasAttribute('data-ccg-arena-frame')) {link.remove();return null;}
@@ -107,6 +111,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       if(!ranked){pilot?.dispose();pilot=null;}
     }catch(error){pilot?.dispose();pilot=null;console.warn('[ccg-arena] Paradroid ranked bridge unavailable',error);}
   }
+  let firstFailure=null;
   function show(observation){
     let name='CURRENT SCORE',score='—',note='WAITING FOR SCORE';
     if(observation){
@@ -124,6 +129,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       // qualified ranked result may override the local-only label.
       if(last===observation)note=ranked?.scoreNote?.(observation)??note;
     }
+    if(firstFailure)note='FIRST FINAL · '+firstFailure.score.toLocaleString('en-GB')+' · NOT SUBMITTED';
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
   }
@@ -135,7 +141,9 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     const regs=machine.vic2.regs;
     const screenBase=(machine.cia2.vicBank+(((regs[0x18]>>>4)&15)*1024))&65535;
     const vic={d011:regs[0x11],d016:regs[0x16],d018:regs[0x18]};
-    const observation=reader.observe({ram,screenBase,vic,ran:frameMeta?.ran});
+    const sample={ram,screenBase,vic,ran:frameMeta?.ran};
+    const observation=reader.observe(sample);
+    if(aztec)firstFailure=aztec.observe(sample,observation);
     void ranked?.observe({observation,ram,screenBase,vic,meta:frameMeta});
     last=observation;
     if(observation?.stableFrames>=2)retained=observation;
