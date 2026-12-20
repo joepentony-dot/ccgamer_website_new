@@ -1,6 +1,6 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
-import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_top10_v3';
-import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_top10_v3";
+import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_rate_limit_v4";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })
@@ -20,7 +20,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_top10_v3';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_rate_limit_v4';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -30,8 +30,8 @@ function loadStyle(doc){
   });
 }
 export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
-  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_top10_v3'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_top10_v3')}) {
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_rate_limit_v4')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;

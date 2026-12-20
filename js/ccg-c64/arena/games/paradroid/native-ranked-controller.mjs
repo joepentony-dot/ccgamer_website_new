@@ -2,10 +2,10 @@
  * Caller must verify the exact CRT before constructing this adapter.
  * Local score reader remains the cabinet's single source of frame observations.
  */
-import {createParadroidRunObserver,classifyParadroidBoundary,isParadroidBriefingScreen} from './ranked-observer.mjs?ccg_rev=20261220_top10_v3';
-import {createObservedArenaHost} from '../../client/arena-observed-host.mjs?ccg_rev=20261220_top10_v3';
+import {createParadroidRunObserver,classifyParadroidBoundary,isParadroidBriefingScreen} from './ranked-observer.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createObservedArenaHost} from '../../client/arena-observed-host.mjs?ccg_rev=20261220_rate_limit_v4';
 import {createArenaNativeStartGate} from '../../client/arena-native-start-gate.mjs';
-import {createArenaNativeFireGate} from '../../client/arena-native-fire-gate.mjs?ccg_rev=20261220_top10_v3';
+import {createArenaNativeFireGate} from '../../client/arena-native-fire-gate.mjs?ccg_rev=20261220_rate_limit_v4';
 export function createParadroidNativeController({enabled=false,mediaVerified=false,win,getParticipation,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onStartStatus=()=>{},makeTransport}={}){
  if(enabled!==true||mediaVerified!==true||typeof getParticipation!=='function')return null;
  const observer=createParadroidRunObserver();
