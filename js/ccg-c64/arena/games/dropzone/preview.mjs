@@ -1,5 +1,5 @@
 import {createArenaCabinetBoard} from "../../view/arena-cabinet-board.mjs?ccg_rev=20261220_top10_v3";
-import {createArenaBoardRefresh} from "../../view/arena-board-refresh.mjs?ccg_rev=20261216_shared_refresh_v1";
+import {createArenaBoardRefresh} from "../../view/arena-board-refresh.mjs?ccg_rev=20261220_top10_v3";
 import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_terminal_v9";
 /**
  * Dropzone CRT-only high-score Arena VISUAL stage.
@@ -12,7 +12,7 @@ import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-t
 import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261220_top10_v3";
 import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs?ccg_rev=20261220_top10_v3";
-import {createArenaParticipation} from "../../client/arena-participation.mjs";
+import {createArenaParticipation} from "../../client/arena-participation.mjs?ccg_rev=20261220_top10_v3";
 const GAME_KEY="c64-dropzone";
 function hasRestartLegend(ram,screenBase){
   if(screenBase!==0xf000)return false;

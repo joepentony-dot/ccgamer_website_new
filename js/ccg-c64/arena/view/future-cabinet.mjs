@@ -1,5 +1,5 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
-import {renderArenaCompactRows} from './arena-board.mjs';
+import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_top10_v3';
 import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_top10_v3";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),

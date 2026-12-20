@@ -1,9 +1,9 @@
 /** Dropzone community mode: admit a receipt BEFORE a natural zero-score start.
  * No synthetic input, replay, external worker or polling. Exact CRT checked by mount.
  */
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261217_receipt_close_v1';
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_shared_board_v1';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261220_top10_v3';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261220_top10_v3';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_top10_v3';
 export {COMMUNITY_BOARD_LABEL};
 const GAME='c64-dropzone';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
