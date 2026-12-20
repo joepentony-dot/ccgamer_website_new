@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { resolve, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { deriveLocalFolderRuntime } from './colditz-local-shell.mjs';
 import { derivePinnedWorklet, workletName } from './colditz-audio-worklet.mjs';
 import { sourceFiles } from '../games/ccg-games/colditz-exploration/manifest.mjs';
 import { prepareFolder, createZip, fixedName } from '../games/ccg-games/colditz-exploration/package.mjs';
@@ -117,14 +118,30 @@ function getRange(value, size) {
   return [start, end, true];
 }
 
-export async function launchLocalRuntime(runtime, applicationZip, { experimentalAudio = false } = {}) {
+export async function launchLocalRuntime(runtime, applicationZip, { experimentalAudio = false, browserLocalFolder = false } = {}) {
   // Called only with readPinnedRuntime + buildLocalGamePackage in the CLI.
   // Tests may inject tiny synthetic buffers; public code never accepts network input.
-  const files = new Map(runtime.files);
+  const files = browserLocalFolder ? deriveLocalFolderRuntime(runtime.files) : new Map(runtime.files);
   if (files.has(PRIVATE_APP)) throw Error('Reserved application path');
   if (files.has(workletName)) throw Error('Reserved worklet path');
   if (experimentalAudio) files.set(workletName, derivePinnedWorklet(files.get('boxedwine.js')));
-  files.set(PRIVATE_APP, applicationZip);
+  if (browserLocalFolder) {
+    if (applicationZip !== null || !experimentalAudio) throw Error('Private browser folder mode must not receive server game bytes');
+    const sourceModules = {
+      'ccg-local-folder.mjs': './colditz-browser-local-folder.mjs',
+      'package.mjs': '../games/ccg-games/colditz-exploration/package.mjs',
+      'manifest.mjs': '../games/ccg-games/colditz-exploration/manifest.mjs',
+      'drop-guard.mjs': './colditz-drop-guard.mjs'
+    };
+    for (const [name, path] of Object.entries(sourceModules)) {
+      if (files.has(name)) throw Error('Reserved local-folder module path');
+      let bytes = await readFile(new URL(path, import.meta.url));
+      if (name === 'drop-guard.mjs') bytes = Buffer.from(bytes.toString('utf8').replace('../games/ccg-games/colditz-exploration/package.mjs', './package.mjs'));
+      files.set(name, bytes);
+    }
+  } else {
+    files.set(PRIVATE_APP, applicationZip);
+  }
   const prefix = '/' + randomBytes(24).toString('hex') + '/';
   const params = new URLSearchParams({
     root: runtime.rootName, app: PRIVATE_APP, p: fixedName,
@@ -181,6 +198,17 @@ export async function launchLocalRuntime(runtime, applicationZip, { experimental
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args[0] === '--reviewed-runtime-browser-folder-rehearsal' && args.length === 3) {
+    const [, runtimeDir, manifestPath] = args;
+    const info = await stat(manifestPath);
+    if (!info.isFile() || info.size > 128 * 1024) throw Error('Invalid manifest size/type');
+    const runtime = await readPinnedRuntime(runtimeDir, JSON.parse(await readFile(manifestPath, 'utf8')));
+    const pilot = await launchLocalRuntime(runtime, null, { experimentalAudio:true, browserLocalFolder:true });
+    console.log('Private browser-only local folder rehearsal. No game files on server.');
+    console.log(pilot.url);
+    for (const signal of ['SIGINT','SIGTERM']) process.once(signal, async () => { await pilot.close(); });
+    return;
+  }
   if (args.length !== 4 || !['--reviewed-runtime-rehearsal', '--reviewed-runtime-audio-rehearsal', '--reviewed-runtime-drop-guard-rehearsal'].includes(args[0])) {
     throw Error('Usage: node scripts/colditz-runtime-host.mjs --reviewed-runtime-rehearsal (or --reviewed-runtime-audio-rehearsal or --reviewed-runtime-drop-guard-rehearsal) ORIGINAL_FOLDER BOXEDWINE_WEB_FOLDER REVIEWED_MANIFEST.json');
   }

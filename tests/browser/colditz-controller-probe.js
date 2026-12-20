@@ -14,6 +14,11 @@
   const active = new Set();
   let prisoner = 0, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false;
+  function setPrisoner(value) {
+    prisoner = value;
+    const sync = document.querySelector('select[aria-label="Current prisoner (for shoulder cycling)"]');
+    if (sync) sync.value = String(prisoner);
+  }
   function emit(code, down) {
     const [key,keyCode,location] = keys[code];
     // SDL/Emscripten consumes DOM keyCode and location, not key text alone.
@@ -48,7 +53,7 @@
     if (button(14) !== button(15)) desired.add(button(14) ? 'ArrowLeft' : 'ArrowRight');
     const left = button(4), right = button(5);
     if (left !== right && !lastLeft && !lastRight) {
-      prisoner = (prisoner + (right && !lastRight ? 1 : 3)) % 4;
+      setPrisoner((prisoner + (right && !lastRight ? 1 : 3)) % 4);
       shoulderKey = 'F' + (prisoner + 1);
     }
     if (!left && !right) shoulderKey = null;
@@ -89,11 +94,9 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   addEventListener('keydown', e => {
     if (/^F[1-4]$/.test(e.code)) {
-      prisoner = Number(e.code[1]) - 1;
-      const sync = document.querySelector('select[aria-label="Current prisoner (for shoulder cycling)"]');
-      if (sync) sync.value = String(prisoner);
+      setPrisoner(Number(e.code[1]) - 1);
     }
-  });
+  }, true);
   addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === index) stop(); });
   function mount() {
     if (status) return;

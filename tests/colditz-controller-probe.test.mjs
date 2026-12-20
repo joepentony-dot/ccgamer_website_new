@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 const code = readFileSync(new URL('./browser/colditz-controller-probe.js', import.meta.url), 'utf8');
 function fixture() {
+  const sync = {value:"0"};
   const events = [], callbacks = new Map(), documentCallbacks = new Map();
   let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad;
   const document = {
     get hidden(){return !visible;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
-    querySelector:()=>({dispatchEvent:e=>events.push(e)})
+    querySelector:selector=>selector.startsWith("select") ? sync : ({dispatchEvent:e=>events.push(e)})
   };
   const window = {};
   vm.runInNewContext(code, {
@@ -20,7 +21,7 @@ function fixture() {
   });
   const pad=(x=0,y=0,pressed=[])=>({connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
-  return {bridge:window.ccgPrivateController,events,callbacks,documentCallbacks,pad,
+  return {bridge:window.ccgPrivateController,sync,events,callbacks,documentCallbacks,pad,
     focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
@@ -80,4 +81,12 @@ test('polling waits for neutral after explicit activation and stops on a disappe
   f.poll(f.pad());assert.equal(f.events.length,0);
   f.poll(f.pad(0,0,[15]));assert.equal(f.events.at(-1).code,'ArrowRight');
   f.poll(undefined);assert.equal(f.canceled(),1);assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('shoulder selection updates displayed prisoner independently of SDL keyboard propagation',()=>{
+  const f=fixture();
+  f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'1');
+  f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'2');
+  f.callbacks.get('keydown')({code:'F4'}); assert.equal(f.sync.value,'3');
+  f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'0');
 });
