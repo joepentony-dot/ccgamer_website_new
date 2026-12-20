@@ -263,17 +263,20 @@ test('actual Pages staging output for 720 Degrees verifies against pinned catalo
   }
 });
 
-test('two-page font pilot is strictly reversible without changing publication ancestry or editorial parity', async () => {
+test('catalogue-wide font rollout is strictly reversible without changing publication ancestry or editorial parity', async () => {
   const {createRequire}=await import('node:module');
   const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
   const comparison={status:'ahead',behind_by:0,ahead_by:1};
+  const catalogue=JSON.parse(fs.readFileSync('games/games.json','utf8'));
+  const games=new Map(catalogue.map(game=>[game.slug,game]));
+  const compositionSamples=new Set(['20-tons','zeewolf','1942','another-world','ace-of-aces','wasteland','agony','gloom']);
   for(const route of owner.GAME_FONT_PILOT_ROUTES){
     const slug=route.split('/')[1];
     const repositoryHtml=fs.readFileSync(route,'utf8');
     const liveHtml=owner.applyGameFontPilot(repositoryHtml,route);
     assert.notEqual(liveHtml,repositoryHtml);
     const fixture={slug,repositoryHtml,comparison,pageCommitComparison:comparison};
-    const sourceGameForAbsent=JSON.parse(fs.readFileSync('games/games.json','utf8')).find(game=>game.slug===slug);
+    const sourceGameForAbsent=games.get(slug);
     const absent=liveHtml.replace('data-ccg-prefilled="true"','data-ccg-prefilled="true" data-ccg-box3d-lookup="'+slug+':none"');
     assert.notEqual(absent,liveHtml);
     assert.equal(savedRevisionMatchesLive({...fixture,sourceGame:sourceGameForAbsent,liveHtml:absent}),true);
@@ -291,9 +294,12 @@ test('two-page font pilot is strictly reversible without changing publication an
       assert.notEqual(changed,liveHtml);
       assert.equal(savedRevisionMatchesLive({...fixture,liveHtml:changed}),false);
     }
-    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:'gloom'}),false);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:slug==='gloom'?'1942':'gloom'}),false);
+    assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,slug:'not-in-audited-catalogue'}),false);
     assert.equal(savedRevisionMatchesLive({...fixture,liveHtml,pageCommitComparison:{status:'identical',behind_by:0,ahead_by:0}}),false);
-    // The existing strict box/credits staging reversal must still compose.
+    // The full catalogue above checks exact font reversal and tampering.
+    // Exercise real subprocess box/credits composition on eight stratified routes.
+    if(!compositionSamples.has(slug)) continue;
     const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-publisher-'));
     try{
       const gameDir=path.join(temp,'games',slug);
@@ -409,4 +415,91 @@ test('canonical and editorial rating generators preserve HTML for allowlisted ru
     assert.notEqual(generate({...original,title:'Changed editorial title'}),before);
     assert.notEqual(generate({...original,ccg_rating:Number(original.ccg_rating)===10?1:10}),before);
   }
+});
+
+test('merged publisher receipts accept only exact font and box-staged canonical content', async () => {
+  const {createRequire}=await import('node:module');
+  const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
+  const slug='gloom', route='games/'+slug+'/index.html';
+  const root=path.resolve(import.meta.dirname,'..');
+  const real=fs.readFileSync(path.join(root,route),'utf8');
+  const catalogue=fs.readFileSync(path.join(root,'games/games.json'),'utf8');
+  const fontPage=owner.applyGameFontPilot(real,route);
+  assert.notEqual(fontPage,real);
+  const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),pageSha='c'.repeat(40),baseSha='d'.repeat(40);
+  const catalogueSha='e'.repeat(40);
+  const sourceCompare='/compare/'+sourceSha+'...'+mainSha;
+  const pageCompare='/compare/'+pageSha+'...'+mainSha;
+  const baseCompare='/compare/'+baseSha+'...'+mainSha;
+  const basePage='/contents/'+route+'?ref='+baseSha;
+  const blobKey='/git/blobs/'+catalogueSha;
+  const valid={status:'ahead',behind_by:0,ahead_by:2};
+  const encoded=value=>Buffer.from(value,'utf8').toString('base64');
+  const records={
+    '/git/ref/heads/main':{object:{sha:mainSha}},
+    ['/contents/'+route+'?ref='+mainSha]:{content:encoded(real)},
+    [basePage]:{content:encoded(real)},
+    ['/commits?sha='+mainSha+'&path='+encodeURIComponent(route)+'&per_page=1']:[{sha:pageSha}],
+    [sourceCompare]:valid,[pageCompare]:valid,[baseCompare]:valid,
+    ['/compare/'+sourceSha+'...'+pageSha]:{status:'behind',behind_by:1,ahead_by:0},
+    ['/contents/games/games.json?ref='+mainSha]:{encoding:'none',sha:catalogueSha},
+    [blobKey]:{sha:catalogueSha,encoding:'base64',content:encoded(catalogue)}
+  };
+  const request=async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key];};
+  const fixture={slug,sourceSha,catalogueOnlyBaseSha:baseSha,request,
+    thumbnailEvidence:{path:'resources/images/thumbnails/all/gloom.webp',width:460,height:215}};
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-publisher-font-receipt-'));
+  try{
+    const gameDir=path.join(temp,'games',slug);
+    const boxes=path.join(temp,'resources/images/games/boxes-3d');
+    fs.mkdirSync(gameDir,{recursive:true});fs.mkdirSync(boxes,{recursive:true});
+    fs.writeFileSync(path.join(temp,'games/games.json'),catalogue);
+    for (const hasBox of [false,true]){
+      fs.writeFileSync(path.join(gameDir,'index.html'),fontPage);
+      if(hasBox) fs.writeFileSync(path.join(boxes,slug+'.webp'),'');
+      execFileSync(process.execPath,[path.join(root,'scripts/prefill-canonical-game-boxes.mjs'),'--root',temp]);
+      const live=fs.readFileSync(path.join(gameDir,'index.html'),'utf8');
+      assert.match(live,new RegExp('data-ccg-box3d-lookup="'+slug+':'+(hasBox?slug+'\\.webp':'none')+'"'));
+      assert.notEqual(live,fontPage);
+      const liveFixture={...fixture,fetcher:async()=>response(live)};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),true);
+      assert.equal(await verifyPublishedBoxArtworkRevision(liveFixture),true);
+      assert.equal(await verifyPublishedThumbnailArtworkRevision(liveFixture),true);
+      assert.equal(await verifyPublishedGameRevision(liveFixture),false);
+      // A valid receipt cannot make altered live presentation or bytes acceptable.
+      for(const bad of [
+        live.replace(owner.GAME_FONT_PILOT_MASTER,'/resources/css/ccg-master.css'),
+        live.replace(owner.GAME_FONT_COMBINED_LINK,owner.GAME_FONT_ORIGINAL_LINK),
+        live.replace('data-ccg-box3d-lookup="'+slug+':','data-ccg-box3d-lookup="other:'),
+        live+' stale',
+        live.replace('width="460" height="215"','width="461" height="215"')
+      ]){
+        assert.notEqual(bad,live);
+        const tampered={...fixture,fetcher:async()=>response(bad)};
+        assert.equal(await verifyPublishedCatalogueOnlyRevision(tampered),false);
+        assert.equal(await verifyPublishedBoxArtworkRevision(tampered),false);
+        assert.equal(await verifyPublishedThumbnailArtworkRevision(tampered),false);
+      }
+      // Even byte-exact staged markup cannot waive ancestry or the pinned blob identity.
+      for(const key of [sourceCompare,pageCompare]){
+        records[key]={status:'diverged',behind_by:1,ahead_by:2};
+        assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+        assert.equal(await verifyPublishedBoxArtworkRevision(liveFixture),false);
+        assert.equal(await verifyPublishedThumbnailArtworkRevision(liveFixture),false);
+        records[key]=valid;
+      }
+      records[baseCompare]={status:'diverged',behind_by:1,ahead_by:2};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+      records[baseCompare]=valid;
+      records[basePage]={content:encoded(real+' altered parent')};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+      records[basePage]={content:encoded(real)};
+      const originalBlob=records[blobKey];
+      records[blobKey]={...originalBlob,sha:'f'.repeat(40)};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+      assert.equal(await verifyPublishedBoxArtworkRevision(liveFixture),false);
+      assert.equal(await verifyPublishedThumbnailArtworkRevision(liveFixture),false);
+      records[blobKey]=originalBlob;
+    }
+  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
