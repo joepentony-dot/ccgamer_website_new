@@ -112,10 +112,10 @@ test('pilot transport requires exact eligible profile, member and session; norma
  assert.equal(createArenaSupabaseTransport({...x.args,profile:cross}),null);
  const normal=setup();assert.equal(await normal.t.pilotAdmitted(),false);assert.equal(normal.calls.length,0);
 });
-function pilotFixture({search='?arena-pilot=1',allowed=true,enabled=true,publicFlag=false,changeAfterCheck=false,gameKey=drop.gameKey}={}){
+function pilotFixture({search='?arena-pilot=1',allowed=true,enabled=true,publicFlag=false,changeAfterCheck=false,initialAuthEvents=[],gameKey=drop.gameKey}={}){
  const x=setup({profile:drop});let listener=null,focus=null,tick=null,revoked=0,calls=0,closed=0,activeSession=session(),permit=allowed,selected=true,boardReply=null;
  const win={...x.args.win,location:{origin:SITE,pathname:'/emulator/c64/',search},CCG_ARENA_TOP5_ENABLED:enabled,CCG_ARENA_TOP5_DROPZONE_ENABLED:publicFlag,
-  ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:activeSession}})}})},
+  ccgSupabase:{getClient:async()=>{for(const [event,session] of initialAuthEvents)listener?.({detail:{event,session}});return {auth:{getSession:async()=>({data:{session:activeSession}})}};}},
   addEventListener:(n,fn)=>{if(n==='ccg:auth-changed')listener=fn;if(n==='focus')focus=fn;},
   removeEventListener:(n,fn)=>{if(n==='ccg:auth-changed'&&listener===fn)listener=null;if(n==='focus'&&focus===fn)focus=null;},
   setInterval:(fn,ms)=>{assert.equal(ms,30000);tick=fn;return 1;},clearInterval:n=>{assert.equal(n,1);tick=null;}};
@@ -181,5 +181,23 @@ test('pilot token renewal preserves only the bound session and closes private ha
   x.fire('TOKEN_REFRESHED',replacement);
   assert.equal(t.enabled,false);assert.equal(gate.active,false);
   assert.equal(x.stats().revoked,1);assert.equal(gate.makeTransport(),null);
+ }
+});
+
+test('initial hydration for the already signed-in pilot is not a logout',async()=>{
+ for(const event of ['INITIAL_SESSION','SIGNED_IN','TOKEN_REFRESHED']){
+  const x=pilotFixture({initialAuthEvents:[[event,session()]]}),gate=await x.open();
+  assert.ok(gate?.active,event);assert.equal(x.stats().calls,1);
+  gate.dispose();
+ }
+});
+test('pre-admission hydration never permits guest, session replacement or a logout',async()=>{
+ for(const initialAuthEvents of [
+  [['INITIAL_SESSION',null]], [['INITIAL_SESSION',session(aid)]],
+  [['INITIAL_SESSION',session()],['SIGNED_IN',session(aid)]],
+  [['INITIAL_SESSION',session()],['SIGNED_OUT',null]]
+ ]){
+  const x=pilotFixture({initialAuthEvents});assert.equal(await x.open(),null);
+  assert.equal(x.stats().calls,0);assert.equal(x.stats().listening,false);
  }
 });

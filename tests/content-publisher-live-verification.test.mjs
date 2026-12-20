@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision } from '../admin/js/content-publisher-live-verification.mjs';
+import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision, verifyPublishedCatalogueOnlyRevision } from '../admin/js/content-publisher-live-verification.mjs';
 
 const url = 'https://www.cheekycommodoregamer.co.uk/games/gloom/';
 const published = `<!doctype html><html lang="en" data-ccg-page="single-game"><head>
@@ -170,6 +170,41 @@ test('new and edited publications require direct canonical content and pinned re
 });
 
 
+test('box-only verification keeps the actual receipt revision and accepts an older canonical page only on pinned main', async () => {
+  const sourceSha = 'a'.repeat(40), mainSha = 'b'.repeat(40), pageSha = 'c'.repeat(40);
+  const sourceCompare = '/compare/' + sourceSha + '...' + mainSha;
+  const pageCompare = '/compare/' + pageSha + '...' + mainSha;
+  const records = {
+    '/git/ref/heads/main': { object: { sha: mainSha } },
+    ['/contents/games/gloom/index.html?ref=' + mainSha]: { content: published },
+    ['/commits?sha=' + mainSha + '&path=games%2Fgloom%2Findex.html&per_page=1']: [{sha: pageSha}],
+    [sourceCompare]: {status:'ahead', behind_by:0, ahead_by:2},
+    [pageCompare]: {status:'ahead', behind_by:0, ahead_by:3},
+    ['/compare/' + sourceSha + '...' + pageSha]: {status:'behind', behind_by:1, ahead_by:0}
+  };
+  const request = async key => { assert.ok(Object.hasOwn(records,key), key); return records[key]; };
+  const fixture = {slug:'gloom', sourceSha, request, decodeRepositoryHtml:value=>value, fetcher:async()=>response()};
+  assert.equal(await verifyPublishedBoxArtworkRevision(fixture), true);
+  assert.equal(await verifyPublishedGameRevision(fixture), false);
+  for (const invalid of [
+    {status:'behind',behind_by:1,ahead_by:0},
+    {status:'diverged',behind_by:2,ahead_by:3},
+    {status:'ahead',behind_by:null,ahead_by:1}
+  ]) {
+    const original = records[sourceCompare]; records[sourceCompare] = invalid;
+    assert.equal(await verifyPublishedBoxArtworkRevision(fixture), false);
+    records[sourceCompare] = original;
+    const previous = records[pageCompare]; records[pageCompare] = invalid;
+    assert.equal(await verifyPublishedBoxArtworkRevision(fixture), false);
+    records[pageCompare] = previous;
+  }
+  assert.equal(await verifyPublishedBoxArtworkRevision({...fixture,fetcher:async()=>response(published.replace('>Gloom</h1>','>Wrong title</h1>'))}), false);
+  assert.equal(await verifyPublishedBoxArtworkRevision({...fixture,fetcher:async()=>response(published,{redirected:true})}), false);
+  // A publication at the current head also requires exact page bytes.
+  records[sourceCompare]={status:'identical',behind_by:0,ahead_by:0};
+  assert.equal(await verifyPublishedBoxArtworkRevision(fixture), true);
+});
+
 test('actual Pages staging output for 720 Degrees verifies against pinned catalogue credits', async () => {
   const root = path.resolve(import.meta.dirname, '..');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ccg-publisher-stage-'));
@@ -284,4 +319,187 @@ test('catalogue-wide font rollout is strictly reversible without changing public
       assert.equal(savedRevisionMatchesLive({...fixture,sourceGame,liveHtml:staged.replace('boxes-3d/'+slug+'.webp','boxes-3d/wrong.webp')}),false);
     }finally{fs.rmSync(temp,{recursive:true,force:true});}
   }
+});
+
+test('same-dimension thumbnail recovery requires current canonical hero and social metadata plus pinned ancestry', async () => {
+  const real=fs.readFileSync(new URL('../games/gloom/index.html',import.meta.url),'utf8');
+  const sourceSha='a'.repeat(40), mainSha='b'.repeat(40), pageSha='c'.repeat(40);
+  const page='/contents/games/gloom/index.html?ref='+mainSha;
+  const sourceCompare='/compare/'+sourceSha+'...'+mainSha;
+  const pageCompare='/compare/'+pageSha+'...'+mainSha;
+  const records={
+    '/git/ref/heads/main':{object:{sha:mainSha}},
+    [page]:{content:real},
+    [sourceCompare]:{status:'ahead',behind_by:0,ahead_by:2},
+    [pageCompare]:{status:'ahead',behind_by:0,ahead_by:3},
+    ['/compare/'+sourceSha+'...'+pageSha]:{status:'behind',behind_by:1,ahead_by:0},
+    ['/commits?sha='+mainSha+'&path=games%2Fgloom%2Findex.html&per_page=1']:[{sha:pageSha}]
+  };
+  const request=async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key];};
+  const proof={path:'resources/images/thumbnails/all/gloom.webp',width:460,height:215};
+  const fixture={slug:'gloom',sourceSha,request,thumbnailEvidence:proof,decodeRepositoryHtml:v=>v,fetcher:async()=>response(real)};
+  assert.equal(await verifyPublishedThumbnailArtworkRevision(fixture),true);
+  assert.equal(await verifyPublishedGameRevision(fixture),false);
+  for (const bad of [
+    {...proof,width:461}, {...proof,path:proof.path.replace('gloom','other')}, {...proof,height:0}, null
+  ]) assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,thumbnailEvidence:bad}),false);
+  for(const key of [sourceCompare,pageCompare]){
+    const previous=records[key];records[key]={status:'diverged',behind_by:1,ahead_by:2};
+    assert.equal(await verifyPublishedThumbnailArtworkRevision(fixture),false);records[key]=previous;
+  }
+  for(const bad of [
+    real.replace('id="gameHeroThumb"','id="otherHero"'),
+    real.replace('width="460" height="215"','width="461" height="215"'),
+    real.replace('property="og:image:width" content="460"','property="og:image:width" content="461"'),
+    real.replace('property="og:image:secure_url"','property="og:image:unknown"'),
+    real.replace('name="twitter:image"','name="twitter:unknown"'),
+    real.replace('</head>','<meta property="og:image:height" content="215"></head>'),
+    real.replace('id="gameHeroThumb"','id="gameHeroThumb" id="gameHeroThumb"')
+  ]) {
+    assert.notEqual(bad,real);
+    records[page]={content:bad};
+    assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(bad)}),false);
+  }
+  records[page]={content:real};
+  assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(real+' stale')}),false);
+});
+
+test('runtime-only recovery accepts older canonical commit only for unchanged parent page and exact current live content',async()=>{
+  const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),pageSha='c'.repeat(40),baseSha='d'.repeat(40);
+  const sourceCompare='/compare/'+sourceSha+'...'+mainSha, pageCompare='/compare/'+pageSha+'...'+mainSha;
+  const baseCompare='/compare/'+baseSha+'...'+mainSha, basePage='/contents/games/gloom/index.html?ref='+baseSha;
+  const valid={status:'ahead',behind_by:0,ahead_by:2};
+  const records={
+    '/git/ref/heads/main':{object:{sha:mainSha}},
+    ['/contents/games/gloom/index.html?ref='+mainSha]:{content:published},
+    [basePage]:{content:published},
+    ['/commits?sha='+mainSha+'&path=games%2Fgloom%2Findex.html&per_page=1']:[{sha:pageSha}],
+    [sourceCompare]:valid,[pageCompare]:valid,[baseCompare]:valid,
+    ['/compare/'+sourceSha+'...'+pageSha]:{status:'behind',behind_by:1,ahead_by:0}
+  };
+  const request=async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key];};
+  const fixture={slug:'gloom',sourceSha,catalogueOnlyBaseSha:baseSha,request,decodeRepositoryHtml:v=>v,fetcher:async()=>response()};
+  assert.equal(await verifyPublishedGameRevision(fixture),false);
+  assert.equal(await verifyPublishedCatalogueOnlyRevision(fixture),true);
+  for(const key of [sourceCompare,pageCompare,baseCompare]){
+    records[key]={status:'diverged',behind_by:1,ahead_by:1};
+    assert.equal(await verifyPublishedCatalogueOnlyRevision(fixture),false);
+    records[key]=valid;
+  }
+  records[basePage]={content:published+' different'};
+  assert.equal(await verifyPublishedCatalogueOnlyRevision(fixture),false);
+  records[basePage]={content:published};
+  assert.equal(await verifyPublishedCatalogueOnlyRevision({...fixture,catalogueOnlyBaseSha:''}),false);
+  assert.equal(await verifyPublishedCatalogueOnlyRevision({...fixture,fetcher:async()=>response(published+' stale')}),false);
+  assert.equal(await verifyPublishedCatalogueOnlyRevision({...fixture,fetcher:async()=>response(published,{redirected:true})}),false);
+});
+
+test('canonical and editorial rating generators preserve HTML for allowlisted runtime-only edits across the catalogue',async()=>{
+  const {createRequire}=await import('node:module');
+  const require=createRequire(import.meta.url);
+  const {buildCanonicalPage}=require('../scripts/prepare-seo-game-routes.js');
+  const {applyReviewToHtml}=require('../scripts/apply-game-review-seo.js');
+  const games=JSON.parse(fs.readFileSync('games/games.json','utf8'));
+  const shell=fs.readFileSync('games/game.html','utf8');
+  const generate=record=>applyReviewToHtml(buildCanonicalPage(shell,record),record);
+  const fields={collections:['fixture-collection'],pdf:'https://example.org/fixture.pdf',disk:['https://example.org/fixture.d64'],download_status:'authorised',lemon:['https://www.lemon64.com/game/fixture'],zzap:['https://www.zzap64.co.uk/fixture']};
+  assert.ok(games.length>600);
+  for(const original of games) {
+    const before=generate(original);
+    assert.equal(generate({...original,...fields}),before,original.slug);
+  }
+  for(const original of [games.find(game=>game.slug==='gloom'),games.find(game=>game.system==='C64')]) {
+    assert.ok(original);
+    const before=generate(original);
+    for(const [key,value] of Object.entries(fields)) assert.equal(generate({...original,[key]:value}),before,original.slug+':'+key);
+    assert.notEqual(generate({...original,title:'Changed editorial title'}),before);
+    assert.notEqual(generate({...original,ccg_rating:Number(original.ccg_rating)===10?1:10}),before);
+  }
+});
+
+test('merged publisher receipts accept only exact font and box-staged canonical content', async () => {
+  const {createRequire}=await import('node:module');
+  const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
+  const slug='gloom', route='games/'+slug+'/index.html';
+  const root=path.resolve(import.meta.dirname,'..');
+  const real=fs.readFileSync(path.join(root,route),'utf8');
+  const catalogue=fs.readFileSync(path.join(root,'games/games.json'),'utf8');
+  const fontPage=owner.applyGameFontPilot(real,route);
+  assert.notEqual(fontPage,real);
+  const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),pageSha='c'.repeat(40),baseSha='d'.repeat(40);
+  const catalogueSha='e'.repeat(40);
+  const sourceCompare='/compare/'+sourceSha+'...'+mainSha;
+  const pageCompare='/compare/'+pageSha+'...'+mainSha;
+  const baseCompare='/compare/'+baseSha+'...'+mainSha;
+  const basePage='/contents/'+route+'?ref='+baseSha;
+  const blobKey='/git/blobs/'+catalogueSha;
+  const valid={status:'ahead',behind_by:0,ahead_by:2};
+  const encoded=value=>Buffer.from(value,'utf8').toString('base64');
+  const records={
+    '/git/ref/heads/main':{object:{sha:mainSha}},
+    ['/contents/'+route+'?ref='+mainSha]:{content:encoded(real)},
+    [basePage]:{content:encoded(real)},
+    ['/commits?sha='+mainSha+'&path='+encodeURIComponent(route)+'&per_page=1']:[{sha:pageSha}],
+    [sourceCompare]:valid,[pageCompare]:valid,[baseCompare]:valid,
+    ['/compare/'+sourceSha+'...'+pageSha]:{status:'behind',behind_by:1,ahead_by:0},
+    ['/contents/games/games.json?ref='+mainSha]:{encoding:'none',sha:catalogueSha},
+    [blobKey]:{sha:catalogueSha,encoding:'base64',content:encoded(catalogue)}
+  };
+  const request=async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key];};
+  const fixture={slug,sourceSha,catalogueOnlyBaseSha:baseSha,request,
+    thumbnailEvidence:{path:'resources/images/thumbnails/all/gloom.webp',width:460,height:215}};
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-publisher-font-receipt-'));
+  try{
+    const gameDir=path.join(temp,'games',slug);
+    const boxes=path.join(temp,'resources/images/games/boxes-3d');
+    fs.mkdirSync(gameDir,{recursive:true});fs.mkdirSync(boxes,{recursive:true});
+    fs.writeFileSync(path.join(temp,'games/games.json'),catalogue);
+    for (const hasBox of [false,true]){
+      fs.writeFileSync(path.join(gameDir,'index.html'),fontPage);
+      if(hasBox) fs.writeFileSync(path.join(boxes,slug+'.webp'),'');
+      execFileSync(process.execPath,[path.join(root,'scripts/prefill-canonical-game-boxes.mjs'),'--root',temp]);
+      const live=fs.readFileSync(path.join(gameDir,'index.html'),'utf8');
+      assert.match(live,new RegExp('data-ccg-box3d-lookup="'+slug+':'+(hasBox?slug+'\\.webp':'none')+'"'));
+      assert.notEqual(live,fontPage);
+      const liveFixture={...fixture,fetcher:async()=>response(live)};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),true);
+      assert.equal(await verifyPublishedBoxArtworkRevision(liveFixture),true);
+      assert.equal(await verifyPublishedThumbnailArtworkRevision(liveFixture),true);
+      assert.equal(await verifyPublishedGameRevision(liveFixture),false);
+      // A valid receipt cannot make altered live presentation or bytes acceptable.
+      for(const bad of [
+        live.replace(owner.GAME_FONT_PILOT_MASTER,'/resources/css/ccg-master.css'),
+        live.replace(owner.GAME_FONT_COMBINED_LINK,owner.GAME_FONT_ORIGINAL_LINK),
+        live.replace('data-ccg-box3d-lookup="'+slug+':','data-ccg-box3d-lookup="other:'),
+        live+' stale',
+        live.replace('width="460" height="215"','width="461" height="215"')
+      ]){
+        assert.notEqual(bad,live);
+        const tampered={...fixture,fetcher:async()=>response(bad)};
+        assert.equal(await verifyPublishedCatalogueOnlyRevision(tampered),false);
+        assert.equal(await verifyPublishedBoxArtworkRevision(tampered),false);
+        assert.equal(await verifyPublishedThumbnailArtworkRevision(tampered),false);
+      }
+      // Even byte-exact staged markup cannot waive ancestry or the pinned blob identity.
+      for(const key of [sourceCompare,pageCompare]){
+        records[key]={status:'diverged',behind_by:1,ahead_by:2};
+        assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+        assert.equal(await verifyPublishedBoxArtworkRevision(liveFixture),false);
+        assert.equal(await verifyPublishedThumbnailArtworkRevision(liveFixture),false);
+        records[key]=valid;
+      }
+      records[baseCompare]={status:'diverged',behind_by:1,ahead_by:2};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+      records[baseCompare]=valid;
+      records[basePage]={content:encoded(real+' altered parent')};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+      records[basePage]={content:encoded(real)};
+      const originalBlob=records[blobKey];
+      records[blobKey]={...originalBlob,sha:'f'.repeat(40)};
+      assert.equal(await verifyPublishedCatalogueOnlyRevision(liveFixture),false);
+      assert.equal(await verifyPublishedBoxArtworkRevision(liveFixture),false);
+      assert.equal(await verifyPublishedThumbnailArtworkRevision(liveFixture),false);
+      records[blobKey]=originalBlob;
+    }
+  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });

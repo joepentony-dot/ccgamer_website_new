@@ -8,6 +8,11 @@ on:
       - scripts/normalize-public-header-shell.js
       - scripts/audit-game-font-rollout.mjs
       - js/load-single-game.js
+      - js/ccg-engagement-engine.js
+      - scripts/verify-single-game-catalogue-network.mjs
+      - tests/single-game-catalogue-network.test.mjs
+      - scripts/verify-paired-font-catalogue-network.mjs
+      - tests/paired-font-catalogue-network.test.mjs
       - tests/single-game-dense-layout-oct2026.test.mjs
       - tests/single-game-shared-catalogue.test.mjs
       - tests/single-game-badges-shared-catalogue.test.mjs
@@ -34,6 +39,7 @@ jobs:
           set -euo pipefail
           node --check js/load-single-game.js
           node --test tests/single-game-dense-layout-oct2026.test.mjs tests/single-game-shared-catalogue.test.mjs tests/single-game-badges-shared-catalogue.test.mjs
+          node --test tests/single-game-catalogue-network.test.mjs
           test -s games/wasteland/index.html
           test -s games/20-tons/index.html
           # Regenerate canonical pages from the PR candidate before measuring.
@@ -77,6 +83,8 @@ jobs:
               node -e 'const fs=require("fs"); const a=JSON.parse(fs.readFileSync(process.argv[1])); console.log(process.argv[2], "Performance",Math.round(a.categories.performance.score*100), "SEO",Math.round(a.categories.seo.score*100),"Accessibility",Math.round(a.categories.accessibility.score*100));' "reports/${slug}-${device}.json" "${slug}-${device}"
             done
           done
+      - name: Verify cold game catalogue network contract
+        run: node scripts/verify-single-game-catalogue-network.mjs reports
       - name: Upload audit reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -175,10 +183,14 @@ jobs:
             } finally {fs.rmSync(stage,{recursive:true,force:true});}
           }
           NODE
+      - name: Validate paired catalogue evidence contract
+        if: steps.scope.outputs.measure == 'true'
+        run: node --test candidate/tests/paired-font-catalogue-network.test.mjs
       - name: Install existing pinned comparison Lighthouse
         if: steps.scope.outputs.measure == 'true'
         run: npm install --prefix "$RUNNER_TEMP/ccg-font-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
       - name: Measure all paired cold device and route runs
+        id: paired_measurements
         if: steps.scope.outputs.measure == 'true'
         env:
           CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
@@ -248,6 +260,12 @@ jobs:
           console.log(JSON.stringify(summary,null,2));
           if(summary.some(row=>!row.passed))throw Error('Font request or paired LCP/CLS qualification failed');
           NODE
+      - name: Verify the shared catalogue in every paired cold report
+        if: always() && steps.scope.outputs.measure == 'true' && steps.paired_measurements.outcome == 'success'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
+        run: |
+          node candidate/scripts/verify-paired-font-catalogue-network.mjs font-pilot-reports $CCG_FONT_SLUGS > font-pilot-reports/paired-catalogue-network.json
       - name: Preserve all raw font comparison reports
         if: always() && steps.scope.outputs.measure == 'true'
         uses: actions/upload-artifact@v4
