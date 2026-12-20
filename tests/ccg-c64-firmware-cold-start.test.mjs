@@ -1,4 +1,4 @@
-// Controlled cold HTTP measurement of the exact old/new verified firmware helpers.
+// Controlled cold HTTP measurement of the exact PR base/candidate verified firmware helpers.
 // Does not claim whole emulator boot or production network timings.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -71,13 +71,16 @@ try{
         assert.deepEqual(value.keys,HOSTED_C64_ROMS.map(s=>s.key));
         assert.deepEqual(value.bytes,HOSTED_C64_ROMS.map(s=>s.bytes));
         assert.deepEqual(requests.slice().sort(),[...assets.keys()].sort());
-        assert.equal(maxPending,variant==="baseline"?1:3);
+        // The moving PR base may already fetch concurrently. Its concurrency
+        // is diagnostic; every candidate must overlap all three verified requests.
+        if (variant === "candidate") assert.equal(maxPending, 3);
+        else assert.ok(maxPending >= 1 && maxPending <= HOSTED_C64_ROMS.length);
         const record={mobile,variant,elapsedMs:value.elapsedMs,maxConcurrentRequests:maxPending,delayPerResponseMs:delay};
         result.push(record);console.log(JSON.stringify(record));
       }
     }
   }
-  console.log("PASS: actual old/new modules in Chromium; exact firmware hashes verified, three cold requests overlap.");
+  console.log("PASS: actual base/candidate modules in Chromium; exact firmware hashes verified, three candidate cold requests overlap.");
 }finally{
   if(session)await wd("DELETE","/session/"+session).catch(()=>{});
   if(driver)driver.kill();
