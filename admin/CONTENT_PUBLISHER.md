@@ -20,6 +20,12 @@ Video additions, historical award additions and existing-game edits read the aut
 
 A lost response is reconciled against the exact commit at the target ref. Only a definite protected-main rejection on the original revision can use the existing pull-request fallback; ambiguous failures do not create another submission. Git ref updates are never forced. Existing-game edits also compare the full original selected record with the pinned GitHub record before writing. If any field changed, save a copy of your draft and use **Reload selected game from GitHub** to explicitly discard and reload the latest fields and artwork. Unchanged source URL lists are retained. Switching games clears selected art and prevents old asynchronous image conversions from restoring it. This is transaction and stale-form protection, not yet full draft or cross-session editing recovery.
 
+## Recovering new-content drafts
+
+New-game, video-feature and award forms automatically save allowlisted text and selections in this browser after the normal admin role check. Use **Restore draft** to load the saved form or **Discard saved draft** to remove it without changing the current form. Restore requires confirmation and does not submit anything. Selected artwork files and authentication credentials are not saved; reselect artwork before submitting. Drafts remain until explicitly discarded, even after publishing. Existing-game edits use the original-record safety check and are not yet autosaved. Browser storage can be cleared by the browser or user and is not a server backup. If it is unavailable, keep a separate copy. Other-tab modifications are detected before normal writes; this is not an atomic storage lock.
+
+New video features must have a unique YouTube ID across Retro Specials, Retro Events, and Amiga Demo/Music, with a unique slug within the selected collection. All three sources are checked at one pinned GitHub revision; unavailable data stops publication rather than allowing a duplicate. Existing game-video association and edition handling are unchanged.
+
 ## Adding a game
 
 The game form collects the authoritative fields used by `games/games.json`:

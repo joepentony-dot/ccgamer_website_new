@@ -77,7 +77,8 @@ test('all source writers retain the immutable source revision for the resulting 
   const js = fs.readFileSync('admin/js/content-publisher.js', 'utf8');
   const edit = fs.readFileSync('admin/js/content-publisher-existing-game-update.js', 'utf8');
   assert.match(js, /githubFileExists\(\{ \.\.\.config, branch: baseSha \}, sourcePath\)/);
-  assert.match(js, /fetchGithubJsonFile\(\{ \.\.\.config, branch: baseSha \}, sourcePath\)/);
+  assert.match(js, /const snapshot = \{ \.\.\.config, branch: baseSha \};/);
+  assert.match(js, /fetchGithubJsonFile\(snapshot, SOURCE_PATHS\[type\]\)/);
   assert.match(js, /const headSha = sourceBase \|\| baseSha;/);
   assert.match(js, /parents: \[headSha\]/);
   assert.match(js, /validateRepositoryArtwork\(\{ \.\.\.config, branch: sourceBase \}, entry.thumbnail/);

@@ -1,4 +1,6 @@
 import { ensureRole, startAccessMonitor } from './guard.js';
+import { installPublisherDrafts } from './content-publisher-drafts.mjs?v=20261220';
+import { findFeatureDuplicate } from './content-publisher-feature-identity.mjs?v=20261220';
 import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
@@ -123,6 +125,21 @@ async function init() {
     resetGameForm();
     resetFeatureForm();
     resetZzapForm();
+    installPublisherDrafts({
+      userId: access.session?.user?.id,
+      forms: { game: el.gameForm, feature: el.featureForm, zzap: el.zzapForm },
+      canUseGameDraft: () => document.querySelector('[data-game-edit-mode]')?.value !== 'edit',
+      gameMode: document.querySelector('[data-game-edit-mode]'),
+      onRestore(kind) {
+        if (kind === 'game') {
+          state.gameSlugTouched = true; state.gameIdTouched = true; state.gameDescriptionTouched = true;
+          updateGameCanonicalPreview(); renderVideoPreview('game');
+          document.querySelector('[data-game-field="description"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (kind === 'feature') {
+          state.featureSlugTouched = true; renderVideoPreview('feature');
+        } else updateZzapPreview();
+      }
+    });
     document.body.dataset.publisherReady = 'true';
   } catch (error) {
     document.body.dataset.publisherReady = 'true';
@@ -755,6 +772,8 @@ async function publishGame(event) {
     return;
   }
 
+  const thumbnailFile = el.gameThumbnailFile?.files?.[0] || null;
+  const box3dFile = el.gameBox3dFile?.files?.[0] || null;
   const publishButton = document.querySelector('[data-publish-game]');
   setButtonBusy(publishButton, true, 'Publishing…');
   resetPipeline();
@@ -787,7 +806,6 @@ async function publishGame(event) {
       }
     ];
 
-    const thumbnailFile = el.gameThumbnailFile?.files?.[0] || null;
     if (thumbnailFile) {
       await validateSelectedArtwork(thumbnailFile, entry.thumbnail, NEW_GAME_THUMBNAIL_MAX_BYTES, 'Thumbnail');
       files.push({
@@ -798,7 +816,6 @@ async function publishGame(event) {
       await validateRepositoryArtwork({ ...config, branch: sourceBase }, entry.thumbnail, NEW_GAME_THUMBNAIL_MAX_BYTES, 'Thumbnail', true);
     }
 
-    const box3dFile = el.gameBox3dFile?.files?.[0] || null;
     const boxPath = box3dPathForSlug(entry.slug);
     if (box3dFile) {
       await validateSelectedArtwork(box3dFile, boxPath, NEW_GAME_BOX3D_MAX_BYTES, '3D box');
@@ -851,11 +868,11 @@ async function publishFeature(event) {
   try {
     const sourcePath = SOURCE_PATHS[entry.type];
     const baseSha = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
-    const latestEntries = await fetchGithubJsonFile({ ...config, branch: baseSha }, sourcePath);
-    if (!Array.isArray(latestEntries)) throw new Error(`${sourcePath} is not an array.`);
-
-    const duplicate = latestEntries.find((item) => String(item?.slug || '').toLowerCase() === entry.slug.toLowerCase());
-    if (duplicate) throw new Error(`Slug already exists in ${sourcePath}: ${duplicate.title || duplicate.slug}.`);
+    const snapshot = { ...config, branch: baseSha };
+    const datasets = Object.fromEntries(await Promise.all(Object.keys(FEATURE_LABELS).map(async type => [type, await fetchGithubJsonFile(snapshot, SOURCE_PATHS[type])])));
+    const duplicate = findFeatureDuplicate(entry, datasets);
+    if (duplicate) throw new Error(`${duplicate.reason} already exists in ${duplicate.type}: ${duplicate.record.title || duplicate.record.slug}. Nothing was saved.`);
+    const latestEntries = datasets[entry.type];
 
     entry.order = getNextOrder(latestEntries);
     const nextEntries = [...latestEntries, entry];
@@ -1043,7 +1060,7 @@ function buildFeatureEntry() {
 
 function validateFeatureEntry(entry) {
   const errors = [];
-  if (!SOURCE_PATHS[entry.type]) errors.push('Choose a supported video section.');
+  if (!Object.hasOwn(FEATURE_LABELS, entry.type)) errors.push('Choose a supported video section.');
   if (!entry.title) errors.push('Title is required.');
   if (!entry.slug || entry.slug !== featureValue('slug')) errors.push('Slug must be lowercase kebab-case.');
   if (entry.type === 'retro-specials' && entry.slug.length > RETRO_SPECIAL_MAX_SLUG_LENGTH) errors.push(`Retro Special slugs must be ${RETRO_SPECIAL_MAX_SLUG_LENGTH} characters or fewer.`);

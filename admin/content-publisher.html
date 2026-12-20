@@ -92,6 +92,13 @@
       </div>
 
       <form class="publisher-form" data-game-form novalidate>
+        <div class="publisher-card publisher-card--subtle" data-publisher-draft>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-draft-restore disabled>Restore draft</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-draft-discard disabled>Discard saved draft</button>
+          </div>
+          <small data-draft-status role="status">Checking browser draft storage…</small>
+        </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Title *
             <input type="text" data-game-field="title" autocomplete="off" required />
@@ -254,6 +261,13 @@
       </div>
 
       <form class="publisher-form" data-feature-form novalidate>
+        <div class="publisher-card publisher-card--subtle" data-publisher-draft>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-draft-restore disabled>Restore draft</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-draft-discard disabled>Discard saved draft</button>
+          </div>
+          <small data-draft-status role="status">Checking browser draft storage…</small>
+        </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Section *
             <select data-feature-field="type" required>
@@ -339,6 +353,13 @@
       </div>
 
       <form class="publisher-form" data-zzap-form novalidate>
+        <div class="publisher-card publisher-card--subtle" data-publisher-draft>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-draft-restore disabled>Restore draft</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-draft-discard disabled>Discard saved draft</button>
+          </div>
+          <small data-draft-status role="status">Checking browser draft storage…</small>
+        </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Magazine year *
             <input type="number" min="1985" max="2100" data-zzap-field="year" placeholder="1990" required />
@@ -444,7 +465,7 @@
   <script src="/js/ccg-auth-ui.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-game-seo-snippet.js" defer></script>
   <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-edit-baseline"></script>
-  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-edit-baseline"></script>
+  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-drafts"></script>
   <!-- ADMIN AUTH ISOLATION: do not include /js/ccg-global.js or /js/ccg-community-*.js on admin pages. -->
 </body>
 </html>
