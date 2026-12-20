@@ -180,7 +180,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261216_arena_candidate_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261218_mobile_entry_v5");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -206,7 +206,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261216_staged_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261218_mobile_entry_v5");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -226,7 +226,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261216_arena_candidate_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261218_mobile_entry_v5");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -1995,6 +1995,15 @@ function resetMachine() {
   if (stageNote) stageNote.textContent = "C64 reset. Warp Load returned to normal 1× speed.";
   applyJoystickInput();
   setControlState(vault.snapshot());
+  // The original mounted Aztec CRT resets to a fresh zero-score game.
+  // Reset disposed the previous score reader; restore only its verified
+  // local cabinet, not a ranked attempt or a continuation of the old score.
+  if (activeLibraryEntryId === "owner-crt-more-aztec-challenge" &&
+      currentSessionGame.gameKey === "library:" + activeLibraryEntryId &&
+      mountedCartridge?.kind === "crt" && mountedCartridge.bytes instanceof Uint8Array) {
+    const entry = onlineLibraryEntries.find(item => item.id === activeLibraryEntryId);
+    if (entry) void mountSelectedArenaPreview(entry, mountedCartridge.bytes);
+  }
 }
 
 function setWarpLoad(value) {
