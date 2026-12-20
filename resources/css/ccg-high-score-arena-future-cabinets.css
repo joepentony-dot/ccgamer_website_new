@@ -82,16 +82,15 @@
   box-shadow:inset 0 0 0 2px #243d55,inset 0 0 12px #000;
  }
  .ccg-future-local-score{left:3%}.ccg-future-local-board{right:3%}
- .ccg-future-local-score>span,.ccg-future-local-score>small,.ccg-future-local-board>span{color:#a9dcff;font:700 clamp(5px,5.5cqw,11px)/1.2 Arial,sans-serif;white-space:nowrap}
+ .ccg-future-local-score>span,.ccg-future-local-score>small{color:#a9dcff;font:700 clamp(5px,5.5cqw,11px)/1.2 Arial,sans-serif;white-space:nowrap}
  .ccg-future-local-score>strong{color:#72d7ff;font:700 clamp(8px,12cqw,25px)/1.15 monospace;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 8px #0c9dff;max-width:100%;overflow:hidden}
- .ccg-future-local-board>strong:not(.ccg-arena-compact-title){color:#72d7ff;font:700 clamp(6px,8cqw,15px)/1.2 Arial,sans-serif;white-space:nowrap}
 }
 
 /* Art-specific panels: normalized against the actual 1672×941 artwork.
    Paradroid's display apertures are above the robots, not at the bottom. */
 .ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"]{
  --score-x:.049;--score-y:.777;--score-w:.154;--score-h:.126;
- --board-x:.791;--board-y:.777;--board-w:.157;--board-h:.126;
+ --board-x:.791;--board-y:.55;--board-w:.157;--board-h:.353;
 }
 .ccg-c64-screen-stage[data-ccg-arena-frame="paradroid"]{
  --score-x:.03;--score-y:.23;--score-w:.165;--score-h:.192;
@@ -154,7 +153,14 @@
 .ccg-future-local-score>span,.ccg-future-local-score>small{
  max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere;
 }
-.ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"] .ccg-future-local-board>span{
- white-space:normal;text-align:center;line-height:1.2;
+/* Extend the Aztec panel upward within the right artwork column. The
+   lower edge stays aligned to its original display; the game opening,
+   left score aperture and artwork dimensions remain unchanged. */
+@media(min-width:761px){
+ .ccg-c64-console:not(:fullscreen) .ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"]:not(:fullscreen)>.ccg-future-local-board{
+  border-color:#c4a06e;
+  background:linear-gradient(180deg,#172b40,#030a14 20%,#02050a 76%,#142337);
+  box-shadow:0 0 0 2px #372d21,inset 0 0 0 2px #50748b,inset 0 0 9px #000;
+ }
 }
 
