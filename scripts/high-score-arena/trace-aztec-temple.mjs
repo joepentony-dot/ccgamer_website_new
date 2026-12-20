@@ -32,7 +32,8 @@ mkdirSync(out);
 const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
 const observer=createAztecFirstGauntletBoundary();
 let frame=0,mask=0,cursor=0,previous=0;
-const inputs=[],losses=[],motion=[];
+const inputs=[],losses=[],motion=[],transitions=[];
+let lastMode=null;
 function advance(){
  frame++;
  if(frame===950||frame===958)m.cia1.setKey(...KEY_MAP.F1,frame===950);
@@ -55,7 +56,20 @@ function advance(){
  if(frame>fixture.expected.frame&&ram[2]!==previous){
   losses.push({frame,from:previous,to:ram[2],stage:ram[3]});previous=ram[2];
  }
- return readAztecLocalScore(ram,screenBase,vic);
+ const score=readAztecLocalScore(ram,screenBase,vic);
+ if(frame>=fixture.expected.frame){
+  // A card can appear and disappear inside a single joystick block.
+  // Save observed changes for later comparison without accepting a new stage.
+  const state={screenBase,vic,stage:ram[3],players:ram[8],deaths:ram[2],
+   packed:Array.from(ram.subarray(0x60,0x68)),kind:score?.kind??null,
+   card:score?.kind==='scorecard'?score.players:null};
+  const signature=JSON.stringify(state);
+  if(signature!==lastMode){
+   transitions.push({frame,...state,ramSha256:hash(ram)});
+   lastMode=signature;
+  }
+ }
+ return score;
 }
 let display;
 while(frame<fixture.expected.frame){
@@ -71,6 +85,10 @@ function save(){
  const data={frame,inputs,losses,display,ramSha256:hash(m.mem.ram),evidenceOnly:true,level4Qualified:false};
  const rgba=Buffer.from(m.vic2.frameBuffer),rgb=Buffer.alloc(384*272*3);
  for(let i=0,j=0;i<rgba.length;i+=4)for(let k=0;k<3;k++)rgb[j++]=rgba[i+k];
+ if(transitions.length){
+  appendFileSync(resolve(out,'transitions.jsonl'),transitions.map(row=>JSON.stringify(row)).join('\n')+'\n');
+  transitions.length=0;
+ }
  if(motion.length){
   appendFileSync(resolve(out,'motion.jsonl'),motion.map(row=>JSON.stringify(row)).join('\n')+'\n');
   motion.length=0;
