@@ -25,13 +25,13 @@ const crt=new Uint8Array(readFileSync(resolve(media,'aztec-challenge.crt')));ass
 const roms={};for(const spec of HOSTED_C64_ROMS){const b=new Uint8Array(readFileSync(resolve(root,'emulator/c64/firmware',spec.file)));assert.equal(b.length,spec.bytes);assert.equal(hash(b),spec.sha256);roms[spec.key]=b;}
 mkdirSync(out,{recursive:true});
 // Exploratory native input only; a later card is not ranked qualification.
-const LIMIT=22000,FIRE=13887;
+const LIMIT=32000,FIRE=13887;
 // Prior artifacts 17333914640 and 17334351733 show that constant and
 // pulse inputs do not clear level 3. Vision stops in artifact 17335038358
 // reached additional rooms but stalled at ground hazards. The native card tells the
 // player to hold left to stop and right to jump. Frame samples identify
 // falling white vertical hazards and the brown player sprite.
-const policies=[0,{mode:'vision-jump',distance:64,jump:32,hold:24},{mode:'vision-jump',distance:100,jump:48,hold:24}];
+const policies=[0,{mode:'vision-jump',distance:100,jump:48,hold:24},{mode:'vision-jump',distance:100,jump:64,hold:24},{mode:'vision-jump',distance:80,jump:56,hold:24}];
 const label=d=>typeof d==='number'?String(d):`vision-jump-${d.distance}-${d.jump}-hold-${d.hold}`;
 function screenMask(m,policy){
  // Read only the already rendered framebuffer; never alter game memory.
