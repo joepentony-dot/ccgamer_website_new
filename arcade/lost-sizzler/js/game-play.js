@@ -1297,7 +1297,14 @@ const FURNITURE_ITEM_LIMIT=3;
 function furnitureAmbushCell(blocker,attacker){
   if(!blocker)return null;
   const cells=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:Number(blocker.x)+dx,y:Number(blocker.y)+dy}));
-  const open=cells.filter(q=>W.walkable(world.map,q.x,q.y,host)&&!(host.enemies||[]).some(e=>e?.alive&&e.x===q.x&&e.y===q.y)&&!localPlayers().some(p=>p&&p.x===q.x&&p.y===q.y));
+  // Use the canonical safe-cell owner: trap footprints, doors, live
+  // generators, chests, drops, wardens and solid NPCs are not spawn space.
+  const footprint=SYS.lootForbiddenCells(host),roomId=W.roomAt(world,blocker.x,blocker.y);
+  const endpoints=[world.start,world.exit,host.rescue].filter(Boolean);
+  const open=cells.filter(q=>r429LootCellValid(q.x,q.y,footprint)&&
+    (roomId<0||W.roomAt(world,q.x,q.y)===roomId)&&
+    !endpoints.some(e=>e.x===q.x&&e.y===q.y)&&
+    !localPlayers().some(p=>p&&p.x===q.x&&p.y===q.y));
   if(!open.length)return null;
   if(attacker)open.sort((a,b)=>md(b,attacker)-md(a,attacker));
   return open[0];
