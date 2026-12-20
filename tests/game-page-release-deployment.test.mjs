@@ -105,32 +105,3 @@ test('font pilot is generated in disposable staging and checked without rewritin
     fs.rmSync(root,{recursive:true,force:true});
   }
 });
-
-test('scoped regression CSS is generated only for audited staging and is byte-reversible',()=>{
-  const owner=fontPilot;
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-scoped-game-css-'));
-  try{
-    const css=fs.readFileSync(owner.ORIGINAL_REGRESSION_PATH.slice(1),'utf8');
-    const route=owner.GAME_FONT_PILOT_ROUTES[0];
-    fs.mkdirSync(path.join(root,'resources/css'),{recursive:true});
-    fs.writeFileSync(path.join(root,owner.ORIGINAL_REGRESSION_PATH.slice(1)),css);
-    assert.equal(owner.prepareScopedGameRegressionCss(root),false);
-    fs.mkdirSync(path.dirname(path.join(root,route)),{recursive:true});
-    fs.copyFileSync(route,path.join(root,route));
-    const output=path.join(root,owner.SCOPED_REGRESSION_PATH.slice(1));
-    assert.throws(()=>owner.prepareScopedGameRegressionCss(root,true),/missing or stale/);
-    assert.equal(owner.prepareScopedGameRegressionCss(root),true);
-    assert.equal(owner.prepareScopedGameRegressionCss(root,true),true);
-    assert.ok(fs.statSync(output).size<Buffer.byteLength(css));
-    fs.appendFileSync(output,'/* stale */');
-    assert.throws(()=>owner.prepareScopedGameRegressionCss(root,true),/missing or stale/);
-    assert.equal(fs.readFileSync(path.join(root,owner.ORIGINAL_REGRESSION_PATH.slice(1)),'utf8'),css);
-    for(const route of owner.GAME_FONT_PILOT_ROUTES){
-      const original=owner.normaliseHtml(fs.readFileSync(route,'utf8'),{root:process.cwd(),relativePath:route}).html;
-      const scoped=owner.applyScopedGameRegressionCss(original,route);
-      assert.equal(scoped,original.replace(owner.ORIGINAL_REGRESSION_PATH,owner.SCOPED_REGRESSION_PATH));
-      assert.equal(owner.applyScopedGameRegressionCss(scoped,route),scoped);
-      assert.equal(owner.applyScopedGameRegressionCss(scoped,route,true),original);
-    }
-  }finally{fs.rmSync(root,{recursive:true,force:true});}
-});

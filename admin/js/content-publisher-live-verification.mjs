@@ -269,30 +269,8 @@ function reverseGameFontPilot(html, slug) {
     .replace(masters[0].tag,masters[0].tag.replace(pilot,master))+html.slice(headEnd);
 }
 
-function reverseScopedGameRegressionCss(html, slug) {
-  const original = '/resources/css/ccg-ui-regression-fixes.css';
-  const scoped = '/resources/css/ccg-ui-regression-single-game.css';
-  if (!html.includes(scoped)) return html;
-  if (!GAME_FONT_ROLLOUT_SLUGS.has(slug) || html.includes(original) ||
-      html.split(scoped).length !== 2 || html.split('</head>').length !== 2 ||
-      !/<html\b[^>]*\bdata-ccg-page="single-game"/i.test(html) ||
-      !html.includes('data-ccg-prefilled="true"')) return null;
-  const end = html.indexOf('</head>');
-  const head = html.slice(0,end);
-  const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(m=>m[0]);
-  const canonical = links.filter(tag=>/\brel=["']canonical["']/i.test(tag));
-  if (canonical.length !== 1 || !canonical[0].includes('href="https://www.cheekycommodoregamer.co.uk/games/'+slug+'/"')) return null;
-  const owned = links.filter(tag=>tag.includes(scoped));
-  if (owned.length !== 1 || !owned[0].includes('href="'+scoped+'"') ||
-      !/\brel="stylesheet"/.test(owned[0]) ||
-      !/\bdata-ccg-public-header-first-paint-style="true"/.test(owned[0])) return null;
-  return head.replace(owned[0],owned[0].replace('href="'+scoped+'"','href="'+original+'"'))+html.slice(end);
-}
-
 export function normaliseDeployedGameHtml(liveHtml, slug, sourceGame) {
   let html = reverseGameFontPilot(String(liveHtml || ''), slug);
-  if (html === null) return null;
-  html = reverseScopedGameRegressionCss(html, slug);
   if (html === null) return null;
   // Reverse only the canonical staging marker, bound to the same catalogue
   // slug and the actual reserved image state. All other bytes still compare.

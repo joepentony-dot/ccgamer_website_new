@@ -31,8 +31,6 @@ on:
       - "scripts/audit-nav-more-browser.js"
       - "scripts/audit-global-shell-browser.js"
       - "scripts/normalize-public-header-shell.js"
-      - "scripts/derive-single-game-regression-css.cjs"
-      - "resources/css/ccg-ui-regression-fixes.css"
       - "tests/nav-discovery-scroll.test.mjs"
       - "tests/navigation-active-state.test.mjs"
       - "tests/global-shell-auth.test.mjs"
@@ -68,8 +66,6 @@ on:
       - "scripts/audit-nav-more-browser.js"
       - "scripts/audit-global-shell-browser.js"
       - "scripts/normalize-public-header-shell.js"
-      - "scripts/derive-single-game-regression-css.cjs"
-      - "resources/css/ccg-ui-regression-fixes.css"
       - "tests/nav-discovery-scroll.test.mjs"
       - "tests/navigation-active-state.test.mjs"
       - "tests/global-shell-auth.test.mjs"
@@ -129,9 +125,8 @@ jobs:
           set -euo pipefail
           stage="$(mktemp -d)"
           trap 'rm -rf "$stage"' EXIT
-          rsync -a --include='*/' --include='*.html' --include='/resources/css/ccg-master.css' --include='/resources/css/ccg-ui-regression-fixes.css' --exclude='*' ./ "$stage/"
+          rsync -a --include='*/' --include='*.html' --include='/resources/css/ccg-master.css' --exclude='*' ./ "$stage/"
           test -s "$stage/resources/css/ccg-master.css"
-          test -s "$stage/resources/css/ccg-ui-regression-fixes.css"
           node scripts/normalize-public-header-shell.js --root "$stage"
           node scripts/normalize-public-header-shell.js --root "$stage" --check
 

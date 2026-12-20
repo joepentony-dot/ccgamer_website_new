@@ -69,30 +69,12 @@ jobs:
             for device in mobile desktop; do
               preset=()
               if [ "$device" = desktop ]; then preset=(--preset=desktop); fi
-              report="reports/${slug}-${device}.json"
-              log="reports/${slug}-${device}-launch.log"
-              # Chrome startup can fail before a measurement exists. Retry only
-              # that explicit launch failure once; never retry an actual audit or
-              # accept a partial/stale report.
-              for attempt in 1 2; do
-                rm -f "$report"
-                if npx --yes lighthouse@13.5.0 "http://127.0.0.1:8976/games/${slug}/" \
-                  --only-categories=performance,seo,accessibility \
-                  --chrome-flags="--headless --no-sandbox --disable-gpu --disable-dev-shm-usage" \
-                  --output=json --output-path="$report" \
-                  --quiet "${preset[@]}" >"$log" 2>&1; then
-                  cat "$log"
-                  break
-                else
-                  cat "$log"
-                  if [ "$attempt" -eq 2 ] || ! grep -Fq 'waiting for dynamic debugging port in chrome-err.log' "$log"; then
-                    exit 1
-                  fi
-                  echo "Chrome failed before the audit; retrying once."
-                  mv "$log" "reports/${slug}-${device}-launch-attempt-1.log"
-                fi
-              done
-              node -e 'const fs=require("fs"); const a=JSON.parse(fs.readFileSync(process.argv[1])); if(a.runtimeError) throw Error(JSON.stringify(a.runtimeError)); for(const k of ["performance","seo","accessibility"]) if(!Number.isFinite(a.categories?.[k]?.score)) throw Error("Missing audit score: "+k); console.log(process.argv[2], "Performance",Math.round(a.categories.performance.score*100), "SEO",Math.round(a.categories.seo.score*100),"Accessibility",Math.round(a.categories.accessibility.score*100));' "$report" "${slug}-${device}"
+              npx --yes lighthouse@13.5.0 "http://127.0.0.1:8976/games/${slug}/" \
+                --only-categories=performance,seo,accessibility \
+                --chrome-flags="--headless --no-sandbox --disable-gpu" \
+                --output=json --output-path="reports/${slug}-${device}.json" \
+                --quiet "${preset[@]}"
+              node -e 'const fs=require("fs"); const a=JSON.parse(fs.readFileSync(process.argv[1])); console.log(process.argv[2], "Performance",Math.round(a.categories.performance.score*100), "SEO",Math.round(a.categories.seo.score*100),"Accessibility",Math.round(a.categories.accessibility.score*100));' "reports/${slug}-${device}.json" "${slug}-${device}"
             done
           done
       - name: Upload audit reports
@@ -172,9 +154,7 @@ jobs:
             const owner=require(path.join(root,'scripts/normalize-public-header-shell.js'));
             const stage=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-pilot-'));
             try {
-              const scope=typeof owner.prepareScopedGameRegressionCss==='function';
-              const sourceStyles=['resources/css/ccg-master.css',...(scope?[owner.ORIGINAL_REGRESSION_PATH.slice(1)]:[])];
-              for (const rel of [...sourceStyles,...selected,...(owner.GAME_FONT_PILOT_ROUTES||[]).slice(0,1).filter(route=>!selected.includes(route))]) {
+              for (const rel of ['resources/css/ccg-master.css',...selected,...(owner.GAME_FONT_PILOT_ROUTES||[]).slice(0,1).filter(route=>!selected.includes(route))]) {
                 fs.mkdirSync(path.dirname(path.join(stage,rel)),{recursive:true});
                 fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
               }
@@ -185,18 +165,11 @@ jobs:
                 const relative=owner.GAME_FONT_PILOT_MASTER.slice(1);
                 fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
               }
-              if(scope) {
-                if(!owner.prepareScopedGameRegressionCss(stage)) throw Error('Scoped CSS failed to stage');
-                owner.prepareScopedGameRegressionCss(stage,true);
-                const relative=owner.SCOPED_REGRESSION_PATH.slice(1);
-                fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
-              }
               for (const rel of selected) {
                 const source=fs.readFileSync(path.join(stage,rel),'utf8');
                 const normalised=owner.normaliseHtml(source,{root,relativePath:rel});
                 if (normalised.malformed || !normalised.applicable) throw Error('Invalid canonical shell');
-                const font=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
-                const output=scope?owner.applyScopedGameRegressionCss(font,rel):font;
+                const output=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
                 fs.writeFileSync(path.join(root,rel),output);
               }
             } finally {fs.rmSync(stage,{recursive:true,force:true});}

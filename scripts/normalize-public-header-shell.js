@@ -5,7 +5,6 @@
 const fs = require("fs");
 const path = require("path");
 const core = require("./normalize-public-header-shell-core.js");
-const { deriveSingleGameRegressionCss, ORIGINAL_REGRESSION_PATH, SCOPED_REGRESSION_PATH, rewriteSingleGameRegressionLink } = require("./derive-single-game-regression-css.cjs");
 
 const MUSIC_PAGE_PATTERN = /^music(?:-|$)/i;
 const MUSIC_GLOBAL_FIRST_PAINT_STYLES = Object.freeze([
@@ -561,28 +560,6 @@ function applyGameFontPilot(html, relativePath) {
     + html.slice(headEnd);
 }
 
-// Use the same already-audited 669 canonical routes as the font rollout.
-function prepareScopedGameRegressionCss(root, check = false) {
-  if (isSourceRepositoryRoot(root)) return false;
-  if (!GAME_FONT_PILOT_ROUTES.some(route => fs.existsSync(path.join(root, route)))) return false;
-  const source = fs.readFileSync(path.join(root, ORIGINAL_REGRESSION_PATH.slice(1)), "utf8");
-  const {css, removed} = deriveSingleGameRegressionCss(source);
-  if (!removed.length || Buffer.byteLength(css) >= Buffer.byteLength(source)) {
-    throw new Error("Scoped game regression CSS: reduction contract changed.");
-  }
-  const destination = path.join(root, SCOPED_REGRESSION_PATH.slice(1));
-  const prior = fs.existsSync(destination) ? fs.readFileSync(destination, "utf8") : null;
-  if (prior !== css) {
-    if (check) throw new Error("Scoped game regression CSS: generated copy missing or stale.");
-    fs.writeFileSync(destination, css, "utf8");
-  }
-  return true;
-}
-
-function applyScopedGameRegressionCss(html, relativePath, reverse = false) {
-  return rewriteSingleGameRegressionLink(html, relativePath, GAME_FONT_PILOT_ROUTES, reverse);
-}
-
 function walkHtmlFiles(root) {
   const files = [];
   const stack = [root];
@@ -606,7 +583,6 @@ function processRoot(root, { check = false } = {}) {
 
   const sourceRepositoryRoot = isSourceRepositoryRoot(absoluteRoot);
   const gameFontPilot = !sourceRepositoryRoot && prepareGameFontPilot(absoluteRoot, check);
-  const scopedGameRegressionCss = !sourceRepositoryRoot && prepareScopedGameRegressionCss(absoluteRoot, check);
   const summary = {
     scanned: 0,
     applicable: 0,
@@ -630,10 +606,6 @@ function processRoot(root, { check = false } = {}) {
     }
 
     const original = fs.readFileSync(filePath, "utf8");
-    // Reverse only our approved staging substitution before re-running the
-    // original header normaliser; it continues to own the full stack/order.
-    const input = !sourceRepositoryRoot && original.includes(SCOPED_REGRESSION_PATH)
-      ? applyScopedGameRegressionCss(original, relative, true) : original;
     const stagedMusicPage = !sourceRepositoryRoot && isMusicPage(original);
     if (stagedMusicPage && !musicStylePaths) {
       musicStylePaths = extractMusicStylePaths(absoluteRoot);
@@ -649,7 +621,7 @@ function processRoot(root, { check = false } = {}) {
 
     const result = sourceRepositoryRoot
       ? core.normaliseHtml(original)
-      : normaliseHtml(input, {
+      : normaliseHtml(original, {
           root: absoluteRoot,
           relativePath: relative,
           masterHeaderMarkup: stagedGenericPage ? masterHeaderMarkup : undefined,
@@ -667,9 +639,7 @@ function processRoot(root, { check = false } = {}) {
     if (result.musicStaticHeaderInserted) summary.musicHeadersInserted += 1;
     if (result.musicStaticModeIdentityInserted) summary.musicModeIdentitiesInserted += 1;
     if (result.publicHeaderInserted) summary.publicHeadersInserted += 1;
-    const fontHtml = gameFontPilot ? applyGameFontPilot(result.html, relative) : result.html;
-    const stagedHtml = scopedGameRegressionCss
-      ? applyScopedGameRegressionCss(fontHtml, relative) : fontHtml;
+    const stagedHtml = gameFontPilot ? applyGameFontPilot(result.html, relative) : result.html;
     if (stagedHtml === original) return;
     summary.changed += 1;
     if (!check) fs.writeFileSync(filePath, stagedHtml, "utf8");
@@ -746,10 +716,6 @@ module.exports = {
   deriveGameFontPilotCss,
   prepareGameFontPilot,
   applyGameFontPilot,
-  ORIGINAL_REGRESSION_PATH,
-  SCOPED_REGRESSION_PATH,
-  prepareScopedGameRegressionCss,
-  applyScopedGameRegressionCss,
   processRoot
 };
 

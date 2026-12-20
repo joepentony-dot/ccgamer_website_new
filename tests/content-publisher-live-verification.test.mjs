@@ -285,30 +285,3 @@ test('catalogue-wide font rollout is strictly reversible without changing public
     }finally{fs.rmSync(temp,{recursive:true,force:true});}
   }
 });
-
-test('scoped CSS deployment reversal is exact for all audited canonical routes', async () => {
-  const {createRequire}=await import('node:module');
-  const owner=createRequire(import.meta.url)('../scripts/normalize-public-header-shell.js');
-  const comparison={status:'ahead',behind_by:0,ahead_by:1};
-  for(const route of owner.GAME_FONT_PILOT_ROUTES){
-    const slug=route.split('/')[1];
-    const source=fs.readFileSync(route,'utf8');
-    const repositoryHtml=owner.normaliseHtml(source,{root:process.cwd(),relativePath:route}).html;
-    const font=owner.applyGameFontPilot(repositoryHtml,route);
-    const liveHtml=owner.applyScopedGameRegressionCss(font,route);
-    assert.notEqual(liveHtml,font);
-    assert.equal(normaliseDeployedGameHtml(liveHtml,slug),repositoryHtml);
-    assert.equal(savedRevisionMatchesLive({slug,repositoryHtml,liveHtml,comparison,pageCommitComparison:comparison}),true);
-    assert.equal(savedRevisionMatchesLive({slug:'new-unapproved-game',repositoryHtml,liveHtml,comparison,pageCommitComparison:comparison}),false);
-    for(const tampered of [
-      liveHtml.replace('href="'+owner.SCOPED_REGRESSION_PATH+'"','href="'+owner.SCOPED_REGRESSION_PATH+'?unexpected"'),
-      liveHtml.replace('</head>','<link rel="stylesheet" href="'+owner.ORIGINAL_REGRESSION_PATH+'"></head>'),
-      liveHtml.replace('</head>','<link rel="stylesheet" href="'+owner.SCOPED_REGRESSION_PATH+'"></head>'),
-      liveHtml.replace('href="'+owner.SCOPED_REGRESSION_PATH+'" data-ccg-public-header-first-paint-style="true"','href="'+owner.SCOPED_REGRESSION_PATH+'" data-unowned="true"'),
-      liveHtml.replace('/games/'+slug+'/"','/games/not-the-same-game/"')
-    ]){
-      assert.notEqual(tampered,liveHtml);
-      assert.equal(savedRevisionMatchesLive({slug,repositoryHtml,liveHtml:tampered,comparison,pageCommitComparison:comparison}),false);
-    }
-  }
-});
