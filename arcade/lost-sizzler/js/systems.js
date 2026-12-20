@@ -10,10 +10,10 @@ window.CCGSystems=(()=>{
   // R429: one bounded footprint used by generation and live loot placement.
   // Positions of inactive/cleared mechanisms remain reserved; a repaired
   // bridge is ordinary walkable ground, but the pit never is.
-  function lootForbiddenCells(host,bridge=host?.weightBridge){
+  function lootForbiddenCells(host,bridge=host?.weightBridge,includeDoors=true){
     const forbidden=new Set();
     const add=q=>{if(q&&Number.isInteger(Number(q.x))&&Number.isInteger(Number(q.y))&&q.x!=null&&q.y!=null)forbidden.add(cell(Number(q.x),Number(q.y)))};
-    for(const rows of [host?.doors,host?.traps,bridge?.pitTiles,host?.rareVortexPit?.cells])for(const q of rows||[])add(q);
+    for(const rows of [includeDoors?host?.doors:[],host?.traps,bridge?.pitTiles,host?.rareVortexPit?.cells])for(const q of rows||[])add(q);
     for(const h of host?.hazardRooms||[])for(const q of h.cells||[])add(q);
     if(bridge&&!bridge.rebuilt&&!bridge.stabilized)for(const q of bridge.bridgeTiles||[])add(q);
     const b=host?.boulderTrap,a=b?.start,z=b?.end;

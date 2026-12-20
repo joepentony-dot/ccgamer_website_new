@@ -1097,15 +1097,15 @@ function floorChallengeRewardCell(){
     occupied(q,host.deathCaches,active)||occupied(q,host.switches,active)||
     occupied(q,host.shrines,active)||occupied(q,host.shops,active)||
     (w.exit?.x===q.x&&w.exit?.y===q.y);
-  const footprint=SYS.lootForbiddenCells(host);
-  const walk=(x,y)=>((x===player.x&&y===player.y)||!footprint.has(x+","+y))&&r417PlayerWalkable(w.map,x,y,host)&&
+  const footprint=SYS.lootForbiddenCells(host),hazards=SYS.lootForbiddenCells(host,undefined,false);
+  const walk=(x,y)=>((x===player.x&&y===player.y)||!hazards.has(x+","+y))&&r417PlayerWalkable(w.map,x,y,host)&&
     !occupied({x,y},host.enemies,live)&&((x===player.x&&y===player.y)||!occupied({x,y},host.chests,active));
   if(!walk(player.x,player.y))return null;
   const queue=[{x:player.x,y:player.y,n:0}],seen=new Set([player.x+","+player.y]);
-  // Stay within eight walkable steps; do not reward through walls or doors.
+  // Stay within eight safe steps; open doors allow transit but never hold rewards.
   for(let i=0;i<queue.length;i++){
     const cell=queue[i];
-    if(cell.n>0&&!blocked(cell))return{x:cell.x,y:cell.y};
+    if(cell.n>0&&!footprint.has(cell.x+","+cell.y)&&!blocked(cell))return{x:cell.x,y:cell.y};
     if(cell.n>=8)continue;
     for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){
       const x=cell.x+dx,y=cell.y+dy,key=x+","+y;

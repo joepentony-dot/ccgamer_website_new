@@ -17,3 +17,16 @@ host.items.push({x:1,y:1,active:true});
 assert.equal(pick({x:5,y:1},{x:1,y:1}),null);
 assert.equal(pick({x:5,y:1},null),null);
 console.log('R433: five reachable loot assertions passed');
+
+// R476: door squares are transit-only, and overlapping hazards stay forbidden.
+host.items=[];host.doors=[{x:3,y:1,open:false,locked:true}];
+const hazard=new Set();
+ctx.SYS={lootForbiddenCells:(_host,_bridge,includeDoors=true)=>new Set([...hazard,...(includeDoors?host.doors.map(d=>d.x+','+d.y):[])])};
+ctx.r417PlayerWalkable=(_map,x,y)=>!host.doors.some(d=>d.x===x&&d.y===y&&(!d.open||d.locked));
+assert.deepEqual(pick({x:5,y:1},{x:1,y:1}),{x:2,y:1},'locked door prevents remote placement');
+host.doors[0].open=true;host.doors[0].locked=false;
+assert.deepEqual(pick({x:5,y:1},{x:1,y:1}),{x:5,y:1},'open door permits safe transit');
+assert.notDeepEqual(pick({x:3,y:1},{x:1,y:1}),{x:3,y:1},'open doorway never receives loot');
+hazard.add('3,1');
+assert.deepEqual(pick({x:5,y:1},{x:1,y:1}),{x:2,y:1},'overlapping hazard remains blocked');
+console.log('R476: four open-door and overlapping hazard assertions passed');

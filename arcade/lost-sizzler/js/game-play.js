@@ -917,7 +917,7 @@ function r423LocalLootCell(origin){
 // Do not cross closed doors, solid NPCs, pits or reserved hazard footprints.
 function r433ReachableLootCell(origin,player){
   if(!origin||!player||!Number.isInteger(player.x)||!Number.isInteger(player.y))return null;
-  const footprint=SYS.lootForbiddenCells(host),key=(x,y)=>x+","+y;
+  const footprint=SYS.lootForbiddenCells(host),hazards=SYS.lootForbiddenCells(host,undefined,false),key=(x,y)=>x+","+y;
   const queue=[{x:player.x,y:player.y}],seen=new Set([key(player.x,player.y)]);
   let best=null,distance=Infinity;
   for(let i=0;i<queue.length;i++){
@@ -925,7 +925,7 @@ function r433ReachableLootCell(origin,player){
     if(d<distance&&r429LootCellValid(q.x,q.y,footprint)){best=q;distance=d;if(d===0)return best;}
     for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
       const x=q.x+dx,y=q.y+dy,k=key(x,y);
-      if(seen.has(k)||world.map[y]?.[x]!==0||footprint.has(k)||!r417PlayerWalkable(world.map,x,y,host))continue;
+      if(seen.has(k)||world.map[y]?.[x]!==0||hazards.has(k)||!r417PlayerWalkable(world.map,x,y,host))continue;
       seen.add(k);queue.push({x,y});
     }
   }
