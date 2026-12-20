@@ -112,3 +112,8 @@ test('closing from receipt diagnostic preserves authoritative outcome without an
 });
 
  test('local-only diagnostics distinguish admission, boot and frame failures',async()=>{const a=setup();a.t.start=async()=>null;assert.equal(await a.run.start(consent),false);assert.equal(a.states.at(-1).reason,'admission-failed');const b=setup({coldBoot:()=>false});assert.equal(await b.run.start(consent),false);assert.equal(b.states.at(-1).reason,'boot-failed');const c=setup();await start(c);assert.equal(c.run.recordFrame({index:2,mask:0,canonical:true,ready:true}),false);assert.equal(c.states.at(-1).reason,'frame-sequence-invalid');});
+
+test('rate-limit start failure retains bounded retry reason without boot or cancel',async()=>{
+ const x=setup();x.t.start=async()=>{x.calls.push(['start']);return {status:'rate-limited',retryAfterSeconds:301,publicRankingUpdated:false};};
+ assert.equal(await x.run.start(consent),false);assert.deepEqual(x.calls.map(c=>c[0]),['start','close']);assert.equal(x.states.at(-1).phase,'local-only');assert.equal(x.states.at(-1).reason,'rate-limited');assert.equal(x.states.at(-1).retryAfterSeconds,301);
+});

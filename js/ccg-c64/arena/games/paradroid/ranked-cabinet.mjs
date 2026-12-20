@@ -1,3 +1,4 @@
+import {arenaRateLimitMessage} from '../../client/arena-rate-limit.mjs';
 /** Default-off verified Paradroid cabinet bridge. Shared ranked lifecycle, no new transport. */
 import {createParadroidNativeController} from './native-ranked-controller.mjs';
 import {createArenaParticipation} from '../../client/arena-participation.mjs';
@@ -8,7 +9,7 @@ const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challenge
 export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController,makeTransport,pilot=false}={}){
  const win=doc?.defaultView;
  if(mediaVerified!==true||!stage||!board||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!isCurrent())return null;
- let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false;
+ let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false,rateLimitWords=null;
  const current=()=>!disposed&&isCurrent();
  const participation=createArenaParticipation({win,onChange:()=>entry?.paint(),onInvalidate:()=>controller?.participationChanged()});
  const status=(phase,words,score,personalBest)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score,personalBest);};
@@ -24,7 +25,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVer
    target.replaceChildren(title,list,note);
   }
  }
- controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),...(makeTransport?{makeTransport}:{}),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>status(s.phase,phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest),onStartStatus:s=>{if(s==='not-ready'||s==='start-failed')status('local-only','SCORE SERVICE NOT READY · PRESS FIRE TO RETRY');}});
+ controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),...(makeTransport?{makeTransport}:{}),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>{if(s.phase!=='local-only'||s.reason)rateLimitWords=s.phase==='local-only'&&s.reason==='rate-limited'?arenaRateLimitMessage(s.retryAfterSeconds):null;status(s.phase,rateLimitWords??phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest);},onStartStatus:s=>{if(s==='preparing')rateLimitWords=null;if(s==='not-ready'||s==='start-failed')status('local-only',rateLimitWords??'SCORE SERVICE NOT READY · PRESS FIRE TO RETRY');}});
  if(!controller){participation.dispose();return null;}
  entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',gameKey:expected.gameKey,win,participation,...(makeTransport?{makeBestTransport:makeTransport}:{}),startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
  refresh=createArenaBoardRefresh({doc,read:controller.readBoard,isCurrent:current,automatic:true});

@@ -206,3 +206,10 @@ for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroi
   }finally{entry.dispose();}
  });
 }
+
+test('Paradroid rate limit notice survives generic start failure callback',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);assert(c);
+ x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'local-only',reason:'rate-limited',retryAfterSeconds:61});x.callbacks.onStartStatus('start-failed');
+ assert(x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
+ c.dispose();
+});

@@ -1,3 +1,4 @@
+import {readArenaRateLimit} from './arena-rate-limit.mjs';
 /** Staged community top-five transport for the existing Arena client. No auto-activation, new auth
  * client, service credentials or direct table writes. SQL remains authoritative.
  * Caller must obtain explicit name consent and await start BEFORE cold boot.
@@ -97,6 +98,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(closed||requestInFlight||phase!=='idle'||consent!==true||!validName(publishName)||board!=='alltime'||challengeSlug!==null)return null;
    phase='starting';const r=await attempt({action:'start',gameKey:p.gameKey,catalogId:p.catalogId,mediaSha256:p.mediaSha256,mediaBytes:p.mediaBytes,rulesVersion:1,board,publishName});
    if(closed)return null;
+   const rateLimit=readArenaRateLimit(r);if(rateLimit){phase='unavailable';return rateLimit;}
    if(!validReceipt(r,'started')||!trusted(r)||!UUID.test(r.attemptId||'')||!NONCE.test(r.nonce||'')||!Number.isFinite(Date.parse(r.expiresAt))||Date.parse(r.expiresAt)<=Date.now()){phase='unavailable';return null;}
    receipt={attemptId:r.attemptId,nonce:r.nonce};phase='started';return simple(r);
   },
