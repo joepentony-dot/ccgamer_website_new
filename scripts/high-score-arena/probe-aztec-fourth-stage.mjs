@@ -62,7 +62,11 @@ function screenMask(m,policy){
   if(pit.subarray(x,x+8).every(v=>v===1))return 8; // RIGHT: jump across floor opening
   if(groundWhite[x]&&groundWhite[x+1]&&groundWhite[x+2])return 8; // jump over ground hazard
  }
- for(let x=Math.max(32,Math.ceil(center));x<=Math.min(351,right+policy.distance);x++){
+ // The white doorway jambs occupy x=32..47 and x=336..351.
+ // Artifact 17342734026 shows permanent LEFT at x=40..47 in the
+ // grey room; the sprite remains at the entrance through frame 32000.
+ // Exclude the static door edges, not the interior falling hazards.
+ for(let x=Math.max(48,Math.ceil(center));x<=Math.min(335,right+policy.distance);x++){
   // A three-column low hazard is approached for a jump, not held forever.
   if(groundWhite[x]&&groundWhite[x+1]&&groundWhite[x+2]){x+=2;continue;}
   if(hazards[x]&&hazards[x+1])return 4;
