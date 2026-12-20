@@ -43,7 +43,9 @@ class FaceOffHoldTests(unittest.TestCase):
         for path in (ROOT/"docs/desktop-immersive-source-pins").glob("part-*.json"):
             data=json.loads(path.read_text())
             self.assertNotIn("face-off", [r["slug"] for r in data])
-        self.assertFalse(json.loads((ROOT/"emulator/c64/desktop-cabinets.json").read_text())["entries"])
+        rows=json.loads((ROOT/"emulator/c64/desktop-cabinets.json").read_text())["entries"]
+        self.assertNotIn("face-off",[row["slug"] for row in rows])
+        self.assertNotIn("archive-02972",[row["entryId"] for row in rows])
         self.assertEqual(index["entryCount"],444)
 
 if __name__=="__main__":

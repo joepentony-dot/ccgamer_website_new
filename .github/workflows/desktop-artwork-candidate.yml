@@ -53,6 +53,8 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_desktop_game_overlay_routes.py -v
           node --test tests/desktop-game-artwork-cabinet.test.mjs tests/desktop-game-artwork-runtime.test.mjs
+          python scripts/verify-desktop-immersive-serving.py
+          node tests/desktop-immersive-serving-release.mjs
       - name: Verify native compilation selection against the original CRT
         run: node tests/desktop-artwork-turrican-native.mjs
       - name: Render six source-art pilots outside the checkout
@@ -221,7 +223,8 @@ jobs:
                   assert image.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
               rendered.add(path)
           assert set(batch.glob('images/*/overlay.webp'))==rendered
-          assert not json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries']
+          # Serving copies are independently validated against the exact owner-approved manifest.
+          assert all(r['slug']!='face-off' and r['entryId']!='archive-02972' for r in json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries'])
           print('Catalogue candidate results:',dict(Counter(r['status'] for r in rows)))
           print('Verified candidate images:',len(rendered),'bytes:',sum(p.stat().st_size for p in rendered))
           for row in failed: print('RENDER FAILED',row)
@@ -302,7 +305,8 @@ jobs:
               with Image.open(p) as im:
                   assert im.size==(1600,900)
                   assert im.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
-          assert not json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries']
+          # Serving copies are independently validated against the exact owner-approved manifest.
+          assert all(r['slug']!='face-off' and r['entryId']!='archive-02972' for r in json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries'])
           PY
       - name: Qualify corrected bezel mounting and real compilation switching
         run: |

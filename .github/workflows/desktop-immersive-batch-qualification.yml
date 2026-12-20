@@ -8,6 +8,12 @@ on:
       - 'scripts/build-desktop-game-overlays.py'
       - 'tests/test_desktop_immersive*.py'
       - 'tests/desktop-artwork-all-browser.mjs'
+      - 'tests/desktop-immersive-serving-release.mjs'
+      - 'scripts/verify-desktop-immersive-*.py'
+      - 'emulator/c64/desktop-cabinets.json'
+      - 'resources/images/emulator-cabinets/**'
+      - 'docs/desktop-immersive-serving-approval.json'
+      - 'docs/desktop-immersive-compact-review-ledger.json'
       - 'tests/desktop-artwork-face-off-hold-browser.mjs'
       - 'docs/desktop-immersive-source-pins/**'
       - 'docs/desktop-immersive-manual-records.json'
@@ -39,13 +45,12 @@ jobs:
       - name: Verify exact candidate head and safe desktop-only configuration
         run: |
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
-          python -m pip install 'Pillow==11.3.0'
+          python -m pip install 'Pillow==11.3.0' 'PyYAML==6.0.2'
           python -m unittest discover -s tests -p 'test_desktop_immersive*.py' -v
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          assert not json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries']
-          PY
+          python scripts/verify-desktop-immersive-serving.py --browser-output "$RUNNER_TEMP/immersive-serving-exact"
+          node tests/desktop-immersive-serving-release.mjs
+      - name: Qualify actual Pages staging and size before any deployment
+        run: python scripts/verify-desktop-immersive-staged-size.py
       - name: Fetch only pinned C64 source bytes and render off-checkout
         run: |
           python scripts/build-desktop-immersive-batch.py --source "$RUNNER_TEMP/immersive-source" --registry docs/desktop-immersive-source-pins --output "$RUNNER_TEMP/immersive-batch" --fetch --workers 8
@@ -59,6 +64,7 @@ jobs:
           export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           export CCG_EXPECTED_IMMERSIVE_COUNT="$(python -c 'import json;print(json.load(open("docs/desktop-immersive-source-pins/index.json"))["entryCount"])')"
+          CCG_EXPECTED_IMMERSIVE_COUNT=448 CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-serving-exact" node tests/desktop-artwork-all-browser.mjs
           CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-batch" node tests/desktop-artwork-all-browser.mjs
           CCG_EXPECTED_IMMERSIVE_COUNT=1 CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-android" node tests/desktop-artwork-all-browser.mjs
           CCG_FACE_OFF_HOLD_DIR="$RUNNER_TEMP/face-off-artwork-hold" node tests/desktop-artwork-face-off-hold-browser.mjs
