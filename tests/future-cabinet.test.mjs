@@ -66,7 +66,7 @@ test('Paradroid score glyph pairs and terminal confirmation are fail-closed (syn
 
 test('Aztec live packed-decimal fields require original score routines and qualified VIC mode',async()=>{
  const {readAztecLocalScore}=await import('../js/ccg-c64/arena/view/future-local-score.mjs');
- const ram=new Uint8Array(65536);ram[8]=2;
+ const ram=new Uint8Array(65536);ram[3]=0x31;ram[8]=2;
  ram.set(Buffer.from('a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10','hex'),0x11ba);
  ram.set(Buffer.from('f818b56069109560b56169009561b56269009562b56369009563','hex'),0x1456);
  ram.set([0x90,0x78,0x56,0x34,0x40,0,0,0],0x60);

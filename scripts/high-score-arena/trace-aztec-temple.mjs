@@ -31,7 +31,9 @@ mkdirSync(out);
 // Standard active-high masks: up 1, down 2, left 4, right 8, FIRE 16.
 const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
 const observer=createAztecFirstGauntletBoundary();
-const traceScoreCode=process.argv[4]==="--trace-score-code";
+const verifyVermin=process.argv[4]==="--verify-vermin";
+const traceScoreCode=verifyVermin||process.argv[4]==="--trace-score-code";
+const finalEvents=[];
 let frame=0,mask=0,cursor=0,previous=0;
 const inputs=[],losses=[],motion=[],transitions=[];
 let lastMode=null;
@@ -41,8 +43,17 @@ function advance(){
  m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
  const ram=m.mem.ram,r=m.vic2.regs,screenBase=(m.cia2.vicBank+((r[24]>>>4)*1024))&65535;
  const vic={d011:r[17],d016:r[22],d018:r[24]};
- if(frame>=940&&frame<=fixture.expected.frame){
-  assert.equal(observer.observe({ram,screenBase,vic,frame,ran:true}),null);
+ if(frame>=940&&(verifyVermin||frame<=fixture.expected.frame)){
+  const event=observer.observe({ram,screenBase,vic,frame,ran:true});
+  if(event)finalEvents.push(event);
+  if(!verifyVermin||frame<17937)assert.equal(event,null);
+  if(verifyVermin){
+   assert.notEqual(observer.phase,'invalid',`Invalid native boundary at ${frame}`);
+   if(frame===15157)assert.equal(observer.templeClear?.score,3760);
+   if(frame===15316)assert.equal(observer.phase,'level4-active');
+   if(frame===17908)assert.equal(observer.phase,'level4-returning');
+   if(frame===17937)assert.deepEqual(event,{kind:'aztec-fourth-challenge-evidence',score:3910,frame:17937,stableFrames:25,verified:false,eligibleForSubmission:false});
+  }
  }
  // Keep exact VIC positions around each jump and collision without saving
  // snapshots. X uses a ninth bit per sprite in register 16.
@@ -83,7 +94,7 @@ assert.equal(display.players[0].level,3);
 const replay=process.argv[3]?readFileSync(process.argv[3],'utf8').split(/\r?\n/):null;
 const lines=replay??createInterface({input:process.stdin});
 function save(){
- const data={frame,inputs,losses,display,ramSha256:hash(m.mem.ram),evidenceOnly:true,level4Qualified:false};
+ const data={frame,inputs,losses,display,ramSha256:hash(m.mem.ram),evidenceOnly:true,level4Qualified:false,...(verifyVermin?{observerPhase:observer.phase,templeClear:observer.templeClear,finalEvents}:{} )};
  const rgba=Buffer.from(m.vic2.frameBuffer),rgb=Buffer.alloc(384*272*3);
  for(let i=0,j=0;i<rgba.length;i+=4)for(let k=0;k<3;k++)rgb[j++]=rgba[i+k];
  if(transitions.length){
@@ -108,4 +119,12 @@ for await(const line of lines){
  mask=next;inputs.push({frames,mask});
  for(let i=0;i<frames;i++)display=advance();
  save();
+}
+
+if(verifyVermin){
+ assert.equal(frame,20390);
+ assert.deepEqual(losses,[16075,16470,17096,17502,17908].map((frame,i)=>({frame,from:i,to:i+1,stage:52})).concat({frame:17911,from:5,to:0,stage:52}));
+ assert.equal(finalEvents.length,1);assert.equal(observer.final?.score,3910);
+ assert.equal(hash(m.mem.ram),'0145d6973cd2c79c87d9a464d81ebf3a5f5107f822f6f76d9a8e247e6c2a16c0');
+ console.log('Native Vermin local final confirmed once; no ranked qualification.');
 }
