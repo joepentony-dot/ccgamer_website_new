@@ -17,6 +17,19 @@ test('public-name policy allows meaningful international gaming aliases but reje
   assert.equal(auth.validatePublicName('A'.repeat(64), 64), 'A'.repeat(64));
 });
 
+test('legacy profile compatibility is limited to the exact previously accepted handle', () => {
+  const long='legacy-handle-with-longer-name';
+  assert.equal(auth.validatePublicName(long),null);
+  assert.equal(auth.validateProfileUsername(long,long), long);
+  assert.equal(auth.validateProfileUsername(long,null), null);
+  assert.equal(auth.validateProfileUsername(long.toUpperCase(),long), null);
+  assert.equal(auth.validateProfileUsername(long+'x',long), null);
+  assert.equal(auth.validateProfileUsername('a'.repeat(32),'a'.repeat(32)), null);
+  assert.equal(auth.validateProfileUsername('player-abc123','player-abc123'), null);
+  assert.equal(auth.validateProfileUsername('a'.repeat(25)+'@mail.com','a'.repeat(25)+'@mail.com'), null);
+  assert.equal(auth.validateProfileUsername('玩家',long), '玩家');
+});
+
 test('signup sends only the selected public name, preserves optional preferences, and waits for confirmation before profile writes', async () => {
   const calls = [];
   globalThis.window = { ccgSupabase: { getClient: () => ({

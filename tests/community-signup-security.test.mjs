@@ -15,8 +15,10 @@ function setup(initialProfile) {
   const handlers = {}, message = { dataset: {} }, button = { disabled: false };
   const forms = {};
   const writes = [], recoveryInput = {value:''};
-  let profile = initialProfile;
   const user = {id:'fc18fb47-0000-4000-8000-000000000001'};
+  let profile = initialProfile === undefined ? undefined : { id: user.id, ...initialProfile };
+  let recoveryUpdateMatched = true;
+  const updates = [];
   const calls = [], fields = {username:'RetroFan64',display_name:"Seán O'Brien",email:'retro@gmail.com',password:'long-password'};
   let resets = 0, response = async () => ({data:{user:{},session:null},error:null});
   const signinCalls = [];
@@ -36,7 +38,22 @@ function setup(initialProfile) {
         assert.notEqual(initialProfile,undefined,'confirmation pending must not access profiles');
         return {
           select:()=>({eq:()=>({maybeSingle:async()=>({data:profile,error:null})})}),
-          upsert:async payload=>{writes.push(payload);profile={...profile,...payload};return {error:null};}
+          upsert:async payload=>{
+            // Match the live BEFORE INSERT check: a long existing name cannot use upsert.
+            if (Array.from(payload.username).length > 24) return {error:{message:'Please choose a meaningful username.'}};
+            writes.push(payload);profile={...profile,...payload};return {error:null};
+          },
+          update:payload=>({eq:(key,id)=>{
+            assert.equal(key,'id'); assert.equal(id,user.id);
+            return {eq:(nameKey,username)=>{
+              assert.equal(nameKey,'username');
+              return {select:()=>({maybeSingle:async()=>{
+                updates.push({payload,id,username});
+                if(!recoveryUpdateMatched || username!==profile.username) return {data:null,error:null};
+                profile={...profile,...payload};return {data:{id},error:null};
+              }})};
+            }};
+          }})
         };
       }
     })
@@ -47,7 +64,7 @@ function setup(initialProfile) {
   return {submit:()=>handlers['ccg-signup-form']({preventDefault(){}}),fields,calls,message,button,setResponse:fn=>{response=fn},resets:()=>resets,
     signin:()=>handlers['ccg-signin-form']({preventDefault(){}}), signinCalls, setSigninResponse:fn=>{signinResponse=fn},
     refresh:()=>window.ccgCommunityAuth.getProfileReady(),
-    save:()=>handlers['ccg-username-form']({preventDefault(){}}), writes,recoveryInput,user};
+    save:()=>handlers['ccg-username-form']({preventDefault(){}}), writes,updates,recoveryInput,user,setUpdateMatched:value=>{recoveryUpdateMatched=value}};
 }
 test.afterEach(()=>{delete globalThis.window});
 
@@ -149,6 +166,58 @@ test('valid existing gaming alias is not rewritten or prompted for recovery',asy
   await x.refresh();
   assert.equal(x.writes.length,0);
   assert.equal(x.message.textContent,'');
+});
+
+
+test('unchanged long legacy handle with valid display name requires no prompt or write', async()=>{
+  const name='legacy-handle-with-longer-name';
+  const x=setup({username:name,display_name:'Legacy Alias'});
+  const profile=await x.refresh();
+  assert.equal(profile.username,name);
+  assert.equal(x.message.textContent,'');
+  assert.equal(x.writes.length,0);
+  assert.equal(x.updates.length,0);
+});
+
+test('name recovery preserves an unchanged long handle with owner-matched display-only update', async()=>{
+  const name='legacy-handle-with-longer-name';
+  const x=setup({username:name,display_name:'Member',avatar_url:'fixture-avatar'});
+  await x.refresh();
+  assert.equal(x.recoveryInput.value,name);
+  assert.match(x.message.textContent,/Confirm your existing public username/);
+  assert.equal(x.writes.length+x.updates.length,0);
+  x.fields.username=name;
+  await x.save();
+  assert.equal(x.writes.length,0,'must not invoke BEFORE INSERT through upsert');
+  assert.deepEqual(JSON.parse(JSON.stringify(x.updates)),[{payload:{display_name:name},id:x.user.id,username:name}]);
+  const recovered=await x.refresh();
+  assert.equal(recovered.username,name);
+  assert.equal(recovered.display_name,name);
+  assert.equal(recovered.avatar_url,'fixture-avatar');
+});
+
+test('new, modified and raced long handles never get legacy write permission',async()=>{
+  const name='legacy-handle-with-longer-name';
+  for(const invalid of [name.toUpperCase(), name+'x', 'A'.repeat(25)]) {
+    const x=setup({username:name,display_name:'Member'});
+    await x.refresh(); x.fields.username=invalid; await x.save();
+    assert.equal(x.writes.length+x.updates.length,0);
+    assert.match(x.message.textContent,/meaningful public username/);
+  }
+  const x=setup({username:name,display_name:'Member'});
+  await x.refresh(); x.fields.username=name; x.setUpdateMatched(false); await x.save();
+  assert.equal(x.writes.length,0);
+  assert.equal(x.updates.length,1);
+  assert.match(x.message.textContent,/profile changed/i);
+  x.setUpdateMatched(true); await x.save(); assert.equal(x.updates.length,2);
+  const signup=setup(); signup.fields.username=name; await signup.submit();
+  assert.equal(signup.calls.length,0);
+  const direct=await core.registerUser('retro@gmail.com','long-password',{},name);
+  assert.equal(direct.error.category,'public_name');
+  const newUser=setup({username:'guest',display_name:'Member'});
+  await newUser.refresh();newUser.fields.username=name;await newUser.save();
+  assert.equal(newUser.writes.length+newUser.updates.length,0);
+  assert.match(newUser.message.textContent,/meaningful public username/);
 });
 
 test('sign-in locks before client initialization and during request; legacy short passwords are still accepted for login', async()=>{

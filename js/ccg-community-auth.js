@@ -274,7 +274,7 @@
       '  </section>' +
       '  <section data-ccg-auth-view="username" hidden>' +
       '    <form id="ccg-username-form" class="ccg-community-form">' +
-      '      <label>Choose a public username<input type="text" name="username" required minlength="2" maxlength="24" autocomplete="username"></label>' +
+      '      <label>Choose a public username<input type="text" name="username" required minlength="2" maxlength="48" autocomplete="username"></label>' +
       '      <button type="submit" class="ccg-community-btn">Save profile</button>' +
       '    </form>' +
       '  </section>' +
@@ -357,33 +357,64 @@
     });
 
     const usernameForm = wrap.querySelector('#ccg-username-form');
+    let usernamePending = false;
     usernameForm.addEventListener('submit', async function (event) {
       event.preventDefault();
-      if (!state.currentUser) return;
-      const formData = new FormData(usernameForm);
-      const core = await loadAuthCore();
-      if (!core) return setMessage(communityUnavailableMessage(), 'error');
-      const username = core.validatePublicName(formData.get('username'));
-      if (!username) return setMessage('Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
-      const supabase = await safeGetClient();
-      if (!supabase) return;
+      if (!state.currentUser || usernamePending) return;
+      const user = state.currentUser;
+      const existingProfile = state.currentProfile?.id === user.id ? state.currentProfile : null;
+      usernamePending = true;
+      const submit = usernameForm.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      try {
+        const formData = new FormData(usernameForm);
+        const core = await loadAuthCore();
+        if (!core) return setMessage(communityUnavailableMessage(), 'error');
+        const username = core.validateProfileUsername(formData.get('username'), existingProfile?.username);
+        if (!username) return setMessage('Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
+        const supabase = await safeGetClient();
+        if (!supabase || state.currentUser?.id !== user.id) return;
 
-      const currentDisplayName = state.currentProfile && state.currentProfile.display_name;
-      const displayName = shouldReplaceDisplayName(currentDisplayName, state.currentUser)
-        ? username
-        : core.validatePublicName(currentDisplayName, 64) || username;
+        const currentDisplayName = existingProfile?.display_name;
+        const displayName = shouldReplaceDisplayName(currentDisplayName, user)
+          ? username
+          : core.validatePublicName(currentDisplayName, 64) || username;
 
-      const { error } = await supabase
-        .from('profiles')
-        .upsert({ id: state.currentUser.id, username, display_name: displayName }, { onConflict: 'id' });
+        let error;
+        if (!core.validatePublicName(username)) {
+          // The server's BEFORE INSERT name check still rejects long handles.
+          // A confirmed unchanged legacy handle must use an owner-scoped
+          // display-only UPDATE, never upsert or recreate that username.
+          const result = await supabase
+            .from('profiles')
+            .update({ display_name: displayName })
+            .eq('id', user.id)
+            .eq('username', username)
+            .select('id')
+            .maybeSingle();
+          error = result.error;
+          if (!error && !result.data) {
+            return setMessage('Your profile changed. Reopen profile setup and try again.', 'error');
+          }
+        } else {
+          ({ error } = await supabase
+            .from('profiles')
+            .upsert({ id: user.id, username, display_name: displayName }, { onConflict: 'id' }));
+        }
 
-      if (error) {
-        if (isCommunityUnavailableError(error)) return setMessage(communityUnavailableMessage(), 'error');
-        return setMessage(error.message, 'error');
+        if (error) {
+          if (isCommunityUnavailableError(error)) return setMessage(communityUnavailableMessage(), 'error');
+          return setMessage(error.message, 'error');
+        }
+        setMessage('Profile ready!', 'success');
+        await refreshCurrentUser();
+        closeModal();
+      } catch (error) {
+        setMessage(normalizeAuthError(error, 'profile-recovery'), 'error');
+      } finally {
+        usernamePending = false;
+        if (submit) submit.disabled = false;
       }
-      setMessage('Profile ready!', 'success');
-      await refreshCurrentUser();
-      closeModal();
     });
   }
 
@@ -462,7 +493,7 @@
         state.currentProfile = profile || await createFallbackProfile(state.currentUser);
         const core = await loadAuthCore();
         const legacyRecovery = !state.currentProfile || !state.currentProfile.username || isLegacyIdFallback(state.currentProfile.username, state.currentUser);
-        const validUsername = core?.validatePublicName(state.currentProfile?.username);
+        const validUsername = core?.validateProfileUsername(state.currentProfile?.username, state.currentProfile?.username);
         const invalidIdentity = core && (!validUsername || !core.validatePublicName(state.currentProfile?.display_name, 64));
         if (legacyRecovery || invalidIdentity) {
           // Recovery is voluntary; never rewrite identities on read or

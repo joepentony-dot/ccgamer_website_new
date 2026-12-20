@@ -206,6 +206,118 @@ def check(browser, width, height):
         ctx.close()
 
 
+RECOVERY_STUB = r"""(displayName) => {
+  const username = 'legacy-handle-with-longer-name';
+  const user = {id: 'fixture-owner'};
+  let profile = {id:user.id, username, display_name:displayName, avatar_url:'fixture-avatar', role:'user'};
+  const probe = window.__recoveryProbe = {ready:false, reads:0, updates:[], upserts:[], matched:true};
+  const client = {
+    from(table) {
+      if (table !== 'profiles') throw Error('Unexpected table');
+      return {
+        select: () => ({eq: (key,id) => {
+          if (key !== 'id' || id !== user.id) throw Error('Missing owner restriction');
+          return {maybeSingle: async () => {
+            probe.reads++;
+            return {data:{...profile},error:null};
+          }};
+        }}),
+        update: payload => ({eq:(key,id) => {
+          if (key !== 'id' || id !== user.id) throw Error('Missing owner restriction');
+          return {eq:(field,name) => {
+            if (field !== 'username') throw Error('Missing unchanged-name restriction');
+            return {select: () => ({maybeSingle: async () => {
+              probe.updates.push({payload,id,name});
+              if (!probe.matched || name !== profile.username) return {data:null,error:null};
+              profile={...profile,...payload};
+              return {data:{id},error:null};
+            }})};
+          }};
+        }}),
+        upsert: async payload => {
+          probe.upserts.push(payload);
+          return {data:null,error:{message:'Long names are not accepted by the server insert trigger'}};
+        }
+      };
+    }
+  };
+  window.ccgSupabase = {
+    checkCommunityReadiness: async () => ({ready:true}),
+    waitForAuth: async () => ({user}),
+    waitForSessionReady: async () => ({user}),
+    resolveAuthReadyContext: () => {probe.ready=true;},
+    getClient: async () => client
+  };
+}"""
+
+
+def check_legacy_recovery(browser, width, height, needs_repair):
+    ctx = browser.new_context(viewport={"width": width, "height": height}, service_workers="block")
+    external = []
+
+    def intercept(route):
+        url = route.request.url
+        if url == ORIGIN + "/":
+            route.fulfill(status=200, content_type="text/html", body=FIXTURE)
+        elif url.startswith(ORIGIN + "/") and url[len(ORIGIN):] in ASSETS:
+            relative = url[len(ORIGIN):]
+            route.fulfill(status=200, content_type=ASSETS[relative], path=str(ROOT / relative.lstrip("/")))
+        elif url == ORIGIN + "/favicon.ico":
+            route.fulfill(status=204)
+        else:
+            external.append(url)
+            route.abort()
+
+    ctx.route("**/*", intercept)
+    display = "Member" if needs_repair else "Legacy Alias"
+    ctx.add_init_script(script="(" + RECOVERY_STUB + ")(" + repr(display) + ")")
+    page = ctx.new_page()
+    page.set_default_timeout(10000)
+    name = "legacy-handle-with-longer-name"
+    try:
+        page.goto(ORIGIN + "/", wait_until="load")
+        page.wait_for_function("window.__recoveryProbe.ready")
+        dialog = page.get_by_role("dialog", name="Join or log in")
+        if not needs_repair:
+            expect(dialog).not_to_be_visible()
+            profile = page.evaluate("window.ccgCommunityAuth.getProfileReady()")
+            assert profile["username"] == name and profile["display_name"] == display
+            expect(dialog).not_to_be_visible()
+            assert page.evaluate("window.__recoveryProbe.updates.length + window.__recoveryProbe.upserts.length") == 0
+        else:
+            expect(dialog).to_be_visible()
+            form = dialog.locator("#ccg-username-form")
+            field = form.get_by_label("Choose a public username", exact=True)
+            submit = form.get_by_role("button", name="Save profile")
+            message = dialog.locator("#ccg-auth-message")
+            expect(field).to_have_value(name)
+            # A modified long name stays invalid, even on a legacy account.
+            field.fill(name.upper())
+            submit.click()
+            expect(message).to_contain_text("meaningful public username")
+            assert page.evaluate("window.__recoveryProbe.updates.length + window.__recoveryProbe.upserts.length") == 0
+            # An unchanged stored name can repair the display name without a new username or an insert.
+            field.fill(name)
+            page.evaluate("window.__recoveryProbe.matched=false")
+            submit.click()
+            expect(message).to_contain_text("Your profile changed")
+            expect(submit).to_be_enabled()
+            assert page.evaluate("window.__recoveryProbe.upserts.length") == 0
+            page.evaluate("window.__recoveryProbe.matched=true")
+            submit.click()
+            expect(dialog).not_to_be_visible()
+            profile = page.evaluate("window.ccgCommunityAuth.getProfileReady()")
+            assert profile["username"] == name and profile["display_name"] == name
+            assert profile["avatar_url"] == "fixture-avatar"
+            writes = page.evaluate("window.__recoveryProbe.updates")
+            assert writes == [{"payload":{"display_name":name},"id":"fixture-owner","name":name}] * 2
+            assert page.evaluate("window.__recoveryProbe.upserts.length") == 0
+        assert not external, external
+        print(f"PASS {width}x{height}: legacy recovery repair={needs_repair}, exact owner update, no insert or network")
+    finally:
+        ctx.close()
+
+
 def main():
     with sync_playwright() as pw:
         exe = os.environ.get("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium")
@@ -213,6 +325,8 @@ def main():
         try:
             for width, height in ((320, 568), (390, 844), (1440, 900)):
                 check(browser, width, height)
+                for needs_repair in (False, True):
+                    check_legacy_recovery(browser, width, height, needs_repair)
         finally:
             browser.close()
 

@@ -1,9 +1,8 @@
 import { getSupabaseClient } from './supabase-client.js';
-import { validatePublicName } from '/js/ccg-auth-core.js';
+import { validateProfileUsername } from '/js/ccg-auth-core.js';
 
 const CSS_PATH = '/resources/css/member-community.css';
 const MISSING_SCHEMA_CODES = new Set(['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205']);
-const LEGACY_HANDLE_PATTERN = /^[a-z0-9][a-z0-9-]{2,30}$/;
 
 const state = {
   client: null,
@@ -15,15 +14,8 @@ function text(value) {
   return String(value ?? '').trim();
 }
 
-// Use the same deliberately selected, case-preserving identity as registration.
 function selectedPublicUsername(value) {
-  const name = validatePublicName(value);
-  if (name) return name;
-  // Existing 25–31-character handles accepted by the old UI may remain unchanged.
-  // This exception never allows a newly chosen long or otherwise invalid name.
-  const existing = state.profile?.username;
-  return value === existing && LEGACY_HANDLE_PATTERN.test(existing) && validatePublicName(existing, 31)
-    ? existing : null;
+  return validateProfileUsername(value, state.profile?.username);
 }
 
 function isMissingSchema(error) {

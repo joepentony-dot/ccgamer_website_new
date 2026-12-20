@@ -17,6 +17,17 @@ export function validatePublicName(value, maxLength = 24) {
   return name;
 }
 
+// Existing accounts may retain an unchanged handle accepted under the previous
+// 3–31 lowercase ASCII policy. Never apply this exception to signup, fallback
+// creation, a different user's identity, or an edited/new username.
+export function validateProfileUsername(value, existingUsername) {
+  const selected = validatePublicName(value);
+  if (selected) return selected;
+  if (typeof value !== 'string' || value !== existingUsername) return null;
+  if (!/^[a-z0-9][a-z0-9-]{2,30}$/.test(value)) return null;
+  return validatePublicName(value, 31);
+}
+
 // Advisory client copy of the existing server email admission rule. The
 // server must still enforce it and confirm mailbox ownership independently.
 export function signupEmailIsAdmissible(value) {
