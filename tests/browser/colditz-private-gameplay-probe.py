@@ -31,11 +31,14 @@ def run(args):
         raise ValueError("Host performance requires a private headed gameplay session")
     if args.preload_generated_save and not args.manual:
         raise ValueError("Save transfer requires a private headed manual qualification")
+    if args.experimental_drop_guard and not args.experimental_audio:
+        raise ValueError("Drop guard trial requires explicit experimental audio mode")
     save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
                   if args.preload_generated_save else None)
     host = subprocess.Popen(
         ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
-         ("--reviewed-runtime-audio-rehearsal" if args.experimental_audio else "--reviewed-runtime-rehearsal"), str(args.original),
+         ("--reviewed-runtime-drop-guard-rehearsal" if args.experimental_drop_guard else
+          "--reviewed-runtime-audio-rehearsal" if args.experimental_audio else "--reviewed-runtime-rehearsal"), str(args.original),
          str(args.runtime), str(args.manifest)], stdout=subprocess.PIPE, text=True)
     try:
         url = next((line.strip() for line in host.stdout if line.startswith("http://127.0.0.1:")), None)
@@ -159,6 +162,7 @@ if __name__ == "__main__":
     parser.add_argument("--chromium", required=True, type=Path)
     parser.add_argument("--experimental-gl", action="store_true")
     parser.add_argument("--experimental-audio", action="store_true")
+    parser.add_argument("--experimental-drop-guard", action="store_true", help="Opt-in exact private no-slot inventory-preservation candidate; previous fixed package remains default")
     parser.add_argument("--experimental-controller", action="store_true", help="Opt-in private standard-gamepad bridge controls")
     parser.add_argument("--preload-generated-save", type=Path, help="Private exact first-slot save from your own isolated session; only before Start")
     parser.add_argument("--save-sha256", help="Independently recorded SHA-256 of that generated save")

@@ -8,11 +8,12 @@
     ArrowUp: ['ArrowUp',38,0], ArrowDown: ['ArrowDown',40,0],
     ArrowLeft: ['ArrowLeft',37,0], ArrowRight: ['ArrowRight',39,0],
     Space: [' ',32,0], F9: ['F9',120,0], F10: ['F10',121,0],
-    F1: ['F1',112,0], F2: ['F2',113,0], F3: ['F3',114,0], F4: ['F4',115,0],
+    F1: ['F1',112,0], F2: ['F2',113,0], F3: ['F3',114,0], F4: ['F4',115,0], F5: ['F5',116,0],
     Escape: ['Escape',27,0]
   });
   const active = new Set();
   let prisoner = 0, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
+  let waitingNeutral = false;
   function emit(code, down) {
     const [key,keyCode,location] = keys[code];
     // SDL/Emscripten consumes DOM keyCode and location, not key text alone.
@@ -39,12 +40,14 @@
     if (axis(0) > 0.55) desired.add('Numpad6');
     if (axis(1) < -0.55) desired.add('Numpad8');
     if (axis(1) > 0.55) desired.add('Numpad2');
-    for (const [b, code] of [[0,'Numpad5'],[1,'Space'],[2,'F10'],[3,'F9'],[9,'Escape'],
-      [12,'ArrowUp'],[13,'ArrowDown'],[14,'ArrowLeft'],[15,'ArrowRight']]) {
+    for (const [b, code] of [[0,'Numpad5'],[1,'Space'],[2,'F10'],[3,'F9'],[8,'F5'],[9,'Escape']]) {
       if (button(b)) desired.add(code);
     }
+    // Opposite D-pad buttons must never emit contradictory inventory actions.
+    if (button(12) !== button(13)) desired.add(button(12) ? 'ArrowUp' : 'ArrowDown');
+    if (button(14) !== button(15)) desired.add(button(14) ? 'ArrowLeft' : 'ArrowRight');
     const left = button(4), right = button(5);
-    if ((left && !lastLeft) !== (right && !lastRight)) {
+    if (left !== right && !lastLeft && !lastRight) {
       prisoner = (prisoner + (right && !lastRight ? 1 : 3)) % 4;
       shoulderKey = 'F' + (prisoner + 1);
     }
@@ -58,17 +61,26 @@
   }
   function stop() {
     if (timer !== null) clearInterval(timer);
-    timer = null; index = null; release();
+    timer = null; index = null; waitingNeutral = false; release();
     if (status) status.textContent = 'Controller off';
   }
   function start(selectedIndex) {
     if (!navigator.userActivation?.isActive || !Number.isInteger(selectedIndex) || selectedIndex < 0) {
       throw Error('Controller requires explicit user activation and selected index');
     }
-    stop(); index = selectedIndex;
-    if (status) status.textContent = 'Controller active';
+    stop(); index = selectedIndex; waitingNeutral = true;
+    if (status) status.textContent = 'Release controller buttons to start';
     timer = setInterval(() => {
-      try { step(navigator.getGamepads()[index]); } catch { stop(); }
+      try {
+        const pad = navigator.getGamepads()[index];
+        if (!pad || pad.connected === false || pad.mapping !== 'standard' || document.hidden || !document.hasFocus()) { stop(); return; }
+        if (waitingNeutral) {
+          if (pad.buttons.some(b => b.pressed) || pad.axes.some((a,i) => i < 2 && Math.abs(a) > 0.35)) return;
+          waitingNeutral = false;
+          if (status) status.textContent = 'Controller active';
+        }
+        step(pad);
+      } catch { stop(); }
     }, 25);
   }
   // Stop polling on focus loss; require an explicit new activation rather than
@@ -76,13 +88,24 @@
   addEventListener('blur', stop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   addEventListener('keydown', e => {
-    if (/^F[1-4]$/.test(e.code)) prisoner = Number(e.code[1]) - 1;
+    if (/^F[1-4]$/.test(e.code)) {
+      prisoner = Number(e.code[1]) - 1;
+      const sync = document.querySelector('select[aria-label="Current prisoner (for shoulder cycling)"]');
+      if (sync) sync.value = String(prisoner);
+    }
   });
   addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === index) stop(); });
   function mount() {
     if (status) return;
     const container = document.getElementById('controls');
     if (!container) throw Error('Missing private runtime controls');
+    const sync = document.createElement('select');
+    sync.setAttribute('aria-label', 'Current prisoner (for shoulder cycling)');
+    for (const [i,name] of ['British','French','American','Polish'].entries()) {
+      const option = document.createElement('option'); option.value = String(i); option.textContent = name; sync.append(option);
+    }
+    sync.value = String(prisoner);
+    sync.addEventListener('change', () => { prisoner = Number(sync.value); });
     const enable = document.createElement('button');
     const disable = document.createElement('button');
     status = document.createElement('span');
@@ -97,11 +120,12 @@
         status.textContent = pads.length ? 'Connect only one standard controller' : 'No standard controller detected';
         return;
       }
+      prisoner = Number(sync.value);
       start(pads[0].index);
       enable.blur();
     });
     disable.addEventListener('click', stop);
-    container.append(enable,disable,status);
+    container.append(sync,enable,disable,status);
   }
   // Exposed only by explicit Playwright init script, never by production host.
   window.ccgPrivateController = Object.freeze({start, stop, release, step, mount});

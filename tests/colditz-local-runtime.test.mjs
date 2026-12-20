@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm, readFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { derivePinnedWorklet, workletName, workletSHA } from '../scripts/colditz-audio-worklet.mjs';
+import { derivePinnedWorklet, workletName, workletSHA, primedWorkletSHA } from '../scripts/colditz-audio-worklet.mjs';
 import { readPinnedRuntime, launchLocalRuntime, buildLocalGamePackage } from '../scripts/colditz-runtime-host.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -131,4 +131,21 @@ test('actual pinned upstream worklet is exact and same-origin only', {skip:!proc
   assert.equal(sha(Buffer.from(await res.arrayBuffer())),workletSHA);
   assert.match(res.headers.get('content-security-policy'),/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/);
   assert.equal((await fetch(moduleURL,{headers:{Origin:'https://example.invalid'}})).status,403);
+});
+
+test('actual bounded-prime derivative is pinned independently with unchanged same-origin CSP', {skip:!process.env.COLDITZ_PRIMED_ENGINE}, async t=>{
+  const engine=await readFile(process.env.COLDITZ_PRIMED_ENGINE);
+  const module=derivePinnedWorklet(engine);
+  assert.equal(module.length,3288);assert.equal(sha(module),primedWorkletSHA);
+  assert.notEqual(sha(module),workletSHA);
+  const tampered=Buffer.from(engine);tampered[0]^=1;
+  assert.throws(()=>derivePinnedWorklet(tampered),/exact official/);
+  const {dir,manifest}=await makeFixture(t);
+  const runtime=await readPinnedRuntime(dir,manifest);
+  runtime.files.set('boxedwine.js',engine);
+  const handle=await launchLocalRuntime(runtime,Buffer.from('fixture'),{experimentalAudio:true});
+  t.after(()=>handle.close());
+  const res=await fetch(new URL(workletName,handle.url));
+  assert.equal(res.status,200);assert.equal(sha(Buffer.from(await res.arrayBuffer())),primedWorkletSHA);
+  assert.match(res.headers.get('content-security-policy'),/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/);
 });

@@ -84,6 +84,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False):
         page.goto(origin)
         expect(page.get_by_role("heading", name="Escape from Colditz – Exploration Edition")).to_be_visible()
         expect(page.get_by_role("button", name="Play on CCG (not qualified)")).to_be_disabled()
+        assert page.locator("a[href*='exebrowser']").count() == 0, "No unreviewed third-party emulator handoff"
         expect(page.locator("#build")).to_be_disabled()
         expect(page.locator("#download")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "horizontal overflow"
@@ -121,6 +122,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False):
         expect(page.locator("#build")).to_be_enabled()
         expect(page.locator("#folder")).to_be_enabled()
         expect(page.get_by_role("button", name="Play on CCG (not qualified)")).to_be_disabled()
+        assert page.locator("a[href*='exebrowser']").count() == 0, "No unreviewed third-party emulator handoff"
         assert not errors, errors
         assert not external, f"Unexpected network requests: {external}"
     finally:

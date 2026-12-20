@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const code = readFileSync(new URL('./browser/colditz-controller-probe.js', import.meta.url), 'utf8');
 function fixture() {
   const events = [], callbacks = new Map(), documentCallbacks = new Map();
-  let focused = true, visible = true, activated = false, canceled = 0;
+  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad;
   const document = {
     get hidden(){return !visible;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
@@ -13,15 +13,15 @@ function fixture() {
   };
   const window = {};
   vm.runInNewContext(code, {
-    window, document, navigator:{userActivation:{get isActive(){return activated;}}},
+    window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>[currentPad]},
     addEventListener:(type,fn)=>callbacks.set(type,fn),
     KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
-    setInterval:()=>123, clearInterval:()=>canceled++
+    setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
   });
   const pad=(x=0,y=0,pressed=[])=>({connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   return {bridge:window.ccgPrivateController,events,callbacks,documentCallbacks,pad,
-    focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled};
+    focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
   const f=fixture();
@@ -60,4 +60,24 @@ test('polling requires user gesture; blur or hidden page stops polling and relea
   f.bridge.start(0);f.bridge.step(f.pad(0,0,[15]));
   f.visible(false);f.documentCallbacks.get('visibilitychange')();
   assert.equal(f.canceled(),2);assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('all standard controller buttons map to distinct controls; opposite D-pad input is neutral',()=>{
+  const f=fixture();
+  for(const [button,key] of [[0,'Numpad5'],[1,'Space'],[2,'F10'],[3,'F9'],[8,'F5'],[9,'Escape'],[12,'ArrowUp'],[13,'ArrowDown'],[14,'ArrowLeft'],[15,'ArrowRight']]) {
+    f.bridge.step(f.pad(0,0,[button]));assert.equal(f.events.at(-1).code,key);
+    f.bridge.step(f.pad());assert.equal(f.events.at(-1).type,'keyup');
+  }
+  const count=f.events.length;
+  f.bridge.step(f.pad(0,0,[12,13,14,15]));assert.equal(f.events.length,count);
+  f.bridge.step(f.pad(0,0,[4,5]));assert.equal(f.events.length,count);
+  f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.length,count);
+  f.bridge.step(f.pad());f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.at(-1).code,'F2');
+});
+test('polling waits for neutral after explicit activation and stops on a disappeared controller',()=>{
+  const f=fixture();f.userActivation(true);f.bridge.start(0);
+  f.poll(f.pad(0.9,0,[15]));assert.equal(f.events.length,0);
+  f.poll(f.pad());assert.equal(f.events.length,0);
+  f.poll(f.pad(0,0,[15]));assert.equal(f.events.at(-1).code,'ArrowRight');
+  f.poll(undefined);assert.equal(f.canceled(),1);assert.equal(f.events.at(-1).type,'keyup');
 });

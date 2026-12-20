@@ -40,7 +40,7 @@ async function checkedLocalFile(root, name, size) {
   return bytes;
 }
 
-export async function buildLocalGamePackage(originalFolder) {
+export async function buildLocalGamePackage(originalFolder, { experimentalDropGuard = false } = {}) {
   const root = await realpath(originalFolder);
   const files = await Promise.all(sourceFiles.map(async spec => {
     // Only allowlisted original files are ever read; ignored files are not enumerated.
@@ -48,7 +48,13 @@ export async function buildLocalGamePackage(originalFolder) {
     return { webkitRelativePath: 'original/' + spec.path, size: data.length,
       arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) };
   }));
-  return Buffer.from(await createZip(await prepareFolder(files)).arrayBuffer());
+  const entries = await prepareFolder(files);
+  if (experimentalDropGuard) {
+    const { guardFullDrop } = await import('./colditz-drop-guard.mjs');
+    const executable = entries.find(entry => entry.path === fixedName);
+    executable.bytes = await guardFullDrop(executable.bytes);
+  }
+  return Buffer.from(await createZip(entries).arrayBuffer());
 }
 
 // The manifest is deliberately not generated from unknown downloads by this tool.
@@ -175,16 +181,16 @@ export async function launchLocalRuntime(runtime, applicationZip, { experimental
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length !== 4 || !['--reviewed-runtime-rehearsal', '--reviewed-runtime-audio-rehearsal'].includes(args[0])) {
-    throw Error('Usage: node scripts/colditz-runtime-host.mjs --reviewed-runtime-rehearsal (or --reviewed-runtime-audio-rehearsal) ORIGINAL_FOLDER BOXEDWINE_WEB_FOLDER REVIEWED_MANIFEST.json');
+  if (args.length !== 4 || !['--reviewed-runtime-rehearsal', '--reviewed-runtime-audio-rehearsal', '--reviewed-runtime-drop-guard-rehearsal'].includes(args[0])) {
+    throw Error('Usage: node scripts/colditz-runtime-host.mjs --reviewed-runtime-rehearsal (or --reviewed-runtime-audio-rehearsal or --reviewed-runtime-drop-guard-rehearsal) ORIGINAL_FOLDER BOXEDWINE_WEB_FOLDER REVIEWED_MANIFEST.json');
   }
   const [ , original, runtimeDir, manifestPath] = args;
   const info = await stat(manifestPath);
   if (!info.isFile() || info.size > 128 * 1024) throw Error('Invalid manifest size/type');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const runtime = await readPinnedRuntime(runtimeDir, manifest);
-  const app = await buildLocalGamePackage(original);
-  const pilot = await launchLocalRuntime(runtime, app, { experimentalAudio: args[0] === '--reviewed-runtime-audio-rehearsal' });
+  const app = await buildLocalGamePackage(original, { experimentalDropGuard: args[0] === '--reviewed-runtime-drop-guard-rehearsal' });
+  const pilot = await launchLocalRuntime(runtime, app, { experimentalAudio: args[0] !== '--reviewed-runtime-rehearsal' });
   console.log('Private loopback rehearsal only — NOT qualified or published.');
   console.log('Open the following URL in a fresh private browser window on this computer, then select Start.');
   console.log(pilot.url);
