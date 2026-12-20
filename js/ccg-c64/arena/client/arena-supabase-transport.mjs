@@ -1,4 +1,5 @@
-/** Staged community top-five transport for the existing Arena client. No auto-activation, new auth
+import {ARENA_BOARD_CAPACITY} from '../arena-board-capacity.mjs';
+/** Staged community top-ten transport for the existing Arena client. No auto-activation, new auth
  * client, service credentials or direct table writes. SQL remains authoritative.
  * Caller must obtain explicit name consent and await start BEFORE cold boot.
  */
@@ -126,9 +127,9 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(finishBusy||cancelRecovery){phase='unknown';return false;}
    receipt=null;phase='cancelled';return false;
   },
-  async board(limit=5){
-   if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>5)return null;
-   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:pilot!==null,cap:4096});}finally{requestInFlight=false;}
+  async board(limit=ARENA_BOARD_CAPACITY){
+   if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>ARENA_BOARD_CAPACITY)return null;
+   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:pilot!==null,cap:12288});}finally{requestInFlight=false;}
    if(closed||!Array.isArray(r)||r.length>limit)return null;const rows=[];let last=Infinity,lastTime=-Infinity;
    for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;if(validName(v.displayName))rows.push(Object.freeze({...v}));}return Object.freeze(rows);
   },
@@ -156,15 +157,43 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
  if(!flag||win?.location?.origin!==SITE||!['/emulator/c64/','/emulator/c64/index.html'].includes(win.location.pathname)||win.CCG_ARENA_TOP5_ENABLED!==true||win[flag]===true||!isCurrent())return null;
  const q=new URLSearchParams(win.location.search||'');
  if(q.getAll('arena-pilot').length!==1||q.get('arena-pilot')!=='1')return null;
- let active=true,admitted=false,client=null,session=null,timer=null,checking=false;
- const transports=new Set();
- const current=()=>active&&isCurrent();
- function dispose(){
-  if(!active)return;active=false;
-  win.removeEventListener?.('ccg:auth-changed',authChanged);win.removeEventListener?.('focus',recheck);if(timer!==null)win.clearInterval?.(timer);timer=null;
-  for(const t of transports){transports.delete(t);try{t.close();}catch{}}
+ let active=true,admitted=false,client=null,session=null,timer=null,checking=false,draining=false,drainTimer=null;
+ const transports=new Set(),cleanup=new Set();
+ const current=()=>active&&!draining&&isCurrent();
+ function stopChecks(){
+  win.removeEventListener?.('focus',recheck);if(timer!==null)win.clearInterval?.(timer);timer=null;
  }
- function revoke(){const was=admitted&&active;dispose();if(was){try{onRevoked();}catch{}}}
+ function hardDispose(){
+  if(!active)return;active=false;stopChecks();
+  win.removeEventListener?.('ccg:auth-changed',authChanged);
+  if(drainTimer!==null)clearTimeout(drainTimer);drainTimer=null;
+  cleanup.clear();for(const t of transports){transports.delete(t);try{t.close();}catch{}}
+ }
+ function completeCleanup(t){
+  cleanup.delete(t);if(transports.delete(t)){try{t.close();}catch{}}
+  if(draining&&!cleanup.size)hardDispose();
+ }
+ async function cancelKnown(t){
+  // Never cancel an ambiguous finish, and never recover or publish a score here.
+  try{if(active&&cleanup.has(t)&&t.phase==='started')await t.cancel();}catch{}
+  finally{completeCleanup(t);}
+ }
+ function dispose({cancelUnfinished=false}={}){
+  if(!active||draining)return;
+  if(!cancelUnfinished||!admitted){hardDispose();return;}
+  // An orderly cabinet switch may discard its own nonce-bound unfinished
+  // receipt. No other calls or UI results survive teardown. Auth revocation
+  // still closes every underlying handle immediately.
+  draining=true;stopChecks();
+  for(const t of transports){
+   if(['starting','started','cancelling'].includes(t.phase))cleanup.add(t);
+   else{transports.delete(t);try{t.close();}catch{}}
+  }
+  if(!cleanup.size){hardDispose();return;}
+  drainTimer=setTimeout(hardDispose,12000);drainTimer?.unref?.();
+  for(const t of cleanup)if(t.phase==='started')void cancelKnown(t);
+ }
+ function revoke(){const was=admitted&&active&&!draining;hardDispose();if(was){try{onRevoked();}catch{}}}
  function authChanged(e){
   // Supabase may dispatch INITIAL_SESSION / SIGNED_IN while getClient or
   // the first getSession is still resolving. Only provisionally bind a
@@ -180,10 +209,11 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   if(!sameArenaSignIn(e,session))revoke();
  }
  async function recheck(){
+  if(draining)return false;
   if(!current()){revoke();return false;}
   if(checking)return false;checking=true;let check;
-  try{check=open();if(!check||await check.pilotAdmitted()!==true||!current()){revoke();return false;}return true;}
-  catch{revoke();return false;}finally{checking=false;check?.close();}
+  try{check=open();if(!check){if(!draining)revoke();return false;}const allowed=await check.pilotAdmitted();if(draining)return false;if(allowed!==true||!current()){revoke();return false;}return true;}
+  catch{if(!draining)revoke();return false;}finally{checking=false;check?.close();}
  }
  win.addEventListener?.('ccg:auth-changed',authChanged);
  const profile=arenaScoreProfile(gameKey);
@@ -192,10 +222,19 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
   const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',pilotSession:{id:session.id,sid:session.sid}});
   if(!t)return null;
   transports.add(t);
-  function close(){if(transports.delete(t))t.close();}
+  function close(){if(cleanup.has(t))return;if(transports.delete(t))t.close();}
   const call=async(method,args)=>{
    if(!current()||!transports.has(t)){close();return null;}
-   const result=await t[method](...args);
+   let result;
+   try{result=await t[method](...args);}
+   finally{
+    // Pending starts can commit after a cabinet switch. Cancel only a
+    // definitively acknowledged, still-started nonce on the original handle.
+    if(draining&&cleanup.has(t)){
+     if(method==='start')void cancelKnown(t);
+     else if(method==='cancel')completeCleanup(t);
+    }
+   }
    if(!current()||!transports.has(t)){close();return null;}
    return result;
   };

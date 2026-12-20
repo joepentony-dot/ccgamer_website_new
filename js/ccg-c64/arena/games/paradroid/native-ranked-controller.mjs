@@ -2,14 +2,14 @@
  * Caller must verify the exact CRT before constructing this adapter.
  * Local score reader remains the cabinet's single source of frame observations.
  */
-import {createParadroidRunObserver,classifyParadroidBoundary,isParadroidBriefingScreen} from './ranked-observer.mjs';
-import {createObservedArenaHost} from '../../client/arena-observed-host.mjs';
+import {createParadroidRunObserver,classifyParadroidBoundary,isParadroidBriefingScreen} from './ranked-observer.mjs?ccg_rev=20261220_top10_v3';
+import {createObservedArenaHost} from '../../client/arena-observed-host.mjs?ccg_rev=20261220_top10_v3';
 import {createArenaNativeStartGate} from '../../client/arena-native-start-gate.mjs';
-import {createArenaNativeFireGate} from '../../client/arena-native-fire-gate.mjs';
+import {createArenaNativeFireGate} from '../../client/arena-native-fire-gate.mjs?ccg_rev=20261220_top10_v3';
 export function createParadroidNativeController({enabled=false,mediaVerified=false,win,getParticipation,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onStartStatus=()=>{},makeTransport}={}){
  if(enabled!==true||mediaVerified!==true||typeof getParticipation!=='function')return null;
  const observer=createParadroidRunObserver();
- let disposed=false,fireGate=null,nativeGate=null,briefingVisible=false;
+ let disposed=false,fireGate=null,nativeGate=null,briefingVisible=false,displayBoundary=null;
  const current=()=>!disposed&&isCurrent();
  const report=s=>{if(current())onStatus(s);};
  const host=createObservedArenaHost({enabled:true,paradroidAdmission:true,gameKey:'c64-paradroid',win,observer,isCurrent:current,onStatus:report,onBoard,onResult,makeTransport});
@@ -29,7 +29,7 @@ export function createParadroidNativeController({enabled=false,mediaVerified=fal
   onStatus:onStartStatus});
  fireGate=createArenaNativeFireGate({atBoundary,interceptBoundary:()=>current()&&briefingVisible,requestStart:()=>{void nativeGate.requestStart();}});
  function invalidate(){
-  nativeGate.invalidate();fireGate.cancel();briefingVisible=false;host.invalidate();observer.reset();
+  nativeGate.invalidate();fireGate.cancel();briefingVisible=false;displayBoundary=null;host.invalidate();observer.reset();
  }
  function participationChanged(){
   nativeGate.invalidate();fireGate.cancel();
@@ -43,10 +43,11 @@ export function createParadroidNativeController({enabled=false,mediaVerified=fal
    fireGate.afterFrame(true);
    briefingVisible=isParadroidBriefingScreen(ram,screenBase,vic);
    const o=classifyParadroidBoundary(observation,ram,screenBase,vic);
+   displayBoundary=o?.boundary??null;
    return host.observe(o,meta);
   },
   invalidate,participationChanged,readBoard:host.readBoard,checkStatus:host.checkStatus,
-  get phase(){return host.phase;},get observerPhase(){return observer.phase;},get canArm(){return atBoundary()&&!settling();},
+  get phase(){return host.phase;},get observerPhase(){return observer.phase;},get displayBoundary(){return displayBoundary;},get canArm(){return atBoundary()&&!settling();},
   dispose(){if(disposed)return;disposed=true;nativeGate.dispose();fireGate.dispose();host.dispose();}
  });
 }
