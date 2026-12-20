@@ -50,6 +50,7 @@ export function createHostedAcceptanceEvidence(game){
   if(!['ccg_arena_top5_attempt','ccg_arena_top5_board','ccg_arena_top5_personal_best'].includes(rpc))return snapshot();
   if(!positive(requestOrder)||!positive(responseOrder)||requestOrder>=responseOrder||responseOrder<=lastResponse)return snapshot();
   lastResponse=responseOrder;
+  const previouslyFresh=!!accepted&&board&&best;
   const ok=Number.isInteger(httpStatus)&&httpStatus>=200&&httpStatus<300;
   if(rpc==='ccg_arena_top5_attempt'&&body.p_request?.action==='start'){
    if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
@@ -110,12 +111,15 @@ export function createHostedAcceptanceEvidence(game){
    const excluded=boardRows.length===5&&boardRows[4].score>=observedBest;
    board=accepted.updated?accepted.score===observedBest&&listed:listed||excluded;
   }
+  // A recovered refresh starts a new freshness interval. Do not let a
+  // start requested during a failed refresh inherit the earlier boundary.
+  if(accepted&&board&&best&&!previouslyFresh)confirmedAt=responseOrder;
   if(accepted&&board&&best&&!confirmed){
    if(prior){
     if(accepted.score>prior.score)replaced=true;
     if(accepted.score<prior.score)retained=true;
    }
-   confirmed=true;confirmedAt=responseOrder;confirmedRuns++;streak++;
+   confirmed=true;confirmedRuns++;streak++;
   }
   return snapshot();
  }
