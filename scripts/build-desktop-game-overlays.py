@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 from collections import Counter
 from html import unescape
 from html.parser import HTMLParser
@@ -36,6 +37,20 @@ LAUNCHBOX_PILOTS = {
         "cover": ("https://images.launchbox-app.com/4bcc2c1e-0141-4fb8-b74d-a1f3cf5b6265.jpg", "JPEG", (1860,1929)),
         "logo": ("https://images.launchbox-app.com/0437a743-f246-476e-9ae5-9bddbf98b50a.png", "PNG", (849,238)),
     },
+    "karateka": {
+        "identity": ("Karateka", "C64", 1985, "Brøderbund"),
+        "record": "https://gamesdb.launchbox-app.com/games/images/6840-karateka",
+        "cover": ("https://images.launchbox-app.com/68a143e3-873a-4928-9462-470a0d0d417d.jpg", "JPEG", (800,1088)),
+        "logo": ("https://images.launchbox-app.com/c95d3cb7-c327-4a5f-b608-32955ba7eb1d.png", "PNG", (2454,468)),
+        "editionNote": "North American C64 media matches the CCG USA preview; LaunchBox lists 1984, CCG 1985. Edition review required.",
+    },
+    "smash-tv": {
+        "identity": ("Smash TV", "C64", 1992, "Codemasters"),
+        "record": "https://gamesdb.launchbox-app.com/games/images/6269-smash-tv",
+        "cover": ("https://images.launchbox-app.com/3e156e5d-99ef-45e6-ba0e-cc8619fa08c3.jpg", "JPEG", (1024,1315)),
+        "logo": ("https://images.launchbox-app.com/r2_a8888558-0d84-433a-9421-f1b238192c7b.png", "PNG", (2500,1580)),
+        "editionNote": "C64 European release artwork and world logo; CCG catalogue credits differ from Ocean/Hit Squad release history. Candidate only; no metadata correction.",
+    },
     "knightmare": {
         "identity": ("Knightmare", "C64", 1987, "Activision"),
         "record": "https://gamesdb.launchbox-app.com/games/images/34262-knightmare-activision",
@@ -43,6 +58,26 @@ LAUNCHBOX_PILOTS = {
         "logo": ("https://images.launchbox-app.com/8abcc647-7653-4aa1-8dd3-30eedb11798a.png", "PNG", (400,175)),
     },
 }
+# Existing CCG video-preview artwork, not original release packaging.
+# Exact title, platform, year, publisher, filename and bytes, individually checked.
+PREVIEW_FALLBACKS = {
+    "android-nim": (("Android Nim", "C64", 1985, "64 Tape Computing"),
+                    "resources/images/thumbnails/all/android_nim_new.png",
+                    "390abc8c85e17b5b9cc2606f4baf6af476d4dc83ee7a07d23247280caa9571e3"),
+    "bismark": (("Bismark", "C64", 1984, "Argus Press Software"),
+                "resources/images/thumbnails/all/bismark_new.png",
+                "9226b7a4ec53d5c98e5fcf49a1545eef335267017af53a1d576f1ce5fc35efec"),
+}
+# Candidate artwork only: the actual native selection test proves that these
+# slots load distinct programs, not that the game remains playable or detected
+# throughout gameplay. Runtime manifest approval remains prohibited.
+COMPILATION_ENTRY = "turrican-trilogy"
+COMPILATION_SHA = "b5f78050c95a74ca03c4727ecfffa772a21e35568139fe166cc247aae74c1636"
+COMPILATION_TITLES = {
+    "turrican": ("Turrican", "C64", 1990, "Rainbow Arts", 1),
+    "turrican-2-the-final-fight": ("Turrican II: The Final Fight", "C64", 1991, "Rainbow Arts", 2),
+}
+
 MAX_SOURCE_BYTES=12*1024*1024
 OWNER_PERMISSION="CCG owner attestation 2026-12-20: permission to republish new LaunchBox artwork."
 
@@ -57,7 +92,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def fetch_launchbox_image(url):
     u=urlsplit(url)
-    if u.scheme!="https" or u.netloc!="images.launchbox-app.com" or u.query or u.fragment or not re.fullmatch(r"/[a-f0-9-]{36}\.(jpg|png)",u.path):
+    if u.scheme!="https" or u.netloc!="images.launchbox-app.com" or u.query or u.fragment or not re.fullmatch(r"/(?:r2_)?[a-f0-9-]{36}\.(jpg|png)",u.path):
         raise ValueError("unexpected LaunchBox source URL")
     with build_opener(NoRedirect()).open(Request(url,headers={"User-Agent":"CCG desktop artwork qualification"}), timeout=30) as response:
         if response.geturl()!=url or response.status!=200:
@@ -80,19 +115,27 @@ def verify_launchbox_image(path, spec):
 def stage_launchbox(root, output, fetcher=fetch_launchbox_image):
     games=json.loads((root/"games/games.json").read_text())
     indexed={g["slug"]:g for g in games if g.get("system")=="C64"}
-    result={"version":1,"productionApproved":False,"permission":OWNER_PERMISSION,"entries":[]}
+    result={"version":1,"productionApproved":False,"permission":OWNER_PERMISSION,"entries":[],"failed":[]}
     for slug,spec in LAUNCHBOX_PILOTS.items():
         if not validate_launchbox_identity(indexed.get(slug,{}),spec):
             raise ValueError("LaunchBox identity changed: "+slug)
         row={"slug":slug,"record":spec["record"]}
-        for role in ("cover","logo"):
-            url,fmt,_=spec[role]
-            path=output/slug/(role+(".jpg" if fmt=="JPEG" else ".png"))
-            path.parent.mkdir(parents=True,exist_ok=True)
-            with path.open("xb") as f:
-                f.write(fetcher(url))
-            row[role]={"url":url,"path":path.relative_to(output).as_posix(),"sha256":verify_launchbox_image(path,spec[role])}
-        result["entries"].append(row)
+        # Each exact title is independent. Bad or unavailable media must not
+        # throw away successfully verified artwork for other titles.
+        title_dir=output/slug
+        title_dir.mkdir()
+        try:
+            for role in ("cover","logo"):
+                url,fmt,_=spec[role]
+                path=title_dir/(role+(".jpg" if fmt=="JPEG" else ".png"))
+                with path.open("xb") as f:
+                    f.write(fetcher(url))
+                row[role]={"url":url,"path":path.relative_to(output).as_posix(),"sha256":verify_launchbox_image(path,spec[role])}
+            result["entries"].append(row)
+        except (OSError,ValueError) as error:
+            shutil.rmtree(title_dir)
+            result["failed"].append({"slug":slug,"reason":type(error).__name__})
+            print("Source staging failed:",slug,type(error).__name__)
     (output/"launchbox-intake.json").write_text(json.dumps(result,indent=2)+"\n")
     return result
 
@@ -101,7 +144,13 @@ def load_launchbox_intake(directory):
     if result.get("version")!=1 or result.get("productionApproved") is not False or result.get("permission")!=OWNER_PERMISSION:
         raise ValueError("invalid candidate LaunchBox intake")
     entries=result.get("entries")
-    if not isinstance(entries,list) or len(entries)!=len(LAUNCHBOX_PILOTS) or {row["slug"] for row in entries}!=set(LAUNCHBOX_PILOTS):
+    failed=result.get("failed",[])
+    if (not isinstance(entries,list) or not isinstance(failed,list) or
+            any(not isinstance(row,dict) or not isinstance(row.get("slug"),str) for row in entries+failed)):
+        raise ValueError("invalid LaunchBox intake coverage")
+    if (len(entries)+len(failed)!=len(LAUNCHBOX_PILOTS)
+            or {row["slug"] for row in entries+failed}!=set(LAUNCHBOX_PILOTS)
+            or any(set(row)!={"slug","reason"} or not isinstance(row["reason"],str) for row in failed)):
         raise ValueError("invalid LaunchBox intake coverage")
     indexed={}
     for row in entries:
@@ -277,7 +326,7 @@ def bounded_text(draw, text, box, size, font_path, fill):
     raise ValueError("text exceeds safe panel bounds")
 
 
-def render(source, title, publisher, year, destination, font_path, preview=None, musician="", *, logo=None):
+def render(source, title, publisher, year, destination, font_path, preview=None, musician="", *, logo=None, preview_fallback=False):
     with Image.open(source) as opened:
         cover = ImageOps.exif_transpose(opened).convert("RGBA")
     if min(cover.size) < 100:
@@ -298,7 +347,7 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
     left = ImageOps.contain(cover, (284, 510), Image.Resampling.LANCZOS)
     background.paste(left, (196-left.width//2, 438-left.height//2), left)
     d = ImageDraw.Draw(background)
-    bounded_text(d,"RELEASE ARTWORK" if logo else "ORIGINAL RELEASE", (55,161,337,192), 21,font_path,"#f4f6fa")
+    bounded_text(d,"CCG GAME PREVIEW" if preview_fallback else ("RELEASE ARTWORK" if logo else "ORIGINAL RELEASE"), (55,161,337,192), 21,font_path,"#f4f6fa")
     d.rounded_rectangle((1250,145,1558,754), radius=12, fill="#101720", outline=accent, width=2)
     bounded_text(d,"GAME PREVIEW" if preview else "GAME DETAILS",(1264,160,1544,192),21,font_path,"#f4f6fa")
     if preview:
@@ -367,6 +416,24 @@ def resolve_box_art(game, boxes, index):
         return None
     return path, kind
 
+def resolve_preview_fallback(root, game):
+    spec=PREVIEW_FALLBACKS.get(game.get("slug"))
+    if not spec or not validate_launchbox_identity(game, {"identity":spec[0]}) or game.get("thumbnail")!=spec[1]:
+        return None
+    path=thumbnail_source(root,spec[1])
+    if not path or digest(path)!=spec[2]:
+        return None
+    return path, "ccg-preview-fallback"
+
+def resolve_compilation_slot(game, entry, linked_slugs, media):
+    slug=game.get("slug")
+    pin=COMPILATION_TITLES.get(slug)
+    if (not pin or entry!=COMPILATION_ENTRY or media.get(entry)!=(COMPILATION_SHA,"crt")
+            or sorted(linked_slugs.get(entry,[]))!=sorted(COMPILATION_TITLES)
+            or not validate_launchbox_identity(game,{"identity":pin[:4]})):
+        return None
+    return pin[4]
+
 def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=None):
     games=json.loads((root/"games/games.json").read_text(encoding="utf-8"))
     pending={e["slug"] for e in json.loads((root/"data/c64-emulator-links-pending.json").read_text(encoding="utf-8"))["entries"]}
@@ -381,6 +448,7 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
     candidates=[]
     report=[]
     linked_ids=[]
+    linked_slugs={}
     seen_slugs=set()
     for g in games:
         slug=g.get("slug","")
@@ -398,6 +466,7 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
         # merely because the competing title is outside the requested batch.
         if entry:
             linked_ids.append(entry)
+            linked_slugs.setdefault(entry,[]).append(slug)
         if slug in pending:
             if not selected: continue
             report.append({"slug":slug,"status":"emulator-match-pending"})
@@ -413,6 +482,8 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
             if art is not None or index.get(slug.casefold()+".webp") or not validate_launchbox_identity(g,LAUNCHBOX_PILOTS[slug]):
                 raise ValueError("LaunchBox source collision or changed catalogue identity: "+slug)
             art=(external[0]["cover"],"launchbox-candidate")
+        if art is None and not index.get(slug.casefold()+".webp"):
+            art=resolve_preview_fallback(root,g)
         if art is None:
             report.append({"slug":slug,"entryId":entry,"status":"artwork-match-unresolved"})
             continue
@@ -421,7 +492,9 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
     counts=Counter(linked_ids)
     for g,entry,art,match_kind in candidates:
         slug=g["slug"]
-        if counts[entry]!=1:
+        requires_slot=entry==COMPILATION_ENTRY or counts[entry]!=1
+        slot=resolve_compilation_slot(g,entry,linked_slugs,media) if requires_slot else None
+        if requires_slot and slot is None:
             report.append({"slug":slug,"entryId":entry,"status":"shared-emulator-id"})
             continue
         if entry not in media:
@@ -434,11 +507,17 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
             source_row={"slug":slug,"entryId":entry,"mediaSHA256":media_sha,
                         "mediaFormat":media_format,"source":str(art) if external else art.relative_to(root).as_posix(),
                         "sourceSHA256":digest(art),"artworkMatch":match_kind}
+            if slot is not None:
+                source_row.update(compilationSlot=slot,runtimeSelectionRequired=True,runtimeApproved=False)
+            if match_kind=="ccg-preview-fallback":
+                source_row.update(sourceOrigin="ccg-catalogue-preview",originalReleaseArtwork=False)
             if external:
                 source_row.update(sourceOrigin="launchbox",sourceRecord=external[1]["record"],
                                   sourceURL=external[1]["cover"]["url"],logoURL=external[1]["logo"]["url"],
                                   logoSource=str(logo),logoSHA256=digest(logo),sourcePermission=OWNER_PERMISSION)
-            preview=thumbnail_source(root,g.get("thumbnail"))
+                if LAUNCHBOX_PILOTS[slug].get("editionNote"):
+                    source_row["editionNote"]=LAUNCHBOX_PILOTS[slug]["editionNote"]
+            preview=None if match_kind=="ccg-preview-fallback" else thumbnail_source(root,g.get("thumbnail"))
             if preview:
                 source_row.update(previewSource=preview.relative_to(root).as_posix(),
                                   previewSHA256=digest(preview))
@@ -456,7 +535,7 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
             publisher=" / ".join(pubs) if isinstance(pubs,list) else str(pubs or "")
             musicians=g.get("credits",{}).get("musician",[])
             musician=" / ".join(musicians) if isinstance(musicians,list) else str(musicians or "")
-            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician,logo=logo)
+            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician,logo=logo,preview_fallback=match_kind=="ccg-preview-fallback")
             report.append(dict(source_row,status="candidate-not-approved",
                                candidate=target.relative_to(output).as_posix(),
                                candidateSHA256=digest(target),bytes=target.stat().st_size))
@@ -491,6 +570,8 @@ if __name__=="__main__":
         p.error("Font is missing")
     out.mkdir(parents=True)
     if a.stage_launchbox:
-        stage_launchbox(root,out)
+        staged=stage_launchbox(root,out)
+        if staged["failed"]:
+            raise SystemExit("Incomplete LaunchBox intake; exact verified partial sources retained.")
     else:
         build(root,out,a.font,set(a.only),audit_only=a.audit_only,launchbox_intake=intake)

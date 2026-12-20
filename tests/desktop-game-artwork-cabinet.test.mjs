@@ -30,6 +30,15 @@ test("existing Arena artwork stays excluded even with misleading titles/slugs",(
     assert.equal(findDesktopCabinet(entry,{version:1,entries:[{...row,slug}]}),null);
   }
 });
+test("shared compilation remains runtime-blocked even with only one approved row",async()=>{
+  const e={...entry,id:"turrican-trilogy",title:"Turrican Trilogy"};
+  const r={...row,entryId:e.id,slug:"turrican"};
+  assert.equal(findDesktopCabinet(e,{version:1,entries:[r]}),null);
+  let requests=0;
+  const stage={ownerDocument:{defaultView:{matchMedia:()=>({matches:true})}},hasAttribute:()=>false};
+  assert.equal(await mountDesktopCabinet({entry:e,bytes,stage,isCurrent:()=>true,fetcher:()=>{requests++;}}),null);
+  assert.equal(requests,0);
+});
 test("mobile exits before any request",async()=>{
   let calls=0;
   const doc={defaultView:{matchMedia:()=>({matches:false})}};

@@ -9,6 +9,7 @@ on:
       - 'tests/desktop-game-artwork-cabinet.test.mjs'
       - 'tests/desktop-game-artwork-runtime.test.mjs'
       - 'tests/desktop-game-artwork-runtime-browser.mjs'
+      - 'tests/desktop-artwork-turrican-native.mjs'
       - 'js/ccg-c64/app.js'
       - 'tests/desktop-game-artwork-geometry.mjs'
       - 'resources/css/ccg-c64-desktop-cabinets.css'
@@ -44,6 +45,8 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_desktop_game_overlay_routes.py -v
           node --test tests/desktop-game-artwork-cabinet.test.mjs tests/desktop-game-artwork-runtime.test.mjs
+      - name: Verify native compilation selection against the original CRT
+        run: node tests/desktop-artwork-turrican-native.mjs
       - name: Render six source-art pilots outside the checkout
         run: |
           python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-pilots" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf --only 1942 720-degrees ace-of-aces mule night-driver sid-meiers-pirates
@@ -93,7 +96,7 @@ jobs:
           path: ${{ runner.temp }}/desktop-artwork-pilots/
           if-no-files-found: error
           retention-days: 30
-      - name: Stage two individually matched owner-authorised LaunchBox source sets
+      - name: Stage four individually matched owner-authorised LaunchBox source sets
         id: launchbox-stage
         continue-on-error: true
         run: |
@@ -109,7 +112,7 @@ jobs:
       - name: Inventory every additional C64 catalogue title without rendering
         run: |
           args=()
-          if [ "${{ steps.launchbox-stage.outcome }}" = success ]; then
+          if [ -f "$RUNNER_TEMP/desktop-launchbox-intake/launchbox-intake.json" ]; then
             args+=(--launchbox-intake "$RUNNER_TEMP/desktop-launchbox-intake")
           fi
           python scripts/build-desktop-game-overlays.py --audit-only --output "$RUNNER_TEMP/desktop-artwork-audit" "${args[@]}"
@@ -140,7 +143,7 @@ jobs:
       - name: Render all source-matched catalogue candidates offline
         run: |
           args=()
-          if [ "${{ steps.launchbox-stage.outcome }}" = success ]; then
+          if [ -f "$RUNNER_TEMP/desktop-launchbox-intake/launchbox-intake.json" ]; then
             args+=(--launchbox-intake "$RUNNER_TEMP/desktop-launchbox-intake")
           fi
           python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-batch" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "${args[@]}"
@@ -176,8 +179,19 @@ jobs:
               for key,value in before.items():
                   if key!='status':
                       assert row.get(key)==value,(row,key)
-              assert row['entryId'] not in media_ids,row
-              media_ids.add(row['entryId'])
+              if row['entryId']=='turrican-trilogy':
+                  assert row['runtimeSelectionRequired'] is True and row['runtimeApproved'] is False,row
+                  assert row['mediaSHA256']=='b5f78050c95a74ca03c4727ecfffa772a21e35568139fe166cc247aae74c1636',row
+                  assert row['compilationSlot']=={'turrican':1,'turrican-2-the-final-fight':2}[row['slug']],row
+                  identity=(row['entryId'],row['compilationSlot'])
+              else:
+                  assert 'compilationSlot' not in row,row
+                  identity=(row['entryId'],None)
+              assert identity not in media_ids,row
+              media_ids.add(identity)
+              if row.get('sourceOrigin')=='ccg-catalogue-preview':
+                  assert row['slug'] in {'android-nim','bismark'},row
+                  assert row['originalReleaseArtwork'] is False and not row.get('previewSource'),row
               assert digest(Path(row['source']))==row['sourceSHA256'],row
               if row.get('previewSource'):
                   assert digest(Path(row['previewSource']))==row['previewSHA256'],row
@@ -218,7 +232,14 @@ jobs:
           from pathlib import Path
           report=json.loads((Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-batch/candidate-report.json').read_text())
           rows={row['slug']:row for row in report['entries']}
-          for slug in ('20-tons','knightmare'):
+          for slug in ('20-tons','knightmare','karateka','smash-tv'):
               assert rows[slug]['status']=='candidate-not-approved',rows[slug]
               assert rows[slug]['sourceOrigin']=='launchbox',rows[slug]
+          for slug in ('android-nim','bismark'):
+              assert rows[slug]['status']=='candidate-not-approved',rows[slug]
+              assert rows[slug]['sourceOrigin']=='ccg-catalogue-preview',rows[slug]
+          for slug,slot in [('turrican',1),('turrican-2-the-final-fight',2)]:
+              assert rows[slug]['status']=='candidate-not-approved',rows[slug]
+              assert rows[slug]['compilationSlot']==slot and rows[slug]['runtimeApproved'] is False
+          assert sum(r['status']=='candidate-not-approved' for r in rows.values())==449, '449 linked-title baseline requires exact reconciliation'
           PY

@@ -99,6 +99,37 @@ class VisualSourceTests(unittest.TestCase):
             for raw in ["../demo.png","resources/images/thumbnails/all/../demo.png","https://example.com/demo.png","resources/images/thumbnails/all/missing.png"]:
                 self.assertIsNone(builder.thumbnail_source(root,raw))
 
+    def test_preview_fallback_is_explicit_and_pinned(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp).resolve()
+            raw="resources/images/thumbnails/all/android_nim_new.png"
+            path=root/raw
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"reviewed preview")
+            pin=(("Android Nim","C64",1985,"64 Tape Computing"),raw,builder.digest(path))
+            game={"slug":"android-nim","title":"Android Nim","system":"C64","year":1985,
+                  "credits":{"publisher":["64 Tape Computing"]},"thumbnail":raw}
+            with patch.dict(builder.PREVIEW_FALLBACKS,{"android-nim":pin}):
+                self.assertEqual(builder.resolve_preview_fallback(root,game),(path,"ccg-preview-fallback"))
+                self.assertIsNone(builder.resolve_preview_fallback(root,dict(game,system="PET")))
+                self.assertIsNone(builder.resolve_preview_fallback(root,dict(game,thumbnail="wrong.png")))
+                path.write_bytes(b"changed")
+                self.assertIsNone(builder.resolve_preview_fallback(root,game))
+
+    def test_compilation_candidate_only_requires_exact_complete_pair_and_media(self):
+        entry=builder.COMPILATION_ENTRY
+        media={entry:(builder.COMPILATION_SHA,"crt")}
+        linked={entry:list(builder.COMPILATION_TITLES)}
+        for slug,pin in builder.COMPILATION_TITLES.items():
+            game={"slug":slug,"title":pin[0],"system":pin[1],"year":pin[2],"credits":{"publisher":[pin[3]]}}
+            self.assertEqual(builder.resolve_compilation_slot(game,entry,linked,media),pin[4])
+            self.assertIsNone(builder.resolve_compilation_slot(game,entry,{entry:[slug]},media))
+            self.assertIsNone(builder.resolve_compilation_slot(game,entry,{entry:[*linked[entry],"other"]},media))
+            self.assertIsNone(builder.resolve_compilation_slot(game,entry,linked,{entry:("a"*64,"crt")}))
+            self.assertIsNone(builder.resolve_compilation_slot(dict(game,title="wrong"),entry,linked,media))
+            self.assertIsNone(builder.resolve_compilation_slot(game,"another",linked,media))
+
     def test_text_that_cannot_fit_is_rejected(self):
         from PIL import Image, ImageDraw
         font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
@@ -262,6 +293,41 @@ class LaunchBoxIntakeTests(unittest.TestCase):
                 Image.new("RGB",(160,110),"red").save(source/"ready/logo.png","PNG")
                 with self.assertRaisesRegex(ValueError,"staged source mismatch"):
                     builder.load_launchbox_intake(source)
+
+    def test_partial_source_failure_keeps_other_exact_titles(self):
+        from unittest.mock import patch
+        from PIL import Image
+        from io import BytesIO
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp).resolve()
+            games=root/"games"
+            games.mkdir()
+            names=("one","two")
+            (games/"games.json").write_text(json.dumps([
+                {"slug":n,"title":n,"system":"C64","year":1986,"credits":{"publisher":["Fixture"]}} for n in names]))
+            specs={}
+            for n in names:
+                specs[n]={"identity":(n,"C64",1986,"Fixture"),
+                          "record":"https://gamesdb.launchbox-app.com/games/images/123-"+n,
+                          "cover":("https://images.launchbox-app.com/"+n+".jpg","JPEG",(110,110)),
+                          "logo":("https://images.launchbox-app.com/"+n+".png","PNG",(110,110))}
+            def fake(url):
+                if url.endswith("two.png"):
+                    raise OSError("unavailable")
+                buff=BytesIO()
+                Image.new("RGB",(110,110),"blue").save(buff,"JPEG" if url.endswith(".jpg") else "PNG")
+                return buff.getvalue()
+            out=root/"intake"
+            out.mkdir()
+            with patch.dict(builder.LAUNCHBOX_PILOTS,specs,clear=True):
+                result=builder.stage_launchbox(root,out,fake)
+                self.assertEqual([row["slug"] for row in result["failed"]],["two"])
+                self.assertEqual(set(builder.load_launchbox_intake(out)),{"one"})
+                self.assertFalse((out/"two").exists())
+                result["failed"]=[]
+                (out/"launchbox-intake.json").write_text(json.dumps(result))
+                with self.assertRaisesRegex(ValueError,"coverage"):
+                    builder.load_launchbox_intake(out)
 
     def test_source_identity_rejects_wrong_platform_release_or_publisher(self):
         spec=builder.LAUNCHBOX_PILOTS["knightmare"]

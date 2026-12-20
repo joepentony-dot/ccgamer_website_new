@@ -2,6 +2,8 @@
 export const DESKTOP_CABINET_MEDIA = "(min-width: 960px) and (hover: hover) and (pointer: fine)";
 const ARENA = new Set(["blast-0448","owner-crt-more-crossfiresierraonline-0c60e852f438",
   "owner-crt-more-dropzone","owner-crt-more-aztec-challenge","owner-crt-more-paradroid"]);
+// A verified selection is still not a qualified gameplay/runtime identity.
+const UNQUALIFIED_COMPILATIONS = new Set(["turrican-trilogy"]);
 const ARENA_SLUGS = new Set(["dropzone","crossfire","paradroid","aztec-challenge"]);
 const mounts = new WeakMap();
 const SAFE = /^[a-z0-9][a-z0-9-]{0,100}$/;
@@ -10,7 +12,7 @@ const FORMATS = new Set(["prg","d64","d71","d81","g64","crt","tap","t64"]);
 const MAX_ART_BYTES = 1024*1024;
 export function isExcludedDesktopEntry(entry) {
   const title=String(entry?.title ?? "").toLowerCase().replace(/[^a-z0-9]/g,"");
-  return ARENA.has(entry?.id) || ["dropzone","crossfire","paradroid","aztecchallenge"].some(name=>title.startsWith(name));
+  return UNQUALIFIED_COMPILATIONS.has(entry?.id) || ARENA.has(entry?.id) || ["dropzone","crossfire","paradroid","aztecchallenge"].some(name=>title.startsWith(name));
 }
 export function findDesktopCabinet(entry, manifest) {
   if (!entry || entry.approved !== true || isExcludedDesktopEntry(entry) ||
