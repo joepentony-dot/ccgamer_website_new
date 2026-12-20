@@ -47,7 +47,7 @@ export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto
 export async function mountDropzoneArenaPreview({
   entry,bytes,stage,doc=globalThis.document,subtle,
   getMachine=()=>null,isCurrent=()=>true,websiteOrigin="",scoreQuery="",scoreFetchImpl=globalThis.fetch,
-  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1")
+  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261220_pilot_hydration_v2")
 }={}) {
   if (!stage || !doc?.createElement || !doc.head ||
       !(await verifyDropzoneMedia(entry,bytes,subtle??globalThis.crypto?.subtle)) ||
@@ -57,7 +57,8 @@ export async function mountDropzoneArenaPreview({
     win.CCG_ARENA_TOP5_DROPZONE_ENABLED===true &&
     websiteOrigin==="https://www.cheekycommodoregamer.co.uk" && win.location?.origin===websiteOrigin;
   let pilot=null,revokePilot=()=>{};
-  if(!publicScoring&&win?.CCG_ARENA_TOP5_ENABLED===true&&websiteOrigin==="https://www.cheekycommodoregamer.co.uk"&&win.location?.origin===websiteOrigin&&new URLSearchParams(win.location.search||"").get("arena-pilot")==="1"){
+  const pilotRequested=!publicScoring&&win?.CCG_ARENA_TOP5_ENABLED===true&&websiteOrigin==="https://www.cheekycommodoregamer.co.uk"&&win.location?.origin===websiteOrigin&&new URLSearchParams(win.location.search||"").get("arena-pilot")==="1";
+  if(pilotRequested){
     try{
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
@@ -91,7 +92,7 @@ export async function mountDropzoneArenaPreview({
   const notice=doc.createElement("p");
   notice.textContent=scoreRequested
     ?COMMUNITY_BOARD_LABEL
-    :"DROPZONE CRT · SCORE SUBMISSIONS DISABLED";
+    :pilotRequested?"PRIVATE TEST NOT ACTIVE · SIGN IN AND REOPEN TEST LINK":"DROPZONE CRT · SCORE SUBMISSIONS DISABLED";
   intro.append(title,notice);
 
   const startHint=doc.createElement("p");

@@ -14,6 +14,18 @@ The legacy Game Builder and Retro Video Builder remain available as fallbacks.
 - The publisher currently uses the same browser-side GitHub token model as the legacy Retro Video Builder. By default the token is kept for the browser session only. The user can explicitly choose to remember it on that browser.
 - If a direct update to `main` is rejected, the publisher creates a review branch and pull request instead of forcing the ref.
 
+## Concurrent publishing safety
+
+Video additions, historical award additions and existing-game edits read the authoritative data at an immutable Git commit SHA. Their replacement is constructed against that same revision. New game intake keeps its separate staged branch, and its existing artwork checks use the same source revision. If the target branch changes before or during a direct write, publication stops rather than replacing a newer source file. Review current content before retrying.
+
+A lost response is reconciled against the exact commit at the target ref. Only a definite protected-main rejection on the original revision can use the existing pull-request fallback; ambiguous failures do not create another submission. Git ref updates are never forced. Existing-game edits also compare the full original selected record with the pinned GitHub record before writing. If any field changed, save a copy of your draft and use **Reload selected game from GitHub** to explicitly discard and reload the latest fields and artwork. Unchanged source URL lists are retained. Switching games clears selected art and prevents old asynchronous image conversions from restoring it. This is transaction and stale-form protection, not yet full draft or cross-session editing recovery.
+
+## Recovering new-content drafts
+
+New-game, video-feature and award forms automatically save allowlisted text and selections in this browser after the normal admin role check. Use **Restore draft** to load the saved form or **Discard saved draft** to remove it without changing the current form. Restore requires confirmation and does not submit anything. Selected artwork files and authentication credentials are not saved; reselect artwork before submitting. Drafts remain until explicitly discarded, even after publishing. Existing-game edits use the original-record safety check and are not yet autosaved. Browser storage can be cleared by the browser or user and is not a server backup. If it is unavailable, keep a separate copy. Other-tab modifications are detected before normal writes; this is not an atomic storage lock.
+
+New video features must have a unique YouTube ID across Retro Specials, Retro Events, and Amiga Demo/Music, with a unique slug within the selected collection. All three sources are checked at one pinned GitHub revision; unavailable data stops publication rather than allowing a duplicate. Existing game-video association and edition handling are unchanged.
+
 ## Adding a game
 
 The game form collects the authoritative fields used by `games/games.json`:
@@ -125,3 +137,58 @@ This is a browser view of the repository automation; the GitHub workflow results
 - `/admin/retro-events-editor.html`
 
 The legacy Retro Video Builder now links prominently to the unified publisher so existing admin navigation still leads users to the new workflow.
+
+
+## Recovering an interrupted edit
+
+New-game, feature and awards drafts are saved locally after role validation. Existing-game drafts are separate and tied to the signed-in account and the originally selected game. Reopen the same game and choose **Restore saved edit**. Recovery restores approved form fields, not artwork files; reselect artwork and review the form before submitting. Drafts never publish automatically.
+
+When the catalogue record has changed, the old draft cannot be restored automatically. Choose **View saved edit**, compare it to the current catalogue record, and manually reapply only the intended changes. Use **Discard saved edit** to remove the browser copy once it is no longer needed. Browser storage is not a server backup; a different device, cleared storage, or a browser closed before a pending save completes may not retain recent changes.
+
+When editing an existing game, metadata changes do not regenerate its curated description. **Regenerate factual description** is an explicit operation and confirms replacement of existing manually edited or loaded copy.
+
+
+## Editing an existing video or feature
+
+Open **Videos / Features**, choose **Edit an existing video or feature**, and select its title in the appropriate section. The form preserves the section, page slug, original catalogue ID and order, and existing authored content and credits not represented by editable fields. Use **Reload selected feature from GitHub** to obtain an authoritative current version. An edit is refused if the underlying source record changed; review the latest record and reapply only your intended changes. An unchanged edit does not create a commit.
+
+Local feature edit drafts are isolated by account, section and original slug, and stale drafts can be viewed for manual comparison but cannot be restored automatically. The publisher confirms a video or members-only flag change before submission. Replacing a video with authored chapters, chapter guides, play-along or editorial metadata requires a separate reviewed update, to avoid invalidating that work. Changing a page address or section also requires a separate reviewed route migration.
+
+After source acceptance the publisher waits for existing SEO automation, then verifies the exact publicly deployed source entry and matching canonical watch page, YouTube ID, SEO fields, title and descriptive copy. It reports pending rather than declaring a feature live on the basis of a generic HTTP success. Verified video metadata remains separate from publication: newly scheduled/private video metadata may still be pending. The displayed members-only label is checked, not the accessibility of the video or enforcement of a paywall.
+
+Only one main publisher operation may use the shared status panel in a tab while it is active. This is not a distributed lock; immutable source and ref checks still protect repository writes.
+
+
+## Interrupted feature publications and protected-main reviews
+
+Open **Publishing Status → Saved video / feature publications**. The browser records the immutable prepared feature commit, source base and resulting tree before attempting a mutable Git reference or review creation. Select the saved receipt and choose **Check saved publication** to read the prepared source, current configured GitHub branch and exact public page. This does not create a commit, rerun an automation, open another pull request or merge anything. A saved branch or open/closed PR is not proof of deployment. Non-main branches and other repositories never receive a production-live result. The browser must be signed in to the same account and connected to the same repository and branch; clearing local storage or changing devices loses the browser receipt.
+
+If a feature has an unresolved local receipt, inspect it before another submission. **Forget local receipt** deletes only the browser record after confirmation; it does not cancel a review, undo source, or roll back the website. If GitHub refused a direct main update, the publisher uses a stable review branch scoped to the logical record and immutable source base. Exact retries and uncertain responses reconcile the existing branch/PR and retain all normal review gates. A different pending submission is blocked rather than overwritten; inspect the identified existing GitHub review. Existing timestamp-style open reviews are also detected. Review branch names are intentionally not automatically deleted, force-updated, reopened or merged.
+
+
+## Overview, preflight and feature-edit rollback (candidate 7)
+
+Overview links to games, features, awards and publishing status. The destination label is configuration only, not a verified credential. Run **read-only preflight** on the chosen form to verify its current source revision; repeat if the form or connection changes. This is not permission to publish and does not waive independent review, metadata enrichment, validation or live verification. The writer always checks current source independently. Existing edits preserve unchanged legacy artwork; newly selected or changed artwork must satisfy WebP and 500 KiB limits.
+
+In Publishing Status, select a saved feature publication and choose **Prepare reviewed edit rollback**. The publisher checks the immutable prepared commit and parent, restores only a uniquely identified previous record, and refuses if the current record was changed since publication, the prior record is absent, or its video ID now conflicts. Confirm the proposal to create a normal review PR, never a direct main update. The exact proposed rollback receipt is saved before ref creation and links the original revision for audit. Use **Check saved publication** after review/merge to verify exact source and the deployed page. Do not forget a receipt merely to retry. Game edit and unchanged newly added award year rollback are available in Publishing Status (reviewed only, see below). Deletion of newly created features or published game routes requires a separate reviewed change; no automatic destructive rollback is provided.
+
+
+## Game and awards receipts (candidate 8)
+
+Publishing Status retains scoped exact source receipts for multiple games and award years. Check saved publication is read-only. Resume verified game intake is separately confirmed and refuses duplicate or ambiguous workflow dispatch; inspect GitHub Actions if a dispatch cannot be confirmed. Existing game edits do not permit silent route/ID/system migration. Prepare reviewed rollback restores only changed existing-game fields and exact previous artwork where current values/bytes still match, or removes a newly added unchanged award year. Each rollback persists its revision and original commit reference before creating a review branch. It never merges or deploys automatically. Deletion of published game routes needs separate dependency and stale-generated-output review. The prior unscoped last-game recovery record is retained, not silently adopted. The exact receipt, not a successful workflow or HTTP status by itself, is the source of current verification.
+
+## Qualification and exact-source checks (candidate 9)
+
+Run preflight before submission. Games now use the same factual description/source checks as the final submit guard. For a box-only replacement, live verification compares exact published catalogue and WebP bytes, then verifies the current canonical page without requiring regeneration of unchanged HTML. The saved source revision must still be accepted by main. Other changes require a later canonical page commit matching the current live HTML. Native browser qualification is gated in Content Publisher Validation with synthetic read-only production boundaries; it does not replace the authenticated post-merge acceptance check.
+
+## Guarded retirement of games and video features
+
+In Publishing Status, enter the exact type and canonical slug, then choose **Audit removal (read-only)**. This checks a pinned main revision and all four authoritative catalogues, not the entire repository. Run the displayed repository audit command in a checkout. The planner conservatively reports every tracked text reference and unexpected route file; dependencies, including generated archives/sitemaps, require separate owner-coordinated review. Artwork, manuals, ROMs and shared metadata are preserved. Never use global stale-output deletion as a shortcut.
+
+If the repository audit is clean, a maintainer on the exact dedicated review branch may use `--prepare TYPE/SLUG@HEAD` with the exact proof printed by the audit. This produces only an uncommitted local patch. Inspect the diff, run the existing publishing jobs and obtain independent review and explicit merge approval. Content Publisher Validation qualifies dedicated retirement review diffs; it rejects unrelated changes and unresolved dependencies. No removal is automatic. After a separately authorised merge/deployment, enter the merged review number and choose **Verify reviewed removal** to check pinned source, both retired routes (404/410), public catalogue parity and official sitemap absence. A failed check is not a reason to repeat deletion.
+
+A same-path WebP thumbnail replacement at the same intrinsic dimensions can verify against an existing canonical page only after exact asset-only source proof, deployed bytes, current-source ancestry and canonical hero dimensions match. Changed dimensions require a newer generated page.
+
+## Verified publication versus complete pipeline
+
+Publishing Status now uses the same exact saved game receipt for both Resume last publication and Check saved receipt. A reachable canonical game page is insufficient: the current source record, artwork bytes, immutable repository history and public HTML must agree. Older cached live flags are rechecked. Video receipts verify the current authoritative record and the canonical watch page, then confirm main has not moved during inspection. The pipeline still requires all upstream stages (including verified YouTube metadata) to be complete before showing overall success. Optional or unavailable enrichment is reported rather than invented. A receipt check never submits duplicate content or merges a PR.

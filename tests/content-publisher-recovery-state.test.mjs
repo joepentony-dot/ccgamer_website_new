@@ -80,3 +80,12 @@ test('a completion may update only the saved publication with its exact source a
   assert.match(reconciler, /function installGameSubmitGuard[\s\S]*?monitorBusy[\s\S]*?stopImmediatePropagation/);
   assert.match(reconciler, /function monitorWorkflowRun[\s\S]*?isCurrentPublication\(job, readStoredJob\(\)\)/);
 });
+
+test('feature and awards receipts never update an older saved game publication', () => {
+  const game = 'Preparing new game: Example (example)\nSource commit created: ' + 'a'.repeat(40) + '\nAutomated publishing check failed: failed';
+  assert.equal(latestPublicationLogTransition(game).status, 'failed');
+  for (const start of ['Preparing new feature:', 'Preparing feature update:', 'Preparing Zzap!64 award year:']) {
+    const unrelated = game + '\n' + start + ' Different record\nFeature source committed: ' + 'b'.repeat(40) + '\nFeature live page confirmed: /retro-events/example/';
+    assert.equal(latestPublicationLogTransition(unrelated), null);
+  }
+});
