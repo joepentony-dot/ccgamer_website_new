@@ -1,3 +1,7 @@
+## 20 December 2026 — Directional Aztec stage-three entry
+
+#3394 merged 9c42e875 after six successful workflows and clean review. Both Dungeon Carnage workflows passed on #3393. Ran node scripts/high-score-arena/probe-aztec-third-stage.mjs with separate output directories for default and --mixed. Both matched cold replays. RIGHT from 13788 started stage three at 13803 before FIRE at 13887. The prior FIRE-based sampling missed this. Do not rely on FIRE alone for admission. Mixed five losses froze 2750 once at 16494 versus 2700 at 15124 idle. Stage four not reached. Next investigate jumping floor gaps and avoiding falling arrows. Evidence only, no submission.
+
 ## 20 December 2026 — Native Aztec cabinet display
 
 #3393 merged e08c08fe after 15 successful workflows and clean review. Live v341 worker and local-attempt module matched the merge byte for byte. Extended node scripts/high-score-arena/probe-aztec-restart.mjs to mount the verified CRT cabinet with a minimal DOM. Desktop and mobile text passed on two boots and a remount after reset. Zero at 960, no early final at 1424, first final 10 at 1425 through idle, live 20 and first final 10 at 2130. Local only, no submitted score. Selected node --test suite passed 174 plus separate native Sierra and Dropzone tests with mocked RPC. Physical device layout, later Aztec stages and authenticated production acceptance remain open.
