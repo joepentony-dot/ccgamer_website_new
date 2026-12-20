@@ -103,7 +103,7 @@ rejectText(polishCss, 'body[data-ccg-mode="amiga"] .ccg-btn:hover', "Generic Ami
     "Zzap!64 Reviews &amp; Awards",
     "Find Me a Game",
     'href="/games/genres/"',
-    'class="home-archive-route__title">Genres</strong>',
+    "home-discovery-platforms__routes",
     "home-cta-upgrade",
     "home-support-art__canvas",
     "home-visitor-callout--compact",
@@ -123,20 +123,24 @@ rejectText(polishCss, 'body[data-ccg-mode="amiga"] .ccg-btn:hover', "Generic Ami
     "home-support-art__image"
 ].forEach((token) => requireText(homePage, token, "Homepage discovery and support"));
 
-/* Assert the actual archive cards and titles inside the homepage
-   discovery navigation, rather than accepting links from the header. */
+/* PR #3361 replaced the four old archive cards with an approved
+   launchpad and the separate Commodore Years route panel. Test both
+   actual content regions so header/menu links cannot mask a lost route. */
 const discoveryNav = homePage.match(/<nav class="home-archive-launchpad"[^>]*>[\s\S]*?<\/nav>/)?.[0] || "";
 if (!discoveryNav) failures.push("Homepage archive discovery navigation is missing.");
 [
-    ["/games/genres/", "Genres"],
-    ["/games/publishers/", "Publishers"],
-    ["/games/collections/", "Collections"],
-    ["/zzap64/", "Zzap!64"]
-].forEach(([href, title]) => {
-    const opening = `<a href="${href}" class="home-archive-route">`;
+    ["/games/", "Games", true],
+    ["/games/discover/", "Find Me a Game", true],
+    ["/choose-your-own-adventure/", "Choose Your Own Adventure", true],
+    ["/quiz/quiz.html", "Retro Quiz", true],
+    ["/games/publishers/", "Publishers", false],
+    ["/music/", "Music Hub", false],
+    ["/games/collections/retro-specials.html", "Retro Specials", false]
+].forEach(([href, title, primary]) => {
+    const opening = `<a href="${href}" class="home-archive-route${primary ? " home-discovery-primary" : ""}">`;
     const start = discoveryNav.indexOf(opening);
-    if (start === -1) {
-        failures.push(`Homepage discovery card is missing: ${href}`);
+    if (start === -1 || discoveryNav.split(opening).length !== 2) {
+        failures.push(`Homepage discovery card is missing or duplicated: ${href}`);
         return;
     }
     const end = discoveryNav.indexOf("</a>", start);
@@ -146,6 +150,22 @@ if (!discoveryNav) failures.push("Homepage archive discovery navigation is missi
     }
     const card = discoveryNav.slice(start, end);
     requireText(card, `<strong class="home-archive-route__title">${title}</strong>`, `Homepage discovery card ${href}`);
+});
+
+const platformSection = homePage.match(/<section class="home-discovery-platforms"[^>]*>[\s\S]*?<\/section>/)?.[0] || "";
+const platformRoutes = platformSection.match(/<div class="home-discovery-platforms__routes">[\s\S]*?<\/div>/)?.[0] || "";
+if (!platformRoutes) failures.push("Homepage Commodore Years discovery routes are missing.");
+[
+    ["/games/years/", "Browse by Year"],
+    ["/games/genres/", "Browse by Genre"],
+    ["/community/top-rated.html", "Top Rated Games"],
+    ["/games/collections/", "Game Collections"],
+    ["/zzap64/", "Zzap!64 Archive"]
+].forEach(([href, title]) => {
+    const link = `<a href="${href}">${title}</a>`;
+    if (platformRoutes.split(link).length !== 2) {
+        failures.push(`Homepage Commodore Years route is missing or duplicated: ${href}`);
+    }
 });
 
 [
@@ -187,4 +207,4 @@ console.log("- nav shimmer and publisher cards are clipped to their own controls
 console.log("- legacy bare MicroProse featured markup is repaired only when the generated article wrapper is absent");
 console.log("- publisher grids retain safe two-column/tablet and one-column/mobile layouts");
 console.log("- C64/Amiga generic button hover labels retain contrast without overriding the existing blue/red CTAs");
-console.log("- home page uses a focused hero, three featured destinations, compact support/signature sections and a minimal legal footer");
+console.log("- home page retains the approved launchpad, Commodore Years routes, compact support/signature sections and minimal legal footer");

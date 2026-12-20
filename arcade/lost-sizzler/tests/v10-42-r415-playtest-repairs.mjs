@@ -159,6 +159,71 @@ dialogue.pad(held);assert.equal(dialogue.run.gold,0);
 dialogue.pad(neutral);dialogue.pad(left);dialogue.pad(neutral);dialogue.pad(held);
 assert.ok(dialogue.run.gold===7&&dialogue.mode()==="playing");assert.equal(dialogue.p.inventory[0].name,"Pitwarden Grips");
 console.log("R418 popup keyboard and controller adapter checks PASS");
+// Exercise real popup, pause, quit and practice-restart owners together, not
+// just the normal dialogue close. Fullscreen exit invokes openPauseMenu;
+// normal resume must restore the dialogue, whereas abandoning must erase it.
+const mainOwner=read("game-main.js");
+const abandonStart=mainOwner.indexOf("function hideStaticPanels("),abandonEnd=mainOwner.indexOf("function showRulebook(",abandonStart);
+const pauseStart=render.indexOf('let pauseReturnMode="playing";'),pauseEnd=render.indexOf("async function toggleFullscreen(",pauseStart);
+assert.ok(abandonStart>=0&&abandonEnd>abandonStart&&pauseStart>=0&&pauseEnd>pauseStart);
+const abandonFixture=new Function("PGR","window",play.slice(i,j)+"\n"+mainOwner.slice(abandonStart,abandonEnd)+"\n"+render.slice(pauseStart,pauseEnd)+
+`
+let mode="playing",run=null,host=null,world=null,p1=null,p2=null,score=0,won=false,floorEntryCheckpoint=null,savePromptReason="",pendingBanishmentReward=null,activeShop=null;
+let fireBuffer1=0,fireBuffer2=0,enemyCD=0,projectileCD=0,sendCD=0,worldCD=0,surroundCD=0,specialCD=0,move1=0,move2=0,fire1=0,fire2=0,toastTimer=0,lowHealthCD=0,inventoryReminderMs=0,lastAmbientMessage="",shake=0,damageFlash=0;
+const bullets=[],enemyBullets=[],particles=[],rings=[],floaters=[],hazards=[],levelQueue=[],toastQueue=[],pendingItems=new Map(),questDone=new Set(),remote=new Map(),enemyVisuals=new Map(),cameras=new Map(),explored=new Map(),campStates=new Map(),roomVisits=new Map(),playerTrails=new Map(),stats={},canvas={width:16,height:16},ctx={clearRect(){},fillRect(){}},P={black:"#000"};
+let target=null,time=1,focusCalls=0,syncCalls=0,active=true,started=0,fullscreenAccepted=true;
+const input=new Set(),md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),W={roomAt:()=>1},S={sfx(){},setMusicLevel(){},setStalkerNear(){},setNamedEnemy(){},startMusic(){}},
+performance={now:()=>time},focusGameplayKeyboard=()=>{focusCalls++},sync=()=>{syncCalls++},updateQuests=()=>{},showToast=()=>{},gamepadDirection=()=>null;
+const docBody={children:[],append(el){el.parentElement=this;this.children.push(el)}};
+const document={body:docBody,activeElement:null,fullscreenElement:null,createElement(tag){return {tag,children:[],style:{},append(el){el.parentElement=this;this.children.push(el)},setAttribute(){},focus(){document.activeElement=this},click(){this.onclick?.()},remove(){const rows=this.parentElement?.children;if(rows){const at=rows.indexOf(this);if(at>=0)rows.splice(at,1)}this.removed=true}}}};
+const panel=()=>{const classes=new Set(["hidden"]);return {classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x)}}};
+const UI=Object.fromEntries(["rulebook","support","shop","savePanel","artefactChoice","inventory","pause","floorComplete","levelUp","end","menu"].map(id=>[id,panel()]));UI.shop.parentElement=docBody;
+const $=()=>null,hideItemInfo=()=>{},hideNamedDossier=()=>{},setRunPresentation=v=>{active=v},refreshCollection=()=>{},syncFullscreenState=()=>{},settlePauseAttackCadence=()=>{};
+const trainingChamberPlan=id=>id==="quest-basics"?{id}:null,requestPlayFullscreen=async()=>fullscreenAccepted;
+function beginRun(options={}){
+ const npc={id:"questgiver-"+started,x:2,y:1};
+ run={floor:options.trainingChamber?1:2,stats:{kills:0},gold:0,tutorialSandbox:Boolean(options.trainingChamber),trainingChamber:options.trainingChamber};
+ host={revision:1,r349Questgiver:npc,enemies:Array.from({length:12},()=>({alive:true,hp:1})),arenas:[{id:"arena",cleared:false}],enteredRoomIds:[]};
+ if(options.trainingChamber==="quest-basics"){host.trainingFixture={id:"quest-basics",npcId:npc.id,shrineId:"practice-shrine"};host.shrines=[{id:"practice-shrine",active:true}]}
+ world={startRoomId:0,rooms:[]};p1={x:1,y:1,inventory:[],inventorySlots:5,inventoryCapacityVersion:2};target={npc,kind:"quest"};
+ mode="playing";active=true;started++;return true;
+}
+return {begin:beginRun,open:()=>r418OpenDialogue(p1,target),pause:openPauseMenu,resume:closePauseMenu,quit:quitToMenu,restart:restartTrainingChamber,close:r418CloseDialogue,
+ snapshot:()=>({mode,run,p1,host,dialogue:r418Dialogue,reopen:r418DialogueReopen,panels:docBody.children.length,active,focusCalls,syncCalls,started}),
+ setFullscreenAccepted:v=>{fullscreenAccepted=v},tick:()=>{time+=500}};
+`)(P,rewardWindow);
+assert.ok(abandonFixture.begin());
+assert.ok(abandonFixture.open());
+const originalDialogue=abandonFixture.snapshot().dialogue,oldAccept=originalDialogue.buttons[0],oldRun=abandonFixture.snapshot().run;
+assert.ok(abandonFixture.pause());assert.equal(abandonFixture.snapshot().mode,"paused");
+assert.ok(abandonFixture.resume());assert.equal(abandonFixture.snapshot().mode,"questdialogue");assert.equal(abandonFixture.snapshot().dialogue,originalDialogue);
+assert.ok(abandonFixture.pause());
+const beforeQuit=abandonFixture.snapshot();
+await abandonFixture.quit();
+const afterQuit=abandonFixture.snapshot();
+assert.equal(afterQuit.mode,"menu");assert.equal(afterQuit.run,null);assert.equal(afterQuit.host,null);assert.equal(afterQuit.p1,null);
+assert.equal(afterQuit.dialogue,null);assert.equal(afterQuit.reopen,null);assert.equal(afterQuit.panels,0);assert.equal(afterQuit.active,false);
+assert.equal(afterQuit.focusCalls,beforeQuit.focusCalls);assert.equal(afterQuit.syncCalls,beforeQuit.syncCalls);
+assert.equal(originalDialogue.panel.removed,true);
+oldAccept.click();assert.equal(oldRun.r349Contracts,undefined,"detached accept button cannot commit an abandoned contract");
+assert.ok(abandonFixture.begin({trainingChamber:"quest-basics"}));
+assert.ok(abandonFixture.open());const practiceDialogue=abandonFixture.snapshot().dialogue,practiceRun=abandonFixture.snapshot().run;
+assert.ok(abandonFixture.pause());
+abandonFixture.setFullscreenAccepted(false);
+assert.equal(await abandonFixture.restart(),false);
+assert.equal(abandonFixture.snapshot().dialogue,practiceDialogue,"denied fullscreen must preserve the paused practice");
+abandonFixture.setFullscreenAccepted(true);
+assert.equal(await abandonFixture.restart(),true);
+const freshPractice=abandonFixture.snapshot();
+assert.equal(freshPractice.mode,"playing");assert.notEqual(freshPractice.run,practiceRun);
+assert.equal(freshPractice.run.trainingChamber,"quest-basics");assert.equal(freshPractice.dialogue,null);assert.equal(freshPractice.reopen,null);assert.equal(freshPractice.panels,0);
+assert.equal(practiceDialogue.panel.removed,true);practiceDialogue.buttons[0].click();assert.equal(practiceRun.r349Contracts,undefined);
+assert.ok(abandonFixture.open(),"restarted practice must be able to open a fresh quest");
+assert.ok(abandonFixture.close());assert.ok(abandonFixture.snapshot().reopen,"ordinary close retains its short repeat guard");
+await abandonFixture.quit();assert.equal(abandonFixture.snapshot().reopen,null,"abandonment must also clear the repeat guard");
+await abandonFixture.quit();assert.equal(abandonFixture.snapshot().panels,0,"cleanup must be idempotent");
+console.log("R487 actual quest dialogue pause/resume, abandoned campaign and practice-restart cleanup PASS");
+
 
 // R419 actual catalogue/target/reward contracts across procedural floor states.
 const quests=new Function("window",play.slice(i,j)+"return {offer:r350ContractOffer,progress:r349ContractProgress,targets:r382ContractTargets,reward:r419RewardItem,catalogue:r382ContractCatalogue,record:r351RecordContractRoom}")(rewardWindow);

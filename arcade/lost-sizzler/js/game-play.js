@@ -738,6 +738,15 @@ function r349QuestgiverInteraction(p){
   return host.r349Questgiver?r418OpenDialogue(p,{npc:host.r349Questgiver,kind:"quest"}):false;
 }
 let r418Dialogue=null,r418DialogueReopen=null;
+// Abandonment is not a normal dialogue close: the caller owns the mode,
+// focus and next run. Drop every old-run reference without committing a
+// contract, returning to playing mode or synchronising a disappearing host.
+function r418AbandonDialogue(){
+  const d=r418Dialogue;
+  r418Dialogue=null;r418DialogueReopen=null;
+  d?.panel?.remove();
+  return Boolean(d);
+}
 function r418CloseDialogue(){
   const d=r418Dialogue;if(!d)return false;
   r418Dialogue=null;d.panel.remove();r418DialogueReopen={npc:d.target.npc,until:performance.now()+450};
