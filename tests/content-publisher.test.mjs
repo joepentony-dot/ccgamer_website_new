@@ -10,7 +10,7 @@ const optimiser = fs.readFileSync('admin/js/content-publisher-image-optimizer.js
 const announceJs = fs.readFileSync('admin/js/announce.js', 'utf8');
 const retroLoader = fs.readFileSync('js/retro-specials-loader.js', 'utf8');
 const retroSpecials = JSON.parse(fs.readFileSync('data/retro-specials.json', 'utf8'));
-const css = fs.readFileSync('resources/css/ccg-content-publisher.css', 'utf8');
+const css = fs.readFileSync('admin/css/ccg-content-publisher.css', 'utf8');
 const youtubeMetadataSync = fs.readFileSync('scripts/sync-youtube-video-metadata.js', 'utf8');
 const videoSeoValidator = fs.readFileSync('scripts/validate-video-seo.js', 'utf8');
 const gamesPublishingWorkflow = fs.readFileSync('.github/workflows/games-publishing.yml', 'utf8');
@@ -22,7 +22,15 @@ test('publisher is a private role-gated admin page', () => {
   assert.match(html, /admin\/js\/content-publisher\.js/);
   assert.match(js, /ensureRole\(\['editor', 'admin', 'superadmin'\]\)/);
   assert.doesNotMatch(html, /<style[\s>]/i);
-  assert.match(html, /resources\/css\/ccg-content-publisher\.css/);
+  assert.match(html, /href="\/admin\/css\/ccg-content-publisher\.css\?v=[^"]+"/);
+});
+
+test('publisher-only styles stay under the service worker excluded admin namespace', () => {
+  assert.match(html, /href="\/admin\/css\/ccg-content-publisher\.css\?v=[^"]+"/);
+  assert.doesNotMatch(html, /resources\/css\/ccg-content-publisher\.css/);
+  assert.match(css, /\.publisher-dashboard-grid\s*\{/);
+  const workflow = fs.readFileSync('.github/workflows/content-publisher-validation.yml', 'utf8');
+  assert.equal((workflow.match(/"admin\/css\/ccg-content-publisher\.css"/g) || []).length, 2);
 });
 
 test('default admin route forwards safely to the unified publisher', () => {

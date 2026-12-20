@@ -1,3 +1,7 @@
+## 20 December 2026 — Publisher cache ownership qualification (PR #3407, not live)
+
+- The cumulative register is `docs/ai-work/content-publishing-and-music.md`. Fixed deterministic cache-guard failure without changing the shared service worker: stylesheet scoped under admin, original public asset untouched. Complete 695-route archive recovered by immutable hashes, 263/263 Node and 10/10 browser acceptance passed, full admin bootstrap audit passed; incorporated sitemap main `7ad87c51c3db58793a79a82babdca4323468761a` without overlapping changes. Fresh exact-head review/hosted checks/owner approval/protected merge and approved authenticated production publishing remain gates. £0 additional expenditure. Further main advance `92e029189299ad72faecab858d79e5ad33d8d766` (three non-overlapping High Score Arena evidence files) is preserved byte-for-byte without changing that workstream.
+
 ## 20 December 2026 — Content Publisher native browser qualification (PR #3407, not live)
 
 - The cumulative acceptance register is `docs/ai-work/content-publishing-and-music.md`. Native Chromium rehearsal passed 10/10 scenarios, 160/160 Node tests; exact game and feature deployment verification hardened. No production writes. Fresh exact-head hosted CI/review/main alignment, owner merge authorisation and approved authenticated live game/video publishing remain gates. See register for details. £0 additional expenditure.

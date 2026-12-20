@@ -140,6 +140,11 @@ try{
   }
   const ctx=await context('admin'),page=await ctx.newPage();page.setDefaultTimeout(15000);page.setDefaultNavigationTimeout(15000);page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await start(page);
+  // The publisher-specific layout is served from the admin-only namespace:
+  // the actual CSS must load in the browser, not merely be referenced in HTML.
+  assert.ok(await page.evaluate(()=>Array.from(document.styleSheets).some(sheet=>new URL(sheet.href||location.href).pathname==='/admin/css/ccg-content-publisher.css')));
+  assert.equal(await page.locator('.publisher-dashboard-grid').evaluate(node=>getComputedStyle(node).display),'grid');
+
   await page.locator('[data-github-details] summary').click();await page.locator('[data-github-token]').fill('synthetic-token-not-a-credential');
   await page.locator('[data-github-token]').dispatchEvent('change');
   // Awards: real draft restore, read-only preflight, protected-main review,
