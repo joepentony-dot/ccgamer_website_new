@@ -1,8 +1,9 @@
 import { getSupabaseClient } from './supabase-client.js';
+import { validatePublicName } from '/js/ccg-auth-core.js';
 
 const CSS_PATH = '/resources/css/member-community.css';
 const MISSING_SCHEMA_CODES = new Set(['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205']);
-const HANDLE_PATTERN = /^[a-z0-9][a-z0-9-]{2,30}$/;
+const LEGACY_HANDLE_PATTERN = /^[a-z0-9][a-z0-9-]{2,30}$/;
 
 const state = {
   client: null,
@@ -12,6 +13,17 @@ const state = {
 
 function text(value) {
   return String(value ?? '').trim();
+}
+
+// Use the same deliberately selected, case-preserving identity as registration.
+function selectedPublicUsername(value) {
+  const name = validatePublicName(value);
+  if (name) return name;
+  // Existing 25–31-character handles accepted by the old UI may remain unchanged.
+  // This exception never allows a newly chosen long or otherwise invalid name.
+  const existing = state.profile?.username;
+  return value === existing && LEGACY_HANDLE_PATTERN.test(existing) && validatePublicName(existing, 31)
+    ? existing : null;
 }
 
 function isMissingSchema(error) {
@@ -53,8 +65,8 @@ function ensurePublicSettings() {
     <form class="member-public-form" id="memberPublicProfileForm">
       <div class="member-public-form__grid">
         <label>Public username
-          <input id="memberPublicUsername" type="text" maxlength="31" autocomplete="off" placeholder="e.g. c64-fan" aria-describedby="memberPublicUsernameHelp">
-          <span id="memberPublicUsernameHelp" class="member-community-status">Lowercase letters, numbers and hyphens; 3–31 characters.</span>
+          <input id="memberPublicUsername" type="text" maxlength="48" autocomplete="username" placeholder="e.g. Séamus64" aria-describedby="memberPublicUsernameHelp">
+          <span id="memberPublicUsernameHelp" class="member-community-status">Choose a meaningful public username (2–24 characters). Letters from different languages are welcome.</span>
         </label>
         <label>Share one personal list
           <select id="memberPublicListKey">
@@ -133,14 +145,21 @@ function renderPublicLink(username, isPublic) {
   const linkNode = document.getElementById('memberPublicLink');
   const openLink = document.getElementById('memberOpenPublicProfile');
   const copyButton = document.getElementById('memberCopyPublicLink');
-  if (!username) {
-    linkNode?.classList.remove('is-visible');
-    if (openLink) openLink.hidden = true;
+  const validName = selectedPublicUsername(username);
+  if (!validName) {
+    if (linkNode) {
+      linkNode.textContent = '';
+      linkNode.classList.remove('is-visible');
+    }
+    if (openLink) {
+      openLink.hidden = true;
+      openLink.removeAttribute('href');
+    }
     if (copyButton) copyButton.disabled = true;
     return;
   }
 
-  const url = publicProfileUrl(username);
+  const url = publicProfileUrl(validName);
   if (linkNode) {
     linkNode.textContent = isPublic ? url : `${url} — hidden until the public-profile switch is enabled`;
     linkNode.classList.add('is-visible');
@@ -176,9 +195,9 @@ async function loadProfile() {
 
 async function savePublicProfile(event) {
   event.preventDefault();
-  const username = text(document.getElementById('memberPublicUsername')?.value).toLowerCase();
-  if (!HANDLE_PATTERN.test(username)) {
-    setStatus('memberPublicProfileStatus', 'Use 3–31 lowercase letters, numbers or hyphens, beginning with a letter or number.', 'error');
+  const username = selectedPublicUsername(document.getElementById('memberPublicUsername')?.value);
+  if (!username) {
+    setStatus('memberPublicProfileStatus', 'Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
     return;
   }
 
@@ -212,8 +231,8 @@ async function savePublicProfile(event) {
 }
 
 async function copyPublicLink() {
-  const username = text(document.getElementById('memberPublicUsername')?.value).toLowerCase();
-  if (!HANDLE_PATTERN.test(username)) return;
+  const username = selectedPublicUsername(document.getElementById('memberPublicUsername')?.value);
+  if (!username) return;
   const url = publicProfileUrl(username);
   try {
     await navigator.clipboard.writeText(url);
@@ -342,12 +361,10 @@ function bindControls() {
     void copyPublicLink();
   });
   document.getElementById('memberPublicUsername')?.addEventListener('input', (event) => {
-    const username = text(event.target.value).toLowerCase();
-    event.target.value = username.replace(/[^a-z0-9-]/g, '');
     renderPublicLink(event.target.value, Boolean(document.getElementById('memberPublicEnabled')?.checked));
   });
   document.getElementById('memberPublicEnabled')?.addEventListener('change', () => {
-    renderPublicLink(text(document.getElementById('memberPublicUsername')?.value), Boolean(document.getElementById('memberPublicEnabled')?.checked));
+    renderPublicLink(document.getElementById('memberPublicUsername')?.value, Boolean(document.getElementById('memberPublicEnabled')?.checked));
   });
   document.getElementById('memberSubmissionForm')?.addEventListener('submit', (event) => {
     void submitMemberMessage(event);

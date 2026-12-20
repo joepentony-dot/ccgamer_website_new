@@ -10,6 +10,10 @@ on:
       - 'tests/auth-registration-contract.test.mjs'
       - 'tests/community-profile-identity.test.mjs'
       - 'resources/css/ccg-community.css'
+      - 'resources/js/auth/member-community.js'
+      - 'resources/js/auth/public-member.js'
+      - 'resources/js/auth/supabase-client.js'
+      - 'tests/browser/member-public-profile-identity.py'
       - 'tests/browser/community-signup-identity.py'
       - '.github/workflows/member-signup-identity.yml'
 permissions:
@@ -36,5 +40,7 @@ jobs:
           python-version: '3.12'
       - name: Install pinned Chromium driver
         run: python -m pip install playwright==1.55.0
-      - name: Verify rendered signup with all external requests blocked
-        run: python tests/browser/community-signup-identity.py
+      - name: Verify rendered signup and member profile settings with all external requests blocked
+        run: |
+          python tests/browser/community-signup-identity.py
+          python tests/browser/member-public-profile-identity.py
