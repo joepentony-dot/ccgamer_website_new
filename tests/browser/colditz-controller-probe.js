@@ -64,7 +64,9 @@
       setPrisoner((prisoner + (right && !lastRight ? 1 : 3)) % 4);
       shoulderKey = 'F' + (prisoner + 1);
     }
-    if (!left && !right) shoulderKey = null;
+    // A conflicting chord releases any prior selection; require both buttons
+    // to return to neutral before another prisoner switch can begin.
+    if (left === right || button(9)) shoulderKey = null;
     if (shoulderKey) desired.add(shoulderKey);
     lastLeft = left; lastRight = right;
     for (const code of active) if (!desired.has(code)) emit(code,false);

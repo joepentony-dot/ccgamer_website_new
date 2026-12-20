@@ -104,3 +104,21 @@ test('unknown or possibly loaded prisoner never cycles on a guessed shoulder bas
   f.bridge.step(f.pad());f.callbacks.get('keydown')({code:'F2'});
   f.bridge.step(f.pad(0,0,[4]));assert.equal(f.events.at(-1).code,'F1');
 });
+
+
+test('opposing shoulders immediately release previous prisoner selection and require neutral',()=>{
+  const f=fixture();
+  f.bridge.step(f.pad(0,0,[5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F2']]);
+  f.bridge.step(f.pad(0,0,[4,5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F2'],['keyup','F2']]);
+  f.bridge.step(f.pad(0,0,[4]));
+  assert.equal(f.events.length,2);
+  f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[4]));
+  assert.equal(f.events.at(-1).code,'F1'); assert.equal(f.events.at(-1).type,'keydown');
+  f.bridge.step(f.pad(0,0,[4,9]));
+  assert.ok(f.events.some(e=>e.type==='keyup'&&e.code==='F1'));
+  assert.equal(f.sync.value,'');
+  f.bridge.step(f.pad(0,0,[4]));
+  assert.equal(f.events.filter(e=>e.type==='keydown'&&e.code.startsWith('F')).length,2);
+});
