@@ -1,4 +1,4 @@
-@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261220_top10_v3");
+@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261220_rate_limit_v4");
 /* Opt-in Crossfire arena pilot. No global emulator styles are replaced. */
 .ccg-arena-preview[data-ccg-arena-preview="crossfire"][hidden] {
   display: none !important;

@@ -1,4 +1,4 @@
-import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_top10_v3';
+import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_rate_limit_v4';
 /** Read-only duplicate of the same validated community model. */
 export function createArenaCabinetBoard({doc,stage,online=false,privateBoard=false}){
  const panel=doc.createElement("div");panel.className="ccg-arena-cabinet-board";panel.hidden=true;

@@ -259,3 +259,12 @@ test('orderly teardown allows existing nonce cancellation to complete once',asyn
  release(json({status:'cancelled',publicRankingUpdated:false}));await pending;await flush();
  assert.deepEqual(x.actions(),['admission','start','cancel']);assert.equal(x.listening(),false);
 });
+
+test('bounded rate-limit reply is a definitive start refusal with no receipt or retry',async()=>{
+ const good={status:'rate-limited',retryAfterSeconds:301,publicRankingUpdated:false};
+ const x=setup();x.replies.push(good,started());assert.deepEqual(await x.t.start(consent),good);
+ assert.equal(x.t.phase,'unavailable');assert.equal(await x.t.start(consent),null);assert.equal(await x.t.cancel(),false);assert.equal(await x.t.finish(final()),null);assert.equal(x.calls.length,1);
+ for(const reply of [{...good,retryAfterSeconds:0},{...good,retryAfterSeconds:3601},{...good,retryAfterSeconds:1.1},{...good,retryAfterSeconds:'5'},{...good,attemptId:aid},{...good,publicRankingUpdated:true}]){
+  const y=setup();y.replies.push(reply,started());assert.equal(await y.t.start(consent),null);assert.equal(y.calls.length,1);
+ }
+});

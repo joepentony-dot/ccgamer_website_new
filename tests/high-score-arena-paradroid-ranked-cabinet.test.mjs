@@ -268,3 +268,16 @@ test('immersive tablet relocates the original refresh and participation controls
  assert(x.stage.children.includes(refresh)&&x.stage.children.includes(entry));assert.equal(x.reads,1);
  c.syncMobileVisibility(true);c.dispose();assert(refresh.removed&&entry.removed);assert.equal(x.disposed,1);
 });
+
+test('Paradroid rate limit notice survives generic start failure callback',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);assert(c);
+ x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'local-only',reason:'rate-limited',retryAfterSeconds:61});x.callbacks.onStartStatus('start-failed');
+ assert(x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
+ x.callbacks.onStartStatus('local-started');
+ assert(x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='LOCAL PLAY · SCORE NOT SUBMITTED'));
+ assert(!x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
+ // Generic local host updates may not resurrect the old ranked cap notice.
+ x.callbacks.onStatus({phase:'local-only'});
+ assert(!x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
+ c.dispose();
+});
