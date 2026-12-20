@@ -288,3 +288,24 @@ for(const key of ['dropzone','paradroid']){
   assert.equal(check(false).pilotCheck,'denied');
  });
 }
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ test(key+' separates an unfinished start, cancellation and lost finish reply',()=>{
+  const e=createHostedAcceptanceEvidence(key);
+  const send=(p_request,response,status)=>call(e,'attempt',{p_game_key,p_request},response,status);
+  const admit=attemptId=>send(startBody(p_game_key),{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+  assert.equal(e.snapshot().attemptOutcome,'unobserved');
+  assert.equal(send(startBody(p_game_key),null,503).attemptOutcome,'start-unconfirmed');
+  assert.equal(admit(id).attemptOutcome,'started');
+  const cancel=attemptId=>send({action:'cancel',attemptId,nonce},{status:'cancelled',publicRankingUpdated:false});
+  assert.equal(cancel(id2).attemptOutcome,'started');
+  assert.equal(cancel(id).attemptOutcome,'cancelled');
+  assert.equal(e.snapshot().accepted,null);
+  assert.equal(admit(id2).attemptOutcome,'started');
+  assert.equal(send(finishBody(p_game_key,id2,175),null,503).attemptOutcome,'finish-unconfirmed');
+  const recovered=send({action:'status',attemptId:id2,nonce},{status:'recorded',verification:trust,attemptId:id2,publicRankingUpdated:false});
+  assert.equal(recovered.attemptOutcome,'recorded');
+  assert.equal(recovered.receiptAndRefreshConfirmed,false);
+  assert.doesNotMatch(JSON.stringify(recovered),/PRIVATE_TEST_NAME|44444444|aaaaaaaa/);
+ });
+}
