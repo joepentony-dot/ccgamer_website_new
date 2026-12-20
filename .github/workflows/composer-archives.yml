@@ -74,7 +74,7 @@ jobs:
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.head_ref || github.ref_name }}
-          fetch-depth: 1
+          fetch-depth: 0
           show-progress: false
 
       - name: Set up Node.js
@@ -123,11 +123,17 @@ jobs:
           fi
 
           if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            # A shallow baseline fetch can rewrite unrelated commerce dates.
+            # Keep complete history for Git-derived content lastmod values.
+            if ! git cat-file -e "$BASE_SHA^{commit}"; then
+              git fetch --no-tags origin "$BASE_SHA"
+            fi
+            test "$(git rev-parse --is-shallow-repository)" = false
             for file in sitemap.xml sitemap-pages.xml sitemap-games.xml; do
               git show "$BASE_SHA:$file" > "/tmp/phase3c-sitemap-baseline/$file"
             done
           else
+            test "$(git rev-parse --is-shallow-repository)" = false
             cp sitemap.xml sitemap-pages.xml sitemap-games.xml /tmp/phase3c-sitemap-baseline/
           fi
 

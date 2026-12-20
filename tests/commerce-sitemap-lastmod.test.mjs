@@ -151,3 +151,66 @@ test("Phase 4D baseline lookup preserves full content history and commerce dates
     assert.throws(()=>execFileSync("bash",["-e","-c",baselineLookup],{cwd:broken,env:{...process.env,BASE_SHA:baseline}}),"already shallow history must fail closed");
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
 });
+
+test("composer refresh preserves commerce sitemap bytes and rejects incomplete history",()=>{
+  const workflow=fs.readFileSync(new URL("../.github/workflows/composer-archives.yml",import.meta.url),"utf8");
+  const checkout=workflow.slice(workflow.indexOf("      - name: Check out source branch"),workflow.indexOf("      - name: Set up Node.js"));
+  assert.match(checkout,/fetch-depth: 0\b/,"composer source must include complete history");
+  const start=workflow.indexOf('            if ! git cat-file -e "$BASE_SHA^{commit}"; then');
+  const end=workflow.indexOf('            for file in sitemap.xml sitemap-pages.xml sitemap-games.xml; do',start);
+  assert.ok(start>=0 && end>start,"baseline fetch must be independently testable");
+  const baselineLookup=workflow.slice(start,end).trim();
+  const scope=workflow.slice(workflow.indexOf("      - name: Confirm bounded generated scope"),workflow.indexOf("      - name: Commit generated composer and sitemap outputs"));
+  assert.ok(scope.includes('"sitemap-pages.xml"'),"scope guard remains active");
+  assert.ok(!scope.includes('"sitemap-commerce.xml"'),"do not allow unrelated commerce rewrites");
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ccg-composer-commerce-history-"));
+  try{
+    const original=path.join(root,"original");
+    fs.mkdirSync(original);
+    git(original,["init","-q","-b","main"]);
+    git(original,["config","user.name","CCG fixture"]);
+    git(original,["config","user.email","fixture@example.invalid"]);
+    for(const loc of locs){
+      const page=path.join(original,pathFor(loc));
+      fs.mkdirSync(path.dirname(page),{recursive:true});
+      fs.writeFileSync(page,html(loc,"original"));
+    }
+    const expected=xml(["2026-11-12","2024-05-10","2024-05-10","2024-05-10"]);
+    fs.writeFileSync(path.join(original,"sitemap-commerce.xml"),xml(locs.map(()=>"2024-05-10")));
+    git(original,["add","."]);commit(original,"base content","2024-05-10");
+    fs.writeFileSync(path.join(original,"support.html"),html(locs[0],"updated support"));
+    fs.writeFileSync(path.join(original,"sitemap-commerce.xml"),expected);
+    git(original,["add","."]);commit(original,"support","2026-11-12");
+    fs.writeFileSync(path.join(original,"unrelated.txt"),"unrelated");
+    git(original,["add","unrelated.txt"]);commit(original,"unrelated","2026-12-19");
+    const baseline=git(original,["rev-parse","HEAD"]);
+    git(original,["checkout","-q","-b","candidate"]);
+    fs.writeFileSync(path.join(original,"composer.txt"),"composer only");
+    git(original,["add","composer.txt"]);commit(original,"composer","2026-12-20");
+
+    const full=path.join(root,"full"),shallow=path.join(root,"shallow");
+    for(const destination of [full,shallow])git(root,["clone","--quiet","--no-local","--branch","candidate",original,destination]);
+    git(shallow,["fetch","--quiet","--no-tags","--depth=1","origin",baseline]);
+    assert.equal(git(shallow,["rev-parse","--is-shallow-repository"]),"true");
+    refreshCommerceSitemapLastmods(shallow,()=>"2026-12-20");
+    assert.notEqual(fs.readFileSync(path.join(shallow,"sitemap-commerce.xml"),"utf8"),expected,"old shallow fetch corrupts an unrelated commerce sitemap");
+    assert.throws(()=>execFileSync("bash",["-e","-c",baselineLookup],{cwd:shallow,env:{...process.env,BASE_SHA:baseline}}),"incomplete history must fail closed");
+
+    execFileSync("bash",["-e","-c",baselineLookup],{cwd:full,env:{...process.env,BASE_SHA:baseline}});
+    assert.equal(git(full,["rev-parse","--is-shallow-repository"]),"false");
+    assert.equal(refreshCommerceSitemapLastmods(full,()=>"2026-12-20"),"2026-11-12");
+    assert.equal(fs.readFileSync(path.join(full,"sitemap-commerce.xml"),"utf8"),expected);
+    assert.equal(git(full,["status","--porcelain"]),"","unrelated composer refresh must not dirty commerce");
+    // When the baseline is genuinely absent, a complete fetch must recover it.
+    const later=path.join(original,"new-base.txt");
+    fs.writeFileSync(later,"new baseline");
+    git(original,["add","new-base.txt"]);commit(original,"new baseline","2026-12-20");
+    const missing=git(original,["rev-parse","HEAD"]);
+    assert.throws(()=>git(full,["cat-file","-e",missing+"^{commit}"]));
+    execFileSync("bash",["-e","-c",baselineLookup],{cwd:full,env:{...process.env,BASE_SHA:missing}});
+    assert.equal(git(full,["cat-file","-t",missing]),"commit");
+    assert.equal(git(full,["rev-parse","--is-shallow-repository"]),"false");
+    assert.equal(refreshCommerceSitemapLastmods(full,()=>"2026-12-20"),"2026-11-12");
+    assert.equal(fs.readFileSync(path.join(full,"sitemap-commerce.xml"),"utf8"),expected);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
