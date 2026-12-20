@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {getFutureCabinetProfile,verifyFutureCabinetMedia,mountFutureCabinet} from '../js/ccg-c64/arena/view/future-cabinet.mjs';
 const aztec='5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795';
 const paradroid='996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8';
@@ -8,7 +9,7 @@ const a=entry('aztec-challenge','Aztec Challenge',aztec),p=entry('paradroid','Pa
 const bytes=new Uint8Array(65728);
 // Digest stubs test control flow; original cartridge execution is not tested here.
 const digest=hex=>({digest:async()=>Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer});
-function fake(){const attrs=new Map();let removes=0;const panels=[];const node=()=>({textContent:"",children:[],removed:false,append(...items){this.children.push(...items)},remove(){this.removed=true},setAttribute(){}});const doc={createElement:node};return {panels,stage:{append(...items){panels.push(...items)},ownerDocument:doc,hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)},load:async()=>({remove(){removes++;}}),get removes(){return removes;}};}
+function fake(){const attrs=new Map();let removes=0;const panels=[],siblings=[];const node=()=>({textContent:"",children:[],removed:false,append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},remove(){this.removed=true},setAttribute(){}});const doc={createElement:node};return {panels,siblings,stage:{append(...items){panels.push(...items)},insertAdjacentElement(_where,item){siblings.push(item)},ownerDocument:doc,hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)},load:async()=>({remove(){removes++;}}),get removes(){return removes;}};}
 test('only the two exact catalogue identities match',()=>{assert.equal(getFutureCabinetProfile(a).key,'aztec-challenge');assert.equal(getFutureCabinetProfile(p).key,'paradroid');for(const field of Object.keys(a))assert.equal(getFutureCabinetProfile({...a,[field]:null}),null,field);assert.equal(getFutureCabinetProfile({...p,title:'Paradroid - Competition Edition'}),null);});
 test('both expected digests pass, incorrect digests and sizes fail',async()=>{assert.equal((await verifyFutureCabinetMedia(a,bytes,digest(aztec))).key,'aztec-challenge');assert.equal((await verifyFutureCabinetMedia(p,bytes,digest(paradroid))).key,'paradroid');assert.equal(await verifyFutureCabinetMedia(p,bytes,digest(aztec)),null);assert.equal(await verifyFutureCabinetMedia(a,new Uint8Array(1),digest(aztec)),null);assert.equal(await verifyFutureCabinetMedia(a,bytes,globalThis.crypto.subtle),null);});
 test('missing or throwing crypto fails closed',async()=>{assert.equal(await verifyFutureCabinetMedia(a,bytes,null),null);assert.equal(await verifyFutureCabinetMedia(a,bytes,{digest(){throw Error('failure');}}),null);});
@@ -36,7 +37,9 @@ test('local score updates only from readable frames and retains last read withou
  c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"—");
  c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
  assert.equal(panel.children[0].textContent,"LAST SCORECARD");
- assert.equal(board.children[1].textContent,"LEADERBOARD PENDING");
+ assert.equal(board.children[1].children.length,10);
+ assert.equal(board.children[2].textContent,"SCORING CLOSED");
+ assert.equal(f.siblings[0].children[1].children.length,10);
  regs[0x18]=0x1e;c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
  assert.equal(panel.children[2].textContent,"LAST READ · NOT SUBMITTED");
  regs[0x18]=0x14;ram.set(aztecFrame(40,2,60));c.observe(ram,{ran:true});c.observe(ram,{ran:true});
@@ -77,4 +80,51 @@ test('Aztec live packed-decimal fields require original score routines and quali
  ram[0x64]=0;assert.equal(readAztecLocalScore(ram,0x400,vic).players.length,1);
  ram[0x60]=0xfa;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
  ram[0x60]=0x90;ram[0x1456]=0;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+});
+
+test('both closed games have ten empty rows in bezel and below; switching removes both',async()=>{
+ for(const e of [a,p]){
+ const f=fake(),c=await mountFutureCabinet({...f,entry:e,bytes,subtle:digest(e.sha256),isCurrent:()=>true});
+ const bezel=f.panels[1],below=f.siblings[0];
+ for(const b of [bezel,below]){
+  assert.equal(b.children[0].textContent,'COMMUNITY TOP 10');
+  assert.equal(b.children[1].children.length,10);
+  assert.equal(b.children[1].children[9].children[0].textContent,'#10 —');
+  assert.equal(b.children[2].textContent,'SCORING CLOSED');
+ }
+ c.dispose();assert.equal(bezel.removed,true);assert.equal(below.removed,true);
+ }
+});
+
+test('SCORE remains available on immersive coarse tablets, closes on layout changes and clears on exit',async()=>{
+ for(const e of [a,p]){
+  const f=fake(),toggle=Object.assign(new EventTarget(),{attrs:{},hidden:true,setAttribute(k,v){this.attrs[k]=v;}});
+  const touch=Object.assign(new EventTarget(),{matches:true}),phone=Object.assign(new EventTarget(),{matches:false});
+  let playing=true;
+  f.stage.closest=()=>({querySelector:()=>toggle,classList:{contains:()=>playing}});
+  f.stage.ownerDocument.defaultView={matchMedia:q=>q==='(pointer: coarse)'?touch:phone};
+  const c=await mountFutureCabinet({...f,entry:e,bytes,subtle:digest(e.sha256),isCurrent:()=>true});
+  const panel=f.panels[2];assert.equal(toggle.hidden,false);assert.equal(panel.hidden,true);assert.equal(toggle.attrs['aria-expanded'],'false');
+  assert.equal(f.panels[1].children[1].children.length,10);
+  assert.equal(f.panels[1].children[2].textContent,'SCORING CLOSED');
+  toggle.dispatchEvent(new Event('click'));assert.equal(panel.hidden,false);assert.equal(panel.children[4].children[1].children.length,10);
+  toggle.dispatchEvent(new Event('click'));assert.equal(panel.hidden,true);
+  toggle.dispatchEvent(new Event('click'));phone.matches=true;phone.dispatchEvent(new Event('change'));assert.equal(panel.hidden,true);
+  toggle.dispatchEvent(new Event('click'));playing=false;c.syncMobileVisibility();assert.equal(panel.hidden,true);assert.equal(toggle.hidden,true);
+  assert.equal(f.panels[1].children[1].children.length,10);
+  assert.equal(f.panels[1].children[2].textContent,'SCORING CLOSED');
+  c.dispose();assert.equal(panel.removed,true);assert.equal(toggle.hidden,true);touch.dispatchEvent(new Event('change'));assert.equal(toggle.hidden,true);
+ }
+});
+
+// The real-browser PAL regression was caused by the CRT blend extending into
+// the longer desktop console. Keep the existing overflow-clipped stage
+// independent of the lower board; do not contain fullscreen/touch play.
+test('desktop future cabinet bounds CRT painting without hiding the Top 10',()=>{
+ const css=readFileSync(new URL('../resources/css/ccg-high-score-arena-future-cabinets.css',import.meta.url),'utf8');
+ const stage=css.match(/\.ccg-c64-console:not\(\.is-mobile-playing, :fullscreen\) \.ccg-c64-screen-stage:is\(\[data-ccg-arena-frame="aztec-challenge"\], \[data-ccg-arena-frame="paradroid"\]\):not\(:fullscreen\)\s*\{([^}]+)\}/)?.[1];
+ assert.ok(stage,'desktop-only stage rule');
+ assert.match(stage,/isolation:\s*isolate\s*;/);
+ assert.match(stage,/contain:\s*paint\s*;/);
+ assert.match(stage,/aspect-ratio:\s*1672\s*\/\s*941/);
 });
