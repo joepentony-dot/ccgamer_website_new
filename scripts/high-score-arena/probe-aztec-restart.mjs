@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {mountFutureCabinet} from '../../js/ccg-c64/arena/view/future-cabinet.mjs';
 import {createAztecLocalAttempt} from '../../js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs';
 import {createLocalScoreReader} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 // Original cartridge evidence only. No snapshot restore, level skip, memory write or submission.
@@ -26,7 +27,38 @@ function boot(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
  return m;
 }
-function trial(m,local=createAztecLocalAttempt()){
+// Exercise the production cabinet with real cartridge frames and a minimal DOM.
+async function mount(m){
+ function element(tag){
+  const attrs=new Map();
+  return Object.assign(new EventTarget(),{tag,children:[],append(...nodes){this.children.push(...nodes);},
+   setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),hasAttribute:k=>attrs.has(k),
+   removeAttribute:k=>attrs.delete(k),remove(){this.removed=true;}});
+ }
+ const toggle=element('button'),stage=element('div');
+ stage.closest=()=>({querySelector:()=>toggle,classList:{contains:()=>true}});
+ const doc={createElement:element,defaultView:{matchMedia:()=>({matches:true})}};
+ const entry={id:'owner-crt-more-aztec-challenge',title:'Aztec Challenge',format:'crt',
+  filename:'aztec-challenge.crt',url:'/emulator/c64/media/cartridge-replacements/aztec-challenge.crt',
+  bytes:crt.length,sha256:expected,approved:true};
+ const cabinet=await mountFutureCabinet({entry,bytes:crt,stage,doc,getMachine:()=>m,
+  isCurrent:()=>true,load:async()=>element('link')});
+ assert(cabinet);
+ const [desktop,,phone]=stage.children;
+ toggle.dispatchEvent(new Event('click'));
+ assert.equal(phone.hidden,false);
+ function check(score,final){
+  for(const panel of [desktop,phone]){
+   assert.equal(panel.children.find(n=>n.tag==='strong').textContent,String(score));
+   const note=panel.children.find(n=>n.tag==='small').textContent;
+   if(final)assert.equal(note,'FIRST FINAL · 10 · NOT SUBMITTED');
+   else assert.doesNotMatch(note,/FIRST FINAL/);
+  }
+ }
+ return {cabinet,check};
+}
+async function trial(m,local=createAztecLocalAttempt()){
+ const {cabinet,check}=await mount(m);
  const reader=createLocalScoreReader('aztec-challenge');
  const attempt=createAztecFirstGauntletBoundary(),retry=createAztecFirstGauntletBoundary();
  const finals=[],losses=[],cards=[];
@@ -40,6 +72,15 @@ function trial(m,local=createAztecLocalAttempt()){
   const ram=m.mem.ram,r=m.vic2.regs,screenBase=(m.cia2.vicBank+((r[0x18]>>>4)&15)*1024)&65535;
   const vic={d011:r[0x11],d016:r[0x16],d018:r[0x18]};
   const sample={ram,screenBase,vic,ran:true,frame};
+  cabinet.observe(ram,{ran:true,mask:fire?16:0});
+  if(frame===960)check(0,false);
+  if(frame===1424)check(10,false);
+  if(frame===1425){
+   check(10,true);
+   cabinet.observe(ram,{ran:false,mask:0});
+   check(10,true);
+  }
+  if(frame===2130)check(20,true);
   const display=reader.observe(sample);
   const retained=local.observe(sample,display);
   if(frame>=952&&frame<1425)assert.equal(retained,null);
@@ -66,12 +107,13 @@ function trial(m,local=createAztecLocalAttempt()){
  }
  assert.deepEqual(losses,[1396,1397,2101,2102,2103]);
  assert.deepEqual(finals,[{kind:'aztec-first-gauntlet-evidence',score:10,frame:1425,stableFrames:25,verified:false,eligibleForSubmission:false}]);
+ cabinet.dispose();
  return {cards,losses,finals};
 }
-const local=createAztecLocalAttempt(),machine=boot(),first=trial(machine,local);
-assert.deepEqual(trial(boot()),first,'A fresh cartridge boot must reproduce the independent attempt');
+const local=createAztecLocalAttempt(),machine=boot(),first=await trial(machine,local);
+assert.deepEqual(await trial(boot()),first,'A fresh cartridge boot must reproduce the independent attempt');
 // Exercise the emulator's normal power cycle on the same mounted cartridge.
 machine.reset();
-const restarted=trial(machine,local);
+const restarted=await trial(machine,local);
 assert.deepEqual(restarted,first,'Reset must reproduce a fresh zero card and independent five-life final');
 console.log('AZTEC_RESTART_EVIDENCE',JSON.stringify({coldBoots:2,mountedResets:1,firstFinal:10,continuation:20,finalsPerBoot:first.finals.length,evidenceOnly:true}));
