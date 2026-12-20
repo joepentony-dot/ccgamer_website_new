@@ -679,3 +679,6 @@ await import("./v10-42-r477-encounter-contracts.mjs");
 
 // R479: six real authored trial/escort contracts join native qualification.
 await import("./v10-42-r479-trial-contracts.mjs");
+
+// R480: native roster, warning attacks, torchlight response and artwork.
+await import("./v10-42-r480-enemy-species.mjs");

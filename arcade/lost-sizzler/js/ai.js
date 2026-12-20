@@ -66,7 +66,7 @@ window.CCGAI=(()=>{
     // The floor's roaming Death Stalker is intentionally global. Ordinary enemies
     // sleep outside the player's room neighbourhood and wake before they can interact.
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief)return true;
-    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
+    if(e.r480WindupMs>0||e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
     // A spotted Goblin's escape countdown remains live after the player leaves.
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r306SweepMs>0||e.r303CastMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     const roomId=W.roomAt(world,e.x,e.y);if(roomId>=0&&activeRooms.has(roomId))return true;
@@ -77,7 +77,7 @@ window.CCGAI=(()=>{
   }
   function crowdPriority(e){
     if(!e?.alive)return true;
-    if(e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
+    if(e.r480WindupMs>0||e.r335RallyMs>0||e.r337AimMs>0||e.r343HealMs>0||e.r402ChargeDir&&e.chargeTelegraphMs>0)return true;
     if(e.treasureGoblin&&e.treasureGoblinSpotted||e.r303CastMs>0||e.r306SweepMs>0||e.r320FuseMs>0||e.r327BlinkMs>0||e.r334AlarmMs>0)return true;
     if(e.deathStalker||e.timedHunter||e.hunting||e.bridgeThief||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.arenaId)return true;
     let nearest=Infinity;for(const p of activePlayers)nearest=Math.min(nearest,dist(e,p));
@@ -507,14 +507,74 @@ window.CCGAI=(()=>{
     e.r327BlinkTarget=choices[0];e.r327BlinkMs=1100;e.moveCooldown=Math.max(e.moveCooldown,1100);e.coverTarget=null;e.flankTarget=null;
     markAttackAnimation(e,"cast",1100);hooks.notice?.("<strong>WRAITH — PHASE SHIFT!</strong> Watch the marked destination or interrupt its cast.","alert",e);return true;
   }
+  // R480: two new ordinary species use the real attack and movement owner.
+  // Keep a persistent origin/marked footprint during the warning. Never
+  // expand it at resolution, hit through doors, or attack inside sanctuary.
+  function r480GolemCells(e,host,map,world){
+    const room=W.roomAt(world,e.x,e.y),cells=[];
+    if(room<0)return cells;
+    for(const [dx,dy] of DIRS)for(let n=1;n<=2;n++){
+      const q={x:e.x+dx*n,y:e.y+dy*n};
+      if(W.roomAt(world,q.x,q.y)!==room||!W.walkable(map,q.x,q.y,host)||window.CCGSystems?.inSanctuary?.(world,q.x,q.y))break;
+      cells.push(q);
+    }
+    return cells;
+  }
+  function r480ClearWindup(e){
+    e.r480WindupMs=0;e.r480Origin=null;e.r480Cells=null;
+  }
+  function r480SpeciesStep(e,seen,players,dt,host,map,hooks,world){
+    const k=kind(e);
+    if(!r299Ordinary(e)||!["stoneGolem","graveMoth"].includes(k))return false;
+    const room=W.roomAt(world,e.x,e.y);
+    const valid=p=>p?.health>0&&room>=0&&W.roomAt(world,p.x,p.y)===room&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y);
+    const light=k==="graveMoth"?(players||[]).filter(p=>valid(p)&&p.torchMs>0&&lineOfSight(map,e,p,4,host)).sort((a,b)=>man(e,a)-man(e,b))[0]:null;
+    if(light){
+      // Bright torchlight breaks a dust cast before it resolves. Retreat
+      // only to a legal cardinal square, never through a wall or player.
+      if(e.r480WindupMs>0)e.moveCooldown=0;
+      r480ClearWindup(e);e.attackCooldown=Math.max(e.attackCooldown,900);
+      e.aiState="search";e.coverTarget=null;e.flankTarget=null;
+      if(e.moveCooldown<=0){
+        const choices=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy})).filter(q=>passable(e,host,map,q.x,q.y,world)&&man(q,light)>man(e,light)).sort((a,b)=>man(b,light)-man(a,light));
+        const q=choices[0];if(q){e.x=q.x;e.y=q.y;e.facing={x:q.dx,y:q.dy}}
+        e.moveCooldown=560;
+      }
+      return true;
+    }
+    if(e.r480WindupMs>0){
+      e.r480WindupMs=Math.max(0,e.r480WindupMs-dt);if(e.r480WindupMs>0)return true;
+      const origin=e.r480Origin,marked=e.r480Cells||[];r480ClearWindup(e);
+      e.attackCooldown=k==="stoneGolem"?3300:2400;e.moveCooldown=Math.max(e.moveCooldown,k==="stoneGolem"?1050:600);
+      if(!origin||origin.x!==e.x||origin.y!==e.y||window.CCGSystems?.inSanctuary?.(world,e.x,e.y))return true;
+      const cells=k==="stoneGolem"?r480GolemCells(e,host,map,world).filter(q=>marked.some(v=>v.x===q.x&&v.y===q.y)):marked.filter(q=>W.roomAt(world,q.x,q.y)===room&&W.walkable(map,q.x,q.y,host)&&!window.CCGSystems?.inSanctuary?.(world,q.x,q.y)&&lineOfSight(map,e,q,3,host));
+      markAttackAnimation(e,k==="stoneGolem"?"melee":"cast",480);
+      for(const p of players||[])if(valid(p)&&cells.some(q=>q.x===p.x&&q.y===p.y))hooks.melee?.(e,p,k==="stoneGolem"?(man(e,p)===1?3:1):2);
+      return true;
+    }
+    if(!valid(seen)||e.attackCooldown>0||window.CCGSystems?.inSanctuary?.(world,e.x,e.y))return false;
+    let cells;
+    if(k==="stoneGolem"){
+      cells=r480GolemCells(e,host,map,world);if(!cells.some(q=>q.x===seen.x&&q.y===seen.y))return false;
+    }else{
+      if(seen.torchMs>0||man(e,seen)>3||!W.walkable(map,seen.x,seen.y,host)||!lineOfSight(map,e,seen,3,host))return false;
+      cells=[{x:seen.x,y:seen.y}];
+    }
+    e.r480Origin={x:e.x,y:e.y};e.r480Cells=cells;e.r480WindupDuration=k==="stoneGolem"?1500:1250;e.r480WindupMs=e.r480WindupDuration;
+    e.aiState="chase";e.facing=shotDirection(e,seen);e.coverTarget=null;e.flankTarget=null;e.moveCooldown=Math.max(e.moveCooldown,e.r480WindupMs);
+    markAttackAnimation(e,k==="stoneGolem"?"melee":"cast",e.r480WindupMs);
+    hooks.notice?.(k==="stoneGolem"?"<strong>STONE GOLEM — TREMOR!</strong> Step off the marked fissures or interrupt the slam.":"<strong>GRAVE MOTH — DUST CLOUD!</strong> Leave the marked tile or light a torch.","alert",e);
+    return true;
+  }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
-    if((e.hitStunMs||0)>0){if(e.r402ChargeDir){e.r402ChargeDir=null;e.chargeTarget=null;e.chargeTelegraphMs=0;e.chargeCooldown=Math.max(Number(e.chargeCooldown)||0,1100)}if(e.r343HealMs>0){e.r343HealMs=0;e.r343HealIds=null;e.healCooldown=2600}if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
+    if((e.hitStunMs||0)>0){if(e.r480WindupMs>0){r480ClearWindup(e);e.attackCooldown=Math.max(e.attackCooldown,1200)}if(e.r402ChargeDir){e.r402ChargeDir=null;e.chargeTarget=null;e.chargeTelegraphMs=0;e.chargeCooldown=Math.max(Number(e.chargeCooldown)||0,1100)}if(e.r343HealMs>0){e.r343HealMs=0;e.r343HealIds=null;e.healCooldown=2600}if(e.r337AimMs>0){e.r337AimMs=0;e.r337AimDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r334AlarmMs>0){e.r334AlarmMs=0;e.r334AlarmCooldown=2400}if(e.r327BlinkMs>0){e.r327BlinkMs=0;e.r327BlinkTarget=null;e.r327BlinkCooldown=2600}if(e.r320FuseMs>0){e.r320FuseMs=0;e.r320Target=null;e.r320Cells=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r306SweepMs>0){e.r306SweepMs=0;e.r306SweepDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}if(e.r303CastMs>0){e.r303CastMs=0;e.r303CastDir=null;e.attackCooldown=Math.max(e.attackCooldown,1100)}e.hitStunMs=Math.max(0,e.hitStunMs-dt);e.attackCooldown=Math.max(e.attackCooldown,e.hitStunMs);return false}
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
     let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(r480SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r343CookStep(e,seen,dt,host,map,hooks,world))return true;
     if(r337SkirmisherAim(e,seen,dt,host,map,hooks,world))return true;
     if(r334AlarmStep(e,seen,dt,host,map,hooks,world))return true;

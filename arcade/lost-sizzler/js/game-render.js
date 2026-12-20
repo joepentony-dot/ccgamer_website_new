@@ -2042,6 +2042,8 @@ function r286PunyPresentation(e,now,still){
 // Paint each directional/action cell once; normal render only blits the cache.
 // All dimensions are integer source pixels; no filtered vector art in gameplay.
 const r322EnemyPalettes=Object.freeze({
+  stoneGolem:["#232829","#373f3f","#58605b","#82887b","#b3b3a0","#e5ba74","#ffd792"],
+  graveMoth:["#24232c","#42374b","#69516d","#957783","#d1b7ae","#91bab0","#eaf4c5"],
   sigilWarden:["#21192b","#39264d","#65457c","#a17ab5","#d3b9df","#f0d88b","#fff1bd"],
   floorGuardian:["#271b1c","#4d282b","#813d3b","#b66b58","#dca58b","#e7d0a0","#ffcb70"],
   eliteChampion:["#17232b","#294454","#466c7e","#83a9b5","#c3d7d8","#d6c6a0","#f2dc91"],
@@ -2071,6 +2073,62 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // R480: original non-humanoid sprite cells. Golem masonry and moth wings
+  // use different silhouettes and action frames, not recoloured humanoids.
+  if(kind==="stoneGolem"){
+    if(death&&f>=2){
+      poly([[2,25],[5,21],[12,23],[16,20],[24,21],[27,26],[25,29],[3,29]],1);
+      for(const [x,y,w,h] of [[3,24,6,3],[10,21,7,5],[18,23,7,4]]){rect(x,y,w,h,3);rect(x+1,y,w-2,1,5)}
+      rect(13,23,2,1,6);return {width,height,pixels,colours};
+    }
+    const y=(hurt?1:death?3:0)+bob,raised=attack?[1,5,7,0][f]:0;
+    rect(6,22+step+y,7,5,1);rect(15,22-step+y,7,5,1);
+    rect(7,23+step+y,5,4,3);rect(16,23-step+y,5,4,4);
+    rect(5,26+step+y,8,2,2);rect(15,26-step+y,8,2,2);
+    poly([[7,9+y],[20,9+y],[24,14+y],[22,22+y],[6,22+y],[4,15+y]],1);
+    poly([[9,10+y],[18,10+y],[21,14+y],[20,20+y],[8,20+y],[7,14+y]],3);
+    rect(9,11+y,9,2,5);rect(8,15+y,5,4,4);rect(15,15+y,5,5,2);
+    // Seams and glowing ore fissure.
+    rect(13,13+y,1,3,1);rect(12,16+y,2,1,1);rect(11,17+y,2,1,1);
+    rect(15,16+y,1,3,6);put(16,15+y,7);if(attack)rect(13,14+y,2,4,7);
+    poly([[9,3+y],[17,2+y],[21,6+y],[19,10+y],[8,10+y],[6,6+y]],1);
+    rect(9,4+y,9,5,4);rect(10,4+y,6,1,5);rect(17,5+y,2,3,2);
+    if(!back){rect(9+(side?2:0),6+y,3,1,7);if(!side)rect(15,6+y,3,1,7);rect(12,8+y,4,1,1)}
+    else rect(10,6+y,7,2,2);
+    for(const x of [1,21]){
+      const ay=12+y-raised;poly([[x,ay],[x+5,ay-1],[x+7,ay+4],[x+6,ay+9],[x,ay+9],[x-1,ay+5]],1);
+      rect(x+1,ay+1,4,4,4);rect(x+1,ay+1,3,1,5);rect(x+1,ay+6,5,3,3);rect(x+2,ay+5,3,1,2);
+    }
+    if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}
+    return {width,height,pixels,colours};
+  }
+  if(kind==="graveMoth"){
+    if(death&&f>=2){
+      poly([[2,24],[5,20],[12,23],[14,20],[22,21],[26,25],[23,28],[4,28]],1);
+      poly([[4,24],[6,22],[12,24],[11,27],[5,26]],3);poly([[16,23],[22,22],[24,25],[19,27]],3);
+      rect(12,24,4,3,4);return {width,height,pixels,colours};
+    }
+    const y=4+(walk?f%2:0)+(hurt?2:death?3:0),lift=(attack?[0,4,6,1][f]:[0,3,5,2][f]),bodyX=side?15:14;
+    // Wing veins and the double eye-spots remain legible in every pose.
+    const wing=(sign)=>{
+      const bx=bodyX,edge=bx+sign*(side?9:12);
+      poly([[bx,y+7],[bx+sign*5,y+4-lift],[edge,y+1-lift],[edge+sign,y+10],[bx+sign*9,y+16],[bx+sign*4,y+15],[bx,y+11]],1);
+      poly([[bx+sign,y+8],[bx+sign*5,y+5-lift],[edge,y+3-lift],[edge,y+10],[bx+sign*7,y+14],[bx+sign*3,y+13]],3);
+      poly([[bx+sign*3,y+9],[bx+sign*5,y+6-lift],[edge-sign,y+5-lift],[bx+sign*7,y+10],[bx+sign*5,y+14]],4);
+      for(let i=0;i<5;i++)put(bx+sign*(4+i),y+9-i,2);
+      rect(bx+sign*7-1,y+8-Math.floor(lift/2),3,3,2);put(bx+sign*7,y+9-Math.floor(lift/2),6);
+      put(bx+sign*9,y+11,5);put(bx+sign*5,y+13,5);
+    };
+    wing(-1);wing(1);
+    poly([[bodyX-2,y+4],[bodyX+2,y+4],[bodyX+3,y+12],[bodyX+1,y+19],[bodyX-1,y+20],[bodyX-3,y+12]],1);
+    rect(bodyX-1,y+5,3,9,4);rect(bodyX-2,y+8,4,1,2);rect(bodyX-2,y+11,4,1,2);
+    rect(bodyX-1,y+14,3,3,3);put(bodyX,y+18,5);
+    if(!back){rect(bodyX-2,y+3,5,4,2);put(bodyX-1,y+4,7);put(bodyX+1,y+4,7)}
+    for(let i=0;i<4;i++){put(bodyX-2-i,y+4-i,5);put(bodyX+2+i,y+4-i,5)}
+    if(attack){for(const [dx,dy] of [[-7,2],[6,3],[-4,6],[5,7],[0,10]])put(bodyX+dx,y+dy+10,7)}
+    if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}
+    return {width,height,pixels,colours};
+  }
   // R457: elite plate armour, distinct heraldry and weapon silhouettes.
   if(["sigilWarden","floorGuardian","eliteChampion"].includes(kind)){
     const y=bob+(hurt?1:death?3:0),reach=attack?[0,2,5,1][f]:0;
@@ -2327,7 +2385,7 @@ function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
@@ -2853,6 +2911,26 @@ function r320DrawBombardierWarnings(){
       ctx.strokeStyle=center?"#ffb472":"#bc884d";ctx.lineWidth=2;ctx.strokeRect(s.x+3,s.y+3,t-6,t-6);
       ctx.beginPath();ctx.moveTo(s.x+t*.24,s.y+t*.24);ctx.lineTo(s.x+t*.76,s.y+t*.76);ctx.moveTo(s.x+t*.76,s.y+t*.24);ctx.lineTo(s.x+t*.24,s.y+t*.76);ctx.stroke();
       ctx.fillStyle="#f9c784";ctx.fillRect(s.x+4,s.y+t-6,(t-8)*progress,3);ctx.restore();
+    }
+  }
+}
+// R480: show only the engine's saved footprint, even in reduced motion.
+function r480DrawSpeciesWarnings(){
+  const t=C.tile;
+  for(const e of host.enemies||[]){
+    if(!e.alive||!(e.r480WindupMs>0)||!["stoneGolem","graveMoth"].includes(e.kind))continue;
+    const stone=e.kind==="stoneGolem",progress=Math.max(0,Math.min(1,1-e.r480WindupMs/Math.max(1,e.r480WindupDuration)));
+    for(const q of e.r480Cells||[]){
+      if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+      const s=ws(q.x,q.y),cx=s.x+t*.5,cy=s.y+t*.5;
+      ctx.save();try{
+        ctx.shadowBlur=0;ctx.fillStyle=stone?"rgba(186,105,41,.35)":"rgba(80,139,114,.35)";ctx.fillRect(s.x+2,s.y+2,t-4,t-4);
+        ctx.strokeStyle=stone?"#ffc285":"#c5f1c4";ctx.lineWidth=Math.max(1,t*.055);ctx.strokeRect(s.x+3,s.y+3,t-6,t-6);
+        ctx.beginPath();
+        if(stone){ctx.moveTo(cx-t*.29,cy-t*.26);ctx.lineTo(cx-t*.04,cy-t*.04);ctx.lineTo(cx-t*.15,cy+t*.05);ctx.lineTo(cx+t*.27,cy+t*.26);ctx.moveTo(cx-t*.04,cy-t*.04);ctx.lineTo(cx+t*.25,cy-t*.16)}
+        else{ctx.arc(cx,cy,t*.25,0,Math.PI*2);ctx.moveTo(cx-t*.12,cy);ctx.lineTo(cx+t*.12,cy);ctx.moveTo(cx,cy-t*.12);ctx.lineTo(cx,cy+t*.12)}
+        ctx.stroke();ctx.fillStyle=stone?"#ffc285":"#c5f1c4";ctx.fillRect(s.x+4,s.y+t-6,(t-8)*progress,3);
+      }finally{ctx.restore()}
     }
   }
 }
@@ -5383,7 +5461,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){
