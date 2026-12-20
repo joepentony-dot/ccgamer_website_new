@@ -4,6 +4,19 @@ function clean(value) {
   return String(value ?? '').trim();
 }
 
+// UX validation mirrors the backend's public-name policy; the database remains authoritative.
+export function validatePublicName(value, maxLength = 24) {
+  const name = clean(value);
+  if (Array.from(name).length < 2 || Array.from(name).length > maxLength) return null;
+  if (!/\p{L}/u.test(name) || /^(?:member|player|guest|anonymous|unknown|ccg member|[0-9a-f]{8}|player-[0-9a-z]{6})$/i.test(name)) return null;
+  if (/[\p{Cc}\p{Cf}\p{Co}<>@\u2028\u2029\uFDD0-\uFDEF]/u.test(name)) return null;
+  if (Array.from(name).some(char => {
+    const point = char.codePointAt(0);
+    return (point & 0xffff) >= 0xfffe || (point >= 0xd800 && point <= 0xdfff);
+  })) return null;
+  return name;
+}
+
 function bool(value) {
   return value === true || String(value ?? '').toLowerCase() === 'true';
 }
@@ -55,6 +68,9 @@ function buildErrorInfo(error, context) {
   } else if (lower.includes('already registered') || lower.includes('user already registered')) {
     category = 'duplicate_email';
     userMessage = 'This email is already registered. Use Forgot password to reset your password.';
+  } else if (context === 'register' && lower.includes('database error saving new user')) {
+    category = 'signup_rejected';
+    userMessage = 'Registration could not be completed. Check your permanent email address and public username, then try again.';
   } else if (lower.includes('rate limit') || status === 429) {
     category = 'rate_limit';
     userMessage = 'Too many attempts. Please wait and try again.';
@@ -120,8 +136,9 @@ async function ensureProfileBootstrap(user, preferences = null) {
     }
 
     if (!existing.data) {
-      const fallbackUsername = String((user.email || 'player').split('@')[0]).slice(0, 24) || 'player';
       const metadata = user.user_metadata || {};
+      const selectedUsername = validatePublicName(metadata.username);
+      const selectedDisplayName = validatePublicName(metadata.display_name, 64) || selectedUsername;
       const normalized = normalizeNotificationPreferences(preferences || {
         notifyNewGames: metadata.notify_new_games,
         notifyNewsletter: metadata.notify_newsletter,
@@ -133,8 +150,8 @@ async function ensureProfileBootstrap(user, preferences = null) {
         .from('profiles')
         .insert({
           id: user.id,
-          username: fallbackUsername,
-          display_name: fallbackUsername,
+          username: selectedUsername,
+          display_name: selectedDisplayName,
           role: 'user',
           bio: '',
           avatar_url: '',
@@ -176,7 +193,7 @@ function sanitizeEmailPassword(email, password) {
   return { safeEmail, safePassword, error: null };
 }
 
-export async function registerUser(email, password, notificationPreferences = {}) {
+export async function registerUser(email, password, notificationPreferences = {}, publicName = null) {
   const { safeEmail, safePassword, error: inputError } = sanitizeEmailPassword(email, password);
   if (inputError) return { data: null, error: inputError };
 
@@ -191,6 +208,10 @@ export async function registerUser(email, password, notificationPreferences = {}
     };
   }
 
+  const selectedName = validatePublicName(publicName);
+  if (publicName !== null && !selectedName) {
+    return { data: null, error: { category: 'public_name', message: 'Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).' } };
+  }
   const preferences = normalizeNotificationPreferences(notificationPreferences);
 
   try {
@@ -200,6 +221,7 @@ export async function registerUser(email, password, notificationPreferences = {}
       password: safePassword,
       options: {
         data: {
+          ...(selectedName ? { username: selectedName, display_name: selectedName } : {}),
           notify_new_games: preferences.notifyNewGames,
           notify_newsletter: preferences.notifyNewsletter,
           notification_preferences_presented: preferences.choiceRecorded
@@ -208,7 +230,8 @@ export async function registerUser(email, password, notificationPreferences = {}
     });
     if (result.error) return { data: null, error: buildErrorInfo(result.error, 'register') };
 
-    await ensureProfileBootstrap(result.data?.user || null, preferences);
+    // A signup with confirmation pending has no authenticated profile-write session.
+    if (result.data?.session) await ensureProfileBootstrap(result.data?.user || result.data.session.user || null, preferences);
     return result;
   } catch (error) {
     return { data: null, error: buildErrorInfo(error, 'register') };

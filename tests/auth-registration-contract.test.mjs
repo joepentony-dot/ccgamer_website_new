@@ -13,11 +13,12 @@ const pgcryptoFix = fs.readFileSync(
   'utf8'
 );
 
-test('registration page matches the live ten-character password policy', () => {
-  assert.match(registerPage, /minlength="10"/);
-  assert.match(registerPage, /Password must be at least 10 characters\./);
-  assert.match(registerPage, /password\.length < 10/);
-  assert.doesNotMatch(registerPage, /minlength="8"/);
+test('standalone registration remains paused; the community modal enforces the ten-character policy', () => {
+  assert.match(registerPage, /Registration Temporarily Unavailable/);
+  assert.doesNotMatch(registerPage, /<form\b|auth\.signUp/);
+  const community = fs.readFileSync('js/ccg-community-auth.js', 'utf8');
+  assert.match(community, /minlength="10" autocomplete="new-password"/);
+  assert.doesNotMatch(community, /minlength="6" autocomplete="new-password"/);
 });
 
 test('auth core surfaces weak-password errors instead of generic authentication failure', () => {

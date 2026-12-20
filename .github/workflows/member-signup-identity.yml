@@ -1,0 +1,25 @@
+name: CCG Member Signup Identity
+on:
+  pull_request:
+    paths:
+      - 'js/ccg-auth-core.js'
+      - 'js/ccg-community-auth.js'
+      - 'auth/register.html'
+      - 'tests/member-signup-identity.test.mjs'
+      - 'tests/auth-registration-contract.test.mjs'
+      - 'tests/community-profile-identity.test.mjs'
+      - '.github/workflows/member-signup-identity.yml'
+permissions:
+  contents: read
+jobs:
+  member-signup-identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check js/ccg-community-auth.js
+          node --test tests/member-signup-identity.test.mjs tests/auth-registration-contract.test.mjs tests/community-profile-identity.test.mjs
