@@ -690,3 +690,4 @@ await import("./v10-42-r481-enemy-species.mjs");
 await import("./v10-42-r482-enemy-species.mjs");
 await import("./v10-42-r483-enemy-species.mjs");
 await import("./v10-42-r484-enemy-species.mjs");
+await import("./v10-42-r485-new-galleries.mjs");

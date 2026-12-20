@@ -5441,6 +5441,76 @@ function r446BladePose(hazard,state,elapsed,reduced){
   return {size:state.active?.94:state.warning?(reduced?.80:.64+.16*progress):.64,
     spin:reduced?0:state.active?Math.PI/4+(within-warningMs)/54:state.warning?progress*progress*Math.PI/4:0};
 }
+// R485: native hardware for the three new mechanical galleries. The
+// simulation supplies warning/active/recovery, so reduced-motion and rich
+// rendering agree exactly on dangerous tiles.
+function r485DrawGalleryCell(s,hazard,cell,state,reduced){
+  const t=C.tile,active=Boolean(state.active),warning=Boolean(state.warning),recover=state.stage==="recover",progress=Math.max(0,Math.min(1,Number(state.progress)||0));
+  const rect=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(s.x+x*t,s.y+y*t,w*t,h*t)};
+  const path=(c,width,points,fill=false)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(s.x+x*t,s.y+y*t):ctx.moveTo(s.x+x*t,s.y+y*t));if(fill){ctx.closePath();ctx.fillStyle=c;ctx.fill()}else{ctx.strokeStyle=c;ctx.lineWidth=Math.max(1,width*t);ctx.stroke()}};
+  const circle=(c,x,y,r,fill=true)=>{ctx.beginPath();ctx.arc(s.x+x*t,s.y+y*t,r*t,0,Math.PI*2);if(fill){ctx.fillStyle=c;ctx.fill()}else{ctx.strokeStyle=c;ctx.lineWidth=Math.max(1,t*.035);ctx.stroke()}};
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    const lamp=active?"#e87759":warning?"#f1c56c":"#64645c",bright=active?"#ffd0a1":"#f3d49a";
+    if(hazard.type==="crusher"){
+      // Recessed steel impact plate with a suspended slab, twin guides
+      // and contrasting descent/strike silhouette.
+      rect("#292528",.13,.12,.74,.76);rect("#66616a",.16,.15,.68,.70);rect("#343137",.19,.20,.62,.60);
+      for(const x of [.20,.75]){rect("#17191e",x,.16,.055,.68);rect("#b3a38c",x+.015,.18,.018,.64)}
+      rect("#232328",.25,.28,.50,.42);rect("#4e4b4c",.27,.31,.46,.34);
+      for(let i=0;i<4;i++){rect("#29292c",.30+i*.10,.34,.04,.27)}
+      const drop=active?.47:warning?(reduced?.30:.05+.25*progress):recover?.10:.025;
+      for(const x of [.24,.70]){rect("#30363a",x,.06,.06,.20+drop);rect("#8e9798",x+.013,.08,.021,.17+drop)}
+      rect("#1d2024",.12,.05+drop,.76,.27);rect("#6b7379",.15,.07+drop,.70,.18);rect("#aeb2ac",.16,.08+drop,.68,.045);rect("#41494d",.16,.22+drop,.68,.06);
+      for(const x of [.19,.77]){rect("#29292b",x,.15+drop,.035,.048);rect("#d2c4a8",x+.009,.15+drop,.014,.021)}
+      if(active){rect("rgba(212,88,51,.45)",.15,.74,.70,.08);rect(bright,.25,.78,.50,.035)}
+      rect("#202022",.09,.82,.12,.09);rect(lamp,.11,.84,.08,.05);rect("#202022",.79,.82,.12,.09);rect(lamp,.81,.84,.08,.05);
+    }else if(hazard.type==="gasVent"){
+      const core=cell.r485Segment===0;
+      if(core){
+        rect("#252d27",.24,.24,.52,.52);rect("#6d7762",.28,.28,.44,.44);
+        circle("#27372d",.50,.50,.20);circle("#899b73",.50,.50,.16,false);
+        for(let i=0;i<3;i++)rect("#141e19",.38,.39+i*.09,.24,.045);
+        for(const [x,y] of [[.30,.30],[.67,.30],[.30,.67],[.67,.67]])rect("#a8b18c",x,y,.03,.03);
+      }else{
+        // Small inlaid perforations define the actual outer cloud footprint;
+        // no decorative gas is painted outside it.
+        for(const [x,y] of [[.41,.41],[.55,.41],[.41,.55],[.55,.55]]){rect("#555e48",x,y,.055,.055);rect("#282f25",x+.012,y+.012,.03,.03)}
+      }
+      if(warning){circle("#e6c57b",.5,.5,.27,false);path("#e6c57b",.03,[[.37,.27],[.50,.18],[.63,.27]])}
+      if(active){
+        const drift=reduced?0:(progress-.5)*.12;
+        for(const [x,y,r] of [[.32,.45,.18],[.52,.34,.20],[.67,.52,.19],[.46,.67,.20]])circle("rgba(132,166,76,.47)",x+drift,y,r);
+        for(const [x,y,r] of [[.40,.40,.10],[.59,.55,.11],[.39,.62,.08]])circle("rgba(199,224,116,.65)",x-drift,y,r);
+        path("#dcdf9a",.035,[[.28,.71],[.35,.77],[.42,.71]]);
+      }
+      rect(lamp,.16,.82,.09,.05);rect(lamp,.75,.82,.09,.05);
+    }else if(hazard.type==="arcRune"){
+      const horizontal=cell.r485Axis!=="v";
+      if(horizontal){rect("#332e2b",.0,.42,1,.16);rect("#846a4b",.0,.445,1,.035);rect("#b18c66",.0,.53,1,.022)}
+      else{rect("#332e2b",.42,.0,.16,1);rect("#846a4b",.445,.0,.035,1);rect("#b18c66",.53,.0,.022,1)}
+      rect("#29242c",.27,.27,.46,.46);rect("#85796a",.30,.30,.40,.40);rect("#393447",.34,.34,.32,.32);
+      path(active?"#d9f5ff":warning?"#f0d697":"#8d8aab",.055,[[.49,.35],[.42,.49],[.57,.49],[.50,.65]]);
+      if(warning||active){
+        const reverse=Boolean(state.reverse),d=reverse?-1:1,c=active?"#cef4ff":"#f5cf79";
+        const pts=[[-.30,-.09],[-.16,.0],[-.30,.09]].map(([x,y])=>horizontal?[.5+d*x,.5+y]:[.5+y,.5+d*x]);path(c,.038,pts);
+      }
+      if(active){
+        const zig=[[-.49,0],[-.32,-.14],[-.13,.11],[.07,-.10],[.24,.13],[.49,0]].map(([x,y])=>horizontal?[.5+x,.5+y]:[.5+y,.5+x]);
+        path("#629bc1",.12,zig);path("#e2f9ff",.047,zig);
+        circle("#d4f4ff",.50,.50,.065);
+      }
+      rect(lamp,.14,.77,.08,.05);rect(lamp,.78,.77,.08,.05);
+    }
+    // Fixed colour and shape cues, plus a phase progress strip, are readable
+    // on small mobile displays without requiring a flashing animation.
+    if(warning||active){
+      ctx.strokeStyle=active?"#e77460":"#e8bd75";ctx.lineWidth=Math.max(1,t*.045);
+      ctx.strokeRect(s.x+t*.08,s.y+t*.08,t*.84,t*.84);
+      rect(active?"#ffb08a":"#efcb7f",.12,.91,.76*(active?1-progress:progress),.045);
+    }
+  }finally{ctx.restore()}
+}
 function drawDedicatedHazards(){
   const elapsed=host.floorElapsed??run.elapsed??0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
   for(const hazard of host.hazardRooms||[]){
@@ -5448,6 +5518,7 @@ function drawDedicatedHazards(){
     for(const cell of hazard.cells||[]){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
+    if(["crusher","gasVent","arcRune"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 

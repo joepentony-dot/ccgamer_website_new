@@ -625,7 +625,35 @@ window.CCGSystems=(()=>{
     const offset=(seed+block)%groups,reverse=(seed+block)%2===1;
     return (offset+(reverse?groups-1-index:index))%groups;
   }
+  // R485: independently timed physical mechanisms. New layouts save the
+  // whole footprint, group and local segment; rendering and damage use
+  // precisely the same calculated state. Never activate malformed cells.
+  function r485HazardState(hazard,q,elapsed){
+    const off={active:false,warning:false,group:-1,progress:0,stage:"idle",cycle:-1};
+    if(!q||!Number.isInteger(q.group)||!Number.isInteger(q.r485Segment)||!Number.isInteger(q.r485Length))return off;
+    const groups=Number(hazard.groups),period=Number(hazard.period),warning=Number(hazard.warningMs),duration=Number(hazard.activeMs),phase=Number(hazard.phase||0),time=Number(elapsed);
+    if(!Number.isInteger(groups)||groups<1||groups>4||q.group<0||q.group>=groups||!Number.isFinite(period)||period<=0||!Number.isFinite(warning)||warning<800||!Number.isFinite(duration)||duration<300||!Number.isFinite(phase)||!Number.isFinite(time))return off;
+    const t=Math.max(0,time+phase),cycle=Math.floor(t/period),within=t%period,group=cycle%groups,reverse=Math.floor(cycle/groups)%2===1;
+    let delay=0,hold=duration;
+    if(hazard.type==="crusher"){if(q.r485Length!==2||q.r485Segment<0||q.r485Segment>1)return off}
+    else if(hazard.type==="gasVent"){
+      if(q.r485Length!==5||q.r485Segment<0||q.r485Segment>4)return off;
+      // Central nozzle erupts first; surrounding tiles visibly charge for
+      // an additional 320ms. The gas then persists on the arms briefly.
+      delay=q.r485Segment===0?0:320;hold=q.r485Segment===0?duration:duration+100;
+    }else if(hazard.type==="arcRune"){
+      if(q.r485Length!==3||q.r485Segment<0||q.r485Segment>2)return off;
+      delay=(reverse?2-q.r485Segment:q.r485Segment)*270;
+    }else return off;
+    const start=warning+delay,end=start+hold;if(end>=period)return off;
+    const selected=q.group===group,active=selected&&within>=start&&within<end,prep=selected&&within<start;
+    return {active,warning:prep,group,cycle,reverse,stage:active?"active":prep?"warning":selected&&within>=end?"recover":"idle",
+      progress:active?(within-start)/hold:prep?within/start:0};
+  }
   function hazardCellState(hazard,x,y,elapsed=0){
+    if(["crusher","gasVent","arcRune"].includes(hazard?.type)){
+      return r485HazardState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),elapsed);
+    }
     if(hazard?.type==="arrows"&&hazard.r298ArrowMechanism&&hazard.r341Disabled)return {active:false,warning:false,firing:false,group:-1,progress:0};
     if(hazard?.r298ArrowMechanism&&hazard.type==="arrows"){const cell=(hazard.cells||[]).find(q=>q.x===x&&q.y===y);if(cell)return r298ArrowCellState(hazard,cell,elapsed);return{active:false,warning:false,group:-1}}
     if(!hazard||(hazard.cells||[]).every(q=>q.x!==x||q.y!==y))return{active:false,warning:false,group:-1};
@@ -664,14 +692,64 @@ window.CCGSystems=(()=>{
     }
     return cells;
   }
+  // R485: entire physical units (press pairs, vent crosses and three-cell
+  // conductors) are either placed intact or rejected. Sparse islands preserve
+  // a permanently safe cardinal network connecting every open threshold.
+  function r485GalleryLayout(room,map,type,variant,entrances,blocked){
+    if(!["crusher","gasVent","arcRune"].includes(type))return [];
+    const key=(x,y)=>x+","+y,inside=(x,y)=>x>=room.x&&x<=room.x+room.w&&y>=room.y&&y<=room.y+room.h;
+    const dirs=[[1,0],[-1,0],[0,1],[0,-1]],open=(x,y)=>inside(x,y)&&map?.[y]?.[x]===0;
+    const legal=(x,y)=>open(x,y)&&x>=room.x+2&&x<=room.x+room.w-2&&y>=room.y+2&&y<=room.y+room.h-2&&
+      !blocked?.has(key(x,y))&&!entrances.some(e=>Math.abs(e.x-x)+Math.abs(e.y-y)<=2);
+    const points=[];for(let y=room.y+2;y<=room.y+room.h-2;y++)for(let x=room.x+2;x<=room.x+room.w-2;x++)points.push({x,y});
+    // Sort this bounded room-local list without changing the dungeon PRNG.
+    const hash=q=>((Math.imul(q.x+variant*13,73856093)^Math.imul(q.y+variant*17,19349663))>>>0);
+    points.sort((a,b)=>hash(a)-hash(b)||a.y-b.y||a.x-b.x);
+    const cells=[],occupied=new Set();
+    function connected(next){
+      const danger=new Set([...occupied,...next.map(q=>key(q.x,q.y))]);
+      const all=[];for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(open(x,y)&&!danger.has(key(x,y)))all.push({x,y});
+      if(!all.length)return false;
+      const start=entrances[0]||all[0],seen=new Set([key(start.x,start.y)]),queue=[start];
+      for(let i=0;i<queue.length;i++)for(const [dx,dy] of dirs){
+        const x=queue[i].x+dx,y=queue[i].y+dy,k=key(x,y);
+        if(!seen.has(k)&&!danger.has(k)&&open(x,y)){seen.add(k);queue.push({x,y})}
+      }
+      // Not just entrance connectivity: no safe cell can become an island.
+      if(all.some(q=>!seen.has(key(q.x,q.y))))return false;
+      return next.every(q=>queue.some(z=>Math.abs(z.x-q.x)+Math.abs(z.y-q.y)<=2));
+    }
+    let cluster=0;
+    for(const a of points){
+      if(cluster>=3)break;
+      const horizontal=(variant+a.x+a.y)%2===0,dx=horizontal?1:0,dy=horizontal?0:1;
+      const offsets=type==="gasVent"?[[0,0],...dirs]:type==="crusher"?[[0,0],[dx,dy]]:[[0,0],[dx,dy],[dx*2,dy*2]];
+      const next=offsets.map(([ox,oy],i)=>({x:a.x+ox,y:a.y+oy,group:cluster,r485Unit:cluster,r485Segment:i,r485Length:offsets.length,r485Axis:horizontal?"h":"v"}));
+      if(next.some(q=>!legal(q.x,q.y)||occupied.has(key(q.x,q.y))||dirs.some(([vx,vy])=>occupied.has(key(q.x+vx,q.y+vy)))))continue;
+      if(!connected(next))continue;
+      for(const q of next){cells.push(q);occupied.add(key(q.x,q.y))}cluster++;
+    }
+    // Compact rooms must support at least one complete unit, not a lone
+    // fragment pretending to be an operating mechanism.
+    return cells;
+  }
+  function r485GalleryTypes(floor,count){
+    const legacy=["blade","embers","arrows"];
+    if(floor<8)return Array.from({length:count},(_,i)=>legacy[(floor+i)%legacy.length]);
+    const newer=["crusher","gasVent","arcRune"],i=(floor-8)%3;
+    const result=[floor%2===0?"blade":"embers","arrows",newer[i]];
+    if(count>=4)result.push(newer[(i+1)%3]);
+    return result.slice(0,count);
+  }
   // Keep two tiles of breathing room at every open room threshold.
-  function r462SafeGallery(room,map,type,variant){
+  function r462SafeGallery(room,map,type,variant,blocked=null){
     const entrances=[];
     for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
       if(map?.[y]?.[x]!==0)continue;
       if((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0))entrances.push({x,y});
     }
     const safe=c=>map?.[c.y]?.[c.x]===0&&!entrances.some(e=>Math.abs(e.x-c.x)+Math.abs(e.y-c.y)<=2);
+    if(["crusher","gasVent","arcRune"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
     const cells=r461GalleryCells(room,map,type,variant);
     if(type!=="arrows")return cells.filter(safe);
     // Reject whole lanes, never leave a projectile crossing a protected gap.
@@ -681,17 +759,17 @@ window.CCGSystems=(()=>{
   // before placing any hazards. Rejected crossbow lanes must not consume the
   // crossbow slot. Reassign earlier choices when a later slot has fewer valid
   // rooms. Keep every doorway exclusion and never force an unsafe emergency.
-  function r478PlanHazardRooms(world,floor,count,choices,emergency){
-    const types=["blade","embers","arrows"],primary=choices.map(q=>({room:q.room,primary:true})),seen=new Set(primary.map(q=>q.room.id));
+  function r478PlanHazardRooms(world,floor,count,choices,emergency,intended=null,blocked=null){
+    const legacy=["blade","embers","arrows"],types=intended?[...new Set([...intended,...legacy,"crusher","gasVent","arcRune"])]:legacy,primary=choices.map(q=>({room:q.room,primary:true})),seen=new Set(primary.map(q=>q.room.id));
     const pool=[...primary,...emergency.filter(room=>!seen.has(room.id)).map(room=>({room,primary:false}))];
-    const slots=Array.from({length:count},(_,i)=>({i,type:types[(floor+i)%types.length]})),owners=new Map(),plan=new Map(),layouts=new Map();
+    const slots=Array.from({length:count},(_,i)=>({i,type:intended?.[i]||types[(floor+i)%types.length]})),owners=new Map(),plan=new Map(),layouts=new Map();
     function layout(slot,candidate){
       const key=slot.i+":"+slot.type+":"+candidate.room.id;
       if(!layouts.has(key)){
         const v=(floor+slot.i+candidate.room.id)%3;
         let cells=[];
         for(const variant of [v,...[0,1,2].filter(x=>x!==v)]){
-          cells=r462SafeGallery(candidate.room,world.map,slot.type,variant);
+          cells=r462SafeGallery(candidate.room,world.map,slot.type,variant,blocked);
           if(cells.length)break;
         }
         layouts.set(key,cells);
@@ -730,17 +808,23 @@ window.CCGSystems=(()=>{
     for(const feature of [host.bloodClue,host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge])if(feature?.roomId!=null)busy.add(feature.roomId);
     const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&hazardEligible(room,2,2))),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)];host.hazardRooms=[];
     const emergency=(world.rooms||[]).filter(r=>hardHazardEligible(r,2,2)&&!busy.has(r.id)).sort((a,b)=>Number(Boolean(b.dedicatedHazardReserved))-Number(Boolean(a.dedicatedHazardReserved)));
-    const placements=r478PlanHazardRooms(world,floor,count,choices,emergency);
+    const blocked=new Set([...(host.doors||[]),...(host.items||[]),...(host.chests||[]),...(host.generators||[]),...(host.switches||[]),...(host.shrines||[]),...(host.shops||[]),...(world.wallLights||[]),...((host.blockingDecor)||[])].filter(q=>Number.isInteger(q?.x)&&Number.isInteger(q?.y)).map(q=>cell(q.x,q.y)));
+    const intended=floor>=8?r485GalleryTypes(floor,count):null;
+    const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);
     for(const {room,type,cells,i,primary} of placements){
-      const groups=type==="embers"?2:type==="blade"?3:4,mechanism=type==="arrows"?cells:[];
-      const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
+      const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"}};
+      const profile=profiles[type],groups=profile?Math.max(...cells.map(q=>q.group))+1:type==="embers"?2:type==="blade"?3:4,mechanism=type==="arrows"?cells:[];
+      const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING",...(profile||{})};
       host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
+      if(profile)for(const q of cells)used.add(cell(q.x,q.y));
       // Reserve guards for normal galleries, not compact safety fallbacks.
-      if(primary){const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})}
+      const guardSpace=!profile||Array.from({length:Math.max(0,room.h-1)},(_,y)=>y+room.y+1).some(y=>Array.from({length:Math.max(0,room.w-1)},(_,x)=>x+room.x+1).some(x=>world.map[y]?.[x]===0&&!used.has(cell(x,y))));
+      if(primary&&guardSpace){const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})}
     }
 
     // R67 intentionally does not restore ordinary FIRE/SPIKE/SHOCK traps.
-    // Dedicated blade/ember/arrow hazard rooms are the only generated floor hazards.
+    // Dedicated galleries now also include presses, localized gas and runic
+    // conduits. Do not restore untelegraphed ordinary floor traps.
 
   }
 

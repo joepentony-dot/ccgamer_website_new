@@ -16,7 +16,7 @@ for(const {floor,seed} of cases){
  const protectedIds=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,h.rescue?.roomId,h.memoryPuzzle?.roomId,h.sequenceTorchPuzzle?.roomId,h.weightBridge?.roomId,h.bloodClue?.roomId]);
  assert.equal(hazards.length,target,`F${floor}: generated hazard count`);
  assert.equal(new Set(hazards.map(q=>q.roomId)).size,hazards.length);
- assert.equal(new Set(hazards.map(q=>q.type)).size,Math.min(target,3),`F${floor} ${seed}: gallery type diversity`);
+ assert.equal(new Set(hazards.map(q=>q.type)).size,target,`F${floor} ${seed}: gallery type diversity`);
  for(const q of hazards){assert(!protectedIds.has(q.roomId));assert(q.cells.length);assert(!w.rooms.find(r=>r.id===q.roomId)?.sanctuary);}
  console.log(`F${floor}: ${hazards.length}/${target}`);
 }
