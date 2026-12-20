@@ -1,3 +1,4 @@
+import {ARENA_BOARD_CAPACITY} from '../arena-board-capacity.mjs';
 /**
  * Shared CCG Arena scoreboard renderer: inert until loaded by a future
  * validated game-specific overlay. No submissions or third-party tracking.
@@ -30,7 +31,7 @@ export function normaliseArenaBoard(value, expected) {
     return Object.freeze({status:value.status==='no-published-challenge'?'no-challenge':'unavailable',rows:[]});
   const rows=[];
   const maxScore=expected.maxScore??99999999;
-  for(const raw of value.records.slice(0,5)){
+  for(const raw of value.records.slice(0,expected.community===true?ARENA_BOARD_CAPACITY:5)){
     if(!raw||typeof raw!=='object'||typeof raw.playerName!=='string'||
        raw.playerName.trim().length===0||[...raw.playerName].length>64||
        (expected.community===true&&!validArenaCommunityName(raw.playerName))||
@@ -61,21 +62,21 @@ export function sevenSegmentDigits(documentRef, text) {
   return svg;
 }
 
-export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,community=false,refreshButton=null}={}) {
+export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,community=false,refreshButton=null,privateBoard=false}={}) {
   if(!container||!container.ownerDocument)throw new TypeError('DOM container required');
   if(mode!=='alltime'&&mode!=='challenge')throw new RangeError('mode');
   const documentRef=container.ownerDocument;
   const model=data&&typeof data==='object'?data:{status:'unavailable',rows:[]};
   const section=documentRef.createElement('section');
-  section.className='ccg-arena-board';
+  section.className='ccg-arena-board'+(community?' ccg-arena-board--community':'');
   section.setAttribute('aria-label',mode==='alltime'?'All-time scores':'Challenge scores');
   const header=documentRef.createElement('h2');
   header.className='ccg-arena-board-title';
-  header.textContent=community?'COMMUNITY TOP 5':'HIGH SCORES';
+  header.textContent=community?(privateBoard?'PRIVATE TEST TOP 10':'COMMUNITY TOP 10'):'HIGH SCORES';
   section.append(header);
   const list=documentRef.createElement('ol');
   list.className='ccg-arena-board-list';
-  for(let i=0;i<5;i++){
+  for(let i=0;i<(community?ARENA_BOARD_CAPACITY:5);i++){
     const entry=model.rows?.[i]||null;
     const item=documentRef.createElement('li');
     item.className='ccg-arena-board-entry';
@@ -106,4 +107,22 @@ export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,com
   section.append(status);
   if(community&&refreshButton)section.append(refreshButton);
   container.replaceChildren(section);
+}
+
+// All three Paradroid surfaces consume the same validated model. Text only;
+// no player HTML, duplicate fetches, or interactive cabinet elements.
+export function renderArenaCompactRows(doc,target,model,{privateBoard=false,closedNote=null}={}){
+  if(!target)return;
+  const title=doc.createElement('strong');
+  title.textContent=privateBoard?'PRIVATE TEST TOP 10':'COMMUNITY TOP 10';
+  const list=doc.createElement('ol');list.className='ccg-future-ranked-rows';
+  for(let i=0;i<ARENA_BOARD_CAPACITY;i++){
+    const row=doc.createElement('li'),name=doc.createElement('span'),points=doc.createElement('b');
+    name.textContent='#'+(i+1)+' '+(model?.rows?.[i]?.name??'—');
+    points.textContent=model?.rows?.[i]?.score.toLocaleString('en-GB')??'—';
+    row.append(name,points);list.append(row);
+  }
+  const note=doc.createElement('small');
+  note.textContent=closedNote??(model?.status==='ranked'?(privateBoard?'PRIVATE TEST SCORES':'COMMUNITY SCORES'):model?.status==='empty'?'AWAITING FIRST SCORE':'LEADERBOARD UNAVAILABLE');
+  target.replaceChildren(title,list,note);
 }

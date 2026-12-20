@@ -8,7 +8,7 @@ const a=entry('aztec-challenge','Aztec Challenge',aztec),p=entry('paradroid','Pa
 const bytes=new Uint8Array(65728);
 // Digest stubs test control flow; original cartridge execution is not tested here.
 const digest=hex=>({digest:async()=>Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer});
-function fake(){const attrs=new Map();let removes=0;const panels=[];const node=()=>({textContent:"",children:[],removed:false,append(...items){this.children.push(...items)},remove(){this.removed=true},setAttribute(){}});const doc={createElement:node};return {panels,stage:{append(...items){panels.push(...items)},ownerDocument:doc,hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)},load:async()=>({remove(){removes++;}}),get removes(){return removes;}};}
+function fake(){const attrs=new Map();let removes=0;const panels=[],siblings=[];const node=()=>({textContent:"",children:[],removed:false,append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},remove(){this.removed=true},setAttribute(){}});const doc={createElement:node};return {panels,siblings,stage:{append(...items){panels.push(...items)},insertAdjacentElement(_where,item){siblings.push(item)},ownerDocument:doc,hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)},load:async()=>({remove(){removes++;}}),get removes(){return removes;}};}
 test('only the two exact catalogue identities match',()=>{assert.equal(getFutureCabinetProfile(a).key,'aztec-challenge');assert.equal(getFutureCabinetProfile(p).key,'paradroid');for(const field of Object.keys(a))assert.equal(getFutureCabinetProfile({...a,[field]:null}),null,field);assert.equal(getFutureCabinetProfile({...p,title:'Paradroid - Competition Edition'}),null);});
 test('both expected digests pass, incorrect digests and sizes fail',async()=>{assert.equal((await verifyFutureCabinetMedia(a,bytes,digest(aztec))).key,'aztec-challenge');assert.equal((await verifyFutureCabinetMedia(p,bytes,digest(paradroid))).key,'paradroid');assert.equal(await verifyFutureCabinetMedia(p,bytes,digest(aztec)),null);assert.equal(await verifyFutureCabinetMedia(a,new Uint8Array(1),digest(aztec)),null);assert.equal(await verifyFutureCabinetMedia(a,bytes,globalThis.crypto.subtle),null);});
 test('missing or throwing crypto fails closed',async()=>{assert.equal(await verifyFutureCabinetMedia(a,bytes,null),null);assert.equal(await verifyFutureCabinetMedia(a,bytes,{digest(){throw Error('failure');}}),null);});
@@ -77,4 +77,16 @@ test('Aztec live packed-decimal fields require original score routines and quali
  ram[0x64]=0;assert.equal(readAztecLocalScore(ram,0x400,vic).players.length,1);
  ram[0x60]=0xfa;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
  ram[0x60]=0x90;ram[0x1456]=0;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
+});
+
+test('closed Paradroid still has ten empty rows in bezel and separate lower board; switching removes both',async()=>{
+ const f=fake(),c=await mountFutureCabinet({...f,entry:p,bytes,subtle:digest(paradroid),isCurrent:()=>true});
+ const bezel=f.panels[1],below=f.siblings[0];
+ for(const b of [bezel,below]){
+  assert.equal(b.children[0].textContent,'COMMUNITY TOP 10');
+  assert.equal(b.children[1].children.length,10);
+  assert.equal(b.children[1].children[9].children[0].textContent,'#10 —');
+  assert.equal(b.children[2].textContent,'SCORING CLOSED');
+ }
+ c.dispose();assert.equal(bezel.removed,true);assert.equal(below.removed,true);
 });

@@ -297,11 +297,11 @@ try {
   `);
   assert.equal(await evaluate(session, `
     return document.querySelector('.ccg-arena-preview__modes button:last-child').getAttribute('aria-pressed');
-  `), "true", "The Top Five board remains selectable during gameplay");
+  `), "true", "The Top 10 board remains selectable during gameplay");
   assert.equal(await evaluate(session, `
     const buttons=document.querySelectorAll('.ccg-arena-preview__modes button');
-    return buttons.length===1&&buttons[0].textContent==="TOP 5";
-  `), true, "Default-off preview must offer only the Top Five board");
+    return buttons.length===1&&buttons[0].textContent==="TOP 10";
+  `), true, "Default-off preview must offer only the Top 10 board");
   // Old Crossfire PRG bookmarks now redirect to the verified Sierra CRT.
   // Without ANY special query parameter, that ordinary LOAD must auto-mount
   // the Arena, retaining the original artwork and empty (unranked) slots.
@@ -683,7 +683,8 @@ try {
       const scoreQuery='[data-mobile-arena-toggle]';
       await waitFor(`return !document.querySelector('${scoreQuery}').hidden && document.querySelector('.ccg-future-phone-score').hidden`, `${id} phone SCORE available and closed`);
       await tap(scoreQuery);
-      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes('LEADERBOARD PENDING')`),true,`${id} SCORE opens local-only display`);
+      if(id==='paradroid')assert.equal(await evaluate(session,`return document.querySelector('.ccg-future-phone-score .ccg-future-ranked-rows').children.length===10 && getComputedStyle(document.querySelector('.ccg-future-board-below')).display==='none'`),true,'Paradroid ten compact phone slots; no second board over play');
+      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes(${JSON.stringify(id==='paradroid'?'SCORING CLOSED':'LEADERBOARD PENDING')})`),true,`${id} SCORE opens local-only display`);
       await tap(scoreQuery);
       assert.equal(await evaluate(session, `return document.querySelector('.ccg-future-phone-score').hidden && document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='false'`),true,`${id} SCORE closes without leaving gameplay`);
     }

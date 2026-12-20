@@ -1,4 +1,5 @@
-/** Staged community top-five transport for the existing Arena client. No auto-activation, new auth
+import {ARENA_BOARD_CAPACITY} from '../arena-board-capacity.mjs';
+/** Staged community top-ten transport for the existing Arena client. No auto-activation, new auth
  * client, service credentials or direct table writes. SQL remains authoritative.
  * Caller must obtain explicit name consent and await start BEFORE cold boot.
  */
@@ -126,9 +127,9 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    if(finishBusy||cancelRecovery){phase='unknown';return false;}
    receipt=null;phase='cancelled';return false;
   },
-  async board(limit=5){
-   if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>5)return null;
-   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:pilot!==null,cap:4096});}finally{requestInFlight=false;}
+  async board(limit=ARENA_BOARD_CAPACITY){
+   if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>ARENA_BOARD_CAPACITY)return null;
+   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:pilot!==null,cap:12288});}finally{requestInFlight=false;}
    if(closed||!Array.isArray(r)||r.length>limit)return null;const rows=[];let last=Infinity,lastTime=-Infinity;
    for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;if(validName(v.displayName))rows.push(Object.freeze({...v}));}return Object.freeze(rows);
   },

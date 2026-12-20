@@ -37,7 +37,7 @@ test('wrong attempt, replay approval or inconsistent publication reply refused',
 test('only explicit busy is retried, bounded to three',async()=>{const x=setup();x.replies.push({status:'busy'},{status:'busy'},started());assert.equal((await x.t.start(consent)).status,'started');assert.equal(x.calls.length,3);x.replies.push({status:'busy'},result());assert.equal((await x.t.finish(final())).status,'recorded');assert.equal(x.calls.length,5);assert.deepEqual(x.calls[3].body,x.calls[4].body);});
 test('busy exhaustion does not retry indefinitely',async()=>{const x=setup();x.replies.push({status:'busy'},{status:'busy'},{status:'busy'},started());assert.equal(await x.t.start(consent),null);assert.equal(x.calls.length,3);});
 test('ambiguous start is never retried',async()=>{const x=setup();x.replies.push(()=>{throw Error('network')},started());assert.equal(await x.t.start(consent),null);assert.equal(x.calls.length,1);});
-test('public board cannot request or accept more than five',async()=>{const x=setup();assert.equal(await x.t.board(6),null);assert.equal(x.calls.length,0);const row={displayName:'Pilot',score:260,achievedAt:new Date().toISOString()};x.replies.push(Array(6).fill(row));assert.equal(await x.t.board(),null);assert.equal(x.calls[0].body.p_limit,5);});
+test('public board accepts ten but cannot request or accept eleven',async()=>{const x=setup();assert.equal(await x.t.board(11),null);assert.equal(x.calls.length,0);const row={displayName:'Pilot',score:260,achievedAt:new Date().toISOString()};x.replies.push(Array(11).fill(row));assert.equal(await x.t.board(),null);assert.equal(x.calls[0].body.p_limit,10);});
 test('Dropzone transport exact profile only; server off by default',async()=>{const x=setup({profile:drop});x.replies.push(null);assert.equal(await x.t.start(consent),null);assert.equal(x.calls[0].body.p_game_key,drop.gameKey);});
 
 test('actual lifecycle with actual top-five transport: start, finish, fresh board only',async()=>{
@@ -200,4 +200,12 @@ test('pre-admission hydration never permits guest, session replacement or a logo
   const x=pilotFixture({initialAuthEvents});assert.equal(await x.open(),null);
   assert.equal(x.stats().calls,0);assert.equal(x.stats().listening,false);
  }
+});
+
+test('ten ordered scores, including ranks six through ten, are retained',async()=>{
+ const x=setup(),when=new Date().toISOString();
+ const rows=Array.from({length:10},(_,i)=>({displayName:'Pilot '+(i+1),score:500-i*10,achievedAt:when}));
+ x.replies.push(rows);assert.deepEqual(await x.t.board(),rows);assert.equal(x.calls[0].body.p_limit,10);
+ x.replies.push(rows.slice(0,5));assert.deepEqual(await x.t.board(),rows.slice(0,5)); // old server still compatible
+ x.replies.push([...rows.slice(0,9),{...rows[9],member_id:id}]);assert.equal(await x.t.board(),null);
 });

@@ -11,3 +11,13 @@
 .ccg-arena-board-status{flex:none;border-top:1px solid #234e75;padding-top:5px;margin:0;text-align:center;color:#9ebed7;font-size:clamp(8px,.65vw,11px)}
 .ccg-arena-board-readable{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
 @media(prefers-reduced-motion:reduce){.ccg-arena-board,.ccg-arena-digits,.ccg-arena-segment{animation:none!important;transition:none!important}}
+
+/* Community Top 10: one compact line per entry, score aligned at the right. */
+.ccg-arena-board--community{height:auto;padding:10px;gap:5px}
+.ccg-arena-board--community .ccg-arena-board-title{font-size:clamp(13px,1.25vw,18px);margin-bottom:3px}
+.ccg-arena-board--community .ccg-arena-board-list{flex:0 0 auto;gap:2px}
+.ccg-arena-board--community .ccg-arena-board-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,36%);align-items:center;gap:8px;min-height:24px;padding:2px 8px;border-radius:2px}
+.ccg-arena-board--community .ccg-arena-board-name{font-size:clamp(11px,1vw,14px);font-weight:600}
+.ccg-arena-board--community .ccg-arena-digits{width:100%;height:18px;max-width:120px;justify-self:end}
+.ccg-arena-board--community .ccg-arena-board-entry:nth-child(1){border-color:#367db2;background:#103253}
+.ccg-arena-board--community .ccg-arena-board-status{font-size:10px}

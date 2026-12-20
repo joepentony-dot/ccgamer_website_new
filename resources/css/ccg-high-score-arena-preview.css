@@ -1,4 +1,4 @@
-@import url("/js/ccg-c64/arena/view/arena-board.css");
+@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261220_top10_v1");
 /* Opt-in Crossfire arena pilot. No global emulator styles are replaced. */
 .ccg-arena-preview[data-ccg-arena-preview="crossfire"][hidden] {
   display: none !important;
@@ -440,4 +440,19 @@
    font:700 clamp(7px,min(10cqw,6.5cqh),17px)/1.1 monospace;
    font-variant-numeric:tabular-nums;text-shadow:0 0 4px #0c9dff;
  }
+}
+
+/* Compact single-line Top 10. Keep the cabinet wings inside their artwork. */
+.ccg-arena-preview:has(.ccg-arena-board--community) .ccg-arena-preview__board{height:auto;min-height:0}
+.ccg-arena-preview:has(.ccg-arena-board--community) .ccg-arena-preview__display{min-height:0}
+.ccg-arena-preview .ccg-arena-board--community .ccg-arena-digits{height:18px}
+@media (min-width:761px) and (pointer:fine),
+       (min-width:761px) and (pointer:none),
+       (min-width:761px) and (min-height:501px){
+ .ccg-arena-cabinet-board ol{grid-template-rows:repeat(10,minmax(0,1fr))}
+ .ccg-arena-cabinet-board li{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:2px}
+ .ccg-arena-cabinet-board__name{font:700 clamp(6px,min(6.2cqw,5.1cqh),11px)/1.1 Arial,sans-serif}
+ .ccg-arena-cabinet-board li strong{align-self:center;font:700 clamp(6px,min(6.2cqw,5.1cqh),11px)/1.1 monospace}
+ .ccg-arena-cabinet-board__title{font-size:clamp(6px,6.5cqw,12px)}
+ .ccg-arena-cabinet-board__status{font-size:clamp(5px,5.5cqw,10px)}
 }
