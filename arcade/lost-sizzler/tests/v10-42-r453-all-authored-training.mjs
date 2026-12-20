@@ -87,3 +87,78 @@ assert.deepEqual({x:h.stalker.x,y:h.stalker.y},old,'Floor 1 Count remains gated 
 assert.ok(play.includes('!practiceCount&&run.floor<C.stalker.startFloor'));
 assert.equal(Object.keys(ids).length,21);
 console.log('R453 all 21 authored fixture constructors, trainer safety, ward status and exit/Sigil transitions PASS');
+
+// Compose actual lesson constructors, production beginRun/startTrainingChamber,
+// and both installed V10.20 wrappers. Stub only the unrelated presentation,
+// persistence, and world-start tail; use the actual preparation chain.
+const onboarding=read('v10-20-onboarding-safety.js');
+const cleanupStart=onboarding.indexOf('  const depth=id=>'),cleanupEnd=onboarding.indexOf('  function ensureTutorialPanel()',cleanupStart);
+const wrapperStart=onboarding.indexOf('  function afterRunStarted()'),wrapperEnd=onboarding.indexOf('  function actionChainHasMarker(',wrapperStart);
+const practiceLine=core.split('\n').find(line=>line.includes('const practiceSpawn=!preserve?'));
+assert.ok(cleanupStart>=0&&cleanupEnd>cleanupStart&&wrapperStart>=0&&wrapperEnd>wrapperStart&&practiceLine);
+Object.assign(ctx,{console,window:ctx.window,UI:{menu:{classList:{add(){}}}},S:{start:async()=>true,sfx(){},startMusic(){}},
+  setRunPresentation(){},say(){},sync(){},showToast(){},requestPlayFullscreen:async()=>true,
+  PGR:{...ctx.PGR,makeRun:({difficulty,seed})=>({floor:1,difficulty,seed}),chooseFloorModifier:()=>null,floorSeed:r=>r.seed||'campaign'},
+  mode:'menu',score:0,won:false,playMode:'solo',floorEntryCheckpoint:null,world:null,host:null,run:null,p1:null,explored:new Map()});
+vm.runInContext(`
+  var state={choiceAccepted:false,forceTutorial:false,tutorialRequested:false,active:false,welcomeForRun:false,installed:{begin:false,startWorld:false}};
+  window.CCGLostSizzlerOnboardingV120={state};
+  window.CCGLostSizzlerV142Bootstrap={ready:true};
+  var timers=[],notices=[],preparedSnapshot=null,fixtureBeforeBegin=null;
+  function setTimeout(fn){timers.push(fn);return timers.length}
+  function readFlag(){return true}
+  var SEEN='seen';
+  function showChoice(){throw Error('unexpected old tutorial prompt')}
+  function announceWelcome(){notices.push('welcome')}
+  function activateTutorial(){notices.push('legacy tutorial')}
+  function snapshot(){return JSON.stringify({enemies:host.enemies.map(e=>[e.id,e.alive]),hazards:host.hazardRooms.map(h=>h.id),boulder:host.boulderTrap||null,traps:host.traps.map(t=>[t.id,t.active]),fixture:host.trainingFixture?.id||null,instructor:host.r413Instructor?.id||null,rooms:world.rooms.map(r=>[r.id,Boolean(r.dedicatedHazard),Boolean(r.dangerous)])})}
+  function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
+    const authored=r413TrainingLayout(seed,run);
+    if(authored){
+      world=authored.world;host=authored.host;
+      ${practiceLine}
+      if(!practiceSpawn||!r413InstallInstructor(world,host,run,practiceSpawn))throw Error('invalid training fixture');
+      p1={id:'P1',...practiceSpawn,health:10};
+      explored=new Map();if(['exit-basics','sigil-basics'].includes(run.trainingChamber))seedTrainingExitMap(world,host,run,p1,explored);
+    }else{
+      world={rooms:[{id:0,x:0,y:0,w:12,h:12,depth:0,dedicatedHazard:true,dangerous:true}],startRoomId:0};
+      host={enemies:[{id:'campaign-guardian',x:2,y:2,alive:true,guardian:true},{id:'campaign-scout',x:3,y:3,alive:true}],hazardRooms:[{id:'campaign-hazard',roomId:0}],traps:[{id:'campaign-trap',roomId:0,active:true}],boulderTrap:{roomId:0},generators:[],chests:[{roomId:0,mimicChest:true,mimicDormant:true}],revision:0};
+    }
+    preparedSnapshot=snapshot();
+    return true;
+  }
+`+slice(core,'beginRun','inventoryText')+'\n'+onboarding.slice(cleanupStart,cleanupEnd)+onboarding.slice(wrapperStart,wrapperEnd)+'\ninstallWorld();installBegin();',ctx);
+const blocked=[];
+for(const id of Object.keys(ids)){
+  ctx.mode='menu';ctx.timers.length=0;ctx.notices.length=0;
+  assert.equal(await ctx.startTrainingChamber(id),true,id+' composed launch');
+  const before=JSON.parse(ctx.preparedSnapshot),after=JSON.parse(ctx.snapshot());
+  // The Sigil launch legitimately seals its chamber; compare authored
+  // actors/mechanisms/ownership, not that intentional objective transition.
+  for(const key of ['enemies','hazards','boulder','traps','fixture','instructor'])
+    if(JSON.stringify(before[key])!==JSON.stringify(after[key]))blocked.push(id+': '+key);
+  if(ctx.notices.length!==0||ctx.timers.length!==0)blocked.push(id+': legacy onboarding was queued');
+  assert.equal(ctx.host.trainingFixture.id,id);
+  ctx.timers.splice(0).forEach(fn=>fn());
+  for(const key of ['enemies','hazards','boulder','traps','fixture','instructor'])
+    if(JSON.stringify(before[key])!==JSON.stringify(JSON.parse(ctx.snapshot())[key]))blocked.push(id+': deferred '+key);
+}
+assert.deepEqual(blocked,[],'authored training must survive both installed onboarding wrappers and their deferred callbacks');
+// The standard campaign and the original first-time tutorial still receive
+// ordinary opening safeguards. Delayed campaign cleanup must not mutate a
+// newly entered authored practice room.
+ctx.mode='menu';ctx.timers.length=0;ctx.notices.length=0;
+assert.equal(ctx.beginRun(),true);
+assert.deepEqual(Array.from(ctx.host.enemies,e=>e.id),['campaign-scout']);
+assert.equal(ctx.host.hazardRooms.length,0);assert.equal(ctx.host.boulderTrap,null);assert.equal(ctx.host.traps[0].active,false);
+assert.deepEqual(Array.from(ctx.notices),['welcome']);assert.equal(ctx.timers.length,2);
+ctx.timers.splice(0).forEach(fn=>fn());assert.equal(ctx.host.chests[0].mimicChest,false);
+ctx.mode='menu';ctx.timers.length=0;ctx.notices.length=0;ctx.state.tutorialRequested=true;
+assert.equal(ctx.beginRun(),true);assert.equal(ctx.host.enemies.length,1);
+ctx.timers.splice(0).forEach(fn=>fn());assert.ok(ctx.notices.includes('legacy tutorial'));
+ctx.state.tutorialRequested=false;
+ctx.mode='menu';ctx.timers.length=0;ctx.notices.length=0;assert.equal(ctx.beginRun(),true);
+const stale=ctx.timers.splice(0);ctx.mode='menu';assert.equal(await ctx.startTrainingChamber('recovery-basics'),true);
+const sentinel={roomId:0,mimicChest:true,mimicDormant:true};ctx.host.chests.push(sentinel);
+stale.forEach(fn=>fn());assert.equal(sentinel.mimicChest,true,'queued campaign cleanup must not alter authored practice');
+console.log('R487 all 21 authored launches preserve lesson ownership through V10.20 world/begin wrappers; ordinary and legacy tutorial safety retained');
