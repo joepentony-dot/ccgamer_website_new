@@ -14,6 +14,7 @@ import shutil
 import tempfile
 import urllib.request
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 
 COMMIT = "c2136e3aa99d24b936f889d1afaa554b1453f2c5"
@@ -22,6 +23,7 @@ ROOT_NAME = "TinyCore15Wine11.0-web.zip"
 ROOT_URL = "https://boxedwine.org/v2/66/" + ROOT_NAME
 ROOT = {"bytes": 96728332, "sha256": "8c04598e413d51f2b28057272e4311d00b2a5bac1940ebae9c40c0d94fa3feb8"}
 CORE = ("boxedwine.html", "boxedwine.js", "boxedwine.wasm", "boxedwine-shell.js", "boxedwine.css")
+CONTENT_ID = "bwgl-5effeb981927037a84cdca580e17914309fa04de4b413b4f42c79c6b04aa19b0"
 AUX = {"bytes": 29740, "sha256": "9e3f5c51455614bae2e7cf71a738bef74d7213be6bc57c39e9855878ef521ad0"}
 AUX_URL = f"https://raw.githubusercontent.com/danoon2/Boxedwine/{COMMIT}/project/emscripten/fsfs.js"
 WINE_DLL = "home/username/.wine/drive_c/webgl/wined3d.dll"
@@ -65,6 +67,8 @@ def validate_identity(data):
     for name, item in runtime.items():
         if set(item) != {"bytes", "sha256"} or type(item["bytes"]) is not int or not 0 < item["bytes"] <= MAX_CORE or not SHA.fullmatch(item["sha256"]):
             raise ValueError("Invalid pinned runtime identity: " + name)
+    if identity["id"] != CONTENT_ID:
+        raise ValueError("Unexpected build #164 content identity")
     return identity
 
 
@@ -100,7 +104,50 @@ def verify_root(path):
             raise ValueError("Wine DLL does not match upstream identity")
 
 
-def acquire(out, local_root):
+class RuntimeDependencies(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.dependencies = set()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "script" and "src" in attrs:
+            self.dependencies.add(attrs["src"].removeprefix("./"))
+        if tag == "link" and attrs.get("rel") == "stylesheet":
+            self.dependencies.add(attrs.get("href", "").removeprefix("./"))
+
+
+def runtime_dependencies(html):
+    parser = RuntimeDependencies()
+    parser.feed(html)
+    allowed = {"boxedwine-shell.js", "boxedwine.js", "boxedwine.css", "fsfs.js"}
+    if not parser.dependencies <= allowed:
+        raise ValueError("Unexpected external or unknown runtime dependency")
+    if not {"boxedwine-shell.js", "boxedwine.js", "boxedwine.css"} <= parser.dependencies:
+        raise ValueError("Missing required runtime dependency")
+    return parser.dependencies
+
+
+def copy_verified(source, destination, expected):
+    if source.stat().st_size != expected["bytes"] or digest(source) != expected:
+        raise ValueError("Local file hash/size mismatch: " + destination.name)
+    shutil.copyfile(source, destination)
+    if digest(destination) != expected:
+        raise ValueError("Copied file hash/size mismatch: " + destination.name)
+
+
+def extract_verified(archive, destination, expected):
+    name = "Web/SingleThreaded/" + destination.name
+    matches = [i for i in archive.infolist() if i.filename == name]
+    if len(matches) != 1 or matches[0].file_size != expected["bytes"]:
+        raise ValueError("Missing, duplicate or wrong-sized build entry: " + name)
+    data = archive.read(matches[0])
+    if len(data) != expected["bytes"] or hashlib.sha256(data).hexdigest() != expected["sha256"]:
+        raise ValueError("Build entry hash/size mismatch: " + name)
+    destination.write_bytes(data)
+
+
+def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=None):
     out = out.resolve()
     if out.exists():
         raise ValueError("Choose a new output directory outside the repository")
@@ -109,18 +156,32 @@ def acquire(out, local_root):
         stage = Path(temp)
         runtime = stage / "runtime"
         runtime.mkdir()
-        receive(BASE + "graphics-builds.json", stage / "upstream-identity.json", limit=256 * 1024)
+        if local_identity:
+            if local_identity.stat().st_size > 256 * 1024:
+                raise ValueError("Identity exceeded bounded size")
+            shutil.copyfile(local_identity, stage / "upstream-identity.json")
+        else:
+            receive(BASE + "graphics-builds.json", stage / "upstream-identity.json", limit=256 * 1024)
         identity = validate_identity(json.loads((stage / "upstream-identity.json").read_text()))
         entries = []
+        if local_build:
+            with zipfile.ZipFile(local_build) as archive:
+                for name in CORE:
+                    extract_verified(archive, runtime / name, identity["runtime"][name])
+        else:
+            for name in CORE:
+                spec = identity["runtime"][name]
+                receive(BASE + "st/" + name, runtime / name, limit=spec["bytes"], expected=spec)
         for name in CORE:
             spec = identity["runtime"][name]
-            receive(BASE + "st/" + name, runtime / name, limit=spec["bytes"], expected=spec)
             entries.append({"path": name, "size": spec["bytes"], "sha256": spec["sha256"]})
-        # Upstream's identity covers five runtime files. The newer published
-        # HTML may additionally reference fsfs.js; pin it to the exact source.
-        html = (runtime / "boxedwine.html").read_text(encoding="utf-8")
-        if re.search(r'<script\b[^>]*\bsrc=["\'](?:\./)?fsfs\.js["\']', html, flags=re.I):
-            receive(AUX_URL, runtime / "fsfs.js", limit=AUX["bytes"], expected=AUX)
+        # Build 164's minified HTML uses unquoted script attributes, and
+        # fsfs.js is omitted from its archive/manifest. Pin the source bytes.
+        if "fsfs.js" in runtime_dependencies((runtime / "boxedwine.html").read_text(encoding="utf-8")):
+            if local_fsfs:
+                copy_verified(local_fsfs, runtime / "fsfs.js", AUX)
+            else:
+                receive(AUX_URL, runtime / "fsfs.js", limit=AUX["bytes"], expected=AUX)
             entries.append({"path": "fsfs.js", "size": AUX["bytes"], "sha256": AUX["sha256"]})
         if local_root:
             verify_root(local_root)
@@ -144,12 +205,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--local-root", type=Path)
+    parser.add_argument("--local-build", type=Path)
+    parser.add_argument("--local-identity", type=Path)
+    parser.add_argument("--local-fsfs", type=Path)
     args = parser.parse_args()
     # Never place binaries in the CCG Git working tree.
     repo = Path(__file__).resolve().parents[1]
     if args.output.resolve().is_relative_to(repo):
         parser.error("Choose an output outside the CCG repository")
-    acquire(args.output, args.local_root)
+    acquire(args.output, args.local_root, args.local_build, args.local_identity, args.local_fsfs)
 
 
 if __name__ == "__main__":

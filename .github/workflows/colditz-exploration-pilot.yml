@@ -6,6 +6,9 @@ on:
       - 'tests/colditz-exploration.test.mjs'
       - 'tests/browser/colditz-exploration.py'
       - 'tests/colditz-local-runtime.test.mjs'
+      - 'tests/colditz-legacy-gl-probe.test.mjs'
+      - 'tests/browser/colditz-legacy-gl-probe.js'
+      - 'tests/browser/colditz-private-gameplay-probe.py'
       - 'scripts/colditz-runtime-host.mjs'
       - 'scripts/colditz-acquire-boxedwine.py'
       - 'tests/test_colditz_acquire_boxedwine.py'
@@ -30,9 +33,11 @@ jobs:
             /tests/colditz-exploration.test.mjs
             /tests/browser/colditz-exploration.py
             /tests/colditz-local-runtime.test.mjs
+            /tests/colditz-legacy-gl-probe.test.mjs
+            /tests/browser/colditz-legacy-gl-probe.js
             /scripts/colditz-runtime-host.mjs
       - name: Verify package boundaries
-        run: node --test tests/colditz-exploration.test.mjs tests/colditz-local-runtime.test.mjs
+        run: node --test tests/colditz-exploration.test.mjs tests/colditz-local-runtime.test.mjs tests/colditz-legacy-gl-probe.test.mjs
       - name: Install existing CCG browser-test dependency
         run: python -m pip install playwright==1.55.0
       - name: Verify desktop and mobile preparation with synthetic inputs
