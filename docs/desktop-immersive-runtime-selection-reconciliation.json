@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "purpose": "unapproved-runtime-selection-reconciliation",
+  "productionApproved": false,
+  "sourceCommit": "ef8a16c134b016bf6fd08938aa0e6d43f4785616",
+  "entries": [
+    {
+      "slug": "bcs-quest-for-tires",
+      "declared": {
+        "entryId": "owner-crt-more-bcsquestfortires-e801a4272e1d",
+        "sha256": "e801a4272e1da6816705d245206b4239329e56f28619c6e6f6f04c4346c477f2",
+        "mediaFormat": "crt"
+      },
+      "selected": {
+        "entryId": "owner-crt-bcs-quest-for-tires",
+        "sha256": "c3e16e34157e2f3cf5e8eedf86e98a118aae272385ca84fc986c1c666c8ea40e",
+        "mediaFormat": "crt",
+        "bytes": 16464,
+        "url": "/emulator/c64/media/cartridge-replacements/bcs-quest-for-tires.crt",
+        "title": "BC's Quest for Tires"
+      },
+      "nativeEvidence": {
+        "frames": [
+          {
+            "label": "250",
+            "sha256": "8fed67d2d7e22fede8118af62dec706fca33a3d2a24b4da80d9d1b8220e009b7",
+            "pc": 48990,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "550",
+            "sha256": "540ebaca827817a0590629abff71d6c90c993cc6881309d65569338f1c1acfc2",
+            "pc": 48993,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "1000",
+            "sha256": "540ebaca827817a0590629abff71d6c90c993cc6881309d65569338f1c1acfc2",
+            "pc": 48991,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "1500",
+            "sha256": "540ebaca827817a0590629abff71d6c90c993cc6881309d65569338f1c1acfc2",
+            "pc": 48992,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "fire",
+            "sha256": "0e47a683b120f29f1324910386f3ac660332d3ba4f820ca16b9890617eb6a6f0",
+            "pc": 48991,
+            "dimensions": [
+              384,
+              272
+            ]
+          }
+        ],
+        "verifiedFrame": "250",
+        "observed": "Sierra On-Line title and gameplay after boot; copyright 1983."
+      },
+      "productionApproved": false,
+      "runtimeApproved": false
+    },
+    {
+      "slug": "master-of-magic",
+      "declared": {
+        "entryId": "blast-1011",
+        "sha256": "550ebc8c2f78a615e555ec57549ea94e78975696c02afe3e20f930d0549648cb",
+        "mediaFormat": "prg"
+      },
+      "selected": {
+        "entryId": "master-of-magic",
+        "sha256": "7d4fb707a47ea2716018b1ff8658cfded6beeb75388e2fc877da44dd560f5838",
+        "mediaFormat": "d64",
+        "bytes": 174848,
+        "url": "/emulator/c64/media/Master_of_magic.d64",
+        "title": "Master of Magic"
+      },
+      "nativeEvidence": {
+        "frames": [
+          {
+            "label": "250",
+            "sha256": "ef7e5925ef590b1d8abf64186694ba7871fbdceb898ae3f1cad1662ebcd70c3a",
+            "pc": 831,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "550",
+            "sha256": "53ad52848fc3435bb9a4e6f9e755f72ffd9fd21905d0f27ec7cc476402f6de5d",
+            "pc": 52318,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "1000",
+            "sha256": "53ad52848fc3435bb9a4e6f9e755f72ffd9fd21905d0f27ec7cc476402f6de5d",
+            "pc": 52320,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "1500",
+            "sha256": "53ad52848fc3435bb9a4e6f9e755f72ffd9fd21905d0f27ec7cc476402f6de5d",
+            "pc": 52318,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "space",
+            "sha256": "1d35a0bfc771e034b2fc5387dca668e800e8809c5903f20d256347c243be70b0",
+            "pc": 23830,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "space-wait",
+            "sha256": "457e837c4117e0a6631d7d47dab08e4564558cee9be1229a8519efb21ba68f17",
+            "pc": 6047,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "space2",
+            "sha256": "efbfb2b4ab1f10d905ad71862259ea381a2dfb63bedfdafffe0cc61edc6df028",
+            "pc": 3301,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "space2-wait",
+            "sha256": "efbfb2b4ab1f10d905ad71862259ea381a2dfb63bedfdafffe0cc61edc6df028",
+            "pc": 3296,
+            "dimensions": [
+              384,
+              272
+            ]
+          }
+        ],
+        "verifiedFrame": "space",
+        "observed": "The Master of Magic illustrated title screen after SPACE dismissed the disk intro; second SPACE reached game instructions."
+      },
+      "productionApproved": false,
+      "runtimeApproved": false
+    },
+    {
+      "slug": "wonder-boy",
+      "declared": {
+        "entryId": "owner-crt-more-wonderboy-8ec329e8ba3d",
+        "sha256": "8ec329e8ba3d7d944d503fc24d6be55bf102dbff1f07512874be4986b8de91fc",
+        "mediaFormat": "crt"
+      },
+      "selected": {
+        "entryId": "owner-crt-wonderboy",
+        "sha256": "d2e14f702f18a86e127a4b9b4c51adaf4f55a16d5702e1791ba458ace556f7b7",
+        "mediaFormat": "crt",
+        "bytes": 65728,
+        "url": "/emulator/c64/media/cartridge-replacements/wonderboy.crt",
+        "title": "Wonderboy"
+      },
+      "nativeEvidence": {
+        "frames": [
+          {
+            "label": "250",
+            "sha256": "d54257cd0663a89d1f74e4bafc816fd92935559766e5a7abf50457e098e694b8",
+            "pc": 822,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "550",
+            "sha256": "e655ab745e89e8270365e06ace8dc09d71537699788774bea08558af06e2f635",
+            "pc": 833,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "1000",
+            "sha256": "45e551c6eb635b1eb2d05c51df4504adc955a22dd84ac3bd0260da0833872eae",
+            "pc": 63291,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "1500",
+            "sha256": "a092e1e70a9b93a78ceb2bca3db020403bb231c247c6b11eca9ed204b3ea80b5",
+            "pc": 63289,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "fire",
+            "sha256": "45e551c6eb635b1eb2d05c51df4504adc955a22dd84ac3bd0260da0833872eae",
+            "pc": 63288,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "f1",
+            "sha256": "ae19318a0f4b5a83ceb5d70b0f9667c6e41df06ca480cd370984911b99b1ae44",
+            "pc": 3390,
+            "dimensions": [
+              384,
+              272
+            ]
+          },
+          {
+            "label": "f1-wait",
+            "sha256": "c38e7b89aeb92dbc3bf1d46fc82fd857cbf9e66edf97a36549bba7e62d67e88c",
+            "pc": 9666,
+            "dimensions": [
+              384,
+              272
+            ]
+          }
+        ],
+        "verifiedFrame": "1000",
+        "observed": "Activision/Sega 1987 title menu; F1 starts Area 1 Round 1."
+      },
+      "productionApproved": false,
+      "runtimeApproved": false
+    }
+  ],
+  "scope": "Existing owner-authorised media only; actual selected variants verified in native C64 core. No catalogue or gameplay changes, no release approval."
+}

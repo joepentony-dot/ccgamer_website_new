@@ -131,6 +131,9 @@ jobs:
           rm -rf _site/scripts
           cp -a scripts _site/scripts
           (cd _site && node scripts/generate-sitemaps.js)
+          # The staged tree does not have the source HTML's Git history. Restore
+          # committed dates by canonical URL; never substitute the build date.
+          (cd _site && node scripts/preserve-sitemap-lastmods.js .. --deployment)
           rm -rf _site/scripts
 
           node scripts/validate-seo-game-routes.js --root _site
