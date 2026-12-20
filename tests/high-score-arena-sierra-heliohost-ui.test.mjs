@@ -118,6 +118,7 @@ test('standard CCG guest gets read-only Top 10 and cannot start a receipt',async
  for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
  await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest sign-in');
  const signIn=entryControl(x,'SIGN IN');assert.equal(signIn.href,'/auth/login.html');
+ const register=entryControl(x,'REGISTER / CHECK AVAILABILITY');assert.equal(register.hidden,false);assert.equal(register.href,'/auth/register.html');assert.equal(register.target,'_blank');assert.equal(register.rel,'noopener');
  assert(entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS').hidden);assert.equal(button(x,'START RANKED GAME'),null);assert.equal(button(x,'TOP 10'),null);
  assert(!x.stage.after.find(el=>el.tag==='a'&&el.textContent==='SIGN IN TO CCG'));assert(!x.stage.after.find(el=>el.tag==='input'));
  entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS').events.get('click')();await turn();await turn();assert.deepEqual(actions(x),['board']);c.dispose();
@@ -282,15 +283,18 @@ test('prominent guest invitation appears above game; local completion retains sc
  c.observe(ram(0),meta);c.observe(ram(170),meta);
  for(let i=0;i<25;i++)c.observe(ram(170,true),meta);
  await turn();assert(entryControl(x,'GAME OVER · 170 POINTS'));
- assert(entryControl(x,'Sign in to join the leaderboard.'));
+ assert(entryControl(x,'To join the leaderboard, register for a CCG website account and sign in. Guest scores stay local. Check registration availability below.'));
+ assert.equal(entryControl(x,'REGISTER / CHECK AVAILABILITY').hidden,false);
  assert.deepEqual(actions(x),['board']);c.dispose();assert(x.stage.before.removed);
 });
 test('member entry uses exact authenticated display name and sign-out does not start an attempt',async()=>{
  const x=setup(),c=await mountCrossfirePreview(options(x));assert(c);
  await enableRanked(x);
  assert(entryControl(x,'Signed in as Fixture Player · Press F1 to play. Scores submit automatically.'));
+ assert.equal(entryControl(x,'REGISTER / CHECK AVAILABILITY').hidden,true);assert.equal(entryControl(x,'SIGN IN').hidden,true);
  assert(!x.stage.before.find(el=>el.tag==='input'));assert(!x.stage.after.find(el=>el.tag==='input'));
  x.logout();await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'signed out guest');
+ assert.equal(entryControl(x,'REGISTER / CHECK AVAILABILITY').hidden,false);
  assert(entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS').hidden);
  assert.deepEqual(actions(x),['board']);c.dispose();
 });

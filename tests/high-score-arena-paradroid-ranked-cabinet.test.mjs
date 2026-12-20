@@ -281,3 +281,32 @@ test('Paradroid rate limit notice survives generic start failure callback',()=>{
  assert(!x.created.some(el=>el.className==='ccg-arena-entry__status'&&el.textContent==='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN'));
  c.dispose();
 });
+
+
+for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroid']){
+ test(gameKey+' guest registration and existing member sign-in are explicit and remain local',()=>{
+  const x=setup();let state={mode:'checking'},privateReads=0;
+  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:gameKey,gameKey,
+   win:x.args.doc.defaultView,participation:{getState:()=>state},checkStatus(){},
+   makeBestTransport:()=>{privateReads++;return null;}});
+  const panel=x.stage.children[0],controls=panel.children.find(el=>el.className==='ccg-arena-entry__controls');
+  const login=controls.children.find(el=>el.textContent==='SIGN IN');
+  const register=controls.children.find(el=>el.textContent==='REGISTER / CHECK AVAILABILITY');
+  const message=panel.children.find(el=>el.className==='ccg-arena-entry__message');
+  const visible=expected=>{for(const el of [controls,login,register])assert.equal(el.hidden,!expected);};
+  try{
+   visible(false);assert.equal(privateReads,0);
+   state={mode:'guest'};entry.paint();visible(true);
+   assert.match(message.textContent,/register for a CCG website account and sign in/);
+   assert.match(message.textContent,/Guest scores stay local/);
+   assert.match(message.textContent,/Check registration availability below/);
+   assert.equal(login.href,'/auth/login.html');assert.equal(register.href,'/auth/register.html');
+   assert.equal(register.target,'_blank');assert.equal(register.rel,'noopener');
+   entry.sync(true,true);entry.finish(50);visible(true);assert.equal(privateReads,0);
+   state={mode:'local',memberId:'member',displayName:'Pilot'};entry.paint();visible(false);
+   state={mode:'ranked',memberId:'member',displayName:'Pilot'};entry.paint();visible(false);
+   assert.equal(privateReads,1);
+   state={mode:'guest'};entry.paint();visible(true);assert.equal(privateReads,1);
+  }finally{entry.dispose();}
+ });
+}
