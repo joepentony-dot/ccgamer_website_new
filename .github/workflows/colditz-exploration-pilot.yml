@@ -5,6 +5,8 @@ on:
       - 'games/ccg-games/colditz-exploration/**'
       - 'tests/colditz-exploration.test.mjs'
       - 'tests/browser/colditz-exploration.py'
+      - 'tests/colditz-local-runtime.test.mjs'
+      - 'scripts/colditz-runtime-host.mjs'
       - '.github/workflows/colditz-exploration-pilot.yml'
 permissions:
   contents: read
@@ -24,8 +26,10 @@ jobs:
             /games/ccg-games/colditz-exploration/
             /tests/colditz-exploration.test.mjs
             /tests/browser/colditz-exploration.py
+            /tests/colditz-local-runtime.test.mjs
+            /scripts/colditz-runtime-host.mjs
       - name: Verify package boundaries
-        run: node --test tests/colditz-exploration.test.mjs
+        run: node --test tests/colditz-exploration.test.mjs tests/colditz-local-runtime.test.mjs
       - name: Install existing CCG browser-test dependency
         run: python -m pip install playwright==1.55.0
       - name: Verify desktop and mobile preparation with synthetic inputs
