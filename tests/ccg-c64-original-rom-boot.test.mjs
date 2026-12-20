@@ -78,6 +78,52 @@ test("corrupt or truncated ROMs are rejected without modifying installed ROMs or
     "The negative test must never corrupt its shared BASIC ROM fixture");
 });
 
+
+test("all three independent ROM requests start together, but the verified set waits for every response", async () => {
+  const started = [];
+  const releases = new Map();
+  let resolved = false;
+  const task = fetchVerifiedHostedROMs({
+    fetchImpl: (url, options) => {
+      assert.equal(options.credentials, "same-origin");
+      assert.equal(options.cache, "force-cache");
+      const spec = HOSTED_C64_ROMS.find(item => HOSTED_ROM_ROOT + item.file === url);
+      assert.ok(spec, "Only approved firmware URLs");
+      started.push(spec.key);
+      return new Promise(resolve => releases.set(spec.key, () => resolve({
+        ok: true, arrayBuffer: async () => originalFiles[spec.key],
+      })));
+    },
+    digestImpl,
+  }).then(files => { resolved = true; return files; });
+  try {
+    assert.deepEqual(started, HOSTED_C64_ROMS.map(spec => spec.key),
+      "All three requests must start before any response is released");
+    releases.get("charRom")();
+    releases.get("basic")();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(resolved, false, "A partial firmware set must not be returned");
+  } finally {
+    for (const release of releases.values()) release();
+  }
+  const files = await task;
+  assert.deepEqual(Object.keys(files), HOSTED_C64_ROMS.map(spec => spec.key));
+  for (const {key} of HOSTED_C64_ROMS) assert.deepEqual(files[key], new Uint8Array(originalFiles[key]));
+});
+
+test("parallel firmware fetch still fails closed on an HTTP error", async () => {
+  const started = [];
+  await assert.rejects(fetchVerifiedHostedROMs({
+    fetchImpl: async (url, options) => {
+      started.push(url);
+      if (url.endsWith("basic-901226-01.bin")) return {ok:false,status:503};
+      return fetchImpl(url, options);
+    },
+    digestImpl,
+  }), /basic firmware HTTP 503/);
+  assert.equal(started.length, HOSTED_C64_ROMS.length);
+});
+
 test("the original CPU boots authentic Commodore BASIC V2 to READY", () => {
   const machine = new C64Machine();
   machine.loadROMs({
