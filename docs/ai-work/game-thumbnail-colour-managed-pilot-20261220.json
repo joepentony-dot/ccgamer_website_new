@@ -1,0 +1,1456 @@
+{
+  "experiment": "offline screen derivatives; not production-approved",
+  "sourceMainCommit": "92e029189299ad72faecab858d79e5ad33d8d766",
+  "historicalCheckpoint": "b7343b8d303f21d96e9c2442ca9c7f428603ac42",
+  "pillow": "13.0.0",
+  "browser": "Google Chrome for Testing 143.0.7499.4",
+  "sourceOriginalsUnchanged": true,
+  "productionApproved": false,
+  "notes": [
+    "All ten source blobs at prior checkpoint and current main matched.",
+    "Original PNGs retained; candidate WebP retains decoded RGBA and byte-identical ICC, not original pHYs/cHRM ancillary chunks.",
+    "Chromium native canvas and screenshot parity at DPR 1/2/3; logo intentionally excluded.",
+    "Zeewolf .jpg actually contains PNG bytes; candidate not renamed or linked in production.",
+    "No Firefox, Safari, Lighthouse LCP, full page, deployment or asset-budget qualification yet."
+  ],
+  "rows": [
+    {
+      "name": "20_tons_new.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 157418,
+      "candidate": 115838,
+      "saved": 41580,
+      "saving_pct": 26.41,
+      "source_sha256": "021d10b7da94c014c0274d3a675bd66b18bb05aade64324d1413367fa3687eb3",
+      "candidate_sha256": "620735dddcc3890c705b4780bedff4ff81f2a9e4af4184c44d29a7a5b82cbad8"
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 187441,
+      "candidate": 124466,
+      "saved": 62975,
+      "saving_pct": 33.6,
+      "source_sha256": "443a807462555a798edcbf133c1c4137d1b2c35c60c753009e44aa801684d0b1",
+      "candidate_sha256": "4eebff8888b3d9d9cea9ab3141022179e2f5e88aebf6574703252aa6535b323f"
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "format": "PNG",
+      "size": [
+        326,
+        192
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 59469,
+      "candidate": 41728,
+      "saved": 17741,
+      "saving_pct": 29.83,
+      "source_sha256": "5afa9d004c559ad374a4d93753a227597f3caaeb4b279926051360db7acc8148",
+      "candidate_sha256": "135d2ba1b6abde8de48dd136f5820f000eedd8b41ddcce9569e90d84d65aa24d"
+    },
+    {
+      "name": "civilization.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 187399,
+      "candidate": 156868,
+      "saved": 30531,
+      "saving_pct": 16.29,
+      "source_sha256": "9a66a817f9dcea3807a21dc95dbb830e560f36319032380c048fb39ebf25af2b",
+      "candidate_sha256": "04aecfc4b56de6c99654bea0d1f2c571923f69416594445a75b46640893612f9"
+    },
+    {
+      "name": "darkseed.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 199445,
+      "candidate": 168488,
+      "saved": 30957,
+      "saving_pct": 15.52,
+      "source_sha256": "6aa2eaa39a5d2b990eb4d65532ffc6c9034eda8c890a6fbdc7a14d3261003208",
+      "candidate_sha256": "034c34546c691f827acd9437c445649c9c180dfed5a25938d26a3575ca5b1089"
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 190207,
+      "candidate": 154438,
+      "saved": 35769,
+      "saving_pct": 18.81,
+      "source_sha256": "39a035c64be07adbc677dab1e94a2202bee981b15ee2ed11b008699ca8561f31",
+      "candidate_sha256": "e2ec1833c88e4da9d47bf3a074269963db6d33b293c3ed973c7bdb2890752232"
+    },
+    {
+      "name": "the_immortal_new.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 210683,
+      "candidate": 142748,
+      "saved": 67935,
+      "saving_pct": 32.25,
+      "source_sha256": "a102ca08225c9523dc8d63b3a94749b8f9e3882b574fe0e7ffaeb37ca7ffe6e8",
+      "candidate_sha256": "e2c38427a6913f345f0a77c48045e7a31ba16e0c9ededbd2490d4b0e69efba57"
+    },
+    {
+      "name": "the_settlers_new.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 237301,
+      "candidate": 208100,
+      "saved": 29201,
+      "saving_pct": 12.31,
+      "source_sha256": "b78732ede219acd971d969cb5a6a0dd8e14b917907570aad96eea28ab37dbe57",
+      "candidate_sha256": "fab771aeeaba754706197799fbca719c7510318c092436c184911eea01c6e4fb"
+    },
+    {
+      "name": "three_stooges.png",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 206296,
+      "candidate": 170580,
+      "saved": 35716,
+      "saving_pct": 17.31,
+      "source_sha256": "b2c6a32d3f458abc1a672736d8d64ed570b3fdf02996437db975b17ca76b8486",
+      "candidate_sha256": "a9a56aba52f3844ef6f8760173ab81fb866535bfdcf865db39e70906d9e174c4"
+    },
+    {
+      "name": "zeewolf.jpg",
+      "format": "PNG",
+      "size": [
+        460,
+        215
+      ],
+      "metadata": [
+        "chromaticity",
+        "dpi",
+        "icc_profile"
+      ],
+      "icc_bytes": 3144,
+      "original": 62220,
+      "candidate": 44732,
+      "saved": 17488,
+      "saving_pct": 28.11,
+      "source_sha256": "2a04494eb0b8bd80cc83f4f87e929d5fe7bef8fc1b27408386ed7e2319b13143",
+      "candidate_sha256": "b28272cdd3c60d7aa5a6efe87501222c7fc3c4f52732b189ad0bd9397f7a66e7"
+    }
+  ],
+  "browserResults": [
+    {
+      "name": "20_tons_new.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "00ef3dd2f504c1157ffb9bbb5f29e26912e259d2d010c1499d50af6a984f53fa"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "00ef3dd2f504c1157ffb9bbb5f29e26912e259d2d010c1499d50af6a984f53fa"
+        }
+      ]
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8bea39c5e89f334d1d06e8cf0c42f136787b1e577d5209046d3210ce4ff53ee2"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8bea39c5e89f334d1d06e8cf0c42f136787b1e577d5209046d3210ce4ff53ee2"
+        }
+      ]
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": false,
+      "values": [
+        {
+          "width": 326,
+          "height": 192,
+          "pixels": "ad25a8d46a2c2bde89678dbc548a24f618c1070c88b73c906766ae42d1f62582"
+        },
+        {
+          "width": 326,
+          "height": 192,
+          "pixels": "99c171787ca0e6df789c683d03a703823beea72f8290fd0838182d08604d5abc"
+        }
+      ]
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 1,
+      "style": "header-logo",
+      "background": "#12121a",
+      "exact": false,
+      "different_channels": 92
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 1,
+      "style": "header-logo",
+      "background": "#f5f0ea",
+      "exact": false,
+      "different_channels": 92
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e1f070bb037003fad436ca5dd3b34877159bf4a623c8b075392a80611a0e6b5d"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e1f070bb037003fad436ca5dd3b34877159bf4a623c8b075392a80611a0e6b5d"
+        }
+      ]
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e03534f4bbebf51cdc670169d1ad2895f8fbb0b45e0e5ec65ce53693c2709242"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e03534f4bbebf51cdc670169d1ad2895f8fbb0b45e0e5ec65ce53693c2709242"
+        }
+      ]
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "4c3ccb67f023414a225af7762a38e7931bba682af5ea911522be1139ba084773"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "4c3ccb67f023414a225af7762a38e7931bba682af5ea911522be1139ba084773"
+        }
+      ]
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8b402fe2879b401be18cd7c34e635569d655c761646b9fb02b3af0f528a2581f"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8b402fe2879b401be18cd7c34e635569d655c761646b9fb02b3af0f528a2581f"
+        }
+      ]
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "cb8c0da520c91ed1a40dbbd4b70d7f851099cb92c2f62f1dcf2d80adbd5797b4"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "cb8c0da520c91ed1a40dbbd4b70d7f851099cb92c2f62f1dcf2d80adbd5797b4"
+        }
+      ]
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "3a58fe98abd673f1cdc846175996c0cdf979d03bab380581f81484cb29128807"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "3a58fe98abd673f1cdc846175996c0cdf979d03bab380581f81484cb29128807"
+        }
+      ]
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 1,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e48f33fdb766d4727e289ecbc2474f34e213f18b11241c7df49c6dcdc5cc706d"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e48f33fdb766d4727e289ecbc2474f34e213f18b11241c7df49c6dcdc5cc706d"
+        }
+      ]
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 1,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 1,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 1,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "00ef3dd2f504c1157ffb9bbb5f29e26912e259d2d010c1499d50af6a984f53fa"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "00ef3dd2f504c1157ffb9bbb5f29e26912e259d2d010c1499d50af6a984f53fa"
+        }
+      ]
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8bea39c5e89f334d1d06e8cf0c42f136787b1e577d5209046d3210ce4ff53ee2"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8bea39c5e89f334d1d06e8cf0c42f136787b1e577d5209046d3210ce4ff53ee2"
+        }
+      ]
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": false,
+      "values": [
+        {
+          "width": 326,
+          "height": 192,
+          "pixels": "ad25a8d46a2c2bde89678dbc548a24f618c1070c88b73c906766ae42d1f62582"
+        },
+        {
+          "width": 326,
+          "height": 192,
+          "pixels": "99c171787ca0e6df789c683d03a703823beea72f8290fd0838182d08604d5abc"
+        }
+      ]
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 2,
+      "style": "header-logo",
+      "background": "#12121a",
+      "exact": false,
+      "different_channels": 333
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 2,
+      "style": "header-logo",
+      "background": "#f5f0ea",
+      "exact": false,
+      "different_channels": 333
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e1f070bb037003fad436ca5dd3b34877159bf4a623c8b075392a80611a0e6b5d"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e1f070bb037003fad436ca5dd3b34877159bf4a623c8b075392a80611a0e6b5d"
+        }
+      ]
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e03534f4bbebf51cdc670169d1ad2895f8fbb0b45e0e5ec65ce53693c2709242"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e03534f4bbebf51cdc670169d1ad2895f8fbb0b45e0e5ec65ce53693c2709242"
+        }
+      ]
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "4c3ccb67f023414a225af7762a38e7931bba682af5ea911522be1139ba084773"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "4c3ccb67f023414a225af7762a38e7931bba682af5ea911522be1139ba084773"
+        }
+      ]
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8b402fe2879b401be18cd7c34e635569d655c761646b9fb02b3af0f528a2581f"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8b402fe2879b401be18cd7c34e635569d655c761646b9fb02b3af0f528a2581f"
+        }
+      ]
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "cb8c0da520c91ed1a40dbbd4b70d7f851099cb92c2f62f1dcf2d80adbd5797b4"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "cb8c0da520c91ed1a40dbbd4b70d7f851099cb92c2f62f1dcf2d80adbd5797b4"
+        }
+      ]
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "3a58fe98abd673f1cdc846175996c0cdf979d03bab380581f81484cb29128807"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "3a58fe98abd673f1cdc846175996c0cdf979d03bab380581f81484cb29128807"
+        }
+      ]
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 2,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e48f33fdb766d4727e289ecbc2474f34e213f18b11241c7df49c6dcdc5cc706d"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e48f33fdb766d4727e289ecbc2474f34e213f18b11241c7df49c6dcdc5cc706d"
+        }
+      ]
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 2,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 2,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 2,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "00ef3dd2f504c1157ffb9bbb5f29e26912e259d2d010c1499d50af6a984f53fa"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "00ef3dd2f504c1157ffb9bbb5f29e26912e259d2d010c1499d50af6a984f53fa"
+        }
+      ]
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "20_tons_new.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8bea39c5e89f334d1d06e8cf0c42f136787b1e577d5209046d3210ce4ff53ee2"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8bea39c5e89f334d1d06e8cf0c42f136787b1e577d5209046d3210ce4ff53ee2"
+        }
+      ]
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "POSTER_PASTER.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": false,
+      "values": [
+        {
+          "width": 326,
+          "height": 192,
+          "pixels": "ad25a8d46a2c2bde89678dbc548a24f618c1070c88b73c906766ae42d1f62582"
+        },
+        {
+          "width": 326,
+          "height": 192,
+          "pixels": "99c171787ca0e6df789c683d03a703823beea72f8290fd0838182d08604d5abc"
+        }
+      ]
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 3,
+      "style": "header-logo",
+      "background": "#12121a",
+      "exact": false,
+      "different_channels": 686
+    },
+    {
+      "name": "ccgamer-logo.png",
+      "dpr": 3,
+      "style": "header-logo",
+      "background": "#f5f0ea",
+      "exact": false,
+      "different_channels": 686
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e1f070bb037003fad436ca5dd3b34877159bf4a623c8b075392a80611a0e6b5d"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e1f070bb037003fad436ca5dd3b34877159bf4a623c8b075392a80611a0e6b5d"
+        }
+      ]
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "civilization.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e03534f4bbebf51cdc670169d1ad2895f8fbb0b45e0e5ec65ce53693c2709242"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e03534f4bbebf51cdc670169d1ad2895f8fbb0b45e0e5ec65ce53693c2709242"
+        }
+      ]
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "darkseed.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "4c3ccb67f023414a225af7762a38e7931bba682af5ea911522be1139ba084773"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "4c3ccb67f023414a225af7762a38e7931bba682af5ea911522be1139ba084773"
+        }
+      ]
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "schizofrenia_new.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8b402fe2879b401be18cd7c34e635569d655c761646b9fb02b3af0f528a2581f"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "8b402fe2879b401be18cd7c34e635569d655c761646b9fb02b3af0f528a2581f"
+        }
+      ]
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_immortal_new.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "cb8c0da520c91ed1a40dbbd4b70d7f851099cb92c2f62f1dcf2d80adbd5797b4"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "cb8c0da520c91ed1a40dbbd4b70d7f851099cb92c2f62f1dcf2d80adbd5797b4"
+        }
+      ]
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "the_settlers_new.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "3a58fe98abd673f1cdc846175996c0cdf979d03bab380581f81484cb29128807"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "3a58fe98abd673f1cdc846175996c0cdf979d03bab380581f81484cb29128807"
+        }
+      ]
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "three_stooges.png",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 3,
+      "style": "native-canvas",
+      "exact": true,
+      "values": [
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e48f33fdb766d4727e289ecbc2474f34e213f18b11241c7df49c6dcdc5cc706d"
+        },
+        {
+          "width": 460,
+          "height": 215,
+          "pixels": "e48f33fdb766d4727e289ecbc2474f34e213f18b11241c7df49c6dcdc5cc706d"
+        }
+      ]
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 3,
+      "style": "mobile-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 3,
+      "style": "mobile-hero",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    },
+    {
+      "name": "zeewolf.jpg",
+      "dpr": 3,
+      "style": "desktop-thumb",
+      "background": "#12121a",
+      "exact": true,
+      "different_channels": 0
+    }
+  ]
+}
