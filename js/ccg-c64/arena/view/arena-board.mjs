@@ -70,6 +70,13 @@ export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,com
   const section=documentRef.createElement('section');
   section.className='ccg-arena-board'+(community?' ccg-arena-board--community':'');
   section.setAttribute('aria-label',mode==='alltime'?'All-time scores':'Challenge scores');
+  if(community){
+    // A single compact numeric leaderboard serves every original CRT.
+    // Retain the classic segmented display only for legacy non-community boards.
+    renderArenaCompactRows(documentRef,section,model,{privateBoard,full:true});
+    if(refreshButton)section.append(refreshButton);
+    container.replaceChildren(section);return;
+  }
   const header=documentRef.createElement('h2');
   header.className='ccg-arena-board-title';
   header.textContent=community?(privateBoard?'PRIVATE TEST TOP 10':'COMMUNITY TOP 10'):'HIGH SCORES';
@@ -109,20 +116,27 @@ export function renderArenaBoard(container,data,{mode='alltime',digitWidth=6,com
   container.replaceChildren(section);
 }
 
-// All three Paradroid surfaces consume the same validated model. Text only;
-// no player HTML, duplicate fetches, or interactive cabinet elements.
-export function renderArenaCompactRows(doc,target,model,{privateBoard=false,closedNote=null}={}){
+// Shared compact text-only renderer for all four game cabinets and their
+// accessible full-size leaderboards. No duplicated data reads or player HTML.
+export function renderArenaCompactRows(doc,target,model,{privateBoard=false,closedNote=null,full=false}={}){
   if(!target)return;
-  const title=doc.createElement('strong');
-  title.textContent=privateBoard?'PRIVATE TEST TOP 10':'COMMUNITY TOP 10';
-  const list=doc.createElement('ol');list.className='ccg-future-ranked-rows';
+  const title=doc.createElement('strong');title.className='ccg-arena-compact-title';
+  title.textContent=privateBoard?(full?'PRIVATE TEST TOP 10':'PRIVATE TOP 10'):'COMMUNITY TOP 10';
+  const list=doc.createElement('ol');list.className='ccg-future-ranked-rows ccg-arena-compact-rows';
   for(let i=0;i<ARENA_BOARD_CAPACITY;i++){
-    const row=doc.createElement('li'),name=doc.createElement('span'),points=doc.createElement('b');
+    const row=doc.createElement('li'),name=doc.createElement('span'),points=doc.createElement('strong');
+    name.className='ccg-arena-compact-name';points.className='ccg-arena-compact-points';
     name.textContent='#'+(i+1)+' '+(model?.rows?.[i]?.name??'—');
     points.textContent=model?.rows?.[i]?.score.toLocaleString('en-GB')??'—';
-    row.append(name,points);list.append(row);
+    row.append(name,points);
+    if(full&&model?.rows?.[i]){
+      const readable=doc.createElement('span');readable.className='ccg-arena-board-readable';
+      readable.textContent=model.rows[i].name+', '+model.rows[i].score.toLocaleString('en-GB')+' points';
+      row.append(readable);
+    }
+    list.append(row);
   }
-  const note=doc.createElement('small');
-  note.textContent=closedNote??(model?.status==='ranked'?(privateBoard?'PRIVATE TEST SCORES':'COMMUNITY SCORES'):model?.status==='empty'?'AWAITING FIRST SCORE':'LEADERBOARD UNAVAILABLE');
+  const note=doc.createElement('small');note.className='ccg-arena-compact-status';
+  note.textContent=closedNote??(model?.status==='ranked'?(privateBoard?'PRIVATE TEST SCORES':full?'ALL-TIME RECORDS':'COMMUNITY SCORES'):model?.status==='empty'?'AWAITING FIRST SCORE':'LEADERBOARD UNAVAILABLE');
   target.replaceChildren(title,list,note);
 }

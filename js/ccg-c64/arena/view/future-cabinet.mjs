@@ -1,6 +1,6 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
 import {renderArenaCompactRows} from './arena-board.mjs';
-import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_top10_v2";
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_top10_v3";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })
@@ -20,7 +20,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_top10_v2';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_top10_v3';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -30,8 +30,8 @@ function loadStyle(doc){
   });
 }
 export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
-  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_top10_v2'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_top10_v2')}) {
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_top10_v3'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_top10_v3')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
@@ -61,10 +61,10 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   // Aztec is still closed for ranked play; its small bezel aperture shows
   // a status label rather than squeezing unreadable rows into the artwork.
   const lowerBoard=doc.createElement('section');
-  lowerBoard.className='ccg-future-board-below';
+  lowerBoard.className='ccg-future-board-below ccg-arena-board ccg-arena-board--community';
   lowerBoard.setAttribute('aria-label',profile.title+' leaderboard');
   stage.insertAdjacentElement('afterend',lowerBoard);
-  renderArenaCompactRows(doc,lowerBoard,null,{closedNote:'SCORING CLOSED'});
+  renderArenaCompactRows(doc,lowerBoard,null,{closedNote:'SCORING CLOSED',full:true});
   if(profile.key==='paradroid')renderArenaCompactRows(doc,board,null,{closedNote:'SCORING CLOSED'});
   else pending.textContent='SCORING CLOSED · SEE BELOW';
   const mobileConsole=stage.closest?.('.ccg-c64-console');
@@ -79,7 +79,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     phoneLabel=doc.createElement('span');phoneLabel.textContent=label.textContent;
     phoneValue=doc.createElement('strong');phoneValue.textContent=value.textContent;
     phoneStatus=doc.createElement('small');phoneStatus.textContent=status.textContent;
-    phoneBoard=doc.createElement('div');renderArenaCompactRows(doc,phoneBoard,null,{closedNote:'SCORING CLOSED'});
+    phoneBoard=doc.createElement('div');phoneBoard.className='ccg-arena-board ccg-arena-board--community';renderArenaCompactRows(doc,phoneBoard,null,{closedNote:'SCORING CLOSED',full:true});
     phonePanel.append(title,phoneLabel,phoneValue,phoneStatus,phoneBoard);
     stage.append(phonePanel);
   }
@@ -110,7 +110,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
         const {openArenaHostedPilot}=await loadPilot();
         pilot=await openArenaHostedPilot({win,gameKey:'c64-paradroid',isCurrent:()=>!disposed&&isCurrent(),onRevoked:()=>{
           if(disposed)return;ranked?.dispose();ranked=null;
-          for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:'PRIVATE ACCESS ENDED'});
+          for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:'PRIVATE ACCESS ENDED',full:target!==board});
           stage.removeAttribute('data-ccg-arena-result');status.textContent='LOCAL · NOT SUBMITTED';if(phoneStatus)phoneStatus.textContent=status.textContent;lastText='';
         }});
       }
@@ -123,7 +123,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   }
   if(pilotRequested&&!ranked){
     const note='PRIVATE TEST NOT ACTIVE · SIGN IN AND REOPEN TEST LINK';
-    for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:target===board?'PRIVATE TEST INACTIVE':note});
+    for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:target===board?'PRIVATE TEST INACTIVE':note,full:target!==board});
   }
   let firstFailure=null,formattedScore=null,formattedValue='—';
   function show(observation){
@@ -143,6 +143,9 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       // A retained local number is not proof of receipt. Only a matching
       // qualified ranked result may override the local-only label.
       if(last===observation)note=ranked?.scoreNote?.(observation)??note;
+      if(last?.score===observation.score&&ranked?.isReceiptFinal?.(last)){
+        name='GAME OVER SCORE';note=ranked.scoreNote(last)??note;
+      }
     }
     if(firstFailure)note='FIRST FINAL · '+firstFailure.score.toLocaleString('en-GB')+' · NOT SUBMITTED';
     const text=[name,score,note].join('|');

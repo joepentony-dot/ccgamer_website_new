@@ -1,4 +1,4 @@
-import {createArenaCabinetBoard} from "./arena/view/arena-cabinet-board.mjs?ccg_rev=20261211_arena_terminal_v9";
+import {createArenaCabinetBoard} from "./arena/view/arena-cabinet-board.mjs?ccg_rev=20261220_top10_v3";
 import {createArenaBoardRefresh} from "./arena/view/arena-board-refresh.mjs?ccg_rev=20261216_shared_refresh_v1";
 import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_rev=20261211_arena_terminal_v9";
 /**
@@ -8,17 +8,17 @@ import {createArenaCabinetScore} from "./arena/view/arena-cabinet-score.mjs?ccg_
  */
 import { identifyArenaMedia } from "./arena/arena-game-profiles.mjs";
 import { isVerifiedSierraCrossfireCrt } from "./game-catalog.js";
-import { renderArenaBoard, normaliseArenaBoard } from "./arena/view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9";
+import { renderArenaBoard, normaliseArenaBoard } from "./arena/view/arena-board.mjs?ccg_rev=20261220_top10_v3";
 import { readSierraCrossfireScreenScores } from "./arena/read-sierra-crossfire-screen-score.mjs";
 import { SierraCrossfireLocalRunObserver } from "./arena/observe-sierra-crossfire-run.mjs?ccg_rev=20261216_terminal_v1";
 import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sierra-one-click-launch.mjs";
 
 import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261216_registry_v1";
 
-import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261220_top10_v2";
+import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261220_top10_v3";
 import {createArenaNativeStartGate} from "./arena/client/arena-native-start-gate.mjs";
 import {createArenaParticipation} from "./arena/client/arena-participation.mjs";
-const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261220_top10_v2";
+const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261220_top10_v3";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
 

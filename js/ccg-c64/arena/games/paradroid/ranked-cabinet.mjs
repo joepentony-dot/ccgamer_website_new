@@ -1,14 +1,14 @@
 /** Default-off verified Paradroid cabinet bridge. Shared ranked lifecycle, no new transport. */
-import {createParadroidNativeController} from './native-ranked-controller.mjs';
+import {createParadroidNativeController} from './native-ranked-controller.mjs?ccg_rev=20261220_top10_v3';
 import {createArenaParticipation} from '../../client/arena-participation.mjs';
-import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261220_top10_v2';
+import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261220_top10_v3';
 import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs?ccg_rev=20261216_shared_refresh_v1';
-import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs?ccg_rev=20261211_arena_terminal_v9';
+import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs?ccg_rev=20261220_top10_v3';
 const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challengeSlug:null,maxScore:9999999};
 export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoard,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController,makeTransport,pilot=false}={}){
  const win=doc?.defaultView;
  if(mediaVerified!==true||!stage||!board||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!isCurrent())return null;
- let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false;
+ let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false,currentObservation=null;
  const current=()=>!disposed&&isCurrent();
  const participation=createArenaParticipation({win,onChange:()=>entry?.paint(),onInvalidate:()=>controller?.participationChanged()});
  const status=(phase,words,score,personalBest)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score,personalBest);};
@@ -17,7 +17,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoa
   if(!current())return;
   const model=normaliseArenaBoard({ok:true,gameKey:expected.gameKey,board:'alltime',status:Array.isArray(rows)?'available':'unavailable',records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
   for(const target of [board,phoneBoard,lowerBoard].filter(Boolean))
-   renderArenaCompactRows(doc,target,model,{privateBoard:pilot});
+   renderArenaCompactRows(doc,target,model,{privateBoard:pilot,full:target!==board});
  }
  controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),...(makeTransport?{makeTransport}:{}),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>status(s.phase,phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest),onStartStatus:s=>{if(s==='not-ready'||s==='start-failed')status('local-only','SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY');}});
  if(!controller){participation.dispose();return null;}
@@ -31,18 +31,28 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoa
  function scoreNote(o){
   if(!current()||!o)return null;
   if(controller.observerPhase==='running'&&receiptPhase==='running'&&!o.terminalDisplayStable)return 'AUTOMATIC SCORING ACTIVE';
-  if(!receiptCurrent||controller.observerPhase!=='completed'||!o.terminalDisplayStable||receiptScore!==o.score)return null;
+  if(!isReceiptFinal(o))return null;
   return {submitting:'SUBMITTING SCORE',recorded:'SCORE ACCEPTED', 'not-ranked':'SCORE RECEIVED · TOP 10 UNCHANGED','settling-zero':'SETTLING ZERO SCORE','zero-score':'ZERO SCORE · NOT RANKED','submission-unknown':'CHECKING SCORE RECEIPT',rejected:'SCORE NOT ACCEPTED','review-required':'SCORE NOT ACCEPTED',expired:'SCORE RECEIPT EXPIRED','busy-cancelled':'SCORE NOT SAVED',cancelled:'SCORE NOT SAVED','status-window-ended':'SCORE NOT CONFIRMED'}[receiptPhase]??null;
  }
- return Object.freeze({filterNativeFire:controller.filterNativeFire,scoreNote,observe(frame){
+ // The original initials/rank screen changes the secondary message but
+ // keeps the exact paired GAME OVER heading and final score. Carry the
+ // already-qualified receipt through that display only; never attach
+ // it to an unrelated later run with the same numeric score.
+ function isReceiptFinal(o){
+  return Boolean(current()&&o&&receiptCurrent&&controller.observerPhase==='completed'&&receiptScore===o.score&&
+   (o.terminalDisplayStable||(o===currentObservation&&['terminal','game-over-other'].includes(controller.displayBoundary))));
+ }
+ return Object.freeze({filterNativeFire:controller.filterNativeFire,scoreNote,isReceiptFinal,observe(frame){
   if(!current())return null;
   const result=controller.observe(frame),o=frame.observation;
   playing=controller.observerPhase==='running';
   // Once a terminal display is left, a delayed previous-game receipt
   // must never label a later local game with the same numeric score.
-  if(lastTerminal&&!o?.terminalDisplayStable)receiptCurrent=false;
+  currentObservation=o;
+  const gameOver=Boolean(o?.terminalDisplayStable||isReceiptFinal(o));
+  if(lastTerminal&&!gameOver)receiptCurrent=false;
   if(o?.terminalDisplayStable&&!lastTerminal){playing=false;entry.finish(o.score);}
-  lastTerminal=Boolean(o?.terminalDisplayStable);
+  lastTerminal=gameOver;
   entry.sync(controller.canArm,playing);
   return result;
  },dispose(){if(disposed)return;disposed=true;controller.dispose();participation.dispose();entry.dispose();refresh.dispose();wrapper.remove();}});

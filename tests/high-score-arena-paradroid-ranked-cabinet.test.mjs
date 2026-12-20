@@ -6,10 +6,10 @@ function setup(){
  const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},addEventListener(k,f){listeners.set(k,f)},removeEventListener(k){listeners.delete(k)},ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:null}})}})}};
  const doc={defaultView:win,visibilityState:'hidden',createElement(tag){const e={tag,children:[],attrs:{},textContent:'',append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},setAttribute(k,v){this.attrs[k]=v},addEventListener(){},removeEventListener(){},remove(){this.removed=true;},insertAdjacentElement(_where,v){this.children.push(v)}};created.push(e);return e;}};
  const stage=doc.createElement('div'),board=doc.createElement('div'),phoneBoard=doc.createElement('div'),lowerBoard=doc.createElement('div');
- let callbacks,read=0,disposed=0,observerPhase='running';
- const makeController=o=>{callbacks=o;return {readBoard(){read++;o.onBoard([{displayName:'Pilot',score:50}]);return Promise.resolve(true)},checkStatus(){},filterNativeFire(b){return b|16},participationChanged(){},get observerPhase(){return observerPhase},get canArm(){return false},observe(){return null},dispose(){disposed++}};};
+ let callbacks,read=0,disposed=0,observerPhase='running',displayBoundary=null;
+ const makeController=o=>{callbacks=o;return {readBoard(){read++;o.onBoard([{displayName:'Pilot',score:50}]);return Promise.resolve(true)},checkStatus(){},filterNativeFire(b){return b|16},participationChanged(){},get observerPhase(){return observerPhase},get displayBoundary(){return displayBoundary},get canArm(){return false},observe(){return null},dispose(){disposed++}};};
  const args={doc,stage,board,phoneBoard,lowerBoard,mediaVerified:true,makeController};
- return {args,stage,board,phoneBoard,lowerBoard,created,listeners,get callbacks(){return callbacks},setObserverPhase(value){observerPhase=value;},get reads(){return read},get disposed(){return disposed}};
+ return {args,stage,board,phoneBoard,lowerBoard,created,listeners,get callbacks(){return callbacks},setObserverPhase(value){observerPhase=value;},setDisplayBoundary(value){displayBoundary=value;},get reads(){return read},get disposed(){return disposed}};
 }
 test('ranked cabinet requires exact verified media and production origin',()=>{
  const x=setup();assert.equal(mountParadroidRankedCabinet({...x.args,mediaVerified:false}),null);x.args.doc.defaultView.location.origin='https://example.invalid';assert.equal(mountParadroidRankedCabinet(x.args),null);assert.equal(x.reads,0);
@@ -112,7 +112,7 @@ test('private Paradroid cabinet forwards only scoped transport and retires previ
  const x=setup(),makeTransport=()=>({close(){}});
  const c=mountParadroidRankedCabinet({...x.args,makeTransport,pilot:true});
  assert(c);assert.equal(x.callbacks.makeTransport,makeTransport);
- assert.equal(x.board.children[0].textContent,'PRIVATE TEST TOP 10');
+ assert.equal(x.board.children[0].textContent,'PRIVATE TOP 10');
  assert.equal(x.phoneBoard.children[0].textContent,'PRIVATE TEST TOP 10');
  const old=x.board.children;c.dispose();x.callbacks.onBoard([{displayName:'Late private',score:80}]);assert.equal(x.board.children,old);
  assert.equal(x.disposed,1);
@@ -233,4 +233,19 @@ test('automatic panel does not touch DOM or participation on unchanged PAL frame
  entry.finish(350);assert.match(title.textContent,/350 POINTS/);
  entry.sync(true,true);assert.match(title.textContent,/HIGH SCORE ARENA/);
  entry.dispose();
+});
+
+test('accepted Paradroid final survives genuine initials screen but not a subsequent same-score local game',()=>{
+ const x=setup(),c=mountParadroidRankedCabinet(x.args);
+ const final={score:175,terminalDisplayStable:true},initials={score:175,terminalDisplayStable:false};
+ x.callbacks.onStatus({phase:'starting'});x.callbacks.onStatus({phase:'running'});
+ x.setObserverPhase('completed');x.setDisplayBoundary('terminal');
+ x.callbacks.onStatus({phase:'submitting',localScore:175});c.observe({observation:final});
+ x.callbacks.onStatus({phase:'recorded',localScore:175});assert.equal(c.scoreNote(final),'SCORE ACCEPTED');
+ x.setDisplayBoundary('game-over-other');c.observe({observation:initials});
+ assert.equal(c.isReceiptFinal(initials),true);assert.equal(c.scoreNote(initials),'SCORE ACCEPTED');
+ x.setDisplayBoundary('briefing');c.observe({observation:{score:175,terminalDisplayStable:false}});
+ assert.equal(c.isReceiptFinal(initials),false);
+ x.setDisplayBoundary('terminal');c.observe({observation:final});assert.equal(c.scoreNote(final),null);
+ c.dispose();
 });

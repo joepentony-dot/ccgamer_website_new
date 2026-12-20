@@ -1,3 +1,4 @@
+@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261220_top10_v3");
 /* Cabinet art is scoped to the approved CRTs. Keep phones and fullscreen on
    the native play layout and fit tablets inside the existing touch deck. */
 @media (pointer: coarse) {
@@ -79,7 +80,7 @@
  .ccg-future-local-score{left:3%}.ccg-future-local-board{right:3%}
  .ccg-future-local-score>span,.ccg-future-local-score>small,.ccg-future-local-board>span{color:#a9dcff;font:700 clamp(5px,5.5cqw,11px)/1.2 Arial,sans-serif;white-space:nowrap}
  .ccg-future-local-score>strong{color:#72d7ff;font:700 clamp(8px,12cqw,25px)/1.15 monospace;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 8px #0c9dff;max-width:100%;overflow:hidden}
- .ccg-future-local-board>strong{color:#72d7ff;font:700 clamp(6px,8cqw,15px)/1.2 Arial,sans-serif;white-space:nowrap}
+ .ccg-future-local-board>strong:not(.ccg-arena-compact-title){color:#72d7ff;font:700 clamp(6px,8cqw,15px)/1.2 Arial,sans-serif;white-space:nowrap}
 }
 
 /* Art-specific panels: normalized against the actual 1672×941 artwork.
@@ -134,37 +135,14 @@
  .ccg-future-phone-score>span,.ccg-future-phone-score>small{font-size:clamp(10px,2.8vw,14px)}
 }
 
-/* Staged ranked cabinet rows; local-only panels are unchanged. */
-.ccg-future-ranked-rows{list-style:none;margin:0;padding:0;width:100%;min-width:0;color:#a9dcff;font:700 clamp(5px,6cqw,11px)/1.3 monospace}
-.ccg-future-ranked-rows li{display:flex;justify-content:space-between;gap:.3em;min-width:0}
-.ccg-future-ranked-rows li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ccg-future-ranked-rows li b{flex-shrink:0;color:#72d7ff}
+/* Shared community boards; only surface geometry is game-specific. */
 .ccg-future-ranked-refresh{display:flex;justify-content:center;margin:.4rem 0}
-.ccg-future-phone-score .ccg-future-ranked-rows{font-size:clamp(10px,3vw,14px)}
-
-/* Paradroid shares one compact list across the bezel, lower board and SCORE. */
-.ccg-future-board-below{
- display:flex;flex-direction:column;gap:5px;box-sizing:border-box;margin:10px 0;padding:10px;
- border:1px solid #386d99;border-radius:6px;background:linear-gradient(160deg,#0b1c3b,#020918 60%,#05122c);
- color:#c7eafd;font-family:Arial,sans-serif
-}
-.ccg-future-board-below>strong{text-align:center;color:#72d7ff;text-shadow:0 0 7px #0c9dff;font-size:clamp(13px,1.25vw,18px);letter-spacing:.08em}
-.ccg-future-board-below>.ccg-future-ranked-rows{display:grid;gap:2px;font:600 clamp(11px,1vw,14px)/1.25 Arial,sans-serif}
-.ccg-future-board-below>.ccg-future-ranked-rows li{align-items:center;min-height:24px;padding:2px 8px;border:1px solid #1b4167;border-radius:2px;background:linear-gradient(90deg,#103253,#06131f)}
-.ccg-future-board-below>.ccg-future-ranked-rows b{font:700 14px/1.2 monospace;font-variant-numeric:tabular-nums;text-shadow:0 0 5px #158bfa}
-.ccg-future-board-below>small{text-align:center;color:#9ebed7;font-size:10px}
-.ccg-future-local-board:has(.ccg-future-ranked-rows)>strong{font-size:clamp(6px,6.5cqw,12px);max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.ccg-future-local-board>.ccg-future-ranked-rows{display:grid;flex:1;min-height:0;grid-template-rows:repeat(10,minmax(0,1fr));font:700 clamp(6px,min(6.4cqw,5.3cqh),11px)/1.1 Arial,sans-serif}
-.ccg-future-local-board>.ccg-future-ranked-rows li{align-items:center;border-top:1px solid #16344d;overflow:hidden}
-.ccg-future-local-board>.ccg-future-ranked-rows b{font-family:monospace;font-variant-numeric:tabular-nums}
-.ccg-future-local-board>small{color:#a9dcff;font:700 clamp(5px,5cqw,9px)/1.1 Arial,sans-serif;text-align:center}
+.ccg-future-board-below{margin:10px 0}
 @media (pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:599px){
  .ccg-c64-console.is-mobile-playing .ccg-future-board-below{display:none}
  .ccg-c64-console.is-mobile-playing .ccg-c64-screen-stage>.ccg-future-phone-score:not([hidden]){justify-content:flex-start}
- .ccg-future-phone-score .ccg-future-ranked-rows{gap:2px;font-size:clamp(10px,3vw,14px)}
- .ccg-future-phone-score .ccg-future-ranked-rows li{min-height:20px;align-items:center;border-bottom:1px solid #16344d}
+ .ccg-future-phone-score .ccg-arena-compact-rows li{min-height:20px}
 }
-
 /* Dedicated display apertures, preserving their original luminous trim. */
 .ccg-future-local-score>span,.ccg-future-local-score>small{
  max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere;
@@ -172,4 +150,4 @@
 .ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"] .ccg-future-local-board>span{
  white-space:normal;text-align:center;line-height:1.2;
 }
-.ccg-future-local-board>.ccg-future-ranked-rows li{padding:0 2%}
+

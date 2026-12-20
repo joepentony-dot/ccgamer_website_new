@@ -301,6 +301,7 @@ function dropFixture(x){
  machine.vic2.regs[0x18]=0xe0;
  const bands=[[135,262,77,84,"f070b0f00f0b0f0e9050f080090b080a8050f080090b080ab0f0f0f00b0b0f0fb0d0b0c00b0b0c0fb0d0b0c00b060c0ff0d0b0f00f060f0f"],[151,246,93,100,"bfbe0e7ba0ffb9ba0a5fa068b9ba0a5fa06ffbbf0ffbf0616bbf0fdbb06d6bbf0fdbb06d6fff0fdbb0ff"]];
  function tick(c,score=null,over=false,n=1){
+  machine.cia2.vicBank=0x8000;machine.vic2.regs[24]=0xe0;
   ram.fill(0);frameBuffer.fill(0);
   if(score!==null){ram.set([...String(score).padStart(7,'0')].map(Number),0xbb20);ram.set([21,22,23,24,25,26,27,28,29],0xbb27);}
   if(over==='ram'||over==='ram-invalid-hud'){
@@ -313,8 +314,8 @@ function dropFixture(x){
  }
  const mount=()=>mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});
  function title(c){
+  ram.fill(0);frameBuffer.fill(0);
   machine.cia2.vicBank=0xc000;machine.vic2.regs[24]=0xc0;
-  tick(c);
   ram.set(Buffer.from('man'),0xf234);
   ram.set(Buffer.from('planter'),0xf2d2);
   ram.set(Buffer.from('android'),0xf372);
@@ -325,7 +326,7 @@ function dropFixture(x){
 }
 test('mounted Dropzone delayed ranked result identifies previous run, never labels a later casual score saved',async()=>{
  let release;const x=setup({deferFinish:new Promise(r=>release=r)}),f=dropFixture(x),c=await f.mount();
- assert(c);await until(()=>actions(x).length===1,'board');f.tick(c);
+ assert(c);await until(()=>actions(x).length===1,'board');f.title(c);
  await enableRanked(x);
  await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
  f.tick(c,0);f.tick(c,280);f.tick(c,280,true,25);
@@ -355,7 +356,7 @@ test('mounted Crossfire keeps prior pending result recoverable and distinguishes
 });
 test('mounted Dropzone readable HUD without terminal match offers local summary and preserves it on disposal',async()=>{
  const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
- await until(()=>actions(x).length===1,'board');f.tick(c);await enableRanked(x);await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
+ await until(()=>actions(x).length===1,'board');f.title(c);await enableRanked(x);await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
  f.tick(c,0);f.tick(c,930,false,80);click(x,'CHECK RUN DIAGNOSTIC');
  let d=JSON.parse(x.stage.attributes['data-ccg-dropzone-last-diagnostic']);assert.equal(d.reason,'no-terminal-match-observed');assert.equal(d.lastScore,930);assert.equal(d.maxTerminalFrames,0);
  assert(status(x,'NO TERMINAL MATCH OBSERVED · 930 POINTS · MAX TERMINAL MATCH 0/25 FRAMES · HUD ACTIVE'));
@@ -365,7 +366,7 @@ test('mounted Dropzone readable HUD without terminal match offers local summary 
 });
 test('mounted Dropzone delayed admission cancellation reason is not overwritten by stale start promise',async()=>{
  let release;const x=setup({deferStart:new Promise(r=>release=r)}),f=dropFixture(x),c=await f.mount();assert(c);
- await until(()=>actions(x).length===1,'board');f.tick(c);await enableRanked(x);await startRanked(x,c);await until(()=>actions(x).includes('start'),'pending admission');
+ await until(()=>actions(x).length===1,'board');f.title(c);await enableRanked(x);await startRanked(x,c);await until(()=>actions(x).includes('start'),'pending admission');
  f.tick(c,0);assert(status(x,'RANKED RUN ENDED · SCORE NOT SAVED · GAME STARTED BEFORE RECEIPT'));
  release();await until(()=>actions(x).includes('cancel'),'late acknowledgement cancelled');await turn();
  assert(status(x,'RANKED RUN ENDED · SCORE NOT SAVED · GAME STARTED BEFORE RECEIPT'));assert(!actions(x).includes('finish'));c.dispose();
@@ -373,7 +374,7 @@ test('mounted Dropzone delayed admission cancellation reason is not overwritten 
 
 test('feature-on Dropzone has one participation and sign-in surface, with lower scores and conditional recovery retained',async()=>{
  const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
- await until(()=>actions(x).length===1,'board');f.tick(c);
+ await until(()=>actions(x).length===1,'board');f.title(c);
  await enableRanked(x);
  const lower=x.stage.after,modes=lower.find(el=>el.className==='ccg-arena-preview__modes');
  assert(modes.hidden);assert(!button(x,'TOP 10'));assert(!button(x,'ARM NEXT GAME'));assert(!lower.find(el=>el.tag==='input'||el.textContent==='SIGN IN TO CCG'));
@@ -438,24 +439,24 @@ test('both cabinet leaderboards mirror the same public board rows and refresh wi
   const panel=x.stage.find(el=>el.className==='ccg-arena-cabinet-board');assert(panel&&panel.hidden);
   assert.equal(panel.attributes['aria-hidden'],'true');
   x.doc.head.find(el=>el.tag==='link').events.get('load')();assert(!panel.hidden);
-  await until(()=>panel.find(el=>el.textContent==='1. First Pilot'),'initial mirrored board');
+  await until(()=>panel.find(el=>el.textContent==='#1 First Pilot'),'initial mirrored board');
   assert(panel.find(el=>el.tag==='strong'&&el.textContent==='930'));
   assert.equal(panel.find(el=>el.tag==='ol').children.length,10);
   rows.unshift({displayName:'New Pilot',score:1200,achievedAt:'2026-12-11T02:00:00Z'});
   click(x,'REFRESH TOP 10');
-  await until(()=>panel.find(el=>el.textContent==='1. New Pilot'),'refreshed mirrored board');
+  await until(()=>panel.find(el=>el.textContent==='#1 New Pilot'),'refreshed mirrored board');
   assert(panel.find(el=>el.tag==='strong'&&el.textContent==='1,200'));
   assert(x.stage.after.find(el=>el.textContent==='#1 New Pilot'));
   assert.deepEqual(actions(x),['board','board']);c.dispose();assert(panel.removed);
  }
  const x=setup({enabled:false}),c=await mountCrossfirePreview(options(x));assert(c);
- assert(x.stage.find(el=>el.textContent==='SCORING OFFLINE'));assert(!button(x,'REFRESH TOP 10'));
+ assert(x.stage.find(el=>el.textContent==='SCORING CLOSED'));assert(!button(x,'REFRESH TOP 10'));
  await turn();assert.deepEqual(actions(x),[]);c.dispose();
 });
 
 test('Dropzone RAM terminal fallback completes genuine-shaped mounted run with no RGB match',async()=>{
  const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
- await until(()=>actions(x).length===1,'initial board');f.tick(c);
+ await until(()=>actions(x).length===1,'initial board');f.title(c);
  await enableRanked(x);
  await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'receipt accepted');
  f.tick(c,0);f.tick(c,1080);f.tick(c,1080,'ram',24);
@@ -472,7 +473,7 @@ test('Dropzone RAM terminal fallback completes genuine-shaped mounted run with n
 
 test('Dropzone unreadable HUD interrupts local terminal confirmation and cancels ranked receipt even if RAM marker remains',async()=>{
  const x=setup(),f=dropFixture(x),c=await f.mount();assert(c);
- await until(()=>actions(x).length===1,'initial board');f.tick(c);
+ await until(()=>actions(x).length===1,'initial board');f.title(c);
  await enableRanked(x);
  await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'receipt accepted');
  f.tick(c,0);f.tick(c,1080);f.tick(c,1080,'ram',24);
@@ -528,7 +529,7 @@ test('Dropzone guest release during GAME OVER allows a fresh native FIRE without
  const x=setup({guest:true}),f=dropFixture(x),c=await f.mount();
  try{
   await until(()=>actions(x).length===1,'guest board');
-  f.tick(c);await turn();
+  f.title(c);await turn();
   assert.equal(c.filterNativeFire(0xef),0xff);
   await turn();
   assert.equal(c.filterNativeFire(0xff),0xef,'first native pulse');
@@ -547,7 +548,7 @@ test('Dropzone guest release during GAME OVER allows a fresh native FIRE without
 test('Dropzone consecutive FIRE attempts preserve receipts across sign-in repeats and refresh the best',async()=>{
  const x=setup({personalBest:true}),f=dropFixture(x),c=await f.mount();
  try{
-  await until(()=>actions(x).length===1,'board');f.tick(c);
+  await until(()=>actions(x).length===1,'board');f.title(c);
   const scores=[930,280,1250];
   for(const [i,score] of scores.entries()){
    if(i){
@@ -580,7 +581,7 @@ for(const change of ['sign-out','profile change','consent removal','session repl
  test('Dropzone stops score submission on '+change,async()=>{
   const x=setup(),f=dropFixture(x),c=await f.mount();
   try{
-   await until(()=>actions(x).length===1,'board');f.tick(c);
+   await until(()=>actions(x).length===1,'board');f.title(c);
    await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
    f.tick(c,0);f.tick(c,930);
    if(change==='sign-out')x.logout();
@@ -636,5 +637,37 @@ test('Crossfire refused ranked admission retains actionable local-only status',a
  await turn();await turn();
  assert(status(x,'RANKED GAME UNAVAILABLE · TRY AGAIN'));
  assert(!actions(x).includes('finish'));
+ }finally{c.dispose();}
+});
+
+test('Dropzone early FIRE through native CRT boot queues one admission only at the verified title',async()=>{
+ const x=setup(),{machine,crt}=realMachine('dropzone.crt',DROPZONE_CRT.sha256,DROPZONE_CRT.bytes);
+ const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:crt,stage:x.stage,doc:x.doc,subtle:globalThis.crypto.subtle,websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});
+ assert(c);
+ try{
+  await until(()=>actions(x).length===1,'initial board');await enableRanked(x);
+  for(let i=0;i<30;i++){machine.joyPort2=c.filterNativeFire(255);frame(machine,c);}
+  machine.joyPort2=c.filterNativeFire(239);assert.equal(machine.joyPort2,255);frame(machine,c);
+  for(let i=0;i<200;i++){machine.joyPort2=c.filterNativeFire(255);frame(machine,c);}
+  await turn();assert.deepEqual(actions(x),['board'],'boot FIRE must not lock a server receipt');
+  let entered=false;
+  for(let i=0;i<1800;i++){
+   machine.joyPort2=c.filterNativeFire(255);frame(machine,c);
+   if(i%10===0)await turn();
+   if(status(x,'GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED')){entered=true;break;}
+  }
+  assert(entered,'queued press reaches actual zero-HUD gameplay');assert.deepEqual(actions(x),['board','start']);
+ }finally{c.dispose();}
+});
+test('Dropzone missing native start cancels its acknowledged receipt instead of looping',async()=>{
+ const x=setup(),f=dropFixture(x),c=await f.mount();
+ try{
+  await until(()=>actions(x).length===1,'board');await enableRanked(x);f.title(c);
+  await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
+  // Simulate hardware ignoring the native FIRE pulse despite a valid title.
+  for(let n=0;n<150;n++){c.filterNativeFire(255);f.title(c);}
+  await until(()=>actions(x).includes('cancel'),'nonce-bound cancellation');
+  assert(status(x,'RANKED RUN ENDED · SCORE NOT SAVED · NATIVE START NOT OBSERVED'));
+  await startRanked(x,c);await until(()=>actions(x).filter(a=>a==='start').length===2,'fresh admission');
  }finally{c.dispose();}
 });

@@ -288,6 +288,29 @@ try {
   }
   assert(framed?.board, "Verified Crossfire must start with its preview and artwork");
   await screenshot(session, "sierra-desktop");
+  async function checkCompactDesktopBoard(id,lowerSelector,bezelSelector,bezelSlots=10){
+    let result;
+    for(let attempt=0;attempt<40;attempt++){
+      result=await evaluate(session,`
+      const stage=document.querySelector('[data-ccg-arena-frame="${id}"]');
+      const lower=document.querySelector(${JSON.stringify(lowerSelector)});
+      const list=lower?.querySelector('.ccg-arena-compact-rows');
+      const rows=list?[...list.children]:[];
+      const bezel=stage?.querySelector(${JSON.stringify(bezelSelector)});
+      const canvas=stage?.querySelector('canvas')?.getBoundingClientRect();
+      const r=bezel?.getBoundingClientRect(),f=stage?.getBoundingClientRect();
+      return {count:rows.length,compact:rows.every(x=>x.getBoundingClientRect().height<=32&&x.getBoundingClientRect().height>=18),
+        numeric:rows.every(x=>x.querySelector('.ccg-arena-compact-points')&&getComputedStyle(x.querySelector('.ccg-arena-compact-points')).fontFamily.includes('monospace')),
+        bezelCount:bezel?.querySelector('.ccg-arena-compact-rows')?.children.length??0,
+        bezelOutside:!!(r&&f&&canvas&&r.width>0&&r.height>0&&r.left>=f.left-1&&r.right<=f.right+1&&r.top>=f.top-1&&r.bottom<=f.bottom+1&&(r.left>=canvas.right||r.right<=canvas.left||r.top>=canvas.bottom||r.bottom<=canvas.top))};
+    `);
+      if(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside)break;
+      await sleep(100);
+    }
+    assert(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside,
+      `${id} uses the same compact ten-row layout and keeps the board outside the CRT: ${JSON.stringify(result)}`);
+  }
+  await checkCompactDesktopBoard("crossfire",".ccg-arena-preview__board",".ccg-arena-cabinet-board");
   assert(Math.abs(framed.ratio - 4 / 3) < 0.01, "Crossfire artwork must frame a 4:3 canvas");
   assert(framed.left > .18 && framed.right < .82 && framed.top > .19 && framed.bottom < .86,
     "The gameplay canvas must fit in the artwork opening: " + JSON.stringify(framed));
@@ -642,11 +665,17 @@ try {
     await sleep(250);
   }
   assert(dropzoneDesktop,"Dropzone desktop must retain the original framed artwork");
+  await checkCompactDesktopBoard("dropzone",".ccg-arena-preview__board",".ccg-arena-cabinet-board");
   console.log("PASS Dropzone phone leaderboard-only view and desktop artwork isolation");
 
   // The two visual-only CRTs should show their art on a full-size touch
   // tablet while keeping the phone layout and the original touch controls.
   for (const id of ["aztec-challenge", "paradroid"]) {
+    await emulate(session,1440,900,false);
+    await wd("POST","/session/"+session+"/url",{url:`http://${host}:${port}/emulator/c64/?game=owner-crt-more-${id}&autoplay=1`});
+    await waitFor(`return document.querySelector('[data-ccg-arena-frame="${id}"]') && document.querySelector('.ccg-future-board-below .ccg-arena-compact-rows')?.children.length===10`, `${id} has complete desktop leaderboard`);
+    await checkCompactDesktopBoard(id,".ccg-future-board-below",".ccg-future-local-board",id==="paradroid"?10:0);
+    await screenshot(session,id+"-desktop-top10");
     await emulate(session, 900, 1024, true);
     await wd("POST", "/session/"+session+"/url", {
       url: `http://${host}:${port}/emulator/c64/?game=owner-crt-more-${id}&autoplay=1`
