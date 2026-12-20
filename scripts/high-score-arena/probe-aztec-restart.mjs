@@ -32,10 +32,17 @@ async function mount(m){
  function element(tag){
   const attrs=new Map();
   return Object.assign(new EventTarget(),{tag,children:[],append(...nodes){this.children.push(...nodes);},
+   replaceChildren(...nodes){this.children.splice(0,this.children.length,...nodes);},
    setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),hasAttribute:k=>attrs.has(k),
    removeAttribute:k=>attrs.delete(k),remove(){this.removed=true;}});
  }
- const toggle=element('button'),stage=element('div');
+ const toggle=element('button'),stage=element('div'),host=element('div');
+ host.append(stage);
+ stage.insertAdjacentElement=(position,node)=>{
+  assert.equal(position,'afterend');
+  const index=host.children.indexOf(stage);assert.notEqual(index,-1);
+  host.children.splice(index+1,0,node);return node;
+ };
  stage.closest=()=>({querySelector:()=>toggle,classList:{contains:()=>true}});
  const doc={createElement:element,defaultView:{matchMedia:()=>({matches:true})}};
  const entry={id:'owner-crt-more-aztec-challenge',title:'Aztec Challenge',format:'crt',
@@ -45,6 +52,13 @@ async function mount(m){
   isCurrent:()=>true,load:async()=>element('link')});
  assert(cabinet);
  const [desktop,,phone]=stage.children;
+ assert.equal(host.children.length,2);
+ const lower=host.children[1];assert.equal(lower.tag,'section');
+ for(const board of [lower,phone.children[4]]){
+  assert.equal(board.children[0].textContent,'COMMUNITY TOP 10');
+  assert.equal(board.children[1].children.length,10);
+  assert.equal(board.children[2].textContent,'SCORING CLOSED');
+ }
  toggle.dispatchEvent(new Event('click'));
  assert.equal(phone.hidden,false);
  function check(score,final){
@@ -55,10 +69,13 @@ async function mount(m){
    else assert.doesNotMatch(note,/FIRST FINAL/);
   }
  }
- return {cabinet,check};
+ return {cabinet,check,checkDisposed(){
+  assert.equal(lower.removed,true);assert.equal(desktop.removed,true);assert.equal(phone.removed,true);
+  assert.equal(stage.hasAttribute('data-ccg-arena-frame'),false);
+ }};
 }
 async function trial(m,local=createAztecLocalAttempt()){
- const {cabinet,check}=await mount(m);
+ const {cabinet,check,checkDisposed}=await mount(m);
  const reader=createLocalScoreReader('aztec-challenge');
  const attempt=createAztecFirstGauntletBoundary(),retry=createAztecFirstGauntletBoundary();
  const finals=[],losses=[],cards=[];
@@ -107,7 +124,7 @@ async function trial(m,local=createAztecLocalAttempt()){
  }
  assert.deepEqual(losses,[1396,1397,2101,2102,2103]);
  assert.deepEqual(finals,[{kind:'aztec-first-gauntlet-evidence',score:10,frame:1425,stableFrames:25,verified:false,eligibleForSubmission:false}]);
- cabinet.dispose();
+ cabinet.dispose();checkDisposed();
  return {cards,losses,finals};
 }
 const local=createAztecLocalAttempt(),machine=boot(),first=await trial(machine,local);
