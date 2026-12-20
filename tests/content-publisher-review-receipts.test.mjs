@@ -171,7 +171,7 @@ test('read-only recovery checks exact source and current page; pending review or
   let current = [entry], live = false, probes = 0;
   const options = { receipt, config, request: f.request, productionRepo: 'owner/repo',
     fetchRecords: async (type, sha) => sha === candidate ? [entry] : current,
-    verifyLive: async () => { probes++; return live; } };
+    verifyLive: async (record,pinnedRecords) => { assert.deepEqual(record,entry);assert.equal(pinnedRecords,current);probes++; return live; } };
   assert.equal((await checkFeatureReceipt(options)).status, 'accepted');
   live = true;
   assert.equal((await checkFeatureReceipt(options)).status, 'live');

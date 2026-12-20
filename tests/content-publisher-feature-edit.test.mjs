@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches } from '../admin/js/content-publisher-feature-identity.mjs';
+import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, publishedRelatedFeaturesMatch } from '../admin/js/content-publisher-feature-identity.mjs';
 import { openDraftSlot, installExistingFeatureDrafts } from '../admin/js/content-publisher-drafts.mjs';
 
 const catalogues = () => Object.fromEntries(FEATURE_TYPES.map(type => [type, JSON.parse(fs.readFileSync(`data/${type}.json`, 'utf8'))]));
@@ -93,7 +93,8 @@ test('existing feature draft identity includes account, section, original slug a
 });
 test('real generated watch pages match their exact source; stale body/SEO/video, wrong route and source drift are rejected', () => {
   const data = catalogues();
-  const examples = ['retro-specials:50-essential-commodore-64-games', 'retro-events:north-west-computer-museum-leigh', 'amiga-demo-music:state-of-the-art', 'retro-specials:commodore-64-memories-1982', 'retro-specials:50-commodore-64-sid-tunes-zzap64', 'retro-specials:light-fantastic-toolbox'];
+  const examples = FEATURE_TYPES.flatMap(type=>data[type].map(record=>featureKey(record)));
+  assert.ok(examples.length>0);
   for (const key of examples) {
     const [type, slug] = key.split(':');
     const entry = data[type].find(record => record.slug === slug);
@@ -120,7 +121,7 @@ test('publisher editor uses pinned catalogue reads and no-op before Git writes; 
   assert.match(publish, /fetchGithubJsonFile\(snapshot, SOURCE_PATHS\[type\]\)/);
   assert.ok(publish.indexOf('if (!planned.changed)') < publish.indexOf('await commitFiles'));
   assert.match(publish, /await monitorPublish/);
-  assert.match(source, /publishedFeatureMatches\(\{ entry, records, html:/);
+  assert.match(source, /publishedFeatureMatches\(\{ entry, records, expectedRecords, html:/);
   assert.match(source, /installExistingFeatureDrafts\(/);
   assert.match(html, /data-feature-edit-mode/);
   assert.match(html, /data-existing-feature-draft hidden/);
@@ -209,4 +210,57 @@ test('Toolbox manuals caption cannot satisfy the primary feature description che
   const primary = html.match(/<h2>About this feature<\/h2>\s*<p class="retro-video-page__description">([\s\S]*?)<\/p>/)[1];
   const moved = html.replace(primary, 'Stale primary description').replace('Read the original user guides alongside the video.', primary);
   assert.equal(publishedFeatureMatches({ entry, records, html: moved }), false);
+});
+
+
+test('related-card verification matches the real generator across all current features and fallback cases', async()=>{
+  const {createRequire}=await import('node:module');
+  const {buildRelatedItems}=createRequire(import.meta.url)('../scripts/generate-retro-pages.js');
+  const data=catalogues();
+  let checked=0;
+  for(const type of FEATURE_TYPES) for(const original of data[type]){
+    for(const relatedSlugs of [original.relatedSlugs,[],[original.slug,'nonexistent'],data[type].filter(record=>record!==original).slice(-5).map(record=>record.slug).reverse()]){
+      const entry={...original,relatedSlugs},records=data[type].map(record=>record===original?entry:record);
+      const html=buildRelatedItems(records,entry.slug,'/'+type+'/');
+      assert.equal(publishedRelatedFeaturesMatch({entry,records,html}),true,type+':'+entry.slug);
+      checked++;
+    }
+  }
+  assert.equal(checked,4*FEATURE_TYPES.reduce((count,type)=>count+data[type].length,0));
+  const entry=data['retro-specials'][0];
+  assert.equal(publishedRelatedFeaturesMatch({entry,records:[entry],html:''}),true);
+  assert.equal(publishedRelatedFeaturesMatch({entry,records:[entry],html:buildRelatedItems(data[entry.type],entry.slug,'/'+entry.type+'/')}),false);
+  assert.equal(publishedRelatedFeaturesMatch({entry,records:[entry,entry],html:''}),false);
+  assert.equal(publishedRelatedFeaturesMatch({entry,records:[entry,null],html:''}),false);
+});
+
+test('related-only edit refuses stale generated HTML, ordered href drift, stale related source and missing or duplicated card markup',async()=>{
+  const {createRequire}=await import('node:module');
+  const {buildRelatedItems}=createRequire(import.meta.url)('../scripts/generate-retro-pages.js');
+  const records=catalogues()['retro-specials'],before=records[0],type=before.type,prefix='/'+type+'/';
+  const oldHtml=fs.readFileSync(type+'/'+before.slug+'/index.html','utf8');
+  const entry={...before,relatedSlugs:['light-fantastic-toolbox','sid-chip-story','x-copy-amiga-history']};
+  const revised=records.map(record=>record===before?entry:record);
+  const oldSection=buildRelatedItems(records,before.slug,prefix),nextSection=buildRelatedItems(revised,entry.slug,prefix);
+  assert.notEqual(oldSection,nextSection);assert.ok(oldHtml.includes(oldSection));
+  const nextHtml=oldHtml.replace(oldSection,nextSection);
+  const verify=(html=nextHtml,publicRecords=revised,pinned=revised)=>publishedFeatureMatches({entry,records:publicRecords,expectedRecords:pinned,html});
+  assert.equal(verify(oldHtml),false);
+  assert.equal(verify(),true);
+  const reverse=revised.map(record=>record===entry?{...entry,relatedSlugs:[...entry.relatedSlugs].reverse()}:record);
+  assert.equal(verify(oldHtml.replace(oldSection,buildRelatedItems(reverse,entry.slug,prefix))),false);
+  const sibling=revised.find(record=>record.slug===entry.relatedSlugs[0]);
+  const changed=revised.map(record=>record===sibling?{...sibling,title:'Updated related title'}:record);
+  assert.equal(verify(nextHtml,revised,changed),false);
+  assert.equal(verify(nextHtml,changed,revised),false);
+  const unrelated=revised.find(record=>record!==entry && !entry.relatedSlugs.includes(record.slug));
+  const unrelatedChanged=revised.map(record=>record===unrelated?{...unrelated,title:'Unrelated newer title'}:record);
+  assert.equal(verify(nextHtml,revised,unrelatedChanged),true);
+  for(const section of [
+    '',nextSection+nextSection,
+    nextSection.replace('href="'+prefix+entry.relatedSlugs[0]+'/"','href="/wrong-route/"'),
+    nextSection.replace('retro-video-page__related-title">','retro-video-page__related-title">Stale: '),
+    nextSection.replace('retro-video-page__related-summary">','retro-video-page__related-summary">Stale: '),
+    nextSection.replace(/<img src="[^"]+"/,'<img src="https://example.org/stale.webp"')
+  ]) assert.equal(verify(oldHtml.replace(oldSection,section)),false);
 });

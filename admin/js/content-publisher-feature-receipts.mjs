@@ -2,7 +2,7 @@
 // artwork, descriptions or authorisation to make repository changes are stored.
 import { reviewIdentity, readSavedPublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { sameGameRecord, readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { featureKey } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
+import { featureKey } from './content-publisher-feature-identity.mjs?v=publisher-20261220-feature-related-proof';
 const SHA = /^[a-f0-9]{40}$/;
 const ID = /^[A-Za-z0-9_-]{11}$/;
 const STATES = ['prepared', 'accepted', 'review', 'unconfirmed', 'live'];
@@ -113,7 +113,7 @@ export async function checkFeatureReceipt({ receipt, config, request, fetchRecor
   const current = currentRecords.filter(record => featureKey(record) === featureKey(entry));
   if (current.length === 1 && sameGameRecord(entry, current[0])) {
     if (config.branch !== 'main' || (config.owner + '/' + config.repo).toLowerCase() !== productionRepo.toLowerCase()) return { status: 'accepted', message: 'The exact source is saved on the configured repository and branch. This is not the production main deployment.' };
-    if (await verifyLive(entry)) {
+    if (await verifyLive(entry, currentRecords)) {
       if(await readPublishingHead(request,config.branch)!==head)return {status:'accepted',message:'Main changed during live verification. Recheck the saved receipt before submitting again.'};
       return { status: 'live', message: 'Exact current source and public watch page verified live.' };
     }

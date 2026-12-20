@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
+const {buildRelatedItems}=require('../scripts/generate-retro-pages.js');
 const { chromium }=require(process.env.CCG_BROWSER_MODULE || 'playwright');
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const origin='https://publisher-e2e.invalid', site='https://www.cheekycommodoregamer.co.uk';
@@ -16,6 +17,7 @@ const description='This synthetic game description covers the original release, 
 const summary='A synthetic archive video description for a safe isolated browser rehearsal of the publishing tool.';
 const game={slug:'fixture-game',id:'fixture_game',system:'C64',title:'Fixture Game',sorttitle:'Fixture Game',year:1988,genres:['Action'],collections:['Adventure'],description,videoid:'abcdefghijk',thumbnail:'resources/images/thumbnails/all/fixture-game.webp',pdf:'',disk:[],download_status:'',lemon:[],zzap:[],ccg_rating:6,ccg_rating_reason:'',credits:{publisher:['Fixture Publisher'],producer:'',coder:[],graphics:[],musician:[],re_releaser:[],developer:''},developer:''};
 const feature={id:'fixture-video',type:'retro-specials',slug:'fixture-video',title:'Fixture Video',youtubeId:'ZYXWVUTSRQP',membersOnly:false,summary,description,seo:{title:'Fixture Video',description:summary},order:0,collection:'retro-specials',created_at:'2020-01-01T00:00:00Z'};
+const relatedFixtures=[1,2,3].map((number,index)=>({...feature,id:'fixture-related-'+number,slug:'fixture-related-'+number,title:'Fixture Related '+number,youtubeId:'RELATED000'+number,seo:{...feature.seo,title:'Fixture Related '+number},order:index+1}));
 const sha=value=>createHash('sha1').update(value).digest('hex');
 const blobs=new Map(),trees=new Map(),commits=new Map(),refs=new Map(),reviews=[];
 const writes=[], unexpected=[], errors=[], reports=[];
@@ -23,7 +25,7 @@ let dispatches=0, deployedFiles, workflowRun=null, workflowJobReads=0, reviewMap
 function blob(bytes){const content=Buffer.from(bytes);const id=sha(content);blobs.set(id,content);return id;}
 function tree(files){const id=sha(JSON.stringify([...files].sort()));trees.set(id,new Map(files));return id;}
 function commit(treeSha,parents,message=''){const result={sha:sha(JSON.stringify([treeSha,parents,message])),tree:{sha:treeSha},parents:parents.map(sha=>({sha}))};commits.set(result.sha,result);return result;}
-const baseFiles=new Map([[sourcePath,blob(JSON.stringify([game]))],['data/retro-specials.json',blob(JSON.stringify([feature]))],['data/retro-events.json',blob('[]')],['data/amiga-demo-music.json',blob('[]')],['data/video-metadata.json',blob('{"videos":{}}')]]);
+const baseFiles=new Map([[sourcePath,blob(JSON.stringify([game]))],['data/retro-specials.json',blob(JSON.stringify([feature,...relatedFixtures]))],['data/retro-events.json',blob('[]')],['data/amiga-demo-music.json',blob('[]')],['data/video-metadata.json',blob('{"videos":{}}')]]);
 const first=commit(tree(baseFiles),[],'test fixture');refs.set('main',first.sha);deployedFiles=new Map(baseFiles);
 function filesAt(revision){return trees.get(commits.get(refs.get(revision)||revision)?.tree.sha);}
 function changedPaths(a,b){const left=filesAt(a),right=filesAt(b);return [...new Set([...left.keys(),...right.keys()])].filter(p=>left.get(p)!==right.get(p)).map(filename=>({filename,status:left.has(filename)?right.has(filename)?'modified':'removed':'added'}))}
@@ -38,11 +40,11 @@ function simulateGameBuild(slug) {
   const built=commit(tree(files),[parent],'synthetic generated game page');refs.set('main',built.sha);deployedFiles=files;
 }
 function simulateFeatureBuild(type,slug) {
-  const parent=refs.get('main'),files=new Map(filesAt(parent)),record=JSON.parse(blobs.get(files.get('data/'+type+'.json'))).find(video=>video.slug===slug);
+  const parent=refs.get('main'),files=new Map(filesAt(parent)),records=JSON.parse(blobs.get(files.get('data/'+type+'.json'))),record=records.find(video=>video.slug===slug);
   assert.ok(record);
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const url=site+'/'+type+'/'+slug+'/',title=esc(record.seo.title),description=esc(record.seo.description);
-  const html='<html data-ccg-page="retro-video" data-ccg-video-watch="true"><head><link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'"><meta property="og:video" content="https://www.youtube.com/embed/'+record.youtubeId+'"><meta property="og:title" content="'+title+'"><meta name="description" content="'+description+'"><meta property="og:description" content="'+description+'"><title>'+title+'</title></head><body><h1 class="retro-video-page__title">'+esc(record.title)+'</h1><p class="retro-video-page__summary">'+esc(record.summary)+'</p><section class="retro-video-page__description-block"><h2>About this feature</h2><p class="retro-video-page__description">'+esc(record.description)+'</p></section>'+(record.membersOnly?'<p class="game-tag">Members only</p>':'')+'</body></html>';
+  const html='<html data-ccg-page="retro-video" data-ccg-video-watch="true"><head><link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'"><meta property="og:video" content="https://www.youtube.com/embed/'+record.youtubeId+'"><meta property="og:title" content="'+title+'"><meta name="description" content="'+description+'"><meta property="og:description" content="'+description+'"><title>'+title+'</title></head><body><h1 class="retro-video-page__title">'+esc(record.title)+'</h1><p class="retro-video-page__summary">'+esc(record.summary)+'</p><section class="retro-video-page__description-block"><h2>About this feature</h2><p class="retro-video-page__description">'+esc(record.description)+'</p></section>'+(record.membersOnly?'<p class="game-tag">Members only</p>':'')+buildRelatedItems(records,slug,'/'+type+'/')+'</body></html>';
   files.set(type+'/'+slug+'/index.html',blob(html));
   const built=commit(tree(files),[parent],'synthetic generated feature page');refs.set('main',built.sha);deployedFiles=files;
 }
@@ -170,6 +172,26 @@ try{
   assert.equal(JSON.parse(blobs.get(filesAt(reviews.at(-1).head.sha).get('data/retro-specials.json')))[0].description,description);
   simulateReviewedMerge(reviews.at(-1));simulateFeatureBuild('retro-specials','fixture-video');await click(page,'[data-action="check-feature-receipt"]');await idle(page);assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/verified live/);
   reports.push('feature edit → preflight → protected review → verified watch page → reviewed rollback → verified original watch page');
+  // Related-only publication must not become live when the JSON deployment
+  // lands before the newly generated related cards.
+  await page.reload();await page.waitForFunction(()=>document.body.dataset.publisherReady==='true');await tab(page,'video');
+  await page.locator('[data-feature-edit-mode]').selectOption('edit');await page.locator('[data-feature-edit-select]').selectOption('retro-specials:fixture-video');
+  await fill(page,'feature','relatedSlugs','fixture-related-3, fixture-related-2, fixture-related-1');
+  await preflight(page,'feature');const relatedParent=refs.get('main');await submit(page,'[data-publish-feature]',reviews.length+1);
+  assert.equal(refs.get('main'),relatedParent);
+  const priorFeature=JSON.parse(blobs.get(filesAt(relatedParent).get('data/retro-specials.json')))[0];
+  const nextFeature=JSON.parse(blobs.get(filesAt(reviews.at(-1).head.sha).get('data/retro-specials.json')))[0];
+  assert.deepEqual(Object.keys(nextFeature).filter(key=>JSON.stringify(nextFeature[key])!==JSON.stringify(priorFeature[key])),['relatedSlugs']);
+  simulateReviewedMerge(reviews.at(-1));
+  await tab(page,'status');await page.locator('[data-feature-receipt-select]').selectOption('feature/retro-specials/fixture-video');
+  const relatedWrites=writes.length;
+  await click(page,'[data-action="check-feature-receipt"]');await idle(page);
+  assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/public deployment is still unconfirmed/i);
+  simulateFeatureBuild('retro-specials','fixture-video');
+  await click(page,'[data-action="check-feature-receipt"]');await idle(page);
+  assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/verified live/);
+  assert.equal(writes.length,relatedWrites);
+  reports.push('related-only feature edit → protected review → source deployed but old related cards blocked → generated related cards verified');
   // New feature, including real form validation, exact source, review and deployed watch page.
   await tab(page,'video');await page.locator('[data-feature-edit-mode]').selectOption('create');await page.locator('[data-feature-field="type"]').selectOption('retro-events');
   await fill(page,'feature','title','Fixture New Feature');await fill(page,'feature','slug','fixture-new-feature');

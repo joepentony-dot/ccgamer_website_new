@@ -1,16 +1,16 @@
 import { RETIREMENT_SOURCES, planContentRetirement, verifyRetirementDeployment } from './content-publisher-retirement.mjs?v=20261220-retirement';
 import { validateGamePublisherSource } from './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
-import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=publisher-20261220-runtime-receipt-scope';
+import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=publisher-20261220-feature-related-proof';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
-import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-receipt-qualification';
+import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=publisher-20261220-feature-related-proof';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-runtime-receipt-scope';
-import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
+import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-feature-related-proof';
+import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=publisher-20261220-feature-related-proof';
 import { readPublishingHead, advancePublishingRef, sameGameRecord } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-runtime-receipt-scope';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-feature-related-proof';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
-import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision, verifyPublishedCatalogueOnlyRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-runtime-receipt-scope';
+import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision, verifyPublishedCatalogueOnlyRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-feature-related-proof';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -1699,13 +1699,13 @@ async function waitForWorkflow(config, workflowFile, sourceSha) {
   throw new Error(`${workflowFile} was not confirmed within ${Math.round(WORKFLOW_POLL_TIMEOUT_MS / 60000)} minutes.`);
 }
 
-async function verifyFeatureLiveOnce(entry) {
+async function verifyFeatureLiveOnce(entry, expectedRecords) {
   const url = `${SITE_ORIGIN}/${entry.type}/${entry.slug}/`;
   const [response, records] = await Promise.all([
     fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store', redirect:'error' }), fetchJson(LIVE_PATHS[entry.type])
   ]);
   return response.ok && !response.redirected && new URL(response.url).origin === SITE_ORIGIN && new URL(response.url).pathname === new URL(url).pathname &&
-    publishedFeatureMatches({ entry, records, html: await response.text(), siteOrigin: SITE_ORIGIN });
+    publishedFeatureMatches({ entry, records, expectedRecords, html: await response.text(), siteOrigin: SITE_ORIGIN });
 }
 
 async function waitForLiveUrl(url, job = null, config = null) {

@@ -103,7 +103,69 @@ function attributes(tag) {
   return values;
 }
 
-export function publishedFeatureMatches({ entry, records, html, siteOrigin = 'https://www.cheekycommodoregamer.co.uk' }) {
+// Mirror the generator's related-card selection, not just relatedSlugs:
+// explicit order, at most four, then catalogue-order fallback when fewer
+// than three are selected. A parity test runs the real generator on every
+// existing feature. Noncanonical or ambiguous source identities fail closed.
+function relatedCardProjection(entry, records) {
+  if (!featureKey(entry) || !Array.isArray(records) || records.some(record=>record?.type!==entry.type ||
+      !featureKey(record) || (entry.type==='retro-specials' && record.slug.length>55))) return null;
+  const bySlug=new Map(records.map(record=>[record.slug,record]));
+  if(bySlug.size!==records.length || !sameGameRecord(bySlug.get(entry.slug),entry)) return null;
+  const requested=Array.isArray(entry.relatedSlugs)?entry.relatedSlugs:[];
+  const related=requested.map(slug=>bySlug.get(String(slug||'').trim()))
+    .filter(record=>record && record.slug!==entry.slug).slice(0,4);
+  if(related.length<3) {
+    for(const record of records) {
+      if(record.slug===entry.slug || related.some(prior=>prior.slug===record.slug)) continue;
+      related.push(record);
+      if(related.length>=4) break;
+    }
+  }
+  return related.map(record=>({
+    href:`/${entry.type}/${record.slug}/`,
+    title:String(record.title||''),
+    summary:String(record.summary||record.description||''),
+    thumbnail:String(record.thumbnail||'').trim() || (VIDEO_ID.test(record.youtubeId||'')?`https://img.youtube.com/vi/${record.youtubeId}/hqdefault.jpg`:'')
+  }));
+}
+
+export function publishedRelatedFeaturesMatch({entry,records,expectedRecords=records,html}) {
+  const expected=relatedCardProjection(entry,expectedRecords);
+  const deployed=relatedCardProjection(entry,records);
+  // Verify the ordered related projection from pinned main AND the live
+  // catalogue. Unrelated sibling changes need not delay this exact receipt.
+  if(!expected || !deployed || !sameGameRecord(expected,deployed)) return false;
+  const markup=String(html||'');
+  const withClass=(tag,cls,source)=>[...source.matchAll(new RegExp(`<${tag}\\b([^>]*)>`,'gi'))]
+    .filter(match=>attributes(match[0]).class?.split(/\s+/).includes(cls));
+  const sections=[...markup.matchAll(/<section\b([^>]*)>([\s\S]*?)<\/section>/gi)]
+    .filter(match=>attributes('<section'+match[1]+'>').class?.split(/\s+/).includes('retro-video-page__related'));
+  const count=withClass('a','retro-video-page__related-card',markup).length;
+  if(!expected.length) return sections.length===0 && count===0;
+  if(sections.length!==1 || count!==expected.length) return false;
+  const section=sections[0][2];
+  const grids=[...section.matchAll(/<ul\b([^>]*)>([\s\S]*?)<\/ul>/gi)]
+    .filter(match=>attributes('<ul'+match[1]+'>').class?.split(/\s+/).includes('retro-video-page__related-grid'));
+  if(grids.length!==1) return false;
+  const cards=[...grids[0][2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .filter(match=>attributes('<a'+match[1]+'>').class?.split(/\s+/).includes('retro-video-page__related-card'));
+  const leaf=(source,tag,cls,value)=>{
+    const matches=[...source.matchAll(new RegExp(`<${tag}\\b([^>]*)>([^<>]*)<\\/${tag}>`,'gi'))]
+      .filter(match=>attributes('<'+tag+match[1]+'>').class?.split(/\s+/).includes(cls));
+    return matches.length===1 && matches[0][2]===escapeHtml(value);
+  };
+  return cards.length===expected.length && cards.every((card,index)=>{
+    const item=expected[index], body=card[2], images=[...body.matchAll(/<img\b[^>]*>/gi)].map(match=>attributes(match[0]));
+    return attributes('<a'+card[1]+'>').href===escapeHtml(item.href) &&
+      leaf(body,'span','retro-video-page__related-title',item.title) &&
+      leaf(body,'p','retro-video-page__related-summary',item.summary) &&
+      (item.thumbnail ? images.length===1 && images[0].src===escapeHtml(item.thumbnail) &&
+        images[0].alt===escapeHtml(item.title+' video thumbnail') : images.length===0);
+  });
+}
+
+export function publishedFeatureMatches({ entry, records, expectedRecords = records, html, siteOrigin = 'https://www.cheekycommodoregamer.co.uk' }) {
   if (!featureKey(entry) || !VIDEO_ID.test(entry.youtubeId || '') || !Array.isArray(records)) return false;
   const matching = records.filter(record => record?.slug === entry.slug);
   if (matching.length !== 1 || !sameGameRecord(entry, matching[0])) return false;
@@ -141,7 +203,8 @@ export function publishedFeatureMatches({ entry, records, html, siteOrigin = 'ht
     exactText('h1', 'retro-video-page__title', entry.title) &&
     exactText('p', 'retro-video-page__summary', entry.summary) &&
     primary.length === 1 && exactText('p', 'retro-video-page__description', entry.description, primary[0][2]) &&
-    membersLabel === Boolean(entry.membersOnly);
+    membersLabel === Boolean(entry.membersOnly) &&
+    publishedRelatedFeaturesMatch({entry,records,expectedRecords,html:markup});
 }
 
 
