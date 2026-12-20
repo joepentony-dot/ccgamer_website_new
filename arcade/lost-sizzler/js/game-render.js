@@ -112,7 +112,6 @@ const lostSizzlerPixelAssets=(()=>{
     propCrate:make(selected("propCrate","assets/pixel/visual-overhaul/r85/prop-crate.svg")),
     propBarrel:make(selected("propBarrel","assets/pixel/visual-overhaul/r85/prop-barrel.svg")),
     propBookcase:make(selected("propBookcase","assets/pixel/visual-overhaul/r85/prop-bookcase.svg")),
-    propConsole:make(selected("propConsole","assets/pixel/visual-overhaul/r85/prop-console.svg")),
     propPillar:make(selected("propPillar"))
   }
 })();
@@ -312,17 +311,17 @@ const FLOOR_TILE_PALETTES=Object.freeze({
   1:Object.freeze({id:"threshold-stone",name:"THRESHOLD STONE",floor:"rgba(105,99,94,.085)",wall:"rgba(88,84,82,.105)",accent:"#a8a39c"}),
   2:Object.freeze({id:"drive-steel",name:"IRONFORGE STEEL",floor:"rgba(48,78,96,.11)",wall:"rgba(37,63,82,.14)",accent:"#72d7ff"}),
   3:Object.freeze({id:"iron-keep",name:"IRON KEEP",floor:"rgba(92,65,49,.12)",wall:"rgba(72,48,39,.15)",accent:"#d6a46c"}),
-  4:Object.freeze({id:"budget-amber",name:"BUDGET VAULTS",floor:"rgba(128,86,34,.12)",wall:"rgba(94,61,24,.15)",accent:"#ffd85a"}),
-  5:Object.freeze({id:"cartridge-green",name:"CARTRIDGE CATACOMBS",floor:"rgba(44,101,78,.13)",wall:"rgba(29,72,57,.16)",accent:"#72ff9b"}),
-  6:Object.freeze({id:"tape-violet",name:"TAPE LABYRINTH",floor:"rgba(85,67,108,.13)",wall:"rgba(62,48,82,.16)",accent:"#d7b8ff"}),
+  4:Object.freeze({id:"budget-amber",name:"FORGOTTEN VAULTS",floor:"rgba(128,86,34,.12)",wall:"rgba(94,61,24,.15)",accent:"#ffd85a"}),
+  5:Object.freeze({id:"cartridge-green",name:"SHATTERED CATACOMBS",floor:"rgba(44,101,78,.13)",wall:"rgba(29,72,57,.16)",accent:"#72ff9b"}),
+  6:Object.freeze({id:"tape-violet",name:"SHROUDED LABYRINTH",floor:"rgba(85,67,108,.13)",wall:"rgba(62,48,82,.16)",accent:"#d7b8ff"}),
   7:Object.freeze({id:"crypt-moss",name:"MOSS CRYPT",floor:"rgba(66,99,57,.15)",wall:"rgba(49,79,43,.18)",accent:"#99c27d"}),
-  8:Object.freeze({id:"demo-magenta",name:"DEMO UNDERCROFT",floor:"rgba(105,42,120,.14)",wall:"rgba(76,28,94,.17)",accent:"#ff5bae"}),
-  9:Object.freeze({id:"modem-cyan",name:"MODEM WARRENS",floor:"rgba(35,94,108,.14)",wall:"rgba(25,68,82,.17)",accent:"#6cecff"}),
-  10:Object.freeze({id:"sid-red",name:"SID FURNACE",floor:"rgba(122,48,57,.15)",wall:"rgba(91,34,42,.18)",accent:"#ff6868"}),
+  8:Object.freeze({id:"demo-magenta",name:"SHADOW UNDERCROFT",floor:"rgba(105,42,120,.14)",wall:"rgba(76,28,94,.17)",accent:"#ff5bae"}),
+  9:Object.freeze({id:"modem-cyan",name:"WHISPERING WARRENS",floor:"rgba(35,94,108,.14)",wall:"rgba(25,68,82,.17)",accent:"#6cecff"}),
+  10:Object.freeze({id:"sid-red",name:"INFERNAL FURNACE",floor:"rgba(122,48,57,.15)",wall:"rgba(91,34,42,.18)",accent:"#ff6868"}),
   11:Object.freeze({id:"ember-orange",name:"EMBER DEPTHS",floor:"rgba(139,70,32,.17)",wall:"rgba(116,49,28,.19)",accent:"#ff7848"}),
-  12:Object.freeze({id:"foundry-copper",name:"PIXEL FOUNDRY",floor:"rgba(125,61,32,.17)",wall:"rgba(91,42,25,.20)",accent:"#ff9950"}),
-  13:Object.freeze({id:"score-gold",name:"HIGH SCORE CRYPT",floor:"rgba(112,91,30,.17)",wall:"rgba(78,64,22,.20)",accent:"#ffd85a"}),
-  14:Object.freeze({id:"crt-green",name:"CRT MAZE",floor:"rgba(42,101,79,.18)",wall:"rgba(28,73,57,.21)",accent:"#72ff9b"}),
+  12:Object.freeze({id:"foundry-copper",name:"ASHEN FOUNDRY",floor:"rgba(125,61,32,.17)",wall:"rgba(91,42,25,.20)",accent:"#ff9950"}),
+  13:Object.freeze({id:"score-gold",name:"CRYPT OF LOST SOULS",floor:"rgba(112,91,30,.17)",wall:"rgba(78,64,22,.20)",accent:"#ffd85a"}),
+  14:Object.freeze({id:"crt-green",name:"MIRROR MAZE",floor:"rgba(42,101,79,.18)",wall:"rgba(28,73,57,.21)",accent:"#72ff9b"}),
   15:Object.freeze({id:"blood-citadel",name:"BLOOD CITADEL",floor:"rgba(145,29,48,.22)",wall:"rgba(112,18,36,.25)",accent:"#ff4b57"})
 });
 function currentFloorTilePalette(){
@@ -407,97 +406,25 @@ function drawCampaignSurfaceWear(s,h,wall,room,theme){
   const floor=Number(run?.floor)||1,k=h>>>0;
   if(!Number.isInteger(floor)||floor<2||floor>15)return;
   if(room&&(room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall))return;
-  // Technology floors use sparse inlaid marks. These are static surface
-  // details, drawn beneath traps, furniture, actors and other gameplay cues.
-  if(floor===2||floor===10||floor===14){
-    const drive=floor===2,sid=floor===10;
-    const core=theme===(drive?"1541_WORKSHOP":sid?"SID_REACTOR":"CRT_MAZE");
-    if(k%(core?(wall?5:7):(wall?11:17))!==0)return;
-    const x=s.x,y=s.y;
-    ctx.fillStyle="rgba(8,11,17,.55)";
-    ctx.fillRect(x+8,y+(wall?10:26),26,wall?22:7);
-    ctx.fillStyle=drive?"rgba(130,103,60,.65)":sid?"rgba(110,72,124,.65)":"rgba(49,116,90,.65)";
-    ctx.fillRect(x+9,y+(wall?11:27),24,2);
-    ctx.fillRect(x+9,y+(wall?29:31),24,1);
-    ctx.fillStyle=drive?"rgba(201,160,85,.58)":sid?"rgba(188,111,194,.58)":"rgba(99,183,131,.58)";
-    if(drive){
-      // Drive vents and short alignment scratches.
-      ctx.fillRect(x+12,y+(wall?16:29),wall?18:5,1);
-      if(wall){ctx.fillRect(x+12,y+20,18,1);ctx.fillRect(x+12,y+24,18,1)}
-      ctx.fillRect(x+25,y+(wall?26:29),5,1);
-    }else if(sid){
-      // Broken traces with a small square-wave pattern.
-      ctx.fillRect(x+12,y+(wall?22:30),6,1);
-      ctx.fillRect(x+17,y+(wall?17:28),1,wall?6:3);
-      ctx.fillRect(x+18,y+(wall?17:28),7,1);
-      ctx.fillRect(x+24,y+(wall?17:28),1,wall?6:3);
-      ctx.fillRect(x+25,y+(wall?22:30),5,1);
-    }else{
-      // Phosphor scanlines confined to the inset, never the whole screen.
-      ctx.fillRect(x+12,y+(wall?16:28),18,1);
-      ctx.fillRect(x+14,y+(wall?20:29),14,1);
-      ctx.fillRect(x+12,y+(wall?24:30),18,1);
-    }
-    return;
-  }
-  if(floor===3||floor===6||floor===13){
-    const iron=floor===3,tape=floor===6;
-    const core=theme===(iron?"IRON_KEEP":tape?"TAPE_STORE":"HIGH_SCORE_CRYPT");
-    if(k%(core?(wall?5:7):(wall?11:17))!==0)return;
-    const x=s.x,y=s.y+(wall?11:26);
-    ctx.fillStyle="rgba(12,9,16,.50)";
-    ctx.fillRect(x+7,y,28,wall?20:8);
-    ctx.fillStyle=iron?"rgba(113,122,137,.58)":tape?"rgba(126,88,47,.56)":"rgba(101,68,132,.56)";
-    ctx.fillRect(x+9,y+1,24,2);
-    ctx.fillRect(x+9,y+(wall?17:6),24,1);
-    ctx.fillStyle=iron?"rgba(169,177,188,.58)":tape?"rgba(179,133,73,.58)":"rgba(166,119,192,.57)";
-    if(iron){
-      // Riveted iron straps and the remnants of a worn threshold.
-      ctx.fillRect(x+12,y+3,2,wall?13:2);
-      ctx.fillRect(x+28,y+3,2,wall?13:2);
-      ctx.fillRect(x+17,y+(wall?9:4),8,1);
-    }else if(tape){
-      // Square reel hubs set into a cassette-shaped recess.
-      ctx.fillRect(x+13,y+(wall?6:3),wall?5:3,wall?6:2);
-      ctx.fillRect(x+25,y+(wall?6:3),wall?5:3,wall?6:2);
-      ctx.fillRect(x+18,y+(wall?13:5),7,1);
-    }else{
-      // Partial score-table rows etched into old stone.
-      ctx.fillRect(x+12,y+(wall?5:3),7,1);
-      ctx.fillRect(x+23,y+(wall?5:3),6,1);
-      ctx.fillRect(x+15,y+(wall?10:5),14,1);
-    }
-    return;
-  }
-  if(floor===5||floor===8||floor===9||floor===12){
-    const cartridge=floor===5,demo=floor===8,modem=floor===9;
-    const core=theme===(cartridge?"CARTRIDGE_BAY":demo?"DEMO_LOUNGE":modem?"MODEM_EXCHANGE":"PIXEL_FOUNDRY");
-    if(k%(core?(wall?5:7):(wall?11:17))!==0)return;
-    const x=s.x,y=s.y+(wall?11:26);
-    ctx.fillStyle="rgba(12,9,16,.50)";
-    ctx.fillRect(x+7,y,28,wall?20:8);
-    ctx.fillStyle=cartridge?"rgba(119,91,52,.65)":demo?"rgba(105,65,134,.60)":modem?"rgba(44,111,124,.60)":"rgba(137,70,49,.60)";
-    ctx.fillRect(x+9,y+1,24,2);
-    ctx.fillRect(x+9,y+(wall?17:6),24,1);
-    ctx.fillStyle=cartridge?"rgba(182,141,74,.62)":demo?"rgba(169,117,189,.59)":modem?"rgba(85,170,172,.58)":"rgba(189,109,68,.59)";
-    if(cartridge){
-      // Recessed cartridge contacts with a chipped end stop.
-      ctx.fillRect(x+13,y+3,2,wall?11:2);ctx.fillRect(x+18,y+3,2,wall?11:2);
-      ctx.fillRect(x+23,y+3,2,wall?11:2);ctx.fillRect(x+28,y+3,2,wall?8:1);
-    }else if(demo){
-      // A broken raster-step motif set into the slab.
-      ctx.fillRect(x+12,y+(wall?12:5),6,1);ctx.fillRect(x+18,y+(wall?9:4),6,1);
-      ctx.fillRect(x+24,y+(wall?6:3),6,1);
-    }else if(modem){
-      // Paired terminal sockets and one short cable trace.
-      ctx.fillRect(x+12,y+(wall?7:3),4,2);ctx.fillRect(x+26,y+(wall?7:3),4,2);
-      ctx.fillRect(x+16,y+(wall?8:4),10,1);
-    }else{
-      // Missing pixels break the outline of a casting die.
-      ctx.fillRect(x+13,y+(wall?5:3),7,1);ctx.fillRect(x+23,y+(wall?5:3),6,1);
-      ctx.fillRect(x+14,y+(wall?13:5),14,1);
-      if(wall){ctx.fillRect(x+13,y+6,1,7);ctx.fillRect(x+28,y+6,1,7)}
-    }
+  // R455: sparse weathered masonry and incised runes, not computer panels.
+  // Wall inscriptions and floor scratches remain flat and non-interactive.
+  if([2,3,5,6,8,9,10,12,13,14].includes(floor)){
+    if(k%(wall?7:13)!==0)return;
+    const x=s.x+(k%7),y=s.y+(wall?10:26);
+    const palette=floor===10||floor===12?"rgba(155,105,66,.46)":floor===9||floor===14?"rgba(99,145,122,.42)":"rgba(155,142,112,.46)";
+    ctx.save();ctx.strokeStyle="rgba(12,10,14,.48)";ctx.lineWidth=3;
+    const trace=()=>{
+      ctx.beginPath();
+      if(wall){
+        if(k%3===0){ctx.moveTo(x+12,y+1);ctx.lineTo(x+12,y+18);ctx.moveTo(x+12,y+8);ctx.lineTo(x+21,y+2);ctx.moveTo(x+12,y+11);ctx.lineTo(x+20,y+17)}
+        else if(k%3===1){ctx.moveTo(x+8,y+16);ctx.lineTo(x+16,y+2);ctx.lineTo(x+24,y+16);ctx.moveTo(x+12,y+11);ctx.lineTo(x+20,y+11)}
+        else {ctx.moveTo(x+9,y+5);ctx.lineTo(x+21,y+5);ctx.lineTo(x+13,y+17);ctx.lineTo(x+25,y+17)}
+      }else{
+        ctx.moveTo(x+4,y+2);ctx.lineTo(x+12,y+5);ctx.lineTo(x+17,y+1);ctx.lineTo(x+25,y+5);
+      }
+      ctx.stroke();
+    };
+    trace();ctx.translate(0,-1);ctx.strokeStyle=palette;ctx.lineWidth=1;trace();ctx.restore();
     return;
   }
   // R129: late-floor inscriptions and burn damage belong to the campaign floor,
@@ -1456,6 +1383,7 @@ function drawDoors(){
   }
 }
 function drawExit(){
+  if(world.r413Training&&world.exitRoomId<0)return;
   const s=ws(world.exit.x,world.exit.y),now=performance.now(),t=now/850,ready=Boolean(host.exitOpen),hasObjective=Boolean(host.objective?.complete),hasSigil=Boolean(host.exitSigilCollected),cx=s.x+C.tile/2,cy=s.y+C.tile/2,pulse=.5+.5*Math.sin(now/180),primary=ready?P.purple:hasObjective?P.gold:"#81728b",accent=ready?P.cyan:hasSigil?P.green:P.gold;
   ctx.save();
   // A broad animated aura and floor seal make the destination read as a landmark
@@ -2114,6 +2042,12 @@ function r286PunyPresentation(e,now,still){
 // Paint each directional/action cell once; normal render only blits the cache.
 // All dimensions are integer source pixels; no filtered vector art in gameplay.
 const r322EnemyPalettes=Object.freeze({
+  sigilWarden:["#21192b","#39264d","#65457c","#a17ab5","#d3b9df","#f0d88b","#fff1bd"],
+  floorGuardian:["#271b1c","#4d282b","#813d3b","#b66b58","#dca58b","#e7d0a0","#ffcb70"],
+  eliteChampion:["#17232b","#294454","#466c7e","#83a9b5","#c3d7d8","#d6c6a0","#f2dc91"],
+  scout:["#20271d","#34432b","#52683c","#82965a","#b6c58a","#e2d0a0","#f4d36b"],
+  hunter:["#292022","#4a3030","#765044","#a77a55","#c8a879","#e5d5ae","#e9a34f"],
+  ranger:["#192820","#304638","#52694b","#819369","#b5b991","#e1cda2","#e9c36a"],
   hexMage:["#171521","#29233c","#423454","#655078","#8a70a2","#c6a2d1","#ead0e9"],
   berserker:["#211b19","#3d2928","#6a3932","#a1513a","#c98552","#ead1a0","#f8e4bf"],
   bombardier:["#1b1c19","#303830","#4f5942","#78805a","#a7a477","#d3b376","#f7d391"],
@@ -2137,6 +2071,48 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // R457: elite plate armour, distinct heraldry and weapon silhouettes.
+  if(["sigilWarden","floorGuardian","eliteChampion"].includes(kind)){
+    const y=bob+(hurt?1:death?3:0),reach=attack?[0,2,5,1][f]:0;
+    if(death&&f>=2){poly([[2,23],[8,19],[20,21],[26,25],[24,28],[3,28]],1);rect(7,23,14,3,3);rect(9,23,6,1,5);rect(3,27,21,1,6);return {width,height,pixels,colours};}
+    rect(7,21+y+step,6,7,1);rect(15,21+y-step,6,7,1);rect(8,22+y+step,4,4,4);rect(16,22+y-step,4,4,4);
+    poly([[6,10+y],[22,10+y],[25,16+y],[20,24+y],[8,24+y],[3,16+y]],1);
+    rect(8,11+y,12,10,3);rect(9,12+y,10,2,5);rect(10,17+y,8,3,2);rect(8,21+y,12,2,6);
+    for(const x of [3,19]){rect(x,11+y,6,6,4);rect(x+1,11+y,4,1,5);rect(x+1,17+y,4,5,2);}
+    poly([[8,5+y],[11,2+y],[17,2+y],[20,5+y],[19,11+y],[9,11+y]],1);rect(10,5+y,8,5,4);rect(11,6+y,6,2,back?3:1);if(!back)rect(12,6+y,4,1,7);
+    if(kind==="sigilWarden"){rect(9,1+y,2,4,6);rect(17,1+y,2,4,6);rect(13,y,2,4,6);rect(13,14+y,2,6,7);rect(11,16+y,6,2,7);rect(24,5+y-reach,2,23,6);poly([[24,1+y-reach],[27,5+y-reach],[24,10+y-reach],[21,5+y-reach]],7);}
+    else if(kind==="floorGuardian"){poly([[8,6+y],[4,1+y],[5,8+y]],6);poly([[20,6+y],[24,1+y],[23,8+y]],6);rect(12,14+y,4,5,6);rect(24,8+y-reach,2,19,6);poly([[19,3+y-reach],[27,3+y-reach],[27,10+y-reach],[20,12+y-reach]],5);}
+    else{rect(13,1+y,2,5,7);poly([[3,13+y],[9,12+y],[10,21+y],[6,25+y],[2,21+y]],5);rect(5,15+y,2,7,6);rect(23,2+y-reach,3,16,5);rect(21,17+y-reach,7,2,6);rect(24,19+y-reach,1,6,6);}
+    if(side)rect(10,8+y,2,2,2);if(row===6)for(let j=0;j<height;j++)for(let x=0;x<width/2;x++){const a=j*width+x,b=j*width+width-1-x,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v;}
+    return {width,height,pixels,colours};
+  }
+  // R456: distinct medieval scout, polearm hunter and bow ranger.
+  if(["scout","hunter","ranger"].includes(kind)){
+    const y=bob+(hurt?1:death?3:0),reach=attack?[0,2,4,1][f]:0;
+    if(death&&f>=2){poly([[3,23],[9,19],[20,21],[25,25],[23,28],[4,27]],1);rect(7,23,13,3,3);rect(5,21,5,3,6);rect(19,25,7,1,19);return {width,height,pixels,colours};}
+    for(const [x,d] of [[9,step],[16,-step]]){rect(x,21+y,4,5+d,2);rect(x-1,25+y+d,6,2,1);rect(x,25+y+d,4,1,4)}
+    poly([[8,10+y],[19,10+y],[22,19+y],[19,24+y],[8,24+y],[5,19+y]],1);
+    poly([[9,11+y],[18,11+y],[20,19+y],[17,22+y],[10,22+y],[7,19+y]],3);
+    rect(9,19+y,10,2,19);rect(13,19+y,2,2,7);
+    poly([[14,1+y],[20,5+y],[20,10+y],[17,13+y],[10,12+y],[7,8+y],[9,4+y]],1);
+    poly([[14,2+y],[18,5+y],[18,10+y],[10,10+y],[9,6+y]],4);
+    if(!back){rect(10+(side?2:0),6+y,7,4,2);rect(12+(side?1:0),7+y,2,1,6);if(!side)put(16,7+y,6)}else rect(12,5+y,4,5,3);
+    if(kind==="scout"){
+      // Leather hood, short cloak and a curved dagger.
+      poly([[8,11+y],[5,17+y],[3,23+y],[10,21+y],[12,12+y]],2);rect(6,13+y,2,6,4);
+      rect(19,13+y-reach,3,6,4);rect(22,11+y-reach,2,7,11);put(23,10+y-reach,11);rect(20,17+y-reach,5,1,19);
+    }else if(kind==="hunter"){
+      rect(5,11+y,5,5,5);rect(18,11+y,5,5,5);rect(10,13+y,8,4,4);rect(11,14+y,6,1,5);
+      rect(23,4+y-reach,2,22,19);poly([[24,0+y-reach],[27,5+y-reach],[24,9+y-reach],[21,5+y-reach]],11);rect(20,15+y-reach,5,3,6);
+    }else{
+      // Recurve bow, taut string and a quiver of fletched arrows.
+      rect(6,9+y,3,12,19);rect(5,7+y,1,5,11);rect(8,6+y,1,6,11);
+      const by=9+y-reach;poly([[21,by],[25,by+3],[26,by+8],[25,by+13],[21,by+16],[22,by+12],[24,by+8],[23,by+4]],19);
+      rect(21,by+1,1,15,11);rect(17,by+8,10,1,6);rect(18,by+7,3,3,4);
+    }
+    if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}
+    return {width,height,pixels,colours};
+  }
   // R379: original anatomy for four existing creature families, with
   // independent gait, attack silhouette, rear pose and grounded defeat.
   if(["spider","skeleton","root","firebreather"].includes(kind)){
@@ -2343,15 +2319,15 @@ function r322EnemyCanvas(kind,row,state,frame){
   }
   r322EnemyCells.set(key,canvas);return canvas;
 }
-function r329EnemyArtKind(e){if(e?.kind==="knight"&&e.r299Role==="shield")return e.r302ShieldCharges>0?"shieldKnight":"shieldKnightBroken";return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
+function r329EnemyArtKind(e){if(e?.exitWarden)return "sigilWarden";if(e?.guardian)return "floorGuardian";if(e?.champion)return "eliteChampion";if(e?.kind==="knight"&&e.r299Role==="shield")return e.r302ShieldCharges>0?"shieldKnight":"shieldKnightBroken";return e?.kind==="ghost"&&e.r299Role==="wraith"?"wraith":e?.kind}
 function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const artKind=r329EnemyArtKind(e);
   if(["spider","skeleton","root","firebreather"].includes(artKind)&&!creatureOwner)return false;
-  if(!r322EnemyPalettes[artKind]||e.follower||e.treasureGoblin||e.ccgBoss||e.guardian||e.exitWarden||e.champion||e.deathStalker||e.voidStalker)return false;
+  if(!r322EnemyPalettes[artKind]||e.follower||e.treasureGoblin||e.ccgBoss||e.deathStalker||e.voidStalker)return false;
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*(e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
@@ -2911,7 +2887,7 @@ function drawEnemy(e){
       if(aura?.addColorStop){aura.addColorStop(0,"rgba("+rgb+",.19)");aura.addColorStop(.55,"rgba("+rgb+",.07)");aura.addColorStop(1,"rgba("+rgb+",0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}
     }
   }r291ActorContact(s,C.tile,Boolean(isDeathStalker||e.champion||e.guardian||e.exitWarden),e.kind==="ghost");if(!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);r327DrawWraithCrest(e,cx,cy);r302DrawShield(e,cx,cy);r335DrawRalliedEnemy(e,cx,cy);r334DrawAlarmWarning(e,cx,cy);r337DrawSkirmisherAim(e,cx,cy);r343DrawCookWarning(e,cx,cy);r303DrawMageWarning(e,cx,cy);r306DrawBerserkerWarning(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
-  const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||(e.kind==="ranger"&&e.r299Role==="skirmisher"&&!e.follower?"SKIRMISHER":null)||(e.kind==="scout"&&e.r299Role==="alarm"&&!e.follower?"ALARM SCOUT":null)||(e.kind==="ghost"&&e.r299Role==="wraith"&&!e.follower?"WRAITH":null)||(e.kind==="bombardier"&&!e.follower?"BOMBARDIER":null)||(e.kind==="berserker"&&!e.follower?"BERSERKER":null)||(e.kind==="hexMage"&&!e.follower?"HEX MAGE":null)||(r302ShieldActor(e)?"SHIELD KNIGHT":null)||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Tape Scout",hunter:"Joystick Hunter",ambusher:"Raster Ambusher",guard:"1541 Guard",ghost:"Ghost Byte",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"CPU Cook",firebreather:"Firebreather"}[e.kind]||"Enemy"));
+  const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||(e.kind==="ranger"&&e.r299Role==="skirmisher"&&!e.follower?"SKIRMISHER":null)||(e.kind==="scout"&&e.r299Role==="alarm"&&!e.follower?"ALARM SCOUT":null)||(e.kind==="ghost"&&e.r299Role==="wraith"&&!e.follower?"WRAITH":null)||(e.kind==="bombardier"&&!e.follower?"BOMBARDIER":null)||(e.kind==="berserker"&&!e.follower?"BERSERKER":null)||(e.kind==="hexMage"&&!e.follower?"HEX MAGE":null)||(r302ShieldActor(e)?"SHIELD KNIGHT":null)||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Dungeon Scout",hunter:"Relic Hunter",ambusher:"Shadow Ambusher",guard:"Iron Guard",ghost:"Dungeon Wraith",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"Orc Scavenger",firebreather:"Firebreather"}[e.kind]||"Enemy"));
   if(e.r114GrotesqueBoss){r286DrawBossName(e,s,name,P.red);return}
   label(isDeathStalker?`${name} — ${wardBroken?"VULNERABLE":"INDESTRUCTIBLE"}`:name,s,isDeathStalker?(wardBroken?P.purple:P.red):e.exitWarden?P.gold:e.guardian?P.red:e.champion?P.cyan:f?P.gold:P.white);if(!isDeathStalker||wardBroken)drawTransientHealth(e,s,wardBroken?P.purple:f?P.gold:P.white);
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
@@ -3490,7 +3466,7 @@ function drawR239Pillar(d,q,art){
 }
 // Authentic DawnLike intact ceramic/barrel sprites and persistent non-solid wreckage.
 function r286SceneryArtKey(d,h){
-  if(!d?.v286SceneryOnly)return null;
+  if(!d||(d.type!=="pot"&&!d.v286SceneryOnly))return null;
   if(d.type==="pot")return d.destroyed?((h>>>0)%2?"shards-a":"shards-b"):((h>>>0)%2?"pot":"ornate-pot");
   if(d.type==="barrel")return d.destroyed?"broken-barrel":"closed-barrel";
   if(d.type==="crate")return d.destroyed?"crate-wreckage":"crate-original";
@@ -3728,12 +3704,19 @@ function r290DrawFurnitureWreckage(d,q,h,assets=lostSizzlerPixelAssets.sceneryR2
     return true;
   }finally{ctx.restore()}
 }
+// Legacy type IDs may still be present in saved worlds. Project them onto
+// medieval art without changing their HP, collision, identity or save record.
+function r455RpgFurnitureType(type){
+  return ({terminal:"readingDesk",console:"bookcase",oven:"barrel",reactor:"obelisk",coil:"pedestal",speaker:"bookcase",driveBench:"bench",tapeStack:"shelf",slotRack:"rack"})[type]||type;
+}
 function drawFurniture(){
-  for(const d of world.decor||[]){
+  for(const original of world.decor||[]){
+    const type=r455RpgFurnitureType(original.type),d=type===original.type?original:{...original,type};
+    if(["cable","pipe","lightBar"].includes(d.type)&&!d.blocking)continue;
     if(d.destroyed||d.blocking&&!d.structural&&!(host.blockingDecor||[]).some(b=>b.id===d.id)){
       if(d.destroyed&&tileInRenderView(d.x,d.y,2)&&visibleTo(focus,d.x,d.y)){
         const q=ws(d.x,d.y),h=tileHash(d.x,d.y,d.variant||0),room=world.rooms?.[W.roomAt(world,d.x,d.y)];
-        if(d.v286SceneryOnly&&drawR286SceneryArt(d,q,h)){}
+        if((d.v286SceneryOnly||d.type==="pot")&&drawR286SceneryArt(d,q,h)){}
         else if(r294DrawNativeWoodWreckage(d,q,h)){}
         else if(room&&!room.sanctuary&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.grandHall&&!room.dedicatedHazard&&!room.memoryPuzzleRoom&&!room.sequenceTorchRoom&&!room.weightBridgeRoom)r290DrawFurnitureWreckage(d,q,h);
       }
@@ -3751,7 +3734,6 @@ function drawFurniture(){
     const propArt=d.type==="crate"?lostSizzlerPixelAssets.propCrate
       :d.type==="barrel"?lostSizzlerPixelAssets.propBarrel
       :["bookcase","shelf"].includes(d.type)?lostSizzlerPixelAssets.propBookcase
-      :["terminal","console"].includes(d.type)?lostSizzlerPixelAssets.propConsole
       :d.type==="pillar"?lostSizzlerPixelAssets.propPillar:null;
     const fireplaceFrames=lostSizzlerPixelAssets.fireplaceFrames||[],torchSconceFrames=lostSizzlerPixelAssets.torchSconceFrames||[];
     const premiumFurniture=drawR286SceneryArt(d,q,h)||drawR239Pillar(d,q,propArt)||drawR241Monument(d,q,h)||(d.type==="candleSconce"&&r269DrawDecorLight(q,h,performance.now(),!dungeonReducedMotion()&&dungeonRenderRichFx(),dungeonRenderRichFx(),true))||drawDungeonPremiumFurniture(d,q,h)||drawDungeonLandmarkR208(d,q)||drawDungeonBiomeFurnitureR210(d,q,h);
@@ -3803,8 +3785,6 @@ function drawFurniture(){
       const fit=dungeonAssetFitRect(frame,q.x+4,q.y+2,C.tile-8,C.tile-4);if(fit)ctx.drawImage(frame,fit.x,fit.y,fit.w,fit.h);ctx.restore();
     }else if(d.type==="candleSconce"){
       ctx.fillStyle="#8b6a3d";ctx.fillRect(q.x+C.tile/2-6,q.y+14,12,3);ctx.fillRect(q.x+C.tile/2-1,q.y+10,3,10);ctx.shadowColor=P.orange;ctx.shadowBlur=8;ctx.fillStyle=P.orange;ctx.fillRect(q.x+C.tile/2-3,q.y+5,6,7);ctx.fillStyle=P.gold;ctx.fillRect(q.x+C.tile/2-1,q.y+4,2,5)
-    }else if(["terminal","console","oven"].includes(d.type)){
-      ctx.fillStyle="#363f49";ctx.fillRect(q.x+4,q.y+4,C.tile-8,C.tile-7);ctx.fillStyle=metal;ctx.fillRect(q.x+6,q.y+6,C.tile-12,C.tile-11);ctx.fillStyle="#03080d";ctx.fillRect(q.x+8,q.y+8,C.tile-16,13);ctx.shadowColor=glow;ctx.shadowBlur=8;ctx.fillStyle=glow;ctx.globalAlpha=.5+pulse*.5;ctx.fillRect(q.x+10,q.y+10,5+(h%9),2);ctx.fillRect(q.x+12,q.y+14,12,2);ctx.fillRect(q.x+C.tile-15,q.y+17,4,2);ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.fillStyle="#202731";ctx.fillRect(q.x+9,q.y+24,C.tile-18,8);for(let bx=11;bx<C.tile-11;bx+=5){ctx.fillStyle=(bx+h)%3?"#85909c":glow;ctx.fillRect(q.x+bx,q.y+27,3,2)}
     }else if(["reactor","coil","obelisk","statue","pedestal"].includes(d.type)){
       ctx.fillStyle="#303640";ctx.fillRect(q.x+C.tile/2-8,q.y+4,16,C.tile-7);ctx.fillStyle=metal;ctx.fillRect(q.x+C.tile/2-5,q.y+6,10,C.tile-11);ctx.strokeStyle=glow;ctx.shadowColor=glow;ctx.shadowBlur=10+pulse*8;ctx.lineWidth=2;ctx.strokeRect(q.x+C.tile/2-10,q.y+8,20,C.tile-15);ctx.fillStyle=glow;ctx.globalAlpha=.35+pulse*.45;ctx.fillRect(q.x+C.tile/2-3,q.y+11,6,C.tile-21);for(let ry=12;ry<C.tile-10;ry+=7)ctx.fillRect(q.x+C.tile/2-12,q.y+ry,24,2);ctx.globalAlpha=1;ctx.fillStyle="#b8c1ca";ctx.fillRect(q.x+C.tile/2-10,q.y+5,20,3);ctx.fillRect(q.x+C.tile/2-11,q.y+C.tile-7,22,3)
     }else if(d.type==="barrel"){
@@ -4845,7 +4825,8 @@ function r296DrawArrowEnd(s,dir,active,warning,now,still,art){
 function r325CrossbowPose(state,still=false){
   const p=Number(state?.progress);
   const flight=Boolean(state?.firing)&&Number.isFinite(p)&&p>=0&&p<1;
-  return {draw:state?.warning?1:flight?0:.2,recoil:flight&&!still?Math.max(0,1-p*8):0,
+  const loading=state?.warning?Math.max(0,Math.min(1,1+(Number.isFinite(p)?p:0)*.55)):0;
+  return {draw:state?.warning?(still?1:loading):flight?0:.2,recoil:flight&&!still?Math.max(0,1-p*8):0,
     loaded:Boolean(state?.warning),flash:flight&&p<.10};
 }
 function r325DrawCrossbowLauncher(s,dir,state,still){
@@ -4859,6 +4840,10 @@ function r325DrawCrossbowLauncher(s,dir,state,still){
     rect("#4a4542",-.29,.34,.48,.07);rect("#171619",-.25,-.32,.39,.64);
     for(const dy of [-.27,.24]){rect("#615747",-.23,dy,.16,.07);rect("#b4a285",-.21,dy+.015,.035,.035)}
     rect("#34383a",-.20,-.26,.22,.52);rect("#716e65",-.19,-.25,.04,.50);
+    // R460: forged mounting straps, rivets and an inset winding drum.
+    for(const dy of [-.36,.30]){rect("#292e32",-.28,dy,.43,.055);for(const dx of [-.25,.09])rect("#b7a17b",dx,dy+.012,.027,.027)}
+    rect("#17191c",-.24,-.14,.15,.28);rect("#9b8155",-.22,-.12,.11,.24);
+    for(const dy of [-.09,-.03,.03,.09])rect("#54452f",-.22,dy,.11,.018);
     const k=pose.recoil*.065;
     // Crossbow stock, rail, steel nose and brass trigger housing.
     rect("#39291e",-.22-k,-.075,.59,.15);rect("#8b6741",-.20-k,-.065,.53,.09);
@@ -4867,11 +4852,13 @@ function r325DrawCrossbowLauncher(s,dir,state,still){
     // Limbs and string: drawn while warning, released when authoritative flight starts.
     const tip=.20-k,mid=.32-k,draw=.22-k-.28*pose.draw;
     ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#272629";ctx.lineWidth=Math.max(2,t*.11);
-    ctx.beginPath();ctx.moveTo(tip*t,-.32*t);ctx.lineTo(mid*t,-.19*t);ctx.lineTo(mid*t,.19*t);ctx.lineTo(tip*t,.32*t);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(tip*t,-.32*t);ctx.lineTo((mid-.09)*t,-.25*t);ctx.lineTo(mid*t,-.12*t);ctx.lineTo(mid*t,.12*t);ctx.lineTo((mid-.09)*t,.25*t);ctx.lineTo(tip*t,.32*t);ctx.stroke();
     ctx.strokeStyle="#8b8f8e";ctx.lineWidth=Math.max(1,t*.052);ctx.stroke();
     ctx.strokeStyle="#d2bda1";ctx.lineWidth=Math.max(1,t*.027);
     ctx.beginPath();ctx.moveTo(tip*t,-.32*t);ctx.lineTo(draw*t,0);ctx.lineTo(tip*t,.32*t);ctx.stroke();
-    if(pose.loaded){rect("#c29b61",-.12,-.018,.45,.035);rect("#eee1cc",.31,-.038,.07,.075)}
+    if(pose.loaded){rect("#c29b61",-.12,-.018,.45,.035);rect("#eee1cc",.31,-.038,.07,.075);rect("#9d4936",-.12,-.045,.07,.09)}
+    // Steady mechanical indicator, not a flashing warning.
+    rect("#17191c",-.26,.18,.10,.10);rect(state?.warning?"#e5be70":state?.firing?"#d96e53":"#565951",-.24,.20,.06,.06);
     if(pose.flash){rect("#e7b477",.38,-.035,.08,.07)}
   }finally{ctx.restore()}
 }
@@ -4987,14 +4974,25 @@ function r346DrawSteelRotor(size,active,warning){
         poly(face,[[.25,-.13],[.43,-.26],[.78,-.23],[.91,-.09],[.71,.015],[.35,.12]]);
         poly(edge,[[.39,-.32],[.83,-.32],[1,-.10],[.91,-.09],[.78,-.23],[.43,-.26]]);
         poly("#333c46",[[.37,.17],[.72,.06],[.78,.12],[.36,.27]]);
+        // Forged bevel and recessed strengthening rib.
+        poly("#77848b",[[.23,-.08],[.39,-.17],[.69,-.14],[.38,-.04]]);
+        poly(edge,[[.43,-.26],[.78,-.23],[.86,-.14],[.76,-.19]]);
       }finally{ctx.restore()}
     }
     ctx.fillStyle="#20252c";ctx.beginPath();ctx.arc(0,0,r*.32,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle=face;ctx.lineWidth=Math.max(1,r*.06);ctx.beginPath();ctx.arc(0,0,r*.24,0,Math.PI*2);ctx.stroke();
   }finally{ctx.restore()}
 }
+// Use the simulation clock, not wall time, for the blade warning tell.
+function r446BladePose(hazard,state,elapsed,reduced){
+  const period=hazard.period||2300, warningMs=hazard.warningMs||700;
+  const within=Math.max(0,Number(elapsed||0)+Number(hazard.phase||0))%period;
+  const progress=state.warning?Math.min(1,within/warningMs):0;
+  return {size:state.active?.94:state.warning?(reduced?.80:.64+.16*progress):.64,
+    spin:reduced?0:state.active?Math.PI/4+(within-warningMs)/54:state.warning?progress*progress*Math.PI/4:0};
+}
 function drawDedicatedHazards(){
-  const elapsed=host.floorElapsed||run.elapsed||0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
+  const elapsed=host.floorElapsed??run.elapsed??0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
   for(const hazard of host.hazardRooms||[]){
     if(hazard.type==="arrows"){r296DrawArrowCrossing(hazard,elapsed,now,reduced);continue}
     for(const cell of hazard.cells||[]){
@@ -5027,20 +5025,11 @@ function drawDedicatedHazards(){
       else{ctx.fillStyle="#17151a";ctx.beginPath();ctx.arc(cx,cy,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#5f5966";ctx.lineWidth=2;ctx.stroke()}
       r292DrawBladeMechanism(s,active,warning,reduced,now,cell.group);
       r333DrawBladeDrive(s,active,warning,reduced,now,cell.group);
-      const bladeMotion=r292HazardMotion(now,cell.group,active,warning,reduced),spin=bladeMotion.spin;
+      const bladePose=r446BladePose(hazard,state,elapsed,reduced),spin=bladePose.spin;
       ctx.save();ctx.translate(cx,cy);ctx.rotate(spin);
-      if(blade?.complete&&blade.naturalWidth){
-        // Idle blade hardware must recede rather than cover whole rooms with pale glyphs.
-        const size=C.tile*bladeMotion.lift;
-        if(!artistHardware){ctx.fillStyle="#141a23";ctx.fillRect(-C.tile*.30,-C.tile*.30,C.tile*.60,C.tile*.60);
-          ctx.strokeStyle=active?P.red:warning?P.gold:"#555e6c";ctx.lineWidth=2;ctx.strokeRect(-C.tile*.28,-C.tile*.28,C.tile*.56,C.tile*.56);}
-        ctx.shadowColor=active?P.red:warning?P.gold:"rgba(145,154,166,.35)";ctx.shadowBlur=reduced?0:active?3:warning?2:0;
-        ctx.drawImage(blade,-size/2,-size/2,size,size)
-      }else{
-        ctx.fillStyle=active?"#e6edf4":"#9aa3ad";ctx.strokeStyle=active?"#ffffff":"#c0c7ce";ctx.lineWidth=1.5;
-        for(const rot of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.save();ctx.rotate(rot);ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(18,-7);ctx.lineTo(15,0);ctx.lineTo(18,7);ctx.lineTo(-2,3);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
-      }
-      r346DrawSteelRotor(C.tile*(active?.94:warning?.80:.64),active,warning);
+      // One authoritative rotor silhouette, regardless of asset loading.
+      // Avoid drawing a second, conflicting blade beneath the steel artwork.
+      r346DrawSteelRotor(C.tile*bladePose.size,active,warning);
       ctx.restore();
       ctx.save();ctx.shadowColor=active?P.red:warning?P.gold:"#63606a";ctx.shadowBlur=reduced?0:active?6:warning?4:0;ctx.fillStyle=active?P.red:warning?P.gold:"#4f4b55";ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fill();ctx.restore();
       if(active&&!reduced){ctx.save();ctx.globalCompositeOperation="lighter";for(let n=0;n<4;n++){const a=now/95+n*Math.PI/2+cell.group,radius=C.tile*(.31+.045*Math.sin(now/210+n)),x=cx+Math.cos(a)*radius,y=cy+Math.sin(a)*radius;ctx.fillStyle=n%2?P.gold:"#fff3cf";const spark=Math.max(1,Math.round(C.tile*.045));ctx.fillRect(Math.round(x),Math.round(y),spark,spark)}ctx.restore()}
@@ -5328,7 +5317,7 @@ function renderRadarPanel(p){
   if(marker&&inside(marker)){const q=marker;radarCtx.save();radarCtx.fillStyle=gateNav?P.purple:P.gold;radarCtx.strokeStyle=P.white;radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.moveTo(px(q),py(q)-5);radarCtx.lineTo(px(q)+5,py(q));radarCtx.lineTo(px(q),py(q)+5);radarCtx.lineTo(px(q)-5,py(q));radarCtx.closePath();radarCtx.fill();radarCtx.stroke();if(gateNav){radarCtx.fillStyle=P.white;radarCtx.fillRect(px(q)-1,py(q)-3,2,6)}radarCtx.restore()}
   for(const cache of host.deathCaches||[])if(cache.active&&inside(cache)){const cx=px(cache),cy=py(cache);radarCtx.save();radarCtx.strokeStyle="#ff6076";radarCtx.lineWidth=2;radarCtx.beginPath();radarCtx.moveTo(cx-3,cy-3);radarCtx.lineTo(cx+3,cy+3);radarCtx.moveTo(cx+3,cy-3);radarCtx.lineTo(cx-3,cy+3);radarCtx.stroke();radarCtx.restore()}
   for(const shop of host.shops||[])if(shop.active&&(shop.discovered||revealAll)&&inside(shop)){const sx=px(shop),sy=py(shop);radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.fillRect(sx-4,sy-3,8,6);radarCtx.strokeRect(sx-4,sy-3,8,6);radarCtx.fillStyle=P.cyan;radarCtx.fillRect(sx-3,sy-1,2,3);radarCtx.fillRect(sx+1,sy-1,2,3)}
-  if(ex.has(`${world.exit.x},${world.exit.y}`)&&inside(world.exit)){radarCtx.fillStyle=host.exitOpen?P.purple:"#71637d";radarCtx.fillRect(px(world.exit)-2,py(world.exit)-2,5,5)}
+  if((!world.r413Training||world.exitRoomId>=0)&&ex.has(`${world.exit.x},${world.exit.y}`)&&inside(world.exit)){radarCtx.fillStyle=host.exitOpen?P.purple:"#71637d";radarCtx.fillRect(px(world.exit)-2,py(world.exit)-2,5,5)}
   // After the theft, track the live thief even outside this room-sized radar.
   // Clamping its marker indicates direction without revealing map geometry.
   const fleeingThief=radarBridgeThief(host);

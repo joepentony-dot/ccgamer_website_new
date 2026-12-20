@@ -43,12 +43,13 @@
     return band.labels[kind]||FALLBACK[kind]||kind.replace(/(^|[-_])\w/g,match=>match.replace(/[-_]/,"").toUpperCase());
   }
 
+  const LEGACY_CHAMPIONS=new Map([["Raster Baron","Grave Baron"],["Tape Tyrant","Crypt Tyrant"],["Joystick Warden","Obsidian Warden"],["1541 Overlord","Iron Overlord"],["SID Butcher","Blood Butcher"]]);
   function label(enemy,context={}){
     if(!enemy)return "Enemy";
     if(enemy.deathStalker&&enemy.voidStalker)return "Death Stalker";
     if(enemy.follower?.name)return String(enemy.follower.name);
     if(enemy.exitWarden)return String(enemy.championName||"Sigil Warden");
-    if(enemy.championName)return String(enemy.championName);
+    if(enemy.championName)return LEGACY_CHAMPIONS.get(enemy.championName)||String(enemy.championName);
     if(enemy.guardian)return String(context.guardianName||"Floor Guardian");
     if(enemy.treasureGoblin)return "Treasure Goblin";
     return ordinaryLabel(enemy,context);

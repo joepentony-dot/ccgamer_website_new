@@ -520,7 +520,8 @@ window.CCGWorld=(()=>{
     visual.v293VisualAxis=Math.abs(delta)<.035?null:axis;
   }
   function woodenObjectiveProp(p){
-    return Boolean(p&&!p.destroyed&&/(?:^|[-_])(?:crate|box|barrel|cask|pot|urn|vase)$/.test(String(p.kind||"")));
+    // R454: every materialised R8 furnishing is a breakable, not a floor decal.
+    return Boolean(p&&!p.destroyed&&typeof p.kind==="string"&&p.kind&&Number(p.hp??p.maxHp??1)>0);
   }
   function woodenObjectiveAt(host,x,y){
     const entries=host?.v293WoodenObjectiveCells?.get(x+","+y)||[];
@@ -537,7 +538,8 @@ window.CCGWorld=(()=>{
     for(const d of host.blockingDecor||[])if(d&&!d.destroyed)physical.add(key(d.x,d.y));
     for(const room of rooms)for(const prop of room.props?.values?.()||[])if(!woodenObjectiveProp(prop)&&!prop.destroyed)occupied.add(key(prop.x,prop.y));
     const fixed=[world.start,world.exit,host.rescue,host.trader,host.startShop,host.memoryPuzzle,host.stalker,host.boulderTrap?.start,host.boulderTrap?.end,...(world.wallLights||[]),...(host.doors||[]),...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.generators||[]),...(host.shrines||[]),...(host.switches||[]),...(host.traps||[]),...(host.shops||[]),...(host.hazardRooms||[]).flatMap(v=>v.cells||[]),...(host.spiderNest?.corridorCells||[]),...(host.memoryPuzzle?.tiles||[]),host.memoryPuzzle?.activator];
-    for(const p of fixed)if(Number.isInteger(p?.x)&&Number.isInteger(p?.y))reserved.add(key(p.x,p.y));
+    for(const p of [...fixed,...(host.sequenceTorchPuzzle?.torches||[]),...(host.weightBridge?.pitTiles||[]),...(host.weightBridge?.bridgeTiles||[]),host.weightBridge?.switchPos,host.weightBridge?.rewardPos,host.r349Questgiver,...(host.r414Residents||[]),...(world.sanctuaryPads||[])])if(Number.isInteger(p?.x)&&Number.isInteger(p?.y))reserved.add(key(p.x,p.y));
+    for(const k of window.CCGSystems?.lootForbiddenCells?.(host)||[])reserved.add(k);
     let placed=0,unplaced=0,relocated=0;
     const steps=[[1,0],[-1,0],[0,1],[0,-1]],plans=host.v142RoomObjectives?.plans||[];
     const suitable=r=>r&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&!r.grandHall&&!r.dedicatedHazard&&!r.dangerous&&!r.memoryPuzzleRoom&&!r.sequenceTorchRoom&&!r.weightBridgeRoom&&!r.spiderNest&&r.id!==world.startRoomId&&r.id!==world.exitRoomId;
@@ -556,6 +558,7 @@ window.CCGWorld=(()=>{
           const edge=room.grandHallAxis==="horizontal"?Math.min(y-room.y,room.y+room.h-y):Math.min(x-room.x,room.x+room.w-x);
           if(edge>2)return false;
         }
+        if(room.voidRoom&&Math.min(x-room.x,room.x+room.w-x,y-room.y,room.y+room.h-y)>2)return false;
         if(room.memoryPuzzleRoom){
           const edge=Math.min(x-room.x,room.x+room.w-x,y-room.y,room.y+room.h-y);
           if(edge>2)return false;
@@ -576,22 +579,26 @@ window.CCGWorld=(()=>{
         return near.every(([nx,ny])=>visited.has(key(nx,ny)));
       };
       const candidates=[];
-      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(floor(x,y)&&!reserved.has(key(x,y)))candidates.push({x,y,d:Math.abs(x-prop.x)+Math.abs(y-prop.y)});
+      for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(floor(x,y)&&!reserved.has(key(x,y)))candidates.push({x,y,d:Math.abs(x-prop.x)+Math.abs(y-prop.y)});
       // Containers favour the perimeter and corners rather than lining up at the same origin.
       const edge=q=>Math.min(q.x-room.x,room.x+room.w-q.x,q.y-room.y,room.y+room.h-q.y);
       const corner=q=>Math.min(q.x-room.x,room.x+room.w-q.x)+Math.min(q.y-room.y,room.y+room.h-q.y);
-      const score=q=>edge(q)*4+corner(q)*.35+q.d*.5+(hash(String(prop.id)+"|"+q.x+","+q.y)%11)*.18;
+      const wallStock=/rack|stand|plinth|casket|cache/.test(prop.kind),container=/crate|box|barrel|cask|pot|urn|vase|vessel/.test(prop.kind);
+      const wallBacked=q=>steps.some(([dx,dy])=>world.map?.[q.y+dy]?.[q.x+dx]===1);
+      const score=q=>(wallStock?(wallBacked(q)?0:16):container?edge(q)*4:edge(q)*1.5)+(container?corner(q)*.5:0)+q.d*.1+(hash(String(prop.id)+"|"+q.x+","+q.y)%29)*.26;
       candidates.sort((a,b)=>score(a)-score(b)||a.y-b.y||a.x-b.x);
       return candidates.find(q=>safe(q.x,q.y))||null;
     }
     // First retain original room ownership/position wherever safe. Queue
     // non-objective containers from protected rooms for a second placement pass.
     const pending=[];
-    for(const rr of rooms){
+    const required=rr=>["cut-web-anchors","break-bone-totems"].includes(plans.find(p=>p.roomId===rr.roomId)?.objective?.type);
+    for(const rr of [...rooms].sort((a,b)=>Number(required(b))-Number(required(a)))){
       const room=world.rooms?.[rr.roomId];if(!room)continue;
       for(const prop of rr.props?.values?.()||[]){
         if(!woodenObjectiveProp(prop)||host.v286NativeSceneryProps?.has(prop))continue;
-        const webRoom=Boolean(prop.webbed&&!room.dedicatedHazard&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.sequenceTorchRoom&&!room.weightBridgeRoom&&room.id!==world.startRoomId&&room.id!==world.exitRoomId);
+        const objectiveType=plans.find(p=>p.roomId===rr.roomId)?.objective?.type;
+        const webRoom=Boolean((prop.webbed||objectiveType==="cut-web-anchors"||objectiveType==="break-bone-totems")&&!room.dedicatedHazard&&!room.traderRoom&&!room.sigilRoom&&!room.sequenceTorchRoom&&!room.weightBridgeRoom&&room.id!==world.startRoomId&&room.id!==world.exitRoomId);
         const cell=suitable(room)||webRoom?findCell(room,prop):null;
         if(cell)assign(rr,prop,room,cell);
         else pending.push({rr,prop,room});
@@ -605,13 +612,13 @@ window.CCGWorld=(()=>{
     for(const {rr,prop,room} of pending){
       const plan=plans.find(p=>p.roomId===rr.roomId),type=plan?.objective?.type;
       // Do not transfer a required break-objective prop out of its own room.
-      const canRelocate=Boolean(type)&&!["cut-web-anchors","break-bone-totems","purge-brood","rescue-cocooned-scout"].includes(type)&&!prop.webbed&&!prop.hazardous;
+      const canRelocate=!["cut-web-anchors","break-bone-totems","purge-brood","rescue-cocooned-scout"].includes(type)&&!prop.webbed&&!prop.hazardous;
       const options=canRelocate?eligible.filter(r=>r.id!==room.id).sort((a,b)=>Math.abs(a.x+a.w/2-prop.x)+Math.abs(a.y+a.h/2-prop.y)-Math.abs(b.x+b.w/2-prop.x)-Math.abs(b.y+b.h/2-prop.y)||a.id-b.id):[];
       let done=false;
       for(const dest of options){const cell=findCell(dest,prop);if(cell){assign(rr,prop,dest,cell);done=true;break}}
       if(!done){prop.v293UnplacedWood=true;unplaced++}
     }
-    host.v293WoodenObjectiveCells=index;host.v293UnplacedWoodCount=unplaced;host.v293RelocatedWoodCount=relocated;return placed;
+    host.v293WoodenObjectiveCells=index;host.v293UnplacedWoodCount=unplaced;host.v293RelocatedWoodCount=relocated;window.CCGLostSizzlerV142R10BreakableObjectiveRuntime?.reconcilePlacement?.(host);return placed;
   }
   function walkable(map,x,y,host=null){
     if(x<0||y<0||x>=C.worldWidth||y>=C.worldHeight||map[y][x]!==0)return false;
@@ -660,3 +667,4 @@ window.CCGWorld=(()=>{
 
   return{hashString:hash,generate,createHostState,walkable,playerWalkable,generatorAt,reconcileSolidFurniture,woodenObjectiveAt,placeWoodenObjectives,mobileCardinalOnly,movementDirection,interpolateMovement,tunnelDestination,roomAt,sameRoom,themeAt,doorAt,chestAt,themes:THEMES};
 })();
+

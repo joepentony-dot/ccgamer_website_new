@@ -173,19 +173,19 @@ window.CCGSystems=(()=>{
     BUDGET_BIN:["bin","barrel","display","bookcase","roundChair"],
     DEMO_LOUNGE:["statue","pedestal","bench","roundChair","table"],
     ARMOURY:["rack","crate","bench","shield","pillar"],
-    CPU_KITCHEN:["table","counter","oven","barrel","roundChair"],
-    SID_REACTOR:["oven","anvil","rack","barrel","pool"],
+    CPU_KITCHEN:["table","counter","pot","barrel","roundChair"],
+    SID_REACTOR:["pot","anvil","rack","barrel","pool"],
     WARP_GALLERY:["arch","obelisk","pedestal","bench","pool"],
     ZZAP_LIBRARY:["bookcase","readingDesk","display","cabinet","roundChair"],
     TAPE_STORE:["bookcase","cabinet","counter","crate","roundChair"],
     CARTRIDGE_BAY:["pedestal","statue","crate","bench","barrel"],
     CRACKED_INTRO:["statue","bookcase","pedestal","bench","pool"],
-    PIXEL_FOUNDRY:["oven","rack","barrel","anvil","crate"],
+    PIXEL_FOUNDRY:["pot","rack","barrel","anvil","crate"],
     MODEM_EXCHANGE:["bookcase","readingDesk","crate","cabinet","roundChair"],
     HIGH_SCORE_CRYPT:["statue","pedestal","cabinet","pillar","candleSconce"],
     CRT_MAZE:["statue","pedestal","cabinet","barrel","roundChair"],
     IRON_KEEP:["shield","rack","bench","pillar","candleSconce"],
-    MOSS_CRYPT:["statue","pedestal","pillar","bench","candleSconce"],
+    MOSS_CRYPT:["statue","pot","pillar","bench","candleSconce"],
     EMBER_DUNGEON:["anvil","rack","barrel","pillar","candleSconce"],
     BLOOD_CITADEL:["shield","rack","barrel","pillar","candleSconce"],
     SPIDER_NEST:["bookcase","cabinet","crate","candleSconce"],
@@ -209,9 +209,15 @@ window.CCGSystems=(()=>{
     const addDecor=(room,q,type,variant=0,blocking=decorBlocking(type))=>{
       if(!q||world.map[q.y]?.[q.x]!==0||used.has(cell(q.x,q.y))||reserved.has(cell(q.x,q.y)))return false;
       if(blocking&&(tooCloseToDoor(q)||tooCloseToUsed(q)))return false;
+      // R430: perimeter furniture must not occupy a corridor threshold or
+      // narrow passage, even when no explicit door was generated there.
+      if(blocking&&[[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>{
+        const x=q.x+dx,y=q.y+dy;
+        return world.map[y]?.[x]===0&&(x<room.x||x>room.x+room.w||y<room.y||y>room.y+room.h);
+      }))return false;
       if(type==="statue"&&(monumentCount>=4||world.decor.some(d=>d.roomId===room.id&&d.type==="statue")))return false;
       if(type==="candleSconce"&&(room.sanctuary||room.sigilRoom||room.voidRoom||room.dedicatedHazard||room.w<8||room.h<6||tooCloseToDoor(q)||world.wallLights?.some(l=>l.roomId===room.id)||world.fireplaces.some(l=>l.roomId===room.id)||world.decor.some(d=>d.roomId===room.id&&d.type==="candleSconce")))return false;
-      const id=`decor-${room.id}-${world.decor.length}`,structural=type==="fireplace"||type==="pillar",hp=structural?999:2;
+      const id=`decor-${room.id}-${world.decor.length}`,structural=type==="fireplace"||type==="pillar",hp=structural?999:type==="pot"?1:2;
       if(blocking){used.add(cell(q.x,q.y));host.blockingDecor.push({id,x:q.x,y:q.y,type,roomId:room.id,hp,maxHp:hp,structural})}
       reserved.add(cell(q.x,q.y));world.decor.push({id,x:q.x,y:q.y,roomId:room.id,type,variant,blocking,structural,hp,maxHp:hp});if(type==="statue")monumentCount++;return true
     };
@@ -237,7 +243,7 @@ window.CCGSystems=(()=>{
       for(let y=room.y+1;y<room.y+room.h;y++){perimeter.push({x:room.x,y},{x:room.x+room.w,y})}
       const wallSpots=perimeter.filter(q=>wallAdjacent(q)&&world.map[q.y]?.[q.x]===0&&[[0,-1],[0,1],[-1,0],[1,0]].filter(([dx,dy])=>world.map[q.y+dy]?.[q.x+dx]===0).length>=2);
       const corner=q=>Math.min(q.x-room.x,room.x+room.w-q.x)+Math.min(q.y-room.y,room.y+room.h-q.y);
-      const wallType=new Set(["bookcase","cabinet","rack","shield","readingDesk","counter","oven"]),container=new Set(["crate","barrel","bin","chestPile"]);
+      const wallType=new Set(["bookcase","cabinet","rack","shield","readingDesk","counter","oven"]),container=new Set(["crate","barrel","bin","chestPile","pot"]);
       for(let tries=0;tries<list.length*3&&placed<target;tries++){
         const type=list[(room.variant+tries)%list.length];if(type==="candleSconce")continue;
         const candidates=wallType.has(type)?wallSpots:container.has(type)?[...wallSpots,...spots]:spots;
@@ -280,7 +286,8 @@ window.CCGSystems=(()=>{
     const busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
     if(host.bloodClue)busy.add(host.bloodClue.roomId);if(host.memoryPuzzle)busy.add(host.memoryPuzzle.roomId);if(host.sequenceTorchPuzzle)busy.add(host.sequenceTorchPuzzle.roomId);if(host.weightBridge)busy.add(host.weightBridge.roomId);
-    const occupied=(x,y)=>world.map[y]?.[x]!==0||(host.blockingDecor||[]).some(d=>d.x===x&&d.y===y)||(host.doors||[]).some(d=>d.x===x&&d.y===y)||(host.items||[]).some(i=>i.active&&i.x===x&&i.y===y)||(host.chests||[]).some(c=>c.active&&c.x===x&&c.y===y)||(host.enemies||[]).some(e=>e.alive&&e.x===x&&e.y===y);
+    const reserved=lootForbiddenCells(host);
+    const occupied=(x,y)=>reserved.has(cell(x,y))||world.map[y]?.[x]!==0||(host.blockingDecor||[]).some(d=>d.x===x&&d.y===y)||(host.doors||[]).some(d=>d.x===x&&d.y===y)||(host.items||[]).some(i=>i.active&&i.x===x&&i.y===y)||(host.chests||[]).some(c=>c.active&&c.x===x&&c.y===y)||(host.enemies||[]).some(e=>e.alive&&e.x===x&&e.y===y);
     if(floor!==(C.dungeon.boulderFloor||4)){for(const h of host.hazardRooms||[])busy.add(h.roomId);for(const h of [host.spiderNest,host.skeletonHorde,host.alchemist])if(h?.roomId!=null)busy.add(h.roomId)}
     const candidates=[...world.rooms].filter(r=>!busy.has(r.id)&&!r.sanctuary&&!r.sigilRoom&&(floor===(C.dungeon.boulderFloor||4)||!r.dedicatedHazard&&!r.spiderNest&&!r.voidRoom&&!r.dedicatedHazardReserved&&!r.dangerous&&!r.boulderRoom)).sort((a,b)=>Number(b.optional)-Number(a.optional)||(b.w*b.h-a.w*a.h));
     for(const room of candidates){
@@ -288,7 +295,7 @@ window.CCGSystems=(()=>{
       if(room.w>=10)for(const y of [cy,cy-1,cy+1])lanes.push({axis:'horizontal',start:{x:room.x+2,y},end:{x:room.x+room.w-2,y}});
       if(room.h>=10)for(const x of [cx,cx-1,cx+1])lanes.push({axis:'vertical',start:{x,y:room.y+2},end:{x,y:room.y+room.h-2}});
       for(const lane of lanes){const cells=[];if(lane.axis==='horizontal'){for(let x=lane.start.x;x<=lane.end.x;x++)cells.push({x,y:lane.start.y})}else{for(let y=lane.start.y;y<=lane.end.y;y++)cells.push({x:lane.start.x,y})}if(cells.length<7||cells.some(q=>occupied(q.x,q.y)))continue;
-        if(floor!==(C.dungeon.boulderFloor||4)&&!cells.every(q=>[1,-1].some(side=>!occupied(q.x+(lane.axis==='vertical'?side:0),q.y+(lane.axis==='horizontal'?side:0)))))continue;
+        if(!cells.every(q=>[1,-1].some(side=>!occupied(q.x+(lane.axis==='vertical'?side:0),q.y+(lane.axis==='horizontal'?side:0)))))continue;
         room.boulderRoom=true;host.boulderTrap={id:`boulder-floor-${run.floor}`,roomId:room.id,axis:lane.axis,start:{...lane.start},end:{...lane.end},x:lane.start.x,y:lane.start.y,dx:0,dy:0,target:{...lane.end},active:false,triggered:false,cleared:false,warningMs:0,moveMs:0,stepMs:155,damage:2};return host.boulderTrap
       }
     }
@@ -636,19 +643,52 @@ window.CCGSystems=(()=>{
     if(length>=13)banks.push(Math.round(length*.50));
     return banks.includes(along);
   }
+  // Deterministic gallery variants preserve the horizontal launcher renderer.
+  function r461GalleryCells(room,map,type,variant){
+    const cells=[];
+    if(type==="arrows"){
+      const lanes=r298ArrowCells(room,map);
+      return lanes.filter(c=>variant!==2||((c.y-room.y)/2)%3!==2).map(c=>({...c,direction:variant===1?-c.direction:c.direction}));
+    }
+    const horizontal=room.w>=room.h;
+    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+      if(map?.[y]?.[x]!==0)continue;
+      const along=horizontal?x-room.x:y-room.y,across=horizontal?y-room.y:x-room.x;
+      const breadth=(horizontal?room.h:room.w)-1;
+      if(type==="blade"){
+        if(!r297BladeBankCell(room,x,y))continue;
+        if(variant===1&&across===(along%2?2:breadth-1))continue;
+        if(variant===2&&across===Math.floor(breadth/2))continue;
+      }else if(variant===1&&across%3===0||type==="embers"&&variant===2&&along%3===0)continue;
+      cells.push({x,y,group:type==="embers"?(x+y)%2:along%3});
+    }
+    return cells;
+  }
+  // Keep two tiles of breathing room at every open room threshold.
+  function r462SafeGallery(room,map,type,variant){
+    const entrances=[];
+    for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
+      if(map?.[y]?.[x]!==0)continue;
+      if((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0))entrances.push({x,y});
+    }
+    const safe=c=>map?.[c.y]?.[c.x]===0&&!entrances.some(e=>Math.abs(e.x-c.x)+Math.abs(e.y-c.y)<=2);
+    const cells=r461GalleryCells(room,map,type,variant);
+    if(type!=="arrows")return cells.filter(safe);
+    // Reject whole lanes, never leave a projectile crossing a protected gap.
+    return cells.filter(c=>cells.every(q=>q.y!==c.y||q.laneStart!==c.laneStart||q.laneEnd!==c.laneEnd||safe(q)));
+  }
   function installDedicatedHazardRooms(world,host,run,rooms,used){
     const floor=Math.max(1,run?.floor||1),count=floor>=12?4:floor>=8?3:floor>=3?2:1,busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId,host.spiderNest?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
     for(const feature of [host.bloodClue,host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge])if(feature?.roomId!=null)busy.add(feature.roomId);
-    const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=2&&room.h>=2)),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)],types=["blade","embers","arrows"];host.hazardRooms=[];
-    for(let i=0;i<count&&choices.length;i++){
+    const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&hazardEligible(room,2,2))),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)],types=["blade","embers","arrows"];host.hazardRooms=[];
+    for(let i=0;host.hazardRooms.length<count&&choices.length;i++){
       const room=choices.splice(0,1)[0].room,type=types[(floor+i)%types.length],groups=type==="embers"?2:type==="blade"?3:4,cells=[];
-      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
-        if(type==="blade"&&(!r297BladeBankCell(room,x,y)||world.map?.[y]?.[x]!==0))continue;
-        const group=type==="embers"?(x+y)%2:type==="blade"?(x-room.x)%3:(y-room.y)%4;cells.push({x,y,group})
-      }
-      if(type==="blade"&&!cells.length)continue;
-      const mechanism=type==="arrows"?r298ArrowCells(room,world.map):[];if(mechanism.length)cells.splice(0,cells.length,...mechanism);
+      const variant=(floor+i+room.id)%3;
+      cells.push(...r462SafeGallery(room,world.map,type,variant));
+      if(!cells.length)cells.push(...([0,1,2].filter(v=>v!==variant).map(v=>r462SafeGallery(room,world.map,type,v)).find(layout=>layout.length)||[]));
+      if(!cells.length)continue;
+      const mechanism=type==="arrows"?cells:[];
       const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
       // Dedicated hazard rooms are the sole floor-hazard owner in R67.
       const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})
@@ -660,40 +700,17 @@ window.CCGSystems=(()=>{
     // compact emergency hazard into an unused reserved/non-start/non-exit room.
     while((host.hazardRooms||[]).length<count){
       const usedHazardRooms=new Set((host.hazardRooms||[]).map(h=>h.roomId));
-      const room=(world.rooms||[]).find(candidate=>
-        candidate?.dedicatedHazardReserved
-        && candidate.id!==world.startRoomId
-        && candidate.id!==world.exitRoomId
-        && !usedHazardRooms.has(candidate.id)
-        && candidate.w>=2&&candidate.h>=2
-      )||(world.rooms||[]).find(candidate=>
-        candidate
-        && candidate.id!==world.startRoomId
-        && candidate.id!==world.exitRoomId
-        && !usedHazardRooms.has(candidate.id)
-        && !candidate.sanctuary
-        && !candidate.sigilRoom
-        && !candidate.spiderNest
-        && candidate.w>=2&&candidate.h>=2
-      )||(world.rooms||[]).find(candidate=>
-        candidate
-        && candidate.id!==world.startRoomId
-        && candidate.id!==world.exitRoomId
-        && !usedHazardRooms.has(candidate.id)
-      )||(world.rooms||[]).find(candidate=>
-        candidate
-        && candidate.id===world.exitRoomId
-        && !usedHazardRooms.has(candidate.id)
-      )||null;
-      if(!room)break;
-      const i=host.hazardRooms.length,type=types[(floor+i)%types.length],groups=type==="embers"?2:type==="blade"?3:4,cells=[];
-      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
-        if(type==="blade"&&(!r297BladeBankCell(room,x,y)||world.map?.[y]?.[x]!==0))continue;
-        const group=type==="embers"?(x+y)%2:type==="blade"?(x-room.x)%3:(y-room.y)%4;
-        cells.push({x,y,group});
+      const i=host.hazardRooms.length,type=types[(floor+i)%types.length],groups=type==="embers"?2:type==="blade"?3:4;
+      const candidates=(world.rooms||[]).filter(r=>hardHazardEligible(r,2,2)&&!busy.has(r.id)&&!usedHazardRooms.has(r.id));
+      candidates.sort((a,b)=>Number(Boolean(b.dedicatedHazardReserved))-Number(Boolean(a.dedicatedHazardReserved)));
+      let room=null,cells=[];
+      for(const candidate of candidates){
+        const layout=[0,1,2].map(variant=>r462SafeGallery(candidate,world.map,type,variant)).find(cells=>cells.length)||[];
+        if(layout.length){room=candidate;cells=layout;break;}
       }
-      if(!cells.length)cells.push({x:Math.max(room.x,Math.min(room.x+room.w,Math.floor(room.x+room.w/2))),y:Math.max(room.y,Math.min(room.y+room.h,Math.floor(room.y+room.h/2))),group:0});
-      const mechanism=type==="arrows"?r298ArrowCells(room,world.map):[];if(mechanism.length)cells.splice(0,cells.length,...mechanism);
+      // A missing optional hazard is preferable to an unsafe exit or doorway.
+      if(!room)break;
+      const mechanism=type==="arrows"?cells:[];
       const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
       host.hazardRooms.push(hazard);
       room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
@@ -729,7 +746,8 @@ window.CCGSystems=(()=>{
     // Reserve dedicated-hazard capacity before later room owners claim the
     // same spaces. The reservation is deterministic and does not consume RNG.
     // Floors 1-2 require one dedicated hazard room; floors 3-5 require two.
-    const hazardReserveCount=(Math.max(1,Number(run?.floor||1))>=3?2:1);
+    const reserveFloor=Math.max(1,Number(run?.floor||1));
+    const hazardReserveCount=reserveFloor>=12?4:reserveFloor>=8?3:reserveFloor>=3?2:1;
     const hauntedCorridorRoomIds=new Set([world.hauntedCorridor?.a,world.hauntedCorridor?.b].filter(id=>id!=null));
     const hazardReserveSort=list=>[...list].sort((a,b)=>(b.w*b.h)-(a.w*a.h)||Number(b.depth||0)-Number(a.depth||0)||Number(a.id)-Number(b.id));
     const hazardReserveLarge=hazardReserveSort(rooms.filter(room=>room&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=6&&room.h>=5));
@@ -910,7 +928,7 @@ window.CCGSystems=(()=>{
 
     // Champion enemies have more health, distinct weaknesses and better drops.
     const normal=host.enemies.filter(e=>!e.follower&&!e.guardian);for(let i=0;i<Math.min(5,normal.length);i++){
-      const e=normal[(i*6+2)%normal.length];if(!e)continue;e.champion=true;e.kind=e.kind||"champion";e.maxHp=Math.ceil(e.maxHp*1.8);e.hp=e.maxHp;e.weakness=["fire","energy","shock","physical"][i%4];e.championName=["Raster Baron","Tape Tyrant","Joystick Warden","1541 Overlord","SID Butcher"][i%5];
+      const e=normal[(i*6+2)%normal.length];if(!e)continue;e.champion=true;e.kind=e.kind||"champion";e.maxHp=Math.ceil(e.maxHp*1.8);e.hp=e.maxHp;e.weakness=["fire","energy","shock","physical"][i%4];e.championName=["Grave Baron","Crypt Tyrant","Obsidian Warden","Iron Overlord","Blood Butcher"][i%5];
     }
 
     // Treasure goblin: kill it before it escapes for high-rarity loot.

@@ -77,6 +77,8 @@ function challengeFixture({occupied=false,full=false,isolated=false,locked=false
       !(h.generators||[]).some(g=>g.alive&&g.x===x&&g.y===y)&&
       !(h.doors||[]).some(d=>d.x===x&&d.y===y&&(!d.open||d.locked))},
     S:{sfx(){sounds++}},showToast(){toasts++}});
+  ctx.SYS={lootForbiddenCells:()=>new Set(hostState.doors.map(d=>d.x+","+d.y))};
+  ctx.r417PlayerWalkable=ctx.W.playerWalkable;
   vm.runInContext(coreSource.slice(challengeStart,challengeEnd),ctx,
     {filename:"game-core.js::floorChallengeReward",timeout:3000});
   return{ctx,hostState,player,step(){return ctx.floorChallengeReward({challengeTitle:"Bridge"})},
