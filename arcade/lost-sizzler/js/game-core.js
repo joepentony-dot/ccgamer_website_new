@@ -190,7 +190,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
   if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Stand on the ember tile until you die. Confirm respawn, then return to your death box and recover your potion, XP and score."};
   if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
-  if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Approach Sister Rowan, accept her contract, activate the shrine, then return to collect your Gold reward."};
+  if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Move towards Sister Rowan from beside her to open dialogue. Choose Accept Quest, activate the shrine, then return and choose Claim Reward."};
   if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Enter the draught with a lit torch. Watch it extinguish, then collect a fresh torch beyond the wind."};
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
   if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
@@ -694,9 +694,9 @@ function trainingQuestObjective(run,host,player){
   const q=run.r349Contracts?.[String(run.floor)],shrine=(host.shrines||[]).find(s=>s.id===f.shrineId);
   if(q?.claimed&&shrine?.active===false)f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
-  if(!q)return "QUEST PRACTICE · Approach Sister Rowan to accept the contract";
+  if(!q)return "QUEST PRACTICE · Move towards Sister Rowan and choose Accept Quest";
   if(shrine?.active)return "QUEST PRACTICE · Activate the shrine";
-  return "QUEST PRACTICE · Return to Sister Rowan for your reward";
+  return "QUEST PRACTICE · Return to Sister Rowan and choose Claim Reward";
 }
 // R413: authored practice chambers. Keep the engine's coordinate grid but
 // carve ONLY the lesson room; never run campaign generation/decorators here.
