@@ -1,14 +1,15 @@
+import {arenaRateLimitMessage} from '../../client/arena-rate-limit.mjs';
 /** Default-off verified Paradroid cabinet bridge. Shared ranked lifecycle, no new transport. */
-import {createParadroidNativeController} from './native-ranked-controller.mjs?ccg_rev=20261220_top10_v3';
-import {createArenaParticipation} from '../../client/arena-participation.mjs?ccg_rev=20261220_top10_v3';
-import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261220_top10_v3';
-import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs?ccg_rev=20261220_top10_v3';
-import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs?ccg_rev=20261220_top10_v3';
+import {createParadroidNativeController} from './native-ranked-controller.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createArenaParticipation} from '../../client/arena-participation.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs?ccg_rev=20261220_rate_limit_v4';
+import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs?ccg_rev=20261220_rate_limit_v4';
 const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challengeSlug:null,maxScore:9999999};
 export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoard,phonePanel,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController,makeTransport,pilot=false}={}){
  const win=doc?.defaultView;
  if(mediaVerified!==true||!stage||!board||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!isCurrent())return null;
- let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false,currentObservation=null;
+ let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false,currentObservation=null,rateLimitWords=null;
  const current=()=>!disposed&&isCurrent();
  const participation=createArenaParticipation({win,onChange:()=>entry?.paint(),onInvalidate:()=>controller?.participationChanged()});
  const status=(phase,words,score,personalBest)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score,personalBest);};
@@ -19,7 +20,7 @@ export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoa
   for(const target of [board,phoneBoard,lowerBoard].filter(Boolean))
    renderArenaCompactRows(doc,target,model,{privateBoard:pilot,full:target!==board});
  }
- controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),...(makeTransport?{makeTransport}:{}),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>status(s.phase,phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest),onStartStatus:s=>{if(s==='not-ready'||s==='start-failed')status('local-only','SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY');}});
+ controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),...(makeTransport?{makeTransport}:{}),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>{if(s.phase!=='local-only'||s.reason)rateLimitWords=s.phase==='local-only'&&s.reason==='rate-limited'?arenaRateLimitMessage(s.retryAfterSeconds):null;status(s.phase,rateLimitWords??phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest);},onStartStatus:s=>{if(s==='preparing')rateLimitWords=null;if(s==='not-ready'||s==='start-failed')status('local-only',rateLimitWords??'SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY');if(s==='local-started'){rateLimitWords=null;status('local-only','LOCAL PLAY · SCORE NOT SUBMITTED');}}});
  if(!controller){participation.dispose();return null;}
  entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',gameKey:expected.gameKey,win,participation,...(makeTransport?{makeBestTransport:makeTransport}:{}),startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
  refresh=createArenaBoardRefresh({doc,read:controller.readBoard,isCurrent:current,automatic:true});

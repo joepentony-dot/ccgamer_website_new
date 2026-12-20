@@ -1,4 +1,5 @@
 import {ARENA_BOARD_CAPACITY} from '../arena-board-capacity.mjs';
+import {readArenaRateLimit} from './arena-rate-limit.mjs';
 /** Staged community leaderboard lifecycle. Existing Crossfire and explicitly admitted Dropzone hosts.
  * Local frame sequencing prevents accidental invalid runs, not deliberate cheating.
  * No trace recorder, replay payload or independent processor; optional bounded status-only recovery.
@@ -60,7 +61,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   let ack;startPending=true;
   try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}finally{startPending=false;}
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
-  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only',{reason:'admission-failed'});return false;}
+  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid){const rate=readArenaRateLimit(ack);notify('local-only',rate?{reason:'rate-limited',retryAfterSeconds:rate.retryAfterSeconds}:{reason:'admission-failed'});}return false;}
   notify('booting');if(closed||invalid)return false;
   let ok=false;try{ok=await prepareStart()===true;}catch{}
   if(closed||invalid)return false;
