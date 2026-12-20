@@ -358,7 +358,7 @@ test('same-dimension thumbnail recovery requires current canonical hero and soci
   assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(real+' stale')}),false);
 });
 
-test('collections-only recovery accepts older canonical commit only for unchanged parent page and exact current live content',async()=>{
+test('runtime-only recovery accepts older canonical commit only for unchanged parent page and exact current live content',async()=>{
   const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),pageSha='c'.repeat(40),baseSha='d'.repeat(40);
   const sourceCompare='/compare/'+sourceSha+'...'+mainSha, pageCompare='/compare/'+pageSha+'...'+mainSha;
   const baseCompare='/compare/'+baseSha+'...'+mainSha, basePage='/contents/games/gloom/index.html?ref='+baseSha;
@@ -388,14 +388,25 @@ test('collections-only recovery accepts older canonical commit only for unchange
   assert.equal(await verifyPublishedCatalogueOnlyRevision({...fixture,fetcher:async()=>response(published,{redirected:true})}),false);
 });
 
-test('actual canonical page generator leaves Gloom unchanged for a collections-only edit',async()=>{
+test('canonical and editorial rating generators preserve HTML for allowlisted runtime-only edits across the catalogue',async()=>{
   const {createRequire}=await import('node:module');
-  const {buildCanonicalPage}=createRequire(import.meta.url)('../scripts/prepare-seo-game-routes.js');
+  const require=createRequire(import.meta.url);
+  const {buildCanonicalPage}=require('../scripts/prepare-seo-game-routes.js');
+  const {applyReviewToHtml}=require('../scripts/apply-game-review-seo.js');
   const games=JSON.parse(fs.readFileSync('games/games.json','utf8'));
-  const original=games.find(game=>game.slug==='gloom');
   const shell=fs.readFileSync('games/game.html','utf8');
-  const modified={...original,collections:[...(original.collections||[]),'__verified-collections-fixture__']};
-  assert.ok(original);
-  assert.equal(buildCanonicalPage(shell,original),buildCanonicalPage(shell,modified));
-  assert.notEqual(buildCanonicalPage(shell,original),buildCanonicalPage(shell,{...original,title:'Changed editorial title'}));
+  const generate=record=>applyReviewToHtml(buildCanonicalPage(shell,record),record);
+  const fields={collections:['fixture-collection'],pdf:'https://example.org/fixture.pdf',disk:['https://example.org/fixture.d64'],download_status:'authorised',lemon:['https://www.lemon64.com/game/fixture'],zzap:['https://www.zzap64.co.uk/fixture']};
+  assert.ok(games.length>600);
+  for(const original of games) {
+    const before=generate(original);
+    assert.equal(generate({...original,...fields}),before,original.slug);
+  }
+  for(const original of [games.find(game=>game.slug==='gloom'),games.find(game=>game.system==='C64')]) {
+    assert.ok(original);
+    const before=generate(original);
+    for(const [key,value] of Object.entries(fields)) assert.equal(generate({...original,[key]:value}),before,original.slug+':'+key);
+    assert.notEqual(generate({...original,title:'Changed editorial title'}),before);
+    assert.notEqual(generate({...original,ccg_rating:Number(original.ccg_rating)===10?1:10}),before);
+  }
 });

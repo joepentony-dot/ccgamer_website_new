@@ -197,15 +197,18 @@ test('same-path thumbnail receipt permits unchanged page only for genuine same-s
   }
 });
 
-test('only a single immutable collections edit gets the unchanged-canonical-page proof',async()=>{
+test('only a single immutable allowlisted runtime edit gets the unchanged-canonical-page proof',async()=>{
   const collected={...previous,collections:['adventure']};
+  const fields={collections:['adventure'],pdf:'https://example.org/manual.pdf',disk:['https://example.org/game.d64'],download_status:'authorised',lemon:['https://www.lemon64.com/game/alpha'],zzap:['https://www.zzap64.co.uk/alpha']};
+  const eligible=[...Object.entries(fields).map(([key,value])=>({...previous,[key]:value})),{...previous,...fields}];
   for(const [submitted,current,priorRecords,submittedRecords,paths,wanted] of [
+    ...eligible.map(record=>[record,record,[previous,sibling],[record,sibling],[GAME_PATH],base]),
     [collected,collected,[previous,sibling],[collected,sibling],[GAME_PATH],base],
     [collected,{...collected,title:'Later'},[previous],[collected],[GAME_PATH],null],
     [{...collected,title:'Edited'},{...collected,title:'Edited'},[previous],[{...collected,title:'Edited'}],[GAME_PATH],null],
     [collected,collected,[previous,sibling],[collected,{...sibling,title:'Other edit'}],[GAME_PATH],null],
     [collected,collected,[previous],[collected],['resources/images/games/boxes-3d/alpha.webp'],null],
-    [{...previous,disk:['https://example.org/game.d64']},{...previous,disk:['https://example.org/game.d64']},[previous],[{...previous,disk:['https://example.org/game.d64']}],[GAME_PATH],null],
+    ...[{...collected,ccg_rating:9},{...collected,description:'New description'},{...collected,unrecognised:'new'}].map(record=>[record,record,[previous],[record],[GAME_PATH],null]),
     [previous,previous,[previous],[previous],[GAME_PATH],null]
   ]){
     const assets=paths.filter(path=>path!==GAME_PATH);

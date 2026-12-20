@@ -80,7 +80,7 @@ export function verifyPublishedThumbnailArtworkRevision(options) {
   return verifyCanonicalRevision(options, true, proof);
 }
 
-// Only an immutable receipt proving a collection-only edit may use this
+// Only an immutable receipt proving an allowlisted runtime-only edit may use this
 // path. Require the actual canonical HTML at its saved parent to match the
 // current repository page, as well as source and page ancestry and live HTML.
 export function verifyPublishedCatalogueOnlyRevision(options) {

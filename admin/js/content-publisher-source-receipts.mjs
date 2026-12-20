@@ -133,6 +133,9 @@ const uniqueGame = (games, slug) => {
   return found[0] || null;
 };
 const ownEqual = (a,b,key) => Object.hasOwn(a,key) === Object.hasOwn(b,key) && sameGameRecord(a[key],b[key]);
+// Explicitly allow only fields that do not affect generated canonical HTML
+// (including the static editorial rating stage). Unknown fields remain strict.
+const RUNTIME_ONLY_GAME_FIELDS = new Set(['collections','pdf','disk','download_status','lemon','zzap']);
 const editedKeys = (before, intended) => [...new Set([...Object.keys(before),...Object.keys(intended)])].filter(key => !ownEqual(before,intended,key));
 export function gameEditMatches(before, intended, current) {
   return Boolean(before && intended && current && ['slug','id','system'].every(key => ownEqual(before,intended,key) && ownEqual(intended,current,key)) &&
@@ -236,14 +239,15 @@ export async function checkSourceReceipt({receipt,config,request,verifyGame,veri
     permittedGameAssets(before,intended,receipt.assets);
     matches = receipt.kind === 'game-intake' ? !before && gameIntakeMatches(intended,latest) : gameEditMatches(before,intended,latest);
     expected=latest;
-    // Collections are runtime catalogue metadata; the canonical page generator
-    // does not consume them. Restrict the unchanged-page proof to an exact
-    // single-record, collection-only edit, with no asset mutation or newer
-    // version of that game. Unknown fields stay on the newer-page path.
+    // Some runtime catalogue fields do not change canonical HTML. This
+    // proof is limited to a nonempty, allowlisted single-record edit with
+    // exact current source, unchanged sibling records and no asset mutation.
+    // It does not waive publishing workflow or metadata validation.
+    const changedFields=before && intended ? editedKeys(before,intended) : [];
     if (receipt.kind === 'game-edit' && before && intended && matches &&
         sameGameRecord(intended,latest) && receipt.assets.length === 0 &&
         preparedComparison.files.length === 1 && preparedComparison.files[0].filename === GAME_PATH &&
-        sameGameRecord(editedKeys(before,intended),['collections']) &&
+        changedFields.length > 0 && changedFields.every(key=>RUNTIME_ONLY_GAME_FIELDS.has(key)) &&
         sameGameRecord(previous.filter(game=>game!==before),submitted.filter(game=>game!==intended))) {
       catalogueOnlyBaseSha=receipt.baseSha;
     }

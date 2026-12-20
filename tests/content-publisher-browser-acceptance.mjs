@@ -14,7 +14,7 @@ const repo='joepentony-dot/ccgamer_website_new';
 const root=process.cwd(), sourcePath='games/games.json', awardPath='data/zzap64-awards/1990.json';
 const description='This synthetic game description covers the original release, the controls, the artwork and the different stages. It gives readers factual context about the platform and explains how the archive brings together relevant video coverage, historical information and preserved reference material for retro game research.';
 const summary='A synthetic archive video description for a safe isolated browser rehearsal of the publishing tool.';
-const game={slug:'fixture-game',id:'fixture_game',system:'C64',title:'Fixture Game',sorttitle:'Fixture Game',year:1988,genres:['Action'],collections:[],description,videoid:'abcdefghijk',thumbnail:'resources/images/thumbnails/all/fixture-game.webp',pdf:'',disk:[],download_status:'',lemon:[],zzap:[],ccg_rating:6,ccg_rating_reason:'',credits:{publisher:['Fixture Publisher'],producer:'',coder:[],graphics:[],musician:[],re_releaser:[],developer:''},developer:''};
+const game={slug:'fixture-game',id:'fixture_game',system:'C64',title:'Fixture Game',sorttitle:'Fixture Game',year:1988,genres:['Action'],collections:['Adventure'],description,videoid:'abcdefghijk',thumbnail:'resources/images/thumbnails/all/fixture-game.webp',pdf:'',disk:[],download_status:'',lemon:[],zzap:[],ccg_rating:6,ccg_rating_reason:'',credits:{publisher:['Fixture Publisher'],producer:'',coder:[],graphics:[],musician:[],re_releaser:[],developer:''},developer:''};
 const feature={id:'fixture-video',type:'retro-specials',slug:'fixture-video',title:'Fixture Video',youtubeId:'ZYXWVUTSRQP',membersOnly:false,summary,description,seo:{title:'Fixture Video',description:summary},order:0,collection:'retro-specials',created_at:'2020-01-01T00:00:00Z'};
 const sha=value=>createHash('sha1').update(value).digest('hex');
 const blobs=new Map(),trees=new Map(),commits=new Map(),refs=new Map(),reviews=[];
@@ -192,6 +192,29 @@ try{
   assert.ok(!filesAt(reviews.at(-1).head.sha).has('resources/images/games/boxes-3d/fixture-game.webp'));
   simulateReviewedMerge(reviews.at(-1));simulateGameBuild('fixture-game');await click(page,'[data-action="check-source-receipt"]');await idle(page);assert.match(await page.locator('[data-source-receipt-status]').textContent(),/deployment verified/);
   reports.push('game edit → invalid source rejected → WebP box optimized → protected review → generated deployment → reviewed field/art rollback → verified deployment');
+  // Runtime-only edit must recover without inventing a generated HTML commit.
+  await page.reload();await page.waitForFunction(()=>document.body.dataset.publisherReady==='true');
+  await tab(page,'game');await page.locator('[data-game-edit-mode]').selectOption('edit');await page.locator('[data-game-edit-select]').selectOption('fixture-game');
+  await fill(page,'game','pdf','https://example.org/fixture-manual.pdf');
+  await page.locator('[data-game-collections] input[type="checkbox"]').first().uncheck({force:true});
+  await preflight(page,'game');
+  const runtimeParent=refs.get('main'),runtimePage='games/fixture-game/index.html',priorPublic=new Map(deployedFiles);
+  const previousRecord=JSON.parse(blobs.get(filesAt(runtimeParent).get(sourcePath)))[0];
+  await submit(page,'[data-publish-game]',reviews.length+1);
+  const nextRecord=JSON.parse(blobs.get(filesAt(reviews.at(-1).head.sha).get(sourcePath)))[0];
+  assert.deepEqual(Object.keys(nextRecord).filter(key=>JSON.stringify(nextRecord[key])!==JSON.stringify(previousRecord[key])).sort(),['collections','pdf']);
+  assert.equal(refs.get('main'),runtimeParent);
+  simulateReviewedMerge(reviews.at(-1));
+  assert.equal(filesAt(refs.get('main')).get(runtimePage),filesAt(runtimeParent).get(runtimePage));
+  const nextPublic=new Map(deployedFiles);deployedFiles=priorPublic;
+  await receiptValue(page,'game-edit','fixture-game');const runtimeWrites=writes.length;
+  await click(page,'[data-action="check-source-receipt"]');await idle(page);
+  assert.match(await page.locator('[data-source-receipt-status]').textContent(),/Public deployment is not yet confirmed/);
+  deployedFiles=nextPublic;
+  await click(page,'[data-action="check-source-receipt"]');await idle(page);
+  assert.match(await page.locator('[data-source-receipt-status]').textContent(),/deployment verified/);
+  assert.equal(writes.length,runtimeWrites);
+  reports.push('runtime-only manual and collection edit → protected review → stale catalogue blocked → unchanged canonical and exact live catalogue verified');
   // New intake: a lost dispatch response must not start another workflow after reload.
   await tab(page,'game');await page.locator('[data-game-edit-mode]').selectOption('create');await click(page,'[data-action="reset-game"]');
   await fill(page,'game','title','Fixture New Game');await page.locator('[data-game-field="system"]').selectOption('C64');await fill(page,'game','year',1988);

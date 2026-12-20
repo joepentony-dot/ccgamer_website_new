@@ -1,9 +1,9 @@
-import { sourceReceipts, isProduction, resolveReceiptContent } from './content-publisher-source-receipts.mjs?v=publisher-20261220-collections-receipt-v2';
+import { sourceReceipts, isProduction, resolveReceiptContent } from './content-publisher-source-receipts.mjs?v=publisher-20261220-runtime-receipt-scope';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { parseYoutubeReference } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, requireCurrentGameBaseline, updatedSourceUrls } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-collections-receipt-v2';
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-runtime-receipt-scope';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_OWNER = 'joepentony-dot';
 const DEFAULT_REPO = 'ccgamer_website_new';

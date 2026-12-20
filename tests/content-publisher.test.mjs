@@ -107,9 +107,9 @@ test('publisher keeps the established 3D-box path and removes the unavailable ga
 });
 
 test('existing-game updates can add 3D boxes without retaining game-music upload code or creating empty commits', () => {
-  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-collections-receipt-v2/);
+  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-runtime-receipt-scope/);
   const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
-  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-collections-receipt-v2/);
+  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-runtime-receipt-scope/);
   assert.match(editJs, /data-game-box3d-file/);
   assert.match(editJs, /resources\/images\/games\/boxes-3d\//);
   assert.doesNotMatch(editJs, /game-music|ccgUploadMusic|ccgValidateMusic|data-game-music-file/i);
@@ -235,14 +235,15 @@ test('new game publishing enforces the Lighthouse image contract', () => {
 });
 
 test('receipt and reconciler module URLs stay single-instance across all publisher entrypoints', () => {
-  const files = ['admin/content-publisher.html','admin/js/content-publisher.js','admin/js/content-publisher-status-reconciler.js',
-    'admin/js/content-publisher-existing-game-update.js','admin/js/content-publisher-image-optimizer.js'];
+  const files = ['admin/content-publisher.html', ...fs.readdirSync('admin/js')
+    .filter(file=>/^content-publisher.*\.(?:m?js)$/.test(file)).map(file=>'admin/js/'+file)];
   const byModule = new Map();
   for (const file of files) {
-    for (const match of fs.readFileSync(file,'utf8').matchAll(/(?:\.\/|\/admin\/js\/)(content-publisher-(?:source-receipts\.mjs|live-verification\.mjs|status-reconciler\.js|existing-game-update\.js|image-optimizer\.js))\?v=([^'"]+)/g)) {
+    for (const match of fs.readFileSync(file,'utf8').matchAll(/(?:\.\/|\/admin\/js\/)(content-publisher(?:\.js|-(?:source-receipts\.mjs|live-verification\.mjs|status-reconciler\.js|existing-game-update\.js|image-optimizer\.js)))(\?v=[^'"]+)?(?=['"])/g)) {
+      assert.ok(match[2],file+' uses an unversioned '+match[1]);
       const versions=byModule.get(match[1])||new Set();versions.add(match[2]);byModule.set(match[1],versions);
     }
   }
-  assert.equal(byModule.size,5);
+  assert.equal(byModule.size,6);
   for(const [name,versions] of byModule)assert.equal(versions.size,1,name);
 });

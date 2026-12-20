@@ -1,16 +1,16 @@
 import { RETIREMENT_SOURCES, planContentRetirement, verifyRetirementDeployment } from './content-publisher-retirement.mjs?v=20261220-retirement';
 import { validateGamePublisherSource } from './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
-import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=publisher-20261220-collections-receipt-v2';
+import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=publisher-20261220-runtime-receipt-scope';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-receipt-qualification';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-collections-receipt-v2';
+import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-runtime-receipt-scope';
 import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, sameGameRecord } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-collections-receipt-v2';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-runtime-receipt-scope';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
-import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision, verifyPublishedCatalogueOnlyRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-collections-receipt-v2';
+import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision, verifyPublishedCatalogueOnlyRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-runtime-receipt-scope';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -2157,7 +2157,7 @@ async function verifyGameReceiptLive(config,{receipt,revision,expected,assets,bo
     if(live.length!==expectedBytes.length||!live.every((byte,index)=>byte===expectedBytes[index]))return false;
   }
   // Artwork-only receipts retain the actual saved/merged revision as the
-  // ancestry anchor. A narrowly verified collections-only edit can also have
+  // ancestry anchor. A narrowly verified runtime-only edit can also have
   // unchanged HTML; all other catalogue edits require a newer generated page.
   const verify = thumbnailArtworkOnly ? verifyPublishedThumbnailArtworkRevision : boxArtworkOnly ? verifyPublishedBoxArtworkRevision : verifyPublishedGameRevision;
   const options={slug:receipt.slug,sourceSha:revision,thumbnailEvidence:thumbnailArtworkOnly,catalogueOnlyBaseSha,request:endpoint=>githubRequest(config,endpoint),siteOrigin:SITE_ORIGIN};
