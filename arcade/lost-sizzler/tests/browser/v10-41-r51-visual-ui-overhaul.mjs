@@ -558,7 +558,7 @@ try{
     // R286: the standard floor view starts far from the boss. Capture
     // original monster art from actual generated encounters, not mock actors.
     const bossSamples=[];
-    // The baseline job deliberately substitutes the R297 renderer. Retain its real sprite evidence rather than expecting the candidate-only artwork.
+    // The comparison job may substitute a historical renderer. Use its actual authored sprite owner, never infer a renderer version from the output directory.
     const captureLegacyR286Boss=async(page,label,floor)=>{
       const result=await page.evaluate(floor=>{
         const boss=host.enemies.find(e=>e.alive&&e.r114GrotesqueBoss&&Number(e.r114BossFloor)===floor);
@@ -977,8 +977,11 @@ try{
 
         if([5,10,15].includes(floor)){
           const historical=path.basename(output)==="dungeon-r125-visual-before";
-          if(historical){await captureLegacyR286Boss(capturePage,label,floor);}
-          else{await captureR286Boss(capturePage,label,floor);}
+          const usesR380=await capturePage.evaluate(()=>typeof r380DrawBossArt==="function"&&typeof r380BossCell==="function"&&typeof r380BossCells!=="undefined");
+          // Main has contained R380 art since R396; the before directory is not a version identifier.
+          // Only a genuinely older comparison renderer may use the legacy atlas contract.
+          if(historical&&!usesR380){await captureLegacyR286Boss(capturePage,label,floor);}
+          else{assert.ok(usesR380,"Candidate must retain R380 boss art");await captureR286Boss(capturePage,label,floor);}
         }
         if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function"))for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await captureR286Room(capturePage,label,kind)}
 
