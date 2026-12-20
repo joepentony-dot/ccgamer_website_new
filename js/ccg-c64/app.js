@@ -1995,6 +1995,15 @@ function resetMachine() {
   if (stageNote) stageNote.textContent = "C64 reset. Warp Load returned to normal 1× speed.";
   applyJoystickInput();
   setControlState(vault.snapshot());
+  // The original mounted Aztec CRT resets to a fresh zero-score game.
+  // Reset disposed the previous score reader; restore only its verified
+  // local cabinet, not a ranked attempt or a continuation of the old score.
+  if (activeLibraryEntryId === "owner-crt-more-aztec-challenge" &&
+      currentSessionGame.gameKey === "library:" + activeLibraryEntryId &&
+      mountedCartridge?.kind === "crt" && mountedCartridge.bytes instanceof Uint8Array) {
+    const entry = onlineLibraryEntries.find(item => item.id === activeLibraryEntryId);
+    if (entry) void mountSelectedArenaPreview(entry, mountedCartridge.bytes);
+  }
 }
 
 function setWarpLoad(value) {
