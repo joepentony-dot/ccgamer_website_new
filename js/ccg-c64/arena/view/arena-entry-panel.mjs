@@ -120,7 +120,7 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
   title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
   message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?GUEST_MEMBERSHIP_MESSAGE:p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
   toggle.hidden=!signed;toggle.disabled=playing||busy();toggle.textContent=p.mode==='ranked'?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS';toggle.setAttribute('aria-pressed',String(p.mode==='ranked'));
-  guestControls.hidden=login.hidden=register.hidden=p.mode!=='guest';disclosure.hidden=!signed||p.mode==='ranked';check.hidden=phase!=='submission-unknown';status.textContent=words;paintVisibility();
+  login.hidden=p.mode!=='guest';guestControls.hidden=register.hidden=login.hidden;disclosure.hidden=!signed||p.mode==='ranked';check.hidden=phase!=='submission-unknown';status.textContent=words;paintVisibility();
  }
  const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
  const focus=()=>{const member=bestMember;void participation.refresh().then(()=>{if(!disposed&&member===bestMember&&!busy()&&!bestTransport)void refreshBest();});};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
