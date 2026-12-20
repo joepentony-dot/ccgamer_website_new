@@ -1,6 +1,5 @@
 import './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
-import './content-publisher-existing-game-update.js?v=publisher-20261220-write-guard';
-import './content-publisher-status-reconciler.js?v=publisher-20261211-intake-status';
+import './content-publisher-status-reconciler.js?v=publisher-20261220-edit-baseline';
 import './content-publisher-completion-guard.js?v=publisher-20261211-source-preflight';
 
 const MAX_WIDTH = 1280;
@@ -94,6 +93,7 @@ async function optimiseBox3dSelectedImage(status) {
       maxWidth: BOX3D_MAX_WIDTH, maxHeight: BOX3D_MAX_HEIGHT,
       targetBytes: BOX3D_HARD_BYTES, hardBytes: BOX3D_HARD_BYTES
     });
+    if (boxFileInput?.files?.[0] !== original) return;
     const slug = String(slugInput?.value || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
     if (!slug) throw new Error('Enter the game slug before selecting a 3D box.');
     const file = new File([output], `${slug}.webp`, { type: 'image/webp', lastModified: Date.now() });
@@ -102,6 +102,7 @@ async function optimiseBox3dSelectedImage(status) {
     boxFileInput.files = transfer.files;
     status.textContent = `3D box ready: ${BOX3D_PREFIX}${slug}.webp · ${formatBytes(file.size)}.`;
   } catch (error) {
+    if (boxFileInput?.files?.[0] !== original) return;
     boxOptimisationFailed = true;
     status.textContent = `3D box optimisation stopped safely: ${error.message || error}. Select a replacement or clear the optional file before publishing.`;
   } finally {
@@ -171,6 +172,7 @@ async function optimiseSelectedImage() {
       ? original
       : new File([finalBlob], finalName, { type: 'image/webp', lastModified: original.lastModified || Date.now() });
 
+    if (fileInput.files?.[0] !== original) return;
     replaceFileSelection(finalFile);
     updateThumbnailPathToWebp(finalFile.name);
 
@@ -182,6 +184,7 @@ async function optimiseSelectedImage() {
       : `Optimised: ${formatBytes(original.size)} → ${formatBytes(finalFile.size)}${saving > 0 ? ` (${savingPercent}% smaller)` : ''} · ${dimensions} · WebP.`;
     setStatus(message, finalFile.size <= HARD_BYTES ? 'ok' : 'warning');
   } catch (error) {
+    if (fileInput.files?.[0] !== original) return;
     setStatus(`Automatic thumbnail optimisation stopped safely: ${error.message || error}. The original file remains on your computer; choose another image before publishing.`, 'error');
     clearSelectedFile();
   } finally {

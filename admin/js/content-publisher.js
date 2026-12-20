@@ -1,5 +1,5 @@
 import { ensureRole, startAccessMonitor } from './guard.js';
-import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220';
+import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 

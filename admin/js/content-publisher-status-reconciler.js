@@ -1,3 +1,5 @@
+import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-edit-baseline';
+import { readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
@@ -25,6 +27,8 @@ const recoveryState = {
   originalZzapValue: '',
   monitorBusy: false,
   retryBusy: false,
+  editBusy: false,
+  reloadBusy: false,
 };
 
 if (log && typeof MutationObserver === 'function') {
@@ -257,6 +261,7 @@ function installGameEditControls(form) {
       <label data-game-edit-select-wrap hidden>Existing game
         <select data-game-edit-select><option value="">Select a game…</option></select>
       </label>
+      <button type="button" class="ccg-btn ccg-btn--secondary" data-game-edit-reload hidden>Reload selected game from GitHub</button>
     </div>`;
   form.insertAdjacentElement('beforebegin', card);
 
@@ -266,7 +271,9 @@ function installGameEditControls(form) {
   card.querySelector('[data-game-edit-select]')?.addEventListener('change', (event) => {
     const game = recoveryState.games.find((item) => String(item?.slug || '') === String(event.currentTarget.value || ''));
     if (game) loadExistingGame(game);
+    else recoveryState.originalGame = null;
   });
+  card.querySelector('[data-game-edit-reload]')?.addEventListener('click', () => void reloadSelectedGame());
   document.querySelector('[data-action="reset-game"]')?.addEventListener('click', () => {
     if (mode) mode.value = 'create';
     setGameMode('create');
@@ -275,7 +282,7 @@ function installGameEditControls(form) {
 
 function installGameSubmitGuard(form) {
   form.addEventListener('submit', (event) => {
-    if (recoveryState.monitorBusy || recoveryState.retryBusy) {
+    if (recoveryState.monitorBusy || recoveryState.retryBusy || recoveryState.editBusy || recoveryState.reloadBusy) {
       event.preventDefault();
       event.stopImmediatePropagation();
       renderGameValidation(['A saved game is being monitored. Use the Status tab to follow its release before submitting another game.']);
@@ -284,7 +291,8 @@ function installGameSubmitGuard(form) {
     if (recoveryState.mode === 'edit') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      void updateExistingGame();
+      recoveryState.editBusy = true;
+      void ccgUpdateExistingGame(recoveryState.originalGame).finally(() => { recoveryState.editBusy = false; });
       return;
     }
 
@@ -389,6 +397,10 @@ async function refreshEditableGames() {
 function setGameMode(value) {
   recoveryState.mode = value === 'edit' ? 'edit' : 'create';
   const editing = recoveryState.mode === 'edit';
+  recoveryState.originalGame = null;
+  const select = document.querySelector('[data-game-edit-select]');
+  if (select) select.value = '';
+  document.querySelector('[data-game-edit-reload]')?.toggleAttribute('hidden', !editing);
   document.querySelector('[data-game-edit-search-wrap]')?.toggleAttribute('hidden', !editing);
   document.querySelector('[data-game-edit-select-wrap]')?.toggleAttribute('hidden', !editing);
   const button = document.querySelector('[data-publish-game]');
@@ -420,6 +432,11 @@ function renderGameOptions(filterValue) {
 }
 
 function loadExistingGame(game) {
+  // Files from a prior game must never be uploaded against the new selection.
+  for (const selector of ['[data-game-thumbnail-file]', '[data-game-box3d-file]']) {
+    const input = document.querySelector(selector);
+    if (input) { input.value = ''; input.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
   recoveryState.originalGame = clone(game);
   recoveryState.originalLemonValue = Array.isArray(game?.lemon) ? String(game.lemon[0] || '') : '';
   recoveryState.originalZzapValue = Array.isArray(game?.zzap) ? String(game.zzap[0] || '') : '';
@@ -473,144 +490,32 @@ function applyChipSelections(selector, values) {
   apply();
 }
 
-async function updateExistingGame() {
-  const original = recoveryState.originalGame;
-  if (!original) {
-    renderGameValidation(['Choose an existing game before updating.']);
-    return;
-  }
-
-  const entry = buildEditedEntry(original);
-  const errors = validateEditedEntry(entry);
-  renderGameValidation(errors);
-  if (errors.length) return;
-
-  let config;
+async function reloadSelectedGame() {
+  if (recoveryState.editBusy || recoveryState.reloadBusy) return;
+  const select = document.querySelector('[data-game-edit-select]');
+  const slug = String(select?.value || '');
+  if (!slug || recoveryState.mode !== 'edit') return setEditMessage('Choose a game before reloading.');
+  if (!window.confirm('Reload this game from GitHub? Unsaved fields and selected artwork will be discarded.')) return;
+  const button = document.querySelector('[data-game-edit-reload]');
+  recoveryState.reloadBusy = true;
+  if (button) button.disabled = true;
   try {
-    config = getGithubConfig();
+    const config = getGithubConfig();
+    const base = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
+    const source = await fetchGithubJsonFile({ ...config, branch: base }, SOURCE_PATH);
+    if (!Array.isArray(source.data)) throw new Error('GitHub returned invalid game data.');
+    const game = source.data.find(item => item?.slug === slug);
+    if (!game) throw new Error('This game no longer exists on the configured branch.');
+    if (recoveryState.mode !== 'edit' || select.value !== slug) return;
+    recoveryState.games = source.data;
+    loadExistingGame(game);
+    setEditMessage(`Loaded ${game.title || slug} from GitHub revision ${base.slice(0, 8)}. Review the fields before updating.`);
   } catch (error) {
-    renderGameValidation([error.message]);
-    return;
-  }
-
-  const button = document.querySelector('[data-publish-game]');
-  setButtonBusy(button, true, 'Updating…');
-  resetPipeline();
-  setPublisherPipelineStep('source', 'running', 'Updating');
-  activateStatusTab();
-  writePublisherLog(`Preparing game update: ${entry.title} (${entry.slug})`);
-
-  try {
-    const source = await fetchGithubJsonFile(config, SOURCE_PATH);
-    const index = source.data.findIndex((game) => String(game?.slug || '').toLowerCase() === String(original?.slug || '').toLowerCase()
-      || String(game?.id || '').toLowerCase() === String(original?.id || '').toLowerCase());
-    if (index < 0) throw new Error('The original game is no longer present in the current GitHub games.json. Refresh and select it again.');
-
-    const duplicate = source.data.find((game, gameIndex) => gameIndex !== index && (
-      String(game?.slug || '').toLowerCase() === entry.slug.toLowerCase()
-      || String(game?.id || '').toLowerCase() === entry.id.toLowerCase()
-    ));
-    if (duplicate) throw new Error(`The updated slug or ID is already used by ${duplicate.title || duplicate.slug}.`);
-
-    const collision = source.data.find((game, gameIndex) => gameIndex !== index && String(game?.thumbnail || '') === entry.thumbnail);
-    if (collision) throw new Error(`Thumbnail path is already used by ${collision.title || collision.slug}.`);
-
-    const nextGames = source.data.slice();
-    nextGames[index] = entry;
-    nextGames.sort(compareGames);
-    const files = [{ path: SOURCE_PATH, text: `${JSON.stringify(nextGames, null, 2)}\n` }];
-    const thumbnailFile = document.querySelector('[data-game-thumbnail-file]')?.files?.[0] || null;
-    if (thumbnailFile) {
-      files.push({ path: entry.thumbnail, base64: await fileToBase64(thumbnailFile) });
-    } else if (entry.thumbnail !== original.thumbnail && !(await githubFileExists(config, entry.thumbnail))) {
-      throw new Error(`Thumbnail does not exist in GitHub at ${entry.thumbnail}. Select the image file or restore the previous path.`);
-    }
-
-    const result = await commitFiles(config, files, `Update ${entry.title} via CCG Content Publisher`, entry.slug);
-    setPublisherPipelineStep('source', 'ok', result.mode === 'direct' ? 'Updated' : 'PR opened');
-    writePublisherLog(result.mode === 'direct' ? `Source commit created: ${result.commitSha}` : `Pull request created: ${result.prUrl}`);
-    saveStoredJob({
-      title: entry.title,
-      slug: entry.slug,
-      videoId: entry.videoid,
-      sourceSha: result.commitSha,
-      branch: config.branch,
-      status: result.mode === 'direct' ? 'pending' : 'pr',
-      updatedAt: new Date().toISOString()
-    });
-
-    recoveryState.originalGame = clone(entry);
-    if (result.mode === 'pr') {
-      ['metadata', 'pages', 'library', 'sitemaps', 'validation', 'live'].forEach((step) => setPublisherPipelineStep(step, 'running', 'Merge PR first'));
-      return;
-    }
-    await monitorPublication(config, readStoredJob());
-  } catch (error) {
-    setPublisherPipelineStep('source', 'error', 'Update failed');
-    writePublisherLog(`Game update failed: ${error.message}`, true);
+    setEditMessage(`Could not reload the game: ${error.message}`);
   } finally {
-    setButtonBusy(button, false, 'Update Game');
+    recoveryState.reloadBusy = false;
+    if (button) button.disabled = false;
   }
-}
-
-function buildEditedEntry(original) {
-  const developer = gameValue('developer');
-  const lemonValue = gameValue('lemonUrl');
-  const zzapValue = gameValue('zzapUrl');
-  return {
-    ...original,
-    system: gameValue('system').toUpperCase(),
-    id: gameValue('id'),
-    slug: gameValue('slug'),
-    title: gameValue('title'),
-    sorttitle: original?.title === gameValue('title') ? (original?.sorttitle || gameValue('title')) : gameValue('title'),
-    year: Number(gameValue('year')),
-    genres: checkedValues('[data-game-genres]'),
-    collections: checkedValues('[data-game-collections]'),
-    videoid: normalizeYoutubeId(gameValue('videoId')),
-    thumbnail: gameValue('thumbnail'),
-    pdf: gameValue('pdf'),
-    disk: parseLines(gameValue('disk')),
-    download_status: gameValue('downloadStatus'),
-    lemon: lemonValue === recoveryState.originalLemonValue ? (original?.lemon || []) : (lemonValue ? [lemonValue] : []),
-    zzap: zzapValue === recoveryState.originalZzapValue ? (original?.zzap || []) : (zzapValue ? [zzapValue] : []),
-    description: gameValue('description'),
-    ccg_rating: Number(gameValue('ccg_rating')),
-    ccg_rating_reason: gameValue('ccg_rating_reason'),
-    credits: {
-      ...(original?.credits || {}),
-      publisher: parseCommaList(gameValue('publisher')),
-      producer: gameValue('producer'),
-      coder: parseCommaList(gameValue('coder')),
-      graphics: parseCommaList(gameValue('graphics')),
-      musician: parseCommaList(gameValue('musician')),
-      re_releaser: parseCommaList(gameValue('reReleaser')),
-      developer
-    },
-    developer
-  };
-}
-
-function validateEditedEntry(entry) {
-  const errors = [];
-  if (!entry.title) errors.push('Title is required.');
-  if (!['C64', 'AMIGA'].includes(entry.system)) errors.push('System must be C64 or AMIGA.');
-  if (!Number.isInteger(entry.year) || entry.year < 1970 || entry.year > 2100) errors.push('Year must be between 1970 and 2100.');
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.slug)) errors.push('Slug must be lowercase kebab-case.');
-  if (!/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(entry.id)) errors.push('ID must be lowercase snake_case.');
-  const words = wordCount(entry.description);
-  if (words < SOURCE_MIN_WORDS) errors.push(`Description must contain at least ${SOURCE_MIN_WORDS} words. Current count: ${words}.`);
-  if (words > 165) errors.push('Description must be 165 words or fewer for the archive fallback.');
-  if (!/[.!?][”"']?$/.test(entry.description)) errors.push('Description must end at a sentence boundary.');
-  if (!/^[A-Za-z0-9_-]{11}$/.test(entry.videoid)) errors.push('A valid 11-character YouTube video ID is required.');
-  if (!entry.thumbnail.startsWith(THUMBNAIL_PREFIX) || !/\.(?:png|jpe?g|webp)$/i.test(entry.thumbnail)) errors.push(`Thumbnail must be an image inside ${THUMBNAIL_PREFIX}`);
-  if (!entry.genres.length) errors.push('Choose at least one genre.');
-  if (!entry.credits.publisher.length) errors.push('Publisher is required.');
-  if (!Number.isInteger(entry.ccg_rating) || entry.ccg_rating < 1 || entry.ccg_rating > 10) errors.push('CCG rating must be 1–10.');
-  if (entry.pdf && !isHttpUrl(entry.pdf)) errors.push('PDF/manual URL is not valid.');
-  entry.disk.forEach((url) => { if (!isHttpUrl(url)) errors.push(`Invalid disk/download URL: ${url}`); });
-  if (entry.disk.length && !['authorised', 'public-domain', 'freeware'].includes(entry.download_status)) errors.push('Select an authorised download permission before publishing download URLs.');
-  return errors;
 }
 
 async function resumeStoredPublication() {
@@ -973,41 +878,6 @@ async function githubFileExists(config, path) {
   } catch (error) {
     if (error.status === 404) return false;
     throw error;
-  }
-}
-
-async function commitFiles(config, files, message, slugHint) {
-  const branchPath = config.branch.split('/').map(encodeURIComponent).join('/');
-  const ref = await githubRequest(config, `/git/ref/heads/${branchPath}`);
-  const headSha = ref?.object?.sha;
-  const headCommit = await githubRequest(config, `/git/commits/${headSha}`);
-  const baseTree = headCommit?.tree?.sha;
-  if (!headSha || !baseTree) throw new Error(`Could not resolve ${config.branch} for editing.`);
-
-  const treeEntries = [];
-  for (const file of files) {
-    const blob = await githubRequest(config, '/git/blobs', {
-      method: 'POST',
-      body: file.base64 ? { content: file.base64, encoding: 'base64' } : { content: String(file.text || ''), encoding: 'utf-8' }
-    });
-    treeEntries.push({ path: file.path, mode: '100644', type: 'blob', sha: blob.sha });
-  }
-  const tree = await githubRequest(config, '/git/trees', { method: 'POST', body: { base_tree: baseTree, tree: treeEntries } });
-  const commit = await githubRequest(config, '/git/commits', { method: 'POST', body: { message, tree: tree.sha, parents: [headSha] } });
-
-  try {
-    await githubRequest(config, `/git/refs/heads/${branchPath}`, { method: 'PATCH', body: { sha: commit.sha, force: false } });
-    return { mode: 'direct', commitSha: commit.sha };
-  } catch (error) {
-    if (config.branch !== 'main') throw error;
-    const safeSlug = String(slugHint || 'game').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 42) || 'game';
-    const branch = `admin/update-${safeSlug}-${Date.now()}`;
-    await githubRequest(config, '/git/refs', { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: commit.sha } });
-    const pr = await githubRequest(config, '/pulls', {
-      method: 'POST',
-      body: { title: message, head: branch, base: 'main', body: 'Created by the CCG Content Publisher while editing an existing game. Merge after repository checks pass.' }
-    });
-    return { mode: 'pr', commitSha: commit.sha, branch, prUrl: pr?.html_url || '' };
   }
 }
 

@@ -1,4 +1,4 @@
-import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220';
+import { readPublishingHead, advancePublishingRef, requireCurrentGameBaseline, updatedSourceUrls } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_OWNER = 'joepentony-dot';
@@ -11,24 +11,18 @@ const CCG_EDIT_STORAGE_KEY = 'ccg_publisher_last_game_publication_v2';
 const CCG_EDIT_POLL_MS = 6000;
 const CCG_EDIT_TIMEOUT_MS = 75 * 60 * 1000;
 
-const ccgEditForm = typeof document !== 'undefined' ? document.querySelector('[data-game-form]') : null;
-if (ccgEditForm) ccgEditForm.addEventListener('submit', ccgInterceptExistingGameUpdate, { capture: true });
-
-async function ccgInterceptExistingGameUpdate(event) {
-  if (String(document.querySelector('[data-game-edit-mode]')?.value || '') !== 'edit') return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  await ccgUpdateExistingGame();
-}
-
-async function ccgUpdateExistingGame() {
+export async function ccgUpdateExistingGame(baseline) {
   const originalSlug = String(document.querySelector('[data-game-edit-select]')?.value || '').trim();
-  if (!originalSlug) return ccgEditValidation(['Choose an existing game before updating.']);
+  if (!originalSlug || baseline?.slug !== originalSlug) return ccgEditValidation(['Choose an existing game before updating.']);
 
   let config;
   try { config = ccgEditGithubConfig(); }
   catch (error) { return ccgEditValidation([error.message]); }
 
+  // Capture the selection, form and files synchronously before any repository request.
+  const entry = ccgBuildEditedGame(baseline);
+  const thumbnailFile = document.querySelector('[data-game-thumbnail-file]')?.files?.[0] || null;
+  const boxFile = document.querySelector('[data-game-box3d-file]')?.files?.[0] || null;
   const button = document.querySelector('[data-publish-game]');
   ccgEditButton(button, true, 'Updating…');
   ccgEditResetPipeline();
@@ -44,7 +38,7 @@ async function ccgUpdateExistingGame() {
     if (index < 0) throw new Error('The selected game is no longer present in GitHub. Refresh the publisher and select it again.');
 
     const original = source.data[index];
-    const entry = ccgBuildEditedGame(original);
+    requireCurrentGameBaseline(baseline, original, originalSlug);
     const errors = ccgValidateEditedGame(entry, source.data, index);
     ccgEditValidation(errors);
     if (errors.length) {
@@ -52,8 +46,6 @@ async function ccgUpdateExistingGame() {
       return;
     }
 
-    const thumbnailFile = document.querySelector('[data-game-thumbnail-file]')?.files?.[0] || null;
-    const boxFile = document.querySelector('[data-game-box3d-file]')?.files?.[0] || null;
     if (boxFile && boxFile.type !== 'image/webp') throw new Error('3D box optimisation has not finished. Wait for the “3D box ready” message and try again.');
     const sourceChanged = JSON.stringify(entry) !== JSON.stringify(original);
     const files = [];
@@ -122,6 +114,7 @@ async function ccgUpdateExistingGame() {
     await ccgMonitorEditWorkflow(config, result.commitSha, entry.slug);
   } catch (error) {
     ccgEditStep('source', 'error', 'Update failed');
+    ccgEditValidation([error.message]);
     ccgEditLog(`Game update failed: ${error.message}`, true);
   } finally {
     ccgEditButton(button, false, 'Update Game');
@@ -161,8 +154,8 @@ function ccgBuildEditedGame(original) {
     developer
   };
 
-  if (document.querySelector('[data-game-field="lemonUrl"]')) entry.lemon = ccgGameValue('lemonUrl') ? [ccgGameValue('lemonUrl')] : [];
-  if (document.querySelector('[data-game-field="zzapUrl"]')) entry.zzap = ccgGameValue('zzapUrl') ? [ccgGameValue('zzapUrl')] : [];
+  if (document.querySelector('[data-game-field="lemonUrl"]')) entry.lemon = updatedSourceUrls(original?.lemon, ccgGameValue('lemonUrl'));
+  if (document.querySelector('[data-game-field="zzapUrl"]')) entry.zzap = updatedSourceUrls(original?.zzap, ccgGameValue('zzapUrl'));
   return entry;
 }
 
@@ -176,6 +169,7 @@ function ccgValidateEditedGame(entry, games, index) {
   const words = String(entry.description || '').trim().split(/\s+/).filter(Boolean).length;
   if (words < 40) errors.push(`Description must contain at least 40 words. Current count: ${words}.`);
   if (words > 165) errors.push('Description must be 165 words or fewer.');
+  if (!/[.!?][”"']?$/.test(entry.description)) errors.push('Description must end at a sentence boundary.');
   if (!/^[A-Za-z0-9_-]{11}$/.test(entry.videoid)) errors.push('A valid 11-character YouTube video ID is required.');
   if (!entry.thumbnail.startsWith(CCG_EDIT_THUMB_PREFIX) || !/\.(?:png|jpe?g|webp)$/i.test(entry.thumbnail)) errors.push(`Thumbnail must be inside ${CCG_EDIT_THUMB_PREFIX}`);
   if (!entry.genres.length) errors.push('Choose at least one genre.');

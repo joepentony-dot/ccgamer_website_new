@@ -1,3 +1,11 @@
+## 20 December 2026 — Content Publisher reliability overhaul (candidate 2, not live)
+
+Continue existing PR #3407, prior head `c725541f79ec1843cfa6527fcca7d3ca0ad1bd7b` had a completed independent Codex review with no findings; at inspection three of nine native workflows had passed, two running and four queued. Main advanced to `789e027f62bc2f1704716084c9557a7379432801` through #3404; inspected intervening diff, only sitemap-pages.xml and sitemap.xml changed. Preserve both. Candidate 2 contains no public data or generated output change.
+
+Confirmed two different edit submit handlers were installed by the optimiser bootstrap; the earlier interceptor could bypass the status reconciler's busy/recovery guard, while the latter contained a separate stale writer. Retain the existing game-update module as the sole writer, call it from the reconciler with the original selected record, remove the older duplicate writer, and compare the whole original JSON record to the pinned current GitHub source before creating any Git objects. Array order and unknown/curated fields remain significant; object property order alone does not block. Capture input and selected artwork before asynchronous lookup. Busy or recovery operations block another submission. Add explicit “Reload selected game from GitHub” action, with confirmation before discarding unsaved fields or files. Preserve all original verified Lemon/Zzap URLs when their first URL is unchanged. Clear artwork on changing the game and prevent delayed image conversion from restoring cleared files. Preserve existing preflight, optional enrichment, guard and deployment policies.
+
+Local Node v24 syntax checks and 43/43 focused tests passed (publisher, write guard, 3D-box optimiser and completion guard); six new cases cover stale baseline, preserved URLs, single owner and asynchronous cleared artwork. No actual authenticated UI or live content write. New exact-head CI and independent review mandatory; owner merge authorisation still required. £0.
+
 ## 20 December 2026 — permanent Content Publisher reliability overhaul (candidate 1)
 
 Owner request and Master Control scope claim [7885294301](https://github.com/joepentony-dot/ccgamer_website_new/pull/3216#issuecomment-7885294301). Base `39ad8b759faf45eec5c907090c8eff1339d83620`; single ordinary admin candidate `fix/admin-publishing-reliability-20261220`. Preserve prior independent review, publishing/Pages ownership, all generated output, intro, catalogue, mobile performance, and registration/Arena/Dungeon owners. The private backend was previously paused; do not reinstate dormant music or duplicate the existing publishing chain. No paid expenditure.
@@ -8,13 +16,13 @@ Owner request and Master Control scope claim [7885294301](https://github.com/joe
 
 | Requirement | State and remaining acceptance |
 | --- | --- |
-| Concurrent repository changes / atomic transaction | Candidate 1: pinned game-edit, game artwork, video and award checks; 9 focused tests pass, native exact-head CI and review pending. Stale edit-form baseline detection across sessions remains open. |
-| Duplicate submission / idempotency | Existing new-game intake keeps deterministic branch; candidate guards uncertain ref updates; full repeated-submit, recovery after PR creation and duplicate video IDs still open. |
+| Concurrent repository changes / atomic transaction | Candidate 1: pinned game-edit, game artwork, video and award checks; 9 focused tests pass, native exact-head CI and review pending. Candidate 2 also blocks stale selected game baseline and provides explicit GitHub reload; native/browser acceptance pending. |
+| Duplicate submission / idempotency | Existing new-game intake keeps deterministic branch; candidate guards uncertain ref updates; candidate 2 consolidates competing edit handlers and gates in-flight edits; cross-session repeated-submit, recovery after PR creation and duplicate video IDs still open. |
 | Organised dashboard, wizard, progressive validation and previews | Existing unified publisher recovered; actual authenticated desktop/mobile UX audit and redesign open. |
 | Game/video add and update | Existing new-game, game-edit and new-feature routes retained; feature editing, real end-to-end transaction, cross-dataset association acceptance open. |
 | Verified credits, magazine reviews, UTA, YouTube | Existing enrichers retained; validate actual fixtures including source outage, wrong edition and unavailable video. No invented data. |
 | Curated descriptions and SEO | #3242 regression repaired and reviewed on exact `0b93c120`; retain three consumers and sitemap owner parity; run fresh end-to-end regression. |
-| Artwork / WebP | Existing image optimiser and new-game byte/dimension budget preserved, reads pinned; edit-media budget/verification and full real upload test open. |
+| Artwork / WebP | Existing image optimiser and new-game byte/dimension budget preserved, reads pinned; candidate 2 prevents old asynchronous artwork from reappearing after changing games; edit-media budget/verification and full real upload test open. |
 | Draft persistence/recovery and retries | Existing publication recovery retained; form/asset draft persistence and cross-refresh idempotency open. |
 | Secure publishing | Existing role guard/token separation preserved; server-authoritative least-privilege broker design and authenticated negative testing open; do not expose secrets. |
 | Validation and generated output | Existing workflows untouched except focused validation suite; actual new-game build, feature build, catalogue and archive parity pending. |

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
-import { readPublishingHead, advancePublishingRef } from '../admin/js/content-publisher-write-guard.mjs';
+import { readPublishingHead, advancePublishingRef, requireCurrentGameBaseline, updatedSourceUrls } from '../admin/js/content-publisher-write-guard.mjs';
 
 const baseSha = 'a'.repeat(40), commitSha = 'b'.repeat(40), otherSha = 'c'.repeat(40);
 function fixture({ heads = [baseSha], patchError, branch = 'main' } = {}) {
@@ -88,4 +88,38 @@ test('all source writers retain the immutable source revision for the resulting 
   assert.match(edit, /parents: \[headSha\]/);
   assert.match(js, /return advancePublishingRef\(/);
   assert.match(edit, /return advancePublishingRef\(/);
+});
+
+test('baseline accepts unchanged JSON record even if object key order changes', () => {
+  const baseline = { slug: 'test', credits: { publisher: ['A', 'B'], coder: 'C' } };
+  assert.doesNotThrow(() => requireCurrentGameBaseline(baseline, { credits: { coder: 'C', publisher: ['A', 'B'] }, slug: 'test' }, 'test'));
+});
+test('baseline blocks stale editorial copy, hidden credits, reordered arrays, deleted record and wrong selection', () => {
+  const baseline = { slug: 'test', description: 'curated', credits: { publisher: ['A', 'B'], coder: 'C' } };
+  for (const current of [
+    { ...baseline, description: 'new curated' },
+    { ...baseline, credits: { ...baseline.credits, coder: 'D' } },
+    { ...baseline, credits: { ...baseline.credits, publisher: ['B', 'A'] } },
+    { ...baseline, extra: 'new field' }, null
+  ]) assert.throws(() => requireCurrentGameBaseline(baseline, current, 'test'), /Nothing was saved/);
+  assert.throws(() => requireCurrentGameBaseline(baseline, baseline, 'other'), /Nothing was saved/);
+  assert.throws(() => requireCurrentGameBaseline(null, baseline, 'test'), /Nothing was saved/);
+});
+test('unchanged first source preserves every verified source URL', () => {
+  const urls = ['https://example.org/first', 'https://example.org/second'];
+  assert.deepEqual(updatedSourceUrls(urls, urls[0]), urls);
+  assert.deepEqual(updatedSourceUrls(urls, 'https://example.org/replacement'), ['https://example.org/replacement']);
+  assert.deepEqual(updatedSourceUrls(urls, ''), []);
+  assert.equal(updatedSourceUrls(undefined, ''), undefined);
+});
+test('single edit submit owner captures original baseline and blocks before Git object creation', () => {
+  const status = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
+  const edit = fs.readFileSync('admin/js/content-publisher-existing-game-update.js', 'utf8');
+  assert.match(status, /ccgUpdateExistingGame\(recoveryState.originalGame\)/);
+  assert.doesNotMatch(status, /async function (?:updateExistingGame|commitFiles)\(/);
+  assert.doesNotMatch(edit, /addEventListener\('submit'/);
+  assert.ok(edit.indexOf('requireCurrentGameBaseline(baseline, original, originalSlug)') < edit.indexOf('await ccgEditCommit(config'));
+  assert.match(status, /readPublishingHead\(endpoint => githubRequest\(config, endpoint\), config.branch\)/);
+  assert.match(status, /window.confirm\('Reload this game from GitHub/);
+  assert.match(status, /recoveryState.editBusy \|\| recoveryState.reloadBusy/);
 });

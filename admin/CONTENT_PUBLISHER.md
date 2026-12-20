@@ -18,7 +18,7 @@ The legacy Game Builder and Retro Video Builder remain available as fallbacks.
 
 Video additions, historical award additions and existing-game edits read the authoritative data at an immutable Git commit SHA. Their replacement is constructed against that same revision. New game intake keeps its separate staged branch, and its existing artwork checks use the same source revision. If the target branch changes before or during a direct write, publication stops rather than replacing a newer source file. Review current content before retrying.
 
-A lost response is reconciled against the exact commit at the target ref. Only a definite protected-main rejection on the original revision can use the existing pull-request fallback; ambiguous failures do not create another submission. Git ref updates are never forced. This is transaction-level protection, not yet full draft or cross-session editing recovery.
+A lost response is reconciled against the exact commit at the target ref. Only a definite protected-main rejection on the original revision can use the existing pull-request fallback; ambiguous failures do not create another submission. Git ref updates are never forced. Existing-game edits also compare the full original selected record with the pinned GitHub record before writing. If any field changed, save a copy of your draft and use **Reload selected game from GitHub** to explicitly discard and reload the latest fields and artwork. Unchanged source URL lists are retained. Switching games clears selected art and prevents old asynchronous image conversions from restoring it. This is transaction and stale-form protection, not yet full draft or cross-session editing recovery.
 
 ## Adding a game
 
