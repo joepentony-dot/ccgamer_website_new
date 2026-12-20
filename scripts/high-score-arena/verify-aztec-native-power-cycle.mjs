@@ -1,0 +1,83 @@
+// Same-mounted original cartridge emulator power-cycle qualification. No ranking or game
+// injection, snapshot restore, or browser-layout/authenticated backend claims.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {C64Machine} from '../../js/ccg-c64/core/machine.js';
+import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
+import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
+import {readAztecLocalScore} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
+import {mountFutureCabinet} from '../../js/ccg-c64/arena/view/future-cabinet.mjs';
+
+const root=resolve(import.meta.dirname,'../..'),hash=b=>createHash('sha256').update(b).digest('hex');
+const digest='5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795';
+const media=resolve(root,'emulator/c64/media/cartridge-replacements');
+const catalogue=JSON.parse(readFileSync(resolve(media,'active.json'),'utf8'));
+assert.equal(catalogue.ownerRedistributionAttested,true);
+assert.deepEqual(catalogue.games.filter(x=>x[0]==='Aztec Challenge'&&x[1]==='aztec-challenge.crt'),[['Aztec Challenge','aztec-challenge.crt',65728,digest,19]]);
+const crt=new Uint8Array(readFileSync(resolve(media,'aztec-challenge.crt')));
+assert.equal(crt.length,65728);assert.equal(hash(crt),digest);
+const roms={};for(const spec of HOSTED_C64_ROMS){
+ const b=new Uint8Array(readFileSync(resolve(root,'emulator/c64/firmware',spec.file)));
+ assert.equal(b.length,spec.bytes);assert.equal(hash(b),spec.sha256);roms[spec.key]=b;
+}
+// Real cabinet and score tracker, minimal local DOM for text assertions.
+const attrs=new Map(),panels=[];
+const node=()=>({textContent:'',children:[],removed:false,append(...items){this.children.push(...items);},remove(){this.removed=true;},setAttribute(){}});
+const doc={createElement:node};
+const stage={ownerDocument:doc,append(...items){panels.push(...items);},hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key)};
+const entry={id:'owner-crt-more-aztec-challenge',title:'Aztec Challenge',format:'crt',filename:'aztec-challenge.crt',url:'/emulator/c64/media/cartridge-replacements/aztec-challenge.crt',bytes:crt.length,sha256:digest,approved:true};
+async function load(){
+ const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
+ const n=panels.length;
+ const cabinet=await mountFutureCabinet({entry,bytes:crt,stage,doc,isCurrent:()=>true,getMachine:()=>m,load:async()=>({remove(){}}),rankedEnabled:false});
+ assert(cabinet);assert.equal(stage.getAttribute('data-ccg-arena-frame'),'aztec-challenge');
+ const [panel,board]=panels.slice(n);
+ assert.equal(panel.children[1].textContent,'—');
+ assert.equal(panel.children[2].textContent,'WAITING FOR SCORE');
+ assert.equal(board.children[1].textContent,'LEADERBOARD PENDING');
+ let frame=0,priorDeaths=0;
+ const losses=[],finals=[];
+ let previous='';
+ function step(mask=0,extraF1=null){
+  frame++;
+  if(frame===950||frame===958)m.cia1.setKey(...KEY_MAP.F1,frame===950);
+  if(extraF1!==null)m.cia1.setKey(...KEY_MAP.F1,extraF1);
+  m.joyPort1=255;m.joyPort2=255^mask;assert.equal(m.runFrame(),true);
+  const ram=m.mem.ram,r=m.vic2.regs,screenBase=(m.cia2.vicBank+((r[24]>>>4)*1024))&65535;
+  const vic={d011:r[17],d016:r[22],d018:r[24]};
+  const score=readAztecLocalScore(ram,screenBase,vic);
+  cabinet.observe(ram,{ran:true});
+  if(ram[3]===0x31&&ram[8]===1&&ram[2]!==priorDeaths){
+   losses.push({frame,from:priorDeaths,to:ram[2]});priorDeaths=ram[2];
+  }
+  const status=panel.children[2].textContent;
+  if(status.startsWith('FIRST FINAL')&&status!==previous)finals.push({frame,status});
+  previous=status;return {score,status,frame};
+ }
+ function dispose(){cabinet.dispose();assert.equal(panel.removed,true);assert.equal(board.removed,true);assert(!stage.hasAttribute('data-ccg-arena-frame'));}
+ return {m,panel,step,dispose,losses,finals,powerCycle(){m.reset();frame=0;priorDeaths=0;previous="";losses.length=0;finals.length=0;}};
+}
+
+const same=await load();let sample;
+for(let f=1;f<=1600;f++){
+ sample=same.step(f>=1000&&f<1029?16:0);
+ if(f>=1425){assert.equal(sample.status,'FIRST FINAL · 10 · NOT SUBMITTED');assert.equal(same.panel.children[1].textContent,'10');}
+}
+assert.deepEqual(same.finals,[{frame:1425,status:'FIRST FINAL · 10 · NOT SUBMITTED'}]);
+// The emulator's normal hard-reset API, NOT RUN/STOP or a fabricated RAM card.
+// Retain the same machine object and mounted cabinet; reset the test input clock.
+const before=same.m;same.powerCycle();assert.equal(same.m,before);
+for(let f=1;f<=2200;f++){
+ const mask=f>=1000&&f<1029?16:f>=1084&&f<1104?1:0;
+ sample=same.step(mask);
+ if(f<1641)assert(!sample.status.startsWith('FIRST FINAL'),`Previous final leaked after power cycle at frame ${f}`);
+ else {assert.equal(sample.status,'FIRST FINAL · 20 · NOT SUBMITTED');assert.equal(same.panel.children[0].textContent,'FIRST FINAL SCORE');assert.equal(same.panel.children[1].textContent,'20');}
+ if(f===1000){assert.equal(sample.score?.kind,'scorecard');assert.equal(sample.score.players[0].score,0);}
+}
+assert.deepEqual(same.finals,[{frame:1641,status:'FIRST FINAL · 20 · NOT SUBMITTED'}]);
+assert.deepEqual(same.losses,[1341,1408,1474,1543,1612].map((frame,i)=>({frame,from:i,to:i+1})).concat({frame:1615,from:5,to:0}));
+assert.equal(hash(same.m.mem.ram),'409b395211b924a91ba6c780fa47c53f9cdebb08cc81448740b54abc8d171e47');
+console.log('Same mounted cabinet: genuine emulator power cycle cleared first 10 and retained independent new final 20. No ranked submission.');
+same.dispose();
