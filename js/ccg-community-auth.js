@@ -213,6 +213,19 @@
       && !/[<>@\p{Cc}\p{Cf}\p{Co}\p{Cs}]/u.test(name);
   }
 
+  // Advisory client copy of the existing server email admission rule. The
+  // server must still enforce it and confirm mailbox ownership independently.
+  function signupEmailIsAdmissible(value) {
+    const email = String(value || '').trim();
+    if (Array.from(email).length < 5 || Array.from(email).length > 254) return false;
+    if (!/^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(email)) return false;
+    const [local, rawDomain] = email.split('@');
+    if (Array.from(local).length > 64) return false;
+    const domain = rawDomain.toLowerCase();
+    if (/(^|\.)(invalid|test|localhost|example)$/.test(domain)) return false;
+    return !/(^|\.)(example\.com|example\.net|example\.org|mailinator\.com|guerrillamail\.com|guerrillamail\.net|guerrillamail\.org|10minutemail\.com|yopmail\.com|temp-mail\.org|sharklasers\.com|getnada\.com|trashmail\.com|maildrop\.cc)$/.test(domain);
+  }
+
   function normalizeAuthError(error, context) {
     const raw = String(error && error.message || 'Unknown auth error');
     const lower = raw.toLowerCase();
@@ -351,6 +364,9 @@
       }
       if (!signupNameIsMeaningful(displayName, 2, 64)) {
         return setMessage('Choose a meaningful public display name (2–64 characters).', 'error');
+      }
+      if (!signupEmailIsAdmissible(email)) {
+        return setMessage('Please use a valid, permanent email address.', 'error');
       }
       if (password.length < 10) return setMessage('Password must be at least 10 characters.', 'error');
       signupPending = true;
