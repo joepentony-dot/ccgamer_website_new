@@ -484,18 +484,30 @@ function r382ContractCatalogue(floor){
     generators:["Silence the Foundry","generators",1,"Destroy the remaining summoning source.","Creatures pour out of a foul source deep in these halls. Destroy it before more arrive.",5,"hands","Runebreaker Gauntlets"],
     shrines:["Forgotten Blessings","shrines",1,"Restore the power of the remaining shrine.","An ancient shrine lies untouched. Awaken its blessing and tell me what you find.",3,"trinket","Rowan's Blessing"],
     secrets:["Behind the Stone","secrets",1,"Uncover the remaining concealed passage.","The builders left a hidden passage in these halls. Find its entrance; the stonework will give it away.",5,"head","Veilseeker Hood"],
+    nest:["The Dustweb Infestation","nest",1,"Clear the Dustweb Nest of its remaining spiders.","The nest is spreading into the passages. Destroy its brood so the halls are safe again.",7,"body","Silkward Vest"],
+    horde:["Break the Bone Horde","horde",1,"Destroy the remaining skeletons in the Bone Horde.","The dead have risen together. Shatter the horde before it can overrun the passages.",8,"hands","Bonebreaker Grips"],
+    boulder:["The Rolling Menace","boulder",1,"Trigger the rolling boulder, escape its lane and let it crash safely.","An unstable stone blocks a corridor. Release it from a safe position and get out of its path.",7,"feet","Stonepath Boots"],
+    expedition:["The Lost Expedition Notes","expedition",3,"Read all three scattered expedition notes and unlock their hidden supply cache.","The old expedition left its route in three separate chambers. Reassemble their findings to reveal the supplies.",8,"head","Wayfarer Circlet"],
+    runes:["The Four Bound Runes","runes",1,"Solve the linked four-rune puzzle by lighting every rune.","Four bound runes change each other's state. Restore all of them to open the sealed cache.",8,"trinket","Runebinder Pendant"],
+    stone:["The Silent Stone","stone",1,"Push the stone block along its track onto the pressure plate.","A stone mechanism guards a cache. Use its track and reset plate to restore the ancient lock.",8,"hands","Stonewright Gloves"],
+    brake:["Silence the Crossbows","brake",1,"Disable the marked crossbow gallery using its service brake.","A gallery's crossbows are still firing. Find the service brake beside the lane and lock the mechanism.",7,"body","Boltsward Mail"],
+    sluice:["The Three Cisterns","sluice",1,"Balance the three linked cisterns at two measures each.","The old water system is out of balance. Transfer water between its valves until all three cisterns are equal.",8,"trinket","Tidekeeper Charm"],
     rooms:["The Uncharted Halls","rooms",3,"Survey three unexplored chambers beyond the sanctuary.","Our maps have blank spaces. Visit the unexplored halls and return with knowledge of what lies beyond.",4,"feet","Cartographer Boots"]
   };
   const preferences={
-    "MARA STONEWARD":["wardens","arena","rescue","champions","timed"],
-    "ELARA QUILL":["memory","secrets","rooms","torches"],
-    "GARRICK ASH":["wardens","champions","timed","arena","generators"],
-    "SISTER ROWAN":["torches","shrines","rescue","memory"],
-    "BRAM COPPERHAND":["bridge","generators","arena","secrets"],
-    "TAMSIN VEIL":["rescue","secrets","rooms","timed"],
-    "OSRIC FEN":["memory","timed","rooms","torches"]
+    "MARA STONEWARD":["horde","nest","wardens","arena","rescue","champions","timed"],
+    "ELARA QUILL":["expedition","runes","memory","secrets","rooms","torches"],
+    "GARRICK ASH":["horde","brake","wardens","champions","timed","arena","generators"],
+    "SISTER ROWAN":["sluice","torches","shrines","rescue","memory"],
+    "BRAM COPPERHAND":["stone","brake","boulder","bridge","generators","arena","secrets"],
+    "TAMSIN VEIL":["nest","expedition","rescue","secrets","rooms","timed"],
+    "OSRIC FEN":["runes","sluice","stone","memory","timed","rooms","torches"]
   };
-  const order=[...new Set([...(preferences[base.name]||[]),...Object.keys(adventures)])];
+  // Give rare, generated optional encounters a chance before ubiquitous
+  // room surveys and hordes, while retaining each resident's preferences.
+  const rare=["brake","sluice","stone","runes","expedition","boulder","nest"];
+  const preferred=preferences[base.name]||[];
+  const order=[...new Set([...preferred.filter(k=>rare.includes(k)),...rare,...preferred,...Object.keys(adventures)])];
   return order.map(key=>{
     const [title,stat,goal,task,brief,gold,slot,rewardName]=adventures[key];
     const rarity=floor>=11?"GOLD MEDAL":floor>=6||key==="wardens"?"SIZZLER":"UNCOMMON";
@@ -511,12 +523,59 @@ function r382ContractTargets(hostState,stat){
   if(stat==="generators")return targets(hostState.generators,q=>q.alive===false);
   if(stat==="shrines")return targets(hostState.shrines,q=>q.active===false);
   if(stat==="secrets")return targets(hostState.doors,q=>q.discovered===true||(q.hidden===false&&!q.locked),q=>q.type==="secret"||q.secretPassage);
+  // R477: bind optional encounters to their existing persistent state owners.
+  // Missing mechanisms, incomplete generated layouts and retired targets are
+  // not offers. The same IDs stay available to progress after completion.
+  if(stat==="nest"||stat==="horde"){
+    const encounter=stat==="nest"?hostState.spiderNest:hostState.skeletonHorde;
+    if(!encounter?.id||!Array.isArray(encounter.enemyIds)||!encounter.enemyIds.length||new Set(encounter.enemyIds).size!==encounter.enemyIds.length)return [];
+    const group=encounter.enemyIds.map(id=>(hostState.enemies||[]).find(e=>e.id===id));
+    if(group.some(e=>!e)||group.some(e=>stat==="nest"?e.spiderNestId!==encounter.id:e.skeletonHordeId!==encounter.id))return [];
+    const remaining=group.some(e=>e.alive===true);
+    if(remaining===Boolean(encounter.cleared))return [];
+    return [{id:String(encounter.id),roomId:encounter.roomId,done:encounter.cleared===true&&group.every(e=>e.alive===false)}];
+  }
+  if(stat==="boulder"){
+    const b=hostState.boulderTrap;
+    if(!b?.id||!b.start||!b.end||![b.start.x,b.start.y,b.end.x,b.end.y].every(Number.isSafeInteger)||Math.abs(b.start.x-b.end.x)+Math.abs(b.start.y-b.end.y)<2||(b.start.x!==b.end.x&&b.start.y!==b.end.y))return [];
+    if(!b.cleared&&b.triggered&&!b.active)return [];
+    return [{id:String(b.id),roomId:b.roomId,done:b.cleared===true}];
+  }
+  if(stat==="expedition"){
+    const rows=(hostState.switches||[]).filter(q=>q.r300Expedition);
+    if(rows.length!==3||new Set(rows.map(q=>q.id)).size!==3||new Set(rows.map(q=>q.r300Index)).size!==3||!rows.every(q=>q.id&&Number.isInteger(q.r300Index)&&q.r300Index>=0&&q.r300Index<3&&q.r300CacheId===rows[0].r300CacheId&&((q.active===true&&q.toggled!==true)||(q.active===false&&q.toggled===true))))return [];
+    const cache=(hostState.chests||[]).find(q=>q.id===rows[0].r300CacheId&&q.r300ExpeditionCache);
+    if(!cache||rows.every(q=>q.toggled===true)&&!(cache.active||cache.opened))return [];
+    return targets(rows,q=>q.toggled===true&&q.active===false);
+  }
+  if(stat==="runes"||stat==="stone"||stat==="brake"||stat==="sluice"){
+    const v=({runes:hostState.r309Runes,stone:hostState.r321Stone,brake:hostState.r341Brake,sluice:hostState.r405Sluice})[stat];
+    if(!v?.id)return [];
+    const switches=hostState.switches||[],chests=hostState.chests||[];
+    let done=false,valid=false;
+    if(stat==="runes"){
+      const pads=switches.filter(q=>q.r309Rune&&String(q.id).startsWith(v.id+"-"));
+      done=v.phase==="solved";
+      valid=(done||["ready","active"].includes(v.phase))&&Number.isInteger(v.bits)&&v.bits>=0&&v.bits<=15&&(done?v.bits===15:v.bits!==15)&&pads.length===4&&[0,1,2,3].every(i=>pads.some(q=>q.id===v.id+"-"+i&&q.r309RuneIndex===i&&(done||q.active===true)))&&chests.some(q=>q.id===v.cacheId&&q.r309RuneCache);
+    }else if(stat==="stone"){
+      done=v.phase==="solved";
+      valid=(done||["ready","active"].includes(v.phase))&&(!done||v.block?.x===v.plate?.x&&v.block?.y===v.plate?.y)&&Array.isArray(v.track)&&v.track.length>=3&&v.track.some(q=>q.x===v.block?.x&&q.y===v.block?.y)&&v.track.some(q=>q.x===v.plate?.x&&q.y===v.plate?.y)&&switches.some(q=>q.id===v.resetId&&q.r321Reset&&(done||q.active===true))&&chests.some(q=>q.id===v.cacheId&&q.r321StoneCache);
+    }else if(stat==="brake"){
+      const hazard=(hostState.hazardRooms||[]).find(q=>q.id===v.hazardId&&q.roomId===v.roomId&&q.type==="arrows"&&q.r298ArrowMechanism);
+      done=Boolean(hazard&&(hazard.r341Disabled||hazard.v142WardenCleansed));
+      valid=Boolean(hazard&&(done||v.phase==="ready")&&switches.some(q=>q.id===v.id&&q.r341Brake&&q.hazardId===v.hazardId&&(done||q.active===true)));
+    }else{
+      done=v.phase==="solved"||v.phase==="claimed";
+      valid=(done||v.phase==="ready")&&Array.isArray(v.levels)&&v.levels.length===3&&v.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=6)&&v.levels.reduce((a,b)=>a+b,0)===6&&(!done||v.levels.every(n=>n===2))&&[0,1,2,3].every(i=>switches.some(q=>q.id===v.id+"-"+i&&q.r405Sluice===i&&(done||i===3||q.active===true)));
+    }
+    return valid?[{id:String(v.id),roomId:v.roomId,done}]:[];
+  }
   const q=({rescue:hostState.rescue,memory:hostState.memoryPuzzle,torches:hostState.sequenceTorchPuzzle,bridge:hostState.weightBridge})[stat];
   if(!q)return [];
   return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true,roomId:q.roomId}];
 }
-function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null){
-  const catalogue=r382ContractCatalogue(floor);
+function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null,recentStats=[]){
+  const recent=new Set(recentStats),catalogue=r382ContractCatalogue(floor).sort((a,b)=>Number(recent.has(a.stat))-Number(recent.has(b.stat)));
   const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat));
   const visited=new Set(hostState.enteredRoomIds||[]);visited.add(currentRoom);
   const roomTargets=(worldState?.rooms||[]).filter(r=>r&&!r.optional&&!r.sanctuary&&r.id!==worldState.startRoomId&&!visited.has(r.id)).map(r=>r.id);
@@ -527,7 +586,14 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
       continue;
     }
     if(spec.stat==="wardens"&&(hostState.sigilResolved||hostState.sigilRoomId==null||r382ContractTargets(hostState,"wardens").some(q=>q.done)))continue;
-    const remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done);
+    let remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done);
+    // Do not issue a new champion contract that consumes an existing
+    // encounter's mandatory or named target. Legacy saved IDs remain valid.
+    if(spec.stat==="champions"){
+      const independent=new Set((hostState.enemies||[]).filter(q=>q.champion&&q.alive===true&&!q.sigilDefender&&!q.exitWarden&&!q.bridgeThief&&!q.r115TrialTarget&&!q.skeletonHordeId&&!q.spiderNestId).map(q=>String(q.id)));
+      remaining=remaining.filter(q=>independent.has(q.id));
+    }
+    if(spec.stat==="boulder"&&hostState.boulderTrap?.triggered)continue;
     if(remaining.length<spec.goal)continue;
     const selected=spec.stat==="wardens"?remaining:remaining.slice(0,spec.goal);
     return {...spec,...(spec.stat==="wardens"?{goal:selected.length}:{}),encounterTargets:selected.map(q=>q.id),targetHints:selected.map(q=>q.label).filter(Boolean)};
@@ -579,7 +645,14 @@ function r418ContractPlan(p,target){
     return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":"progress"};
   }
   const existing=[...history,...([run.r349Contracts?.[key]]),...r414FloorResidentContracts(run)].filter(Boolean);
-  const spec=practice?r349ContractSpec(5):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y));
+  // Recent floors only influence preference, never eligibility. An
+  // otherwise valid repeating quest is better than offering nothing.
+  const previousStats=[];
+  for(let f=Math.max(1,run.floor-2);f<run.floor;f++){
+    const k=String(f);
+    for(const old of [run.r349Contracts?.[k],...(run.r382ContractHistory?.[k]||[]),...Object.entries(run.r383ResidentContracts||{}).filter(([id])=>id===k||id.startsWith(k+":")).map(([,q])=>q)])if(old?.stat)previousStats.push(old.stat);
+  }
+  const spec=practice?r349ContractSpec(5):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y),previousStats);
   if(!spec)return {...base,action:"none"};
   const next={...spec,...(spec.reward?{reward:{...spec.reward,rarity:run.floor>=11?"GOLD MEDAL":run.floor>=6||spec.stat==="wardens"?"SIZZLER":"UNCOMMON"}}:{}),baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
   if(Array.isArray(next.roomTargets)){
