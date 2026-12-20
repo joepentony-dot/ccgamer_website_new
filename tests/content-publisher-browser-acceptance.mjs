@@ -152,6 +152,16 @@ try{
   await receiptValue(page,'game-intake','fixture-new-game');await click(page,'[data-action="resume-source-intake"]');
   await page.waitForFunction(()=>document.querySelector('[data-publisher-recovery-message]').textContent.includes('previous workflow dispatch is unconfirmed'));
   assert.equal(dispatches,1);reports.push('new game → WebP thumbnail → isolated intake → ambiguous dispatch recovery without duplication');
+  // Retirement UI never mutates a catalogue or ref, and cannot verify an unmerged review.
+  await tab(page,'status');const beforeRetirement=writes.length;
+  await page.locator('[data-retirement-type]').selectOption('game');
+  await page.locator('[data-retirement-slug]').fill('fixture-game');
+  await click(page,'[data-action="audit-retirement"]');await idle(page);
+  assert.match(await page.locator('[data-retirement-status]').textContent(),/Repository audit and review are required/);
+  assert.equal(await page.locator('[data-retirement-command]').inputValue(),'node scripts/plan-content-retirement.mjs game fixture-game');
+  await page.locator('[data-retirement-pr]').fill('999');await click(page,'[data-action="verify-retirement"]');await idle(page);
+  assert.match(await page.locator('[data-retirement-verify-status]').textContent(),/not been verified as merged/);
+  assert.equal(writes.length,beforeRetirement);reports.push('retirement audit read-only; unmerged review rejected');
   // Mobile viewport: actual dashboard and controls have no horizontal overflow.
   await page.setViewportSize({width:390,height:844});await tab(page,'overview');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile overview overflow');await tab(page,'status');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile recovery overflow');
   reports.push('mobile overview and recovery navigation');

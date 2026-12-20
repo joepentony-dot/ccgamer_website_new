@@ -1,15 +1,16 @@
+import { RETIREMENT_SOURCES, planContentRetirement, verifyRetirementDeployment } from './content-publisher-retirement.mjs?v=20261220-retirement';
 import { validateGamePublisherSource } from './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
-import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=20261220-artwork-recovery';
+import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=20261220-retirement';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-dashboard';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-qualification';
+import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-retirement';
 import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, sameGameRecord } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-qualification';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-retirement';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
-import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-qualification';
+import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-retirement';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -214,6 +215,11 @@ function bindEvents() {
   document.querySelector('[data-action="resume-source-intake"]')?.addEventListener('click', () => void inspectSelectedSource(true));
   document.querySelector('[data-action="rollback-source-receipt"]')?.addEventListener('click', () => void rollbackSelectedSource());
   document.querySelector('[data-action="forget-source-receipt"]')?.addEventListener('click', forgetSelectedSource);
+  document.querySelector('[data-action="audit-retirement"]')?.addEventListener('click',() => void auditSelectedRetirement());
+  document.querySelector('[data-action="verify-retirement"]')?.addEventListener('click',() => void verifySelectedRetirement());
+  for(const node of document.querySelectorAll('[data-retirement-type],[data-retirement-slug],[data-retirement-pr],[data-github-token],[data-github-owner],[data-github-repo],[data-github-branch]')){
+    node.addEventListener('input',clearRetirementAudit);node.addEventListener('change',clearRetirementAudit);
+  }
   document.querySelector('[data-source-receipt-select]')?.addEventListener('change', renderSourceReceiptDetails);
   document.addEventListener('ccg:source-receipts-changed', () => renderSourceReceiptOptions());
   document.addEventListener('ccg:source-verify-after-build',event => void autoVerifyGameReceipt(event.detail));
@@ -1971,6 +1977,70 @@ function renderDashboard() {
     catch { activity.textContent = 'Saved receipts unavailable for this connection.'; }
   }
 }
+let retirementGeneration=0;
+function clearRetirementAudit() {
+  retirementGeneration++;
+  const command=document.querySelector('[data-retirement-command]');
+  if(command){command.value='';command.hidden=true;}
+  const status=document.querySelector('[data-retirement-status]');
+  if(status)status.textContent='Run a fresh retirement audit. Nothing has been removed.';
+  const verification=document.querySelector('[data-retirement-verify-status]');
+  if(verification)verification.textContent='Run a fresh verification after the reviewed removal.';
+}
+async function auditSelectedRetirement() {
+  if(document.body.dataset.publisherOperation||isGamePublisherBusy()||state.featureBusy)return;
+  clearRetirementAudit();
+  const generation=retirementGeneration;
+  const status=document.querySelector('[data-retirement-status]'),command=document.querySelector('[data-retirement-command]');
+  const button=document.querySelector('[data-action="audit-retirement"]');
+  const type=document.querySelector('[data-retirement-type]').value,slug=document.querySelector('[data-retirement-slug]').value.trim();
+  document.body.dataset.publisherOperation='retirement-audit';button.disabled=true;
+  try {
+    const config=getGithubConfig();
+    if(!isProduction(config))throw new Error('Select production main to audit the existing catalogue.');
+    if(type==='game')sourceReceipts(config).assertAvailable('game-edit',slug);
+    else if(featureReceiptStore(config).get(type,slug)?.status && featureReceiptStore(config).get(type,slug).status!=='live')throw new Error('Resolve the saved feature publication before retirement.');
+    status.textContent='Checking immutable catalogue and dependencies. No writes…';
+    const head=await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch);
+    const datasets=Object.fromEntries(await Promise.all(Object.entries(RETIREMENT_SOURCES).map(async ([name,path])=>[name,await fetchGithubJsonFile({...config,branch:head},path)])));
+    const plan=planContentRetirement({type,slug,head,datasets});
+    if(!sameConnection(config)||generation!==retirementGeneration||await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch)!==head)throw new Error('Source or selection changed. Run a fresh audit.');
+    status.textContent=plan.record.title+' · '+plan.route+' · '+plan.dependencies.length+' catalogue dependency/dependencies. '+(plan.dependencies.length?'Blocked by '+plan.dependencies.map(row=>row.type+'/'+row.slug).join(', ')+'. ':'Catalogue-only check complete. ')+'Repository audit and review are required; nothing deleted.';
+    command.value='node scripts/plan-content-retirement.mjs '+type+' '+slug;
+    command.hidden=false;
+  }catch(error){if(generation===retirementGeneration)status.textContent='Retirement blocked: '+error.message;}
+  finally{delete document.body.dataset.publisherOperation;button.disabled=false;}
+}
+
+async function verifySelectedRetirement() {
+  if(document.body.dataset.publisherOperation||isGamePublisherBusy()||state.featureBusy)return;
+  const generation=retirementGeneration,status=document.querySelector('[data-retirement-verify-status]'),button=document.querySelector('[data-action="verify-retirement"]');
+  const type=document.querySelector('[data-retirement-type]').value,slug=document.querySelector('[data-retirement-slug]').value.trim(),prNumber=Number(document.querySelector('[data-retirement-pr]').value);
+  document.body.dataset.publisherOperation='retirement-verify';button.disabled=true;
+  try {
+    if(!Object.hasOwn(RETIREMENT_SOURCES,type)||!/^([a-z0-9]+-)*[a-z0-9]+$/.test(slug)||slug.length>180||!Number.isSafeInteger(prNumber)||prNumber<1)throw new Error('Enter a valid exact slug and merged review number.');
+    const config=getGithubConfig();if(!isProduction(config))throw new Error('Select production main.');
+    const repo=(config.owner+'/'+config.repo).toLowerCase(),branch='admin/publisher-retirement/'+type+'/'+slug;
+    const pr=await githubRequest(config,'/pulls/'+prNumber);
+    if(pr?.merged!==true||pr.state!=='closed'||pr.head?.ref!==branch||pr.head?.repo?.full_name?.toLowerCase()!==repo||pr.base?.ref!=='main'||pr.base?.repo?.full_name?.toLowerCase()!==repo||!/^([a-f0-9]{40})$/.test(pr.merge_commit_sha||'')||!/^([a-f0-9]{40})$/.test(pr.base.sha||'')||!/^([a-f0-9]{40})$/.test(pr.head.sha||''))throw new Error('The exact retirement review has not been verified as merged.');
+    const head=await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch),pinned={...config,branch:head};
+    const ancestry=await githubRequest(config,'/compare/'+pr.merge_commit_sha+'...'+head);
+    if(ancestry?.behind_by!==0||!['ahead','identical'].includes(ancestry.status))throw new Error('The reviewed retirement is not an ancestor of current main.');
+    const sourcePath=RETIREMENT_SOURCES[type],route=(type==='game'?'games':type)+'/'+slug;
+    const merged=await githubRequest(config,'/git/commits/'+pr.merge_commit_sha);
+    const previous=merged?.parents?.[0]?.sha;
+    if(merged?.sha!==pr.merge_commit_sha||!/^([a-f0-9]{40})$/.test(previous||''))throw new Error('The immutable pre-merge parent could not be verified.');
+    const [before,submitted,current]=await Promise.all([previous,pr.head.sha,head].map(sha=>fetchGithubJsonFile({...config,branch:sha},sourcePath)));
+    if(!Array.isArray(before)||before.filter(row=>row?.slug===slug).length!==1||!Array.isArray(submitted)||submitted.some(row=>String(row?.slug||'').toLowerCase()===slug)||!Array.isArray(current)||current.some(row=>String(row?.slug||'').toLowerCase()===slug))throw new Error('The reviewed source removal cannot be confirmed.');
+    for(const file of [route+'/index.html',route+'.html'])if(await githubFileExists(pinned,file))throw new Error('A committed route still exists: '+file);
+    status.textContent='Checking public catalogue, retired routes and sitemap index…';
+    const live=await verifyRetirementDeployment({type,slug,expectedRecords:current});
+    if(generation!==retirementGeneration||!sameConnection(config)||await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch)!==head)throw new Error('Source or selection changed during verification.');
+    status.textContent=live?'Reviewed retirement verified: current public catalogue, both route responses and all listed sitemaps confirm removal.':'Public retirement is not yet confirmed. Inspect deployment and sitemap; do not repeat deletion.';
+  }catch(error){if(generation===retirementGeneration)status.textContent='Retirement not verified: '+error.message;}
+  finally{delete document.body.dataset.publisherOperation;button.disabled=false;}
+}
+
 async function runPublishingPreflight(kind) {
   if (document.body.dataset.publisherOperation || isGamePublisherBusy() || state.featureBusy) return preflightResult(kind, 'blocked', 'Wait for the active publishing operation.');
   const button = document.querySelector('[data-preflight="' + kind + '"]');
@@ -2070,7 +2140,7 @@ function forgetSelectedSource() {
     if(row && window.confirm('Forget only this browser receipt? GitHub commits, reviews, saved builds and live content will not be cancelled or rolled back. Inspect unresolved work first.')) { store.forget(row);renderSourceReceiptOptions(); }
   } catch(error){sourceReceiptMessage(error.message);}
 }
-async function verifyGameReceiptLive(config,{receipt,revision,expected,assets,boxArtworkOnly}) {
+async function verifyGameReceiptLive(config,{receipt,revision,expected,assets,boxArtworkOnly,thumbnailArtworkOnly}) {
   // Verify exact deployed catalogue and every newly supplied/rolled-back image.
   const publicGames=await fetchJson('/games/games.json');
   const matches=Array.isArray(publicGames)?publicGames.filter(game=>game?.slug===receipt.slug):[];
@@ -2084,8 +2154,8 @@ async function verifyGameReceiptLive(config,{receipt,revision,expected,assets,bo
   }
   // Artwork-only receipts retain the actual saved/merged revision as the
   // ancestry anchor; catalogue edits still require a newer generated page.
-  const verify = boxArtworkOnly ? verifyPublishedBoxArtworkRevision : verifyPublishedGameRevision;
-  return verify({slug:receipt.slug,sourceSha:revision,request:endpoint=>githubRequest(config,endpoint),siteOrigin:SITE_ORIGIN});
+  const verify = thumbnailArtworkOnly ? verifyPublishedThumbnailArtworkRevision : boxArtworkOnly ? verifyPublishedBoxArtworkRevision : verifyPublishedGameRevision;
+  return verify({slug:receipt.slug,sourceSha:revision,thumbnailEvidence:thumbnailArtworkOnly,request:endpoint=>githubRequest(config,endpoint),siteOrigin:SITE_ORIGIN});
 }
 async function inspectSelectedSource(resume) {
   if(document.body.dataset.publisherOperation||isGamePublisherBusy())return sourceReceiptMessage('Another publishing operation is active.');

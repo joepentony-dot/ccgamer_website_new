@@ -480,6 +480,26 @@
         <small>Game edits and newly added award years support reviewed rollback. Removing a published game route needs a separate catalogue and dependency review.</small>
       </div>
 
+      <section class="publisher-card publisher-card--subtle" aria-labelledby="retirement-heading">
+        <h3 id="retirement-heading">Retire published content safely</h3>
+        <p>Audit an exact game or feature before requesting removal. This checks pinned source and catalogue links only; repository dependencies and generated routes require the separate retirement planner and independent review. It never deletes content.</p>
+        <div class="publisher-grid publisher-grid--2">
+          <label>Content type<select data-retirement-type>
+            <option value="game">Game</option>
+            <option value="retro-specials">Retro Specials</option>
+            <option value="retro-events">Retro Events</option>
+            <option value="amiga-demo-music">Amiga Demo / Music</option>
+          </select></label>
+          <label>Exact canonical slug<input type="text" data-retirement-slug autocomplete="off" placeholder="game-or-feature-slug" /></label>
+        </div>
+        <button type="button" class="ccg-btn ccg-btn--secondary" data-action="audit-retirement">Audit removal (read-only)</button>
+        <p role="status" data-retirement-status>Nothing has been removed.</p>
+        <textarea data-retirement-command readonly rows="3" aria-label="Repository retirement audit command" hidden></textarea>
+        <label>Previously merged retirement review number<input type="number" min="1" step="1" data-retirement-pr placeholder="GitHub PR number" /></label>
+        <button type="button" class="ccg-btn ccg-btn--secondary" data-action="verify-retirement">Verify reviewed removal (read-only)</button>
+        <p role="status" data-retirement-verify-status>Requires a merged retirement review and confirmed public absence.</p>
+      </section>
+
       <ol class="publisher-pipeline" data-pipeline>
         <li data-pipeline-step="source"><span>1</span><div><strong>Source committed</strong><small>games.json or the selected video data file</small></div><b>Waiting</b></li>
         <li data-pipeline-step="metadata"><span>2</span><div><strong>YouTube metadata</strong><small>verified upload date, duration, title and thumbnail</small></div><b>Waiting</b></li>
@@ -543,8 +563,8 @@
   <script src="/js/ccg-supabase-client.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-auth-ui.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-game-seo-snippet.js" defer></script>
-  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-qualification"></script>
-  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-qualification"></script>
+  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-retirement"></script>
+  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-retirement"></script>
   <!-- ADMIN AUTH ISOLATION: do not include /js/ccg-global.js or /js/ccg-community-*.js on admin pages. -->
 </body>
 </html>

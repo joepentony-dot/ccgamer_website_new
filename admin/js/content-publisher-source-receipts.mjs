@@ -223,7 +223,7 @@ export async function planSourceRollback({ receipt, request, head }) {
 export async function checkSourceReceipt({receipt,config,request,verifyGame,verifyAwards}) {
   const preparedComparison=await verifyReceiptCommit(request, receipt);
   const head = await readPublishingHead(request,config.branch);
-  let matches = false, expected, assets = [], boxArtworkOnly = false;
+  let matches = false, expected, assets = [], boxArtworkOnly = false, thumbnailArtworkOnly = null;
   if (receipt.kind === 'awards') {
     const path = 'data/zzap64-awards/' + receipt.slug + '.json';
     expected = fileJson(await readReceiptFile(request,path,receipt.sourceSha));
@@ -257,6 +257,20 @@ export async function checkSourceReceipt({receipt,config,request,verifyGame,veri
       assets.length === 1 && assets[0].path === BOX + receipt.slug + '.webp' &&
       preparedComparison.files.some(file=>file.filename===assets[0].path) &&
       Boolean(assets[0].file || receipt.rollbackOf);
+    // A same-path, same-dimension replacement of an existing WebP may leave
+    // the canonical HTML unchanged. Only an exact asset-only immutable diff
+    // can use this path; the live verifier also checks the hero dimensions.
+    if (receipt.kind === 'game-edit' && sameGameRecord(previous,submitted) && sameGameRecord(intended,latest) &&
+        assets.length === 1 && assets[0].file && assets[0].path === intended.thumbnail &&
+        preparedComparison.files.length === 1 && preparedComparison.files[0].filename === intended.thumbnail) {
+      const prior = await readReceiptFile(request,intended.thumbnail,receipt.baseSha);
+      if (prior && prior.sha !== assets[0].file.sha) {
+        const oldImage=validateGameArtwork(fileBytes(prior),{path:intended.thumbnail});
+        const newImage=validateGameArtwork(fileBytes(assets[0].file),{path:intended.thumbnail});
+        if(oldImage.ok && newImage.ok && oldImage.width===newImage.width && oldImage.height===newImage.height)
+          thumbnailArtworkOnly={path:intended.thumbnail,width:newImage.width,height:newImage.height};
+      }
+    }
     if (receipt.kind === 'game-intake' && !matches && !latest) {
       try {
         const ref=await request('/git/ref/heads/admin/intake-'+receipt.slug);
@@ -288,7 +302,7 @@ export async function checkSourceReceipt({receipt,config,request,verifyGame,veri
   }
   if (matches) {
     if (!isProduction(config)) return {status:'accepted',message:'Exact intended source saved outside production main. Live verification not attempted.'};
-    const live=receipt.kind==='awards' ? await verifyAwards(receipt.slug,expected) : await verifyGame({receipt,revision,expected,assets,boxArtworkOnly});
+    const live=receipt.kind==='awards' ? await verifyAwards(receipt.slug,expected) : await verifyGame({receipt,revision,expected,assets,boxArtworkOnly,thumbnailArtworkOnly});
     if (live && await readPublishingHead(request,config.branch)===head) return {status:'live',message:'Current source and public deployment verified.'};
     return {status:'accepted',message:'Intended source matches current main. Public deployment is not yet confirmed.'};
   }

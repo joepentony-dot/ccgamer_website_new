@@ -69,9 +69,29 @@ export function verifyPublishedBoxArtworkRevision(options) {
   return verifyCanonicalRevision(options, true);
 }
 
+// The artwork receipt has proved same-path, same-size WebP bytes at both
+// immutable source revisions. Also require the current canonical hero to
+// declare those dimensions; a stale or unrelated page cannot pass.
+export function verifyPublishedThumbnailArtworkRevision(options) {
+  const evidence=options?.thumbnailEvidence;
+  if(!evidence || typeof evidence.path!=='string' ||
+      !evidence.path.startsWith('resources/images/thumbnails/all/') ||
+      !Number.isInteger(evidence.width) || !Number.isInteger(evidence.height) ||
+      evidence.width<1 || evidence.height<1) return Promise.resolve(false);
+  return verifyCanonicalRevision(options, true);
+}
+function heroMatchesArtwork(html,evidence) {
+  const images=[...String(html).matchAll(/<img\b[^>]*>/gi)].map(match=>{
+    const attrs={};for(const attr of match[0].matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))attrs[attr[1].toLowerCase()]=attr[2]??attr[3];
+    return attrs;
+  }).filter(attrs=>attrs.id==='gameHeroThumb');
+  return images.length===1 && images[0].src==='/'+evidence.path &&
+    images[0].width===String(evidence.width) && images[0].height===String(evidence.height);
+}
+
 async function verifyCanonicalRevision({
   slug, sourceSha, request, fetcher = fetch, decodeRepositoryHtml = decodeGitHubHtml,
-  siteOrigin = 'https://www.cheekycommodoregamer.co.uk'
+  siteOrigin = 'https://www.cheekycommodoregamer.co.uk', thumbnailEvidence=null
 } = {}, boxArtworkOnly) {
   if (!/^[a-f0-9]{40}$/i.test(String(sourceSha || '')) || typeof request !== 'function') return false;
   const liveHtml = await fetchCanonicalGameHtml(slug, { siteOrigin, fetcher });
@@ -91,6 +111,7 @@ async function verifyCanonicalRevision({
     : `/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
   const repositoryHtml = decodeRepositoryHtml(page.content);
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
+  if(thumbnailEvidence && (!heroMatchesArtwork(repositoryHtml,thumbnailEvidence) || !heroMatchesArtwork(liveHtml,thumbnailEvidence)))return false;
   let sourceGame;
   if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=') || liveHtml.includes('data-ccg-box3d-lookup=')) {
     let catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));

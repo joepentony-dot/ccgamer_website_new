@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision } from '../admin/js/content-publisher-live-verification.mjs';
+import { publishedGamePageMatches, savedRevisionMatchesLive, normaliseDeployedGameHtml, fetchCanonicalGameHtml, verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision } from '../admin/js/content-publisher-live-verification.mjs';
 
 const url = 'https://www.cheekycommodoregamer.co.uk/games/gloom/';
 const published = `<!doctype html><html lang="en" data-ccg-page="single-game"><head>
@@ -313,4 +313,23 @@ test('two-page font pilot is strictly reversible without changing publication an
       assert.equal(savedRevisionMatchesLive({...fixture,sourceGame,liveHtml:staged.replace('boxes-3d/'+slug+'.webp','boxes-3d/wrong.webp')}),false);
     }finally{fs.rmSync(temp,{recursive:true,force:true});}
   }
+});
+
+test('thumbnail-only verifier requires current canonical hero dimensions, exact HTML and actual source ancestry',async()=>{
+  const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),pageSha='c'.repeat(40);
+  const thumbnailEvidence={path:'resources/images/thumbnails/all/gloom.webp',width:320,height:400};
+  const html=published.replace('</body>','<img id="gameHeroThumb" src="/'+thumbnailEvidence.path+'" width="320" height="400"></body>');
+  const records={
+    '/git/ref/heads/main':{object:{sha:mainSha}},
+    ['/contents/games/gloom/index.html?ref='+mainSha]:{content:html},
+    ['/commits?sha='+mainSha+'&path=games%2Fgloom%2Findex.html&per_page=1']:[{sha:pageSha}],
+    ['/compare/'+sourceSha+'...'+mainSha]:{status:'ahead',behind_by:0,ahead_by:2},
+    ['/compare/'+pageSha+'...'+mainSha]:{status:'ahead',behind_by:0,ahead_by:3}
+  };
+  const fixture={slug:'gloom',sourceSha,thumbnailEvidence,request:async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key]},decodeRepositoryHtml:v=>v,fetcher:async()=>response(html)};
+  assert.equal(await verifyPublishedThumbnailArtworkRevision(fixture),true);
+  for(const change of [{width:321},{height:401},{path:'resources/images/thumbnails/all/other.webp'}])assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,thumbnailEvidence:{...thumbnailEvidence,...change}}),false);
+  assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(html.replace('height="400"','height="401"'))}),false);
+  records['/compare/'+sourceSha+'...'+mainSha]={status:'behind',behind_by:1,ahead_by:0};
+  assert.equal(await verifyPublishedThumbnailArtworkRevision(fixture),false);
 });

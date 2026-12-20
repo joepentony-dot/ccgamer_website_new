@@ -172,3 +172,27 @@ test('large catalogue content resolves immutable blob bytes, refuses mismatched 
   assert.equal(read.content,expected.content);
   await assert.rejects(resolveReceiptContent(async()=>({...expected,sha:sha('f')}),metadata,GAME_PATH),/Unable to verify/);
 });
+
+test('same-path thumbnail receipt permits unchanged page only for genuine same-size WebP replacement',async()=>{
+  const path=previous.thumbnail;
+  function image(width,height,marker,hash){
+    const bytes=Buffer.alloc(32);bytes.write('RIFF',0);bytes.write('WEBP',8);bytes.write('VP8X',12);bytes.writeUIntLE(width-1,24,3);bytes.writeUIntLE(height-1,27,3);bytes[31]=marker;
+    return {type:'file',encoding:'base64',sha:sha(hash),content:bytes.toString('base64')};
+  }
+  const original=image(320,400,1,'1'),replacement=image(320,400,2,'2');
+  for(const [prior,next,paths,submitted,wanted] of [
+    [original,replacement,[path],previous,{path,width:320,height:400}],
+    [original,image(321,400,2,'2'),[path],previous,null],
+    [null,replacement,[path],previous,null],
+    [original,original,[path],previous,null],
+    [original,replacement,[GAME_PATH,path],previous,null],
+    [original,replacement,[GAME_PATH,path],edited,null]
+  ]){
+    const files={[base]:{[GAME_PATH]:file([previous]),...(prior?{[path]:prior}:{})},
+      [source]:{[GAME_PATH]:file([submitted]),[path]:next},[head]:{[GAME_PATH]:file([submitted]),[path]:next}};
+    const result=await checkSourceReceipt({receipt:receipt('game-edit','alpha',[path]),config,request:fake({files,paths}).request,verifyGame:async options=>{
+      assert.deepEqual(options.thumbnailArtworkOnly,wanted);assert.equal(options.revision,source);return true;
+    }});
+    assert.equal(result.status,'live');
+  }
+});
