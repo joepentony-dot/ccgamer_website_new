@@ -1,3 +1,7 @@
+## 20 December 2026 — Stage-three local tracker qualification
+
+#3395 merged d86e659d after six successful workflows and clean review. Extended node scripts/high-score-arena/probe-aztec-third-stage.mjs to exercise the cabinet's local tracker from boot, check no premature final, confirm non-submittable score and preserve loss frames. Default and --mixed both passed cold replay with 2700 and 2750 respectively. Mixed live entry pinned to 13803. Separate joystick exploration held RIGHT to 14887 then UP through 18187, neutral to 18837 and FIRE through 19787. UP held player at x33 y192 for over 3000 frames without another loss. RIGHT causes repeated jumps. Try timed stops and jumps instead of holding directions. No stage-four entry or hosted acceptance claim.
+
 ## 20 December 2026 — Directional Aztec stage-three entry
 
 #3394 merged 9c42e875 after six successful workflows and clean review. Both Dungeon Carnage workflows passed on #3393. Ran node scripts/high-score-arena/probe-aztec-third-stage.mjs with separate output directories for default and --mixed. Both matched cold replays. RIGHT from 13788 started stage three at 13803 before FIRE at 13887. The prior FIRE-based sampling missed this. Do not rely on FIRE alone for admission. Mixed five losses froze 2750 once at 16494 versus 2700 at 15124 idle. Stage four not reached. Next investigate jumping floor gaps and avoiding falling arrows. Evidence only, no submission.
