@@ -107,7 +107,9 @@ html[data-ccg-page="home"] .home-support-art__mobile {
     inset: auto;
     /* Original 2172 x 724, crop x=934, y=284, w=658, h=440. */
     width: 330.0912%;
-    max-width: none;
+    /* The shared performance normalizer caps images at 100%; this crop
+     * intentionally exceeds its clipped canvas and must retain its width. */
+    max-width: none !important;
     height: auto;
     left: -141.9453%;
     top: -64.5455%;
