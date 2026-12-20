@@ -216,3 +216,21 @@ test('tenth place is rendered in all three Paradroid displays',()=>{
  }
  c.dispose();
 });
+
+test('automatic panel does not touch DOM or participation on unchanged PAL frames',()=>{
+ const x=setup();let reads=0;
+ const p={getState:()=>{reads++;return {mode:'guest'};}};
+ const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Paradroid',gameKey:'c64-paradroid',win:x.args.doc.defaultView,participation:p,checkStatus(){}});
+ const panel=x.stage.children[0],title=panel.children[0];
+ let writes=0,t=title.textContent;
+ Object.defineProperty(title,'textContent',{get:()=>t,set:v=>{writes++;t=v;}});
+ const before=reads;
+ for(let n=0;n<1000;n++)entry.sync(false,false);
+ assert.equal(reads,before);assert.equal(writes,0);
+ entry.sync(true,true);assert.equal(reads,before+1);
+ for(let n=0;n<1000;n++)entry.sync(true,true);
+ assert.equal(reads,before+1);
+ entry.finish(350);assert.match(title.textContent,/350 POINTS/);
+ entry.sync(true,true);assert.match(title.textContent,/HIGH SCORE ARENA/);
+ entry.dispose();
+});

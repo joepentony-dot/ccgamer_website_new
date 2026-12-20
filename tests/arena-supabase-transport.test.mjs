@@ -209,3 +209,53 @@ test('ten ordered scores, including ranks six through ten, are retained',async()
  x.replies.push(rows.slice(0,5));assert.deepEqual(await x.t.board(),rows.slice(0,5)); // old server still compatible
  x.replies.push([...rows.slice(0,9),{...rows[9],member_id:id}]);assert.equal(await x.t.board(),null);
 });
+
+// Actual transport + scoped pilot (only the server replies are mocked).
+async function actualPilot(){
+ let authListener=null,selected=true;
+ const x=setup({profile:drop});
+ const win={...x.args.win,location:{origin:SITE,pathname:'/emulator/c64/',search:'?arena-pilot=1'},
+  CCG_ARENA_TOP5_ENABLED:true,CCG_ARENA_TOP5_DROPZONE_ENABLED:false,
+  ccgSupabase:{getClient:async()=>x.args.client},
+  addEventListener(n,fn){if(n==='ccg:auth-changed')authListener=fn;},
+  removeEventListener(n,fn){if(n==='ccg:auth-changed'&&authListener===fn)authListener=null;},
+  setInterval(){return 1;},clearInterval(){}};
+ x.replies.push(true);
+ const gate=await openArenaHostedPilot({win,gameKey:drop.gameKey,fetchImpl:x.args.fetchImpl,isCurrent:()=>selected});
+ assert(gate?.active);
+ return {...x,gate,t:gate.makeTransport(),depart(){selected=false;gate.dispose({cancelUnfinished:true});},logout(){x.set(null);authListener?.({detail:{event:'SIGNED_OUT'}});},actions:()=>x.calls.map(c=>c.body.p_request?.action??'admission'),listening:()=>Boolean(authListener)};
+}
+const flush=()=>new Promise(r=>setImmediate(r));
+test('orderly private cabinet switch cancels a known unfinished start exactly once',async()=>{
+ const x=await actualPilot();x.replies.push(started());assert.equal((await x.t.start(consent)).status,'started');
+ x.replies.push({status:'cancelled',publicRankingUpdated:false});x.depart();x.t.close();await flush();
+ assert.deepEqual(x.actions(),['admission','start','cancel']);assert.equal(x.gate.active,false);
+ assert.equal(x.listening(),false);assert.equal(await x.t.start(consent),null);
+});
+test('late start acknowledgement after a cabinet switch is never returned to UI and is cancelled',async()=>{
+ const x=await actualPilot();let release;
+ x.replies.push(()=>new Promise(r=>{release=r;}),{status:'cancelled',publicRankingUpdated:false});
+ const pending=x.t.start(consent);await flush();x.depart();x.t.close();
+ release(json(started()));assert.equal(await pending,null);await flush();
+ assert.deepEqual(x.actions(),['admission','start','cancel']);assert.equal(x.listening(),false);
+});
+test('logout during orderly teardown closes late receipt without cancellation',async()=>{
+ const x=await actualPilot();let release;
+ x.replies.push(()=>new Promise(r=>{release=r;}));
+ const pending=x.t.start(consent);await flush();x.depart();x.logout();
+ release(json(started()));assert.equal(await pending,null);await flush();
+ assert.deepEqual(x.actions(),['admission','start']);assert.equal(x.listening(),false);
+});
+test('orderly teardown never cancels an ambiguous submitted score',async()=>{
+ const x=await actualPilot();x.replies.push(started(),()=>{throw Error('lost finish response')});
+ assert.equal((await x.t.start(consent)).status,'started');assert.equal(await x.t.finish(final(drop)),null);
+ assert.equal(x.t.phase,'unknown');x.depart();await flush();
+ assert.deepEqual(x.actions(),['admission','start','finish']);assert.equal(x.listening(),false);
+});
+test('orderly teardown allows existing nonce cancellation to complete once',async()=>{
+ const x=await actualPilot();x.replies.push(started());assert.equal((await x.t.start(consent)).status,'started');
+ let release;x.replies.push(()=>new Promise(r=>{release=r;}));
+ const pending=x.t.cancel();await flush();x.depart();x.t.close();
+ release(json({status:'cancelled',publicRankingUpdated:false}));await pending;await flush();
+ assert.deepEqual(x.actions(),['admission','start','cancel']);assert.equal(x.listening(),false);
+});

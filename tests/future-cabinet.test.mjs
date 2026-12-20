@@ -36,7 +36,8 @@ test('local score updates only from readable frames and retains last read withou
  c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"—");
  c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
  assert.equal(panel.children[0].textContent,"LAST SCORECARD");
- assert.equal(board.children[1].textContent,"LEADERBOARD PENDING");
+ assert.equal(board.children[1].textContent,"SCORING CLOSED · SEE BELOW");
+ assert.equal(f.siblings[0].children[1].children.length,10);
  regs[0x18]=0x1e;c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
  assert.equal(panel.children[2].textContent,"LAST READ · NOT SUBMITTED");
  regs[0x18]=0x14;ram.set(aztecFrame(40,2,60));c.observe(ram,{ran:true});c.observe(ram,{ran:true});

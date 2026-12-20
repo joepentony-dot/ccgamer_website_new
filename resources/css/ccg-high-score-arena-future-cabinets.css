@@ -164,3 +164,12 @@
  .ccg-future-phone-score .ccg-future-ranked-rows{gap:2px;font-size:clamp(10px,3vw,14px)}
  .ccg-future-phone-score .ccg-future-ranked-rows li{min-height:20px;align-items:center;border-bottom:1px solid #16344d}
 }
+
+/* Dedicated display apertures, preserving their original luminous trim. */
+.ccg-future-local-score>span,.ccg-future-local-score>small{
+ max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere;
+}
+.ccg-c64-screen-stage[data-ccg-arena-frame="aztec-challenge"] .ccg-future-local-board>span{
+ white-space:normal;text-align:center;line-height:1.2;
+}
+.ccg-future-local-board>.ccg-future-ranked-rows li{padding:0 2%}

@@ -1,6 +1,6 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
 import {renderArenaCompactRows} from './arena-board.mjs';
-import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261215_local_scores_v1";
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_top10_v2";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })
@@ -20,7 +20,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_top10_v1';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_top10_v2';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -30,8 +30,8 @@ function loadStyle(doc){
   });
 }
 export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
-  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_top10_v1'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_top10_v1')}) {
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_top10_v2'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_top10_v2')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
@@ -57,17 +57,16 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   const pending=doc.createElement('span');pending.textContent='LEADERBOARD PENDING';
   board.append(heading,pending);
   stage.append(panel,board);
-  // Paradroid always has a full-width accessible leaderboard, even before
-  // admission. With scoring closed, only placeholders are shown, never data.
-  let lowerBoard=null;
-  if(profile.key==='paradroid'){
-    lowerBoard=doc.createElement('section');
-    lowerBoard.className='ccg-future-board-below';
-    lowerBoard.setAttribute('aria-label','Paradroid leaderboard');
-    stage.insertAdjacentElement('afterend',lowerBoard);
-    renderArenaCompactRows(doc,board,null,{closedNote:'SCORING CLOSED'});
-    renderArenaCompactRows(doc,lowerBoard,null,{closedNote:'SCORING CLOSED'});
-  }
+  // Both games expose a complete accessible Top 10 below the game.
+  // Aztec is still closed for ranked play; its small bezel aperture shows
+  // a status label rather than squeezing unreadable rows into the artwork.
+  const lowerBoard=doc.createElement('section');
+  lowerBoard.className='ccg-future-board-below';
+  lowerBoard.setAttribute('aria-label',profile.title+' leaderboard');
+  stage.insertAdjacentElement('afterend',lowerBoard);
+  renderArenaCompactRows(doc,lowerBoard,null,{closedNote:'SCORING CLOSED'});
+  if(profile.key==='paradroid')renderArenaCompactRows(doc,board,null,{closedNote:'SCORING CLOSED'});
+  else pending.textContent='SCORING CLOSED · SEE BELOW';
   const mobileConsole=stage.closest?.('.ccg-c64-console');
   const mobileToggle=mobileConsole?.querySelector('[data-mobile-arena-toggle]');
   const phoneMedia=doc.defaultView?.matchMedia?.('(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 599px)');
@@ -80,8 +79,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     phoneLabel=doc.createElement('span');phoneLabel.textContent=label.textContent;
     phoneValue=doc.createElement('strong');phoneValue.textContent=value.textContent;
     phoneStatus=doc.createElement('small');phoneStatus.textContent=status.textContent;
-    phoneBoard=doc.createElement('div');phoneBoard.textContent='COMMUNITY TOP 10 · LEADERBOARD PENDING';
-    if(lowerBoard)renderArenaCompactRows(doc,phoneBoard,null,{closedNote:'SCORING CLOSED'});
+    phoneBoard=doc.createElement('div');renderArenaCompactRows(doc,phoneBoard,null,{closedNote:'SCORING CLOSED'});
     phonePanel.append(title,phoneLabel,phoneValue,phoneStatus,phoneBoard);
     stage.append(phonePanel);
   }
@@ -127,7 +125,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     const note='PRIVATE TEST NOT ACTIVE · SIGN IN AND REOPEN TEST LINK';
     for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:target===board?'PRIVATE TEST INACTIVE':note});
   }
-  let firstFailure=null;
+  let firstFailure=null,formattedScore=null,formattedValue='—';
   function show(observation){
     let name='CURRENT SCORE',score='—',note='WAITING FOR SCORE';
     if(observation){
@@ -137,7 +135,8 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
         note='LOCAL · NOT SUBMITTED';
       }else{
         name=observation.terminalDisplayStable?'GAME OVER SCORE':'DISPLAYED SCORE';
-        score=observation.score.toLocaleString('en-GB');
+        if(formattedScore!==observation.score){formattedScore=observation.score;formattedValue=observation.score.toLocaleString('en-GB');}
+        score=formattedValue;
         note='LOCAL · NOT SUBMITTED';
       }
       if(!last || last.stableFrames<2)note='LAST READ · NOT SUBMITTED';
@@ -165,7 +164,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     if(observation?.stableFrames>=2)retained=observation;
     show(retained);
   },dispose(){
-    if(disposed)return; disposed=true;ranked?.dispose();pilot?.dispose();reader.reset();panel.remove();board.remove();lowerBoard?.remove();
+    if(disposed)return; pilot?.dispose({cancelUnfinished:true});disposed=true;ranked?.dispose();reader.reset();panel.remove();board.remove();lowerBoard?.remove();
     if(phonePanel){
       setPhoneOpen(false);mobileToggle.hidden=true;
       mobileToggle.removeEventListener('click',onPhoneToggle);

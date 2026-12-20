@@ -668,11 +668,18 @@ try {
           inside:canvas.left>=frame.left && canvas.top>=frame.top &&
             canvas.right<=frame.right && canvas.bottom<=frame.bottom,
           fire:fire.height>0 && fire.top>=frame.bottom-1,
+          scoreOutside:[...stage.querySelectorAll('.ccg-future-local-score,.ccg-future-local-board')].every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.width>0&&r.height>0&&r.left>=frame.left-1&&r.right<=frame.right+1&&
+              r.top>=frame.top-1&&r.bottom<=frame.bottom+1&&(r.right<=canvas.left||r.left>=canvas.right||r.bottom<=canvas.top||r.top>=canvas.bottom);
+          }),
+          slots:document.querySelector('.ccg-future-board-below .ccg-future-ranked-rows')?.children.length,
+          bezelSlots:stage.querySelector('.ccg-future-local-board .ccg-future-ranked-rows')?.children.length??0,
           sierraStartHidden:document.querySelector('.ccg-c64-touch-start').hidden
         };
       `);
       assert(layout.art.includes(id+"/overlay.webp") && Math.abs(layout.ratio-4/3)<0.02 &&
-        layout.inside && layout.fire && layout.sierraStartHidden,
+        layout.inside && layout.fire && layout.scoreOutside && layout.slots===10 && layout.bezelSlots===(id==="paradroid"?10:0) && layout.sierraStartHidden,
         `${id} touch tablet ${width}×${height} cabinet or input geometry: ${JSON.stringify(layout)}`);
     }
     for (const [width, height] of [[390, 844], [844, 390]]) {
@@ -683,8 +690,8 @@ try {
       const scoreQuery='[data-mobile-arena-toggle]';
       await waitFor(`return !document.querySelector('${scoreQuery}').hidden && document.querySelector('.ccg-future-phone-score').hidden`, `${id} phone SCORE available and closed`);
       await tap(scoreQuery);
-      if(id==='paradroid')assert.equal(await evaluate(session,`return document.querySelector('.ccg-future-phone-score .ccg-future-ranked-rows').children.length===10 && getComputedStyle(document.querySelector('.ccg-future-board-below')).display==='none'`),true,'Paradroid ten compact phone slots; no second board over play');
-      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes(${JSON.stringify(id==='paradroid'?'SCORING CLOSED':'LEADERBOARD PENDING')})`),true,`${id} SCORE opens local-only display`);
+      assert.equal(await evaluate(session,`return document.querySelector('.ccg-future-phone-score .ccg-future-ranked-rows').children.length===10 && getComputedStyle(document.querySelector('.ccg-future-board-below')).display==='none'`),true,`${id} ten compact phone slots; no second board over play`);
+      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes(${JSON.stringify('SCORING CLOSED')})`),true,`${id} SCORE opens local-only display`);
       await tap(scoreQuery);
       assert.equal(await evaluate(session, `return document.querySelector('.ccg-future-phone-score').hidden && document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='false'`),true,`${id} SCORE closes without leaving gameplay`);
     }
