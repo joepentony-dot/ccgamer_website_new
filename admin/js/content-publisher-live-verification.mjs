@@ -1,3 +1,4 @@
+import { isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
 // A 200 response is not enough to confirm publication: SPA/fallback routes
 // can serve unrelated HTML. Require the generated canonical and OG route.
 export function publishedGamePageMatches(html, slug, siteOrigin = 'https://www.cheekycommodoregamer.co.uk') {
@@ -57,10 +58,67 @@ function decodeGitHubHtml(value) {
 
 // Shared owner for initial publication, existing-game updates and recovery.
 // No successful HTTP request alone can mark a saved source revision live.
-export async function verifyPublishedGameRevision({
+export function verifyPublishedGameRevision(options) {
+  return verifyCanonicalRevision(options, false);
+}
+
+// Only the verified box-art-only receipt path may use this entry point.
+// Its caller has already checked the immutable catalogue and exact image bytes.
+// The actual saved/merged revision must still be on main; only the requirement
+// for a newer generated HTML commit is replaced by current-page ancestry.
+export function verifyPublishedBoxArtworkRevision(options) {
+  return verifyCanonicalRevision(options, true);
+}
+
+// The thumbnail path is narrower: the old and new WebP must have the same
+// intrinsic dimensions, and the current canonical HTML must actually embed
+// that exact path and dimensions (including the generated social metadata).
+export function verifyPublishedThumbnailArtworkRevision(options) {
+  const proof=options?.thumbnailEvidence;
+  if (!proof || !isSafePublisherThumbnailPath(proof.path) || !/\.webp$/i.test(proof.path) ||
+      ![proof.width,proof.height].every(n=>Number.isInteger(n)&&n>0&&n<=16384)) return Promise.resolve(false);
+  return verifyCanonicalRevision(options, true, proof);
+}
+
+// Only an immutable receipt proving an allowlisted runtime-only edit may use this
+// path. Require the actual canonical HTML at its saved parent to match the
+// current repository page, as well as source and page ancestry and live HTML.
+export function verifyPublishedCatalogueOnlyRevision(options) {
+  const baseSha=options?.catalogueOnlyBaseSha;
+  if (!/^[a-f0-9]{40}$/i.test(String(baseSha || ''))) return Promise.resolve(false);
+  return verifyCanonicalRevision(options, true, null, baseSha);
+}
+
+function thumbnailMarkupMatches(html, {path,width,height}, siteOrigin) {
+  const parse = tag => {
+    const result = new Map();
+    for (const match of tag.matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      const key=match[1].toLowerCase();
+      if (result.has(key)) return null;
+      result.set(key,match[2]??match[3]??'');
+    }
+    return result;
+  };
+  const images=[...html.matchAll(/<img\b[^>]*>/gi)].map(match=>parse(match[0]));
+  const metas=[...html.matchAll(/<meta\b[^>]*>/gi)].map(match=>parse(match[0]));
+  if (images.includes(null)||metas.includes(null)) return false;
+  const hero=images.filter(attrs=>attrs.get('id')==='gameHeroThumb');
+  const relative=escapeHtml('/'+path), absolute=escapeHtml(siteOrigin+'/'+path);
+  if (hero.length!==1||hero[0].get('src')!==relative||
+      hero[0].get('width')!==String(width)||hero[0].get('height')!==String(height)) return false;
+  const meta=(key,name,value)=>{
+    const entries=metas.filter(attrs=>attrs.get(key)?.toLowerCase()===name);
+    return entries.length===1&&entries[0].get('content')===value;
+  };
+  return meta('property','og:image',absolute)&&meta('property','og:image:secure_url',absolute)&&
+    meta('property','og:image:type','image/webp')&&meta('property','og:image:width',String(width))&&
+    meta('property','og:image:height',String(height))&&meta('name','twitter:image',absolute);
+}
+
+async function verifyCanonicalRevision({
   slug, sourceSha, request, fetcher = fetch, decodeRepositoryHtml = decodeGitHubHtml,
   siteOrigin = 'https://www.cheekycommodoregamer.co.uk'
-} = {}) {
+} = {}, boxArtworkOnly, thumbnailEvidence=null, catalogueOnlyBaseSha=null) {
   if (!/^[a-f0-9]{40}$/i.test(String(sourceSha || '')) || typeof request !== 'function') return false;
   const liveHtml = await fetchCanonicalGameHtml(slug, { siteOrigin, fetcher });
   if (!liveHtml) return false;
@@ -74,12 +132,27 @@ export async function verifyPublishedGameRevision({
     request(`/commits?sha=${encodeURIComponent(mainSha)}&path=${encodeURIComponent(path)}&per_page=1`)
   ]);
   if (!page?.content || !Array.isArray(history) || !/^[a-f0-9]{40}$/i.test(String(history[0]?.sha || ''))) return false;
-  const pageCommitComparison = await request(`/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
+  const pageCommitComparison = await request(boxArtworkOnly
+    ? `/compare/${encodeURIComponent(history[0].sha)}...${encodeURIComponent(mainSha)}`
+    : `/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
   const repositoryHtml = decodeRepositoryHtml(page.content);
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
+  if (catalogueOnlyBaseSha) {
+    const [basePage,baseComparison]=await Promise.all([
+      request(`/contents/${path}?ref=${encodeURIComponent(catalogueOnlyBaseSha)}`),
+      request(`/compare/${encodeURIComponent(catalogueOnlyBaseSha)}...${encodeURIComponent(mainSha)}`)
+    ]);
+    if (!basePage?.content || !mainContainsRevision(baseComparison) || decodeRepositoryHtml(basePage.content)!==repositoryHtml) return false;
+  }
+  if(thumbnailEvidence && (!thumbnailMarkupMatches(repositoryHtml,thumbnailEvidence,siteOrigin) || !thumbnailMarkupMatches(liveHtml,thumbnailEvidence,siteOrigin)))return false;
   let sourceGame;
   if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=') || liveHtml.includes('data-ccg-box3d-lookup=')) {
-    const catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
+    let catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
+    if(catalogue?.encoding==='none' && /^[a-f0-9]{40}$/.test(catalogue.sha||'')) {
+      const blob=await request('/git/blobs/'+catalogue.sha);
+      if(blob?.sha!==catalogue.sha||blob.encoding!=='base64')return false;
+      catalogue=blob;
+    }
     if (!catalogue?.content) return false;
     try {
       const games = JSON.parse(decodeRepositoryHtml(catalogue.content));
@@ -91,7 +164,10 @@ export async function verifyPublishedGameRevision({
       return false;
     }
   }
-  return savedRevisionMatchesLive({ liveHtml, repositoryHtml, comparison, pageCommitComparison, slug, sourceGame });
+  const evidence = { liveHtml, repositoryHtml, comparison, pageCommitComparison, slug, sourceGame };
+  return boxArtworkOnly
+    ? mainContainsRevision(pageCommitComparison) && revisionAndHtmlMatch(evidence)
+    : savedRevisionMatchesLive(evidence);
 }
 
 function normaliseCreditValue(value) {
@@ -246,9 +322,6 @@ export function savedRevisionMatchesLive({
   slug = '',
   sourceGame
 } = {}) {
-  const status = String(comparison?.status || '').toLowerCase();
-  const behindBy = Number(comparison?.behind_by);
-  const sourceIsInMain = (status === 'ahead' || status === 'identical') && behindBy === 0;
   // Existing-game edits already have a page at the canonical URL. Its last
   // committed generated revision must be *after* the saved source commit.
   // Comparing only current-main HTML to live HTML can otherwise match the
@@ -257,7 +330,16 @@ export function savedRevisionMatchesLive({
   const pageBehind = Number(pageCommitComparison?.behind_by);
   const pageAhead = Number(pageCommitComparison?.ahead_by);
   const pageRebuiltAfterSource = pageStatus === 'ahead' && pageBehind === 0 && pageAhead >= 1;
-  return sourceIsInMain && pageRebuiltAfterSource && Boolean(liveHtml) && Boolean(repositoryHtml) &&
+  return pageRebuiltAfterSource && revisionAndHtmlMatch({ liveHtml, repositoryHtml, comparison, slug, sourceGame });
+}
+
+function mainContainsRevision(comparison) {
+  const status = String(comparison?.status || '').toLowerCase();
+  return (status === 'ahead' || status === 'identical') && comparison?.behind_by === 0;
+}
+
+function revisionAndHtmlMatch({ liveHtml, repositoryHtml, comparison, slug, sourceGame }) {
+  return mainContainsRevision(comparison) && Boolean(liveHtml) && Boolean(repositoryHtml) &&
     (String(liveHtml) === String(repositoryHtml) ||
       normaliseDeployedGameHtml(liveHtml, slug, sourceGame) === String(repositoryHtml));
 }

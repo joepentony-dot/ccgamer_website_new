@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="../resources/css/ccg-mode.css" />
   <link rel="stylesheet" href="../resources/css/ccg-admin.css" />
   <link rel="stylesheet" href="../resources/css/ccg-mobile-lite.css" />
-  <link rel="stylesheet" href="../resources/css/ccg-content-publisher.css" />
+  <link rel="stylesheet" href="/admin/css/ccg-content-publisher.css?v=20261220-admin-scope" />
   <link rel="stylesheet" href="../resources/css/ccg-publisher-seo-preview.css" />
 </head>
 <body class="ccg-body ccg-admin" data-ccg-mode="c64" data-mode="c64" data-publisher-ready="false">
@@ -76,13 +76,25 @@
     </section>
 
     <nav class="publisher-tabs" aria-label="Publisher sections">
-      <button class="publisher-tab is-active" type="button" data-tab="game" aria-selected="true">Add Game</button>
-      <button class="publisher-tab" type="button" data-tab="video" aria-selected="false">Add Video / Feature</button>
+      <button class="publisher-tab is-active" type="button" data-tab="overview" aria-selected="true">Overview</button>
+      <button class="publisher-tab" type="button" data-tab="game" aria-selected="false">Games</button>
+      <button class="publisher-tab" type="button" data-tab="video" aria-selected="false">Videos / Features</button>
       <button class="publisher-tab" type="button" data-tab="zzap" aria-selected="false">Zzap!64 Awards Year</button>
       <button class="publisher-tab" type="button" data-tab="status" aria-selected="false">Publishing Status</button>
     </nav>
 
-    <section class="publisher-panel is-active" data-panel="game">
+    <section class="publisher-panel is-active" data-panel="overview">
+      <div class="publisher-section-heading"><div><h2>Publishing dashboard</h2><p>Create, validate and track your catalogue updates in one place.</p></div></div>
+      <div class="publisher-dashboard-grid">
+        <article class="publisher-card"><h3>Games</h3><p>Add or edit C64 and Amiga records, artwork, credits and reviews.</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="game">Manage games</button></article>
+        <article class="publisher-card"><h3>Videos &amp; features</h3><p>Manage retro specials, events and Amiga demo/music pages.</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="video">Manage features</button></article>
+        <article class="publisher-card"><h3>Magazine awards</h3><p>Validate and add historical Zzap!64 award years.</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="zzap">Manage awards</button></article>
+        <article class="publisher-card"><h3>Recovery &amp; release status</h3><p data-dashboard-activity>Checking saved feature receipts…</p><button type="button" class="ccg-btn ccg-btn--secondary" data-open-publisher-tab="status">Inspect publications</button></article>
+      </div>
+      <div class="publisher-card publisher-card--subtle"><h3>Publishing destination</h3><p data-dashboard-connection>Loading configuration…</p><p data-dashboard-refresh role="status">Public data has not been refreshed yet.</p><p>Run preflight before submitting. Preflight is read-only; each submission checks the current source again. Source acceptance is not proof of deployment.</p></div>
+    </section>
+
+    <section class="publisher-panel" data-panel="game" hidden>
       <div class="publisher-section-heading">
         <div>
           <h2>Add a C64 or Amiga game</h2>
@@ -92,6 +104,22 @@
       </div>
 
       <form class="publisher-form" data-game-form novalidate>
+        <div class="publisher-card publisher-card--subtle" data-publisher-draft>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-draft-restore disabled>Restore draft</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-draft-discard disabled>Discard saved draft</button>
+          </div>
+          <small data-draft-status role="status">Checking browser draft storage…</small>
+        </div>
+        <div class="publisher-card publisher-card--subtle" data-existing-game-draft hidden>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-restore disabled>Restore saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-view disabled>View saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-edit-draft-discard disabled>Discard saved edit</button>
+          </div>
+          <small data-edit-draft-status role="status">Checking recovery for this game…</small>
+          <textarea data-edit-draft-text aria-label="Saved edit contents for manual comparison" readonly rows="8" hidden></textarea>
+        </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Title *
             <input type="text" data-game-field="title" autocomplete="off" required />
@@ -121,7 +149,7 @@
 
         <label>Description *
           <textarea rows="5" data-game-field="description" required></textarea>
-          <small>Automatically built from the factual game metadata below until you edit it yourself.</small>
+          <small>Automatically built from the factual game metadata below for new games until you edit it yourself. Existing descriptions remain unchanged unless explicitly edited or regenerated.</small>
         </label>
         <div class="publisher-header-actions">
           <button class="ccg-btn ccg-btn--ghost" type="button" data-action="generate-game-description">Regenerate factual description</button>
@@ -232,6 +260,7 @@
           </div>
         </div>
 
+        <div class="publisher-preflight"><button class="ccg-btn ccg-btn--secondary" type="button" data-preflight="game">Run read-only preflight</button><div class="publisher-preflight-result" data-preflight-result="game" role="status" aria-live="polite">Not checked. Publishing will revalidate the current source.</div></div>
         <div class="publisher-validation" data-game-validation hidden></div>
 
         <div class="publisher-submit-row">
@@ -247,13 +276,46 @@
     <section class="publisher-panel" data-panel="video" hidden>
       <div class="publisher-section-heading">
         <div>
-          <h2>Add a video or feature</h2>
+          <h2>Add or edit a video or feature</h2>
           <p>Use this for Retro Specials, Zzap!64 videos, Retro Events and Amiga Demo/Music pages.</p>
         </div>
         <button class="ccg-btn ccg-btn--ghost" type="button" data-action="reset-video">Reset Video Form</button>
       </div>
 
+      <div class="publisher-card">
+        <div class="publisher-grid publisher-grid--2">
+          <label>Video action
+            <select data-feature-edit-mode>
+              <option value="create">Add a new video or feature</option>
+              <option value="edit">Edit an existing video or feature</option>
+            </select>
+          </label>
+          <label data-feature-edit-picker hidden>Existing feature
+            <select data-feature-edit-select><option value="">Select a feature…</option></select>
+          </label>
+        </div>
+        <div class="publisher-header-actions">
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-feature-edit-reload hidden disabled>Reload selected feature from GitHub</button>
+          <small data-feature-edit-message role="status">Select Add or Edit. Existing page addresses and catalogue order are preserved.</small>
+        </div>
+      </div>
       <form class="publisher-form" data-feature-form novalidate>
+        <div class="publisher-card publisher-card--subtle" data-publisher-draft>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-draft-restore disabled>Restore draft</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-draft-discard disabled>Discard saved draft</button>
+          </div>
+          <small data-draft-status role="status">Checking browser draft storage…</small>
+        </div>
+        <div class="publisher-card publisher-card--subtle" data-existing-feature-draft hidden>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-restore disabled>Restore saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-view disabled>View saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-edit-draft-discard disabled>Discard saved edit</button>
+          </div>
+          <small data-edit-draft-status role="status">Checking recovery for this feature…</small>
+          <textarea data-edit-draft-text aria-label="Saved feature edit contents for manual comparison" readonly rows="8" hidden></textarea>
+        </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Section *
             <select data-feature-field="type" required>
@@ -317,6 +379,7 @@
           </label>
         </div>
 
+        <div class="publisher-preflight"><button class="ccg-btn ccg-btn--secondary" type="button" data-preflight="feature">Run read-only preflight</button><div class="publisher-preflight-result" data-preflight-result="feature" role="status" aria-live="polite">Not checked. Publishing will revalidate the current source.</div></div>
         <div class="publisher-validation" data-feature-validation hidden></div>
 
         <div class="publisher-submit-row">
@@ -339,6 +402,13 @@
       </div>
 
       <form class="publisher-form" data-zzap-form novalidate>
+        <div class="publisher-card publisher-card--subtle" data-publisher-draft>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-draft-restore disabled>Restore draft</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-draft-discard disabled>Discard saved draft</button>
+          </div>
+          <small data-draft-status role="status">Checking browser draft storage…</small>
+        </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Magazine year *
             <input type="number" min="1985" max="2100" data-zzap-field="year" placeholder="1990" required />
@@ -360,6 +430,7 @@
           <p>No magazine page numbers are required here; those are verified automatically against the official Zzap Bible.</p>
         </div>
 
+        <div class="publisher-preflight"><button class="ccg-btn ccg-btn--secondary" type="button" data-preflight="zzap">Run read-only preflight</button><div class="publisher-preflight-result" data-preflight-result="zzap" role="status" aria-live="polite">Not checked. Publishing will revalidate the current source.</div></div>
         <div class="publisher-validation" data-zzap-validation hidden></div>
 
         <div class="publisher-submit-row">
@@ -379,6 +450,55 @@
           <p>This mirrors the automated work that happens after the source data is committed.</p>
         </div>
       </div>
+
+      <div class="publisher-card publisher-card--subtle">
+        <h3>Saved video / feature publications</h3>
+        <label>Receipt
+          <select data-feature-receipt-select><option value="">Select saved feature publication…</option></select>
+        </label>
+        <div class="publisher-header-actions">
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-action="check-feature-receipt" disabled>Check saved publication</button>
+          <a class="ccg-btn ccg-btn--ghost" data-feature-receipt-link target="_blank" rel="noopener noreferrer" hidden>Open prepared commit</a>
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-action="rollback-feature-receipt" disabled>Prepare reviewed edit rollback</button>
+          <a class="ccg-btn ccg-btn--ghost" data-feature-rollback-link target="_blank" rel="noopener noreferrer" hidden>Open rollback review</a>
+          <button type="button" class="ccg-btn ccg-btn--ghost" data-action="forget-feature-receipt" disabled>Forget local receipt</button>
+        </div>
+        <small role="status" data-feature-receipt-status>Checking saved publication receipts…</small>
+      </div>
+
+      <div class="publisher-card publisher-card--subtle">
+        <h3>Saved game and magazine publications</h3>
+        <label>Publication receipt<select data-source-receipt-select><option value="">Select saved publication…</option></select></label>
+        <div class="publisher-header-actions">
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-action="check-source-receipt" disabled>Check saved publication</button>
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-action="resume-source-intake" disabled>Resume verified game intake</button>
+          <button type="button" class="ccg-btn ccg-btn--secondary" data-action="rollback-source-receipt" disabled>Prepare reviewed rollback</button>
+          <a class="ccg-btn ccg-btn--ghost" data-source-receipt-link target="_blank" rel="noopener noreferrer" hidden>Open saved revision</a>
+          <button type="button" class="ccg-btn ccg-btn--ghost" data-action="forget-source-receipt" disabled>Forget local receipt</button>
+        </div>
+        <p role="status" data-source-receipt-status>Loading saved receipts…</p>
+        <small>Game edits and newly added award years support reviewed rollback. Removing a published game route needs a separate catalogue and dependency review.</small>
+      </div>
+
+      <section class="publisher-card publisher-card--subtle" aria-labelledby="retirement-heading">
+        <h3 id="retirement-heading">Retire published content safely</h3>
+        <p>Audit an exact game or feature before requesting removal. This checks pinned source and catalogue links only; repository dependencies and generated routes require the separate retirement planner and independent review. It never deletes content.</p>
+        <div class="publisher-grid publisher-grid--2">
+          <label>Content type<select data-retirement-type>
+            <option value="game">Game</option>
+            <option value="retro-specials">Retro Specials</option>
+            <option value="retro-events">Retro Events</option>
+            <option value="amiga-demo-music">Amiga Demo / Music</option>
+          </select></label>
+          <label>Exact canonical slug<input type="text" data-retirement-slug autocomplete="off" placeholder="game-or-feature-slug" /></label>
+        </div>
+        <button type="button" class="ccg-btn ccg-btn--secondary" data-action="audit-retirement">Audit removal (read-only)</button>
+        <p role="status" data-retirement-status>Nothing has been removed.</p>
+        <textarea data-retirement-command readonly rows="3" aria-label="Repository retirement audit command" hidden></textarea>
+        <label>Previously merged retirement review number<input type="number" min="1" step="1" data-retirement-pr placeholder="GitHub PR number" /></label>
+        <button type="button" class="ccg-btn ccg-btn--secondary" data-action="verify-retirement">Verify reviewed removal (read-only)</button>
+        <p role="status" data-retirement-verify-status>Requires a merged retirement review and confirmed public absence.</p>
+      </section>
 
       <ol class="publisher-pipeline" data-pipeline>
         <li data-pipeline-step="source"><span>1</span><div><strong>Source committed</strong><small>games.json or the selected video data file</small></div><b>Waiting</b></li>
@@ -443,8 +563,8 @@
   <script src="/js/ccg-supabase-client.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-auth-ui.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-game-seo-snippet.js" defer></script>
-  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261211-intake-status"></script>
-  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261211-staged-intake"></script>
+  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-feature-related-strict"></script>
+  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-feature-related-strict"></script>
   <!-- ADMIN AUTH ISOLATION: do not include /js/ccg-global.js or /js/ccg-community-*.js on admin pages. -->
 </body>
 </html>
