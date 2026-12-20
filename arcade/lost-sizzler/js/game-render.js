@@ -3873,7 +3873,7 @@ function r321DrawStoneVault(){
   }
   const reset=(host.switches||[]).find(q=>q.id===v.resetId);
   if(reset?.active&&visibleTo(focus,reset.x,reset.y)&&tileInRenderView(reset.x,reset.y,1)){
-    const s=ws(reset.x,reset.y);ctx.save();ctx.fillStyle="#3a3431";ctx.fillRect(s.x+t*.18,s.y+t*.18,t*.64,t*.64);ctx.strokeStyle="#b4a078";ctx.strokeRect(s.x+t*.20,s.y+t*.20,t*.60,t*.60);ctx.fillStyle="#c4a16b";ctx.fillRect(s.x+t*.44,s.y+t*.30,t*.12,t*.38);ctx.restore();if(md(reset,focus)<=2)label("RESET STONE — STEP ON",s,P.cyan);
+    const s=ws(reset.x,reset.y);ctx.save();ctx.fillStyle="#3a3431";ctx.fillRect(s.x+t*.18,s.y+t*.18,t*.64,t*.64);ctx.strokeStyle="#b4a078";ctx.strokeRect(s.x+t*.20,s.y+t*.20,t*.60,t*.60);ctx.fillStyle="#c4a16b";ctx.fillRect(s.x+t*.44,s.y+t*.30,t*.12,t*.38);ctx.restore();if(md(reset,focus)<=2)label("RESET STONE",s,P.cyan);
   }
 }
 function r328DrawFieldStation(){
@@ -3895,7 +3895,7 @@ function r328DrawFieldStation(){
         rect("#7da36c",.45,.73,.10,.055);
       }else{rect("#242322",.28,.30,.44,.28);rect("#716658",.30,.32,.40,.045)}
     }finally{ctx.restore()}
-    if(md(sw,focus)<=2)label(ready?(medical?"MEDICAL +5 — STEP ON":armour?"ARMOUR +4 — STEP ON":"AMMO +45 — STEP ON"):"FIELD STATION EMPTY",s,ready?P.gold:P.white);
+    if(md(sw,focus)<=2)label(ready?(medical?"MEDICAL +5":armour?"ARMOUR +4":"AMMO +45"):"FIELD STATION EMPTY",s,ready?P.gold:P.white);
   }
 }
 function drawShrinesSwitches(){
@@ -3916,7 +3916,7 @@ function drawShrinesSwitches(){
     ctx.restore();if(md(sh,focus)<2)label("RUNIC SHRINE",s,P.purple)
   }
   for(const sw of host.switches||[]){
-    if(sw.r341Brake){if(visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,1)){const s=ws(sw.x,sw.y),t=C.tile;ctx.save();try{ctx.shadowBlur=0;ctx.fillStyle="#403b32";ctx.fillRect(s.x+t*.15,s.y+t*.20,t*.70,t*.62);ctx.strokeStyle="#a79878";ctx.strokeRect(s.x+t*.17,s.y+t*.22,t*.66,t*.58);ctx.fillStyle="#25262a";ctx.fillRect(s.x+t*.32,s.y+t*.35,t*.36,t*.31);ctx.fillStyle=sw.active?"#c39158":"#82b29b";ctx.fillRect(s.x+t*(sw.active?.32:.57),s.y+t*.30,t*.12,t*.38)}finally{ctx.restore()}if(md(sw,focus)<=3)label(sw.active?"CROSSBOW BRAKE — STEP ON":"CROSSBOWS DISARMED",s,sw.active?P.gold:P.green)}continue}
+    if(sw.r341Brake){if(visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,1)){const s=ws(sw.x,sw.y),t=C.tile;ctx.save();try{ctx.shadowBlur=0;ctx.fillStyle="#403b32";ctx.fillRect(s.x+t*.15,s.y+t*.20,t*.70,t*.62);ctx.strokeStyle="#a79878";ctx.strokeRect(s.x+t*.17,s.y+t*.22,t*.66,t*.58);ctx.fillStyle="#25262a";ctx.fillRect(s.x+t*.32,s.y+t*.35,t*.36,t*.31);ctx.fillStyle=sw.active?"#c39158":"#82b29b";ctx.fillRect(s.x+t*(sw.active?.32:.57),s.y+t*.30,t*.12,t*.38)}finally{ctx.restore()}if(md(sw,focus)<=3)label(sw.active?"CROSSBOW BRAKE":"CROSSBOWS DISARMED",s,sw.active?P.gold:P.green)}continue}
     if(sw.r309Rune||sw.r321Reset||sw.r328Station||!visibleTo(focus,sw.x,sw.y))continue;
     const s=ws(sw.x,sw.y),spent=!sw.active,col=spent?P.green:(sw.revealSecret?P.purple:P.cyan);
     drawSwitchVisual(sw,s,performance.now());
@@ -4472,15 +4472,15 @@ function drawSpecialObjects(){
     if(mem.activator&&(W.roomAt(world,focus.x,focus.y)===mem.roomId||visibleTo(focus,mem.activator.x,mem.activator.y))){
       const a=ws(mem.activator.x,mem.activator.y),pulse=.65+.25*Math.sin(performance.now()/190);
       ctx.save();ctx.globalAlpha=pulse;ctx.fillStyle="rgba(126,70,180,.45)";ctx.strokeStyle=P.purple;ctx.lineWidth=2.5;ctx.shadowColor=P.purple;ctx.shadowBlur=14;ctx.beginPath();ctx.arc(a.x+C.tile/2,a.y+C.tile/2,Math.max(8,C.tile*.26),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle=P.white;ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("↻",a.x+C.tile/2,a.y+C.tile/2+1);ctx.restore();
-      if(md(mem.activator,focus)<=2)label(mem.phase==="show"?"MEMORY CONSOLE — REPLAYING":"MEMORY CONSOLE — STEP ON TO REPLAY",a,P.purple)
+      if(md(mem.activator,focus)<=2)label(mem.phase==="show"?"REPLAY RUNE — ACTIVE":"REPLAY RUNE",a,P.purple)
     }
     if(W.roomAt(world,focus.x,focus.y)===mem.roomId&&!mem.solved){
       const room=world.rooms[mem.roomId],s=ws(Math.floor(room.x+room.w/2),room.y+1);
-      label(mem.phase==="input"?`MEMORY VAULT LOCKED — ${mem.inputIndex||0}/${mem.sequence?.length||5} • PURPLE CONSOLE REPLAYS`:mem.phase==="show"?`MEMORY VAULT LOCKED — WATCH ${mem.sequence?.length||5} PADS`:"MEMORY VAULT LOCKED — STEP ON PURPLE CONSOLE",s,mem.lockdownActive?P.red:P.cyan)
+      label(mem.phase==="input"?`MEMORY VAULT LOCKED — ${mem.inputIndex||0}/${mem.sequence?.length||5} • REPLAY RUNE`:mem.phase==="show"?`MEMORY VAULT LOCKED — WATCH ${mem.sequence?.length||5} PADS`:"MEMORY VAULT LOCKED — FIND REPLAY RUNE",s,mem.lockdownActive?P.red:P.cyan)
     }
   }
-  const tp=host.sequenceTorchPuzzle;if(tp){for(const torch of tp.torches||[]){if(!visibleTo(focus,torch.x,torch.y))continue;const s=ws(torch.x,torch.y),lit=torch.lit||tp.solved;ctx.save();ctx.fillStyle="#65452c";ctx.fillRect(s.x+C.tile/2-2,s.y+14,4,17);ctx.strokeStyle=lit?P.gold:"#6d6172";ctx.lineWidth=2;ctx.strokeRect(s.x+8,s.y+7,C.tile-16,C.tile-13);if(lit){ctx.shadowColor=P.orange;ctx.shadowBlur=16;ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(s.x+C.tile/2,s.y+16);ctx.quadraticCurveTo(s.x+C.tile/2-9,s.y+4,s.x+C.tile/2,s.y-2);ctx.quadraticCurveTo(s.x+C.tile/2+9,s.y+5,s.x+C.tile/2,s.y+16);ctx.fill()}ctx.fillStyle=lit?P.gold:P.grey;ctx.font='bold 10px "Courier New"';ctx.textAlign="center";ctx.fillText(torch.dir,s.x+C.tile/2,s.y+C.tile-5);ctx.restore();if(md(torch,focus)<=2)label(`${torch.dir} TORCH — ${lit?"LIT":"STEP ON"}`,s,lit?P.gold:P.grey)}}
-  if(tp&&W.roomAt(world,focus.x,focus.y)===tp.roomId&&!tp.solved){const room=world.rooms[tp.roomId],s=ws(Math.floor(room.x+room.w/2),room.y+1);label(`TORCH SEQUENCE — STEP ON TORCHES • ${tp.progress||0}/${tp.sequence?.length||4}`,s,P.gold)}
+  const tp=host.sequenceTorchPuzzle;if(tp){for(const torch of tp.torches||[]){if(!visibleTo(focus,torch.x,torch.y))continue;const s=ws(torch.x,torch.y),lit=torch.lit||tp.solved;ctx.save();ctx.fillStyle="#65452c";ctx.fillRect(s.x+C.tile/2-2,s.y+14,4,17);ctx.strokeStyle=lit?P.gold:"#6d6172";ctx.lineWidth=2;ctx.strokeRect(s.x+8,s.y+7,C.tile-16,C.tile-13);if(lit){ctx.shadowColor=P.orange;ctx.shadowBlur=16;ctx.fillStyle=P.orange;ctx.beginPath();ctx.moveTo(s.x+C.tile/2,s.y+16);ctx.quadraticCurveTo(s.x+C.tile/2-9,s.y+4,s.x+C.tile/2,s.y-2);ctx.quadraticCurveTo(s.x+C.tile/2+9,s.y+5,s.x+C.tile/2,s.y+16);ctx.fill()}ctx.fillStyle=lit?P.gold:P.grey;ctx.font='bold 10px "Courier New"';ctx.textAlign="center";ctx.fillText(torch.dir,s.x+C.tile/2,s.y+C.tile-5);ctx.restore();if(md(torch,focus)<=2)label(`${torch.dir} TORCH — ${lit?"LIT":"UNLIT"}`,s,lit?P.gold:P.grey)}}
+  if(tp&&W.roomAt(world,focus.x,focus.y)===tp.roomId&&!tp.solved){const room=world.rooms[tp.roomId],s=ws(Math.floor(room.x+room.w/2),room.y+1);label(`TORCH SEQUENCE • ${tp.progress||0}/${tp.sequence?.length||4}`,s,P.gold)}
   const wb=host.weightBridge;if(wb){for(const q of wb.pitTiles||[]){if(!visibleTo(focus,q.x,q.y))continue;const s=ws(q.x,q.y);ctx.fillStyle="#020104";ctx.fillRect(s.x,s.y,C.tile,C.tile);ctx.strokeStyle="rgba(95,73,112,.32)";ctx.strokeRect(s.x+1,s.y+1,C.tile-2,C.tile-2)}if(!wb.collapsed||wb.rebuilt)for(const q of wb.bridgeTiles||[]){if(!visibleTo(focus,q.x,q.y))continue;const s=ws(q.x,q.y);ctx.fillStyle=wb.rebuilt?"#765d42":wb.stabilized?"#725337":"#5c402d";ctx.fillRect(s.x+2,s.y+5,C.tile-4,C.tile-10);ctx.strokeStyle=wb.rebuilt?P.cyan:wb.stabilized?P.green:"#9d7449";ctx.lineWidth=1.5;ctx.strokeRect(s.x+2,s.y+5,C.tile-4,C.tile-10);ctx.strokeStyle="rgba(20,10,7,.7)";for(let n=9;n<C.tile-6;n+=8){ctx.beginPath();ctx.moveTo(s.x+4,s.y+n);ctx.lineTo(s.x+C.tile-4,s.y+n);ctx.stroke()}}if(W.roomAt(world,focus.x,focus.y)===wb.roomId){const q=(wb.bridgeTiles||[])[1]||(wb.bridgeTiles||[])[0];if(wb.collapsed&&!wb.rebuilt&&q)label("BRIDGE COLLAPSED — SHOOT THE SWITCH",ws(q.x,q.y),P.red);else if(!wb.crossed&&q)label("ROTTEN BRIDGE — EMPTY INVENTORY ONLY",ws(q.x,q.y),P.gold);else if(wb.rebuilt&&!wb.thiefDefeated&&q)label("BRIDGE RESTORED — HUNT THE THIEF",ws(q.x,q.y),P.cyan);if(wb.switchPos&&visibleTo(focus,wb.switchPos.x,wb.switchPos.y)&&wb.collapsed&&!wb.rebuilt)label("BRIDGE SWITCH — SHOOT",ws(wb.switchPos.x,wb.switchPos.y),P.cyan)}}
 }
 function drawRescue(){

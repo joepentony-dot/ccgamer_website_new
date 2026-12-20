@@ -195,7 +195,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
   if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
   if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Drop your potion using the inventory, cross empty-handed, shoot the rebuild switch and defeat the thief to recover your potion."};
-  if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Stand on the purple console. Watch the numbered pads, then repeat their order. Step off and on to replay."};
+  if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Stand on the purple replay rune. Watch the numbered pads, then repeat their order. Step off and on to replay."};
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Follow the compass clue: North, East, South, West. Step onto each torch in order."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
   if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
@@ -460,7 +460,7 @@ function trainingPuzzleObjective(run,host,player){
   const chest=(host.chests||[]).find(c=>c.id===f.chestId);
   if(z.solved&&(chest?.active||chest?.opened))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Pause to restart or return to menu";
-  if(memory)return z.phase==="show"?"MEMORY PRACTICE · Watch the sequence":z.phase==="input"?"MEMORY PRACTICE · Repeat the pads "+z.inputIndex+"/"+z.sequence.length:"MEMORY PRACTICE · Step onto the purple replay console";
+  if(memory)return z.phase==="show"?"MEMORY PRACTICE · Watch the sequence":z.phase==="input"?"MEMORY PRACTICE · Repeat the pads "+z.inputIndex+"/"+z.sequence.length:"MEMORY PRACTICE · Step onto the purple replay rune";
   return "TORCH PRACTICE · N → E → S → W · "+z.progress+"/"+z.sequence.length;
 }
 function seedTrainingBridge(player,run,host){
