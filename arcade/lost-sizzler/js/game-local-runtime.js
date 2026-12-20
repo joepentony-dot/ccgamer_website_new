@@ -6,6 +6,9 @@ function hostEnemyStep(dt){
   A.stepEnemies(host,world.map,allPlayers(),Number(dt||0)*tempo,{
     shoot:s=>{s.power=Math.max(1,Math.round((s.power||1)*dm*(s.damageScale||1)));spawnEnemyShot(s)},
     melee:impact,drainBite:impact,
+    // Only a successful local, nonlethal hit can drain energy. Never take
+    // the last four reserve units, and never affect a remote or dead player.
+    siphon:(e,target,power)=>{const lost=impact(e,target,power),lp=findLocal(target.id);if(lost>0&&lp&&lp.health>0&&mode==="playing"&&Number.isFinite(lp.mana)&&lp.mana>4){const drain=Math.min(2,lp.mana-4);lp.mana-=drain;lp.ammoFlashMs=C.player.ammoFlashMs;floatText(lp.x,lp.y,"ENERGY -"+drain,P.cyan);sync()}return lost},
     notice:(html,sound,source)=>{const goblinEvent=Boolean(source?.treasureGoblin),audible=goblinEvent||Boolean(source&&localPlayers().some(p=>visibleTo(p,source.x,source.y)));if(audible){if(sound)S.sfx(sound);say(html,sound==="flame"?"red":"gold");if(goblinEvent){const escaped=Boolean(source.treasureGoblinEscaped),title=escaped?"TREASURE GOBLIN ESCAPED":"TREASURE GOBLIN SPOTTED",detail=escaped?"The goblin got away with its loot.":"Catch the goblin before the escape timer expires.";if(!window.CCGLostSizzlerV141LandingNotificationPolish?.showMajor?.(title,detail,escaped?"red":"gold",8000))showToast(title,detail,escaped?"red":"gold",8000)}}},
     alert:(e,state,reason)=>{const seenHere=localPlayers().some(p=>visibleTo(p,e.x,e.y));if(state==="alert"&&seenHere){S.sfx("alert");floatText(e.x,e.y,"!",P.red);if(reason==="room"&&Math.random()<.18)say(`<strong>ROOM ALERT.</strong> ${e.follower?.name||window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1)})||e.championName||"Something"} has spotted you.`,"red")}if(state==="search"&&seenHere)S.sfx("search")}
   },world)

@@ -22,7 +22,7 @@ for(const kind of kinds){
  const right=api.cell(kind,2,"idle",0),left=api.cell(kind,6,"idle",0);
  for(let y=0;y<30;y++)for(let x=0;x<28;x++)assert.equal(right.pixels[y*28+x],left.pixels[y*28+27-x]);
 }
-const required=["sigilWarden","floorGuardian","eliteChampion","scout","hunter","ranger","hexMage","berserker","bombardier","wraith","shieldKnight","shieldKnightBroken","spider","skeleton","root","firebreather","stoneGolem","graveMoth","caveToad","bloodLeech","sporecap","cofferMimic","cofferMimicDormant","boneHound","shellbackBeetle","shellbackOpen","carrionRat","stormIdol","copperScorpion"];
+const required=["sigilWarden","floorGuardian","eliteChampion","scout","hunter","ranger","hexMage","berserker","bombardier","wraith","shieldKnight","shieldKnightBroken","spider","skeleton","root","firebreather","stoneGolem","graveMoth","caveToad","bloodLeech","sporecap","cofferMimic","cofferMimicDormant","boneHound","shellbackBeetle","shellbackOpen","carrionRat","stormIdol","copperScorpion","runeSiphon","wardingAcolyte","ashSalamander"];
 assert.deepEqual(kinds.slice().sort(),required.slice().sort(),"All original RPG and specialist species are present");
 assert.equal(identities.size,required.length,"Every combat identity retains distinct original cell geometry");
 assert.equal(api.cell("unknown",0,"idle",0),null);

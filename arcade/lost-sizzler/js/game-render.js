@@ -2043,6 +2043,9 @@ function r286PunyPresentation(e,now,still){
 // Paint each directional/action cell once; normal render only blits the cache.
 // All dimensions are integer source pixels; no filtered vector art in gameplay.
 const r322EnemyPalettes=Object.freeze({
+  runeSiphon:["#221f39","#403356","#705388","#ad79b5","#d0a3df","#9ed7dc","#f4dbff"],
+  wardingAcolyte:["#202b29","#344b40","#587153","#8c9b6b","#cfbc81","#e7dcb0","#e6f3c6"],
+  ashSalamander:["#2a2021","#59362e","#8c4e35","#bd7141","#e9ad62","#ffcf7a","#fff0a3"],
   carrionRat:["#241f22","#45363a","#6e5151","#987167","#c6a48a","#e9d3a4","#e69376"],
   stormIdol:["#202934","#344758","#4d697c","#7799a7","#b6c8be","#83d8e6","#f0ffff"],
   copperScorpion:["#2d231f","#54382a","#854e30","#b57443","#ddaa69","#f1cf90","#f3e6b2"],
@@ -2085,6 +2088,58 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // R484: a hovering rune construct, hooded ward-caster and flame lizard.
+  if(["runeSiphon","wardingAcolyte","ashSalamander"].includes(kind)){
+    const y=bob+(hurt?2:death?3:0),raise=attack?[0,2,5,1][f]:0;
+    const mirror=()=>{if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}};
+    if(kind==="runeSiphon"){
+      if(death&&f>=2){poly([[3,23],[9,19],[14,22],[19,18],[25,24],[20,28],[7,27]],1);rect(9,23,4,3,4);rect(18,22,4,3,5);rect(13,25,4,2,6);return {width,height,pixels,colours}}
+      const cy=13-y-raise,wide=attack?2:0;
+      // Orbiting shards and a faceted floating crystal, no humanoid body.
+      poly([[14,cy-10],[21,cy-5],[24,cy+1],[19,cy+8],[14,cy+11],[9,cy+8],[4,cy+1],[7,cy-5]],1);
+      poly([[14,cy-8],[20,cy-4],[22,cy+1],[18,cy+7],[14,cy+9],[9,cy+6],[6,cy]],3);
+      poly([[14,cy-8],[14,cy+9],[6,cy]],4);poly([[14,cy-8],[20,cy-4],[14,cy+1]],5);poly([[14,cy+1],[22,cy+1],[14,cy+9]],2);
+      if(back){rect(12,cy-3,4,6,2);rect(13,cy-5,2,10,4)}
+      else if(side){rect(14,cy-4,6,3,2);rect(17,cy-3,3,1,7);rect(15,cy+2,3,3,6)}
+      else{rect(11,cy-4,6,1,6);rect(11,cy-4,1,6,6);rect(11,cy+1,6,1,6);rect(16,cy+1,1,4,6);rect(11,cy+4,6,1,6);if(attack)rect(13,cy-2,2,4,7)}
+      for(const [x,dy] of [[2-wide,-3],[23+wide,4]]){poly([[x,cy+dy],[x+3,cy+dy-4],[x+5,cy+dy],[x+3,cy+dy+4]],2);put(x+3,cy+dy,6)}
+      rect(10,25+y%2,8,1,2);rect(12,27,4,1,1);
+    }else if(kind==="wardingAcolyte"){
+      if(death&&f>=2){poly([[3,24],[7,20],[15,22],[22,20],[26,25],[23,29],[5,28]],1);rect(7,23,10,4,3);rect(16,24,7,2,5);rect(21,21,2,6,4);return {width,height,pixels,colours}}
+      const hy=5+y,by=hy+8,sy=by-raise,staff=side?24:23;
+      // Distinct broad hood, layered embroidered robes, pale ward staff.
+      poly([[10,hy],[18,hy],[23,by],[20,by+6],[23,26+y],[16,28+y],[9,28+y],[4,26+y],[7,by+6],[5,by]],1);
+      poly([[9,by],[19,by],[20,by+10],[22,26+y],[14,27+y],[6,26+y],[8,by+10]],3);
+      rect(10,by+3,8,3,5);rect(12,by+6,4,3,2);rect(13,by+9,2,8,5);rect(8,25+y,3,2,4);rect(17,25+y,3,2,4);
+      rect(8,hy,12,7,2);poly([[11,hy-2],[17,hy-2],[21,hy+3],[18,hy+8],[10,hy+8],[7,hy+3]],3);
+      if(back){rect(12,hy,4,7,4);rect(11,by+4,6,8,2)}else if(side){rect(15,hy+2,5,5,1);put(18,hy+3,7);rect(15,hy+6,4,2,5)}else{rect(10,hy+2,8,5,1);rect(11,hy+3,2,1,7);rect(15,hy+3,2,1,7);rect(12,hy+6,4,1,5)}
+      rect(staff,sy-6,2,20,2);rect(staff,sy-4,1,16,5);poly([[staff-3,sy-6],[staff,sy-10],[staff+4,sy-6],[staff,sy-2]],2);poly([[staff-2,sy-6],[staff,sy-9],[staff+3,sy-6],[staff,sy-4]],attack?7:5);
+      rect(staff-3,sy+2,4,3,4);rect(6,by+4+step,3,4,4);
+      if(attack&&f>0){put(staff-4,sy-9,7);put(staff+3,sy-10,6);put(staff+4,sy-4,7)}
+    }else{
+      if(death&&f>=2){poly([[2,24],[8,20],[14,23],[20,21],[26,25],[23,28],[5,28]],1);rect(5,23,14,3,3);rect(21,24,4,2,5);rect(9,23,3,2,4);return {width,height,pixels,colours}}
+      const by=10+y,hy=by-4-raise;
+      // Low reptilian silhouette, volcanic spine and a tapering tail.
+      if(side){
+        poly([[1,by+11],[6,by+4],[15,by+2],[20,hy+4],[25,hy+3],[28,hy+7],[25,hy+11],[20,by+11],[10,by+14],[5,by+14]],1);
+        rect(7,by+5,13,7,3);rect(10,by+6,7,2,4);rect(5,by+9,6,3,2);rect(20,hy+5,6,5,4);rect(25,hy+8,2,2,1);put(23,hy+6,7);
+        for(const [x,dy] of [[7,step],[11,-step],[18,step],[22,-step]]){rect(x,by+11,3,4+dy,2);rect(x+1,by+14+dy,4,2,5)}
+        for(let x=8;x<19;x+=3){poly([[x,by+5],[x+1,by+1-raise%2],[x+3,by+5]],5);put(x+1,by+3,6)}
+        rect(1,by+12,6,2,3);rect(0,by+14,3,1,4);
+      }else{
+        poly([[10,by+1],[18,by+1],[22,by+7],[21,by+13],[18,by+16],[10,by+16],[6,by+13],[5,by+7]],1);
+        rect(10,by+3,8,12,3);rect(11,by+5,6,9,4);
+        for(const [x,dy] of [[5,step],[19,-step],[7,-step],[17,step]]){rect(x,by+7+dy,4,6,2);rect(x-1,by+12+dy,5,2,5)}
+        poly([[9,hy],[19,hy],[23,hy+6],[20,hy+10],[8,hy+10],[5,hy+6]],1);rect(8,hy+2,12,6,4);
+        if(!back){put(10,hy+4,7);put(17,hy+4,7);rect(11,hy+8,6,1,2);rect(12,hy+9,4,1,5)}
+        else{rect(12,hy+2,4,8,3);rect(13,hy+2,2,9,5)}
+        rect(13,by+14,3,4,3);rect(15,by+17,4,2,4);
+        for(let i=0;i<3;i++)put(13,by+5+i*3,6);
+      }
+      if(attack&&f>0){const x=side?26:14;poly([[x-3,hy+1],[x-2,hy-4],[x,hy-7],[x+1,hy-3],[x+4,hy-1],[x+3,hy+3]],4);put(x,hy-2,7);put(x+1,hy,6)}
+    }
+    mirror();return {width,height,pixels,colours};
+  }
   // R483: individually drawn rat, carved storm idol and jointed scorpion.
   if(["carrionRat","stormIdol","copperScorpion"].includes(kind)){
     const y=bob+(hurt?2:death?3:0),strike=attack?[0,1,4,2][f]:0;
@@ -2601,7 +2656,7 @@ function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="carrionRat"?1.14:e.kind==="stormIdol"?1.38:e.kind==="copperScorpion"?1.24:e.kind==="cofferMimic"?1.20:e.kind==="boneHound"?1.22:e.kind==="shellbackBeetle"?1.23:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="runeSiphon"?1.19:e.kind==="wardingAcolyte"?1.24:e.kind==="ashSalamander"?1.27:e.kind==="carrionRat"?1.14:e.kind==="stormIdol"?1.38:e.kind==="copperScorpion"?1.24:e.kind==="cofferMimic"?1.20:e.kind==="boneHound"?1.22:e.kind==="shellbackBeetle"?1.23:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
@@ -3137,6 +3192,32 @@ function r320DrawBombardierWarnings(){
 // warnings draw the saved, exact footprint without animation flashing.
 // R483: feed mark is green and not a damaging footprint. The cross and
 // sting use the exact frozen warning tiles, even at reduced-motion quality.
+// R484: green ward circles are non-damaging; the amber dash warning
+// becomes a clearly different red/orange fire zone, only on vacated cells.
+function r484DrawSpeciesWarnings(){
+  const t=C.tile;
+  for(const e of host.enemies||[]){
+    if(!e.alive||!["runeSiphon","wardingAcolyte","ashSalamander"].includes(e.kind))continue;
+    const fire=e.kind==="ashSalamander"&&e.r484TrailMs>0,warning=e.r484WindupMs>0;if(!fire&&!warning)continue;
+    const ward=e.kind==="wardingAcolyte"&&Array.isArray(e.r484WardTargets),siphon=e.kind==="runeSiphon";
+    const color=fire?"#ffaf63":ward?"#c8efb0":siphon?"#d5b7f7":"#f3cd83";
+    const progress=Math.max(0,Math.min(1,fire?e.r484TrailMs/Math.max(1,e.r484TrailDuration):1-e.r484WindupMs/Math.max(1,e.r484WindupDuration)));
+    for(const q of (fire?e.r484TrailCells:e.r484Cells)||[]){
+      if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
+      const p=ws(q.x,q.y),cx=p.x+t*.5,cy=p.y+t*.5;ctx.save();try{
+        ctx.shadowBlur=0;ctx.fillStyle=fire?"rgba(201,80,30,.53)":ward?"rgba(87,143,74,.27)":siphon?"rgba(128,76,172,.35)":"rgba(166,107,48,.31)";
+        ctx.fillRect(p.x+2,p.y+2,t-4,t-4);ctx.strokeStyle=color;ctx.lineWidth=fire?3:2;ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);
+        ctx.beginPath();
+        if(ward){ctx.moveTo(cx-t*.2,cy-t*.16);ctx.lineTo(cx+t*.2,cy-t*.16);ctx.lineTo(cx+t*.17,cy+t*.04);ctx.lineTo(cx,cy+t*.21);ctx.lineTo(cx-t*.17,cy+t*.04);ctx.lineTo(cx-t*.2,cy-t*.16)}
+        else if(fire){ctx.moveTo(cx-t*.21,cy+t*.15);ctx.lineTo(cx-t*.13,cy-t*.08);ctx.lineTo(cx-t*.03,cy+t*.05);ctx.lineTo(cx+t*.07,cy-t*.2);ctx.lineTo(cx+t*.21,cy+t*.15)}
+        else if(siphon){ctx.moveTo(cx-t*.17,cy-t*.2);ctx.lineTo(cx+t*.17,cy-t*.2);ctx.lineTo(cx-t*.13,cy+t*.2);ctx.lineTo(cx+t*.17,cy+t*.2)}
+        else if(e.kind==="ashSalamander"&&e.r484Dir){const d=e.r484Dir;ctx.moveTo(cx-d.x*t*.18-d.y*t*.19,cy-d.y*t*.18+d.x*t*.19);ctx.lineTo(cx+d.x*t*.18,cy+d.y*t*.18);ctx.lineTo(cx-d.x*t*.18+d.y*t*.19,cy-d.y*t*.18-d.x*t*.19)}
+        else{ctx.moveTo(cx-t*.18,cy-t*.19);ctx.lineTo(cx,cy+t*.18);ctx.lineTo(cx+t*.18,cy-t*.19)}
+        ctx.stroke();ctx.fillStyle=color;ctx.fillRect(p.x+4,p.y+t-6,(t-8)*progress,3);
+      }finally{ctx.restore()}
+    }
+  }
+}
 function r483DrawSpeciesWarnings(){
   const t=C.tile;
   for(const e of host.enemies||[]){
@@ -5752,7 +5833,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r483DrawSpeciesWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r484DrawSpeciesWarnings();r483DrawSpeciesWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){

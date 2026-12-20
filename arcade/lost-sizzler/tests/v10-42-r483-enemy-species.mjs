@@ -22,7 +22,7 @@ for(let floor=1;floor<=15;floor++)for(let seed=0;seed<3;seed++){
   assert(rows.every(e=>!SYS.inSanctuary(w,e.x,e.y)));
  }
 }
-assert.deepEqual([...distinct].sort(),[...old,...Object.keys(expected)].sort());
+for(const k of [...old,...Object.keys(expected)])assert(distinct.has(k),"R483 roster must retain "+k);
 const player=(x,y,id="P1")=>({x,y,id,health:8,maxHealth:8,torchMs:0,dir:{x:1,y:0}});
 const make=(kind,extra={})=>({id:"e1",kind,alive:true,x:8,y:8,hp:hp[kind],maxHp:hp[kind],aiState:"idle",facing:{x:1,y:0},attackCooldown:0,chargeCooldown:9999,moveCooldown:0,healCooldown:9999,flash:0,...extra});
 const corpse=(extra={})=>({id:"e9",kind:"hunter",x:9,y:8,alive:false,hp:0,maxHp:5,...extra});
