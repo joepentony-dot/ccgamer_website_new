@@ -103,3 +103,51 @@ test("final wrapper retains commerce child membership and refreshes only its ind
     assert.equal((final.match(/sitemap-commerce\.xml/g)||[]).length,1);
   }
 });
+
+test("Phase 4D baseline lookup preserves full content history and commerce dates",()=>{
+  const workflow=fs.readFileSync(new URL("../.github/workflows/year-platform-archives.yml",import.meta.url),"utf8");
+  const start=workflow.indexOf('            if ! git cat-file -e "$BASE_SHA^{commit}"; then');
+  const end=workflow.indexOf('            git show "$BASE_SHA:tools/seo/static-pages.json"',start);
+  assert.ok(start>=0 && end>start,"baseline lookup must be independently testable");
+  const baselineLookup=workflow.slice(start,end).trim();
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ccg-commerce-history-"));
+  try{
+    const original=path.join(root,"original");
+    fs.mkdirSync(original);
+    git(original,["init","-q","-b","main"]);
+    git(original,["config","user.name","CCG fixture"]);
+    git(original,["config","user.email","fixture@example.invalid"]);
+    for(const loc of locs){
+      const page=path.join(original,pathFor(loc));
+      fs.mkdirSync(path.dirname(page),{recursive:true});
+      fs.writeFileSync(page,html(loc,"original"));
+    }
+    const map=path.join(original,"sitemap-commerce.xml");
+    fs.writeFileSync(map,xml(locs.map(()=>"2024-05-10")));
+    git(original,["add","."]);commit(original,"base content","2024-05-10");
+    fs.writeFileSync(path.join(original,"support.html"),html(locs[0],"updated"));
+    git(original,["add","support.html"]);commit(original,"support","2026-11-12");
+    fs.writeFileSync(path.join(original,"unrelated.txt"),"unrelated");
+    git(original,["add","unrelated.txt"]);commit(original,"unrelated","2026-12-19");
+    const baseline=git(original,["rev-parse","HEAD"]);
+    git(original,["checkout","-q","-b","candidate"]);
+    fs.writeFileSync(path.join(original,"candidate.txt"),"candidate");
+    git(original,["add","candidate.txt"]);commit(original,"candidate","2026-12-20");
+
+    const broken=path.join(root,"broken"),fixed=path.join(root,"fixed");
+    for(const destination of [broken,fixed])git(root,["clone","--quiet","--no-local","--branch","candidate",original,destination]);
+    git(broken,["fetch","--quiet","--no-tags","--depth=1","origin",baseline]);
+    assert.equal(git(broken,["rev-parse","--is-shallow-repository"]),"true");
+    assert.equal(git(broken,["log","-1","--format=%cI","--","support.html"]).slice(0,10),"2026-12-19");
+
+    execFileSync("bash",["-e","-c",baselineLookup],{cwd:fixed,env:{...process.env,BASE_SHA:baseline}});
+    assert.equal(git(fixed,["rev-parse","--is-shallow-repository"]),"false");
+    assert.equal(git(fixed,["log","-1","--format=%cI","--","support.html"]).slice(0,10),"2026-11-12");
+    assert.equal(refreshCommerceSitemapLastmods(fixed,()=>"2026-12-20"),"2026-11-12");
+    const expected=xml(["2026-11-12","2024-05-10","2024-05-10","2024-05-10"]);
+    assert.equal(fs.readFileSync(path.join(fixed,"sitemap-commerce.xml"),"utf8"),expected);
+    assert.equal(refreshCommerceSitemapLastmods(fixed,()=>"2026-12-20"),"2026-11-12");
+    assert.equal(fs.readFileSync(path.join(fixed,"sitemap-commerce.xml"),"utf8"),expected);
+    assert.throws(()=>execFileSync("bash",["-e","-c",baselineLookup],{cwd:broken,env:{...process.env,BASE_SHA:baseline}}),"already shallow history must fail closed");
+  } finally { fs.rmSync(root,{recursive:true,force:true}); }
+});
