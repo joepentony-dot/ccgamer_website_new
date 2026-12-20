@@ -182,3 +182,27 @@ test('Paradroid FIRE rearms after lower and zero scores and refreshes both best 
   assert.deepEqual(calls,['start',350,'board-5','best','start',100,'board-5','best','start','cancel','start',600,'board-5','best']);
  }finally{c.dispose();}
 });
+
+for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroid']){
+ test(gameKey+' retains the lower-score explanation when focus confirms the same best',async()=>{
+  const x=setup();let score=930;
+  const participation={getState:()=>({memberId:'a',mode:'ranked',displayName:'Pilot'}),async refresh(){}};
+  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:gameKey,gameKey,
+   win:x.args.doc.defaultView,participation,checkStatus(){},
+   makeBestTransport:()=>({close(){},async personalBest(){return {score};}})});
+  const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&el.attrs.role!=='status');
+  const focus=async()=>{x.listeners.get('focus')();await new Promise(resolve=>setImmediate(resolve));};
+  try{
+   await Promise.resolve();
+   entry.status('starting','PREPARING');
+   entry.status('submitting','SUBMITTING',280);
+   entry.status('not-ranked','RECEIVED',280,930);
+   await focus();
+   assert.equal(label.textContent,'PERSONAL BEST · 930 POINTS · UNCHANGED BY THIS GAME');
+   score=1250;await focus();
+   assert.equal(label.textContent,'PERSONAL BEST · 1,250 POINTS');
+   entry.status('starting','PREPARING');
+   assert.doesNotMatch(label.textContent,/UNCHANGED/);
+  }finally{entry.dispose();}
+ });
+}

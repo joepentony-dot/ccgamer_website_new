@@ -30,7 +30,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   statusTimer=schedule(()=>{statusTimer=null;void checkStatus().finally(queueStatus);},delay);
   statusTimer?.unref?.();
  }
- const notify=(phase,extra={})=>{state=phase;if(phase!=='submission-unknown')stopStatusTimer();try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}if(phase==='submission-unknown')queueStatus();};
+ const notify=(phase,extra={})=>{if(closed&&phase!=='closed')return;state=phase;if(phase!=='submission-unknown')stopStatusTimer();try{onStatus(Object.freeze({phase,verification:TRUST,...extra}));}catch{}if(phase==='submission-unknown')queueStatus();};
  const stopTransport=()=>{if(transportClosed)return;transportClosed=true;try{transport.close();}catch{}};
  // Cancel a known unfinished session-bound receipt once, never an ambiguous finish.
  async function cancelStarted(){
@@ -40,9 +40,9 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    try{await transport.cancel();}catch{}finally{cleanupPending=false;stopTransport();}
   }else stopTransport();
  }
- function invalidate(){
+ function invalidate(reason='session-invalidated'){
   if(closed||invalid||finishing||TERMINAL.has(state))return false;
-  invalid=true;const awaiting=state==='starting';notify('local-only');
+  invalid=true;const awaiting=state==='starting';notify('local-only',{reason});
   if(!awaiting)void cancelStarted();return true;
  }
  function close(){
@@ -59,21 +59,21 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   let ack;startPending=true;
   try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}finally{startPending=false;}
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
-  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only');return false;}
+  if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid)notify('local-only',{reason:'admission-failed'});return false;}
   notify('booting');if(closed||invalid)return false;
   let ok=false;try{ok=await prepareStart()===true;}catch{}
   if(closed||invalid)return false;
-  if(!ok){invalidate();return false;}
+  if(!ok){invalidate('boot-failed');return false;}
   notify('running');return !closed&&!invalid;
  }
  function recordFrame({index,mask,canonical=false,ready=false}={}){
   if(closed||invalid||!['booting','running'].includes(state))return false;
-  if(canonical!==true||typeof ready!=='boolean'||(readySeen&&!ready)||(!ready&&mask!==0)||!maskOK(mask)||!Number.isSafeInteger(index)||index!==frames||index!==confirmed){invalidate();return false;}
+  if(canonical!==true||typeof ready!=='boolean'||(readySeen&&!ready)||(!ready&&mask!==0)||!maskOK(mask)||!Number.isSafeInteger(index)||index!==frames||index!==confirmed){invalidate('frame-sequence-invalid');return false;}
   readySeen ||= ready;frames++;return true;
  }
  function afterFrame({index,ran=false}={}){
   if(closed||invalid||!['booting','running'].includes(state))return false;
-  if(ran!==true||index!==confirmed||frames!==confirmed+1){invalidate();return false;}
+  if(ran!==true||index!==confirmed||frames!==confirmed+1){invalidate('frame-execution-invalid');return false;}
   confirmed++;return true;
  }
  function applyReceipt(r,fromStatus){
@@ -81,11 +81,11 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(!fromStatus&&!['recorded','not-ranked','rejected','review-required'].includes(r.status))return false;
   if(zeroRecovery&&!['cancelled','expired'].includes(r.status))return false;
   receiptStatus=busyRecovery&&!zeroRecovery&&r.status==='cancelled'?'busy-cancelled':r.status==='review-required'?'rejected':r.status;reportResult();
-  notify(zeroRecovery&&r.status==='cancelled'?'zero-score':receiptStatus,{localScore:score});return true;
+  notify(zeroRecovery&&r.status==='cancelled'?'zero-score':receiptStatus,{localScore:score});return !closed;
  }
  async function refreshBoard(){
   if(closed)return;
-  try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();onBoard(rows);}}catch{}
+  try{const rows=await transport.board(5);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows);}}catch{}
  }
  // Do not infer a private best from a public name or from the submitted score.
  async function refreshPersonalBest(){
@@ -102,13 +102,13 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   // nonce, never submit the score again. Ambiguous cancellation keeps status.
   let cancelled=false;try{cancelled=await (zeroRecovery?transport.cancel({recover:true}):transport.cancel())===true;}catch{}
   if(closed)return null;
-  if(cancelled){started=false;receiptStatus=zeroRecovery?'cancelled':'busy-cancelled';reportResult();notify(zeroRecovery?'zero-score':'busy-cancelled',{localScore:score});return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
+  if(cancelled){started=false;receiptStatus=zeroRecovery?'cancelled':'busy-cancelled';reportResult();notify(zeroRecovery?'zero-score':'busy-cancelled',{localScore:score});if(closed)return null;return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
   receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score,busyRecovery:true,zeroRecovery});return null;
  }
  // A confirmed zero-point loss in any admitted game is a settled cancellation, never a finish.
  async function completeZero({frameIndex,terminalObserved=false,stableFrames}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
-  if(terminalObserved!==true||stableFrames!==25||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
+  if(terminalObserved!==true||stableFrames!==25||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate('terminal-evidence-invalid');return null;}
   score=0;observedScore=0;finishing=true;zeroRecovery=true;busyRecovery=true;pollStartedAt=now();reportResult();
   notify('settling-zero',{localScore:0});
   if(closed)return null;
@@ -117,16 +117,18 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  async function complete(final,{frameIndex,terminalObserved=false}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
   observedScore=Number.isSafeInteger(final?.score)?final.score:null;reportResult();
-  if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate();return null;}
+  if(closed||invalid||state!=='running'||finishing)return null;
+  if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate('terminal-evidence-invalid');return null;}
   if(final.score===0)return completeZero({frameIndex,terminalObserved,stableFrames:final.stableFrames});
   const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
   score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
   if(closed)return null;
   submittedScore=candidate.score;reportResult();
+  if(closed)return null;
   let r;try{r=await transport.finish(candidate);}catch{}
   if(closed)return null;
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
-  if(!applyReceipt(r,false)){receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
+  if(!applyReceipt(r,false)){if(closed)return null;receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
   if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
   return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
  }

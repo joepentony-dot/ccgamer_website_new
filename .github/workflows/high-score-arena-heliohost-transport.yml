@@ -20,6 +20,7 @@ on:
       - "tests/high-score-arena-hosted-acceptance-evidence.test.mjs"
       - "scripts/high-score-arena/probe-aztec-stairs.mjs"
       - "scripts/high-score-arena/probe-aztec-third-stage.mjs"
+      - "scripts/high-score-arena/probe-aztec-restart.mjs"
       - "tests/high-score-arena-aztec-stairs-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-stage-boundary.test.mjs"
@@ -228,6 +229,8 @@ jobs:
         run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-300" tests/fixtures/aztec-300-first-failure-native-input.json
       - name: Reproduce two-player game and exclude every candidate
         run: node scripts/high-score-arena/qualify-aztec-progression.mjs "$RUNNER_TEMP/aztec-two" tests/fixtures/aztec-two-player-native-input.json
+      - name: Reproduce mounted reset and reject retained-score continuation
+        run: node scripts/high-score-arena/probe-aztec-restart.mjs
       - name: Preserve original Aztec boundary evidence
         if: always()
         uses: actions/upload-artifact@v4

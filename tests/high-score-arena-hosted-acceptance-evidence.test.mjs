@@ -26,10 +26,10 @@ test('matching accepted receipt, own public row and private best confirm refresh
  const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
  board(e,[row('Other',280)]);assert.equal(e.snapshot().boardConfirmed,false);
- board(e,[row(name,280)]);best(e,300);
+ board(e,[row(name,280)]);best(e,280);
  const r=e.snapshot();assert.equal(r.receiptAndRefreshConfirmed,true);assert.equal(r.accepted.score,280);assert.equal(r.confirmedRuns,1);
  assert.doesNotMatch(JSON.stringify(r),/PRIVATE_|33333333|aaaaaaaa/);
- best(e,300);assert.equal(e.snapshot().confirmedRuns,1);
+ best(e,280);assert.equal(e.snapshot().confirmedRuns,1);
 });
 test('not-ranked requires consistent public ranking evidence and private best',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e,'not-ranked');
@@ -163,3 +163,86 @@ for(const [key,p_game_key] of Object.entries(GAMES)){
   }
  });
 }
+
+for(const key of Object.keys(GAMES)){
+ test(key+' rejects a lower public row after an observed best even when private best survives',()=>{
+  for(const stale of [280,500]){
+   const e=createHostedAcceptanceEvidence(key);
+   sequenceRun(e,key,1,930,930);
+   const lower=sequenceRun(e,key,2,280,930,stale);
+   assert.equal(lower.personalBestConfirmed,true);
+   assert.equal(lower.boardConfirmed,false);
+   assert.equal(lower.lowerScoreRetained,false);
+   assert.equal(lower.confirmedRuns,1);
+  }
+ });
+ test(key+' requires the fifth row to exclude the retained best, not just the latest score',()=>{
+  const e=createHostedAcceptanceEvidence(key);
+  sequenceRun(e,key,1,930,930);
+  sequenceRun(e,key,2,280,930,500);
+  const refresh=cutoff=>call(e,'board',{p_game_key:GAMES[key],p_limit:5},
+   [1500,1300,1200,1100,cutoff].map((score,i)=>row('Other '+i,score)));
+  assert.equal(refresh(900).receiptAndRefreshConfirmed,false);
+  const valid=refresh(950);
+  assert.equal(valid.receiptAndRefreshConfirmed,true);
+  assert.equal(valid.lowerScoreRetained,true);
+  assert.equal(valid.consecutiveRuns,2);
+ });
+}
+
+test('malformed refreshes clear prior board evidence and permit a clean retry',()=>{
+ for(const invalid of [[null],[row(name,280),row('B',250),row('C',200),row('D',150),null],
+  null,{},Array.from({length:6},()=>row(name,280))]){
+  const e=createHostedAcceptanceEvidence('crossfire');
+  start(e);finish(e);
+  assert.equal(board(e,[row(name,280)]).boardConfirmed,true);
+  assert.equal(board(e,invalid).boardConfirmed,false);
+  assert.equal(best(e,280).receiptAndRefreshConfirmed,false);
+  const retry=board(e,[row(name,280)]);
+  assert.equal(retry.receiptAndRefreshConfirmed,true);
+  assert.equal(retry.confirmedRuns,1);
+ }
+});
+
+ test('failed post-receipt refresh invalidates evidence and recovery never double counts',()=>{
+  const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);board(e,[row(name,280)]);best(e,280);
+  assert.equal(call(e,'board',{p_limit:5},null,503).receiptAndRefreshConfirmed,false);
+  assert.equal(board(e,[row(name,280)]).receiptAndRefreshConfirmed,true);
+  assert.equal(call(e,'personal_best',{},null,401).receiptAndRefreshConfirmed,false);
+  assert.equal(best(e,280).receiptAndRefreshConfirmed,true);
+  assert.equal(e.snapshot().confirmedRuns,1);
+ });
+ test('first retained best must agree with public row or cutoff in either refresh order',()=>{
+  for(const reverse of [false,true]){
+   const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e,'not-ranked');
+   const b=()=>board(e,[row(name,500)]),p=()=>best(e,930);
+   if(reverse){p();b();}else{b();p();}
+   assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+   assert.equal(board(e,[900,800,700,600,500].map((v,i)=>row('Other '+i,v))).receiptAndRefreshConfirmed,false);
+   assert.equal(board(e,[row(name,930)]).receiptAndRefreshConfirmed,true);
+  }
+ });
+
+test('a start requested while prior refresh is invalid cannot extend continuity after recovery',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');
+ start(e);finish(e);board(e,[row(name,280)]);best(e,280); // confirmed at response 8
+ call(e,'board',{p_limit:5},null,503); // failure at response 10
+ // Start requested at 11, but its reply arrives after a fresh board at 13.
+ const recovered=e.observe({origin,url:root+'board',method:'POST',body:{p_game_key:game,p_limit:5},response:[row(name,280)],httpStatus:200,requestOrder:12,responseOrder:13});
+ assert.equal(recovered.receiptAndRefreshConfirmed,true);
+ assert.equal(recovered.confirmedRuns,1);
+ counters.set(e,13);
+ call(e,'attempt',{p_request:startBody(game)},{status:'started',verification:trust,attemptId:id2,nonce,expiresAt:date,publicRankingUpdated:false},200,11);
+ finish(e,'not-ranked',id2);board(e,[row(name,280)]);best(e,280);
+ assert.equal(e.snapshot().confirmedRuns,2);
+ assert.equal(e.snapshot().consecutiveRuns,1);
+});
+test('a later start after recovered refresh can extend continuity without double counting',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');
+ start(e);finish(e);board(e,[row(name,280)]);best(e,280);
+ call(e,'personal_best',{},null,503);
+ assert.equal(best(e,280).confirmedRuns,1);
+ start(e,{attemptId:id2});finish(e,'not-ranked',id2);board(e,[row(name,280)]);best(e,280);
+ assert.equal(e.snapshot().confirmedRuns,2);
+ assert.equal(e.snapshot().consecutiveRuns,2);
+});
