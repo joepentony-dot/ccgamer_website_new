@@ -246,3 +246,26 @@ test('a later start after recovered refresh can extend continuity without double
  assert.equal(e.snapshot().confirmedRuns,2);
  assert.equal(e.snapshot().consecutiveRuns,2);
 });
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ for(const rpc of ['board','personal_best']){
+  test(key+' ignores superseded '+rpc+' replies in both directions',()=>{
+   const e=createHostedAcceptanceEvidence(key);
+   assert.equal(sequenceRun(e,key,1,930,930).receiptAndRefreshConfirmed,true);
+   const body=rpc==='board'?{p_game_key,p_limit:5}:{p_game_key};
+   const good=rpc==='board'?[row(name,930)]:{score:930,achievedAt:date};
+   // Requests 9 and 10 overlap. The newer failure arrives first.
+   counters.set(e,9);
+   assert.equal(call(e,rpc,body,null,503,10).receiptAndRefreshConfirmed,false);
+   assert.equal(call(e,rpc,body,good,200,9).receiptAndRefreshConfirmed,false);
+   // Requests 14 and 15 overlap. The newer success arrives first.
+   counters.set(e,14);
+   assert.equal(call(e,rpc,body,good,200,15).receiptAndRefreshConfirmed,true);
+   const result=call(e,rpc,body,null,503,14);
+   assert.equal(result.receiptAndRefreshConfirmed,true);
+   assert.equal(result.confirmedRuns,1);
+   assert.equal(result.failures,2);
+   assert.equal(sequenceRun(e,key,2,1250,1250).bestReplaced,true);
+  });
+ }
+}

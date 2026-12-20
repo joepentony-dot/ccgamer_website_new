@@ -37,7 +37,7 @@ export function createHostedAcceptanceEvidence(game){
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
- let boardRows=null;
+ let boardRows=null,lastBoardRequest=0,lastBestRequest=0;
  let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
@@ -57,6 +57,18 @@ export function createHostedAcceptanceEvidence(game){
    else prior={name:accepted.name,score:observedBest};
    current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;
    if(!ok)breakSequence();
+  }
+  // A slow response must neither restore stale evidence nor invalidate a
+  // newer refresh. Keep the two independent reads on separate timelines.
+  if(accepted&&requestOrder>accepted.after){
+   if(rpc==='ccg_arena_top5_board'&&body.p_limit===5){
+    if(requestOrder<=lastBoardRequest){if(!ok)failures++;return snapshot();}
+    lastBoardRequest=requestOrder;
+   }
+   if(rpc==='ccg_arena_top5_personal_best'){
+    if(requestOrder<=lastBestRequest){if(!ok)failures++;return snapshot();}
+    lastBestRequest=requestOrder;
+   }
   }
   if(!ok){failures++;
    if(accepted&&requestOrder>accepted.after){
