@@ -1,3 +1,7 @@
+## 20 December 2026 — Content Publisher native browser qualification (PR #3407, not live)
+
+- The cumulative acceptance register is `docs/ai-work/content-publishing-and-music.md`. Native Chromium rehearsal passed 10/10 scenarios, 160/160 Node tests; exact game and feature deployment verification hardened. No production writes. Fresh exact-head hosted CI/review/main alignment, owner merge authorisation and approved authenticated live game/video publishing remain gates. See register for details. £0 additional expenditure.
+
 ## 20 December 2026 — Content Publisher guarded retirement candidate (PR #3407, not live)
 
 - Recovered exact head `3f1a9b3db629cbe23d82b4fcaa80ddeb22047f42`; 7887270616 independent review reported no major findings on that head, but earlier P2 4993083201 identified same-path/same-dimension thumbnail replacement receipt verification. Added narrowly classified immutable asset-only thumbnail evidence: unchanged full catalogue and selected current record, exactly one changed asset path, prior and replacement valid same-size WebP, exact current deployed catalogue and image bytes, actual saved/merged SHA on main, and current canonical hero path/dimensions and HTML parity. Changed-size/metadata edits still require generated HTML advancement. Regressions cover stale/different dimensions, missing prior bytes and divergent ancestry. Module cache bust synchronized.

@@ -19,7 +19,7 @@ const feature={id:'fixture-video',type:'retro-specials',slug:'fixture-video',tit
 const sha=value=>createHash('sha1').update(value).digest('hex');
 const blobs=new Map(),trees=new Map(),commits=new Map(),refs=new Map(),reviews=[];
 const writes=[], unexpected=[], errors=[], reports=[];
-let dispatches=0, deployedFiles, reviewMap={years:[1989],entries:{}};
+let dispatches=0, deployedFiles, workflowRun=null, workflowJobReads=0, reviewMap={years:[1989],entries:{}};
 function blob(bytes){const content=Buffer.from(bytes);const id=sha(content);blobs.set(id,content);return id;}
 function tree(files){const id=sha(JSON.stringify([...files].sort()));trees.set(id,new Map(files));return id;}
 function commit(treeSha,parents,message=''){const result={sha:sha(JSON.stringify([treeSha,parents,message])),tree:{sha:treeSha},parents:parents.map(sha=>({sha}))};commits.set(result.sha,result);return result;}
@@ -27,7 +27,7 @@ const baseFiles=new Map([[sourcePath,blob(JSON.stringify([game]))],['data/retro-
 const first=commit(tree(baseFiles),[],'test fixture');refs.set('main',first.sha);deployedFiles=new Map(baseFiles);
 function filesAt(revision){return trees.get(commits.get(refs.get(revision)||revision)?.tree.sha);}
 function changedPaths(a,b){const left=filesAt(a),right=filesAt(b);return [...new Set([...left.keys(),...right.keys()])].filter(p=>left.get(p)!==right.get(p)).map(filename=>({filename,status:left.has(filename)?right.has(filename)?'modified':'removed':'added'}))}
-function distance(from,to){let i=0;while(to){if(to===from)return i;to=commits.get(to)?.parents[0]?.sha;i++;}return -1;}
+function distance(from,to){const pending=[[to,0]],seen=new Set();while(pending.length){const [node,depth]=pending.shift();if(!node||seen.has(node))continue;if(node===from)return depth;seen.add(node);for(const parent of commits.get(node)?.parents||[])pending.push([parent.sha,depth+1]);}return -1;}
 function simulateReviewedMerge(pr){assert.equal(pr.state,'open');refs.set('main',pr.head.sha);pr.state='closed';pr.merged=true;pr.merge_commit_sha=pr.head.sha;deployedFiles=new Map(filesAt(pr.head.sha));}
 function simulateGameBuild(slug) {
   const parent=refs.get('main'),files=new Map(filesAt(parent)),record=JSON.parse(blobs.get(files.get(sourcePath))).find(game=>game.slug===slug);
@@ -36,6 +36,36 @@ function simulateGameBuild(slug) {
   const html='<html data-ccg-page="single-game"><head><link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'"><meta name="robots" content="index,follow"></head><body><h1 id="gameHeroTitle">'+record.title+'</h1><p>'+record.description+'</p></body></html>';
   files.set('games/'+slug+'/index.html',blob(html));
   const built=commit(tree(files),[parent],'synthetic generated game page');refs.set('main',built.sha);deployedFiles=files;
+}
+function simulateFeatureBuild(type,slug) {
+  const parent=refs.get('main'),files=new Map(filesAt(parent)),record=JSON.parse(blobs.get(files.get('data/'+type+'.json'))).find(video=>video.slug===slug);
+  assert.ok(record);
+  const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const url=site+'/'+type+'/'+slug+'/',title=esc(record.seo.title),description=esc(record.seo.description);
+  const html='<html data-ccg-page="retro-video" data-ccg-video-watch="true"><head><link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'"><meta property="og:video" content="https://www.youtube.com/embed/'+record.youtubeId+'"><meta property="og:title" content="'+title+'"><meta name="description" content="'+description+'"><meta property="og:description" content="'+description+'"><title>'+title+'</title></head><body><h1 class="retro-video-page__title">'+esc(record.title)+'</h1><p class="retro-video-page__summary">'+esc(record.summary)+'</p><section class="retro-video-page__description-block"><h2>About this feature</h2><p class="retro-video-page__description">'+esc(record.description)+'</p></section>'+(record.membersOnly?'<p class="game-tag">Members only</p>':'')+'</body></html>';
+  files.set(type+'/'+slug+'/index.html',blob(html));
+  const built=commit(tree(files),[parent],'synthetic generated feature page');refs.set('main',built.sha);deployedFiles=files;
+}
+function simulateIntakeMainMerge(slug,intakeSha) {
+  // Mirror authoritative publishing: preserve saved intake SHA as a parent
+  // of the generated snapshot, then create a true protected-main merge.
+  const parent=refs.get('main'),files=new Map(filesAt(parent)),intake=filesAt(intakeSha);
+  const record=JSON.parse(blobs.get(intake.get(sourcePath))).find(game=>game.slug===slug);
+  const current=JSON.parse(blobs.get(files.get(sourcePath)));
+  assert.ok(record);assert.ok(!current.some(game=>game.slug===slug));
+  files.set(sourcePath,blob(JSON.stringify([...current,record])));
+  files.set(record.thumbnail,intake.get(record.thumbnail));
+  files.set('data/video-metadata.json',deployedFiles.get('data/video-metadata.json'));
+  const page='games/'+slug+'/index.html',url=site+'/games/'+slug+'/';
+  const html='<html data-ccg-page="single-game"><head><link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'"><meta name="robots" content="index,follow"></head><body><h1 id="gameHeroTitle">'+record.title+'</h1><p>'+record.description+'</p></body></html>';
+  files.set(page,blob(html));
+  const output=commit(tree(files),[parent,intakeSha],'synthetic generated intake snapshot');
+  const merged=commit(output.tree.sha,[parent,output.sha],'synthetic protected generated-output merge');
+  refs.set('main',merged.sha);
+  // Simulate split deployment: HTML has arrived but the source catalogue
+  // and optimized thumbnail are still stale. This is not verified live.
+  deployedFiles=new Map(deployedFiles);deployedFiles.set(page,files.get(page));
+  return files;
 }
 function pageHistory(revision,filename) {
   let current=revision;while(current){const row=commits.get(current),parent=row?.parents[0]?.sha;if(!row)return [];
@@ -63,7 +93,9 @@ function github(req,u) {
   if(endpoint.startsWith('/pulls/')&&method==='GET')return json(reviews.find(pr=>pr.number===Number(endpoint.slice(7)))||{},200);
   if(endpoint==='/commits'&&method==='GET')return json(pageHistory(u.searchParams.get('sha')||refs.get('main'),u.searchParams.get('path')));
   if(endpoint.startsWith('/compare/')){const [a,b]=endpoint.slice(9).split('...'),ahead=distance(a,b),behind=distance(b,a);return json({ahead_by:Math.max(0,ahead),behind_by:ahead>=0?0:Math.max(1,behind),status:ahead===0?'identical':ahead>0?'ahead':'behind',files:changedPaths(a,b)});}
-  if(endpoint.includes('/actions/workflows/games-publishing.yml/runs'))return json({workflow_runs:[]});
+  if(endpoint.includes('/actions/workflows/games-publishing.yml/runs'))return json({workflow_runs:workflowRun?[workflowRun]:[]});
+  if(workflowRun&&endpoint==='/actions/runs/'+workflowRun.id)return json(workflowRun);
+  if(workflowRun&&endpoint==='/actions/runs/'+workflowRun.id+'/jobs'){workflowJobReads++;return json({jobs:[{steps:['Sync verified YouTube metadata','Run authoritative publishing command','Confirm generated public HTML is canonical','Verify generated publishing diff','Confirm protected files are unchanged'].map(name=>({name,conclusion:'success',status:'completed'}))}]});}
   if(endpoint.includes('/actions/workflows/games-publishing.yml/dispatches')){dispatches++;return json({message:'lost dispatch confirmation'},503);}
   unexpected.push(method+' '+endpoint);return json({message:'unexpected synthetic request'},500);
 }
@@ -125,19 +157,35 @@ try{
   // Existing feature edit preflight and reviewed source update.
   await tab(page,'video');await page.locator('[data-feature-edit-mode]').selectOption('edit');await page.locator('[data-feature-edit-select]').selectOption('retro-specials:fixture-video');await fill(page,'feature','description',description+' Updated editorial text.');
   await preflight(page,'feature');await submit(page,'[data-publish-feature]',3);await page.locator('[data-feature-receipt-select]').selectOption('feature/retro-specials/fixture-video');await click(page,'[data-action="check-feature-receipt"]');await idle(page);
-  assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/Review #/);reports.push('feature edit → preflight → protected review → read-only recovery');
+  assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/Review #/);
+  simulateReviewedMerge(reviews.at(-1));simulateFeatureBuild('retro-specials','fixture-video');
+  await click(page,'[data-action="check-feature-receipt"]');await idle(page);assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/verified live/);
+  const featureHead=refs.get('main'),featureReviewCount=reviews.length;await click(page,'[data-action="rollback-feature-receipt"]');await idle(page);
+  assert.equal(reviews.length,featureReviewCount+1);assert.equal(refs.get('main'),featureHead);
+  assert.equal(JSON.parse(blobs.get(filesAt(reviews.at(-1).head.sha).get('data/retro-specials.json')))[0].description,description);
+  simulateReviewedMerge(reviews.at(-1));simulateFeatureBuild('retro-specials','fixture-video');await click(page,'[data-action="check-feature-receipt"]');await idle(page);assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/verified live/);
+  reports.push('feature edit → preflight → protected review → verified watch page → reviewed rollback → verified original watch page');
+  // New feature, including real form validation, exact source, review and deployed watch page.
+  await tab(page,'video');await page.locator('[data-feature-edit-mode]').selectOption('create');await page.locator('[data-feature-field="type"]').selectOption('retro-events');
+  await fill(page,'feature','title','Fixture New Feature');await fill(page,'feature','slug','fixture-new-feature');
+  await fill(page,'feature','youtubeUrl','https://www.youtube.com/watch?v=98765432101');await fill(page,'feature','summary',summary);await fill(page,'feature','description',description);
+  await preflight(page,'feature');const newFeatureHead=refs.get('main');await submit(page,'[data-publish-feature]',reviews.length+1);
+  assert.equal(refs.get('main'),newFeatureHead);await page.locator('[data-feature-receipt-select]').selectOption('feature/retro-events/fixture-new-feature');
+  simulateReviewedMerge(reviews.at(-1));simulateFeatureBuild('retro-events','fixture-new-feature');await click(page,'[data-action="check-feature-receipt"]');await idle(page);assert.match(await page.locator('[data-feature-receipt-status]').textContent(),/verified live/);
+  reports.push('new video feature → preflight → protected review → verified watch page');
+
   // Existing game editor: source guard parity, artwork optimization and review.
   await tab(page,'game');await page.locator('[data-game-edit-mode]').selectOption('edit');await page.locator('[data-game-edit-select]').selectOption('fixture-game');await fill(page,'game','description','A short description with too few words for the publish-time source contract.');
   await preflight(page,'game','blocked');await fill(page,'game','description',description+' Additional source detail.');await preflight(page,'game');
   const png=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const c=canvas.getContext('2d');c.fillStyle='#126';c.fillRect(0,0,640,480);return canvas.toDataURL('image/png').split(',')[1];});
   await page.locator('[data-game-box3d-file]').setInputFiles({name:'box.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await page.waitForFunction(()=>document.querySelector('[data-box3d-optimization-status]').textContent.includes('3D box ready'));
-  await preflight(page,'game');await submit(page,'[data-publish-game]',4);
-  await receiptValue(page,'game-edit','fixture-game');await click(page,'[data-action="check-source-receipt"]');await idle(page);assert.match(await page.locator('[data-source-receipt-status]').textContent(),/Review is open/);simulateReviewedMerge(reviews[3]);simulateGameBuild('fixture-game');
+  await preflight(page,'game');await submit(page,'[data-publish-game]',reviews.length+1);
+  await receiptValue(page,'game-edit','fixture-game');await click(page,'[data-action="check-source-receipt"]');await idle(page);assert.match(await page.locator('[data-source-receipt-status]').textContent(),/Review is open/);simulateReviewedMerge(reviews.at(-1));simulateGameBuild('fixture-game');
   await click(page,'[data-action="check-source-receipt"]');await idle(page);assert.match(await page.locator('[data-source-receipt-status]').textContent(),/deployment verified/);
-  const editedHead=refs.get('main');await click(page,'[data-action="rollback-source-receipt"]');await idle(page);assert.equal(reviews.length,5);assert.equal(refs.get('main'),editedHead);
-  const restored=JSON.parse(blobs.get(filesAt(reviews[4].head.sha).get(sourcePath)));assert.equal(restored[0].description,description);
-  assert.ok(!filesAt(reviews[4].head.sha).has('resources/images/games/boxes-3d/fixture-game.webp'));
-  simulateReviewedMerge(reviews[4]);simulateGameBuild('fixture-game');await click(page,'[data-action="check-source-receipt"]');await idle(page);assert.match(await page.locator('[data-source-receipt-status]').textContent(),/deployment verified/);
+  const editedHead=refs.get('main'),gameReviewCount=reviews.length;await click(page,'[data-action="rollback-source-receipt"]');await idle(page);assert.equal(reviews.length,gameReviewCount+1);assert.equal(refs.get('main'),editedHead);
+  const restored=JSON.parse(blobs.get(filesAt(reviews.at(-1).head.sha).get(sourcePath)));assert.equal(restored[0].description,description);
+  assert.ok(!filesAt(reviews.at(-1).head.sha).has('resources/images/games/boxes-3d/fixture-game.webp'));
+  simulateReviewedMerge(reviews.at(-1));simulateGameBuild('fixture-game');await click(page,'[data-action="check-source-receipt"]');await idle(page);assert.match(await page.locator('[data-source-receipt-status]').textContent(),/deployment verified/);
   reports.push('game edit → invalid source rejected → WebP box optimized → protected review → generated deployment → reviewed field/art rollback → verified deployment');
   // New intake: a lost dispatch response must not start another workflow after reload.
   await tab(page,'game');await page.locator('[data-game-edit-mode]').selectOption('create');await click(page,'[data-action="reset-game"]');
@@ -146,12 +194,32 @@ try{
   await page.locator('[data-game-genres] input[type="checkbox"]').first().check({force:true});
   await page.locator('[data-game-thumbnail-file]').setInputFiles({name:'thumbnail.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await page.waitForFunction(()=>document.querySelector('[data-thumbnail-optimization-status]').textContent.includes('Optimised:'));
-  await preflight(page,'game');const beforeIntake=refs.get('main');await click(page,'[data-publish-game]');await waitUntil(()=>dispatches===1);
+  await preflight(page,'game');const beforeIntake=refs.get('main'),beforeIntakeReviews=reviews.length;await click(page,'[data-publish-game]');await waitUntil(()=>dispatches===1);
   await page.waitForFunction(()=>document.querySelector('[data-publisher-recovery-message]').textContent.includes('Publication status could not be confirmed'));
-  assert.equal(refs.get('main'),beforeIntake);assert.equal(reviews.length,5);await page.reload();await page.waitForFunction(()=>document.body.dataset.publisherReady==='true');
+  assert.equal(refs.get('main'),beforeIntake);assert.equal(reviews.length,beforeIntakeReviews);await page.reload();await page.waitForFunction(()=>document.body.dataset.publisherReady==='true');
   await receiptValue(page,'game-intake','fixture-new-game');await click(page,'[data-action="resume-source-intake"]');
   await page.waitForFunction(()=>document.querySelector('[data-publisher-recovery-message]').textContent.includes('previous workflow dispatch is unconfirmed'));
   assert.equal(dispatches,1);reports.push('new game → WebP thumbnail → isolated intake → ambiguous dispatch recovery without duplication');
+  // The previously ambiguous run becomes visible, finishes, preserves the
+  // original intake ancestry and publishes in stages. Do not show Live until
+  // the exact public source *and* artwork are deployed.
+  const intakeSha=refs.get('admin/intake-fixture-new-game');assert.ok(intakeSha);
+  workflowRun={id:50001,status:'completed',conclusion:'success',display_title:'Game intake fixture-new-game:'+intakeSha,run_attempt:1};
+  // The completed metadata workflow has returned a verified video record;
+  // the strict completion guard must also see this upstream success.
+  deployedFiles.set('data/video-metadata.json',blob(JSON.stringify({videos:{'12345678901':{title:'Fixture New Game',publishedAt:'2026-12-20T10:00:00Z',duration:'PT8M',thumbnailUrl:'https://i.ytimg.com/vi/12345678901/hqdefault.jpg'}}})));
+  await click(page,'[data-action="resume-game-publication"]');await waitUntil(()=>workflowJobReads>0);
+  const finalDeployment=simulateIntakeMainMerge('fixture-new-game',intakeSha);
+  await page.waitForFunction(()=>document.querySelector('[data-source-receipt-status]').textContent.includes('Public deployment is not yet confirmed'));
+  const jobState=await page.evaluate(sha=>Object.keys(localStorage).filter(k=>k.startsWith('ccg_publisher_last_game_publication_v2:')).map(k=>JSON.parse(localStorage.getItem(k))).filter(row=>row.sourceSha===sha).map(row=>row.status),intakeSha);
+  assert.ok(jobState.length>0);assert.ok(jobState.every(status=>status!=='live'),'canonical-only deployment must never mark the last saved job live');
+  assert.doesNotMatch(await page.locator('[data-pipeline-step="live"] b').textContent(),/^Live$|verified/i);
+  deployedFiles=new Map(finalDeployment);
+  await page.waitForFunction(()=>document.querySelector('[data-source-receipt-status]').textContent.includes('deployment verified'));
+  await page.waitForFunction(()=>document.querySelector('[data-pipeline-step="live"]').classList.contains('is-ok'));
+  assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll('[data-pipeline-step]')).every(node=>node.classList.contains('is-ok'))),'all seven publication stages must be verified');
+  assert.equal(dispatches,1);reports.push('recovered run → protected generated-output ancestry → partial deployment blocked → exact catalogue/artwork/live confirmation');
+
   // Retirement UI never mutates a catalogue or ref, and cannot verify an unmerged review.
   await tab(page,'status');const beforeRetirement=writes.length;
   await page.locator('[data-retirement-type]').selectOption('game');

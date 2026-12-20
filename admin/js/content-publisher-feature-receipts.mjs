@@ -113,7 +113,10 @@ export async function checkFeatureReceipt({ receipt, config, request, fetchRecor
   const current = currentRecords.filter(record => featureKey(record) === featureKey(entry));
   if (current.length === 1 && sameGameRecord(entry, current[0])) {
     if (config.branch !== 'main' || (config.owner + '/' + config.repo).toLowerCase() !== productionRepo.toLowerCase()) return { status: 'accepted', message: 'The exact source is saved on the configured repository and branch. This is not the production main deployment.' };
-    if (await verifyLive(entry)) return { status: 'live', message: 'Exact current source and public watch page verified live.' };
+    if (await verifyLive(entry)) {
+      if(await readPublishingHead(request,config.branch)!==head)return {status:'accepted',message:'Main changed during live verification. Recheck the saved receipt before submitting again.'};
+      return { status: 'live', message: 'Exact current source and public watch page verified live.' };
+    }
     return { status: 'accepted', message: 'Exact source is saved on main; public deployment is still unconfirmed. Do not submit again.' };
   }
   if (config.branch === 'main') {

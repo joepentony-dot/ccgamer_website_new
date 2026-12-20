@@ -1,9 +1,8 @@
-import { publisherScope, publisherAccount, isProduction, resolveReceiptContent } from './content-publisher-source-receipts.mjs?v=20261220-retirement';
-import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-retirement-metadata';
+import { publisherScope, publisherAccount, isProduction, resolveReceiptContent, sourceReceipts } from './content-publisher-source-receipts.mjs?v=20261220-retirement';
+import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-receipt-qualification';
 import { readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs?v=20261220-feature-edit';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
-import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-retirement-metadata';
 
 const DEFAULT_OWNER = 'joepentony-dot';
 const DEFAULT_REPO = 'ccgamer_website_new';
@@ -86,7 +85,9 @@ document.addEventListener('ccg:game-edit-saved',event => {
   catch { return; }
   saveStoredJob({...job,branch:config.branch,status:'pending',updatedAt:new Date().toISOString()});
 });
-export function configurePublisherRecovery() {
+let verifyExactGameReceipt=null;
+export function configurePublisherRecovery(verifyReceipt) {
+  verifyExactGameReceipt=typeof verifyReceipt==='function'?verifyReceipt:null;
   updateRecoveryCard();
   if (publisherAccount()) restoreStoredPublication();
 }
@@ -411,7 +412,7 @@ function installPublicationPersistence(logNode) {
 
     const transition = latestPublicationLogTransition(text);
     if (!transition) lastHandledTransitionIndex = -1;
-    else if (transition.index !== lastHandledTransitionIndex) {
+    else if (transition.index !== lastHandledTransitionIndex && (transition.status!=='live'||hasVerifiedGameReceipt(readStoredJob()))) {
       lastHandledTransitionIndex = transition.index;
       updateStoredJob({
         status: transition.status,
@@ -593,14 +594,14 @@ async function resumeStoredPublication() {
 }
 
 async function resumeStoredPublicationInternal() {
-  const job = readStoredJob();
+  const job = reconcileStoredLiveFlag(readStoredJob());
   if (!job?.sourceSha) {
     setRecoveryMessage('No saved source commit is available in this browser. Recovery requires the original committed game record; do not add it again.', true);
     return;
   }
   if (job.intake && job.status !== 'live') return resumeGameIntake(job);
   if (job.status === 'live') {
-    setPublisherPipelineStep('live', 'ok', 'Canonical verified');
+    setPublisherPipelineStep('live', 'ok', 'Verified live');
     setRecoveryMessage(`The saved game ${job.title || job.slug} is already confirmed live. No rebuilding is necessary.`, false);
     await refreshEnrichmentStatus(job);
     return;
@@ -778,7 +779,7 @@ async function monitorWorkflowRun(config, runId, job) {
   } else {
     setPublisherPipelineStep('live', 'running', 'Check live site');
   }
-  setRecoveryMessage('Build complete. Publication is confirmed after the live page check.', false);
+  setRecoveryMessage(readStoredJob()?.status==='live'?'Build complete. Exact source, artwork and live page verified.':'Build complete. Exact source, artwork and public deployment remain unconfirmed.', false);
   if (job?.slug && readStoredJob()?.status === 'live') await refreshEnrichmentStatus(job);
 }
 
@@ -850,8 +851,8 @@ async function fetchVerifiedVideo(videoId) {
 
 async function verifyCanonicalLiveGame(slug, config = null, job = null) {
   if (!job?.sourceSha || !config || !isProduction(config)) return false;
-  return verifyPublishedGameRevision({ slug, sourceSha: job.sourceSha,
-    request: endpoint => githubRequest(config, endpoint), siteOrigin: SITE_ORIGIN });
+  if(job.slug!==slug||!verifyExactGameReceipt)return false;
+  return verifyExactGameReceipt(job,config);
 }
 
 async function waitForLiveUrl(url, config = null, job = null) {
@@ -877,17 +878,31 @@ async function refreshStoredLivePublication(job, config = null) {
     updateStoredJob({ status: 'live', recoveryMessage: '', updatedAt: new Date().toISOString() });
     if (!nonGamePublisherBusy()) {
       setPublisherPipelineStep('pages', 'ok', 'Deployed');
-      setPublisherPipelineStep('live', 'ok', 'Canonical verified');
+      setPublisherPipelineStep('live', 'ok', 'Verified live');
     }
-    writePublisherLog(`Live canonical game page confirmed from a previously saved publication: ${SITE_ORIGIN}/games/${job.slug}/`);
+    writePublisherLog(`Exact source, artwork and live game page confirmed from a previously saved publication: ${SITE_ORIGIN}/games/${job.slug}/`);
     await refreshEnrichmentStatus(job);
   } catch (_error) {
     // A temporary network error must not erase the original recovery state.
   }
 }
 
+function hasVerifiedGameReceipt(job) {
+  try {
+    const config=getGithubConfig(),row=sourceReceipts(config).get('game-edit',job?.slug);
+    return isProduction(config)&&row?.sourceSha===job?.sourceSha&&row?.status==='live';
+  }catch{return false;}
+}
+function reconcileStoredLiveFlag(job) {
+  // A pre-upgrade cached canonical-only flag is not receipt evidence.
+  if(job?.status==='live'&&!hasVerifiedGameReceipt(job)){
+    updateStoredJob({status:'published',recoveryMessage:'The saved canonical page still needs exact source and artwork verification.',updatedAt:new Date().toISOString()});
+    return readStoredJob();
+  }
+  return job;
+}
 function restoreStoredPublication() {
-  const job = readStoredJob();
+  const job = reconcileStoredLiveFlag(readStoredJob());
   updateRecoveryCard();
   if (!job?.sourceSha) return;
   setPublisherPipelineStep('source', 'ok', 'Source saved');
@@ -896,7 +911,7 @@ function restoreStoredPublication() {
     setLaterStagesNotConfirmed();
   }
   if (job.status === 'live') {
-    setPublisherPipelineStep('live', 'ok', 'Canonical verified');
+    setPublisherPipelineStep('live', 'ok', 'Verified live');
     void refreshEnrichmentStatus(job);
   }
   else {

@@ -209,3 +209,10 @@ test('receipts and both shared fallback writers wired before mutable ref operati
   assert.match(js, /onPrepared: revision => \{ prepared = receipts.prepare/);
   assert.match(js, /checkSelectedFeatureReceipt/);
 });
+
+test('feature receipt does not claim live when protected main changes during the public probe', async()=>{
+  const f=fakeGitHub(),receipt=openFeatureReceipts({storage:memory(),userId:'alice',config}).prepare(revision);
+  const result=await checkFeatureReceipt({receipt,config,request:f.request,productionRepo:'owner/repo',fetchRecords:async()=>[entry],
+    verifyLive:async()=>{f.refs.set('main',changedCommit);return true;}});
+  assert.equal(result.status,'accepted');assert.match(result.message,/Main changed/);assert.equal(f.mutations.length,0);
+});

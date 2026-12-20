@@ -2,15 +2,15 @@ import { RETIREMENT_SOURCES, planContentRetirement, verifyRetirementDeployment }
 import { validateGamePublisherSource } from './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
 import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=20261220-retirement';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
-import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-dashboard';
+import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-receipt-qualification';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-retirement-metadata';
+import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-receipt-qualification';
 import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, sameGameRecord } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-retirement-metadata';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-receipt-qualification';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
-import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-retirement-metadata';
+import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision, verifyPublishedThumbnailArtworkRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-receipt-qualification';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -137,7 +137,7 @@ async function init() {
     setSourceReceiptAccount(state.publisherUserId);
 
     hydrateGithubConfig();
-    configurePublisherRecovery();
+    configurePublisherRecovery(verifySavedGameJob);
     bindEvents();
     activateTab(tabFromHash());
     await refreshLiveData();
@@ -285,7 +285,7 @@ function bindEvents() {
   document.querySelector('[data-feature-field="youtubeId"]')?.addEventListener('input', () => renderVideoPreview('feature'));
 
   [el.githubOwner, el.githubRepo, el.githubBranch].forEach((node) => {
-    node?.addEventListener('change', () => { persistGithubConfig(); renderFeatureReceiptOptions(); renderSourceReceiptOptions(); configurePublisherRecovery(); });
+    node?.addEventListener('change', () => { persistGithubConfig(); renderFeatureReceiptOptions(); renderSourceReceiptOptions(); configurePublisherRecovery(verifySavedGameJob); });
   });
   el.githubToken?.addEventListener('change', persistGithubToken);
   el.rememberToken?.addEventListener('change', persistGithubToken);
@@ -1122,12 +1122,12 @@ async function publishFeature(event) {
     if (result.mode === 'pr') { markPipelineWaitingForMerge(); return; }
     if (config.branch !== 'main' || config.owner.toLowerCase() !== DEFAULT_GITHUB_OWNER.toLowerCase() || config.repo.toLowerCase() !== DEFAULT_GITHUB_REPO.toLowerCase()) { writeLog('Source saved outside the production repository/main; production verification was not attempted.'); return; }
     const live = await monitorPublish(config, {
-      type: 'feature', entry,
+      type: 'feature', entry, receipt:prepared,
       sourceSha: result.commitSha,
       liveUrl: `${SITE_ORIGIN}/${entry.type}/${entry.slug}/`,
       videoId: entry.youtubeId
     });
-    if (live) prepared = receipts.update(prepared, 'live');
+    if (live && sameConnection(config)) prepared = receipts.update(prepared, 'live');
     renderFeatureReceiptOptions(prepared.identity);
   } catch (error) {
     setPipelineStep('source', 'error', prepared ? 'Check receipt' : 'Failed');
@@ -1702,9 +1702,9 @@ async function waitForWorkflow(config, workflowFile, sourceSha) {
 async function verifyFeatureLiveOnce(entry) {
   const url = `${SITE_ORIGIN}/${entry.type}/${entry.slug}/`;
   const [response, records] = await Promise.all([
-    fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store' }), fetchJson(LIVE_PATHS[entry.type])
+    fetch(`${url}?publisher_check=${Date.now()}`, { cache: 'no-store', redirect:'error' }), fetchJson(LIVE_PATHS[entry.type])
   ]);
-  return response.ok && new URL(response.url).origin === SITE_ORIGIN && new URL(response.url).pathname === new URL(url).pathname &&
+  return response.ok && !response.redirected && new URL(response.url).origin === SITE_ORIGIN && new URL(response.url).pathname === new URL(url).pathname &&
     publishedFeatureMatches({ entry, records, html: await response.text(), siteOrigin: SITE_ORIGIN });
 }
 
@@ -1715,7 +1715,11 @@ async function waitForLiveUrl(url, job = null, config = null) {
       if (job?.type === 'game') {
         if (config && await verifyPublishedGameRevision({ slug: job.slug, sourceSha: job.sourceSha,
           request: endpoint => githubRequest(config, endpoint), siteOrigin: SITE_ORIGIN })) return true;
-      } else if (job?.type === 'feature' && job.entry && await verifyFeatureLiveOnce(job.entry)) return true;
+      } else if (job?.type === 'feature' && job.receipt && config && sameConnection(config)) {
+        const checked=await checkFeatureReceipt({receipt:job.receipt,config,request:endpoint=>githubRequest(config,endpoint),
+          fetchRecords:(type,sha)=>fetchGithubJsonFile({...config,branch:sha},SOURCE_PATHS[type]),verifyLive:verifyFeatureLiveOnce});
+        if(checked.status==='live'&&sameConnection(config))return true;
+      }
     } catch (_error) {
       // Retry below.
     }
@@ -2199,18 +2203,24 @@ async function rollbackSelectedSource() {
   finally{delete document.body.dataset.publisherOperation;}
 }
 
+// The last-game monitor may report 'live' only after the same scoped,
+// immutable receipt checks as the explicit recovery controls, including
+// exact deployed catalogue and artwork bytes. Canonical HTML alone is not enough.
+async function verifySavedGameJob(job,config) {
+  if(!job?.sourceSha || !job.slug || !isProduction(config) || !sameConnection(config))return false;
+  const store=sourceReceipts(config),row=store.get('game-edit',job.slug);
+  if(!row||row.sourceSha!==job.sourceSha)return false;
+  const checked=await checkSourceReceipt({receipt:row,config,request:endpoint=>githubRequest(config,endpoint),verifyGame:options=>verifyGameReceiptLive(config,options),verifyAwards:verifyAwardsLive});
+  if(!sameConnection(config))return false;
+  const current=store.get('game-edit',job.slug);
+  if(current?.sourceSha!==row.sourceSha)return false;
+  const updated=store.update(row,checked.status,checked.prNumber);
+  renderSourceReceiptOptions(updated);
+  if(selectedSourceReceipt()?.sourceSha===updated.sourceSha)sourceReceiptMessage(checked.message);
+  if(!document.body.dataset.publisherOperation && !isGamePublisherBusy() && checked.status==='live')setPipelineStep('live','ok','Verified live');
+  return checked.status==='live';
+}
 async function autoVerifyGameReceipt(job) {
-  if(!job?.sourceSha || !job.slug)return;
-  try {
-    const config=getGithubConfig(); if(!isProduction(config))return;
-    const store=sourceReceipts(config),row=store.get('game-edit',job.slug);
-    if(!row||row.sourceSha!==job.sourceSha)return;
-    const checked=await checkSourceReceipt({receipt:row,config,request:endpoint=>githubRequest(config,endpoint),verifyGame:options=>verifyGameReceiptLive(config,options),verifyAwards:verifyAwardsLive});
-    const updated=store.update(row,checked.status,checked.prNumber);
-    if(sameConnection(config)) {
-      renderSourceReceiptOptions(updated);
-      if(selectedSourceReceipt()?.sourceSha===updated.sourceSha) sourceReceiptMessage(checked.message);
-      if(!document.body.dataset.publisherOperation && !isGamePublisherBusy() && checked.status==='live')setPipelineStep('live','ok','Verified live');
-    }
-  }catch { /* receipt retained for explicit check; no write to GitHub */ }
+  try { await verifySavedGameJob(job,getGithubConfig()); }
+  catch { /* receipt retained for explicit check; no write to GitHub */ }
 }
