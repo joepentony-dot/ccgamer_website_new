@@ -268,3 +268,60 @@ test("publisher sitemap regeneration uses complete source history and refuses un
     assert.throws(()=>execFileSync("bash",["-e","-c",commerceCheck],{cwd:full}));
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
 });
+
+test("actual commerce refresh in untracked Pages staging is repaired by the merged deployment restorer",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ccg-commerce-real-staging-"));
+  const previous=process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY;
+  try {
+    delete process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY;
+    git(root,["init","-q","-b","main"]);
+    git(root,["config","user.name","CCG fixture"]);git(root,["config","user.email","fixture@example.invalid"]);
+    const stage=path.join(root,"_site"), dates=["2026-11-12","2024-05-10","2024-05-10","2024-05-10"];
+    for(const loc of locs){
+      const page=path.join(root,pathFor(loc));fs.mkdirSync(path.dirname(page),{recursive:true});fs.writeFileSync(page,html(loc,"curated"));
+    }
+    const block=(name,date)=>"<sitemap><loc>"+origin+"/"+name+"</loc><lastmod>"+date+"</lastmod></sitemap>";
+    const childIndex=date=>"<sitemapindex>"+block("sitemap-pages.xml","2024-05-10")+block("sitemap-games.xml","2024-05-10")+block("sitemap-commerce.xml",date)+"</sitemapindex>";
+    const sourceFiles={
+      "sitemap-pages.xml":'<urlset><url><loc>'+origin+'/home.html</loc><lastmod>2024-05-10</lastmod></url></urlset>',
+      "sitemap-games.xml":'<urlset><url><loc>'+origin+'/games/1942/</loc><lastmod>2024-05-10</lastmod></url></urlset>',
+      "sitemap-commerce.xml":xml(locs.map(()=>"2024-05-10")),
+      "sitemap.xml":childIndex("2024-05-10")
+    };
+    for(const [name,content] of Object.entries(sourceFiles))fs.writeFileSync(path.join(root,name),content);
+    git(root,["add","."]);commit(root,"initial commerce","2024-05-10");
+    fs.writeFileSync(path.join(root,"support.html"),html(locs[0],"updated support"));
+    git(root,["add","support.html"]);commit(root,"updated support","2026-11-12");
+    assert.equal(refreshCommerceSitemapLastmods(root,()=>"2026-12-20"),"2026-11-12");
+    sourceFiles["sitemap-commerce.xml"]=xml(dates);sourceFiles["sitemap.xml"]=childIndex("2026-11-12");
+    fs.writeFileSync(path.join(root,"sitemap.xml"),sourceFiles["sitemap.xml"]);
+    git(root,["add","sitemap.xml","sitemap-commerce.xml"]);commit(root,"authoritative sitemap dates","2026-11-13");
+    fs.mkdirSync(stage);
+    for(const loc of locs){
+      const dest=path.join(stage,pathFor(loc));fs.mkdirSync(path.dirname(dest),{recursive:true});
+      fs.copyFileSync(path.join(root,pathFor(loc)),dest);
+    }
+    for(const name of Object.keys(sourceFiles))fs.copyFileSync(path.join(root,name),path.join(stage,name));
+    // The actual staging helper uses _site as its repository root and sees no
+    // tracked history, even though Git finds the enclosing source checkout.
+    const generated=refreshCommerceSitemapLastmods(stage,()=>"2026-12-20");
+    assert.equal(generated,"2026-12-20");
+    assert.equal(fs.readFileSync(path.join(stage,"sitemap-commerce.xml"),"utf8"),xml(locs.map(()=>generated)));
+    fs.writeFileSync(path.join(stage,"sitemap.xml"),childIndex(generated));
+    const script=path.join(stage,"scripts","preserve-sitemap-lastmods.js");
+    fs.mkdirSync(path.dirname(script));
+    fs.copyFileSync(new URL("../scripts/preserve-sitemap-lastmods.js",import.meta.url),script);
+    const restored=JSON.parse(execFileSync(process.execPath,[script,"..","--deployment"],{cwd:stage,encoding:"utf8"}));
+    assert.equal(restored.commerceLastmodsRestored,4);
+    assert.equal(restored.sitemapIndexLastmodsRestored,1);
+    for(const [name,content] of Object.entries(sourceFiles)){
+      assert.equal(fs.readFileSync(path.join(stage,name),"utf8"),content,"staged "+name);
+      assert.equal(fs.readFileSync(path.join(root,name),"utf8"),content,"untouched source "+name);
+    }
+    assert.equal(JSON.parse(execFileSync(process.execPath,[script,"..","--deployment"],{cwd:stage,encoding:"utf8"})).commerceLastmodsRestored,0);
+  }finally{
+    if(previous===undefined)delete process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY;
+    else process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY=previous;
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
