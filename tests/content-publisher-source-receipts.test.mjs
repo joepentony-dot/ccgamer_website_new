@@ -216,13 +216,61 @@ test('only a single immutable collections edit gets the unchanged-canonical-page
   }
 });
 
-test('publisher and optimiser share one reconciler version and one receipt account module',()=>{
-  const main=readFileSync('admin/js/content-publisher.js','utf8'),optimiser=readFileSync('admin/js/content-publisher-image-optimizer.js','utf8'),reconciler=readFileSync('admin/js/content-publisher-status-reconciler.js','utf8'),html=readFileSync('admin/content-publisher.html','utf8');
+test('publisher, optimiser, reconciler and writer share the same receipt account module and writer URL',()=>{
+  const main=readFileSync('admin/js/content-publisher.js','utf8'),optimiser=readFileSync('admin/js/content-publisher-image-optimizer.js','utf8'),reconciler=readFileSync('admin/js/content-publisher-status-reconciler.js','utf8'),writer=readFileSync('admin/js/content-publisher-existing-game-update.js','utf8'),html=readFileSync('admin/content-publisher.html','utf8');
   const version=(source,stem)=>source.match(new RegExp(stem.replaceAll('.','\\.')+'\\?v=([^"\\x27]+)'))?.[1];
   assert.ok(version(main,'content-publisher-status-reconciler.js'));
   assert.equal(version(main,'content-publisher-status-reconciler.js'),version(optimiser,'content-publisher-status-reconciler.js'));
   assert.ok(version(main,'content-publisher-source-receipts.mjs'));
   assert.equal(version(main,'content-publisher-source-receipts.mjs'),version(reconciler,'content-publisher-source-receipts.mjs'));
+  assert.equal(version(main,'content-publisher-source-receipts.mjs'),version(writer,'content-publisher-source-receipts.mjs'));
+  assert.ok(version(main,'content-publisher-existing-game-update.js'));
+  assert.equal(version(main,'content-publisher-existing-game-update.js'),version(reconciler,'content-publisher-existing-game-update.js'));
+  assert.equal(version(main,'content-publisher-live-verification.mjs'),version(writer,'content-publisher-live-verification.mjs'));
   assert.equal(version(html,'content-publisher.js'),version(html,'content-publisher-image-optimizer.js'));
   assert.match(main,/await verifyPublishedCatalogueOnlyRevision\(options\)/);
+});
+
+test('real versioned writer reaches its first read only when the authenticated publisher account is shared',async()=>{
+  // Import the exact URLs actually declared in the dashboard, not unversioned test aliases.
+  const main=readFileSync('admin/js/content-publisher.js','utf8');
+  const specifier=stem=>main.match(new RegExp("['\\\"](\\./"+stem.replaceAll('.','\\.')+"\\?v=[^'\\\"]+)['\\\"]"))?.[1];
+  const load=stem=>import(new URL('../admin/js/'+specifier(stem).slice(2),import.meta.url).href);
+  const receiptModule=await load('content-publisher-source-receipts.mjs');
+  const writerModule=await load('content-publisher-existing-game-update.js');
+  const saved={window:globalThis.window,document:globalThis.document,fetch:globalThis.fetch};
+  const validation={hidden:true,innerHTML:'',classList:{toggle(){}}};
+  const fields=new Map([
+    ['[data-game-edit-select]',{value:'alpha'}],
+    ['[data-github-token]',{value:'fixture-not-a-real-token'}],
+    ['[data-game-validation]',validation]
+  ]);
+  const calls=[];
+  try {
+    globalThis.window={localStorage:memory()};
+    globalThis.document={querySelector:key=>fields.get(key)||null,querySelectorAll:()=>[]};
+    globalThis.fetch=async(url,options)=>{
+      calls.push({url,method:options.method});
+      // Stop immediately at the first read. No network or repository write is permitted.
+      throw Error('fixture stopped after initial read');
+    };
+    receiptModule.setSourceReceiptAccount(null);
+    await writerModule.ccgUpdateExistingGame(previous);
+    assert.match(validation.innerHTML,/Cannot identify the account/);
+    assert.equal(calls.length,0);
+    receiptModule.setSourceReceiptAccount('fixture-user');
+    await writerModule.ccgUpdateExistingGame(previous);
+    assert.deepEqual(calls,[{url:'https://api.github.com/repos/joepentony-dot/ccgamer_website_new/git/ref/heads/main',method:'GET'}]);
+    assert.match(validation.innerHTML,/fixture stopped after initial read/);
+    const accountReceipt=receiptModule.sourceReceipts(config).prepare(rev());
+    assert.equal(accountReceipt.status,'prepared');
+    await writerModule.ccgUpdateExistingGame(previous);
+    assert.equal(calls.length,1,'unresolved receipt must stop before another read');
+    assert.match(validation.innerHTML,/earlier publication is unresolved/);
+  } finally {
+    receiptModule.setSourceReceiptAccount(null);
+    for (const [key,value] of Object.entries(saved)) {
+      if(value===undefined) delete globalThis[key]; else globalThis[key]=value;
+    }
+  }
 });
