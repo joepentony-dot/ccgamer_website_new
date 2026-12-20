@@ -70,7 +70,8 @@ async function run(browser,port,route,mobile) {
       const {mutations:before,...baseState}=baseline;
       const {mutations:after,...headState}=candidate;
       assert.deepEqual(headState,baseState,'Filter or static link parity changed');
-      assert.ok(before>0,'Expected redundant baseline hidden attribute mutations');
+      // The moving PR base may already contain this optimisation. Baseline counts
+      // are diagnostic; the candidate must always preserve zero redundant mutations.
       assert.equal(after,0,'Candidate repeated identical filter must not mutate cards');
       console.log(JSON.stringify({route:route.path,mobile,cards:candidate.initial.total,repeatedHiddenMutations:{before,after}}));
     }
