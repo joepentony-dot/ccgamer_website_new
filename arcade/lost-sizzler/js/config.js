@@ -15,10 +15,10 @@ window.CCG_CONFIG=Object.freeze({
   },
   enemy:{
     thinkDelay:90,lineOfSightRange:14,torchSightRange:20,contactRange:1,
-    alertMemory:{spider:1800,skeleton:2300,knight:4800,scout:2300,hunter:4200,ambusher:3000,guard:2400,charger:3200,ranger:3200,root:3500,cook:3100,firebreather:3200,ghost:2600,guardian:5200,champion:4300,treasure:1200,stoneGolem:3600,graveMoth:2400},
+    alertMemory:{spider:1800,skeleton:2300,knight:4800,scout:2300,hunter:4200,ambusher:3000,guard:2400,charger:3200,ranger:3200,root:3500,cook:3100,firebreather:3200,ghost:2600,guardian:5200,champion:4300,treasure:1200,stoneGolem:3600,graveMoth:2400,caveToad:2600,bloodLeech:3200,sporecap:1800},
     searchTime:5000,idleStepMin:2220,idleStepMax:4070,followerLightRadius:10,namedAttackMultiplier:.70,
     namedHpPerLevel:.13,namedArmorPerLevel:.09,namedDamagePerLevel:.075,namedPotionPerLevel:.45,namedCadencePerLevel:.025,hitStunMs:1000,
-    chaseStep:{spider:720,skeleton:820,knight:980,scout:940,hunter:780,ambusher:765,guard:999999,charger:530,ranger:940,root:1010,cook:1060,firebreather:840,ghost:890,guardian:690,champion:765,treasure:640,stoneGolem:1320,graveMoth:560}
+    chaseStep:{spider:720,skeleton:820,knight:980,scout:940,hunter:780,ambusher:765,guard:999999,charger:530,ranger:940,root:1010,cook:1060,firebreather:840,ghost:890,guardian:690,champion:765,treasure:640,stoneGolem:1320,graveMoth:560,caveToad:850,bloodLeech:680,sporecap:1250}
   },
   stalker:{
     enabled:true,name:"Count Loadula",startFloor:2,moveMs:850,nearDistance:18,attackDistance:1.25,drainDistance:6,drainPerSecond:10,

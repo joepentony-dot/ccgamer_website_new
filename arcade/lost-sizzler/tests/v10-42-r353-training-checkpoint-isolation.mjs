@@ -682,3 +682,6 @@ await import("./v10-42-r479-trial-contracts.mjs");
 
 // R480: native roster, warning attacks, torchlight response and artwork.
 await import("./v10-42-r480-enemy-species.mjs");
+
+// R481: actual leap, bite and cloud species and original native art cells.
+await import("./v10-42-r481-enemy-species.mjs");

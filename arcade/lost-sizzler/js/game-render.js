@@ -2042,6 +2042,9 @@ function r286PunyPresentation(e,now,still){
 // Paint each directional/action cell once; normal render only blits the cache.
 // All dimensions are integer source pixels; no filtered vector art in gameplay.
 const r322EnemyPalettes=Object.freeze({
+  caveToad:["#1d2822","#354938","#53734b","#7d975a","#b0bd74","#dfb85c","#fff0a5"],
+  bloodLeech:["#241c25","#4c2e39","#79464e","#a6605c","#d58b74","#f4c6a1","#fff0c0"],
+  sporecap:["#25242a","#4b3b4a","#79525e","#ac7975","#d8a999","#c9cc93","#f6e6bd"],
   stoneGolem:["#232829","#373f3f","#58605b","#82887b","#b3b3a0","#e5ba74","#ffd792"],
   graveMoth:["#24232c","#42374b","#69516d","#957783","#d1b7ae","#91bab0","#eaf4c5"],
   sigilWarden:["#21192b","#39264d","#65457c","#a17ab5","#d3b9df","#f0d88b","#fff1bd"],
@@ -2073,6 +2076,73 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // R481: squat amphibian, segmented leech and walking fungal cap.
+  // Each has its own shape, action, death silhouette and direction cells.
+  if(["caveToad","bloodLeech","sporecap"].includes(kind)){
+    const y=bob+(hurt?2:death?3:0),mirror=()=>{if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}};
+    if(kind==="caveToad"){
+      if(death&&f>=2){
+        poly([[2,24],[8,20],[19,20],[25,24],[27,27],[20,28],[5,28]],1);
+        poly([[5,24],[9,22],[18,22],[23,25],[19,27],[7,27]],3);rect(8,23,10,2,4);rect(4,26,5,1,5);rect(21,26,4,1,5);return {width,height,pixels,colours};
+      }
+      const leap=attack?[0,2,6,1][f]:0,by=9+y-leap,fy=side?2:0;
+      // Hind feet extend in the jump pose; stout body is never a humanoid.
+      poly([[2,by+9],[7,by+7],[12,by+13],[8,by+17+step],[2,by+17],[1,by+14]],1);
+      poly([[26,by+9],[21,by+7],[16,by+13],[20,by+17-step],[26,by+17],[27,by+14]],1);
+      rect(3,by+12,6,3,3);rect(19,by+12,6,3,3);rect(2,by+16+step,7,2,4);rect(19,by+16-step,7,2,4);
+      poly([[7,by+2],[12,by],[18,by],[23,by+5],[24,by+11],[21,by+15],[6,by+15],[4,by+9]],1);
+      poly([[8,by+3],[17,by+1],[21,by+5],[22,by+10],[19,by+13],[8,by+13],[6,by+8]],3);
+      poly([[9,by+6],[19,by+6],[20,by+12],[16,by+14],[10,by+13],[8,by+11]],4);
+      for(const [x,dy] of [[9,3],[13,2],[17,3],[19,6],[7,7]])put(x,by+dy,2);
+      if(!back){
+        rect(6+fy,by,5,5,1);rect(7+fy,by+1,3,3,6);put(8+fy,by+2,1);
+        if(!side){rect(17,by,5,5,1);rect(18,by+1,3,3,6);put(19,by+2,1)}
+        rect(9+fy,by+8,10-fy,1,1);rect(11+fy,by+9,7-fy,1,5);
+        if(attack&&f===2){rect(9,by+8,10,2,1);rect(10,by+10,8,1,5);rect(7,by+12,3,2,5);rect(18,by+12,3,2,5)}
+      }else{rect(10,by+3,8,4,2);for(let i=0;i<4;i++)put(10+i*2,by+4,5)}
+      rect(7,by+12+step,4,3,2);rect(17,by+12-step,4,3,2);
+      if(attack&&f===2){rect(5,by+16,5,2,4);rect(18,by+16,5,2,4)}
+    }else if(kind==="bloodLeech"){
+      if(death&&f>=2){
+        poly([[3,26],[7,22],[14,22],[19,24],[25,23],[26,27],[19,29],[8,29]],1);
+        rect(6,25,7,2,3);rect(13,24,6,2,4);rect(20,25,4,1,3);return {width,height,pixels,colours};
+      }
+      const curl=attack?[0,3,5,1][f]:walk?step*2:0,headX=side?19:14,headY=7+y-Math.max(0,curl);
+      // Coiled annelid segments, alternating gutters and a circular sucker.
+      poly([[4,23+y],[3,17+y],[6,13+y],[11,14+y],[15,18+y],[20,17+y],[22,11+y-curl],[25,12+y-curl],[26,20+y],[22,26+y],[16,28],[7,27]],1);
+      rect(5,18+y,5,6,3);rect(6,17+y,3,2,4);rect(9,22+y,6,3,4);rect(11,21+y,2,1,5);
+      rect(15,20+y,5,5,3);rect(17,19+y,2,2,4);rect(20,17+y,4,6,4);rect(22,17+y,1,4,5);
+      // Keep the raised sucker physically attached to its curved tail.
+      poly([[headX+1,headY+6],[headX+5,headY+6],[24,17+y],[22,23+y],[16,25+y],[16,20+y],[19,18+y],[headX-1,headY+10]],1);
+      poly([[headX+2,headY+8],[headX+4,headY+8],[22,18+y],[20,21+y],[18,22+y],[18,20+y]],3);
+      rect(20,17+y,3,1,4);rect(18,21+y,3,1,4);
+      poly([[headX-5,headY],[headX+4,headY],[headX+6,headY+5],[headX+3,headY+10],[headX-4,headY+10],[headX-7,headY+5]],1);
+      poly([[headX-4,headY+1],[headX+3,headY+1],[headX+4,headY+6],[headX+2,headY+8],[headX-3,headY+8],[headX-5,headY+5]],4);
+      if(!back){
+        const mouthY=headY+4;rect(headX-3,mouthY-1,6,5,2);rect(headX-2,mouthY,4,3,1);
+        for(const [dx,dy] of [[-3,-1],[0,-1],[2,-1],[-3,2],[2,2],[-1,3],[1,3]])put(headX+dx,mouthY+dy,7);
+        if(attack&&f===2){rect(headX-3,mouthY+3,6,2,3);rect(headX-1,mouthY+4,2,2,6)}
+      }else{rect(headX-3,headY+3,6,2,3);rect(headX-2,headY+5,4,2,2)}
+      put(headX-3,headY+2,5);
+    }else{
+      if(death&&f>=2){
+        poly([[2,24],[8,20],[18,20],[26,23],[26,27],[4,28]],1);rect(6,23,15,3,3);rect(7,23,4,1,5);rect(18,24,3,2,6);return {width,height,pixels,colours};
+      }
+      const puff=attack?[0,2,4,1][f]:0,by=10+y,capY=3+y-puff;
+      rect(8,23+step+y,5,4,1);rect(15,23-step+y,5,4,1);rect(9,23+step+y,3,3,6);rect(16,23-step+y,3,3,6);rect(7,26+step+y,6,2,2);rect(15,26-step+y,6,2,2);
+      poly([[10,by],[17,by],[20,by+11],[17,by+14],[10,by+14],[7,by+10]],1);rect(10,by+2,7,10,5);rect(11,by+3,2,8,7);rect(16,by+3,2,8,4);
+      poly([[7,by+5],[4,by+6],[3,by+10],[6,by+12],[9,by+8]],2);
+      poly([[19,by+5],[23,by+6],[25,by+9],[22,by+12],[18,by+8]],2);rect(4,by+9,3,2,6);rect(21,by+9,3,2,6);
+      poly([[2,capY+8],[5,capY+4],[10,capY+1],[18,capY],[24,capY+4],[27,capY+9],[24,capY+12],[4,capY+12]],1);
+      poly([[4,capY+8],[7,capY+4],[11,capY+2],[18,capY+1],[22,capY+4],[25,capY+9],[22,capY+10],[6,capY+10]],3);
+      rect(8,capY+4,4,3,5);rect(17,capY+3,3,2,5);rect(20,capY+7,4,2,4);rect(5,capY+8,3,1,6);
+      rect(5,capY+11,18,2,6);for(let i=0;i<6;i++)put(6+i*3,capY+11,2);
+      if(!back){put(11+(side?2:0),by+7,1);if(!side)put(16,by+7,1);rect(13,by+9,2,1,2)}
+      else{rect(12,by+6,4,3,4)}
+      if(attack)for(const [dx,dy] of [[4,1],[8,-1],[14,0],[20,-1],[24,2],[2,7],[26,6]]){put(dx,Math.max(0,capY+dy),7);if(f===2)put(dx,Math.min(29,capY+dy+2),6)}
+    }
+    mirror();return {width,height,pixels,colours};
+  }
   // R480: original non-humanoid sprite cells. Golem masonry and moth wings
   // use different silhouettes and action frames, not recoloured humanoids.
   if(kind==="stoneGolem"){
@@ -2385,7 +2455,7 @@ function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
@@ -2915,6 +2985,33 @@ function r320DrawBombardierWarnings(){
   }
 }
 // R480: show only the engine's saved footprint, even in reduced motion.
+// R481: show saved attack tiles, landing marker and lingering cloud.
+// Geometry and warning/active distinction remain visible with reduced motion.
+function r481DrawSpeciesWarnings(){
+  const t=C.tile;
+  for(const e of host.enemies||[]){
+    const cloud=e.kind==="sporecap"&&e.r481CloudMs>0,warning=e.r481WindupMs>0;
+    if(!e.alive||(!cloud&&!warning)||!["caveToad","bloodLeech","sporecap"].includes(e.kind))continue;
+    const color=e.kind==="caveToad"?"#e0c888":e.kind==="bloodLeech"?"#ed9a9b":"#bfe0ab";
+    const cells=cloud?e.r481CloudCells:e.r481Cells,progress=cloud?e.r481CloudMs/Math.max(1,e.r481CloudDuration):1-e.r481WindupMs/Math.max(1,e.r481WindupDuration);
+    const draw=(q,landing=false)=>{
+      if(!q||!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))return;
+      const p=ws(q.x,q.y),cx=p.x+t*.5,cy=p.y+t*.5;
+      ctx.save();try{
+        ctx.shadowBlur=0;ctx.fillStyle=cloud?"rgba(111,145,79,.55)":e.kind==="bloodLeech"?"rgba(173,55,64,.30)":"rgba(145,126,69,.30)";
+        ctx.fillRect(p.x+2,p.y+2,t-4,t-4);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=landing?3:2;
+        ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);ctx.beginPath();
+        if(landing){ctx.arc(cx,cy,t*.29,0,Math.PI*2);ctx.moveTo(cx-t*.16,cy);ctx.lineTo(cx+t*.16,cy);ctx.moveTo(cx,cy-t*.16);ctx.lineTo(cx,cy+t*.16)}
+        else if(e.kind==="bloodLeech"){ctx.moveTo(cx-t*.22,cy-t*.16);ctx.lineTo(cx,cy+t*.19);ctx.lineTo(cx+t*.22,cy-t*.16)}
+        else if(e.kind==="sporecap"){for(const [dx,dy] of [[-.13,-.13],[.16,.03],[-.06,.19]]){ctx.moveTo(cx+t*dx+t*.055,cy+t*dy);ctx.arc(cx+t*dx,cy+t*dy,t*.055,0,Math.PI*2)}}
+        else{ctx.moveTo(cx-t*.22,cy-t*.22);ctx.lineTo(cx+t*.22,cy+t*.22);ctx.moveTo(cx+t*.22,cy-t*.22);ctx.lineTo(cx-t*.22,cy+t*.22)}
+        ctx.stroke();ctx.fillRect(p.x+4,p.y+t-6,(t-8)*Math.max(0,Math.min(1,progress)),3);
+      }finally{ctx.restore()}
+    };
+    for(const q of cells||[])draw(q);
+    if(e.kind==="caveToad"&&warning)draw(e.r481Landing,true);
+  }
+}
 function r480DrawSpeciesWarnings(){
   const t=C.tile;
   for(const e of host.enemies||[]){
@@ -5461,7 +5558,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){
