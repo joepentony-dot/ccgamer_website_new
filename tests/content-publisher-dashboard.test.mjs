@@ -45,6 +45,8 @@ test('dashboard routes and preflight controls are uniquely present; review rollb
   assert.doesNotMatch(preflight, /commitFiles\(|advancePublishingRef\(|method: 'POST'|method: 'PATCH'/);
   assert.match(preflight, /prepareNewGameFiles/);
   assert.match(preflight, /preflightExistingGame/);
+  assert.match(preflight, /validateGamePublisherSource\(/);
+  assert.doesNotMatch(js, /\[data-action=\+action\+\]/);
   assert.match(preflight, /prepareFeatureWrite/);
   assert.match(preflight, /githubFileExists/);
 });

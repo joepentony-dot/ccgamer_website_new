@@ -1,5 +1,5 @@
 import './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
-import './content-publisher-status-reconciler.js?v=publisher-20261220-artwork-recovery';
+import './content-publisher-status-reconciler.js?v=publisher-20261220-qualification';
 import './content-publisher-completion-guard.js?v=publisher-20261211-source-preflight';
 
 const MAX_WIDTH = 1280;

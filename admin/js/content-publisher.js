@@ -1,14 +1,15 @@
+import { validateGamePublisherSource } from './content-publisher-source-preflight.mjs?v=publisher-20260924-completion-guard';
 import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=20261220-artwork-recovery';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-dashboard';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-artwork-recovery';
+import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-qualification';
 import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, sameGameRecord } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-artwork-recovery';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-qualification';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
-import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-artwork-recovery';
+import { verifyPublishedGameRevision, verifyPublishedBoxArtworkRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-qualification';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -1989,6 +1990,8 @@ async function runPublishingPreflight(kind) {
     const pinned = { ...config, branch: head };
     let detail;
     if (kind === 'game') {
+      const sourceErrors=validateGamePublisherSource({system:gameValue('system'),year:gameValue('year'),description:gameValue('description'),thumbnail:gameValue('thumbnail'),lemonUrl:gameValue('lemonUrl')});
+      if(sourceErrors.length)throw new Error(sourceErrors.join(' '));
       if (document.querySelector('[data-game-edit-mode]')?.value === 'edit') {
         if (!gameBaseline) throw new Error('Choose an existing game first.');
         sourceReceipts(config).assertAvailable('game-edit',gameBaseline.slug);
@@ -2045,7 +2048,7 @@ function renderSourceReceiptOptions(preferred) {
     for(const row of rows) select.add(new Option(row.kind+' / '+row.slug+' · '+(row.rollbackOf?'rollback · ':'')+row.status,receiptRowKey(row)));
     select.value=rows.some(row=>receiptRowKey(row)===previous)?previous:rows[0]?receiptRowKey(rows[0]):'';
     renderSourceReceiptDetails(); renderDashboard();
-  } catch(error) { select.replaceChildren(new Option('Saved receipts unavailable','')); for(const action of ['check-source-receipt','resume-source-intake','rollback-source-receipt','forget-source-receipt'])document.querySelector('[data-action=+action+]').disabled=true;document.querySelector('[data-source-receipt-link]').hidden=true;sourceReceiptMessage('Local recovery unavailable: '+error.message); }
+  } catch(error) { select.replaceChildren(new Option('Saved receipts unavailable','')); for(const action of ['check-source-receipt','resume-source-intake','rollback-source-receipt','forget-source-receipt'])document.querySelector('[data-action="'+action+'"]').disabled=true;document.querySelector('[data-source-receipt-link]').hidden=true;sourceReceiptMessage('Local recovery unavailable: '+error.message); }
 }
 function renderSourceReceiptDetails() {
   let row; try { row=selectedSourceReceipt(); } catch(error) {sourceReceiptMessage(error.message);return;}

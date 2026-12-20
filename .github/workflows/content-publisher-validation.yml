@@ -53,6 +53,7 @@ on:
       - "workers/game-music-upload/src/handler.mjs"
       - "workers/game-music-upload/src/worker.mjs"
       - "workers/game-music-upload/wrangler.toml"
+      - "tests/content-publisher-browser-acceptance.mjs"
       - "tests/content-publisher.test.mjs"
       - "tests/content-publisher-box3d-optimizer.test.mjs"
       - "scripts/ensure-goatcounter-coverage.js"
@@ -117,6 +118,7 @@ on:
       - "workers/game-music-upload/src/handler.mjs"
       - "workers/game-music-upload/src/worker.mjs"
       - "workers/game-music-upload/wrangler.toml"
+      - "tests/content-publisher-browser-acceptance.mjs"
       - "tests/content-publisher.test.mjs"
       - "tests/content-publisher-box3d-optimizer.test.mjs"
       - "scripts/ensure-goatcounter-coverage.js"
@@ -201,6 +203,16 @@ jobs:
           node --test tests/admin-collection-values.test.mjs
           node --test tests/game-zzap-links.test.mjs
           node --test tests/cloudflare-audio-admin.test.mjs
+
+      - name: Rehearse publisher in native Chromium (isolated fixtures)
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ccg-content-publisher-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-content-publisher-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_BIN"
+          node tests/content-publisher-browser-acceptance.mjs
 
       - name: Run admin runtime bootstrap audit
         run: node scripts/audit-admin-runtime-bootstrap.js
