@@ -1899,10 +1899,10 @@ function drawCountLoadulaCreditSprite(cx,cy){
   px(0,0,-20,-5,8,10,"#2b1324");px(0,0,12,-5,8,10,"#2b1324");px(0,0,-18,-7,6,4,"#ff314f");px(0,0,12,-7,6,4,"#ff314f");px(0,0,-12,-16,24,8,"#160a16");px(0,0,-9,-20,18,12,"#eee6ef");px(0,0,-7,-17,14,6,"#b8aebb");px(0,0,-6,-15,4,3,"#ff314f");px(0,0,2,-15,4,3,"#ff314f");px(0,0,-5,-14,2,1,"#fff");px(0,0,3,-14,2,1,"#fff");
   ctx.fillStyle="#7e6432";ctx.beginPath();ctx.moveTo(-9,-21);ctx.lineTo(-7,-28);ctx.lineTo(-2,-23);ctx.lineTo(0,-30);ctx.lineTo(3,-23);ctx.lineTo(8,-28);ctx.lineTo(9,-21);ctx.closePath();ctx.fill();ctx.strokeStyle=P.gold;ctx.lineWidth=1;ctx.stroke();px(0,0,-5,-2,10,13,"#211226");ctx.strokeStyle="#ff314f";ctx.strokeRect(-5,-2,10,13);ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(3,0);ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.closePath();ctx.stroke();px(0,0,-1,4,2,3,P.gold);ctx.restore()
 }
-// R399: use the actual cached combat cells for ordinary modern enemies.
+// R476: use the actual cached combat cells for ordinary and elite RPG enemies.
 function r399CreditCombatCell(preview){
   if(preview.r114GrotesqueBoss)return r380BossCanvas(preview.r114BossFloor,"idle",0,0);
-  if(preview.follower||preview.treasureGoblin||preview.guardian||preview.exitWarden||preview.champion||preview.deathStalker||preview.voidStalker)return null;
+  if(preview.follower||preview.treasureGoblin||preview.deathStalker||preview.voidStalker)return null;
   const kind=r329EnemyArtKind(preview);
   if(!Object.prototype.hasOwnProperty.call(r322EnemyPalettes,kind))return null;
   return r322EnemyCanvas(kind,punyEnemyDirectionRow(preview),"idle",0);

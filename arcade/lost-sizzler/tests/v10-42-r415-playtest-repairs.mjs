@@ -144,7 +144,7 @@ const dialogue=new Function("PGR","window",play.slice(i,j)+`
 let run={floor:2,stats:{kills:0},gold:0},mode="playing",fireBuffer1=1,fireBuffer2=1;
 const npc={id:"a",x:2,y:1},host={revision:1,r349Questgiver:npc,enemies:Array.from({length:12},()=>({alive:true,hp:1})),arenas:[{id:"arena",cleared:false}],enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:1,y:1,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},target={npc,kind:"quest"},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 let time=1,pad=null;const performance={now:()=>time},input={clear(){}},focusGameplayKeyboard=()=>{},sync=()=>{},updateQuests=()=>{},showToast=()=>{},S={sfx(){}},gamepadDirection=()=>pad;
-const document={activeElement:null,createElement(tag){return {tag,children:[],append(el){this.children.push(el)},setAttribute(){},focus(){document.activeElement=this},click(){this.onclick?.()},remove(){this.removed=true}}},body:{append(){}}};
+const document={activeElement:null,createElement(tag){return {tag,children:[],style:{},append(el){this.children.push(el)},setAttribute(){},focus(){document.activeElement=this},click(){this.onclick?.()},remove(){this.removed=true}}},body:{append(){}}};
 const UI={shop:{parentElement:document.body}};
 return {run,host,p,open:()=>r418OpenDialogue(p,target),dialog:()=>r418Dialogue,mode:()=>mode,focus:()=>document.activeElement,tick:()=>{time+=500},key:code=>r418DialogueKey({code,stopImmediatePropagation(){},preventDefault(){}}),pad:value=>{pad=value;r418DialoguePad()}};
 `)(P,rewardWindow);
