@@ -31,3 +31,32 @@ class AudioDiagnosticTests(unittest.TestCase):
                           snapshot(rendered=1,starved=20), dict(snapshot(), devices=[])):
             with self.assertRaises(ValueError):
                 diag.summarise(candidate)
+
+    def test_duplicate_missing_ids_and_invalid_counters_rejected(self):
+        original = snapshot()
+        device = original["devices"][0]
+        for bad in (dict(original, devices=[device,device]),
+                    dict(original, devices=[dict(device,id=None)]),
+                    dict(original, devices=[dict(device,renderedFrames=True)]),
+                    dict(original, devices=[None]),
+                    dict(original, devices=None)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                diag.summarise(bad)
+
+    def test_rate_change_and_impossible_delta_require_discontinuous_report(self):
+        prior = snapshot(rendered=44100)
+        changed = snapshot(rendered=88200)
+        changed["devices"][0]["inputRate"] = 22050
+        self.assertTrue(diag.compare_samples(prior,changed)["deviceReset"])
+        self.assertTrue(diag.compare_samples(prior,snapshot(rendered=44101,starved=2))["deviceReset"])
+
+    def test_interval_reports_per_device_output_and_no_progress(self):
+        end = snapshot(rendered=88200,starved=441)
+        report = diag.report_interval(snapshot(),end)
+        self.assertTrue(report["available"])
+        self.assertTrue(report["allDevicesAdvanced"])
+        self.assertEqual(report["devices"][1]["renderedSeconds"],1)
+        self.assertEqual(report["devices"][1]["starvedOutputMs"],10)
+        self.assertFalse(diag.report_interval(end,end)["allDevicesAdvanced"])
+        self.assertFalse(diag.report_interval(end,None)["available"])
+        self.assertFalse(diag.report_interval(end,dict(end,state="suspended"))["available"])

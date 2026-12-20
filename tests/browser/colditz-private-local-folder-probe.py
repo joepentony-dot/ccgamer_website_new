@@ -178,8 +178,10 @@ def run(args):
                     while time.monotonic()-started < args.audio_seconds:
                         page.wait_for_timeout(min(5000, max(1,int(1000*(args.audio_seconds-(time.monotonic()-started))))))
                         current = page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null")
-                        delta = audio_diagnostics.compare_samples(previous,current)
-                        if delta.get("deviceReset") or delta.get("starvedOutputMs",0):
+                        delta = audio_diagnostics.report_interval(previous,current)
+                        if (not delta["available"] or delta.get("deviceReset") or
+                                not delta.get("allDevicesAdvanced") or delta.get("starvedOutputMs",0) or
+                                any(d["queueFailures"] for d in delta.get("devices",{}).values())):
                             print("Audio observation", round(time.monotonic()-started,2), delta, flush=True)
                         previous=current
                     print("End audio:", audio_diagnostics.summarise(previous), flush=True)

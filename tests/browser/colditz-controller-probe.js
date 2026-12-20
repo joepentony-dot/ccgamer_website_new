@@ -15,6 +15,10 @@
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false, session = 0;
   const engageThreshold = 0.55, releaseThreshold = 0.35;
+  // Do not continue sending a held action across a long scheduler stall.
+  // A foreground 25ms poll can tolerate ordinary jitter; after 250ms
+  // without a poll the physical state was not observed for too long.
+  const maxPollGapMs = 250;
   function validPad(pad) {
     return pad?.mapping === 'standard' && pad.connected === true &&
       Number.isInteger(pad.index) && pad.index >= 0 && typeof pad.id === 'string' &&
@@ -99,10 +103,18 @@
     index = selectedIndex; waitingNeutral = true;
     const selectedId = selected.id, selectedSession = session;
     if (status) status.textContent = 'Release controller buttons to start';
+    let lastPoll = performance.now();
     timer = setInterval(() => {
       // Ignore a callback queued by an earlier, already stopped activation.
       if (selectedSession !== session) return;
       try {
+        const now = performance.now();
+        if (!Number.isFinite(now) || !Number.isFinite(lastPoll) || now < lastPoll || now - lastPoll > maxPollGapMs) {
+          stop();
+          if (status) status.textContent = 'Controller off; polling interrupted — enable again';
+          return;
+        }
+        lastPoll = now;
         const pad = navigator.getGamepads()[selectedIndex];
         if (!validPad(pad) || pad.index !== selectedIndex || pad.id !== selectedId ||
             document.hidden || !document.hasFocus()) { stop(); return; }
@@ -119,6 +131,10 @@
   // Stop polling on focus loss; require an explicit new activation rather than
   // reviving a previously held button when focus returns.
   addEventListener('blur', stop);
+  // Lifecycle changes can suspend timers without a blur event. Never carry
+  // active guest input through a frozen document or a back/forward restore.
+  addEventListener('pagehide', stop);
+  document.addEventListener('freeze', stop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   addEventListener('keydown', e => {
     if (e.code === 'Escape') setPrisoner(null);

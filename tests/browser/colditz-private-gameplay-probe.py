@@ -17,6 +17,9 @@ PRIVATE_APP = "ccg-colditz-private.zip"
 save_spec = importlib.util.spec_from_file_location("colditz_save_transfer", Path(__file__).with_name("colditz-private-save-transfer.py"))
 save_transfer = importlib.util.module_from_spec(save_spec)
 save_spec.loader.exec_module(save_transfer)
+audio_spec = importlib.util.spec_from_file_location("colditz_audio_diagnostics", Path(__file__).with_name("colditz_audio_diagnostics.py"))
+audio_diagnostics = importlib.util.module_from_spec(audio_spec)
+audio_spec.loader.exec_module(audio_diagnostics)
 
 
 def private_host_command(args):
@@ -49,6 +52,11 @@ def request_allowed(url, method, origin, browser_local_folder):
     if browser_local_folder:
         return method == "GET" and PRIVATE_APP not in urlsplit(url).path
     return method in ("GET", "HEAD")
+
+
+def audio_sample(page):
+    # Only numeric device counters; never collect PCM or original media.
+    return page.evaluate("() => Module.boxedwineAudio?.snapshot?.() ?? null")
 
 
 def run(args):
@@ -131,15 +139,12 @@ def run(args):
                     # Ignore the canvas border and focus outline.
                     pixels = pixels.crop((4, 4, pixels.width - 4, pixels.height - 4))
                     extrema.append(pixels.getextrema())
+                audio_before = None
                 if args.experimental_audio:
                     # Read numeric diagnostics only, no game files or game state.
                     try:
-                        print("Audio diagnostics:", page.evaluate("""() => {
-                          const audio = Module.boxedwineAudio;
-                          if (!audio) return null;
-                          return {failed: audio.failed, state: audio.context?.state,
-                            snapshot: audio.snapshot?.() ?? null};
-                        }"""))
+                        audio_before = audio_sample(page)
+                        print("Audio diagnostics (output-frame units):", audio_diagnostics.summarise(audio_before))
                     except Exception as exc:
                         print("Audio diagnostics unavailable:", type(exc).__name__)
                     print("Verified same-origin worklet loaded:", any("CCG verified same-origin AudioWorklet loaded" in l for l in logs))
@@ -169,6 +174,16 @@ def run(args):
                         input("Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
                         print("Host browser samples:", perf_probe.sample_host_performance(page))
                     input("When finished, press Enter in this terminal to close the private session: ")
+                    if args.experimental_audio:
+                        try:
+                            audio_after = audio_sample(page)
+                            print("End-of-session audio interval:",
+                                  audio_diagnostics.report_interval(audio_before, audio_after))
+                            print("End-of-session cumulative audio:", audio_diagnostics.summarise(audio_after))
+                        except Exception as exc:
+                            print("End-of-session audio qualification unavailable:", type(exc).__name__)
+                        print("Total guest starvation warnings:", sum("starving for" in l for l in logs))
+                        print("Numeric counters do not establish continuous audible playback or physical latency.")
                     assert not external and not errors
                     assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
                     print("End-of-session safety: no disallowed requests, exceptions or IndexedDB. "

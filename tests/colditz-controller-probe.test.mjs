@@ -6,7 +6,7 @@ const code = readFileSync(new URL('./browser/colditz-controller-probe.js', impor
 function fixture({synced=true}={}) {
   const sync = {value:""};
   const events = [], callbacks = new Map(), documentCallbacks = new Map();
-  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad;
+  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0;
   const document = {
     get hidden(){return !visible;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
@@ -17,14 +17,14 @@ function fixture({synced=true}={}) {
     window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>[currentPad]},
     addEventListener:(type,fn)=>callbacks.set(type,fn),
     KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
-    setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
+    performance:{now:()=>clock}, setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
   });
   if (synced) callbacks.get("keydown")({code:"F1"});
   const pad=(x=0,y=0,pressed=[])=>({index:0,id:'synthetic standard fixture',connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   currentPad=pad();
   return {bridge:window.ccgPrivateController,sync,events,callbacks,documentCallbacks,pad,
-    focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
+    advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
   const f=fixture();
@@ -166,5 +166,43 @@ test('malformed or wrong-index snapshots fail closed and stale timers cannot res
   const n=f.events.length;
   f.setPad(f.pad(0.8)); old(); assert.equal(f.events.length,n);
   f.poll({...f.pad(0.8),index:1}); assert.equal(f.events.length,n);
+  assert.equal(f.canceled(),2);
+});
+
+test('long scheduler gap releases any held movement and inventory and requires neutral reactivation',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.advance(25); f.poll(f.pad());
+  f.advance(25); f.poll(f.pad(0.8,0,[15]));
+  assert.equal(f.events.length,2);
+  f.advance(250); f.poll(f.pad(0.8,0,[15]));
+  assert.equal(f.events.length,2); // strict upper bound, no repeated keydown
+  f.advance(251); f.poll(f.pad(-0.8,0,[14]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],
+    ['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1);
+  f.advance(25); f.poll(f.pad(-0.8,0,[14])); // stale interval
+  assert.equal(f.events.length,4);
+  f.bridge.start(0);
+  f.advance(25); f.poll(f.pad(-0.8,0,[14])); // held button cannot re-arm
+  assert.equal(f.events.length,4);
+  f.advance(25); f.poll(f.pad());
+  f.advance(25); f.poll(f.pad(-0.8));
+  assert.equal(f.events.at(-1).code,'Numpad4');
+  assert.equal(f.events.at(-1).type,'keydown');
+  f.advance(-1); f.poll(f.pad(-0.8)); // invalid backward clock
+  assert.equal(f.events.at(-1).type,'keyup');
+  assert.equal(f.canceled(),2);
+});
+test('pagehide and freeze release active keys and invalidate scheduled callbacks',()=>{
+  const f=fixture(); f.userActivation(true);
+  for(const [handler,event] of [[f.callbacks,'pagehide'],[f.documentCallbacks,'freeze']]) {
+    f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+    const old=f.callback();
+    handler.get(event)();
+    assert.equal(f.events.at(-1).type,'keyup'); assert.equal(f.events.at(-1).code.startsWith('F'),true);
+    const n=f.events.length;
+    f.setPad(f.pad(0.9)); old(); assert.equal(f.events.length,n);
+  }
   assert.equal(f.canceled(),2);
 });
