@@ -21,7 +21,20 @@ if(immersiveCount!==undefined){
   const expected=Number(immersiveCount);
   assert.equal(report.design,'immersive-arcade-bezel-v1');
   assert.equal(report.scopeCount,449);
-  assert.ok(Number.isInteger(expected)&&expected>0&&expected<=446);
+  const compact=report.purpose==='compact-serving-copy-review-only';
+  if(compact){
+    assert.equal(expected,448);
+    assert.equal(report.entryCount,448);
+    assert.equal(report.ownerVisualApproval,false);
+    assert.equal(report.sourceDesignsApproved,true);
+    assert.deepEqual(report.excluded,['face-off']);
+    assert.ok(rows.every(r=>r.approved===false&&r.runtimeApproved===false));
+    assert.ok(rows.every(r=>r.bytes<=report.perArtworkLimit));
+    assert.equal(rows.reduce((sum,r)=>sum+r.bytes,0),report.compactBytes);
+    assert.ok(report.compactBytes<=29_500_000);
+  }else{
+    assert.ok(Number.isInteger(expected)&&expected>0&&expected<=446);
+  }
   assert.equal(rows.length,expected,'Pinned immersive render scope changed');
   assert.deepEqual(report.failures,[]);
 }else{

@@ -67,6 +67,40 @@ const selectedUnapproved={version:1,entries:unapproved.entries.map(item=>{
 })};
 const selectedFixture={version:1,entries:selectedUnapproved.entries.map(r=>({...r,approved:true,...(r.compilationSlot!==undefined?{runtimeApproved:true}:{})}))};
 assert.equal(new Set(selectedFixture.entries.map(r=>r.entryId+'|'+(r.compilationSlot??''))).size,448);
+const compactDir=process.env.CCG_COMPACT_REVIEW_DIR;
+let compactFixture,compactUnapproved,compactBySlug;
+if(compactDir){
+  const compact=JSON.parse(fs.readFileSync(path.join(compactDir,'candidate-report.json'),'utf8'));
+  compactUnapproved=JSON.parse(fs.readFileSync(path.join(compactDir,'serving-manifest-review.json'),'utf8'));
+  assert.equal(compact.purpose,'compact-serving-copy-review-only');
+  assert.equal(compact.productionApproved,false);
+  assert.equal(compact.ownerVisualApproval,false);
+  assert.equal(compact.sourceDesignsApproved,true);
+  assert.equal(compact.entries.length,448);
+  assert.equal(compactUnapproved.entries.length,448);
+  assert.equal(compact.compactBytes,compact.entries.reduce((n,r)=>n+r.bytes,0));
+  assert.ok(compact.compactBytes<=29_500_000);
+  assert.deepEqual(compact.excluded,['face-off']);
+  compactBySlug=new Map(compact.entries.map(r=>[r.slug,r]));
+  assert.equal(compactBySlug.size,448);
+  compactFixture={version:1,entries:compactUnapproved.entries.map(r=>{
+    const c=compactBySlug.get(r.slug);
+    const original=selectedUnapproved.entries.find(e=>e.slug===r.slug);
+    assert.ok(c&&original&&r.approved===false&&c.approved===false&&c.runtimeApproved===false);
+    assert.equal(c.originalSHA256,original.artworkSHA256);
+    assert.equal(c.originalBytes,original.artworkBytes);
+    assert.equal(c.candidate,`images/${c.slug}/overlay.webp`);
+    const file=path.join(compactDir,c.candidate);
+    assert.ok(fs.lstatSync(file).isFile());
+    const raw=fs.readFileSync(file);
+    assert.equal(createHash('sha256').update(raw).digest('hex'),c.candidateSHA256);
+    assert.equal(raw.length,c.bytes);
+    assert.ok(c.bytes<=128*1024);
+    assert.deepEqual(r,{...original,artworkSHA256:c.candidateSHA256,artworkBytes:c.bytes});
+    return {...r,approved:true,...(r.compilationSlot!==undefined?{runtimeApproved:true}:{})};
+  })};
+}
+let compactLookup=0;
 const blocked=[];
 let exactLookup=0,selectedLookup=0;
 for(const row of report.entries){
@@ -106,6 +140,16 @@ for(const row of report.entries){
     seenReconciled.add(row.slug);
     assert.equal(lookup(entry,selectedFixture),null);
   }
+  if(compactFixture){
+    const got=lookup(selected,compactFixture);
+    const compact=compactBySlug.get(row.slug);
+    assert.equal(got?.url,expected);
+    assert.equal(got.artworkSHA256,compact.candidateSHA256);
+    assert.equal(got.artworkBytes,compact.bytes);
+    assert.equal(lookup(selected,compactUnapproved),null);
+    assert.equal(lookup({...selected,sha256:'0'.repeat(64)},compactFixture),null);
+    compactLookup++;
+  }
   selectedLookup++;
 }
 assert.equal(fixture.entries.length,448);
@@ -118,8 +162,11 @@ assert.equal(findDesktopCabinet(face,fixture),null);
 for(const entry of all.filter(e=>['blast-0448','owner-crt-more-crossfiresierraonline-0c60e852f438','owner-crt-more-dropzone','owner-crt-more-aztec-challenge','owner-crt-more-paradroid'].includes(e.id))){
   assert.equal(findDesktopCabinet(entry,fixture),null);
 }
-const results={productionApproved:false,exactLookup,selectedLookup,blocked,unapprovedLookupRejected:448,selectedUnapprovedLookupRejected:selectedLookup,reconciledTitles:[...seenReconciled],faceOffExcluded:true,
+const results={productionApproved:false,exactLookup,selectedLookup,blocked,unapprovedLookupRejected:448,selectedUnapprovedLookupRejected:selectedLookup,compactLookup,compactUnapprovedLookupRejected:compactLookup,reconciledTitles:[...seenReconciled],faceOffExcluded:true,
   note:'Actual catalogue parsers and normal view selection, lookup only; not real gameplay or production activation.'};
 fs.writeFileSync(path.join(directory,'lookup-evidence.json'),JSON.stringify(results,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify(results,null,2));
-if(process.env.CCG_REHEARSAL_REQUIRE_ALL==='1')assert.equal(blocked.length,0,'unresolved catalogue selection mismatch');
+if(process.env.CCG_REHEARSAL_REQUIRE_ALL==='1'){
+  assert.equal(blocked.length,0,'unresolved catalogue selection mismatch');
+  if(compactFixture)assert.equal(compactLookup,448);
+}
