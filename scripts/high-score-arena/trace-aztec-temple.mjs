@@ -3,7 +3,7 @@
 import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,appendFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {C64Machine} from '../../js/ccg-c64/core/machine.js';
 import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
@@ -32,7 +32,7 @@ mkdirSync(out);
 const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
 const observer=createAztecFirstGauntletBoundary();
 let frame=0,mask=0,cursor=0,previous=0;
-const inputs=[],losses=[];
+const inputs=[],losses=[],motion=[];
 function advance(){
  frame++;
  if(frame===950||frame===958)m.cia1.setKey(...KEY_MAP.F1,frame===950);
@@ -41,6 +41,16 @@ function advance(){
  const vic={d011:r[17],d016:r[22],d018:r[24]};
  if(frame>=940&&frame<=fixture.expected.frame){
   assert.equal(observer.observe({ram,screenBase,vic,frame,ran:true}),null);
+ }
+ // Keep exact VIC positions around each jump and collision without saving
+ // snapshots. X uses a ninth bit per sprite in register 16.
+ if(frame>fixture.expected.frame){
+  const sprites=[];
+  for(let slot=0;slot<8;slot++){
+   const bit=1<<slot;
+   if(r[21]&bit)sprites.push([slot,r[slot*2]+((r[16]&bit)?256:0),r[slot*2+1]]);
+  }
+  motion.push([frame,mask,ram[3],ram[2],sprites]);
  }
  if(frame>fixture.expected.frame&&ram[2]!==previous){
   losses.push({frame,from:previous,to:ram[2],stage:ram[3]});previous=ram[2];
@@ -61,6 +71,10 @@ function save(){
  const data={frame,inputs,losses,display,ramSha256:hash(m.mem.ram),evidenceOnly:true,level4Qualified:false};
  const rgba=Buffer.from(m.vic2.frameBuffer),rgb=Buffer.alloc(384*272*3);
  for(let i=0,j=0;i<rgba.length;i+=4)for(let k=0;k<3;k++)rgb[j++]=rgba[i+k];
+ if(motion.length){
+  appendFileSync(resolve(out,'motion.jsonl'),motion.map(row=>JSON.stringify(row)).join('\n')+'\n');
+  motion.length=0;
+ }
  writeFileSync(resolve(out,'current.ppm'),Buffer.concat([Buffer.from('P6\n384 272\n255\n'),rgb]));
  writeFileSync(resolve(out,'trace.json'),JSON.stringify(data,null,2));
  writeFileSync(resolve(out,'inputs.txt'),inputs.map(x=>x.frames+' '+x.mask).join('\n')+'\n');
