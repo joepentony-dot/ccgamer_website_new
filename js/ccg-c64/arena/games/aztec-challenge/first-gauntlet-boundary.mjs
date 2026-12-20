@@ -4,7 +4,7 @@
 // Caller must independently verify the exact approved cartridge and fresh machine.
 import {readAztecScorecard,readAztecLocalScore} from "../../view/future-local-score.mjs";
 const MAX_TRANSITION=12,STABLE=25;
-const VERMIN_D016=new Set([208,209,210,211,213,214,216]);
+const VERMIN_D016=new Set([208,209,210,211,212,213,214,216]);
 const CODE=[
  [0x11ba,"a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10"],
  [0x1456,"f818b56069109560b56169009561b56269009562b56369009563"]
@@ -245,7 +245,8 @@ export function createAztecFirstGauntletBoundary(){
    if(!card){
     if(phase==="level4-returning"&&ram[2]===5&&mode(screenBase,vic,0xc0,0x14))return null;
     if((phase==="level4-returning"||phase==="level4-card-mode")&&ram[2]===5&&mode(screenBase,vic,0xc8,0x14)){phase="level4-card-mode";return null;}
-    if((phase==="level4-card-mode"||phase==="level4-reset-return")&&ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level4-reset-return";return null;}
+    // Mixed high/low native route can reset directly from the C0 death return.
+    if((phase==="level4-returning"||phase==="level4-card-mode"||phase==="level4-reset-return")&&ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level4-reset-return";return null;}
     return fail();
    }
    const p=card.players[0];

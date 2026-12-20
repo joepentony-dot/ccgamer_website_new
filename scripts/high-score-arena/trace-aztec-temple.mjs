@@ -31,7 +31,9 @@ mkdirSync(out);
 // Standard active-high masks: up 1, down 2, left 4, right 8, FIRE 16.
 const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
 const observer=createAztecFirstGauntletBoundary();
-const verifyVermin=process.argv[4]==="--verify-vermin";
+const mixedVermin=process.argv[4]==="--verify-vermin-mixed";
+const verifyVermin=process.argv[4]==="--verify-vermin"||mixedVermin;
+const expectedVermin=mixedVermin?{fifth:17986,final:18015,score:3930,end:18390,reset:17988,losses:[16075,16598,17029,17550,17986],sha:"02a0661c3b9d45a2b89ffdc26b26bb6ec1d9c365d7ff7ce0e936e7a383b799ab"}:{fifth:17908,final:17937,score:3910,end:20390,reset:17911,losses:[16075,16470,17096,17502,17908],sha:"0145d6973cd2c79c87d9a464d81ebf3a5f5107f822f6f76d9a8e247e6c2a16c0"};
 const traceScoreCode=verifyVermin||process.argv[4]==="--trace-score-code";
 const finalEvents=[];
 let frame=0,mask=0,cursor=0,previous=0;
@@ -46,13 +48,13 @@ function advance(){
  if(frame>=940&&(verifyVermin||frame<=fixture.expected.frame)){
   const event=observer.observe({ram,screenBase,vic,frame,ran:true});
   if(event)finalEvents.push(event);
-  if(!verifyVermin||frame<17937)assert.equal(event,null);
+  if(!verifyVermin||frame<expectedVermin.final)assert.equal(event,null);
   if(verifyVermin){
    assert.notEqual(observer.phase,'invalid',`Invalid native boundary at ${frame}`);
    if(frame===15157)assert.equal(observer.templeClear?.score,3760);
    if(frame===15316)assert.equal(observer.phase,'level4-active');
-   if(frame===17908)assert.equal(observer.phase,'level4-returning');
-   if(frame===17937)assert.deepEqual(event,{kind:'aztec-fourth-challenge-evidence',score:3910,frame:17937,stableFrames:25,verified:false,eligibleForSubmission:false});
+   if(frame===expectedVermin.fifth)assert.equal(observer.phase,'level4-returning');
+   if(frame===expectedVermin.final)assert.deepEqual(event,{kind:'aztec-fourth-challenge-evidence',score:expectedVermin.score,frame:expectedVermin.final,stableFrames:25,verified:false,eligibleForSubmission:false});
   }
  }
  // Keep exact VIC positions around each jump and collision without saving
@@ -69,6 +71,7 @@ function advance(){
   losses.push({frame,from:previous,to:ram[2],stage:ram[3]});previous=ram[2];
  }
  const score=readAztecLocalScore(ram,screenBase,vic);
+ if(mixedVermin&&[17033,17364,17550,17554,18031].includes(frame))assert.equal(score?.kind,'live-ram',`Vermin D016=212 at ${frame}`);
  if(frame>=fixture.expected.frame){
   // A card can appear and disappear inside a single joystick block.
   // Save observed changes for later comparison without accepting a new stage.
@@ -122,9 +125,9 @@ for await(const line of lines){
 }
 
 if(verifyVermin){
- assert.equal(frame,20390);
- assert.deepEqual(losses,[16075,16470,17096,17502,17908].map((frame,i)=>({frame,from:i,to:i+1,stage:52})).concat({frame:17911,from:5,to:0,stage:52}));
- assert.equal(finalEvents.length,1);assert.equal(observer.final?.score,3910);
- assert.equal(hash(m.mem.ram),'0145d6973cd2c79c87d9a464d81ebf3a5f5107f822f6f76d9a8e247e6c2a16c0');
+ assert.equal(frame,expectedVermin.end);
+ assert.deepEqual(losses,expectedVermin.losses.map((frame,i)=>({frame,from:i,to:i+1,stage:52})).concat({frame:expectedVermin.reset,from:5,to:0,stage:52}));
+ assert.equal(finalEvents.length,1);assert.equal(observer.final?.score,expectedVermin.score);
+ assert.equal(hash(m.mem.ram),expectedVermin.sha);
  console.log('Native Vermin local final confirmed once; no ranked qualification.');
 }
