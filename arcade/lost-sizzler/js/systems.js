@@ -628,6 +628,63 @@ window.CCGSystems=(()=>{
   // R485: independently timed physical mechanisms. New layouts save the
   // whole footprint, group and local segment; rendering and damage use
   // precisely the same calculated state. Never activate malformed cells.
+  // R486: floor-local, saveable activations. Pressure plates only arm on a
+  // fresh step; rune mines consume their charge after one visible countdown.
+  // The renderer reads this same state without mutating the simulation.
+  function r486TriggeredCell(hazard,q){
+    const length=hazard.type==="counterweight"?3:hazard.type==="runeMine"?4:0;
+    return Boolean(length&&q&&Number.isInteger(q.r485Unit)&&q.r485Unit>=0&&q.r485Unit<3&&q.group===q.r485Unit&&q.r485Length===length&&Number.isInteger(q.r485Segment)&&q.r485Segment>=0&&q.r485Segment<length);
+  }
+  function r486ActivationState(hazard,q,elapsed){
+    const off={active:false,warning:false,group:-1,progress:0,stage:"idle",cycle:-1};
+    if(!r486TriggeredCell(hazard,q)||!Number.isFinite(elapsed))return off;
+    const mine=hazard.type==="runeMine",warning=mine?1200:1100,duration=mine?650:600,
+      row=(Array.isArray(hazard.r486Activations)?hazard.r486Activations:[]).find(r=>r?.unit===q.r485Unit);
+    if(!row)return off;
+    const base={...off,group:q.group,cycle:Number.isInteger(row.serial)?row.serial:-1};
+    if(mine&&row.spent===true)return {...base,stage:"spent"};
+    if(!Number.isFinite(row.startedAt)||elapsed<row.startedAt)return base;
+    const age=elapsed-row.startedAt,plate=!mine&&q.r485Segment===0;
+    if(age<warning)return {...base,warning:true,stage:"warning",progress:age/warning};
+    if(age<warning+duration)return {...base,active:!plate,stage:plate?"pressed":"active",progress:(age-warning)/duration};
+    if(mine)return {...base,stage:"spent"};
+    return {...base,stage:age<warning+duration+1800?"recover":"idle"};
+  }
+  function r486AdvanceGalleryTriggers(world,host,players,elapsed){
+    if(!Number.isFinite(elapsed)||elapsed<0)return;
+    const people=(players||[]).filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));
+    for(const hazard of host.hazardRooms||[]){
+      if(!["counterweight","runeMine"].includes(hazard.type))continue;
+      const mine=hazard.type==="runeMine",cells=(hazard.cells||[]).filter(q=>r486TriggeredCell(hazard,q)),
+        units=[...new Set(cells.map(q=>q.r485Unit))],local=people.filter(p=>W.roomAt(world,p.x,p.y)===hazard.roomId&&!inSanctuary(world,p.x,p.y));
+      for(const unit of units){
+        const tileSet=cells.filter(q=>q.r485Unit===unit),length=mine?4:3;
+        if(tileSet.length!==length||new Set(tileSet.map(q=>q.r485Segment)).size!==length)continue;
+        const occupied=local.some(p=>tileSet.some(q=>(mine||q.r485Segment===0)&&p.x===q.x&&p.y===q.y));
+        let row=(Array.isArray(hazard.r486Activations)?hazard.r486Activations:[]).find(r=>r?.unit===unit);
+        if(!row){
+          if(!occupied)continue;
+          if(!Array.isArray(hazard.r486Activations))hazard.r486Activations=[];
+          hazard.r486Activations.push({unit,startedAt:elapsed,serial:1,held:true,spent:false});continue;
+        }
+        if(mine&&row.spent===true)continue;
+        // Never replay an already-started mine or surprise the player if a
+        // restored clock is older than its saved timestamp.
+        if(Number.isFinite(row.startedAt)&&elapsed<row.startedAt){
+          row.startedAt=null;row.spent=mine;row.held=occupied;continue;
+        }
+        if(Number.isFinite(row.startedAt)){
+          const age=elapsed-row.startedAt;
+          if(mine&&age>=1850){row.spent=true;row.startedAt=null;continue}
+          if(!mine&&age>=3500)row.startedAt=null;
+        }
+        if(occupied&&row.held!==true&&!Number.isFinite(row.startedAt)){
+          row.startedAt=elapsed;row.serial=(Number.isSafeInteger(row.serial)&&row.serial>=0?row.serial:0)+1;
+        }
+        row.held=occupied;
+      }
+    }
+  }
   function r485HazardState(hazard,q,elapsed){
     const off={active:false,warning:false,group:-1,progress:0,stage:"idle",cycle:-1};
     if(!q||!Number.isInteger(q.group)||!Number.isInteger(q.r485Segment)||!Number.isInteger(q.r485Length))return off;
@@ -644,14 +701,16 @@ window.CCGSystems=(()=>{
     }else if(hazard.type==="arcRune"){
       if(q.r485Length!==3||q.r485Segment<0||q.r485Segment>2)return off;
       delay=(reverse?2-q.r485Segment:q.r485Segment)*270;
-    }else return off;
+    }else if(hazard.type==="siphonGrate"){if(q.r485Length!==3||q.r485Segment<0||q.r485Segment>2)return off}
+    else return off;
     const start=warning+delay,end=start+hold;if(end>=period)return off;
     const selected=q.group===group,active=selected&&within>=start&&within<end,prep=selected&&within<start;
     return {active,warning:prep,group,cycle,reverse,stage:active?"active":prep?"warning":selected&&within>=end?"recover":"idle",
       progress:active?(within-start)/hold:prep?within/start:0};
   }
   function hazardCellState(hazard,x,y,elapsed=0){
-    if(["crusher","gasVent","arcRune"].includes(hazard?.type)){
+    if(["counterweight","runeMine"].includes(hazard?.type))return r486ActivationState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),Number(elapsed));
+    if(["crusher","gasVent","arcRune","siphonGrate"].includes(hazard?.type)){
       return r485HazardState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),elapsed);
     }
     if(hazard?.type==="arrows"&&hazard.r298ArrowMechanism&&hazard.r341Disabled)return {active:false,warning:false,firing:false,group:-1,progress:0};
@@ -696,7 +755,7 @@ window.CCGSystems=(()=>{
   // conductors) are either placed intact or rejected. Sparse islands preserve
   // a permanently safe cardinal network connecting every open threshold.
   function r485GalleryLayout(room,map,type,variant,entrances,blocked){
-    if(!["crusher","gasVent","arcRune"].includes(type))return [];
+    if(!["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate"].includes(type))return [];
     const key=(x,y)=>x+","+y,inside=(x,y)=>x>=room.x&&x<=room.x+room.w&&y>=room.y&&y<=room.y+room.h;
     const dirs=[[1,0],[-1,0],[0,1],[0,-1]],open=(x,y)=>inside(x,y)&&map?.[y]?.[x]===0;
     const legal=(x,y)=>open(x,y)&&x>=room.x+2&&x<=room.x+room.w-2&&y>=room.y+2&&y<=room.y+room.h-2&&
@@ -723,7 +782,7 @@ window.CCGSystems=(()=>{
     for(const a of points){
       if(cluster>=3)break;
       const horizontal=(variant+a.x+a.y)%2===0,dx=horizontal?1:0,dy=horizontal?0:1;
-      const offsets=type==="gasVent"?[[0,0],...dirs]:type==="crusher"?[[0,0],[dx,dy]]:[[0,0],[dx,dy],[dx*2,dy*2]];
+      const offsets=type==="gasVent"?[[0,0],...dirs]:type==="crusher"?[[0,0],[dx,dy]]:type==="runeMine"?[[0,0],[1,0],[0,1],[1,1]]:type==="siphonGrate"?[[0,0],[dx,dy],[-dy,dx]]:[[0,0],[dx,dy],[dx*2,dy*2]];
       const next=offsets.map(([ox,oy],i)=>({x:a.x+ox,y:a.y+oy,group:cluster,r485Unit:cluster,r485Segment:i,r485Length:offsets.length,r485Axis:horizontal?"h":"v"}));
       if(next.some(q=>!legal(q.x,q.y)||occupied.has(key(q.x,q.y))||dirs.some(([vx,vy])=>occupied.has(key(q.x+vx,q.y+vy)))))continue;
       if(!connected(next))continue;
@@ -741,6 +800,18 @@ window.CCGSystems=(()=>{
     if(count>=4)result.push(newer[(i+1)%3]);
     return result.slice(0,count);
   }
+  // Introduce a new mechanism progressively, while retaining crossbow
+  // trials on later floors and the original boulder floor.
+  function r486GalleryTypes(floor,count){
+    const schedule={
+      5:["arrows","counterweight"],6:["blade","runeMine"],7:["arrows","siphonGrate"],
+      8:["blade","arrows","crusher"],9:["embers","arrows","gasVent"],10:["blade","arrows","arcRune"],
+      11:["arrows","counterweight","siphonGrate"],
+      12:["arrows","crusher","gasVent","runeMine"],13:["arrows","blade","arcRune","counterweight"],
+      14:["arrows","embers","gasVent","siphonGrate"],15:["arrows","crusher","arcRune","runeMine"]
+    };
+    return (schedule[floor]||r485GalleryTypes(floor,count)).slice(0,count);
+  }
   // Keep two tiles of breathing room at every open room threshold.
   function r462SafeGallery(room,map,type,variant,blocked=null){
     const entrances=[];
@@ -749,7 +820,7 @@ window.CCGSystems=(()=>{
       if((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0))entrances.push({x,y});
     }
     const safe=c=>map?.[c.y]?.[c.x]===0&&!entrances.some(e=>Math.abs(e.x-c.x)+Math.abs(e.y-c.y)<=2);
-    if(["crusher","gasVent","arcRune"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
+    if(["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
     const cells=r461GalleryCells(room,map,type,variant);
     if(type!=="arrows")return cells.filter(safe);
     // Reject whole lanes, never leave a projectile crossing a protected gap.
@@ -760,7 +831,7 @@ window.CCGSystems=(()=>{
   // crossbow slot. Reassign earlier choices when a later slot has fewer valid
   // rooms. Keep every doorway exclusion and never force an unsafe emergency.
   function r478PlanHazardRooms(world,floor,count,choices,emergency,intended=null,blocked=null){
-    const legacy=["blade","embers","arrows"],types=intended?[...new Set([...intended,...legacy,"crusher","gasVent","arcRune"])]:legacy,primary=choices.map(q=>({room:q.room,primary:true})),seen=new Set(primary.map(q=>q.room.id));
+    const legacy=["blade","embers","arrows"],types=intended?[...new Set([...intended,...legacy,"crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate"])]:legacy,primary=choices.map(q=>({room:q.room,primary:true})),seen=new Set(primary.map(q=>q.room.id));
     const pool=[...primary,...emergency.filter(room=>!seen.has(room.id)).map(room=>({room,primary:false}))];
     const slots=Array.from({length:count},(_,i)=>({i,type:intended?.[i]||types[(floor+i)%types.length]})),owners=new Map(),plan=new Map(),layouts=new Map();
     function layout(slot,candidate){
@@ -809,10 +880,10 @@ window.CCGSystems=(()=>{
     const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&hazardEligible(room,2,2))),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)];host.hazardRooms=[];
     const emergency=(world.rooms||[]).filter(r=>hardHazardEligible(r,2,2)&&!busy.has(r.id)).sort((a,b)=>Number(Boolean(b.dedicatedHazardReserved))-Number(Boolean(a.dedicatedHazardReserved)));
     const blocked=new Set([...(host.doors||[]),...(host.items||[]),...(host.chests||[]),...(host.generators||[]),...(host.switches||[]),...(host.shrines||[]),...(host.shops||[]),...(world.wallLights||[]),...((host.blockingDecor)||[])].filter(q=>Number.isInteger(q?.x)&&Number.isInteger(q?.y)).map(q=>cell(q.x,q.y)));
-    const intended=floor>=8?r485GalleryTypes(floor,count):null;
+    const intended=floor>=5?r486GalleryTypes(floor,count):null;
     const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);
     for(const {room,type,cells,i,primary} of placements){
-      const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"}};
+      const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"}};
       const profile=profiles[type],groups=profile?Math.max(...cells.map(q=>q.group))+1:type==="embers"?2:type==="blade"?3:4,mechanism=type==="arrows"?cells:[];
       const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING",...(profile||{})};
       host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
@@ -1437,5 +1508,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,lootForbiddenCells,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,lootForbiddenCells,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();

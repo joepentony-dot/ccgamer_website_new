@@ -5444,6 +5444,77 @@ function r446BladePose(hazard,state,elapsed,reduced){
 // R485: native hardware for the three new mechanical galleries. The
 // simulation supplies warning/active/recovery, so reduced-motion and rich
 // rendering agree exactly on dangerous tiles.
+function r486DrawGalleryCell(s,hazard,cell,state,reduced){
+  const t=C.tile,warning=state.warning===true,active=state.active===true,spent=state.stage==="spent",
+    progress=Math.max(0,Math.min(1,Number(state.progress)||0)),segment=cell.r485Segment,horizontal=cell.r485Axis!=="v";
+  const rect=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(s.x+x*t,s.y+y*t,w*t,h*t)};
+  const path=(c,width,points,fill=false)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(s.x+x*t,s.y+y*t):ctx.moveTo(s.x+x*t,s.y+y*t));if(fill){ctx.closePath();ctx.fillStyle=c;ctx.fill()}else{ctx.strokeStyle=c;ctx.lineWidth=Math.max(1,width*t);ctx.stroke()}};
+  const ring=(c,x,y,r,fill=false)=>{ctx.beginPath();ctx.arc(s.x+x*t,s.y+y*t,r*t,0,Math.PI*2);if(fill){ctx.fillStyle=c;ctx.fill()}else{ctx.strokeStyle=c;ctx.lineWidth=Math.max(1,t*.035);ctx.stroke()}};
+  ctx.save();try{
+    ctx.beginPath();ctx.rect(s.x,s.y,t,t);ctx.clip();ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;
+    if(hazard.type==="counterweight"){
+      // Bronze plate and continuous floor chain, connected to two heavy
+      // articulated hammers. The plate only actuates; it is never a hitbox.
+      const plate=segment===0,pressed=state.stage==="pressed"||active,linked=warning||pressed;
+      const orient=points=>points.map(([x,y])=>horizontal?[x,y]:[y,x]);
+      const rail=(c,w,p)=>path(c,w,orient(p));
+      rail("#24262a",.13,[[plate?.50:0,.50],[segment===2?.50:1,.50]]);
+      rail(linked?"#bd9260":"#766958",.045,[[plate?.50:0,.50],[segment===2?.50:1,.50]]);
+      for(let i=0;i<5;i++){const x=.1+i*.18;if((plate&&x<.50)||(segment===2&&x>.50))continue;rail("#b39a75",.023,[[x,.45],[x,.55]])}
+      if(plate){
+        rect("#27241e",.20,.20,.60,.60);rect("#69513a",.23,.23,.54,.54);
+        rect(pressed?"#7a6c4b":"#b29660",.28,.28,.44,.44);rect("#5e5036",.31,.31,.38,.38);
+        path(linked?"#f1d087":"#bf9f61",.045,[[.36,.43],[.50,.57],[.64,.43]]);
+        rect("#262b26",.40,.67,.20,.05);rect(linked?"#e2bb64":"#88a884",.43,.67,.14,.035);
+      }else{
+        rect("#262426",.17,.18,.66,.66);rect("#6a6254",.20,.21,.60,.60);rect("#342f31",.24,.26,.52,.51);
+        const swing=active?.32:warning?(reduced?.18:.04+progress*.17):.02;
+        ring("#222328",.50,.17,.10,true);ring("#b0a18b",.50,.17,.065);
+        path("#45454b",.12,[[.50,.18],[.50+swing,.43]]);path("#a4a6a2",.04,[[.49,.20],[.49+swing,.43]]);
+        rect("#22262b",.21+swing*.45,.35+swing,.54,.23);rect("#777e81",.24+swing*.45,.37+swing,.48,.17);
+        rect("#c2bca5",.25+swing*.45,.38+swing,.46,.035);
+        for(const x of [.30,.42,.54,.66])rect("#45484d",x+swing*.45,.50+swing,.045,.06);
+        if(active){path("#ffd088",.045,[[.20,.78],[.34,.70],[.45,.84],[.60,.73],[.78,.80]]);}
+      }
+    }else if(hazard.type==="runeMine"){
+      // Segments join into a four-tile rune seal; shattered cold stone
+      // communicates that this one-use mechanism cannot fire again.
+      const cx=segment%2?.05:.95,cy=segment>=2?.05:.95;
+      rect("#272831",.13,.13,.74,.74);rect(spent?"#514d50":"#766785",.17,.17,.66,.66);
+      rect("#34313b",.21,.21,.58,.58);
+      const glyph=spent?"#6f6b70":active?"#ffe2a0":warning?"#f4c274":"#a39abd";
+      path(glyph,.046,[[.18,.5],[.5,.18],[.82,.5],[.5,.82],[.18,.5]]);
+      path(glyph,.045,[[.50,.50],[cx,.50],[cx,cy]]);
+      if(spent){
+        path("#191c24",.07,[[.28,.14],[.56,.38],[.39,.53],[.69,.84]]);
+        path("#999095",.024,[[.30,.15],[.58,.38],[.41,.53],[.71,.84]]);
+      }else if(active){
+        path("rgba(238,128,76,.65)",.08,[[.12,.50],[.50,.10],[.89,.50],[.50,.90],[.12,.50]]);
+        ring("#ffe1a0",.50,.50,reduced?.19:.12+progress*.19);
+        for(const [x,y] of [[.31,.33],[.69,.33],[.31,.67],[.69,.67]])rect("#ffdfae",x,y,.045,.045);
+      }else if(warning){ring("#f3c371",.5,.5,.12+progress*.14);rect("#f3c371",.46,.46,.08,.08)}
+      else ring("#8b80a8",.50,.50,.06,true);
+    }else if(hazard.type==="siphonGrate"){
+      rect("#23212d",.20,.20,.60,.60);rect("#847354",.23,.23,.54,.54);rect("#353044",.27,.27,.46,.46);
+      for(let i=0;i<4;i++){rect("#181b27",.32+i*.096,.31,.054,.38);rect("#a3967e",.31+i*.096,.31,.023,.38)}
+      const hue=active?"#e3c4ff":warning?"#eec576":"#776d8d";
+      for(const [x,y] of [[.25,.25],[.72,.25],[.25,.72],[.72,.72]])rect(hue,x,y,.035,.035);
+      if(segment===0){ring("#786b99",.50,.50,.19);ring(hue,.50,.50,.075,true)}
+      if(active){
+        for(const [x,y] of [[.24,.24],[.76,.24],[.24,.76],[.76,.76]]){
+          const a=reduced?.55:.30+progress*.60,xx=x+(.50-x)*a,yy=y+(.50-y)*a;
+          path("#ac86eb",.04,[[x,y],[xx,yy],[.5,.5]]);ring("#e9d4ff",xx,yy,.04,true);
+        }
+        ring("#d8b8ff",.5,.5,.28);
+      }else if(warning)ring("#efcb80",.5,.5,.29);
+    }
+    if(warning||active){
+      const hue=active?(hazard.type==="siphonGrate"?"#d7b5ff":"#ef825a"):"#eac37b";
+      ctx.strokeStyle=hue;ctx.lineWidth=Math.max(1,t*.045);ctx.strokeRect(s.x+t*.08,s.y+t*.08,t*.84,t*.84);
+      rect(hue,.13,.91,.74*(active?1-progress:progress),.045);
+    }
+  }finally{ctx.restore()}
+}
 function r485DrawGalleryCell(s,hazard,cell,state,reduced){
   const t=C.tile,active=Boolean(state.active),warning=Boolean(state.warning),recover=state.stage==="recover",progress=Math.max(0,Math.min(1,Number(state.progress)||0));
   const rect=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(s.x+x*t,s.y+y*t,w*t,h*t)};
@@ -5518,6 +5589,7 @@ function drawDedicatedHazards(){
     for(const cell of hazard.cells||[]){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
+    if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     if(["crusher","gasVent","arcRune"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;

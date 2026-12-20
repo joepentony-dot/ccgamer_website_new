@@ -5,10 +5,10 @@ const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
 const box={window:{},Math,Date,console,performance,localStorage:{getItem(){return null},setItem(){}}};vm.createContext(box);
 for(const n of ["config.js","progression.js","world.js","v10-42-r7-room-objective-director.js","v10-42-r8-breakable-interaction-director.js","v10-42-r10-breakable-objective-runtime.js","systems.js"])vm.runInContext(read(n),box);
 const {CCGWorld:W,CCGSystems:SYS,CCGProgression:PGR}=box.window;
-const newTypes=["crusher","gasVent","arcRune"],counts={crusher:0,gasVent:0,arcRune:0},key=(x,y)=>x+","+y,dirs=[[1,0],[-1,0],[0,1],[0,-1]],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const newTypes=["crusher","gasVent","arcRune"],advanced=[...newTypes,"counterweight","runeMine","siphonGrate"],counts=Object.fromEntries(advanced.map(t=>[t,0])),key=(x,y)=>x+","+y,dirs=[[1,0],[-1,0],[0,1],[0,-1]],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const source=read("systems.js"),a=source.indexOf("  function r298ArrowCells("),b=source.indexOf("  function r347HazardGroup(",a),c=source.indexOf("  function r297BladeBankCell("),d=source.indexOf("  function installDedicatedHazardRooms(",c);
 const isolated=vm.createContext({});vm.runInContext(source.slice(a,b)+source.slice(c,d),isolated);
-const plan=(floor,count)=>Array.from(isolated.r485GalleryTypes(floor,count));
+const plan=(floor,count)=>Array.from(isolated.r486GalleryTypes(floor,count));
 function entrances(room,map){
  const list=[];for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(map[y]?.[x]===0&&((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0)))list.push({x,y});return list;
 }
@@ -22,11 +22,13 @@ function checkRoute(room,map,cells,solid=[]){
  return seen;
 }
 function checkUnit(type,unit){
- const length=type==="crusher"?2:type==="gasVent"?5:3;
+ const length=type==="crusher"?2:type==="gasVent"?5:type==="runeMine"?4:3;
  assert.equal(unit.length,length);assert.equal(new Set(unit.map(q=>q.r485Segment)).size,length);
  const ordered=unit.slice().sort((a,b)=>a.r485Segment-b.r485Segment),first=ordered[0];
  for(let i=0;i<length;i++){const q=ordered[i];assert.equal(q.r485Segment,i);assert.equal(q.r485Length,length);assert.equal(q.group,first.group);assert.equal(q.r485Unit,first.r485Unit)}
  if(type==="gasVent")for(const q of ordered.slice(1))assert.equal(dist(q,first),1);
+ else if(type==="runeMine"){assert.deepEqual(ordered.map(q=>[q.x-first.x,q.y-first.y]),[[0,0],[1,0],[0,1],[1,1]])}
+ else if(type==="siphonGrate"){assert.equal(dist(ordered[1],first),1);assert.equal(dist(ordered[2],first),1);assert.equal(dist(ordered[1],ordered[2]),2);assert.equal((ordered[1].x-first.x)*(ordered[2].x-first.x)+(ordered[1].y-first.y)*(ordered[2].y-first.y),0)}
  else{const dx=ordered[1].x-first.x,dy=ordered[1].y-first.y;assert.equal(Math.abs(dx)+Math.abs(dy),1);for(let i=0;i<length;i++)assert.deepEqual([ordered[i].x,ordered[i].y],[first.x+dx*i,first.y+dy*i])}
 }
 function checkLayout(room,map,type,cells,blocked=new Set(),solid=[]){
@@ -40,7 +42,7 @@ function checkLayout(room,map,type,cells,blocked=new Set(),solid=[]){
  checkRoute(room,map,cells,solid);return units.size;
 }
 let layoutCases=0;
-for(const type of newTypes)for(let v=0;v<3;v++)for(const [w,h] of [[6,6],[8,7],[12,9],[16,13]]){
+for(const type of advanced)for(let v=0;v<3;v++)for(const [w,h] of [[6,6],[8,7],[12,9],[16,13]]){
  const room={x:3,y:3,w,h},map=Array.from({length:25},()=>Array(25).fill(1));
  for(let y=room.y;y<=room.y+h;y++)for(let x=room.x;x<=room.x+w;x++)map[y][x]=0;
  map[room.y+2][room.x-1]=0;map[room.y+h-2][room.x+w+1]=0;
@@ -53,7 +55,7 @@ for(const type of newTypes)for(let v=0;v<3;v++)for(const [w,h] of [[6,6],[8,7],[
 {
  const room={x:3,y:3,w:8,h:7},map=Array.from({length:20},()=>Array(20).fill(1));
  for(let x=3;x<=11;x++)map[6][x]=0;map[6][2]=0;map[6][12]=0;
- for(const type of newTypes)assert.equal(isolated.r462SafeGallery(room,map,type,0).length,0,"reject a mechanism that severs the only corridor");
+ for(const type of advanced)assert.equal(isolated.r462SafeGallery(room,map,type,0).length,0,"reject a mechanism that severs the only corridor");
 }
 let generated=0,units=0;
 for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++){
@@ -62,7 +64,7 @@ for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++){
  const target=floor>=12?4:floor>=8?3:floor>=3?2:1,actual=h.hazardRooms;
  assert.equal(actual.length,target, "hazard budget F"+floor);assert.deepEqual(Array.from(actual,q=>q.type).sort(),plan(floor,target).sort(),"F"+floor+" seed"+seed+" intended gallery roster");
  const protectedIds=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,h.rescue?.roomId,h.memoryPuzzle?.roomId,h.sequenceTorchPuzzle?.roomId,h.weightBridge?.roomId,h.bloodClue?.roomId]);
- for(const hz of actual.filter(q=>newTypes.includes(q.type))){
+ for(const hz of actual.filter(q=>advanced.includes(q.type))){
   counts[hz.type]++;const room=w.rooms.find(r=>r.id===hz.roomId);assert(!protectedIds.has(hz.roomId));assert(!room.sanctuary&&!room.sigilRoom);
   const loot=[...(h.items||[]),...(h.chests||[]),...(h.doors||[]),...(h.switches||[]),...(h.shrines||[])].filter(q=>q.active!==false),blocked=new Set(loot.map(q=>key(q.x,q.y)));
   const solid=(h.blockingDecor||[]).filter(q=>q.destroyed!==true&&Number(q.hp??1)>0&&q.x>=room.x&&q.x<=room.x+room.w&&q.y>=room.y&&q.y<=room.y+room.h);
@@ -73,6 +75,7 @@ for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++){
  }
  if(floor>=8)assert(actual.some(q=>q.type==="arrows"&&q.r298ArrowMechanism),"crossbow brake owner retained");
 }
+for(const type of advanced)assert(counts[type]>0,type+" was actually generated");
 const settings={crusher:{period:2950,warningMs:1100,activeMs:610,length:2},gasVent:{period:3150,warningMs:1050,activeMs:630,length:5},arcRune:{period:3000,warningMs:1000,activeMs:390,length:3}};
 const make=type=>{const {period,warningMs,activeMs,length}=settings[type];return {id:type,roomId:0,type,period,warningMs,activeMs,phase:0,groups:2,title:type,cells:Array.from({length:2*length},(_,i)=>({x:3+i%length,y:3+Math.floor(i/length),group:Math.floor(i/length),r485Unit:Math.floor(i/length),r485Segment:i%length,r485Length:length,r485Axis:"h"}))}};
 let stateCases=0;
@@ -112,4 +115,4 @@ let frames=0;for(const type of newTypes)for(const phase of ["idle","warning","ac
  assert.equal(depth,0);assert(calls.length>6);assert.equal(calls.some(v=>v[0]==="border"),phase==="warning"||phase==="active");frames++;
 }
 assert(render.includes('r485DrawGalleryCell(s,hazard,cell,state,reduced);continue'));
-console.log("R485 three real gallery types: full units, permanent safe paths, exact timed states, damage route and renderer PASS",{counts,generated,units,layoutCases,stateCases,frames});
+console.log("R485/R486 six advanced gallery types: full units, permanent safe paths, exact timed states, damage route and renderer PASS",{counts,generated,units,layoutCases,stateCases,frames});
