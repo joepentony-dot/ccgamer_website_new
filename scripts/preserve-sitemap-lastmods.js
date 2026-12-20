@@ -7,6 +7,7 @@ const path = require("path");
 
 const repoRoot = path.resolve(__dirname, "..");
 const baselineDir = process.argv[2] ? path.resolve(process.argv[2]) : "";
+const deploymentMode = process.argv.includes("--deployment");
 
 function readRequired(filePath) {
     if (!fs.existsSync(filePath)) {
@@ -31,6 +32,16 @@ function collectLastmods(xml, blockName) {
     return map;
 }
 
+// Deployment staging has no source-file Git history. Its generator may assign
+// the build date to every entry. Keep committed dates, and omit optional dates
+// when the source sitemap cannot establish them (rather than manufacture one).
+function setLastmod(block, value) {
+    const pattern = /<lastmod>[\s\S]*?<\/lastmod>/i;
+    if (!value) return block.replace(/\s*<lastmod>[\s\S]*?<\/lastmod>/i, "");
+    if (pattern.test(block)) return block.replace(pattern, `<lastmod>${value}</lastmod>`);
+    return block.replace(/<\/loc>/i, `</loc>\n    <lastmod>${value}</lastmod>`);
+}
+
 function restoreExistingEntries(fileName, blockName) {
     const baselinePath = path.join(baselineDir, fileName);
     const currentPath = path.join(repoRoot, fileName);
@@ -43,6 +54,11 @@ function restoreExistingEntries(fileName, blockName) {
     const next = generated.replace(pattern, (block) => {
         const loc = extractValue(block, "loc");
         const oldLastmod = baselineLastmods.get(loc);
+        if (deploymentMode) {
+            const updated = setLastmod(block, oldLastmod || "");
+            if (updated !== block) restoredCount += 1;
+            return updated;
+        }
         if (!oldLastmod) return block;
 
         const currentLastmod = extractValue(block, "lastmod");
@@ -72,11 +88,19 @@ function restoreSitemapIndex(pagesChanged, gamesChanged) {
 
     const next = generated.replace(pattern, (block) => {
         const loc = extractValue(block, "loc");
+        const coreChild = loc.endsWith("/sitemap-pages.xml") || loc.endsWith("/sitemap-games.xml");
         const childChanged = loc.endsWith("/sitemap-pages.xml")
             ? pagesChanged
             : loc.endsWith("/sitemap-games.xml")
                 ? gamesChanged
                 : true;
+        if (deploymentMode && coreChild) {
+            // A regenerated child that is not byte-identical to its committed
+            // snapshot has no authoritative sitemap publication date yet.
+            const updated = setLastmod(block, childChanged ? "" : (baselineLastmods.get(loc) || ""));
+            if (updated !== block) restoredCount += 1;
+            return updated;
+        }
         if (childChanged) return block;
 
         const oldLastmod = baselineLastmods.get(loc);
@@ -96,6 +120,11 @@ function restoreSitemapIndex(pagesChanged, gamesChanged) {
 function main() {
     if (!baselineDir || !fs.existsSync(baselineDir)) {
         throw new Error("Usage: node scripts/preserve-sitemap-lastmods.js <baseline-sitemap-directory>");
+    }
+
+    // Keep the deployment override restricted to a disposable staged tree.
+    if (deploymentMode && path.relative(baselineDir, repoRoot) !== "_site") {
+        throw new Error("Deployment sitemap restoration requires the source root and its _site staging directory.");
     }
 
     const pages = restoreExistingEntries("sitemap-pages.xml", "url");
