@@ -92,7 +92,7 @@ def run(args):
                 print("Actual Windows guest window started.", flush=True)
                 # Synthetic standard-mapped snapshot, actual polling timer and user
                 # gesture, actual game keyboard event delivery. Not a hardware test.
-                page.evaluate("""()=>{window.testPad={index:0,mapping:'standard',connected:true,
+                page.evaluate("""()=>{window.testPad={index:0,id:'synthetic standard fixture',mapping:'standard',connected:true,
                     axes:[0.9,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
                     Object.defineProperty(navigator,'getGamepads',{value:()=>[window.testPad]});
                     ccgPrivateController.mount();}""")
@@ -143,11 +143,25 @@ def run(args):
                 expect(sync).to_have_value("")
                 page.evaluate("()=>window.testPad.buttons[5].pressed=false")
                 page.wait_for_timeout(250)
+                # Exercise the actual polling bridge during controller identity
+                # change. A different pad in the same slot must stop it, even
+                # if the synthetic replacement already holds a direction.
+                page.evaluate("()=>window.testPad.axes[0]=0.9")
+                page.wait_for_timeout(500)
+                page.evaluate("""()=>{window.testPad={...window.testPad,id:'replacement fixture',
+                    axes:[-0.9,0,0,0]}}""")
+                expect(controller_status).to_have_text("Controller off")
+                page.get_by_role("button", name="Enable controller").click()
+                expect(controller_status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(350)
+                expect(controller_status).to_have_text("Release controller buttons to start")
+                page.evaluate("()=>window.testPad.axes[0]=0")
+                expect(controller_status).to_contain_text("Controller active")
                 page.evaluate("()=>window.testPad.axes[0]=0.9")
                 page.wait_for_timeout(500)
                 page.evaluate("()=>window.testPad=null")
                 expect(controller_status).to_have_text("Controller off")
-                print("Actual polling: held-stick arm gate, unknown/menu selection gated, explicit F1 sync, four shoulder selections, no repeated selection, disconnect stops.", flush=True)
+                print("Actual polling: held-stick arm gate, unknown/menu selection gated, explicit F1 sync, four shoulder selections, no repeated selection, same-slot replacement stops and explicitly re-arms, disconnect stops.", flush=True)
                 page.wait_for_timeout(3000)
                 snapshot = page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null")
                 print("Audio (output-frame units):", audio_diagnostics.summarise(snapshot), flush=True)

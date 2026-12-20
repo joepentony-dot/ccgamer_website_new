@@ -20,10 +20,11 @@ function fixture({synced=true}={}) {
     setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
   });
   if (synced) callbacks.get("keydown")({code:"F1"});
-  const pad=(x=0,y=0,pressed=[])=>({connected:true,mapping:'standard',axes:[x,y,0,0],
+  const pad=(x=0,y=0,pressed=[])=>({index:0,id:'synthetic standard fixture',connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
+  currentPad=pad();
   return {bridge:window.ccgPrivateController,sync,events,callbacks,documentCallbacks,pad,
-    focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,poll:p=>{currentPad=p;poll();}};
+    focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
   const f=fixture();
@@ -121,4 +122,49 @@ test('opposing shoulders immediately release previous prisoner selection and req
   assert.equal(f.sync.value,'');
   f.bridge.step(f.pad(0,0,[4]));
   assert.equal(f.events.filter(e=>e.type==='keydown'&&e.code.startsWith('F')).length,2);
+});
+
+test('left stick hysteresis avoids threshold chatter and releases before reversal',()=>{
+  const f=fixture();
+  for (const x of [0.54,0.56,0.53,0.58,0.36,0.35,0.50,0.56,-0.56,0]) f.bridge.step(f.pad(x));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6'],
+    ['keydown','Numpad6'],['keyup','Numpad6'],
+    ['keydown','Numpad4'],['keyup','Numpad4']]);
+});
+
+test('same-slot device replacement cannot inherit held inputs or activation',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8));
+  f.poll({...f.pad(0,0,[15]),id:'different device'});
+  assert.equal(f.canceled(),1);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Numpad6'],['keyup','Numpad6']]);
+  f.bridge.start(0);
+  f.poll({...f.pad(0,0,[15]),id:'different device'});
+  assert.equal(f.events.length,2);
+  f.poll({...f.pad(),id:'different device'});
+  f.poll({...f.pad(0,0,[15]),id:'different device'});
+  assert.equal(f.events.at(-1).code,'ArrowRight');
+});
+
+test('connection event for reused index stops active polling even with identical device id',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
+  f.callbacks.get('gamepadconnected')({gamepad:{index:1}}); assert.equal(f.canceled(),0);
+  f.callbacks.get('gamepadconnected')({gamepad:{index:0}});
+  assert.equal(f.canceled(),1); assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('malformed or wrong-index snapshots fail closed and stale timers cannot restart controls',()=>{
+  const f=fixture(); f.userActivation(true); f.setPad(undefined);
+  assert.throws(()=>f.bridge.start(0),/unavailable/);
+  f.setPad(f.pad()); f.bridge.start(0); const old=f.callback();
+  f.poll(f.pad()); f.poll(f.pad(0.8));
+  f.poll({...f.pad(0.8),axes:[NaN,0]});
+  assert.equal(f.events.at(-1).type,'keyup');
+  f.setPad(f.pad()); f.bridge.start(0); f.poll(f.pad());
+  const n=f.events.length;
+  f.setPad(f.pad(0.8)); old(); assert.equal(f.events.length,n);
+  f.poll({...f.pad(0.8),index:1}); assert.equal(f.events.length,n);
+  assert.equal(f.canceled(),2);
 });

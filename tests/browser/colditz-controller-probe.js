@@ -13,7 +13,14 @@
   });
   const active = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
-  let waitingNeutral = false;
+  let waitingNeutral = false, session = 0;
+  const engageThreshold = 0.55, releaseThreshold = 0.35;
+  function validPad(pad) {
+    return pad?.mapping === 'standard' && pad.connected === true &&
+      Number.isInteger(pad.index) && pad.index >= 0 && typeof pad.id === 'string' &&
+      pad.axes?.length >= 2 && [pad.axes[0],pad.axes[1]].every(a => Number.isFinite(a) && Math.abs(a) <= 1) &&
+      pad.buttons?.length >= 16 && Array.from(pad.buttons).every(b => typeof b?.pressed === 'boolean');
+  }
   function activeStatus() {
     return prisoner === null ? 'Controller active; select current prisoner' : 'Controller active';
   }
@@ -39,17 +46,19 @@
     shoulderKey = null;
   }
   function step(pad) {
-    if (!pad || pad.mapping !== 'standard' || pad.connected === false || document.hidden || !document.hasFocus()) {
+    if (!validPad(pad) || document.hidden || !document.hasFocus()) {
       release(); return [];
     }
     const button = n => Boolean(pad.buttons?.[n]?.pressed);
     const axis = n => Number.isFinite(pad.axes?.[n]) ? pad.axes[n] : 0;
     const desired = new Set();
     // Left stick is movement; D-pad is inventory/actions; never conflate them.
-    if (axis(0) < -0.55) desired.add('Numpad4');
-    if (axis(0) > 0.55) desired.add('Numpad6');
-    if (axis(1) < -0.55) desired.add('Numpad8');
-    if (axis(1) > 0.55) desired.add('Numpad2');
+    // Hysteresis prevents repeated SDL key edges when a stick jitters around
+    // the engage threshold. A reversal releases the old direction first.
+    for (const [code,value] of [['Numpad4',-axis(0)],['Numpad6',axis(0)],
+                               ['Numpad8',-axis(1)],['Numpad2',axis(1)]]) {
+      if (value > (active.has(code) ? releaseThreshold : engageThreshold)) desired.add(code);
+    }
     for (const [b, code] of [[0,'Numpad5'],[1,'Space'],[2,'F10'],[3,'F9'],[8,'F5'],[9,'Escape']]) {
       if (button(b)) desired.add(code);
     }
@@ -76,6 +85,7 @@
   }
   function stop() {
     if (timer !== null) clearInterval(timer);
+    ++session;
     timer = null; index = null; waitingNeutral = false; release();
     if (status) status.textContent = 'Controller off';
   }
@@ -83,14 +93,22 @@
     if (!navigator.userActivation?.isActive || !Number.isInteger(selectedIndex) || selectedIndex < 0) {
       throw Error('Controller requires explicit user activation and selected index');
     }
-    stop(); index = selectedIndex; waitingNeutral = true;
+    stop();
+    const selected = navigator.getGamepads()[selectedIndex];
+    if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
+    index = selectedIndex; waitingNeutral = true;
+    const selectedId = selected.id, selectedSession = session;
     if (status) status.textContent = 'Release controller buttons to start';
     timer = setInterval(() => {
+      // Ignore a callback queued by an earlier, already stopped activation.
+      if (selectedSession !== session) return;
       try {
-        const pad = navigator.getGamepads()[index];
-        if (!pad || pad.connected === false || pad.mapping !== 'standard' || document.hidden || !document.hasFocus()) { stop(); return; }
+        const pad = navigator.getGamepads()[selectedIndex];
+        if (!validPad(pad) || pad.index !== selectedIndex || pad.id !== selectedId ||
+            document.hidden || !document.hasFocus()) { stop(); return; }
         if (waitingNeutral) {
-          if (pad.buttons.some(b => b.pressed) || pad.axes.some((a,i) => i < 2 && Math.abs(a) > 0.35)) return;
+          if (Array.from(pad.buttons).some(b => b.pressed) ||
+              Math.abs(pad.axes[0]) > releaseThreshold || Math.abs(pad.axes[1]) > releaseThreshold) return;
           waitingNeutral = false;
           if (status) status.textContent = activeStatus();
         }
@@ -108,7 +126,11 @@
       setPrisoner(Number(e.code[1]) - 1);
     }
   }, true);
-  addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === index) stop(); });
+  // A replacement with the same public id can reuse an index. A connect
+  // event for the active slot also invalidates its prior explicit activation.
+  for (const event of ['gamepadconnected','gamepaddisconnected']) {
+    addEventListener(event, e => { if (e.gamepad.index === index) stop(); });
+  }
   function mount() {
     if (status) return;
     const container = document.getElementById('controls');
@@ -130,14 +152,15 @@
     status.textContent = 'Controller off';
     status.setAttribute('role','status');
     enable.addEventListener('click', () => {
-      const pads = Array.from(navigator.getGamepads?.() || []).filter(p => p?.connected && p.mapping === 'standard');
+      const pads = Array.from(navigator.getGamepads?.() || []).filter(validPad);
       if (pads.length !== 1) {
         stop();
         status.textContent = pads.length ? 'Connect only one standard controller' : 'No standard controller detected';
         return;
       }
       setPrisoner(sync.value === '' ? null : Number(sync.value));
-      start(pads[0].index);
+      try { start(pads[0].index); }
+      catch { stop(); status.textContent = 'Selected controller unavailable; try again'; }
       enable.blur();
     });
     disable.addEventListener('click', stop);
