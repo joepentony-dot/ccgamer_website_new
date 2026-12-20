@@ -77,7 +77,7 @@ function restoreExistingEntries(fileName, blockName) {
     };
 }
 
-function restoreSitemapIndex(pagesChanged, gamesChanged) {
+function restoreSitemapIndex(pagesChanged, gamesChanged, commerceChanged = null) {
     const fileName = "sitemap.xml";
     const baseline = readRequired(path.join(baselineDir, fileName));
     const currentPath = path.join(repoRoot, fileName);
@@ -88,13 +88,14 @@ function restoreSitemapIndex(pagesChanged, gamesChanged) {
 
     const next = generated.replace(pattern, (block) => {
         const loc = extractValue(block, "loc");
-        const coreChild = loc.endsWith("/sitemap-pages.xml") || loc.endsWith("/sitemap-games.xml");
+        const commerceChild = commerceChanged !== null && loc.endsWith("/sitemap-commerce.xml");
+        const authoritativeChild = loc.endsWith("/sitemap-pages.xml") || loc.endsWith("/sitemap-games.xml") || commerceChild;
         const childChanged = loc.endsWith("/sitemap-pages.xml")
             ? pagesChanged
             : loc.endsWith("/sitemap-games.xml")
                 ? gamesChanged
-                : true;
-        if (deploymentMode && coreChild) {
+                : commerceChild ? commerceChanged : true;
+        if (deploymentMode && authoritativeChild) {
             // A regenerated child that is not byte-identical to its committed
             // snapshot has no authoritative sitemap publication date yet.
             const updated = setLastmod(block, childChanged ? "" : (baselineLastmods.get(loc) || ""));
@@ -129,11 +130,30 @@ function main() {
 
     const pages = restoreExistingEntries("sitemap-pages.xml", "url");
     const games = restoreExistingEntries("sitemap-games.xml", "url");
-    const indexRestored = restoreSitemapIndex(pages.changedFromBaseline, games.changedFromBaseline);
+    // Commerce is a curated child. Its authoritative generator may also run
+    // under _site, where source Git history is unavailable. Restore its dates
+    // from the source snapshot, but never allow staging to change its inventory.
+    let commerce = null;
+    if (deploymentMode) {
+        const file = "sitemap-commerce.xml";
+        const sourceExists = fs.existsSync(path.join(baselineDir, file));
+        const stageExists = fs.existsSync(path.join(repoRoot, file));
+        if (sourceExists !== stageExists) {
+            throw new Error("Commerce sitemap must be present in both source and staging, or neither.");
+        }
+        if (sourceExists) {
+            commerce = restoreExistingEntries(file, "url");
+            if (commerce.changedFromBaseline) {
+                throw new Error("Staging changed curated commerce sitemap content beyond its modification dates.");
+            }
+        }
+    }
+    const indexRestored = restoreSitemapIndex(pages.changedFromBaseline, games.changedFromBaseline, commerce?.changedFromBaseline ?? null);
 
     console.log(JSON.stringify({
         pagesLastmodsRestored: pages.restoredCount,
         gamesLastmodsRestored: games.restoredCount,
+        ...(commerce ? { commerceLastmodsRestored: commerce.restoredCount } : {}),
         sitemapIndexLastmodsRestored: indexRestored,
         pagesChangedFromBaseline: pages.changedFromBaseline,
         gamesChangedFromBaseline: games.changedFromBaseline

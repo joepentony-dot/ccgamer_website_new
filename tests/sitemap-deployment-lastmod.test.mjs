@@ -120,3 +120,47 @@ test("Pages deployment restores staged sitemap dates before validation and artif
   const upload = workflow.indexOf("- name: Upload Pages artifact");
   assert.ok(generate >= 0 && restore > generate && validate > restore && upload > validate);
 });
+
+test("deployment also restores the independently generated commerce child and index date", () => {
+  fixture(({ source, stage, read, write, run }) => {
+    const curated = [["support.html", old], ["supporters.html", old], ["thea1200/", changed], ["work-with-ccg.html", old]];
+    const baseline = {
+      "sitemap-pages.xml": child([["home.html", old]]),
+      "sitemap-games.xml": child([["games/1942/", old]]),
+      "sitemap-commerce.xml": child(curated),
+      "sitemap-videos.xml": "<video-sitemap-owned-by-video-generator/>",
+      "sitemap.xml": index([["sitemap-pages.xml", old], ["sitemap-games.xml", old], ["sitemap-commerce.xml", changed], ["sitemap-videos.xml", "2026-11-11"]]),
+    };
+    write(source, baseline);
+    write(stage, {
+      ...baseline,
+      "sitemap-commerce.xml": child(curated.map(([url]) => [url, build])),
+      "sitemap.xml": index([["sitemap-pages.xml", build], ["sitemap-games.xml", build], ["sitemap-commerce.xml", build], ["sitemap-videos.xml", "2026-11-11"]]),
+    });
+    const result = JSON.parse(run());
+    assert.equal(result.commerceLastmodsRestored, 4);
+    for (const [file, bytes] of Object.entries(baseline)) {
+      assert.equal(read(stage, file), bytes, file);
+      assert.equal(read(source, file), bytes);
+    }
+    assert.equal(JSON.parse(run()).commerceLastmodsRestored, 0);
+  });
+});
+
+test("deployment fails closed on missing or altered curated commerce inventory", () => {
+  fixture(({ source, stage, read, write, run }) => {
+    const baseline = {
+      "sitemap-pages.xml": child([["home.html", old]]),
+      "sitemap-games.xml": child([["games/1942/", old]]),
+      "sitemap-commerce.xml": child([["support.html", old], ["thea1200/", changed]]),
+      "sitemap.xml": index([["sitemap-pages.xml", old], ["sitemap-games.xml", old], ["sitemap-commerce.xml", changed]]),
+    };
+    write(source, baseline);
+    const { "sitemap-commerce.xml": ignored, ...withoutCommerce } = baseline;
+    write(stage, withoutCommerce);
+    assert.throws(run, /Commerce sitemap must be present/);
+    write(stage, { "sitemap-commerce.xml": child([["support.html", build]]) });
+    assert.throws(run, /Staging changed curated commerce sitemap content/);
+    assert.equal(read(source, "sitemap-commerce.xml"), baseline["sitemap-commerce.xml"]);
+  });
+});
