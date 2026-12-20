@@ -376,3 +376,199 @@ jobs:
           TARGET_BRANCH="automation/composer-archives-${GITHUB_RUN_ID}"
           git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
           echo "Generated branch: ${TARGET_BRANCH}" >> "$GITHUB_STEP_SUMMARY"
+
+  lighthouse-composer-comparison:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+
+      - name: Select changed composer pilot routes
+        id: benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          targets=()
+          for slug in david-whittaker matt-furniss; do
+            relative="music/$slug/index.html"
+            test -f "baseline/$relative"
+            test -f "candidate/$relative"
+            if ! cmp -s "baseline/$relative" "candidate/$relative"; then
+              targets+=("$relative")
+            fi
+          done
+          echo "targets=${targets[*]}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.benchmark.outputs.targets != ''
+        with:
+          node-version: 22
+
+      - name: Stage exact selected composer pages with the deployment header normaliser
+        if: steps.benchmark.outputs.targets != ''
+        env:
+          BENCHMARK_TARGETS: ${{ steps.benchmark.outputs.targets }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          for (const version of ['baseline','candidate']) {
+            const root = path.resolve(version);
+            const shell = require(path.join(root, 'scripts/normalize-public-header-shell.js'));
+            for (const relativePath of process.env.BENCHMARK_TARGETS.trim().split(/\s+/)) {
+              const file = path.join(root, relativePath);
+              const result = shell.normaliseHtml(fs.readFileSync(file, 'utf8'), {root, relativePath});
+              if (result.malformed || !result.applicable) throw Error('Invalid staged shell: ' + file);
+              if (shell.normaliseHtml(result.html, {root, relativePath}).html !== result.html) throw Error('Non-idempotent shell: ' + file);
+              fs.writeFileSync(file, result.html);
+            }
+          }
+          NODE
+
+      - name: Install pinned Lighthouse for measured comparison
+        if: steps.benchmark.outputs.targets != ''
+        run: |
+          mkdir -p /tmp/ccg-lighthouse
+          cd /tmp/ccg-lighthouse
+          npm install --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
+
+      - name: Run mobile and desktop Lighthouse against both revisions
+        if: steps.benchmark.outputs.targets != ''
+        shell: bash
+        env:
+          BENCHMARK_TARGETS: ${{ steps.benchmark.outputs.targets }}
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          read -r -a targets <<< "$BENCHMARK_TARGETS"
+          test "${#targets[@]}" -gt 0
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory baseline > /tmp/ccg-lh-baseline.log 2>&1 &
+          BASE_SERVER=$!
+          python3 -m http.server 8124 --bind 127.0.0.1 --directory candidate > /tmp/ccg-lh-candidate.log 2>&1 &
+          CANDIDATE_SERVER=$!
+          trap 'kill "$BASE_SERVER" "$CANDIDATE_SERVER" 2>/dev/null || true' EXIT
+          for target in "${targets[@]}"; do
+          echo "Testing $target in both exact source revisions"
+          reportdir=reports
+          if [[ "$target" == music/* ]]; then
+            reportdir="reports/${target//\//_}"
+            mkdir -p "$reportdir"
+          fi
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:8123/$target" && curl -fsS -o /dev/null "http://127.0.0.1:8124/$target"; then break; fi
+            sleep 1
+          done
+          # Balance runner warm-up/order: each revision runs first and second
+          # equally often. Keep the exact original LCP/CLS acceptance ceilings.
+          for mode in mobile desktop; do
+            for repetition in 1 2 3 4; do
+              if (( repetition % 2 == 1 )); then
+                versions=(baseline candidate)
+              else
+                versions=(candidate baseline)
+              fi
+              for version in "${versions[@]}"; do
+                port=8123
+                if [ "$version" = candidate ]; then port=8124; fi
+                options=()
+                if [ "$mode" = desktop ]; then options+=(--preset=desktop); fi
+                node /tmp/ccg-lighthouse/node_modules/lighthouse/cli/index.js "http://127.0.0.1:$port/$target" \
+                  --only-categories=performance --output=json \
+                  --output-path="$reportdir/${version}-${mode}-${repetition}.json" \
+                  --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+                  --quiet "${options[@]}"
+              done
+            done
+          done
+          done
+
+      - name: Compare measured LCP and CLS with lab-variance tolerance
+        if: steps.benchmark.outputs.targets != ''
+        shell: bash
+        env:
+          BENCHMARK_TARGETS: ${{ steps.benchmark.outputs.targets }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const median = values => {
+            const ordered = [...values].sort((a, b) => a - b);
+            const mid = Math.floor(ordered.length / 2);
+            return ordered.length % 2 ? ordered[mid] : (ordered[mid - 1] + ordered[mid]) / 2;
+          };
+          const samples = (dir, version, mode) => [1,2,3,4].map(i => {
+            const report = JSON.parse(fs.readFileSync(`${dir}/${version}-${mode}-${i}.json`, 'utf8'));
+            return {
+              lcp: report.audits['largest-contentful-paint']?.numericValue,
+              cls: report.audits['cumulative-layout-shift']?.numericValue,
+              observedLcp: report.audits.metrics?.details?.items?.[0]?.observedLargestContentfulPaint ?? null,
+              lcpNode: report.audits['largest-contentful-paint-element']?.details?.items?.[0]?.items?.[0]?.node?.selector ?? null,
+              lcpAttribution: report.audits['lcp-breakdown-insight']?.details?.items ?? report.audits['largest-contentful-paint-element']?.details?.items ?? null,
+              portraitRequests: (report.audits['network-requests']?.details?.items || []).filter(item => new URL(item.url).pathname === '/resources/images/composers/'+dir.split('_')[1]+'.webp').map(item => ({start: item.networkRequestTime ?? item.startTime ?? null, bytes: item.transferSize ?? null, priority: item.priority ?? null})),
+              portraitProbes: (report.audits['network-requests']?.details?.items || []).filter(item => {
+                const slug=dir.split('_')[1];
+                return ['jpg','jpeg','png'].some(ext=>new URL(item.url).pathname==='/resources/images/composers/'+slug+'.'+ext);
+              }).length
+            };
+          });
+          let failure = false;
+          const targets = process.env.BENCHMARK_TARGETS.trim().split(/\s+/);
+          for (const target of targets) {
+          const dir = target.startsWith('music/') ? `reports/${target.replaceAll('/', '_')}` : 'reports';
+          const summary = [];
+          console.log('Measured composer route: ' + target);
+          for (const mode of ['mobile','desktop']) {
+            const baseRuns = samples(dir, 'baseline', mode);
+            const candidateRuns = samples(dir, 'candidate', mode);
+            for (const sample of [...baseRuns, ...candidateRuns]) {
+              if (!Number.isFinite(sample.lcp) || !Number.isFinite(sample.cls)) {
+                throw Error(`Missing Lighthouse metric for ${mode}`);
+              }
+            }
+            const before = {lcp: median(baseRuns.map(r => r.lcp)), cls: median(baseRuns.map(r => r.cls))};
+            const after = {lcp: median(candidateRuns.map(r => r.lcp)), cls: median(candidateRuns.map(r => r.cls))};
+            // Keep original LCP and CLS allowances, but take the median of matched
+            // candidate-minus-baseline run deltas to control high same-page variance.
+            const pairedDelta = {
+              lcp: median(baseRuns.map((sample, i) => candidateRuns[i].lcp - sample.lcp)),
+              cls: median(baseRuns.map((sample, i) => candidateRuns[i].cls - sample.cls))
+            };
+            const lcpAllowance = before.lcp * 0.15 + 250;
+            const clsAllowance = 0.03;
+            const lcpCeiling = before.lcp + lcpAllowance;
+            const clsCeiling = before.cls + clsAllowance;
+            const portraitGate = candidateRuns.every(r=>r.portraitProbes===0);
+            const passed = portraitGate && pairedDelta.lcp <= lcpAllowance && pairedDelta.cls <= clsAllowance;
+            summary.push({mode, baseline: before, candidate: after, pairedDelta,
+              lcpCeiling, clsCeiling, lcpAllowance, clsAllowance, portraitGate, portraitProbesBefore:baseRuns.map(r=>r.portraitProbes), portraitProbesAfter:candidateRuns.map(r=>r.portraitProbes), passed,
+              diagnostics: {baseline: baseRuns.map(({observedLcp,lcpNode,lcpAttribution,portraitRequests})=>({observedLcp,lcpNode,lcpAttribution,portraitRequests})), candidate: candidateRuns.map(({observedLcp,lcpNode,lcpAttribution,portraitRequests})=>({observedLcp,lcpNode,lcpAttribution,portraitRequests}))}});
+            if (!passed) failure = true;
+          }
+          fs.writeFileSync(`${dir}/summary.json`, JSON.stringify(summary, null, 2));
+          console.log(JSON.stringify(summary, null, 2));
+          }
+          if (failure) throw Error('Composer Lighthouse regression exceeds bounded lab-variance tolerance');
+          NODE
+
+      - name: Preserve exact-head Lighthouse comparison evidence
+        if: always() && steps.benchmark.outputs.targets != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: composer-lighthouse-comparison
+          path: reports/
+          if-no-files-found: warn
