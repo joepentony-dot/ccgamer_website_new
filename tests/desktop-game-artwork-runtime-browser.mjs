@@ -21,6 +21,7 @@ const entry={id:"fixture-1942",title:"1942",approved:true,format:"prg",sha256:ha
 const manifest={version:1,entries:[{entryId:entry.id,slug:"1942",approved:true,mediaFormat:"prg",
   sha256:entry.sha256,artworkSHA256:candidate.candidateSHA256,artworkBytes:art.length}]};
 const moduleSource=fs.readFileSync("js/ccg-c64/artwork/desktop-cabinet.mjs","utf8");
+const selectionSource=fs.readFileSync("js/ccg-c64/artwork/turrican-selection.mjs","utf8");
 const css=fs.readFileSync("resources/css/ccg-c64-desktop-cabinets.css","utf8");
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
@@ -33,6 +34,7 @@ try{
         requests.push(p);
         if(p==="/")return route.fulfill({contentType:"text/html",body:'<!doctype html><div class="ccg-c64-console"><div class="ccg-c64-screen-stage" style="width:1000px"><div class="ccg-c64-screen-bezel"></div></div></div>'});
         if(p==="/adapter.mjs")return route.fulfill({contentType:"application/javascript",body:moduleSource});
+        if(p==="/turrican-selection.mjs")return route.fulfill({contentType:"application/javascript",body:selectionSource});
         if(p==="/emulator/c64/desktop-cabinets.json")return route.fulfill({json:manifest});
         if(p==="/resources/images/emulator-cabinets/1942/overlay.webp")return route.fulfill({contentType:"image/webp",body:art});
         if(p==="/resources/css/ccg-c64-desktop-cabinets.css")return route.fulfill({contentType:"text/css",body:css});

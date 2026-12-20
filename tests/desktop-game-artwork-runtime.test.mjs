@@ -4,11 +4,11 @@ import fs from "node:fs";
 const app=fs.readFileSync(new URL("../js/ccg-c64/app.js",import.meta.url),"utf8");
 const code=app.slice(app.indexOf("let desktopArtworkGeneration = 0;"),app.indexOf("// Game-specific Arena registration"));
 assert.ok(code.includes("async function mountSelectedDesktopArtwork"));
-const importExpression='import("./artwork/desktop-cabinet.mjs?ccg_rev=20261220_desktop_artwork_v2")';
+const importExpression='import("./artwork/desktop-cabinet.mjs?ccg_rev=20261220_desktop_artwork_v3")';
 assert.equal(code.split(importExpression).length,2);
 const source=code.replace(importExpression,"loadModule()");
-function fixture({enabled=true,desktop=true}={}){
-  const entry={id:"owner-crt-example",title:"Example",approved:true};
+function fixture({enabled=true,desktop=true,entryId="owner-crt-example"}={}){
+  const entry={id:entryId,title:"Example",approved:true};
   const bytes=new Uint8Array([1,2,3]), stage={}, machine={};
   const window={CCG_DESKTOP_CABINETS_ENABLED:enabled,matchMedia:()=>({matches:desktop})};
   let imports=0,mounts=0,unmounts=0,disposals=0,guard=null;
@@ -22,6 +22,7 @@ function fixture({enabled=true,desktop=true}={}){
       return delayMount?await new Promise(resolve=>{mountResolve=()=>resolve(handle);}):handle;
     }
   };
+  module.mountTurricanCabinet=async args=>{assert.equal(args.machine,machine);return module.mountDesktopCabinet(args);};
   const loadModule=()=>{imports++;return delayImport?new Promise(resolve=>{moduleResolve=()=>resolve(module);}):Promise.resolve(module);};
   // Execute the actual app-owned lifecycle, substituting only its lazy
   // import with an observable fixture. Native adapter tests exercise networking.
@@ -46,6 +47,16 @@ test("default-off, mobile and protected Arena entries never import",async()=>{
   for(const id of ["blast-0448","owner-crt-more-crossfiresierraonline-0c60e852f438","owner-crt-more-dropzone","owner-crt-more-aztec-challenge","owner-crt-more-paradroid"])
     await f.lifecycle.mount({...f.entry,id},f.bytes);
   assert.equal(f.counts().imports,0);
+});
+test("exact compilation uses only the dedicated machine-bound observer on desktop",async()=>{
+  const f=fixture({entryId:"turrican-trilogy"});
+  await f.lifecycle.mount(f.entry,f.bytes);
+  assert.equal(f.counts().mounts,1);
+  assert.equal(f.guard(),true);
+  f.lifecycle.clear();assert.equal(f.guard(),false);
+  const mobile=fixture({entryId:"turrican-trilogy",desktop:false});
+  await mobile.lifecycle.mount(mobile.entry,mobile.bytes);
+  assert.equal(mobile.counts().imports,0);
 });
 test("actual app guard requires same current verified session and machine",async()=>{
   const f=fixture();

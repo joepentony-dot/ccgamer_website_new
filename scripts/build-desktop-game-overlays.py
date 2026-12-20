@@ -78,6 +78,8 @@ COMPILATION_TITLES = {
     "turrican-2-the-final-fight": ("Turrican II: The Final Fight", "C64", 1991, "Rainbow Arts", 2),
 }
 
+# Exact original source bytes visually inspected from the designated C64 records.
+LAUNCHBOX_SOURCE_SHA = {'20-tons': {'cover': '3e40fea2adcd9f6ddb6306a5d0d81ba704c563e27874cc858ef03269578ec537', 'logo': '8bfe7b3d8a91fd827d693fb29fc2699b6082b411374c5d89035cc4abf07c5f62'}, 'karateka': {'cover': '706e0b71112917b0bea03a2b50fe71c9287dbc6018c686e3fd3800a792ec7e2d', 'logo': '9cd9d5768fd2b9653723f0c41c5ed6cad6a1c4910c55f687bff9d9f1b8dc70bd'}, 'smash-tv': {'cover': '86cba0c92eb6f68b8d2fd692434fc72d14ea39a413a6adb8be60717942161add', 'logo': '6774cbb807ad06916b880e520cde6803299983539861adf0e9688abf83c65f31'}, 'knightmare': {'cover': '859e0c09d0f96d5a50fab4a3efd2759df603d56e48ed9b3049eb923ef786f157', 'logo': 'e7c46e49f7bc57e67e16de39588a9cfece489e2ef019b8c555cef58a103146bc'}}
 MAX_SOURCE_BYTES=12*1024*1024
 OWNER_PERMISSION="CCG owner attestation 2026-12-20: permission to republish new LaunchBox artwork."
 
@@ -102,7 +104,7 @@ def fetch_launchbox_image(url):
         raise ValueError("LaunchBox source size outside bounds")
     return data
 
-def verify_launchbox_image(path, spec):
+def verify_launchbox_image(path, spec, expected_sha=None):
     _,fmt,size=spec
     if not path.is_file() or path.is_symlink() or path.resolve()!=path or not 0<path.stat().st_size<=MAX_SOURCE_BYTES:
         raise ValueError("invalid staged LaunchBox image")
@@ -110,7 +112,10 @@ def verify_launchbox_image(path, spec):
         if image.format!=fmt or image.size!=size:
             raise ValueError("LaunchBox source type or dimensions changed")
         image.verify()
-    return digest(path)
+    actual=digest(path)
+    if expected_sha is not None and actual!=expected_sha:
+        raise ValueError("LaunchBox original source bytes changed")
+    return actual
 
 def stage_launchbox(root, output, fetcher=fetch_launchbox_image):
     games=json.loads((root/"games/games.json").read_text())
@@ -130,7 +135,7 @@ def stage_launchbox(root, output, fetcher=fetch_launchbox_image):
                 path=title_dir/(role+(".jpg" if fmt=="JPEG" else ".png"))
                 with path.open("xb") as f:
                     f.write(fetcher(url))
-                row[role]={"url":url,"path":path.relative_to(output).as_posix(),"sha256":verify_launchbox_image(path,spec[role])}
+                row[role]={"url":url,"path":path.relative_to(output).as_posix(),"sha256":verify_launchbox_image(path,spec[role],LAUNCHBOX_SOURCE_SHA.get(slug,{}).get(role))}
             result["entries"].append(row)
         except (OSError,ValueError) as error:
             shutil.rmtree(title_dir)
@@ -164,7 +169,7 @@ def load_launchbox_intake(directory):
             expected=slug+"/"+role+(".jpg" if fmt=="JPEG" else ".png")
             supplied=row[role]
             path=directory/expected
-            if supplied.get("url")!=url or supplied.get("path")!=expected or verify_launchbox_image(path,spec[role])!=supplied.get("sha256"):
+            if supplied.get("url")!=url or supplied.get("path")!=expected or verify_launchbox_image(path,spec[role],LAUNCHBOX_SOURCE_SHA.get(slug,{}).get(role))!=supplied.get("sha256"):
                 raise ValueError("LaunchBox staged source mismatch")
             paths[role]=path
         indexed[slug]=(paths,row)
@@ -311,7 +316,7 @@ def thumbnail_source(root, raw):
     return path
 
 
-def bounded_text(draw, text, box, size, font_path, fill):
+def bounded_text(draw, text, box, size, font_path, fill, *, wrap=False):
     if not text:
         return
     x0,y0,x1,y1 = box
@@ -323,10 +328,33 @@ def bounded_text(draw, text, box, size, font_path, fill):
             y=(y0+y1-bounds[3]-bounds[1])/2
             draw.text((x,y), text, font=f, fill=fill)
             return
+    if wrap:
+        # Preserve every credit using measured lines, not truncation.
+        words=text.split()
+        width,height=x1-x0,y1-y0
+        for n in range(size,15,-1):
+            f=font(n,font_path)
+            candidates=[]
+            for pivot in range(1,len(words)):
+                lines=(" ".join(words[:pivot])," ".join(words[pivot:]))
+                boxes=[draw.textbbox((0,0),line,font=f) for line in lines]
+                widths=[b[2]-b[0] for b in boxes]
+                heights=[b[3]-b[1] for b in boxes]
+                total=sum(heights)+3
+                if max(widths)<=width and total<=height:
+                    candidates.append((max(widths),abs(widths[0]-widths[1]),lines,boxes,heights,total))
+            if candidates:
+                _,_,lines,boxes,heights,total=min(candidates,key=lambda c:c[:2])
+                y=y0+(height-total)/2
+                for line,b,h in zip(lines,boxes,heights):
+                    x=x0+(width-(b[2]-b[0]))/2-b[0]
+                    draw.text((x,y-b[1]),line,font=f,fill=fill)
+                    y+=h+3
+                return
     raise ValueError("text exceeds safe panel bounds")
 
 
-def render(source, title, publisher, year, destination, font_path, preview=None, musician="", *, logo=None, preview_fallback=False):
+def render(source, title, publisher, year, destination, font_path, preview=None, musician="", *, logo=None, preview_fallback=False, compilation_artwork=False):
     with Image.open(source) as opened:
         cover = ImageOps.exif_transpose(opened).convert("RGBA")
     if min(cover.size) < 100:
@@ -347,7 +375,7 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
     left = ImageOps.contain(cover, (284, 510), Image.Resampling.LANCZOS)
     background.paste(left, (196-left.width//2, 438-left.height//2), left)
     d = ImageDraw.Draw(background)
-    bounded_text(d,"CCG GAME PREVIEW" if preview_fallback else ("RELEASE ARTWORK" if logo else "ORIGINAL RELEASE"), (55,161,337,192), 21,font_path,"#f4f6fa")
+    bounded_text(d,"CCG GAME PREVIEW" if preview_fallback else ("COMPILATION ARTWORK" if compilation_artwork else ("RELEASE ARTWORK" if logo else "ORIGINAL RELEASE")), (55,161,337,192), 21,font_path,"#f4f6fa")
     d.rounded_rectangle((1250,145,1558,754), radius=12, fill="#101720", outline=accent, width=2)
     bounded_text(d,"GAME PREVIEW" if preview else "GAME DETAILS",(1264,160,1544,192),21,font_path,"#f4f6fa")
     if preview:
@@ -362,7 +390,7 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
         d.line((1274,y,1534,y),fill=accent,width=1)
     for y,label,value in ((417,"PUBLISHER",publisher),(531,"RELEASE YEAR",str(year or "")),(645,"MUSIC",musician)):
         bounded_text(d,label,(1264,y,1544,y+25),18,font_path,"#c5d0df")
-        bounded_text(d,value or "Not listed",(1264,y+32,1544,y+79),27,font_path,"#ffffff")
+        bounded_text(d,value or "Not listed",(1264,y+32,1544,y+79),27,font_path,"#ffffff",wrap=True)
     d.rounded_rectangle((368,122,1232,778), radius=17, fill="#10151d", outline=accent, width=3)
     d.rectangle((378,132,1222,768), outline="#626f7b", width=2)
     x0,y0,x1,y1 = APERTURE
@@ -370,9 +398,20 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
     d.rounded_rectangle((160,40,1440,116), radius=13, fill="#070a10", outline=accent, width=2)
     if logo:
         with Image.open(logo) as opened:
-            logo_image=ImageOps.contain(opened.convert("RGBA"),(850,62),Image.Resampling.LANCZOS)
-        background.paste(logo_image,(800-logo_image.width//2,78-logo_image.height//2),logo_image)
-        d=ImageDraw.Draw(background)
+            original=opened.convert("RGBA")
+            bounds=original.getchannel("A").getbbox()
+            if not bounds:
+                raise ValueError("clear logo is empty")
+            logo_image=ImageOps.contain(original.crop(bounds),(850,62),Image.Resampling.LANCZOS)
+        if logo_image.width<280:
+            # Compact original logos remain intact; readable title text uses
+            # the rest of the marquee instead of magnifying/distorting pixels.
+            background.paste(logo_image,(350-logo_image.width//2,78-logo_image.height//2),logo_image)
+            d=ImageDraw.Draw(background)
+            bounded_text(d,title.upper(),(510,47,1410,109),54,font_path,"#f5f5f5")
+        else:
+            background.paste(logo_image,(800-logo_image.width//2,78-logo_image.height//2),logo_image)
+            d=ImageDraw.Draw(background)
     else:
         bounded_text(d,title.upper(),(190,47,1410,109),54,font_path,"#f5f5f5")
     # Both lines sit comfortably inside the outer frame, with a solid contrast panel.
@@ -515,6 +554,8 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
                 source_row.update(sourceOrigin="launchbox",sourceRecord=external[1]["record"],
                                   sourceURL=external[1]["cover"]["url"],logoURL=external[1]["logo"]["url"],
                                   logoSource=str(logo),logoSHA256=digest(logo),sourcePermission=OWNER_PERMISSION)
+                if slug=="20-tons":
+                    source_row["artworkEdition"]="30 Games compilation (not standalone packaging)"
                 if LAUNCHBOX_PILOTS[slug].get("editionNote"):
                     source_row["editionNote"]=LAUNCHBOX_PILOTS[slug]["editionNote"]
             preview=None if match_kind=="ccg-preview-fallback" else thumbnail_source(root,g.get("thumbnail"))
@@ -535,7 +576,7 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
             publisher=" / ".join(pubs) if isinstance(pubs,list) else str(pubs or "")
             musicians=g.get("credits",{}).get("musician",[])
             musician=" / ".join(musicians) if isinstance(musicians,list) else str(musicians or "")
-            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician,logo=logo,preview_fallback=match_kind=="ccg-preview-fallback")
+            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician,logo=logo,preview_fallback=match_kind=="ccg-preview-fallback",compilation_artwork=slug=="20-tons" and external is not None)
             report.append(dict(source_row,status="candidate-not-approved",
                                candidate=target.relative_to(output).as_posix(),
                                candidateSHA256=digest(target),bytes=target.stat().st_size))

@@ -139,6 +139,21 @@ class VisualSourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"safe panel"):
             builder.bounded_text(draw,"W"*100,(0,0,10,10),24,font,"white")
 
+    def test_long_actual_credits_wrap_within_the_panel(self):
+        from PIL import Image, ImageDraw
+        font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+        if not font.exists():
+            self.skipTest("native pilot font unavailable")
+        for text in ("Chris Hülsbeck / Ramiro Vaca / Stefan Hartwig",
+                     "CBS Electronics Software / Epyx / US Gold",
+                     "Ben Daglish / Dave Pridmore / Greg A. Holmes"):
+            image=Image.new("RGB",(300,70),"black")
+            builder.bounded_text(ImageDraw.Draw(image),text,(10,10,290,57),27,font,"white",wrap=True)
+            x0,y0,x1,y1=image.getbbox()
+            self.assertTrue(10<=x0<x1<=290 and 10<=y0<y1<=57, (text,image.getbbox()))
+        with self.assertRaisesRegex(ValueError,"safe panel"):
+            builder.bounded_text(ImageDraw.Draw(image),"W"*100,(10,10,290,57),27,font,"white",wrap=True)
+
     def test_pinned_alias_requires_exact_identity_unique_asset_and_bytes(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as tmp:

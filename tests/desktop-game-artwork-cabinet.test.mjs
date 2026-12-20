@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash,webcrypto} from "node:crypto";
-import {findDesktopCabinet,mountDesktopCabinet,unmountDesktopCabinet} from "../js/ccg-c64/artwork/desktop-cabinet.mjs";
+import {findDesktopCabinet,findTurricanCabinet,mountDesktopCabinet,mountTurricanCabinet,unmountDesktopCabinet} from "../js/ccg-c64/artwork/desktop-cabinet.mjs";
 const bytes=new Uint8Array([1,2,3]);
 const artwork=new Uint8Array([4,5,6]);
 const hash=b=>createHash("sha256").update(b).digest("hex");
@@ -38,6 +38,18 @@ test("shared compilation remains runtime-blocked even with only one approved row
   const stage={ownerDocument:{defaultView:{matchMedia:()=>({matches:true})}},hasAttribute:()=>false};
   assert.equal(await mountDesktopCabinet({entry:e,bytes,stage,isCurrent:()=>true,fetcher:()=>{requests++;}}),null);
   assert.equal(requests,0);
+});
+test("compilation lookup requires both distinct exact slots and runtime approval",()=>{
+  const e={...entry,id:"turrican-trilogy",title:"Turrican Trilogy",
+    sha256:"b5f78050c95a74ca03c4727ecfffa772a21e35568139fe166cc247aae74c1636"};
+  const a={...row,entryId:e.id,sha256:e.sha256,slug:"turrican",compilationSlot:1,runtimeApproved:true};
+  const b={...a,slug:"turrican-2-the-final-fight",compilationSlot:2};
+  assert.match(findTurricanCabinet(e,{version:1,entries:[a,b]},1).url,/turrican\/overlay.webp$/);
+  assert.match(findTurricanCabinet(e,{version:1,entries:[a,b]},2).url,/turrican-2-the-final-fight\/overlay.webp$/);
+  for(const rows of [[a],[a,a],[a,{...b,runtimeApproved:false}],[a,{...b,slug:"turrican"}],[a,b,{...b}],[a,{...b,sha256:"a".repeat(64)}]])
+    assert.equal(findTurricanCabinet(e,{version:1,entries:rows},1),null);
+  assert.equal(findTurricanCabinet(e,{version:1,entries:[a,b]},3),null);
+  assert.equal(findDesktopCabinet(e,{version:1,entries:[a,b]}),null);
 });
 test("mobile exits before any request",async()=>{
   let calls=0;

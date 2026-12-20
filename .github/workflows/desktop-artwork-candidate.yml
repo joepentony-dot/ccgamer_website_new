@@ -10,6 +10,7 @@ on:
       - 'tests/desktop-game-artwork-runtime.test.mjs'
       - 'tests/desktop-game-artwork-runtime-browser.mjs'
       - 'tests/desktop-artwork-turrican-native.mjs'
+      - 'tests/desktop-artwork-turrican-browser.mjs'
       - 'js/ccg-c64/app.js'
       - 'tests/desktop-game-artwork-geometry.mjs'
       - 'resources/css/ccg-c64-desktop-cabinets.css'
@@ -215,6 +216,11 @@ jobs:
           assert not failed,'One or more source-matched renders failed; inspect retained report'
           PY
           git diff --exit-code
+      - name: Qualify actual compilation switching in Chromium with both generated WebPs
+        run: |
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/desktop-artwork-batch" node tests/desktop-artwork-turrican-browser.mjs
       - name: Retain unapproved full catalogue candidates
         if: always()
         uses: actions/upload-artifact@v4

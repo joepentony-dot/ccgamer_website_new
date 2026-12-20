@@ -156,10 +156,12 @@ async function mountSelectedDesktopArtwork(entry, bytes) {
     activeLibraryEntryId === entry.id && currentSessionGame.gameKey === "library:" + entry.id;
   if (!isCurrent()) return;
   try {
-    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261220_desktop_artwork_v2");
+    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261220_desktop_artwork_v3");
     if (!isCurrent()) return;
     desktopArtworkModule = module;
-    const controller = await module.mountDesktopCabinet({entry, bytes, stage: screenStage, isCurrent});
+    const controller = entry.id === "turrican-trilogy"
+      ? await module.mountTurricanCabinet({entry, bytes, machine: verifiedMachine, stage: screenStage, isCurrent})
+      : await module.mountDesktopCabinet({entry, bytes, stage: screenStage, isCurrent});
     if (!isCurrent()) controller?.dispose();
   } catch {
     // Optional cabinets must never interrupt the verified game load.
@@ -2035,6 +2037,14 @@ function resetMachine() {
   if (stageNote) stageNote.textContent = "C64 reset. Warp Load returned to normal 1× speed.";
   applyJoystickInput();
   setControlState(vault.snapshot());
+  // Only the exact compilation gets a new desktop selection observer after
+  // a real reset. No restored/local cartridge, mobile or Arena can enter it.
+  if (activeLibraryEntryId === "turrican-trilogy" &&
+      currentSessionGame.gameKey === "library:turrican-trilogy" &&
+      mountedCartridge?.kind === "crt" && mountedCartridge.bytes instanceof Uint8Array) {
+    const compilation = onlineLibraryEntries.find(item => item.id === activeLibraryEntryId);
+    if (compilation) void mountSelectedDesktopArtwork(compilation, mountedCartridge.bytes);
+  }
   // The original mounted Aztec CRT resets to a fresh zero-score game.
   // Reset disposed the previous score reader; restore only its verified
   // local cabinet, not a ranked attempt or a continuation of the old score.
