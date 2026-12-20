@@ -669,7 +669,7 @@ try{
     // R286: capture the actual generated Count and dedicated hazard cells,
     // irrespective of the historical R285 renderer blob. Test-only activation
     // and camera relocation are restored synchronously before the next frame.
-    const r286RoomSamples=[];
+    const r286RoomSamples=[],r286RoomDevices=new Set();
     const captureR286Room=async(page,label,kind)=>{
       const result=await page.evaluate(kind=>{
         const count=kind==="count",actor=count?host.stalker:null;
@@ -679,10 +679,18 @@ try{
         const before=JSON.stringify({actor:host.stalker,hazards:host.hazardRooms,map:world.map,decor:world.decor});
         const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldAwake=actor?.awake,oldElapsed=host.floorElapsed,oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
         const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
-        const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?[assets.bladeHazard,assets.hazardHole]:kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
+        const nativeRotor=kind==="blade"&&typeof r346DrawSteelRotor==="function";
+        if(nativeRotor&&typeof r333DrawBladeCassette!=="function")throw Error("Native steel rotor missing its mechanical cassette owner");
+        const originalRotor=nativeRotor?r346DrawSteelRotor:null,originalCassette=nativeRotor?r333DrawBladeCassette:null;
+        const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?(nativeRotor?[]:[assets.bladeHazard,assets.hazardHole]):kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
         if(expected.some(a=>!a?.complete||!a.naturalWidth))return null;
         const targets=count?[{cell:actor,hazard:null}]:hazards.flatMap(h=>(h.cells||[]).map(cell=>({cell,hazard:h})));
-        let calls=[];const testedViews=new Set();
+        let calls=[],targetCell=null,activeCassette=false;const testedViews=new Set();
+        // R478: the R346/R446 blade is drawn in native Canvas, not via
+        // blade-saw.png. Observe the actual active target cassette and rotor,
+        // including the four steel faces and eight sharpened edges it paints.
+        // The legacy bitmap probe remains intact for older comparison builds.
+        const hasCapture=()=>nativeRotor?calls.some(c=>c.renderer==="native-steel-rotor"&&c.active&&c.faces===4&&c.edges===8&&c.fills>=29):calls.some(c=>c.asset===0);
         try{
           dungeonRenderPerformance.quality="rich";
           if(actor)actor.awake=true;
@@ -694,25 +702,52 @@ try{
             }
             return originalDraw.call(this,image,...args);
           };
+          if(nativeRotor){
+            r333DrawBladeCassette=function(s,active,warning){
+              const target=targetCell&&ws(targetCell.x,targetCell.y);
+              activeCassette=Boolean(target&&active&&!warning&&s.x===target.x&&s.y===target.y);
+              return originalCassette.call(this,s,active,warning);
+            };
+            r346DrawSteelRotor=function(size,active,warning){
+              if(!activeCassette||!active||warning)return originalRotor.call(this,size,active,warning);
+              const t=ctx.getTransform(),screen={x:t.e,y:t.f};
+              if(screen.x<0||screen.x>=canvas.width||screen.y<0||screen.y>=canvas.height)return originalRotor.call(this,size,active,warning);
+              const originalFill=ctx.fill,hadFill=Object.hasOwn(ctx,"fill");
+              let fills=0,faces=0,edges=0;
+              ctx.fill=function(...args){
+                fills++;if(ctx.fillStyle==="#b6c8cf")faces++;if(ctx.fillStyle==="#f5f8e9")edges++;
+                return originalFill.apply(this,args);
+              };
+              try{
+                const result=originalRotor.call(this,size,active,warning);
+                calls.push({renderer:"native-steel-rotor",name:"r346DrawSteelRotor",source:null,screen,active,warning,size,tile:C.tile,faces,edges,fills});
+                return result;
+              }finally{if(hadFill)ctx.fill=originalFill;else delete ctx.fill;activeCassette=false}
+            };
+          }
           for(const {cell,hazard} of targets){
+            targetCell=cell;
             let elapsed=oldElapsed;
             if(hazard){elapsed=-1;for(let t=50;t<=24000;t+=50)if(SYS.hazardCellState(hazard,cell.x,cell.y,t).active){elapsed=t;break}if(elapsed<0)continue}
             const candidates=[];
             for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(Math.abs(dx)+Math.abs(dy)<1||Math.abs(dx)+Math.abs(dy)>3)continue;const x=cell.x+dx,y=cell.y+dy;if(W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))candidates.push({x,y})}
             candidates.sort((a,b)=>Math.abs(a.x-cell.x)+Math.abs(a.y-cell.y)-Math.abs(b.x-cell.x)-Math.abs(b.y-cell.y)||a.y-b.y||a.x-b.x);
             for(const q of candidates){
-              const signature=q.x+","+q.y+"|"+elapsed;
+              // A native rotor is validated at this exact target cell, not
+              // merely any visible steel rotor in the same camera/phase.
+              const signature=q.x+","+q.y+"|"+elapsed+(nativeRotor?"|"+cell.x+","+cell.y:"");
               if(testedViews.has(signature))continue;
               testedViews.add(signature);
               Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});host.floorElapsed=elapsed;
               if(!visibleTo(p1,cell.x,cell.y))continue;
-              cameras.clear();calls=[];renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
-              if(!calls.length||!calls.some(c=>c.asset===0))continue;
-              return{kind,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+              cameras.clear();calls=[];activeCassette=false;renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+              if(!hasCapture())continue;
+              return{kind,renderer:nativeRotor?"native-steel-rotor":"decoded-art",floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
             }
           }
           return null;
         }finally{
+          if(nativeRotor){r346DrawSteelRotor=originalRotor;r333DrawBladeCassette=originalCassette}
           if(actor)actor.awake=oldAwake;Object.assign(p1,saved);host.floorElapsed=oldElapsed;dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
           cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
           if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
@@ -721,10 +756,15 @@ try{
       },kind);
       if(!result)return;
       const {pixels,...metrics}=result;
-      assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
+      if(metrics.renderer==="native-steel-rotor"){
+        assert.equal(kind,"blade");
+        assert.ok(metrics.calls.length&&metrics.calls.every(c=>c.renderer==="native-steel-rotor"&&c.active&&!c.warning&&c.size===c.tile*.94&&c.faces===4&&c.edges===8&&c.fills>=29),"Actual generated active steel rotor and four sharpened steel blades must be drawn");
+      }else assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
       if(kind==="count")assert.ok(metrics.calls.every(c=>c.source?.[1]===225&&c.source?.[2]===16&&c.source?.[3]===23));
       fs.writeFileSync(path.join(output,label+"-r286-room-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));
       r286RoomSamples.push({device:label,...metrics});
+      fs.writeFileSync(path.join(output,"r286-room-visual-evidence.partial.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));
+      console.log("[visual] CAPTURED "+label+" "+kind+" on floor "+metrics.floor+" ("+metrics.renderer+")");
     };
     // Destruction evidence uses disposable browser contexts after their
     // campaign captures. Actual generated furniture, canonical damage owner,
@@ -1060,7 +1100,10 @@ try{
           if(historical&&!usesR380){await stage(label+" floor "+floor+" legacy boss",()=>captureLegacyR286Boss(capturePage,label,floor));}
           else{assert.ok(usesR380,"Candidate must retain R380 boss art");await stage(label+" floor "+floor+" original boss",()=>captureR286Boss(capturePage,label,floor));}
         }
-        if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function"))for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await stage(label+" floor "+floor+" room "+kind,()=>captureR286Room(capturePage,label,kind))}
+        if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function")){
+          r286RoomDevices.add(label);
+          for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await stage(label+" floor "+floor+" room "+kind,()=>captureR286Room(capturePage,label,kind))}
+        }
 
         if(isR285)for(const kind of r285Kinds){
           if(r285Samples.some(row=>row.device===label&&row.kind===kind))continue;
@@ -1228,7 +1271,13 @@ try{
     },null,2));
     if(r287EnvironmentSamples.length){assert.equal(r287EnvironmentSamples.length,4,"actual generated water and wind on both devices");fs.writeFileSync(path.join(output,"r287-environment-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r287EnvironmentSamples},null,2));}
     if(r286ScenerySamples.length){assert.equal(r286ScenerySamples.length,6,"native pot, crate and barrel before/impact/after on both devices");fs.writeFileSync(path.join(output,"r286-scenery-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286ScenerySamples},null,2));}
-    if(r286RoomSamples.length){assert.equal(r286RoomSamples.length,8,"Count and all three dedicated hazard types on both devices");fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));}
+    if(path.basename(output)!=="dungeon-r125-visual-before")assert.equal(r286RoomDevices.size,2,"Candidate must exercise the room renderer on both devices");
+    if(r286RoomDevices.size){
+      const expectedRooms=["desktop","mobile-reduced-motion"].flatMap(device=>["count","blade","embers","arrows"].map(kind=>device+":"+kind));
+      assert.deepEqual([...r286RoomSamples.map(row=>row.device+":"+row.kind)].sort(),expectedRooms.sort(),"Count and all three dedicated hazard types on both devices; missing samples are never a passing baseline");
+      fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));
+      fs.rmSync(path.join(output,"r286-room-visual-evidence.partial.json"),{force:true});
+    }
     if(bossSamples.length){assert.equal(bossSamples.length,6,"all three generated bosses on desktop and mobile");fs.writeFileSync(path.join(output,"r286-boss-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:bossSamples},null,2));}
     if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
     if(isR285){assert.equal(r285Samples.length,10);fs.writeFileSync(path.join(output,"r285-material-hazard-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousBlob:r285PreviousBlob,currentBlob:r285CurrentBlob,samples:r285Samples},null,2));}

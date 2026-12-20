@@ -677,43 +677,66 @@ window.CCGSystems=(()=>{
     // Reject whole lanes, never leave a projectile crossing a protected gap.
     return cells.filter(c=>cells.every(q=>q.y!==c.y||q.laneStart!==c.laneStart||q.laneEnd!==c.laneEnd||safe(q)));
   }
+  // R478: match each intended gallery type to a compatible, unique room
+  // before placing any hazards. Rejected crossbow lanes must not consume the
+  // crossbow slot. Reassign earlier choices when a later slot has fewer valid
+  // rooms. Keep every doorway exclusion and never force an unsafe emergency.
+  function r478PlanHazardRooms(world,floor,count,choices,emergency){
+    const types=["blade","embers","arrows"],primary=choices.map(q=>({room:q.room,primary:true})),seen=new Set(primary.map(q=>q.room.id));
+    const pool=[...primary,...emergency.filter(room=>!seen.has(room.id)).map(room=>({room,primary:false}))];
+    const slots=Array.from({length:count},(_,i)=>({i,type:types[(floor+i)%types.length]})),owners=new Map(),plan=new Map(),layouts=new Map();
+    function layout(slot,candidate){
+      const key=slot.i+":"+slot.type+":"+candidate.room.id;
+      if(!layouts.has(key)){
+        const v=(floor+slot.i+candidate.room.id)%3;
+        let cells=[];
+        for(const variant of [v,...[0,1,2].filter(x=>x!==v)]){
+          cells=r462SafeGallery(candidate.room,world.map,slot.type,variant);
+          if(cells.length)break;
+        }
+        layouts.set(key,cells);
+      }
+      return layouts.get(key);
+    }
+    function assign(slot,candidates,visited=new Set()){
+      // Prefer an unused room to rearranging an already valid placement.
+      // Lazily cache only layouts that are actually considered.
+      for(const q of candidates)if(!visited.has(q.room.id)&&!owners.has(q.room.id)&&layout(slot,q).length){
+        owners.set(q.room.id,slot);plan.set(slot.i,{...q,type:slot.type,cells:layout(slot,q),i:slot.i});return true;
+      }
+      for(const q of candidates){
+        if(visited.has(q.room.id)||!owners.has(q.room.id)||!layout(slot,q).length)continue;visited.add(q.room.id);
+        const prior=owners.get(q.room.id);
+        if(prior&&assign(prior,candidates,visited)){
+          owners.set(q.room.id,slot);plan.set(slot.i,{...q,type:slot.type,cells:layout(slot,q),i:slot.i});return true;
+        }
+      }
+      return false;
+    }
+    for(const slot of slots)assign(slot,primary);
+    for(const slot of slots)if(!plan.has(slot.i))assign(slot,pool);
+    // Exceptionally compact maps may not admit a requested type anywhere.
+    // Preserve safe hazard count if possible, never invent a projectile lane.
+    for(const slot of slots)if(!plan.has(slot.i)){
+      const usedTypes=new Set([...plan.values()].map(q=>q.type));
+      const alternates=[...types].sort((a,b)=>Number(usedTypes.has(a))-Number(usedTypes.has(b)));
+      for(const type of alternates)if(assign({...slot,type},pool))break;
+    }
+    return [...plan.values()].sort((a,b)=>a.i-b.i);
+  }
   function installDedicatedHazardRooms(world,host,run,rooms,used){
     const floor=Math.max(1,run?.floor||1),count=floor>=12?4:floor>=8?3:floor>=3?2:1,busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId,host.spiderNest?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
     for(const feature of [host.bloodClue,host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge])if(feature?.roomId!=null)busy.add(feature.roomId);
-    const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&hazardEligible(room,2,2))),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)],types=["blade","embers","arrows"];host.hazardRooms=[];
-    for(let i=0;host.hazardRooms.length<count&&choices.length;i++){
-      const room=choices.splice(0,1)[0].room,type=types[(floor+i)%types.length],groups=type==="embers"?2:type==="blade"?3:4,cells=[];
-      const variant=(floor+i+room.id)%3;
-      cells.push(...r462SafeGallery(room,world.map,type,variant));
-      if(!cells.length)cells.push(...([0,1,2].filter(v=>v!==variant).map(v=>r462SafeGallery(room,world.map,type,v)).find(layout=>layout.length)||[]));
-      if(!cells.length)continue;
-      const mechanism=type==="arrows"?cells:[];
-      const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
-      // Dedicated hazard rooms are the sole floor-hazard owner in R67.
-      const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})
-    }
-
-    // Dedicated hazards are a floor invariant. Extremely compact or heavily
-    // claimed layouts must still leave the reserved room authoritative. If the
-    // normal candidate pass produced fewer hazards than required, install a
-    // compact emergency hazard into an unused reserved/non-start/non-exit room.
-    while((host.hazardRooms||[]).length<count){
-      const usedHazardRooms=new Set((host.hazardRooms||[]).map(h=>h.roomId));
-      const i=host.hazardRooms.length,type=types[(floor+i)%types.length],groups=type==="embers"?2:type==="blade"?3:4;
-      const candidates=(world.rooms||[]).filter(r=>hardHazardEligible(r,2,2)&&!busy.has(r.id)&&!usedHazardRooms.has(r.id));
-      candidates.sort((a,b)=>Number(Boolean(b.dedicatedHazardReserved))-Number(Boolean(a.dedicatedHazardReserved)));
-      let room=null,cells=[];
-      for(const candidate of candidates){
-        const layout=[0,1,2].map(variant=>r462SafeGallery(candidate,world.map,type,variant)).find(cells=>cells.length)||[];
-        if(layout.length){room=candidate;cells=layout;break;}
-      }
-      // A missing optional hazard is preferable to an unsafe exit or doorway.
-      if(!room)break;
-      const mechanism=type==="arrows"?cells:[];
-      const hazard={r298ArrowMechanism:mechanism.length>0,id:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
-      host.hazardRooms.push(hazard);
-      room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
+    const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&hazardEligible(room,2,2))),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)];host.hazardRooms=[];
+    const emergency=(world.rooms||[]).filter(r=>hardHazardEligible(r,2,2)&&!busy.has(r.id)).sort((a,b)=>Number(Boolean(b.dedicatedHazardReserved))-Number(Boolean(a.dedicatedHazardReserved)));
+    const placements=r478PlanHazardRooms(world,floor,count,choices,emergency);
+    for(const {room,type,cells,i,primary} of placements){
+      const groups=type==="embers"?2:type==="blade"?3:4,mechanism=type==="arrows"?cells:[];
+      const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING"};
+      host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
+      // Reserve guards for normal galleries, not compact safety fallbacks.
+      if(primary){const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})}
     }
 
     // R67 intentionally does not restore ordinary FIRE/SPIKE/SHOCK traps.
