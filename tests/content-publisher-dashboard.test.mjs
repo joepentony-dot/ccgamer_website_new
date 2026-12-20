@@ -41,7 +41,7 @@ test('dashboard routes and preflight controls are uniquely present; review rollb
   assert.match(js, /if \(reviewOnly \|\| existing\) return ensurePublisherReview\(review\)/);
   assert.match(js, /revision !== preflightGeneration\[kind\]/);
   assert.match(js, /snapshot !== formSnapshot\(kind\)/);
-  const preflight = js.slice(js.indexOf('async function runPublishingPreflight('));
+  const preflight = js.slice(js.indexOf('async function runPublishingPreflight('), js.indexOf('function sourceReceiptMessage('));
   assert.doesNotMatch(preflight, /commitFiles\(|advancePublishingRef\(|method: 'POST'|method: 'PATCH'/);
   assert.match(preflight, /prepareNewGameFiles/);
   assert.match(preflight, /preflightExistingGame/);

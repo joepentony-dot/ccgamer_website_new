@@ -1,8 +1,9 @@
-import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-dashboard';
+import { publisherScope, publisherAccount, isProduction, resolveReceiptContent } from './content-publisher-source-receipts.mjs?v=20261220-source-recovery';
+import { ccgUpdateExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-source-recovery';
 import { readPublishingHead } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { GENERATED_OUTPUT_STEP, classifyGeneratedOutputFailure, storedPublicationMessage, latestPublicationLogTransition, isCurrentPublication } from './content-publisher-recovery-state.mjs?v=20261220-feature-edit';
 import { decideGamePublishingRetry, selectSourceWorkflowRun } from './content-publisher-retry-guard.mjs';
-import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-canonical-verification';
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-source-recovery';
 
 const DEFAULT_OWNER = 'joepentony-dot';
 const DEFAULT_REPO = 'ccgamer_website_new';
@@ -36,8 +37,13 @@ const recoveryState = {
 export function isGamePublisherBusy() {
   return recoveryState.monitorBusy || recoveryState.retryBusy || recoveryState.editBusy || recoveryState.reloadBusy || recoveryState.resumeBusy;
 }
+function setRecoveryConnectionLocked(locked) {
+  for(const selector of ['[data-github-owner]','[data-github-repo]','[data-github-branch]','[data-github-token]','[data-action="clear-token"]']) {
+    const node=document.querySelector(selector); if(node) node.disabled=locked;
+  }
+}
 function mainPublisherBusy() { return Boolean(document.body?.dataset.publisherOperation); }
-function nonGamePublisherBusy() { return ['feature', 'zzap', 'preflight', 'rollback'].includes(document.body?.dataset.publisherOperation); }
+function nonGamePublisherBusy() { return ['feature', 'zzap', 'preflight', 'rollback','source-recovery'].includes(document.body?.dataset.publisherOperation); }
 
 if (log && typeof MutationObserver === 'function') {
   installPublishingStatusReconciler(log);
@@ -49,7 +55,7 @@ if (gameForm) {
   installGameSubmitGuard(gameForm);
   installRecoveryControls();
   void refreshEditableGames();
-  restoreStoredPublication();
+  // Restore only after authenticated account and repository configuration are available.
   // The browser may have been closed while GitHub completed the publication.
   // Reconcile the public page when the admin returns without requiring a retry.
   let lastLiveCheck = 0;
@@ -71,15 +77,35 @@ if (gameForm) {
 document.addEventListener('ccg:game-intake-saved', (event) => {
   const job = { ...event.detail, intake: true, branch: 'main', status: 'pending', updatedAt: new Date().toISOString() };
   saveStoredJob(job);
-  void resumeGameIntake(job, true);
+  void resumeGameIntake(job, false);
 });
+
+document.addEventListener('ccg:game-edit-saved',event => {
+  const {config,...job}=event.detail || {};
+  try { if (publisherScope(publisherAccount(),config)!==publisherScope(publisherAccount(),getGithubConfig())) return; }
+  catch { return; }
+  saveStoredJob({...job,branch:config.branch,status:'pending',updatedAt:new Date().toISOString()});
+});
+export function configurePublisherRecovery() {
+  updateRecoveryCard();
+  if (publisherAccount()) restoreStoredPublication();
+}
+export async function resumeVerifiedIntake(receipt, config) {
+  if (mainPublisherBusy() || isGamePublisherBusy() || receipt.kind!=='game-intake') return;
+  if (!isProduction(config)) return setRecoveryMessage('Only the production main intake can dispatch the publishing workflow.',true);
+  const existing=readSavedIntakeJob(receipt.sourceSha) || readStoredJob();
+  // Preserve ambiguous dispatch marker if resuming the same receipt.
+  const job=existing?.sourceSha===receipt.sourceSha ? existing : {slug:receipt.slug,videoId:receipt.videoId,sourceSha:receipt.sourceSha,branch:config.branch,intake:true,status:'pending',updatedAt:new Date().toISOString()};
+  saveStoredJob(job);
+  await resumeGameIntake(job,false);
+}
 
 async function resumeGameIntake(job, retry = false) {
   if (recoveryState.monitorBusy || !isCurrentPublication(job, readStoredJob())) return;
-  recoveryState.monitorBusy = true;
+  recoveryState.monitorBusy = true; setRecoveryConnectionLocked(true);
   try {
     const config = getGithubConfig();
-    if (config.branch !== 'main') throw new Error('Select main in the publishing connection to resume this game.');
+    if (!isProduction(config)) throw new Error('Select production main in the publishing connection to resume this game.');
     const intake = `${job.slug}:${job.sourceSha}`;
     const title = `Game intake ${intake}`;
     await refreshStoredLivePublication(job, config);
@@ -99,9 +125,17 @@ async function resumeGameIntake(job, retry = false) {
     }
     const retryable = run?.status === 'completed' && run.conclusion !== 'success';
     if (!run || (retry && retryable)) {
+      if (job.dispatchRequestedAt && (!run || run.id===job.dispatchPriorRunId)) {
+        setRecoveryMessage('A previous workflow dispatch is unconfirmed. Inspect GitHub Actions before retrying. No duplicate build was dispatched.',true); return;
+      }
       const priorId = run?.id;
       const ref = await githubRequest(config, `/git/ref/heads/admin/intake-${encodeURIComponent(job.slug)}`);
       if (ref?.object?.sha !== job.sourceSha) throw new Error('The saved intake reference no longer matches this game.');
+      // Retain dispatch intention before mutation; a lost HTTP response must not trigger a duplicate.
+      const marked={...readStoredJob(),dispatchRequestedAt:new Date().toISOString(),dispatchPriorRunId:priorId||null};
+      if(!isCurrentPublication(job,marked))throw new Error('Saved intake changed before dispatch.');
+      saveStoredJob(marked,true);
+      if(readStoredJob()?.dispatchRequestedAt!==marked.dispatchRequestedAt)throw new Error('Cannot retain the dispatch receipt; no workflow started.');
       await githubRequest(config, '/actions/workflows/games-publishing.yml/dispatches', {
         method: 'POST', body: { ref: 'main', inputs: { intake } }
       });
@@ -122,7 +156,8 @@ async function resumeGameIntake(job, retry = false) {
   } catch (error) {
     setRecoveryMessage(`Source saved. Publication status could not be confirmed: ${error.message}`, true);
   } finally {
-    recoveryState.monitorBusy = false;
+    recoveryState.monitorBusy = false; setRecoveryConnectionLocked(false);
+    document.dispatchEvent(new CustomEvent('ccg:source-verify-after-build',{detail:{slug:job.slug,sourceSha:job.sourceSha}}));
   }
 }
 
@@ -302,8 +337,8 @@ function installGameSubmitGuard(form) {
     if (recoveryState.mode === 'edit') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      recoveryState.editBusy = true;
-      void ccgUpdateExistingGame(recoveryState.originalGame).finally(() => { recoveryState.editBusy = false; });
+      recoveryState.editBusy = true; setRecoveryConnectionLocked(true);
+      void ccgUpdateExistingGame(recoveryState.originalGame).finally(() => { recoveryState.editBusy = false; setRecoveryConnectionLocked(false); });
       return;
     }
 
@@ -552,9 +587,9 @@ async function reloadSelectedGame() {
 
 async function resumeStoredPublication() {
   if (mainPublisherBusy() || isGamePublisherBusy()) return;
-  recoveryState.resumeBusy = true;
+  recoveryState.resumeBusy = true; setRecoveryConnectionLocked(true);
   try { await resumeStoredPublicationInternal(); }
-  finally { recoveryState.resumeBusy = false; }
+  finally { recoveryState.resumeBusy = false; setRecoveryConnectionLocked(false); }
 }
 
 async function resumeStoredPublicationInternal() {
@@ -565,7 +600,7 @@ async function resumeStoredPublicationInternal() {
   }
   if (job.intake && job.status !== 'live') return resumeGameIntake(job);
   if (job.status === 'live') {
-    setPublisherPipelineStep('live', 'ok', 'Verified live');
+    setPublisherPipelineStep('live', 'ok', 'Canonical verified');
     setRecoveryMessage(`The saved game ${job.title || job.slug} is already confirmed live. No rebuilding is necessary.`, false);
     await refreshEnrichmentStatus(job);
     return;
@@ -592,7 +627,7 @@ async function retryCurrentGamesPublishing() {
   if (mainPublisherBusy() || isGamePublisherBusy()) return;
   const saved = readStoredJob();
   if (saved?.intake && saved.status !== 'live') return resumeGameIntake(saved, true);
-  recoveryState.retryBusy = true;
+  recoveryState.retryBusy = true; setRecoveryConnectionLocked(true);
   const button = document.querySelector('[data-action="retry-games-publishing"]');
   try {
     const config = getGithubConfig();
@@ -617,7 +652,7 @@ async function retryCurrentGamesPublishing() {
     writePublisherLog(`Publishing recovery could not be safely started: ${error.message}`, true);
     setRecoveryMessage(`Recovery preflight failed: ${error.message}. No new game record was created.`, true);
   } finally {
-    recoveryState.retryBusy = false;
+    recoveryState.retryBusy = false; setRecoveryConnectionLocked(false);
     setButtonBusy(button, false, 'Retry game publishing on current main');
   }
 }
@@ -626,7 +661,7 @@ async function preflightGamePublishingRetry(config, job) {
   if (!job?.sourceSha || !job?.slug) {
     return decideGamePublishingRetry({ branch: config.branch, job });
   }
-  if (config.branch !== 'main') return decideGamePublishingRetry({ branch: config.branch, job });
+  if (!isProduction(config)) return {allow:false,message:'Retry is restricted to production main.'};
   const [source, runsPayload, generatedPageExists] = await Promise.all([
     fetchGithubJsonFile(config, SOURCE_PATH),
     githubRequest(config, '/actions/workflows/games-publishing.yml/runs?branch=main&per_page=100'),
@@ -814,7 +849,7 @@ async function fetchVerifiedVideo(videoId) {
 }
 
 async function verifyCanonicalLiveGame(slug, config = null, job = null) {
-  if (!job?.sourceSha || !config) return false;
+  if (!job?.sourceSha || !config || !isProduction(config)) return false;
   return verifyPublishedGameRevision({ slug, sourceSha: job.sourceSha,
     request: endpoint => githubRequest(config, endpoint), siteOrigin: SITE_ORIGIN });
 }
@@ -842,7 +877,7 @@ async function refreshStoredLivePublication(job, config = null) {
     updateStoredJob({ status: 'live', recoveryMessage: '', updatedAt: new Date().toISOString() });
     if (!nonGamePublisherBusy()) {
       setPublisherPipelineStep('pages', 'ok', 'Deployed');
-      setPublisherPipelineStep('live', 'ok', 'Verified live');
+      setPublisherPipelineStep('live', 'ok', 'Canonical verified');
     }
     writePublisherLog(`Live canonical game page confirmed from a previously saved publication: ${SITE_ORIGIN}/games/${job.slug}/`);
     await refreshEnrichmentStatus(job);
@@ -861,7 +896,7 @@ function restoreStoredPublication() {
     setLaterStagesNotConfirmed();
   }
   if (job.status === 'live') {
-    setPublisherPipelineStep('live', 'ok', 'Live');
+    setPublisherPipelineStep('live', 'ok', 'Canonical verified');
     void refreshEnrichmentStatus(job);
   }
   else {
@@ -873,28 +908,37 @@ function restoreStoredPublication() {
 
 function updateRecoveryCard() {
   const message = storedPublicationMessage(readStoredJob());
-  setRecoveryMessage(message.text, message.error);
+  let suffix='';
+  try { if(!readStoredJob() && localStorage.getItem(STORAGE_KEY)) suffix=' An older unscoped browser job was retained; inspect its original GitHub source manually. It will not be dispatched automatically.'; }catch{}
+  setRecoveryMessage(message.text+suffix, message.error);
 }
 
-function saveStoredJob(job) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(job)); } catch (_error) { /* optional */ }
+function scopedJobKey() {
+  return STORAGE_KEY + ':' + publisherScope(publisherAccount(),{
+    owner:String(document.querySelector('[data-github-owner]')?.value||DEFAULT_OWNER).trim(),
+    repo:String(document.querySelector('[data-github-repo]')?.value||DEFAULT_REPO).trim(),branch:currentBranch()
+  });
+}
+function saveStoredJob(job,required=false) {
+  try {
+    const key=scopedJobKey();
+    localStorage.setItem(key,JSON.stringify(job));
+    if(job?.intake && job.sourceSha) localStorage.setItem(key+job.sourceSha,JSON.stringify(job));
+    if(required && readStoredJob()?.sourceSha!==job.sourceSha)throw new Error('Scoped recovery write could not be verified.');
+  } catch(error){if(required)throw error;}
   updateRecoveryCard();
 }
-
 function updateStoredJob(patch) {
-  const current = readStoredJob();
-  if (current) saveStoredJob({ ...current, ...patch });
+  const current=readStoredJob();
+  if(current)saveStoredJob({...current,...patch});
 }
-
 function readStoredJob() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (_error) {
-    return null;
-  }
+  try { const raw=localStorage.getItem(scopedJobKey());return raw?JSON.parse(raw):null; }
+  catch { return null; }
 }
-
+function readSavedIntakeJob(sha) {
+  try { const raw=localStorage.getItem(scopedJobKey()+sha);return raw?JSON.parse(raw):null; }catch{return null;}
+}
 function getGithubConfig() {
   const config = {
     owner: String(document.querySelector('[data-github-owner]')?.value || DEFAULT_OWNER).trim() || DEFAULT_OWNER,
@@ -907,8 +951,8 @@ function getGithubConfig() {
 }
 
 async function fetchGithubJsonFile(config, path) {
-  const payload = await githubRequest(config, `/contents/${encodePath(path)}?ref=${encodeURIComponent(config.branch)}`);
-  if (!payload?.content) throw new Error(`GitHub did not return content for ${path}.`);
+  const metadata = await githubRequest(config, `/contents/${encodePath(path)}?ref=${encodeURIComponent(config.branch)}`);
+  const payload=await resolveReceiptContent(endpoint=>githubRequest(config,endpoint),metadata,path);
   return { data: JSON.parse(decodeBase64Utf8(payload.content)), sha: payload.sha };
 }
 

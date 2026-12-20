@@ -85,7 +85,7 @@ test('all source writers retain the immutable source revision for the resulting 
   assert.match(js, /validateRepositoryArtwork\(\{ \.\.\.config, branch: sourceBase \}, boxPath/);
   assert.match(edit, /ccgEditFetchJsonFile\(snapshot, CCG_EDIT_SOURCE_PATH\)/);
   assert.match(edit, /validateEditArtworkBytes\(entry.thumbnail, bytes\)/);
-  assert.match(edit, /ccgEditCommit\(config, files, .*entry.slug, baseSha, originalSlug\)/);
+  assert.match(edit, /ccgEditCommit\(config, files, .*entry.slug, baseSha, originalSlug, revision =>/);
   assert.match(edit, /parents: \[headSha\]/);
   assert.match(js, /return advancePublishingRef\(/);
   assert.match(edit, /return advancePublishingRef\(/);

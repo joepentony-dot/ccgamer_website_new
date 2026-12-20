@@ -97,16 +97,16 @@ test('publisher keeps the established 3D-box path and removes the unavailable ga
 });
 
 test('existing-game updates can add 3D boxes without retaining game-music upload code or creating empty commits', () => {
-  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-dashboard/);
+  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-source-recovery/);
   const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
-  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-dashboard/);
+  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-source-recovery/);
   assert.match(editJs, /data-game-box3d-file/);
   assert.match(editJs, /resources\/images\/games\/boxes-3d\//);
   assert.doesNotMatch(editJs, /game-music|ccgUploadMusic|ccgValidateMusic|data-game-music-file/i);
   assert.match(editJs, /tree\?\.sha === baseTree/);
   assert.match(editJs, /No empty Git commit was created/);
   assert.match(editJs, /if \(!sourceChanged\)/);
-  assert.match(editJs, /Asset confirmed live/);
+  assert.match(editJs, /Check the saved game receipt to compare every deployed artwork byte/);
 });
 
 test('image optimiser preserves thumbnail handling while adding a box3d role', () => {

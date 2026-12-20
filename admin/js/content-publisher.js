@@ -1,13 +1,14 @@
+import { setSourceReceiptAccount, sourceReceipts, checkSourceReceipt, planSourceRollback, awardsDeploymentMatches, isProduction, fileBytes, resolveReceiptContent, GAME_PATH } from './content-publisher-source-receipts.mjs?v=20261220-source-recovery';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { openFeatureReceipts, checkFeatureReceipt } from './content-publisher-feature-receipts.mjs?v=20261220-dashboard';
 import { ensureRole, startAccessMonitor } from './guard.js';
 import { installPublisherDrafts, installExistingGameDrafts, installExistingFeatureDrafts } from './content-publisher-drafts.mjs?v=20261220-feature-edit';
-import { getExistingGameDraftBaseline, isGamePublisherBusy } from './content-publisher-status-reconciler.js?v=publisher-20261220-dashboard';
+import { getExistingGameDraftBaseline, isGamePublisherBusy, configurePublisherRecovery, resumeVerifiedIntake } from './content-publisher-status-reconciler.js?v=publisher-20261220-source-recovery';
 import { FEATURE_TYPES, featureKey, prepareFeatureWrite, parseYoutubeReference, publishedFeatureMatches, planFeatureRollback } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
-import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-dashboard';
+import { readPublishingHead, advancePublishingRef, sameGameRecord } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
+import { preflightExistingGame } from './content-publisher-existing-game-update.js?v=publisher-20261220-source-recovery';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
-import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-source-recovery';
 
 const SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_GITHUB_OWNER = 'joepentony-dot';
@@ -131,8 +132,10 @@ async function init() {
     if (!access) return;
     await startAccessMonitor();
     state.publisherUserId = access.session?.user?.id || null;
+    setSourceReceiptAccount(state.publisherUserId);
 
     hydrateGithubConfig();
+    configurePublisherRecovery();
     bindEvents();
     activateTab(tabFromHash());
     await refreshLiveData();
@@ -182,6 +185,7 @@ async function init() {
       if (el.featureMode.value === 'create') resetFeatureForm();
     });
     renderFeatureReceiptOptions();
+    renderSourceReceiptOptions();
     renderDashboard();
     document.body.dataset.publisherReady = 'true';
   } catch (error) {
@@ -205,6 +209,13 @@ function bindEvents() {
   document.addEventListener('ccg:feature-edit-selection', () => invalidatePreflight('feature'));
   for (const node of [el.githubOwner, el.githubRepo, el.githubBranch, el.githubToken]) node?.addEventListener('input', () => { for (const kind of ['game','feature','zzap']) invalidatePreflight(kind); renderDashboard(); });
   document.querySelector('[data-action="rollback-feature-receipt"]')?.addEventListener('click', () => void rollbackSelectedFeature());
+  document.querySelector('[data-action="check-source-receipt"]')?.addEventListener('click', () => void inspectSelectedSource(false));
+  document.querySelector('[data-action="resume-source-intake"]')?.addEventListener('click', () => void inspectSelectedSource(true));
+  document.querySelector('[data-action="rollback-source-receipt"]')?.addEventListener('click', () => void rollbackSelectedSource());
+  document.querySelector('[data-action="forget-source-receipt"]')?.addEventListener('click', forgetSelectedSource);
+  document.querySelector('[data-source-receipt-select]')?.addEventListener('change', renderSourceReceiptDetails);
+  document.addEventListener('ccg:source-receipts-changed', () => renderSourceReceiptOptions());
+  document.addEventListener('ccg:source-verify-after-build',event => void autoVerifyGameReceipt(event.detail));
   el.refresh?.addEventListener('click', refreshLiveData);
   el.showUnverified?.addEventListener('click', toggleUnverifiedList);
   el.resetGame?.addEventListener('click', resetGameForm);
@@ -267,7 +278,7 @@ function bindEvents() {
   document.querySelector('[data-feature-field="youtubeId"]')?.addEventListener('input', () => renderVideoPreview('feature'));
 
   [el.githubOwner, el.githubRepo, el.githubBranch].forEach((node) => {
-    node?.addEventListener('change', () => { persistGithubConfig(); renderFeatureReceiptOptions(); });
+    node?.addEventListener('change', () => { persistGithubConfig(); renderFeatureReceiptOptions(); renderSourceReceiptOptions(); configurePublisherRecovery(); });
   });
   el.githubToken?.addEventListener('change', persistGithubToken);
   el.rememberToken?.addEventListener('change', persistGithubToken);
@@ -864,6 +875,9 @@ async function publishZzapAwards(event) {
     return;
   }
 
+  let receipts, prepared;
+  try { receipts = sourceReceipts(config); receipts.assertAvailable('awards',String(year)); }
+  catch (error) { return renderValidation(el.zzapValidation,[error.message]); }
   const sourcePath = `data/zzap64-awards/${year}.json`;
   const publishButton = document.querySelector('[data-publish-zzap]');
   document.body.dataset.publisherOperation = 'zzap';
@@ -882,7 +896,9 @@ async function publishZzapAwards(event) {
     const result = await commitFiles(config, [{
       path: sourcePath,
       text: `${JSON.stringify(parsed.records, null, 2)}\n`
-    }], `Add Zzap64 ${year} award archive via CCG Content Publisher`, `zzap64-${year}`, { baseSha, identity: reviewIdentity('awards', String(year)) });
+    }], `Add Zzap64 ${year} award archive via CCG Content Publisher`, `zzap64-${year}`, { baseSha, identity: reviewIdentity('awards', String(year)), onPrepared: revision => { prepared = receipts.prepare({kind:'awards',slug:String(year),assets:[],...revision}); renderSourceReceiptOptions(prepared); } });
+    prepared = receipts.update(prepared,result.mode === 'pr' ? 'review' : 'accepted',result.prNumber);
+    renderSourceReceiptOptions(prepared);
 
     state.lastPublish = { type: 'zzap', year, records: parsed.records, result };
     setPipelineStep('source', 'ok', result.mode === 'direct' ? 'Committed' : 'PR opened');
@@ -902,9 +918,14 @@ async function publishZzapAwards(event) {
     setPipelineStep('pages', 'running', 'Refreshing archive');
     setPipelineStep('validation', 'running', 'Resolving scans');
     setPipelineStep('live', 'running', 'Deploy pending');
-    await monitorZzapAwardsLive(year, parsed.records.length);
+    if (isProduction(config) && await monitorZzapAwardsLive(year, parsed.records)) {
+      const checked = await checkSourceReceipt({receipt:prepared,config,request:endpoint=>githubRequest(config,endpoint),verifyAwards:verifyAwardsLive});
+      prepared = receipts.update(prepared,checked.status,checked.prNumber); renderSourceReceiptOptions(prepared);
+      setPipelineStep('live',checked.status==='live'?'ok':'running',checked.status==='live'?'Verified live':'Check receipt');
+    }
   } catch (error) {
     setPipelineStep('source', 'error', 'Failed');
+    if (prepared) { renderSourceReceiptOptions(prepared); writeLog('Exact award receipt retained. Check Publishing Status before retrying.',true); }
     writeLog(`Zzap award publish failed: ${error.message}`, true);
   } finally {
     delete document.body.dataset.publisherOperation;
@@ -912,37 +933,27 @@ async function publishZzapAwards(event) {
   }
 }
 
-async function monitorZzapAwardsLive(year, expectedCount) {
-  const sourceUrl = `${SITE_ORIGIN}/data/zzap64-awards/${year}.json`;
-  const reviewUrl = `${SITE_ORIGIN}/data/zzap64-review-links.json`;
-  const prefix = `${year}|`;
-
-  for (let attempt = 0; attempt < 24; attempt += 1) {
+async function verifyAwardsLive(year, expected) {
+  const suffix = '?publisher_check=' + Date.now();
+  const [sourceResponse,reviewResponse] = await Promise.all([
+    fetch(SITE_ORIGIN + '/data/zzap64-awards/' + year + '.json' + suffix,{cache:'no-store'}),
+    fetch(SITE_ORIGIN + '/data/zzap64-review-links.json' + suffix,{cache:'no-store'})
+  ]);
+  if (!reviewResponse.ok || (expected === null ? ![404,410].includes(sourceResponse.status) : !sourceResponse.ok)) return false;
+  return awardsDeploymentMatches(year,expected,expected === null ? null : await sourceResponse.json(),await reviewResponse.json());
+}
+async function monitorZzapAwardsLive(year, expected) {
+  for (let attempt = 0; attempt < 24; attempt++) {
     try {
-      const [sourceResponse, reviewResponse] = await Promise.all([
-        fetch(`${sourceUrl}?publisher_check=${Date.now()}`, { cache: 'no-store' }),
-        fetch(`${reviewUrl}?publisher_check=${Date.now()}`, { cache: 'no-store' })
-      ]);
-      if (sourceResponse.ok && reviewResponse.ok) {
-        const sourceData = await sourceResponse.json();
-        const reviewData = await reviewResponse.json();
-        const yearLinks = Object.entries(reviewData?.entries || {}).filter(([key]) => key.startsWith(prefix));
-        const directLinks = yearLinks.filter(([, row]) => row?.precision === 'page');
-        if (Array.isArray(sourceData) && sourceData.length === expectedCount && yearLinks.length === expectedCount && directLinks.length === expectedCount) {
-          setPipelineStep('pages', 'ok', 'Archive updated');
-          setPipelineStep('validation', 'ok', 'Direct scans verified');
-          setPipelineStep('live', 'ok', 'Live');
-          writeLog(`Zzap ${year} is live with ${directLinks.length}/${expectedCount} direct original review scan links.`);
-          return;
-        }
+      if (await verifyAwardsLive(year,expected)) {
+        setPipelineStep('pages','ok','Archive updated'); setPipelineStep('validation','ok','Direct scans verified'); setPipelineStep('live','running','Checking current source');
+        writeLog('Zzap '+year+' exact public archive and direct review keys match; checking current source.'); return true;
       }
-    } catch (_error) {
-      // The deployment or automated review-link refresh may still be in progress.
-    }
+    } catch { /* deployment may still be processing */ }
     await sleep(5000);
   }
-
-  writeLog(`Zzap ${year} source was published, but the direct-scan refresh is still processing. Check Publishing Status or GitHub Actions shortly.`);
+  writeLog('Award source saved, but exact public archive is not yet confirmed. Check its saved receipt.');
+  return false;
 }
 
 async function publishGame(event) {
@@ -961,6 +972,9 @@ async function publishGame(event) {
     return;
   }
 
+  let receipts, prepared;
+  try { receipts = sourceReceipts(config); receipts.assertAvailable('game-intake',entry.slug); }
+  catch(error) { return renderValidation(el.gameValidation,[error.message]); }
   const thumbnailFile = el.gameThumbnailFile?.files?.[0] || null;
   const box3dFile = el.gameBox3dFile?.files?.[0] || null;
   const publishButton = document.querySelector('[data-publish-game]');
@@ -975,15 +989,19 @@ async function publishGame(event) {
     if (config.branch !== 'main') throw new Error('Select main in the publishing connection for a new game.');
     const sourceBase = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
     const files = await prepareNewGameFiles(config, sourceBase, entry, thumbnailFile, box3dFile);
-    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { sourceBase });
+    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { sourceBase,
+      onPrepared: revision => { prepared = receipts.prepare({kind:'game-intake',slug:entry.slug,videoId:entry.videoid,assets:files.filter(file=>file.path!==SOURCE_PATHS.games).map(file=>file.path),...revision}); renderSourceReceiptOptions(prepared); }
+    });
+    prepared = receipts.update(prepared,'intake'); renderSourceReceiptOptions(prepared);
     state.lastPublish = { type: 'game', entry, result };
     setPipelineStep('source', 'ok', 'Source saved');
     writeLog(`Game source saved for build: ${result.commitSha}`);
-    document.dispatchEvent(new CustomEvent('ccg:game-intake-saved', {
+    if (sameConnection(config)) document.dispatchEvent(new CustomEvent('ccg:game-intake-saved', {
       detail: { title: entry.title, slug: entry.slug, videoId: entry.videoid, sourceSha: result.commitSha }
     }));
   } catch (error) {
     setPipelineStep('source', 'error', 'Failed');
+    if (prepared) { renderSourceReceiptOptions(prepared); writeLog('Exact game intake receipt retained. Check Publishing Status before retrying.',true); }
     writeLog(`Game publish failed: ${error.message}`, true);
   } finally {
     delete document.body.dataset.publisherOperation;
@@ -992,6 +1010,7 @@ async function publishGame(event) {
 }
 
 async function prepareNewGameFiles(config, sourceBase, entry, thumbnailFile, box3dFile) {
+    if (entry.thumbnail !== ALLOWED_THUMBNAIL_PREFIX + entry.slug + '.webp') throw new Error('New game intake requires its canonical slug-based WebP thumbnail path.');
     const latestGames = await fetchGithubJsonFile({ ...config, branch: sourceBase }, SOURCE_PATHS.games);
     if (!Array.isArray(latestGames)) throw new Error('GitHub games/games.json is not an array.');
 
@@ -1456,8 +1475,8 @@ async function testGithubConnection() {
 }
 
 async function fetchGithubJsonFile(config, path) {
-  const payload = await githubRequest(config, `/contents/${encodePath(path)}?ref=${encodeURIComponent(config.branch)}`);
-  if (!payload?.content) throw new Error(`GitHub did not return content for ${path}.`);
+  const metadata = await githubRequest(config, `/contents/${encodePath(path)}?ref=${encodeURIComponent(config.branch)}`);
+  const payload = await resolveReceiptContent(endpoint=>githubRequest(config,endpoint),metadata,path);
   const text = decodeBase64Utf8(payload.content);
   return JSON.parse(text);
 }
@@ -1515,6 +1534,11 @@ async function commitFiles(config, files, message, slugHint, { sourceBase, baseS
 
   const treeEntries = [];
   for (const file of files) {
+    if (file.delete || file.blobSha) {
+      if (!reviewOnly || (file.blobSha && !/^[a-f0-9]{40}$/.test(file.blobSha))) throw new Error('Restoring existing Git blobs requires a reviewed rollback.');
+      treeEntries.push({path:file.path,mode:'100644',type:'blob',sha:file.delete ? null : file.blobSha});
+      continue;
+    }
     const blob = await githubRequest(config, '/git/blobs', {
       method: 'POST',
       body: file.base64
@@ -1536,24 +1560,32 @@ async function commitFiles(config, files, message, slugHint, { sourceBase, baseS
 
   if (sourceBase) {
     const intakeRef = `refs/heads/admin/intake-${slugHint}`;
-    try {
-      await githubRequest(config, '/git/refs', { method: 'POST', body: { ref: intakeRef, sha: commit.sha } });
-    } catch (error) {
-      if (error.status !== 422) throw error;
-      const existing = await githubRequest(config, `/git/ref/heads/admin/intake-${slugHint}`);
-      const savedSha = existing?.object?.sha;
-      const saved = await githubRequest(config, `/git/commits/${savedSha}`);
-      if (saved?.tree?.sha !== tree.sha) {
-        throw new Error('A different submission with this slug is already saved. Resume its build from the status tab.');
-      }
-      return { mode: 'intake', commitSha: savedSha };
+    const readIntake = async () => {
+      try {
+        const ref = await githubRequest(config,'/git/ref/heads/admin/intake-'+slugHint);
+        if (ref.ref !== intakeRef || !/^[a-f0-9]{40}$/.test(ref.object?.sha || '')) throw new Error('Saved intake ref could not be verified.');
+        const saved = await githubRequest(config,'/git/commits/'+ref.object.sha);
+        if (saved.sha!==ref.object.sha || saved.tree?.sha!==tree.sha || saved.parents?.length!==1 || saved.parents[0].sha!==headSha) throw new Error('A different submission with this slug is already saved. Inspect its build instead of overwriting it.');
+        return saved.sha;
+      } catch(error) { if (error.status===404) return null; throw error; }
+    };
+    const existing = await readIntake();
+    const chosen = existing || commit.sha;
+    if(!sameConnection(config))throw new Error('Publishing connection changed before intake preparation.');
+    onPrepared?.({sourceSha:chosen,baseSha:headSha,treeSha:tree.sha});
+    if (!existing) {
+      if (await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch)!==headSha) throw new Error('Main changed before intake was saved. Check the retained receipt.');
+      try { await githubRequest(config,'/git/refs',{method:'POST',body:{ref:intakeRef,sha:chosen}}); }
+      catch(error) { if (await readIntake()!==chosen) throw new Error('Intake save could not be confirmed. Check retained receipt before retrying.',{cause:error}); }
     }
-    return { mode: 'intake', commitSha: commit.sha };
+    if (await readIntake()!==chosen) throw new Error('The saved intake does not match the retained receipt.');
+    return {mode:'intake',commitSha:chosen};
   }
   const request = (endpoint, options) => githubRequest(config, endpoint, options);
   const review = { request, config, identity, baseSha: headSha, treeSha: tree.sha, commitSha: commit.sha, title: message };
   const existing = config.branch === 'main' ? await inspectPublisherReview(review) : null;
   // The receipt must be durable before any mutable ref or review operation.
+  if(!sameConnection(config))throw new Error('Publishing connection changed before source preparation.');
   onPrepared?.({ sourceSha: commit.sha, baseSha: headSha, treeSha: tree.sha });
   if (reviewOnly || existing) return ensurePublisherReview(review);
   return advancePublishingRef({
@@ -1934,7 +1966,7 @@ function renderDashboard() {
   }
   const activity = document.querySelector('[data-dashboard-activity]');
   if (activity) {
-    try { const rows = featureReceiptStore().list(); activity.textContent = rows.length + ' saved feature receipt(s); ' + rows.filter(row => row.status !== 'live').length + ' not confirmed live. Inspect saved game jobs in Publishing Status too.'; }
+    try { const rows = featureReceiptStore().list(); const sources = sourceReceipts(featureReceiptConnection()).list(); const all = [...rows,...sources]; activity.textContent = all.length + ' saved publication receipt(s); ' + all.filter(row => row.status !== 'live').length + ' not confirmed live.'; }
     catch { activity.textContent = 'Saved receipts unavailable for this connection.'; }
   }
 }
@@ -1959,11 +1991,13 @@ async function runPublishingPreflight(kind) {
     if (kind === 'game') {
       if (document.querySelector('[data-game-edit-mode]')?.value === 'edit') {
         if (!gameBaseline) throw new Error('Choose an existing game first.');
+        sourceReceipts(config).assertAvailable('game-edit',gameBaseline.slug);
         await preflightExistingGame(gameBaseline, config, head);
         detail = 'Existing record baseline, fields, duplicates and changed artwork checked.';
       } else {
         if (config.branch !== 'main') throw new Error('Select main for a new game.');
         const entry = buildGameEntry();
+        sourceReceipts(config).assertAvailable('game-intake',entry.slug);
         const errors = validateGameEntry(entry);
         if (errors.length) throw new Error(errors.join(' '));
         await prepareNewGameFiles(config, head, entry, thumbnailFile, boxFile);
@@ -1981,6 +2015,7 @@ async function runPublishingPreflight(kind) {
       detail = planned.changed ? 'Fields, current baseline, cross-section duplicates and receipt checked.' : 'No source changes detected.';
     } else if (kind === 'zzap') {
       const year = Number(zzapValue('year'));
+      sourceReceipts(config).assertAvailable('awards',String(year));
       const parsed = parseZzapAwardsInput(zzapValue('records'), year);
       if (parsed.errors.length) throw new Error(parsed.errors.join(' '));
       if (await githubFileExists(pinned, 'data/zzap64-awards/' + year + '.json')) throw new Error('This historical award year already exists. No overwrite is allowed.');
@@ -1993,4 +2028,123 @@ async function runPublishingPreflight(kind) {
     preflightResult(kind, 'pass', 'Preflight passed at ' + head.slice(0, 8) + '. ' + detail + ' Metadata, review, deployment and live checks still follow submission.');
   } catch (error) { if (revision === preflightGeneration[kind]) preflightResult(kind, 'blocked', 'Preflight blocked: ' + error.message); }
   finally { delete document.body.dataset.publisherOperation; button.disabled = false; }
+}
+
+function sourceReceiptMessage(message) { const node=document.querySelector('[data-source-receipt-status]'); if(node) node.textContent=message; }
+function receiptRowKey(row) { return row.kind+':'+row.slug; }
+function selectedSourceReceipt(store=sourceReceipts(featureReceiptConnection())) {
+  const value=document.querySelector('[data-source-receipt-select]')?.value;
+  return store.list().find(row=>receiptRowKey(row)===value) || null;
+}
+function renderSourceReceiptOptions(preferred) {
+  const select=document.querySelector('[data-source-receipt-select]'); if(!select)return;
+  try {
+    const previous=preferred ? receiptRowKey(preferred) : select.value;
+    const rows=sourceReceipts(featureReceiptConnection()).list();
+    select.replaceChildren(new Option('Select saved publication…',''));
+    for(const row of rows) select.add(new Option(row.kind+' / '+row.slug+' · '+(row.rollbackOf?'rollback · ':'')+row.status,receiptRowKey(row)));
+    select.value=rows.some(row=>receiptRowKey(row)===previous)?previous:rows[0]?receiptRowKey(rows[0]):'';
+    renderSourceReceiptDetails(); renderDashboard();
+  } catch(error) { select.replaceChildren(new Option('Saved receipts unavailable','')); for(const action of ['check-source-receipt','resume-source-intake','rollback-source-receipt','forget-source-receipt'])document.querySelector('[data-action=+action+]').disabled=true;document.querySelector('[data-source-receipt-link]').hidden=true;sourceReceiptMessage('Local recovery unavailable: '+error.message); }
+}
+function renderSourceReceiptDetails() {
+  let row; try { row=selectedSourceReceipt(); } catch(error) {sourceReceiptMessage(error.message);return;}
+  for(const action of ['check-source-receipt','forget-source-receipt']) document.querySelector('[data-action="'+action+'"]').disabled=!row;
+  document.querySelector('[data-action="resume-source-intake"]').disabled=row?.kind!=='game-intake'||row.status==='live';
+  document.querySelector('[data-action="rollback-source-receipt"]').disabled=!row||row.kind==='game-intake'||Boolean(row.rollbackOf);
+  const link=document.querySelector('[data-source-receipt-link]'); link.hidden=!row;
+  if(row) {
+    const config=featureReceiptConnection();
+    link.href='https://github.com/'+config.owner+'/'+config.repo+'/'+(row.prNumber?'pull/'+row.prNumber:'commit/'+row.sourceSha);
+    link.textContent=row.prNumber?'Open saved review':'Open saved commit';
+  }
+  sourceReceiptMessage(row?'Saved revision '+row.sourceSha.slice(0,8)+' · '+row.status+(row.rollbackOf?' · rollback of '+row.rollbackOf.slice(0,8):'')+'. Check current source and deployment without submitting again.':'No scoped game or awards receipts are saved.');
+}
+function forgetSelectedSource() {
+  if(document.body.dataset.publisherOperation||isGamePublisherBusy())return;
+  try {
+    const store=sourceReceipts(featureReceiptConnection()),row=selectedSourceReceipt(store);
+    if(row && window.confirm('Forget only this browser receipt? GitHub commits, reviews, saved builds and live content will not be cancelled or rolled back. Inspect unresolved work first.')) { store.forget(row);renderSourceReceiptOptions(); }
+  } catch(error){sourceReceiptMessage(error.message);}
+}
+async function verifyGameReceiptLive(config,{receipt,revision,expected,assets}) {
+  // Verify exact deployed catalogue and every newly supplied/rolled-back image.
+  const publicGames=await fetchJson('/games/games.json');
+  const matches=Array.isArray(publicGames)?publicGames.filter(game=>game?.slug===receipt.slug):[];
+  if(matches.length!==1 || !sameGameRecord(expected,matches[0]))return false;
+  for(const asset of assets) {
+    const response=await fetch(SITE_ORIGIN+'/'+asset.path.split('/').map(encodeURIComponent).join('/')+'?publisher_check='+Date.now(),{cache:'no-store'});
+    if(!asset.file) {if(![404,410].includes(response.status))return false;continue;}
+    if(!response.ok)return false;
+    const expectedBytes=fileBytes(asset.file),live=new Uint8Array(await response.arrayBuffer());
+    if(live.length!==expectedBytes.length||!live.every((byte,index)=>byte===expectedBytes[index]))return false;
+  }
+  // For asset-only changes, the canonical page need not have been rebuilt;
+  // use its actual immutable history while still requiring source and image parity.
+  let sourceRevision=revision;
+  const prior=await fetchGithubJsonFile({...config,branch:receipt.baseSha},GAME_PATH);
+  const submitted=await fetchGithubJsonFile({...config,branch:receipt.sourceSha},GAME_PATH);
+  if(sameGameRecord(prior,submitted) && assets.every(asset=>asset.file && asset.path.startsWith(BOX3D_PREFIX))) {
+    const head=await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch);
+    const history=await githubRequest(config,'/commits?sha='+head+'&path='+encodeURIComponent('games/'+receipt.slug+'/index.html')+'&per_page=1');
+    sourceRevision=history?.[0]?.sha;
+  }
+  return verifyPublishedGameRevision({slug:receipt.slug,sourceSha:sourceRevision,request:endpoint=>githubRequest(config,endpoint),siteOrigin:SITE_ORIGIN});
+}
+async function inspectSelectedSource(resume) {
+  if(document.body.dataset.publisherOperation||isGamePublisherBusy())return sourceReceiptMessage('Another publishing operation is active.');
+  let config,store,row,result;
+  try {config=getGithubConfig();store=sourceReceipts(config);row=selectedSourceReceipt(store);if(!row)return;}
+  catch(error){sourceReceiptMessage(error.message);return;}
+  document.body.dataset.publisherOperation='source-recovery';
+  try {
+    sourceReceiptMessage('Checking immutable commit, current source, review and public deployment…');
+    result=await checkSourceReceipt({receipt:row,config,request:endpoint=>githubRequest(config,endpoint),verifyGame:options=>verifyGameReceiptLive(config,options),verifyAwards:verifyAwardsLive});
+    store.update(row,result.status,result.prNumber);
+    if(sameConnection(config)) { renderSourceReceiptOptions(row);sourceReceiptMessage(result.message); }
+  } catch(error) { sourceReceiptMessage('Recovery not confirmed: '+error.message+' Receipt retained.'); }
+  finally {delete document.body.dataset.publisherOperation;}
+  if(resume && result?.resume && sameConnection(config) && selectedSourceReceipt()?.sourceSha===row.sourceSha) {
+    if(!window.confirm('Resume the exact saved game intake? Existing workflow and review safeguards still apply.')) return;
+    await resumeVerifiedIntake(row,config);
+  }
+}
+async function rollbackSelectedSource() {
+  if(document.body.dataset.publisherOperation||isGamePublisherBusy())return sourceReceiptMessage('Another publishing operation is active.');
+  let config,store,row,prepared;
+  try {
+    config=getGithubConfig();store=sourceReceipts(config);row=selectedSourceReceipt(store);
+    if(!row||!isProduction(config))throw new Error('Select a receipt for production main.');
+  }catch(error){sourceReceiptMessage(error.message);return;}
+  document.body.dataset.publisherOperation='rollback';
+  try {
+    const baseSha=await readPublishingHead(endpoint=>githubRequest(config,endpoint),config.branch);
+    const plan=await planSourceRollback({receipt:row,request:endpoint=>githubRequest(config,endpoint),head:baseSha});
+    if(!sameConnection(config)||selectedSourceReceipt()?.sourceSha!==row.sourceSha)throw new Error('Receipt or connection changed. Reopen it.');
+    if(!window.confirm(plan.title+'? Open a reviewed rollback only. No automatic merge or deployment; unrelated records stay unchanged.')) {sourceReceiptMessage('Rollback cancelled.');return;}
+    const result=await commitFiles(config,plan.files,'Reviewed publisher rollback: '+row.slug,row.slug,{baseSha,identity:reviewIdentity(row.kind,row.slug),reviewOnly:true,
+      onPrepared:revision=>{prepared=store.prepareRollback(row,{kind:row.kind,slug:row.slug,videoId:plan.videoId,assets:plan.files.filter(file=>file.path!==GAME_PATH&&row.kind!=='awards').map(file=>file.path),...revision});}
+    });
+    if(result.mode!=='pr')throw new Error('Rollback review not confirmed.');
+    prepared=store.update(prepared,'review',result.prNumber);
+    if(sameConnection(config)){renderSourceReceiptOptions(prepared);sourceReceiptMessage('Reviewed rollback opened. Main and live website are unchanged; check receipt after independent review and deployment.');}
+    writeLog('Reviewed rollback: '+result.prUrl);
+  }catch(error) {if(prepared&&sameConnection(config))renderSourceReceiptOptions(prepared);sourceReceiptMessage('Rollback not confirmed: '+error.message+(prepared?' Exact rollback receipt retained.':'')+' Inspect GitHub before retrying.');}
+  finally{delete document.body.dataset.publisherOperation;}
+}
+
+async function autoVerifyGameReceipt(job) {
+  if(!job?.sourceSha || !job.slug)return;
+  try {
+    const config=getGithubConfig(); if(!isProduction(config))return;
+    const store=sourceReceipts(config),row=store.get('game-edit',job.slug);
+    if(!row||row.sourceSha!==job.sourceSha)return;
+    const checked=await checkSourceReceipt({receipt:row,config,request:endpoint=>githubRequest(config,endpoint),verifyGame:options=>verifyGameReceiptLive(config,options),verifyAwards:verifyAwardsLive});
+    const updated=store.update(row,checked.status,checked.prNumber);
+    if(sameConnection(config)) {
+      renderSourceReceiptOptions(updated);
+      if(selectedSourceReceipt()?.sourceSha===updated.sourceSha) sourceReceiptMessage(checked.message);
+      if(!document.body.dataset.publisherOperation && !isGamePublisherBusy() && checked.status==='live')setPipelineStep('live','ok','Verified live');
+    }
+  }catch { /* receipt retained for explicit check; no write to GitHub */ }
 }

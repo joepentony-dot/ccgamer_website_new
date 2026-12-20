@@ -1,8 +1,9 @@
+import { sourceReceipts, isProduction, resolveReceiptContent } from './content-publisher-source-receipts.mjs?v=20261220-source-recovery';
 import { validateGameArtwork, isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
 import { reviewIdentity, inspectPublisherReview, ensurePublisherReview } from './content-publisher-review.mjs?v=20261220-receipts';
 import { parseYoutubeReference } from './content-publisher-feature-identity.mjs?v=20261220-dashboard';
 import { readPublishingHead, advancePublishingRef, requireCurrentGameBaseline, updatedSourceUrls } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
-import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
+import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261220-source-recovery';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_OWNER = 'joepentony-dot';
 const DEFAULT_REPO = 'ccgamer_website_new';
@@ -10,7 +11,6 @@ const DEFAULT_BRANCH = 'main';
 const CCG_EDIT_SOURCE_PATH = 'games/games.json';
 const CCG_EDIT_BOX_PREFIX = 'resources/images/games/boxes-3d/';
 const CCG_EDIT_THUMB_PREFIX = 'resources/images/thumbnails/all/';
-const CCG_EDIT_STORAGE_KEY = 'ccg_publisher_last_game_publication_v2';
 const CCG_EDIT_POLL_MS = 6000;
 const CCG_EDIT_TIMEOUT_MS = 75 * 60 * 1000;
 
@@ -18,8 +18,8 @@ export async function ccgUpdateExistingGame(baseline) {
   const originalSlug = String(document.querySelector('[data-game-edit-select]')?.value || '').trim();
   if (!originalSlug || baseline?.slug !== originalSlug) return ccgEditValidation(['Choose an existing game before updating.']);
 
-  let config;
-  try { config = ccgEditGithubConfig(); }
+  let config, receipts, prepared;
+  try { config = ccgEditGithubConfig(); receipts = sourceReceipts(config); receipts.assertAvailable('game-edit',originalSlug); }
   catch (error) { return ccgEditValidation([error.message]); }
 
   // Capture the selection, form and files synchronously before any repository request.
@@ -63,7 +63,11 @@ export async function ccgUpdateExistingGame(baseline) {
     }
 
     let result = { mode: 'noop', commitSha: '' };
-    if (files.length) result = await ccgEditCommit(config, files, `Update ${entry.title} via CCG Content Publisher`, entry.slug, baseSha, originalSlug);
+    if (files.length) result = await ccgEditCommit(config, files, `Update ${entry.title} via CCG Content Publisher`, entry.slug, baseSha, originalSlug, revision => {
+      prepared = receipts.prepare({kind:'game-edit',slug:originalSlug,videoId:entry.videoid,assets:files.filter(file=>file.path!==CCG_EDIT_SOURCE_PATH).map(file=>file.path),...revision});
+      document.dispatchEvent(new Event('ccg:source-receipts-changed'));
+    });
+    if (prepared) { prepared=receipts.update(prepared,result.mode==='pr'?'review':'accepted',result.prNumber); document.dispatchEvent(new Event('ccg:source-receipts-changed')); }
 
     if (result.mode === 'pr') {
       ccgEditStep('source', 'ok', 'PR opened');
@@ -86,27 +90,27 @@ export async function ccgUpdateExistingGame(baseline) {
       return;
     }
 
-    ccgSaveEditJob(entry, result.commitSha, config.branch);
+    // The authoritative scoped receipt above survives reload and ambiguous responses.
+    // The older status monitor is a convenience, never a substitute for receipt verification.
+    document.dispatchEvent(new CustomEvent('ccg:game-edit-saved',{detail:{title:entry.title,slug:entry.slug,videoId:entry.videoid,sourceSha:result.commitSha,config:{owner:config.owner,repo:config.repo,branch:config.branch}}}));
+    if (!isProduction(config)) { ccgEditLog('Source saved outside production main; production verification not attempted.'); return; }
 
     if (!sourceChanged) {
       ccgEditNotNeeded();
-      const assetPath = boxFile ? `/${boxPath}` : (thumbnailFile ? `/${entry.thumbnail}` : '');
-      if (assetPath) {
-        ccgEditStep('live', 'running', 'Deploy pending');
-        const live = await ccgWaitForUrl(`${CCG_EDIT_SITE_ORIGIN}${assetPath}`, 36, 5000);
-        ccgEditStep('live', live ? 'ok' : 'running', live ? 'Live' : 'Deploy pending');
-        ccgEditLog(live ? `Asset confirmed live: ${assetPath}` : `Asset is committed but deployment is still catching up: ${assetPath}`);
-      }
+      ccgEditStep('live','running','Check receipt');
+      ccgEditLog('Artwork committed. Check the saved game receipt to compare every deployed artwork byte, catalogue and canonical page.');
       return;
     }
 
     await ccgMonitorEditWorkflow(config, result.commitSha, entry.slug);
   } catch (error) {
+    if (prepared) { document.dispatchEvent(new Event('ccg:source-receipts-changed')); ccgEditLog('Exact edit receipt retained. Check Publishing Status before retrying.',true); }
     ccgEditStep('source', 'error', 'Update failed');
     ccgEditValidation([error.message]);
     ccgEditLog(`Game update failed: ${error.message}`, true);
   } finally {
     ccgEditButton(button, false, 'Update Game');
+    if (prepared?.status==='accepted') document.dispatchEvent(new CustomEvent('ccg:source-verify-after-build',{detail:{slug:prepared.slug,sourceSha:prepared.sourceSha}}));
   }
 }
 
@@ -131,6 +135,7 @@ async function checkExistingGame({ baseline, config, baseSha, originalSlug, entr
   if (indexes.length !== 1) throw new Error('The selected game is missing or duplicated in GitHub.');
   const index = indexes[0], original = source.data[index];
   requireCurrentGameBaseline(baseline, original, originalSlug);
+  if (entry.slug !== original.slug || entry.id !== original.id || entry.system !== original.system) throw new Error('Changing the route, game ID or system requires a separate reviewed migration.');
   const errors = ccgValidateEditedGame(entry, source.data, index, youtubeUrl);
   if (errors.length) throw new Error(errors.join(' '));
   // Existing legacy artwork remains unchanged; new/changed artwork must obey today's budget.
@@ -218,7 +223,7 @@ function ccgValidateEditedGame(entry, games, index, youtubeUrl) {
   return errors;
 }
 
-async function ccgEditCommit(config, files, message, slugHint, headSha, originalSlug = slugHint) {
+async function ccgEditCommit(config, files, message, slugHint, headSha, originalSlug = slugHint, onPrepared) {
   if (!headSha) throw new Error('Missing original source revision. Refresh before retrying.');
   const headCommit = await ccgEditRequest(config, `/git/commits/${headSha}`);
   const baseTree = headCommit?.tree?.sha;
@@ -240,7 +245,9 @@ async function ccgEditCommit(config, files, message, slugHint, headSha, original
   const commit = await ccgEditRequest(config, '/git/commits', { method: 'POST', body: { message, tree: tree.sha, parents: [headSha] } });
   const request = (endpoint, options) => ccgEditRequest(config, endpoint, options);
   const review = { request, config, identity: reviewIdentity('game-edit', originalSlug), baseSha: headSha, treeSha: tree.sha, commitSha: commit.sha, title: message };
-  if (config.branch === 'main' && await inspectPublisherReview(review)) return ensurePublisherReview(review);
+  const existing = config.branch === 'main' ? await inspectPublisherReview(review) : null;
+  onPrepared?.({sourceSha:commit.sha,baseSha:headSha,treeSha:tree.sha});
+  if (existing) return ensurePublisherReview(review);
   return advancePublishingRef({
     request, branch: config.branch, baseSha: headSha, commitSha: commit.sha,
     fallback: () => ensurePublisherReview(review)
@@ -277,8 +284,8 @@ async function ccgMonitorEditWorkflow(config, sha, slug) {
       } catch (_error) { /* deployment may still be catching up */ }
       if (!live) await ccgSleep(5000);
     }
-    ccgEditStep('live', live ? 'ok' : 'running', live ? 'Live' : 'Deploy pending');
-    ccgEditLog(live ? `Live page confirmed: /games/${slug}/` : 'Publishing finished; live deployment is still catching up.');
+    ccgEditStep('live', 'running', live ? 'Checking receipt' : 'Deploy pending');
+    ccgEditLog(live ? `Canonical page matched: /games/${slug}/; checking exact receipt and artwork.` : 'Publishing finished; live deployment is still catching up.');
   } catch (error) {
     ccgEditLog(`Publication check failed: ${error.message} The source update is saved; use Publication recovery instead of resubmitting.`, true);
   }
@@ -296,8 +303,8 @@ function ccgEditGithubConfig() {
 }
 
 async function ccgEditFetchJsonFile(config, path) {
-  const payload = await ccgEditRequest(config, `/contents/${ccgEncodePath(path)}?ref=${encodeURIComponent(config.branch)}`);
-  if (!payload?.content) throw new Error(`GitHub did not return ${path}.`);
+  const metadata = await ccgEditRequest(config, `/contents/${ccgEncodePath(path)}?ref=${encodeURIComponent(config.branch)}`);
+  const payload=await resolveReceiptContent(endpoint=>ccgEditRequest(config,endpoint),metadata,path);
   return { data: JSON.parse(ccgDecode(payload.content)), sha: payload.sha };
 }
 
@@ -315,20 +322,6 @@ async function ccgEditRequest(config, endpoint, options = {}) {
     throw error;
   }
   return response.status === 204 ? null : response.json();
-}
-
-function ccgSaveEditJob(entry, sha, branch) {
-  try { localStorage.setItem(CCG_EDIT_STORAGE_KEY, JSON.stringify({ title: entry.title, slug: entry.slug, videoId: entry.videoid, sourceSha: sha, branch, status: 'pending', updatedAt: new Date().toISOString() })); }
-  catch (_error) { /* optional recovery state */ }
-}
-
-async function ccgWaitForUrl(url, attempts, delay) {
-  for (let i = 0; i < attempts; i += 1) {
-    try { if ((await fetch(`${url}${url.includes('?') ? '&' : '?'}publisher_check=${Date.now()}`, { cache: 'no-store' })).ok) return true; }
-    catch (_error) { /* deployment may still be catching up */ }
-    await ccgSleep(delay);
-  }
-  return false;
 }
 
 function ccgEditNotNeeded() { ['metadata', 'pages', 'library', 'sitemaps', 'validation'].forEach((step) => ccgEditStep(step, 'ok', 'Not needed')); }

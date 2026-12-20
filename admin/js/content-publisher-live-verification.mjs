@@ -79,7 +79,12 @@ export async function verifyPublishedGameRevision({
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
   let sourceGame;
   if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=') || liveHtml.includes('data-ccg-box3d-lookup=')) {
-    const catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
+    let catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
+    if(catalogue?.encoding==='none' && /^[a-f0-9]{40}$/.test(catalogue.sha||'')) {
+      const blob=await request('/git/blobs/'+catalogue.sha);
+      if(blob?.sha!==catalogue.sha||blob.encoding!=='base64')return false;
+      catalogue=blob;
+    }
     if (!catalogue?.content) return false;
     try {
       const games = JSON.parse(decodeRepositoryHtml(catalogue.content));

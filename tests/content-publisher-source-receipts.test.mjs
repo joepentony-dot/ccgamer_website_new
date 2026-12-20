@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {openSourceReceipts, planGameEditRollback, planAwardsRollback, awardsDeploymentMatches, checkSourceReceipt, planSourceRollback, resolveReceiptContent, GAME_PATH} from '../admin/js/content-publisher-source-receipts.mjs';
+const sha=c=>c.repeat(40);
+const base=sha('a'),source=sha('b'),tree=sha('c'),head=sha('d');
+const config={owner:'joepentony-dot',repo:'ccgamer_website_new',branch:'main'};
+const previous={slug:'alpha',id:'alpha',system:'C64',title:'Alpha',videoid:'abcdefghijk',description:'Curated',thumbnail:'resources/images/thumbnails/all/alpha.webp',credits:{publisher:['Original']},zzap:[]};
+const edited={...previous,title:'Alpha edited',description:'Edited'};
+const later={...edited,credits:{publisher:['Original'],coder:'Verified credit'},zzap:['verified link']};
+const sibling={...previous,slug:'beta',id:'beta',thumbnail:'resources/images/thumbnails/all/beta.webp'};
+const awards=[{year:1990,month:'January',system:'C64',title:'Alpha',award:'Sizzler',score:90}];
+const awardPath='data/zzap64-awards/1990.json';
+const awardMap={years:[1989,1990],entries:{'1990|january|c64|Alpha':{precision:'page',issue:57,page:25,url:'https://www.zzap64.co.uk/cgi-bin/displaypage.pl?issue=57&page=25'}}};
+const memory=()=>{const map=new Map();return {get length(){return map.size},key:i=>[...map.keys()][i],getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}};
+const store=storage=>openSourceReceipts({storage,userId:'alice',config,now:()=>1});
+const rev=(kind='game-edit',slug='alpha',assets=[])=>({kind,slug,...(kind==='awards'?{}:{videoId:edited.videoid}),assets,baseSha:base,sourceSha:source,treeSha:tree});
+const receipt=(kind='game-edit',slug='alpha',assets=[])=>store(memory()).prepare(rev(kind,slug,assets));
+function file(data,blob=sha('e')) {return {type:'file',encoding:'base64',sha:blob,content:Buffer.from(JSON.stringify(data)).toString('base64')}}
+function missing(){return Object.assign(new Error('not found'),{status:404})}
+function fake({files={},paths=[GAME_PATH],headSha=head,review=false}={}) {
+  const calls=[];
+  const request=async endpoint=>{
+    calls.push(endpoint);
+    if(endpoint==='/git/commits/'+source)return {sha:source,tree:{sha:tree},parents:[{sha:base}]};
+    if(endpoint==='/compare/'+base+'...'+source)return {ahead_by:1,behind_by:0,files:paths.map(filename=>({filename}))};
+    if(endpoint==='/compare/'+base+'...'+headSha)return {ahead_by:3,behind_by:0};
+    if(endpoint==='/git/ref/heads/main')return {ref:'refs/heads/main',object:{sha:headSha}};
+    if(endpoint==='/git/ref/heads/admin/intake-alpha')return {ref:'refs/heads/admin/intake-alpha',object:{sha:source}};
+    if(endpoint.startsWith('/git/ref/heads/admin/publisher-review/'))throw missing();
+    if(endpoint.startsWith('/pulls?'))return [];
+    if(endpoint.startsWith('/contents/')) {
+      const [path,query]=endpoint.slice(10).split('?ref=');
+      const result=files[decodeURIComponent(query)]?.[decodeURIComponent(path)];
+      if(!result)throw missing();return result;
+    }
+    throw Error('unexpected '+endpoint);
+  };
+  return {calls,request};
+}
+test('source receipt scopes game intake and edit to one logical game across reload, users and repositories',()=>{
+  const storage=memory(),a=store(storage),row=a.prepare(rev('game-intake'));
+  assert.equal(store(storage).get('game-edit','alpha').sourceSha,source);
+  assert.throws(()=>a.prepare(rev()),/unresolved/);
+  assert.equal(openSourceReceipts({storage,userId:'bob',config}).list().length,0);
+  assert.equal(openSourceReceipts({storage,userId:'alice',config:{...config,repo:'other'}}).list().length,0);
+  a.update(row,'live');
+  const next=a.prepare({...rev(),sourceSha:sha('f')});assert.equal(next.kind,'game-edit');
+  assert.throws(()=>a.update(row,'live'),/changed/);
+  assert.equal(JSON.stringify(next).includes('Curated'),false);
+});
+test('failed durable storage stops a source receipt and stale rollback cannot overwrite newer receipt',()=>{
+  const storage=memory(),s=store(storage);const row=s.prepare(rev());
+  const rollback=s.prepareRollback(row,{...rev(),sourceSha:sha('f')});
+  assert.equal(rollback.rollbackOf,source);assert.equal(rollback.status,'prepared');
+  assert.throws(()=>s.prepareRollback(row,rev()),/changed/);
+  const broken=memory();broken.setItem=()=>{};assert.throws(()=>store(broken).prepare(rev()),/not retained/);
+});
+test('existing-game rollback restores only changed fields and preserves later verified enrichment and siblings',()=>{
+  const plan=planGameEditRollback({receipt:receipt(),previous:[previous,sibling],submitted:[edited,sibling],current:[sibling,later]});
+  assert.deepEqual(plan.records,[sibling,{...later,title:previous.title,description:previous.description}]);
+});
+test('existing-game rollback blocks later editorial edits, route moves, identity duplicates and collisions',()=>{
+  for(const invalid of [{...later,description:'Newer editorial'},{...later,system:'AMIGA'}])assert.throws(()=>planGameEditRollback({receipt:receipt(),previous:[previous],submitted:[edited],current:[invalid]}),/differ/);
+  assert.throws(()=>planGameEditRollback({receipt:receipt(),previous:[previous],submitted:[edited],current:[edited,edited]}),/duplicated/);
+  assert.throws(()=>planGameEditRollback({receipt:receipt(),previous:[previous],submitted:[edited],current:[edited,{...sibling,id:'alpha'}]}),/conflict/);
+  assert.throws(()=>planGameEditRollback({receipt:receipt('game-intake'),previous:[],submitted:[edited],current:[edited]}),/separate review/);
+});
+test('award rollback only allows unchanged newly created year; refuses pre-existing or superseded data',()=>{
+  const r=receipt('awards','1990');
+  assert.deepEqual(planAwardsRollback({receipt:r,before:null,intended:awards,current:awards}),{path:awardPath,recordCount:1});
+  assert.throws(()=>planAwardsRollback({receipt:r,before:awards,intended:awards,current:awards}),/unchanged newly/);
+  assert.throws(()=>planAwardsRollback({receipt:r,before:null,intended:awards,current:[{...awards[0],score:99}]}),/unchanged newly/);
+});
+test('award deployment requires exact source, exact review keys and direct scan URLs; rollback verifies absence',()=>{
+  assert.equal(awardsDeploymentMatches(1990,awards,awards,awardMap),true);
+  assert.equal(awardsDeploymentMatches(1990,awards,[{...awards[0],score:99}],awardMap),false);
+  assert.equal(awardsDeploymentMatches(1990,awards,awards,{...awardMap,entries:{wrong:{precision:'page'}}}),false);
+  const bad=structuredClone(awardMap);bad.entries['1990|january|c64|Alpha'].url='https://www.zzap64.co.uk.evil.test/cgi-bin/displaypage.pl?issue=57&page=25';
+  assert.equal(awardsDeploymentMatches(1990,awards,awards,bad),false);
+  assert.equal(awardsDeploymentMatches(1990,null,null,{years:[1989],entries:{}}),true);
+  assert.equal(awardsDeploymentMatches(1990,null,null,awardMap),false);
+});
+test('immutable source check recovers a saved game intake without writing or dispatching',async()=>{
+  const f=fake({files:{[base]:{[GAME_PATH]:file([sibling])},[source]:{[GAME_PATH]:file([sibling,edited])},[head]:{[GAME_PATH]:file([sibling])}}});
+  const result=await checkSourceReceipt({receipt:receipt('game-intake'),config,request:f.request,verifyGame:()=>{throw Error('not live')}});
+  assert.equal(result.resume,true);assert.equal(result.status,'intake');
+  assert.ok(f.calls.every(call=>!call.includes('/dispatches')));
+});
+test('game recovery checks changed editor fields, artwork and live verifier; newer changed title is not confirmed',async()=>{
+  const f=fake({files:{[base]:{[GAME_PATH]:file([previous])},[source]:{[GAME_PATH]:file([edited])},[head]:{[GAME_PATH]:file([later])}}});
+  let invoked=false;
+  const result=await checkSourceReceipt({receipt:receipt(),config,request:f.request,verifyGame:async options=>{invoked=true;assert.deepEqual(options.expected,later);return true}});
+  assert.equal(result.status,'live');assert.equal(invoked,true);
+  const stale=fake({files:{[base]:{[GAME_PATH]:file([previous])},[source]:{[GAME_PATH]:file([edited])},[head]:{[GAME_PATH]:file([{...later,title:'Changed again'}])}}});
+  assert.equal((await checkSourceReceipt({receipt:receipt(),config,request:stale.request,verifyGame:()=>{throw Error('must not verify')}})).status,'unconfirmed');
+});
+test('intake verification tolerates added source links and credits without losing supplied editorial data',async()=>{
+  const f=fake({files:{[base]:{[GAME_PATH]:file([])},[source]:{[GAME_PATH]:file([edited]),[edited.thumbnail]:file('image')},[head]:{[GAME_PATH]:file([later]),[edited.thumbnail]:file('image')}}});
+  assert.equal((await checkSourceReceipt({receipt:receipt('game-intake'),config,request:f.request,verifyGame:async()=>true})).status,'live');
+});
+test('award recovery never claims live from same count or another repository',async()=>{
+  const f=fake({paths:[awardPath],files:{[source]:{[awardPath]:file(awards)},[head]:{[awardPath]:file(awards)}}});
+  assert.equal((await checkSourceReceipt({receipt:receipt('awards','1990'),config,request:f.request,verifyAwards:async()=>false})).status,'accepted');
+  const outside={...config,repo:'other'};
+  assert.equal((await checkSourceReceipt({receipt:receipt('awards','1990'),config:outside,request:f.request,verifyAwards:()=>{throw Error('must not probe production')}})).status,'accepted');
+});
+test('rollback supports exact award deletion and rejects unexpected changed paths in a receipt',async()=>{
+  const f=fake({paths:[awardPath],files:{[source]:{[awardPath]:file(awards)},[head]:{[awardPath]:file(awards)}}});
+  assert.deepEqual((await planSourceRollback({receipt:receipt('awards','1990'),request:f.request,head})).files,[{path:awardPath,delete:true}]);
+  const malicious=fake({paths:[awardPath,'index.html']});
+  await assert.rejects(planSourceRollback({receipt:receipt('awards','1990'),request:malicious.request,head}),/outside/);
+});
+test('artwork rollback restores exact prior blob, refuses later replacement and never overwrites siblings',async()=>{
+  const asset=previous.thumbnail;
+  const image=Buffer.alloc(64);image.write('RIFF',0);image.write('WEBP',8);image.write('VP8X',12);image[24]=99;image[27]=99;
+  const artwork=blob=>({type:'file',encoding:'base64',sha:blob,content:image.toString('base64')});
+  const paths=[GAME_PATH,asset], r=receipt('game-edit','alpha',[asset]);
+  const files={[base]:{[GAME_PATH]:file([previous]),[asset]:artwork(sha('1'))},[source]:{[GAME_PATH]:file([edited]),[asset]:artwork(sha('2'))},[head]:{[GAME_PATH]:file([later]),[asset]:artwork(sha('2'))}};
+  const plan=await planSourceRollback({receipt:r,request:fake({paths,files}).request,head});
+  assert.deepEqual(plan.files[1],{path:asset,blobSha:sha('1')});
+  files[head][asset]=artwork(sha('3'));
+  await assert.rejects(planSourceRollback({receipt:r,request:fake({paths,files}).request,head}),/artwork differs/);
+});
+test('source recovery UI and writers persist before ref mutation and use review-only rollback',()=>{
+  const js=readFileSync('admin/js/content-publisher.js','utf8'),edit=readFileSync('admin/js/content-publisher-existing-game-update.js','utf8'),status=readFileSync('admin/js/content-publisher-status-reconciler.js','utf8');
+  assert.match(js,/data-source-receipt-select/);
+  assert.match(js,/onPrepared\?\.\(\{sourceSha:chosen,baseSha:headSha,treeSha:tree.sha\}\)/);
+  assert.ok(js.indexOf('onPrepared?.({sourceSha:chosen')<js.indexOf("method:'POST',body:{ref:intakeRef"));
+  assert.match(edit,/onPrepared\?\.\(\{sourceSha:commit.sha/);
+  assert.match(js,/identity:reviewIdentity\(row.kind,row.slug\),reviewOnly:true/);
+  assert.match(status,/saveStoredJob\(marked,true\)/);
+  assert.match(status,/job.dispatchRequestedAt && \(!run \|\| run.id===job.dispatchPriorRunId\)/);
+});
+
+test('large catalogue content resolves immutable blob bytes, refuses mismatched blob identity',async()=>{
+  const metadata={type:'file',sha:sha('e'),encoding:'none',content:''};
+  const expected=file([previous],sha('e'));
+  const read=await resolveReceiptContent(async endpoint=>{assert.equal(endpoint,'/git/blobs/'+sha('e'));return expected;},metadata,GAME_PATH);
+  assert.equal(read.content,expected.content);
+  await assert.rejects(resolveReceiptContent(async()=>({...expected,sha:sha('f')}),metadata,GAME_PATH),/Unable to verify/);
+});
