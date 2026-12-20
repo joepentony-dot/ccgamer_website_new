@@ -42,6 +42,28 @@ test('not-ranked can remain outside a full top five',()=>{
  board(e,[500,450,400,350,300].map((v,i)=>row('Other '+i,v)));best(e,280);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
 });
+test('Top 10 acceptance can verify an own score in tenth place, without treating five rows as a full board',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);
+ const others=[900,850,800,750,700,650,600,550,500].map((score,i)=>row('Other '+i,score));
+ const topTen=(rows)=>call(e,'board',{p_limit:10},rows);
+ topTen(others.slice(0,5));best(e,280);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row(name,280)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
+ assert.equal(e.snapshot().confirmedRuns,1);
+});
+test('Top 10 exclusion requires the tenth score to cover the retained best',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e,'not-ranked');
+ const others=[900,850,800,750,700,650,600,550,500].map((score,i)=>row('Other '+i,score));
+ const topTen=(rows)=>call(e,'board',{p_limit:10},rows);
+ topTen(others.slice(0,5));best(e,280);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row('Other tenth',279)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row('Other tenth',280)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
+});
+
 test('mismatched receipt, nonce, wrong game, wrong origin and unsuccessful response cannot qualify',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');finish(e);start(e);finish(e,'recorded','wrong');finish(e,'recorded',id,'b'.repeat(64));
  board(e,[]);best(e,999);assert.equal(e.snapshot().accepted,null);
