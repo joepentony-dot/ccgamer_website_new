@@ -22,12 +22,19 @@ FIXTURE = """<!doctype html>
 <script src="/js/ccg-community-auth.js" defer></script>
 <body></body>"""
 STUB = """() => {
-  const probe = window.__signupProbe = { calls: [], profileAccess: 0, ready: false, finish: null };
+  const probe = window.__signupProbe = { calls: [], signinCalls: [], profileAccess: 0, ready: false, finish: null, finishSignin: null, rejectSignin: null };
   const client = {
     auth: {
       signUp(payload) {
         probe.calls.push(payload);
         return new Promise(resolve => { probe.finish = resolve; });
+      },
+      signInWithPassword(payload) {
+        probe.signinCalls.push(payload);
+        return new Promise((resolve, reject) => {
+          probe.finishSignin = resolve;
+          probe.rejectSignin = reject;
+        });
       }
     },
     from() {
@@ -152,8 +159,49 @@ def check(browser, width, height):
         expect(form).not_to_be_visible()
         assert username.input_value() == "" and password.input_value() == ""
         assert page.evaluate("window.__signupProbe.profileAccess") == 0
+
+        # Exercise the genuine rendered login form and real browser FormData.
+        # Legacy sign-in passwords must not be subjected to signup policy.
+        login = dialog.locator("#ccg-signin-form")
+        login_email = login.get_by_label("Email", exact=True)
+        login_password = login.get_by_label("Password", exact=True)
+        login_submit = login.get_by_role("button", name="Sign in", exact=True)
+        login_email.fill("member+fixture@my-custom-domain.co.uk")
+        login_password.fill("old")
+        for control in (login_email, login_password, login_submit):
+            control.scroll_into_view_if_needed()
+            rect = control.bounding_box()
+            assert rect and rect["x"] >= 0 and rect["x"] + rect["width"] <= width + 1, (width, rect)
+        login.evaluate("""f => {
+          f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }""")
+        page.wait_for_function("window.__signupProbe.signinCalls.length === 1 && typeof window.__signupProbe.finishSignin === 'function'")
+        expect(login_submit).to_be_disabled()
+        login.dispatch_event("submit")
+        assert page.evaluate("window.__signupProbe.signinCalls.length") == 1
+        assert page.evaluate("window.__signupProbe.signinCalls[0].password") == "old"
+        page.evaluate("window.__signupProbe.finishSignin({ error: { code: 'email_not_confirmed' } })")
+        expect(message).to_contain_text("confirm your email")
+        expect(login_submit).to_be_enabled()
+        login_submit.click()
+        page.wait_for_function("window.__signupProbe.signinCalls.length === 2")
+        page.evaluate("window.__signupProbe.finishSignin({ error: { status: 429 } })")
+        expect(message).to_contain_text("Too many attempts")
+        expect(login_submit).to_be_enabled()
+        login_submit.click()
+        page.wait_for_function("window.__signupProbe.signinCalls.length === 3")
+        page.evaluate("window.__signupProbe.rejectSignin(new Error('Failed to fetch'))")
+        expect(message).to_contain_text("Please try again")
+        expect(login_submit).to_be_enabled()
+        login_submit.click()
+        page.wait_for_function("window.__signupProbe.signinCalls.length === 4")
+        page.evaluate("window.__signupProbe.finishSignin({ error: { message: 'Invalid login credentials' } })")
+        expect(message).to_contain_text("Invalid email or password")
+        expect(login_submit).to_be_enabled()
+        assert page.evaluate("window.__signupProbe.profileAccess") == 0
         assert not external, external
-        print(f"PASS {width}x{height}: rendered controls, shared validation, deduplication, retry and confirmation; no real network")
+        print(f"PASS {width}x{height}: signup and login rendering, validation, single-flight, rate limit, retry and confirmation; no real network")
     finally:
         ctx.close()
 
