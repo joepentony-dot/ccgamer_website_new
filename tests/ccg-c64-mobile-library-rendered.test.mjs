@@ -288,6 +288,30 @@ try {
   }
   assert(framed?.board, "Verified Crossfire must start with its preview and artwork");
   await screenshot(session, "sierra-desktop");
+  async function checkCompactDesktopBoard(id,lowerSelector,bezelSelector,bezelSlots=10){
+    let result;
+    for(let attempt=0;attempt<40;attempt++){
+      result=await evaluate(session,`
+      const stage=document.querySelector('[data-ccg-arena-frame="${id}"]');
+      const lower=document.querySelector(${JSON.stringify(lowerSelector)});
+      const list=lower?.querySelector('.ccg-arena-compact-rows');
+      const rows=list?[...list.children]:[];
+      const bezel=stage?.querySelector(${JSON.stringify(bezelSelector)});
+      const canvas=stage?.querySelector('canvas')?.getBoundingClientRect();
+      const r=bezel?.getBoundingClientRect(),f=stage?.getBoundingClientRect();
+      return {count:rows.length,compact:rows.every(x=>x.getBoundingClientRect().height<=32&&x.getBoundingClientRect().height>=18),
+        numeric:rows.every(x=>x.querySelector('.ccg-arena-compact-points')&&getComputedStyle(x.querySelector('.ccg-arena-compact-points')).fontFamily.includes('monospace')),
+        bezelCount:bezel?.querySelector('.ccg-arena-compact-rows')?.children.length??0,
+        bezelCompact:!!(r&&f&&f.height>0&&r.height/f.height<=0.36),
+        bezelOutside:!!(r&&f&&canvas&&r.width>0&&r.height>0&&r.left>=f.left-1&&r.right<=f.right+1&&r.top>=f.top-1&&r.bottom<=f.bottom+1&&(r.left>=canvas.right||r.right<=canvas.left||r.top>=canvas.bottom||r.bottom<=canvas.top))};
+    `);
+      if(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside&&result.bezelCompact)break;
+      await sleep(100);
+    }
+    assert(result.count===10&&result.compact&&result.numeric&&result.bezelCount===bezelSlots&&result.bezelOutside&&result.bezelCompact,
+      `${id} uses the same compact ten-row layout and keeps the board outside the CRT: ${JSON.stringify(result)}`);
+  }
+  await checkCompactDesktopBoard("crossfire",".ccg-arena-preview__board",".ccg-arena-cabinet-board");
   assert(Math.abs(framed.ratio - 4 / 3) < 0.01, "Crossfire artwork must frame a 4:3 canvas");
   assert(framed.left > .18 && framed.right < .82 && framed.top > .19 && framed.bottom < .86,
     "The gameplay canvas must fit in the artwork opening: " + JSON.stringify(framed));
@@ -297,11 +321,11 @@ try {
   `);
   assert.equal(await evaluate(session, `
     return document.querySelector('.ccg-arena-preview__modes button:last-child').getAttribute('aria-pressed');
-  `), "true", "The Top Five board remains selectable during gameplay");
+  `), "true", "The Top 10 board remains selectable during gameplay");
   assert.equal(await evaluate(session, `
     const buttons=document.querySelectorAll('.ccg-arena-preview__modes button');
-    return buttons.length===1&&buttons[0].textContent==="TOP 5";
-  `), true, "Default-off preview must offer only the Top Five board");
+    return buttons.length===1&&buttons[0].textContent==="TOP 10";
+  `), true, "Default-off preview must offer only the Top 10 board");
   // Old Crossfire PRG bookmarks now redirect to the verified Sierra CRT.
   // Without ANY special query parameter, that ordinary LOAD must auto-mount
   // the Arena, retaining the original artwork and empty (unranked) slots.
@@ -642,11 +666,17 @@ try {
     await sleep(250);
   }
   assert(dropzoneDesktop,"Dropzone desktop must retain the original framed artwork");
+  await checkCompactDesktopBoard("dropzone",".ccg-arena-preview__board",".ccg-arena-cabinet-board");
   console.log("PASS Dropzone phone leaderboard-only view and desktop artwork isolation");
 
   // The two visual-only CRTs should show their art on a full-size touch
   // tablet while keeping the phone layout and the original touch controls.
   for (const id of ["aztec-challenge", "paradroid"]) {
+    await emulate(session,1440,900,false);
+    await wd("POST","/session/"+session+"/url",{url:`http://${host}:${port}/emulator/c64/?game=owner-crt-more-${id}&autoplay=1`});
+    await waitFor(`return document.querySelector('[data-ccg-arena-frame="${id}"]') && document.querySelector('.ccg-future-board-below .ccg-arena-compact-rows')?.children.length===10`, `${id} has complete desktop leaderboard`);
+    await checkCompactDesktopBoard(id,".ccg-future-board-below",".ccg-future-local-board",id==="paradroid"?10:0);
+    await screenshot(session,id+"-desktop-top10");
     await emulate(session, 900, 1024, true);
     await wd("POST", "/session/"+session+"/url", {
       url: `http://${host}:${port}/emulator/c64/?game=owner-crt-more-${id}&autoplay=1`
@@ -668,12 +698,36 @@ try {
           inside:canvas.left>=frame.left && canvas.top>=frame.top &&
             canvas.right<=frame.right && canvas.bottom<=frame.bottom,
           fire:fire.height>0 && fire.top>=frame.bottom-1,
+          scoreOutside:[...stage.querySelectorAll('.ccg-future-local-score,.ccg-future-local-board')].every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.width>0&&r.height>0&&r.left>=frame.left-1&&r.right<=frame.right+1&&
+              r.top>=frame.top-1&&r.bottom<=frame.bottom+1&&(r.right<=canvas.left||r.left>=canvas.right||r.bottom<=canvas.top||r.top>=canvas.bottom);
+          }),
+          slots:document.querySelector('.ccg-future-board-below .ccg-future-ranked-rows')?.children.length,
+          bezelSlots:stage.querySelector('.ccg-future-local-board .ccg-future-ranked-rows')?.children.length??0,
+          lowerHidden:getComputedStyle(document.querySelector('.ccg-future-board-below')).display==='none',
+          refreshOutside:[...document.querySelectorAll('.ccg-c64-console.is-mobile-playing > .ccg-future-ranked-refresh')].some(el=>getComputedStyle(el).display!=='none'),
+          scoreAvailable:!document.querySelector('[data-mobile-arena-toggle]').hidden&&getComputedStyle(document.querySelector('[data-mobile-arena-toggle]')).display!=='none',
+          scoreClosed:stage.querySelector('.ccg-future-phone-score').hidden,
+          geometry:[frame.x,frame.y,frame.width,frame.height,fire.x,fire.y,fire.width,fire.height],
           sierraStartHidden:document.querySelector('.ccg-c64-touch-start').hidden
         };
       `);
       assert(layout.art.includes(id+"/overlay.webp") && Math.abs(layout.ratio-4/3)<0.02 &&
-        layout.inside && layout.fire && layout.sierraStartHidden,
+        layout.inside && layout.fire && layout.scoreOutside && layout.slots===10 && layout.bezelSlots===(id==="paradroid"?10:0) && layout.sierraStartHidden && layout.lowerHidden && !layout.refreshOutside && layout.scoreAvailable && layout.scoreClosed,
         `${id} touch tablet ${width}×${height} cabinet or input geometry: ${JSON.stringify(layout)}`);
+      await tap('[data-mobile-arena-toggle]');
+      const openLayout=await evaluate(session,`
+        const stage=document.querySelector(${stageQuery}),panel=stage.querySelector('.ccg-future-phone-score');
+        const frame=stage.getBoundingClientRect(),fire=document.querySelector('.ccg-c64-touch-fire').getBoundingClientRect();
+        return {open:!panel.hidden&&getComputedStyle(panel).display!=='none',
+          rows:panel.querySelector('.ccg-arena-compact-rows').children.length,
+          geometry:[frame.x,frame.y,frame.width,frame.height,fire.x,fire.y,fire.width,fire.height]};
+      `);
+      assert(openLayout.open&&openLayout.rows===10,`${id} tablet SCORE presents all ten rows`);
+      assert.deepEqual(openLayout.geometry,layout.geometry,`${id} tablet SCORE must never reflow the stage or FIRE`);
+      await tap('[data-mobile-arena-toggle]');
+      assert.equal(await evaluate(session,`return document.querySelector('.ccg-future-phone-score').hidden`),true,`${id} tablet SCORE closes`);
     }
     for (const [width, height] of [[390, 844], [844, 390]]) {
       await emulate(session, width, height, true);
@@ -683,7 +737,8 @@ try {
       const scoreQuery='[data-mobile-arena-toggle]';
       await waitFor(`return !document.querySelector('${scoreQuery}').hidden && document.querySelector('.ccg-future-phone-score').hidden`, `${id} phone SCORE available and closed`);
       await tap(scoreQuery);
-      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes('LEADERBOARD PENDING')`),true,`${id} SCORE opens local-only display`);
+      assert.equal(await evaluate(session,`return document.querySelector('.ccg-future-phone-score .ccg-future-ranked-rows').children.length===10 && getComputedStyle(document.querySelector('.ccg-future-board-below')).display==='none'`),true,`${id} ten compact phone slots; no second board over play`);
+      assert.equal(await evaluate(session, `return document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='true' && !document.querySelector('.ccg-future-phone-score').hidden && getComputedStyle(document.querySelector('.ccg-future-phone-score')).display!=='none' && document.querySelector('.ccg-future-phone-score').textContent.includes(${JSON.stringify('SCORING CLOSED')})`),true,`${id} SCORE opens local-only display`);
       await tap(scoreQuery);
       assert.equal(await evaluate(session, `return document.querySelector('.ccg-future-phone-score').hidden && document.querySelector('${scoreQuery}').getAttribute('aria-expanded')==='false'`),true,`${id} SCORE closes without leaving gameplay`);
     }
