@@ -20,7 +20,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: header-first-frame-stability
+  # Cancel superseded runs only for this PR (or manual dispatch ref).
+  group: header-first-frame-stability-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
