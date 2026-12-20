@@ -1,3 +1,4 @@
+import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 const CCG_EDIT_SITE_ORIGIN = 'https://www.cheekycommodoregamer.co.uk';
 const DEFAULT_OWNER = 'joepentony-dot';
@@ -36,7 +37,9 @@ async function ccgUpdateExistingGame() {
   ccgEditLog(`Preparing game update: ${ccgGameValue('title') || originalSlug} (${originalSlug})`);
 
   try {
-    const source = await ccgEditFetchJsonFile(config, CCG_EDIT_SOURCE_PATH);
+    const baseSha = await readPublishingHead(endpoint => ccgEditRequest(config, endpoint), config.branch);
+    const snapshot = { ...config, branch: baseSha };
+    const source = await ccgEditFetchJsonFile(snapshot, CCG_EDIT_SOURCE_PATH);
     const index = source.data.findIndex((game) => String(game?.slug || '').toLowerCase() === originalSlug.toLowerCase());
     if (index < 0) throw new Error('The selected game is no longer present in GitHub. Refresh the publisher and select it again.');
 
@@ -63,7 +66,7 @@ async function ccgUpdateExistingGame() {
 
     if (thumbnailFile) {
       files.push({ path: entry.thumbnail, base64: await ccgFileBase64(thumbnailFile) });
-    } else if (entry.thumbnail !== original.thumbnail && !(await ccgEditFileExists(config, entry.thumbnail))) {
+    } else if (entry.thumbnail !== original.thumbnail && !(await ccgEditFileExists(snapshot, entry.thumbnail))) {
       throw new Error(`Thumbnail does not exist at ${entry.thumbnail}. Select the image file or restore the previous path.`);
     }
 
@@ -79,7 +82,7 @@ async function ccgUpdateExistingGame() {
     }
 
     let result = { mode: 'noop', commitSha: '' };
-    if (files.length) result = await ccgEditCommit(config, files, `Update ${entry.title} via CCG Content Publisher`, entry.slug);
+    if (files.length) result = await ccgEditCommit(config, files, `Update ${entry.title} via CCG Content Publisher`, entry.slug, baseSha);
 
     if (result.mode === 'pr') {
       ccgEditStep('source', 'ok', 'PR opened');
@@ -188,10 +191,8 @@ function ccgValidateEditedGame(entry, games, index) {
   return errors;
 }
 
-async function ccgEditCommit(config, files, message, slugHint) {
-  const branchPath = config.branch.split('/').map(encodeURIComponent).join('/');
-  const ref = await ccgEditRequest(config, `/git/ref/heads/${branchPath}`);
-  const headSha = ref?.object?.sha;
+async function ccgEditCommit(config, files, message, slugHint, headSha) {
+  if (!headSha) throw new Error('Missing original source revision. Refresh before retrying.');
   const headCommit = await ccgEditRequest(config, `/git/commits/${headSha}`);
   const baseTree = headCommit?.tree?.sha;
   if (!headSha || !baseTree) throw new Error(`Could not resolve ${config.branch}.`);
@@ -202,20 +203,25 @@ async function ccgEditCommit(config, files, message, slugHint) {
     treeEntries.push({ path: file.path, mode: '100644', type: 'blob', sha: blob.sha });
   }
   const tree = await ccgEditRequest(config, '/git/trees', { method: 'POST', body: { base_tree: baseTree, tree: treeEntries } });
-  if (tree?.sha === baseTree) return { mode: 'noop', commitSha: headSha };
+  if (tree?.sha === baseTree) {
+    if (await readPublishingHead(endpoint => ccgEditRequest(config, endpoint), config.branch) !== headSha) {
+      throw new Error('The repository changed while checking this update. Refresh and review before retrying.');
+    }
+    return { mode: 'noop', commitSha: headSha };
+  }
 
   const commit = await ccgEditRequest(config, '/git/commits', { method: 'POST', body: { message, tree: tree.sha, parents: [headSha] } });
-  try {
-    await ccgEditRequest(config, `/git/refs/heads/${branchPath}`, { method: 'PATCH', body: { sha: commit.sha, force: false } });
-    return { mode: 'direct', commitSha: commit.sha };
-  } catch (error) {
-    if (config.branch !== 'main') throw error;
-    const safeSlug = ccgSlugify(slugHint).slice(0, 42) || 'game';
-    const branch = `admin/update-${safeSlug}-${Date.now()}`;
-    await ccgEditRequest(config, '/git/refs', { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: commit.sha } });
-    const pr = await ccgEditRequest(config, '/pulls', { method: 'POST', body: { title: message, head: branch, base: 'main', body: 'Created by the CCG Content Publisher while editing an existing game.' } });
-    return { mode: 'pr', commitSha: commit.sha, branch, prUrl: pr?.html_url || '' };
-  }
+  return advancePublishingRef({
+    request: (endpoint, options) => ccgEditRequest(config, endpoint, options),
+    branch: config.branch, baseSha: headSha, commitSha: commit.sha,
+    fallback: async () => {
+      const safeSlug = ccgSlugify(slugHint).slice(0, 42) || 'game';
+      const branch = `admin/update-${safeSlug}-${Date.now()}`;
+      await ccgEditRequest(config, '/git/refs', { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: commit.sha } });
+      const pr = await ccgEditRequest(config, '/pulls', { method: 'POST', body: { title: message, head: branch, base: 'main', body: 'Created by the CCG Content Publisher while editing an existing game.' } });
+      return { mode: 'pr', commitSha: commit.sha, branch, prUrl: pr?.html_url || '' };
+    }
+  });
 }
 
 async function ccgMonitorEditWorkflow(config, sha, slug) {

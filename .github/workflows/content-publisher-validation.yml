@@ -9,6 +9,8 @@ on:
       - "admin/content-publisher.html"
       - "admin/help.html"
       - "admin/js/content-publisher.js"
+      - "admin/js/content-publisher-write-guard.mjs"
+      - "tests/content-publisher-write-guard.test.mjs"
       - "admin/js/content-publisher-asset-preflight.mjs"
       - "admin/js/content-publisher-recovery-state.mjs"
       - "admin/js/content-publisher-retry-guard.mjs"
@@ -59,6 +61,8 @@ on:
       - "admin/content-publisher.html"
       - "admin/help.html"
       - "admin/js/content-publisher.js"
+      - "admin/js/content-publisher-write-guard.mjs"
+      - "tests/content-publisher-write-guard.test.mjs"
       - "admin/js/content-publisher-asset-preflight.mjs"
       - "admin/js/content-publisher-recovery-state.mjs"
       - "admin/js/content-publisher-retry-guard.mjs"
@@ -122,6 +126,7 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check admin/js/content-publisher.js
+          node --check admin/js/content-publisher-write-guard.mjs
           node --check admin/js/content-publisher-asset-preflight.mjs
           node --check admin/js/content-publisher-recovery-state.mjs
           node --check admin/js/content-publisher-retry-guard.mjs
@@ -148,6 +153,7 @@ jobs:
       - name: Run publisher and collection regression tests
         run: |
           node --test tests/content-publisher.test.mjs
+          node --test tests/content-publisher-write-guard.test.mjs
           node --test tests/content-publisher-box3d-optimizer.test.mjs
           node --test tests/content-publisher-asset-preflight.test.mjs
           node --test tests/content-publisher-recovery-state.test.mjs

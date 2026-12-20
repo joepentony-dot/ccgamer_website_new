@@ -1,3 +1,29 @@
+## 20 December 2026 — permanent Content Publisher reliability overhaul (candidate 1)
+
+Owner request and Master Control scope claim [7885294301](https://github.com/joepentony-dot/ccgamer_website_new/pull/3216#issuecomment-7885294301). Base `39ad8b759faf45eec5c907090c8eff1339d83620`; single ordinary admin candidate `fix/admin-publishing-reliability-20261220`. Preserve prior independent review, publishing/Pages ownership, all generated output, intro, catalogue, mobile performance, and registration/Arena/Dungeon owners. The private backend was previously paused; do not reinstate dormant music or duplicate the existing publishing chain. No paid expenditure.
+
+**Confirmed code defect:** feature and awards source reads and existing-game edit reads used mutable branch names; commit construction could subsequently read a newer head and parent a stale full-file replacement on it. New game intake already pinned its source but repository artwork checks still used the mutable branch. Pin all these reads and writes to their original revision, keep non-force ref update, and allow existing fallback PR only on definite 403/422 rejection while the head still equals the original revision. Reconcile a lost PATCH response if exact new commit is already head; changed/unknown heads stop without fallback. Existing source-owned new-game intake remains separate. No source records or artwork written by this candidate.
+
+### Cumulative acceptance register (single owner)
+
+| Requirement | State and remaining acceptance |
+| --- | --- |
+| Concurrent repository changes / atomic transaction | Candidate 1: pinned game-edit, game artwork, video and award checks; 9 focused tests pass, native exact-head CI and review pending. Stale edit-form baseline detection across sessions remains open. |
+| Duplicate submission / idempotency | Existing new-game intake keeps deterministic branch; candidate guards uncertain ref updates; full repeated-submit, recovery after PR creation and duplicate video IDs still open. |
+| Organised dashboard, wizard, progressive validation and previews | Existing unified publisher recovered; actual authenticated desktop/mobile UX audit and redesign open. |
+| Game/video add and update | Existing new-game, game-edit and new-feature routes retained; feature editing, real end-to-end transaction, cross-dataset association acceptance open. |
+| Verified credits, magazine reviews, UTA, YouTube | Existing enrichers retained; validate actual fixtures including source outage, wrong edition and unavailable video. No invented data. |
+| Curated descriptions and SEO | #3242 regression repaired and reviewed on exact `0b93c120`; retain three consumers and sitemap owner parity; run fresh end-to-end regression. |
+| Artwork / WebP | Existing image optimiser and new-game byte/dimension budget preserved, reads pinned; edit-media budget/verification and full real upload test open. |
+| Draft persistence/recovery and retries | Existing publication recovery retained; form/asset draft persistence and cross-refresh idempotency open. |
+| Secure publishing | Existing role guard/token separation preserved; server-authoritative least-privilege broker design and authenticated negative testing open; do not expose secrets. |
+| Validation and generated output | Existing workflows untouched except focused validation suite; actual new-game build, feature build, catalogue and archive parity pending. |
+| Deploy verification and rollback | Existing live verification and guarded deployment unchanged; exact-revision feature/asset proof and rollback exercise open. |
+| Lighthouse / protected files | No public CSS, site runtime, cache namespace, source/generated data or intro modifications; existing performance safeguards remain mandatory. |
+| Final owner acceptance | NOT COMPLETE, NOT LIVE. Require fully qualified exact-head CI, fresh independent review, explicit merge authority and genuine authenticated end-to-end publish/edit/recovery on approved content. |
+
+Local Node v24: syntax checks on publisher, existing-game update and optimiser passed; `node --test tests/content-publisher.test.mjs tests/content-publisher-write-guard.test.mjs` **31/31 passed** against pinned source copies. No browser or production write occurred. Existing CI now runs the focused suite. Admin module versions updated without changing public service-worker cache. Fresh main verified before staging. No claim of complete overhaul or live reliability.
+
 ## 11 December 2026 — Stalag 1 publisher recovery
 
 Master Control handoff [7609376241](https://github.com/joepentony-dot/ccgamer_website_new/pull/3216#issuecomment-7609376241) parks Arena #3293 at its existing draft head. This candidate recovers the original Stalag source and artwork in `77fe3b45f58f5c650ad3e3d3a65d3c7c6e7d495b`. It adds the original Your 64 issue 2 page 42 review (65%), pins the approved Stalag I CRT, and generates game, archive, search, structured data, sitemap and direct-play output with the normal builders. New submissions save off main and use the existing guarded publisher to release source and generated output together. The existing scheduled SEO workflow retries optional pending metadata. The catalogue stayed at 669 entries. The 73-stage rebuild, 123 focused Node tests, catalogue/index parity and local Chromium launch of the real Stalag cartridge passed. Independent exact-head qualification, guarded merge and live verification follow this checkpoint. No paid expenditure.

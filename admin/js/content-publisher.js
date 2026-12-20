@@ -1,4 +1,5 @@
 import { ensureRole, startAccessMonitor } from './guard.js';
+import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220';
 import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
 import { verifyPublishedGameRevision } from './content-publisher-live-verification.mjs?v=publisher-20261202-staged-credits-verification';
 
@@ -669,14 +670,15 @@ async function publishZzapAwards(event) {
   writeLog(`Preparing Zzap!64 award year ${year}: ${parsed.records.length} records.`);
 
   try {
-    if (await githubFileExists(config, sourcePath)) {
+    const baseSha = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
+    if (await githubFileExists({ ...config, branch: baseSha }, sourcePath)) {
       throw new Error(`${sourcePath} already exists. This publisher refuses to overwrite an existing historical award year automatically.`);
     }
 
     const result = await commitFiles(config, [{
       path: sourcePath,
       text: `${JSON.stringify(parsed.records, null, 2)}\n`
-    }], `Add Zzap64 ${year} award archive via CCG Content Publisher`, `zzap64-${year}`);
+    }], `Add Zzap64 ${year} award archive via CCG Content Publisher`, `zzap64-${year}`, { baseSha });
 
     state.lastPublish = { type: 'zzap', year, records: parsed.records, result };
     setPipelineStep('source', 'ok', result.mode === 'direct' ? 'Committed' : 'PR opened');
@@ -793,7 +795,7 @@ async function publishGame(event) {
         base64: await fileToBase64(thumbnailFile)
       });
     } else {
-      await validateRepositoryArtwork(config, entry.thumbnail, NEW_GAME_THUMBNAIL_MAX_BYTES, 'Thumbnail', true);
+      await validateRepositoryArtwork({ ...config, branch: sourceBase }, entry.thumbnail, NEW_GAME_THUMBNAIL_MAX_BYTES, 'Thumbnail', true);
     }
 
     const box3dFile = el.gameBox3dFile?.files?.[0] || null;
@@ -803,7 +805,7 @@ async function publishGame(event) {
       files.push({ path: boxPath, base64: await fileToBase64(box3dFile) });
     } else {
       // Optional: existing slug-based box artwork is discovered by the public page.
-      await validateRepositoryArtwork(config, boxPath, NEW_GAME_BOX3D_MAX_BYTES, '3D box', false);
+      await validateRepositoryArtwork({ ...config, branch: sourceBase }, boxPath, NEW_GAME_BOX3D_MAX_BYTES, '3D box', false);
     }
     const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { sourceBase });
     state.lastPublish = { type: 'game', entry, result };
@@ -848,7 +850,8 @@ async function publishFeature(event) {
 
   try {
     const sourcePath = SOURCE_PATHS[entry.type];
-    const latestEntries = await fetchGithubJsonFile(config, sourcePath);
+    const baseSha = await readPublishingHead(endpoint => githubRequest(config, endpoint), config.branch);
+    const latestEntries = await fetchGithubJsonFile({ ...config, branch: baseSha }, sourcePath);
     if (!Array.isArray(latestEntries)) throw new Error(`${sourcePath} is not an array.`);
 
     const duplicate = latestEntries.find((item) => String(item?.slug || '').toLowerCase() === entry.slug.toLowerCase());
@@ -858,7 +861,7 @@ async function publishFeature(event) {
     const nextEntries = [...latestEntries, entry];
     const files = [{ path: sourcePath, text: `${JSON.stringify(nextEntries, null, 2)}\n` }];
 
-    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug);
+    const result = await commitFiles(config, files, `Add ${entry.title} via CCG Content Publisher`, entry.slug, { baseSha });
     state.lastPublish = { type: 'feature', entry, result };
     setPipelineStep('source', 'ok', result.mode === 'direct' ? 'Committed' : 'PR opened');
     writeLog(result.mode === 'direct'
@@ -1150,9 +1153,8 @@ async function validateRepositoryArtwork(config, path, maxBytes, label, required
   writeLog(`Existing ${label.toLowerCase()} verified in GitHub: ${result.width}×${result.height}, ${Math.ceil(result.byteLength / 1024)} KB; no duplicate upload needed.`);
 }
 
-async function commitFiles(config, files, message, slugHint, { sourceBase } = {}) {
-  const branchPath = config.branch.split('/').map(encodeURIComponent).join('/');
-  const headSha = sourceBase || (await githubRequest(config, `/git/ref/heads/${branchPath}`))?.object?.sha;
+async function commitFiles(config, files, message, slugHint, { sourceBase, baseSha } = {}) {
+  const headSha = sourceBase || baseSha;
   if (!headSha) throw new Error(`Could not resolve ${config.branch} head commit.`);
 
   const headCommit = await githubRequest(config, `/git/commits/${headSha}`);
@@ -1196,17 +1198,11 @@ async function commitFiles(config, files, message, slugHint, { sourceBase } = {}
     }
     return { mode: 'intake', commitSha: commit.sha };
   }
-  try {
-    await githubRequest(config, `/git/refs/heads/${branchPath}`, {
-      method: 'PATCH',
-      body: { sha: commit.sha, force: false }
-    });
-    return { mode: 'direct', commitSha: commit.sha };
-  } catch (error) {
-    if (config.branch !== 'main') throw error;
-    writeLog(`Direct main update was rejected (${error.message}). Creating a review branch instead.`);
-    return createFallbackPullRequest(config, commit.sha, slugHint, message);
-  }
+  return advancePublishingRef({
+    request: (endpoint, options) => githubRequest(config, endpoint, options),
+    branch: config.branch, baseSha: headSha, commitSha: commit.sha,
+    fallback: () => createFallbackPullRequest(config, commit.sha, slugHint, message)
+  });
 }
 
 async function createFallbackPullRequest(config, commitSha, slugHint, title) {

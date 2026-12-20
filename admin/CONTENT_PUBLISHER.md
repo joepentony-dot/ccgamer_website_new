@@ -14,6 +14,12 @@ The legacy Game Builder and Retro Video Builder remain available as fallbacks.
 - The publisher currently uses the same browser-side GitHub token model as the legacy Retro Video Builder. By default the token is kept for the browser session only. The user can explicitly choose to remember it on that browser.
 - If a direct update to `main` is rejected, the publisher creates a review branch and pull request instead of forcing the ref.
 
+## Concurrent publishing safety
+
+Video additions, historical award additions and existing-game edits read the authoritative data at an immutable Git commit SHA. Their replacement is constructed against that same revision. New game intake keeps its separate staged branch, and its existing artwork checks use the same source revision. If the target branch changes before or during a direct write, publication stops rather than replacing a newer source file. Review current content before retrying.
+
+A lost response is reconciled against the exact commit at the target ref. Only a definite protected-main rejection on the original revision can use the existing pull-request fallback; ambiguous failures do not create another submission. Git ref updates are never forced. This is transaction-level protection, not yet full draft or cross-session editing recovery.
+
 ## Adding a game
 
 The game form collects the authoritative fields used by `games/games.json`:
