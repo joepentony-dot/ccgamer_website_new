@@ -37,7 +37,8 @@ test('local score updates only from readable frames and retains last read withou
  c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"—");
  c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
  assert.equal(panel.children[0].textContent,"LAST SCORECARD");
- assert.equal(board.children[1].textContent,"SCORING CLOSED · SEE BELOW");
+ assert.equal(board.children[1].children.length,10);
+ assert.equal(board.children[2].textContent,"SCORING CLOSED");
  assert.equal(f.siblings[0].children[1].children.length,10);
  regs[0x18]=0x1e;c.observe(ram,{ran:true});assert.equal(panel.children[1].textContent,"80");
  assert.equal(panel.children[2].textContent,"LAST READ · NOT SUBMITTED");
@@ -81,8 +82,9 @@ test('Aztec live packed-decimal fields require original score routines and quali
  ram[0x60]=0x90;ram[0x1456]=0;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
 });
 
-test('closed Paradroid still has ten empty rows in bezel and separate lower board; switching removes both',async()=>{
- const f=fake(),c=await mountFutureCabinet({...f,entry:p,bytes,subtle:digest(paradroid),isCurrent:()=>true});
+test('both closed games have ten empty rows in bezel and below; switching removes both',async()=>{
+ for(const e of [a,p]){
+ const f=fake(),c=await mountFutureCabinet({...f,entry:e,bytes,subtle:digest(e.sha256),isCurrent:()=>true});
  const bezel=f.panels[1],below=f.siblings[0];
  for(const b of [bezel,below]){
   assert.equal(b.children[0].textContent,'COMMUNITY TOP 10');
@@ -91,6 +93,7 @@ test('closed Paradroid still has ten empty rows in bezel and separate lower boar
   assert.equal(b.children[2].textContent,'SCORING CLOSED');
  }
  c.dispose();assert.equal(bezel.removed,true);assert.equal(below.removed,true);
+ }
 });
 
 test('SCORE remains available on immersive coarse tablets, closes on layout changes and clears on exit',async()=>{
@@ -102,12 +105,14 @@ test('SCORE remains available on immersive coarse tablets, closes on layout chan
   f.stage.ownerDocument.defaultView={matchMedia:q=>q==='(pointer: coarse)'?touch:phone};
   const c=await mountFutureCabinet({...f,entry:e,bytes,subtle:digest(e.sha256),isCurrent:()=>true});
   const panel=f.panels[2];assert.equal(toggle.hidden,false);assert.equal(panel.hidden,true);assert.equal(toggle.attrs['aria-expanded'],'false');
-  if(e===a)assert.equal(f.panels[1].children[1].textContent,'SCORING CLOSED · SEE SCORE');
+  assert.equal(f.panels[1].children[1].children.length,10);
+  assert.equal(f.panels[1].children[2].textContent,'SCORING CLOSED');
   toggle.dispatchEvent(new Event('click'));assert.equal(panel.hidden,false);assert.equal(panel.children[4].children[1].children.length,10);
   toggle.dispatchEvent(new Event('click'));assert.equal(panel.hidden,true);
   toggle.dispatchEvent(new Event('click'));phone.matches=true;phone.dispatchEvent(new Event('change'));assert.equal(panel.hidden,true);
   toggle.dispatchEvent(new Event('click'));playing=false;c.syncMobileVisibility();assert.equal(panel.hidden,true);assert.equal(toggle.hidden,true);
-  if(e===a)assert.equal(f.panels[1].children[1].textContent,'SCORING CLOSED · SEE BELOW');
+  assert.equal(f.panels[1].children[1].children.length,10);
+  assert.equal(f.panels[1].children[2].textContent,'SCORING CLOSED');
   c.dispose();assert.equal(panel.removed,true);assert.equal(toggle.hidden,true);touch.dispatchEvent(new Event('change'));assert.equal(toggle.hidden,true);
  }
 });
