@@ -275,7 +275,7 @@ test('Hopaztec original fifth-loss boundary waits for settled same-level card an
 test('Hopaztec reads only exact single-player native active mode and original score routines',()=>{
  const x=hopaztecActive();const v={d011:27,d016:216,d018:28};
  assert.equal(readAztecLocalScore(x.ram,0x400,v).players[0].score,4350);
- for(const alter of [q=>{q.ram[8]=2;},q=>{q.ram[2]=5;},q=>{q.ram[3]=0x36;},q=>{q.ram[0x1456]^=1;}]){
+ for(const alter of [q=>{q.ram[8]=2;},q=>{q.ram[2]=5;},q=>{q.ram[3]=0x37;},q=>{q.ram[0x1456]^=1;}]){
   const q=hopaztecActive();alter(q);assert.equal(readAztecLocalScore(q.ram,0x400,v),null);
  }
  for(const vic of [{...v,d016:215},{...v,d018:20},{...v,d011:26}])assert.equal(readAztecLocalScore(x.ram,0x400,vic),null);
@@ -286,5 +286,57 @@ test('Hopaztec cannot freeze from unobserved transitions, skipped lives, wrong o
  }
  for(const alter of [x=>x.card(6,4460),x=>x.card(5,4460,2),x=>x.card(5,4450),x=>x.card(5,4460,1,ram=>{ram[0x64]=1}),x=>{x.card(5,4460);x.card(5,4470)},x=>x.transition(5)]){
   const x=hopaztecReturn();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+});
+
+
+function hopaztecSuccess(onSample){
+ const x=hopaztecActive(onSample);
+ for(let n=1;n<=3;n++){x.ram[2]=n;x.observe(216,28);}
+ x.transition(3);assert.equal(x.o.phase,'level5-success-returning');
+ x.ram[3]=0x36;x.bcd(5010);x.transition(0,200);
+ assert.equal(x.o.phase,'level5-success-reset');return x;
+}
+function sixthActive(onSample){
+ const x=hopaztecSuccess(onSample);for(let i=0;i<25;i++)x.card(6,5010);
+ x.observe(216,28);assert.equal(x.o.phase,'level6-active');return x;
+}
+function sixthReturn(onSample){
+ const x=sixthActive(onSample);
+ for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(216,28);}
+ assert.equal(x.o.final,null);
+ x.transition(5);assert.equal(x.o.phase,'level6-returning');
+ x.bcd(5020);x.transition(0,200);assert.equal(x.o.phase,'level6-reset-return');return x;
+}
+test('Hopaztec clearance is nonterminal only after 25 stable next-level frames',()=>{
+ const x=hopaztecSuccess();
+ for(let i=0;i<24;i++){assert.equal(x.card(6,5010),null);assert.equal(x.o.hopaztecClear,null);}
+ assert.equal(x.card(6,5010),null);
+ assert.deepEqual(x.o.hopaztecClear,{kind:'aztec-hopaztec-clear-evidence',level:6,phase:1,score:5010,deaths:3,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ assert.equal(x.o.final,null);x.observe(216,28);assert.equal(x.o.phase,'level6-active');
+});
+test('Hopaztec success rejects same-level failure cards, skipped stage, phase, score and player mismatches',()=>{
+ for(const alter of [x=>x.card(5,5010),x=>x.card(7,5010),x=>x.card(6,5010,2),x=>x.card(6,5000),x=>x.card(6,5010,1,ram=>{ram[8]=2}),x=>{x.card(6,5010);x.card(6,5020)},x=>{for(let i=0;i<13;i++)x.transition(0,200)}]){
+  const x=hopaztecSuccess();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.hopaztecClear,null);assert.equal(x.o.final,null);
+ }
+});
+test('Sixth challenge only settles first final following five losses and retains it through continuation',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');let result,sample;
+ const x=sixthReturn(s=>{sample=s;result=tracker.observe(s,reader.observe(s));});
+ for(let i=0;i<24;i++){assert.equal(x.card(6,5020),null);assert.equal(result,null);}
+ assert.deepEqual(x.card(6,5020),{kind:'aztec-sixth-challenge-evidence',score:5020,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ const first=result;assert.equal(first.score,5020);assert.equal(first.eligibleForSubmission,false);
+ for(let i=0;i<30;i++)assert.equal(tracker.observe({...sample,ran:false},null),first);
+ x.observe(216,28);x.card(6,5100);assert.equal(result,first);assert.equal(x.o.final.score,5020);
+});
+test('Sixth challenge refuses unsupported modes, player counts, scores, premature losses and next-stage cards',()=>{
+ const v={d011:27,d016:216,d018:28};
+ const x=sixthActive();assert.equal(readAztecLocalScore(x.ram,0x400,v).players[0].score,5010);
+ for(const alter of [q=>{q.ram[8]=2;},q=>{q.ram[2]=5;},q=>{q.ram[3]=0x37;},q=>{q.ram[0x1456]^=1;}]){const q=sixthActive();alter(q);assert.equal(readAztecLocalScore(q.ram,0x400,v),null);}
+ for(const alter of [q=>q.transition(0),q=>{q.ram[2]=2;q.observe(216,28)},q=>{q.ram[8]=2;q.observe(216,28)},q=>{q.bcd(5000);q.observe(216,28)},q=>q.observe(215,28),q=>q.transition(5)]){
+  const q=sixthActive();alter(q);assert.equal(q.o.phase,'invalid');assert.equal(q.o.final,null);
+ }
+ for(const alter of [q=>q.card(7,5020),q=>q.card(6,5020,2),q=>q.card(6,5010),q=>q.card(6,5020,1,ram=>{ram[0x64]=1}),q=>{q.card(6,5020);q.card(6,5030)},q=>q.transition(5)]){
+  const q=sixthReturn();alter(q);assert.equal(q.o.phase,'invalid');assert.equal(q.o.final,null);
  }
 });

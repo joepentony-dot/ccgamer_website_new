@@ -61,7 +61,10 @@ export function readAztecLocalScore(ram,base,vic){
   // Hopaztec native entry at frame 21239: exact 27/216/28 display,
   // stage 0x35, single player, active before the fifth loss.
   const hopaztec=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1c)&&ram[3]===0x35&&ram[8]===1&&ram[2]<=4;
-  if((!gauntlet&&!stairs&&!third&&!vermin&&!hopaztec)||![1,2].includes(ram[8]))return null;
+  // Native stage-six entry at frame 24463: exact 27/216/28, stage 0x36.
+  // Single-player/pre-terminal only. The fifth-failure return is not live RAM.
+  const sixth=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1c)&&ram[3]===0x36&&ram[8]===1&&ram[2]<=4;
+  if((!gauntlet&&!stairs&&!third&&!vermin&&!hopaztec&&!sixth)||![1,2].includes(ram[8]))return null;
   if(!aztecScoreCode.every(([address,bytes])=>bytes.every((byte,i)=>ram[address+i]===byte)))return null;
   const first=packedDecimal(ram,0x60),second=packedDecimal(ram,0x64);
   if(first===null||second===null||(ram[8]===1&&second!==0))return null;
