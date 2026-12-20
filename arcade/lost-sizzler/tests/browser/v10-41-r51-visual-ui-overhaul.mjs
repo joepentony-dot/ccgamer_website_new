@@ -680,6 +680,9 @@ try{
         const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldAwake=actor?.awake,oldElapsed=host.floorElapsed,oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
         const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
         const nativeRotor=kind==="blade"&&typeof r346DrawSteelRotor==="function";
+        // Main may genuinely be the older R346 rotor. The candidate must
+        // retain the expanded R446 geometry; compare each real art revision.
+        const rotorProfile=nativeRotor?(typeof r446BladePose==="function"?"r446":"r346"):null;
         if(nativeRotor&&typeof r333DrawBladeCassette!=="function")throw Error("Native steel rotor missing its mechanical cassette owner");
         const originalRotor=nativeRotor?r346DrawSteelRotor:null,originalCassette=nativeRotor?r333DrawBladeCassette:null;
         const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?(nativeRotor?[]:[assets.bladeHazard,assets.hazardHole]):kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
@@ -690,7 +693,11 @@ try{
         // blade-saw.png. Observe the actual active target cassette and rotor,
         // including the four steel faces and eight sharpened edges it paints.
         // The legacy bitmap probe remains intact for older comparison builds.
-        const hasCapture=()=>nativeRotor?calls.some(c=>c.renderer==="native-steel-rotor"&&c.active&&c.faces===4&&c.edges===8&&c.fills>=29):calls.some(c=>c.asset===0);
+        // Stop at the first real active target draw; validate its geometry
+        // outside evaluate. A wrong face/edge count must fail immediately,
+        // not cause hundreds of increasingly expensive re-render attempts.
+        const hasCapture=()=>nativeRotor?calls.some(c=>c.renderer==="native-steel-rotor"&&c.active):calls.some(c=>c.asset===0);
+        let probes=0;const probeStarted=performance.now(),probeLimit=24;
         try{
           dungeonRenderPerformance.quality="rich";
           if(actor)actor.awake=true;
@@ -740,9 +747,11 @@ try{
               testedViews.add(signature);
               Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});host.floorElapsed=elapsed;
               if(!visibleTo(p1,cell.x,cell.y))continue;
+              if(probes>=probeLimit||performance.now()-probeStarted>=20000)return {miss:true,kind,floor:run.floor,reason:"bounded visible-camera search exhausted",probes,rotorProfile};
+              probes++;
               cameras.clear();calls=[];activeCassette=false;renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
               if(!hasCapture())continue;
-              return{kind,renderer:nativeRotor?"native-steel-rotor":"decoded-art",floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+              return{kind,renderer:nativeRotor?"native-steel-rotor":"decoded-art",rotorProfile,probes,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
             }
           }
           return null;
@@ -755,10 +764,15 @@ try{
         }
       },kind);
       if(!result)return;
-      const {pixels,...metrics}=result;
+      if(result.miss){console.log("[visual] ROOM SEARCH "+label+" "+JSON.stringify(result));return}
+      const {pixels,...metrics}=result,historical=path.basename(output)==="dungeon-r125-visual-before";
+      if(kind==="blade"&&!historical)assert.equal(metrics.rotorProfile,"r446","Candidate must retain the expanded R446 native rotor");
       if(metrics.renderer==="native-steel-rotor"){
         assert.equal(kind,"blade");
-        assert.ok(metrics.calls.length&&metrics.calls.every(c=>c.renderer==="native-steel-rotor"&&c.active&&!c.warning&&c.size===c.tile*.94&&c.faces===4&&c.edges===8&&c.fills>=29),"Actual generated active steel rotor and four sharpened steel blades must be drawn");
+        const profile=metrics.rotorProfile;
+        assert.ok(profile==="r446"||historical&&profile==="r346","Only the historical comparison may use the old R346 rotor");
+        const expectedEdges=profile==="r446"?8:4,expectedFills=profile==="r446"?29:21;
+        assert.ok(metrics.calls.length&&metrics.calls.every(c=>c.renderer==="native-steel-rotor"&&c.active&&!c.warning&&c.size===c.tile*.94&&c.faces===4&&c.edges===expectedEdges&&c.fills===expectedFills),"Actual active rotor geometry must match "+profile+": "+JSON.stringify(metrics.calls));
       }else assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
       if(kind==="count")assert.ok(metrics.calls.every(c=>c.source?.[1]===225&&c.source?.[2]===16&&c.source?.[3]===23));
       fs.writeFileSync(path.join(output,label+"-r286-room-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));

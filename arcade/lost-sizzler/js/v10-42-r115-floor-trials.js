@@ -18,15 +18,15 @@
     3:Object.freeze({id:"iron-memory",label:"IRON MEMORY",summary:"Recover the Key of Iron and survive the five-pad Memory Vault.",existing:true}),
     4:Object.freeze({id:"budget-sequence",label:"BUDGET TRIAL",summary:"Escort the scout, solve the torch sequence and survive the boulder corridor.",existing:true}),
     5:Object.freeze({id:"cartridge-trick",label:"CARTRIDGE TRICK",summary:"Cross the rotten bridge, recover the stolen stash and defeat the Cartridge Maw.",existing:true}),
-    6:Object.freeze({id:"tape-relays",label:"TAPE RELAYS",summary:"Activate four archive tape relays scattered across the labyrinth.",target:4}),
+    6:Object.freeze({id:"tape-relays",label:"ARCHIVE SEALS",summary:"Activate four archive seals scattered across the labyrinth.",target:4}),
     7:Object.freeze({id:"crypt-braziers",label:"CRYPT BRAZIERS",summary:"Carry a live torch through the crypt and ignite ten cold braziers.",target:10}),
     8:Object.freeze({id:"undercroft-lockdown",label:"UNDERCROFT LOCKDOWN",summary:"Enter and survive the Undercroft timed chamber.",target:1}),
-    9:Object.freeze({id:"timed-lockdown",label:"MODEM LOCKDOWN",summary:"Enter the timed chamber and survive its full countdown.",target:1}),
+    9:Object.freeze({id:"timed-lockdown",label:"DREAD LOCKDOWN",summary:"Enter the timed chamber and survive its full countdown.",target:1}),
     10:Object.freeze({id:"sid-abomination",label:"SID ABOMINATION",summary:"Defeat the SID Abomination and survive its changing arena phases.",existing:true}),
-    11:Object.freeze({id:"coolant-valves",label:"EMBER COOLANT",summary:"Shoot three coolant valves inside the late-floor hazard network.",target:3}),
+    11:Object.freeze({id:"coolant-valves",label:"EMBER FORGE VALVES",summary:"Shoot three forge pressure valves inside the late-floor hazard network.",target:3}),
     12:Object.freeze({id:"seven-pad-vault",label:"SEVEN-PAD VAULT",summary:"Complete the seven-pad Memory Vault before leaving the Foundry.",existing:true}),
-    13:Object.freeze({id:"high-score-hunt",label:"HIGH-SCORE HUNT",summary:"Find and destroy three marked High-Score Wardens.",target:3}),
-    14:Object.freeze({id:"crt-sequence",label:"CRT CALIBRATION",summary:"Shoot four numbered CRT relays in the displayed calibration order.",target:4}),
+    13:Object.freeze({id:"high-score-hunt",label:"OATHBREAKER HUNT",summary:"Find and destroy three marked Oathbreakers.",target:3}),
+    14:Object.freeze({id:"crt-sequence",label:"MIRROR SEQUENCE",summary:"Shoot four numbered mirror seals in the displayed seal order.",target:4}),
     15:Object.freeze({id:"blood-citadel",label:"BLOOD CITADEL",summary:"Bring all three Campaign Keys, defeat the Blood Archivist and complete the final Sigil escape.",existing:true})
   });
 
@@ -66,7 +66,13 @@
     return[...primary,...fallback].sort((a,b)=>(b.depth||0)-(a.depth||0)||a.id-b.id)
   }
   function takeCell(worldState,hostState,room,used){
-    const cells=roomCells(worldState,hostState,room).filter(q=>!used.has(cellKey(q.x,q.y)));
+    // R479: a trial mechanism or its supplied consumable must not sit in
+    // a firing lane, rolling-boulder track, doorway or a sealed hazard
+    // footprint. Require a nearby safe cardinal approach to the target.
+    const forbidden=SYS.lootForbiddenCells?.(hostState)||new Set();
+    const available=roomCells(worldState,hostState,room).filter(q=>!used.has(cellKey(q.x,q.y))&&!forbidden.has(cellKey(q.x,q.y)));
+    const coords=new Set(available.map(q=>cellKey(q.x,q.y)));
+    const cells=available.filter(q=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>coords.has(cellKey(q.x+dx,q.y+dy))));
     if(!cells.length)return null;
     const q=cells[Math.floor(cells.length/2)];used.add(cellKey(q.x,q.y));return q
   }
@@ -78,17 +84,25 @@
     const sw={id:`${trial.id}-switch-${index}`,x:q.x,y:q.y,roomId:q.roomId,active:true,toggled:false,wallMounted:true,remote:false,shotOnly:Boolean(shotOnly),r115Trial:true,r115TrialKind:trial.kind,r115TrialIndex:index,r115Label:label||`${trial.label} ${index+1}`};
     hostState.switches=hostState.switches||[];hostState.switches.push(sw);trial.nodes.push({id:sw.id,x:q.x,y:q.y,roomId:q.roomId,index,type:"switch"});return sw
   }
-  function addSupplies(worldState,hostState,runState,kind,count,prefix){
-    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState)].filter(Boolean),used=new Set();
+  function addSupplies(worldState,hostState,runState,kind,count,prefix,objectiveNodes=[]){
+    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState)].filter(Boolean),
+      used=new Set(objectiveNodes.map(q=>cellKey(q.x,q.y))),points=[];
+    // Search the other eligible rooms if the preferred one lacks a safe
+    // cell. Install the whole supply allocation or none, with no overlapping
+    // objective tile or partial unreachable trial.
     for(let i=0;i<count&&rooms.length;i++){
-      const room=rooms[i%rooms.length],q=takeCell(worldState,hostState,room,used);if(!q)continue;
-      hostState.items.push({id:`r115-${prefix}-${floorOf(runState)}-${i}`,x:q.x,y:q.y,kind,active:true,title:kind==="torch"?"CRYPT TRIAL TORCH":"TRIAL AMMO CACHE",r115TrialSupply:true})
+      let q=null;for(let offset=0;offset<rooms.length&&!q;offset++)q=takeCell(worldState,hostState,rooms[(i+offset)%rooms.length],used);
+      if(!q)return false;points.push(q);
     }
+    if(points.length!==count)return false;
+    hostState.items.push(...points.map((q,i)=>({id:`r115-${prefix}-${floorOf(runState)}-${i}`,x:q.x,y:q.y,kind,active:true,title:kind==="torch"?"CRYPT TRIAL TORCH":"TRIAL AMMO CACHE",r115TrialSupply:true})));
+    return true;
   }
   function installTapeRelays(worldState,hostState,runState){
     const trial=makeTrial(runState,"tape-relays",4),rooms=safeRooms(worldState,hostState),used=new Set();
-    for(let i=0;i<trial.target&&i<rooms.length;i++){const q=takeCell(worldState,hostState,rooms[i],used);if(q)addTrialSwitch(hostState,trial,q,i,{label:`TAPE RELAY ${i+1}`})}
-    if(trial.nodes.length<trial.target)return null;trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
+    const points=[];for(const room of rooms){if(points.length>=trial.target)break;const q=takeCell(worldState,hostState,room,used);if(q)points.push(q)}
+    if(points.length<trial.target)return null;
+    points.forEach((q,i)=>addTrialSwitch(hostState,trial,q,i,{label:`ARCHIVE SEAL ${i+1}`}));trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
   }
   // R297: objective rooms own their illumination, not decorative fixtures.
   function r297CryptRoomLights(worldState,hostState,trial){
@@ -124,7 +138,7 @@
       trial.nodes.push({id:`${trial.id}-brazier-${trial.nodes.length}`,x:q.x,y:q.y,roomId:q.roomId,index:trial.nodes.length,type:"brazier",lit:false})
     }
     if(trial.nodes.length<trial.target)return null;
-    addSupplies(worldState,hostState,runState,"torch",4,"crypt-torch");
+    if(!addSupplies(worldState,hostState,runState,"torch",4,"crypt-torch",trial.nodes))return null;
     trial.roomIds=[...new Set(trial.nodes.map(n=>n.roomId))];r297CryptRoomLights(worldState,hostState,trial);return trial
   }
   function installTimedTrial(hostState,runState,kind="timed-lockdown"){
@@ -133,12 +147,14 @@
   }
   function installCoolantValves(worldState,hostState,runState){
     const trial=makeTrial(runState,"coolant-valves",3),hazardRooms=(hostState.hazardRooms||[]).map(h=>worldState.rooms?.[h.roomId]).filter(Boolean),fallback=safeRooms(worldState,hostState),rooms=[...hazardRooms,...fallback.filter(r=>!hazardRooms.some(h=>h.id===r.id))],used=new Set();
-    for(let i=0;i<trial.target&&i<rooms.length;i++){const q=takeCell(worldState,hostState,rooms[i],used);if(q)addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`COOLANT VALVE ${i+1}`})}
-    if(trial.nodes.length<trial.target)return null;
-    addSupplies(worldState,hostState,runState,"ammo",2,"coolant-ammo");trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
+    const points=[];for(const room of rooms){if(points.length>=trial.target)break;const q=takeCell(worldState,hostState,room,used);if(q)points.push(q)}
+    if(points.length<trial.target)return null;
+    if(!addSupplies(worldState,hostState,runState,"ammo",2,"coolant-ammo",points))return null;
+    points.forEach((q,i)=>addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`FORGE VALVE ${i+1}`}));
+    trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
   }
   function installHighScoreHunt(hostState,runState){
-    const trial=makeTrial(runState,"high-score-hunt",3),pool=(hostState.enemies||[]).filter(e=>e?.alive&&e.champion&&!e.guardian&&!e.follower&&!e.deathStalker&&!e.bridgeThief).slice(0,3);
+    const trial=makeTrial(runState,"high-score-hunt",3),pool=(hostState.enemies||[]).filter(e=>e?.alive&&e.champion&&!e.guardian&&!e.follower&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.sigilDefender&&!e.exitWarden&&!e.skeletonHordeId&&!e.spiderNestId).slice(0,3);
     if(pool.length<trial.target)return null;
     const titles=["HIGH-SCORE WARDEN ALPHA","HIGH-SCORE WARDEN BETA","HIGH-SCORE WARDEN GAMMA"];
     pool.forEach((e,i)=>{e.r115TrialTarget=true;e.r115TrialIndex=i;e.championName=titles[i];e.maxHp=Math.ceil(Math.max(1,Number(e.maxHp||e.hp||1))*1.35);e.hp=e.maxHp;e.maxArmor=Math.max(Number(e.maxArmor||e.armor||0),6+i);e.armor=e.maxArmor});
@@ -153,10 +169,12 @@
   }
   function installCrtSequence(worldState,hostState,runState){
     const trial=makeTrial(runState,"crt-sequence",4),rooms=safeRooms(worldState,hostState),used=new Set();
-    for(let i=0;i<trial.target&&i<rooms.length;i++){const q=takeCell(worldState,hostState,rooms[i],used);if(q)addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`CRT RELAY ${i+1}`})}
-    if(trial.nodes.length<trial.target)return null;
+    const points=[];for(const room of rooms){if(points.length>=trial.target)break;const q=takeCell(worldState,hostState,room,used);if(q)points.push(q)}
+    if(points.length<trial.target)return null;
+    if(!addSupplies(worldState,hostState,runState,"ammo",2,"crt-ammo",points))return null;
+    points.forEach((q,i)=>addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`MIRROR SEAL ${i+1}`}));
     trial.sequence=seededOrder(runState,trial.target);trial.orderText=trial.sequence.map(i=>String(i+1)).join(" → ");trial.inputIndex=0;trial.failures=0;trial.roomIds=trial.nodes.map(n=>n.roomId);
-    addSupplies(worldState,hostState,runState,"ammo",2,"crt-ammo");return trial
+    return trial
   }
   function installTrial(worldState,hostState,runState){
     let trial=null;
@@ -183,13 +201,13 @@
   function trialText(hostState){
     const t=hostState?.floorTrial;if(!t)return"";
     const p=trialProgress(hostState);
-    if(t.kind==="tape-relays")return`Activate archive Tape Relays: ${p.progress}/${p.target}`;
+    if(t.kind==="tape-relays")return`Activate archive seals: ${p.progress}/${p.target}`;
     if(t.kind==="crypt-braziers")return`Ignite Crypt Braziers with an active torch: ${p.progress}/${p.target}`;
     if(t.kind==="undercroft-lockdown")return p.complete?"Undercroft Lockdown survived":"Enter the Undercroft timed chamber and survive the countdown";
-    if(t.kind==="timed-lockdown")return p.complete?"Modem Lockdown survived":"Enter the timed chamber and survive the full countdown";
-    if(t.kind==="coolant-valves")return`Shoot Ember Coolant Valves: ${p.progress}/${p.target}`;
-    if(t.kind==="high-score-hunt")return`Defeat marked High-Score Wardens: ${p.progress}/${p.target}`;
-    if(t.kind==="crt-sequence")return`CRT calibration ${p.progress}/${p.target} — order ${t.orderText}`;
+    if(t.kind==="timed-lockdown")return p.complete?"Dread Lockdown survived":"Enter the timed chamber and survive the full countdown";
+    if(t.kind==="coolant-valves")return`Shoot forge pressure valves: ${p.progress}/${p.target}`;
+    if(t.kind==="high-score-hunt")return`Defeat marked Oathbreakers: ${p.progress}/${p.target}`;
+    if(t.kind==="crt-sequence")return`Mirror seal sequence ${p.progress}/${p.target} — order ${t.orderText}`;
     return t.summary||t.label
   }
   function rewardCell(t){
@@ -239,7 +257,7 @@
   function introduceTrial(trial){
     if(!trial||trial.introduced)return;trial.introduced=true;
     try{
-      const suffix=trial.kind==="crt-sequence"?` Calibration order: ${trial.orderText}.`:trial.kind==="crypt-braziers"?" Four trial torches are guaranteed on this floor so the objective cannot run dry.":"";
+      const suffix=trial.kind==="crt-sequence"?` Seal order: ${trial.orderText}.`:trial.kind==="crypt-braziers"?" Four trial torches are guaranteed on this floor so the objective cannot run dry.":"";
       showToast(`FLOOR TRIAL — ${trial.label}`,`${trial.summary}${suffix}`,"cyan",11000)
     }catch(_){}
   }
@@ -930,7 +948,7 @@
           try{
             const existing=(host.enemies||[]).some(e=>e.alive&&String(e.id||"").startsWith("crt-sequence-fail-"));
             if(!existing&&typeof spawnPuzzleAmbush==="function")spawnPuzzleAmbush(sw.roomId,player,1,"crt-sequence-fail");
-            S.sfx("alert");showToast("CRT CALIBRATION RESET",`Wrong relay. The required order is ${trial.orderText}. The sequence has reset to 0/${trial.target}; only one punishment guard can be active at a time.`,"red",9000)
+            S.sfx("alert");showToast("MIRROR SEQUENCE RESET",`Wrong seal. The required order is ${trial.orderText}. The sequence has reset to 0/${trial.target}; only one punishment guard can be active at a time.`,"red",9000)
           }catch(_){}
           return false
         }
@@ -1006,7 +1024,7 @@
         const p=ws(merchant.x,merchant.y);if(!drawR286NpcArtist(merchant,p,P.gold,"merchant",merchant.phase==="following"))drawMerchantNpc(merchant,p,P.gold);label(merchant.phase==="following"?"MERCHANT FOLLOWING":"STRANDED MERCHANT — APPROACH",p,P.gold);
       }
       const v=host.r305Vault;
-      for(const sw of host.switches||[])if(sw.r305VaultPad&&sw.active&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3)label("OPTIONAL SUPPLY VAULT — STEP ON",{...ws(sw.x,sw.y)},P.gold);
+      for(const sw of host.switches||[])if(sw.r305VaultPad&&sw.active&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3)label("OPTIONAL SUPPLY VAULT — ACTIVATE",{...ws(sw.x,sw.y)},P.gold);
       if(v?.phase==="running"&&focus){
         const p=ws(focus.x,focus.y),direction=r305VaultGuidance(host,focus,world,performance.now());
         label("VAULT "+Math.ceil(v.remaining/1000)+"s — "+direction+(v.fastBonus&&v.remaining>=v.limit/2?" • +3G BONUS":""),{x:p.x,y:p.y+C.tile+18},P.gold);
@@ -1021,7 +1039,7 @@
       }
       if(!trial)return result;
       for(const sw of host.switches||[])if(sw.r115Trial&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3){
-        const s=ws(sw.x,sw.y),text=trial.kind==="crt-sequence"?`CRT RELAY ${sw.r115TrialIndex+1} — ${sw.toggled?"CALIBRATED":"SHOOT"}`:trial.kind==="coolant-valves"?`COOLANT VALVE ${sw.r115TrialIndex+1} — ${sw.toggled?"OPEN":"SHOOT"}`:`TAPE RELAY ${sw.r115TrialIndex+1} — ${sw.toggled?"ONLINE":"STEP ON"}`;
+        const s=ws(sw.x,sw.y),text=trial.kind==="crt-sequence"?`MIRROR SEAL ${sw.r115TrialIndex+1} — ${sw.toggled?"SEALED":"SHOOT"}`:trial.kind==="coolant-valves"?`FORGE VALVE ${sw.r115TrialIndex+1} — ${sw.toggled?"OPEN":"SHOOT"}`:`ARCHIVE SEAL ${sw.r115TrialIndex+1} — ${sw.toggled?"ACTIVE":"WALK ON"}`;
         label(text,{x:s.x,y:s.y-9},sw.toggled?P.green:P.cyan)
       }
       return result

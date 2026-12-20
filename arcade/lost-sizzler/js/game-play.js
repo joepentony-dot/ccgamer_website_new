@@ -492,6 +492,12 @@ function r382ContractCatalogue(floor){
     stone:["The Silent Stone","stone",1,"Push the stone block along its track onto the pressure plate.","A stone mechanism guards a cache. Use its track and reset plate to restore the ancient lock.",8,"hands","Stonewright Gloves"],
     brake:["Silence the Crossbows","brake",1,"Disable the marked crossbow gallery using its service brake.","A gallery's crossbows are still firing. Find the service brake beside the lane and lock the mechanism.",7,"body","Boltsward Mail"],
     sluice:["The Three Cisterns","sluice",1,"Balance the three linked cisterns at two measures each.","The old water system is out of balance. Transfer water between its valves until all three cisterns are equal.",8,"trinket","Tidekeeper Charm"],
+    relicSeals:["The Four Archive Seals","relicSeals",4,"Activate the four scattered archive seals.","The archive is held together by ancient seals in separate chambers. Restore their power and report back.",8,"head","Archivist Circlet"],
+    cryptBraziers:["Restore the Crypt Beacons","cryptBraziers",10,"Carry a burning torch and ignite all ten cold crypt braziers.","Darkness has swallowed the crypt. Bring fire through its chambers and restore their beacons.",9,"trinket","Flamekeeper Amulet"],
+    forgeValves:["Cool the Ember Forge","forgeValves",3,"Shoot open all three pressure valves in the forge's hazard network.","The forge is dangerously overheated. Its inaccessible valves respond to weapon fire; open them from safe ground.",8,"body","Forgeward Mail"],
+    oathbreakers:["Hunt the Three Oathbreakers","oathbreakers",3,"Defeat all three marked Oathbreaker champions.","Three sworn guardians have turned against their order. Hunt each one before returning to me.",10,"hands","Oathbreaker Grips"],
+    mirrorSeals:["The Mirror Maze Seals","mirrorSeals",4,"Shoot the four numbered mirror seals in the shown order. A wrong shot resets the sequence.","The maze's arcane seals respond to a prescribed sequence. Read the order before firing; a mistake awakens a guard.",9,"head","Mirrorguard Crown"],
+    merchantEscort:["Safe Passage for the Merchant","merchantEscort",1,"Find the stranded merchant and escort them into a sanctuary.","A travelling merchant is trapped beyond the safe halls. Stay close and guide them to a lit sanctuary.",6,"feet","Caravan Guard Boots"],
     rooms:["The Uncharted Halls","rooms",3,"Survey three unexplored chambers beyond the sanctuary.","Our maps have blank spaces. Visit the unexplored halls and return with knowledge of what lies beyond.",4,"feet","Cartographer Boots"]
   };
   const preferences={
@@ -505,9 +511,10 @@ function r382ContractCatalogue(floor){
   };
   // Give rare, generated optional encounters a chance before ubiquitous
   // room surveys and hordes, while retaining each resident's preferences.
-  const rare=["brake","sluice","stone","runes","expedition","boulder","nest"];
+  const trials=["relicSeals","cryptBraziers","forgeValves","oathbreakers","mirrorSeals"];
+  const rare=["brake","sluice","stone","runes","expedition","boulder","nest","merchantEscort"];
   const preferred=preferences[base.name]||[];
-  const order=[...new Set([...preferred.filter(k=>rare.includes(k)),...rare,...preferred,...Object.keys(adventures)])];
+  const order=[...new Set([...trials,...preferred.filter(k=>rare.includes(k)),...rare,...preferred,...Object.keys(adventures)])];
   return order.map(key=>{
     const [title,stat,goal,task,brief,gold,slot,rewardName]=adventures[key];
     const rarity=floor>=11?"GOLD MEDAL":floor>=6||key==="wardens"?"SIZZLER":"UNCOMMON";
@@ -523,6 +530,39 @@ function r382ContractTargets(hostState,stat){
   if(stat==="generators")return targets(hostState.generators,q=>q.alive===false);
   if(stat==="shrines")return targets(hostState.shrines,q=>q.active===false);
   if(stat==="secrets")return targets(hostState.doors,q=>q.discovered===true||(q.hidden===false&&!q.locked),q=>q.type==="secret"||q.secretPassage);
+  // R479: bind the five genuinely different authored floor trials to
+  // their real nodes, switches or named champions. Partial trials cannot
+  // become new all-target contracts, and forged global counters never count.
+  const trialSpec={relicSeals:["tape-relays",6,4],cryptBraziers:["crypt-braziers",7,10],forgeValves:["coolant-valves",11,3],oathbreakers:["high-score-hunt",13,3],mirrorSeals:["crt-sequence",14,4]}[stat];
+  if(trialSpec){
+    const [kind,floor,goal]=trialSpec,t=hostState.floorTrial;
+    if(!t?.id||t.kind!==kind||t.floor!==floor||t.target!==goal)return [];
+    if(stat==="oathbreakers"){
+      if(!Array.isArray(t.enemyIds)||t.enemyIds.length!==goal||new Set(t.enemyIds).size!==goal)return [];
+      const group=t.enemyIds.map((id,index)=>(hostState.enemies||[]).find(e=>e.id===id&&e.r115TrialTarget===true&&e.r115TrialIndex===index&&e.champion&&(e.alive===true||e.alive===false)));
+      if(group.some(e=>!e))return [];
+      return targets(group,e=>e.alive===false);
+    }
+    const nodes=t.nodes;
+    if(!Array.isArray(nodes)||nodes.length!==goal||new Set(nodes.map(n=>n.id)).size!==goal||!nodes.every((n,i)=>n.id&&String(n.id).startsWith(t.id+"-")&&n.index===i&&Number.isSafeInteger(n.x)&&Number.isSafeInteger(n.y)))return [];
+    if(stat==="cryptBraziers")return nodes.every(n=>n.type==="brazier"&&typeof n.lit==="boolean")?targets(nodes,n=>n.lit===true):[];
+    const shotOnly=stat!=="relicSeals";
+    const rows=nodes.map((n,i)=>(hostState.switches||[]).find(sw=>sw.id===n.id&&sw.r115Trial===true&&sw.r115TrialKind===kind&&sw.r115TrialIndex===i&&sw.x===n.x&&sw.y===n.y&&sw.roomId===n.roomId&&Boolean(sw.shotOnly)===shotOnly&&((sw.active===true&&sw.toggled===false)||(sw.active===false&&sw.toggled===true))));
+    if(rows.some(sw=>!sw)||nodes.some(n=>n.type!=="switch"))return [];
+    if(stat==="mirrorSeals"){
+      // The correct prefix may reset on a wrong shot. Read the real
+      // sequence, not a monotonic counter or the greatest progress seen.
+      if(!Array.isArray(t.sequence)||t.sequence.length!==goal||new Set(t.sequence).size!==goal||!t.sequence.every(i=>Number.isInteger(i)&&i>=0&&i<goal)||!Number.isInteger(t.inputIndex)||t.inputIndex<0||t.inputIndex>goal)return [];
+      const prefix=new Set(t.sequence.slice(0,t.inputIndex));
+      if(!rows.every((sw,i)=>sw.toggled===prefix.has(i)))return [];
+    }
+    return targets(rows,sw=>sw.active===false&&sw.toggled===true);
+  }
+  if(stat==="merchantEscort"){
+    const m=hostState.r307Merchant;
+    if(!m?.id||!["waiting","following","rescued"].includes(m.phase)||m.targetRoomId==null||![m.x,m.y,m.targetX,m.targetY].every(Number.isSafeInteger))return [];
+    return [{id:String(m.id),roomId:m.roomId,done:m.phase==="rescued"}];
+  }
   // R477: bind optional encounters to their existing persistent state owners.
   // Missing mechanisms, incomplete generated layouts and retired targets are
   // not offers. The same IDs stay available to progress after completion.
@@ -594,6 +634,7 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
       remaining=remaining.filter(q=>independent.has(q.id));
     }
     if(spec.stat==="boulder"&&hostState.boulderTrap?.triggered)continue;
+    if(spec.stat==="merchantEscort"&&(!worldState?.rooms?.some(r=>r.id===hostState.r307Merchant?.targetRoomId&&r.sanctuary)||hostState.r307Merchant?.phase!=="waiting"))continue;
     if(remaining.length<spec.goal)continue;
     const selected=spec.stat==="wardens"?remaining:remaining.slice(0,spec.goal);
     return {...spec,...(spec.stat==="wardens"?{goal:selected.length}:{}),encounterTargets:selected.map(q=>q.id),targetHints:selected.map(q=>q.label).filter(Boolean)};

@@ -426,9 +426,9 @@ for(const [floor,id] of [[6,"tape-relays"],[7,"crypt-braziers"],[8,"undercroft-l
 }
 assert.match(floorTrials,/target:10/,"Floor 7 crypt trial must require all ten braziers");
 assert.match(floorTrials,/!W\.walkable\(worldState\.map,x,y,hostState\)/,"mandatory trial nodes must reject canonically unwalkable cells, including blocking decor");
-assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"torch",4,"crypt-torch"\)/,"the ten-brazier trial must guarantee enough trial torches to avoid a resource softlock");
-assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"coolant-ammo"\)/,"the coolant-valve trial must provide emergency ammunition");
-assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"crt-ammo"\)/,"the CRT sequence must provide emergency ammunition");
+assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"torch",4,"crypt-torch",trial\.nodes\)/,"the ten-brazier trial must guarantee enough trial torches to avoid a resource softlock");
+assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"coolant-ammo",points\)/,"the coolant-valve trial must provide emergency ammunition");
+assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"crt-ammo",points\)/,"the CRT sequence must provide emergency ammunition");
 assert.match(floorTrials,/const existing=\(host\.enemies\|\|\[\]\)\.some\(e=>e\.alive&&String\(e\.id\|\|""\)\.startsWith\("crt-sequence-fail-"\)\)/,"CRT wrong-order punishment must detect an existing live guard");
 assert.match(floorTrials,/if\(!existing&&typeof spawnPuzzleAmbush==="function"\)spawnPuzzleAmbush\(sw\.roomId,player,1,"crt-sequence-fail"\)/,"CRT wrong-order punishment must spawn only when no live guard exists");
 assert.match(floorTrials,/if\(!done\)\{if\(hostState\.objective\)hostState\.objective\.complete=false;hostState\.exitOpen=false;return false\}/,"unfinished required trials must keep the floor exit sealed");
@@ -436,8 +436,8 @@ assert.match(floorTrials,/FLOOR TRIAL: \$\{trialText\(hostState\)\}/,"the missio
 assert.match(floorTrials,/r115TrialReward:true/,"completed authored trials must award a high-tier Trial Cache");
 assert.match(floorTrials,/score\+=1000/,"completed authored trials must also award a meaningful score bonus");
 assert.match(floorTrials,/ACTIVE TORCH REQUIRED/,"crypt braziers must visually explain the required interaction");
-assert.match(floorTrials,/COOLANT VALVE \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"OPEN":"SHOOT"\}/,"coolant valves must visually instruct the player to shoot them");
-assert.match(floorTrials,/CRT RELAY \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"CALIBRATED":"SHOOT"\}/,"CRT relays must show their number and interaction");
+assert.match(floorTrials,/FORGE VALVE \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"OPEN":"SHOOT"\}/,"forge valves must visually instruct the player to shoot them");
+assert.match(floorTrials,/MIRROR SEAL \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"SEALED":"SHOOT"\}/,"mirror seals must show their number and interaction");
 
 
 for(const html of [canonical,alias]){
