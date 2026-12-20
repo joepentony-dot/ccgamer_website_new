@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "design": "immersive-arcade-bezel-v1",
+  "productionApproved": false,
+  "desktopOnly": true,
+  "auditReportSHA256": "e99c6ea207a2fab38d078ba17e2c5ba89dce77c02044d6ef535a6a559350eb13",
+  "archiveSHA256": "efcdc4f9dd6fe7b9adcb65e72196a13d35c0cb3caceb79c45082da73f12c053d",
+  "entryCount": 396,
+  "shards": [
+    {
+      "file": "part-00.json",
+      "sha256": "565734bd54f034a7488beaa82b40906e388d219d1c211c505a5e2496edecf172",
+      "count": 24
+    },
+    {
+      "file": "part-01.json",
+      "sha256": "ca91306a5ba6155a8088e7ea9a67804378546de71063dec9df742957a6caacb7",
+      "count": 24
+    },
+    {
+      "file": "part-02.json",
+      "sha256": "8a44965dadc846f2873c915ee59eb7d6651a240906848383a56ac5b2ce1695af",
+      "count": 24
+    },
+    {
+      "file": "part-03.json",
+      "sha256": "a1dd8f732cc64cef5b9372ae1eced37fb122e2713c14d768aecda5ce302e5d09",
+      "count": 24
+    },
+    {
+      "file": "part-04.json",
+      "sha256": "e85eaf58ddd8003022a07a1eb0cc9ac3802552bf7c4bdea2323d775810c8bbbd",
+      "count": 24
+    },
+    {
+      "file": "part-05.json",
+      "sha256": "fe221b208a44153f10ac21dfddf091527d676fd427a97f7ce94d3c9873f46caf",
+      "count": 24
+    },
+    {
+      "file": "part-06.json",
+      "sha256": "06a2b96bfe35863335d1109cd8d0b4b75906bef80f1767f47ebfaa8f76371c2d",
+      "count": 24
+    },
+    {
+      "file": "part-07.json",
+      "sha256": "1944f8cb5efd2b3c25f8c2ad125cad8e9ce8eeb6f9dfd1a0fb78ffed65815a6e",
+      "count": 24
+    },
+    {
+      "file": "part-08.json",
+      "sha256": "7b0fd7ba386459efb32f14052f7f493667db33f0c66c0d1f42b06a6807496e70",
+      "count": 24
+    },
+    {
+      "file": "part-09.json",
+      "sha256": "d7d4f4f5dbe45739b6ffcdd0c6146f445730bb79a02e024f1af11ad2b0cee20d",
+      "count": 24
+    },
+    {
+      "file": "part-10.json",
+      "sha256": "07691c6f091437a673908a89663683e934765f35941391281589f65ffd9b1cd4",
+      "count": 24
+    },
+    {
+      "file": "part-11.json",
+      "sha256": "cccd12af92633fa49e2367e513402228bb4231c3dcf194c81288231f30851681",
+      "count": 24
+    },
+    {
+      "file": "part-12.json",
+      "sha256": "13688a8cac87bf39005868da9b4ef8c59728699c8a1c059c5ca11afe714ebcd9",
+      "count": 24
+    },
+    {
+      "file": "part-13.json",
+      "sha256": "ac419a2f6b0d3759f1ac44dc926cada6230a75fbd9fcb949a4a1cad543c7f5ef",
+      "count": 24
+    },
+    {
+      "file": "part-14.json",
+      "sha256": "0ce3ef1f99f0320b9c09570aa3b0bc82d648181a4a7ba3aed106af16bbc807ce",
+      "count": 24
+    },
+    {
+      "file": "part-15.json",
+      "sha256": "4f752c6bb4bd6d761ccf98b1ccdfaaea492a9326e22c6628e3c298b2ca77302c",
+      "count": 24
+    },
+    {
+      "file": "part-16.json",
+      "sha256": "137830e2f32a8cb19f3eaae5ad928baa9ab6568d628eae4f4a994c2ccad415bc",
+      "count": 12
+    }
+  ]
+}

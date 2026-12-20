@@ -140,3 +140,52 @@ catalogue layouts as legacy. Final individual composition, visual approval,
 all-449 corrected-style rendering and qualification, fresh-main alignment,
 independent review and production merge remain outstanding. No production
 enablement. £0 additional expenditure.
+
+## Immersive batch expansion — 20 December
+
+396 additional actual immersive bezel WebPs have been rendered (total corrected
+candidates **399/449**, including the three prior pilots). The original artwork
+source is the owner-authorised official LaunchBox Commodore 64 metadata record:
+each selected source file was downloaded from the official image CDN, matched
+against its published CRC32, decoded, SHA-256 pinned and verified. The 396 new
+cabinets comprise 152 fanart backgrounds and 244 integrated cropped cover,
+reconstructed-cover, flyer or fan-cover illustrations, each paired with a
+transparent Clear Logo. Source records, region, dimensions, per-title
+compositions, unchanged media identity and output digests are retained.
+The earlier pilot renderer's exact geometry and Arena exclusions persist.
+The revised focal-subject placement prevents centred figures on simple
+backgrounds from disappearing completely behind the live gameplay rectangle.
+Original illustration crops are candidates, not automatically accepted;
+portrait-cover crops may still show a portion of title/publisher marks, and
+individual artistic composition/edition review remains mandatory.
+
+The official metadata research manually reconciled 48 previously unresolved
+record identities (e.g. original Boulder Dash versus Plus, System 3 Last Ninja
+versus the Ion homonym). 39 of these produced fully checksum-verified source
+pairs and actual WebPs. Four unresolved records are deliberately held
+(Android Nim missing verified source, Bionic Commando PAL/NTSC variant,
+Congo Bongo differing conversions and Face-Off media identity). 38 source
+intakes failed, largely source CRC differences, and 12 titles still require
+record or clear-logo resolution; the exact 50 outstanding slugs and source
+errors are retained in the evidence ledger. No title is substituted with
+another platform or unrelated art. The 396 new renders occupy 215,481,630
+bytes; each is at most 1 MiB. All 396 passed real Chromium SHA-256, decode,
+opaque-black 832×624 aperture pixels and checked-in CSP with exactly one
+image request. This does not constitute a 396-game playthrough, owner visual
+approval or proof of all editions. 142 are exact title/year/publisher metadata
+leads; 254 require edition or manual record review.
+
+The immutable original audit and individually curated manual-record list feed
+a hash-checked, sharded registry in `docs/desktop-immersive-source-pins/`.
+`scripts/build-desktop-immersive-batch.py` reacquires only the pinned source
+bytes outside the repository and reproduces per-title crops and palette, with
+current 449-target route/media/sharing checks and failure on altered sources.
+The separate review-only candidate workflow renders and browser-qualifies the
+batch from that registry and retains the resulting assets, without changing
+the live production manifest, feature gate, mobile UI, protected Arena
+cabinets or scoring. It uses standard public repository CI only; no purchased
+resources, external paid service or production activation. Exact local render
+hashes, pending source decisions and browser result:
+`docs/desktop-immersive-batch-evidence.json`. Independent review, fresh-main
+alignment, visual acceptance and qualification of the remaining 50 are still
+required before promotion or merge. £0 additional expenditure.

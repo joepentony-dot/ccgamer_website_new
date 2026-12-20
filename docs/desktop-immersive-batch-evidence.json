@@ -1,0 +1,2557 @@
+{
+  "version": 1,
+  "design": "immersive-arcade-bezel-v1",
+  "desktopOnly": true,
+  "productionApproved": false,
+  "scope": 449,
+  "priorPilotCount": 3,
+  "newRenderCount": 396,
+  "cumulativeRenderCount": 399,
+  "localCandidateBytes": 215481630,
+  "registrySHA256": "2d7f475962e24926c8f407310657d59a2feab5cb98d26290e086e7a6d62cd2a2",
+  "renderFailures": [],
+  "renderSourceTypes": {
+    "Box - Front": 161,
+    "Fanart - Background": 152,
+    "Box - Front - Reconstructed": 78,
+    "Fanart - Box - Front": 3,
+    "Advertisement Flyer - Front": 2
+  },
+  "metadataStatuses": {
+    "exact-metadata-lead": 142,
+    "edition-publisher-review": 120,
+    "manual-record-review": 39,
+    "edition-year-review": 47,
+    "alternate-title-review": 48
+  },
+  "pending": [
+    {
+      "slug": "20-tons",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "4bcc2c1e-0141-4fb8-b74d-a1f3cf5b6265.jpg",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "720-degrees",
+      "reason": "source-intake-failed",
+      "metadataStatus": "manual-title-research",
+      "errors": [
+        [
+          "r2_49b06990-05a8-4018-b5ad-3710d627c410.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "android-2",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "662022e5-d4e1-4651-9687-8c2f9d8f6203.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "android-nim",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "manual-title-research",
+      "errors": []
+    },
+    {
+      "slug": "bionic-commando",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "manual-title-research",
+      "errors": []
+    },
+    {
+      "slug": "blockbusters",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "manual-title-research",
+      "errors": []
+    },
+    {
+      "slug": "bocce",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "alternate-title-review",
+      "errors": []
+    },
+    {
+      "slug": "brian-jacks-superstar-challenge",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "82eea80a-fbca-4800-ba20-3e272e090716.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "bullys-sporting-darts",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "90a371af-e979-464a-aa4c-61b9d094baf8.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "card-sharks",
+      "reason": "source-intake-failed",
+      "metadataStatus": "manual-title-research",
+      "errors": [
+        [
+          "affad73e-61d1-48ba-9ff1-8d12efcaf10b.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "chuckie-egg",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "24507291-184b-435e-bb27-10ca12b25b68.png",
+          "ValueError",
+          "CRC mismatch"
+        ],
+        [
+          "b409554c-8caa-4e1e-aa03-4b4114975efb.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "cobra",
+      "reason": "source-intake-failed",
+      "metadataStatus": "manual-title-research",
+      "errors": [
+        [
+          "r2_7c1e1c35-2b52-416c-a1de-b5fb830c89db.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "congo-bongo",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "manual-title-research",
+      "errors": []
+    },
+    {
+      "slug": "cosmic-tunnels",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "c44a57d2-d178-43e0-a891-b2cb5329351b.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "creatures",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "19d71821-b148-4128-8c20-3ec6cd0749d2.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "crystal-castles",
+      "reason": "source-intake-failed",
+      "metadataStatus": "alternate-title-review",
+      "errors": [
+        [
+          "b8eff932-75ea-432a-85df-a87e4ead9a79.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "cybernoid",
+      "reason": "source-intake-failed",
+      "metadataStatus": "alternate-title-review",
+      "errors": [
+        [
+          "r2_c47922eb-7b53-4001-8992-3b0ed24547ef.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "face-off",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "ambiguous-c64-title",
+      "errors": []
+    },
+    {
+      "slug": "falcon-patrol",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "30e6c654-9bd7-4b5b-bfe0-11487bfd32d3.png",
+          "ValueError",
+          "invalid source format/dimensions"
+        ]
+      ]
+    },
+    {
+      "slug": "fruit-machine-simulator",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "b1293c03-d06b-41be-80e0-fb2fe4142174.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "ghosts-n-goblins",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "da6465f9-5319-4f3e-881e-bb18d6fad3a8.png",
+          "ValueError",
+          "CRC mismatch"
+        ],
+        [
+          "ac76e55b-8693-4b82-b5b8-4f8a32a03d13.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "grand-prix-circuit",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "a103e777-bd41-4734-9c4a-501bfaa05d79.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "henrys-house",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "7d1cd3c7-bd4a-4f72-97db-fd840536d623.jpg",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "infernal-runner",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "754877b8-8273-43d9-bb25-4edea9790a5a.jpg",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "insects-in-space",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "a59120ff-747f-4126-a6e0-e5f8d505810c.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "kikstart-2",
+      "reason": "source-intake-failed",
+      "metadataStatus": "manual-title-research",
+      "errors": [
+        [
+          "f4f418f2-2aad-476f-b7fc-cbc6b4090500.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "kobyashi-naru",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "3b11df66-f64f-427f-8227-6c87a4336f24.jpg",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "kung-fu-master",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": []
+    },
+    {
+      "slug": "laser-squad",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "3b2b6123-7fe8-4d6b-8833-b4cc3d97ddf3.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "live-and-let-die",
+      "reason": "source-intake-failed",
+      "metadataStatus": "manual-title-research",
+      "errors": [
+        [
+          "f9582f9f-d846-4ff4-bf30-7cbd4a0c960d.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "micro-mouse-goes-debugging",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": []
+    },
+    {
+      "slug": "mikie",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "1eb5ffc0-0f9f-4412-ad82-786ef4124355.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "monty-on-the-run",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "ba809bd1-c35c-48f0-b77c-f2faca0f1d98.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "night-driver",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": []
+    },
+    {
+      "slug": "one-man-and-his-droid",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "r2_d5beb70b-f3dd-4abb-9cbf-d1da337536ae.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "painterboy",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "ea34a417-6b02-4edc-b6bc-f4fb3b762f33.png",
+          "ValueError",
+          "logo has no transparency"
+        ]
+      ]
+    },
+    {
+      "slug": "pitstop-2",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "92b31ab2-84c0-41b9-ab12-75082e88ac55.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "project-firestart",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "3559dc4d-da1f-4829-9544-ee8814552905.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "samurai-warrior-the-battles-of-usagi-yojimbo",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "ba9ecfb2-bbac-4dc2-8f50-aa3eb9408618.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "serenade",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": []
+    },
+    {
+      "slug": "skool-daze",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "3d79a5e6-bb8d-4e3e-b780-1f93924d641f.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "slalom",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "ambiguous-c64-title",
+      "errors": []
+    },
+    {
+      "slug": "smash-tv",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "r2_a8888558-0d84-433a-9421-f1b238192c7b.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "soccer-boss",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "c969462f-ee7e-4022-85d2-95fddf7f0f61.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "southern-belle",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-publisher-review",
+      "errors": [
+        [
+          "f9f1bf9b-913b-4074-88d7-51d51ede0e80.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "spellbound",
+      "reason": "manual-record-or-clear-logo-needed",
+      "metadataStatus": "ambiguous-c64-title",
+      "errors": []
+    },
+    {
+      "slug": "strontium-dog-and-the-death-gauntlet",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "7b50a1fd-873e-4c64-b91f-81eebc6fb149.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "the-hitchhikers-guide-to-the-galaxy",
+      "reason": "source-intake-failed",
+      "metadataStatus": "ambiguous-c64-title",
+      "errors": [
+        [
+          "6ff12875-009f-4c69-925c-87a53ff7c3f1.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "trolls-and-tribulations",
+      "reason": "source-intake-failed",
+      "metadataStatus": "exact-metadata-lead",
+      "errors": [
+        [
+          "37f91354-8bf0-4609-a93b-cca2fefa5e01.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    },
+    {
+      "slug": "x-out",
+      "reason": "source-intake-failed",
+      "metadataStatus": "edition-year-review",
+      "errors": [
+        [
+          "b6a5d0aa-4a79-430a-808f-71c3951df0c0.png",
+          "ValueError",
+          "CRC mismatch"
+        ]
+      ]
+    }
+  ],
+  "localRenderDigests": [
+    [
+      "ace-of-aces",
+      "7423e653ada299e7195216a6aada5e030911d4ffb565d8ae6b6bb047e4856490",
+      466586
+    ],
+    [
+      "action-biker",
+      "90396f9f51dd05e6de53a40a7f79aafa15e9e46510cbd1669b00b441ae38ca67",
+      640206
+    ],
+    [
+      "airborne-ranger",
+      "fc7c68004776c8aaba7f886e66232181f21193a3fd0168909d6522e082b4a19a",
+      616916
+    ],
+    [
+      "airwolf",
+      "e09193922c6b86a87276adb025440584acb18e610b8e3bd5c2f7cf1f03463c57",
+      602128
+    ],
+    [
+      "alcazar-the-forgotten-fortress",
+      "7970293a726d942a4979a5c708914ab95e8acf8b9e7a04a1b2c3f17cfcaa3c71",
+      710360
+    ],
+    [
+      "alien",
+      "2fcc5291d75c5b896b1162d0905e8a3d1ebd10102a3824b5bf7823f62bfe1ba9",
+      416892
+    ],
+    [
+      "aliens-the-computer-game",
+      "8fd9b297a754a40bb4e383cb824a2c360b94967f2247c8dea7c3e36a9dfc8382",
+      410330
+    ],
+    [
+      "alleykat",
+      "2e882fcf9d648af68d080cb3cf87ede7c9c8593c3b17130daeb3bb85cc21b460",
+      438092
+    ],
+    [
+      "american-3d-pool",
+      "642621b5b20d17bb0713f21b1326030a9ed6801f3776ed4733eeccd7f044af0f",
+      362036
+    ],
+    [
+      "andy-capp",
+      "8084d9466236529128a1f65d4dc710268a06c7e1855496b85ae58d4df3257ba3",
+      122134
+    ],
+    [
+      "ant-attack",
+      "d9efaa9a17ceecd561652ec4a0c4cb5d904183b55d3a5acc1d9b8b3c566bfce3",
+      466508
+    ],
+    [
+      "arcade-classics",
+      "7c14a5460797e736c3aca3554bc580080ea0be2fc9a6473e9dbb76649e9174d5",
+      587774
+    ],
+    [
+      "arcade-flight-simulator",
+      "2b3306120d7639863f55dbec530ba3fc202ce91bd2fcf288b96e1bfbb4a39940",
+      479280
+    ],
+    [
+      "archon-the-light-and-the-dark",
+      "6314e6de7fd52eea01754438883a6f27e8856a60fa28fc2433fa868ed330ab35",
+      353698
+    ],
+    [
+      "arctic-shipwreck",
+      "bf4615638f894ec9401fc700e277716a4e8da5c76fb62f3f02339f5b55195a6b",
+      323274
+    ],
+    [
+      "arkanoid",
+      "065c4812aedad09ad1aea328112d79da9a78c82a0a0d806d41c0a1f4b674cd75",
+      103586
+    ],
+    [
+      "arnie",
+      "7c96bfbffb02fa1211db9f0be208f3bd6083697d11a890b2fefd029c3cd40a26",
+      334028
+    ],
+    [
+      "asterix-and-the-magic-cauldron",
+      "0be84f3088e225d6232855b0fab709625f8031cc6f221dd6ec331aab7e9ead92",
+      222498
+    ],
+    [
+      "attack-of-the-mutant-camels",
+      "ffffe1c56f55b114c068b5977d5e643f2cfe4c574e7fabc562f198252b943dd8",
+      294262
+    ],
+    [
+      "auf-wiedersehen-monty",
+      "b05136ae6345751eee7b1aa9762c0291fe5ec8939d7595ba7b6751763a054f3d",
+      423018
+    ],
+    [
+      "automania",
+      "fb9097ea8578ce9f4ab3fe125989b1685363b54bce815daa8bb73cc856f650cf",
+      860552
+    ],
+    [
+      "back-to-reality",
+      "1509d329d54bbc41a154e72c931065054352b5c41843fa1f46b55d7ed0762df8",
+      979150
+    ],
+    [
+      "back-to-the-future",
+      "337c68060e0d44bfd92da9ffbb96eadade1c79cc2845e6b863b42efb00954c1a",
+      683960
+    ],
+    [
+      "badlands",
+      "8097fee9945fc410cfd8450cadf42d1321d6dc8606ca57b7cfcc46f1edb180d6",
+      597822
+    ],
+    [
+      "bangkok-knights",
+      "60d7ca15d091cb0ba32772e4e32fbadf7ee63a5d44f5920c9f1ef8f0fe0ba9c3",
+      381048
+    ],
+    [
+      "barbarian-the-ultimate-warrior",
+      "6fe2b637af030ef492009ec42ea630914e747f319954718abf2836ec2b96e4f9",
+      604540
+    ],
+    [
+      "barry-mcguigan-world-championship-boxing",
+      "3c181c31735b2594b0ee9535271d00f8c9dec6edd2b3b3046980d0f74deaf209",
+      326026
+    ],
+    [
+      "batman-the-caped-crusader",
+      "01ab7653c1787df7cbc41adc10e09c7a1db7cc6e8ccfd4dc098264303add29b6",
+      568300
+    ],
+    [
+      "bc-bill",
+      "c72a759cdedcf78b47a4014c9187dffaaee93df642b8946a644d2935dc277984",
+      773914
+    ],
+    [
+      "bc2-grogs-revenge",
+      "4a19c53012dc4107d3f84351317a9970b0b17ec39ba9d64a84c4658cf5af8692",
+      830626
+    ],
+    [
+      "bcs-quest-for-tires",
+      "a46c672352603c0100c81e1c6d7647f952a789544a9fa297ca528993a44ff9a4",
+      406538
+    ],
+    [
+      "beach-head",
+      "f85d53f88b3c9697e2e0f45b36be74e3b913d63d21d9a5c153379faa794771bb",
+      318996
+    ],
+    [
+      "beach-head-2",
+      "dc755e66dde09d71ca4a8c6d4b29fd46420908df8517eee5fe5c39ca3e3a165e",
+      510680
+    ],
+    [
+      "below-the-root",
+      "39f3a438605fbec9dd806ac756c8030a2e596bb8924c3088640b61aff5278259",
+      627454
+    ],
+    [
+      "big-trouble-in-little-china",
+      "af42c16f1cbfdb08654bfa0a767202283131a641cd3e02d1248dee91f0097f0f",
+      820918
+    ],
+    [
+      "bionic-granny",
+      "b1cf8498d2f9b1f387e3791a82f21169628cca743554c28473a1447a882e2536",
+      637516
+    ],
+    [
+      "bismark",
+      "ffca85478f8db07c78cb9a87b60c3c3fcb6858dede9e2fa85724e4c272fc8301",
+      291652
+    ],
+    [
+      "black-hawk",
+      "6091081ee36e199802db52b7a85501aae964a6eab6f8231ea29de78316c07cf5",
+      377558
+    ],
+    [
+      "black-knight",
+      "51564e6648231b5bf9f8f73ea38f862d3b098514f322e9b87f6136dac4e1ffc3",
+      372460
+    ],
+    [
+      "blackwyche",
+      "43fae84c1e3799c505ea17c678bc3c8ee9b3ede0cbc6cdaf00398bcc0e5a4d6b",
+      484502
+    ],
+    [
+      "blade-runner",
+      "cb43326668de76863005fd5215b51317c0bd36b5ca502b06eeb543107d1c06ef",
+      722568
+    ],
+    [
+      "blagger",
+      "6143bf903d20b2008833f5ca2ec6e4380bba903f5da09b9f52fbf5bf4f9ddb5d",
+      470028
+    ],
+    [
+      "blagger-goes-to-hollywood",
+      "d718feebc4e9452285c40ac5aacd5aca46748d446031b59183d3c109fdf06e8a",
+      652072
+    ],
+    [
+      "blue-max",
+      "7ea056b676fc9f395bef173f88b1eb8121ef8e213f2c708715977776d67c1518",
+      594946
+    ],
+    [
+      "bmx-kidz",
+      "e8e91f4bb4c040371797d9322ac7cfce76dccff6cb30f511f5f14525439dfaed",
+      474826
+    ],
+    [
+      "bmx-simulator",
+      "f4514d995c23fb1f3c3027c469637ccd2dda4a3ecc23989868078a5946f7026e",
+      627846
+    ],
+    [
+      "bomb-jack",
+      "b79b462f3dfe19a2387636740e9adb3e66d1fde917d45e0d7a11a4250b828ea9",
+      593158
+    ],
+    [
+      "booty",
+      "fe1e71b6b7f4ebec96517a08090824bf377159d069146718a312722304bf961d",
+      600466
+    ],
+    [
+      "boulder-dash",
+      "7ff9751b6231f1adf15aa6180d8e449585b51af52876d32c1657e1fb5745a291",
+      99804
+    ],
+    [
+      "bounces",
+      "ec6e15bd4a5706eee2042b33641a05cacb0650c3ca9129f0b7599d822b75a59c",
+      502212
+    ],
+    [
+      "bounder",
+      "9d83f935fcd2aeca62dc7fed1154f81ad2fe50f5350c13551b7e557e8e381e6c",
+      340980
+    ],
+    [
+      "bozos-night-out",
+      "ea779cab129c9fea27be9c8996e8d8028986e865f2f953efa07fee8dd6911729",
+      268024
+    ],
+    [
+      "breakdance",
+      "a2a06a4f5e3237731f83a7851353a81f94ece86a0415fe0c571cc43f719b9d7f",
+      765296
+    ],
+    [
+      "breakthru",
+      "cebdbd5358b7b55b6712f0916b57c506b3192c6e4ab4a139767d98b7ecb2b91e",
+      689418
+    ],
+    [
+      "brian-bloodaxe",
+      "abade5a3b3b0c594e1f0814f1db65739a71ef5295eae0f971c7787bbfe1752e8",
+      370200
+    ],
+    [
+      "bruce-lee",
+      "00e79d43b640007e03aee6a4002cd796446c3e8c06bda63ada03af42fed65f32",
+      692150
+    ],
+    [
+      "bubble-bobble",
+      "e045f13ea32215d6ad05735eb2bd92361aabbc0bb155f0dcb5671c5513834fda",
+      628454
+    ],
+    [
+      "buggy-boy",
+      "caf38bffc4353f335b5c7368dbac3775fdb5c2a6de7959934881db2953424387",
+      570656
+    ],
+    [
+      "california-games",
+      "a349aa019ed52e281c44bee54b3580ba6a531a7d28296515fb69827d03ce0fa3",
+      375230
+    ],
+    [
+      "castle-master",
+      "3c784159129325fb01cd0d56ce1d1899ec92c78e1d4b203817c182af347e22dd",
+      453788
+    ],
+    [
+      "cauldron",
+      "119f9c5f1eb295c34473d8b3854e819ec2371eb46cbc6b547bb8f3bad3482bac",
+      462572
+    ],
+    [
+      "cauldron-2-the-pumpkin-strikes-back",
+      "fb89dbc0e72bf9c3b31ea77ddeb3f2c32370fb45bea0294c7c10200ff40456f2",
+      381238
+    ],
+    [
+      "cavelon",
+      "603ec3f8aafa0f4548bd24cc5e3f6d90cfc51df70e003391c03b48b3213a9213",
+      538172
+    ],
+    [
+      "chiller",
+      "a4174e9657c90fc9447c1629235494c106a2354a8dbcb320e782661e635e1166",
+      620700
+    ],
+    [
+      "chimera",
+      "ee9a09f761bad5751c660c9a892c09de03591587cf0876cc8a0cff47217fa316",
+      674354
+    ],
+    [
+      "china-miner",
+      "8606316726153c4b2b7aa05f2181633cae89c289e0e227849eb62c376b6a2572",
+      649746
+    ],
+    [
+      "choplifter",
+      "6dc52cc585abdb18ef92be630ad41869e7f6db0a4acf3ae89b2ece09a040c31a",
+      519516
+    ],
+    [
+      "chopper",
+      "db70c4a8d1fa09785e86522be95c48862abfd7e4a4768dadcd5017598f76031c",
+      709320
+    ],
+    [
+      "cliff-hanger",
+      "e66919569d14215d62a2df575cc1fc0a299dda454cbfaf7a71a177fac4208a5c",
+      618348
+    ],
+    [
+      "combat-school",
+      "2f6bb93ec14e2578900f68f46db19ebfbb6b9457a5b6362e1bbd9a22fc01f9a9",
+      493666
+    ],
+    [
+      "commando",
+      "8e9ffc29b4ca6b060454001c01e33be917d86391c70195c22753946d69631276",
+      685110
+    ],
+    [
+      "cops-n-robbers",
+      "9fdbae70b453a0a8bb7d1fa97954348dc52a9b9a973d202b5f12f585c78151dd",
+      693662
+    ],
+    [
+      "cosmic-convoy",
+      "befb067225769a1145ff85a34ef4293f6be86fa4548452714f1025e8051ebaa5",
+      697008
+    ],
+    [
+      "countdown-to-meltdown",
+      "40b316f682cca3870c645f1710ad9f6ddfe14368bac5a4ffc25c218dde853931",
+      506544
+    ],
+    [
+      "crazy-comets",
+      "783d4a8334bb79cc7a2e58f3bdfae1f4c255b42215f9183b16792ee69435e31f",
+      505524
+    ],
+    [
+      "creatures-2-torture-trouble",
+      "8abadacf6155c0d31e5afaca90810c4aad2ba6eb0572689fc9668c498a98c01f",
+      551808
+    ],
+    [
+      "curse-of-the-azure-bonds",
+      "af0351ef57e0ae09d4991907ddbd05a628460a14d5f70b6e26f90d0a11798c47",
+      584900
+    ],
+    [
+      "daley-thompsons-decathlon",
+      "0ed910b2d7cbadf1cd9cd599082e8aac58398f97dd1e672b04080aedd12821d0",
+      460532
+    ],
+    [
+      "dan-dare-2-mekons-revenge",
+      "1b790f0a6037530006b5c468a214937d62ed29e8b25f878d6d1525ec131f271c",
+      667766
+    ],
+    [
+      "dan-dare-iii-the-escape",
+      "737665ab753060efcffcfcb5c19b7c65e3309317f7eeada336af4e90acbb4a1f",
+      446224
+    ],
+    [
+      "dan-dare-pilot-of-the-future",
+      "71d678be64ea06525a164c518fed2eeb20066751267b30109d00f149c1c2ee9f",
+      626656
+    ],
+    [
+      "dancing-monster",
+      "7462cefa53d3fc98a40d04aab2cc8de4563726c3e634692679f033cbf336aba8",
+      536684
+    ],
+    [
+      "davy-king-of-the-wild-frontier",
+      "79baaa922f5ff77cfcd61e042255cddd821d806b5834b103c373f5bab0156f84",
+      794490
+    ],
+    [
+      "deactivators",
+      "7a35e66ffeb76ce420f3e6c3f575273c1bd08caa0481197e20f11f768bc8de56",
+      471466
+    ],
+    [
+      "defender",
+      "7f4a729af9306e5aa03486551eb8cb0f74369209bc796525d9a427a78ecbd931",
+      315570
+    ],
+    [
+      "defender-of-the-crown",
+      "6b8c05d95b5576ae4c077d5e1511bc1246074186639b47e654d23e3198ad82cb",
+      435464
+    ],
+    [
+      "defenders-of-the-earth",
+      "12eeca81d5f5b33bcfea4a36a5324a32003fc3362ccc88d699457cff174cb1a0",
+      548332
+    ],
+    [
+      "deflektor",
+      "618e57c05f65e9ec8c5e87fd4b90a516ea6ee3d450cb1b989b35598a2c911a19",
+      462530
+    ],
+    [
+      "delta",
+      "9e2a858e05e2879bdae88bdcdb5938a7cccb69856cfe49fe7400db12dbc04526",
+      448664
+    ],
+    [
+      "derby-day",
+      "b4fcf14f81a5805866dc1bd4ddf4c2a85151ead4671b4f3540d04c24891c1ae2",
+      449720
+    ],
+    [
+      "die-hard",
+      "d7fa388b864eaa10d28633c4843f256a4286f87d2ad4a542b8bc98d803c33c51",
+      583352
+    ],
+    [
+      "dino-eggs",
+      "0fc03ea0e96e516b613e6f7ab65dba990255f24115b0e05c8b2de7634c482a3f",
+      870542
+    ],
+    [
+      "dizzy",
+      "130dc60fd1ea90ee9ec06e3f72df8b521e2f324f65d022993385462d311a683f",
+      488232
+    ],
+    [
+      "doctor-who-and-the-mines-of-terror",
+      "6de12f4d40265f5ee0494dd790a4c7aee56519455af9e738f1a7cb88967c8148",
+      476376
+    ],
+    [
+      "donald-ducks-playground",
+      "ca4107fe067c8c728dfcdac4fa7fad71cd60024a3fff56548cb0993642960787",
+      418698
+    ],
+    [
+      "donkey-kong",
+      "bc90b0828bf6153607c17a050f6bdc1e7a54248708dd9b8e08b0914ba4d35ce9",
+      485172
+    ],
+    [
+      "doriath",
+      "0f058394d17307b6ddbddebf1056acd1fb1899c80a2aabc5063f473e09ec3dc2",
+      645652
+    ],
+    [
+      "dragon-skulle",
+      "f56683731ee2815ff62880fe3ff19bcda0b83cbca022bb69d633e91f6e777939",
+      678774
+    ],
+    [
+      "dynamite-dan",
+      "2e4100a600493088d3ba0d906d2801ddf3e42142a8c00fc8942b6ef8b6e4dd54",
+      515638
+    ],
+    [
+      "eddie-kidd-jump-challenge",
+      "67255bf8ae875cd40cfd8ac08207f2da65bc3a21a945b7260454772fa513a6ad",
+      790008
+    ],
+    [
+      "elidon",
+      "c4c0d8b077afe0ccfa02ec6eeb985a35375b73f16ce0b572ae4fa287d9cb29ff",
+      412930
+    ],
+    [
+      "elite",
+      "4f709c3a92d8d317620ef663d0da21cbee09149c098cc0afc805678ebbe83fee",
+      395170
+    ],
+    [
+      "emlyn-hughes-international-soccer",
+      "e2ea8817a263f98fa214f9b7eb744851c72f1c268fd42ebb171dbfa21a202a30",
+      579348
+    ],
+    [
+      "entombed",
+      "0828abfd23c62c538cc324aa7334130015783c45d68992587c366b7154511e57",
+      756882
+    ],
+    [
+      "escape-from-the-planet-of-the-robot-monsters",
+      "891cc8251fe513f7984a567dc32dbd63114afaad3f783285929d4f5d624f450c",
+      575730
+    ],
+    [
+      "everyones-a-wally",
+      "f16d65a0c2eb8791fce117b308e5bf6bce7228e437d4ee1dbf6249880ec11b79",
+      720784
+    ],
+    [
+      "exile",
+      "3795c60f153c355e1d2a708876adbdb8e5c7e8887fcc96e168d6012b1acae884",
+      384236
+    ],
+    [
+      "fernandez-must-die",
+      "e6cf5db08c20e22d63299846cdfdbed95ca833422ba753319fe97a02c22dd58b",
+      608690
+    ],
+    [
+      "feud",
+      "10990593bbb358782d249f8a88934c7ea7753ebf394e27b97dc4a2cf9d000466",
+      531872
+    ],
+    [
+      "fighting-warrior",
+      "cebd217222fb68ba6b69c8d8a33694b9457d048544afd331bdddebe94615017a",
+      654290
+    ],
+    [
+      "finders-keepers",
+      "ca5b9d63b4c872455226a164cfe9d3cff3e5211ca7e66daaf05fff3d74ef0205",
+      453758
+    ],
+    [
+      "fire-ant",
+      "1d17ce6b2697593420fe0d317faca2671da6d042523210fe94408a3612fd91ca",
+      580616
+    ],
+    [
+      "firelord",
+      "2261e1e499faa139c1dc866d6733a9fce1c2b6b57b60db6e532c47521fc13783",
+      615080
+    ],
+    [
+      "first-samurai",
+      "ecfa801f0b58ed323db86d28f894e538148385eac86bb18ef0a9a1816954ac7a",
+      524836
+    ],
+    [
+      "fist-2-the-legend-continues",
+      "c8c17cd195f35d819bb42ed6a1d365aa46299129b1bbdbed77f4c28c7255d452",
+      616082
+    ],
+    [
+      "flash-gordon",
+      "0ee6c4d7d988a5f82f5d1e2709a238228ac9785c1d6983c0a1dbf8aa6d182039",
+      808154
+    ],
+    [
+      "flip-and-flop",
+      "2a368fda1c20eaf2cd5c60a41f7fa8fedb5a267284fd8a0a98f14c0fb559f94f",
+      484116
+    ],
+    [
+      "floyd-of-the-jungle",
+      "b3724f71327cf0aaeed9f5b8992ae33f239cef9589f6480e06a22bfc130606da",
+      411756
+    ],
+    [
+      "flunky",
+      "4aa8d97df385341c6f153ae0c95c93de62b68d2a9dafcebaede06e598f791933",
+      519622
+    ],
+    [
+      "flying-feathers",
+      "da3f722177e432cdcf937d64e98b9a9e4e34d8fcb3932c057846075afbe4e128",
+      955238
+    ],
+    [
+      "forbidden-forest",
+      "850cc1f5fa68747e40029d380ab30387b21898d0ad34c80a96d3598a8703c762",
+      813638
+    ],
+    [
+      "force-seven",
+      "b3f3c0da5d60103aed536a39b3824594f27d213ace6634671721e55815fda3fd",
+      517710
+    ],
+    [
+      "fort-apocalypse",
+      "c2eae9c656a71993bb22e4767b9dd5435482f6c60ec443a5bc7224d87c4cad52",
+      426264
+    ],
+    [
+      "frak",
+      "811ed52449ff721ea881b0919283ef4639b1a16f3dce605315ea7249d147b313",
+      406188
+    ],
+    [
+      "frankie-goes-to-hollywood",
+      "8e4360feb014304a6f52f33194f491733c9b0cb93b0d962afc226ff5c4dcad54",
+      512376
+    ],
+    [
+      "freak-factory",
+      "f92b609d07c34ad2266bfbbde0b74223d6e7bb8e6d81d6c6f9b998645f51aede",
+      435136
+    ],
+    [
+      "friday-the-13th",
+      "a58259569bbdc3daf7d3e70d389ebd86c2ddc42d8465bd2cad2ba4bdc8dd3fb3",
+      270234
+    ],
+    [
+      "frightmare",
+      "f85a06b0f33fa7656991d8bab8f8285b2a3af424e11109af6af85f84a0a31a0d",
+      750140
+    ],
+    [
+      "galactic-gardener",
+      "7e84fec13cf0532e6d558e7906932f206d15c6da6e3415db30750bd3fcbe78b2",
+      573248
+    ],
+    [
+      "gary-linekers-superstar-soccer",
+      "1272768e1401c82b6d23550279a4a9843ed1c6d455b25cf460c51bf943de2b2f",
+      643100
+    ],
+    [
+      "gateway-to-apshai",
+      "4de30fc30bf25df275797b251c256792996177295382b591e565f77ce7235890",
+      522574
+    ],
+    [
+      "ghetto-blaster",
+      "c3c8de7fcaaab3902aa29471465c83e9392a8de686f6e773477c7cf787e40003",
+      601818
+    ],
+    [
+      "ghost-hunters",
+      "91cd047fc68a205ddf69adf9d590bc43ece186dbd4d5acbf6ca74604918c15e3",
+      687640
+    ],
+    [
+      "ghostbusters",
+      "3d1438669e402f84ff941722c507eebc977300889c15b0d415975377612e0962",
+      175422
+    ],
+    [
+      "give-my-regards-to-broad-street",
+      "daf30331502b6465318bc509585999f2f5132c582e8bbd0b1189a9ea81abbda8",
+      283574
+    ],
+    [
+      "gorf",
+      "f2b0942ae621610adbea44f08fb10b0f76346895e5d4debd3d163b597ef851d3",
+      567586
+    ],
+    [
+      "grand-prix-simulator",
+      "7fe6a78db1fe012f4e122c7b3a3616fa87cd56b91ccdac34c23b805905adeeda",
+      377686
+    ],
+    [
+      "grange-hill",
+      "8140f42af565b1b1593756a50c16d29f45f56a5892f96a8c2e0422556cc275a0",
+      635698
+    ],
+    [
+      "green-beret",
+      "9f3b78b04d0367b296de1f1a86f1b8100a42f3695787a376312320723cfde431",
+      770668
+    ],
+    [
+      "gribblys-day-out",
+      "afcdbf06a28a8ed6531a4198ecf2ef4c55ba0a374045cffbb52f04df35e7a8c1",
+      514950
+    ],
+    [
+      "gryzor",
+      "aa64ea3fb3be20c2d61b6dc0cb006a7a6cdaeb487fa8bcde4b1b75d33d7511ab",
+      613790
+    ],
+    [
+      "guzzler",
+      "29575cab1014e2b5410e433ee0056e7c97a5366bd33dbccb4b733c60b77ab6a9",
+      562190
+    ],
+    [
+      "gyropod",
+      "98b6e08a921ac994b6ead53ec78da4aee355e67a018a5b9517bf1b5df5e2c142",
+      432310
+    ],
+    [
+      "hacker",
+      "6565765c1441356439eb554c2bfeb0550c544c225a583501711f1cab351196d3",
+      518442
+    ],
+    [
+      "halls-of-the-things",
+      "069efc582668d240cc5702452447a3b2e0d71af49b43c0da478be4978cd8858b",
+      487372
+    ],
+    [
+      "hawkeye",
+      "58c56ef4a4c769c0147a41620baec182ff71b966b575fd03b21cfc63a182f256",
+      833022
+    ],
+    [
+      "he-man-and-the-masters-of-the-universe-the-ilearth-stone",
+      "ade9b9329c084b603f7206f9f5421822cef43475714aa9f8587b61872fe889d5",
+      652570
+    ],
+    [
+      "head-over-heels",
+      "34efb5d24a2c7f85c58badf56ae1a319081a1bbaff1dd36925a2e0800856fcc6",
+      367150
+    ],
+    [
+      "heartland",
+      "08307fe8896d3de0b6040bd0f3e1cda59912d3b4d3dab3d92bba54659afd48cb",
+      223424
+    ],
+    [
+      "herberts-dummy-run",
+      "c789398256a6ff3aabda220288440502fa43b0082ba19f3deb026690b2a746e5",
+      504028
+    ],
+    [
+      "hero",
+      "98b4078945a3f9b1a97189f64e6c561e05a03abeeeee823b2e4876fd1aaa7c5f",
+      372372
+    ],
+    [
+      "hero-of-the-golden-talisman",
+      "dad57524375c351d75566959beecdd9510826bcbc6d9d37b281d47307697ccee",
+      581112
+    ],
+    [
+      "high-noon",
+      "435aad3b16a112908185908a5e8f13edf13a2405a253919037d5607737dfa349",
+      680154
+    ],
+    [
+      "highlander",
+      "f3be4a84a27254510132b4062fd1a06a0975420d86d11f9080cf7970d4924fb7",
+      622960
+    ],
+    [
+      "hollywood-or-bust",
+      "1d28ee837f0a027abd12afa3f6852c89ead388bfff3051323abebb3b52bff662",
+      456898
+    ],
+    [
+      "hover-bovver",
+      "1106fb0aac7a3d6a7416aba878141f829986957eae2977a1a91970e83b636dbf",
+      583600
+    ],
+    [
+      "how-to-be-a-complete-bastard",
+      "a90d4f6549f522b4527e2647003ddb418bc73159a0dab6385db6a73d9e1ae659",
+      150922
+    ],
+    [
+      "hunchback",
+      "ac26c2bd044af3740e738522dc633996ef2cca4c5865a6440ddeb491139a9f67",
+      389784
+    ],
+    [
+      "hunchback-2-quasimodos-revenge",
+      "2f3a51705fac5834e62c4c71fe00990601bf4e7fd7747750ecd19e6c0a4093a6",
+      602198
+    ],
+    [
+      "hunchback-at-the-olympics",
+      "709a28355c2f7c076ad1d6a0ec4ebff932ceb93f2bcf7785daad97229141095a",
+      600090
+    ],
+    [
+      "hyper-sports",
+      "09afd45794c754545b5e468bccc41d8353874b839984d01a856ca8565b7b9557",
+      473090
+    ],
+    [
+      "ik-c64",
+      "1fa70213bab5ae37109c8a8118b24b565d65143256a4bf4060cadfaa1748bb26",
+      397808
+    ],
+    [
+      "ikari-warriors",
+      "539cc91d3cfc22701b0ccd28e92d27cacf2a96a965a91959c05e3a6632e45c54",
+      609452
+    ],
+    [
+      "impossible-mission",
+      "6d309afe65cc9e21f0389b08674c186235afd81c3aaa00bfb326683639f5035c",
+      582508
+    ],
+    [
+      "indiana-jones-in-the-lost-kingdom",
+      "3731384019b15c4be5d4453f0f260c641c40ac3719d40a05a2f0b37c84f0c7b2",
+      457138
+    ],
+    [
+      "international-basketball",
+      "d2b344229a2e4be055b393c8e6eb04778ca304a6f196c7c5d93adc7759e81ff3",
+      544476
+    ],
+    [
+      "international-soccer",
+      "55f1c4f172fb01adc119932b0aedc1c52fac4e9f9d0302b735e322cf7ec51f24",
+      607006
+    ],
+    [
+      "international-tennis",
+      "5987cfb4971f311e3d88fe8dfaaf87f9037a543a452088f158db48b36460f725",
+      765564
+    ],
+    [
+      "into-the-eagles-nest",
+      "37dac1e6921949ee2eaeba98845fa81a3510912d05e157e232e8a5240bcc3179",
+      548138
+    ],
+    [
+      "invade-a-load",
+      "b33f7ce18dae0a388cba2de0f20bb26b1ba5a5f8c616514e38db2af8816f5665",
+      90164
+    ],
+    [
+      "iridis-alpha",
+      "34a92d9e801c79f9c8643f8fcb0376fbab2214663b9d65872286c30769993730",
+      584730
+    ],
+    [
+      "ivan-ironman-stewarts-super-off-road",
+      "ce28eaac8629cb260e689607fcbbda7e03bc0a5abba7a8d7cd5ceeab35909195",
+      440202
+    ],
+    [
+      "jack-the-nipper",
+      "479c6edbd8f4cd2345039e2f01fd1d7564e7da4316edb08785e4d5dfa5fe92f5",
+      423796
+    ],
+    [
+      "jack-the-nipper-2-in-coconut-capers",
+      "7cc0bc6e9f9dcf75caee729ffb9a581040c90188bce79458019ce2bd619446c9",
+      798796
+    ],
+    [
+      "jammin",
+      "2af51967aad7830bf028e930c8daf0b3ff9a41a034fe86b643863d3f42f1e497",
+      551594
+    ],
+    [
+      "jet-set-willy",
+      "03e93487fe2742ea52b73721f305ea00d8a08b62a412e06ec31d4bc4d908e89f",
+      386568
+    ],
+    [
+      "joe-blade",
+      "a0870a88bfcbf7794477be4cbb1cb71d83705fb38f616fd12387656a092130d4",
+      630962
+    ],
+    [
+      "joe-blade-2",
+      "6e792bc8e180c8f464a85b56bd8668b1e1482a0cca265e9c481557e62a85b8da",
+      715580
+    ],
+    [
+      "judge-dredd",
+      "aec10548d5a5333e11094fe3f172c3d72d71661cb257c8c78e8b39309c193ce9",
+      342516
+    ],
+    [
+      "jumpman",
+      "38535a485404f2593cf9950b71746e82844dba917af7840556bf6a32b26f3f9b",
+      212432
+    ],
+    [
+      "jungle-hunt",
+      "4a1312e5690192b6b5f6b29f66a715509bcfdc8f15e5828bb289b0d612bdd5fb",
+      628464
+    ],
+    [
+      "jupiter-lander",
+      "f718b47ebc34b75d66d8d290beef788357167e3baaaf7a5db3c594db1c645c7f",
+      419042
+    ],
+    [
+      "kamikaze",
+      "f240ebbd1d5468f90c928ff222d37d479a85e42a0ec6984ba5ca5a87731c84ee",
+      704946
+    ],
+    [
+      "karateka",
+      "08cae632d8a6859b311254a6f5898f50b8afe7e7a8c434d36b1236fbebafe8c9",
+      373808
+    ],
+    [
+      "kickman",
+      "c86c3f8bb8148e8bca6f9943e8cd867f9105d20788117305633dcd5aa2ebb56f",
+      607684
+    ],
+    [
+      "klax",
+      "9c0d0e26b9c75bb27ffe28f162c70e6e93051b464f03742c2edea2d8e85a1c95",
+      547384
+    ],
+    [
+      "knight-games",
+      "0a02f45dba462a5f32c64b528307903fea8b6aea8bc60ee4d5831500e1669be0",
+      632894
+    ],
+    [
+      "knight-tyme",
+      "e8fc7e168391f86ab7828b73c5b9c24a78b8fd78c3cdbb618e8ff69e0780a0f1",
+      598696
+    ],
+    [
+      "knightmare",
+      "4d69eaf736ad52b808a5f9516fde138030997d4a6f1357f24994aeae42bf2155",
+      461722
+    ],
+    [
+      "labyrinth",
+      "3157a1d45337f44315da9b0c9f36bb6fbbd40fa5417610599b3fd124e5bfb6d2",
+      278548
+    ],
+    [
+      "las-vegas-casino",
+      "ac6e2e770fa6b256d7e85e77ef247c2a6eaaa794d2793469e7fc7bd0b640bb6b",
+      531646
+    ],
+    [
+      "last-ninja-2-back-with-a-vengeance",
+      "bc327451817c91f49f13587127cb2ada2cf686706dcdae63dda4ddb6b15304f7",
+      572818
+    ],
+    [
+      "lazarian",
+      "25aa0fb9931446f51a71d690d42023f14ef728a13c8726999c5436775d4e5c7e",
+      582866
+    ],
+    [
+      "lazy-jones",
+      "f23f89bfa5705eaa2b476ca8a0f24e755b84816584a95fad88c8ae242e2f2c0c",
+      518018
+    ],
+    [
+      "le-mans",
+      "0d1bf5c8374a311a0e010d6b2142815a9c7d90131a3a7978c3fe84961c285597",
+      427244
+    ],
+    [
+      "leader-board",
+      "638f4ba84bb3cb9676abe8a113fb5b29203831fd61dc2d13da25e5ddd10fb837",
+      482294
+    ],
+    [
+      "legacy-of-the-ancients",
+      "443cacfb015ab88872af0d4f05080e98cb83ce237f2cf3b11f30f7691464f578",
+      899062
+    ],
+    [
+      "little-computer-people",
+      "a6026e394a3c5a780006fc0d6d7f15d96d0a594f4757a299dbdb1aca987ff29e",
+      594150
+    ],
+    [
+      "lode-runner",
+      "f971843314a9125bc46ea8149e2fc7c9d63980631a46a77c33e15e550827f1a3",
+      50856
+    ],
+    [
+      "mad-doctor",
+      "30096a24a0c26914e31734e8272f0c3b7ce409b42bac89d575d6432bd39fa416",
+      305446
+    ],
+    [
+      "mad-nurse",
+      "c8ab64ffab75f65e4adc55256b25a12253d0d69d9c4d4367f56e962702c5d28b",
+      354136
+    ],
+    [
+      "magic-carpet",
+      "4ef447db4482b7074387e42a52ce233f4a0d77b041b72e9592e9032c8f7e67b3",
+      584796
+    ],
+    [
+      "maniac-mansion",
+      "73760f1b9b52abfc85ec46108c5d1146e91c75fe4091106daf0f9b32ec543f07",
+      692886
+    ],
+    [
+      "manic-miner",
+      "aec3a3f5e2f4f118a58365bf52001ef02b03c39fa6916c3b75fdf3614b3593de",
+      662034
+    ],
+    [
+      "master-of-magic",
+      "7b4f89c14a1a700e1a5db9d811ebc2d8e23edc31e230651976ac230af5717fed",
+      676844
+    ],
+    [
+      "master-of-the-lamps",
+      "a4f38073499338c8473e5262b10cfad1a5536b77ed243a15a87a3dd8bd4d01ca",
+      510590
+    ],
+    [
+      "match-day-2",
+      "99f92fbffffad3aa5bdf9115871f8009b54143d856ca14c60595a2a912d3c9d6",
+      625752
+    ],
+    [
+      "max-headroom",
+      "df49d64176ea3b37d3611a2a0f3b73accabcef625cb788f34b1aee9b630a6df2",
+      322186
+    ],
+    [
+      "mean-streets",
+      "24266c82c34a4ef947a9ee6b9f9edd3947569a9bbd74288c4d6bed64b0d64551",
+      568712
+    ],
+    [
+      "miami-vice",
+      "aabd1d46d86ed1ecdfb83277287ab626f91a2e43c89aa67e08517f4bc392e010",
+      425776
+    ],
+    [
+      "microprose-soccer",
+      "58000cb1707387ab8f7527f58c5e75f47e650aa7c5b57bb18889951c4e086d7f",
+      613092
+    ],
+    [
+      "milk-race",
+      "02588f2fc049596da4b486ad2cf9f18a32e64d9ba0e7c3a3f9a31fd4776a68bd",
+      904626
+    ],
+    [
+      "miner-2049er",
+      "69884c1f127092e4f31d41d262c2ac82430468d673acac4ffa85397017f3d696",
+      634436
+    ],
+    [
+      "montezumas-revenge",
+      "79d794340451ae03300fd5cc68ff6fa8fd58ffcff88f0d49efdb6e53f9fbe294",
+      877898
+    ],
+    [
+      "moon-shuttle",
+      "a6a17377716b3ff01299fc96fca55a7aa7cc74f728cc2ef498a7dfe4fab900f8",
+      595722
+    ],
+    [
+      "mountie-micks-death-ride",
+      "1992f373d1413c3eadf9b9005fa1b9ec5237784c4f80b0e0255548828b089179",
+      611838
+    ],
+    [
+      "mr-robot-and-his-robot-factory",
+      "853c1a41d67369331ded61728a844a3c416c4878544e68114c0e9089453b0965",
+      526420
+    ],
+    [
+      "mule",
+      "a6a9e864c3254ba3ef6c0b97e73561e3a944029d45a42ba2726b096976fecc1c",
+      456668
+    ],
+    [
+      "mutant-monty",
+      "10f4cb8dee4d6b75dee2bd26e99c665b148bad61f392caa249307a49278bcf73",
+      1047900
+    ],
+    [
+      "myth-history-in-the-making",
+      "644a2b9add3b62a78d987993ed1a69bd7fe593c8e526dbb05aca34d301b1538b",
+      437900
+    ],
+    [
+      "nebulus",
+      "c5e67dcd410693eae82b76bb1d611d35857b375f81be98d8d4b3e184ffe87d5e",
+      414350
+    ],
+    [
+      "nemesis",
+      "6100df2268bc33a3431093a27ed66d73f44fae355859e4a3d50c7ad187473452",
+      530618
+    ],
+    [
+      "nemesis-the-warlock",
+      "ec9227580ce5049d68c168b96a89b9ea73dcefa314938e5d0951e1880256e9ba",
+      634758
+    ],
+    [
+      "neuromancer",
+      "bd6ee7c09238de4dddee0480fb8a39aee36b4e81375937abfe93f19c8fd606c7",
+      78964
+    ],
+    [
+      "nexus",
+      "190a5485e752e72e778a877956db9f3a2d3c91a8dd5126a85f18277773e4abf5",
+      350498
+    ],
+    [
+      "nightshade",
+      "4b833991bad0eff60825f105e3d3c456de96b9e2da8f486dfbbbc8e9d3b996e1",
+      439334
+    ],
+    [
+      "ninja",
+      "eba56c715aa788ddd50df5015492b952deff3e60bebbde457a04ad0bae425d60",
+      457198
+    ],
+    [
+      "ninja-massacre",
+      "3f973ca9140a2475c77f2cb24321ac0ed71b782e693ae9913817ed4945ebe32e",
+      618682
+    ],
+    [
+      "nodes-of-yesod",
+      "fe1346bf3e8c61b66829afed4fb7696fa398890fca834f34d9e021bc76da9f97",
+      563264
+    ],
+    [
+      "nosferatu-the-vampyre",
+      "909d26cef2c2dbe209a0d09f73246137a3407fa6b258143138e9c62e5310517d",
+      209584
+    ],
+    [
+      "olli-and-lissa",
+      "900f1684cb29a8fbfd0cf42311cf7d159d2ea6f73b0947bd5e8ebee475282085",
+      519388
+    ],
+    [
+      "ollie-s-follies",
+      "cd8f330feaa8941d1a0699383085440a0b95440b2f00cd7b0b92b2c478e4e616",
+      689078
+    ],
+    [
+      "omega-race",
+      "9b8a246c38a491d177034f38d62a35bca00b75d7b661cc371869bbdbba9bbb75",
+      363952
+    ],
+    [
+      "operation-wolf",
+      "41606d581ea29c36e3bc687310e8334a3c86041aea1a8c5e9850c8a47a0c56bc",
+      612498
+    ],
+    [
+      "orc-attack",
+      "69c2f2952ecd1bab7322dd65e26e6af2a5b1dc789c5d710bbdef8ff623e50618",
+      723352
+    ],
+    [
+      "outlaws",
+      "9d8e63e7e25db1d11f5010db48a6d994fe4ea79c28eaac88ce4fa3905e571140",
+      477136
+    ],
+    [
+      "paperboy",
+      "068138c0f6874f5748f2701085477761492b0a936e769765dc0ded2c25016c08",
+      571442
+    ],
+    [
+      "park-patrol",
+      "ca2ffebd15e0b100c21069dc0dd999d3976cca49b1c59dd9f1fc4675fdf29b1b",
+      434540
+    ],
+    [
+      "pitfall",
+      "8273b92fb3a8ee98d41a19026b6adbcbe7ed7cf7350fb8f27c35864f7dde150f",
+      364882
+    ],
+    [
+      "pitfall-2-lost-caverns",
+      "d795798a575ebc98e18aa6d6f07b6327dcd2dc40b1561a070987c17c6a49726f",
+      437952
+    ],
+    [
+      "pneumatic-hammers",
+      "f4b0f67603dc56c1b94d5995d22f0623082cd948c25a70442e53bd145ca15796",
+      490956
+    ],
+    [
+      "pole-position",
+      "b960860dec38fa300b47bf7fded31031444dfb8fd9c9ba3a9f0eca8d4c68e78b",
+      583452
+    ],
+    [
+      "poster-paster",
+      "126b8986e0786a6ebbe83e755f7ddab407543d6256b4cb5c5bbbcd4890218aa0",
+      763638
+    ],
+    [
+      "power-drift",
+      "8cae0b2a72235dfb55d48dfe6c2a679e8f647a909a19417f80dcd7e21a018b5a",
+      327420
+    ],
+    [
+      "predator",
+      "2b0d335818747568a1716df0eb4ab2b5440c17c9ee27dacf90b1c381f9ccb7a5",
+      521992
+    ],
+    [
+      "prince-clumsy",
+      "941cd862224e13d165924797997b3a26c7502285a0f168ec5d98c8b31e7923eb",
+      625214
+    ],
+    [
+      "project-stealth-fighter",
+      "cc707df1c44d9a35e43f8a497a77dd518fd2fb6045468c9f0d1c8c83b8869808",
+      562954
+    ],
+    [
+      "psycho-hopper",
+      "d79c1bbede41e550eb5564d8840fa4e24029a285ae642ffe6075be645fdae1dc",
+      825182
+    ],
+    [
+      "pyjamarama",
+      "8d1534273a0fed0eb925a8c3724ce3ad9bd5764a9b48c3eaa5088a1346a0745d",
+      770492
+    ],
+    [
+      "q-bert",
+      "c7cd17827394f31a5c891802652294338db7bc25b6f56220efb8037484665484",
+      281278
+    ],
+    [
+      "quick-draw-mcgraw",
+      "8ff96c15ed950beeb74488bcb7e6486035929d5386cbc241d5f3e4dcdfbc743e",
+      577036
+    ],
+    [
+      "quinx",
+      "4245b266e243806dd37b16b4f666bc2db1b2c70ad63bf055e8c203f7c37e3000",
+      579604
+    ],
+    [
+      "radar-rat-race",
+      "1b394580d41b07a23c0ee6e1690a5e1299d558edffee6e5cfa4884d80163185e",
+      581306
+    ],
+    [
+      "raging-beast",
+      "6bfb9862c652523aa71ee40b337e22da17d750599289e213b1986fa2044bd709",
+      606748
+    ],
+    [
+      "rags-to-riches",
+      "44fe355cbecc600fac5fe4506c4086e26c0a7b75fc6f33b62b9ce6558ff98a39",
+      463348
+    ],
+    [
+      "raid-on-bungeling-bay",
+      "58440bcab7f546741d31f5b0ac2e72c234a6d793feeae125865aac5690dc27a4",
+      378264
+    ],
+    [
+      "raid-over-moscow",
+      "a26334bedbbc81fccbb641a91aed731a3df79cc3b9c3a22038ef0ce1b68ca59c",
+      380382
+    ],
+    [
+      "rambo-first-blood-part-2",
+      "109eae9ab94b061c2f9f1dbedc6a8ce2b11e8d05355964ea3663d6961fc17753",
+      387062
+    ],
+    [
+      "rampage",
+      "fd1ab712cdb46f55216e6ae16dd6ce07512801670252b3ebda52ad91c0c1233a",
+      448732
+    ],
+    [
+      "rastan",
+      "18156f03863713adfcc4fef509bb4ad5408dd4382501d5a552fb6e01758e7597",
+      572702
+    ],
+    [
+      "realm-of-impossibility",
+      "317ff4f633bf3de24cffeebef2e90eb76e7bb12742f04851fb37c1742b9cb900",
+      980104
+    ],
+    [
+      "rebel",
+      "8cab2ef177b78631e464690b312988ca34826d8220ff972695c6181e377468e4",
+      682328
+    ],
+    [
+      "red-heat",
+      "7a1d0907d59ea5ea8600a0766d50d43a70f975fa662660f4d1ed7a9e8c770eeb",
+      497428
+    ],
+    [
+      "renegade",
+      "9065cfc425956ac9f1a9d19632df0e63cb8404667471728912c74a891825ec5e",
+      765178
+    ],
+    [
+      "rescue-on-fractalus",
+      "c40e9a0fefa0a3748321d9e362ff31e11f149b1851d2cd4114f418d1c46ca85b",
+      469986
+    ],
+    [
+      "revenge-of-the-mutant-camels",
+      "c5eb12c0ec6ddaafd081da79192ff1ff726e9725f39fb7f28f4e62decade627c",
+      669274
+    ],
+    [
+      "river-raid",
+      "e87bd952f202326432dd5624f8ce9d59dd68fd073e53a90eda44677581f018c4",
+      587220
+    ],
+    [
+      "robin-of-the-wood",
+      "7c1ea85507f701ddc4e111ae8ef4bbe5d8d4da169536a10894154a257899f5a6",
+      712344
+    ],
+    [
+      "robocop",
+      "61700e61cc53f5c4fdb6d63df5edeca5d841a2811c940e18cd9a5a4237d1b712",
+      532238
+    ],
+    [
+      "rock-n-wrestle",
+      "a198d6665ddbb4ecb54cab045e0c111a8b600db295676221fd8a0f6736d02458",
+      566224
+    ],
+    [
+      "rocket-ball",
+      "c2de908cfd9afd877a3e13501fc1a30675b318066c5cea8d0c4541d9e6bf8d9c",
+      994530
+    ],
+    [
+      "roller-coaster-rumbler",
+      "1c8825d86a93ab0fbac51a40a6b1e92622028f86f72f0604e378e148c21f481e",
+      598218
+    ],
+    [
+      "rolling-thunder",
+      "c9cb9869bc76fe2fea5a71111511361f6b5eaaac2ad42bf5715e4b1752d51cb6",
+      237478
+    ],
+    [
+      "saboteur",
+      "c43339ff165fad0a396b280a2344fc9d3af91d186292a866279aad8fb2eebbc1",
+      442306
+    ],
+    [
+      "saboteur-2-avenging-angel",
+      "03cb0135fb15e07afb7ab9086b9580acaf95fe977196ebc678107e880a2d7c8e",
+      435944
+    ],
+    [
+      "samantha-fox-strip-poker",
+      "4cdbead502a9e436fa06469ed37ce0123c61a152b99098d8576a7dc6a7b666c3",
+      363300
+    ],
+    [
+      "sanxion",
+      "98cf8e963619d3be699935b2310206a7bad6a5c71b700812e82b717c47648122",
+      456834
+    ],
+    [
+      "sas-combat-simulator",
+      "be66d8b4b78312beafe924fc0ac1613593fc0c2d8b73577e8f9c1e5dfd49b921",
+      557010
+    ],
+    [
+      "savage-pond",
+      "e0ff45006f3ce1f5d93479facadb978c937fd716a04aa51a0f9739446d74b6e7",
+      480360
+    ],
+    [
+      "scarabaeus",
+      "5c308353f0f1d0d92a63585cb44504cc1ebb15965f87102a97e391f76b3fdb54",
+      558918
+    ],
+    [
+      "schizofrenia",
+      "726def5451d82406f14cfb3eb169928ea2227e2ec47cfb8f08fac73283b260e8",
+      606482
+    ],
+    [
+      "seaside-special",
+      "8e655bf38bac13b935d0fb1ff09562088ef3f95d1035eb1e6bcdedbb47bbf760",
+      669942
+    ],
+    [
+      "shao-lins-road",
+      "a2e4d07854119698f76611110c63aebb9b4f6f26edac496427a879ff2f13282d",
+      555124
+    ],
+    [
+      "sheep-in-space",
+      "b118bd6bec2f849cbd5e6f229237d4cfe4729525d84a1220c70e41f310210899",
+      475950
+    ],
+    [
+      "shoot-out",
+      "ff8ba06e510368e75b3e2f84ca4e73d2c3131e2828f8c106debaf24b52de1dd7",
+      486324
+    ],
+    [
+      "short-circuit",
+      "e62d1ec82fb653d9ff863592b63c7c76b7113c8db34351c760bdb17c6b8ced2a",
+      474694
+    ],
+    [
+      "sid-meiers-pirates",
+      "859114fb5256d501160a3b5ad1db7b599a6cb43df77b48231847ae93f3ee157a",
+      655264
+    ],
+    [
+      "silent-service",
+      "ee5cc2434cb8957aa096e0dd652d347a860c9b4ff21a2aa337d9470ab0f92df6",
+      348262
+    ],
+    [
+      "silkworm",
+      "cc1252942adbe2d616891ed551c70b50c8271d293e01c84e9ab135c2134b53cc",
+      866704
+    ],
+    [
+      "skate-rock",
+      "1a9883a0af85b451b64e378b6c8423b3609d577f2aa4c3caa72dcd5bbb8a40c4",
+      448992
+    ],
+    [
+      "slaine",
+      "7b9cc71bb5b21f01f61949adeb8f60abe47622032cc8eb99b1c25f8d03f863a9",
+      687606
+    ],
+    [
+      "slicks",
+      "6d29db3b3e5580d1a469080737013e8454b544204fff3ace272196a5612db637",
+      611500
+    ],
+    [
+      "son-of-blagger",
+      "05c648abe726fa22dee191ea0fee480d6ce935fe19d7d40f3770f9ab975b4af4",
+      578382
+    ],
+    [
+      "space-harrier",
+      "af59269dc5ca9bc832d3f99d7a22e8d0128a166ae339d0c5d661bc5c416ab690",
+      704886
+    ],
+    [
+      "space-taxi",
+      "5141b0f253035ae1faade3b0b30caacedbc7c38fbc67209be11b6846b3433620",
+      542488
+    ],
+    [
+      "speed-king",
+      "c934348837624b715b8f7dbfc1887892457d6ba9d9640d96ea65b65caf1a7cf3",
+      1041566
+    ],
+    [
+      "spelunker",
+      "28ed8d2512fca358772defa67155a0a9b14c9a9983881aadf6c1566b59b72657",
+      578802
+    ],
+    [
+      "spiky-harold",
+      "48179d6995b3202af9ed5b064b204582e7c380c2b65448678ff9e51d4a4d13f3",
+      564506
+    ],
+    [
+      "split-personalities",
+      "d536ce5adbda071bc79498b7e1750d5d321cf1182fb77f84eb23d4e3fd57c341",
+      635986
+    ],
+    [
+      "spy-hunter",
+      "2506740a819dc07137e5306996ccde2a9e9d8dd4bbc4a8b4efbbffbe38f97615",
+      604862
+    ],
+    [
+      "spy-vs-spy",
+      "3f2019a74db58095b3500e88fbe82f40c3676ed61fd088f2d3c585250b5427e1",
+      182212
+    ],
+    [
+      "spy-vs-spy-2-the-island-caper",
+      "da15eb03078a02f2fae6c8715bb21bc8fdef7f474d4c0189057828d073b73d93",
+      187564
+    ],
+    [
+      "spy-vs-spy-3-arctic-antics",
+      "f416f5df6301af4fa71ca41477567b7634c6f2d40fcb7eb0c49be44be56a5e72",
+      553682
+    ],
+    [
+      "stairways",
+      "342a8fd75f948d373f9f48511f28fa8e9766478af7a5959e60a7f220cf3d00ab",
+      832112
+    ],
+    [
+      "stalag-1",
+      "0fe604373cf382453d9b7d0b20b0f0e502bf4e908a123608e9a0410151896601",
+      377290
+    ],
+    [
+      "star-wars",
+      "20e0d53c86f669d2b4df2408b21fc41e70eea4db28e58ed54a12cb041b099106",
+      450364
+    ],
+    [
+      "starquake",
+      "29fc1457a477d31304f722feabc4108b19c63d179e58b6e8610fc524c53dc1db",
+      987436
+    ],
+    [
+      "stifflip-and-co",
+      "3e8cbc1b6f331deee228d754cdf584b40a272b3031dcf9626cfeb6e04409fa8a",
+      663812
+    ],
+    [
+      "stormbringer",
+      "61954815fc0c61e5a4adf2c58e7b25c63c245594e1eb0e56c4b11e2606dc5853",
+      828666
+    ],
+    [
+      "street-hassle",
+      "9f3227375acae54c73c29db1c9201f02049985c380cb8f3ecdbae88213972e59",
+      677730
+    ],
+    [
+      "stunt-car-racer",
+      "d172be025a11b80a321029bb7374c1c3aa0543ac0d818ca6f198110f9e7643c7",
+      460718
+    ],
+    [
+      "summer-games-2",
+      "bcd5f082cc80d628fc12a5e6186a13079d5336e77cd40569cf5c21d6f53f3f67",
+      285216
+    ],
+    [
+      "super-gran-the-adventure",
+      "9292624e0cced088f89e2226ff84ece8362b01046572b3e7ac374cdf6ca06f35",
+      344020
+    ],
+    [
+      "super-gridder",
+      "28e7bd6fb4691738423dbb3980fee81df07cce2cd44b5f8b0c7e8a96204e0486",
+      318788
+    ],
+    [
+      "super-pipeline",
+      "4eabd8e3b71c362b2632b9010970db83d6a95bbc644018a9992472c6d0bff974",
+      465438
+    ],
+    [
+      "super-robin-hood",
+      "e22069c0448cdc94a8393f70aac5511fe8afd7a74ef862538cd5994c86e60514",
+      713002
+    ],
+    [
+      "super-trolley",
+      "6bef5c0eb3bc57bb724e987f04ec3d61904dd58315cd49305a5e62b257285033",
+      645532
+    ],
+    [
+      "switchblade",
+      "ce85ebd15d54eecbb8a30ecafde75804299723702363367cb23f9cb7667e8e87",
+      628154
+    ],
+    [
+      "system-15000",
+      "1a6effcda85b99ec2d7e548c1b1c5a04cdbd8648441955adad045d0e5bde08e7",
+      165792
+    ],
+    [
+      "tales-of-the-arabian-nights",
+      "37ad468b9ddfcb33426b61ed45195af97c9611aa44713b5e08d1fe4fe9884381",
+      765154
+    ],
+    [
+      "tapper",
+      "0a7fa3bb560f752788a6a0e7fae2295d9d58a6653f0ba61449caa49950452ac5",
+      697154
+    ],
+    [
+      "target-renegade",
+      "50352a3ae8b8a56799e1ce6b143af96695bfb10fe38af8c75dd31df0a1667ebc",
+      568430
+    ],
+    [
+      "tau-ceti",
+      "a7ec4cf0e7b00fc7fce0dfa1d3fd6209a7d113dba67ebbeae8b12215b975b696",
+      401888
+    ],
+    [
+      "teenage-mutant-hero-turtles",
+      "ed83b491fdd9ba1d9083f01d98bf3061f22d29a8aaca8b27d713c98fb3c0a67f",
+      742184
+    ],
+    [
+      "terror-of-the-deep",
+      "d57ea3da122a47d6bc75cd39c4cdb943ccde3dbd7d41e2e9f98856fc853e1ace",
+      743420
+    ],
+    [
+      "thanatos",
+      "377d6176a5f5e64d3734f0f06bd4c3be18c16ac453a2ae3d7e7eb6cfe56c10ab",
+      799496
+    ],
+    [
+      "the-activision-decathlon",
+      "c674f977cd6a4f3264026e0039ebf7f3294019ce46ff8b5b6d28f5399ceed136",
+      319852
+    ],
+    [
+      "the-captive",
+      "72d1b2c8935e063b4cef08c6a541c6d73302eb6193a3ac8ada6e0f175a970249",
+      329148
+    ],
+    [
+      "the-castles-of-dr-creep",
+      "a7202cacb4d77d01defb6bc97851a37bf5f3367bddaa216b7433eeb8215c6db8",
+      605428
+    ],
+    [
+      "the-evil-dead",
+      "d5f10224c78481526b94e305cedda078ec91747b29263edc3e57773f7af1280f",
+      431520
+    ],
+    [
+      "the-faces-of-haarne",
+      "800912bf1c48cd66c7ce6b197bec38b0c129e12c504c71f9ec97a0d5eacd56aa",
+      622232
+    ],
+    [
+      "the-great-escape",
+      "946a6c5cf21e41b7c370b5c2b682e8a796128b3e722d8567ca8bf7ef49eff392",
+      628294
+    ],
+    [
+      "the-great-giana-sisters",
+      "2f0e73da0aa5832bbdf88016fac18ca0af8d41e24eee9426bf8ed6e340c5a52b",
+      699424
+    ],
+    [
+      "the-human-race",
+      "333495d813a7541d2d0d4466ae037b21c5501aec324e2b7e3987df4894be286a",
+      730966
+    ],
+    [
+      "the-last-ninja",
+      "a1d0b64c926ca08123e16d049c901eb9df10562081855f91d360340749c033d1",
+      394526
+    ],
+    [
+      "the-last-v8",
+      "08918e66ab74a7232c4d474a6824b021e789ad3eebfd8a4ae4869920f543df67",
+      691686
+    ],
+    [
+      "the-lords-of-midnight",
+      "993600c9bebc2cb1facf5550214fb54b7e9c9fba62786bff1bd665242c454dd4",
+      698928
+    ],
+    [
+      "the-movie-monster-game",
+      "c0e53e451d240907426132cb1152ec92f48640e31902a70f91d6f98ccac22408",
+      480698
+    ],
+    [
+      "the-official-father-christmas",
+      "9c615da413606744fbb644ceb9296050297394fb0a3e4bc0307744d257663f60",
+      512110
+    ],
+    [
+      "the-prince",
+      "767fba0daa5431e9e07c0956b9a0a3c9609c5e6a269e40b470508ff01e9b8aa3",
+      615356
+    ],
+    [
+      "the-rocky-horror-show",
+      "31aee8eb672d9a9ff4b327ed323a14f370b3507e868c9bde17e22ce62133d3d8",
+      399032
+    ],
+    [
+      "the-sacred-armour-of-antiriad",
+      "935de52036e925a06cea15adcefc07f4de565d72a12e027e46e7c23caa9a49a5",
+      545548
+    ],
+    [
+      "the-sentinel",
+      "3035c4f58119492c31f69a7c1c4a7e514bf2ed4c183fba904b5ed765bbb58724",
+      318046
+    ],
+    [
+      "the-snowman",
+      "22608368e728ef627cffe08b8091c49fa05ae7cd5f7a2a1f11a8f699d4317dc9",
+      506346
+    ],
+    [
+      "the-staff-of-karnath",
+      "ee611fefb17b2d4ca580c780ab7f8fcc9c804b1bbf8c57bd3869b7f8272186bb",
+      1015226
+    ],
+    [
+      "the-sword-of-fargoal",
+      "dd2092757f65358bfb795340c26658ff5f865d0fa2218f043184355b0fcf4d07",
+      282202
+    ],
+    [
+      "the-train-escape-to-normandy",
+      "26b4a58525d264939369063291598b9ffa0a998e8dfcdc06c1016ef7dd20fb17",
+      759140
+    ],
+    [
+      "the-transformers",
+      "5e1d81a47c5ce073de38fd4cded5ba3b647ed4ca8838de1622339a4304bba934",
+      747672
+    ],
+    [
+      "the-trap-door",
+      "c7d4e4338a4676b4f692ccf863d92c83bcbcc4d118eda650aa78f03737d1d712",
+      477080
+    ],
+    [
+      "the-way-of-the-exploding-fist",
+      "1d356bb43ede57799196f5df305fd65bc04d77ec6c6d94084d9259fc884d2e7e",
+      493938
+    ],
+    [
+      "the-willow-pattern-adventure",
+      "0def0fb4da3e60188b6f4551b1c20a03152ed8b52e4704d4f2689984da33111c",
+      629918
+    ],
+    [
+      "the-wombles",
+      "228c1ce264d862c23e4d3e10029b3767d18e9d15483aa66a0aff469c7aa43fa6",
+      634220
+    ],
+    [
+      "the-young-ones",
+      "364303f04745d170bf18a0d1c564cded612b88664f4b2fbcff655d984fa2a38a",
+      394322
+    ],
+    [
+      "thing-on-a-spring",
+      "ef7736bc5e02607cf73d9ce3d31f2360fecdad7298c3387dd244228ff2f9a432",
+      149794
+    ],
+    [
+      "through-the-trap-door",
+      "77dc9e8461100036083b100fd03a9da9429c330a13448d48c4ee221192d706aa",
+      473342
+    ],
+    [
+      "thrusta",
+      "003d56826bc96a0f7c835cd15482708399af7a290ab2e2d2480dba1109af49de",
+      374246
+    ],
+    [
+      "thunder-blade",
+      "209b0a2ff4e037c31bdfb4e2aa4de4aaea89134c23a52039ccbc38ee4741f9b1",
+      594222
+    ],
+    [
+      "thunderbirds",
+      "ef791e5f0f5a100acca25319b4774500284909f6de95712e8334312a4ae954b0",
+      636062
+    ],
+    [
+      "thundercats",
+      "f3f228a11444650588f13fc2291097b5b066b290929c827cf3dad3f06e5906b5",
+      394736
+    ],
+    [
+      "tilt",
+      "b9335c1791120fbc4a01973561cad1dcceac185ba856a1cd3209271ea6cef1cc",
+      646638
+    ],
+    [
+      "time-tunnel",
+      "08138a5bd11d8f45071a5a35192b4431c9c1e2ca89bde0e133c82eac5b4783bd",
+      714178
+    ],
+    [
+      "times-of-lore",
+      "ab926d4f783c7f44a1ecd1acbc63bc01baf8e7e51a424199178bb6aa34f055f4",
+      512336
+    ],
+    [
+      "tir-na-nog",
+      "9689e0b1c7e8700a8f018391e2e13573583d1ee2e9e3f3a7d8a49bc188f61a1a",
+      542394
+    ],
+    [
+      "tooth-invaders",
+      "26db8f7ccab6b7852fa71dd91dc9c3f689a3c3f7d792cc47f5d2ebc163f6291a",
+      608298
+    ],
+    [
+      "top-gun",
+      "26d749ff5ff790cbc0b13ad177d11b4a6248927568f490274c79837d508bf77d",
+      690384
+    ],
+    [
+      "toy-bizarre",
+      "219f13065f4d59ffc8a0647417ff38fc16fe3b02a369f5e9dc1cba76716926bc",
+      878148
+    ],
+    [
+      "track-field",
+      "1b92f3e78ef5aa5e543175b9244216558847848218749470c50d07ce17d721df",
+      559536
+    ],
+    [
+      "traffic",
+      "a798e4add2fd40bb9ca2d157f2f93779cea1b7aad8ac535e241687b82de8951f",
+      914784
+    ],
+    [
+      "trashman",
+      "0750122f649c8d791a53f31d57cabeca3a2d7c8924f4886e61e0fc02ee263865",
+      778158
+    ],
+    [
+      "tusker",
+      "bfff5237ff93354bd8f7d8a190fd1aa45d132a3049ebd55bb4809cbadb972517",
+      565960
+    ],
+    [
+      "uchi-mata",
+      "8361bd0761d5feb44fae5fb7af064960b2fc17bc4b59a81485b3b23dd218529b",
+      573598
+    ],
+    [
+      "underwurlde",
+      "02bc86cda04a828cb969a28c16390131ce9aae3c99e381710f8483e832409ac5",
+      357534
+    ],
+    [
+      "up-n-down",
+      "e641453250020d5e978a46e38d171ed02c7c07b4307cca4c79a6c930f104e82d",
+      593254
+    ],
+    [
+      "up-up-and-away",
+      "54531d3999b70450263930f3af2c62da6c460fc7c22dcaf7de9b8955a44e78cb",
+      449886
+    ],
+    [
+      "uridium",
+      "663d7fa94a9d27661671fe851408565775134d64071676eea7ca1ff8d2785059",
+      322028
+    ],
+    [
+      "uuno-turhapuro-muuttaa-maalle",
+      "55a664a53c4748adca0c715c698ceea4c39f1ea56473f7d6a89427a73ba44948",
+      480686
+    ],
+    [
+      "v-the-computer-game",
+      "cbde95ef9948ebfeb74a482cfe5debae785c25fb6f0fb13c782b8d3e1f06ba4e",
+      189648
+    ],
+    [
+      "vendetta",
+      "aa87d3301f6b50783808afc973b339becc1bd3ff853c96b0a1808a32bcc56521",
+      932576
+    ],
+    [
+      "visible-solar-system",
+      "8edc5ff535b6124f7e3e678edda3d81f32175ae402e508c227094216bb2ba492",
+      487906
+    ],
+    [
+      "wasteland",
+      "456191afae5fe2c3f240d61407b3e27d5351b0c78f46460f9d15d1b9e36f624f",
+      444002
+    ],
+    [
+      "water-polo",
+      "45a623ba6cfb009eade7f23ab1e708796891144a608f44ec0708dade7088b213",
+      674858
+    ],
+    [
+      "west-bank",
+      "acf5a06c21167da25bbb2b8b371c74add5e7907bcee41f433cb13f86da81c1a0",
+      559362
+    ],
+    [
+      "who-dares-wins-2",
+      "ab5b4625e7dd58b67a7bee9e4a972a374674df0485f38fb253f57622ed788ddb",
+      542244
+    ],
+    [
+      "wizard",
+      "655c6a306b50c3d92d016069156796e5274e379cda9098ee9a6a7a708e04fac6",
+      693962
+    ],
+    [
+      "wizard-of-wor",
+      "6df18fbae6e74789a953f157ca3861867cdff5a7e40229873fa2a75525a92e5c",
+      355328
+    ],
+    [
+      "wizball",
+      "9a2ebf4d3fcd865c7aaa5c63ae81543e29c67b74803d17382068a3b9d5ce17f3",
+      467428
+    ],
+    [
+      "wonder-boy",
+      "26b74994a04275043160e2c2ca01f676110623baeea2cfbd0240906c598ef071",
+      657422
+    ],
+    [
+      "world-games",
+      "97597652357666c6dd30ecdc7fb4c33e746e2649cfe93c06bad5c29500defa5e",
+      811106
+    ],
+    [
+      "yie-ar-kung-fu",
+      "8755320ce4e95493f118979eccc66fef56620ae6cb8a12e9509bc71a88b969a3",
+      485254
+    ],
+    [
+      "yogi-bear",
+      "b313e423ac54907b933709c14e8d50830e5e7d764202f9df8a5686d083f015d7",
+      701484
+    ],
+    [
+      "zak-mckracken-and-the-alien-mindbenders",
+      "ec4922f1860dd0c6a00f994a352fb555a344dc820c2abf0a644d33d8ee3b413c",
+      678292
+    ],
+    [
+      "zamzara",
+      "36551cea066f70c3aff5d80d76f099c9cb27590f2c0951bb6468a11c2f3f182b",
+      591652
+    ],
+    [
+      "zaxxon",
+      "3afa4ee840579f155a0f5549a4a588f3dff6ca71858f3b01cde362dd53c953fc",
+      649994
+    ],
+    [
+      "zenji",
+      "bf1a6ac9e593cf9da79face0ebffff808e1c737250776a6e24e8d597b01c9ddd",
+      424520
+    ],
+    [
+      "zone-trooper",
+      "db808cf1093d539b7f263452a0d08aa7632052ed530283af1d5a824edffcdcbd",
+      769750
+    ],
+    [
+      "zorro",
+      "55b896368baf00afb822fcad386ee95cbf406bfcceec2b6f7e868c17adc79550",
+      513534
+    ]
+  ],
+  "browserQualification": {
+    "passed": 396,
+    "failed": 0,
+    "CSPViolations": 0,
+    "imageRequestsPerTitle": 1,
+    "nativeGameplayEveryTitle": false,
+    "description": "Actual Chromium decode, hash and exact opaque-black aperture; prior native Turrican switching tests unchanged."
+  }
+}

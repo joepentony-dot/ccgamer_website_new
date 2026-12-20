@@ -16,7 +16,17 @@ assert.equal(report.auditOnly,false);
 assert.deepEqual(report.size,[1600,900]);
 assert.deepEqual(report.aperture,[384,138,1216,762]);
 const rows=report.entries.filter(r=>r.status==='candidate-not-approved');
-assert.equal(rows.length,449,'Reconcile changed linked-title baseline before qualification');
+const immersiveCount=process.env.CCG_EXPECTED_IMMERSIVE_COUNT;
+if(immersiveCount!==undefined){
+  const expected=Number(immersiveCount);
+  assert.equal(report.design,'immersive-arcade-bezel-v1');
+  assert.equal(report.scopeCount,449);
+  assert.ok(Number.isInteger(expected)&&expected>0&&expected<=446);
+  assert.equal(rows.length,expected,'Pinned immersive render scope changed');
+  assert.deepEqual(report.failures,[]);
+}else{
+  assert.equal(rows.length,449,'Reconcile changed linked-title baseline before qualification');
+}
 assert.equal(new Set(rows.map(r=>r.slug)).size,rows.length);
 assert.equal(new Set(rows.map(r=>r.candidateSHA256)).size,rows.length);
 const assets=new Map();
@@ -86,5 +96,5 @@ try{
   assert.deepEqual(unexpected,[]);
   assert.equal(requests.size,rows.length);
   assert.ok([...requests.values()].every(n=>n===1));
-  console.log('All 449 actual WebPs passed browser SHA-256, decode, opaque black aperture and CSP; one request each.');
+  console.log('All '+rows.length+' actual WebPs passed browser SHA-256, decode, opaque black aperture and CSP; one request each.');
 }finally{await browser.close();}

@@ -80,13 +80,28 @@ def cabinet(sources, design, destination):
     for role,path in sources.items():
         with Image.open(path) as source:
             art[role] = source.convert("RGBA" if role=="logo" else "RGB")
-    accent, metal = design["accent"], design["metal"]
+    accent, metal = tuple(design["accent"]), tuple(design["metal"])
     # Full scene under the frame. Game artwork is composited into the bezel,
     # not printed onto a rectangular card. Crop coordinates are title-specific.
     bg = ImageOps.fit(art["art1"],(W,H))
     bg = ImageEnhance.Brightness(bg).enhance(.38)
     for role, box, x in [( *design["left"], 0),(*design["right"],1216)]:
-        pane = ImageOps.fit(art[role].crop(box),(384,790),centering=(.5,.5))
+        region=art[role].crop(box)
+        pane = ImageOps.fit(region,(384,790),centering=(.5,.5))
+        if design.get("fitPrimary") and x==0:
+            # Fit an intact central subject (e.g. a character on a black
+            # background) into the left bezel instead of hiding it behind
+            # the live picture. Extend the source's own edge colour.
+            backdrop=tuple(design["backgroundColor"])
+            pane=Image.new("RGB",(384,790),backdrop)
+            feature=ImageOps.contain(region,(362,750),Image.Resampling.LANCZOS)
+            px,py=(384-feature.width)//2,(790-feature.height)//2
+            soft=Image.new("L",feature.size,255)
+            # Feather only a narrow boundary; preserve the central subject.
+            edge=ImageDraw.Draw(soft)
+            for i in range(8):
+                edge.rectangle((i,i,feature.width-1-i,feature.height-1-i),outline=32+i*27)
+            pane.paste(feature,(px,py),soft)
         pane = ImageEnhance.Contrast(pane).enhance(1.06)
         mask = Image.new("L",pane.size)
         # Feather only the horizontal joins with the encompassing scene.
@@ -142,7 +157,18 @@ def cabinet(sources, design, destination):
         d.line([(x-3,y),(x+3,y)],fill=(100,121,138),width=1)
     d.rectangle((384,138,1215,761),fill=(0,0,0))
     destination.parent.mkdir(parents=True)
-    shell.convert("RGB").save(destination,"WEBP",lossless=True,method=6)
+    # The batch path uses a faster lossless encoder. If a highly detailed
+    # illustration exceeds the runtime budget, reduce colour precision without
+    # altering the native aperture or falling back to another game's art.
+    result=shell.convert("RGB")
+    method=3 if design.get("batch") else 6
+    result.save(destination,"WEBP",lossless=True,method=method)
+    if design.get("batch") and destination.stat().st_size>1024*1024:
+        for step in (4,8,16):
+            table=[min(255,((v+step//2)//step)*step) for v in range(256)]
+            result.point(table*3).save(destination,"WEBP",lossless=True,method=4)
+            if destination.stat().st_size<=1024*1024:
+                break
     with Image.open(destination) as im:
         if im.size!=(W,H) or im.convert("RGB").crop(APERTURE).getextrema()!=((0,0),(0,0),(0,0)):
             raise ValueError("unsafe aperture")
