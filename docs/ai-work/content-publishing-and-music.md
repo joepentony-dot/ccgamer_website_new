@@ -1,3 +1,13 @@
+## 20 December 2026 — Content Publisher reliability candidate 4 (PR #3407, not live)
+
+Candidate 3 exact head `0c01890cf859354bb98b175f789dca2f81a220a7` received a clean independent Codex review; all nine native PR workflow runs were still queued when checked. Current main remains `e484c1e2b9636a61725c3ab2eac8d87480ca5c21` and no intervening source changes require integration.
+
+Existing-game edits now receive separate account-and-original-slug-scoped browser draft slots. A SHA-256 fingerprint covers the entire original JSON record (including hidden metadata and array order, ignoring object key order). Automatic restoration is not permitted when the record has changed; the saved data remains viewable as inert read-only text for manual comparison. Restore and discard require explicit action. Capture the edit snapshot before a selection switch; a pending fingerprint can finish saving the old captured edit without touching the new game. Existing draft conflict detection and the independent pinned-source baseline check still apply. Artwork and credentials are not persisted. Browser localStorage remains local and best-effort; it is not atomic cross-tab or server-synced, and a browser closed during fingerprinting may not save its newest edit.
+
+Preserve curated descriptions: DOM input/change events no longer bypass the intended description lock; loaded descriptions and identity controls are marked as touched. Explicit regeneration asks confirmation before replacing a curated description. Returning from editing to creation resets the form without discarding saved drafts. Search retains the current selected game; delayed chip loading cannot mutate another game's selection. No change to the source data, public website, generated outputs, intro, cache or other workstream owners.
+
+Local Node v24 syntax and 59/59 focused tests passed, including original-slug/account isolation, whole-record fingerprinting, stale draft rejection and manual recovery, fast switching during async fingerprinting, and curated-description protection. No authenticated live interface, actual upload or source publication tested in this pass. Require fresh exact-head independent review, all relevant CI, explicit owner merge approval, production verification and authenticated end-to-end acceptance. £0.
+
 ## 20 December 2026 — Content Publisher reliability candidate 3 (PR #3407, not live)
 
 Prior head `fb56b9267f0442b4e2f8b18b746932685b82afe4` independently reviewed with no findings; eight of nine native workflows successful, Site Safety running at the last check. Main advanced to `e484c1e2b9636a61725c3ab2eac8d87480ca5c21` via #3402; inspected all five intervening paths, exclusively Arena traces/fixtures and Arena workstream documentation. Retain unchanged.

@@ -99,6 +99,15 @@
           </div>
           <small data-draft-status role="status">Checking browser draft storage…</small>
         </div>
+        <div class="publisher-card publisher-card--subtle" data-existing-game-draft hidden>
+          <div class="publisher-header-actions">
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-restore disabled>Restore saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--secondary" data-edit-draft-view disabled>View saved edit</button>
+            <button type="button" class="ccg-btn ccg-btn--ghost" data-edit-draft-discard disabled>Discard saved edit</button>
+          </div>
+          <small data-edit-draft-status role="status">Checking recovery for this game…</small>
+          <textarea data-edit-draft-text aria-label="Saved edit contents for manual comparison" readonly rows="8" hidden></textarea>
+        </div>
         <div class="publisher-grid publisher-grid--2">
           <label>Title *
             <input type="text" data-game-field="title" autocomplete="off" required />
@@ -128,7 +137,7 @@
 
         <label>Description *
           <textarea rows="5" data-game-field="description" required></textarea>
-          <small>Automatically built from the factual game metadata below until you edit it yourself.</small>
+          <small>Automatically built from the factual game metadata below for new games until you edit it yourself. Existing descriptions remain unchanged unless explicitly edited or regenerated.</small>
         </label>
         <div class="publisher-header-actions">
           <button class="ccg-btn ccg-btn--ghost" type="button" data-action="generate-game-description">Regenerate factual description</button>
@@ -464,8 +473,8 @@
   <script src="/js/ccg-supabase-client.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-auth-ui.js?v=admin-stable-20260207" defer></script>
   <script src="/js/ccg-game-seo-snippet.js" defer></script>
-  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-edit-baseline"></script>
-  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-drafts"></script>
+  <script type="module" src="/admin/js/content-publisher-image-optimizer.js?v=publisher-20261220-edit-drafts"></script>
+  <script type="module" src="/admin/js/content-publisher.js?v=publisher-20261220-edit-drafts"></script>
   <!-- ADMIN AUTH ISOLATION: do not include /js/ccg-global.js or /js/ccg-community-*.js on admin pages. -->
 </body>
 </html>

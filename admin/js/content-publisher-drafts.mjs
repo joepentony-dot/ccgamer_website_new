@@ -31,19 +31,24 @@ function sanitize(kind, value) {
   return JSON.stringify(result).length <= MAX_BYTES ? result : null;
 }
 
-function decode(raw, kind) {
+const validDigest = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+
+function decode(raw, kind, edit = false) {
   try {
     const value = JSON.parse(raw);
     if (value?.version !== DRAFT_VERSION || value.kind !== kind || !Number.isFinite(value.savedAt)) return null;
     const data = sanitize(kind, value.data);
-    return data ? { savedAt: value.savedAt, data } : null;
+    if (edit && !validDigest(value.baselineDigest)) return null;
+    return data ? { savedAt: value.savedAt, data, ...(edit ? { baselineDigest: value.baselineDigest } : {}) } : null;
   } catch { return null; }
 }
 
 /** Existing drafts must be explicitly restored or discarded before replacement. */
-export function openDraftSlot({ storage, userId, kind, now = Date.now }) {
+export function openDraftSlot({ storage, userId, kind, now = Date.now, gameSlug, baselineDigest }) {
   if (!userId || !Object.hasOwn(SCHEMA, kind)) throw new Error('Invalid draft identity.');
-  const key = keyFor(userId, kind);
+  const edit = gameSlug !== undefined;
+  if (edit && (kind !== 'game' || typeof gameSlug !== 'string' || !gameSlug.trim() || !validDigest(baselineDigest))) throw new Error('Invalid existing-game draft identity.');
+  const key = keyFor(userId, kind) + (edit ? ':edit:' + encodeURIComponent(gameSlug) : '');
   let expected = storage.getItem(key);
   let armed = expected === null;
   const current = () => storage.getItem(key);
@@ -54,27 +59,29 @@ export function openDraftSlot({ storage, userId, kind, now = Date.now }) {
   return {
     get saved() { return expected !== null; },
     get armed() { return armed; },
-    get draft() { return decode(expected, kind); },
+    get draft() { return decode(expected, kind, edit); },
+    get stale() { return edit && expected !== null && this.draft?.baselineDigest !== baselineDigest; },
     pause() { armed = expected === null; },
     save(data) {
       if (!armed) return false;
       check();
       const clean = sanitize(kind, data);
       if (!clean) throw new Error('Draft contains unsupported data or exceeds the local size limit.');
-      const value = JSON.stringify({ version: DRAFT_VERSION, kind, savedAt: now(), data: clean });
+      const value = JSON.stringify({ version: DRAFT_VERSION, kind, savedAt: now(), data: clean, ...(edit ? { baselineDigest } : {}) });
       storage.setItem(key, value);
       expected = value;
       return true;
     },
     restore() {
       expected = current();
-      const candidate = decode(expected, kind);
-      if (!candidate) throw new Error('No valid recoverable draft. Discard the invalid draft explicitly to start again.');
-      // Caller arms only after all controls are successfully restored.
       armed = false;
+      const candidate = decode(expected, kind, edit);
+      if (!candidate) throw new Error('No valid recoverable draft. Discard the invalid draft explicitly to start again.');
+      if (edit && candidate.baselineDigest !== baselineDigest) throw new Error('The catalogue record changed since this edit was saved. View the saved edit and manually reapply only the intended changes; automatic restore is blocked.');
+      // Caller arms only after all controls are successfully restored.
       return candidate;
     },
-    resume() { check(); armed = true; },
+    resume() { check(); if (edit && expected !== null && this.stale) throw new Error('Cannot resume a stale edit draft.'); armed = true; },
     discard() { check(); storage.removeItem(key); expected = null; armed = true; }
   };
 }
@@ -133,6 +140,7 @@ export function installPublisherDrafts({ userId, forms, onRestore, canUseGameDra
     let fromEdit = false;
     const allowed = () => kind !== 'game' || canUseGameDraft();
     const describe = message => {
+      if (kind === 'game') controls.hidden = !allowed();
       status.textContent = message;
       restore.disabled = !slot?.saved || !allowed();
       discard.disabled = !slot?.saved || !allowed();
@@ -197,4 +205,122 @@ export function installPublisherDrafts({ userId, forms, onRestore, canUseGameDra
     });
     report();
   }
+}
+
+// Canonicalise object keys, but preserve every value and array order, including
+// non-editable catalogue metadata. Persist only its fingerprint, never the record.
+function canonicalRecord(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonicalRecord).join(',') + ']';
+  if (value !== null && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonicalRecord(value[key])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+export async function fingerprintGameBaseline(record) {
+  if (!record?.slug || typeof record !== 'object') throw new Error('Choose an existing game first.');
+  const bytes = new TextEncoder().encode(canonicalRecord(record));
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Capture only the selected edit. Switching games flushes its captured snapshot,
+ * never the newly loaded form; a changed source record requires manual reapplication. */
+export function installExistingGameDrafts({ userId, form, getBaseline, onRestore, getDigest = fingerprintGameBaseline }) {
+  if (!userId || !form) return;
+  const panel = form.querySelector('[data-existing-game-draft]');
+  const status = panel?.querySelector('[data-edit-draft-status]');
+  const restore = panel?.querySelector('[data-edit-draft-restore]');
+  const view = panel?.querySelector('[data-edit-draft-view]');
+  const discard = panel?.querySelector('[data-edit-draft-discard]');
+  const savedText = panel?.querySelector('[data-edit-draft-text]');
+  if (!status || !restore || !view || !discard || !savedText) return;
+  let active = null, restoring = false;
+  const describe = message => {
+    const slot = active?.slot;
+    status.textContent = message;
+    restore.disabled = !slot?.saved || slot.stale || !slot.draft;
+    view.disabled = !slot?.draft;
+    discard.disabled = !slot?.saved;
+  };
+  const report = () => {
+    const slot = active?.slot;
+    if (!slot) return;
+    if (slot.saved && !slot.draft) return describe('Saved edit is unreadable. Discard it explicitly to start again.');
+    if (slot.saved && slot.stale) return describe('This game changed since the saved edit. View the draft and reapply intended changes manually; automatic recovery is blocked.');
+    describe(slot.saved ? (slot.armed ? 'Edit saved locally. Artwork files are not saved.' : 'Saved edit available. Restore or discard it before autosaving another edit.')
+      : 'Changes to this game autosave locally. Artwork files are not saved.');
+  };
+  const flush = (context = active) => {
+    if (!context) return;
+    clearTimeout(context.timer);
+    if (!context.pending || !context.slot) return;
+    const data = context.pending; context.pending = null;
+    try { if (context.slot.save(data) && context === active) report(); }
+    catch (error) { if (context === active) describe(error.message); }
+  };
+  const activate = async () => {
+    const baseline = getBaseline();
+    if (baseline === (active?.baseline ?? null)) return;
+    flush();
+    const context = baseline ? { baseline, slot: null, pending: null, timer: null } : null;
+    active = context;
+    savedText.hidden = true; savedText.value = '';
+    panel.hidden = !baseline;
+    if (!context) return;
+    describe('Checking recovery for this game…');
+    try {
+      const digest = await getDigest(baseline);
+      // If you typed and switched while the hash was pending, retain that
+      // captured edit, but do not touch the newly selected game's UI or slot.
+      if (context !== active && !context.pending) return;
+      context.slot = openDraftSlot({ storage: window.localStorage, userId, kind: 'game', gameSlug: baseline.slug, baselineDigest: digest });
+      if (!context.slot.armed) context.pending = null;
+      if (context === active) report();
+      flush(context);
+    } catch {
+      if (context === active) describe('Browser storage or fingerprinting unavailable. Keep a separate copy of your edit.');
+    }
+  };
+  const schedule = event => {
+    const context = active;
+    if (restoring || !context || context.baseline !== getBaseline() || (context.slot && !context.slot.armed)) return;
+    if (!event.target?.matches?.('[data-game-field], [data-game-genres] input, [data-game-collections] input')) return;
+    context.pending = captureDraft(form, 'game');
+    clearTimeout(context.timer); context.timer = setTimeout(() => flush(context), 300);
+  };
+  form.addEventListener('input', schedule);
+  form.addEventListener('change', schedule);
+  form.addEventListener('reset', () => { flush(); active?.slot?.pause(); report(); });
+  document.addEventListener('ccg:game-edit-selection', () => void activate());
+  window.addEventListener('pagehide', () => flush());
+  restore.addEventListener('click', () => {
+    const slot = active?.slot;
+    if (!slot || active.baseline !== getBaseline() || !window.confirm('Restore this game’s saved edit? Unsaved fields and artwork selections will be replaced.')) return;
+    flush(); restoring = true;
+    try {
+      const draft = slot.restore();
+      restoreDraft(form, 'game', draft.data);
+      for (const input of form.querySelectorAll('input[type="file"]')) {
+        input.value = ''; input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      onRestore(); slot.resume(); savedText.hidden = true;
+      describe('Saved edit restored. Review the fields and reselect artwork before updating.');
+    } catch (error) { describe(error.message); }
+    finally { restoring = false; }
+  });
+  view.addEventListener('click', () => {
+    const slot = active?.slot;
+    if (!slot?.draft || active.baseline !== getBaseline()) return;
+    savedText.value = JSON.stringify(slot.draft.data, null, 2);
+    savedText.hidden = false;
+  });
+  discard.addEventListener('click', () => {
+    const slot = active?.slot;
+    if (!slot || active.baseline !== getBaseline() || !window.confirm('Discard only this game’s saved browser edit? Current form fields will remain unchanged.')) return;
+    flush();
+    try { slot.discard(); savedText.hidden = true; savedText.value = ''; report(); }
+    catch (error) { describe(error.message); }
+  });
+  void activate();
 }

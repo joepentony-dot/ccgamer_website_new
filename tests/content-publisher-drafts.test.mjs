@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
-import { openDraftSlot, captureDraft, restoreDraft, installPublisherDrafts } from '../admin/js/content-publisher-drafts.mjs';
+import { openDraftSlot, captureDraft, restoreDraft, installPublisherDrafts, installExistingGameDrafts, fingerprintGameBaseline } from '../admin/js/content-publisher-drafts.mjs';
 import { findFeatureDuplicate } from '../admin/js/content-publisher-feature-identity.mjs';
 
 const store = () => { const map = new Map(); return { map, getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: key => map.delete(key) }; };
@@ -144,4 +144,89 @@ test('draft controls restore and discard saved content without publishing', asyn
     assert.equal(records.value, 'manual draft');
     assert.equal(restore.disabled, true);
   } finally { globalThis.window = originalWindow; }
+});
+
+const gameFields = 'title system year ccg_rating slug id description youtubeUrl videoId thumbnail pdf lemonUrl downloadStatus disk publisher developer coder graphics musician producer reReleaser ccg_rating_reason'.split(' ');
+const editPayload = title => ({ fields: Object.fromEntries(gameFields.map(field => [field, field === 'title' ? title : ''])), choices: { genres: [], collections: [] } });
+const digestA = 'a'.repeat(64), digestB = 'b'.repeat(64);
+const editSlot = (storage, slug, digest = digestA, userId = 'owner') => openDraftSlot({ storage, userId, kind: 'game', gameSlug: slug, baselineDigest: digest });
+
+test('existing edits are isolated by original slug, account, and creation mode', () => {
+  const storage = store();
+  assert.equal(editSlot(storage, 'game-one').save(editPayload('Changed title')), true);
+  assert.equal(editSlot(storage, 'game-two').saved, false);
+  assert.equal(editSlot(storage, 'game-one', digestA, 'other').saved, false);
+  assert.equal(slot(storage, 'owner', 'game').saved, false);
+  assert.deepEqual(editSlot(storage, 'game-one').restore().data, editPayload('Changed title'));
+  assert.throws(() => editSlot(storage, 'game-one', 'bad'), /identity/);
+});
+test('changed catalogue baseline blocks automatic restore and resume but retains the saved edit for comparison', () => {
+  const storage = store();
+  editSlot(storage, 'game-one').save(editPayload('Original intended edit'));
+  const newer = editSlot(storage, 'game-one', digestB);
+  assert.equal(newer.stale, true);
+  assert.equal(newer.armed, false);
+  assert.throws(() => newer.restore(), /catalogue record changed/);
+  assert.throws(() => newer.resume(), /stale edit/);
+  assert.equal(newer.save(editPayload('new')), false);
+  assert.deepEqual(newer.draft.data, editPayload('Original intended edit'));
+  newer.discard();
+  assert.equal(newer.save(editPayload('manual reapplication')), true);
+  assert.equal(editSlot(storage, 'game-one', digestB).stale, false);
+});
+test('baseline hashing includes hidden metadata and array order but ignores object key order', async () => {
+  const record = { slug: 'game-one', title: 'Title', metadata: { values: [1, 2], archived: true } };
+  const first = await fingerprintGameBaseline(record);
+  assert.match(first, /^[a-f0-9]{64}$/);
+  assert.equal(first, await fingerprintGameBaseline({ metadata: { archived: true, values: [1, 2] }, title: 'Title', slug: 'game-one' }));
+  assert.notEqual(first, await fingerprintGameBaseline({ ...record, metadata: { ...record.metadata, archived: false } }));
+  assert.notEqual(first, await fingerprintGameBaseline({ ...record, metadata: { ...record.metadata, values: [2, 1] } }));
+});
+test('switching during fingerprinting saves only the captured original edit; stale restore leaves current game untouched', async () => {
+  const storage = store(), events = new Map(), pageEvents = new Map(), controls = {};
+  const makeNode = () => ({ value: '', tagName: 'INPUT', hidden: false, disabled: false, textContent: '', addEventListener(name, fn) { this[name] = fn; } });
+  for (const field of gameFields) controls[field] = makeNode();
+  const status = makeNode(), restore = makeNode(), view = makeNode(), discard = makeNode(), savedText = makeNode();
+  const panel = { hidden: true, querySelector: selector => ({ '[data-edit-draft-status]': status, '[data-edit-draft-restore]': restore, '[data-edit-draft-view]': view, '[data-edit-draft-discard]': discard, '[data-edit-draft-text]': savedText }[selector]) };
+  const form = { querySelector: selector => selector === '[data-existing-game-draft]' ? panel : controls[selector.match(/"([^"]+)"/)?.[1]], querySelectorAll: () => [], addEventListener: (name, fn) => events.set(name, fn) };
+  const priorWindow = globalThis.window, priorDocument = globalThis.document;
+  globalThis.window = { localStorage: storage, confirm: () => true, addEventListener: (name, fn) => pageEvents.set(name, fn) };
+  globalThis.document = { addEventListener: (name, fn) => events.set(name, fn) };
+  const gameA = { slug: 'first' }, gameB = { slug: 'second' };
+  let baseline = gameA, finishA, restoreCount = 0;
+  const select = () => events.get('ccg:game-edit-selection')();
+  const type = value => { controls.title.value = value; events.get('input')({ target: { matches: () => true } }); };
+  try {
+    installExistingGameDrafts({ userId: 'owner', form, getBaseline: () => baseline, onRestore: () => restoreCount++, getDigest: record => record === gameA ? new Promise(resolve => { finishA = resolve; }) : Promise.resolve(record === gameB ? digestA : digestB) });
+    type('First edit');
+    baseline = gameB; controls.title.value = 'Second source'; select();
+    await Promise.resolve();
+    type('Second edit');
+    pageEvents.get('pagehide')();
+    finishA(digestA); await Promise.resolve();
+    assert.equal(editSlot(storage, 'first').draft.data.fields.title, 'First edit');
+    assert.equal(editSlot(storage, 'second').draft.data.fields.title, 'Second edit');
+    baseline = { slug: 'second' }; controls.title.value = 'Updated authoritative source'; select(); await Promise.resolve();
+    assert.equal(restore.disabled, true);
+    assert.match(status.textContent, /changed since/);
+    view.click();
+    assert.match(savedText.value, /Second edit/);
+    restore.click(); // Even if an event is invoked despite a disabled button, it fails closed.
+    assert.equal(controls.title.value, 'Updated authoritative source');
+    assert.equal(restoreCount, 0);
+    discard.click();
+    type('Manually reapplied'); pageEvents.get('pagehide')();
+    assert.equal(editSlot(storage, 'second', digestB).draft.data.fields.title, 'Manually reapplied');
+    baseline = null; select(); assert.equal(panel.hidden, true);
+  } finally { globalThis.window = priorWindow; globalThis.document = priorDocument; }
+});
+test('curated descriptions cannot be regenerated by incidental metadata events', () => {
+  const js = fs.readFileSync('admin/js/content-publisher.js','utf8');
+  const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js','utf8');
+  const body = js.slice(js.indexOf('function syncAutoGameDescription'), js.indexOf('function buildGameEntry'));
+  assert.match(body, /force !== true/);
+  assert.match(body, /state.gameDescriptionTouched \|\| getExistingGameDraftBaseline\(\)/);
+  assert.match(reconciler, /\['id', 'description'\]/);
+  assert.match(js, /syncAutoGameDescription\(true\)/);
+  assert.match(js, /installExistingGameDrafts\(/);
 });

@@ -137,3 +137,12 @@ This is a browser view of the repository automation; the GitHub workflow results
 - `/admin/retro-events-editor.html`
 
 The legacy Retro Video Builder now links prominently to the unified publisher so existing admin navigation still leads users to the new workflow.
+
+
+## Recovering an interrupted edit
+
+New-game, feature and awards drafts are saved locally after role validation. Existing-game drafts are separate and tied to the signed-in account and the originally selected game. Reopen the same game and choose **Restore saved edit**. Recovery restores approved form fields, not artwork files; reselect artwork and review the form before submitting. Drafts never publish automatically.
+
+When the catalogue record has changed, the old draft cannot be restored automatically. Choose **View saved edit**, compare it to the current catalogue record, and manually reapply only the intended changes. Use **Discard saved edit** to remove the browser copy once it is no longer needed. Browser storage is not a server backup; a different device, cleared storage, or a browser closed before a pending save completes may not retain recent changes.
+
+When editing an existing game, metadata changes do not regenerate its curated description. **Regenerate factual description** is an explicit operation and confirms replacement of existing manually edited or loaded copy.

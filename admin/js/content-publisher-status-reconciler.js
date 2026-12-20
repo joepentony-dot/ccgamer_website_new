@@ -271,7 +271,7 @@ function installGameEditControls(form) {
   card.querySelector('[data-game-edit-select]')?.addEventListener('change', (event) => {
     const game = recoveryState.games.find((item) => String(item?.slug || '') === String(event.currentTarget.value || ''));
     if (game) loadExistingGame(game);
-    else recoveryState.originalGame = null;
+    else { recoveryState.originalGame = null; notifyEditSelection(); }
   });
   card.querySelector('[data-game-edit-reload]')?.addEventListener('click', () => void reloadSelectedGame());
   document.querySelector('[data-action="reset-game"]')?.addEventListener('click', () => {
@@ -394,6 +394,15 @@ async function refreshEditableGames() {
   }
 }
 
+export function getExistingGameDraftBaseline() {
+  const original = recoveryState.originalGame;
+  return recoveryState.mode === 'edit' && original?.slug === document.querySelector('[data-game-edit-select]')?.value ? original : null;
+}
+
+function notifyEditSelection() {
+  document.dispatchEvent(new Event('ccg:game-edit-selection'));
+}
+
 function setGameMode(value) {
   recoveryState.mode = value === 'edit' ? 'edit' : 'create';
   const editing = recoveryState.mode === 'edit';
@@ -411,6 +420,7 @@ function setGameMode(value) {
   } else {
     setEditMessage('Choose a saved game. Updating replaces that source record and runs the publishing chain without creating a duplicate.');
   }
+  notifyEditSelection();
 }
 
 function renderGameOptions(filterValue) {
@@ -419,7 +429,7 @@ function renderGameOptions(filterValue) {
   const filter = String(filterValue || '').trim().toLowerCase();
   const selected = select.value;
   const games = recoveryState.games
-    .filter((game) => !filter || [game?.title, game?.slug, game?.id, game?.system].some((value) => String(value || '').toLowerCase().includes(filter)))
+    .filter((game) => game?.slug === selected || !filter || [game?.title, game?.slug, game?.id, game?.system].some((value) => String(value || '').toLowerCase().includes(filter)))
     .sort((a, b) => String(a?.title || '').localeCompare(String(b?.title || ''), 'en-GB', { numeric: true }));
   select.innerHTML = '<option value="">Select a game…</option>';
   games.forEach((game) => {
@@ -469,16 +479,20 @@ function loadExistingGame(game) {
   Object.entries(values).forEach(([name, value]) => setGameValue(name, value ?? ''));
   applyChipSelections('[data-game-genres]', game?.genres || []);
   applyChipSelections('[data-game-collections]', game?.collections || []);
+  for (const name of ['id', 'description']) document.querySelector(`[data-game-field="${name}"]`)?.dispatchEvent(new Event('input', { bubbles: true }));
   document.querySelector('[data-game-field="slug"]')?.dispatchEvent(new Event('input', { bubbles: true }));
   document.querySelector('[data-game-field="videoId"]')?.dispatchEvent(new Event('input', { bubbles: true }));
   setEditMessage(`Editing ${game?.title || game?.slug}. Save with “Update Game”.`);
   renderGameValidation([]);
+  notifyEditSelection();
 }
 
 function applyChipSelections(selector, values) {
+  const baseline = recoveryState.originalGame;
   const wanted = new Set((Array.isArray(values) ? values : []).map(String));
   let attempt = 0;
   const apply = () => {
+    if (baseline !== recoveryState.originalGame) return;
     const inputs = Array.from(document.querySelectorAll(`${selector} input[type="checkbox"]`));
     if (!inputs.length && attempt < 20) {
       attempt += 1;

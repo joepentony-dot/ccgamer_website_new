@@ -1,5 +1,6 @@
 import { ensureRole, startAccessMonitor } from './guard.js';
-import { installPublisherDrafts } from './content-publisher-drafts.mjs?v=20261220';
+import { installPublisherDrafts, installExistingGameDrafts } from './content-publisher-drafts.mjs?v=20261220-edit-drafts';
+import { getExistingGameDraftBaseline } from './content-publisher-status-reconciler.js?v=publisher-20261220-edit-drafts';
 import { findFeatureDuplicate } from './content-publisher-feature-identity.mjs?v=20261220';
 import { readPublishingHead, advancePublishingRef } from './content-publisher-write-guard.mjs?v=20261220-edit-baseline';
 import { validateGameArtwork } from './content-publisher-asset-preflight.mjs';
@@ -140,6 +141,20 @@ async function init() {
         } else updateZzapPreview();
       }
     });
+    // Returning to create mode must not leave the last edited record in the new-game form.
+    document.querySelector('[data-game-edit-mode]')?.addEventListener('change', event => {
+      if (event.currentTarget.value === 'create') resetGameForm();
+    });
+    installExistingGameDrafts({
+      userId: access.session?.user?.id,
+      form: el.gameForm,
+      getBaseline: getExistingGameDraftBaseline,
+      onRestore() {
+        state.gameSlugTouched = true; state.gameIdTouched = true; state.gameDescriptionTouched = true;
+        updateGameCanonicalPreview(); renderVideoPreview('game');
+        document.querySelector('[data-game-field="description"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
     document.body.dataset.publisherReady = 'true';
   } catch (error) {
     document.body.dataset.publisherReady = 'true';
@@ -157,8 +172,10 @@ function bindEvents() {
   el.showUnverified?.addEventListener('click', toggleUnverifiedList);
   el.resetGame?.addEventListener('click', resetGameForm);
   el.generateGameDescription?.addEventListener('click', () => {
+    if ((state.gameDescriptionTouched || getExistingGameDraftBaseline()) && gameValue('description') && !window.confirm('Replace the current description with a new factual draft?')) return;
     state.gameDescriptionTouched = false;
     syncAutoGameDescription(true);
+    document.querySelector('[data-game-field="description"]')?.dispatchEvent(new Event('input', { bubbles: true }));
   });
   el.resetVideo?.addEventListener('click', resetFeatureForm);
   el.resetZzap?.addEventListener('click', resetZzapForm);
@@ -927,7 +944,7 @@ function buildAutoGameDescription() {
 }
 
 function syncAutoGameDescription(force = false) {
-  if (!force && state.gameDescriptionTouched) return;
+  if (force !== true && (state.gameDescriptionTouched || getExistingGameDraftBaseline())) return;
   const description = buildAutoGameDescription();
   if (description) setGameValue('description', description);
 }

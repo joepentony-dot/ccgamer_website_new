@@ -97,7 +97,7 @@ test('publisher keeps the established 3D-box path and removes the unavailable ga
 });
 
 test('existing-game updates can add 3D boxes without retaining game-music upload code or creating empty commits', () => {
-  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-edit-baseline/);
+  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-edit-drafts/);
   const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
   assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-edit-baseline/);
   assert.match(editJs, /data-game-box3d-file/);
@@ -196,7 +196,7 @@ test('game publisher can auto-build factual description copy without overwriting
   assert.match(js, /Commodore 64/);
   assert.match(js, /verified credits, video coverage, magazine review links and preservation resources/i);
   assert.match(js, /gameDescriptionTouched/);
-  assert.match(js, /if \(!force && state\.gameDescriptionTouched\) return/);
+  assert.match(js, /if \(force !== true && \(state\.gameDescriptionTouched \|\| getExistingGameDraftBaseline\(\)\)\) return/);
   assert.match(js, /description: gameValue\('description'\) \|\| buildAutoGameDescription\(\)/);
   assert.doesNotMatch(js, /buildAutoGameDescription[\s\S]*fast-paced|addictive|classic gameplay/i);
 });
