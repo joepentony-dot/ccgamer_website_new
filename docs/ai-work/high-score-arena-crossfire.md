@@ -1,3 +1,7 @@
+## 20 December 2026 — Timed Temple inputs
+
+#3396 merged d5c88aa9 after six successful workflows and clean review. New local exploration command node scripts/high-score-arena/trace-aztec-temple.mjs NEW_DIR tests/fixtures/aztec-temple-first-spikes.txt reproduces the verified Stairs clearance and reaches the third Temple room without loss at 14115. The last three RIGHT blocks hit spikes. At 14333 one loss, RAM hash 26bb282e8f4c5a9a44b9fbcf9dc96fd15ed8d456daf1060188d2ab7ab73ccc13. Two clean boots produced byte-identical trace.json and current.ppm. Existing directory refusal tested. Omit input file to stream frame counts and masks. Next vary the 52-frame neutral block to jump earlier at x42 before spikes at x80,160,255. No snapshot, score submission or stage-four claim.
+
 ## 20 December 2026 — Stage-three local tracker qualification
 
 #3395 merged d86e659d after six successful workflows and clean review. Extended node scripts/high-score-arena/probe-aztec-third-stage.mjs to exercise the cabinet's local tracker from boot, check no premature final, confirm non-submittable score and preserve loss frames. Default and --mixed both passed cold replay with 2700 and 2750 respectively. Mixed live entry pinned to 13803. Separate joystick exploration held RIGHT to 14887 then UP through 18187, neutral to 18837 and FIRE through 19787. UP held player at x33 y192 for over 3000 frames without another loss. RIGHT causes repeated jumps. Try timed stops and jumps instead of holding directions. No stage-four entry or hosted acceptance claim.
