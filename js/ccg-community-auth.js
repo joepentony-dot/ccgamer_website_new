@@ -445,9 +445,22 @@
       if (state.currentUser) {
         const profile = await fetchProfile(state.currentUser.id);
         state.currentProfile = profile || await createFallbackProfile(state.currentUser);
-        if (!state.currentProfile || !state.currentProfile.username || isLegacyIdFallback(state.currentProfile.username, state.currentUser)) {
-          openModal('username');
-          setMessage('Welcome! Please choose your public username.');
+        const core = await loadAuthCore();
+        const legacyRecovery = !state.currentProfile || !state.currentProfile.username || isLegacyIdFallback(state.currentProfile.username, state.currentUser);
+        const validUsername = core?.validatePublicName(state.currentProfile?.username);
+        const invalidIdentity = core && (!validUsername || !core.validatePublicName(state.currentProfile?.display_name, 64));
+        if (legacyRecovery || invalidIdentity) {
+          // Recovery is voluntary; never rewrite identities on read or
+          // overwrite an in-progress recovery form. Preserve valid handles.
+          const recoveryPanel = state.modal?.querySelector('[data-ccg-auth-view="username"]');
+          if (!state.modal || state.modal.hidden || !recoveryPanel || recoveryPanel.hidden) {
+            openModal('username');
+            const field = state.modal.querySelector('#ccg-username-form input[name="username"]');
+            if (field) field.value = validUsername || '';
+            setMessage(validUsername
+              ? 'Confirm your existing public username to repair your display name, or choose another.'
+              : 'Welcome! Please choose your public username.');
+          }
         }
       } else {
         state.currentProfile = null;

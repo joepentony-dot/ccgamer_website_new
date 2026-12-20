@@ -11,21 +11,40 @@ const moduleLoad = "import('/js/ccg-auth-core.js')";
 assert.equal(source.split(moduleLoad).length, 2);
 const modalSource = source.replace(moduleLoad, 'Promise.resolve(testAuthCore)');
 
-function setup() {
+function setup(initialProfile) {
   const handlers = {}, message = { dataset: {} }, button = { disabled: false };
   const forms = {};
+  const writes = [], recoveryInput = {value:''};
+  let profile = initialProfile;
+  const user = {id:'fc18fb47-0000-4000-8000-000000000001'};
   const calls = [], fields = {username:'RetroFan64',display_name:"Seán O'Brien",email:'retro@gmail.com',password:'long-password'};
   let resets = 0, response = async () => ({data:{user:{},session:null},error:null});
   for (const id of ['ccg-signin-form','ccg-signup-form','ccg-username-form']) {
     forms[id] = { addEventListener:(e,fn)=>{handlers[id]=fn},querySelector:()=>button,reset(){resets++} };
   }
-  const modal = {setAttribute(){},addEventListener(){},querySelector:id=>forms[id.slice(1)]};
+  const modal = {setAttribute(){},addEventListener(){},querySelector:id=>id === '#ccg-username-form input[name="username"]' ? recoveryInput : forms[id.slice(1)]};
   const document = {createElement:()=>modal,body:{appendChild(){}},getElementById:()=>message,querySelectorAll:()=>[],addEventListener(){}};
-  const window = {location:{pathname:'/'},addEventListener(){},ccgSupabase:{getClient:async()=>({auth:{signUp:async payload=>{calls.push(payload);return response()}}})}};
+  const window = {location:{pathname:'/'},addEventListener(){},ccgSupabase:{
+    waitForAuth:async()=>initialProfile === undefined ? null : {user},
+    resolveAuthReadyContext(){},
+    getClient:async()=>({
+      auth:{signUp:async payload=>{calls.push(payload);return response()}},
+      from(table){
+        assert.equal(table,'profiles');
+        assert.notEqual(initialProfile,undefined,'confirmation pending must not access profiles');
+        return {
+          select:()=>({eq:()=>({maybeSingle:async()=>({data:profile,error:null})})}),
+          upsert:async payload=>{writes.push(payload);profile={...profile,...payload};return {error:null};}
+        };
+      }
+    })
+  }};
   globalThis.window = window;
   vm.runInNewContext(modalSource,{window,document,testAuthCore:core,console:{error(){}},FormData:class{get(key){return fields[key]}}});
   window.ccgCommunityAuth.openAuthModal('signup');
-  return {submit:()=>handlers['ccg-signup-form']({preventDefault(){}}),fields,calls,message,button,setResponse:fn=>{response=fn},resets:()=>resets};
+  return {submit:()=>handlers['ccg-signup-form']({preventDefault(){}}),fields,calls,message,button,setResponse:fn=>{response=fn},resets:()=>resets,
+    refresh:()=>window.ccgCommunityAuth.getProfileReady(),
+    save:()=>handlers['ccg-username-form']({preventDefault(){}}), writes,recoveryInput,user};
 }
 test.afterEach(()=>{delete globalThis.window});
 
@@ -91,4 +110,40 @@ test('valid plus-addressing, custom domains and case variants remain usable',asy
   for(const email of ['test.member+ccg@gmail.com','first.last@my-custom-domain.co.uk','IrishName@OUTLOOK.COM']){
     const x=setup();x.fields.email=email;await x.submit();assert.equal(x.calls.length,1,email);assert.equal(x.calls[0].email,email);
   }
+});
+
+test('legacy display-name recovery suggests existing valid handle, requires explicit save and preserves other profile data', async()=>{
+  const x=setup({username:'Séamus64',display_name:'Member',avatar_url:'fixture-avatar',role:'user'});
+  await x.refresh();
+  assert.equal(x.recoveryInput.value,'Séamus64');
+  assert.match(x.message.textContent,/Confirm your existing public username/);
+  assert.equal(x.writes.length,0);
+  x.fields.username=x.recoveryInput.value;
+  await x.save();
+  assert.equal(x.writes.length,1);
+  assert.equal(x.writes[0].id,x.user.id);
+  assert.equal(x.writes[0].username,'Séamus64');
+  assert.equal(x.writes[0].display_name,'Séamus64');
+  assert.deepEqual(Object.keys(x.writes[0]).sort(),['display_name','id','username']);
+  const recovered=await x.refresh();
+  assert.equal(recovered.avatar_url,'fixture-avatar');
+});
+
+test('legacy non-ID placeholder username recovery does not invent a name or replace a valid display alias',async()=>{
+  const x=setup({username:'guest',display_name:'Retro Ace',avatar_url:'fixture-avatar'});
+  await x.refresh();
+  assert.equal(x.recoveryInput.value,'');
+  assert.match(x.message.textContent,/choose your public username/);
+  assert.equal(x.writes.length,0);
+  x.fields.username='RetroAce64';
+  await x.save();
+  assert.equal(x.writes[0].username,'RetroAce64');
+  assert.equal(x.writes[0].display_name,'Retro Ace');
+});
+
+test('valid existing gaming alias is not rewritten or prompted for recovery',async()=>{
+  const x=setup({username:'Syregar',display_name:'Syregar'});
+  await x.refresh();
+  assert.equal(x.writes.length,0);
+  assert.equal(x.message.textContent,'');
 });
