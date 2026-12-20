@@ -1099,9 +1099,53 @@ window.CCGSystems=(()=>{
       }
       if(candidates.length){const q=candidates[0];item.x=q.x;item.y=q.y;lootOccupied.add(cell(q.x,q.y))}
     }
+    ensureMandatoryGeneratorApproaches(world,host);
     // Convert chest placeholders to data-driven loot.
     for(const chest of host.chests||[]){const room=world.rooms[chest.roomId];chest.depth=room?.depth||0;chest.loot=PGR.lootForChest(chest,run,world.random);chest.reward=null}
     return host;
+  }
+
+  // R468: repair only inaccessible mandatory generators after final decoration.
+  // Preserve their identities, health and count; never unlock progression doors.
+  function ensureMandatoryGeneratorApproaches(world,host){
+    if(host.objective?.type!=="generators")return;
+    const opened={...host,doors:(host.doors||[]).map(d=>d.type==="room"&&!d.locked?{...d,open:true}:d)};
+    const forbidden=lootForbiddenCells(host);
+    const occupied=new Set([...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.blockingDecor||[]),...(world.decor||[]),...(world.wallLights||[]),...(host.generators||[]),...(host.shops||[]),...(host.npcs||[]),...(host.switches||[]),...(host.shrines||[]),host.guardian,host.stalker,host.rescue,host.r349Questgiver,world.start,world.exit].filter(Boolean).map(q=>cell(q.x,q.y)));
+    const flood=()=>{
+      const queue=[world.start],seen=new Set([cell(world.start.x,world.start.y)]);
+      for(let i=0;i<queue.length;i++)for(const [dx,dy] of DIRS){
+        const x=queue[i].x+dx,y=queue[i].y+dy,k=cell(x,y);
+        if(seen.has(k)||!W.playerWalkable(world.map,x,y,opened))continue;
+        seen.add(k);queue.push({x,y});
+      }
+      return seen;
+    };
+    const adjacent=(q,seen)=>DIRS.some(([dx,dy])=>seen.has(cell(q.x+dx,q.y+dy)));
+    for(const g of host.generators||[]){
+      const seen=flood();if(adjacent(g,seen))continue;
+      const candidates=[];
+      for(const room of world.rooms||[]){
+        if(room.optional||room.sanctuary||room.sigilRoom||room.dedicatedHazard||room.spiderNest||room.id===world.startRoomId||room.id===world.exitRoomId)continue;
+        for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+          const k=cell(x,y);
+          if(!seen.has(k)||forbidden.has(k)||occupied.has(k)||!adjacent({x,y},seen))continue;
+          // Avoid turning a narrow passage into a new solid obstruction.
+          if(DIRS.filter(([dx,dy])=>seen.has(cell(x+dx,y+dy))).length<3)continue;
+          candidates.push({x,y,roomId:room.id});
+        }
+      }
+      candidates.sort((a,b)=>Number(b.roomId===g.roomId)-Number(a.roomId===g.roomId)||md(a,g)-md(b,g)||a.y-b.y||a.x-b.x);
+      const old={x:g.x,y:g.y,roomId:g.roomId};
+      for(const q of candidates){
+        Object.assign(g,q);
+        const after=flood();
+        if((host.generators||[]).every(other=>other!==g&&!adjacent(other,seen)||adjacent(other,after))){
+          occupied.add(cell(q.x,q.y));world.rooms[q.roomId].dangerous=true;break;
+        }
+        Object.assign(g,old);
+      }
+    }
   }
 
   function enforceDeathStalkerSingleton(host,runState=null){
