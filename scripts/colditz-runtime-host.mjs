@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { resolve, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { derivePinnedWorklet, workletName } from './colditz-audio-worklet.mjs';
 import { sourceFiles } from '../games/ccg-games/colditz-exploration/manifest.mjs';
 import { prepareFolder, createZip, fixedName } from '../games/ccg-games/colditz-exploration/package.mjs';
 
@@ -65,7 +66,7 @@ export async function readPinnedRuntime(runtimeFolder, manifest) {
   let total = 0;
   for (const entry of manifest.files) {
     if (!entry || !safePath(entry.path) || !MIME.has(ext(entry.path)) ||
-        entry.path === PRIVATE_APP || files.has(entry.path) ||
+        (entry.path === PRIVATE_APP || entry.path === workletName) || files.has(entry.path) ||
         !Number.isSafeInteger(entry.size) || entry.size < 1 ||
         !SHA.test(entry.sha256 || '')) throw Error('Invalid runtime file entry');
     total += entry.size;
@@ -110,11 +111,13 @@ function getRange(value, size) {
   return [start, end, true];
 }
 
-export async function launchLocalRuntime(runtime, applicationZip) {
+export async function launchLocalRuntime(runtime, applicationZip, { experimentalAudio = false } = {}) {
   // Called only with readPinnedRuntime + buildLocalGamePackage in the CLI.
   // Tests may inject tiny synthetic buffers; public code never accepts network input.
   const files = new Map(runtime.files);
   if (files.has(PRIVATE_APP)) throw Error('Reserved application path');
+  if (files.has(workletName)) throw Error('Reserved worklet path');
+  if (experimentalAudio) files.set(workletName, derivePinnedWorklet(files.get('boxedwine.js')));
   files.set(PRIVATE_APP, applicationZip);
   const prefix = '/' + randomBytes(24).toString('hex') + '/';
   const params = new URLSearchParams({
@@ -172,8 +175,8 @@ export async function launchLocalRuntime(runtime, applicationZip) {
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length !== 4 || args[0] !== '--reviewed-runtime-rehearsal') {
-    throw Error('Usage: node scripts/colditz-runtime-host.mjs --reviewed-runtime-rehearsal ORIGINAL_FOLDER BOXEDWINE_WEB_FOLDER REVIEWED_MANIFEST.json');
+  if (args.length !== 4 || !['--reviewed-runtime-rehearsal', '--reviewed-runtime-audio-rehearsal'].includes(args[0])) {
+    throw Error('Usage: node scripts/colditz-runtime-host.mjs --reviewed-runtime-rehearsal (or --reviewed-runtime-audio-rehearsal) ORIGINAL_FOLDER BOXEDWINE_WEB_FOLDER REVIEWED_MANIFEST.json');
   }
   const [ , original, runtimeDir, manifestPath] = args;
   const info = await stat(manifestPath);
@@ -181,7 +184,7 @@ async function main() {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const runtime = await readPinnedRuntime(runtimeDir, manifest);
   const app = await buildLocalGamePackage(original);
-  const pilot = await launchLocalRuntime(runtime, app);
+  const pilot = await launchLocalRuntime(runtime, app, { experimentalAudio: args[0] === '--reviewed-runtime-audio-rehearsal' });
   console.log('Private loopback rehearsal only — NOT qualified or published.');
   console.log('Open the following URL in a fresh private browser window on this computer, then select Start.');
   console.log(pilot.url);

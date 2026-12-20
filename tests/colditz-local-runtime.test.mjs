@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, rm, readFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { derivePinnedWorklet, workletName, workletSHA } from '../scripts/colditz-audio-worklet.mjs';
 import { readPinnedRuntime, launchLocalRuntime, buildLocalGamePackage } from '../scripts/colditz-runtime-host.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -33,6 +34,7 @@ test('exact runtime manifest rejects tampering, unpinned and reserved files',asy
   await assert.rejects(readPinnedRuntime(dir,{...manifest,root:'../root.zip'}),/exact reviewed/);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,manifest.files[0]]}),/Invalid runtime/);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,{...manifest.files[0],path:'ccg-colditz-private.zip'}]}),/Invalid runtime/);
+  await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,{...manifest.files[0],path:workletName}]}),/Invalid runtime/);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,{...manifest.files[0],path:'../outside.js'}]}),/Invalid runtime/);
   await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,{...manifest.files[0],path:'missing.js',size:400*1024*1024}]}),/budget/);
   const first=manifest.files[0];
@@ -91,6 +93,7 @@ test('private loopback startup contract, memory-only flags, exact bytes and requ
   changed.searchParams.set('network','true');
   assert.equal((await fetch(changed)).status,403);
   assert.equal((await fetch(new URL('not-allowlisted.js',url))).status,404);
+  assert.equal((await fetch(new URL(workletName,url))).status,404);
   assert.equal((await fetch(url.origin+'/ccg-colditz-private.zip')).status,404);
   assert.equal((await fetch(new URL('%2e%2e/ccg-colditz-private.zip',url))).status,404);
   assert.equal((await fetch(new URL('boxedwine.wasm',url))).headers.get('content-type'),'application/wasm');
@@ -101,4 +104,31 @@ test('local game package byte-for-byte matches already verified private ZIP', {s
   assert(output.length>1000000);
   assert.equal(output.readUInt32LE(0),0x04034b50);
   if(process.env.COLDITZ_TEST_ZIP) assert.deepEqual(output,await readFile(process.env.COLDITZ_TEST_ZIP));
+});
+
+test('experimental audio fails closed for non-official engine bytes', async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const runtime=await readPinnedRuntime(dir,manifest);
+  assert.throws(()=>derivePinnedWorklet(Buffer.alloc(305828)),/exact official/);
+  await assert.rejects(launchLocalRuntime(runtime,Buffer.from('fixture'),{experimentalAudio:true}),/exact official/);
+});
+
+test('actual pinned upstream worklet is exact and same-origin only', {skip:!process.env.COLDITZ_VERIFIED_ENGINE},async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const original=await readFile(process.env.COLDITZ_VERIFIED_ENGINE);
+  const module=derivePinnedWorklet(original);
+  assert.equal(module.length,3288);
+  assert.equal(sha(module),workletSHA);
+  const tampered=Buffer.from(original);tampered[0]^=1;
+  assert.throws(()=>derivePinnedWorklet(tampered),/exact official/);
+  const runtime=await readPinnedRuntime(dir,manifest);
+  runtime.files.set('boxedwine.js',original);
+  const handle=await launchLocalRuntime(runtime,Buffer.from('fixture'),{experimentalAudio:true});
+  t.after(()=>handle.close());
+  const moduleURL=new URL(workletName,handle.url);
+  const res=await fetch(moduleURL);
+  assert.equal(res.status,200);
+  assert.equal(sha(Buffer.from(await res.arrayBuffer())),workletSHA);
+  assert.match(res.headers.get('content-security-policy'),/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/);
+  assert.equal((await fetch(moduleURL,{headers:{Origin:'https://example.invalid'}})).status,403);
 });
