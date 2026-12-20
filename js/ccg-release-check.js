@@ -16,6 +16,9 @@
     const STORAGE_KEY = "ccg_public_release_fingerprint";
     const CHECK_KEY = "ccg_public_release_checked_at";
     const CHECK_INTERVAL = 5 * 60 * 1000;
+    // Bound the entire sequential fingerprint (including response bodies),
+    // well below the existing five-minute foreground retry interval.
+    const FINGERPRINT_TIMEOUT = 45 * 1000;
     const CSS_PATH = "/resources/css/ccg-pwa.css";
     const RELEASE_ASSETS = [
         "/service-worker.js",
@@ -79,18 +82,54 @@
         return (hash >>> 0).toString(16).padStart(8, "0");
     }
 
-    async function fetchReleaseFingerprint() {
+    async function fetchReleaseFingerprint(attempt) {
         const parts = [];
         for (const path of RELEASE_ASSETS) {
+            attempt.assertActive();
             const response = await fetch(`${path}?ccg-release-check=${Date.now()}`, {
                 cache: "no-store",
                 credentials: "same-origin",
-                headers: { "cache-control": "no-cache" }
+                headers: { "cache-control": "no-cache" },
+                ...(attempt.signal ? { signal: attempt.signal } : {})
             });
+            attempt.assertActive();
             if (!response.ok) throw new Error(`${path} returned ${response.status}`);
-            parts.push(path, await response.text());
+            const text = await response.text();
+            attempt.assertActive();
+            parts.push(path, text);
         }
-        return digestText(parts.join("\n--CCG-RELEASE--\n"));
+        const fingerprint = await digestText(parts.join("\n--CCG-RELEASE--\n"));
+        attempt.assertActive();
+        return fingerprint;
+    }
+
+    async function fetchBoundedReleaseFingerprint() {
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const timeoutError = new Error("Release fingerprint timed out");
+        let expired = false;
+        const attempt = {
+            signal: controller?.signal,
+            assertActive() {
+                if (expired) throw timeoutError;
+            }
+        };
+        let timer;
+        const deadline = new Promise((resolve, reject) => {
+            timer = window.setTimeout(() => {
+                expired = true;
+                reject(timeoutError);
+                controller?.abort();
+            }, FINGERPRINT_TIMEOUT);
+        });
+
+        // The deadline releases the scheduler even if an implementation
+        // ignores abort. The expired flag prevents that old attempt from
+        // continuing to later assets or producing a late fingerprint.
+        try {
+            return await Promise.race([fetchReleaseFingerprint(attempt), deadline]);
+        } finally {
+            window.clearTimeout(timer);
+        }
     }
 
     function removePanel(panel) {
@@ -248,7 +287,7 @@
         storageSet(CHECK_KEY, Date.now());
 
         try {
-            const fingerprint = await fetchReleaseFingerprint();
+            const fingerprint = await fetchBoundedReleaseFingerprint();
             const previous = storageGet(STORAGE_KEY);
 
             if (!previous) {
