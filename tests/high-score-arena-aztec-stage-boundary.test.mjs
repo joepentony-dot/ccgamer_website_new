@@ -241,11 +241,50 @@ test('native Vermin clearance with one life remaining confirms stage five withou
  assert.equal(x.card(5,4350),null);
  assert.deepEqual(x.o.verminClear,{kind:'aztec-vermin-clear-evidence',level:5,phase:1,score:4350,deaths:4,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
  assert.equal(x.o.final,null);assert.equal(result,null);
- x.card(5,4350);x.transition(0,200);assert.equal(x.o.phase,'unqualified-stage');assert.equal(x.o.final,null);
+ x.card(5,4350);x.observe(216,28);assert.equal(x.o.phase,'level5-active');assert.equal(x.o.final,null);
 });
 test('Vermin clearance rejects wrong cards, changing score, phase, player count and skipped transition',()=>{
  for(const alter of [x=>x.card(4,4350),x=>x.card(5,4350,2),x=>x.card(5,4350,1,ram=>{ram[8]=2}),x=>x.card(5,4350,1,ram=>{ram[0x60]=0xfa}),x=>{x.card(5,4350);x.card(5,4360)},x=>{for(let i=0;i<13;i++)x.transition(0,200)}]){
   const x=verminSuccess();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.verminClear,null);assert.equal(x.o.final,null);
  }
  const x=level4();x.transition(5,215);assert.equal(x.o.phase,'invalid');
+});
+
+
+function hopaztecActive(onSample){
+ const x=verminSuccess(onSample);
+ for(let i=0;i<25;i++)x.card(5,4350);
+ x.observe(216,28);assert.equal(x.o.phase,'level5-active');return x;
+}
+function hopaztecReturn(onSample){
+ const x=hopaztecActive(onSample);
+ for(let n=1;n<=4;n++){x.ram[2]=n;assert.equal(x.observe(216,28),null);}
+ assert.equal(x.o.final,null);
+ x.transition(5);assert.equal(x.o.phase,'level5-returning');
+ x.bcd(4460);x.transition(0,200);assert.equal(x.o.phase,'level5-reset-return');return x;
+}
+test('Hopaztec original fifth-loss boundary waits for settled same-level card and freezes once',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');let result,sample;
+ const x=hopaztecReturn(s=>{sample=s;result=tracker.observe(s,reader.observe(s));});
+ for(let i=0;i<24;i++){assert.equal(x.card(5,4460),null);assert.equal(result,null);}
+ assert.deepEqual(x.card(5,4460),{kind:'aztec-fifth-challenge-evidence',score:4460,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ const first=result;assert.equal(first.score,4460);assert.equal(first.eligibleForSubmission,false);
+ for(let i=0;i<30;i++)assert.equal(tracker.observe({...sample,ran:false},null),first);
+ x.observe(216,28);x.card(5,4570);assert.equal(result,first);assert.equal(x.o.final.score,4460);
+});
+test('Hopaztec reads only exact single-player native active mode and original score routines',()=>{
+ const x=hopaztecActive();const v={d011:27,d016:216,d018:28};
+ assert.equal(readAztecLocalScore(x.ram,0x400,v).players[0].score,4350);
+ for(const alter of [q=>{q.ram[8]=2;},q=>{q.ram[2]=5;},q=>{q.ram[3]=0x36;},q=>{q.ram[0x1456]^=1;}]){
+  const q=hopaztecActive();alter(q);assert.equal(readAztecLocalScore(q.ram,0x400,v),null);
+ }
+ for(const vic of [{...v,d016:215},{...v,d018:20},{...v,d011:26}])assert.equal(readAztecLocalScore(x.ram,0x400,vic),null);
+});
+test('Hopaztec cannot freeze from unobserved transitions, skipped lives, wrong or unstable return, or a second player',()=>{
+ for(const alter of [x=>x.transition(4),x=>{x.ram[2]=2;x.observe(216,28)},x=>{x.ram[8]=2;x.observe(216,28)},x=>{x.bcd(4340);x.observe(216,28)},x=>x.observe(215,28),x=>x.transition(5)]){
+  const x=hopaztecActive();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+ for(const alter of [x=>x.card(6,4460),x=>x.card(5,4460,2),x=>x.card(5,4450),x=>x.card(5,4460,1,ram=>{ram[0x64]=1}),x=>{x.card(5,4460);x.card(5,4470)},x=>x.transition(5)]){
+  const x=hopaztecReturn();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
 });

@@ -269,8 +269,48 @@ export function createAztecFirstGauntletBoundary(){
    if(ram[3]!==0x35||ram[2]!==0||scoreBCD(ram)!==score)return fail();
    const p=card?.players[0];
    if(p){if(p.level!==5||p.phase!==1||p.score!==score)return fail();return null;}
-   // Stage five active modes are not yet qualified. Do not infer a final.
-   phase="unqualified-stage";return null;
+   // Native Hopaztec begins directly from the level-five card in D8/1C
+   // at frame 21239, with score and loss count unchanged.
+   if(!mode(screenBase,vic,0xd8,0x1c))return fail();
+   deaths=0;phase="level5-active";return null;
+  }
+  if(phase==="level5-active"){
+   const points=scoreBCD(ram);
+   if(points===null||points<score||ram[3]!==0x35)return fail();
+   if(mode(screenBase,vic,0xd8,0x1c)){
+    if(ram[2]<deaths||ram[2]>deaths+1||ram[2]>4)return fail();
+    score=points;deaths=ram[2];return null;
+   }
+   // Native Hopaztec fifth death at 27605: exact D8/14 return,
+   // then loss reset and the 4680-point same-level card at 27609.
+   if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;transition=0;phase="level5-returning";return null;
+   }
+   // Hopaztec clearance remains unqualified.
+   return fail();
+  }
+  if(phase==="level5-returning"||phase==="level5-reset-return"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x35)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   score=points;
+   if(!card){
+    if(phase==="level5-returning"&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14))return null;
+    if(ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level5-reset-return";return null;}
+    return fail();
+   }
+   const p=card.players[0];
+   if(phase!=="level5-reset-return"||ram[2]!==0||p.level!==5||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level5-confirming";return null;
+  }
+  if(phase==="level5-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x35||ram[2]!==0||p.level!==5||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    final=Object.freeze({kind:"aztec-fifth-challenge-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="completed";return final;
+   }
+   return null;
   }
   if(["level4-returning","level4-card-mode","level4-reset-return"].includes(phase)){
    if(++transition>MAX_TRANSITION||ram[3]!==0x34)return fail();
