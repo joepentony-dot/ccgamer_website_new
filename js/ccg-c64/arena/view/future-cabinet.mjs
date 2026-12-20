@@ -28,10 +28,16 @@ function loadStyle(doc){
     doc.head.append(link);
   });
 }
-export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false}) {
+export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261217_hosted_pilot_v1'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261218_mobile_entry_v5')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
+  const aztec=profile.key==='aztec-challenge'
+    ?(await import('../games/aztec-challenge/local-attempt.mjs')).createAztecLocalAttempt()
+    :null;
+  if(!isCurrent())return null;
   const link=await load(doc);
   if (!link) return null;
   if (!isCurrent() || stage.hasAttribute('data-ccg-arena-frame')) {link.remove();return null;}
@@ -82,16 +88,30 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     phoneMedia.addEventListener?.('change',onPhoneChange);
     setPhoneOpen(false);
   }
-  let disposed=false,last=null,lastText='',ranked=null;
-  if(profile.key==='paradroid'&&rankedEnabled===true&&doc.defaultView?.location?.origin==='https://www.cheekycommodoregamer.co.uk'){
+  let disposed=false,last=null,lastText='',ranked=null,pilot=null;
+  const win=doc.defaultView;
+  const pilotRequested=profile.key==='paradroid'&&rankedEnabled!==true&&win?.CCG_ARENA_TOP5_ENABLED===true&&new URLSearchParams(win.location?.search||'').get('arena-pilot')==='1';
+  if(profile.key==='paradroid'&&(rankedEnabled===true||pilotRequested)&&win?.location?.origin==='https://www.cheekycommodoregamer.co.uk'){
     try{
-      const win=doc.defaultView;
       if(!win.CCG_SUPABASE_URL)await import('../../../ccg-supabase-config.js');
       if(!win.ccgSupabase?.getClient)await import('../../../ccg-supabase-client.js');
-      const {mountParadroidRankedCabinet}=await import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261216_staged_v1');
-      if(isCurrent())ranked=mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVerified:true,isCurrent:()=>!disposed&&isCurrent()});
-    }catch(error){console.warn('[ccg-arena] Paradroid ranked bridge unavailable',error);}
+      if(pilotRequested){
+        const {openArenaHostedPilot}=await loadPilot();
+        pilot=await openArenaHostedPilot({win,gameKey:'c64-paradroid',isCurrent:()=>!disposed&&isCurrent(),onRevoked:()=>{
+          if(disposed)return;ranked?.dispose();ranked=null;
+          board.textContent='QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY';
+          if(phoneBoard)phoneBoard.textContent='QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY';
+          stage.removeAttribute('data-ccg-arena-result');status.textContent='LOCAL · NOT SUBMITTED';if(phoneStatus)phoneStatus.textContent=status.textContent;lastText='';
+        }});
+      }
+      if(isCurrent()&&(rankedEnabled===true||pilot?.active===true)){
+        const {mountParadroidRankedCabinet}=await loadRanked();
+        if(isCurrent()&&(rankedEnabled===true||pilot?.active===true))ranked=mountParadroidRankedCabinet({doc,stage,board,phoneBoard,mediaVerified:true,...(pilot?{pilot:true,makeTransport:pilot.makeTransport}:{}),isCurrent:()=>!disposed&&isCurrent()&&(!pilot||pilot.active)});
+      }
+      if(!ranked){pilot?.dispose();pilot=null;}
+    }catch(error){pilot?.dispose();pilot=null;console.warn('[ccg-arena] Paradroid ranked bridge unavailable',error);}
   }
+  let firstFailure=null;
   function show(observation){
     let name='CURRENT SCORE',score='—',note='WAITING FOR SCORE';
     if(observation){
@@ -109,24 +129,27 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       // qualified ranked result may override the local-only label.
       if(last===observation)note=ranked?.scoreNote?.(observation)??note;
     }
+    if(firstFailure)note='FIRST FINAL · '+firstFailure.score.toLocaleString('en-GB')+' · NOT SUBMITTED';
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
   }
   let retained=null;
-  return Object.freeze({filterNativeFire:ranked?byte=>ranked.filterNativeFire(byte):null,syncMobileVisibility(){if(!disposed)setPhoneOpen(phoneOpen);},observe(ram,frameMeta){
+  return Object.freeze({filterNativeFire:ranked?byte=>ranked?.filterNativeFire(byte)??byte:null,syncMobileVisibility(){if(!disposed)setPhoneOpen(phoneOpen);},observe(ram,frameMeta){
     if(disposed||!isCurrent())return;
     const machine=getMachine();
     if(!machine||machine.mem?.ram!==ram||!machine.vic2?.regs||!Number.isInteger(machine.cia2?.vicBank))return;
     const regs=machine.vic2.regs;
     const screenBase=(machine.cia2.vicBank+(((regs[0x18]>>>4)&15)*1024))&65535;
     const vic={d011:regs[0x11],d016:regs[0x16],d018:regs[0x18]};
-    const observation=reader.observe({ram,screenBase,vic,ran:frameMeta?.ran});
+    const sample={ram,screenBase,vic,ran:frameMeta?.ran};
+    const observation=reader.observe(sample);
+    if(aztec)firstFailure=aztec.observe(sample,observation);
     void ranked?.observe({observation,ram,screenBase,vic,meta:frameMeta});
     last=observation;
     if(observation?.stableFrames>=2)retained=observation;
     show(retained);
   },dispose(){
-    if(disposed)return; disposed=true;ranked?.dispose();reader.reset();panel.remove();board.remove();
+    if(disposed)return; disposed=true;ranked?.dispose();pilot?.dispose();reader.reset();panel.remove();board.remove();
     if(phonePanel){
       setPhoneOpen(false);mobileToggle.hidden=true;
       mobileToggle.removeEventListener('click',onPhoneToggle);

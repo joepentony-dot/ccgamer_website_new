@@ -1,3 +1,4 @@
+import {createAztecLocalAttempt} from '../js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAztecFirstGauntletBoundary} from '../js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs';
@@ -5,18 +6,19 @@ import {readAztecLocalScore,createLocalScoreReader} from '../js/ccg-c64/arena/vi
 const code=[
 [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
 [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']];
-function fixture(){
+function fixture(onSample){
  const o=createAztecFirstGauntletBoundary(),ram=new Uint8Array(65536);let frame=0;
  for(const [a,h] of code)ram.set(Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),a);
  ram[8]=1;
- function observe(d016,d018,d011=27){return o.observe({ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame});}
+ function observe(d016,d018,d011=27){const sample={ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame};onSample?.(sample);return o.observe(sample);}
  function bcd(score){let n=score;for(let i=0;i<4;i++){const pair=n%100;ram[0x60+i]=Math.floor(pair/10)*16+pair%10;n=Math.floor(n/100);}}
- function card(level,score,phase=1){
+ function card(level,score,phase=1,beforeObserve){
   ram[2]=0;ram[3]=0x30+level;bcd(score);ram.fill(32,0x400,0x400+1000);
   function write(row,col,s){ram.set(Array.from(s,c=>{const n=c.charCodeAt(0);return n>=65&&n<=90?n-64:n;}),0x400+row*40+col);}
   for(const [slot,col] of [[1,2],[2,28]]){
    write(3,col,'PLAYER '+slot);write(5,col,'LEVEL'+String(slot===1?level:1));write(7,col,'PHASE'+String(phase));write(10,col,'SCORE');write(12,col,String(slot===1?score:0).padStart(8,'0'));
   }
+  beforeObserve?.(ram);
   return observe(200,20);
  }
  function live(deaths,score=0){ram[2]=deaths;let n=score;for(let i=0;i<4;i++){const pair=n%100;ram[0x60+i]=Math.floor(pair/10)*16+pair%10;n=Math.floor(n/100);}return observe(216,30);}
@@ -48,18 +50,18 @@ test('five-life failure retains original one-shot final semantics',()=>{
 
 function level2(){const x=fixture();x.live(1);x.transition(1);x.transition(0,200);for(let i=0;i<25;i++)x.card(2,1060);x.transition(0,200);assert.equal(x.o.phase,'level2-entering');x.observe(216,30,17);assert.equal(x.o.phase,'level2-active');return x;}
 test('native scrolling second challenge loses five lives then freezes 1080 once',()=>{
- const x=level2();for(let i=1;i<=4;i++){x.ram[2]=i;for(const d of [16,17,18,19,20,21,22,23,149,150,151])assert.equal(x.observe(216,30,d),null);}
+ const x=level2();for(let i=1;i<=4;i++){x.ram[2]=i;for(const d of [16,17,18,19,20,21,22,23,145,146,149,150,151])assert.equal(x.observe(216,30,d),null);}
  x.ram[2]=5;x.observe(216,20,18);assert.equal(x.o.phase,'level2-returning');x.bcd(1080);x.transition(0,200);
  let f;for(let i=0;i<25;i++)f=x.card(2,1080);assert.equal(f.score,1080);assert.equal(f.kind,'aztec-second-challenge-evidence');assert.equal(x.o.phase,'completed');assert.equal(x.card(2,1100),null);assert.equal(x.o.final.score,1080);
 });
-test('second challenge rejects skipped life count, invalid BCD, stage substitution and unknown success',()=>{
- for(const alter of [x=>{x.ram[2]=2;x.observe(216,30,18)},x=>{x.ram[0x60]=0xfa;x.observe(216,30,18)},x=>{x.ram[3]=0x33;x.observe(216,30,18)},x=>{x.observe(216,20,18)}]){const x=level2();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}
+test('second challenge rejects skipped life count, invalid BCD, stage substitution and inconsistent success',()=>{
+ for(const alter of [x=>{x.ram[2]=2;x.observe(216,30,18)},x=>{x.ram[0x60]=0xfa;x.observe(216,30,18)},x=>{x.ram[3]=0x33;x.observe(216,30,18)},x=>{x.observe(216,20,18);x.card(2,1060)}]){const x=level2();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}
 });
 
 test('native Stairs mode reads the retained packed score through scrolling register changes',()=>{
  const x=level2(),ram=x.ram,reader=createLocalScoreReader('aztec-challenge');
  for(let i=0;i<25;i++){
-  const d=[16,17,18,19,20,21,22,23,149,150,151][i%11];
+  const d=[16,17,18,19,20,21,22,23,145,146,149,150,151][i%13];
   const o=reader.observe({ram,screenBase:0x400,vic:{d011:d,d016:216,d018:30},ran:true});
   assert.equal(o.kind,'live-ram');assert.equal(o.players[0].score,1060);assert.equal(o.stableFrames,i+1);assert.equal(o.terminalDisplayStable,false);
  }
@@ -71,4 +73,140 @@ test('Stairs local reader rejects unqualified stage, mode, player count and inva
   const x=level2();alter(x);assert.equal(readAztecLocalScore(x.ram,0x400,{d011:18,d016:216,d018:30}),null);
  }
  const x=level2();assert.equal(readAztecLocalScore(x.ram,0x400,{d011:18,d016:216,d018:20}),null);assert.equal(readAztecLocalScore(x.ram,0x400,{d011:24,d016:216,d018:30}),null);
+});
+
+test('native Stairs success with two losses reaches stable level 3 without a final',()=>{
+ const x=level2();
+ for(const n of [1,2]){x.ram[2]=n;assert.equal(x.observe(216,30,151),null);}
+ x.ram[2]=2;x.observe(216,20,151);assert.equal(x.o.phase,'level2-success-returning');
+ x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);
+ for(let i=0;i<24;i++)assert.equal(x.card(3,2660),null);
+ assert.equal(x.o.stairsClear,null);assert.equal(x.card(3,2660),null);
+ assert.deepEqual(x.o.stairsClear,{kind:'aztec-stairs-clear-evidence',level:3,phase:1,score:2660,deaths:2,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ assert.equal(x.o.phase,'stairs-cleared');assert.equal(x.o.stageClear.score,1060);assert.equal(x.o.final,null);
+ x.transition(0,200);assert.equal(x.o.phase,'level3-entering');assert.equal(x.o.final,null);
+ x.observe(216,30);assert.equal(x.o.phase,'invalid');
+});
+test('Stairs success rejects incorrect level, decreasing score, altered stage byte and unstable card',()=>{
+ for(const alter of [
+  x=>x.card(2,2660),x=>x.card(4,2660),x=>x.card(3,1050),
+  x=>{x.card(3,2660);x.ram[3]=0x32;x.observe(200,20)},
+  x=>{x.card(3,2660);x.card(3,2670)},
+  x=>{x.ram[8]=2;x.card(3,2660)}
+ ]){
+  const x=level2();x.ram[2]=1;x.observe(216,30,151);x.ram[2]=1;x.observe(216,20,151);x.transition(0,200);alter(x);
+  assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);assert.equal(x.o.stairsClear,null);
+ }
+});
+test('a real fifth Stairs loss cannot be treated as level-three success',()=>{
+ const x=level2();
+ for(let i=1;i<=4;i++){x.ram[2]=i;x.observe(216,30,151);}
+ x.ram[2]=5;x.observe(216,20,151);assert.equal(x.o.phase,'level2-returning');x.transition(0,200);x.card(3,2660);
+ assert.equal(x.o.phase,'invalid');assert.equal(x.o.stairsClear,null);assert.equal(x.o.final,null);
+});
+
+test('archived Stairs post-loss scroll values 0x91 and 0x92 retain score and permit clearance',()=>{
+ const x=level2();
+ for(const [loss,scroll] of [[1,145],[2,146]]){
+  x.ram[2]=loss;x.observe(216,30,151);
+  assert.equal(x.observe(216,30,scroll),null);
+  assert.equal(x.o.phase,'level2-active');
+  assert.equal(readAztecLocalScore(x.ram,0x400,{d011:scroll,d016:216,d018:30}).players[0].score,1060);
+ }
+ x.observe(216,20,151);x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);
+ for(let i=0;i<25;i++)x.card(3,2660);
+ assert.equal(x.o.stairsClear.score,2660);assert.equal(x.o.final,null);
+});
+test('unobserved scroll values remain rejected by observer and local score reader',()=>{
+ for(const d011 of [24,144,147,148,152,255]){
+  const x=level2();
+  assert.equal(readAztecLocalScore(x.ram,0x400,{d011,d016:216,d018:30}),null);
+  assert.equal(x.observe(216,30,d011),null);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+});
+
+function level3(){const x=level2();for(const n of [1,2]){x.ram[2]=n;x.observe(216,30,151);}x.observe(216,20,151);x.transition(0,200);x.ram[3]=0x33;x.transition(0,200);for(let i=0;i<25;i++)x.card(3,2660);x.transition(0,200);x.observe(216,28);assert.equal(x.o.phase,'level3-active');return x;}
+test('third challenge original mode retains live score and freezes only after the fifth loss and stable same-level card',()=>{const x=level3();assert.equal(readAztecLocalScore(x.ram,0x400,{d011:27,d016:216,d018:28}).players[0].score,2660);for(let n=1;n<=4;n++){x.ram[2]=n;assert.equal(x.observe(216,28),null);}x.transition(5);assert.equal(x.o.phase,'level3-returning');x.bcd(2700);x.transition(0,200);assert.equal(x.o.phase,'level3-reset-return');for(let i=0;i<24;i++)assert.equal(x.card(3,2700),null);const f=x.card(3,2700);assert.deepEqual(f,{kind:'aztec-third-challenge-evidence',score:2700,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});assert.equal(x.card(3,2710),null);assert.equal(x.o.final.score,2700);});
+test('third challenge rejects unknown mode, two players, skipped lives, premature return, and decreasing score',()=>{for(const alter of [x=>x.observe(216,28,26),x=>{x.ram[8]=2;x.observe(216,28)},x=>{x.ram[2]=2;x.observe(216,28)},x=>x.transition(0),x=>{x.bcd(2650);x.observe(216,28)},x=>{x.ram[3]=0x34;x.observe(216,28)}]){const x=level3();alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}});
+test('third challenge never publishes a stage-four or inconsistent return card, and reset starts a fresh observer',()=>{for(const alter of [x=>x.card(4,2700),x=>{x.card(3,2700);x.card(3,2710)},x=>x.transition(5),x=>{x.ram[8]=2;x.card(3,2700)}]){const x=level3();for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(216,28);}x.transition(5);x.bcd(2700);x.transition(0,200);alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);}const fresh=fixture();assert.equal(fresh.o.phase,'gauntlet');assert.equal(fresh.o.final,null);});
+
+
+test('Gauntlet fifth loss requires the same packed score throughout the return card',()=>{
+ for(const index of [0,12,24]){
+  for(const corrupt of [x=>{x.ram[3]=0x32;},x=>x.bcd(290),x=>{x.ram[0x60]=0xfa;},x=>{x.ram[0x64]=1;}]){
+   const x=fixture();
+   for(let i=1;i<=4;i++)x.live(i,300);
+   x.transition(5);x.transition(0,200);
+   for(let i=0;i<25;i++){
+    if(i!==index)x.card(1,300);
+    else{
+     if(!i){
+      // Populate a separate screen so the first observed card is already inconsistent.
+      const screen=fixture();screen.card(1,300);
+      x.ram.set(screen.ram.subarray(0x400,0x400+1000),0x400);
+     }
+     corrupt(x);x.observe(200,20);
+    }
+   }
+   assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+  }
+ }
+});
+
+test('Gauntlet clearance requires consistent Stairs RAM from the first card through departure',()=>{
+ for(const frames of [0,1,24,25,40]){
+  for(const corrupt of [
+   ram=>{ram[3]=0x31;},
+   ram=>{ram[0x60]=0x70;},
+   ram=>{ram[0x60]=0xfa;},
+   ram=>{ram[0x64]=1;}
+  ]){
+   const x=fixture();
+   x.live(1);x.transition(1);x.transition(0,200);
+   for(let i=0;i<frames;i++)x.card(2,1060);
+   assert.notEqual(x.o.phase,'invalid');
+   assert.equal(x.card(2,1060,1,corrupt),null);
+   assert.equal(x.o.phase,'invalid','contradiction after '+frames+' matching frames');
+   if(frames<25)assert.equal(x.o.stageClear,null);
+   x.card(2,1060);
+   assert.equal(x.o.phase,'invalid');
+   assert.equal(x.o.final,null);
+  }
+ }
+});
+
+test('Aztec retains a confirmed local final across idle callbacks without counting idle frames',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+ let retained,last;
+ const x=fixture(sample=>{
+  last=sample;
+  retained=tracker.observe(sample,reader.observe(sample));
+ });
+ for(let n=1;n<=4;n++)x.live(n);
+ x.transition(5);x.transition(0,200);
+ for(let i=0;i<25;i++)x.card(1,10);
+ assert.equal(retained.score,10);
+ const frozen=retained;
+ for(let i=0;i<30;i++)assert.equal(tracker.observe({...last,ran:false},null),frozen);
+ x.card(1,20);
+ assert.equal(retained,frozen);
+ assert.equal(retained.eligibleForSubmission,false);
+ x.ram[8]=2;
+ assert.equal(tracker.observe({...last,ran:false},null),null);
+ x.ram[8]=1;x.card(1,20);
+ assert.equal(retained,null);
+});
+
+test('idle callbacks cannot complete an unconfirmed Aztec fifth loss',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+ let last;
+ const x=fixture(sample=>{
+  last=sample;
+  assert.equal(tracker.observe(sample,reader.observe(sample)),null);
+ });
+ for(let n=1;n<=4;n++)x.live(n);
+ x.transition(5);x.transition(0,200);
+ for(let i=0;i<24;i++)x.card(1,10);
+ assert.equal(tracker.observe({...last,ran:false},null),null);
+ x.card(1,10);
 });
