@@ -315,21 +315,45 @@ test('two-page font pilot is strictly reversible without changing publication an
   }
 });
 
-test('thumbnail-only verifier requires current canonical hero dimensions, exact HTML and actual source ancestry',async()=>{
-  const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),pageSha='c'.repeat(40);
-  const thumbnailEvidence={path:'resources/images/thumbnails/all/gloom.webp',width:320,height:400};
-  const html=published.replace('</body>','<img id="gameHeroThumb" src="/'+thumbnailEvidence.path+'" width="320" height="400"></body>');
+test('same-dimension thumbnail recovery requires current canonical hero and social metadata plus pinned ancestry', async () => {
+  const real=fs.readFileSync(new URL('../games/gloom/index.html',import.meta.url),'utf8');
+  const sourceSha='a'.repeat(40), mainSha='b'.repeat(40), pageSha='c'.repeat(40);
+  const page='/contents/games/gloom/index.html?ref='+mainSha;
+  const sourceCompare='/compare/'+sourceSha+'...'+mainSha;
+  const pageCompare='/compare/'+pageSha+'...'+mainSha;
   const records={
     '/git/ref/heads/main':{object:{sha:mainSha}},
-    ['/contents/games/gloom/index.html?ref='+mainSha]:{content:html},
-    ['/commits?sha='+mainSha+'&path=games%2Fgloom%2Findex.html&per_page=1']:[{sha:pageSha}],
-    ['/compare/'+sourceSha+'...'+mainSha]:{status:'ahead',behind_by:0,ahead_by:2},
-    ['/compare/'+pageSha+'...'+mainSha]:{status:'ahead',behind_by:0,ahead_by:3}
+    [page]:{content:real},
+    [sourceCompare]:{status:'ahead',behind_by:0,ahead_by:2},
+    [pageCompare]:{status:'ahead',behind_by:0,ahead_by:3},
+    ['/compare/'+sourceSha+'...'+pageSha]:{status:'behind',behind_by:1,ahead_by:0},
+    ['/commits?sha='+mainSha+'&path=games%2Fgloom%2Findex.html&per_page=1']:[{sha:pageSha}]
   };
-  const fixture={slug:'gloom',sourceSha,thumbnailEvidence,request:async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key]},decodeRepositoryHtml:v=>v,fetcher:async()=>response(html)};
+  const request=async key=>{assert.ok(Object.hasOwn(records,key),key);return records[key];};
+  const proof={path:'resources/images/thumbnails/all/gloom.webp',width:460,height:215};
+  const fixture={slug:'gloom',sourceSha,request,thumbnailEvidence:proof,decodeRepositoryHtml:v=>v,fetcher:async()=>response(real)};
   assert.equal(await verifyPublishedThumbnailArtworkRevision(fixture),true);
-  for(const change of [{width:321},{height:401},{path:'resources/images/thumbnails/all/other.webp'}])assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,thumbnailEvidence:{...thumbnailEvidence,...change}}),false);
-  assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(html.replace('height="400"','height="401"'))}),false);
-  records['/compare/'+sourceSha+'...'+mainSha]={status:'behind',behind_by:1,ahead_by:0};
-  assert.equal(await verifyPublishedThumbnailArtworkRevision(fixture),false);
+  assert.equal(await verifyPublishedGameRevision(fixture),false);
+  for (const bad of [
+    {...proof,width:461}, {...proof,path:proof.path.replace('gloom','other')}, {...proof,height:0}, null
+  ]) assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,thumbnailEvidence:bad}),false);
+  for(const key of [sourceCompare,pageCompare]){
+    const previous=records[key];records[key]={status:'diverged',behind_by:1,ahead_by:2};
+    assert.equal(await verifyPublishedThumbnailArtworkRevision(fixture),false);records[key]=previous;
+  }
+  for(const bad of [
+    real.replace('id="gameHeroThumb"','id="otherHero"'),
+    real.replace('width="460" height="215"','width="461" height="215"'),
+    real.replace('property="og:image:width" content="460"','property="og:image:width" content="461"'),
+    real.replace('property="og:image:secure_url"','property="og:image:unknown"'),
+    real.replace('name="twitter:image"','name="twitter:unknown"'),
+    real.replace('</head>','<meta property="og:image:height" content="215"></head>'),
+    real.replace('id="gameHeroThumb"','id="gameHeroThumb" id="gameHeroThumb"')
+  ]) {
+    assert.notEqual(bad,real);
+    records[page]={content:bad};
+    assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(bad)}),false);
+  }
+  records[page]={content:real};
+  assert.equal(await verifyPublishedThumbnailArtworkRevision({...fixture,fetcher:async()=>response(real+' stale')}),false);
 });

@@ -1,3 +1,4 @@
+import { isSafePublisherThumbnailPath } from './content-publisher-asset-preflight.mjs';
 // A 200 response is not enough to confirm publication: SPA/fallback routes
 // can serve unrelated HTML. Require the generated canonical and OG route.
 export function publishedGamePageMatches(html, slug, siteOrigin = 'https://www.cheekycommodoregamer.co.uk') {
@@ -69,30 +70,46 @@ export function verifyPublishedBoxArtworkRevision(options) {
   return verifyCanonicalRevision(options, true);
 }
 
-// The artwork receipt has proved same-path, same-size WebP bytes at both
-// immutable source revisions. Also require the current canonical hero to
-// declare those dimensions; a stale or unrelated page cannot pass.
+// The thumbnail path is narrower: the old and new WebP must have the same
+// intrinsic dimensions, and the current canonical HTML must actually embed
+// that exact path and dimensions (including the generated social metadata).
 export function verifyPublishedThumbnailArtworkRevision(options) {
-  const evidence=options?.thumbnailEvidence;
-  if(!evidence || typeof evidence.path!=='string' ||
-      !evidence.path.startsWith('resources/images/thumbnails/all/') ||
-      !Number.isInteger(evidence.width) || !Number.isInteger(evidence.height) ||
-      evidence.width<1 || evidence.height<1) return Promise.resolve(false);
-  return verifyCanonicalRevision(options, true);
+  const proof=options?.thumbnailEvidence;
+  if (!proof || !isSafePublisherThumbnailPath(proof.path) || !/\.webp$/i.test(proof.path) ||
+      ![proof.width,proof.height].every(n=>Number.isInteger(n)&&n>0&&n<=16384)) return Promise.resolve(false);
+  return verifyCanonicalRevision(options, true, proof);
 }
-function heroMatchesArtwork(html,evidence) {
-  const images=[...String(html).matchAll(/<img\b[^>]*>/gi)].map(match=>{
-    const attrs={};for(const attr of match[0].matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))attrs[attr[1].toLowerCase()]=attr[2]??attr[3];
-    return attrs;
-  }).filter(attrs=>attrs.id==='gameHeroThumb');
-  return images.length===1 && images[0].src==='/'+evidence.path &&
-    images[0].width===String(evidence.width) && images[0].height===String(evidence.height);
+
+function thumbnailMarkupMatches(html, {path,width,height}, siteOrigin) {
+  const parse = tag => {
+    const result = new Map();
+    for (const match of tag.matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      const key=match[1].toLowerCase();
+      if (result.has(key)) return null;
+      result.set(key,match[2]??match[3]??'');
+    }
+    return result;
+  };
+  const images=[...html.matchAll(/<img\b[^>]*>/gi)].map(match=>parse(match[0]));
+  const metas=[...html.matchAll(/<meta\b[^>]*>/gi)].map(match=>parse(match[0]));
+  if (images.includes(null)||metas.includes(null)) return false;
+  const hero=images.filter(attrs=>attrs.get('id')==='gameHeroThumb');
+  const relative=escapeHtml('/'+path), absolute=escapeHtml(siteOrigin+'/'+path);
+  if (hero.length!==1||hero[0].get('src')!==relative||
+      hero[0].get('width')!==String(width)||hero[0].get('height')!==String(height)) return false;
+  const meta=(key,name,value)=>{
+    const entries=metas.filter(attrs=>attrs.get(key)?.toLowerCase()===name);
+    return entries.length===1&&entries[0].get('content')===value;
+  };
+  return meta('property','og:image',absolute)&&meta('property','og:image:secure_url',absolute)&&
+    meta('property','og:image:type','image/webp')&&meta('property','og:image:width',String(width))&&
+    meta('property','og:image:height',String(height))&&meta('name','twitter:image',absolute);
 }
 
 async function verifyCanonicalRevision({
   slug, sourceSha, request, fetcher = fetch, decodeRepositoryHtml = decodeGitHubHtml,
-  siteOrigin = 'https://www.cheekycommodoregamer.co.uk', thumbnailEvidence=null
-} = {}, boxArtworkOnly) {
+  siteOrigin = 'https://www.cheekycommodoregamer.co.uk'
+} = {}, boxArtworkOnly, thumbnailEvidence=null) {
   if (!/^[a-f0-9]{40}$/i.test(String(sourceSha || '')) || typeof request !== 'function') return false;
   const liveHtml = await fetchCanonicalGameHtml(slug, { siteOrigin, fetcher });
   if (!liveHtml) return false;
@@ -111,7 +128,7 @@ async function verifyCanonicalRevision({
     : `/compare/${encodeURIComponent(sourceSha)}...${encodeURIComponent(history[0].sha)}`);
   const repositoryHtml = decodeRepositoryHtml(page.content);
   if (!publishedGamePageMatches(repositoryHtml, slug, siteOrigin)) return false;
-  if(thumbnailEvidence && (!heroMatchesArtwork(repositoryHtml,thumbnailEvidence) || !heroMatchesArtwork(liveHtml,thumbnailEvidence)))return false;
+  if(thumbnailEvidence && (!thumbnailMarkupMatches(repositoryHtml,thumbnailEvidence,siteOrigin) || !thumbnailMarkupMatches(liveHtml,thumbnailEvidence,siteOrigin)))return false;
   let sourceGame;
   if (liveHtml.includes('data-ccg-box3d-prefilled=') || liveHtml.includes('data-ccg-credits-prefilled=') || liveHtml.includes('data-ccg-box3d-lookup=')) {
     let catalogue = await request('/contents/games/games.json?ref=' + encodeURIComponent(mainSha));
