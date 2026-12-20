@@ -711,7 +711,8 @@ try{
     const captureR286Scenery=async(page,label)=>{
       const supported=await page.evaluate(()=>typeof drawR286SceneryArt==="function"&&typeof r286AdoptScenery==="function");
       if(!supported)return;
-      const result=await page.evaluate(()=>{
+      const comparison=path.basename(output)==="dungeon-r125-visual-before";
+      const result=await page.evaluate(comparison=>{
         const wanted=new Set(["pot","crate","barrel"]),samples=[];
         const assets=lostSizzlerPixelAssets.sceneryR286;
         const ready=a=>a?.complete&&a.naturalWidth>0;
@@ -743,6 +744,11 @@ try{
               const decor=world.decor.find(d=>d.id===prop.id),balance=()=>JSON.stringify({score,gold:p1.gold,xp:p1.xp,items:host.items.length,enemies:host.enemies.length});
               if(!decor||decor.destroyed||W.walkable(world.map,prop.x,prop.y,host))throw Error("R286 scenery intact ownership");
               const beforeBalance=balance(),id=prop.id,originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
+              // R396's native pot used a generic primitive and had no persistent
+              // ceramic wreckage; the R454+ candidate must show the actual art.
+              // Only the real historical renderer is allowed this evidence path.
+              const legacyNativePot=comparison&&type==="pot"&&!prop.v286SceneryOnly&&r286SceneryArtKey(decor,0)===null;
+              const originalFill=ctx.fillRect,hadFill=Object.hasOwn(ctx,"fillRect");
               const keys=new Map(Object.entries(assets).map(([k,v])=>[v,k]));let calls=[],targetDepth=0;
               // Scope actual authored draw calls to this specific prop, not an
               // unrelated crate or pot elsewhere in the viewport.
@@ -759,6 +765,14 @@ try{
               const camera={x:0,y:0,w:canvas.width,h:canvas.height};
               const snap=()=>{cameras.clear();calls=[];renderView(p1,camera);return {png:canvas.toDataURL("image/png"),calls:[...calls]}};
               try{
+                if(legacyNativePot)ctx.fillRect=function(x,y,w,h){
+                  const q=ws(prop.x,prop.y),t=C.tile;
+                  if(ctx.fillStyle==="#6f482b"&&Math.abs(x-(q.x+6))<.01&&Math.abs(y-(q.y+7))<.01&&w===t-12&&h===t-10){
+                    const tr=ctx.getTransform(),cx=x+w/2,cy=y+h/2,screen={x:tr.a*cx+tr.c*cy+tr.e,y:tr.b*cx+tr.d*cy+tr.f};
+                    if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({key:"legacy-pot-primitive",screen});
+                  }
+                  return originalFill.call(this,x,y,w,h);
+                };
                 ctx.drawImage=function(image,...args){
                   const originalCrate=image===lostSizzlerPixelAssets.npcArtistR286&&args.length===8&&args[0]>=288&&args[1]>=408&&args[0]+args[2]<=304&&args[1]+args[3]<=432;
                   const cell=args.length===8&&args[2]===42&&args[3]===42&&args[1]===(floor-2)*42?args[0]/42:-1;
@@ -770,7 +784,7 @@ try{
                   }}
                   return originalDraw.call(this,image,...args);
                 };
-                const before=snap(),intact=type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original","biome-crate"]:["closed-barrel","biome-barrel"];
+                const before=snap(),intact=legacyNativePot?["legacy-pot-primitive"]:type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original","biome-crate"]:["closed-barrel","biome-barrel"];
                 if(!before.calls.some(c=>intact.includes(c.key)))throw Error("R286 intact artist pixels not visible: "+type);
                 // Exercise the real deterministic no-random-reward branch. Native furniture
                 // may legitimately spawn loot or an ambush on other rolls.
@@ -783,16 +797,22 @@ try{
                 // Separate persistent wreckage from temporary particle overlays.
                 const impact=snap();particles.length=0;rings.length=0;floaters.length=0;shake=0;
                 const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:type==="crate"&&typeof r293DrawCrateBoards==="function"?["crate-boards"]:["broken-barrel"];
-                if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type+" expected "+broken.join(",")+" observed "+JSON.stringify(after.calls.map(c=>c.key)));
-                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,owner:prop.v286SceneryOnly?"legacy-adopted":"native",position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
+                if(legacyNativePot){
+                  if(after.calls.some(c=>c.key==="legacy-pot-primitive"||broken.includes(c.key)))throw Error("Historical native pot unexpectedly retained visible furniture after destruction");
+                }else if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type+" expected "+broken.join(",")+" observed "+JSON.stringify(after.calls.map(c=>c.key)));
+                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,owner:legacyNativePot?"historical-native-primitive":prop.v286SceneryOnly?"legacy-adopted":"native",position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
                 wanted.delete(type);
-              }finally{for(const [original,set] of painters)set(original);if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage}
+              }finally{
+                for(const [original,set] of painters)set(original);
+                if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+                if(hadFill)ctx.fillRect=originalFill;else delete ctx.fillRect;
+              }
             }
           }
         }
         if(wanted.size)throw Error("Missing native generated scenery: "+[...wanted].join(","));
         return samples;
-      });
+      },comparison);
       for(const sample of result){
         for(const phase of ["before","impact","after"]){
           const {png,...metrics}=sample[phase];sample[phase]=metrics;
