@@ -51,6 +51,33 @@ LAUNCHBOX_PILOTS = {
         "logo": ("https://images.launchbox-app.com/r2_a8888558-0d84-433a-9421-f1b238192c7b.png", "PNG", (2500,1580)),
         "editionNote": "C64 European release artwork and world logo; CCG catalogue credits differ from Ocean/Hit Squad release history. Candidate only; no metadata correction.",
     },
+    "rags-to-riches": {
+        "identity": ("Rags To Riches", "C64", 1985, "Melody Hall Publishing"),
+        "record": "https://gamesdb.launchbox-app.com/games/images/105961-rags-to-riches",
+        "cover": ("https://images.launchbox-app.com/bdaf9331-c931-4de7-a854-fdf1ee6954c2.jpg", "JPEG", (463,630)),
+        "logo": ("https://images.launchbox-app.com/07dfa5e6-f110-4a7e-9607-4de5f293ff6c.png", "PNG", (1143,393)),
+        "replaceCatalogueSHA256": "bbdd4c8d81844ab7c9fd684cab8cf9d39285b3efb76ed0571d882cda56c2c779",
+        "artworkEdition": "The Entertainer 3 Valueware compilation (not standalone packaging)",
+        "coverLabel": "COMPILATION ARTWORK",
+    },
+    "invade-a-load": {
+        "identity": ("Invade-A-Load", "C64", 1987, "Mastertronic"),
+        "record": "https://gamesdb.launchbox-app.com/games/images/106589-invade-a-load",
+        "cover": ("https://images.launchbox-app.com/bf3ccee1-fd10-46e9-9011-d8bbfe616699.png", "PNG", (720,968)),
+        "logo": ("https://images.launchbox-app.com/e3456e8b-96b8-46ff-91c8-024f3436859d.png", "PNG", (1233,97)),
+        "replaceCatalogueSHA256": "fb5335515e90e18b48c39064d79e3ebaf61ba3d4a20ed8b22a57de121a1fe4ef",
+        "artworkEdition": "LaunchBox Fanart - Box - Front (not original packaging)",
+        "coverLabel": "FAN ART COVER",
+        "editionNote": "LaunchBox credits SilverTime, CCG Mastertronic. Original loader minigame; fan art explicitly labelled, no catalogue correction.",
+    },
+    "serenade": {
+        "identity": ("Serenade", "C64", 1986, "VIFI International"),
+        "record": "https://gamesdb.launchbox-app.com/games/images/166820-serenade",
+        "cover": ("https://images.launchbox-app.com/68866ceb-6c86-4caf-aa85-5e6d5e564ba5.jpg", "JPEG", (798,1072)),
+        "replaceCatalogueSHA256": "019af32c4844d79a839a29fa6b0dbabfd485149d37586c4b3a10a5caa8c3ce39",
+        "artworkEdition": "LaunchBox Fanart - Box - Front (not original packaging); no clear logo listed",
+        "coverLabel": "FAN ART COVER",
+    },
     "knightmare": {
         "identity": ("Knightmare", "C64", 1987, "Activision"),
         "record": "https://gamesdb.launchbox-app.com/games/images/34262-knightmare-activision",
@@ -80,6 +107,11 @@ COMPILATION_TITLES = {
 
 # Exact original source bytes visually inspected from the designated C64 records.
 LAUNCHBOX_SOURCE_SHA = {'20-tons': {'cover': '3e40fea2adcd9f6ddb6306a5d0d81ba704c563e27874cc858ef03269578ec537', 'logo': '8bfe7b3d8a91fd827d693fb29fc2699b6082b411374c5d89035cc4abf07c5f62'}, 'karateka': {'cover': '706e0b71112917b0bea03a2b50fe71c9287dbc6018c686e3fd3800a792ec7e2d', 'logo': '9cd9d5768fd2b9653723f0c41c5ed6cad6a1c4910c55f687bff9d9f1b8dc70bd'}, 'smash-tv': {'cover': '86cba0c92eb6f68b8d2fd692434fc72d14ea39a413a6adb8be60717942161add', 'logo': '6774cbb807ad06916b880e520cde6803299983539861adf0e9688abf83c65f31'}, 'knightmare': {'cover': '859e0c09d0f96d5a50fab4a3efd2759df603d56e48ed9b3049eb923ef786f157', 'logo': 'e7c46e49f7bc57e67e16de39588a9cfece489e2ef019b8c555cef58a103146bc'}}
+LAUNCHBOX_SOURCE_SHA.update({
+    "rags-to-riches": {"cover":"4c8266477a7ebb7499485023ab5d38d23a624c4554492f637179b095ad9944a3", "logo":"3094745cbbf8a5a5b0d443b4bc8023359737f6a5058fc1e0ac9f460f4480369f"},
+    "invade-a-load": {"cover":"49064a1ec0b6ecfbfe0161c98f64ea145d21e41aad562855daa146f9cb53bc0b", "logo":"3334030eb6d1ba5b12d3b533501c0f2d9aed21a703725c3c702f096417201a82"},
+    "serenade": {"cover":"22972320d358419ac2cf271b8b47fe1b7f97d6e7ae791c57c92912a283ae40be"},
+})
 MAX_SOURCE_BYTES=12*1024*1024
 OWNER_PERMISSION="CCG owner attestation 2026-12-20: permission to republish new LaunchBox artwork."
 
@@ -130,7 +162,7 @@ def stage_launchbox(root, output, fetcher=fetch_launchbox_image):
         title_dir=output/slug
         title_dir.mkdir()
         try:
-            for role in ("cover","logo"):
+            for role in (("cover","logo") if "logo" in spec else ("cover",)):
                 url,fmt,_=spec[role]
                 path=title_dir/(role+(".jpg" if fmt=="JPEG" else ".png"))
                 with path.open("xb") as f:
@@ -164,7 +196,9 @@ def load_launchbox_intake(directory):
         if row.get("record")!=spec["record"]:
             raise ValueError("LaunchBox record mismatch")
         paths={}
-        for role in ("cover","logo"):
+        if set(row) != {"slug","record","cover"} | ({"logo"} if "logo" in spec else set()):
+            raise ValueError("unexpected LaunchBox source roles")
+        for role in (("cover","logo") if "logo" in spec else ("cover",)):
             url,fmt,_=spec[role]
             expected=slug+"/"+role+(".jpg" if fmt=="JPEG" else ".png")
             supplied=row[role]
@@ -354,7 +388,7 @@ def bounded_text(draw, text, box, size, font_path, fill, *, wrap=False):
     raise ValueError("text exceeds safe panel bounds")
 
 
-def render(source, title, publisher, year, destination, font_path, preview=None, musician="", *, logo=None, preview_fallback=False, compilation_artwork=False):
+def render(source, title, publisher, year, destination, font_path, preview=None, musician="", *, logo=None, preview_fallback=False, compilation_artwork=False, cover_label=None):
     with Image.open(source) as opened:
         cover = ImageOps.exif_transpose(opened).convert("RGBA")
     if min(cover.size) < 100:
@@ -375,7 +409,7 @@ def render(source, title, publisher, year, destination, font_path, preview=None,
     left = ImageOps.contain(cover, (284, 510), Image.Resampling.LANCZOS)
     background.paste(left, (196-left.width//2, 438-left.height//2), left)
     d = ImageDraw.Draw(background)
-    bounded_text(d,"CCG GAME PREVIEW" if preview_fallback else ("COMPILATION ARTWORK" if compilation_artwork else ("RELEASE ARTWORK" if logo else "ORIGINAL RELEASE")), (55,161,337,192), 21,font_path,"#f4f6fa")
+    bounded_text(d,"CCG GAME PREVIEW" if preview_fallback else ("COMPILATION ARTWORK" if compilation_artwork else (cover_label or ("RELEASE ARTWORK" if logo else "CATALOGUE ARTWORK"))), (55,161,337,192), 21,font_path,"#f4f6fa")
     d.rounded_rectangle((1250,145,1558,754), radius=12, fill="#101720", outline=accent, width=2)
     bounded_text(d,"GAME PREVIEW" if preview else "GAME DETAILS",(1264,160,1544,192),21,font_path,"#f4f6fa")
     if preview:
@@ -518,8 +552,17 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
         art=resolve_box_art(g,boxes,index)
         external=intake.get(slug)
         if external:
-            if art is not None or index.get(slug.casefold()+".webp") or not validate_launchbox_identity(g,LAUNCHBOX_PILOTS[slug]):
-                raise ValueError("LaunchBox source collision or changed catalogue identity: "+slug)
+            spec=LAUNCHBOX_PILOTS[slug]
+            expected_existing=spec.get("replaceCatalogueSHA256")
+            if expected_existing:
+                # Narrow opt-in for a visually reviewed existing catalogue box;
+                # a changed/missing image or an alias cannot trigger replacement.
+                if art is None or art[1]!="exact-slug" or digest(art[0])!=expected_existing:
+                    raise ValueError("LaunchBox replacement source changed: "+slug)
+            elif art is not None or index.get(slug.casefold()+".webp"):
+                raise ValueError("LaunchBox source collision: "+slug)
+            if not validate_launchbox_identity(g,spec):
+                raise ValueError("LaunchBox catalogue identity changed: "+slug)
             art=(external[0]["cover"],"launchbox-candidate")
         if art is None and not index.get(slug.casefold()+".webp"):
             art=resolve_preview_fallback(root,g)
@@ -542,7 +585,7 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
         media_sha, media_format = media[entry]
         try:
             external=intake.get(slug)
-            logo=external[0]["logo"] if external else None
+            logo=external[0].get("logo") if external else None
             source_row={"slug":slug,"entryId":entry,"mediaSHA256":media_sha,
                         "mediaFormat":media_format,"source":str(art) if external else art.relative_to(root).as_posix(),
                         "sourceSHA256":digest(art),"artworkMatch":match_kind}
@@ -552,8 +595,15 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
                 source_row.update(sourceOrigin="ccg-catalogue-preview",originalReleaseArtwork=False)
             if external:
                 source_row.update(sourceOrigin="launchbox",sourceRecord=external[1]["record"],
-                                  sourceURL=external[1]["cover"]["url"],logoURL=external[1]["logo"]["url"],
-                                  logoSource=str(logo),logoSHA256=digest(logo),sourcePermission=OWNER_PERMISSION)
+                                  sourceURL=external[1]["cover"]["url"],sourcePermission=OWNER_PERMISSION)
+                if logo:
+                    source_row.update(logoURL=external[1]["logo"]["url"],logoSource=str(logo),logoSHA256=digest(logo))
+                spec=LAUNCHBOX_PILOTS[slug]
+                if spec.get("replaceCatalogueSHA256"):
+                    source_row["replacedCatalogueSHA256"]=spec["replaceCatalogueSHA256"]
+                if spec.get("artworkEdition"):
+                    source_row["artworkEdition"]=spec["artworkEdition"]
+                    source_row["originalReleaseArtwork"]=False
                 if slug=="20-tons":
                     source_row["artworkEdition"]="30 Games compilation (not standalone packaging)"
                 if LAUNCHBOX_PILOTS[slug].get("editionNote"):
@@ -576,7 +626,7 @@ def build(root, output, font_path, only, *, audit_only=False, launchbox_intake=N
             publisher=" / ".join(pubs) if isinstance(pubs,list) else str(pubs or "")
             musicians=g.get("credits",{}).get("musician",[])
             musician=" / ".join(musicians) if isinstance(musicians,list) else str(musicians or "")
-            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician,logo=logo,preview_fallback=match_kind=="ccg-preview-fallback",compilation_artwork=slug=="20-tons" and external is not None)
+            render(art,g["title"],publisher,g.get("year"),target,font_path,preview,musician,logo=logo,preview_fallback=match_kind=="ccg-preview-fallback",compilation_artwork=slug=="20-tons" and external is not None,cover_label=LAUNCHBOX_PILOTS[slug].get("coverLabel") if external else None)
             report.append(dict(source_row,status="candidate-not-approved",
                                candidate=target.relative_to(output).as_posix(),
                                candidateSHA256=digest(target),bytes=target.stat().st_size))

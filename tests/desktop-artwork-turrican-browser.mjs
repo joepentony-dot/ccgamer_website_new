@@ -1,6 +1,7 @@
 // Chromium qualification of real C64 core selection and real candidate WebP
 // switching. The fixture manifest is test-only and never touches production.
 import assert from "node:assert/strict";
+import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwork-browser-csp.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {createHash} from "node:crypto";
@@ -35,10 +36,11 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   page.setDefaultTimeout(120000);
   const requests=[];
+    await observeCsp(page);
   await page.route("http://127.0.0.1:8766/**",async route=>{
     const p=new URL(route.request().url()).pathname;
     requests.push(p);
-    if(p==="/")return route.fulfill({contentType:"text/html",body:'<!doctype html><div class="ccg-c64-console"><div class="ccg-c64-screen-stage" style="width:1000px"><div class="ccg-c64-screen-bezel"></div></div></div>'});
+    if(p==="/")return route.fulfill({headers:documentHeaders,contentType:"text/html",body:'<!doctype html><div class="ccg-c64-console"><div class="ccg-c64-screen-stage" style="width:1000px"><div class="ccg-c64-screen-bezel"></div></div></div>'});
     if(p==="/emulator/c64/desktop-cabinets.json")return route.fulfill({json:manifest});
     if(assets.has(p))return route.fulfill({contentType:"image/webp",body:assets.get(p)});
     if(p==="/"+crtPath)return route.fulfill({contentType:"application/octet-stream",body:crt});
@@ -87,5 +89,6 @@ try{
   assert.equal(requests.filter(p=>p.includes("/emulator-cabinets/")).length,2);
   await page.setViewportSize({width:800,height:800});
   assert.equal(await stage.getAttribute("data-ccg-desktop-cabinet"),null);
+  await requireNoCspViolations(page);
   console.log("Real Chromium core + both decoded candidate WebPs: selection, reset, third-choice and touch/resize exclusion passed");
 }finally{await browser.close();}

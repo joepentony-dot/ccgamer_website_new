@@ -344,6 +344,50 @@ class LaunchBoxIntakeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"coverage"):
                     builder.load_launchbox_intake(out)
 
+    def test_pinned_replacement_and_cover_only_fanart(self):
+        from io import BytesIO
+        from PIL import Image
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)/"repository"
+            CatalogueCoverageTests().fixture(root)
+            game_path=root/"games/games.json"
+            games=json.loads(game_path.read_text())
+            next(g for g in games if g["slug"]=="ready")["credits"]={"publisher":["Fixture Publisher"]}
+            game_path.write_text(json.dumps(games))
+            original=root/"resources/images/games/boxes-3d/ready.webp"
+            old=original.read_bytes()
+            spec={"identity":("ready","C64",1986,"Fixture Publisher"),
+                  "record":"https://gamesdb.launchbox-app.com/games/images/123-fixture",
+                  "cover":("https://images.launchbox-app.com/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.jpg","JPEG",(110,110)),
+                  "replaceCatalogueSHA256":builder.digest(original),
+                  "artworkEdition":"Fanart - Box - Front (not original packaging)","coverLabel":"FAN ART COVER"}
+            src=pathlib.Path(tmp)/"intake";src.mkdir()
+            buff=BytesIO();Image.new("RGB",(110,110),"blue").save(buff,"JPEG")
+            with patch.dict(builder.LAUNCHBOX_PILOTS,{"ready":spec},clear=True):
+                intake=builder.stage_launchbox(root,src,lambda url:buff.getvalue())
+                self.assertEqual(set(intake["entries"][0]),{"slug","record","cover"})
+                out=pathlib.Path(tmp)/"out";out.mkdir()
+                font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+                builder.build(root,out,font,{"ready"},launchbox_intake=src)
+                row=json.loads((out/"candidate-report.json").read_text())["entries"][0]
+                self.assertEqual(row["status"],"candidate-not-approved")
+                self.assertFalse(row["originalReleaseArtwork"])
+                self.assertEqual(row["replacedCatalogueSHA256"],builder.digest(original))
+                self.assertNotIn("logoSource",row)
+                self.assertEqual(original.read_bytes(),old)
+                spec.pop("replaceCatalogueSHA256")
+                blocked=pathlib.Path(tmp)/"blocked";blocked.mkdir()
+                with self.assertRaisesRegex(ValueError,"source collision"):
+                    builder.build(root,blocked,font,{"ready"},launchbox_intake=src)
+                spec["replaceCatalogueSHA256"]="0"*64
+                with self.assertRaisesRegex(ValueError,"replacement source changed"):
+                    builder.build(root,blocked,font,{"ready"},launchbox_intake=src)
+                intake["entries"][0]["logo"]={}
+                (src/"launchbox-intake.json").write_text(json.dumps(intake))
+                with self.assertRaisesRegex(ValueError,"source roles"):
+                    builder.load_launchbox_intake(src)
+
     def test_source_identity_rejects_wrong_platform_release_or_publisher(self):
         spec=builder.LAUNCHBOX_PILOTS["knightmare"]
         game={"title":"Knightmare","system":"C64","year":1987,"credits":{"publisher":["Activision"]}}

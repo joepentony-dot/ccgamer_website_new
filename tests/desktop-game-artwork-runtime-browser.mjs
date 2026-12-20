@@ -1,6 +1,7 @@
 // Real Chromium decode, secure hash, blob URL and DOM lifecycle against an
 // actual unapproved pilot WebP. No production manifest, ROM or game writes.
 import assert from "node:assert/strict";
+import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwork-browser-csp.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {createHash} from "node:crypto";
@@ -29,10 +30,11 @@ try{
     const page=await browser.newPage({viewport:{width:1280,height:800},hasTouch:mobile,isMobile:mobile});
     try{
       const requests=[];
+    await observeCsp(page);
       await page.route("http://127.0.0.1:8765/**",async route=>{
         const url=new URL(route.request().url()), p=url.pathname;
         requests.push(p);
-        if(p==="/")return route.fulfill({contentType:"text/html",body:'<!doctype html><div class="ccg-c64-console"><div class="ccg-c64-screen-stage" style="width:1000px"><div class="ccg-c64-screen-bezel"></div></div></div>'});
+        if(p==="/")return route.fulfill({headers:documentHeaders,contentType:"text/html",body:'<!doctype html><div class="ccg-c64-console"><div class="ccg-c64-screen-stage" style="width:1000px"><div class="ccg-c64-screen-bezel"></div></div></div>'});
         if(p==="/adapter.mjs")return route.fulfill({contentType:"application/javascript",body:moduleSource});
         if(p==="/turrican-selection.mjs")return route.fulfill({contentType:"application/javascript",body:selectionSource});
         if(p==="/emulator/c64/desktop-cabinets.json")return route.fulfill({json:manifest});
@@ -49,6 +51,7 @@ try{
       },{entry,media});
       if(mobile){
         assert.equal(mounted,false);
+        await requireNoCspViolations(page);
         assert.ok(!requests.some(p=>/desktop-cabinets|emulator-cabinets/.test(p)),JSON.stringify(requests));
         continue;
       }
@@ -60,6 +63,7 @@ try{
       await page.waitForFunction(()=>!document.querySelector(".ccg-c64-screen-stage").hasAttribute("data-ccg-desktop-cabinet"));
       assert.equal(await page.locator(".ccg-c64-screen-stage").evaluate(el=>el.style.getPropertyValue("--ccg-desktop-cabinet-art")),"");
       assert.equal(await page.locator('link[href="/resources/css/ccg-c64-desktop-cabinets.css"]').count(),0);
+      await requireNoCspViolations(page);
       console.log("Desktop Chromium verified actual pilot WebP decode, one image request and resize teardown");
     }finally{await page.close();}
   }

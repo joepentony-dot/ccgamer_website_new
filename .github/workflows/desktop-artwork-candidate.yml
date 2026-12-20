@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/desktop-artwork-candidate.yml'
       - 'scripts/build-desktop-game-overlays.py'
+      - 'scripts/build-desktop-artwork-review.py'
+      - 'tests/desktop-artwork-all-browser.mjs'
+      - 'tests/desktop-artwork-browser-csp.mjs'
+      - '_headers'
       - 'tests/test_desktop_game_overlay_routes.py'
       - 'tests/desktop-game-artwork-cabinet.test.mjs'
       - 'tests/desktop-game-artwork-runtime.test.mjs'
@@ -97,7 +101,7 @@ jobs:
           path: ${{ runner.temp }}/desktop-artwork-pilots/
           if-no-files-found: error
           retention-days: 30
-      - name: Stage four individually matched owner-authorised LaunchBox source sets
+      - name: Stage seven individually matched owner-authorised LaunchBox source sets
         id: launchbox-stage
         continue-on-error: true
         run: |
@@ -198,7 +202,12 @@ jobs:
                   assert digest(Path(row['previewSource']))==row['previewSHA256'],row
               if row.get('sourceOrigin')=='launchbox':
                   assert row['sourcePermission'].startswith('CCG owner attestation 2026-12-20'),row
-                  assert digest(Path(row['logoSource']))==row['logoSHA256'],row
+                  if row['slug']=='serenade':
+                      assert not row.get('logoSource') and not row.get('logoSHA256'),row
+                  else:
+                      assert digest(Path(row['logoSource']))==row['logoSHA256'],row
+                  if row['slug'] in {'serenade','invade-a-load','rags-to-riches'}:
+                      assert row['originalReleaseArtwork'] is False and row.get('replacedCatalogueSHA256'),row
                   assert row['sourceRecord'].startswith('https://gamesdb.launchbox-app.com/games/images/'),row
               path=batch/'images'/row['slug']/'overlay.webp'
               assert row['candidate']==path.relative_to(batch).as_posix(),row
@@ -221,6 +230,22 @@ jobs:
           export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/desktop-artwork-batch" node tests/desktop-artwork-turrican-browser.mjs
+      - name: Verify all candidate images in Chromium with the checked-in CSP
+        run: |
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/desktop-artwork-batch" node tests/desktop-artwork-all-browser.mjs
+      - name: Prepare complete hash-bound visual review sheets (no approval)
+        run: |
+          python scripts/build-desktop-artwork-review.py --batch "$RUNNER_TEMP/desktop-artwork-batch" --output "$RUNNER_TEMP/desktop-artwork-review" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+      - name: Retain visual review sheets and pending decisions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-visual-review-unapproved
+          path: ${{ runner.temp }}/desktop-artwork-review/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Retain unapproved full catalogue candidates
         if: always()
         uses: actions/upload-artifact@v4
@@ -238,7 +263,7 @@ jobs:
           from pathlib import Path
           report=json.loads((Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-batch/candidate-report.json').read_text())
           rows={row['slug']:row for row in report['entries']}
-          for slug in ('20-tons','knightmare','karateka','smash-tv'):
+          for slug in ('20-tons','knightmare','karateka','smash-tv','rags-to-riches','invade-a-load','serenade'):
               assert rows[slug]['status']=='candidate-not-approved',rows[slug]
               assert rows[slug]['sourceOrigin']=='launchbox',rows[slug]
           for slug in ('android-nim','bismark'):
