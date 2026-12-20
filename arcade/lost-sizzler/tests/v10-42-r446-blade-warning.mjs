@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const source=fs.readFileSync(new URL('../js/game-render.js',import.meta.url),'utf8');
 const start=source.indexOf('function r446BladePose('),end=source.indexOf('\nfunction ',start+1);
-const pose=new Function(source.slice(start,end)+';return r446BladePose')();
+const pose=new Function(source.slice(start,end)+'\n;return r446BladePose')();
 const h={period:2300,warningMs:700,phase:100};
 const w={warning:true},a={active:true},idle={};
 assert(pose(h,w,0,false).size<pose(h,w,300,false).size);
