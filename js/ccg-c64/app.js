@@ -180,7 +180,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261220_pilot_hydration_v2");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261220_top10_v3");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -206,7 +206,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261220_pilot_hydration_v2");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261220_top10_v3");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -226,7 +226,7 @@ async function mountSelectedArenaPreview(entry, bytes) {
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261218_mobile_entry_v5");
+    const module = await import("./arena-preview.js?ccg_rev=20261220_top10_v3");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
