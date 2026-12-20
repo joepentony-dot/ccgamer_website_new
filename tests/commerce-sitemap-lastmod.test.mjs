@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import vm from "node:vm";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { refreshCommerceSitemapLastmods } = require("../tools/seo/commerce-sitemap-lastmod.js");
+const origin = "https://www.cheekycommodoregamer.co.uk";
+const locs = ["/support.html", "/supporters.html", "/thea1200/", "/work-with-ccg.html"];
+const xml = (dates) => '<?xml version="1.0" encoding="UTF-8"?>\n' +
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+  locs.map((loc,i)=>'  <url>\n    <loc>'+origin+loc+'</loc>\n    <lastmod>'+dates[i]+'</lastmod>\n  </url>\n').join("") + '</urlset>\n';
+const pathFor = loc => loc.slice(1) + (loc.endsWith("/") ? "index.html" : "");
+const html = (loc, text) => '<link rel="canonical" href="'+origin+loc+'"><p>'+text+'</p>';
+const git = (root, args, env={}) => execFileSync("git",args,{cwd:root,encoding:"utf8",env:{...process.env,...env}}).trim();
+const commit = (root, message, date) => git(root,["commit","-qm",message],{GIT_AUTHOR_DATE:date+"T12:00:00Z",GIT_COMMITTER_DATE:date+"T12:00:00Z"});
+
+test("commerce dates follow per-page Git content, not the old child index or unrelated changes",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ccg-commerce-lastmod-"));
+  const previous=process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY;
+  try{
+    delete process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY;
+    git(root,["init","-q"]);
+    git(root,["config","user.name","CCG fixture"]);
+    git(root,["config","user.email","fixture@example.invalid"]);
+    for(const loc of locs){
+      const page=path.join(root,pathFor(loc));
+      fs.mkdirSync(path.dirname(page),{recursive:true});
+      fs.writeFileSync(page,html(loc,"original"));
+    }
+    const map=path.join(root,"sitemap-commerce.xml");
+    fs.writeFileSync(map,xml(locs.map(()=>"2024-05-10")));
+    git(root,["add","."]);commit(root,"base content","2024-05-10");
+    fs.writeFileSync(path.join(root,"support.html"),html(locs[0],"updated support"));
+    git(root,["add","support.html"]);commit(root,"support","2026-11-12");
+    const guide=path.join(root,"thea1200/index.html");
+    fs.writeFileSync(guide,html(locs[2],"updated guide"));
+    git(root,["add","thea1200/index.html"]);commit(root,"guide","2026-12-18");
+    const today=()=>"2026-12-20";
+    const expected=["2026-11-12","2024-05-10","2026-12-18","2024-05-10"];
+    assert.equal(refreshCommerceSitemapLastmods(root,today),"2026-12-18");
+    assert.equal(fs.readFileSync(map,"utf8"),xml(expected));
+    assert.equal(refreshCommerceSitemapLastmods(root,today),"2026-12-18");
+    assert.equal(fs.readFileSync(map,"utf8"),xml(expected),"repeat is byte-identical");
+    process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY="1";
+    fs.writeFileSync(guide,html(locs[2],"temporary preview"));
+    assert.equal(refreshCommerceSitemapLastmods(root,today),"2026-12-18");
+    assert.equal(fs.readFileSync(map,"utf8"),xml(expected));
+    git(root,["add","thea1200/index.html"]);
+    assert.equal(refreshCommerceSitemapLastmods(root,today),"2026-12-20");
+    assert.equal(fs.readFileSync(map,"utf8"),xml(["2026-11-12","2024-05-10","2026-12-20","2024-05-10"]));
+    git(root,["reset","-q","HEAD","--","thea1200/index.html"]);
+    git(root,["checkout","--","thea1200/index.html"]);
+    assert.equal(refreshCommerceSitemapLastmods(root,today),"2026-12-18");
+    const stable=xml(expected);
+    for(const bad of [stable.replace(origin+locs[3],"https://example.invalid/work-with-ccg.html"),
+                      stable.replace(origin+locs[3],origin+locs[0]),
+                      stable.replace(origin+locs[3],origin+"/missing.html"),
+                      stable.replace("<lastmod>2026-11-12</lastmod>","")]){
+      fs.writeFileSync(map,bad);
+      assert.throws(()=>refreshCommerceSitemapLastmods(root,today));
+      assert.equal(fs.readFileSync(map,"utf8"),bad,"reject before writing partial output");
+    }
+    fs.writeFileSync(map,stable);
+    fs.writeFileSync(guide,html("/incorrect-canonical/","preview"));
+    assert.throws(()=>refreshCommerceSitemapLastmods(root,today),/not self-canonical/);
+    assert.equal(fs.readFileSync(map,"utf8"),stable);
+  }finally{
+    if(previous===undefined)delete process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY;
+    else process.env.CCG_SITEMAP_LASTMOD_STAGED_ONLY=previous;
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
+
+test("final wrapper retains commerce child membership and refreshes only its index date",()=>{
+  const source=fs.readFileSync(new URL("../scripts/generate-sitemaps.js",import.meta.url),"utf8");
+  const root=path.join(os.tmpdir(),"ccg-commerce-wrapper-fixture");
+  const index=path.join(root,"sitemap.xml"),pages=path.join(root,"sitemap-pages.xml");
+  const commerce=path.join(root,"sitemap-commerce.xml"),video=path.join(root,"sitemap-videos.xml");
+  const block=(name,date)=>"<sitemap><loc>"+origin+"/"+name+"</loc><lastmod>"+date+"</lastmod></sitemap>";
+  for(const wasListed of [false,true]){
+    const files=new Map([[index,"<sitemapindex>"+block("sitemap-videos.xml","2026-01-01")+(wasListed?block("sitemap-commerce.xml","2024-05-10"):"")+"</sitemapindex>"],
+      [commerce,xml(locs.map(()=>"2024-05-10"))],[video,"<urlset/>"],[pages,"<urlset/>"]]);
+    const calls=[];
+    const mockFs={existsSync:f=>files.has(f),readFileSync:f=>{assert.ok(files.has(f));return files.get(f);},writeFileSync:(f,s)=>files.set(f,s),readdirSync:()=>["sitemap.xml","sitemap-videos.xml","sitemap-commerce.xml","sitemap-games.xml","sitemap-pages.xml"]};
+    const mockRequire=id=>{
+      if(id==="fs")return mockFs;
+      if(id==="path")return path;
+      if(id==="child_process")return {spawnSync:()=>({status:0})};
+      if(id==="../tools/seo/commerce-sitemap-lastmod.js")return {refreshCommerceSitemapLastmods:r=>{assert.equal(r,root);calls.push("refresh");files.set(commerce,xml(["2024-05-10","2024-05-10","2026-12-18","2024-05-10"]));return "2026-12-18";}};
+      if(id==="../tools/seo/generate-sitemap.js"){calls.push("core");files.set(index,"<sitemapindex>"+block("sitemap-games.xml","2026-12-11")+block("sitemap-pages.xml","2026-12-20")+"</sitemapindex>");return {};}
+      throw Error("Unexpected dependency "+id);
+    };
+    vm.runInNewContext(source.replace(/^#!.*$/,""),{require:mockRequire,__dirname:path.join(root,"scripts"),process:{argv:["node","generate-sitemaps.js","--final-pass"],execPath:"node",env:{}},console:{log(){},warn(){},error(){}}});
+    assert.deepEqual(calls,["refresh","core"]);
+    const final=files.get(index);
+    assert.match(final,/sitemap-commerce\.xml<\/loc>\s*<lastmod>2026-12-18<\/lastmod>/);
+    assert.match(final,/sitemap-videos\.xml<\/loc>\s*<lastmod>2026-01-01<\/lastmod>/);
+    assert.equal((final.match(/sitemap-commerce\.xml/g)||[]).length,1);
+  }
+});
