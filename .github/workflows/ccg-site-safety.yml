@@ -71,6 +71,11 @@ jobs:
           node --check js/ccg-play-maintenance-owner-gate.js
           node --test tests/dungeon-development-and-registration-notices.test.mjs
 
+      - name: Verify community signup identity and submission safeguards
+        run: |
+          node --check js/ccg-community-auth.js
+          node --test tests/community-signup-security.test.mjs
+
       - name: Validate critical JavaScript syntax
         run: |
           node --check js/ccg-nav-core.js

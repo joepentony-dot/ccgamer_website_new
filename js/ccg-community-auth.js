@@ -203,6 +203,16 @@
     return 'Community services are temporarily unavailable. Please try again shortly.';
   }
 
+  // The database remains authoritative; these checks provide immediate feedback.
+  function signupNameIsMeaningful(value, min, max) {
+    const name = String(value || '').trim();
+    return Array.from(name).length >= min && Array.from(name).length <= max
+      && /\p{L}/u.test(name)
+      && !/^[0-9a-f]{8}$/i.test(name)
+      && !/^(member|player|guest|anonymous|unknown|ccg member|player-[0-9a-z]{6})$/i.test(name)
+      && !/[<>@\p{Cc}\p{Cf}\p{Co}\p{Cs}]/u.test(name);
+  }
+
   function normalizeAuthError(error, context) {
     const raw = String(error && error.message || 'Unknown auth error');
     const lower = raw.toLowerCase();
@@ -213,6 +223,14 @@
       message = 'Network/CORS issue while contacting auth service. Please try again.';
     } else if (lower.includes('invalid login credentials') || lower.includes('invalid_grant')) {
       message = 'Invalid email or password.';
+    } else if (context === 'modal-signup' && (lower.includes('meaningful username') || lower.includes('meaningful display name'))) {
+      message = 'Choose a public username and display name, not an ID or placeholder.';
+    } else if (context === 'modal-signup' && (lower.includes('permanent email') || lower.includes('email address is invalid') || lower.includes('invalid email'))) {
+      message = 'Please use a valid, permanent email address.';
+    } else if (context === 'modal-signup' && lower.includes('database error saving new user')) {
+      message = 'Registration could not be completed. Check your chosen names and use a permanent email address, then try again.';
+    } else if (lower.includes('email not confirmed')) {
+      message = 'Please confirm your email before signing in.';
     } else if (lower.includes('rate limit') || details.status === 429) {
       message = 'Too many attempts. Please wait and try again.';
     } else if (lower.includes('session') || lower.includes('token') || lower.includes('jwt')) {
@@ -277,8 +295,11 @@
       '  </section>' +
       '  <section data-ccg-auth-view="signup" hidden>' +
       '    <form id="ccg-signup-form" class="ccg-community-form">' +
-      '      <label>Email<input type="email" name="email" required autocomplete="email"></label>' +
-      '      <label>Password<input type="password" name="password" required minlength="6" autocomplete="new-password"></label>' +
+      '      <label>Public username<input type="text" name="username" required minlength="3" maxlength="24" autocomplete="username"></label>' +
+      '      <label>Public display name<input type="text" name="display_name" required minlength="2" maxlength="64" autocomplete="nickname"></label>' +
+      '      <p>Choose your own name or gaming alias. Your email address is not your public name.</p>' +
+      '      <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>' +
+      '      <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>' +
       '      <button type="submit" class="ccg-community-btn">Create account</button>' +
       '    </form>' +
       '    <button type="button" class="ccg-community-link-btn" data-switch-view="signin">Already have an account? Log in</button>' +
@@ -316,18 +337,42 @@
     });
 
     const signupForm = wrap.querySelector('#ccg-signup-form');
+    let signupPending = false;
     signupForm.addEventListener('submit', async function (event) {
       event.preventDefault();
-      setMessage('Creating account…');
+      if (signupPending) return;
       const formData = new FormData(signupForm);
       const email = String(formData.get('email') || '').trim();
       const password = String(formData.get('password') || '');
-      const supabase = await safeGetClient();
-      if (!supabase) return;
-      const result = await supabase.auth.signUp({ email, password });
-      if (result.error) return setMessage(normalizeAuthError(result.error, 'modal-signup'), 'error');
-      setMessage('Account created. Check your email if confirmation is enabled.', 'success');
-      toggleView('signin');
+      const username = String(formData.get('username') || '').trim();
+      const displayName = String(formData.get('display_name') || '').trim();
+      if (!/^[A-Za-z0-9_-]{3,24}$/.test(username) || !signupNameIsMeaningful(username, 3, 24)) {
+        return setMessage('Choose a username of 3–24 letters, numbers, underscores or hyphens, not an ID or placeholder.', 'error');
+      }
+      if (!signupNameIsMeaningful(displayName, 2, 64)) {
+        return setMessage('Choose a meaningful public display name (2–64 characters).', 'error');
+      }
+      if (password.length < 10) return setMessage('Password must be at least 10 characters.', 'error');
+      signupPending = true;
+      const submit = signupForm.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      setMessage('Creating account…');
+      try {
+        const supabase = await safeGetClient();
+        if (!supabase) return;
+        const result = await supabase.auth.signUp({
+          email, password, options: { data: { username, display_name: displayName } }
+        });
+        if (result.error) return setMessage(normalizeAuthError(result.error, 'modal-signup'), 'error');
+        signupForm.reset();
+        toggleView('signin');
+        setMessage('Registration request received. Check your email for a confirmation link before trying to sign in.', 'success');
+      } catch (error) {
+        setMessage(normalizeAuthError(error, 'modal-signup'), 'error');
+      } finally {
+        signupPending = false;
+        if (submit) submit.disabled = false;
+      }
     });
 
     const usernameForm = wrap.querySelector('#ccg-username-form');
