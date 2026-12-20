@@ -56,7 +56,10 @@ function buildErrorInfo(error, context) {
   let category = 'server';
   let userMessage = 'Authentication failed. Please try again.';
 
-  if (!message) {
+  if (status === 429 || /^(?:over_request_rate_limit|over_email_send_rate_limit|over_sms_send_rate_limit)$/.test(String(error?.code || '')) || lower.includes('rate limit')) {
+    category = 'rate_limit';
+    userMessage = 'Too many attempts. Please wait and try again.';
+  } else if (!message) {
     category = 'unknown';
     userMessage = 'Unexpected authentication error. Please try again.';
   } else if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed')) {
@@ -90,9 +93,6 @@ function buildErrorInfo(error, context) {
   } else if (context === 'register' && lower.includes('database error saving new user')) {
     category = 'signup_rejected';
     userMessage = 'Registration could not be completed. Check your permanent email address and public username, then try again.';
-  } else if (lower.includes('rate limit') || status === 429) {
-    category = 'rate_limit';
-    userMessage = 'Too many attempts. Please wait and try again.';
   } else if (lower.includes('jwt') || lower.includes('session') || lower.includes('token')) {
     category = 'session';
     userMessage = 'Session issue detected. Please sign in again.';

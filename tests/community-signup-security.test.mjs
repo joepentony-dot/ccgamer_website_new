@@ -19,6 +19,8 @@ function setup(initialProfile) {
   const user = {id:'fc18fb47-0000-4000-8000-000000000001'};
   const calls = [], fields = {username:'RetroFan64',display_name:"Seán O'Brien",email:'retro@gmail.com',password:'long-password'};
   let resets = 0, response = async () => ({data:{user:{},session:null},error:null});
+  const signinCalls = [];
+  let signinResponse = async () => ({data:null,error:{message:'Invalid login credentials'}});
   for (const id of ['ccg-signin-form','ccg-signup-form','ccg-username-form']) {
     forms[id] = { addEventListener:(e,fn)=>{handlers[id]=fn},querySelector:()=>button,reset(){resets++} };
   }
@@ -28,7 +30,7 @@ function setup(initialProfile) {
     waitForAuth:async()=>initialProfile === undefined ? null : {user},
     resolveAuthReadyContext(){},
     getClient:async()=>({
-      auth:{signUp:async payload=>{calls.push(payload);return response()}},
+      auth:{signUp:async payload=>{calls.push(payload);return response()},signInWithPassword:async payload=>{signinCalls.push(payload);return signinResponse()}},
       from(table){
         assert.equal(table,'profiles');
         assert.notEqual(initialProfile,undefined,'confirmation pending must not access profiles');
@@ -43,6 +45,7 @@ function setup(initialProfile) {
   vm.runInNewContext(modalSource,{window,document,testAuthCore:core,console:{error(){}},FormData:class{get(key){return fields[key]}}});
   window.ccgCommunityAuth.openAuthModal('signup');
   return {submit:()=>handlers['ccg-signup-form']({preventDefault(){}}),fields,calls,message,button,setResponse:fn=>{response=fn},resets:()=>resets,
+    signin:()=>handlers['ccg-signin-form']({preventDefault(){}}), signinCalls, setSigninResponse:fn=>{signinResponse=fn},
     refresh:()=>window.ccgCommunityAuth.getProfileReady(),
     save:()=>handlers['ccg-username-form']({preventDefault(){}}), writes,recoveryInput,user};
 }
@@ -146,4 +149,42 @@ test('valid existing gaming alias is not rewritten or prompted for recovery',asy
   await x.refresh();
   assert.equal(x.writes.length,0);
   assert.equal(x.message.textContent,'');
+});
+
+test('sign-in locks before client initialization and during request; legacy short passwords are still accepted for login', async()=>{
+  const x=setup(); x.fields.password='old';
+  let finish; x.setSigninResponse(()=>new Promise(resolve=>{finish=resolve}));
+  const pending=x.signin();
+  assert.equal(x.button.disabled,true);
+  await x.signin();
+  for(let i=0;i<20&&!finish;i++) await new Promise(r=>setImmediate(r));
+  assert.equal(typeof finish,'function');
+  await x.signin(); assert.equal(x.signinCalls.length,1);
+  assert.equal(x.signinCalls[0].password,'old');
+  finish({error:{code:'email_not_confirmed'}});
+  await pending; assert.equal(x.button.disabled,false);
+  assert.match(x.message.textContent,/confirm your email/i);
+  x.setSigninResponse(async()=>({error:{message:'Invalid login credentials'}}));
+  await x.signin(); assert.equal(x.signinCalls.length,2);
+  assert.match(x.message.textContent,/Invalid email or password/);
+});
+
+test('provider rate-limit errors with missing message or structured code have actionable guidance on both forms', async()=>{
+  for(const error of [{status:429},{code:'over_email_send_rate_limit',message:'Please retry later'}]){
+    const x=setup();
+    x.setResponse(async()=>({error}));
+    await x.submit(); assert.match(x.message.textContent,/Too many attempts/);
+    assert.equal(x.button.disabled,false);
+    x.setSigninResponse(async()=>({error}));
+    await x.signin(); assert.match(x.message.textContent,/Too many attempts/);
+    assert.equal(x.button.disabled,false);
+  }
+});
+
+test('thrown sign-in network error restores controls for a legitimate retry', async()=>{
+  const x=setup(); x.setSigninResponse(async()=>{throw Error('Failed to fetch')});
+  await x.signin(); assert.equal(x.button.disabled,false);
+  assert.match(x.message.textContent,/try again/i);
+  x.setSigninResponse(async()=>({error:{message:'Invalid login credentials'}}));
+  await x.signin(); assert.equal(x.signinCalls.length,2);
 });

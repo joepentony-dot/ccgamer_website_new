@@ -193,12 +193,14 @@
     const details = { context: context || 'unknown', detail: raw, code: error && error.code ? String(error.code) : '', status: error && error.status ? Number(error.status) : null };
 
     let message = raw;
-    if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed')) {
+    if (details.status === 429 || /^(?:over_request_rate_limit|over_email_send_rate_limit|over_sms_send_rate_limit)$/.test(details.code) || lower.includes('rate limit')) {
+      message = 'Too many attempts. Please wait and try again.';
+    } else if (details.code === 'email_not_confirmed' || lower.includes('email not confirmed')) {
+      message = 'Please confirm your email before signing in. Check your inbox and spam folder for the confirmation link.';
+    } else if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed')) {
       message = 'Network/CORS issue while contacting auth service. Please try again.';
     } else if (lower.includes('invalid login credentials') || lower.includes('invalid_grant')) {
       message = 'Invalid email or password.';
-    } else if (lower.includes('rate limit') || details.status === 429) {
-      message = 'Too many attempts. Please wait and try again.';
     } else if (lower.includes('session') || lower.includes('token') || lower.includes('jwt')) {
       message = 'Session error detected. Please sign in again.';
     }
@@ -287,19 +289,32 @@
     });
 
     const signinForm = wrap.querySelector('#ccg-signin-form');
+    let signinPending = false;
     signinForm.addEventListener('submit', async function (event) {
       event.preventDefault();
+      if (signinPending) return;
+      // Prevent duplicate requests before client initialization as well as during sign-in.
+      signinPending = true;
+      const submit = signinForm.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
       setMessage('Signing in…');
-      const formData = new FormData(signinForm);
-      const email = String(formData.get('email') || '').trim();
-      const password = String(formData.get('password') || '');
-      const supabase = await safeGetClient();
-      if (!supabase) return;
-      const result = await supabase.auth.signInWithPassword({ email, password });
-      if (result.error) return setMessage(normalizeAuthError(result.error, 'modal-signin'), 'error');
-      setMessage('Welcome back!', 'success');
-      closeModal();
-      await refreshCurrentUser();
+      try {
+        const formData = new FormData(signinForm);
+        const email = String(formData.get('email') || '').trim();
+        const password = String(formData.get('password') || '');
+        const supabase = await safeGetClient();
+        if (!supabase) return;
+        const result = await supabase.auth.signInWithPassword({ email, password });
+        if (result.error) return setMessage(normalizeAuthError(result.error, 'modal-signin'), 'error');
+        setMessage('Welcome back!', 'success');
+        closeModal();
+        await refreshCurrentUser();
+      } catch (error) {
+        setMessage(normalizeAuthError(error, 'modal-signin'), 'error');
+      } finally {
+        signinPending = false;
+        if (submit) submit.disabled = false;
+      }
     });
 
     const signupForm = wrap.querySelector('#ccg-signup-form');
