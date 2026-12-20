@@ -1,3 +1,7 @@
+## 20 December 2026 — Retain confirmed Aztec final on idle frames
+
+#3391 and #3392 merged. Live v340 worker, local attempt, future cabinet and arena-preview matched 492a342c. Reproduced a confirmed final disappearing on ran=false. Preserve only an already confirmed single-player result. Incomplete evidence still invalidates and two-player mode clears it. Regression failed before correction. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 174 selected tests. node scripts/high-score-arena/probe-aztec-restart.mjs passed two cold boots and a mounted reset with first final 10 and continuation 20. Candidate v341 awaits review. No ranked activation or live score writes. Later stages and authenticated production acceptance remain open.
+
 ## 19 December 2026 — Aztec first failure in the cabinet
 
 #3388 merged with five workflows green. The 10-point event was explicitly ineligible for submission. Wire the existing five-life detector into the verified Aztec cabinet for local display only. Keep the first final alongside the continuing score. node scripts/high-score-arena/probe-aztec-restart.mjs passed two cold boots and one mounted reset with the same local tracker across reset, 10 retained alongside 20 and no premature final after fresh zero. node --test --test-skip-pattern='actual (Sierra|Dropzone)' tests/*.test.mjs passed 170 selected tests. Candidate v339 awaits review. Later stages and authenticated acceptance remain open. No network scoring or automatic reset added.
