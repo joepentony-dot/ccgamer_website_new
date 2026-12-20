@@ -91,7 +91,11 @@ def verify_asset(path,asset):
         im.load()
         if asset["role"]=="logo":
             alpha=im.convert("RGBA").getchannel("A")
-            if asset["type"]!="Clear Logo" or alpha.getextrema()[0]==255 or not alpha.getbbox():raise ValueError("not a transparent clear logo")
+            mode=asset.get("logoMode")
+            if mode=="cover-title-crop":
+                box=asset.get("logoCrop",[])
+                if asset["type"] not in ART_TYPES-{"Fanart - Background"} or len(box)!=4 or not (0<=box[0]<box[2]<=im.width and 0<=box[1]<box[3]<=im.height) or asset.get("logoRotate",0) not in (0,90,270):raise ValueError("invalid original title crop")
+            elif mode is not None or asset["type"]!="Clear Logo" or alpha.getextrema()[0]==255 or not alpha.getbbox():raise ValueError("not a transparent clear logo")
         elif asset["role"]!="art" or asset["type"] not in ART_TYPES or min(im.size)<240:raise ValueError("invalid art source")
     return path
 
@@ -112,7 +116,7 @@ def design_for_art(path,asset):
     if cover:
         # Remove customary upper title and lower publication strip from a box.
         # This is a review composition, not a claim that all text is removed.
-        inner=(round(w*.05),round(h*.36),round(w*.95),round(h*.87))
+        inner=(round(w*.05),round(h*.28),round(w*.95),round(h*.83))
     else:
         inner=(0,0,w,h)
     ix,iy,jx,jy=inner; iw,ih=jx-ix,jy-iy
@@ -154,10 +158,21 @@ def design_for_art(path,asset):
                 # Use a recognisable second detail rather than empty space.
                 other=max(choices,key=lambda a:detail(a)-.06*abs(a+span/2-110))
                 r=px(other);right=(r,iy,r+cropw,jy)
-    if cover and iw/ih<1.15:
-        # Keep cover illustration within the panel, not packaging as a card.
-        mid=ix+iw//2
-        left=(ix,iy,mid,jy);right=(mid,iy,jx,jy)
+    if cover and iw/ih<.70:
+        # Narrow portrait artwork can be fitted without reducing its subject
+        # to a small inset. Wider covers use the detail-aware full-height crop.
+        left=inner
+        fit_primary=True
+    elif iw/ih>1.0:
+        center=[a for a in choices if 65<=a+span/2<=127]
+        if center:
+            primary=max(center,key=lambda a:detail(a)-.13*abs(a+span/2-96))
+            if detail(primary)>=.45*detail(best) and not fit_primary:
+                l=px(primary);left=(l,iy,l+cropw,jy)
+                secondary=[a for a in choices if abs(a-primary)>=span*.85]
+                if secondary:
+                    other=max(secondary,key=lambda a:detail(a)-.05*abs(a+span/2-148))
+                    r=px(other);right=(r,iy,r+cropw,jy)
     # Use a restrained, source-derived palette for a visually distinct frame.
     thumb=view.resize((64,64)).quantize(colors=12).convert("RGB")
     colors=thumb.getcolors(4096)
@@ -170,7 +185,7 @@ def design_for_art(path,asset):
     metal=tuple(min(83,round(c*.16+14)) for c in color)
     return {"left":["art1",list(left)],"right":["art1",list(right)],"accent":list(accent),
             "metal":list(metal),"batch":True,"coverCrop":cover,
-            "fitPrimary":fit_primary,"backgroundColor":list(backdrop)}
+            "fitPrimary":fit_primary,"backgroundColor":list(backdrop),"refinement":2,"fitBackdrop":"source-blur"}
 
 def manual_records(checked):
     manual=json.loads((Path(__file__).resolve().parents[1]/"docs/desktop-immersive-manual-records.json").read_text())
@@ -213,12 +228,37 @@ def collect_registry(root,audit_path,source):
     return {"version":REGISTRY_VERSION,"design":DESIGN,"productionApproved":False,"desktopOnly":True,
             "auditReportSHA256":checked["auditReportSHA256"],"archiveSHA256":checked["archiveSHA256"],"entries":pins}
 
+def live_recovery(checked):
+    path=Path(__file__).resolve().parents[1]/"docs/desktop-immersive-live-recovery.json"
+    if not path.is_file():return {}
+    data=json.loads(path.read_text())
+    if data["archiveSHA256"]!=checked["archiveSHA256"] or data["productionApproved"] is not False or data["desktopOnly"] is not True:raise ValueError("invalid live recovery ledger")
+    records={}
+    for r in data["records"]:
+        if r["slug"] in records or r["productionApproved"] is not False or r["platform"]!="Commodore 64":raise ValueError("invalid live recovery row")
+        records[r["slug"]]=r
+    return records
+
+def validate_recovered(pin,recovered,official):
+    if pin["databaseId"]!=recovered["databaseId"] or pin["recordTitle"]!=recovered["recordTitle"] or pin["sourceAssets"]!=recovered["assets"]:raise ValueError("live source ledger changed")
+    # Every ordinary recovery must retain at least one exact archived
+    # image. One explicit public-record reconciliation is pinned separately.
+    if not any(a.get("archiveCRC32") is not None for a in pin["sourceAssets"]):
+        if pin["slug"]!="spellbound" or recovered["livePageURL"]!="https://gamesdb.launchbox-app.com/games/images/100925-spellbound-mad" or recovered["databaseId"]!="474243" or not recovered.get("identityCorroboration"):raise ValueError("unbound live record")
+    for a in pin["sourceAssets"]:
+        if not re.fullmatch(r"https://gamesdb\.launchbox-app\.com/games/images/[0-9]+(?:-[a-z0-9-]+)?",a["livePageURL"]) or a["livePageURL"]!=recovered["livePageURL"] or not SHA.fullmatch(a["livePageSHA256"]) or a["livePageSHA256"]!=recovered["livePageSHA256"] or a["livePageTitle"]!=recovered["livePageTitle"] or not a["liveImageID"].isdigit():raise ValueError("invalid exact live image evidence")
+        prior=next((x for x in official if x["filename"]==a["filename"]),None)
+        if bool(prior)!=bool(a["archiveCRC32"]) or (prior and (prior["type"]!=a["type"] or prior["crc32"]!=a["archiveCRC32"])):raise ValueError("archive evidence changed")
+        if a["archiveCRC32"]!=a["crc32"] and a["repeatDownloadVerified"] is not True:raise ValueError("changed source not independently repeated")
+        if not a.get("archiveCRC32") and a["repeatDownloadVerified"] is not True:raise ValueError("missing repeat evidence")
+
 def validate_registry(root,registry):
     checked=json.loads((Path(__file__).resolve().parents[1]/"docs/desktop-immersive-source-audit.json").read_text())
     if registry.get("version")!=REGISTRY_VERSION or registry.get("design")!=DESIGN or registry.get("productionApproved") is not False or registry.get("desktopOnly") is not True or registry.get("auditReportSHA256")!=checked["auditReportSHA256"] or registry.get("archiveSHA256")!=checked["archiveSHA256"]:
         raise ValueError("unrecognised source registry")
     audited={r[0]:r for r in checked["titles"]}
     manual=manual_records(checked)
+    recovery=live_recovery(checked)
     scope=current_identities(root)
     if len(scope)!=449 or set(scope)!=set(audited):raise ValueError("active target scope changed")
     seen=set()
@@ -231,9 +271,12 @@ def validate_registry(root,registry):
         if slug in manual:
             chosen=manual[slug]
             if pin["metadataStatus"]!="manual-record-review" or chosen["record"]["databaseId"]!=pin["databaseId"]:raise ValueError("manual metadata identity changed "+slug)
-            if not all(any(all(a[k]==official[k] for k in ("filename","type","crc32","region")) for official in chosen["record"]["assets"]) for a in pin["sourceAssets"]):raise ValueError("manual source record changed")
+            if slug not in recovery and not all(any(all(a[k]==official[k] for k in ("filename","type","crc32","region")) for official in chosen["record"]["assets"]) for a in pin["sourceAssets"]):raise ValueError("manual source record changed")
         elif audited[slug][1]!=pin["metadataStatus"] or audited[slug][3]!=[pin["databaseId"]]:raise ValueError("metadata identity changed "+slug)
         if len(pin["sourceAssets"])!=2 or {a["role"] for a in pin["sourceAssets"]}!={"art","logo"}:raise ValueError("untrusted sources")
+        if slug in recovery:
+            validate_recovered(pin,recovery[slug],manual[slug]["record"]["assets"] if slug in manual else recovery[slug]["archivedAssets"])
+        elif any(a.get("logoMode") or a.get("livePageURL") for a in pin["sourceAssets"]):raise ValueError("unrecorded exceptional source")
         for asset in pin["sourceAssets"]:
             if not NAME.fullmatch(asset["filename"]) or not SHA.fullmatch(asset["sha256"]) or not str(asset["crc32"]).isdigit():raise ValueError("untrusted source pin")
     return registry["entries"]
@@ -302,8 +345,11 @@ def render_job(args):
     # Validate bounds rather than recomputing a quantizer-dependent palette
     # under a different Pillow/libwebp version.
     art=next(a for a in pin["sourceAssets"] if a["role"]=="art")
-    style=pin["composition"]
+    style=dict(pin["composition"])
     validate_composition(style,art)
+    logo=next(a for a in pin["sourceAssets"] if a["role"]=="logo")
+    if logo.get("logoMode")=="cover-title-crop":
+        style.update(logoCrop=logo["logoCrop"],logoRotate=logo.get("logoRotate",0))
     target=out/"images"/slug/"overlay.webp"
     pilot.cabinet({"art1":assets["art"],"logo":assets["logo"]},style,target)
     metadata=dict(pin,status="candidate-not-approved",design=DESIGN,sourceOrigin="launchbox",

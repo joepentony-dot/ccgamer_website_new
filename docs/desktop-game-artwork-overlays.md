@@ -189,3 +189,50 @@ hashes, pending source decisions and browser result:
 `docs/desktop-immersive-batch-evidence.json`. Independent review, fresh-main
 alignment, visual acceptance and qualification of the remaining 50 are still
 required before promotion or merge. £0 additional expenditure.
+
+## Exceptional-source recovery and refinement — 20 December
+
+The review-only render scope is now **448/449** (447 LaunchBox cabinets,
+one expressly owner-authorised CCG artwork exception), including 49 newly
+rendered games and revised composition across all 399 previous designs.
+The 444-title batch retains strict source SHA-256, actual CRC, image format,
+dimensions, exact repository route/media identity and source crop bounds.
+The three earlier pilot cabinets were rerendered. Review-only sources remain
+outside production; desktop-only gating and the empty production manifest
+are unchanged.
+
+Forty-eight held LaunchBox sources were recovered from exact Commodore 64
+image pages. The live recovery ledger retains image ID, page hash, exact
+filename, displayed size/type, original archive CRC and observed SHA/CRC
+separately. Changed/new bytes required two matching downloads. Every
+ordinary recovery retains an archived UUID; Spellbound (MAD) has an
+explicit, separate publisher/year/coder and C64-platform reconciliation.
+Packaging title crops are specifically pinned, including the correctly
+rotated Kung-Fu Master lettering. No substitute game or platform artwork
+was accepted. Painterboy's actual title is cropped from its original
+front cover instead of using the mislabelled publisher mascot as a logo.
+
+Native cartridge execution confirms the PAL GO!/Software Creations
+edition of Bionic Commando and the 1983 Sega cartridge Congo Bongo, not
+the different disk release. Android Nim is the single owner-authorised
+non-LaunchBox exception: exact existing CCG catalogue artwork hash,
+original C64 robot imagery corroborated by native execution and the
+Lemon64 catalogue; the CCG title words are rearranged in the marquee.
+It is not represented as original release packaging. The separate
+builder cannot accept other titles.
+
+Face Off! remains fail-closed. CCG's 1989 Activision hockey entry links
+to archive-02972, a 4,092-byte PRG whose actual native loading screen
+matches the published COMPUTE! air-hockey program. The catalogue has
+only that matching archive title. Its wrong-game artwork must not be
+activated; correct media must be identified and reviewed by the emulator
+workstream before a cabinet is rendered. No production media was edited.
+
+All 444 refined batch WebPs and the Android exception passed actual
+Chromium SHA-256/dimensions/opaque 832x624 aperture/CSP/single-fetch
+qualification; the three pilot renders and actual native Turrican
+automatic switching passed targeted Chromium tests. Source-bound
+composition, runtime regression tests and the production-empty guard
+remain intact. Final owner visual inspection, fresh-main reconciliation,
+independent review, CI and separately authorised live activation remain
+required. No new service, paid artwork or expenditure was authorised.

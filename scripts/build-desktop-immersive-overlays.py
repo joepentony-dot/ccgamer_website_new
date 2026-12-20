@@ -93,8 +93,8 @@ def cabinet(sources, design, destination):
             # background) into the left bezel instead of hiding it behind
             # the live picture. Extend the source's own edge colour.
             backdrop=tuple(design["backgroundColor"])
-            pane=Image.new("RGB",(384,790),backdrop)
-            feature=ImageOps.contain(region,(362,750),Image.Resampling.LANCZOS)
+            pane=ImageEnhance.Brightness(ImageOps.fit(region,(384,790)).filter(ImageFilter.GaussianBlur(22))).enhance(.58) if design.get("fitBackdrop")=="source-blur" else Image.new("RGB",(384,790),backdrop)
+            feature=ImageOps.contain(region,(374,740),Image.Resampling.LANCZOS)
             px,py=(384-feature.width)//2,(790-feature.height)//2
             soft=Image.new("L",feature.size,255)
             # Feather only a narrow boundary; preserve the central subject.
@@ -125,15 +125,31 @@ def cabinet(sources, design, destination):
     d.line(marquee+[marquee[0]],fill=(6,10,17),width=10,joint="curve")
     d.line(marquee+[marquee[0]],fill=(156,171,185),width=4,joint="curve")
     d.line([(240,75),(408,75),(465,36),(1135,36),(1192,75),(1360,75)],fill=accent,width=3)
-    logo=art["logo"]; bbox=logo.getchannel("A").getbbox()
+    logo=art["logo"]
+    if "logoCrop" in design:
+        logo=logo.crop(tuple(design["logoCrop"]))
+        if design.get("logoRotate"):logo=logo.rotate(design["logoRotate"],expand=True)
+        # Keep actual original letterforms: only feather the outside edge of
+        # the precisely recorded packaging title crop.
+        alpha=Image.new("L",logo.size,255); edge=ImageDraw.Draw(alpha)
+        for i in range(min(7,max(1,min(logo.size)//8))):
+            edge.rectangle((i,i,logo.width-1-i,logo.height-1-i),outline=min(255,35+i*32))
+        logo.putalpha(alpha)
+    bbox=logo.getchannel("A").getbbox()
     if not bbox:
         raise ValueError("empty clear logo")
     logo=logo.crop(bbox)
-    logo.thumbnail((575,98),Image.Resampling.LANCZOS)
+    # Small authentic logos may be enlarged, while keeping the marquee
+    # clear of the native display. A narrow contrasting glow aids dark logos.
+    scale=min(680/logo.width,100/logo.height,3.0)
+    logo=logo.resize((max(1,round(logo.width*scale)),max(1,round(logo.height*scale))),Image.Resampling.LANCZOS)
     shadow = Image.new("RGBA",shell.size)
     logo_pos=((W-logo.width)//2, (154-logo.height)//2)
     shadow.paste((0,0,0,220),(logo_pos[0]+2,logo_pos[1]+5,logo_pos[0]+2+logo.width,logo_pos[1]+5+logo.height),logo.getchannel("A"))
     shell=Image.alpha_composite(shell.convert("RGBA"),shadow.filter(ImageFilter.GaussianBlur(5)))
+    light=Image.new("RGBA",shell.size)
+    light.paste((*accent,140),(logo_pos[0],logo_pos[1],logo_pos[0]+logo.width,logo_pos[1]+logo.height),logo.getchannel("A"))
+    shell=Image.alpha_composite(shell,light.filter(ImageFilter.GaussianBlur(3)))
     shell.alpha_composite(logo,logo_pos)
     d=ImageDraw.Draw(shell)
     # Main display bezel: exact four-by-three safe rectangle.

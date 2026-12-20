@@ -33,6 +33,33 @@ class ImmersiveBatchTests(unittest.TestCase):
         for slug in ("crossfire","dropzone","aztec-challenge","paradroid","1942","turrican"):
             with self.assertRaises(ValueError):
                 batch.asset_path(Path("/tmp"),slug,{"role":"art","filename":"not-used.png"})
+    def test_recovered_crc_remains_strict_and_explicit(self):
+        import copy,json
+        data=json.loads((ROOT/"docs/desktop-immersive-live-recovery.json").read_text())
+        row=next(r for r in data["records"] if any(a["crc32"]!=a["archiveCRC32"] for a in r["assets"]))
+        pin={"slug":row["slug"],"databaseId":row["databaseId"],"recordTitle":row["recordTitle"],"sourceAssets":row["assets"]}
+        batch.validate_recovered(pin,row,row["archivedAssets"])
+        bad=copy.deepcopy(row)
+        target=next(a for a in bad["assets"] if a["crc32"]!=a["archiveCRC32"])
+        target["repeatDownloadVerified"]=False
+        with self.assertRaises(ValueError):
+            batch.validate_recovered(dict(pin,sourceAssets=bad["assets"]),bad,row["archivedAssets"])
+        with self.assertRaises(ValueError):
+            batch.validate_recovered(dict(pin,sourceAssets=bad["assets"]),row,row["archivedAssets"])
+
+    def test_title_crop_needs_explicit_valid_bounds(self):
+        import hashlib,zlib
+        with tempfile.TemporaryDirectory() as temp:
+            f=Path(temp)/"title.png"
+            Image.new("RGB",(400,300),"navy").save(f)
+            data=f.read_bytes()
+            a={"filename":"12345678-1234-1234-1234-123456789012.png","sha256":hashlib.sha256(data).hexdigest(),"crc32":str(zlib.crc32(data)),"role":"logo","type":"Box - Front","dimensions":[400,300],"format":"PNG"}
+            with self.assertRaises(ValueError):batch.verify_asset(f,a)
+            a.update(logoMode="cover-title-crop",logoCrop=[10,20,390,120])
+            batch.verify_asset(f,a)
+            a["logoCrop"][2]=401
+            with self.assertRaises(ValueError):batch.verify_asset(f,a)
+
     def test_manual_records_are_unapproved_and_specific(self):
         import json
         checked=json.loads((ROOT/"docs/desktop-immersive-source-audit.json").read_text())

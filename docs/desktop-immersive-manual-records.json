@@ -220,6 +220,51 @@
       "productionApproved": false
     },
     {
+      "slug": "bionic-commando",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "Verified native cartridge title: Commodore version by Software Creations, produced by GO!, copyright 1987 Capcom. European PAL edition, not different NTSC release.",
+      "record": {
+        "databaseId": "6509",
+        "title": "Bionic Commando (PAL Version)",
+        "year": "1988",
+        "publisher": "Kixx",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "e9c90a54-df7c-448a-9195-e7b554df6f03.jpg",
+            "region": "Europe",
+            "crc32": "3736540286"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "ac7a3015-327b-4e59-8854-dcf4e13dd8b1.jpg",
+            "region": "Europe",
+            "crc32": "212783757"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "f7f5b3f2-daab-4610-8ebc-2605debd558b.jpg",
+            "region": "Europe",
+            "crc32": "2393772964"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "2a894dce-658a-4751-a8dc-5137259f3f33.png",
+            "region": null,
+            "crc32": "520470686"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_bc034cd0-4f5a-4619-b6c8-2613470b9456.png",
+            "region": "Europe",
+            "crc32": "2056459871"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
       "slug": "black-knight",
       "oldStatus": "manual-title-research",
       "metadataStatus": "manual-record-review",
@@ -523,6 +568,33 @@
             "filename": "4c8d47c7-6766-4757-8232-2a6ea7163c45.jpg",
             "region": null,
             "crc32": "2679064311"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "congo-bongo",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "Verified native 1983 Sega copyright title screen and cartridge media; version 1, not 1985 disk edition.",
+      "record": {
+        "databaseId": "181901",
+        "title": "Congo Bongo (Version 1)",
+        "year": "1983",
+        "publisher": "Sega Enterprises",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "d1d90290-4a2b-48f1-8a88-00d115ca3a99.jpg",
+            "region": "North America",
+            "crc32": "315196763"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e43cefc1-f842-4f42-b0cd-bc84395e4ecb.png",
+            "region": null,
+            "crc32": "2094857202"
           }
         ]
       },
@@ -1543,7 +1615,7 @@
       "slug": "spellbound",
       "oldStatus": "ambiguous-c64-title",
       "metadataStatus": "manual-record-review",
-      "reason": "1986 MAD Mastertronic, not alternate compilation",
+      "reason": "Exact 1986 MAD/Mastertronic catalogue publisher, Richard Darling coder on C64 live listing. The live record has separate public ID and no unchanged archived UUID; preserve old record and explicitly verify exact live title/year/publisher.",
       "record": {
         "databaseId": "474243",
         "title": "Spellbound",

@@ -10,6 +10,7 @@ on:
       - 'tests/desktop-artwork-all-browser.mjs'
       - 'docs/desktop-immersive-source-pins/**'
       - 'docs/desktop-immersive-manual-records.json'
+      - 'docs/desktop-immersive-live-recovery.json'
       - 'docs/desktop-immersive-source-audit.json'
 permissions:
   contents: read
@@ -46,6 +47,8 @@ jobs:
       - name: Fetch only pinned C64 source bytes and render off-checkout
         run: |
           python scripts/build-desktop-immersive-batch.py --source "$RUNNER_TEMP/immersive-source" --registry docs/desktop-immersive-source-pins --output "$RUNNER_TEMP/immersive-batch" --fetch --workers 8
+      - name: Build separately authorised Android Nim candidate from exact CCG artwork
+        run: python scripts/build-desktop-immersive-android-exception.py --output "$RUNNER_TEMP/immersive-android"
       - name: Validate all actual corrected WebPs in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/ccg-cabinet-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
@@ -53,12 +56,15 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           export CCG_EXPECTED_IMMERSIVE_COUNT="$(python -c 'import json;print(json.load(open("docs/desktop-immersive-source-pins/index.json"))["entryCount"])')"
           CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-batch" node tests/desktop-artwork-all-browser.mjs
+          CCG_EXPECTED_IMMERSIVE_COUNT=1 CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-android" node tests/desktop-artwork-all-browser.mjs
           git diff --exit-code
       - name: Retain review-only cabinet assets and exact source/render evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: desktop-immersive-cabinet-review-batch
-          path: ${{ runner.temp }}/immersive-batch/
+          path: |
+            ${{ runner.temp }}/immersive-batch/
+            ${{ runner.temp }}/immersive-android/
           if-no-files-found: error
           retention-days: 7
