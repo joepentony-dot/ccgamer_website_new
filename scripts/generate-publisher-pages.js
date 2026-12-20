@@ -137,8 +137,6 @@ function getPlaylistUrl(playlists, group) {
     return validPlaylistUrl(playlists[group.slug] || playlists[group.name]);
 }
 
-const PUBLISHER_FIRST_PAINT_PILOT = new Set(["konami", "melbourne-house"]);
-
 function renderHead({ title, description, canonicalUrl, robots = "index,follow", schema, directoryFirstPaint = false }) {
     return `<head>
     <meta charset="UTF-8">
@@ -179,7 +177,7 @@ ${jsonForHtml(schema)}
     </script>
 
     <link rel="icon" href="/favicon.ico">
-    <link rel="stylesheet" href="/resources/css/ccg-master.css">
+    ${directoryFirstPaint ? "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n    " : ""}<link rel="stylesheet" href="/resources/css/ccg-master.css">
     <link rel="stylesheet" href="/resources/css/ccg-mode.css">
     <link rel="stylesheet" href="/resources/css/ccg-effects.css">
     <link rel="stylesheet" href="/resources/css/ccg-hero.css">
@@ -500,7 +498,7 @@ function renderGameCard(game) {
 
     return `                    <article class="ccg-publisher-game-card" data-publisher-game-card data-publisher-game data-game-title="${htmlEscape(String(game.title || "").toLowerCase())}" data-game-platform="${htmlEscape(String(platform).toLowerCase())}" data-system="${htmlEscape(String(platform).toLowerCase())}">
                         <a class="ccg-publisher-game-card__link" href="/games/${htmlEscape(game.slug)}/">
-                            <div class="ccg-publisher-game-card__media">
+                            <div class="ccg-publisher-game-card__media ccg-publisher-game-card__image">
                                 <img src="${htmlEscape(thumbnail)}" alt="${htmlEscape(game.title)} thumbnail" loading="lazy" decoding="async">
                             </div>
                             <div class="ccg-publisher-game-card__body">
@@ -512,7 +510,7 @@ function renderGameCard(game) {
 }
 
 function renderPublisherPage(group, playlists) {
-    const directoryFirstPaint = PUBLISHER_FIRST_PAINT_PILOT.has(group.slug);
+    const directoryFirstPaint = true; // Qualified record layout, including single-game publishers.
     const canonicalUrl = `${SITE_ORIGIN}/games/publishers/${group.slug}/`;
     const systemLabel = platformLabel(group);
     const single = group.count === 1 && group.games.length === 1 ? group.games[0] : null;

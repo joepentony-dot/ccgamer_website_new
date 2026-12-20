@@ -9,6 +9,9 @@ on:
       - "sitemap-*.xml"
       - "scripts/generate-sitemaps.js"
       - "scripts/validate-sitemaps.js"
+      - "scripts/preserve-sitemap-lastmods.js"
+      - "tests/sitemap-deployment-lastmod.test.mjs"
+      - ".github/workflows/deploy-github-pages-omega-stable.yml"
       - ".github/workflows/sitemap-child-preservation.yml"
   workflow_dispatch:
 
@@ -50,6 +53,8 @@ jobs:
         run: |
           node --check scripts/generate-sitemaps.js
           node --check scripts/validate-sitemaps.js
+          node --check scripts/preserve-sitemap-lastmods.js
+          node --test tests/sitemap-deployment-lastmod.test.mjs
 
       - name: Simulate provisional admin index dropping commerce sitemap
         shell: bash
