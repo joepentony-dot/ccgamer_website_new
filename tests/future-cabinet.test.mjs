@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {getFutureCabinetProfile,verifyFutureCabinetMedia,mountFutureCabinet} from '../js/ccg-c64/arena/view/future-cabinet.mjs';
 const aztec='5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795';
 const paradroid='996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8';
@@ -109,4 +110,16 @@ test('SCORE remains available on immersive coarse tablets, closes on layout chan
   if(e===a)assert.equal(f.panels[1].children[1].textContent,'SCORING CLOSED · SEE BELOW');
   c.dispose();assert.equal(panel.removed,true);assert.equal(toggle.hidden,true);touch.dispatchEvent(new Event('change'));assert.equal(toggle.hidden,true);
  }
+});
+
+// The real-browser PAL regression was caused by the CRT blend extending into
+// the longer desktop console. Keep the existing overflow-clipped stage
+// independent of the lower board; do not contain fullscreen/touch play.
+test('desktop future cabinet bounds CRT painting without hiding the Top 10',()=>{
+ const css=readFileSync(new URL('../resources/css/ccg-high-score-arena-future-cabinets.css',import.meta.url),'utf8');
+ const stage=css.match(/\.ccg-c64-console:not\(\.is-mobile-playing, :fullscreen\) \.ccg-c64-screen-stage:is\(\[data-ccg-arena-frame="aztec-challenge"\], \[data-ccg-arena-frame="paradroid"\]\):not\(:fullscreen\)\s*\{([^}]+)\}/)?.[1];
+ assert.ok(stage,'desktop-only stage rule');
+ assert.match(stage,/isolation:\s*isolate\s*;/);
+ assert.match(stage,/contain:\s*paint\s*;/);
+ assert.match(stage,/aspect-ratio:\s*1672\s*\/\s*941/);
 });

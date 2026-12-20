@@ -23,6 +23,10 @@
     --ccg-cabinet-art: url("/resources/images/high-score-arena/paradroid/overlay.webp");
   }
   .ccg-c64-console:not(.is-mobile-playing, :fullscreen) .ccg-c64-screen-stage:is([data-ccg-arena-frame="aztec-challenge"], [data-ccg-arena-frame="paradroid"]):not(:fullscreen) {
+    /* Bound the CRT blend/paint area to the cabinet, not the full console.
+       The lower Top 10 stays visible without extending the CRT compositor. */
+    isolation: isolate;
+    contain: paint;
     aspect-ratio: 1672 / 941;
     min-height: 0;
     height: auto;
