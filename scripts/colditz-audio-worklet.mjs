@@ -9,6 +9,7 @@ export const workletName = 'ccg-verified-audio-worklet.js';
 const ENGINES = new Map([
   ['5eafdc03f9514cc25163631747d96403b2a893285c200234dbf9508b865a9f63', 305828],
   ['666b1df8a41b1ddae0472c58ef675e887a1e7fb0b50ffe183942e577c103d2bb', 411415],
+  ['dd8962f7473df9626de0e8afa0e3e9fee4943aeed9f750b3c80d5d5fb907e93c', 411415],
 ]);
 export const workletSHA = '90702d5654dbd4cd06097b282002e5cc5cbe07815c3bb3baf96a33a603a53ee6';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');

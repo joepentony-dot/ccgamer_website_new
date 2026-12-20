@@ -1,0 +1,50 @@
+--- a/source/x11/xkeyboard.cpp
++++ b/source/x11/xkeyboard.cpp
+@@ -397,6 +397,19 @@
+ }
+ 
+ U32 XKeyboard::sdl2x11(U32 sdlScanCode) {
++#ifdef __EMSCRIPTEN__
++	// Private Colditz Web profile: the original settings bind the ASCII digits
++	// 2/4/5/6/8. Map only their keypad scancodes to the identical digit paths.
++	// Physical arrows remain distinct, and host Num Lock cannot change movement.
++	switch (sdlScanCode) {
++	case SDL_SCANCODE_KP_2: sdlScanCode = SDL_SCANCODE_2; break;
++	case SDL_SCANCODE_KP_4: sdlScanCode = SDL_SCANCODE_4; break;
++	case SDL_SCANCODE_KP_5: sdlScanCode = SDL_SCANCODE_5; break;
++	case SDL_SCANCODE_KP_6: sdlScanCode = SDL_SCANCODE_6; break;
++	case SDL_SCANCODE_KP_8: sdlScanCode = SDL_SCANCODE_8; break;
++	default: break;
++	}
++#endif
+ 	const KeyInfo* info = nullptr;
+ 
+ 	if (!keySdlToInfo.get((U16)sdlScanCode, info)) {
+--- a/include/kdspaudio_math.h
++++ b/include/kdspaudio_math.h
+@@ -31,8 +31,8 @@
+ 	// garbage. Frames up to this reserve are hidden from the guest, so it writes that
+ 	// much further ahead and the worklet keeps playing through such a pause. Each ms
+ 	// of reserve is also a ms of audio latency; 10 ms was not enough.
+-	inline U32 getGuestVisibleQueuedFrames(U32 queuedFrames, U32 rate) {
+-		U32 reserveFrames = (U32)((U64)rate * 20 / 1000);
++	inline U32 getGuestVisibleQueuedFrames(U32 queuedFrames, U32 rate, U32 reserveMs = 20) {
++		U32 reserveFrames = (U32)((U64)rate * reserveMs / 1000);
+ 		return queuedFrames > reserveFrames ? queuedFrames - reserveFrames : 0;
+ 	}
+ 
+--- a/platform/sdl/kdspaudio.cpp
++++ b/platform/sdl/kdspaudio.cpp
+@@ -188,9 +188,11 @@
+ 			// The ring holds guest-rate float PCM. Its reader advances only as
+ 			// the worklet resamples those frames into the hardware output clock.
+ 			// One main-thread round trip returns queued frames or a failure.
++			// Private Web rehearsal: fixed 100 ms producer cushion; do not
++			// change the guest-cached capacity or fragment size during playback.
+ 			S32 queued = bw_audio_status(this->webDevice);
+ 			this->webFailed = queued < 0;
+-			U32 frames = KDspAudioMath::getGuestVisibleQueuedFrames(queued < 0 ? 0 : (U32)queued, this->want.freq);
++			U32 frames = KDspAudioMath::getGuestVisibleQueuedFrames(queued < 0 ? 0 : (U32)queued, this->want.freq, 100);
+ 			return frames * this->want.channels * bytesPerSampleWant();
+ 		}
+ 		return this->getEstimatedRealQueuedWant();

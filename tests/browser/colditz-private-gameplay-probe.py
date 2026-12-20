@@ -6,6 +6,7 @@ is deliberately diagnostic, not installed in the CCG page or loopback host.
 """
 import argparse
 import io
+import importlib.util
 from pathlib import Path
 import subprocess
 from urllib.parse import urlsplit
@@ -14,9 +15,24 @@ from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 
 REPO = Path(__file__).resolve().parents[2]
+# Filename is consistent with other private Colditz probes (hyphenated).
+save_spec = importlib.util.spec_from_file_location("colditz_save_transfer", Path(__file__).with_name("colditz-private-save-transfer.py"))
+save_transfer = importlib.util.module_from_spec(save_spec)
+save_spec.loader.exec_module(save_transfer)
+perf_spec = importlib.util.spec_from_file_location("colditz_performance", Path(__file__).with_name("colditz-private-performance-probe.py"))
+perf_probe = importlib.util.module_from_spec(perf_spec)
+perf_spec.loader.exec_module(perf_probe)
 
 
 def run(args):
+    if bool(args.preload_generated_save) != bool(args.save_sha256):
+        raise ValueError("Provide both the private generated save and its independently recorded SHA-256")
+    if args.sample_host_performance and not args.manual:
+        raise ValueError("Host performance requires a private headed gameplay session")
+    if args.preload_generated_save and not args.manual:
+        raise ValueError("Save transfer requires a private headed manual qualification")
+    save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
+                  if args.preload_generated_save else None)
     host = subprocess.Popen(
         ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
          ("--reviewed-runtime-audio-rehearsal" if args.experimental_audio else "--reviewed-runtime-rehearsal"), str(args.original),
@@ -35,6 +51,8 @@ def run(args):
                     ctx.add_init_script(path=Path(__file__).with_name("colditz-legacy-gl-probe.js"))
                 if args.experimental_audio:
                     ctx.add_init_script(path=Path(__file__).with_name("colditz-audio-worklet-probe.js"))
+                if args.experimental_controller:
+                    ctx.add_init_script(path=Path(__file__).with_name("colditz-controller-probe.js"))
                 page = ctx.new_page()
                 logs, external, errors = [], [], []
                 page.on("console", lambda event: logs.append(event.text))
@@ -56,6 +74,8 @@ def run(args):
                     assert any(marker in line for line in logs), marker
                 assert not external and not errors
                 assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+                if save_bytes is not None:
+                    print("Private generated save preloaded:", save_transfer.preload_first_slot(page, save_bytes, args.save_sha256))
                 start.click()
                 # Ignore pre-game boot/loader frames. Wait for Wine to report
                 # the actual guest window before checking its pixel output.
@@ -65,6 +85,9 @@ def run(args):
                     page.wait_for_timeout(1000)
                 else:
                     raise RuntimeError("Actual game window did not appear")
+                if args.experimental_controller:
+                    # Mount only after the real guest window appears.
+                    page.evaluate("() => ccgPrivateController.mount()")
                 if args.experimental_audio:
                     # Real second user activation after the guest window opens.
                     # This also gives the guest focus, without changing game data.
@@ -111,6 +134,9 @@ def run(args):
                           "Left/Right cycle items. Check all 14 quantities per prisoner, "
                           "hold/release stability, numpad movement and audio. "
                           "No screenshots or save files are collected by this probe.")
+                    if args.sample_host_performance:
+                        input("Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
+                        print("Host browser samples:", perf_probe.sample_host_performance(page))
                     input("When finished, press Enter in this terminal to close the private session: ")
                     assert not external and not errors
                     assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
@@ -133,6 +159,10 @@ if __name__ == "__main__":
     parser.add_argument("--chromium", required=True, type=Path)
     parser.add_argument("--experimental-gl", action="store_true")
     parser.add_argument("--experimental-audio", action="store_true")
+    parser.add_argument("--experimental-controller", action="store_true", help="Opt-in private standard-gamepad bridge controls")
+    parser.add_argument("--preload-generated-save", type=Path, help="Private exact first-slot save from your own isolated session; only before Start")
+    parser.add_argument("--save-sha256", help="Independently recorded SHA-256 of that generated save")
+    parser.add_argument("--sample-host-performance", action="store_true", help="Manual actual gameplay: measure desktop/mobile browser scheduling and sizing, not guest FPS")
     parser.add_argument("--manual", action="store_true", help="Keep a headed local Chromium session open for manual testing; requires a desktop browser, not headless shell")
     parser.add_argument("--samples", type=int, default=8, choices=range(4, 13))
     raise SystemExit(run(parser.parse_args()))
