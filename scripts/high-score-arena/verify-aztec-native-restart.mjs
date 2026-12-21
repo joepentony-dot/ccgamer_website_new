@@ -88,3 +88,27 @@ assert.deepEqual(sample.score,{kind:'scorecard',selectedPlayers:1,players:[{slot
 assert.equal(hash(second.m.mem.ram),'409b395211b924a91ba6c780fa47c53f9cdebb08cc81448740b54abc8d171e47');
 console.log('Second fresh native load:',JSON.stringify({losses:second.losses,finals:second.finals,score:sample.score,ramSha256:hash(second.m.mem.ram)}));
 second.dispose();
+
+// A single uninterrupted cartridge session can return to the same challenge
+// repeatedly. Neither F1 nor subsequent FIRE/death cycles is a new attempt.
+// Use the recorded native inputs (one-based frame, exclusive end); no reset.
+const continued=await load();
+const scorecards=new Map([[1401,10],[2106,20],[2810,30],[3517,40]]);
+const windows=[[1000,1029],[1700,1820],[2400,2520],[3100,3220]];
+for(let f=1;f<=3600;f++){
+ const mask=windows.some(([start,end])=>f>=start&&f<end)?16:0;
+ sample=continued.step(mask,f===1500?true:f===1508?false:null);
+ if(scorecards.has(f))assert.deepEqual(sample.score,{
+  kind:'scorecard',selectedPlayers:1,players:[{slot:1,score:scorecards.get(f),level:1,phase:1}]
+ },'native scorecard at frame '+f);
+ if(f<1425)assert(!sample.status.startsWith('FIRST FINAL'));
+ else {
+  assert.equal(sample.status,'FIRST FINAL · 10 · NOT SUBMITTED');
+  assert.equal(continued.panel.children[0].textContent,'FIRST FINAL SCORE');
+  assert.equal(continued.panel.children[1].textContent,'10');
+ }
+}
+assert.deepEqual(continued.losses.filter(x=>x.to===5).map(x=>x.frame),[1396,2101,2806,3512]);
+assert.deepEqual(continued.finals,[{frame:1425,status:'FIRST FINAL · 10 · NOT SUBMITTED'}]);
+continued.dispose();
+console.log('Uninterrupted native continuation: four fifth-loss scorecards 10/20/30/40, exactly one first final 10.');
