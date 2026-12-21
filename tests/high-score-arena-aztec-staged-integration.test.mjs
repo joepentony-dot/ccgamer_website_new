@@ -782,3 +782,25 @@ test('staged real Aztec cabinet bridge displays one accepted first final, mirror
  machine={};assert.equal(bridge.scoreNoteForFirstFailure(final),null);assert.equal(bridge.filterNativeFire(0xef),0xef);
  bridge.dispose();assert.equal(f.stage.getAttribute('data-ccg-arena-result'),undefined);
 });
+
+test('native first-attempt stage seven fifth loss can switch directly to the exact C8/14 return',()=>{
+ const t=candidateFeed(),x=seventhActive(t.feed);
+ for(let i=1;i<=4;i++){x.ram[2]=i;x.observe(200,28);}
+ x.transition(5,200);assert.equal(x.o.phase,'level7-returning');assert.equal(t.events.length,0);
+ x.transition(5,200);x.bcd(5890);x.transition(0,200);assert.equal(x.o.phase,'level7-reset-return');
+ for(let i=0;i<24;i++){assert.equal(x.card(7,5890),null);assert.equal(t.events.length,0);}
+ const final=x.card(7,5890);assert.equal(final.kind,'aztec-seventh-challenge-evidence');assert.equal(final.score,5890);
+ assert.deepEqual(t.events,[{kind:'aztec-crt-local-final-candidate',score:5890,stableFrames:25,verified:false,eligibleForSubmission:false}]);
+});
+test('direct stage-seven return rejects skipped fourth loss, missing reset, wrong mode or inconsistent score',()=>{
+ for(const alter of [
+  x=>{x.ram[2]=5;x.observe(216,20);},
+  x=>{x.transition(5,200);x.card(7,5890);},
+  x=>{x.transition(5,200);x.transition(0,200);x.card(7,5890);x.card(7,5900);}
+ ]){
+  const x=seventhActive();for(let i=1;i<=4;i++){x.ram[2]=i;x.observe(200,28);}
+  alter(x);assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+ const skipped=seventhActive();for(let i=1;i<=3;i++){skipped.ram[2]=i;skipped.observe(200,28);}
+ skipped.transition(5,200);assert.equal(skipped.o.phase,'invalid');assert.equal(skipped.o.final,null);
+});

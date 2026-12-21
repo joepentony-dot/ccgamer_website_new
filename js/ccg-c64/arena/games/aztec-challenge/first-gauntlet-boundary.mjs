@@ -378,10 +378,18 @@ export function createAztecFirstGauntletBoundary(){
     if(ram[2]<deaths||ram[2]>deaths+1)return fail();
     score=points;deaths=ram[2];return null;
    }
-   // Original stage seven fifth loss at 34393 remains C8/1C for
-   // one frame; return C8/14 at 34394, reset 34396, card 34398.
-   if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xc8,0x1c)){
-    score=points;transition=0;phase="level7-fifth-loss";return null;
+   // Two genuine original-media fifth-loss paths: continuation frame
+   // 34393 remains C8/1C for one frame; uninterrupted first attempt
+   // frame 29011 switches directly to C8/14 (reset 29013, card 29016).
+   // Both require four observed prior losses, the exact fifth loss,
+   // no scorecard yet, then the existing reset and stable matching card.
+   if(deaths===4&&ram[2]===5&&!card){
+    if(mode(screenBase,vic,0xc8,0x1c)){
+     score=points;transition=0;phase="level7-fifth-loss";return null;
+    }
+    if(mode(screenBase,vic,0xc8,0x14)){
+     score=points;transition=0;phase="level7-returning";return null;
+    }
    }
    return fail();
   }
