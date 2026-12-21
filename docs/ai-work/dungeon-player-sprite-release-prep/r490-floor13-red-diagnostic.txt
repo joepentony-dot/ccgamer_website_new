@@ -1,0 +1,66 @@
+[
+  {
+    "label": "floor-start event",
+    "ids": [
+      "e2",
+      "e8",
+      "e14"
+    ],
+    "actors": [
+      {
+        "id": "e2",
+        "room": 2,
+        "depth": 1,
+        "kind": "guard",
+        "alive": true,
+        "champion": true
+      },
+      {
+        "id": "e8",
+        "room": 5,
+        "depth": 3,
+        "kind": "firebreather",
+        "alive": true,
+        "champion": true
+      },
+      {
+        "id": "e14",
+        "room": 6,
+        "depth": 5,
+        "kind": "knight",
+        "alive": true,
+        "champion": true
+      }
+    ]
+  },
+  {
+    "label": "after startWorld",
+    "ids": [
+      "e2",
+      "e8",
+      "e14"
+    ],
+    "actors": [
+      {
+        "id": "e2",
+        "missing": true
+      },
+      {
+        "id": "e8",
+        "room": 5,
+        "depth": 3,
+        "kind": "firebreather",
+        "alive": true,
+        "champion": true
+      },
+      {
+        "id": "e14",
+        "room": 6,
+        "depth": 5,
+        "kind": "knight",
+        "alive": true,
+        "champion": true
+      }
+    ]
+  }
+]

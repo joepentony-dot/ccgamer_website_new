@@ -6,12 +6,16 @@
   "arcade/lost-sizzler/js/game-render.js": "6e512c5cfbf69173d0696821da41886ed6725cab",
   "arcade/lost-sizzler/js/player-frame-runtime.bundle.js": "0944671d7d90974180122aa0c720b498d1e43f91",
   "arcade/lost-sizzler/js/systems.js": "8387a4acfcd3a04da7c0214b4c06458b33af01e0",
+  "arcade/lost-sizzler/js/v10-41-dungeon-combat-safety.js": "5887a9e861af8c0255a7078e67c8866f8da2e313",
   "arcade/lost-sizzler/js/v10-42-bootstrap.js": "0030a4405135b0854b338b9ec639242e0812084f",
+  "arcade/lost-sizzler/js/v10-42-r115-floor-trials.js": "ea2b43814eb098561a38618014fe77cd44167a33",
   "arcade/lost-sizzler/js/v10-42-r80-wearable-equipment.js": "93da7adb6d5d1bd82b4207f9dc187ce66abb0bb5",
   "arcade/lost-sizzler/js/v10-42-stage6-zone-gameplay.js": "89043f54bb17da4511973f7a2158bbaed84d7ca8",
   "arcade/lost-sizzler/tests/browser/v10-41-stage8-environmental-storytelling.mjs": "947285624bae9119ffd1ea49dceba3c41c55126f",
+  "arcade/lost-sizzler/tests/browser/v10-42-r490-assisted-campaign.mjs": "f8861cfc2a43e709ba1d05fc5237390453075caf",
   "arcade/lost-sizzler/tests/browser/v10-42-r490-full-player-sprite.mjs": "eb6efd8ee3dd8516dcfca644613c2aadbdc6fac1",
   "arcade/lost-sizzler/tests/browser/v10-42-r490-generated-floor-census.mjs": "e98f5e87097643fb476d25d5a260d78c4f736a9f",
+  "arcade/lost-sizzler/tests/browser/v10-42-r490-oathbreaker-census.mjs": "74c3c724ce4722962e148e50265339dc8995300c",
   "arcade/lost-sizzler/tests/v10-42-r87-fifteen-floor-campaign.mjs": "e04749c01ec1cc1b0f0de3e7fc731d87f6979209",
   "arcade/lost-sizzler/version.json": "628dc3e0a05a1436df0f3e88c14132c4bbba0830"
 }

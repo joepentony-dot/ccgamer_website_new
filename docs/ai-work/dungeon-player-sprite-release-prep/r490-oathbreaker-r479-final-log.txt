@@ -1,0 +1,21 @@
+R479 six generated trial/escort contracts, real gameplay owners, wrong sequence reset, safe locations, reward transactions PASS {
+  counts: {
+    relicSeals: 2,
+    cryptBraziers: 2,
+    merchantEscort: 7,
+    forgeValves: 2,
+    oathbreakers: 2,
+    mirrorSeals: 2
+  },
+  natural: [
+    'relicSeals',    'boulder',
+    'expedition',    'nest',
+    'cryptBraziers', 'secrets',
+    'rooms',         'timed',
+    'runes',         'merchantEscort',
+    'forgeValves',   'horde',
+    'shrines',       'oathbreakers',
+    'stone',         'mirrorSeals',
+    'sluice',        'brake'
+  ]
+}
