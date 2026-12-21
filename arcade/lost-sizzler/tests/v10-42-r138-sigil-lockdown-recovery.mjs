@@ -6,19 +6,21 @@ import {fileURLToPath} from "node:url";
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const source=fs.readFileSync(path.join(here,"../js/game-play.js"),"utf8");
-const start=source.indexOf("function reconcileClearedSigilLockdown(){");
+const start=source.indexOf("function reconcileClearedSigilLockdown(normalVictory=false){");
 const end=source.indexOf("\nfunction updateFloorObjective(){",start);
 assert.ok(start>=0&&end>start,"Stalled Sigil lockdown recovery must be present in game update code");
 assert.match(source,/function updateFloorObjective\(\)\{\s*reconcileClearedSigilLockdown\(\);/,"Live floor tick must reconcile restored lockdowns");
 
-function scenario({defenders=0,complete=true,lockdown=true,resolved=false,alreadyItem=false,collected=false,gate=true}={}){
+function scenario({defenders=0,complete=true,lockdown=true,resolved=false,alreadyItem=false,collected=false,gate=true,unsafeOrigin=false,noSpace=false}={}){
   const notices=[],sounds=[],doors=[{sigilGate:gate,locked:true,open:false,opening:false}],
     rooms=[{x:7,y:9,w:8,h:6}],
     enemies=Array.from({length:defenders},(_,i)=>({id:`sigil-${i}`,alive:true,sigilDefender:true})),
     items=alreadyItem?[{id:"existing",kind:"exitSigil",active:true,x:10,y:12}]:[],
-    host={sigilRoomId:0,sigilLockdown:lockdown,sigilResolved:resolved,exitSigilCollected:collected,objective:{complete},enemies,items,doors,revision:3};
+    host={sigilDropPos:unsafeOrigin?{x:2,y:2}:null,sigilRoomId:0,sigilLockdown:lockdown,sigilResolved:resolved,exitSigilCollected:collected,objective:{complete},enemies,items,doors,revision:3};
   const context={
     host,world:{rooms},run:{floor:5},SYS:{sigilDefendersAlive:h=>h.enemies.filter(e=>e.alive&&e.sigilDefender)},
+    W:{roomAt:(_w,x,y)=>x>=7&&x<=15&&y>=9&&y<=15?0:1},
+    r423LocalLootCell:q=>noSpace?null:q,
     beginDoorOpening:d=>{d.opening=true;d.locked=false},showToast:(...args)=>notices.push(args),
     S:{sfx:cue=>sounds.push(cue)}
   };
@@ -57,3 +59,12 @@ const notGate=scenario({gate:false});
 assert.equal(notGate.recover(),true);
 assert.equal(notGate.doors[0].locked,true,"Do not open unrelated door types");
 console.log("PASS R138 stalled Sigil lockdown recovery, preserved defenders, idempotent Sigil and non-Sigil doors");
+
+const misplaced=scenario({unsafeOrigin:true});
+assert.equal(misplaced.recover(),true);
+assert.ok(misplaced.host.items[0].x>=7&&misplaced.host.items[0].y>=9);
+const blocked=scenario({noSpace:true});
+assert.equal(blocked.recover(),false);
+assert.equal(blocked.host.sigilResolved,false);
+assert.equal(blocked.doors[0].locked,true);
+console.log("PASS R437 chamber boundary and pending recovery");
