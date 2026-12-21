@@ -206,7 +206,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261221_aztec_stage7_candidate_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261221_aztec_private_pilot_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -214,7 +214,8 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
         // A restored save, continuation, ordinary reset or another game's flag
         // cannot admit Aztec. Only the verified fresh library LOAD path can.
         aztecRankedEnabled: window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_ENABLED===true,
-        aztecFreshMachine: freshArenaBoot===true
+        aztecFreshMachine: freshArenaBoot===true,
+        aztecPilotEnabled: window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED===true
       });
       if (!isCurrent()) {
         controller?.dispose();

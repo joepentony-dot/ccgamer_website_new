@@ -224,3 +224,34 @@ test('Aztec staged bridge needs both dedicated flags, exact media, and a stable 
   c.dispose();assert.equal(disposed,mountsExpected);
  }
 });
+
+test('Aztec private pilot only mounts through fresh exact machine and admitted server lease; revocation removes bridge',async()=>{
+ for(const [pilotFlag,fresh,admitted,swap,expectedPilot,expectedRanked] of [
+  [false,true,true,false,0,0],[true,false,true,false,0,0],
+  [true,true,false,false,1,0],[true,true,true,true,1,0],[true,true,true,false,1,1]
+ ]){
+  const f=fake();let machine={},pilotCalls=0,rankedCalls=0,bridgeDisposals=0,leaseDisposals=0,revoke;
+  let active=admitted;
+  const win={location:{origin:'https://www.cheekycommodoregamer.co.uk',search:'?arena-pilot=1'},CCG_ARENA_TOP5_ENABLED:true,
+   CCG_ARENA_TOP5_AZTEC_ENABLED:false,CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED:pilotFlag,CCG_SUPABASE_URL:'inert',ccgSupabase:{getClient(){throw Error('Test must not connect');}}};
+  f.stage.ownerDocument.defaultView=win;
+  const makeTransport=()=>{throw Error('No live transport');};
+  const c=await mountFutureCabinet({...f,entry:a,bytes,subtle:digest(aztec),isCurrent:()=>true,getMachine:()=>machine,
+   aztecFreshMachine:fresh,aztecPilotEnabled:pilotFlag,aztecRankedEnabled:false,
+   loadPilot:async()=>({async openArenaHostedPilot(opts){
+    pilotCalls++;assert.equal(opts.gameKey,'c64-aztec-challenge');assert.equal(opts.aztecPilotAdmission,true);assert(opts.isCurrent());revoke=opts.onRevoked;
+    if(!admitted)return null;if(swap)machine={};
+    return {get active(){return active;},makeTransport,dispose(){leaseDisposals++;active=false;}};
+   }}),
+   loadAztecRanked:async()=>({mountAztecRankedCabinetCandidate(opts){
+    rankedCalls++;assert.equal(opts.pilot,true);assert.equal(opts.makeTransport,makeTransport);assert(opts.isCurrent());
+    return {filterNativeFire:byte=>opts.isCurrent()?byte|16:byte,dispose(){bridgeDisposals++;}};
+   }})
+  });
+  assert.equal(pilotCalls,expectedPilot);assert.equal(rankedCalls,expectedRanked);
+  if(expectedRanked){assert.equal(c.filterNativeFire(0xef),0xff);active=false;revoke();assert.equal(c.filterNativeFire(0xef),0xef);assert.equal(bridgeDisposals,1);
+   assert.equal(f.panels[1].children[2].textContent,'PRIVATE ACCESS ENDED');}
+  else assert.equal(c.filterNativeFire,null);
+  c.dispose();assert.equal(bridgeDisposals,expectedRanked);assert.equal(leaseDisposals,expectedPilot&&admitted?1:0);
+ }
+});

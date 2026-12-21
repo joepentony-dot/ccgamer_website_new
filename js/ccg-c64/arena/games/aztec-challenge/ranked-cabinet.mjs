@@ -21,7 +21,7 @@ const words={starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIV
 
 export function mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,lowerBoard,phonePanel,
  aztecAdmission=false,mediaVerified=false,freshMachine=false,getMachine,isCurrent=()=>true,
- makeController=createAztecNativeControllerCandidate,makeTransport=createArenaSupabaseTransport,fetchImpl}={}){
+ makeController=createAztecNativeControllerCandidate,makeTransport=createArenaSupabaseTransport,fetchImpl,pilot=false}={}){
  const win=doc?.defaultView;
  if(aztecAdmission!==true||mediaVerified!==true||freshMachine!==true||typeof getMachine!=='function'||
   !stage||!board||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!isCurrent())return null;
@@ -37,7 +37,7 @@ export function mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,low
   const model=normaliseArenaBoard({ok:true,gameKey,board:'alltime',status:Array.isArray(rows)?'available':'unavailable',
    records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
   for(const target of [board,phoneBoard,lowerBoard].filter(Boolean))
-   renderArenaCompactRows(doc,target,model,{full:target!==board});
+   renderArenaCompactRows(doc,target,model,{full:target!==board,privateBoard:pilot===true});
  }
  function status(s,text,score,personalBest){
   if(!current())return;
@@ -57,7 +57,7 @@ export function mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,low
   }});
  if(!controller){participation.dispose();return null;}
  entry=createArenaAutomaticEntryPanel({doc,stage,game:'Aztec Challenge',gameKey,win,participation,makeBestTransport:transport,
-  startHint:'Select one player, then press FIRE. Your ranked game ends at the first challenge where all five lives are lost.',
+  startHint:'Select one player, then press FIRE. Your ranked game ends at the first challenge where all five lives are lost. Reload the game from the library for another ranked attempt.',
   checkStatus:()=>void controller.checkStatus()});
  refresh=createArenaBoardRefresh({doc,read:controller.readBoard,isCurrent:current,automatic:true});
  const wrapper=doc.createElement('div');wrapper.className='ccg-future-ranked-refresh';wrapper.append(refresh.button);
@@ -74,6 +74,7 @@ export function mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,low
   return words[phase]??null;
  }
  return Object.freeze({filterNativeFire:byte=>current()?controller.filterNativeFire(byte):byte,
+  scoreNote:o=>current()&&o&&controller.observerPhase==='running'&&phase==='running'?'AUTOMATIC SCORING ACTIVE':null,
   scoreNoteForFirstFailure,syncMobileVisibility,observe(frame){
    if(!current())return null;
    const result=controller.observe(frame);

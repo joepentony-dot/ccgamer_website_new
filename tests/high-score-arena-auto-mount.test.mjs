@@ -143,3 +143,8 @@ assert(!/window\.CCG_ARENA_TOP5_AZTEC_ENABLED\s*=\s*true/.test(html));
 assert.equal((app.match(/freshArenaBoot: true/g)||[]).length,1,"only successful fresh library LOAD certifies boot");
 assert(app.includes("window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_ENABLED===true"));
 console.log("Aztec dedicated default-off flag; only genuine fresh library LOAD certifies boot.");
+
+assert.equal((html.match(/window\.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED\s*=\s*false;/g)||[]).length,1);
+assert(!/window\.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED\s*=\s*true/.test(html));
+assert(app.includes("window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED===true"));
+console.log("Aztec private pilot default-off and fresh LOAD-only.");

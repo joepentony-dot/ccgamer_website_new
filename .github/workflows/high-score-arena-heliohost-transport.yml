@@ -33,6 +33,8 @@ on:
       - "js/ccg-c64/arena/games/aztec-challenge/ranked-cabinet.mjs"
       - "js/ccg-c64/arena/games/aztec-challenge/ranked-observer.mjs"
       - "tests/high-score-arena-aztec-staged-integration.test.mjs"
+      - "tests/high-score-arena-aztec-private-pilot.test.mjs"
+      - "scripts/high-score-arena/qualify-aztec-native-full-cabinet.mjs"
       - "tests/future-cabinet.test.mjs"
       - "tests/fixtures/aztec-stage7-first-native-input.txt"
       - "tests/fixtures/aztec-piranha-multi-continuation.txt"
@@ -354,3 +356,20 @@ jobs:
         run: node scripts/high-score-arena/qualify-aztec-native-controller-candidate.mjs
       - name: Cold replay all seven stages without any earlier fifth loss and assert one inert receipt
         run: node scripts/high-score-arena/qualify-aztec-stage7-first-native-controller.mjs
+
+  aztec-private-pilot-cabinet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Restricted member admission and immediate expiry/sign-out
+        run: node --test tests/high-score-arena-aztec-private-pilot.test.mjs tests/future-cabinet.test.mjs
+      - name: Verify native lower attempt keeps private PB and clears private board on sign-out (no live RPC)
+        run: node scripts/high-score-arena/qualify-aztec-native-full-cabinet.mjs --lower --pilot

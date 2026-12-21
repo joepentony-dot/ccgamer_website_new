@@ -29,8 +29,8 @@ function loadStyle(doc){
     doc.head.append(link);
   });
 }
-export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,
-  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4'),
+export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,aztecPilotEnabled=false,
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261221_aztec_private_pilot_v1'),
   loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_arena_membership_v1'),
   loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
@@ -122,24 +122,41 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       if(!ranked){pilot?.dispose();pilot=null;}
     }catch(error){pilot?.dispose();pilot=null;console.warn('[ccg-arena] Paradroid ranked bridge unavailable',error);}
   }
-  // Aztec is a separate admission path. The existing general/Paradroid flag
-  // and query-string pilot cannot enable it. No caller supplies these flags.
-  if(profile.key==='aztec-challenge'&&aztecRankedEnabled===true&&aztecFreshMachine===true&&
+  // Aztec public and private admission are separate, explicit release flags.
+  // A query alone, wrong media, restore, reset or another game's flag cannot admit it.
+  const aztecPilotRequested=profile.key==='aztec-challenge'&&aztecRankedEnabled!==true&&
+    aztecPilotEnabled===true&&aztecFreshMachine===true&&win?.CCG_ARENA_TOP5_ENABLED===true&&
+    win.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED===true&&new URLSearchParams(win.location?.search||'').get('arena-pilot')==='1';
+  if(profile.key==='aztec-challenge'&&(aztecRankedEnabled===true||aztecPilotRequested)&&aztecFreshMachine===true&&
       win?.location?.origin==='https://www.cheekycommodoregamer.co.uk'){
     const fresh=getMachine();
     try{
       if(fresh){
         if(!win.CCG_SUPABASE_URL)await import('../../../ccg-supabase-config.js');
         if(!win.ccgSupabase?.getClient)await import('../../../ccg-supabase-client.js');
-        const {mountAztecRankedCabinetCandidate}=await loadAztecRanked();
-        if(isCurrent()&&getMachine()===fresh)
-          ranked=mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,lowerBoard,phonePanel,
-            aztecAdmission:true,mediaVerified:true,freshMachine:true,getMachine,isCurrent:()=>!disposed&&isCurrent()&&getMachine()===fresh});
+        if(aztecPilotRequested){
+          const {openArenaHostedPilot}=await loadPilot();
+          pilot=await openArenaHostedPilot({win,gameKey:'c64-aztec-challenge',aztecPilotAdmission:true,
+            isCurrent:()=>!disposed&&isCurrent()&&getMachine()===fresh,onRevoked:()=>{
+              if(disposed)return;ranked?.dispose();ranked=null;
+              for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:'PRIVATE ACCESS ENDED',full:target!==board});
+              stage.removeAttribute('data-ccg-arena-result');status.textContent='LOCAL · NOT SUBMITTED';if(phoneStatus)phoneStatus.textContent=status.textContent;lastText='';
+            }});
+        }
+        if(isCurrent()&&getMachine()===fresh&&(aztecRankedEnabled===true||pilot?.active===true)){
+          const {mountAztecRankedCabinetCandidate}=await loadAztecRanked();
+          if(isCurrent()&&getMachine()===fresh&&(aztecRankedEnabled===true||pilot?.active===true))
+            ranked=mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,lowerBoard,phonePanel,
+              aztecAdmission:true,mediaVerified:true,freshMachine:true,getMachine,
+              ...(pilot?{pilot:true,makeTransport:pilot.makeTransport}:{}),
+              isCurrent:()=>!disposed&&isCurrent()&&getMachine()===fresh&&(!pilot||pilot.active)});
+        }
+        if(!ranked){pilot?.dispose();pilot=null;}
       }
-    }catch(error){ranked?.dispose();ranked=null;console.warn('[ccg-arena] Aztec ranked bridge unavailable',error);}
+    }catch(error){ranked?.dispose();ranked=null;pilot?.dispose();pilot=null;console.warn('[ccg-arena] Aztec ranked bridge unavailable',error);}
   }
   setPhoneOpen(phoneOpen);
-  if(pilotRequested&&!ranked){
+  if((pilotRequested||aztecPilotRequested)&&!ranked){
     const note='PRIVATE TEST NOT ACTIVE · SIGN IN AND REOPEN TEST LINK';
     for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:target===board?'PRIVATE TEST INACTIVE':note,full:target!==board});
   }
