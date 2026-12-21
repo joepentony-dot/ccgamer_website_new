@@ -4,12 +4,141 @@ import json
 from pathlib import Path
 import subprocess
 import os
+import threading
 import unittest
 
 SPEC = importlib.util.spec_from_file_location(
     "probe", Path(__file__).resolve().parent / "browser/colditz-private-performance-probe.py")
 PROBE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PROBE)
+
+GAMEPLAY_SPEC = importlib.util.spec_from_file_location(
+    "gameplay_probe", Path(__file__).resolve().parent / "browser/colditz-private-gameplay-probe.py")
+GAMEPLAY = importlib.util.module_from_spec(GAMEPLAY_SPEC)
+GAMEPLAY_SPEC.loader.exec_module(GAMEPLAY)
+
+
+class ManualOperatorWait(unittest.TestCase):
+    def test_wait_pumps_on_owner_thread_and_preserves_explicit_input(self):
+        owner = threading.get_ident()
+        ready, completed = threading.Event(), threading.Event()
+        calls = []
+
+        class Page:
+            def is_closed(self):
+                self.assert_owner()
+                return False
+
+            def assert_owner(self):
+                if threading.get_ident() != owner:
+                    raise AssertionError("Browser access left the owning thread")
+
+            def wait_for_timeout(self, milliseconds):
+                self.assert_owner()
+                calls.append(milliseconds)
+                ready.set()
+                completed.wait(0.1)
+
+        def reader(prompt):
+            try:
+                self.assertNotEqual(threading.get_ident(), owner)
+                self.assertEqual(prompt, "explicit checkpoint prompt")
+                self.assertTrue(ready.wait(2), "No browser dispatcher pump during operator wait")
+                return "  private-next.sav  "
+            finally:
+                completed.set()
+
+        self.assertEqual(GAMEPLAY.wait_for_operator(Page(), "explicit checkpoint prompt", reader),
+                         "  private-next.sav  ")
+        self.assertTrue(calls)
+        self.assertTrue(all(value == 100 for value in calls))
+
+    def test_stdin_failure_is_not_an_operator_confirmation(self):
+        attempted = threading.Event()
+
+        class Page:
+            def is_closed(self):
+                return False
+
+            def wait_for_timeout(self, _):
+                attempted.wait(0.1)
+
+        def reader(_):
+            attempted.set()
+            raise EOFError("No operator input")
+
+        with self.assertRaisesRegex(EOFError, "No operator input"):
+            GAMEPLAY.wait_for_operator(Page(), "prompt", reader)
+
+    def test_page_closed_does_not_approve_a_pending_command(self):
+        released = threading.Event()
+
+        class Page:
+            closed = False
+
+            def is_closed(self):
+                return self.closed
+
+            def wait_for_timeout(self, _):
+                self.closed = True
+                released.set()
+
+        def reader(_):
+            released.wait(1)
+            return ""  # Even a concurrent Enter must not approve a closed page.
+
+        with self.assertRaisesRegex(RuntimeError, "page closed"):
+            GAMEPLAY.wait_for_operator(Page(), "prompt", reader)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_dispatcher_services_routes_during_manual_wait(self):
+        from playwright.sync_api import sync_playwright
+        origin = "http://127.0.0.1:9876"
+        observed = []
+        finished, waiting = threading.Event(), threading.Event()
+        owner = threading.get_ident()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                def guard(route):
+                    self.assertEqual(threading.get_ident(), owner)
+                    url = route.request.url
+                    if url == origin + "/":
+                        route.fulfill(content_type="text/html", body='<title>synthetic dispatcher</title><link rel=icon href="data:,">')
+                        return
+                    self.assertTrue(waiting.is_set(), "Route must run during the simulated operator wait")
+                    if GAMEPLAY.request_allowed(url, route.request.method, origin, True):
+                        observed.append(("allow", url))
+                        route.fulfill(content_type="text/plain", body="local-only synthetic fixture")
+                    else:
+                        observed.append(("deny", url))
+                        route.abort()
+                    if len(observed) == 2:
+                        finished.set()
+                page.route("**/*", guard)
+                page.goto(origin + "/")
+                # A normal browser timer initiates requests after the terminal
+                # wait starts. Both are intercepted, no actual network used.
+                page.evaluate("""() => {
+                  setTimeout(async () => {
+                    const ok = await fetch('/probe').then(response => response.text());
+                    const denied = await fetch('/ccg-colditz-private.zip').then(() => false, () => true);
+                    window.fixtureResult = {ok, denied};
+                  }, 250);
+                }""")
+                def reader(_):
+                    waiting.set()
+                    self.assertTrue(finished.wait(5), "Browser events stalled during terminal wait")
+                    return "continue"
+                self.assertEqual(GAMEPLAY.wait_for_operator(page, "synthetic prompt", reader), "continue")
+                page.wait_for_function("window.fixtureResult !== undefined")
+                self.assertEqual(page.evaluate("window.fixtureResult"), {
+                    "ok": "local-only synthetic fixture", "denied": True})
+                self.assertEqual(observed, [("allow", origin + "/probe"),
+                                           ("deny", origin + "/ccg-colditz-private.zip")])
+            finally:
+                browser.close()
 
 # Actual browser-side program, fake scheduling clock/DOM only.
 HARNESS = r"""

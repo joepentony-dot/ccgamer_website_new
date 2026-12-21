@@ -10,6 +10,8 @@ import io
 import importlib.util
 from pathlib import Path
 import subprocess
+import queue
+import threading
 from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parents[2]
@@ -55,6 +57,46 @@ def request_allowed(url, method, origin, browser_local_folder):
     if browser_local_folder:
         return method == "GET" and PRIVATE_APP not in urlsplit(url).path
     return method in ("GET", "HEAD")
+
+
+def wait_for_operator(page, prompt, reader=input):
+    """Keep the sync Playwright dispatcher alive during manual terminal waits.
+
+    Only stdin runs on the worker. All browser calls, including interception
+    callbacks, stay on the owning thread. No synthetic inputs or guest writes
+    are issued here. A closed page or stdin failure ends the rehearsal rather
+    than implicitly approving a checkpoint.
+    """
+    result = queue.Queue(maxsize=1)
+
+    def read():
+        try:
+            result.put((True, reader(prompt)))
+        except BaseException as exc:
+            result.put((False, exc))
+
+    # If the page closes or Ctrl+C interrupts the owning thread, the terminal
+    # read may still be blocked; the daemon cannot hold the process open.
+    # Never start a second reader on error: the caller exits the rehearsal.
+    worker = threading.Thread(target=read, daemon=True, name="colditz-operator-input")
+    worker.start()
+    while True:
+        if page.is_closed():
+            raise RuntimeError("Private gameplay page closed while waiting for operator")
+        # A blocking input() on this thread starves Playwright's dispatcher;
+        # wait_for_timeout yields to it, including route/console/error events.
+        page.wait_for_timeout(100)
+        if page.is_closed():
+            raise RuntimeError("Private gameplay page closed while waiting for operator")
+        try:
+            success, value = result.get_nowait()
+        except queue.Empty:
+            continue
+        # The result has been published, so joining cannot wait on stdin.
+        worker.join()
+        if not success:
+            raise value
+        return value
 
 
 def run(args):
@@ -173,7 +215,7 @@ def run(args):
                           "hold/release stability, numpad movement and audio. "
                           "No screenshots are collected; save export is explicit and local only.")
                     if args.sample_host_performance:
-                        input("Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
+                        wait_for_operator(page, "Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
                         try:
                             print("Host browser samples (complete intervals only are comparable):",
                                   perf_probe.sample_host_performance(page))
@@ -185,7 +227,7 @@ def run(args):
                         target = args.export_generated_save
                         previous_sha = args.save_sha256
                         while target:
-                            input("Use the original game to Save to slot 1 and finish saving, then press Enter here to preserve a NEW private checkpoint: ")
+                            wait_for_operator(page, "Use the original game to Save to slot 1 and finish saving, then press Enter here to preserve a NEW private checkpoint: ")
                             assert not external and not errors
                             assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
                             receipt = None
@@ -219,17 +261,17 @@ def run(args):
                                         audio_before = current
                                     except Exception as exc:
                                         print("Checkpoint audio diagnostics unavailable:", type(exc).__name__)
-                                next_target = input("Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
+                                next_target = wait_for_operator(page, "Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
                                 if not next_target:
                                     break
                                 target = Path(next_target)
                                 continue
-                            retry = input("Keep the game open: Enter to retry, a NEW private .sav path to change target, or 'skip' to finish without export: ").strip()
+                            retry = wait_for_operator(page, "Keep the game open: Enter to retry, a NEW private .sav path to change target, or 'skip' to finish without export: ").strip()
                             if retry == "skip":
                                 break
                             if retry:
                                 target = Path(retry)
-                    input("When finished, press Enter in this terminal to close the private session: ")
+                    wait_for_operator(page, "When finished, press Enter in this terminal to close the private session: ")
                     if args.experimental_audio:
                         try:
                             audio_after = audio_diagnostics.observe(page)
