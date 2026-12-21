@@ -722,3 +722,63 @@ test('membership checking at the ready card cannot trigger a delayed ranked atte
  assert.equal(t.db.calls.length,0);assert.equal(t.c.filterNativeFire(0xff),0xff);
  assert.equal(t.c.filterNativeFire(0xef),0xff);await until(()=>t.statuses.includes('ranked-started'));t.c.dispose();
 });
+
+test('completed Aztec controller retains confirmed receipt across idle callbacks without rearming',async()=>{
+ const t=controllerFixture();t.ready();assert.equal(t.c.filterNativeFire(0xef),0xff);
+ await until(()=>t.statuses.includes('ranked-started'));
+ for(const sample of t.samples.slice(1))await t.observe(sample);
+ assert.equal(t.c.observerPhase,'completed');assert.equal(t.db.best,300);
+ for(let i=0;i<5;i++)assert.equal(t.c.observe({meta:{ran:false}}),null);
+ assert.equal(t.c.observerPhase,'completed');assert.equal(t.c.canArm,false);
+ assert.deepEqual(t.db.calls.filter(x=>x.rpc==='ccg_arena_top5_attempt').map(x=>x.body.p_request.action),['start','finish']);t.c.dispose();
+});
+
+import {mountAztecRankedCabinetCandidate} from '../js/ccg-c64/arena/games/aztec-challenge/ranked-cabinet.mjs';
+function rankedCabinetDom(win){
+ const makeNode=()=>{
+  const attrs=new Map(),events=new Map();
+  return {children:[],textContent:'',hidden:false,removed:false,
+   append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;},remove(){this.removed=true;},
+   setAttribute(k,v){attrs.set(k,v);},getAttribute:k=>attrs.get(k),removeAttribute:k=>attrs.delete(k),
+   addEventListener:(k,v)=>events.set(k,v),removeEventListener:k=>events.delete(k)};
+ };
+ const doc={defaultView:win,createElement:makeNode};const stage=makeNode(),inserted=[];
+ stage.insertAdjacentElement=(_where,item)=>inserted.push(item);
+ return {doc,stage,inserted,board:makeNode(),phoneBoard:makeNode(),lowerBoard:makeNode(),phonePanel:makeNode()};
+}
+test('staged real Aztec cabinet bridge displays one accepted first final, mirrored board and PB without network',async()=>{
+ const db=fakeAuthenticatedArena(),id=member.memberId;
+ db.win.localStorage={getItem:key=>key.endsWith(id)?'yes':null};
+ db.win.ccgCommunityAuth={getProfileReady:async()=>({id,display_name:'Fixture Pilot'})};
+ const f=rankedCabinetDom(db.win);let machine={};
+ const opts={...f,aztecAdmission:true,mediaVerified:true,freshMachine:true,getMachine:()=>machine,fetchImpl:db.fetchImpl};
+ assert.equal(mountAztecRankedCabinetCandidate({...opts,aztecAdmission:false}),null);
+ assert.equal(mountAztecRankedCabinetCandidate({...opts,freshMachine:false}),null);
+ assert.equal(db.calls.length,0);
+ const bridge=mountAztecRankedCabinetCandidate(opts);assert(bridge);
+ await until(()=>db.calls.some(x=>x.rpc==='ccg_arena_top5_personal_best'));
+ const reader=createLocalScoreReader('aztec-challenge'),local=createAztecLocalAttempt(),samples=captureTrace(300);
+ let final=null;
+ const feed=sample=>{
+  const observation=reader.observe(sample);final=local.observe(sample,observation);
+  return bridge.observe({...sample,meta:{ran:true,mask:0},observation,firstFailure:final});
+ };
+ for(let i=0;i<25;i++)feed(samples[0]);
+ assert.equal(bridge.filterNativeFire(0xef),0xff);
+ await until(()=>db.calls.some(x=>x.body.p_request?.action==='start'));
+ await until(()=>bridge.filterNativeFire(0xff)===0xef);
+ let result;for(const sample of samples.slice(1)){const r=await feed(sample);if(r)result=r;}
+ assert.equal(result.status,'recorded');assert.equal(final.score,300);
+ assert.equal(bridge.scoreNoteForFirstFailure(final),'SCORE ACCEPTED');
+ assert.equal(bridge.scoreNoteForFirstFailure({...final}),null);
+ for(const board of [f.board,f.phoneBoard,f.lowerBoard]){
+  assert.equal(board.children[1].children.length,10);
+  assert.equal(board.children[1].children[0].children[0].textContent,'#1 Fixture Pilot');
+  assert.equal(board.children[1].children[0].children[1].textContent,'300');
+ }
+ assert(f.inserted.some(panel=>panel.children.some(n=>n.textContent==='PERSONAL BEST · 300 POINTS')));
+ assert.equal(bridge.filterNativeFire(0xef),0xef);
+ assert.deepEqual(db.calls.filter(x=>x.rpc==='ccg_arena_top5_attempt').map(x=>x.body.p_request.action),['start','finish']);
+ machine={};assert.equal(bridge.scoreNoteForFirstFailure(final),null);assert.equal(bridge.filterNativeFire(0xef),0xef);
+ bridge.dispose();assert.equal(f.stage.getAttribute('data-ccg-arena-result'),undefined);
+});

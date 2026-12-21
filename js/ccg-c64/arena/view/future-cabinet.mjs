@@ -29,9 +29,10 @@ function loadStyle(doc){
     doc.head.append(link);
   });
 }
-export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
+export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,
   loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_arena_membership_v1')}) {
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_arena_membership_v1'),
+  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
@@ -121,6 +122,22 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       if(!ranked){pilot?.dispose();pilot=null;}
     }catch(error){pilot?.dispose();pilot=null;console.warn('[ccg-arena] Paradroid ranked bridge unavailable',error);}
   }
+  // Aztec is a separate admission path. The existing general/Paradroid flag
+  // and query-string pilot cannot enable it. No caller supplies these flags.
+  if(profile.key==='aztec-challenge'&&aztecRankedEnabled===true&&aztecFreshMachine===true&&
+      win?.location?.origin==='https://www.cheekycommodoregamer.co.uk'){
+    const fresh=getMachine();
+    try{
+      if(fresh){
+        if(!win.CCG_SUPABASE_URL)await import('../../../ccg-supabase-config.js');
+        if(!win.ccgSupabase?.getClient)await import('../../../ccg-supabase-client.js');
+        const {mountAztecRankedCabinetCandidate}=await loadAztecRanked();
+        if(isCurrent()&&getMachine()===fresh)
+          ranked=mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,lowerBoard,phonePanel,
+            aztecAdmission:true,mediaVerified:true,freshMachine:true,getMachine,isCurrent:()=>!disposed&&isCurrent()&&getMachine()===fresh});
+      }
+    }catch(error){ranked?.dispose();ranked=null;console.warn('[ccg-arena] Aztec ranked bridge unavailable',error);}
+  }
   setPhoneOpen(phoneOpen);
   if(pilotRequested&&!ranked){
     const note='PRIVATE TEST NOT ACTIVE · SIGN IN AND REOPEN TEST LINK';
@@ -153,7 +170,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       // scorecard is not the settled competition result. Freeze the main
       // result as well as the status, including the mirrored phone panel.
       name='FIRST FINAL SCORE';score=firstFailure.score.toLocaleString('en-GB');
-      note='FIRST FINAL · '+score+' · NOT SUBMITTED';
+      note=ranked?.scoreNoteForFirstFailure?.(firstFailure)??('FIRST FINAL · '+score+' · NOT SUBMITTED');
     }
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
@@ -169,7 +186,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     const sample={ram,screenBase,vic,ran:frameMeta?.ran};
     const observation=reader.observe(sample);
     if(aztec)firstFailure=aztec.observe(sample,observation);
-    void ranked?.observe({observation,ram,screenBase,vic,meta:frameMeta});
+    void ranked?.observe({observation,ram,screenBase,vic,meta:frameMeta,firstFailure});
     last=observation;
     if(observation?.stableFrames>=2)retained=observation;
     show(retained);

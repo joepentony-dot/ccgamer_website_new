@@ -57,7 +57,10 @@ export function createAztecNativeControllerCandidate({
   },
   observe({ram,screenBase,vic,meta}={}){
    if(!current())return null;
-   if(meta?.ran!==true){invalidate();return null;}
+   // An idle callback after a settled first failure cannot invalidate the
+   // already-observed final or its in-flight receipt. Before completion it
+   // still cancels the attempt and refuses interrupted evidence.
+   if(meta?.ran!==true){if(observer.phase!=='completed')invalidate();return null;}
    fireGate.afterFrame(true);
    const sample={ram,screenBase,vic,ran:true};
    freshVisible=isAztecFreshScorecard(sample);

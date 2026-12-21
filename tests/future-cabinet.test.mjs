@@ -202,3 +202,25 @@ test('Aztec stays local-only with production origin, ranked flag and pilot URL',
   c.dispose();assert.equal(transportCalls,0);
  }
 });
+
+test('Aztec staged bridge needs both dedicated flags, exact media, and a stable fresh machine identity',async()=>{
+ for(const [aztecRankedEnabled,aztecFreshMachine,swap,loadsExpected,mountsExpected] of [
+  [false,false,false,0,0],[true,false,false,0,0],[false,true,false,0,0],[true,true,true,1,0],[true,true,false,1,1]
+ ]){
+  const f=fake();let machine={},loads=0,mounts=0,disposed=0;
+  f.stage.ownerDocument.defaultView={location:{origin:'https://www.cheekycommodoregamer.co.uk',search:'?arena-pilot=1'},CCG_SUPABASE_URL:'inert',ccgSupabase:{getClient(){throw Error('test must not connect');}}};
+  const c=await mountFutureCabinet({...f,entry:a,bytes,subtle:digest(aztec),isCurrent:()=>true,
+   getMachine:()=>machine,rankedEnabled:true,aztecRankedEnabled,aztecFreshMachine,
+   loadAztecRanked:async()=>{
+    loads++;if(swap)machine={};
+    return {mountAztecRankedCabinetCandidate(opts){
+     mounts++;assert.equal(opts.aztecAdmission,true);assert.equal(opts.mediaVerified,true);assert.equal(opts.freshMachine,true);
+     assert(opts.isCurrent());return {filterNativeFire:byte=>opts.isCurrent()?byte|16:byte,dispose(){disposed++;}};
+    }};
+   }});
+  assert.equal(loads,loadsExpected);assert.equal(mounts,mountsExpected);
+  if(mounts){assert.equal(c.filterNativeFire(0xef),0xff);machine={};assert.equal(c.filterNativeFire(0xef),0xef);}
+  else assert.equal(c.filterNativeFire,null);
+  c.dispose();assert.equal(disposed,mountsExpected);
+ }
+});
