@@ -131,7 +131,7 @@ function syncTrainingRestartButton(){
 }
 let trainingRestartPending=false;
 async function restartTrainingChamber(){
-  const previousRun=run,chamber=run?.trainingChamber;
+  const previousRun=run,chamber=run?.trainingChamber,course=r491Course;
   if(trainingRestartPending||mode!=="paused"||!run?.tutorialSandbox||!trainingChamberPlan(chamber))return false;
   trainingRestartPending=true;
   try{
@@ -139,7 +139,14 @@ async function restartTrainingChamber(){
     if(!fullscreen||mode!=="paused"||run!==previousRun)return false;
     await quitToMenu();
     if(mode!=="menu"||run)return false;
-    const started=beginRun({trainingChamber:chamber});
+    const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
+    const accepted=onboarding?.choiceAccepted;
+    if(course&&R491_TRAINING_ORDER[course.index]===chamber)r491Course=course;
+    if(onboarding)onboarding.choiceAccepted=true;
+    let started;
+    try{started=beginRun({trainingChamber:chamber});if(started===false)r491Course=null}
+    catch(error){r491Course=null;throw error}
+    finally{if(onboarding)onboarding.choiceAccepted=accepted}
     if(started!==false){settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
     return started;
   }finally{trainingRestartPending=false}

@@ -1583,6 +1583,7 @@ function finishPendingDeathRespawn(detail={}){
 }
 addEventListener("ccg:death-confirmed",event=>finishPendingDeathRespawn(event?.detail||{}));
 function hurtPlayer(p,n,friendly=false,source="enemy"){
+  if(p&&world?.r491BriefingRoomId!=null&&r491InBriefing(p)&&Number(p.health)>0)return false;
   if(p&&world&&SYS.inSanctuary(world,p.x,p.y)&&Number(p.health)>0)return false;
   if(p){const inv=Number(p.invuln);if(!Number.isFinite(inv)||inv<0||(mode==="playing"&&inv>5000))p.invuln=0}
   const damageSource=String(source||"enemy"),trapDamage=/trap/i.test(damageSource),environmentDamage=trapDamage||/anti[- ]loitering blast/i.test(damageSource);
@@ -1854,7 +1855,13 @@ function updateRescue(){
     SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(target.id)||new Set(),world)*100))
   }
 }
+function r491InBriefing(p){
+  if(!run?.tutorialSandbox||!world?.r413Training||world.r491BriefingRoomId==null||!p)return false;
+  const roomId=W.roomAt(world,p.x,p.y);
+  return roomId===world.r491BriefingRoomId||p.x<10;
+}
 function updateStalker(dt){
+  if(run?.tutorialSandbox&&world?.r491BriefingRoomId!=null&&r491InBriefing(localPlayers()[0])){S.setStalkerNear(false);return}
   SYS.enforceDeathStalkerSingleton?.(host,run);
   const s=host.stalker,practiceCount=Boolean(run?.tutorialSandbox&&world?.r413Training&&run.trainingChamber==="count-loadula"&&host.trainingFixture?.wardenId===s?.id);if(!s||s.permanentlyBanished||!C.stalker.enabled||(!practiceCount&&run.floor<C.stalker.startFloor)){S.setStalkerNear(Boolean(host.voidStalkerInSight));return}
   s.spawnTimer-=dt;if(!s.awake&&s.spawnTimer<=0){s.awake=true;s.seen=false;s.hp=s.maxHp;s.vulnerableMs=0;s._banishWarned=false;S.sfx("stalker");showToast("SOMETHING HAS ENTERED THE VAULT","COLLECT BANISHMENT ESSENCE, DISTIL A FLASK AT AN ALCHEMIST, THEN PRESS B IN RANGE.","red",9000);logEvent("The normal music seems suddenly less confident.","red",10000)}if(!s.awake)return;

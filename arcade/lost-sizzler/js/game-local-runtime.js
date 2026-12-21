@@ -1,5 +1,5 @@
 function hostEnemyStep(dt){
-  if(run?.tutorialSandbox&&run.trainingChamber==="combat-basics"&&world?.r413Training&&W.roomAt(world,p1.x,p1.y)!==host.trainingFixture?.roomId)return;
+  if(run?.tutorialSandbox&&world?.r413Training&&r491InBriefing(p1))return;
   const difficulty=PGR.difficulty(run),dm=difficulty.enemyDamage,tempo=Math.max(.55,Math.min(1.25,Number(difficulty.enemyTempo||1)));
   // R481: only actual local HP loss can restore a Blood Leech. Armour,
   // charm, invulnerability and a nonlocal target cannot create free healing.

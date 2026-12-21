@@ -255,7 +255,7 @@ function prepareTrainingCombat(world,host,run){
       Object.assign(scout,world.r413Training?{x:room.x+room.w-2,y:room.y+room.h-2}:cells[4],{aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
       supplies.forEach((item,i)=>Object.assign(item,world.r413Training?{x:room.x+room.w-3+i,y:room.y+2}:cells[i+1]));
       if(world.r413Training){const firearm={id:"training-firearm",kind:"weapon",active:true,x:room.x+room.w-4,y:room.y+2};host.items.push(firearm);supplies.push(firearm)}
-      const entrance=world.r413Training?{x:4,y:14}:cells[0];
+      const entrance=cells[0];
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,enemyId:scout.id,itemIds:supplies.map(it=>it.id),spawn:entrance,collectedIds:[],moved:false,defeated:false,complete:false};
       host.revision=(host.revision||0)+1;
       return entrance;
@@ -794,11 +794,6 @@ function r413TrainingLayout(seed,run){
     h.sigilNamedAmbushSpawned=true;
   }
   if(id==="combat-basics"){
-    const briefing={id:1,x:2,y:11,w:5,h:6,theme:"IRON_KEEP",depth:0,variant:0,signature:0,trainingRoom:true};
-    w.rooms.push(briefing);w.graph=[[1],[0]];w.startRoomId=1;
-    for(let y=11;y<=17;y++)for(let x=2;x<=7;x++)map[y][x]=0;
-    const path=[{x:7,y:14},{x:8,y:14},{x:9,y:14},{x:10,y:14}];for(const q of path)map[q.y][q.x]=0;
-    w.edges.push({a:1,b:0,path});w.wallLights.push({x:4,y:11,roomId:1,radius:9,permanent:true,kind:"wall"});
     h.enemies.push(enemy("training-scout","scout",2,20,16));
     ["health","ammo","torch"].forEach((kind,i)=>h.items.push({id:"training-"+kind,kind,active:true,x:19+i,y:17}));
   }else if(id==="guardian-basics"){
@@ -809,14 +804,30 @@ function r413TrainingLayout(seed,run){
 function r413InstallInstructor(w,h,run,spawn){
   if(!w?.r413Training||!spawn||!h?.trainingFixture)return false;
   const plan=trainingChamberPlan(run.trainingChamber);
-  // R451: instructors must not stand in the lesson's mechanism, reward,
-  // escape lane or on another interactive actor. Use cardinal adjacency only.
-  const f=h.trainingFixture,forbidden=SYS.lootForbiddenCells(h);
-  const occupied=[...(h.enemies||[]),...(h.items||[]),...(h.shops||[]),...(h.npcs||[]),...(h.blockingDecor||[]),...(h.chests||[]),...(h.generators||[]),...(h.shrines||[]),...(h.switches||[]),...(w.wallLights||[]),...(h.memoryPuzzle?.tiles||[]),...(h.sequenceTorchPuzzle?.torches||[]),...(h.spiderNest?.corridorCells||[]),h.memoryPuzzle?.activator,h.r349Questgiver,h.rescue,...(w.sanctuaryPads||[]),...(f.route||[]),f.landing,f.goal,f.escape,f.target,w.exit,h.stalker,spawn].filter(Boolean);
-  const instructorRoom=W.roomAt(w,spawn.x,spawn.y);
-  const cell=[[0,-1],[-1,0],[0,1],[1,0]].map(([dx,dy])=>({x:spawn.x+dx,y:spawn.y+dy})).find(q=>W.roomAt(w,q.x,q.y)===instructorRoom&&W.playerWalkable(w.map,q.x,q.y,h)&&!forbidden.has(q.x+","+q.y)&&!occupied.some(o=>o.x===q.x&&o.y===q.y));
-  if(!cell)return false;
-  w.start={...spawn};h.r413Instructor={id:"training-instructor",name:"Master Garrick",...cell,roomId:instructorRoom,active:true,title:plan.title,copy:plan.copy,near:true};
+  // Install a separate, peaceful briefing annex only after native fixtures
+  // have reserved their actors, mechanisms and original practice entrance.
+  const f=h.trainingFixture,forbidden=SYS.lootForbiddenCells(h),room=w.rooms.find(r=>r.id===W.roomAt(w,spawn.x,spawn.y));
+  if(!room)return false;
+  const occupied=[...(h.enemies||[]),...(h.items||[]),...(h.shops||[]),...(h.npcs||[]),...(h.blockingDecor||[]),...(h.chests||[]),...(h.generators||[]),...(h.shrines||[]),...(h.switches||[]),...(h.memoryPuzzle?.tiles||[]),...(h.sequenceTorchPuzzle?.torches||[]),h.memoryPuzzle?.activator,h.r349Questgiver,h.rescue,...(w.sanctuaryPads||[]),w.exit,h.stalker].filter(Boolean);
+  const safe=(x,y)=>W.roomAt(w,x,y)===room.id&&W.playerWalkable(w.map,x,y,h)&&!forbidden.has(x+","+y)&&!occupied.some(o=>o.x===x&&o.y===y);
+  const queue=[spawn],seen=new Set([spawn.x+","+spawn.y]);let entrance=null;
+  while(queue.length){
+    const q=queue.shift();
+    if(q.x===room.x&&q.y>=11&&q.y<=17&&safe(q.x,q.y)&&(run.trainingChamber!=="bridge-basics"||q.y===14)){entrance=q;break}
+    for(const [dx,dy] of [[-1,0],[0,-1],[0,1],[1,0]]){const x=q.x+dx,y=q.y+dy,k=x+","+y;if(!seen.has(k)&&safe(x,y)){seen.add(k);queue.push({x,y})}}
+  }
+  if(!entrance)return false;
+  const id=w.rooms.length,briefing={id,x:2,y:11,w:5,h:6,theme:"IRON_KEEP",depth:0,variant:0,signature:0,trainingRoom:true,trainingBriefing:true};
+  // All existing lessons use room zero as their practice start; never carve
+  // across an unrelated room, locked secret or alternate lesson mechanism.
+  if(room.x!==10)return false;
+  w.rooms.push(briefing);w.graph.push([room.id]);w.graph[room.id].push(id);
+  for(let y=11;y<=17;y++)for(let x=2;x<=7;x++)w.map[y][x]=0;
+  const path=[];for(let x=7;x<=room.x;x++){w.map[entrance.y][x]=0;path.push({x,y:entrance.y})}
+  w.edges.push({a:id,b:room.id,path});w.wallLights.push({x:4,y:11,roomId:id,radius:9,permanent:true,kind:"wall"});
+  w.start={x:4,y:14};w.startRoomId=id;w.r491BriefingRoomId=id;f.r491Briefing=true;
+  h.r413Instructor={id:"training-instructor",name:"Master Garrick",x:4,y:13,roomId:id,active:true,title:plan.title,copy:plan.copy,near:true};
+  if(run.trainingChamber==="quest-basics"&&h.r349Questgiver)Object.assign(h.r349Questgiver,{x:6,y:15,roomId:id});
   return true;
 }
 function r413InstructorInteraction(p){
@@ -886,9 +897,9 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   SYS.r490RepairDoorwayPickups(world,host);
   }
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
-  const spawn=practiceSpawn||world.start;
-  if(preserve||checkpointRestore)r435RestorePendingLoot(run,host,spawn);
   if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn))delete host.trainingFixture;
+  const spawn=authored?world.start:(practiceSpawn||world.start);
+  if(preserve||checkpointRestore)r435RestorePendingLoot(run,host,spawn);
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
   if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(["guardian-basics","exit-basics","sigil-basics"].includes(run.trainingChamber)&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;activeToastKey="";UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
@@ -926,7 +937,7 @@ function beginRun({seed=null,trainingChamber=null}={}){
     // in a practice fixture. Only the explicitly authored mechanism is retained.
     A.stageUnenteredEnemies?.(host,world);sync();
   }
-  if(practice?.id==="sigil-basics"&&host.trainingFixture){SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));triggerSigilRoom(p1);sync()}
+  if(practice?.id==="sigil-basics"&&host.trainingFixture){SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));if(!world.r413Training)triggerSigilRoom(p1);sync()}
   if(practice){if(host.trainingFixture&&host.r413Instructor&&typeof r491InstructorDialogue==="function")r491InstructorDialogue(host.r413Instructor);else showToast(practice.title,"Practice layout unavailable. Return to the menu to retry.","cyan",10000)}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
 }
 async function startSolo(){const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;return beginRun()}
@@ -1078,7 +1089,7 @@ function trainingObjective(run,host,player){
     if(f.complete)return "TRAINING COMPLETE · Returning to menu";
     return "EQUIPMENT PRACTICE · "+(["Equip rare jacket","Swap to superior cuirass","Remove superior cuirass","Gear complete"][f.gearStage]||"Equip gear")+" · Potion "+(f.potionUsed?"1":"0")+"/1";
   }
-  if(player&&(player.x!==f.spawn.x||player.y!==f.spawn.y))f.moved=true;
+  if(player&&(player.x!==f.spawn.x||player.y!==f.spawn.y)&&(!f.r491Briefing||W.roomAt(host.worldRef,player.x,player.y)===f.roomId))f.moved=true;
   const count=f.itemIds.filter(id=>(f.collectedIds||[]).includes(id)).length;
   if(f.moved&&f.defeated&&count===f.itemIds.length&&(!f.itemIds.includes("training-firearm")||f.firearmFired)&&!f.complete){f.complete=true;return "TRAINING COMPLETE · Returning to menu"}
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";

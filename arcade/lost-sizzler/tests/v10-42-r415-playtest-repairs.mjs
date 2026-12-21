@@ -35,7 +35,7 @@ assert.ok(rooms>=24&&first>0&&ceramics>0);
 const start=core.indexOf("function trainingChamberPlan("),end=core.indexOf("function startWorld(",start);
 const training=new Function("C","W","SYS",core.slice(start,end)+"return {r413TrainingLayout,r413InstallInstructor,prepareTrainingCombat,prepareTrainingEquipment,prepareTrainingMerchant,prepareTrainingTrap,prepareTrainingAlchemy,prepareTrainingRecovery};")(C,W,SYS);
 for(const [id,fn,counts] of [
- ["combat-basics","prepareTrainingCombat",[1,3,0,0]],["equipment-basics","prepareTrainingEquipment",[0,0,0,0]],
+ ["combat-basics","prepareTrainingCombat",[1,4,0,0]],["equipment-basics","prepareTrainingEquipment",[0,0,0,0]],
  ["merchant-basics","prepareTrainingMerchant",[0,0,1,0]],["trap-basics","prepareTrainingTrap",[0,1,0,1]],
  ["alchemy-basics","prepareTrainingAlchemy",[0,0,1,0]],["recovery-basics","prepareTrainingRecovery",[0,0,0,1]],
  ["guardian-basics","prepareTrainingGuardian",[1,0,0,0]]
@@ -43,10 +43,10 @@ for(const [id,fn,counts] of [
  const run={tutorialSandbox:true,trainingChamber:id,floor:1};
  const a=training.r413TrainingLayout("R413-"+id,run),spawn=(training[fn]||SYS[fn])(a.world,a.host,run);
  assert.ok(spawn&&training.r413InstallInstructor(a.world,a.host,run,spawn));
- assert.equal(a.world.rooms.length,1);assert.equal(a.world.map.flat().filter(x=>x===0).length,117);
+ assert.equal(a.world.rooms.length,2);assert.equal(a.world.map.flat().filter(x=>x===0).length,161);assert.notEqual(a.world.startRoomId,a.host.trainingFixture.roomId);
  assert.equal(JSON.stringify([a.host.enemies.length,a.host.items.length,a.host.shops.length,a.host.hazardRooms.length]),JSON.stringify(counts));
  assert.equal(a.host.floorElapsed,0);assert.ok(W.playerWalkable(a.world.map,spawn.x,spawn.y,a.host));
- assert.ok(Math.abs(a.host.r413Instructor.x-spawn.x)+Math.abs(a.host.r413Instructor.y-spawn.y)<=2);
+ assert.ok(Math.abs(a.host.r413Instructor.x-a.world.start.x)+Math.abs(a.host.r413Instructor.y-a.world.start.y)===1);
 }
 assert.equal(training.r413TrainingLayout("campaign",{tutorialSandbox:false,trainingChamber:"combat-basics"}),null);
 const i=play.indexOf("function r349ContractSpec("),j=play.indexOf("function triggerTrader(",i);
@@ -171,11 +171,12 @@ const abandonFixture=new Function("PGR","window",play.slice(i,j)+"\n"+mainOwner.
 let mode="playing",run=null,host=null,world=null,p1=null,p2=null,score=0,won=false,floorEntryCheckpoint=null,savePromptReason="",pendingBanishmentReward=null,activeShop=null;
 let fireBuffer1=0,fireBuffer2=0,enemyCD=0,projectileCD=0,sendCD=0,worldCD=0,surroundCD=0,specialCD=0,move1=0,move2=0,fire1=0,fire2=0,toastTimer=0,lowHealthCD=0,inventoryReminderMs=0,lastAmbientMessage="",shake=0,damageFlash=0;
 const bullets=[],enemyBullets=[],particles=[],rings=[],floaters=[],hazards=[],levelQueue=[],toastQueue=[],pendingItems=new Map(),questDone=new Set(),remote=new Map(),enemyVisuals=new Map(),cameras=new Map(),explored=new Map(),campStates=new Map(),roomVisits=new Map(),playerTrails=new Map(),stats={},canvas={width:16,height:16},ctx={clearRect(){},fillRect(){}},P={black:"#000"};
+let r491Course=null;const R491_TRAINING_ORDER=["quest-basics"];
 let target=null,time=1,focusCalls=0,syncCalls=0,active=true,started=0,fullscreenAccepted=true;
 const input=new Set(),md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),W={roomAt:()=>1},S={sfx(){},setMusicLevel(){},setStalkerNear(){},setNamedEnemy(){},startMusic(){}},
 performance={now:()=>time},focusGameplayKeyboard=()=>{focusCalls++},sync=()=>{syncCalls++},updateQuests=()=>{},showToast=()=>{},gamepadDirection=()=>null;
 const docBody={children:[],append(el){el.parentElement=this;this.children.push(el)}};
-const document={body:docBody,activeElement:null,fullscreenElement:null,createElement(tag){return {tag,children:[],style:{},append(el){el.parentElement=this;this.children.push(el)},setAttribute(){},focus(){document.activeElement=this},click(){this.onclick?.()},remove(){const rows=this.parentElement?.children;if(rows){const at=rows.indexOf(this);if(at>=0)rows.splice(at,1)}this.removed=true}}}};
+const document={body:docBody,activeElement:null,fullscreenElement:null,getElementById:()=>null,createElement(tag){return {tag,children:[],style:{},append(el){el.parentElement=this;this.children.push(el)},setAttribute(){},focus(){document.activeElement=this},click(){this.onclick?.()},remove(){const rows=this.parentElement?.children;if(rows){const at=rows.indexOf(this);if(at>=0)rows.splice(at,1)}this.removed=true}}}};
 const panel=()=>{const classes=new Set(["hidden"]);return {classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x)}}};
 const UI=Object.fromEntries(["rulebook","support","shop","savePanel","artefactChoice","inventory","pause","floorComplete","levelUp","end","menu"].map(id=>[id,panel()]));UI.shop.parentElement=docBody;
 const $=()=>null,hideItemInfo=()=>{},hideNamedDossier=()=>{},setRunPresentation=v=>{active=v},refreshCollection=()=>{},syncFullscreenState=()=>{},settlePauseAttackCadence=()=>{};

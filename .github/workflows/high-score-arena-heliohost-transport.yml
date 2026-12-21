@@ -24,6 +24,11 @@ on:
       - "tests/high-score-arena-aztec-stairs-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-stage-boundary.test.mjs"
+      - "scripts/high-score-arena/verify-aztec-piranha-multi-continuation.mjs"
+      - "scripts/high-score-arena/verify-aztec-stage7-continuation.mjs"
+      - "tests/fixtures/aztec-piranha-multi-continuation.txt"
+      - "tests/fixtures/aztec-piranha-stage7-continuation.txt"
+      - "tests/fixtures/aztec-stage7-terminal-continuation.txt"
       - "scripts/high-score-arena/verify-aztec-piranha-adaptive-final.mjs"
       - "tests/fixtures/aztec-piranha-adaptive-local-final.txt"
       - "tests/fixtures/aztec-hopaztec-clear.txt"
@@ -287,3 +292,33 @@ jobs:
           node-version: "22"
       - name: Cold replay adaptive sixth-stage fifth loss and retain the local final
         run: node scripts/high-score-arena/verify-aztec-piranha-adaptive-final.mjs
+
+  aztec-original-piranha-multi-retention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Cold replay four original sixth-stage failures; retain only the first local final
+        run: node scripts/high-score-arena/verify-aztec-piranha-multi-continuation.mjs
+
+  aztec-original-stage7-continuation-retention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Cold replay original seventh-stage continuation; retain the earlier first local final
+        run: node scripts/high-score-arena/verify-aztec-stage7-continuation.mjs
