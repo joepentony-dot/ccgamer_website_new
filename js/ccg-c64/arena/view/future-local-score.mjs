@@ -29,6 +29,7 @@ export function readAztecScorecard(ram,base,vic){
 // 17003268701. Remaining challenge modes stay scorecard-only until qualified.
 // Native successful Stairs trace 17071722043: 0x91 at 8415, 0x92 at 9991.
 const aztecStairsD011=new Set([16,17,18,19,20,21,22,23,145,146,149,150,151]);
+const aztecVerminD016=new Set([208,209,210,211,212,213,214,216]);
 const aztecScoreCode=[
   [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
   [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']
@@ -45,7 +46,7 @@ function packedDecimal(ram,address){
 export function readAztecLocalScore(ram,base,vic){
   const scorecard=readAztecScorecard(ram,base,vic);
   if(scorecard)return scorecard;
-  const gauntlet=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1e);
+  const gauntlet=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1e)&&ram[3]===0x31;
   // The Stairs qualification is single-player only. Do not infer support
   // for other stages, two-player scrolling or the fifth-death return mode.
   const stairs=ram instanceof Uint8Array&&ram.length===65536&&base===0x0400&&
@@ -54,7 +55,16 @@ export function readAztecLocalScore(ram,base,vic){
   // Original third challenge (artifact 17079962937): exact VIC 27/216/28,
   // stage 0x33, single player, before the fifth loss. No later-stage inference.
   const third=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1c)&&ram[3]===0x33&&ram[8]===1&&ram[2]<=4;
-  if((!gauntlet&&!stairs&&!third)||![1,2].includes(ram[8]))return null;
+  const vermin=ram instanceof Uint8Array&&ram.length===65536&&base===0x0400&&
+    vic?.d011===0x1b&&aztecVerminD016.has(vic.d016)&&vic.d018===0x1e&&
+    ram[3]===0x34&&ram[8]===1&&ram[2]<=4;
+  // Hopaztec native entry at frame 21239: exact 27/216/28 display,
+  // stage 0x35, single player, active before the fifth loss.
+  const hopaztec=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1c)&&ram[3]===0x35&&ram[8]===1&&ram[2]<=4;
+  // Native stage-six entry at frame 24463: exact 27/216/28, stage 0x36.
+  // Single-player/pre-terminal only. The fifth-failure return is not live RAM.
+  const sixth=valid(ram,base,vic,0x0400,0x1b,0xd8,0x1c)&&ram[3]===0x36&&ram[8]===1&&ram[2]<=4;
+  if((!gauntlet&&!stairs&&!third&&!vermin&&!hopaztec&&!sixth)||![1,2].includes(ram[8]))return null;
   if(!aztecScoreCode.every(([address,bytes])=>bytes.every((byte,i)=>ram[address+i]===byte)))return null;
   const first=packedDecimal(ram,0x60),second=packedDecimal(ram,0x64);
   if(first===null||second===null||(ram[8]===1&&second!==0))return null;

@@ -1,6 +1,6 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
 import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_rate_limit_v4';
-import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_rate_limit_v4";
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_aztec_vermin_local_rehearsal_v1";
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })
@@ -36,7 +36,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
   const aztec=profile.key==='aztec-challenge'
-    ?(await import('../games/aztec-challenge/local-attempt.mjs')).createAztecLocalAttempt()
+    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261220_aztec_vermin_local_rehearsal_v1')).createAztecLocalAttempt()
     :null;
   if(!isCurrent())return null;
   const link=await load(doc);
@@ -148,7 +148,13 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
         name='GAME OVER SCORE';note=ranked.scoreNote(last)??note;
       }
     }
-    if(firstFailure)note='FIRST FINAL · '+firstFailure.score.toLocaleString('en-GB')+' · NOT SUBMITTED';
+    if(firstFailure){
+      // The cartridge permits continuation after five losses. Its later
+      // scorecard is not the settled competition result. Freeze the main
+      // result as well as the status, including the mirrored phone panel.
+      name='FIRST FINAL SCORE';score=firstFailure.score.toLocaleString('en-GB');
+      note='FIRST FINAL · '+score+' · NOT SUBMITTED';
+    }
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
   }

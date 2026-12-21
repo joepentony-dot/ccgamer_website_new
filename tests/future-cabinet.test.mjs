@@ -69,13 +69,14 @@ test('Paradroid score glyph pairs and terminal confirmation are fail-closed (syn
 
 test('Aztec live packed-decimal fields require original score routines and qualified VIC mode',async()=>{
  const {readAztecLocalScore}=await import('../js/ccg-c64/arena/view/future-local-score.mjs');
- const ram=new Uint8Array(65536);ram[8]=2;
+ const ram=new Uint8Array(65536);ram[3]=0x31;ram[8]=2;
  ram.set(Buffer.from('a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10','hex'),0x11ba);
  ram.set(Buffer.from('f818b56069109560b56169009561b56269009562b56369009563','hex'),0x1456);
  ram.set([0x90,0x78,0x56,0x34,0x40,0,0,0],0x60);
  const vic={d011:0x1b,d016:0xd8,d018:0x1e};
  assert.deepEqual(readAztecLocalScore(ram,0x400,vic),{kind:'live-ram',selectedPlayers:2,players:[{slot:1,score:34567890},{slot:2,score:40}]});
  assert.equal(readAztecLocalScore(ram,0x400,{...vic,d018:0x14}),null);
+ ram[3]=0;assert.equal(readAztecLocalScore(ram,0x400,vic),null);ram[3]=0x31;
  ram[8]=1;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
  ram[0x64]=0;assert.equal(readAztecLocalScore(ram,0x400,vic).players.length,1);
  ram[0x60]=0xfa;assert.equal(readAztecLocalScore(ram,0x400,vic),null);
@@ -127,4 +128,77 @@ test('desktop future cabinet bounds CRT painting without hiding the Top 10',()=>
  assert.match(stage,/isolation:\s*isolate\s*;/);
  assert.match(stage,/contain:\s*paint\s*;/);
  assert.match(stage,/aspect-ratio:\s*1672\s*\/\s*941/);
+});
+
+test('Aztec freezes the prominent first-final score on desktop and phone, even as the original game continues',async()=>{
+ const f=fake(),ram=new Uint8Array(65536),regs=new Uint8Array(64);
+ const toggle={hidden:true,textContent:'',setAttribute(){},addEventListener(){},removeEventListener(){}};
+ const mobile={classList:{contains:k=>k==='is-mobile-playing'},querySelector:()=>toggle};
+ f.stage.closest=()=>mobile;
+ f.stage.ownerDocument.defaultView={matchMedia:()=>({matches:true,addEventListener(){},removeEventListener(){}})};
+ const machine={mem:{ram},vic2:{regs},cia2:{vicBank:0}};
+ const code=()=>{
+  ram.set(Buffer.from('a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10','hex'),0x11ba);
+  ram.set(Buffer.from('f818b56069109560b56169009561b56269009562b56369009563','hex'),0x1456);
+ };
+ const c=await mountFutureCabinet({...f,entry:a,bytes,subtle:digest(aztec),isCurrent:()=>true,getMachine:()=>machine});
+ const [panel,board,phone]=f.panels;
+ const sample=(d016,d018,ran=true)=>{regs[0x11]=27;regs[0x16]=d016;regs[0x18]=d018;c.observe(ram,{ran});};
+ function card(score,players=1,p2=0){
+  ram.set(aztecFrame(score,players,p2));ram[3]=0x31;ram[2]=0;code();
+  ram[0x60]=Math.floor(score/10)*16+score%10;sample(200,20);
+ }
+ card(0);card(0);
+ ram[2]=0;sample(216,30);
+ for(let i=1;i<=4;i++){ram[2]=i;sample(216,30);}
+ ram[2]=5;ram.fill(32,0x400,0x400+1000);sample(216,20);
+ ram[2]=0;sample(200,20);
+ for(let i=0;i<24;i++)card(10);
+ assert.notEqual(panel.children[0].textContent,'FIRST FINAL SCORE');
+ card(10);
+ const frozen=()=>{
+  assert.equal(panel.children[0].textContent,'FIRST FINAL SCORE');assert.equal(panel.children[1].textContent,'10');
+  assert.equal(panel.children[2].textContent,'FIRST FINAL · 10 · NOT SUBMITTED');
+  assert.equal(phone.children[1].textContent,'FIRST FINAL SCORE');assert.equal(phone.children[2].textContent,'10');
+  assert.equal(phone.children[3].textContent,'FIRST FINAL · 10 · NOT SUBMITTED');
+  for(const b of [board,phone.children[4],f.siblings[0]]){
+   assert.equal(b.children[0].textContent,'COMMUNITY TOP 10');
+   assert.equal(b.children[1].children.length,10);
+   assert.equal(b.children[1].children[9].children[0].textContent,'#10 —');
+   assert.equal(b.children[2].textContent,'SCORING CLOSED');
+  }
+ };
+ frozen();card(20);card(20);frozen();
+ sample(200,20,false);frozen();
+ // A synthetic zero scorecard exercises local rearm only; not native restart proof.
+ card(0);card(0);assert.equal(panel.children[0].textContent,'LAST SCORECARD');assert.equal(panel.children[1].textContent,'0');
+ assert.equal(phone.children[2].textContent,'0');assert.equal(panel.children[2].textContent,'LOCAL · NOT SUBMITTED');
+ c.dispose();
+});
+
+// Shared Arena flags and a private pilot URL must never admit the local-only
+// Aztec cartridge to another game's ranked or pilot transport.
+test('Aztec stays local-only with production origin, ranked flag and pilot URL',async()=>{
+ for(const rankedEnabled of [false,true]){
+  const f=fake(),ram=aztecFrame(80),regs=new Uint8Array(64);
+  regs[0x11]=27;regs[0x16]=200;regs[0x18]=20;
+  const machine={mem:{ram},vic2:{regs},cia2:{vicBank:0}};
+  let transportCalls=0;
+  const forbidden=async()=>{transportCalls++;throw Error('Aztec must never load ranked transport');};
+  f.stage.ownerDocument.defaultView={
+   location:{origin:'https://www.cheekycommodoregamer.co.uk',search:'?arena-pilot=1&scores=1'},
+   CCG_ARENA_TOP5_ENABLED:true,CCG_SUPABASE_URL:'configured',ccgSupabase:{getClient:forbidden}
+  };
+  const c=await mountFutureCabinet({...f,entry:a,bytes,subtle:digest(aztec),isCurrent:()=>true,
+   getMachine:()=>machine,rankedEnabled,loadPilot:forbidden,loadRanked:forbidden});
+  assert.ok(c);assert.equal(c.filterNativeFire,null);
+  c.observe(ram,{ran:true});c.observe(ram,{ran:true});
+  assert.equal(f.panels[0].children[1].textContent,'80');
+  assert.equal(f.panels[0].children[2].textContent,'LOCAL · NOT SUBMITTED');
+  for(const board of [f.panels[1],f.siblings[0]]){
+   assert.equal(board.children[1].children.length,10);
+   assert.equal(board.children[2].textContent,'SCORING CLOSED');
+  }
+  c.dispose();assert.equal(transportCalls,0);
+ }
 });
