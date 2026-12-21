@@ -59,7 +59,82 @@ def request_allowed(url, method, origin, browser_local_folder):
     return method in ("GET", "HEAD")
 
 
-def wait_for_operator(page, prompt, reader=input):
+class SessionEvidence:
+    """Bounded numeric evidence for an isolated private gameplay session.
+
+    Do not retain raw console messages, request URLs or exception text: a long
+    session can emit many guest audio warnings. The evidence is fail-closed
+    once browser transport, isolation or execution has failed.
+    """
+    MARKERS = (
+        "Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY",
+        "networking disabled", "Showing Window", "Colditz Escape 1.3.144",
+        "CCG verified same-origin AudioWorklet loaded", "AudioWorklet unavailable",
+        "texImage2D: invalid type", "Invalid copy texture format combination",
+        "starving for",
+    )
+    FAILURE_TYPES = ("disallowed", "request-failed", "http-status", "javascript",
+                     "popup", "crash", "websocket")
+
+    def __init__(self):
+        self.markers = dict.fromkeys(self.MARKERS, 0)
+        self.failures = dict.fromkeys(self.FAILURE_TYPES, 0)
+
+    def console(self, event):
+        for marker in self.markers:
+            if marker in event.text:
+                self.markers[marker] += 1
+
+    def fail(self, reason):
+        self.failures[reason] += 1
+
+    def response(self, response):
+        # No redirects or HTTP errors are expected from the immutable
+        # loopback server. Partial range responses (206) are legitimate.
+        if not 200 <= response.status < 300:
+            self.fail("http-status")
+
+    def assert_clean(self):
+        failed = {k: v for k, v in self.failures.items() if v}
+        if failed:
+            raise RuntimeError(f"Private session browser evidence failed: {failed}")
+
+    def verify_boundary(self, page):
+        self.assert_clean()
+        if page.evaluate("async () => (await indexedDB.databases()).length") != 0:
+            raise RuntimeError("Private session unexpectedly created IndexedDB")
+        # Browser events may arrive while the async storage check dispatches.
+        self.assert_clean()
+
+    def attach(self, ctx, page, origin, browser_local_folder):
+        page.on("console", self.console)
+        page.on("pageerror", lambda _: self.fail("javascript"))
+        page.on("crash", lambda _: self.fail("crash"))
+        ctx.on("requestfailed", lambda _: self.fail("request-failed"))
+        ctx.on("response", self.response)
+        ctx.on("page", lambda _: self.fail("popup"))
+
+        def guard(route):
+            if request_allowed(route.request.url, route.request.method, origin, browser_local_folder):
+                route.continue_()
+            else:
+                self.fail("disallowed")
+                route.abort()
+
+        def reject_socket(socket):
+            # route_web_socket does not connect upstream until explicitly
+            # requested. No guest networking is required in this rehearsal.
+            self.fail("websocket")
+            # Returning without connect_to_server leaves a mocked socket.
+            # Closing synchronously in this callback can deadlock before the
+            # route handshake finishes; the failed evidence closes the entire
+            # private context on the owning thread instead.
+
+        ctx.route("**/*", guard)
+        ctx.route_web_socket("**/*", reject_socket)
+
+
+def wait_for_operator(page, prompt, reader=input, *, evidence=None):
     """Keep the sync Playwright dispatcher alive during manual terminal waits.
 
     Only stdin runs on the worker. All browser calls, including interception
@@ -78,6 +153,8 @@ def wait_for_operator(page, prompt, reader=input):
     # If the page closes or Ctrl+C interrupts the owning thread, the terminal
     # read may still be blocked; the daemon cannot hold the process open.
     # Never start a second reader on error: the caller exits the rehearsal.
+    if evidence is not None:
+        evidence.assert_clean()
     worker = threading.Thread(target=read, daemon=True, name="colditz-operator-input")
     worker.start()
     while True:
@@ -88,6 +165,8 @@ def wait_for_operator(page, prompt, reader=input):
         page.wait_for_timeout(100)
         if page.is_closed():
             raise RuntimeError("Private gameplay page closed while waiting for operator")
+        if evidence is not None:
+            evidence.assert_clean()
         try:
             success, value = result.get_nowait()
         except queue.Empty:
@@ -128,17 +207,12 @@ def run(args):
                 if args.experimental_controller:
                     ctx.add_init_script(path=Path(__file__).with_name("colditz-controller-probe.js"))
                 page = ctx.new_page()
-                logs, external, errors = [], [], []
-                page.on("console", lambda event: logs.append(event.text))
-                page.on("pageerror", lambda error: errors.append(str(error)))
+                evidence = SessionEvidence()
+                evidence.attach(ctx, page, origin, args.browser_local_folder)
 
-                def guard(route):
-                    if request_allowed(route.request.url, route.request.method, origin, args.browser_local_folder):
-                        route.continue_()
-                    else:
-                        external.append(route.request.url)
-                        route.abort()
-                ctx.route("**/*", guard)
+                def operator(prompt):
+                    return wait_for_operator(page, prompt, evidence=evidence)
+
                 page.goto(url, timeout=90000)
                 start = page.locator("#startbtn")
                 if args.browser_local_folder:
@@ -151,17 +225,19 @@ def run(args):
                 expect(start).to_be_enabled(timeout=240000)
                 for marker in ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY",
                                "networking disabled"):
-                    assert any(marker in line for line in logs), marker
-                assert not external and not errors
-                assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+                    if not evidence.markers[marker]:
+                        raise RuntimeError("Missing runtime marker: " + marker)
+                evidence.verify_boundary(page)
                 if save_bytes is not None:
                     print("Private generated save preloaded:", save_transfer.preload_first_slot(page, save_bytes, args.save_sha256))
                     print("Preload only; use the original game's ordinary Load menu to resume and verify the checkpoint.")
+                evidence.verify_boundary(page)
                 start.click()
                 # Ignore pre-game boot/loader frames. Wait for Wine to report
                 # the actual guest window before checking its pixel output.
                 for _ in range(120):
-                    if any("Showing Window" in l for l in logs) and any("Colditz Escape 1.3.144" in l for l in logs):
+                    evidence.assert_clean()
+                    if evidence.markers["Showing Window"] and evidence.markers["Colditz Escape 1.3.144"]:
                         break
                     page.wait_for_timeout(1000)
                 else:
@@ -181,6 +257,7 @@ def run(args):
                     # Ignore the canvas border and focus outline.
                     pixels = pixels.crop((4, 4, pixels.width - 4, pixels.height - 4))
                     extrema.append(pixels.getextrema())
+                    evidence.assert_clean()
                 audio_before = None
                 audio_token = None
                 if args.experimental_audio:
@@ -191,20 +268,20 @@ def run(args):
                         print("Audio diagnostics (output-frame units):", audio_diagnostics.summarise(audio_before["audio"]))
                     except Exception as exc:
                         print("Audio diagnostics unavailable:", type(exc).__name__)
-                    print("Verified same-origin worklet loaded:", any("CCG verified same-origin AudioWorklet loaded" in l for l in logs))
-                    print("Worklet fallback messages:", sum("AudioWorklet unavailable" in l for l in logs))
-                exact_game = any("Colditz Escape 1.3.144" in line for line in logs)
+                    print("Verified same-origin worklet loaded:", bool(evidence.markers["CCG verified same-origin AudioWorklet loaded"]))
+                    print("Worklet fallback messages:", evidence.markers["AudioWorklet unavailable"])
+                exact_game = bool(evidence.markers["Colditz Escape 1.3.144"])
                 black = all(channel == (0, 0) for sample in extrema for channel in sample)
                 print("Original Windows executable reported game version:", exact_game)
                 print("Sample RGB ranges:", extrema)
                 print("All sampled game frames entirely black:", black)
-                print("Texture type errors:", sum("texImage2D: invalid type" in l for l in logs))
-                print("Framebuffer copy errors:", sum("Invalid copy texture format combination" in l for l in logs))
-                print("Audio underrun messages:", sum("starving for" in l for l in logs))
-                print("Disallowed requests attempted / JavaScript exceptions:", len(external), len(errors))
-                assert not external and not errors
-                assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
-                assert exact_game, "No confirmation of actual game process"
+                print("Texture type errors:", evidence.markers["texImage2D: invalid type"])
+                print("Framebuffer copy errors:", evidence.markers["Invalid copy texture format combination"])
+                print("Audio underrun messages:", evidence.markers["starving for"])
+                print("Browser session failure counts:", evidence.failures)
+                evidence.verify_boundary(page)
+                if not exact_game:
+                    raise RuntimeError("No confirmation of actual game process")
                 if black:
                     print("BLOCKED: no rendered gameplay. No acceptance pass.")
                     return 2
@@ -215,7 +292,7 @@ def run(args):
                           "hold/release stability, numpad movement and audio. "
                           "No screenshots are collected; save export is explicit and local only.")
                     if args.sample_host_performance:
-                        wait_for_operator(page, "Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
+                        operator("Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
                         try:
                             print("Host browser samples (complete intervals only are comparable):",
                                   perf_probe.sample_host_performance(page))
@@ -227,9 +304,8 @@ def run(args):
                         target = args.export_generated_save
                         previous_sha = args.save_sha256
                         while target:
-                            wait_for_operator(page, "Use the original game to Save to slot 1 and finish saving, then press Enter here to preserve a NEW private checkpoint: ")
-                            assert not external and not errors
-                            assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+                            operator("Use the original game to Save to slot 1 and finish saving, then press Enter here to preserve a NEW private checkpoint: ")
+                            evidence.verify_boundary(page)
                             receipt = None
                             data = None
                             try:
@@ -238,8 +314,7 @@ def run(args):
                                 print("Private export read failed:", type(exc).__name__, str(exc))
                             # Recheck before writing a local checkpoint. Never
                             # save through a session that violated isolation.
-                            assert not external and not errors
-                            assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+                            evidence.verify_boundary(page)
                             if data is not None:
                                 try:
                                     receipt = save_transfer.preserve_checkpoint(target, data, sha, REPO)
@@ -261,17 +336,17 @@ def run(args):
                                         audio_before = current
                                     except Exception as exc:
                                         print("Checkpoint audio diagnostics unavailable:", type(exc).__name__)
-                                next_target = wait_for_operator(page, "Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
+                                next_target = operator("Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
                                 if not next_target:
                                     break
                                 target = Path(next_target)
                                 continue
-                            retry = wait_for_operator(page, "Keep the game open: Enter to retry, a NEW private .sav path to change target, or 'skip' to finish without export: ").strip()
+                            retry = operator("Keep the game open: Enter to retry, a NEW private .sav path to change target, or 'skip' to finish without export: ").strip()
                             if retry == "skip":
                                 break
                             if retry:
                                 target = Path(retry)
-                    wait_for_operator(page, "When finished, press Enter in this terminal to close the private session: ")
+                    operator("When finished, press Enter in this terminal to close the private session: ")
                     if args.experimental_audio:
                         try:
                             audio_after = audio_diagnostics.observe(page)
@@ -285,11 +360,10 @@ def run(args):
                                 audio_diagnostics.stop_monitor(page, audio_token)
                             except Exception as exc:
                                 print("Audio observer cleanup unavailable:", type(exc).__name__)
-                        print("Total guest starvation warnings:", sum("starving for" in l for l in logs))
+                        print("Total guest starvation warnings:", evidence.markers["starving for"])
                         print("Numeric counters do not establish continuous audible playback or physical latency.")
-                    assert not external and not errors
-                    assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
-                    print("End-of-session safety: no disallowed requests, exceptions or IndexedDB. "
+                    evidence.verify_boundary(page)
+                    print("End-of-session safety: no observed browser transport/isolation/JavaScript failures or IndexedDB. "
                           "Visual acceptance must be recorded separately.")
                 return 3
             finally:

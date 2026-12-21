@@ -140,6 +140,101 @@ class ManualOperatorWait(unittest.TestCase):
             finally:
                 browser.close()
 
+class PrivateSessionEvidence(unittest.TestCase):
+    def test_only_known_marker_counts_are_retained(self):
+        from types import SimpleNamespace
+        evidence = GAMEPLAY.SessionEvidence()
+        for _ in range(1000):
+            evidence.console(SimpleNamespace(text="private text starving for"))
+        evidence.console(SimpleNamespace(text="Showing Window Colditz Escape 1.3.144"))
+        self.assertEqual(evidence.markers["starving for"], 1000)
+        self.assertEqual(evidence.markers["Showing Window"], 1)
+        self.assertEqual(evidence.markers["Colditz Escape 1.3.144"], 1)
+        self.assertNotIn("private text", repr(vars(evidence)))
+        self.assertEqual(len(evidence.markers), len(evidence.MARKERS))
+        evidence.assert_clean()
+
+    def test_boundary_rechecks_failure_dispatched_while_checking_storage(self):
+        evidence = GAMEPLAY.SessionEvidence()
+        class Page:
+            def evaluate(self, source):
+                self.source = source
+                evidence.fail("request-failed")
+                return 0
+        with self.assertRaisesRegex(RuntimeError, "request-failed"):
+            evidence.verify_boundary(Page())
+
+    def test_storage_and_every_browser_failure_remain_terminal(self):
+        from types import SimpleNamespace
+        evidence = GAMEPLAY.SessionEvidence()
+        with self.assertRaisesRegex(RuntimeError, "IndexedDB"):
+            evidence.verify_boundary(SimpleNamespace(evaluate=lambda _: 1))
+        for reason in evidence.FAILURE_TYPES:
+            with self.subTest(reason=reason):
+                evidence = GAMEPLAY.SessionEvidence()
+                evidence.fail(reason)
+                with self.assertRaisesRegex(RuntimeError, reason):
+                    evidence.assert_clean()
+        evidence = GAMEPLAY.SessionEvidence()
+        evidence.response(SimpleNamespace(status=206))
+        evidence.assert_clean()
+        evidence.response(SimpleNamespace(status=302))
+        with self.assertRaisesRegex(RuntimeError, "http-status"):
+            evidence.assert_clean()
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_transport_failures_abort_operator_wait(self):
+        from playwright.sync_api import sync_playwright
+        from unittest.mock import patch
+        from playwright.sync_api import Route
+        origin = "http://127.0.0.1:9876"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                cases = (
+                    ("http-status", "fetch('/bad')"),
+                    ("request-failed", "fetch('/abort').catch(()=>{})"),
+                    ("disallowed", "fetch('/ccg-colditz-private.zip').catch(()=>{})"),
+                    ("websocket", "new WebSocket(location.origin.replace('http:', 'ws:') + '/guest')"),
+                )
+                for case, action in cases:
+                    with self.subTest(case=case):
+                        ctx = browser.new_context(service_workers="block")
+                        released = threading.Event()
+                        try:
+                            def transport(route):
+                                if route.request.url == origin + "/bad":
+                                    route.fulfill(status=503, body="synthetic failure")
+                                elif route.request.url == origin + "/abort":
+                                    route.abort()
+                                else:
+                                    route.fulfill(content_type="text/html", body='<title>synthetic session</title><link rel=icon href="data:,">')
+                            # Real Playwright interception and browser events;
+                            # replace permitted HTTP transport with an older
+                            # route so not a single network socket is needed.
+                            ctx.route("**/*", transport)
+                            page = ctx.new_page()
+                            evidence = GAMEPLAY.SessionEvidence()
+                            with patch.object(Route, "continue_", lambda route: route.fallback()):
+                                evidence.attach(ctx, page, origin, True)
+                                page.goto(origin, timeout=5000)
+                                evidence.verify_boundary(page)
+                                page.evaluate("() => setTimeout(() => {" + action + "}, 250)")
+                                def reader(_):
+                                    released.wait(5)
+                                    return "must not approve"
+                                with self.assertRaisesRegex(RuntimeError, case):
+                                    GAMEPLAY.wait_for_operator(page, "synthetic private wait", reader, evidence=evidence)
+                                self.assertGreater(evidence.failures[case], 0)
+                                with self.assertRaises(RuntimeError):
+                                    evidence.verify_boundary(page)
+                        finally:
+                            released.set()
+                            ctx.close()
+            finally:
+                browser.close()
+
+
 # Actual browser-side program, fake scheduling clock/DOM only.
 HARNESS = r"""
 import assert from 'node:assert/strict';
