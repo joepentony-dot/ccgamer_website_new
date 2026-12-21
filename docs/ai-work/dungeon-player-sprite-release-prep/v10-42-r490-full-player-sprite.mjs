@@ -32,14 +32,18 @@ async function setup(route,viewport,reduce=false){
   const placement=await page.evaluate(()=>{
     const forbidden=SYS.lootForbiddenCells(host),doorKeys=new Set((host.doors||[]).map(d=>d.x+","+d.y));
     const pickups=(host.items||[]).filter(i=>i.active!==false&&(doorKeys.has(i.x+","+i.y)||forbidden.has(i.x+","+i.y)));
+    const missingWind=(host.spiderNest?.corridorCells||[]).filter(q=>!forbidden.has(q.x+","+q.y));
+    const syntheticWindReserved=SYS.lootForbiddenCells({spiderNest:{corridorCells:[{x:987,y:654}]}}).has("987,654");
     let clearanceViolations=0;
     for(const h of host.hazardRooms||[])for(const q of h.cells||[])for(const d of host.doors||[])if(Math.abs(q.x-d.x)+Math.abs(q.y-d.y)<=2)clearanceViolations++;
-    return{owner:typeof SYS.r490RepairDoorwayPickups==="function"&&typeof SYS.r490EnsureSafeEmergencyGallery==="function",pickups:pickups.map(i=>i.id),unresolved:host.r490DoorwayPickupRepair?.unresolved||[],clearanceViolations};
+    return{owner:typeof SYS.r490RepairDoorwayPickups==="function"&&typeof SYS.r490EnsureSafeEmergencyGallery==="function",pickups:pickups.map(i=>i.id),unresolved:host.r490DoorwayPickupRepair?.unresolved||[],clearanceViolations,missingWind,syntheticWindReserved};
   });
   assert.equal(placement.owner,true,"combined placement owners installed");
   assert.deepEqual(placement.pickups,[],"actual generated floor pickup safety");
   assert.deepEqual(placement.unresolved,[],"actual generated floor unresolved doorway safety");
   assert.equal(placement.clearanceViolations,0,"actual generated floor gallery threshold clearance");
+  assert.deepEqual(placement.missingWind,[],"all generated wind cells reserved");
+  assert.equal(placement.syntheticWindReserved,true,"wind exclusion installed even on floors without a wind tunnel");
   await page.evaluate(()=>{
     const actual=window.CCGDungeonPlayerFrameArt,proof={rows:[],oldOverlays:0};window.__ccgSpriteBrowserProof=proof;
     window.CCGDungeonPlayerFrameArt={...actual,draw(ctx,p,options){
