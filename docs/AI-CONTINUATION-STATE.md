@@ -1,3 +1,7 @@
+## 21 December 2026 — About Me profile and gallery refresh (BRANCH ONLY)
+
+- Owner-requested dedicated About-page candidate `feature/about-profile-refresh-20261221` on main `05377a0633c8735de78bd6e41e02f4c532ac260e`; see [About profile workstream](ai-work/about-profile-20261221.md). Exact uploaded portrait; 16 archival photographs retained, per-photo presentation and AI-assisted studio restoration with original available. Native isolated Chromium at four viewport sizes and 3/3 source checks passed; no full-site/Lighthouse or production claim. Cache v352, exact-head CI/review/reconciliation and authorised guarded release pending. No other workstreams or expenditure changed.
+
 ## 20 December 2026 — Content Publisher related-feature verification (PR #3407, not live)
 
 - Exact previous head `2291b84611dd9e4dce03ece0c1f74ee5740d903c` received an independent P2 related-card stale-deployment finding; reproduced and corrected in the existing admin receipt owner. Require matching pinned-main/live related-card projection and actual ordered generated HTML without changing the generator, public assets or editorial sources. 50/50 real watch pages, 200 generator cases, 270/270 combined Node regressions and 12/12 isolated native Chromium scenarios passed; see cumulative register `docs/ai-work/content-publishing-and-music.md`. Fresh independent review/hosted CI/fresh main/owner authorization/protected merge and real authenticated verification remain gates. No production changes or paid expenditure.

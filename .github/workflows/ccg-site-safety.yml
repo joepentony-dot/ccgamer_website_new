@@ -177,6 +177,9 @@ jobs:
       - name: Validate Fourthwall merchandise homepage integration
         run: node --test tests/fourthwall-merch-integration.test.mjs
 
+      - name: Verify About profile photo geometry, lazy loading and source links
+        run: node --test tests/about-page-profile.test.mjs
+
       - name: Run mobile-lite startup regression guard
         run: node tests/ccg-mobile-lite-startup.mjs
 
