@@ -420,3 +420,49 @@ test('unqualified seventh-stage transitions cannot produce a local final or a ra
  for(let i=0;i<30;i++)x.card(7,6000);
  assert.equal(x.o.final,null);assert.equal(result,null);
 });
+
+test('synthetic zero-point fifth-loss card retains local zero and never grants submission eligibility',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+ let result,last;
+ const x=fixture(s=>{last=s;result=tracker.observe(s,reader.observe(s));});
+ for(let i=1;i<=4;i++)x.live(i,0);
+ x.transition(5);x.transition(0,200);
+ for(let i=0;i<24;i++){x.card(1,0);assert.equal(result,null);}
+ x.card(1,0);
+ assert.equal(result?.score,0);assert.equal(result.eligibleForSubmission,false);
+ const frozen=result;
+ for(let i=0;i<30;i++){x.card(1,0);assert.equal(result,frozen);}
+ assert.equal(tracker.observe({...last,ran:false},null),frozen);
+});
+test('synthetic zero-score idle card without five deaths is never final',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+ let result;
+ const x=fixture(s=>{result=tracker.observe(s,reader.observe(s));});
+ for(let i=0;i<30;i++){x.card(1,0);assert.equal(result,null);}
+});
+
+import {ARENA_SCORE_PROFILES,admittedArenaRunProfile,exactArenaScoreProfile} from '../js/ccg-c64/arena/client/arena-score-profiles.mjs';
+import {createSupabaseRankedRun} from '../js/ccg-c64/arena/client/arena-supabase-ranked-run.mjs';
+import {createArenaSupabaseTransport,openArenaHostedPilot} from '../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
+const aztec='c64-aztec-challenge';
+const crossfire=ARENA_SCORE_PROFILES['c64-crossfire-sierra-online'];
+// Fictional profile and inert dependencies; no request, account or production write.
+const candidate={...crossfire,gameKey:aztec,catalogId:'owner-crt-more-aztec-challenge',mediaSha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795',finalKind:'aztec-sixth-challenge-evidence'};
+const grants={dropzoneAdmission:true,paradroidAdmission:true};
+test('other-game admission cannot admit Aztec or reinterpret its local final',()=>{
+ assert.equal(admittedArenaRunProfile(aztec,grants),null);
+ assert.equal(exactArenaScoreProfile(candidate,grants),false);
+ assert.equal(exactArenaScoreProfile(crossfire,grants),true);
+ const no=()=>{throw Error('Unexpected transport call');};
+ const transport={enabled:true,start:no,finish:no,cancel:no,status:no,board:no,close:no};
+ assert.equal(createSupabaseRankedRun({enabled:true,gameKey:aztec,...grants,transport,coldBoot:no}),null);
+ assert.ok(createSupabaseRankedRun({enabled:true,gameKey:crossfire.gameKey,...grants,transport,coldBoot:no}));
+});
+test('Aztec rejects transport and private pilot before touching auth or network',async()=>{
+ let calls=0;const no=()=>{calls++;throw Error('Unexpected request');};
+ const win={location:{origin:'https://www.cheekycommodoregamer.co.uk',pathname:'/emulator/c64/',search:'?arena-pilot=1'},CCG_SUPABASE_URL:'https://lcslgxpgmttaexsorxik.supabase.co',CCG_SUPABASE_ANON_KEY:'sb_publishable_inert_test',CCG_ARENA_TOP5_ENABLED:true,ccgSupabase:{getClient:no}};
+ assert.equal(createArenaSupabaseTransport({enabled:true,win,profile:candidate,fetchImpl:no,...grants}),null);
+ const valid=createArenaSupabaseTransport({enabled:true,win,profile:crossfire,fetchImpl:no,...grants});assert.ok(valid);valid.close();
+ assert.equal(await openArenaHostedPilot({win,gameKey:aztec,fetchImpl:no,makeTransport:no}),null);
+ assert.equal(calls,0);
+});
