@@ -52,6 +52,10 @@ function seededMask(m,policy,frame){
  // Artifact 17358815821 shows a narrow floor spike at x=140 in the
  // black room at 18001. Probe earlier RIGHT pulses on that route only.
  if(policy.spikeFrame&&frame>=policy.spikeFrame&&frame<policy.spikeFrame+25)return 8;
+ // Artifact 17428491767, frame 18481: third white obstacle ahead.
+ // Delay the last RIGHT pulse only, then resume screen-driven input.
+ if(policy.delay&&frame>=18468&&frame<18468+policy.delay+26)
+  return frame<18468+policy.delay?0:8;
  return screenMask(m,policy);
 }
 // Prior artifacts 17333914640 and 17334351733 show that constant and
@@ -61,8 +65,8 @@ function seededMask(m,policy,frame){
 // falling white vertical hazards and the brown player sprite.
 // Gap 24 cleared the red pit room and reached the blue room, artifact 17358225670.
 const policies=[0,...[0,56].map(darkJump=>({mode:'seeded-vision',firstJump:25,gap:24,secondJump:25,distance:100,jump:48,darkJump}))];
-for(const spikeFrame of [17936,17948,17960,17972])policies.push({...policies[2],spikeFrame});
-const label=d=>typeof d==='number'?String(d):`seeded-jump-${d.firstJump}-gap-${d.gap}-jump-${d.secondJump}-dark-${d.darkJump}${d.spikeFrame?`-spike-${d.spikeFrame}`:""}`;
+for(const delay of [0,4,8,12,16])policies.push({...policies[2],spikeFrame:17972,delay});
+const label=d=>d?.delay?label({...d,delay:0})+"-delay-"+d.delay:typeof d==='number'?String(d):`seeded-jump-${d.firstJump}-gap-${d.gap}-jump-${d.secondJump}-dark-${d.darkJump}${d.spikeFrame?`-spike-${d.spikeFrame}`:""}`;
 function screenMask(m,policy){
  // Read only the already rendered framebuffer; never alter game memory.
  assert.equal(CANVAS_W,384);assert.equal(CANVAS_H,272);
@@ -157,7 +161,8 @@ function trial(direction,replay=null){
   const captureDecision=inputChanged&&decisionCaptures<64;
   if(captureDecision)decisionCaptures++;
   const seedDetail=direction?.mode==='seeded-vision'&&frame>=seedEnd&&frame<=seedEnd+400&&(frame-seedEnd)%8===0;
-  if(!replay&&(changed||captureDecision||seedDetail||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)||(typeof direction!=='number'&&(frame-entryFrame)%120===0)||frame===LIMIT))capture(m,direction,frame);
+  const landing=direction?.spikeFrame&&frame>=18460&&frame<=18572&&frame%4===0;
+  if(!replay&&(landing||changed||captureDecision||seedDetail||(frame-entryFrame<=240&&(frame-entryFrame)%8===0)||(typeof direction!=='number'&&(frame-entryFrame)%120===0)||frame===LIMIT))capture(m,direction,frame);
   if(streak===25){terminal={frame,...state,ramSha256:hash(ram)};break;}
  }
  assert(entered,'Third challenge must be entered');
@@ -170,6 +175,11 @@ for(const direction of policies){
  if(direction===0){assert.equal(t.terminal?.card?.score,2700);assert.equal(t.terminal?.card?.level,3);assert.equal(t.observedFinal?.score,2700);assert.equal(t.observedFinal?.eligibleForSubmission,false);}
  if(direction?.darkJump===0){assert.equal(t.terminal?.card?.score,2820);assert.equal(t.terminal?.frame,17627);}
  if(direction?.darkJump===56&&!direction.spikeFrame){assert.equal(t.terminal?.card?.score,2850);assert.equal(t.terminal?.frame,18097);}
+ if(direction?.delay===0){
+  assert.equal(t.terminal?.frame,18598);
+  assert.equal(t.terminal?.card?.score,2880);
+  assert.equal(t.terminal?.ramSha256,'a852153ba6701afa45d342abb20faa37827799d1483b9c992aaed362c214322d');
+ }
  if(t.terminal?.card?.level===4){assert.deepEqual(trial(direction,t.inputs),t);reproduced=true;break;}
 }
 writeFileSync(resolve(out,'manifest.json'),JSON.stringify({mediaSha256:expected,evidenceOnly:true,level4CandidateReproduced:reproduced,results},null,2));
