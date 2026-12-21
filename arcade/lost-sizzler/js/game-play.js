@@ -621,6 +621,20 @@ function r382ContractTargets(hostState,stat){
 // R492: an offer must refer to a live, generated, structurally reachable
 // target. Existing accepted target IDs remain the source of progress.
 function r492ReachableRooms(worldState){
+  // Late gallery/annex owners may carve connected geometry after the graph
+  // was built. The physical floor, not stale graph metadata, is authoritative.
+  const map=worldState?.map,start=worldState?.start,rooms=worldState?.rooms;
+  if(Array.isArray(rooms)&&Array.isArray(map)&&Number.isInteger(start?.x)&&Number.isInteger(start?.y)&&map[start.y]?.[start.x]===0){
+    const cells=new Set([start.x+","+start.y]),queue=[start],reachable=new Set();
+    for(let i=0;i<queue.length;i++){const q=queue[i];
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=q.x+dx,y=q.y+dy,k=x+","+y;if(map[y]?.[x]===0&&!cells.has(k)){cells.add(k);queue.push({x,y})}}
+    }
+    for(const r of rooms)if(r&&Number.isInteger(r.x)&&Number.isInteger(r.y)){
+      let connected=false;for(let y=r.y;y<=r.y+r.h&&!connected;y++)for(let x=r.x;x<=r.x+r.w;x++)if(cells.has(x+","+y)){connected=true;break}
+      if(connected)reachable.add(r.id);
+    }
+    return reachable;
+  }
   if(!Array.isArray(worldState?.rooms)||!Array.isArray(worldState?.graph)||!Number.isInteger(worldState.startRoomId))return null;
   const valid=new Set(worldState.rooms.map(r=>r.id)),seen=new Set([worldState.startRoomId]),queue=[worldState.startRoomId];
   for(let i=0;i<queue.length;i++)for(const edge of worldState.graph[queue[i]]||[]){const id=typeof edge==="object"?edge?.to:edge;if(valid.has(id)&&!seen.has(id)){seen.add(id);queue.push(id)}}

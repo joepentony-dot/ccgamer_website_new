@@ -37,14 +37,18 @@ try{
    const room={id:0,x:0,y:0,w:8,h:8},other={id:1,x:10,y:0,w:8,h:8},w={rooms:[room,other],startRoomId:0,graph:[[{to:1}],[{to:0}]]},e={id:"s",alive:true,skeletonHordeId:"h",roomId:1},h={enteredRoomIds:[0,1],enemies:[e],skeletonHorde:{id:"h",roomId:1,enemyIds:["s"],cleared:false}};
    const offer=()=>r350ContractOffer(2,h,w,[],0);
    const valid=offer()?.stat;
-   w.graph=[[],[]];const disconnected=offer();w.graph=[[{to:1}],[{to:0}]];
+   w.graph=[[],[]];const disconnected=offer();
+   // An actual carved annex remains eligible even if its late connection
+   // is absent from the generator's original graph.
+   w.start={x:1,y:1};w.map=Array.from({length:9},()=>Array(19).fill(1));for(let x=0;x<19;x++)w.map[1][x]=0;
+   const lateConnected=offer()?.stat;w.map[1][9]=1;const physicalDisconnected=offer();delete w.map;delete w.start;w.graph=[[{to:1}],[{to:0}]];
    e.alive=false;h.skeletonHorde.cleared=true;const cleared=offer();
    h.skeletonHorde.cleared=false;const inconsistent=offer();
    e.alive=true;h.skeletonHorde.enemyIds=["missing"];const missing=offer();
    h.skeletonHorde.enemyIds=["s"];const reserved=r350ContractOffer(2,h,w,[{title:"Break the Bone Horde",stat:"horde"}],0);
-   return {valid,disconnected,cleared,inconsistent,missing,reserved}
+   return {valid,lateConnected,physicalDisconnected,disconnected,cleared,inconsistent,missing,reserved}
  });
- assert.equal(eligibility.valid,"horde");for(const key of ["disconnected","cleared","inconsistent","missing","reserved"])assert.equal(eligibility[key],null,key);
+ assert.equal(eligibility.valid,"horde");assert.equal(eligibility.lateConnected,"horde");for(const key of ["physicalDisconnected","disconnected","cleared","inconsistent","missing","reserved"])assert.equal(eligibility[key],null,key);
  console.log("live catalogue rejects completed, missing, disconnected, inconsistent and reserved horde targets");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
