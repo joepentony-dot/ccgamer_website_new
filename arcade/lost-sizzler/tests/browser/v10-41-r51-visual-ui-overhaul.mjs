@@ -685,6 +685,8 @@ try{
         const rotorProfile=nativeRotor?(typeof r446BladePose==="function"?"r446":"r346"):null;
         if(nativeRotor&&typeof r333DrawBladeCassette!=="function")throw Error("Native steel rotor missing its mechanical cassette owner");
         const originalRotor=nativeRotor?r346DrawSteelRotor:null,originalCassette=nativeRotor?r333DrawBladeCassette:null;
+        const nativeArrow=kind==="arrows"&&hazards.some(h=>h.r298ArrowMechanism)&&typeof r325DrawCrossbowLauncher==="function";
+        const originalLauncher=nativeArrow?r325DrawCrossbowLauncher:null;
         const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?(nativeRotor?[]:[assets.bladeHazard,assets.hazardHole]):kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
         if(expected.some(a=>!a?.complete||!a.naturalWidth))return null;
         const targets=count?[{cell:actor,hazard:null}]:hazards.flatMap(h=>(h.cells||[]).map(cell=>({cell,hazard:h})));
@@ -696,7 +698,10 @@ try{
         // Stop at the first real active target draw; validate its geometry
         // outside evaluate. A wrong face/edge count must fail immediately,
         // not cause hundreds of increasingly expensive re-render attempts.
-        const hasCapture=()=>nativeRotor?calls.some(c=>c.renderer==="native-steel-rotor"&&c.active):calls.some(c=>c.asset===0);
+        // R460 draws real mechanical launchers in Canvas rather than the
+        // historical crossbow bitmap. Require BOTH visible native geometry
+        // and the actual R248 flying bolt, not merely any hazard art.
+        const hasCapture=()=>nativeRotor?calls.some(c=>c.renderer==="native-steel-rotor"&&c.active):nativeArrow?calls.some(c=>c.renderer==="native-crossbow"&&c.firing&&c.strokes>=3)&&calls.some(c=>c.asset===1&&c.source?.[0]===64):calls.some(c=>c.asset===0);
         let probes=0;const probeStarted=performance.now(),probeLimit=24;
         try{
           dungeonRenderPerformance.quality="rich";
@@ -709,6 +714,16 @@ try{
             }
             return originalDraw.call(this,image,...args);
           };
+          if(nativeArrow){
+            r325DrawCrossbowLauncher=function(s,dir,state,still){
+              const t=ctx.getTransform(),x=s.x+C.tile*.5,y=s.y+C.tile*.5,screen={x:t.a*x+t.c*y+t.e,y:t.b*x+t.d*y+t.f};
+              if(!state?.firing||screen.x<0||screen.x>=canvas.width||screen.y<0||screen.y>=canvas.height)return originalLauncher.call(this,s,dir,state,still);
+              const stroke=ctx.stroke,hadStroke=Object.hasOwn(ctx,"stroke");let strokes=0;
+              ctx.stroke=function(...args){strokes++;return stroke.apply(this,args)};
+              try{const result=originalLauncher.call(this,s,dir,state,still);calls.push({renderer:"native-crossbow",screen,firing:true,dir,progress:state.progress,strokes});return result}
+              finally{if(hadStroke)ctx.stroke=stroke;else delete ctx.stroke}
+            };
+          }
           if(nativeRotor){
             r333DrawBladeCassette=function(s,active,warning){
               const target=targetCell&&ws(targetCell.x,targetCell.y);
@@ -732,6 +747,9 @@ try{
               }finally{if(hadFill)ctx.fill=originalFill;else delete ctx.fill;activeCassette=false}
             };
           }
+          // Probe actual firing launcher cells first: their geometry and
+          // the nearby flying bolt can be observed in the same real frame.
+          if(nativeArrow)targets.sort((a,b)=>Number(b.cell.x===(b.cell.direction>0?b.cell.laneStart:b.cell.laneEnd))-Number(a.cell.x===(a.cell.direction>0?a.cell.laneStart:a.cell.laneEnd)));
           for(const {cell,hazard} of targets){
             targetCell=cell;
             let elapsed=oldElapsed;
@@ -751,11 +769,12 @@ try{
               probes++;
               cameras.clear();calls=[];activeCassette=false;renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
               if(!hasCapture())continue;
-              return{kind,renderer:nativeRotor?"native-steel-rotor":"decoded-art",rotorProfile,probes,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+              return{kind,renderer:nativeRotor?"native-steel-rotor":nativeArrow?"native-crossbow":"decoded-art",rotorProfile,probes,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
             }
           }
           return null;
         }finally{
+          if(nativeArrow)r325DrawCrossbowLauncher=originalLauncher;
           if(nativeRotor){r346DrawSteelRotor=originalRotor;r333DrawBladeCassette=originalCassette}
           if(actor)actor.awake=oldAwake;Object.assign(p1,saved);host.floorElapsed=oldElapsed;dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
           cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
@@ -773,6 +792,10 @@ try{
         assert.ok(profile==="r446"||historical&&profile==="r346","Only the historical comparison may use the old R346 rotor");
         const expectedEdges=profile==="r446"?8:4,expectedFills=profile==="r446"?29:21;
         assert.ok(metrics.calls.length&&metrics.calls.every(c=>c.renderer==="native-steel-rotor"&&c.active&&!c.warning&&c.size===c.tile*.94&&c.faces===4&&c.edges===expectedEdges&&c.fills===expectedFills),"Actual active rotor geometry must match "+profile+": "+JSON.stringify(metrics.calls));
+      }else if(metrics.renderer==="native-crossbow"){
+        assert.equal(kind,"arrows");
+        assert.ok(metrics.calls.some(c=>c.renderer==="native-crossbow"&&c.firing&&[1,-1].includes(c.dir)&&Number.isFinite(c.progress)&&c.progress>=0&&c.progress<1&&c.strokes>=3),"Actual firing Canvas crossbow launcher geometry");
+        assert.ok(metrics.calls.some(c=>c.asset===1&&c.source?.join(",")==="64,0,16,16"),"Actual decoded flying bolt from artist atlas");
       }else assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
       if(kind==="count")assert.ok(metrics.calls.every(c=>c.source?.[1]===225&&c.source?.[2]===16&&c.source?.[3]===23));
       fs.writeFileSync(path.join(output,label+"-r286-room-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));
