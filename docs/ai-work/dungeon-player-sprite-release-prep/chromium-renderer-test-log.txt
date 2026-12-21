@@ -1,0 +1,23 @@
+{
+  "renderer": "7a375274add040167b01c7275d67297fd8bff25f",
+  "engine": "151.0.7922.34",
+  "draws": 103,
+  "legacyFallback": true,
+  "equippedPixelChange": true,
+  "torchLifecycle": true,
+  "cache": {
+    "generated": 87,
+    "draws": 103,
+    "failures": 0,
+    "prefetches": 0,
+    "prefetchStale": 0,
+    "prefetchDeduped": 3,
+    "prefetchLimited": 77,
+    "prefetchPending": 4,
+    "prefetchLimit": 4,
+    "cacheSize": 87,
+    "cacheLimit": 160,
+    "rawPixelCapacityBytes": 2621440
+  },
+  "scope": "actual extracted renderer in Chromium DOM/Canvas2D; not full generated campaign"
+}

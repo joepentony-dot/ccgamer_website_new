@@ -1,0 +1,30 @@
+{"seed":"R489-stage8-fixture-65","room":0,"p":{"x":9,"y":5},"oldCandidates":[],"legal":0,"alternative":{"room":0,"tile":{"x":11,"y":5},"target":{"x":11,"y":6}},"neighbours":[{"x":10,"y":5,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":8,"y":5,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":9,"y":6,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":9,"y":4,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false}]}
+{
+  "worlds": 1,
+  "noEligible": 0,
+  "originalFixtureWithoutLegalMove": 1,
+  "noGenericCandidate": 1,
+  "allGenericCandidatesBlockedByNpcOrGenerator": 0,
+  "alternativeExists": 1,
+  "realMoveProofs": 1
+}
+{"seed":"R489-stage8-fixture-85","room":0,"p":{"x":6,"y":5},"oldCandidates":[],"legal":0,"alternative":{"room":0,"tile":{"x":8,"y":5},"target":{"x":9,"y":5}},"neighbours":[{"x":7,"y":5,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":5,"y":5,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":6,"y":6,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":6,"y":4,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false}]}
+{
+  "worlds": 1,
+  "noEligible": 0,
+  "originalFixtureWithoutLegalMove": 1,
+  "noGenericCandidate": 1,
+  "allGenericCandidatesBlockedByNpcOrGenerator": 0,
+  "alternativeExists": 1,
+  "realMoveProofs": 1
+}
+{"seed":"R489-stage8-fixture-87","room":0,"p":{"x":13,"y":8},"oldCandidates":[],"legal":0,"alternative":{"room":0,"tile":{"x":15,"y":8},"target":{"x":15,"y":9}},"neighbours":[{"x":14,"y":8,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":12,"y":8,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":13,"y":9,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false},{"x":13,"y":7,"walkable":false,"door":false,"chest":false,"enemy":false,"shop":false}]}
+{
+  "worlds": 1,
+  "noEligible": 0,
+  "originalFixtureWithoutLegalMove": 1,
+  "noGenericCandidate": 1,
+  "allGenericCandidatesBlockedByNpcOrGenerator": 0,
+  "alternativeExists": 1,
+  "realMoveProofs": 1
+}
