@@ -1,5 +1,7 @@
 import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs';
 import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
+const GUEST_MEMBERSHIP_MESSAGE='To join the leaderboard, register for a CCG website account and sign in. Guest scores stay local. Check registration availability below.';
+const REGISTRATION_LINK_TEXT='REGISTER / CHECK AVAILABILITY';
 /** Presentation only. All ranked admission remains in the existing host.
  * Registration is paused on the current site; link to the real status page.
  * Do not adopt a previous local score or start a receipt on auth change.
@@ -11,7 +13,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
  const name=doc.createElement('input');name.type='text';name.maxLength=128;name.placeholder='Your CCG display name';name.setAttribute('aria-label','CCG display name to publish');name.className='ccg-arena-entry__name';
  const compete=doc.createElement('button');compete.type='button';compete.className='ccg-arena-entry__primary';compete.textContent='PLAY & COMPETE';compete.disabled=true;
  const login=doc.createElement('a');login.href='/auth/login.html';login.target='_blank';login.rel='noopener';login.className='ccg-arena-entry__primary';login.textContent='SIGN IN TO COMPETE';
- const register=doc.createElement('a');register.href='/auth/register.html';register.target='_blank';register.rel='noopener';register.className='ccg-arena-entry__secondary';register.textContent='REGISTRATION UPDATE';
+ const register=doc.createElement('a');register.href='/auth/register.html';register.target='_blank';register.rel='noopener';register.className='ccg-arena-entry__secondary';register.textContent=REGISTRATION_LINK_TEXT;
  const casual=doc.createElement('button');casual.type='button';casual.className='ccg-arena-entry__secondary';casual.textContent='JUST PLAY';
  const consent=doc.createElement('p');consent.className='ccg-arena-entry__consent';consent.textContent='Play & compete consents to publishing your CCG display name and qualifying score. Community scores are not independently verified.';
  const check=doc.createElement('button');check.type='button';check.className='ccg-arena-entry__primary';check.textContent='CHECK SCORE STATUS';check.hidden=true;
@@ -28,7 +30,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
   panel.hidden=dismissed&&!final&&!busy();
   panel.setAttribute('data-ccg-arena-playing',String(playing&&!final));
   set(title,final?'GAME OVER · '+game.toUpperCase()+' · '+finalScore.toLocaleString('en-GB')+' POINTS':game.toUpperCase()+' · HIGH SCORE ARENA');
-  set(message,sameReceipt&&phase==='recorded'?'Your score is saved. See the Community Top 10 below.':sameReceipt&&phase==='submission-unknown'?'Check score status before starting another game.':sameReceipt&&phase==='not-ranked'?'Your score was received but did not improve the Community Top 10. Only your best qualifying score can appear on the board.':sameReceipt&&['rejected','review-required'].includes(phase)?'Your score did not pass the automatic checks and was not recorded. Start a fresh game to try again.':sameReceipt&&phase==='submitting'?'Your qualifying score is being checked.':sameReceipt&&['busy-cancelled','expired','cancelled','status-window-ended'].includes(phase)?'This score was not confirmed as saved. Start a fresh game to compete again.':final?(member===true?'Compete on your next fresh game. Local games cannot be submitted afterwards.':'Sign in to compete on your next game. This local score cannot be submitted afterwards.'):member===true?'Choose Play & Compete for each leaderboard attempt. Just Play is local only.':member===false?'Sign in with your CCG membership to compete. New registrations are currently paused.':'Checking CCG membership…');
+  set(message,sameReceipt&&phase==='recorded'?'Your score is saved. See the Community Top 10 below.':sameReceipt&&phase==='submission-unknown'?'Check score status before starting another game.':sameReceipt&&phase==='not-ranked'?'Your score was received but did not improve the Community Top 10. Only your best qualifying score can appear on the board.':sameReceipt&&['rejected','review-required'].includes(phase)?'Your score did not pass the automatic checks and was not recorded. Start a fresh game to try again.':sameReceipt&&phase==='submitting'?'Your qualifying score is being checked.':sameReceipt&&['busy-cancelled','expired','cancelled','status-window-ended'].includes(phase)?'This score was not confirmed as saved. Start a fresh game to compete again.':final?(member===true?'Compete on your next fresh game. Local games cannot be submitted afterwards.':GUEST_MEMBERSHIP_MESSAGE+' This local score cannot be submitted afterwards.'):member===true?'Choose Play & Compete for each leaderboard attempt. Just Play is local only.':member===false?GUEST_MEMBERSHIP_MESSAGE:'Checking CCG membership…');
   name.hidden=member!==true||busy();compete.hidden=member!==true;compete.disabled=member!==true||!available||!canStart();
   login.hidden=member!==false||busy();register.hidden=member!==false||busy();consent.hidden=member!==true;casual.hidden=busy();check.hidden=phase!=='submission-unknown'||typeof checkStatus!=='function';cancel.hidden=!['starting','booting','armed'].includes(phase)||typeof cancelRanked!=='function';
   set(casual,final?'PLAY AGAIN LOCALLY':'JUST PLAY');
@@ -70,13 +72,15 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
 export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,startHint='Press F1 to play.',makeBestTransport=createArenaSupabaseTransport}){
  const panel=doc.createElement('section');panel.className='ccg-arena-entry';
  panel.setAttribute('data-ccg-arena-entry',game);
- const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),check=doc.createElement('button'),disclosure=doc.createElement('p');
+ const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),register=doc.createElement('a'),guestControls=doc.createElement('div'),check=doc.createElement('button'),disclosure=doc.createElement('p');
  title.className='ccg-arena-entry__title';message.className='ccg-arena-entry__message';status.className='ccg-arena-entry__status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  toggle.type=check.type='button';toggle.className=check.className='ccg-arena-entry__secondary';
  login.href='/auth/login.html';login.rel='noopener';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
+ register.href='/auth/register.html';register.target='_blank';register.rel='noopener';register.textContent=REGISTRATION_LINK_TEXT;register.className='ccg-arena-entry__secondary';
+ guestControls.className='ccg-arena-entry__controls';guestControls.append(login,register);
  disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
  const bestLabel=doc.createElement('p');bestLabel.className='ccg-arena-entry__status';bestLabel.hidden=true;
- check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,login,disclosure,check,status,bestLabel);
+ check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,guestControls,disclosure,check,status,bestLabel);
  let phase='idle',playing=false,final=null,words='',disposed=false,runSequence=0,receiptSequence=null;
  let bestMember=null,best=null,bestEpoch=0,bestTransport=null,receiptMember=null,receiptBestBefore=null;
  const phoneMedia=win?.matchMedia?.("(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)");
@@ -114,9 +118,9 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
   const p=participation.getState();const signed=Boolean(p.memberId);
   const member=p.memberId||null;if(member!==bestMember){clearBest();bestMember=member;void refreshBest();}
   title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
-  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?'Sign in to join the leaderboard.':p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
+  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?GUEST_MEMBERSHIP_MESSAGE:p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
   toggle.hidden=!signed;toggle.disabled=playing||busy();toggle.textContent=p.mode==='ranked'?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS';toggle.setAttribute('aria-pressed',String(p.mode==='ranked'));
-  login.hidden=p.mode!=='guest';disclosure.hidden=!signed||p.mode==='ranked';check.hidden=phase!=='submission-unknown';status.textContent=words;paintVisibility();
+  login.hidden=p.mode!=='guest';guestControls.hidden=register.hidden=login.hidden;disclosure.hidden=!signed||p.mode==='ranked';check.hidden=phase!=='submission-unknown';status.textContent=words;paintVisibility();
  }
  const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
  const focus=()=>{const member=bestMember;void participation.refresh().then(()=>{if(!disposed&&member===bestMember&&!busy()&&!bestTransport)void refreshBest();});};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
