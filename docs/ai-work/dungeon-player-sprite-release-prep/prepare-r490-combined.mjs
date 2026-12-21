@@ -57,9 +57,17 @@ export function prepareCombined(input,out,options={}){
   // and report predicate diagnostics rather than relying on a random corner.
   const stage8Path=base+'tests/browser/v10-41-stage8-environmental-storytelling.mjs';
   const stage8=fs.readFileSync(new URL('stage8-movement-fixture-contract.mjs',import.meta.url),'utf8');
-  const assertions=s=>s.split('\n').filter(l=>/assert\./.test(l)).map(l=>l.replace(' and a legal cardinal move','').trim());
-  assert.deepEqual(assertions(stage8),assertions(read(src,stage8Path)),'Stage8 original assertions preserved');
+  const assertions=s=>s.split('\n').filter(l=>/assert\./.test(l)).map(l=>l.trim());
+  const originalAssertions=assertions(read(src,stage8Path)),candidateAssertions=assertions(stage8);
+  assert.equal(originalAssertions.length,30,'expect original Stage8 assertion count');
+  let cursor=0;for(const line of candidateAssertions)if(line===originalAssertions[cursor])cursor++;
+  assert.equal(cursor,originalAssertions.length,'all original Stage8 assertions retained in order');
+  assert.equal(candidateAssertions.length,34,'four additional Stage8 assertions');
   files[stage8Path]=stage8;
+  // Actual native full-game contract qualified against complete R489 CI artifact.
+  const fullBrowserPath=base+'tests/browser/v10-42-r490-full-player-sprite.mjs';
+  assert(!fs.existsSync(path.join(src,fullBrowserPath)),'Reconcile existing successor browser contract');
+  files[fullBrowserPath]=fs.readFileSync(new URL('v10-42-r490-full-player-sprite.mjs',import.meta.url),'utf8');
   // Both public aliases describe the actual combined change, including the
   // placement safety work. Keep earlier R489 notes and access gate unchanged.
   for(const p of ['arcade/c64-dungeon-carnage/index.html',base+'index.html']){
@@ -67,7 +75,7 @@ export function prepareCombined(input,out,options={}){
    const next='Emergency galleries avoid unsafe room and doorway locations; doorway pickups remain on their proven accessible or explicitly gated side, and wind-tunnel footprints are reserved against generated and live pickups. Bridge emergency supplies use separate safe tiles or direct delivery if necessary. Existing combat, progression and protected access remain unchanged.</p>\n            <p>R489 preserves';
    assert.equal(files[p].split(old).length,2,'combined release note changed: '+p);files[p]=files[p].replace(old,next);
   }
-  assert.equal(Object.keys(files).length,12);
+  assert.equal(Object.keys(files).length,13);
   for(const [p,s] of Object.entries(files)){
    // Gate and package inputs are intentionally not outputs.
    place(root,'validation/'+p,s);

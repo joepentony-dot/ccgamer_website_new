@@ -9,6 +9,7 @@
   "arcade/lost-sizzler/js/v10-42-bootstrap.js": "0030a4405135b0854b338b9ec639242e0812084f",
   "arcade/lost-sizzler/js/v10-42-r80-wearable-equipment.js": "93da7adb6d5d1bd82b4207f9dc187ce66abb0bb5",
   "arcade/lost-sizzler/js/v10-42-stage6-zone-gameplay.js": "89043f54bb17da4511973f7a2158bbaed84d7ca8",
-  "arcade/lost-sizzler/tests/browser/v10-41-stage8-environmental-storytelling.mjs": "7de186040f229edacf844030ba1a004916b4dff3",
+  "arcade/lost-sizzler/tests/browser/v10-41-stage8-environmental-storytelling.mjs": "947285624bae9119ffd1ea49dceba3c41c55126f",
+  "arcade/lost-sizzler/tests/browser/v10-42-r490-full-player-sprite.mjs": "eb6efd8ee3dd8516dcfca644613c2aadbdc6fac1",
   "arcade/lost-sizzler/version.json": "628dc3e0a05a1436df0f3e88c14132c4bbba0830"
 }
