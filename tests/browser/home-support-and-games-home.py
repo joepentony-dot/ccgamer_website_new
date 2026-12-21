@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 OUT = os.environ.get("CCG_SUPPORT_REPORT")
 LINKS = [
-    "https://www.paypal.com/donate/?hosted_button_id=LGG86ZV9P4YKL",
+    "https://ko-fi.com/cheekycommodoregamer",
     "https://www.patreon.com/CheekyCommodoreGamer",
     "https://www.youtube.com/@CheekyCommodoreGamer",
     "/support.html",
@@ -52,6 +52,9 @@ def check(browser, origin, width, colour):
         active = panel.locator("a:visible")
         assert active.count() == 4, (width, colour, "duplicate or missing visible support links")
         assert [active.nth(i).get_attribute("href") for i in range(4)] == LINKS
+        assert active.first.get_attribute("data-ccg-revenue-link") == "ko-fi-beer"
+        assert active.first.get_attribute("target") == "_blank"
+        assert set(active.first.get_attribute("rel").split()) == {"noopener", "noreferrer"}
         if width <= 700:
             assert abs(box["width"] / box["height"] - 658 / 440) < .08
             assert canvas.evaluate("n => getComputedStyle(n).overflow") == "hidden"
