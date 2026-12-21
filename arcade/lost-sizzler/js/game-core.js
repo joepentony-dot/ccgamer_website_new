@@ -33,7 +33,7 @@ function boundedVisualPush(array,max,items){
 }
 particles.push=function(...items){return boundedVisualPush(particles,MAX_GAMEPLAY_PARTICLES,items)};
 rings.push=function(...items){return boundedVisualPush(rings,MAX_GAMEPLAY_RINGS,items)};
-let mode="menu",playMode="solo",world=null,host=null,p1=null,p2=null,run=null,score=0,last=0,enemyCD=0,projectileCD=0,sendCD=0,worldCD=0,surroundCD=0,specialCD=0,move1=0,move2=0,fire1=0,fire2=0,fireBuffer1=0,fireBuffer2=0,won=false,shake=0,damageFlash=0,renderShake={x:0,y:0},toastTimer=0,retainedToast=false,lowHealthCD=0,inventoryReminderMs=300000,levelQueue=[],toastQueue=[],lastAmbientMessage="";
+let mode="menu",playMode="solo",world=null,host=null,p1=null,p2=null,run=null,score=0,last=0,enemyCD=0,projectileCD=0,sendCD=0,worldCD=0,surroundCD=0,specialCD=0,move1=0,move2=0,fire1=0,fire2=0,fireBuffer1=0,fireBuffer2=0,won=false,shake=0,damageFlash=0,renderShake={x:0,y:0},toastTimer=0,retainedToast=false,activeToastKey="",lowHealthCD=0,inventoryReminderMs=300000,levelQueue=[],toastQueue=[],lastAmbientMessage="";
 let view={x:0,y:0,w:canvas.width,h:canvas.height},focus=null,cam={x:0,y:0};
 let activeShop=null,floorEntryCheckpoint=null,savePromptReason="",pendingBanishmentReward=null;
 const stats={games:0,elites:0,doors:0,weapons:0,secrets:0,generators:0},questDone=new Set();
@@ -90,17 +90,43 @@ function logEvent(){/* The old chat-style event stream is intentionally disabled
 function displayToast(entry){
   UI.toast.className=`pickup-toast ${entry.tone||"gold"}`;UI.toastTitle.textContent=entry.title;UI.toastText.textContent=entry.text;
   if(UI.toastIcon){const words=`${entry.title} ${entry.text}`.toLowerCase(),kind=words.includes("torch")?"torch":words.includes("potion")||words.includes("health")?"potion":words.includes("ammo")?"ammo":words.includes("banish")||words.includes("death stalker")?"banishment":words.includes("teleport")||words.includes("warp")?"teleport":words.includes("key")||words.includes("sigil")?"exitSigil":words.includes("game")?"game":words.includes("armour")?"armour":words.includes("weapon")?"weapon":words.includes("xp")||words.includes("level")?"xpOrb":"shrine";UI.toastIcon.innerHTML=itemIconSVG(kind,entry.title)}
-  UI.toast.classList.remove("show");requestAnimationFrame(()=>UI.toast.classList.add("show"));toastTimer=entry.duration||9000;retainedToast=Boolean(entry.retain);
+  UI.toast.classList.remove("show");toastTimer=entry.duration||9000;retainedToast=Boolean(entry.retain);activeToastKey=String(entry.key||"");requestAnimationFrame(()=>{if(toastTimer>0)UI.toast.classList.add("show")});
   try{window.dispatchEvent(new CustomEvent("ccg:toast-shown",{detail:{title:entry.title,text:entry.text,tone:entry.tone||"gold",duration:entry.duration||9000,retain:Boolean(entry.retain),ccgDialogueVoiceHandled:Boolean(entry.ccgDialogueVoiceHandled)}}))}catch(_){}
 }
 function showToast(title,text,tone="gold",duration=9000,options={}){
   // Ordinary information is interrupt-driven; an explicitly retained confirmation owns the banner until it has been visible.
-  const entry={title:String(title),text:String(text),tone,duration:Math.max(5200,duration||9000),retain:Boolean(options?.retain),ccgDialogueVoiceHandled:Boolean(options?.ccgDialogueVoiceHandled)};
-  if(retainedToast&&toastTimer>0&&!entry.retain){if(options?.dropIfBusy)return false;toastQueue.push(entry);return true}
-  toastQueue.length=0;displayToast(entry);return true;
+  const entry={title:String(title),text:String(text),tone,duration:Math.max(5200,duration||9000),retain:Boolean(options?.retain),ccgDialogueVoiceHandled:Boolean(options?.ccgDialogueVoiceHandled),key:String(options?.dedupeKey||"")};
+  // Action-required confirmations can retain their own display time without
+  // taking the banner away from an already retained confirmation.
+  if(entry.key&&((toastTimer>0&&activeToastKey===entry.key&&UI.toastTitle?.textContent===entry.title)||toastQueue.some(row=>row.key===entry.key)))return true;
+  if(retainedToast&&toastTimer>0&&(!entry.retain||options?.queueIfRetained===true||activeToastKey)){if(options?.dropIfBusy)return false;toastQueue.push(entry);return true}
+  // Explicit retained confirmations can still supersede ordinary feedback,
+  // but must not discard a pending keyed action that has not been shown.
+  const required=toastQueue.filter(row=>row?.retain&&row.key);
+  toastQueue.length=0;toastQueue.push(...required);displayToast(entry);return true;
 }
 function updateToast(dt){
-  if(toastTimer<=0)return;toastTimer-=dt;if(toastTimer>0)return;UI.toast.classList.remove("show");retainedToast=false;const next=toastQueue.shift();if(next)displayToast(next);
+  if(toastTimer<=0)return;
+  // The major alert visually hides the pickup rail. Do not count hidden time
+  // against an active or queued keyed action; major alerts keep their priority.
+  if(typeof document!=="undefined"&&document.body?.dataset?.ccgMajorNotification==="true"&&
+    (activeToastKey||toastQueue.some(row=>row?.retain&&row.key)))return;
+  toastTimer-=dt;if(toastTimer>0)return;advanceToast();
+}
+function advanceToast(){
+  toastTimer=0;UI.toast.classList.remove("show");retainedToast=false;activeToastKey="";
+  // Keyed actions (held chest) outrank deferred dialogue and routine feedback.
+  // Preserve existing retained-before-ordinary behavior for other messages.
+  const required=toastQueue.findIndex(entry=>entry?.retain&&entry.key);
+  const retained=required>=0?required:toastQueue.findIndex(entry=>entry?.retain);
+  const next=retained<0?toastQueue.shift():toastQueue.splice(retained,1)[0];if(next)displayToast(next);
+}
+function cancelActionToast(key){
+  if(!key)return;
+  for(let i=toastQueue.length-1;i>=0;i--)if(toastQueue[i]?.key===key)toastQueue.splice(i,1);
+  // Stop the stale active warning immediately, including while a major
+  // alert hides the rail. Advance normally without discarding other actions.
+  if(activeToastKey===key)advanceToast();
 }
 function rememberTrail(p){let a=playerTrails.get(p.id);if(!a){a=[];playerTrails.set(p.id,a)}const last=a[a.length-1];if(!last||last.x!==p.x||last.y!==p.y){a.push({x:p.x,y:p.y});if(a.length>900)a.splice(0,a.length-900)}}
 function baseWeapon(){return{id:"pulse",name:"Pulse Blaster",displayName:"COMMON Pulse Blaster",rarity:"COMMON",power:1,delay:1,shots:1,ammo:1,element:"energy",ttl:18,mods:[],rating:1,desc:"Reliable single-shot blaster."}}
@@ -905,7 +931,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn))delete host.trainingFixture;
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
   if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(["guardian-basics","exit-basics","sigil-basics"].includes(run.trainingChamber)&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
-  remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
+  remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;activeToastKey="";UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];if(["exit-basics","sigil-basics"].includes(host.trainingFixture?.id)&&!seedTrainingExitMap(world,host,run,p1,explored))delete host.trainingFixture;for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
   // R67 final playable-host invariant: no ordinary procedural floor traps
   // may be restored by late world staging or compatibility code.

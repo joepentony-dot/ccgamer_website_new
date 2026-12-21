@@ -20,3 +20,51 @@ for(const {floor,seed} of cases){
  for(const q of hazards){assert(!protectedIds.has(q.roomId));assert(q.cells.length);assert(!w.rooms.find(r=>r.id===q.roomId)?.sanctuary);}
  console.log(`F${floor}: ${hazards.length}/${target}`);
 }
+
+{
+ const ctx=vm.createContext({window:{},localStorage:{getItem(){return null},setItem(){}}});
+ for(const [folder,f] of [[baseline,'config.js'],[baseline,'progression.js'],[js,'world.js'],[js,'v10-42-r7-room-objective-director.js'],[baseline,'v10-42-r8-breakable-interaction-director.js'],[js,'v10-42-r10-breakable-objective-runtime.js'],[js,'systems.js']])vm.runInContext(fs.readFileSync(path.join(folder,f),'utf8'),ctx,{filename:f});
+ const load=f=>vm.runInContext(fs.readFileSync(path.join(js,f),'utf8'),ctx,{filename:f});
+
+ // R489: exercise installed zone and floor-trial owners, then reconcile
+ // furniture and sanctuary objects as the playable host does.
+ const canonical=h=>JSON.stringify((h.hazardRooms||[]).map(q=>({
+  id:q.id,roomId:q.roomId,type:q.type,title:q.title,cells:q.cells,groups:q.groups,
+  period:q.period,warningMs:q.warningMs,activeMs:q.activeMs,phase:q.phase,
+  arrow:q.r298ArrowMechanism,canonical:q.r489CanonicalGallery
+ })));
+ const {CCGWorld:W,CCGSystems:SYS,CCGProgression:PGR}=ctx.window;
+ let generated=null;
+ const base=SYS.decorate.bind(SYS);
+ SYS.decorate=(w,h,r)=>{const result=base(w,h,r);generated=canonical(result||h);return result};
+ for(const f of ['v10-42-stage6-zone-gameplay.js','v10-42-r15-npc-expansion.js','v10-42-stage7-npc-merchant.js','v10-42-r115-floor-trials.js','v10-42-r94-enemy-identity.js']) load(f);
+ const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+ check(ctx.window.CCGLostSizzlerV142Stage6ZoneGameplay?.state.installed,'Stage6 installed');
+ const key=q=>q.x+','+q.y;
+ let count=0,total=0,types=new Set();
+ for(const prefix of ['R464-','R489-census-1-'])for(let floor=1;floor<=15;floor++){
+  const seed=prefix+floor,run=PGR.makeRun({seed});run.floor=floor;ctx.run=run;
+  const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);
+  generated=null;SYS.decorate(w,h,run);
+  check(generated!==null&&canonical(h)===generated,seed+': gallery mechanics/footprint/timing changed after zone composition');
+  W.reconcileSolidFurniture(w,h);W.placeWoodenObjectives(w,h);SYS.prepareSanctuaryPads(w,h);SYS.prepareSanctuaryResident(w,h,run);
+  const target=floor>=12?4:floor>=8?3:floor>=3?2:1,hs=h.hazardRooms||[],cells=new Set(hs.flatMap(q=>q.cells.map(key)));
+  check(hs.length===target&&new Set(hs.map(q=>q.type)).size===target,seed+': gallery count or diversity');
+  check(new Set(hs.map(q=>q.roomId)).size===target,seed+': shared gallery room');
+  for(const q of hs){
+   check(q.r489CanonicalGallery===true&&q.cells.length>0,seed+': canonical gallery owner');
+   check(q.v142Zone&&q.v142ZoneRouteRole,seed+': missing zone metadata');
+   check(w.rooms[q.roomId].hazardType===q.type,seed+': room mechanism mismatch');
+   if(q.type==='arrows')check(q.r298ArrowMechanism&&q.cells.every(c=>Number.isInteger(c.laneStart)&&Number.isInteger(c.laneEnd)&&c.direction),seed+': invalid crossbow lane metadata');
+   types.add(q.type);
+  }
+  for(const [kind,list] of Object.entries({furniture:h.blockingDecor,lights:w.wallLights,shrines:h.shrines,chests:h.chests}))
+   check(!(list||[]).some(q=>cells.has(key(q))),seed+': '+kind+' on gallery');
+  const forbidden=SYS.lootForbiddenCells(h);
+  check(!(h.items||[]).some(q=>q.active&&forbidden.has(key(q))),seed+': active pickup on forbidden footprint');
+  count++;total+=hs.length;
+ }
+ check(types.size===9&&total===80&&count===30,'R489 two complete campaign censuses');
+ console.log('R489 PASS',count,'composed worlds',total,'galleries',types.size,'distinct types; zero audited placement overlaps');
+
+}
