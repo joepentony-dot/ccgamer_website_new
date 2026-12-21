@@ -162,7 +162,15 @@ class AudioBrowserFixture(unittest.TestCase):
             browser = pw.chromium.launch(headless=True)
             try:
                 page = browser.new_page()
-                page.set_content("<main>Private diagnostics test</main>")
+                # A real navigated document, entirely fulfilled by Playwright.
+                # DevTools evaluate tasks on about:blank are not a reliable
+                # positive control for the Long Tasks reporting API.
+                url = "http://127.0.0.1:17384/audio-fixture"
+                page.route("**/*", lambda route: route.fulfill(
+                    status=200, content_type="text/html",
+                    body="<main>Private diagnostics test</main>")
+                    if route.request.url == url else route.abort())
+                page.goto(url)
                 page.evaluate("""sample => {
                   window.testAudio=sample;
                   window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
@@ -171,13 +179,21 @@ class AudioBrowserFixture(unittest.TestCase):
                 try:
                     before = diag.observe(page)
                     self.assertIsNotNone(before["longTasks"])
-                    # Intentionally occupy a single synthetic test task.
+                    # Intentionally occupy a real browser timer task, not the
+                    # DevTools script evaluation task. Wait for the task and
+                    # asynchronous Long Tasks delivery, without relaxing the
+                    # positive assertion or retrying the workload.
                     page.evaluate("""sample => {
-                      const until=performance.now()+85;
-                      while(performance.now()<until) {}
-                      window.testAudio=sample;
+                      setTimeout(() => {
+                        const until=performance.now()+85;
+                        while(performance.now()<until) {}
+                        window.testAudio=sample;
+                      }, 0);
                     }""", snapshot(rendered=44110,starved=10))
-                    page.wait_for_timeout(150)
+                    page.wait_for_function("testAudio.devices[0].renderedFrames === 44110", timeout=5000)
+                    page.wait_for_function(
+                        "count => ccgPrivateAudioObservation.sample().longTasks.count > count",
+                        arg=before["longTasks"]["count"], timeout=5000)
                     after = diag.observe(page)
                     result = diag.timed_report(before,after)
                     self.assertTrue(result["timingAvailable"])
