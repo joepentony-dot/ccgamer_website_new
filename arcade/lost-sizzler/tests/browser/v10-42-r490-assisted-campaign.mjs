@@ -51,7 +51,13 @@ try{
    const around=q=>dirs.map(([dx,dy])=>({x:q.x+dx,y:q.y+dy})).filter(walk);
    const roomCell=(id)=>{const r=world.rooms[id];require(r,"missing room "+id);const qs=[];for(let y=r.y+1;y<r.y+r.h;y++)for(let x=r.x+1;x<r.x+r.w;x++)if(walk({x,y}))qs.push({x,y});const c={x:Math.floor(r.x+r.w/2),y:Math.floor(r.y+r.h/2)};return qs.sort((a,b)=>d(a,c)-d(b,c))[0]};
    const place=q=>{require(walk(q),"fixture not walkable "+JSON.stringify(q));p1.x=q.x;p1.y=q.y;p1.rx=q.x;p1.ry=q.y;assist.positions++;reveal(p1);markRoomVisit(p1)};
-   const step=q=>{closeModal();const from=around(q)[0];require(from,"no legal approach "+JSON.stringify(q));place(from);movePlayer(p1,q.x-from.x,q.y-from.y);require(p1.x===q.x&&p1.y===q.y,"actual movement failed "+JSON.stringify({target:q,from,actual:{x:p1.x,y:p1.y},mode,stun:p1.hitStunMs,door:W.doorAt(host,q.x,q.y),chest:W.chestAt(host,q.x,q.y),enemy:host.enemies.filter(e=>e.alive&&e.x===q.x&&e.y===q.y).map(e=>({id:e.id,kind:e.kind})),npc:r417NpcAt(host,q.x,q.y),walk:r417PlayerWalkable(world.map,q.x,q.y,host)}))};
+   const step=q=>{closeModal();
+    // A boss reinforcement can legitimately move onto a pickup/exit tile.
+    // Clear the actual actor by the existing combat owner, then require the
+    // same real adjacent movement and collection; never move through it.
+    for(let n=0;n<8;n++){const blocker=host.enemies.find(e=>e.alive&&e.x===q.x&&e.y===q.y);if(!blocker)break;kill(blocker)}
+    require(!host.enemies.some(e=>e.alive&&e.x===q.x&&e.y===q.y),"live enemy still blocks movement target");
+    const from=around(q)[0];require(from,"no legal approach "+JSON.stringify(q));place(from);movePlayer(p1,q.x-from.x,q.y-from.y);require(p1.x===q.x&&p1.y===q.y,"actual movement failed "+JSON.stringify({target:q,from,actual:{x:p1.x,y:p1.y},mode,stun:p1.hitStunMs,door:W.doorAt(host,q.x,q.y),chest:W.chestAt(host,q.x,q.y),enemy:host.enemies.filter(e=>e.alive&&e.x===q.x&&e.y===q.y).map(e=>({id:e.id,kind:e.kind})),npc:r417NpcAt(host,q.x,q.y),walk:r417PlayerWalkable(world.map,q.x,q.y,host)}))};
    const kill=e=>{require(e?.alive,"missing live enemy");const near=around(e)[0]||roomCell(W.roomAt(world,e.x,e.y));require(near,"cannot set combat fixture");place(near);
     for(let n=0;n<60&&e.alive;n++){damageEnemy(e,Math.max(2,Math.ceil((e.maxHp||e.hp||10)/6)),e.weakness||"physical",p1);assist.damageCalls++;closeModal();if(host.r114BossFight?.bossId===e.id)updateBossFight(0)}
     require(!e.alive,"enemy survived controlled damage "+e.id)};
