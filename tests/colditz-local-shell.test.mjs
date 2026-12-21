@@ -140,6 +140,18 @@ test('local-folder transaction ignores cancel and concurrent changes; exact veri
   assert.match(status.textContent,/Folder rejected/);
 });
 
+test('oversized native-style FileList is refused before enumeration or file reads', async t=>{
+  const {picker,status,listeners,change}=await pickerFixture(t);
+  let iterations=0;
+  picker.files={length:501,[Symbol.iterator](){iterations++;throw Error('must not enumerate oversized selection');}};
+  await change();
+  assert.equal(iterations,0);
+  assert.match(status.textContent,/Folder rejected/);
+  assert.equal(picker.disabled,false);
+  assert.equal(picker.files.length,0);
+  assert.equal(listeners.size,1);
+});
+
 test('synthetic success lifecycle makes handoff terminal and drops stale events', async t=>{
   const {picker,status,listeners,result,change} = await pickerFixture(t,true);
   let reads=0, release;

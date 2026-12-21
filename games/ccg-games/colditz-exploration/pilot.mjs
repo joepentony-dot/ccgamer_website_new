@@ -15,7 +15,7 @@ build.addEventListener('click',async()=>{
   clear(); const own=generation; build.disabled=true; input.disabled=true;
   status.textContent='Verifying the game files locally…';
   try {
-    const entries=await prepareFolder(Array.from(input.files));
+    const entries=await prepareFolder(input.files);
     if(own!==generation) return;
     url=URL.createObjectURL(createZip(entries));
     download.href=url; download.hidden=false;

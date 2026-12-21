@@ -20,7 +20,10 @@ export function prepareBrowserLocalApp() {
       // A queued change must never start a second verification or replace an
       // already handed-off in-memory package.
       if (processing || completed || picker.disabled) return;
-      const files = [...picker.files];
+      // prepareFolder checks the count before iterating, and snapshots only
+      // allowlisted File objects before its first await. Do not expand an
+      // oversized directory into a second in-memory list before that check.
+      const files = picker.files;
       if (!files.length) return; // Cancelling the picker is not a rejection.
       processing = true;
       picker.disabled = true;

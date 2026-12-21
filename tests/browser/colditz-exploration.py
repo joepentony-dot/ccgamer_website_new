@@ -21,6 +21,9 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2] / "games/ccg-games/colditz-exploration"
 FIXED_SHA = "79daf9e6ac587615ea4f3d073877cfb53e5af2363cb7c0295723f890e023a29a"
 FIXED_EXE = "COLDITZ_ALL_ITEMS_FIXED.EXE"
+FIXED_PACKAGE_SHA = "6476ac0b0b327c196f04b6cd0de5481464306ecaa1aa7fe0c1d8555de39a172b"
+GUARDED_PACKAGE_SHA = "bd8dee937f2dab2b2280cde4d90f35d1c2fd0f95046268c9c1dfd494d5a38c0a"
+PACKAGE_SIZE = 1707445
 
 
 class LocalHandler(http.server.SimpleHTTPRequestHandler):
@@ -38,7 +41,7 @@ def fixture_zip():
     return buf.getvalue()
 
 
-def run_page(browser, origin, folder, width, success=False, stub=False):
+def run_page(browser, origin, folder, width, success=False, stub=False, oversized=None):
     context = browser.new_context(viewport={"width": width, "height": 900},
                                   accept_downloads=True, service_workers="block")
     # Observe revocation independently of CSP (fetch would be blocked anyway).
@@ -88,6 +91,15 @@ def run_page(browser, origin, folder, width, success=False, stub=False):
         expect(page.locator("#download")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "horizontal overflow"
 
+        if oversized is not None:
+            # Real Chromium directory selection: reject the count before
+            # processing any known or unrelated files, then allow retry.
+            page.locator("#folder").set_input_files(str(oversized))
+            expect(page.locator("#build")).to_be_enabled()
+            page.locator("#build").click()
+            expect(page.locator("#status")).to_contain_text("Select just the clean")
+            expect(page.locator("#download")).to_be_hidden()
+            expect(page.locator("#folder")).to_be_enabled()
         page.locator("#folder").set_input_files(str(folder))
         expect(page.locator("#build")).to_be_enabled()
         page.locator("#build").click()
@@ -103,6 +115,9 @@ def run_page(browser, origin, folder, width, success=False, stub=False):
                     assert archive.namelist() == ["fixture.txt"]
                     assert archive.read("fixture.txt") == b"synthetic UI regression, not game data"
                 else:
+                    package_path = download.value.path()
+                    assert package_path.stat().st_size == PACKAGE_SIZE
+                    assert hashlib.sha256(package_path.read_bytes()).hexdigest() == FIXED_PACKAGE_SHA
                     assert len(archive.namelist()) == 48
                     assert "COLDITZ.EXE" not in archive.namelist()
                     assert hashlib.sha256(archive.read(FIXED_EXE)).hexdigest() == FIXED_SHA
@@ -129,7 +144,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False):
 
 
 
-def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False):
+def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False, oversized=None):
     """Isolated browser-local picker transaction, without a Wine/game runtime."""
     context = browser.new_context(service_workers="block")
     page = context.new_page()
@@ -195,6 +210,14 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
         picker = page.locator("#ccg-local-folder")
         status = page.locator("#ccg-local-status")
         expect(picker).to_be_enabled()
+        if oversized is not None:
+            picker.set_input_files(str(oversized))
+            expect(status).to_contain_text("Folder rejected")
+            expect(picker).to_be_enabled()
+            assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
+            assert page.evaluate("window.pickerHandoffs") == 0
+            # Distinguish the following rejection from the previous status.
+            status.evaluate("node => node.textContent='Ready for retry'")
         picker.set_input_files(str(wrong_folder))
         expect(status).to_contain_text("Folder rejected")
         expect(picker).to_be_enabled()
@@ -210,9 +233,9 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
                 data = (success_folder / "fixture.txt").read_bytes()
                 assert receipt == {"size":len(data),"sha":hashlib.sha256(data).hexdigest()}
             else:
-                # Genuine folder only in explicit local runs, no bytes leave
-                # the browser; package equality is checked by the Node test.
-                assert receipt["size"] > 1000000 and len(receipt["sha"]) == 64
+                # Genuine folder only in explicit local runs. Only the
+                # numeric size and hash leave the browser, not ZIP contents.
+                assert receipt == {"size":PACKAGE_SIZE,"sha":GUARDED_PACKAGE_SHA}
             assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
             # Simulate a stale UI change even if the input is re-enabled.
             picker.evaluate("node => node.disabled=false")
@@ -236,6 +259,10 @@ def main():
             fixture = Path(directory, "synthetic")
             fixture.mkdir()
             (fixture / "fixture.txt").write_text("not game data")
+            oversized = Path(directory, "oversized")
+            oversized.mkdir()
+            for i in range(501):
+                (oversized / f"fixture-{i}.txt").write_text("synthetic")
             # Use Playwright's pinned headless Chromium by default. New system
             # Chrome versions can hang at CDP directory selection with this
             # Playwright version. Local exact test binaries remain opt-in.
@@ -246,22 +273,22 @@ def main():
             browser = p.chromium.launch(**launch)
             try:
                 for width in (390, 1440):
-                    run_page(browser, origin, fixture, width)
-                    print(f"{width}px: real verifier rejects unrelated directory", flush=True)
+                    run_page(browser, origin, fixture, width, oversized=oversized)
+                    print(f"{width}px: real verifier rejects oversized and unrelated directories", flush=True)
                     run_page(browser, origin, fixture, width, success=True, stub=True)
                     print(f"{width}px: synthetic UI download/reselection verified (not gameplay)", flush=True)
                     if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
-                        run_page(browser, origin, Path(original).resolve(), width, success=True)
+                        run_page(browser, origin, Path(original).resolve(), width, success=True, oversized=oversized)
                         print(f"{width}px: actual local game ZIP verified (not gameplay)", flush=True)
                 wrong = Path(directory, "wrong")
                 wrong.mkdir()
                 (wrong / "unrelated.txt").write_text("synthetic negative folder")
-                run_private_picker(browser, origin, wrong, None)
-                print("Private picker: actual verifier rejects unrelated native folder", flush=True)
+                run_private_picker(browser, origin, wrong, None, oversized=oversized)
+                print("Private picker: actual verifier rejects oversized and unrelated native folders", flush=True)
                 run_private_picker(browser, origin, wrong, fixture, stub=True)
                 print("Private picker: synthetic native folder retry and terminal handoff verified (not gameplay)", flush=True)
                 if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
-                    run_private_picker(browser, origin, wrong, Path(original).resolve())
+                    run_private_picker(browser, origin, wrong, Path(original).resolve(), oversized=oversized)
                     print("Private picker: genuine local folder retry and handoff verified (not gameplay)", flush=True)
             finally:
                 browser.close()
