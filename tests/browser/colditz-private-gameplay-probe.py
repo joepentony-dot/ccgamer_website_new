@@ -177,7 +177,13 @@ def run(args):
                           "No screenshots are collected; save export is explicit and local only.")
                     if args.sample_host_performance:
                         input("Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
-                        print("Host browser samples:", perf_probe.sample_host_performance(page))
+                        try:
+                            print("Host browser samples (complete intervals only are comparable):",
+                                  perf_probe.sample_host_performance(page))
+                        except Exception as exc:
+                            print("Host scheduling qualification unavailable:", type(exc).__name__, str(exc))
+                            print("Exit fullscreen if active; continue manual gameplay/save qualification.")
+                        print("These samples measure browser scheduling, not actual guest FPS or input/audio latency.")
                     if args.export_generated_save:
                         target = args.export_generated_save
                         previous_sha = args.save_sha256

@@ -1,0 +1,174 @@
+"""Executable synthetic regressions for private browser scheduling evidence."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import os
+import unittest
+
+SPEC = importlib.util.spec_from_file_location(
+    "probe", Path(__file__).resolve().parent / "browser/colditz-private-performance-probe.py")
+PROBE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PROBE)
+
+# Actual browser-side program, fake scheduling clock/DOM only.
+HARNESS = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {source,scenario}=JSON.parse(readFileSync(0,'utf8'));
+let now=0, id=0, tasks=[], listeners=new Map(), disconnected=0;
+const schedule=(fn,at)=>{tasks.push({id:++id,fn,at});return id};
+const cancel=i=>{tasks=tasks.filter(t=>t.id!==i)};
+const events={
+  addEventListener:(name,cb)=>listeners.set(name,cb),
+  removeEventListener:(name,cb)=>{if(listeners.get(name)===cb)listeners.delete(name)}
+};
+const border={getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
+  querySelector:()=>({width:640,height:480})};
+const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible',
+  fullscreenElement:null,hasFocus:()=>true,
+  querySelector:()=>scenario==='missing'?null:border,
+  documentElement:{scrollWidth:1024,scrollHeight:768}};
+Object.assign(globalThis,{document,window:events,innerWidth:1024,innerHeight:768,devicePixelRatio:1,
+  performance:{now:()=>now},setTimeout:(fn,delay)=>schedule(fn,now+delay),clearTimeout:cancel,
+  requestAnimationFrame:fn=>schedule(()=>fn(scenario==='bad-clock'?0:now),
+    now+(scenario==='stall'?10000:scenario==='slow'?100:20)),cancelAnimationFrame:cancel});
+globalThis.PerformanceObserver=class {
+  static supportedEntryTypes=scenario==='unsupported'?[]:['longtask'];
+  observe(){}
+  takeRecords(){return scenario==='slow'?[{duration:101}]:[]}
+  disconnect(){disconnected++}
+};
+const resultPromise=eval('('+source+')')();
+if(scenario==='visibility')schedule(()=>{document.visibilityState='hidden';listeners.get('visibilitychange')()},100);
+if(scenario==='resize')schedule(()=>listeners.get('resize')(),100);
+if(scenario==='fullscreen')schedule(()=>{document.fullscreenElement={};listeners.get('fullscreenchange')()},100);
+while(tasks.length){tasks.sort((a,b)=>a.at-b.at);const t=tasks.shift();now=t.at;t.fn()}
+const result=await resultPromise;
+assert.equal(listeners.size,0);
+assert.equal(tasks.length,0);
+assert.equal(disconnected,['hidden','missing','unsupported'].includes(scenario)?0:1);
+console.log(JSON.stringify(result));
+"""
+
+
+class FakePage:
+    def __init__(self, result, fullscreen=False, failure=None):
+        self.viewport_size = {"width": 900, "height": 600}
+        self.result = result
+        self.fullscreen = fullscreen
+        self.failure = failure
+        self.sizes = []
+    def evaluate(self, expression):
+        if expression != PROBE.SAMPLE:
+            return self.fullscreen
+        if self.failure:
+            raise self.failure
+        result = dict(self.result)
+        result["before"] = {"viewport": [self.viewport_size["width"], self.viewport_size["height"]]}
+        return result
+    def set_viewport_size(self, size):
+        self.viewport_size = size
+        self.sizes.append(size)
+    def wait_for_timeout(self, _):
+        pass
+    def is_closed(self):
+        return False
+
+
+class PerformanceEvidence(unittest.TestCase):
+    def sample(self, scenario):
+        result = subprocess.run(["node", "--input-type=module", "-e", HARNESS],
+            input=json.dumps({"source":PROBE.SAMPLE,"scenario":scenario}),
+            capture_output=True,text=True,check=True,timeout=10)
+        return json.loads(result.stdout)
+
+    def test_normal_rate_uses_intervals_and_observed_span(self):
+        s = self.sample("normal")
+        self.assertTrue(s["complete"])
+        self.assertEqual(s["observedSpanMs"], 6000)
+        self.assertEqual(s["rafCallbacks"], 301)
+        self.assertEqual(s["rafRateHz"], 50)
+        self.assertEqual(s["medianMs"],20)
+        self.assertEqual(s["firstCallbackDelayMs"],20)
+        self.assertEqual(s["longTasks"],0)
+        self.assertTrue(s["longTaskSupported"])
+        self.assertEqual(s["before"]["backingSize"],[640,480])
+
+    def test_slow_scheduling_reports_long_gaps(self):
+        s = self.sample("slow")
+        self.assertTrue(s["complete"])
+        self.assertEqual(s["gapsOver50Ms"],60)
+        self.assertEqual(s["p95Ms"],100)
+        self.assertEqual(s["longTasks"],1)
+        self.assertEqual(s["longestTaskMs"],101)
+
+    def test_missing_long_tasks_api_is_not_zero(self):
+        s = self.sample("unsupported")
+        self.assertTrue(s["complete"])
+        self.assertFalse(s["longTaskSupported"])
+        self.assertIsNone(s["longTasks"])
+        self.assertIsNone(s["longestTaskMs"])
+
+    def test_interrupted_or_missing_samples_are_incomplete(self):
+        for scenario, reason in (
+            ("stall","frame-watchdog"),("hidden","not-visible"),
+            ("missing","canvas-unavailable"),("visibility","visibility-changed"),
+            ("resize","viewport-resized"),("fullscreen","fullscreen-changed"),
+            ("bad-clock","invalid-frame-clock")):
+            with self.subTest(scenario=scenario):
+                result = self.sample(scenario)
+                self.assertFalse(result["complete"])
+                self.assertEqual(result["reason"],reason)
+
+    def test_desktop_mobile_desktop_and_restore(self):
+        page = FakePage({"complete":True,"reason":"complete"})
+        result = PROBE.sample_host_performance(page)
+        self.assertEqual(len(result),3)
+        self.assertEqual(page.sizes,[{"width":1024,"height":768},{"width":390,"height":844},
+            {"width":1024,"height":768},{"width":900,"height":600}])
+
+    def test_stop_on_incomplete_and_restore_on_error(self):
+        page = FakePage({"complete":False,"reason":"frame-watchdog"})
+        self.assertEqual(len(PROBE.sample_host_performance(page)),1)
+        self.assertEqual(page.viewport_size,{"width":900,"height":600})
+        page = FakePage({},failure=RuntimeError("fixture blocked"))
+        with self.assertRaises(RuntimeError):
+            PROBE.sample_host_performance(page)
+        self.assertEqual(page.viewport_size,{"width":900,"height":600})
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_chromium_synthetic_geometry(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width":900,"height":600})
+                page.set_content("""<style>body{margin:0}.emscripten_border{width:min(640px,100vw)}
+                  canvas{display:block;width:100%;height:auto}</style>
+                  <div class="emscripten_border"><canvas id="canvas" width="640" height="480"></canvas></div>""")
+                result = PROBE.sample_host_performance(page)
+                self.assertEqual(len(result),3,result)
+                for sample in result:
+                    self.assertTrue(sample["complete"],sample)
+                    self.assertGreater(sample["rafRateHz"],0)
+                    self.assertEqual(sample["before"]["backingSize"],[640,480])
+                    self.assertEqual(sample["after"]["scrollSize"][0],sample["after"]["viewport"][0])
+                self.assertEqual(page.viewport_size,{"width":900,"height":600})
+            finally:
+                browser.close()
+
+    def test_do_not_resize_fullscreen_or_uncontrolled_viewport(self):
+        page = FakePage({},fullscreen=True)
+        with self.assertRaises(ValueError):
+            PROBE.sample_host_performance(page)
+        self.assertEqual(page.sizes,[])
+        page = FakePage({})
+        page.viewport_size = None
+        with self.assertRaises(ValueError):
+            PROBE.sample_host_performance(page)
+        self.assertEqual(page.sizes,[])
+
+
+if __name__ == "__main__":
+    unittest.main()
