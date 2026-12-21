@@ -5811,7 +5811,7 @@ function drawDynamicLighting(){
   if(focus.torchMs>0){
     const s=ws(focus.rx,focus.ry),pulse=r291FlamePulse(now,r291TorchSeed(focus),animateFx),flicker=animateFx?.96+.35*(pulse-1):1;
     const moving=Math.abs((focus.x??focus.rx)-focus.rx)+Math.abs((focus.y??focus.ry)-focus.ry)>.025;
-    const pose=r286PlayerPresentationPose(focus,moving,now,!animateFx),origin=window.CCGDungeonPlayerFrameArt?.lastTorchOrigin?.(focus,now,C.tile)||r291CarriedTorchOrigin(s.x+C.tile/2+Number(pose.x||0),s.y+C.tile/2+Number(pose.y||0),focus.dir||{x:1,y:0},C.tile);
+    const pose=r286PlayerPresentationPose(focus,moving,now,!animateFx),origin=globalThis.CCGDungeonPlayerFrameArt?.lastTorchOrigin?.(focus,now,C.tile)||r291CarriedTorchOrigin(s.x+C.tile/2+Number(pose.x||0),s.y+C.tile/2+Number(pose.y||0),focus.dir||{x:1,y:0},C.tile);
     lightPool(s.x+C.tile/2,s.y+C.tile/2,C.player.torchRadius*C.tile*flicker,"255,177,67",severe?.15:.21*pulse,14,severe?"255,177,67":"180,95,37",severe?"255,177,67":"255,197,100");
     if(!severe)lightPool(origin.flameX,origin.flameY,C.tile*3.2,"255,229,139",.18*pulse,6)
   }

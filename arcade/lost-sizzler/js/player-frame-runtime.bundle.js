@@ -50,7 +50,7 @@ function actorState(p,pose="idle",now=0,still=false,visual=null){
   const canonical=pose&&typeof pose==="object",action=canonical&&Object.hasOwn(PHASE_COUNTS,pose.state)?pose.state:null;
   const melee=action==="melee"||(!canonical&&["windup","strike"].includes(pose));
   const d=(melee&&p?._meleeSwingDir)||p?.dir||{};
-  const dir=d.y>0?"south":d.x>0?"east":d.y<0?"north":d.x<0?"west":"east";
+  const dir=d.y>0?"south":d.y<0?"north":d.x<0?"west":"east";
   const gun=visual?Boolean(visual.gun):Boolean(!melee&&p?.firearmUnlocked&&p?.weapon&&(Number(p.mana)>0||action==="fire"||pose==="fire"));
   const raw=String(visual?.pattern||p?.weapon?.patternOverride||p?.weapon?.id||"pulse").toLowerCase();
   const id=gun?(GUNS.includes(raw)?raw:"pulse"):MELEE.includes(p?.meleeWeapon?.id)?p.meleeWeapon.id:MELEE[0];
@@ -347,10 +347,18 @@ function geometry(q){
   if(hurt>=0&&!q.still){const flinch=[-1,1,0,2][hurt];weaponGrip[1]+=flinch;torchGrip[1]-=flinch;}
   // Four cardinal torso profiles; for diagonal aim, bias the held weapon's
   // angle toward lateral aim. Canonical directional combat FX retain true aim.
-  if(!side&&q.aim!==0){
+  if(!side&&q.aim!==0&&!GUNS.includes(q.weapon)){
     angle+=(back?1:-1)*q.aim*.12;
     if(back)weaponGrip[0]=Math.min(42,weaponGrip[0]);
     if(!back&&weaponGrip[0]<21&&angle>2.6)weaponGrip[0]=21;
+  }
+  if(GUNS.includes(q.weapon)&&(q.action==="fire"||q.pose==="fire"||q.aim!==0)){
+    // Cardinal body profile is a visual choice; the barrel and muzzle use
+    // the full actual attack vector. West receives the existing raster mirror.
+    angle=side?0:Math.atan2(back?-1:1,q.aim);
+    if(!side&&q.aim!==0)weaponGrip[0]=back?40:23;
+    // Keep long barrels within the 64px authored frame at vertical angles.
+    if(!side&&!back)weaponGrip[1]=Math.min(weaponGrip[1],36);
   }
   return {side,back,mirror,dy,weaponGrip,torchGrip,angle,
     left:[side?28:27,50-lLift,side?lOff:-lOff],right:[side?35:36,50-rLift,side?rOff:-rOff],

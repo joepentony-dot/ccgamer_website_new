@@ -71,7 +71,9 @@ function executeAuthoritativeFire(p,requestedDirection=null,source="buffered"){
     return false
   }
   try{
+    const ammoBefore=Number(p?.mana||0);
     const fired=Boolean(owner(p,direction));
+    if(fired&&run?.tutorialSandbox&&host?.trainingFixture?.id==="combat-basics"&&p?.firearmUnlocked&&Number(p.mana)<ammoBefore)host.trainingFixture.firearmFired=true;
     traceAuthoritativeFire("executor-result",p,{source,fired,ammo:Number(p?.mana||0)});
     return fired
   }catch(error){
@@ -289,8 +291,7 @@ function r417BumpNpc(p,target,dash){
   if(!p||!target||mode!=="playing"||dash||md(p,target.npc)!==1)return false;
   if(target.kind==="shop")return Boolean(openShop(target.npc,p));
   if(target.kind==="instructor"){
-    showToast("MASTER GARRICK · "+target.npc.title,target.npc.copy,"gold",10000,{retain:true});
-    return true;
+    return r491InstructorDialogue(target.npc);
   }
   if(target.kind==="quest"||target.kind==="resident")return r418OpenDialogue(p,target);
   // Rescue is a companion encounter, not a contract acceptance.
@@ -808,6 +809,24 @@ function r418OpenDialogue(p,target){
   r418Dialogue={panel,buttons,p,target,padArmed:false,padPrevious:{},index:buttons.indexOf(cancel)};
   mode="questdialogue";input.clear();fireBuffer1=fireBuffer2=0;
   cancel.focus({preventScroll:true});return true;
+}
+// RPG-style lower dialogue panel. Reuse the existing keyboard/controller
+// dialogue owner so gameplay and every hazard are paused while reading.
+function r491InstructorDialogue(npc){
+  if(mode!=="playing"||r418Dialogue||!run?.tutorialSandbox||!npc)return false;
+  const panel=document.createElement("div");panel.id="r491-training-dialogue";panel.className="overlay";
+  panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-labelledby","r491-training-title");
+  panel.style.cssText="z-index:10150;display:flex;align-items:flex-end;justify-content:center;padding:clamp(10px,3vw,32px);box-sizing:border-box";
+  const card=document.createElement("div");card.className="panel shop-panel-card";card.style.cssText="width:min(720px,100%);max-height:75vh;overflow:auto;text-align:left;background:#171b25;border:2px solid #d3ae70;border-radius:12px;padding:clamp(14px,3vw,26px);box-shadow:0 8px 40px #000b;color:#f7f0df";
+  const add=(tag,copy)=>{const el=document.createElement(tag);el.textContent=copy;card.append(el);return el};
+  const name=add("div","Master Garrick · Training Grounds");name.style.cssText="color:#e6c88c;font:600 16px/1.4 system-ui,sans-serif";
+  const title=add("h2",npc.title);title.id="r491-training-title";title.style.cssText="font:700 clamp(19px,3vw,27px)/1.25 system-ui,sans-serif;margin:8px 0";
+  const speech=add("p",npc.copy);speech.style.cssText="font:400 clamp(16px,2.5vw,20px)/1.55 system-ui,sans-serif;letter-spacing:normal;margin:12px 0;color:#faf7ee";
+  const hint=add("p","Move or attack only after closing this dialogue. Speak to me again for a reminder.");hint.style.cssText="font:400 14px/1.4 system-ui,sans-serif;color:#dfd2ba";
+  const button=add("button","Begin practice");button.type="button";button.className="primary";button.style.cssText="min-height:46px;font:600 16px system-ui,sans-serif";button.onclick=r418CloseDialogue;
+  panel.append(card);(UI.shop?.parentElement||document.body).append(panel);
+  r418Dialogue={panel,buttons:[button],p:p1,target:{npc,kind:"instructor"},padArmed:false,padPrevious:{},index:0};
+  mode="questdialogue";input.clear();fireBuffer1=fireBuffer2=0;button.focus({preventScroll:true});return true;
 }
 function r418DialogueKey(e){
   const d=r418Dialogue;if(!d||mode!=="questdialogue")return;
@@ -1633,7 +1652,7 @@ function enforceCanonicalDeathState(p){
     return processed
   }finally{runtimeDeathRecovery.delete(p)}
 }
-function updateCamping(p,dt){if(window.CCGLostSizzlerOnboardingV120?.state?.active||SYS.inSanctuary(world,p.x,p.y)){resetCamp(p,true);return}let c=campStates.get(p.id);if(!c){resetCamp(p);c=campStates.get(p.id)}const moved=p.x!==c.lastX||p.y!==c.lastY;if(c.active){if(Math.hypot(p.x-c.originX,p.y-c.originY)>=C.camping.resetDistance){resetCamp(p,true);return}c.lastX=p.x;c.lastY=p.y}else if(moved){resetCamp(p,true);return}c.elapsed+=dt;if(c.elapsed<C.camping.graceMs)return;if(!c.active){c.active=true;c.originX=p.x;c.originY=p.y;c.nextBlast=150;c.blastCount=0;S.sfx("campwarn");run.alert=Math.min(100,run.alert+14);showToast("60 SECONDS IDLE — LEAVE THE ZONE","Every second blast targets you for 1 HP. Move six tiles away to stop the barrage.","red",7500)}c.nextBlast-=dt;if(c.nextBlast<=0){c.blastCount++;let q;if(c.blastCount%C.camping.directBlastEvery===0)q={x:p.x,y:p.y,direct:true};else{const a=[];for(let dy=-C.camping.zoneRadius;dy<=C.camping.zoneRadius;dy++)for(let dx=-C.camping.zoneRadius;dx<=C.camping.zoneRadius;dx++){const x=c.originX+dx,y=c.originY+dy;if(W.walkable(world.map,x,y,host)&&Math.hypot(dx,dy)<=C.camping.zoneRadius+.2)a.push({x,y})}q=a[Math.floor(Math.random()*a.length)]||{x:c.originX,y:c.originY}}hazards.push({x:q.x,y:q.y,life:C.camping.warningMs,maxLife:C.camping.warningMs,direct:!!q.direct,campOwner:p.id,originX:c.originX,originY:c.originY});c.nextBlast=C.camping.blastIntervalMs}}
+function updateCamping(p,dt){if(run?.tutorialSandbox||window.CCGLostSizzlerOnboardingV120?.state?.active||SYS.inSanctuary(world,p.x,p.y)){resetCamp(p,true);return}let c=campStates.get(p.id);if(!c){resetCamp(p);c=campStates.get(p.id)}const moved=p.x!==c.lastX||p.y!==c.lastY;if(c.active){if(Math.hypot(p.x-c.originX,p.y-c.originY)>=C.camping.resetDistance){resetCamp(p,true);return}c.lastX=p.x;c.lastY=p.y}else if(moved){resetCamp(p,true);return}c.elapsed+=dt;if(c.elapsed<C.camping.graceMs)return;if(!c.active){c.active=true;c.originX=p.x;c.originY=p.y;c.nextBlast=150;c.blastCount=0;S.sfx("campwarn");run.alert=Math.min(100,run.alert+14);showToast("60 SECONDS IDLE — LEAVE THE ZONE","Every second blast targets you for 1 HP. Move six tiles away to stop the barrage.","red",7500)}c.nextBlast-=dt;if(c.nextBlast<=0){c.blastCount++;let q;if(c.blastCount%C.camping.directBlastEvery===0)q={x:p.x,y:p.y,direct:true};else{const a=[];for(let dy=-C.camping.zoneRadius;dy<=C.camping.zoneRadius;dy++)for(let dx=-C.camping.zoneRadius;dx<=C.camping.zoneRadius;dx++){const x=c.originX+dx,y=c.originY+dy;if(W.walkable(world.map,x,y,host)&&Math.hypot(dx,dy)<=C.camping.zoneRadius+.2)a.push({x,y})}q=a[Math.floor(Math.random()*a.length)]||{x:c.originX,y:c.originY}}hazards.push({x:q.x,y:q.y,life:C.camping.warningMs,maxLife:C.camping.warningMs,direct:!!q.direct,campOwner:p.id,originX:c.originX,originY:c.originY});c.nextBlast=C.camping.blastIntervalMs}}
 function updateHazards(dt){for(let i=hazards.length-1;i>=0;i--){const h=hazards[i];h.life-=dt;if(h.life>0)continue;hazards.splice(i,1);const owner=localPlayers().find(p=>p.id===h.campOwner);if(SYS.inSanctuary(world,h.x,h.y)||owner&&SYS.inSanctuary(world,owner.x,owner.y))continue;S.sfx("explosion");shake=Math.max(shake,h.direct?13:9);burst(h.x,h.y,P.orange,h.direct?16:12,h.direct?1.75:1.5);ring(h.x,h.y,P.red,h.direct?48:38);if(h.direct){const target=localPlayers().find(p=>p.id===h.campOwner);if(target&&Math.hypot(target.x-h.originX,target.y-h.originY)<C.camping.resetDistance)hurtPlayer(target,1,false,"anti-loitering blast")}}}
 function roomMoodFor(roomId){
   const room=world.rooms[roomId];if(!room)return "normal";
