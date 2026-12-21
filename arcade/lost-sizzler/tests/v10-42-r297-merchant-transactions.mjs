@@ -17,10 +17,10 @@ for(const kind of ["banishment","artefact","key","exitSigil","weapon","magicSack
 ok(P.merchantSaleUnit({kind:"torch",r115TrialSupply:true})===0,"trial supply");
 for(const amount of [0,-1,1.5,NaN,Infinity,100])ok(P.merchantQuote(p,0,amount)===null,"invalid quantity");
 ok(run.score===9321,"score unchanged");
-const bag={inventory:[{kind:"potion",qty:5},{kind:"potion",qty:1},{kind:"torch",qty:3},{kind:"teleport",qty:5},{kind:"mapReveal",qty:2}],inventorySlots:5,inventoryCapacityVersion:2,magicSacks:0};
+const bag={inventory:[{kind:"potion",qty:10},{kind:"potion",qty:1},{kind:"torch",qty:5},{kind:"teleport",qty:10},{kind:"mapReveal",qty:2}],inventorySlots:5,inventoryCapacityVersion:2,magicSacks:0};
 const purse={gold:45,score:500};
 for(const [tier,price] of [[1,10],[2,15],[3,20]]){const result=P.merchantBuySack(purse,bag);ok(result?.tier===tier&&result.price===price,"upgrade at tier "+tier)}
-ok(bag.inventory.length===4&&P.inventoryKindCount(bag,"potion")===6,"full bag consolidated without item loss");
+ok(bag.inventory.length===4&&P.inventoryKindCount(bag,"potion")===11,"full bag consolidated without item loss");
 ok(P.merchantBuySack(purse,bag)===null&&purse.gold===0&&purse.score===500,"cap/no charge");
 ok(P.merchantBuySack({gold:9},{magicSacks:0,inventory:[]})===null,"insufficient Gold");
 for(const kind of ["potion","torch","teleport"])ok(P.merchantSaleUnit({kind})<2,"no standard buy/sell profit");
