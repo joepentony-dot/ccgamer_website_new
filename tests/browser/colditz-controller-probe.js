@@ -12,6 +12,9 @@
     Escape: ['Escape',27,0]
   });
   const active = new Set();
+  // Keyboard and the controller ultimately share one guest keyboard. They
+  // must not both own a mapped key (SDL cannot tell which source released it).
+  const keyboardHeld = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false, session = 0;
   const engageThreshold = 0.55, releaseThreshold = 0.35;
@@ -98,6 +101,7 @@
       throw Error('Controller requires explicit user activation and selected index');
     }
     stop();
+    if (keyboardHeld.size) throw Error('Release gameplay keyboard keys before enabling controller');
     const selected = navigator.getGamepads()[selectedIndex];
     if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
     index = selectedIndex; waitingNeutral = true;
@@ -130,13 +134,36 @@
   }
   // Stop polling on focus loss; require an explicit new activation rather than
   // reviving a previously held button when focus returns.
-  addEventListener('blur', stop);
+  function stopForLifecycle() {
+    stop();
+    // Key releases may take place off-document. A new explicit activation
+    // is required; do not permanently retain an unobservable keyboard state.
+    keyboardHeld.clear();
+  }
+  addEventListener('blur', stopForLifecycle);
   // Lifecycle changes can suspend timers without a blur event. Never carry
   // active guest input through a frozen document or a back/forward restore.
-  addEventListener('pagehide', stop);
-  document.addEventListener('freeze', stop);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  addEventListener('pagehide', stopForLifecycle);
+  document.addEventListener('freeze', stopForLifecycle);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopForLifecycle(); });
+  function keyboardTakeover(e) {
+    // Browser-generated keyboard events (including real Playwright input)
+    // are trusted; our own dispatched controller events are not. Observe only
+    // mapped gameplay keys, not arbitrary text typed into the page.
+    if (!e.isTrusted || !Object.hasOwn(keys, e.code)) return;
+    if (e.type === 'keydown') keyboardHeld.add(e.code);
+    else keyboardHeld.delete(e.code);
+    // The capture listener releases synthetic keys BEFORE this native edge
+    // reaches the guest. Never cancel the physical keyboard event itself.
+    // An orphan trusted keyup can arrive after a refocus, so disarm on it too.
+    if (timer !== null) {
+      stop();
+      if (status) status.textContent = 'Controller off; keyboard in use — enable again';
+    }
+  }
+  addEventListener('keyup', keyboardTakeover, true);
   addEventListener('keydown', e => {
+    keyboardTakeover(e);
     if (e.code === 'Escape') setPrisoner(null);
     else if (/^F[1-4]$/.test(e.code)) {
       setPrisoner(Number(e.code[1]) - 1);
@@ -176,7 +203,12 @@
       }
       setPrisoner(sync.value === '' ? null : Number(sync.value));
       try { start(pads[0].index); }
-      catch { stop(); status.textContent = 'Selected controller unavailable; try again'; }
+      catch {
+        stop();
+        status.textContent = keyboardHeld.size
+          ? 'Release gameplay keyboard keys, then enable controller again'
+          : 'Selected controller unavailable; try again';
+      }
       enable.blur();
     });
     disable.addEventListener('click', stop);

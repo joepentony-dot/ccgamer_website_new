@@ -30,6 +30,7 @@ on:
       - 'docs/ai-work/colditz-boxedwine-164-keypad-audio-prime-candidate.json'
       - 'tests/browser/colditz-controller-probe.js'
       - 'tests/colditz-controller-probe.test.mjs'
+      - 'tests/test_colditz_controller_browser.py'
       - 'tests/browser/colditz-private-save-transfer.py'
       - 'tests/test_colditz_private_save.py'
       - 'tests/browser/colditz-private-performance-probe.py'
@@ -80,6 +81,7 @@ jobs:
             /tests/colditz-audio-prime.test.mjs
             /tests/browser/colditz-controller-probe.js
             /tests/colditz-controller-probe.test.mjs
+            /tests/test_colditz_controller_browser.py
             /tests/browser/colditz-private-save-transfer.py
             /tests/browser/colditz-private-gameplay-probe.py
             /tests/test_colditz_private_save.py
@@ -97,6 +99,10 @@ jobs:
         run: python -m pip install playwright==1.55.0
       - name: Install Playwright-pinned headless Chromium for directory selection
         run: python -m playwright install chromium --only-shell
+      - name: Verify private keyboard/controller handoff with synthetic inputs
+        env:
+          COLDITZ_NATIVE_CONTROLLER_FIXTURE: '1'
+        run: python -m unittest discover -s tests -p test_colditz_controller_browser.py -v
       - name: Verify private host scheduling diagnostics with synthetic inputs
         env:
           COLDITZ_NATIVE_PERF_FIXTURE: '1'

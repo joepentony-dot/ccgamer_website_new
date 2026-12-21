@@ -104,6 +104,7 @@ def run(args):
                 page.evaluate("()=>window.testPad.axes[0]=0")
                 expect(controller_status).to_have_text("Controller active; select current prisoner")
                 page.keyboard.press("Escape")
+                expect(controller_status).to_have_text("Controller off; keyboard in use — enable again")
                 page.wait_for_timeout(700)
                 page.keyboard.press("Space")
                 page.wait_for_timeout(700)
@@ -114,6 +115,8 @@ def run(args):
                 # cycling until an explicit keyboard selection. The original
                 # guest handles F1; select state follows the actual input.
                 expect(sync).to_have_value("")
+                page.get_by_role("button", name="Enable controller").click()
+                expect(controller_status).to_have_text("Controller active; select current prisoner")
                 page.evaluate("()=>window.testPad.buttons[5].pressed=true")
                 page.wait_for_timeout(350)
                 expect(sync).to_have_value("")
@@ -123,6 +126,8 @@ def run(args):
                 page.wait_for_timeout(200)
                 page.keyboard.up("F1")
                 expect(sync).to_have_value("0")
+                expect(controller_status).to_have_text("Controller off; keyboard in use — enable again")
+                page.get_by_role("button", name="Enable controller").click()
                 expect(controller_status).to_have_text("Controller active")
                 for expected in ("1", "2", "3", "0"):
                     page.evaluate("()=>window.testPad.buttons[5].pressed=true")
@@ -161,7 +166,7 @@ def run(args):
                 page.wait_for_timeout(500)
                 page.evaluate("()=>window.testPad=null")
                 expect(controller_status).to_have_text("Controller off")
-                print("Actual polling: held-stick arm gate, unknown/menu selection gated, explicit F1 sync, four shoulder selections, no repeated selection, same-slot replacement stops and explicitly re-arms, disconnect stops.", flush=True)
+                print("Actual polling: held-stick arm gate, unknown/menu selection gated, keyboard takeover and explicit re-enable, F1 sync, four shoulder selections, no repeated selection, same-slot replacement stops and explicitly re-arms, disconnect stops.", flush=True)
                 page.wait_for_timeout(3000)
                 snapshot = page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null")
                 print("Audio (output-frame units):", audio_diagnostics.summarise(snapshot), flush=True)

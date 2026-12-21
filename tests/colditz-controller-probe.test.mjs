@@ -206,3 +206,52 @@ test('pagehide and freeze release active keys and invalidate scheduled callbacks
   }
   assert.equal(f.canceled(),2);
 });
+
+
+test('trusted gameplay keyboard takes over held controller input before native delivery',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8,0,[15]));
+  const stale=f.callback();
+  // Synthetic controller events do not disarm the bridge.
+  f.callbacks.get('keydown')({type:'keydown',code:'ArrowRight',isTrusted:false});
+  assert.equal(f.canceled(),0);
+  // Unrelated typing is not tracked.
+  f.callbacks.get('keydown')({type:'keydown',code:'KeyA',isTrusted:true});
+  assert.equal(f.canceled(),0);
+  const keyboard={type:'keydown',code:'Numpad6',isTrusted:true};
+  f.callbacks.get('keydown')(keyboard);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],
+    ['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1);
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  const n=f.events.length;
+  f.setPad(f.pad(-0.8)); stale();
+  assert.equal(f.events.length,n);
+  f.callbacks.get('keyup')({type:'keyup',code:'Numpad6',isTrusted:false});
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  f.callbacks.get('keyup')({type:'keyup',code:'Numpad6',isTrusted:true});
+  f.bridge.start(0);
+  f.poll(f.pad(-0.8)); assert.equal(f.events.length,n);
+  f.poll(f.pad()); f.poll(f.pad(-0.8));
+  assert.equal(f.events.at(-1).code,'Numpad4');
+  assert.equal(f.events.at(-1).type,'keydown');
+});
+
+test('trusted prisoner/menu keys keep sync but hand controller ownership to keyboard',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0,0,[5])); assert.equal(f.sync.value,'1');
+  f.callbacks.get('keydown')({type:'keydown',code:'F4',isTrusted:true});
+  assert.equal(f.events.at(-1).code,'F2'); assert.equal(f.events.at(-1).type,'keyup');
+  assert.equal(f.sync.value,'3'); assert.equal(f.canceled(),1);
+  f.callbacks.get('keyup')({type:'keyup',code:'F4',isTrusted:true});
+  f.bridge.start(0); f.poll(f.pad());
+  f.callbacks.get('keyup')({type:'keyup',code:'ArrowRight',isTrusted:true}); // orphan after focus change
+  assert.equal(f.canceled(),2);
+  f.callbacks.get('keydown')({type:'keydown',code:'Escape',isTrusted:true});
+  assert.equal(f.sync.value,'');
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  f.callbacks.get('blur')();
+  f.setPad(f.pad()); f.bridge.start(0); f.poll(f.pad());
+  assert.equal(f.sync.value,'');
+});
