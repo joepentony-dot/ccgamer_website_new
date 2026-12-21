@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const s=fs.readFileSync(new URL('../js/game-play.js',import.meta.url),'utf8');
+const part=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const prop={x:3,y:1,id:'box',kind:'storage-box'},player={x:1,y:1,health:10};
+const host={items:[],blockingDecor:[],revision:0};
+const world={map:[[1,1,1,1,1],[1,0,0,0,1],[1,1,1,1,1]]};
+const ctx=vm.createContext({host,world,W:{woodenObjectiveAt:()=>({prop,room:{}})},window:{CCGLostSizzlerV142R8BreakableInteractionDirector:{damageBreakable:()=>({changed:true,destroyed:true,reward:{roomKey:'room',propId:'box',kind:'field-supplies',tier:3}})}},SYS:{lootForbiddenCells:()=>new Set(['3,1'])},r417PlayerWalkable:()=>true,localPlayers:()=>[player],S:{sfx(){}}});
+vm.runInContext(part('function r422ForbiddenLootCell(','function bossRewardCell(')+part('function damageFurnitureAt(','function projectileImpactFxAllowed('),ctx);
+assert.equal(ctx.damageFurnitureAt(3,1,1,player),true);
+assert.equal(host.items.length,1);assert.equal(host.items[0].x,2);assert.equal(host.items[0].kind,'potion');
+ctx.damageFurnitureAt(3,1,1,player);assert.equal(host.items.length,1);
+host.items=[{x:1,y:1,active:true},{x:2,y:1,active:true}];
+ctx.damageFurnitureAt(3,1,1,player);assert.equal(host.r434PendingLoot.length,1);
+ctx.damageFurnitureAt(3,1,1,player);assert.equal(host.r434PendingLoot.length,1);
+host.items.pop();ctx.r434RetryGuaranteedLoot(player);assert.equal(host.r434PendingLoot.length,0);assert.equal(host.items.at(-1).x,2);
+console.log('R436: nine container reward assertions passed');

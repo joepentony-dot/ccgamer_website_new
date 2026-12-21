@@ -1,9 +1,10 @@
 // Evidence-stage observer for the original Aztec Challenge CRT, including genuine Gauntlet success.
 // Native level 2 return card observed at frame 7005, artifact 16999117188.
-// Not a ranked host: full seven-challenge progression and restart are not qualified.
+// Not a ranked host: seven-challenge progression and authenticated rearm are not qualified.
 // Caller must independently verify the exact approved cartridge and fresh machine.
-import {readAztecScorecard,readAztecLocalScore} from "../../view/future-local-score.mjs";
+import {readAztecScorecard,readAztecLocalScore} from "../../view/future-local-score.mjs?ccg_rev=20261220_aztec_vermin_local_rehearsal_v1";
 const MAX_TRANSITION=12,STABLE=25;
+const VERMIN_D016=new Set([208,209,210,211,212,213,214,216]);
 const CODE=[
  [0x11ba,"a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10"],
  [0x1456,"f818b56069109560b56169009561b56269009562b56369009563"]
@@ -21,7 +22,7 @@ function scoreBCD(ram){
  return total;
 }
 export function createAztecFirstGauntletBoundary(){
- let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null;
+ let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null,templeClear=null,verminClear=null,hopaztecClear=null;
  const fail=()=>{phase="invalid";streak=0;return null;};
  function observe({ram,screenBase,vic,ran,frame}={}){
   if(["invalid","completed","unqualified-stage"].includes(phase))return null;
@@ -151,8 +152,8 @@ export function createAztecFirstGauntletBoundary(){
   }
   // Artifact 17079962937: 13909 card departure, 13911 exact active mode,
   // 15095 fifth loss in return mode, 15097 reset, 15100 card, 15124 stable.
-  // Only this original third-stage failure path is evidenced; a successful
-  // departure to stage four remains fail-closed and never yields a final.
+  // Temple clear native fixture: return at 15128, stage four and 3760
+  // at 15130, then scorecard at 15133. Clearance is never a final.
   if(phase==="stairs-cleared"){
    if(ram[3]!==0x33||ram[2]!==0||scoreBCD(ram)!==score)return fail();
    const p=card?.players[0];
@@ -178,7 +179,234 @@ export function createAztecFirstGauntletBoundary(){
    if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14)){
     score=points;phase="level3-returning";transition=0;return null;
    }
+   if(deaths<=4&&ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;phase="level3-success-returning";transition=0;return null;
+   }
    return fail();
+  }
+  if(phase==="level3-success-returning"||phase==="level3-success-reset"){
+   if(++transition>MAX_TRANSITION)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   if(phase==="level3-success-returning"&&!card&&ram[3]===0x33&&ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;return null;
+   }
+   if(ram[3]!==0x34||ram[2]!==0||!mode(screenBase,vic,0xc8,0x14))return fail();
+   score=points;
+   if(!card){phase="level3-success-reset";return null;}
+   if(phase!=="level3-success-reset")return fail();
+   const p=card.players[0];
+   if(p.level!==4||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level3-success-confirming";return null;
+  }
+  if(phase==="level3-success-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x34||ram[2]!==0||p.level!==4||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    templeClear=Object.freeze({kind:"aztec-temple-clear-evidence",level:4,phase:1,score,deaths,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="temple-cleared";
+   }
+   return null;
+  }
+  if(phase==="temple-cleared"){
+   if(ram[3]!==0x34||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   const p=card?.players[0];
+   if(p){if(p.level!==4||p.phase!==1||p.score!==score)return fail();return null;}
+   // Native card disappears at 15315, followed by exact Vermin entry mode.
+   if(!mode(screenBase,vic,0xc8,0x14))return fail();
+   deaths=0;transition=0;phase="level4-entering";return null;
+  }
+  if(phase==="level4-entering"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x34||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   if(mode(screenBase,vic,0xd8,0x1e)){phase="level4-active";transition=0;return null;}
+   if(card||!mode(screenBase,vic,0xc8,0x14))return fail();
+   return null;
+  }
+  if(phase==="level4-active"){
+   const points=scoreBCD(ram);
+   if(points===null||points<score||ram[3]!==0x34)return fail();
+   // Exact native entry/scroll modes observed through the three-loss fixture.
+   if(screenBase===0x0400&&vic?.d011===0x1b&&vic.d018===0x1e&&VERMIN_D016.has(vic.d016)){
+    if(ram[2]<deaths||ram[2]>deaths+1||ram[2]>4)return fail();
+    score=points;deaths=ram[2];return null;
+   }
+   // Original fifth loss at 17908: D016=C0, D018=14. The return
+   // card awards points after death, so wait for the settled score.
+   if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xc0,0x14)){
+    score=points;transition=0;phase="level4-returning";return null;
+   }
+   // Native successful route: D7/14 at 21836, unchanged loss count;
+   // next-level card at 21840, 4350 points. This must NOT end an attempt.
+   if(ram[2]===deaths&&mode(screenBase,vic,0xd7,0x14)){
+    score=points;transition=0;phase="level4-success-returning";return null;
+   }
+   return fail();
+  }
+  if(phase==="level4-success-returning"||phase==="level4-success-reset"){
+   if(++transition>MAX_TRANSITION)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   if(phase==="level4-success-returning"&&!card&&ram[3]===0x34&&ram[2]===deaths&&mode(screenBase,vic,0xd7,0x14)){
+    score=points;return null;
+   }
+   if(ram[3]!==0x35||ram[2]!==0||!mode(screenBase,vic,0xc8,0x14))return fail();
+   score=points;
+   if(!card){phase="level4-success-reset";return null;}
+   const p=card.players[0];
+   if(phase!=="level4-success-reset"||p.level!==5||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level4-success-confirming";return null;
+  }
+  if(phase==="level4-success-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x35||ram[2]!==0||p.level!==5||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    verminClear=Object.freeze({kind:"aztec-vermin-clear-evidence",level:5,phase:1,score,deaths,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="vermin-cleared";
+   }
+   return null;
+  }
+  if(phase==="vermin-cleared"){
+   if(ram[3]!==0x35||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   const p=card?.players[0];
+   if(p){if(p.level!==5||p.phase!==1||p.score!==score)return fail();return null;}
+   // Native Hopaztec begins directly from the level-five card in D8/1C
+   // at frame 21239, with score and loss count unchanged.
+   if(!mode(screenBase,vic,0xd8,0x1c))return fail();
+   deaths=0;phase="level5-active";return null;
+  }
+  if(phase==="level5-active"){
+   const points=scoreBCD(ram);
+   if(points===null||points<score||ram[3]!==0x35)return fail();
+   if(mode(screenBase,vic,0xd8,0x1c)){
+    if(ram[2]<deaths||ram[2]>deaths+1||ram[2]>4)return fail();
+    score=points;deaths=ram[2];return null;
+   }
+   // Native Hopaztec fifth death at 27605: exact D8/14 return,
+   // then loss reset and the 4680-point same-level card at 27609.
+   if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;transition=0;phase="level5-returning";return null;
+   }
+   // Genuine original-media clear at frame 24350 retains the pre-return loss count.
+   // Stage 6 card from 24354 was independently replayed, no final emitted.
+   if(ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;transition=0;phase="level5-success-returning";return null;
+   }
+   return fail();
+  }
+  if(phase==="level5-success-returning"||phase==="level5-success-reset"){
+   if(++transition>MAX_TRANSITION)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   if(phase==="level5-success-returning"&&!card&&ram[3]===0x35&&ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;return null;
+   }
+   if(ram[3]!==0x36||ram[2]!==0||!mode(screenBase,vic,0xc8,0x14))return fail();
+   score=points;
+   if(!card){phase="level5-success-reset";return null;}
+   const p=card.players[0];
+   if(phase!=="level5-success-reset"||p.level!==6||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level5-success-confirming";return null;
+  }
+  if(phase==="level5-success-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x36||ram[2]!==0||p.level!==6||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    hopaztecClear=Object.freeze({kind:"aztec-hopaztec-clear-evidence",level:6,phase:1,score,deaths,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="hopaztec-cleared";
+   }
+   return null;
+  }
+  if(phase==="hopaztec-cleared"){
+   if(ram[3]!==0x36||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   const p=card?.players[0];
+   if(p){if(p.level!==6||p.phase!==1||p.score!==score)return fail();return null;}
+   if(!mode(screenBase,vic,0xd8,0x1c))return fail();
+   deaths=0;phase="level6-active";return null;
+  }
+  if(phase==="level6-active"){
+   const points=scoreBCD(ram);
+   if(points===null||points<score||ram[3]!==0x36)return fail();
+   if(mode(screenBase,vic,0xd8,0x1c)){
+    if(ram[2]<deaths||ram[2]>deaths+1||ram[2]>4)return fail();
+    score=points;deaths=ram[2];return null;
+   }
+   // First fresh stage-six fifth loss at frame 26949, card at 26953.
+   if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;transition=0;phase="level6-returning";return null;
+   }
+   // A seventh-challenge clear is not yet qualified.
+   return fail();
+  }
+  if(phase==="level6-returning"||phase==="level6-reset-return"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x36)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   score=points;
+   if(!card){
+    if(phase==="level6-returning"&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14))return null;
+    if(ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level6-reset-return";return null;}
+    return fail();
+   }
+   const p=card.players[0];
+   if(phase!=="level6-reset-return"||ram[2]!==0||p.level!==6||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level6-confirming";return null;
+  }
+  if(phase==="level6-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x36||ram[2]!==0||p.level!==6||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    final=Object.freeze({kind:"aztec-sixth-challenge-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="completed";return final;
+   }
+   return null;
+  }
+  if(phase==="level5-returning"||phase==="level5-reset-return"){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x35)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   score=points;
+   if(!card){
+    if(phase==="level5-returning"&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14))return null;
+    if(ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level5-reset-return";return null;}
+    return fail();
+   }
+   const p=card.players[0];
+   if(phase!=="level5-reset-return"||ram[2]!==0||p.level!==5||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level5-confirming";return null;
+  }
+  if(phase==="level5-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x35||ram[2]!==0||p.level!==5||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    final=Object.freeze({kind:"aztec-fifth-challenge-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="completed";return final;
+   }
+   return null;
+  }
+  if(["level4-returning","level4-card-mode","level4-reset-return"].includes(phase)){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x34)return fail();
+   const points=scoreBCD(ram);
+   if(points===null||points<score)return fail();
+   score=points;
+   if(!card){
+    if(phase==="level4-returning"&&ram[2]===5&&mode(screenBase,vic,0xc0,0x14))return null;
+    if((phase==="level4-returning"||phase==="level4-card-mode")&&ram[2]===5&&mode(screenBase,vic,0xc8,0x14)){phase="level4-card-mode";return null;}
+    // Mixed high/low native route can reset directly from the C0 death return.
+    if((phase==="level4-returning"||phase==="level4-card-mode"||phase==="level4-reset-return")&&ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level4-reset-return";return null;}
+    return fail();
+   }
+   const p=card.players[0];
+   if(phase!=="level4-reset-return"||ram[2]!==0||p.level!==4||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level4-confirming";return null;
+  }
+  if(phase==="level4-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x34||ram[2]!==0||p.level!==4||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    final=Object.freeze({kind:"aztec-fourth-challenge-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="completed";return final;
+   }
+   return null;
   }
   if(phase==="level3-returning"||phase==="level3-reset-return"){
    if(++transition>MAX_TRANSITION||ram[3]!==0x33)return fail();
@@ -235,5 +463,5 @@ export function createAztecFirstGauntletBoundary(){
   }
   return null;
  }
- return Object.freeze({observe,get phase(){return phase;},get final(){return final;},get stageClear(){return stageClear;},get stairsClear(){return stairsClear;}});
+ return Object.freeze({observe,get phase(){return phase;},get final(){return final;},get stageClear(){return stageClear;},get stairsClear(){return stairsClear;},get templeClear(){return templeClear;},get verminClear(){return verminClear;},get hopaztecClear(){return hopaztecClear;}});
 }

@@ -58,3 +58,13 @@ export function validateGameArtwork(input, { path, maxBytes = 500 * 1024 } = {})
   if (!dimensions) errors.push('Image has no readable VP8, VP8L or VP8X WebP dimensions.');
   return { ok: errors.length === 0, errors, byteLength: bytes.length, ...dimensions };
 }
+
+
+// Constrain Git tree and Contents API paths to ordinary catalogue artwork.
+// Reject traversal, escaped separators, control characters and empty segments.
+export function isSafePublisherThumbnailPath(value) {
+  const prefix = 'resources/images/thumbnails/all/';
+  if (typeof value !== 'string' || !value.startsWith(prefix) || !/\.(?:png|jpe?g|webp)$/i.test(value)) return false;
+  const relative = value.slice(prefix.length);
+  return relative.split('/').every(segment => segment && segment !== '.' && segment !== '..' && !/[\\%\x00-\x1f\x7f]/.test(segment));
+}
