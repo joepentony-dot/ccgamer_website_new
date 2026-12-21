@@ -107,7 +107,12 @@ try{
    if(host.objective.type==="rescue"){
     const r=host.rescue;require(r,"scout absent");place(around(r)[0]);triggerRescue(p1);require(r.following,"scout did not follow");
     const ids=new Set();for(const door of host.doors.filter(d=>d.type==="room"&&!d.locked&&!d.open)){const id=door.groupId||door.id;if(ids.has(id))continue;ids.add(id);beginDoorOpening(door,1);assist.openedDoors++}
-    await wait(20);updateDoors();
+    // Some ordinary doors are already opening with their normal animation
+    // delay. Poll the real door owner until all unlocked room leaves open.
+    // Never force the open flag or shortcut any locked door.
+    const doorDeadline=performance.now()+2500;
+    do{await wait(20);updateDoors()}while(host.doors.some(d=>d.type==="room"&&!d.locked&&d.opening)&&performance.now()<doorDeadline);
+    require(!host.doors.some(d=>d.type==="room"&&!d.locked&&!d.open),"ordinary unlocked room-door opening did not settle");
     const cells=[];for(const id of world.sanctuaryRooms||[]){const room=world.rooms[id];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(walk({x,y}))cells.push({x,y})}cells.sort((a,b)=>d(a,r)-d(b,r));const target=cells.find(q=>SYS.pathStep(world,host,r,q,true));require(target,"no scout route to sanctuary "+JSON.stringify({scout:{x:r.x,y:r.y},candidates:cells.length,locked:host.doors.filter(q=>q.type==="room"&&(!q.open||q.locked)).map(q=>({id:q.id,room:q.roomId,locked:q.locked,open:q.open,opening:q.opening}))}));place(target);
     for(let n=0;n<500&&!r.rescued;n++)updateRescue();require(r.rescued,"scout escort failed at "+JSON.stringify(r));checks.push("scout escorted by actual path owner");
    }
