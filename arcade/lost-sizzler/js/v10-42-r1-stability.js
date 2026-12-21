@@ -183,18 +183,20 @@
         if(chest.locked&&player?.bronzeKeys<=0)return baseOpenChest(player,chest);
         if(!chest.loot){try{chest.loot=PGR.lootForChest(chest,run,Math.random)}catch(_){} }
         const preflightLoot=chest.loot||null;
+        const feedbackKey="chest-held:"+String(player?.id||"")+":"+String(chest.id||chest.x+","+chest.y);
         if(preflightLoot&&!chestInventoryCanTake(player,preflightLoot)){
           const name=chestLootName(preflightLoot);
           // A new deliberate chest interaction supersedes a stale reward guard.
           // Keep an already retained banner, then give the refusal its own
           // retained display. Repeated bumps must not flood the toast queue.
           chestFeedbackSequence++;stopChestConfirmationGuard();
-          const key="chest-held:"+String(player?.id||"")+":"+String(chest.id||chest.x+","+chest.y);
-          try{showToast("INVENTORY FULL — CHEST HELD",`${name} is inside. Free a Quick Inventory slot and reopen this chest; the reward will not be lost.`,"cyan",7500,{retain:true,queueIfRetained:true,dedupeKey:key})}catch(_){}
+          try{showToast("INVENTORY FULL — CHEST HELD",`${name} is inside. Free a Quick Inventory slot and reopen this chest; the reward will not be lost.`,"cyan",7500,{retain:true,queueIfRetained:true,dedupeKey:feedbackKey})}catch(_){}
           return false;
         }
         const beforeActive=chest.active,result=baseOpenChest(player,chest);
         if(beforeActive&&chest.active===false){
+          // Only the successfully opened chest cancels its own pending action.
+          try{if(typeof cancelActionToast==="function")cancelActionToast(feedbackKey)}catch(_){}
           const loot=chest.loot,name=chestLootName(loot),scoreReward=Math.max(0,safeNumber(chest.rewardScore)),xpReward=Math.max(0,safeNumber(chest.rewardXp)),feedbackOwner=++chestFeedbackSequence;
           setTimeout(()=>{
             try{

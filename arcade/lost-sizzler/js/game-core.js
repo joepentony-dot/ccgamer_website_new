@@ -90,7 +90,7 @@ function logEvent(){/* The old chat-style event stream is intentionally disabled
 function displayToast(entry){
   UI.toast.className=`pickup-toast ${entry.tone||"gold"}`;UI.toastTitle.textContent=entry.title;UI.toastText.textContent=entry.text;
   if(UI.toastIcon){const words=`${entry.title} ${entry.text}`.toLowerCase(),kind=words.includes("torch")?"torch":words.includes("potion")||words.includes("health")?"potion":words.includes("ammo")?"ammo":words.includes("banish")||words.includes("death stalker")?"banishment":words.includes("teleport")||words.includes("warp")?"teleport":words.includes("key")||words.includes("sigil")?"exitSigil":words.includes("game")?"game":words.includes("armour")?"armour":words.includes("weapon")?"weapon":words.includes("xp")||words.includes("level")?"xpOrb":"shrine";UI.toastIcon.innerHTML=itemIconSVG(kind,entry.title)}
-  UI.toast.classList.remove("show");requestAnimationFrame(()=>UI.toast.classList.add("show"));toastTimer=entry.duration||9000;retainedToast=Boolean(entry.retain);activeToastKey=String(entry.key||"");
+  UI.toast.classList.remove("show");toastTimer=entry.duration||9000;retainedToast=Boolean(entry.retain);activeToastKey=String(entry.key||"");requestAnimationFrame(()=>{if(toastTimer>0)UI.toast.classList.add("show")});
   try{window.dispatchEvent(new CustomEvent("ccg:toast-shown",{detail:{title:entry.title,text:entry.text,tone:entry.tone||"gold",duration:entry.duration||9000,retain:Boolean(entry.retain),ccgDialogueVoiceHandled:Boolean(entry.ccgDialogueVoiceHandled)}}))}catch(_){}
 }
 function showToast(title,text,tone="gold",duration=9000,options={}){
@@ -99,16 +99,34 @@ function showToast(title,text,tone="gold",duration=9000,options={}){
   // Action-required confirmations can retain their own display time without
   // taking the banner away from an already retained confirmation.
   if(entry.key&&((toastTimer>0&&activeToastKey===entry.key&&UI.toastTitle?.textContent===entry.title)||toastQueue.some(row=>row.key===entry.key)))return true;
-  if(retainedToast&&toastTimer>0&&(!entry.retain||options?.queueIfRetained===true)){if(options?.dropIfBusy)return false;toastQueue.push(entry);return true}
-  toastQueue.length=0;displayToast(entry);return true;
+  if(retainedToast&&toastTimer>0&&(!entry.retain||options?.queueIfRetained===true||activeToastKey)){if(options?.dropIfBusy)return false;toastQueue.push(entry);return true}
+  // Explicit retained confirmations can still supersede ordinary feedback,
+  // but must not discard a pending keyed action that has not been shown.
+  const required=toastQueue.filter(row=>row?.retain&&row.key);
+  toastQueue.length=0;toastQueue.push(...required);displayToast(entry);return true;
 }
 function updateToast(dt){
-  if(toastTimer<=0)return;toastTimer-=dt;if(toastTimer>0)return;UI.toast.classList.remove("show");retainedToast=false;activeToastKey="";
-  // A retained entry is only queued by explicit opt-in. Give that actionable
-  // feedback its full display before disposable ordinary messages; otherwise
-  // an ordinary interruption could clear it before the player ever sees it.
-  const required=toastQueue.findIndex(entry=>entry.retain);
-  const next=required<0?toastQueue.shift():toastQueue.splice(required,1)[0];if(next)displayToast(next);
+  if(toastTimer<=0)return;
+  // The major alert visually hides the pickup rail. Do not count hidden time
+  // against an active or queued keyed action; major alerts keep their priority.
+  if(typeof document!=="undefined"&&document.body?.dataset?.ccgMajorNotification==="true"&&
+    (activeToastKey||toastQueue.some(row=>row?.retain&&row.key)))return;
+  toastTimer-=dt;if(toastTimer>0)return;advanceToast();
+}
+function advanceToast(){
+  toastTimer=0;UI.toast.classList.remove("show");retainedToast=false;activeToastKey="";
+  // Keyed actions (held chest) outrank deferred dialogue and routine feedback.
+  // Preserve existing retained-before-ordinary behavior for other messages.
+  const required=toastQueue.findIndex(entry=>entry?.retain&&entry.key);
+  const retained=required>=0?required:toastQueue.findIndex(entry=>entry?.retain);
+  const next=retained<0?toastQueue.shift():toastQueue.splice(retained,1)[0];if(next)displayToast(next);
+}
+function cancelActionToast(key){
+  if(!key)return;
+  for(let i=toastQueue.length-1;i>=0;i--)if(toastQueue[i]?.key===key)toastQueue.splice(i,1);
+  // Stop the stale active warning immediately, including while a major
+  // alert hides the rail. Advance normally without discarding other actions.
+  if(activeToastKey===key)advanceToast();
 }
 function rememberTrail(p){let a=playerTrails.get(p.id);if(!a){a=[];playerTrails.set(p.id,a)}const last=a[a.length-1];if(!last||last.x!==p.x||last.y!==p.y){a.push({x:p.x,y:p.y});if(a.length>900)a.splice(0,a.length-900)}}
 function baseWeapon(){return{id:"pulse",name:"Pulse Blaster",displayName:"COMMON Pulse Blaster",rarity:"COMMON",power:1,delay:1,shots:1,ammo:1,element:"energy",ttl:18,mods:[],rating:1,desc:"Reliable single-shot blaster."}}
