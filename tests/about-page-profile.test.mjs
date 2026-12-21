@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,8 +46,8 @@ function dimensions(buffer) {
 }
 
 test('portrait is the only eager main photo and all image dimensions match actual bytes',()=>{
-    assert.equal(images.length,17);
-    assert.equal(images[0].src,'resources/images/aboutme/JOE_PROFILE_2026.webp');
+    assert.equal(images.length,23);
+    assert.equal(images[0].src,'resources/images/aboutme/JOE_PROFILE_REFINED_2026.webp');
     assert.equal(images[0].loading,'eager');
     assert.equal(images[0].fetchpriority,'high');
     for(const [i,img] of images.entries()) {
@@ -65,8 +66,31 @@ test('every archival photograph remains available through a safe original link',
         assert.ok(fs.existsSync(path.join(root,rel)),rel);
         assert.ok(main.includes('href="'+rel+'" target="_blank" rel="noopener noreferrer"'),rel);
     }
-    assert.match(main,/AI-assisted restoration of the studio photo/);
-    assert.match(main,/ROOM_ENHANCED_2026\.webp/);
+    assert.doesNotMatch(main,/AI-assisted restoration|ROOM_ENHANCED_2026\.webp/);
+    assert.match(main,/Samuel Tze Wing \(Sam\) &amp; Gizmo/);
+    assert.match(main,/not to feed him after midnight/);
+});
+
+test('all ten owner-supplied photographs are displayed unaltered with safe full-size links',()=>{
+    const ownerPhotos = {
+        'JOE_MICHELLE_HD_2026.webp': '09ec6c1af8292c9281d4e93ccd43f8e6f0a3f7cefad55ce96c52cf414981cacf',
+        'JOE_FAMILY_CHRISTMAS_2026.webp': '5da824be2a849c424a95d684416c142615ed59c9f586d2d2bc08418cc4c46e9b',
+        'JONATHAN_MONO_2026.webp': 'f6c71c7faa07d5b5891cfc8dbb246b103d5cc277a50da669ae5642de42c7e5b7',
+        'JOE_JONATHAN_HD_2026.webp': '6754b48c1f66f8239d89f32b3104d33848a922d639ff254341c2ab88e2f52fb0',
+        'STUDIO_OVERVIEW_HD_2026.webp': '0999495ff86e58c99a280541b9079fa2841d52ced8cde864165511320cf8573e',
+        'STUDIO_DESK_HD_2026.webp': '2c1b71f67421d67ef7cb21f2f5d98adc42e65f657c5e73c806c4ea38c539aaaa',
+        'STUDIO_COLLECTION_HD_2026.webp': 'b0fe8a7099734501d4cccc8a0e5fe7adfde4785c7756fd0e5ef26ae83eb333ba',
+        'JOE_MARTYN_HD_2026.webp': '651c62ede30584722cda27c1ab198256cf437b0c4f6ce9e7506fd633b6e3cc12',
+        'JOE_YELLOWBELLY_HD_2026.webp': '368a519e9f3960a985f4ce4f3d5fc8502b4f9e188925785a0682f6fc5c838120',
+        'JOE_SAM_WING_GIZMO_2026.webp': '59e1d1f4621946fabd8f14a0edbf655435a992e5cdf9dfe6e973d5b724160215'
+    };
+    for(const [file,sha] of Object.entries(ownerPhotos)) {
+        const rel='resources/images/aboutme/'+file;
+        assert.ok(main.includes('href="'+rel+'" target="_blank" rel="noopener noreferrer"'),rel);
+        assert.ok(images.some(img=>img.src===rel && img.class.includes('about-photo--original')),rel);
+        assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root,rel))).digest('hex'),sha,rel);
+    }
+    assert.match(css,/\.about-photo--original\s*\{\s*filter:\s*none/);
 });
 
 test('navigation sections, audio, responsive containment, and current metadata remain present',()=>{
@@ -80,7 +104,7 @@ test('navigation sections, audio, responsive containment, and current metadata r
     assert.match(css,/@media \(max-width: 720px\)/);
     assert.match(html,/<link rel="canonical" href="https:\/\/www\.cheekycommodoregamer\.co\.uk\/about\.html">/);
     assert.match(html,/data-ccg-sitewide-schema="about-html"/);
-    assert.match(html,/about\.css\?v=20261221-profile/);
+    assert.match(html,/about\.css\?v=20261221-photos/);
 });
 
 test('social sharing titles match the page title',()=>{
