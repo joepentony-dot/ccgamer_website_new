@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=n=>fs.readFileSync(new URL('../js/'+n,import.meta.url),'utf8');
+const g=read('game-play.js'),c=read('game-core.js');
+const host={items:[],chests:[],enemies:[],generators:[],revision:0,arenas:[{id:'a',roomId:0,triggered:true,wave:1}],doors:[{type:'room',roomId:0}]};
+const p1={x:1,y:1,health:10},world={map:[[1,1,1,1,1],[1,0,0,0,1],[1,1,1,1,1]],rooms:[{x:1,y:1,w:3,h:1,depth:4}]};
+let waves=0,doors=0;
+const ctx=vm.createContext({host,p1,world,run:{floor:5},localPlayers:()=>[p1],W:{roomAt:()=>0},SYS:{lootForbiddenCells:()=>new Set(['2,1']),lockRoomDoors(){}},r417PlayerWalkable:(m,x,y)=>m[y]?.[x]===0,PGR:{lootForChest:()=>['loot']},showToast(){},spawnArenaWave(){waves++},beginDoorOpening(){doors++}});
+vm.runInContext(g.slice(g.indexOf('function r422ForbiddenLootCell('),g.indexOf('function bossRewardCell('))+g.slice(g.indexOf('function updateArena('),g.indexOf('function updateTimed('))+c.slice(c.indexOf('function floorChallengeRewardCell('),c.indexOf('function floorChallengeReward(spec)')),ctx);
+ctx.updateArena();assert.equal(waves,1);assert.equal(host.chests.length,0);
+host.items.push({x:1,y:1,active:true});ctx.updateArena();assert.equal(doors,1);assert.equal(host.chests.length,0);assert.equal(host.r434PendingLoot.length,1);ctx.updateArena();assert.equal(host.r434PendingLoot.length,1);
+host.items=[];ctx.r434RetryGuaranteedLoot(p1);assert.equal(host.chests[0].x,1);assert.equal(host.chests[0].depth,9);assert.equal(host.chests[0].id,'arena-chest-f5-a');assert.equal(host.chests[0].loot[0],'loot');assert.equal(ctx.floorChallengeRewardCell(),null);
+ctx.SYS.lootForbiddenCells=()=>new Set();assert.equal(ctx.floorChallengeRewardCell().x,2);
+host.chests.push({x:2,y:1,active:true});assert.equal(ctx.floorChallengeRewardCell(),null);
+host.chests[1].active=false;assert.equal(ctx.floorChallengeRewardCell().x,2);
+ctx.r417PlayerWalkable=(m,x,y)=>m[y]?.[x]===0&&x!==2;assert.equal(ctx.floorChallengeRewardCell(),null);
+console.log('R443: 15 assertions passed');

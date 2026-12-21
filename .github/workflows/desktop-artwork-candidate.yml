@@ -19,6 +19,9 @@ on:
       - 'tests/desktop-artwork-turrican-native.mjs'
       - 'tests/desktop-artwork-turrican-browser.mjs'
       - 'js/ccg-c64/app.js'
+      - 'js/ccg-c64/coi-bootstrap.js'
+      - 'emulator/c64/index.html'
+      - 'tests/desktop-artwork-production-bootstrap.test.mjs'
       - 'tests/desktop-game-artwork-geometry.mjs'
       - 'resources/css/ccg-c64-desktop-cabinets.css'
       - 'js/ccg-c64/artwork/**'
@@ -52,7 +55,7 @@ jobs:
       - name: Execute offline identity and artwork adapter tests
         run: |
           python -m unittest discover -s tests -p test_desktop_game_overlay_routes.py -v
-          node --test tests/desktop-game-artwork-cabinet.test.mjs tests/desktop-game-artwork-runtime.test.mjs
+          node --test tests/desktop-game-artwork-cabinet.test.mjs tests/desktop-game-artwork-runtime.test.mjs tests/desktop-artwork-production-bootstrap.test.mjs
           python scripts/verify-desktop-immersive-serving.py
           node tests/desktop-immersive-serving-release.mjs
       - name: Verify native compilation selection against the original CRT
