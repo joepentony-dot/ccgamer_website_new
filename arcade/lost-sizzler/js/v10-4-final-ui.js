@@ -43,19 +43,36 @@
     return [...(run?.bankedGames||[]),...(run?.floorGames||[])].filter(Boolean);
   }
 
+  // R400: credits are a read-only view of the authoritative run ledger.
+  function r400Count(value){
+    const number=Number(value);return Number.isFinite(number)?Math.max(0,Math.floor(number)):0;
+  }
+  function r400EnemyRecap(runState){
+    const rows=(Array.isArray(runState?.enemyDefeats)?runState.enemyDefeats:[]).filter(row=>row&&r400Count(row.count)>0);
+    const total=rows.reduce((sum,row)=>sum+r400Count(row.count),0),kills=r400Count(runState?.stats?.kills);
+    return {rows,total,kills,unrecorded:Math.max(0,kills-total),excess:Math.max(0,total-kills)};
+  }
+  function r400JourneyStats(runState){
+    const st=runState?.stats||{};
+    return [["Rooms explored",st.rooms],["Chests opened",st.chests],["Champions defeated",st.champions],["Named enemies freed",st.namedDefeats],["Death caches recovered",st.deathCachesRecovered],["Deaths",st.deaths],["XP retained",runState?.bankedXP]].filter(([,v])=>v!=null&&Number.isFinite(Number(v))).map(([name,value])=>({name,value:r400Count(value)}));
+  }
+  function r400VictoryRelic(){
+    // Original pixel artwork; no external image or music dependency.
+    return '<svg class="r400-victory-relic" viewBox="0 0 96 96" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="#2b1923" d="M44 0h8v8h-8zM0 44h8v8H0zM88 44h8v8h-8zM44 88h8v8h-8z"/><path fill="#85573d" d="M44 6h8v8h8v8h8v8h8v8h8v20h-8v8h-8v8h-8v8h-8v8h-8v-8h-8v-8h-8v-8h-8v-8h-8V38h8v-8h8v-8h8v-8h8z"/><path fill="#f2cb7a" d="M44 10h8v8h8v8h8v8h8v8h4v12h-4v8h-8v8h-8v8h-8v8h-8v-8h-8v-8h-8v-8h-8v-8h-4V42h4v-8h8v-8h8v-8h8z"/><path fill="#4a2832" d="M44 18h8v8h8v8h8v8h8v12h-8v8h-8v8h-8v8h-8v-8h-8v-8h-8v-8h-8V42h8v-8h8v-8h8z"/><path fill="#210f20" d="M28 37h8v-8h8v8h8v-8h8v8h8v16h-8v8h-8v8h-8v-8h-8v-8h-8z"/><path fill="#90273d" d="M30 39h8v-8h4v8h12v-8h4v8h8v12h-8v8h-8v8h-4v-8h-8v-8h-8z"/><path fill="#f06a65" d="M34 39h8v4h-4v8h-4zM54 35h4v4h-4zM42 47h4v12h-4z"/><path fill="#ffd6a1" d="M35 39h4v4h-4zM57 41h4v4h-4z"/><path fill="#c58c4d" d="M46 10h4v6h-4zM14 46h6v4h-6zM76 46h6v4h-6zM46 80h4v6h-4z"/></svg>';
+  }
   function renderEnemyCredits(){
-    if(!UI?.endText)return;const rows=Array.isArray(run?.enemyDefeats)?run.enemyDefeats:[],total=rows.reduce((sum,row)=>sum+Number(row.count||0),0);
+    if(!UI?.endText)return;const {rows,total,unrecorded,excess}=r400EnemyRecap(run);
     const block=rows.length?rows.map((row,index)=>{
-      const initials=esc(row.initials||String(row.name||"Enemy").slice(0,2).toUpperCase()),fallback=row.avatar?`<img src="${esc(row.avatar)}" alt="">`:`<span class="v106-enemy-avatar-fallback">${initials}</span>`,avatar=`<canvas class="v106-enemy-avatar-canvas" data-enemy-avatar-index="${index}" width="64" height="64" role="img" aria-label="${esc(row.name||"Enemy")} in-game sprite"></canvas>${fallback}`;
-      const floors=(row.floors||[]).sort((a,b)=>a.floor-b.floor).map(f=>`F${Number(f.floor||1)} ×${Number(f.count||0)}`).join(" • ");
-      const killers=(row.killers||[]).map(k=>`${esc(k.name||"The Dungeon")} ×${Number(k.count||0)}`).join(" • ")||"The Dungeon";
-      return `<article class="v106-enemy-credit ${row.named?"named":""}"><span class="v106-enemy-avatar">${avatar}</span><div><h4>${esc(row.name||"Enemy")} <b>×${Number(row.count||0)}</b></h4><p>${esc(floors||"Floor unknown")}</p><small>${row.named?"Freed by":"Defeated by"}: ${killers}</small></div></article>`
-    }).join(""):'<div class="v104-credit-empty">No enemies were defeated on this run.</div>';
+      const initials=esc(row.initials||String(row.name||"Enemy").slice(0,2).toUpperCase()),fallback=row.avatar?`<img src="${esc(row.avatar)}" alt="">`:`<span class="v106-enemy-avatar-fallback">${initials}</span>`,avatar=`<canvas class="v106-enemy-avatar-canvas" data-enemy-avatar-index="${index}" hidden width="64" height="64" role="img" aria-label="${esc(row.name||"Enemy")} in-game sprite"></canvas>${fallback}`;
+      const floors=(Array.isArray(row.floors)?[...row.floors]:[]).filter(Boolean).sort((a,b)=>a.floor-b.floor).map(f=>`F${Number(f.floor||1)} ×${Number(f.count||0)}`).join(" • ");
+      const killers=(Array.isArray(row.killers)?row.killers:[]).filter(Boolean).map(k=>`${esc(k.name||"The Dungeon")} ×${Number(k.count||0)}`).join(" • ")||"The Dungeon";
+      return `<article class="v106-enemy-credit ${row.named?"named":""}"><span class="v106-enemy-avatar">${avatar}</span><div><h4>${esc(row.name||"Enemy")} <b>×${r400Count(row.count)}</b></h4><p>${esc(floors||"Floor unknown")}</p><small>${row.named?"Freed by":"Defeated by"}: ${killers}</small></div></article>`
+    }).join(""):`<div class="v104-credit-empty">${unrecorded?"No individual enemy records are available for this run.":"No enemies were defeated on this run."}</div>`;
     // Enemy entries do not depend on the async games catalogue: retain the
     // existing section and its focus target while game links are enriched.
     if(document.getElementById("v106-enemy-credits"))return;
-    UI.endText.insertAdjacentHTML("beforeend",`<section id="v106-enemy-credits" class="v104-retro-credits v106-enemy-credits"><h3>ENEMIES DEFEATED THIS RUN — ${total}</h3><div class="v106-enemy-grid">${block}</div>${rows.some(row=>row.named)?'<small>Named enemies are recorded as freed from the dungeon corruption, while all other enemies are recorded as defeated.</small>':""}</section>`);
-    document.querySelectorAll("#v106-enemy-credits [data-enemy-avatar-index]").forEach(canvas=>{const row=rows[Number(canvas.dataset.enemyAvatarIndex)];try{window.CCGRenderEnemyCreditAvatar?.(canvas,row)}catch(error){console.warn("Enemy credit avatar render failed",error)}})
+    UI.endText.insertAdjacentHTML("beforeend",`<section id="v106-enemy-credits" class="v104-retro-credits v106-enemy-credits"><h3>ENEMIES DEFEATED THIS RUN — ${total}</h3><p class="r400-ledger-summary">${rows.length} recorded enemy identities${unrecorded?` · ${unrecorded} additional defeats lack individual records`:excess?` · Recorded total exceeds run kill counter by ${excess}`:""}</p><div class="v106-enemy-grid">${block}</div>${rows.some(row=>row.named)?'<small>Named enemies are recorded as freed from the dungeon corruption, while all other enemies are recorded as defeated.</small>':""}</section>`);
+    document.querySelectorAll("#v106-enemy-credits [data-enemy-avatar-index]").forEach(canvas=>{const row=rows[Number(canvas.dataset.enemyAvatarIndex)];try{canvas.hidden=window.CCGRenderEnemyCreditAvatar?.(canvas,row)!==true}catch(error){console.warn("Enemy credit avatar render failed",error)}})
   }
 
   // R155: local-only, one-time post-victory relic. Existing runs and saved
@@ -241,16 +258,17 @@
     // The asynchronous C64 slug lookup renders retro credits again. Do not
     // restart music, replace DOM or restart the ceremony when it finishes.
     if(existing)return;
-    const highlights=finalRunHighlights(),crimson=awardCrimsonReward();
+    const highlights=finalRunHighlights(),crimson=awardCrimsonReward(),journey=r400JourneyStats(run);
     const chronicle=r286CampaignChronicle(highlights).map(row=>`<li class="${row.final?"r286-final-depth":""}"><span class="r286-depth-seal" aria-hidden="true">${String(row.floor).padStart(2,"0")}</span><span class="r286-depth-copy"><b>${esc(row.name)}</b><small>${row.final?"CITADEL CLEARED":"FLOOR CLEARED"}</small></span><span class="r286-depth-check" aria-hidden="true">✓</span></li>`).join("");
     updateCrimsonMenu();
     UI.endText.insertAdjacentHTML("afterbegin",`<section id="v108-completion-credits" class="v104-retro-credits v108-completion-credits v130-finale" aria-labelledby="v130-victory-heading">
       <div class="v130-cinematic-header">
         <span class="v130-victory-kicker">FLOOR ${highlights.floor} — THE FINAL DESCENT</span>
-        <span class="v130-victory-mark" aria-hidden="true"><span class="v130-mark-ring"><span class="v130-mark-core">CCG</span></span></span>
+        <span class="v130-victory-mark" aria-hidden="true">${r400VictoryRelic()}</span>
         <h3 id="v130-victory-heading">CAMPAIGN COMPLETE — BLOOD CITADEL CLEARED</h3>
         <p class="v130-victory-lead">The Blood Archivist is defeated. The Iron, Bone and Ash keys have served their purpose, and your escape from the Citadel is complete.</p>
       </div>
+      <div class="r400-victory-banner"><span>THE CRIMSON DUNGEONHEART</span><strong>FIFTEEN FLOORS · ONE COMPLETED QUEST</strong><small>Victory recorded in your adventure chronicle.</small></div>
       <div class="v130-final-chapters" aria-label="Campaign finale">
         <article class="v130-final-chapter"><b>01</b><div><strong>THE THREE KEYS</strong><span>Iron. Bone. Ash. The journey through all ${highlights.floor} floors is over.</span></div></article>
         <article class="v130-final-chapter"><b>02</b><div><strong>THE LAST GUARDIAN</strong><span>The Citadel's final keeper has fallen. The path out is yours.</span></div></article>
@@ -268,6 +286,7 @@
         <div><strong>${highlights.secrets}</strong><span>SECRETS FOUND</span></div>
         <div><strong>${highlights.elapsed}</strong><span>RUN TIME</span></div>
       </div>
+      ${journey.length?`<section class="r400-journey" aria-labelledby="r400-journey-heading"><h4 id="r400-journey-heading">THE ADVENTURER'S RECORD</h4><dl>${journey.map(row=>`<div><dt>${esc(row.name)}</dt><dd>${row.value.toLocaleString("en-GB")}</dd></div>`).join("")}</dl></section>`:""}
       <div class="v130-credits-navigation" aria-label="Jump to detailed credits">
         <button type="button" id="v130-jump-bestiary">Skip Ceremony — Enemy Bestiary</button>
         <button type="button" id="v130-jump-pickups">C64 Games Collected</button>
@@ -399,7 +418,20 @@
     @media(max-width:680px){.v130-victory-scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}.v130-victory-scoreboard>div:last-child{grid-column:span 2}.v130-victory-kicker{letter-spacing:1.1px}.v130-final-chapter{padding:10px 8px}}
     @media(prefers-reduced-motion:reduce){.v130-final-chapter{animation:none!important;transform:none!important}}
 
-    #end>.panel{width:min(900px,96%)!important;max-height:min(92vh,880px);overflow:auto}
+    #end>.panel{width:min(1060px,96%)!important;max-height:min(92vh,880px);overflow:auto}
+    .v130-finale .v130-victory-mark{height:144px;margin:10px auto 18px}
+    .r400-victory-relic{width:144px;height:144px;filter:drop-shadow(0 0 15px rgba(201,71,67,.42));image-rendering:pixelated}
+    .r400-victory-banner{display:grid;gap:6px;text-align:center;padding:15px 10px;margin:16px 0;background:linear-gradient(125deg,#48232a,#26151c 55%,#36271d);border:1px solid #a67d4d;box-shadow:inset 0 0 0 3px #170e16}
+    .r400-victory-banner>span{font-size:10px;letter-spacing:2px;color:#f0be83}.r400-victory-banner>strong{font:700 clamp(15px,2.4vw,24px)/1.25 Georgia,serif;color:#fff1cf}.r400-victory-banner>small{margin:0;color:#cfb3a3;font-size:11px}
+    .r400-journey{margin:16px 0;padding:14px;border:1px solid #886343;background:linear-gradient(135deg,#302321,#19141a);text-align:left}
+    .r400-journey h4{margin:0 0 10px;color:#efd3a1;font-size:13px;letter-spacing:1px}
+    .r400-journey dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin:0}
+    .r400-journey dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid #5a4739;min-width:0}
+    .r400-journey dt{font-size:12px;color:#e2d2c5;overflow-wrap:anywhere}.r400-journey dd{margin:0;font:bold 15px/1 Consolas,monospace;color:#ffe6ab}
+    .r400-ledger-summary{font-size:11px;color:#d4c4da;line-height:1.4;margin:0 0 12px}
+    .v106-enemy-avatar-canvas[hidden]{display:none!important}
+    @media(max-width:540px){.r400-journey dl{grid-template-columns:1fr}.r400-journey{padding:10px}.v130-finale .v130-victory-mark{height:112px}.r400-victory-relic{width:112px;height:112px}}
+    @media(prefers-reduced-motion:reduce){.r400-victory-relic{filter:none}}
     .v106-enemy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:8px}.v106-enemy-credit{display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center;padding:8px;border:1px solid rgba(108,236,255,.18);background:rgba(3,2,5,.42)}.v106-enemy-credit.named{border-color:rgba(255,216,90,.38)}.v106-enemy-avatar{position:relative;display:grid;place-items:center;width:54px;height:54px;border:1px solid rgba(108,236,255,.45);background:#120c1b;overflow:hidden}.v106-enemy-credit.named .v106-enemy-avatar{border-color:#ffd85a}.v106-enemy-avatar img,.v106-enemy-avatar-fallback,.v106-enemy-avatar-canvas{position:absolute;inset:0;width:100%;height:100%}.v106-enemy-avatar img{z-index:1;object-fit:cover;image-rendering:pixelated}.v106-enemy-avatar-fallback{z-index:1;display:grid;place-items:center;color:#6cecff;font-weight:bold;font-size:12px;background:radial-gradient(circle at 50% 35%,#2f2550,#090611 72%)}.v106-enemy-avatar-canvas{z-index:2;image-rendering:pixelated}.v106-enemy-credit h4{margin:0;color:#faf4ff;font-size:11px}.v106-enemy-credit h4 b{color:#ffd85a}.v106-enemy-credit p{margin:3px 0 0;color:#9f93ad;font-size:9px}.v106-enemy-credit small{margin-top:3px;color:#6cecff;font-size:9px}
   `;
   document.head.appendChild(style);

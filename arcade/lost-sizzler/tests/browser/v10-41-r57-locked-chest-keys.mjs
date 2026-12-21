@@ -140,22 +140,96 @@ try{
     if(PGR.inventoryCanAdd(p1,{kind:"potion",qty:1}))throw new Error("Full chest fixture has spare capacity");
     const row={id:"r57-locked-full",x:p1.x,y:p1.y,active:true,opened:false,locked:true,mimic:false,depth:2,loot:{kind:"potion",amount:1,qty:1,rarity:"COMMON",name:"COMMON Restoration Potion"}};
     host.chests=[row];
+    const beforeQueue=toastQueue.length, retainedBefore=Boolean(retainedToast&&toastTimer>0);
     const result=tryChest(p1,row.x,row.y);
-    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),toast:String(document.getElementById("pickup-title")?.textContent||"")};
+    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),toast:String(document.getElementById("pickup-title")?.textContent||""),retained:Boolean(retainedToast),key:activeToastKey,retainedBefore,queued:toastQueue.slice(beforeQueue).map(entry=>({title:String(entry.title),text:String(entry.text),retain:Boolean(entry.retain)}))};
   });
   assert.equal(held.result,false,`a full Quick Inventory must hold the chest rather than lose its reward: ${JSON.stringify(held)}`);
   assert.equal(held.opened,false,`a held locked chest must remain unopened: ${JSON.stringify(held)}`);
   assert.equal(held.active,true,`a held locked chest must remain available for retry: ${JSON.stringify(held)}`);
   assert.equal(held.keys,1,`a held locked chest must not consume its bronze key before the reward can be collected: ${JSON.stringify(held)}`);
-  assert.match(held.toast,/INVENTORY FULL|CHEST HELD/i,`the refusal must explain why the keyed chest did not open: ${JSON.stringify(held)}`);
+  const refusal=/INVENTORY FULL|CHEST HELD/i;
+  // A retained earlier confirmation owns the actual banner until expiry.
+  // Require a newly queued refusal, not a stale title, in that case, and
+  // still require the actual player-visible message before the retry.
+  if(!refusal.test(held.toast)){
+    assert.equal(held.retainedBefore,true,`only a retained banner may defer the refusal: ${JSON.stringify(held)}`);
+    assert.ok(held.queued.some(entry=>refusal.test(entry.title)&&entry.retain&&/Free a Quick Inventory slot|Free enough space/i.test(entry.text)),`the refusal must be newly queued with actionable feedback: ${JSON.stringify(held)}`);
+  }else{
+    assert.equal(held.retained,true,`an immediately displayed refusal must retain its own timing: ${JSON.stringify(held)}`);
+    assert.match(held.key,/^chest-held:/);
+  }
+  // The actionable refusal must survive actual animation frames, not simply
+  // appear synchronously during the chest call and be replaced next tick.
+  const visiblyRetained=()=>{
+    const rail=UI.toast,style=rail&&getComputedStyle(rail);
+    return /INVENTORY FULL|CHEST HELD/i.test(UI.toastTitle?.textContent||"")&&
+      retainedToast===true&&rail?.classList.contains("show")&&
+      style.display!=="none"&&style.visibility!=="hidden"&&Number(style.opacity)>0;
+  };
+  try{await page.waitForFunction(visiblyRetained,null,{timeout:30000});}
+  catch(error){
+    const state=await page.evaluate(()=>({title:UI.toastTitle?.textContent,timer:toastTimer,
+      retained:retainedToast,key:activeToastKey,major:document.body.dataset.ccgMajorNotification,
+      queue:toastQueue.map(({title,retain,key})=>({title,retain,key})),className:UI.toast?.className,
+      display:getComputedStyle(UI.toast).display,visibility:getComputedStyle(UI.toast).visibility}));
+    throw new Error("R57 real retained refusal never became visible: "+JSON.stringify(state),{cause:error});
+  }
+  const feedback=await page.evaluate(()=>{
+    showToast("R57 ORDINARY FOLLOW-UP","The retained refusal should own the banner.","cyan",6000);
+    return{title:String(UI.toastTitle?.textContent||""),text:String(UI.toastText?.textContent||""),retained:retainedToast,queued:toastQueue.some(entry=>entry.title==="R57 ORDINARY FOLLOW-UP")};
+  });
+  assert.match(feedback.title,refusal,`ordinary feedback must not replace the retained chest refusal: ${JSON.stringify(feedback)}`);
+  assert.match(feedback.text,/Free a Quick Inventory slot|Free enough space/i);
+  assert.equal(feedback.retained,true);
+  assert.equal(feedback.queued,true);
+  await page.waitForTimeout(250);
+  const visibleRefusal=await page.evaluate(()=>({title:String(UI.toastTitle?.textContent||""),shown:UI.toast?.classList.contains("show")&&getComputedStyle(UI.toast).display!=="none"&&getComputedStyle(UI.toast).visibility!=="hidden"&&Number(getComputedStyle(UI.toast).opacity)>0,retained:retainedToast}));
+  assert.match(visibleRefusal.title,refusal,`the refusal must explain why the keyed chest did not open: ${JSON.stringify({held,visibleRefusal})}`);
+  assert.equal(visibleRefusal.shown,true);assert.equal(visibleRefusal.retained,true);
+
+  // Independent review reproduced a queued refusal lost behind ordinary
+  // feedback. Recreate that ordering using the real still-locked chest,
+  // then advance precisely to the original retained banner's expiry.
+  const interruption=await page.evaluate(()=>{
+    const row=host.chests[0],beforeKeys=p1.bronzeKeys;
+    // Finish the already verified refusal before starting a separate queue-order case.
+    updateToast(toastTimer+1);
+    showToast("R57 PRIOR RETAINED CONFIRMATION","An earlier reward owns the banner.","gold",6000,{retain:true});
+    showToast("R57 COLLISION","Ordinary feedback is already queued.","cyan",6000);
+    const result=tryChest(p1,row.x,row.y);
+    const before=toastQueue.map(entry=>({title:entry.title,retain:entry.retain}));
+    const prior=UI.toastTitle.textContent;
+    updateToast(toastTimer+1);
+    const afterExpiry=UI.toastTitle.textContent;
+    showToast("R57 DOOR CLOSED","An ordinary interruption must not discard the refusal.","cyan",6000);
+    return {result,beforeKeys,keys:p1.bronzeKeys,opened:row.opened,active:row.active,
+      prior,before,afterExpiry,afterInterrupt:UI.toastTitle.textContent,
+      retained:retainedToast,queued:toastQueue.map(entry=>entry.title)};
+  });
+  assert.equal(interruption.result,false);
+  assert.equal(interruption.beforeKeys,interruption.keys);
+  assert.equal(interruption.opened,false);assert.equal(interruption.active,true);
+  assert.equal(interruption.prior,"R57 PRIOR RETAINED CONFIRMATION");
+  assert.equal(interruption.before[0]?.title,"R57 COLLISION");
+  assert.ok(interruption.before.slice(1).some(entry=>refusal.test(entry.title)&&entry.retain),
+    `held refusal must have been queued after ordinary feedback: ${JSON.stringify(interruption)}`);
+  assert.match(interruption.afterExpiry,refusal,`required feedback takes priority at expiry: ${JSON.stringify(interruption)}`);
+  assert.match(interruption.afterInterrupt,refusal);
+  assert.equal(interruption.retained,true);
+  assert.ok(interruption.queued.includes("R57 DOOR CLOSED"));
+  await page.waitForFunction(visiblyRetained,null,{timeout:30000});
+  await page.waitForTimeout(250);
+  assert.match(await page.locator("#pickup-title").textContent(),refusal);
 
   const retry=await page.evaluate(()=>{
     p1.inventory.pop();
     const row=host.chests[0];
     const result=tryChest(p1,row.x,row.y);
     const count=(p1.inventory||[]).filter(item=>item.kind==="potion").reduce((n,item)=>n+Math.max(1,Number(item.qty)||1),0);
-    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),count};
+    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),count,staleAction:activeToastKey.includes(row.id)||toastQueue.some(entry=>entry.key?.includes(row.id))};
   });
+  assert.equal(retry.staleAction,false,"a successful retry must retire only this chest warning");
   assert.equal(retry.result,true,`freeing one Quick Inventory slot must allow the same keyed chest to open: ${JSON.stringify(retry)}`);
   assert.equal(retry.opened,true);
   assert.equal(retry.active,false);

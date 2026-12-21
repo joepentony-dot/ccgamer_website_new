@@ -145,9 +145,9 @@ function verifyMerchantPracticeAndHookIsolation(read,assert){
   const plan=api.trainingChamberPlan("merchant-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
   const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
   const pos=api.prepareTrainingMerchant(world,host,run);assert(pos);const shop=host.shops.find(s=>s.id===host.trainingFixture.shopId);assert(shop&&api.SYS.inSanctuary(world,shop.x,shop.y));assert(api.W.playerWalkable(world.map,pos.x,pos.y,host));
-  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2,magicSacks:0};assert(api.seedTrainingMerchant(p,run,host));assert.equal(run.gold,12);assert(!api.noteTrainingMerchant(run,host,shop,"buy","magicSack"));
+  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2,magicSacks:0};assert(api.seedTrainingMerchant(p,run,host));assert.equal(api.PGR.stackLimit({kind:"potion"},p),10);assert.equal(run.gold,12);assert(!api.noteTrainingMerchant(run,host,shop,"buy","magicSack"));
   const q=api.PGR.merchantQuote(p,0,1),sold=api.PGR.merchantSell(run,p,q);assert(sold?.proceeds===1&&run.gold===13);assert(!api.PGR.merchantSell(run,p,q));assert(api.noteTrainingMerchant(run,host,shop,"sell",sold.kind,sold.quantity));
-  api.set(run,host,p,shop);assert(api.buyShopItem("potion"));assert.equal(run.gold,11);assert.equal(host.trainingFixture.merchantStage,2);assert(api.buyShopItem("magicSack"));assert.equal(run.gold,1);assert.equal(host.trainingFixture.merchantStage,3);assert.equal(api.score(),42);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(api.PGR.stackLimit({kind:"potion"},p),6);
+  api.set(run,host,p,shop);assert(api.buyShopItem("potion"));assert.equal(run.gold,11);assert.equal(host.trainingFixture.merchantStage,2);assert(api.buyShopItem("magicSack"));assert.equal(run.gold,1);assert.equal(host.trainingFixture.merchantStage,3);assert.equal(api.score(),42);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(p.magicSacks,1);assert.equal(api.PGR.stackLimit({kind:"potion"},p),11);
  }
  for(const [hook,guard] of [
   ["noteTrainingDefeat","if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingDefeat(run,host,e,attacker);"],
@@ -356,18 +356,20 @@ function verifyQuestPractice(read,assert){
  const si=play.indexOf("function triggerShrine("),sj=play.indexOf("\nfunction ",si+1);assert(si>=0&&sj>si);
  const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function r349ContractSpec(","function triggerTrader(")+play.slice(si,sj)+`
  let world,host,run,mode="playing";const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),S={sfx(){}},showToast=()=>{},updateQuests=()=>{},sync=()=>{};
- return {W,PGR,SYS,trainingChamberPlan,trainingObjective,r349QuestgiverInteraction,triggerShrine,set:(w,h,r)=>{world=w;host=h;run=r}};
+ return {W,PGR,SYS,trainingChamberPlan,r413TrainingLayout,trainingObjective,triggerShrine,plan:p=>r418ContractPlan(p,{npc:host.r349Questgiver,kind:"quest"}),commit:(p,q)=>r418CommitContract(p,{npc:host.r349Questgiver,kind:"quest"},q),set:(w,h,r)=>{world=w;host=h;run=r}};
  `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
   const plan=api.trainingChamberPlan("quest-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
-  const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
+  const {world,host}=api.r413TrainingLayout(api.PGR.floorSeed(run),run);assert.equal(world.rooms.length,1);assert.equal(host.enemies.length,0);
   const pos=api.SYS.prepareTrainingQuest(world,host,run);assert(pos);const f=host.trainingFixture,p={id:"P1",...pos,health:10,maxHealth:12,mana:100,maxMana:100,armor:0};api.set(world,host,run);const gold=run.gold;
-  assert(api.trainingObjective(run,host,p).includes("Approach"));api.r349QuestgiverInteraction(p);assert(!run.r349Contracts);
-  Object.assign(p,host.r349Questgiver);api.r349QuestgiverInteraction(p);const q=run.r349Contracts["1"];assert(q.name==="SISTER ROWAN"&&q.stat==="shrines");assert(!q.claimed);
-  api.r349QuestgiverInteraction(p);assert.equal(run.gold,gold);run.stats.shrines++;api.r349QuestgiverInteraction(p);assert(!q.claimed);run.stats.shrines--;
-  const shrine=host.shrines.find(s=>s.id===f.shrineId);Object.assign(p,shrine);api.triggerShrine(p);assert(!shrine.active);assert(api.trainingObjective(run,host,p).includes("Return"));api.r349QuestgiverInteraction(p);assert(!q.claimed);
-  Object.assign(p,host.r349Questgiver);api.r349QuestgiverInteraction(p);assert(q.claimed);assert.equal(run.gold,gold+q.gold);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));api.r349QuestgiverInteraction(p);assert.equal(run.gold,gold+q.gold);
-  const campaign=api.PGR.makeRun({difficulty,seed:plan.seed});api.set(world,host,campaign);api.r349QuestgiverInteraction(p);assert(!campaign.r349Contracts);
+  assert(api.trainingObjective(run,host,p).includes("Accept Quest"));assert.equal(api.plan(p),null);assert(!run.r349Contracts);
+  const npc=host.r349Questgiver;Object.assign(p,npc);assert.equal(api.plan(p),null,"Solid NPC tile is not an interaction position");
+  Object.assign(p,{x:npc.x-1,y:npc.y});const offer=api.plan(p);assert.equal(offer.action,"accept");assert(!run.r349Contracts,"Preview/decline never accepts");
+  assert(api.commit(p,offer));const q=run.r349Contracts["1"];assert(q.name==="SISTER ROWAN"&&q.stat==="shrines");assert(!q.claimed);
+  assert(!api.commit(p,api.plan(p)));assert.equal(run.gold,gold);run.stats.shrines++;assert.equal(api.plan(p).action,"progress");assert(!api.commit(p,api.plan(p)));assert(!q.claimed);run.stats.shrines--;
+  const shrine=host.shrines.find(s=>s.id===f.shrineId);Object.assign(p,shrine);api.triggerShrine(p);assert(!shrine.active);assert(api.trainingObjective(run,host,p).includes("Claim Reward"));assert.equal(api.plan(p),null);assert(!q.claimed);
+  Object.assign(p,{x:npc.x-1,y:npc.y});assert.equal(api.plan(p).action,"claim");assert(api.commit(p,api.plan(p)));assert(q.claimed);assert.equal(run.gold,gold+q.gold);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(!api.commit(p,api.plan(p)));assert.equal(run.gold,gold+q.gold);
+  const campaign=api.PGR.makeRun({difficulty,seed:plan.seed});api.set(world,host,campaign);assert.equal(api.plan(p),null);assert(!campaign.r349Contracts);
  }
  assert(read("game-render.js").includes('run.trainingChamber==="quest-basics"'));assert(read("v10-23-tutorial-guidance.js").includes('quest.id="training-quest-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("quest-basics")'));
 }
@@ -499,7 +501,7 @@ console.log("R373 Threshold exit gate, real campaign stairs authorization and is
 function verifySigilPractice(read,assert){
  const core=read("game-core.js"),campaign=read("v10-42-five-depth-campaign.js"),local=read("game-local-runtime.js"),play=read("game-play.js");
  const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
- const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(core,"function floorComplete(","\nfunction ")+cut(campaign,"    function isSigilPractice(","    function noteProgressionRecovery(")+cut(local,"function elementalDamage(","\nfunction ")+cut(local,"const r302ImpactOrigins=","function r290FurnitureBurst(")+cut(play,"function triggerSigilRoom(","function spawnPuzzleAmbush(")+cut(local,"function onCollectRequest(","\nfunction ")+`
+ const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(core,"function floorComplete(","\nfunction ")+cut(campaign,"    function isSigilPractice(","    function noteProgressionRecovery(")+cut(local,"function elementalDamage(","\nfunction ")+cut(local,"const r302ImpactOrigins=","function r290FurnitureBurst(")+cut(play,"function triggerSigilRoom(","function spawnPuzzleAmbush(")+cut(play,"function r417NpcAt(","function r417BumpNpc(")+cut(play,"function r422ForbiddenLootCell(","function bossRewardCell(")+cut(play,"function reconcileClearedSigilLockdown(","\nfunction ")+cut(local,"function onCollectRequest(","\nfunction ")+`
  let world,host,run,p1,mode="playing",score=0,wins=0;const input=new Set(),explored=new Map(),stats={elites:0},S={sfx(k){if(k==="win")wins++}},P={gold:"gold",cyan:"cyan",red:"red",blue:"blue",white:"white",purple:"purple",orange:"orange",pink:"pink"},performance={now:()=>1000},CFG=C,floorNumber=r=>Number(r.floor);
  const isDeathStalkerEnemy=e=>Boolean(e.deathStalker),showToast=()=>{},sync=()=>{},floatText=()=>{},burst=()=>{},ring=()=>{},knockEnemyAway=()=>{},recordEnemyDefeat=()=>{},onFX=()=>{},updateQuests=()=>{},awardXP=(p,xp,reason)=>PGR.gainXP(p,run,xp,reason),beginDoorOpening=d=>{d.open=true;d.opening=false},localPlayers=()=>[p1],findLocal=id=>id===p1.id?p1:null,resourcePickupBlock=()=>false,inventoryFullForPickup=()=>false,bankClearedFloorProgress=()=>{throw Error("campaign bank called")},onCollected=ev=>noteTrainingPickup(run,host,ev.item,p1);
  return {W,PGR,SYS,trainingChamberPlan,prepareTrainingSigil,seedTrainingExitMap,trainingObjective,completeTrainingExit,ensureInterimExit,triggerSigilRoom,damageEnemy,onCollectRequest,floorComplete,wins:()=>wins,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;wins=0;explored.clear()},explored};
@@ -576,24 +578,33 @@ function verifyR382Contracts(read,assert){
  const play=read("game-play.js"),a=play.indexOf("function r349ContractSpec("),b=play.indexOf("function triggerTrader(",a);assert(a>=0&&b>a);
  const window={},api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems;"+play.slice(a,b)+`
  let world,host,run,mode="playing";const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
- return {W,PGR,SYS,catalogue:r382ContractCatalogue,offer:r350ContractOffer,progress:r349ContractProgress,targets:r382ContractTargets,interact:r349QuestgiverInteraction,recordRoom:r351RecordContractRoom,set:(w,h,r)=>{world=w;host=h;run=r}};
+ return {W,PGR,SYS,catalogue:r382ContractCatalogue,offer:r350ContractOffer,progress:r349ContractProgress,targets:r382ContractTargets,plan:p=>r418ContractPlan(p,{npc:host.r349Questgiver,kind:"quest"}),commit:(p,q)=>r418CommitContract(p,{npc:host.r349Questgiver,kind:"quest"},q),depart:r418RecordQuestDeparture,recordRoom:r351RecordContractRoom,set:(w,h,r)=>{world=w;host=h;run=r}};
  `)(window,{getItem:()=>null,setItem:()=>{throw Error("unexpected write")}});
- const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,4);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
- assert.equal(titles.size,28);assert.equal(names.size,7);
+ const wearable=read("v10-42-r80-wearable-equipment.js"),effectSource=wearable.slice(wearable.indexOf("  function rarityIndex("),wearable.indexOf("  function escHtml("))+wearable.slice(wearable.indexOf("  function gearTierFor("),wearable.indexOf("  function r345GearIcon("));
+ window.CCGLostSizzlerV142R80WearableEquipment={effectValues:new Function("PGR",effectSource+"return effectValues")(api.PGR)};
+ const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,26);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
+ assert.equal(titles.size,26);assert.equal(names.size,7);
  let offers=0;const offered=new Set();
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(let floor=2;floor<=15;floor++){
-   const run=api.PGR.makeRun({difficulty,seed:"CCG-TRAINING-COMBAT-01"});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);
+   const run=api.PGR.makeRun({difficulty,seed:"R382-encounters-"+difficulty+"-"+floor});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);
    const first=api.offer(floor,host,world);if(!first)continue;offers++;offered.add(first.title);assert.equal(first.name,api.catalogue(floor)[0].name);
    const second=api.offer(floor,host,world,[first]);if(second){offers++;offered.add(second.title);assert(second.title!==first.title&&second.stat!==first.stat&&second.name===first.name)}
  }
- assert(offers>=56);assert(offered.size>=10);
+ assert(offers>=56);assert(offered.size>=7,"Generated actual offer variety: "+[...offered].join(", "));
+ // Independently exercise every authored contract, not just the first two
+ // choices a particular deterministic floor offers.
+ const fixture={sigilRoomId:2,enemies:[{id:"guard",alive:true,sigilDefender:true},{id:"champ",alive:true,champion:true}],arenas:[{id:"arena",cleared:false}],timedRooms:[{id:"timed",cleared:false}],memoryPuzzle:{id:"memory",solved:false},sequenceTorchPuzzle:{id:"torch",solved:false},weightBridge:{id:"bridge",thiefDefeated:false},rescue:{id:"rescue",rescued:false},generators:[{id:"gen",alive:true}],shrines:[{id:"shrine",active:true}],doors:[{id:"secret",type:"secret",hidden:true,locked:true}],enteredRoomIds:[0]};
+ const layout={startRoomId:0,rooms:Array.from({length:8},(_,id)=>({id}))},history=[];
+ for(let n=0;n<12;n++){const q=api.offer(2,fixture,layout,history,0);assert(q&&q.reward&&q.goal>0);assert(q.encounterTargets?.length>=q.goal||q.roomTargets?.length>=q.goal);history.push(q);}
+ assert.equal(new Set(history.map(q=>q.stat)).size,12);assert.equal(api.offer(2,fixture,layout,history,0),null);
  // Native ledger transaction and actual state transitions, without campaign progression.
  const floor=5,run=api.PGR.makeRun({difficulty:"ARCADE",seed:"R382-QUEST-TEST"});run.floor=floor;const world={startRoomId:0,rooms:[{id:0,x:0,y:0,w:10,h:10}],roomMap:Array.from({length:10},()=>Array(10).fill(0))};
  const host={r349Questgiver:{x:3,y:3},shrines:[{id:"a",active:true}],sequenceTorchPuzzle:{id:"torch",solved:false},enemies:[],enteredRoomIds:[0]};
- api.set(world,host,run);const p={x:3,y:3},gold=run.gold;api.interact(p);const first=run.r349Contracts["5"];assert.equal(first.stat,"shrines");run.stats.shrines++;api.interact(p);assert(first.claimed);assert.equal(run.gold,gold+first.gold);
- api.interact(p);assert.equal(run.r349Contracts["5"],first);p.x=6;api.interact(p);assert(first.r382Departed);p.x=3;api.interact(p);const second=run.r349Contracts["5"];assert.equal(second.stat,"torches");assert.equal(run.r382ContractHistory["5"][0].title,first.title);assert.equal(api.progress(run,second,host),0);api.interact(p);assert(!second.claimed);
- host.sequenceTorchPuzzle={id:"wrong",solved:true};assert.equal(api.progress(run,second,host),0);host.sequenceTorchPuzzle={id:"torch",solved:true};assert.equal(api.progress(run,second,host),1);api.interact(p);assert(second.claimed);assert.equal(run.gold,gold+first.gold+second.gold);
- p.x=6;api.interact(p);p.x=3;api.interact(p);assert.equal(run.r349Contracts["5"],second);assert.equal(run.gold,gold+first.gold+second.gold);
+ api.set(world,host,run);const p={x:2,y:3,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},gold=run.gold;const offer=api.plan(p);assert.equal(offer.action,"accept");assert(!run.r349Contracts);assert(api.commit(p,offer));
+ const first=run.r349Contracts["5"];assert.equal(first.stat,"torches");run.stats.torches++;assert(!api.commit(p,api.plan(p)));host.sequenceTorchPuzzle.solved=true;assert(api.commit(p,api.plan(p)));assert(first.claimed);assert.equal(run.gold,gold+first.gold);
+ assert(!api.commit(p,api.plan(p)));assert.equal(run.r349Contracts["5"],first);p.x=6;api.depart(p);assert(first.r382Departed);p.x=2;assert(api.commit(p,api.plan(p)));const second=run.r349Contracts["5"];assert.equal(second.stat,"shrines");assert.equal(run.r382ContractHistory["5"][0].title,first.title);assert.equal(api.progress(run,second,host),0);assert(!api.commit(p,api.plan(p)));assert(!second.claimed);
+ host.shrines=[{id:"wrong",active:false}];assert.equal(api.progress(run,second,host),0);host.shrines=[{id:"a",active:false}];assert.equal(api.progress(run,second,host),1);assert(api.commit(p,api.plan(p)));assert(second.claimed);assert.equal(run.gold,gold+first.gold+second.gold);
+ p.x=6;api.depart(p);p.x=2;assert(!api.commit(p,api.plan(p)));assert.equal(run.r349Contracts["5"],second);assert.equal(run.gold,gold+first.gold+second.gold);
  const saved=JSON.parse(JSON.stringify(run));assert.equal(api.progress(saved,saved.r349Contracts["5"],{}),1);
  for(const stat of ["arena","timed","rescue","memory","torches","bridge"]){const h={arenas:[{id:"a",cleared:false}],timedRooms:[{id:"t",cleared:false}],rescue:{rescued:false},memoryPuzzle:{solved:false},sequenceTorchPuzzle:{solved:false},weightBridge:{thiefDefeated:false}};const ids=api.targets(h,stat).map(q=>q.id),q={stat,goal:1,encounterTargets:ids};assert.equal(api.progress(run,q,h),0);h.arenas[0].cleared=h.timedRooms[0].cleared=h.rescue.rescued=h.memoryPuzzle.solved=h.sequenceTorchPuzzle.solved=h.weightBridge.thiefDefeated=true;assert.equal(api.progress(run,q,h),1)}
  return {offers,distinctOffered:offered.size};
@@ -605,25 +616,34 @@ function verifyR383Residents(read,assert){
  const play=read("game-play.js"),a=play.indexOf("function r349ContractSpec("),b=play.indexOf("function triggerTrader(",a);assert(a>=0&&b>a);
  const window={},api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems;"+play.slice(a,b)+`
  let world,host,run,mode="playing";const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
- return {W,PGR,SYS,spec:r349ContractSpec,resident:r383ResidentInteraction,entrance:r349QuestgiverInteraction,record:r351RecordContractRoom,progress:r349ContractProgress,set:(w,h,r)=>{world=w;host=h;run=r}};
+ return {W,PGR,SYS,spec:r349ContractSpec,plan:(p,npc,kind)=>r418ContractPlan(p,{npc,kind}),commit:(p,npc,kind,q)=>r418CommitContract(p,{npc,kind},q),record:r351RecordContractRoom,progress:r349ContractProgress,set:(w,h,r)=>{world=w;host=h;run=r}};
  `)(window,{getItem:()=>null,setItem:()=>{throw Error("unexpected write")}});
+ const wearable=read("v10-42-r80-wearable-equipment.js"),effectSource=wearable.slice(wearable.indexOf("  function rarityIndex("),wearable.indexOf("  function escHtml("))+wearable.slice(wearable.indexOf("  function gearTierFor("),wearable.indexOf("  function r345GearIcon("));
+ window.CCGLostSizzlerV142R80WearableEquipment={effectValues:new Function("PGR",effectSource+"return effectValues")(api.PGR)};
  let placements=0,total=0;
  for(const seed of ["CCG-TRAINING-COMBAT-01","R383-RESIDENT-02"])for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(let floor=2;floor<=15;floor++){
    const run=api.PGR.makeRun({difficulty,seed});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);api.SYS.prepareSanctuaryPads(world,host);total++;
    const resident=api.SYS.prepareSanctuaryResident(world,host,run);if(!resident)continue;placements++;
-   assert(api.SYS.inSanctuary(world,resident.x,resident.y));assert(api.SYS.isPermanentLit(world,resident.x,resident.y));assert(api.W.playerWalkable(world.map,resident.x,resident.y,host));assert(resident.roomId!==world.startRoomId&&resident.roomId!==world.exitRoomId);
-   assert(api.spec(floor).name!==api.spec(resident.contractFloor).name);assert((world.sanctuaryPads||[]).every(p=>Math.abs(p.x-resident.x)+Math.abs(p.y-resident.y)>1));
+   const eligible=world.sanctuaryRooms.filter(id=>id!==world.exitRoomId&&!world.rooms[id].dangerous&&!world.rooms[id].dedicatedHazard);
+   assert.equal(host.r414Residents.length,eligible.length);assert.equal(new Set(host.r414Residents.map(n=>n.contractKey)).size,eligible.length);
+   for(const npc of host.r414Residents){assert(api.SYS.inSanctuary(world,npc.x,npc.y));assert(api.SYS.isPermanentLit(world,npc.x,npc.y));assert(api.W.playerWalkable(world.map,npc.x,npc.y,host));assert(npc.roomId!==world.exitRoomId);assert((world.sanctuaryPads||[]).every(p=>p.x!==npc.x||p.y!==npc.y));}
+   assert(api.spec(floor).name!==api.spec(resident.contractFloor).name);
    const first=JSON.stringify(resident);assert.equal(JSON.stringify(api.SYS.prepareSanctuaryResident(world,host,run)),first);
    run.tutorialSandbox=true;assert.equal(api.SYS.prepareSanctuaryResident(world,host,run),null);
  }
  assert(placements>=total*.75,"resident coverage "+placements+"/"+total);
  const run=api.PGR.makeRun({difficulty:"ARCADE",seed:"R383-LEDGER"});run.floor=5;
  const world={startRoomId:0,rooms:[{id:0,x:0,y:0,w:5,h:5},{id:1,x:6,y:0,w:5,h:5}],roomMap:[]};
- const host={r349Questgiver:{x:2,y:2},r383Resident:{id:"sanctuary-resident-5",active:true,x:8,y:2,contractFloor:2},shrines:[{id:"s",active:true}],enemies:Array.from({length:9},(_,i)=>({id:"e"+i,alive:true,hp:3})),enteredRoomIds:[0,1]};api.set(world,host,run);
- const p={x:2,y:2},gold=run.gold;api.entrance(p);const q=run.r349Contracts["5"];assert.equal(q.stat,"shrines");assert(!api.resident(p));p.x=8;assert(api.resident(p));const other=run.r383ResidentContracts["5"];assert.equal(other.stat,"kills");assert(other.name!==q.name);assert(!other.claimed);run.stats.kills+=other.goal;assert(!api.entrance(p));assert(!q.claimed);p.x=2;assert(!api.resident(p));run.stats.shrines++;api.entrance(p);assert(q.claimed);p.x=8;assert(api.resident(p));assert(other.claimed);assert.equal(run.gold,gold+q.gold+other.gold);assert(!api.resident(p));assert.equal(run.gold,gold+q.gold+other.gold);
+ const host={r349Questgiver:{x:2,y:2},r383Resident:{id:"sanctuary-resident-5",active:true,x:8,y:2,contractFloor:2},shrines:[{id:"s",active:true}],arenas:[{id:"a",cleared:false}],enemies:Array.from({length:9},(_,i)=>({id:"e"+i,alive:true,hp:3})),enteredRoomIds:[0,1]};api.set(world,host,run);
+ const p={x:1,y:2,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},gold=run.gold,entrance=host.r349Questgiver,npc=host.r383Resident;
+ const interaction=(n,k)=>api.plan(p,n,k),commit=(n,k)=>api.commit(p,n,k,interaction(n,k));
+ assert(commit(entrance,"quest"));const q=run.r349Contracts["5"];assert.equal(q.stat,"shrines");assert.equal(interaction(npc,"resident"),null);
+ p.x=7;assert(commit(npc,"resident"));const other=run.r383ResidentContracts["5"];assert.equal(other.stat,"arena");assert(other.name!==q.name);assert(!other.claimed);
+ run.stats.kills+=999;assert.equal(interaction(entrance,"quest"),null);assert(!q.claimed);assert(!commit(npc,"resident"));p.x=1;assert.equal(interaction(npc,"resident"),null);
+ host.shrines[0].active=false;assert(commit(entrance,"quest"));assert(q.claimed);p.x=7;host.arenas[0].cleared=true;assert(commit(npc,"resident"));assert(other.claimed);assert.equal(run.gold,gold+q.gold+other.gold);assert(!commit(npc,"resident"));assert.equal(run.gold,gold+q.gold+other.gold);
  const saved=JSON.parse(JSON.stringify(run));assert.equal(api.progress(saved,saved.r383ResidentContracts["5"],{}),other.goal);
  run.r349Contracts["5"]={stat:"rooms",goal:2,roomTargets:[2,3],visitedRoomTargets:[]};run.r383ResidentContracts["5"]={stat:"rooms",goal:2,roomTargets:[3,4],visitedRoomTargets:[]};assert(api.record(run,3));assert(!api.record(run,3));assert.equal(api.progress(run,run.r349Contracts["5"]),1);assert.equal(api.progress(run,run.r383ResidentContracts["5"]),1);
- assert(read("game-core.js").includes("SYS.prepareSanctuaryResident(world,host,run)"));assert(read("game-render.js").includes("SANCTUARY QUEST"));
+ assert(read("game-core.js").includes("SYS.prepareSanctuaryResident(world,host,run)"));assert(read("game-render.js").includes("for(const resident of host.r414Residents"));
  return {placements,total};
 }
 console.log("R383 sanctuary resident placement and independent ledger PASS",verifyR383Residents(read,assert));
@@ -653,3 +673,25 @@ function verifyInstalledTrainingPotion(read,assert){
 }
 verifyInstalledTrainingPotion(read,assert);
 console.log("R387 installed survival potion training and equipment bonuses PASS");
+
+// R477: exercise the eight additional encounter contracts in this existing native qualification.
+await import("./v10-42-r477-encounter-contracts.mjs");
+
+// R479: six real authored trial/escort contracts join native qualification.
+await import("./v10-42-r479-trial-contracts.mjs");
+
+// R480: native roster, warning attacks, torchlight response and artwork.
+await import("./v10-42-r480-enemy-species.mjs");
+
+// R481: actual leap, bite and cloud species and original native art cells.
+await import("./v10-42-r481-enemy-species.mjs");
+
+// R482: dormant mimic, bounded hound scent, vulnerable shellback and art.
+await import("./v10-42-r482-enemy-species.mjs");
+await import("./v10-42-r483-enemy-species.mjs");
+await import("./v10-42-r484-enemy-species.mjs");
+await import("./v10-42-r485-new-galleries.mjs");
+await import("./v10-42-r486-triggered-galleries.mjs");
+
+// R487: actual native quest dialogue and R49 frame ownership regression.
+await import("./v10-42-r487-dialogue-controller-owner.mjs");

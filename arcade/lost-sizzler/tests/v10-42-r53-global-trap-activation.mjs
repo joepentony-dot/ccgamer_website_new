@@ -14,9 +14,42 @@ const render=read("js/game-render.js");
 
 assert.match(systems,/host\.traps=\[\];/,"R67 base floor generation must leave ordinary procedural traps empty");
 assert.doesNotMatch(systems,/kind:i%3===0\?"fire":i%3===1\?"spike":"shock"/,"R67 must not procedurally scatter ordinary FIRE/SPIKE/SHOCK traps");
-assert.match(systems,/types=\["blade","embers","arrows"\];host\.hazardRooms=\[\];/,"dedicated blade, ember and arrow rooms must remain the generated hazard families");
-assert.match(systems,/const hazard=\{r298ArrowMechanism:mechanism\.length>0,id:\`hazard-\$\{floor\}-\$\{i\}\`[\s\S]*host\.hazardRooms\.push\(hazard\)[\s\S]*room\.dedicatedHazard=true/,"dedicated hazards must be owned by marked hazard rooms");
-assert.match(systems,/while\(\(host\.hazardRooms\|\|\[\]\)\.length<count\)/,"compact floors must still receive the required dedicated hazard-room count");
+// R485/R486 expands the dedicated gallery roster; R478 assigns only safe,
+// unique rooms instead of forcing compact maps to meet the budget at any cost.
+const galleryStart=systems.indexOf("  function r298ArrowCells("),galleryEnd=systems.indexOf("  function r347HazardGroup(",galleryStart);
+const plannerStart=systems.indexOf("  function r297BladeBankCell("),plannerEnd=systems.indexOf("  function installDedicatedHazardRooms(",plannerStart);
+assert(galleryStart>=0&&galleryEnd>galleryStart&&plannerStart>=0&&plannerEnd>plannerStart);
+const {plan,schedule}=new Function(systems.slice(galleryStart,galleryEnd)+systems.slice(plannerStart,plannerEnd)+"return {plan:r478PlanHazardRooms,schedule:r486GalleryTypes}")();
+const legacy=["blade","embers","arrows"],expanded=["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate"];
+const roster=[
+  ["embers"],["arrows"],["blade","embers"],["embers","arrows"],
+  ["arrows","counterweight"],["blade","runeMine"],["arrows","siphonGrate"],
+  ["blade","arrows","crusher"],["embers","arrows","gasVent"],["blade","arrows","arcRune"],
+  ["arrows","counterweight","siphonGrate"],["arrows","crusher","gasVent","runeMine"],
+  ["arrows","blade","arcRune","counterweight"],["arrows","embers","gasVent","siphonGrate"],
+  ["arrows","crusher","arcRune","runeMine"]
+];
+const seen=new Set(),rooms=Array.from({length:4},(_,id)=>({id,x:2+id*18,y:2,w:12,h:10}));
+const map=Array.from({length:16},()=>Array(72).fill(1));
+for(const room of rooms)for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)map[y][x]=0;
+for(let floor=1;floor<=15;floor++){
+  const count=floor>=12?4:floor>=8?3:floor>=3?2:1;
+  const expected=roster[floor-1];
+  if(floor>=5)assert.deepEqual(schedule(floor,count),expected,"authored floor gallery schedule");
+  const placements=plan({map},floor,count,rooms.map(room=>({room})),[],floor>=5?schedule(floor,count):null);
+  assert.equal(placements.length,count,"compatible rooms must meet the floor hazard budget");
+  assert.deepEqual(placements.map(q=>q.type),expected);
+  assert.equal(new Set(placements.map(q=>q.room.id)).size,count,"each gallery must own a unique room");
+  for(const q of placements){seen.add(q.type);assert(q.cells.length>0);assert(q.cells.every(c=>map[c.y]?.[c.x]===0));}
+  if(floor>=8)assert(expected.includes("arrows"),"late floors retain directional crossbow galleries");
+}
+assert.deepEqual([...seen].sort(),[...legacy,...expanded].sort());
+const compact=plan({map},12,4,rooms.slice(0,1).map(room=>({room})),rooms.slice(1),schedule(12,4));
+assert.equal(compact.length,4,"compatible emergency rooms must preserve the budget");
+assert.equal(new Set(compact.map(q=>q.room.id)).size,4);
+assert.deepEqual(plan({map:map.map(row=>row.map(()=>1))},12,4,rooms.map(room=>({room})),[],schedule(12,4)),[],"no unsafe forced room when no layout exists");
+assert.match(systems,/const intended=floor>=5\?r486GalleryTypes\(floor,count\):null;\s*const placements=r478PlanHazardRooms\(world,floor,count,choices,emergency,intended,blocked\);/,"production installation must use the safe planner");
+assert.match(systems,/const hazard=\{r298ArrowMechanism:mechanism\.length>0,id:primary\?[^\n]+roomId:room\.id,type,cells,groups,[^\n]+\};\s*host\.hazardRooms\.push\(hazard\);room\.dedicatedHazard=true;room\.hazardType=type/,"normal and emergency galleries must be owned by marked hazard rooms");
 assert.match(systems,/R67 intentionally does not restore ordinary FIRE\/SPIKE\/SHOCK traps/,"the base decorator must document the retired ordinary-trap boundary");
 assert.match(stage6,/hostState\.traps=\[\];[\s\S]*ensureDedicatedHazard\(worldState,hostState,runState,profile,seed\)/,"Stage 6 must clear ordinary traps and then preserve/restore only a dedicated hazard room");
 assert.doesNotMatch(stage6,/reconcileTrapFamilies\(hostState,seed,worldState,\{\.\.\.profile,floor\}\);/,"Stage 6 must not invoke the legacy ordinary trap-family restoration path");

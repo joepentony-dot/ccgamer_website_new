@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=n=>fs.readFileSync(new URL('../js/'+n,import.meta.url),'utf8');
+const g=read('game-play.js'),r=read('v10-15-rare-events.js');
+const host={items:[],chests:[],enemies:[],generators:[],revision:0},player={x:1,y:1,health:10};
+const ctx=vm.createContext({host,world:{map:[[1,1,1,1],[1,0,0,1],[1,1,1,1]]},W:{roomAt:()=>7},SYS:{lootForbiddenCells:()=>new Set(['2,1'])},r417PlayerWalkable:()=>true,p1:player,localPlayersSafe:()=>[player],state:{specialDeaths:new Set(),plans:{}},score:0,showToast(){}});
+vm.runInContext(g.slice(g.indexOf('function r422ForbiddenLootCell('),g.indexOf('function bossRewardCell('))+r.slice(r.indexOf('  function specialDeath('),r.indexOf('  if(typeof startWorld===')),ctx);
+const mimic={id:'m',x:2,y:1,mimicEnemy:true},bat={id:'b',x:2,y:1,treasureBat:true};
+ctx.specialDeath(mimic);assert.equal(host.chests.length,1);assert.equal(host.chests[0].x,1);assert.equal(host.chests[0].roomId,7);assert.equal(host.chests[0].depth,15);assert.equal(host.chests[0].mimicReward,true);
+ctx.specialDeath(mimic);assert.equal(ctx.score,550);ctx.specialDeath(bat);assert.equal(host.r434PendingLoot.length,1);assert.equal(ctx.score,900);assert.equal(host.items.length,0);
+host.chests[0].active=false;ctx.r434RetryGuaranteedLoot(player);assert.equal(host.r434PendingLoot.length,0);assert.equal(host.chests[1].treasureBatReward,true);assert.equal(host.chests[1].depth,14);ctx.r434RetryGuaranteedLoot(player);assert.equal(host.chests.length,2);
+console.log('R440: 13 rare chest assertions passed');

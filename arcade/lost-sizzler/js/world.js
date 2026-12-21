@@ -420,27 +420,32 @@ window.CCGWorld=(()=>{
   // draws, actors or rewards; authored enemies and early tutorial stay intact.
   const r299LegacyRoster=["scout","scout","ambusher","hunter","scout","guard","ghost","ranger","scout","charger","ambusher","hunter","scout","guard","ghost","root","scout","ranger","cook","firebreather"];
   const r299FloorRosters=[
-    ["guard","scout","ranger","hunter","guard","ambusher","charger","scout"],
-    ["spider","ambusher","root","spider","hunter","ghost","scout","ranger"],
-    ["knight","ranger","guard","hunter","knight","scout","charger","cook"],
-    ["ghost","skeleton","root","ghost","ambusher","skeleton","ranger","scout"],
-    ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight"],
-    ["skeleton","knight","cook","ranger","skeleton","ghost","hunter","hexMage"],
-    ["ranger","root","guard","berserker","ranger","knight","scout","firebreather"],
-    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout"],
-    ["spider","ghost","root","berserker","skeleton","spider","hunter","ranger"],
-    ["hunter","charger","knight","guard","bombardier","ranger","hunter","hexMage"],
-    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout"],
-    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage"],
-    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage"]
+    ["guard","scout","ranger","hunter","guard","ambusher","charger","scout","carrionRat"],
+    ["spider","ambusher","root","spider","hunter","ghost","scout","ranger","caveToad","cofferMimic","copperScorpion","ashSalamander"],
+    ["knight","ranger","guard","hunter","knight","scout","charger","cook","sporecap","cofferMimic","boneHound","runeSiphon"],
+    ["ghost","skeleton","root","graveMoth","ambusher","skeleton","ranger","scout","caveToad","shellbackBeetle","carrionRat","wardingAcolyte"],
+    ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight","bloodLeech","sporecap","boneHound","stormIdol","ashSalamander"],
+    ["skeleton","knight","cook","ranger","stoneGolem","ghost","hunter","hexMage","bloodLeech","cofferMimic","carrionRat","runeSiphon"],
+    ["ranger","root","guard","berserker","graveMoth","knight","scout","firebreather","caveToad","sporecap","shellbackBeetle","copperScorpion","ashSalamander"],
+    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout","stoneGolem","boneHound","stormIdol","wardingAcolyte"],
+    ["spider","ghost","root","berserker","skeleton","graveMoth","hunter","ranger","shellbackBeetle","copperScorpion","runeSiphon"],
+    ["hunter","charger","knight","guard","bombardier","ranger","stoneGolem","hexMage","shellbackBeetle","carrionRat","copperScorpion","wardingAcolyte"],
+    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout","graveMoth","caveToad","bloodLeech","boneHound","stormIdol","ashSalamander"],
+    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage","graveMoth","sporecap","cofferMimic","carrionRat","runeSiphon","wardingAcolyte"],
+    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage","stoneGolem","bloodLeech","boneHound","shellbackBeetle","stormIdol","copperScorpion","runeSiphon","wardingAcolyte","ashSalamander"]
   ];
-  function r299EncounterRole(floor,index,roomId){
+  function r299EncounterRole(floor,index,rosterSeed){
     const f=Math.max(1,Math.min(15,Math.floor(Number(floor)||1)));
     if(f<=2)return {kind:r299LegacyRoster[index%r299LegacyRoster.length]};
-    const roster=r299FloorRosters[f-3],phase=(Math.max(0,Number(roomId)||0)+f)%roster.length;
-    // Each second actor in a room follows the same composition offset,
-    // allowing mixed groups rather than every room starting identically.
-    const kind=roster[(index+phase)%roster.length];
+    // R482: the room-id offset could alias the actor index and skip a
+    // designated species entirely as rosters grew. Each cycle now walks
+    // every slot exactly once, using a seed-derived phase and coprime
+    // stride. Different cycles/floor seeds vary order without PRNG draws.
+    const roster=r299FloorRosters[f-3],n=roster.length,cycle=Math.floor(index/n),key=rosterSeed+"|"+f+"|"+cycle;
+    const gcd=(a,b)=>{while(b){const r=a%b;a=b;b=r}return a};
+    const strides=[];for(let v=1;v<n;v++)if(gcd(v,n)===1)strides.push(v);
+    const phase=hash(key+"|phase")%n,stride=strides[hash(key+"|stride")%strides.length]||1;
+    const kind=roster[(phase+(index%n)*stride)%n];
     let role=null;
     if(f>=5&&kind==="knight"&&(index+f)%2===0)role="shield";
     if(f>=6&&kind==="scout"&&(index+f)%3!==0)role="alarm";
@@ -453,12 +458,13 @@ window.CCGWorld=(()=>{
     const used=[w.start,w.exit,{x:1,y:w.tunnelY},{x:C.worldWidth-2,y:w.tunnelY}],enemies=[];
     const openRooms=w.rooms.filter(r=>!r.optional&&r.id!==w.startRoomId),enemyRooms=[...openRooms].sort(()=>w.random()-.5);
     const encounterFloor=Math.max(1,Math.min(C.maxFloors||15,Number(w.floor)||1));
+    const rosterSeed=hash(enemyRooms.map(r=>r.id).join(","));
     let ei=0;
     const standardTarget=C.dungeon.standardEnemyTarget||44;
     for(const room of enemyRooms.slice(0,Math.min(34,enemyRooms.length))){
       const area=room.w*room.h,count=area>100&&w.random()<.48?3:area>65&&w.random()<.62?2:1;
       for(let n=0;n<count&&ei<standardTarget;n++,ei++){
-        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,room.id),kind=profile.kind,hp=kind==="berserker"?6:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
+        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,rosterSeed),kind=profile.kind,hp=kind==="berserker"?6:kind==="stoneGolem"?7:kind==="graveMoth"?3:kind==="caveToad"?4:kind==="bloodLeech"?4:kind==="sporecap"?5:kind==="cofferMimic"?5:kind==="boneHound"?4:kind==="shellbackBeetle"?6:kind==="carrionRat"?4:kind==="stormIdol"?7:kind==="copperScorpion"?5:kind==="runeSiphon"?4:kind==="wardingAcolyte"?5:kind==="ashSalamander"?6:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
         enemies.push({id:`e${ei}`,...p,kind,hp,maxHp:hp,alive:true,...(profile.role?{r299Role:profile.role}:{}),...(profile.role==="shield"?{r302ShieldCharges:3}:{}),...aiFields(w)});
       }
     }
@@ -520,7 +526,8 @@ window.CCGWorld=(()=>{
     visual.v293VisualAxis=Math.abs(delta)<.035?null:axis;
   }
   function woodenObjectiveProp(p){
-    return Boolean(p&&!p.destroyed&&/(?:^|[-_])(?:crate|box|barrel|cask)$/.test(String(p.kind||"")));
+    // R454: every materialised R8 furnishing is a breakable, not a floor decal.
+    return Boolean(p&&!p.destroyed&&typeof p.kind==="string"&&p.kind&&Number(p.hp??p.maxHp??1)>0);
   }
   function woodenObjectiveAt(host,x,y){
     const entries=host?.v293WoodenObjectiveCells?.get(x+","+y)||[];
@@ -537,7 +544,8 @@ window.CCGWorld=(()=>{
     for(const d of host.blockingDecor||[])if(d&&!d.destroyed)physical.add(key(d.x,d.y));
     for(const room of rooms)for(const prop of room.props?.values?.()||[])if(!woodenObjectiveProp(prop)&&!prop.destroyed)occupied.add(key(prop.x,prop.y));
     const fixed=[world.start,world.exit,host.rescue,host.trader,host.startShop,host.memoryPuzzle,host.stalker,host.boulderTrap?.start,host.boulderTrap?.end,...(world.wallLights||[]),...(host.doors||[]),...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.generators||[]),...(host.shrines||[]),...(host.switches||[]),...(host.traps||[]),...(host.shops||[]),...(host.hazardRooms||[]).flatMap(v=>v.cells||[]),...(host.spiderNest?.corridorCells||[]),...(host.memoryPuzzle?.tiles||[]),host.memoryPuzzle?.activator];
-    for(const p of fixed)if(Number.isInteger(p?.x)&&Number.isInteger(p?.y))reserved.add(key(p.x,p.y));
+    for(const p of [...fixed,...(host.sequenceTorchPuzzle?.torches||[]),...(host.weightBridge?.pitTiles||[]),...(host.weightBridge?.bridgeTiles||[]),host.weightBridge?.switchPos,host.weightBridge?.rewardPos,host.r349Questgiver,...(host.r414Residents||[]),...(world.sanctuaryPads||[])])if(Number.isInteger(p?.x)&&Number.isInteger(p?.y))reserved.add(key(p.x,p.y));
+    for(const k of window.CCGSystems?.lootForbiddenCells?.(host)||[])reserved.add(k);
     let placed=0,unplaced=0,relocated=0;
     const steps=[[1,0],[-1,0],[0,1],[0,-1]],plans=host.v142RoomObjectives?.plans||[];
     const suitable=r=>r&&!r.sanctuary&&!r.traderRoom&&!r.sigilRoom&&!r.voidRoom&&!r.grandHall&&!r.dedicatedHazard&&!r.dangerous&&!r.memoryPuzzleRoom&&!r.sequenceTorchRoom&&!r.weightBridgeRoom&&!r.spiderNest&&r.id!==world.startRoomId&&r.id!==world.exitRoomId;
@@ -556,6 +564,7 @@ window.CCGWorld=(()=>{
           const edge=room.grandHallAxis==="horizontal"?Math.min(y-room.y,room.y+room.h-y):Math.min(x-room.x,room.x+room.w-x);
           if(edge>2)return false;
         }
+        if(room.voidRoom&&Math.min(x-room.x,room.x+room.w-x,y-room.y,room.y+room.h-y)>2)return false;
         if(room.memoryPuzzleRoom){
           const edge=Math.min(x-room.x,room.x+room.w-x,y-room.y,room.y+room.h-y);
           if(edge>2)return false;
@@ -576,18 +585,26 @@ window.CCGWorld=(()=>{
         return near.every(([nx,ny])=>visited.has(key(nx,ny)));
       };
       const candidates=[];
-      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(floor(x,y)&&!reserved.has(key(x,y)))candidates.push({x,y,d:Math.abs(x-prop.x)+Math.abs(y-prop.y)});
-      candidates.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
+      for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(floor(x,y)&&!reserved.has(key(x,y)))candidates.push({x,y,d:Math.abs(x-prop.x)+Math.abs(y-prop.y)});
+      // Containers favour the perimeter and corners rather than lining up at the same origin.
+      const edge=q=>Math.min(q.x-room.x,room.x+room.w-q.x,q.y-room.y,room.y+room.h-q.y);
+      const corner=q=>Math.min(q.x-room.x,room.x+room.w-q.x)+Math.min(q.y-room.y,room.y+room.h-q.y);
+      const wallStock=/rack|stand|plinth|casket|cache/.test(prop.kind),container=/crate|box|barrel|cask|pot|urn|vase|vessel/.test(prop.kind);
+      const wallBacked=q=>steps.some(([dx,dy])=>world.map?.[q.y+dy]?.[q.x+dx]===1);
+      const score=q=>(wallStock?(wallBacked(q)?0:16):container?edge(q)*4:edge(q)*1.5)+(container?corner(q)*.5:0)+q.d*.1+(hash(String(prop.id)+"|"+q.x+","+q.y)%29)*.26;
+      candidates.sort((a,b)=>score(a)-score(b)||a.y-b.y||a.x-b.x);
       return candidates.find(q=>safe(q.x,q.y))||null;
     }
     // First retain original room ownership/position wherever safe. Queue
     // non-objective containers from protected rooms for a second placement pass.
     const pending=[];
-    for(const rr of rooms){
+    const required=rr=>["cut-web-anchors","break-bone-totems"].includes(plans.find(p=>p.roomId===rr.roomId)?.objective?.type);
+    for(const rr of [...rooms].sort((a,b)=>Number(required(b))-Number(required(a)))){
       const room=world.rooms?.[rr.roomId];if(!room)continue;
       for(const prop of rr.props?.values?.()||[]){
         if(!woodenObjectiveProp(prop)||host.v286NativeSceneryProps?.has(prop))continue;
-        const webRoom=Boolean(prop.webbed&&!room.dedicatedHazard&&!room.traderRoom&&!room.sigilRoom&&!room.voidRoom&&!room.sequenceTorchRoom&&!room.weightBridgeRoom&&room.id!==world.startRoomId&&room.id!==world.exitRoomId);
+        const objectiveType=plans.find(p=>p.roomId===rr.roomId)?.objective?.type;
+        const webRoom=Boolean((prop.webbed||objectiveType==="cut-web-anchors"||objectiveType==="break-bone-totems")&&!room.dedicatedHazard&&!room.traderRoom&&!room.sigilRoom&&!room.sequenceTorchRoom&&!room.weightBridgeRoom&&room.id!==world.startRoomId&&room.id!==world.exitRoomId);
         const cell=suitable(room)||webRoom?findCell(room,prop):null;
         if(cell)assign(rr,prop,room,cell);
         else pending.push({rr,prop,room});
@@ -601,13 +618,13 @@ window.CCGWorld=(()=>{
     for(const {rr,prop,room} of pending){
       const plan=plans.find(p=>p.roomId===rr.roomId),type=plan?.objective?.type;
       // Do not transfer a required break-objective prop out of its own room.
-      const canRelocate=Boolean(type)&&!["cut-web-anchors","break-bone-totems","purge-brood","rescue-cocooned-scout"].includes(type)&&!prop.webbed&&!prop.hazardous;
+      const canRelocate=!["cut-web-anchors","break-bone-totems","purge-brood","rescue-cocooned-scout"].includes(type)&&!prop.webbed&&!prop.hazardous;
       const options=canRelocate?eligible.filter(r=>r.id!==room.id).sort((a,b)=>Math.abs(a.x+a.w/2-prop.x)+Math.abs(a.y+a.h/2-prop.y)-Math.abs(b.x+b.w/2-prop.x)-Math.abs(b.y+b.h/2-prop.y)||a.id-b.id):[];
       let done=false;
       for(const dest of options){const cell=findCell(dest,prop);if(cell){assign(rr,prop,dest,cell);done=true;break}}
       if(!done){prop.v293UnplacedWood=true;unplaced++}
     }
-    host.v293WoodenObjectiveCells=index;host.v293UnplacedWoodCount=unplaced;host.v293RelocatedWoodCount=relocated;return placed;
+    host.v293WoodenObjectiveCells=index;host.v293UnplacedWoodCount=unplaced;host.v293RelocatedWoodCount=relocated;window.CCGLostSizzlerV142R10BreakableObjectiveRuntime?.reconcilePlacement?.(host);return placed;
   }
   function walkable(map,x,y,host=null){
     if(x<0||y<0||x>=C.worldWidth||y>=C.worldHeight||map[y][x]!==0)return false;
@@ -656,3 +673,4 @@ window.CCGWorld=(()=>{
 
   return{hashString:hash,generate,createHostState,walkable,playerWalkable,generatorAt,reconcileSolidFurniture,woodenObjectiveAt,placeWoodenObjectives,mobileCardinalOnly,movementDirection,interpolateMovement,tunnelDestination,roomAt,sameRoom,themeAt,doorAt,chestAt,themes:THEMES};
 })();
+

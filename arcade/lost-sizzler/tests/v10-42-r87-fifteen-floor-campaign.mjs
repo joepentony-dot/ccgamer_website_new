@@ -67,7 +67,7 @@ function challengeFixture({occupied=false,full=false,isolated=false,locked=false
   if(isolated||locked){
     for(let y=3;y<=11;y++)for(let x=3;x<=11;x++)if(x!==7||y!==7)map[y][x]=1;
     if(locked){
-      map[7][8]=0;hostState.doors.push({x:8,y:7,locked:true,open:false});
+      map[7][8]=0;map[7][9]=0;hostState.doors.push({x:8,y:7,locked:true,open:false});
     }
   }
   let now=1000,toasts=0,sounds=0;
@@ -77,6 +77,8 @@ function challengeFixture({occupied=false,full=false,isolated=false,locked=false
       !(h.generators||[]).some(g=>g.alive&&g.x===x&&g.y===y)&&
       !(h.doors||[]).some(d=>d.x===x&&d.y===y&&(!d.open||d.locked))},
     S:{sfx(){sounds++}},showToast(){toasts++}});
+  ctx.SYS={lootForbiddenCells:(_host,_bridge,includeDoors=true)=>new Set(includeDoors?hostState.doors.map(d=>d.x+","+d.y):[])};
+  ctx.r417PlayerWalkable=ctx.W.playerWalkable;
   vm.runInContext(coreSource.slice(challengeStart,challengeEnd),ctx,
     {filename:"game-core.js::floorChallengeReward",timeout:3000});
   return{ctx,hostState,player,step(){return ctx.floorChallengeReward({challengeTitle:"Bridge"})},
@@ -124,7 +126,7 @@ assert.equal(gatedCache.hostState.chests.length,0);
 gatedCache.hostState.doors[0].locked=false;gatedCache.hostState.doors[0].open=true;
 gatedCache.later();
 assert.equal(gatedCache.step(),true);
-assert.deepEqual([gatedCache.hostState.chests[0].x,gatedCache.hostState.chests[0].y],[8,7]);
+assert.deepEqual([gatedCache.hostState.chests[0].x,gatedCache.hostState.chests[0].y],[9,7]);
 
 
 assert.equal(floors[0].theme,"C64_ARCHIVE","Floor 1 must retain the neutral opening archive identity");
@@ -150,7 +152,7 @@ assert.ok(torchOwnerStart>=0&&torchOwnerEnd>torchOwnerStart,
   "The live Floor 4 torch owner is extractable from game-play.js");
 assert.match(gameplaySource,/function reconcileSequenceTorchOccupants\(/,
   "The shared passive displacement reconciler must exist");
-assert.match(gameplaySource,/reconcileSequenceTorchOccupants\(\);\s*enemyCD-=dt/,
+assert.match(gameplaySource,/reconcileSequenceTorchOccupants\(\);[\s\S]{0,350}?enemyCD-=dt/,
   "Teleport changes must reconcile before the next deliberate movement frame");
 assert.match(gameplaySource,/updateBoulder\(dt\);reconcileSequenceTorchOccupants\(\)/,
   "Late knockback/boulder movement must reconcile before the next frame");
@@ -284,7 +286,7 @@ assert.equal(composedTorch.getRewards(),1);
 assert.doesNotMatch(gameplaySource,/puzzleTorch[\s\S]{0,240}activateSequenceTorch/,"player projectiles must never activate sequence torches");
 assert.match(gameplaySource,/punishmentAlive=.*torch-fail-/,"torch puzzle failure punishment must be capped while an existing punishment enemy is alive");
 assert.match(gameplaySource,/TORCH SEQUENCE PUZZLE[\s\S]*Only your footsteps count/,"entering the torch room must explain the player-only interaction");
-assert.match(renderSource,/TORCH — \$\{lit\?"LIT":"STEP ON"\}/,"torch labels must instruct STEP ON rather than shooting");
+assert.match(renderSource,/TORCH — \$\{lit\?"LIT":"UNLIT"\}/,"torch labels must show lit/unlit status while the room guidance explains footsteps");
 assert.match(systemsSource,/weightBridgeSwitch:true/,"the far side of the trick bridge must contain a dedicated shoot-only rebuild switch");
 assert.match(systemsSource,/r114TrickTreatReward\s*=\s*true|r114TrickTreatReward\s*:\s*true/,"the far side bridge cache must be marked as the upgraded Trickster reward");
 assert.match(gameplaySource,/function bridgeStashedItems\(b\)/,"bridge collapse must own the dropped-stash theft transaction");
@@ -424,9 +426,9 @@ for(const [floor,id] of [[6,"tape-relays"],[7,"crypt-braziers"],[8,"undercroft-l
 }
 assert.match(floorTrials,/target:10/,"Floor 7 crypt trial must require all ten braziers");
 assert.match(floorTrials,/!W\.walkable\(worldState\.map,x,y,hostState\)/,"mandatory trial nodes must reject canonically unwalkable cells, including blocking decor");
-assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"torch",4,"crypt-torch"\)/,"the ten-brazier trial must guarantee enough trial torches to avoid a resource softlock");
-assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"coolant-ammo"\)/,"the coolant-valve trial must provide emergency ammunition");
-assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"crt-ammo"\)/,"the CRT sequence must provide emergency ammunition");
+assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"torch",4,"crypt-torch",trial\.nodes\)/,"the ten-brazier trial must guarantee enough trial torches to avoid a resource softlock");
+assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"coolant-ammo",points\)/,"the coolant-valve trial must provide emergency ammunition");
+assert.match(floorTrials,/addSupplies\(worldState,hostState,runState,"ammo",2,"crt-ammo",points\)/,"the CRT sequence must provide emergency ammunition");
 assert.match(floorTrials,/const existing=\(host\.enemies\|\|\[\]\)\.some\(e=>e\.alive&&String\(e\.id\|\|""\)\.startsWith\("crt-sequence-fail-"\)\)/,"CRT wrong-order punishment must detect an existing live guard");
 assert.match(floorTrials,/if\(!existing&&typeof spawnPuzzleAmbush==="function"\)spawnPuzzleAmbush\(sw\.roomId,player,1,"crt-sequence-fail"\)/,"CRT wrong-order punishment must spawn only when no live guard exists");
 assert.match(floorTrials,/if\(!done\)\{if\(hostState\.objective\)hostState\.objective\.complete=false;hostState\.exitOpen=false;return false\}/,"unfinished required trials must keep the floor exit sealed");
@@ -434,8 +436,8 @@ assert.match(floorTrials,/FLOOR TRIAL: \$\{trialText\(hostState\)\}/,"the missio
 assert.match(floorTrials,/r115TrialReward:true/,"completed authored trials must award a high-tier Trial Cache");
 assert.match(floorTrials,/score\+=1000/,"completed authored trials must also award a meaningful score bonus");
 assert.match(floorTrials,/ACTIVE TORCH REQUIRED/,"crypt braziers must visually explain the required interaction");
-assert.match(floorTrials,/COOLANT VALVE \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"OPEN":"SHOOT"\}/,"coolant valves must visually instruct the player to shoot them");
-assert.match(floorTrials,/CRT RELAY \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"CALIBRATED":"SHOOT"\}/,"CRT relays must show their number and interaction");
+assert.match(floorTrials,/FORGE VALVE \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"OPEN":"SHOOT"\}/,"forge valves must visually instruct the player to shoot them");
+assert.match(floorTrials,/MIRROR SEAL \$\{sw\.r115TrialIndex\+1\} — \$\{sw\.toggled\?"SEALED":"SHOOT"\}/,"mirror seals must show their number and interaction");
 
 
 for(const html of [canonical,alias]){
@@ -540,8 +542,14 @@ const f5GenStart=gameplaySource.indexOf("function damageGenerator(g,power,p){");
 const f5GenEnd=gameplaySource.indexOf("function hitStalker(",f5GenStart);
 assert.ok(f5DoorStart>=0&&f5DoorEnd>f5DoorStart&&f5GenStart>=0&&f5GenEnd>f5GenStart,
   "Extract real door and generator owners for scripted route regression");
+const f5LootStart=gameplaySource.indexOf("function r422ForbiddenLootCell(");
+const f5LootEnd=gameplaySource.indexOf("function bossRewardCell(",f5LootStart);
+const f5NpcStart=gameplaySource.indexOf("function r417NpcAt(");
+const f5NpcEnd=gameplaySource.indexOf("function r417BumpNpc(",f5NpcStart);
+assert.ok(f5LootStart>=0&&f5LootEnd>f5LootStart&&f5NpcStart>=0&&f5NpcEnd>f5NpcStart);
 const f5Owners=gameplaySource.slice(f5DoorStart,f5DoorEnd)+
-  gameplaySource.slice(f5GenStart,f5GenEnd);
+  gameplaySource.slice(f5GenStart,f5GenEnd)+gameplaySource.slice(f5LootStart,f5LootEnd)+
+  gameplaySource.slice(f5NpcStart,f5NpcEnd);
 const f5Dirs=[[1,0],[-1,0],[0,1],[0,-1]],f5Key=(x,y)=>x+","+y;
 let f5Routes=0,f5DoorCount=0;
 for(let sample=0;sample<12;sample++){
@@ -665,7 +673,7 @@ function emergencySupplyCase({blockLeft=true,blockNorth=true,blockSouth=true,wit
     bridge={switchPos:{x:4,y:4},collapsed:true,rebuilt:false,pitTiles:[{x:5,y:4}],bridgeTiles:[{x:5,y:4}]},
     hostState={items:withLoot?[{id:"standing-loot",x:6,y:4,active:true,kind:"potion"}]:[],
       enemies:[],generators:[],chests:[],deathCaches:[],switches:[],shrines:[],shops:[],doors:[],revision:0},
-    ctx=vm.createContext({host:hostState,world:{map},p1:player,Date,localPlayers:()=>[player],
+    ctx=vm.createContext({host:hostState,world:{map},p1:player,Date,SYS:generatedSystems,localPlayers:()=>[player],
       W:{walkable:(m,x,y)=>m[y]?.[x]===0,playerWalkable:(m,x,y)=>m[y]?.[x]===0},
       S:{sfx(){}},showToast(){}});
   vm.runInContext(bridgeReachCode+";"+bridgeSupplyCode,ctx,{timeout:1200});
@@ -815,7 +823,7 @@ function bridgeCase({sealed=false,occupied=false,items=["banishment"],capacity=0
     chests:occupied?[{x:4,y:5,active:true}]:[],
     deathCaches:occupied?[{x:5,y:4,active:true}]:[],revision:0};
   let now=1000,ctx;
-  ctx=vm.createContext({host:hostState,world:{map},p1:player,score:0,
+  ctx=vm.createContext({host:hostState,world:{map},p1:player,score:0,SYS:generatedSystems,
     Date:{now:()=>now},console,
     W:{walkable:(m,x,y)=>m[y]?.[x]===0,
       playerWalkable:(m,x,y,h)=>m[y]?.[x]===0&&!h.generators.some(g=>g.alive&&g.x===x&&g.y===y)},
@@ -978,11 +986,13 @@ function bossRewardCase({floor=5,generator=false,blocked=false}={}){
     host:hostState,world:{rooms:[null,{id:1,x:1,y:1,w:7,h:7,depth:6}],map},
     p1:player,W:{roomAt:(_w,x,y)=>x>=2&&x<=7&&y>=2&&y<=7?1:-1,
       playerWalkable:(m,x,y)=>m[y]?.[x]===0},
-    localPlayers:()=>[player],SYS:{lockRoomDoors(){}},S:{sfx(){}},
+    localPlayers:()=>[player],SYS:{lockRoomDoors(){},lootForbiddenCells:generatedSystems.lootForbiddenCells},S:{sfx(){}},
     showToast(){announcements++},beginDoorOpening(){},spawnEnemyShot(){},
     spawnPuzzleAmbush(){},P:{},performance:{now:()=>tick},Date:{now:()=>tick},score:0
   });
-  vm.runInContext(gameplaySource.slice(bossBegin,bossEnd),ctx,{filename:"game-play.js::R114",timeout:3000});
+  const placementStart=gameplaySource.indexOf("function r422ForbiddenLootCell("),placementEnd=gameplaySource.indexOf("function bossRewardCell(",placementStart);
+  const npcStart=gameplaySource.indexOf("function r417NpcAt("),npcEnd=gameplaySource.indexOf("function r417BumpNpc(",npcStart);
+  vm.runInContext(gameplaySource.slice(npcStart,npcEnd)+gameplaySource.slice(placementStart,placementEnd)+gameplaySource.slice(bossBegin,bossEnd),ctx,{filename:"game-play.js::R114",timeout:3000});
   return{ctx,hostState,fight,player,advance(ms=1000){tick+=ms;ctx.updateBossFight(16)},
     getAnnouncements:()=>announcements};
 }
@@ -1043,6 +1053,7 @@ const bossDoorOpenStart=gameplaySource.indexOf("function beginDoorOpening(");
 const bossDoorOpenEnd=gameplaySource.indexOf("function closeNearbyDoor(",bossDoorOpenStart);
 assert.ok(bossDoorOpenStart>=0&&bossDoorOpenEnd>bossDoorOpenStart,"Door owner source must exist");
 const bossRoomRecoverySource=gameplaySource.slice(bossDoorOpenStart,bossDoorOpenEnd)+
+  gameplaySource.slice(gameplaySource.indexOf("function r417NpcAt("),gameplaySource.indexOf("function r417BumpNpc("))+
   gameplaySource.slice(bossBegin,bossEnd);
 function savedClearedBossDoor({alive=false,locked=true,memory=false,sigil=false}={}){
   const boss={id:"guardian-maw",alive,x:4,y:4};

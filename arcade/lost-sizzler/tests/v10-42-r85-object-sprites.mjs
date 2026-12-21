@@ -37,12 +37,32 @@ const manaBytes=fs.readFileSync(new URL(manaPath,root));
 assert(manaBytes.readUInt32BE(16)===32&&manaBytes.readUInt32BE(20)===32,"Mana icon must remain a 32x32 pixel sprite");
 assert(manaRecord.activePNGSHA256==="2e41a3939fcb5e1a6a560962b8875be85c023fb418f44345302494ac5f8f741e","Mana icon must preserve original audited fingerprint");
 
-for(const key of ["propCrate","propBarrel","propBookcase","propConsole"]){
+// R455 retires computer furniture from active rendering. Keep legacy asset
+// provenance, but render old save types as medieval furniture without
+// mutating the original record or reintroducing computer artwork.
+for(const key of ["propCrate","propBarrel","propBookcase","propPillar"]){
   assert(render.includes(`${key}:make(selected("${key}"`),`Renderer asset missing: ${key}`);
 }
-assert(render.includes('d.type==="crate"?lostSizzlerPixelAssets.propCrate'),"Crate sprite is not wired into furniture rendering.");
-assert(render.includes('d.type==="barrel"?lostSizzlerPixelAssets.propBarrel'),"Barrel sprite is not wired into furniture rendering.");
-assert(render.includes('["bookcase","shelf"].includes(d.type)?lostSizzlerPixelAssets.propBookcase'),"Bookcase sprite is not wired into furniture rendering.");
-assert(render.includes('["terminal","console"].includes(d.type)?lostSizzlerPixelAssets.propConsole'),"Console sprite is not wired into furniture rendering.");
+assert(!render.includes('propConsole:make(')&&overrides.includes("propConsole:null"),"retired computer-console artwork must not be loaded");
+const ownerStart=render.indexOf("function r455RpgFurnitureType("),ownerEnd=render.indexOf("function drawFurniture()",ownerStart);
+const normalizeStart=render.indexOf("    const type=r455RpgFurnitureType(original.type)",ownerEnd);
+const normalizeEnd=render.indexOf("\n",normalizeStart);
+const artStart=render.indexOf("    const propArt=",ownerEnd),artEnd=render.indexOf(";",artStart)+1;
+assert(ownerStart>=0&&ownerEnd>ownerStart&&normalizeStart>ownerEnd&&normalizeEnd>normalizeStart&&artStart>normalizeEnd&&artEnd>artStart,"actual legacy mapping and furniture art owner must exist");
+const sprites={propCrate:{id:"crate"},propBarrel:{id:"barrel"},propBookcase:{id:"bookcase"},propPillar:{id:"pillar"}};
+const resolve=new Function("original","lostSizzlerPixelAssets",render.slice(ownerStart,ownerEnd)+render.slice(normalizeStart,normalizeEnd)+"\n"+render.slice(artStart,artEnd)+"\nreturn {d,propArt};");
+for(const [raw,expected,art] of [
+  ["crate","crate","crate"],["barrel","barrel","barrel"],["bookcase","bookcase","bookcase"],
+  ["shelf","shelf","bookcase"],["pillar","pillar","pillar"],["readingDesk","readingDesk",null],
+  ["terminal","readingDesk",null],["console","bookcase","bookcase"],["oven","barrel","barrel"],
+  ["reactor","obelisk",null],["coil","pedestal",null],["speaker","bookcase","bookcase"],
+  ["driveBench","bench",null],["tapeStack","shelf","bookcase"],["slotRack","rack",null]
+]){
+  const original=Object.freeze({type:raw,id:"legacy-1",x:4,y:5,hp:3,blocking:true});
+  const {d,propArt}=resolve(original,sprites);
+  assert(d.type===expected,`${raw}: must render as ${expected}`);
+  assert(propArt===(art?sprites["prop"+art[0].toUpperCase()+art.slice(1)]:null),`${raw}: correct retained asset or native medieval fallback`);
+  assert(original.type===raw&&d.id===original.id&&d.x===original.x&&d.y===original.y&&d.hp===original.hp&&d.blocking===original.blocking,`${raw}: presentation must preserve saved physical ownership`);
+}
 
 console.log("R85 authored object/pickup sprite contracts passed.");
