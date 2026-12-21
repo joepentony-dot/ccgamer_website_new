@@ -268,3 +268,66 @@ test('a later start after recovered refresh can extend continuity without double
  assert.equal(e.snapshot().confirmedRuns,2);
  assert.equal(e.snapshot().consecutiveRuns,2);
 });
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ for(const [rpc,p_limit] of [['board',5],['board',10],['personal_best',null]]){
+  test(key+' ignores superseded '+rpc+(p_limit||'')+' replies in both directions',()=>{
+   const e=createHostedAcceptanceEvidence(key);
+   assert.equal(sequenceRun(e,key,1,930,930).receiptAndRefreshConfirmed,true);
+   const body=rpc==='board'?{p_game_key,p_limit}:{p_game_key};
+   const good=rpc==='board'?[row(name,930)]:{score:930,achievedAt:date};
+   // Requests 9 and 10 overlap. The newer failure arrives first.
+   counters.set(e,9);
+   assert.equal(call(e,rpc,body,null,503,10).receiptAndRefreshConfirmed,false);
+   assert.equal(call(e,rpc,body,good,200,9).receiptAndRefreshConfirmed,false);
+   // Requests 14 and 15 overlap. The newer success arrives first.
+   counters.set(e,14);
+   assert.equal(call(e,rpc,body,good,200,15).receiptAndRefreshConfirmed,true);
+   const result=call(e,rpc,body,null,503,14);
+   assert.equal(result.receiptAndRefreshConfirmed,true);
+   assert.equal(result.confirmedRuns,1);
+   assert.equal(result.failures,2);
+   assert.equal(sequenceRun(e,key,2,1250,1250).bestReplaced,true);
+  });
+ }
+}
+
+for(const key of ['dropzone','paradroid']){
+ test(key+' distinguishes missing, refused and failed pilot checks without claiming a start',()=>{
+  const e=createHostedAcceptanceEvidence(key),body={p_game_key:GAMES[key]};
+  const check=(response,status=200,order)=>call(e,'pilot_admitted',body,response,status,order);
+  assert.equal(e.snapshot().pilotCheck,'unobserved');
+  assert.equal(call(e,'pilot_admitted',{},true).pilotCheck,'unobserved');
+  assert.equal(check(false).pilotCheck,'denied');
+  assert.equal(check(true,503).pilotCheck,'unavailable');
+  assert.equal(check({name}).pilotCheck,'unavailable');
+  assert.equal(check(true).pilotCheck,'admitted');
+  const result=check(false,200,8);
+  assert.equal(result.pilotCheck,'admitted');
+  assert.equal(result.attempts,0);
+  assert.equal(result.receiptAndRefreshConfirmed,false);
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE_TEST_NAME/);
+  assert.equal(check(false).pilotCheck,'denied');
+ });
+}
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ test(key+' separates an unfinished start, cancellation and lost finish reply',()=>{
+  const e=createHostedAcceptanceEvidence(key);
+  const send=(p_request,response,status)=>call(e,'attempt',{p_game_key,p_request},response,status);
+  const admit=attemptId=>send(startBody(p_game_key),{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+  assert.equal(e.snapshot().attemptOutcome,'unobserved');
+  assert.equal(send(startBody(p_game_key),null,503).attemptOutcome,'start-unconfirmed');
+  assert.equal(admit(id).attemptOutcome,'started');
+  const cancel=attemptId=>send({action:'cancel',attemptId,nonce},{status:'cancelled',publicRankingUpdated:false});
+  assert.equal(cancel(id2).attemptOutcome,'started');
+  assert.equal(cancel(id).attemptOutcome,'cancelled');
+  assert.equal(e.snapshot().accepted,null);
+  assert.equal(admit(id2).attemptOutcome,'started');
+  assert.equal(send(finishBody(p_game_key,id2,175),null,503).attemptOutcome,'finish-unconfirmed');
+  const recovered=send({action:'status',attemptId:id2,nonce},{status:'recorded',verification:trust,attemptId:id2,publicRankingUpdated:false});
+  assert.equal(recovered.attemptOutcome,'recorded');
+  assert.equal(recovered.receiptAndRefreshConfirmed,false);
+  assert.doesNotMatch(JSON.stringify(recovered),/PRIVATE_TEST_NAME|44444444|aaaaaaaa/);
+ });
+}

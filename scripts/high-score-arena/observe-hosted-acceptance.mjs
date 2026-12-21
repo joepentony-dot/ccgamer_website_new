@@ -20,7 +20,7 @@ try{
   if(done)return;
   try{
    const url=request.url(),method=request.method();
-   if(method!=='POST'||!['attempt','board','personal_best'].some(s=>url===root+s))return;
+   if(method!=='POST'||!['attempt','board','personal_best','pilot_admitted'].some(s=>url===root+s))return;
    const origin=new URL(request.frame().url()).origin;
    if(origin!==site)return;
    const raw=request.postData();
