@@ -1,10 +1,16 @@
 function hostEnemyStep(dt){
   const difficulty=PGR.difficulty(run),dm=difficulty.enemyDamage,tempo=Math.max(.55,Math.min(1.25,Number(difficulty.enemyTempo||1)));
+  // R481: only actual local HP loss can restore a Blood Leech. Armour,
+  // charm, invulnerability and a nonlocal target cannot create free healing.
+  const impact=(e,target,power)=>{power=Math.max(1,Math.round(power*dm*(e.namedDamageScale||1)));const source=isDeathStalkerEnemy(e)?"Death Stalker":e.follower?.name||window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1)})||e.championName||e.kind,lp=findLocal(target.id);if(lp){const before=lp.health;hurtPlayer(lp,power,false,source);const lost=Math.max(0,before-lp.health);if(before>power)knockPlayerAway(lp,e);return lost}return 0};
   A.stepEnemies(host,world.map,allPlayers(),Number(dt||0)*tempo,{
     shoot:s=>{s.power=Math.max(1,Math.round((s.power||1)*dm*(s.damageScale||1)));spawnEnemyShot(s)},
-    melee:(e,target,power)=>{power=Math.max(1,Math.round(power*dm*(e.namedDamageScale||1)));const source=isDeathStalkerEnemy(e)?"Death Stalker":e.follower?.name||e.championName||window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1)})||e.kind,lp=findLocal(target.id);if(lp){const before=lp.health;hurtPlayer(lp,power,false,source);if(before>power)knockPlayerAway(lp,e)}},
+    melee:impact,drainBite:impact,
+    // Only a successful local, nonlethal hit can drain energy. Never take
+    // the last four reserve units, and never affect a remote or dead player.
+    siphon:(e,target,power)=>{const lost=impact(e,target,power),lp=findLocal(target.id);if(lost>0&&lp&&lp.health>0&&mode==="playing"&&Number.isFinite(lp.mana)&&lp.mana>4){const drain=Math.min(2,lp.mana-4);lp.mana-=drain;lp.ammoFlashMs=C.player.ammoFlashMs;floatText(lp.x,lp.y,"ENERGY -"+drain,P.cyan);sync()}return lost},
     notice:(html,sound,source)=>{const goblinEvent=Boolean(source?.treasureGoblin),audible=goblinEvent||Boolean(source&&localPlayers().some(p=>visibleTo(p,source.x,source.y)));if(audible){if(sound)S.sfx(sound);say(html,sound==="flame"?"red":"gold");if(goblinEvent){const escaped=Boolean(source.treasureGoblinEscaped),title=escaped?"TREASURE GOBLIN ESCAPED":"TREASURE GOBLIN SPOTTED",detail=escaped?"The goblin got away with its loot.":"Catch the goblin before the escape timer expires.";if(!window.CCGLostSizzlerV141LandingNotificationPolish?.showMajor?.(title,detail,escaped?"red":"gold",8000))showToast(title,detail,escaped?"red":"gold",8000)}}},
-    alert:(e,state,reason)=>{const seenHere=localPlayers().some(p=>visibleTo(p,e.x,e.y));if(state==="alert"&&seenHere){S.sfx("alert");floatText(e.x,e.y,"!",P.red);if(reason==="room"&&Math.random()<.18)say(`<strong>ROOM ALERT.</strong> ${e.follower?.name||e.championName||"Something"} has spotted you.`,"red")}if(state==="search"&&seenHere)S.sfx("search")}
+    alert:(e,state,reason)=>{const seenHere=localPlayers().some(p=>visibleTo(p,e.x,e.y));if(state==="alert"&&seenHere){S.sfx("alert");floatText(e.x,e.y,"!",P.red);if(reason==="room"&&Math.random()<.18)say(`<strong>ROOM ALERT.</strong> ${e.follower?.name||window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1)})||e.championName||"Something"} has spotted you.`,"red")}if(state==="search"&&seenHere)S.sfx("search")}
   },world)
 }
 function onHit(p){if(!p?.enemyId)return;const e=host.enemies.find(x=>x.id===p.enemyId&&x.alive);if(e){const attacker=findLocal(p.owner)||p1;if(p.element==="physical"&&Math.hypot(Number(attacker.x)-Number(e.x),Number(attacker.y)-Number(e.y))>2.25)return;if(p.source)A.alertEnemy(e,p.source.x,p.source.y);damageEnemy(e,Math.max(1,Math.min(8,Number(p.power||1))),p.element||"energy",attacker)}}
@@ -17,14 +23,22 @@ function enemyDefeatIdentity(e){
   if(isDeathStalkerEnemy(e))return{key:"death-stalker",name:"Death Stalker",kind:"stalker",initials:"DS",avatar:"",named:false};
   if(e?.horrorCreature)return{key:"archive-wraith",name:"Archive Wraith",kind:"ghost",initials:"AW",avatar:"",named:false};
   if(e?.exitWarden)return{key:"sigil-warden",name:e.championName||"Sigil Warden",kind:"warden",initials:"SW",avatar:"",named:false};
-  if(e?.championName)return{key:`champion:${e.championName}`,name:e.championName,kind:e.kind||"champion",initials:String(e.championName).split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
-  if(e?.guardian)return{key:"citadel-guardian",name:"Zzap! Citadel Guardian",kind:"guardian",initials:"ZG",avatar:"",named:false};
+  // R401: boss identity must win over the generic champion/guardian branches.
+  if(e?.r114GrotesqueBoss){
+    const floor=Math.max(1,Math.min(15,Math.floor(Number(e.r114BossFloor||run?.floor)||1))),name=String(e.r114BossName||e.championName||`Floor ${floor} Boss`);
+    return{key:`boss:${floor}`,name,kind:e.kind||"guardian",bossFloor:floor,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
+  }
+  if(e?.championName){const name=window.CCGDungeonEnemyIdentity?.label?.(e)||e.championName;return{key:`champion:${e.championName}`,name,kind:e.kind||"champion",initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false}}
+  if(e?.guardian){const name=window.CCGDungeonEnemyIdentity?.label?.(e,{guardianName:"Floor Guardian"})||"Floor Guardian";return{key:"citadel-guardian",name,kind:"guardian",initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};}
   if(e?.treasureGoblin)return{key:"treasure-goblin",name:"Treasure Goblin",kind:"treasure",initials:"TG",avatar:"",named:false};
-  const kind=e?.kind||"enemy",name=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e?.v142Floor||1)})||ENEMY_LABELS[kind]||kind.replace(/(^|[-_])\w/g,m=>m.replace(/[-_]/,"").toUpperCase());return{key:`kind:${kind}`,name,kind,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false}
+  const kind=e?.kind||"enemy",role=String(e?.r299Role||"");
+  const specialist=kind==="knight"&&role==="shield"?"Shield Knight":kind==="hunter"&&role==="vanguard"?"Vanguard":kind==="scout"&&role==="alarm"?"Alarm Scout":kind==="ranger"&&role==="skirmisher"?"Skirmisher":kind==="ghost"&&role==="wraith"?"Wraith":kind==="hexMage"?"Hex Mage":kind==="berserker"?"Berserker":kind==="bombardier"?"Bombardier":"";
+  if(specialist)return{key:`specialist:${kind}:${role||"base"}`,name:specialist,kind,role,initials:specialist.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false};
+  const name=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e?.v142Floor||1)})||ENEMY_LABELS[kind]||kind.replace(/(^|[-_])\w/g,m=>m.replace(/[-_]/,"").toUpperCase());return{key:`kind:${kind}`,name,kind,initials:name.split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase(),avatar:"",named:false}
 }
 function recordEnemyDefeat(e,attacker,displayName=""){
   if(!run||!e)return;run.enemyDefeats=Array.isArray(run.enemyDefeats)?run.enemyDefeats:[];const identity=enemyDefeatIdentity(e);let row=run.enemyDefeats.find(x=>x.key===identity.key);
-  if(!row){row={...identity,count:0,killers:[],floors:[]};run.enemyDefeats.push(row)}row.count++;
+  if(!row){row={...identity,count:0,killers:[],floors:[]};run.enemyDefeats.push(row)}else if(!identity.key.startsWith("kind:")){Object.assign(row,identity)}row.count++;
   const killerId=String(attacker?.id||displayName||"dungeon"),killerName=String(attacker?.name||displayName||"The Dungeon");let killer=row.killers.find(x=>x.id===killerId);if(!killer){killer={id:killerId,name:killerName,count:0};row.killers.push(killer)}killer.count++;
   const floor=Math.max(1,Number(run.floor||1));let floorRow=row.floors.find(x=>x.floor===floor);if(!floorRow){floorRow={floor,count:0};row.floors.push(floorRow)}floorRow.count++
 }
@@ -37,7 +51,7 @@ function bridgeThiefRecoveryCells(player,bridge){
   // replacement is deployed. Only the bridge span itself changes state.
   // W.playerWalkable checks terrain and doors, not this floor's special pit.
   const blocked=[...(bridge.pitTiles||[]),...(bridge.collapsed&&!bridge.rebuilt?bridge.bridgeTiles||[]:[])],
-    inaccessible=new Set(blocked.map(cell=>cell.x+","+cell.y));
+    inaccessible=new Set(blocked.map(cell=>cell.x+","+cell.y)),footprint=SYS.lootForbiddenCells(host,bridge);
   for(let i=0;i<q.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
     const x=q[i].x+dx,y=q[i].y+dy,key=x+","+y;
     if(seen.has(key)||inaccessible.has(key)||!walk(x,y))continue;
@@ -46,7 +60,7 @@ function bridgeThiefRecoveryCells(player,bridge){
   const occupied=(p,rows,active)=>Array.isArray(rows)&&rows.some(row=>row&&active(row)&&row.x===p.x&&row.y===p.y);
   const players=typeof localPlayers==="function"?localPlayers():[player];
   return q.filter(p=>
-    !inaccessible.has(p.x+","+p.y)&&walk(p.x,p.y)&&
+    !inaccessible.has(p.x+","+p.y)&&!footprint.has(p.x+","+p.y)&&walk(p.x,p.y)&&
     !occupied(p,players,()=>true)&&
     !occupied(p,host.enemies,e=>e.alive===true)&&
     !occupied(p,[host.guardian,host.stalker,host.rescue,host.trader],e=>e.alive!==false&&!e.rescued&&!e.permanentlyBanished)&&
@@ -115,6 +129,13 @@ function r302ShieldBlock(e,power,element,origin){
   const dx=Number(origin.x),dy=Number(origin.y),fx=Number(e.facing?.x)||0,fy=Number(e.facing?.y)||0,len=Math.hypot(dx,dy)*Math.hypot(fx,fy);
   return Number.isFinite(len)&&len>0&&(dx*fx+dy*fy)/len>=.7071067;
 }
+// R482: the beetle's closed carapace reduces verified non-fire elemental
+// player shots, never negates them. Melee, fire and hazards retain full
+// damage. The shell opens for the attack and recovery window.
+function r482ShellPower(e,power,element,origin){
+  if(!e?.alive||e.kind!=="shellbackBeetle"||!/^e\d+$/.test(String(e.id||""))||e.follower||e.guardian||e.keyGuardian||e.exitWarden||e.sigilDefender||e.champion||e.championName||e.ccgBoss||e.deathStalker||e.voidStalker||e.bridgeThief||e.timedHunter||e.arenaId||e.r115Trial||e.r115TrialTarget||e.treasureGoblin||(e.r482ShellOpenMs>0||e.r482WindupMs>0)||!origin||!Number.isFinite(origin.x)||!Number.isFinite(origin.y)||Math.hypot(origin.x,origin.y)===0||!["energy","shock","ice","poison"].includes(element)||!Number.isFinite(power)||power<=0)return power;
+  return Math.max(1,Math.ceil(power/2));
+}
 // Only verified direct player contact or projectile owners may supply an
 // impact vector. Consume it once inside damageEnemy; recursive hazard damage
 // and old wrappers using positional arguments cannot inherit it.
@@ -145,6 +166,8 @@ function damageEnemy(e,power,element="energy",attacker=p1){
     }
     return
   }
+  const shellPower=r482ShellPower(e,power,element,impactOrigin);
+  if(shellPower!==power){power=shellPower;S.sfx("armour");floatText(e.x,e.y,"SHELL REDUCES HIT",P.cyan)}
   power=elementalDamage(e,power,element);e.flash=160;e.hpBarMs=2800;e.hitStunMs=Math.max(e.hitStunMs||0,C.enemy.hitStunMs||1000);
   let hpDamage=power;
   if((e.armor||0)>0){const absorbed=Math.min(e.armor,hpDamage);e.armor-=absorbed;hpDamage-=absorbed;S.sfx("armour");burst(e.x,e.y,P.blue,7,1.0);ring(e.x,e.y,P.blue,18);floatText(e.x,e.y,`ARM -${absorbed}`,P.cyan)}
@@ -166,19 +189,19 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   if(e.treasureGoblin){
     const loot=PGR.lootForChest({depth:9},run,Math.random);
     const title=loot?.weapon?.displayName||loot?.name||"Treasure Goblin Cache";
-    host.items.push({id:`goblin-loot-${Date.now()}-${Math.random()}`,x:e.x,y:e.y,kind:"loot",loot,active:true,title});
-    const message=`${title} dropped here. Move onto the loot to collect it.`;
+    const placed=r434PlaceGuaranteedLoot(e,attacker||p1,{id:`goblin-loot-${Date.now()}-${Math.random()}`,kind:"loot",loot,active:true,title});
+    const message=placed?`${title} placed on safe ground nearby.`:`${title} reserved until safe ground is available.`;
     if(!window.CCGLostSizzlerV141LandingNotificationPolish?.showMajor?.("TREASURE GOBLIN CAUGHT",message,"gold",10000))showToast("TREASURE GOBLIN CAUGHT",message,"gold",10000);
   }
   if(e.spider&&host.spiderNest&&!host.enemies.some(enemy=>enemy.alive&&enemy.spiderNestId===e.spiderNestId)){host.spiderNest.cleared=true;score+=100;showToast("DUSTWEB NEST CLEARED","The last set of legs stops moving. +100 score; each fragile spider awarded only 10 XP so the swarm cannot become a levelling shortcut.","green",8500)}
   if(e.skeleton&&host.skeletonHorde&&!host.enemies.some(enemy=>enemy.alive&&enemy.skeletonHordeId===e.skeletonHordeId)){host.skeletonHorde.cleared=true;score+=250;showToast("BONE HORDE SHATTERED","The final skeleton collapses. +250 score; this floor's single horde will not return.","green",8500)}
   if(e.exitWarden){host.sigilDropPos={x:e.x,y:e.y};const remaining=SYS.sigilDefendersAlive(host).length;if(remaining>0){showToast("SIGIL WARDEN DOWN",`${remaining} Sigil defender${remaining===1?"":"s"} still hold the chamber. The Exit Sigil remains sealed.`,"red",8500)}}
-  if(e.sigilDefender){const remaining=SYS.sigilDefendersAlive(host);if(remaining.length===0&&!host.sigilResolved){host.sigilResolved=true;host.sigilLockdown=false;host.exitSigilDropped=true;const room=world.rooms[host.sigilRoomId],drop=host.sigilDropPos||{x:room?Math.floor(room.x+room.w/2):e.x,y:room?Math.floor(room.y+room.h/2):e.y};host.items.push({id:`exit-sigil-${Date.now()}`,...drop,kind:"exitSigil",active:true,title:"EXIT SIGIL"});for(const d of host.doors||[])if(d.sigilGate){d.locked=false;beginDoorOpening(d,950)}S.sfx("exitSigil");showToast("SIGIL CHAMBER CLEARED","Every defender is down. The EXIT SIGIL is exposed and the reinforced doors are releasing.","gold",10000)}}
+  if(e.sigilDefender){const remaining=SYS.sigilDefendersAlive(host);if(remaining.length===0&&!host.sigilResolved){host.sigilLockdown=true;reconcileClearedSigilLockdown(true);}}
   if(e.follower){
     const guaranteed=Math.random()<.45?{kind:"artefact",rarity:"SIZZLER",name:`${e.follower.name} Dossier Artefact`,xp:220}:PGR.lootForChest({depth:10+(run.floor||1)},run,()=>Math.random()*.72);
-    host.items.push({id:`named-loot-${Date.now()}-${Math.random()}`,x:e.x,y:e.y,kind:"loot",loot:guaranteed,active:true,title:guaranteed.weapon?.displayName||guaranteed.name||"Named Enemy Cache"});
-    if(PGR.inventoryCapacity(attacker||p1)<C.player.inventorySlots&&Math.random()<.015)host.items.push({id:`inventory-slot-${Date.now()}-${Math.random()}`,x:e.x,y:e.y,kind:"inventorySlot",active:true,title:"RARE INVENTORY EXPANSION"});
-    S.sfx("elite");showToast(`${e.follower.name.toUpperCase()} FREED`,`You did not kill ${e.follower.name}; the dungeon corruption broke. A meaningful loot drop is guaranteed and the rescue is recorded in your dossier.`,"green",7600);if(!run.namedDossierAutoShown){run.namedDossierAutoShown=true;setTimeout(()=>{if(mode==="playing")showNamedDossier(e.follower.name,true)},320)}if(e.follower.name==="CPU")host.items.push({id:`food-${Date.now()}`,x:e.x,y:e.y,kind:"health",active:true,title:"CPU's Emergency Roast"})
+    r434PlaceGuaranteedLoot(e,attacker||p1,{id:`named-loot-${Date.now()}-${Math.random()}`,kind:"loot",loot:guaranteed,active:true,title:guaranteed.weapon?.displayName||guaranteed.name||"Named Enemy Cache"});
+    if(PGR.inventoryCapacity(attacker||p1)<C.player.inventorySlots&&Math.random()<.015){const spot=r423LocalLootCell(e);if(spot)host.items.push({id:`inventory-slot-${Date.now()}-${Math.random()}`,...spot,kind:"inventorySlot",active:true,title:"RARE INVENTORY EXPANSION"});}
+    S.sfx("elite");showToast(`${e.follower.name.toUpperCase()} FREED`,`You did not kill ${e.follower.name}; the dungeon corruption broke. A meaningful loot drop is guaranteed and the rescue is recorded in your dossier.`,"green",7600);if(!run.namedDossierAutoShown){run.namedDossierAutoShown=true;setTimeout(()=>{if(mode==="playing")showNamedDossier(e.follower.name,true)},320)}if(e.follower.name==="CPU"){const spot=r423LocalLootCell(e);if(spot)host.items.push({id:`food-${Date.now()}`,...spot,kind:"health",active:true,title:"Emergency Roast"})}
   }else S.sfx("death");
   if(attacker?.weapon?.vampiric){attacker.killsSinceHeal=(attacker.killsSinceHeal||0)+1;if(attacker.killsSinceHeal>=8){attacker.killsSinceHeal=0;attacker.health=Math.min(attacker.maxHealth,attacker.health+1);attacker.hpBarMs=2800;showToast("VAMPIRIC WEAPON","Eight kills return 1 health.","green")}}
   SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));updateQuests()
@@ -296,13 +319,13 @@ function applyItem(i,p){
 }
 function usePotion(p){const ix=PGR.firstInventory(p,"potion");if(ix<0){S.sfx("empty");showToast("NO POTION","There is no restoration potion in your inventory stacks.","red");return}PGR.inventoryRemove(p,ix);const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;p.mana=Math.min(p.maxMana,p.mana+8);S.sfx("potion");if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPotion(run,host,p);showToast("POTION USED",`+${heal} health and +8 ammo.`,"green");sync()}
 function banishmentState(p){const range=C.stalker.banishPromptDistance||8,hasFlask=PGR.firstInventory(p,"banishment")>=0,voids=(host?.enemies||[]).filter(e=>e.alive&&isDeathStalkerEnemy(e)&&md(e,p)<=range),count=host?.stalker?.awake&&!host.stalker.permanentlyBanished&&md(host.stalker,p)<=range?host.stalker:null,targets=[...voids,...(count?[count]:[])].sort((a,b)=>md(a,p)-md(b,p));return{ready:hasFlask&&targets.length>0,hasFlask,range,targets,nearest:targets[0]||null}}
-function dropBanishmentArtefact(target,sourceName){const loot={kind:"bountyArtefact",rarity:"GOLD MEDAL",name:`${sourceName} Banishment Artefact`,scoreValue:10000,xpValue:10};host.items.push({id:`banishment-artefact-${run.floor}-${Date.now()}`,x:target.x,y:target.y,kind:"loot",loot,active:true,title:loot.name})}
+function dropBanishmentArtefact(target,sourceName,player){const loot={kind:"bountyArtefact",rarity:"GOLD MEDAL",name:`${sourceName} Banishment Artefact`,scoreValue:10000,xpValue:10};return r434PlaceGuaranteedLoot(target,player||p1,{id:`banishment-artefact-${run.floor}-${Date.now()}`,kind:"loot",loot,active:true,title:loot.name})}
 function offerBanishmentArtefact(p,loot){pendingBanishmentReward={p,loot};mode="artefactchoice";input.clear();if(UI.artefactChoiceName)UI.artefactChoiceName.textContent=`${loot.name} can be converted into ${Number(loot.scoreValue||10000).toLocaleString()} SCORE for a Weekly High-Score Vault push, or ${Math.min(10,Math.max(1,Number(loot.xpValue||10)))} XP.`;UI.artefactChoice?.classList.remove("hidden");S.sfx("shrine")}
 function claimBanishmentArtefact(choice){const reward=pendingBanishmentReward;if(!reward)return;const p=reward.p||p1,loot=reward.loot||{},takeScore=choice==="score",itemXP=takeScore?1:Math.min(10,Math.max(1,Number(loot.xpValue||10)));if(takeScore){const amount=loot.scoreValue||10000;score+=amount;floatText(p.x,p.y,`+${amount.toLocaleString()} SCORE`,P.gold);showToast("ARTEFACT CONVERTED",`${amount.toLocaleString()} score and ${itemXP} XP added to this run.`,"gold",7000)}else showToast("ARTEFACT CONVERTED",`${itemXP} XP applied — this artefact awards a maximum of 10 XP.`,"cyan",7000);awardXP(p,itemXP,"Banishment Artefact collected");pendingBanishmentReward=null;UI.artefactChoice?.classList.add("hidden");mode="playing";sync()}
 function permanentlyBanish(target,p){
   const name=target===host.stalker?C.stalker.name:"Death Stalker";
   if(target===host.stalker){target.awake=false;target.near=false;target.permanentlyBanished=true;target.spawnTimer=Number.POSITIVE_INFINITY;S.setStalkerNear(false)}else{target.alive=false;target.hp=0;target.permanentlyBanished=true;host.defeatedDeathStalkers=host.defeatedDeathStalkers||[];if(!host.defeatedDeathStalkers.includes(target.id))host.defeatedDeathStalkers.push(target.id);const tr=(host.timedRooms||[]).find(t=>t.hunterId===target.id);if(tr)tr.stalkerDefeated=true}run.stats.kills++;recordEnemyDefeat(target,p,name);
-  score+=15000;dropBanishmentArtefact(target,name);awardXP(p,250,`${name} permanently banished`);S.sfx("elite");burst(target.x,target.y,P.purple,30,1.8);ring(target.x,target.y,P.gold,46);floatText(target.x,target.y,"BANISHED! +15,000 SCORE",P.gold);showToast(`${name.toUpperCase()} DESTROYED`,`15,000 score and 250 XP awarded. Permanently removed from this floor. A Banishment Artefact has also dropped — collect it and choose 10,000 SCORE or 10 XP.`,"green",10500);if(target!==host.stalker)try{window.CCGLostSizzlerVoice?.say?.("deathStalkerBanished",{cooldown:0})}catch(_){}host.revision++
+  score+=15000;dropBanishmentArtefact(target,name,p);awardXP(p,250,`${name} permanently banished`);S.sfx("elite");burst(target.x,target.y,P.purple,30,1.8);ring(target.x,target.y,P.gold,46);floatText(target.x,target.y,"BANISHED! +15,000 SCORE",P.gold);showToast(`${name.toUpperCase()} DESTROYED`,`15,000 score and 250 XP awarded. Permanently removed from this floor. A Banishment Artefact is reserved or placed on safe ground — collect it and choose 10,000 SCORE or 10 XP.`,"green",10500);if(target!==host.stalker)try{window.CCGLostSizzlerVoice?.say?.("deathStalkerBanished",{cooldown:0})}catch(_){}host.revision++
 }
 function activateBanishment(p){
   const ix=PGR.firstInventory(p,"banishment");if(ix<0){S.sfx("empty");showToast("NO BANISHMENT FLASK","Collect Banishment Essence and distil a Flask at a Banishment Alchemist.","red",6000);return false}const state=banishmentState(p);if(!state.ready){showToast("BANISHMENT OUT OF RANGE",`Move within ${state.range} tiles of a Death Stalker or Count Loadula. The B prompt will flash when the potion can kill it.`,"cyan",5600);return false}
@@ -336,7 +359,7 @@ function r297CryptTeleportTarget(player,worldState,hostState,runState){
       (hostState.hazardRooms||[]).some(h=>h.roomId===n.roomId))continue;
     const candidates=[[0,1],[1,0],[0,-1],[-1,0]].map(([dx,dy])=>({x:n.x+dx,y:n.y+dy})).sort((a,b)=>distance(player,a)-distance(player,b));
     for(const q of candidates){
-      if(at(player,q.x,q.y)||W.roomAt(worldState,q.x,q.y)!==n.roomId||!W.playerWalkable(worldState.map,q.x,q.y,hostState))continue;
+      if(at(player,q.x,q.y)||W.roomAt(worldState,q.x,q.y)!==n.roomId||!r417PlayerWalkable(worldState.map,q.x,q.y,hostState))continue;
       if(nodes.some(o=>at(o,q.x,q.y))||(hostState.enemies||[]).some(e=>e.alive&&at(e,q.x,q.y))||
         (hostState.traps||[]).some(o=>at(o,q.x,q.y))||
         (hostState.doors||[]).some(o=>at(o,q.x,q.y))||
@@ -352,7 +375,7 @@ function useTeleport(p){const ix=PGR.firstInventory(p,"teleport");if(ix<0){S.sfx
   if(!PGR.inventoryRemove(p,ix))return false;
   burst(p.x,p.y,P.purple,22,1.5);p.x=p.rx=crypt.x;p.y=p.ry=crypt.y;burst(p.x,p.y,P.cyan,24,1.6);ring(p.x,p.y,P.purple,48);S.sfx("warp");
   showToast("CRYPT BRAZIER TELEPORT","Warped beside an unlit brazier. Light it with an active torch.","purple",6500);reveal(p);updateRoomMessage(p,true);sync();return true
-}const ex=explored.get(p.id)||new Set(),rooms=world.rooms.filter(r=>!r.optional&&r.id!==W.roomAt(world,p.x,p.y)).filter(r=>ex.has(`${Math.floor(r.x+r.w/2)},${Math.floor(r.y+r.h/2)}`)),room=rooms.sort((a,b)=>Math.random()-.5).find(r=>md(p,{x:Math.floor(r.x+r.w/2),y:Math.floor(r.y+r.h/2)})>10);if(!room){showToast("TELEPORT HAS NO ANCHOR","Explore another room before using this spell.","cyan",5600);return false}const cells=[];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(W.playerWalkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))cells.push({x,y});const q=cells[Math.floor(Math.random()*cells.length)];if(!q)return false;PGR.inventoryRemove(p,ix);burst(p.x,p.y,P.purple,22,1.5);p.x=p.rx=q.x;p.y=p.ry=q.y;burst(p.x,p.y,P.cyan,24,1.6);ring(p.x,p.y,P.purple,48);S.sfx("warp");showToast("TELEPORT SPELL",`Warped to ${W.themeAt(world,p.x,p.y).name}.`,"purple",6500);reveal(p);updateRoomMessage(p,true);sync();return true}
+}const ex=explored.get(p.id)||new Set(),rooms=world.rooms.filter(r=>!r.optional&&r.id!==W.roomAt(world,p.x,p.y)).filter(r=>ex.has(`${Math.floor(r.x+r.w/2)},${Math.floor(r.y+r.h/2)}`)),room=rooms.sort((a,b)=>Math.random()-.5).find(r=>md(p,{x:Math.floor(r.x+r.w/2),y:Math.floor(r.y+r.h/2)})>10);if(!room){showToast("TELEPORT HAS NO ANCHOR","Explore another room before using this spell.","cyan",5600);return false}const cells=[];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(r417PlayerWalkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))cells.push({x,y});const q=cells[Math.floor(Math.random()*cells.length)];if(!q)return false;PGR.inventoryRemove(p,ix);burst(p.x,p.y,P.purple,22,1.5);p.x=p.rx=q.x;p.y=p.ry=q.y;burst(p.x,p.y,P.cyan,24,1.6);ring(p.x,p.y,P.purple,48);S.sfx("warp");showToast("TELEPORT SPELL",`Warped to ${W.themeAt(world,p.x,p.y).name}.`,"purple",6500);reveal(p);updateRoomMessage(p,true);sync();return true}
 function useMapReveal(p){const ix=PGR.firstInventory(p,"mapReveal");if(ix<0){S.sfx("empty");showToast("NO MAP REVEAL","Find a Cartographer's Eye in a rare cache or shop.","red",5200);return false}const ex=explored.get(p.id)||new Set();for(let y=0;y<world.map.length;y++)for(let x=0;x<(world.map[y]?.length||0);x++)if(world.map[y]?.[x]===0)ex.add(`${x},${y}`);for(const room of world.rooms||[])ex.add(`${Math.floor(room.x+room.w/2)},${Math.floor(room.y+room.h/2)}`);explored.set(p.id,ex);host.r114MapRevealed=true;PGR.inventoryRemove(p,ix);S.sfx("shrine");showToast("MAP REVEALED","The whole floor is now charted, including the map icons for known objectives, traders, sanctuaries and major threats.","cyan",9000);sync();return true}
 function useBanishment(p){return activateBanishment(p)}
 function useInventorySlot(p,index){const it=p?.inventory?.[index];if(!it)return;if(PGR.portableSupply(it.kind)){
@@ -364,4 +387,4 @@ function useInventorySlot(p,index){const it=p?.inventory?.[index];if(!it)return;
   const message=result.kind==="explorerCompass"?"Follow the Compass in active buffs for 45 seconds.":result.kind==="smokeBomb"?"Six seconds of concealment from ordinary distant enemies. Attacking reveals you.":result.kind==="berserkerElixir"?"Twelve seconds of +1 projectile damage.":result.kind==="guardianCharm"?"Protected from the next eligible hostile hit this floor.":`+${result.amount} ${result.kind==="repairKit"?"armour":result.kind==="greaterPotion"?"health":"ammo"}.`;
   S.sfx(result.kind==="repairKit"?"armour":result.kind==="greaterPotion"?"potion":"pickup");showToast(result.name.toUpperCase(),message,"green",4500);sync();renderInventoryPanel();return true
 }if(it.kind==="potion"){PGR.inventoryRemove(p,index);const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0);p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;p.mana=Math.min(p.maxMana,p.mana+8);p.ammoFlashMs=C.player.ammoFlashMs;S.sfx("potion");showToast("POTION USED",`+${heal} health and +8 ammo.`,"green")}else if(it.kind==="torch"){PGR.inventoryRemove(p,index);p.torchMs=C.player.torchMs+(p.torchBonusMs||0)+(PGR.wearableTorchBonus?.(p)||0);run.alert=Math.min(100,run.alert+10);S.sfx("torch");showToast("TORCH LIT",`Visibility expands to ${C.player.torchRadius*2} tiles across for ${Math.ceil(p.torchMs/1000)} seconds.`,"gold")}else if(it.kind==="teleport"){useTeleport(p)}else if(it.kind==="mapReveal"){useMapReveal(p)}else if(it.kind==="banishment"){activateBanishment(p)}else{showToast("CANNOT QUICK-USE",`${it.name||it.kind} is not a consumable.`,"cyan")}sync();renderInventoryPanel()}
-function dropInventorySlot(p,index){const it=PGR.inventoryRemove(p,index);if(!it)return;const kind=it.kind==="artefact"?"loot":it.kind,drop={id:`dropped-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,x:p.x,y:p.y,kind,active:true,title:it.name||PGR.inventoryLabel(it),carriedItem:{...it}};if(kind==="loot")drop.loot={kind:"artefact",rarity:it.rarity||"SIZZLER",name:it.name||"Dropped Artefact",xp:0};host.items.push(drop);host.revision++;showToast("ITEM DROPPED",`${it.name||it.kind} is now on the floor here. You can come back for it later.`,"cyan");sync();renderInventoryPanel()}
+function dropInventorySlot(p,index){const spot=r423LocalLootCell(p);if(!spot){showToast("NO SAFE DROP SPACE","Move to clear ground before dropping an item.","gold");return;}const it=PGR.inventoryRemove(p,index);if(!it)return;const kind=it.kind==="artefact"?"loot":it.kind,drop={id:`dropped-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,...spot,kind,active:true,title:it.name||PGR.inventoryLabel(it),carriedItem:{...it}};if(kind==="loot")drop.loot={kind:"artefact",rarity:it.rarity||"SIZZLER",name:it.name||"Dropped Artefact",xp:0};host.items.push(drop);host.revision++;showToast("ITEM DROPPED",`${it.name||it.kind} is now on safe ground nearby. You can come back for it later.`,"cyan");sync();renderInventoryPanel()}

@@ -42,6 +42,28 @@ test('not-ranked can remain outside a full top five',()=>{
  board(e,[500,450,400,350,300].map((v,i)=>row('Other '+i,v)));best(e,280);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
 });
+test('Top 10 acceptance can verify an own score in tenth place, without treating five rows as a full board',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);
+ const others=[900,850,800,750,700,650,600,550,500].map((score,i)=>row('Other '+i,score));
+ const topTen=(rows)=>call(e,'board',{p_limit:10},rows);
+ topTen(others.slice(0,5));best(e,280);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row(name,280)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
+ assert.equal(e.snapshot().confirmedRuns,1);
+});
+test('Top 10 exclusion requires the tenth score to cover the retained best',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e,'not-ranked');
+ const others=[900,850,800,750,700,650,600,550,500].map((score,i)=>row('Other '+i,score));
+ const topTen=(rows)=>call(e,'board',{p_limit:10},rows);
+ topTen(others.slice(0,5));best(e,280);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row('Other tenth',279)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row('Other tenth',280)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
+});
+
 test('mismatched receipt, nonce, wrong game, wrong origin and unsuccessful response cannot qualify',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');finish(e);start(e);finish(e,'recorded','wrong');finish(e,'recorded',id,'b'.repeat(64));
  board(e,[]);best(e,999);assert.equal(e.snapshot().accepted,null);
@@ -248,11 +270,11 @@ test('a later start after recovered refresh can extend continuity without double
 });
 
 for(const [key,p_game_key] of Object.entries(GAMES)){
- for(const rpc of ['board','personal_best']){
-  test(key+' ignores superseded '+rpc+' replies in both directions',()=>{
+ for(const [rpc,p_limit] of [['board',5],['board',10],['personal_best',null]]){
+  test(key+' ignores superseded '+rpc+(p_limit||'')+' replies in both directions',()=>{
    const e=createHostedAcceptanceEvidence(key);
    assert.equal(sequenceRun(e,key,1,930,930).receiptAndRefreshConfirmed,true);
-   const body=rpc==='board'?{p_game_key,p_limit:5}:{p_game_key};
+   const body=rpc==='board'?{p_game_key,p_limit}:{p_game_key};
    const good=rpc==='board'?[row(name,930)]:{score:930,achievedAt:date};
    // Requests 9 and 10 overlap. The newer failure arrives first.
    counters.set(e,9);

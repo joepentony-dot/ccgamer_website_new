@@ -37,7 +37,7 @@ export function createHostedAcceptanceEvidence(game){
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
- let boardRows=null,lastBoardRequest=0,lastBestRequest=0;
+ let boardRows=null,boardLimit=null,lastBoardRequest=0,lastBestRequest=0;
  let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
@@ -66,13 +66,13 @@ export function createHostedAcceptanceEvidence(game){
    if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
    else prior={name:accepted.name,score:observedBest};
    attemptOutcome='start-unconfirmed';
-   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;
+   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;boardLimit=null;
    if(!ok)breakSequence();
   }
   // A slow response must neither restore stale evidence nor invalidate a
   // newer refresh. Keep the two independent reads on separate timelines.
   if(accepted&&requestOrder>accepted.after){
-   if(rpc==='ccg_arena_top5_board'&&body.p_limit===5){
+   if(rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){
     if(requestOrder<=lastBoardRequest){if(!ok)failures++;return snapshot();}
     lastBoardRequest=requestOrder;
    }
@@ -83,7 +83,7 @@ export function createHostedAcceptanceEvidence(game){
   }
   if(!ok){failures++;
    if(accepted&&requestOrder>accepted.after){
-    if(rpc==='ccg_arena_top5_board'&&body.p_limit===5){board=false;boardRows=null;}
+    if(rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){board=false;boardRows=null;boardLimit=null;}
     if(rpc==='ccg_arena_top5_personal_best'){best=false;observedBest=null;}
    }
    if(rpc!=='ccg_arena_top5_attempt'||body.p_request?.action!=='finish')return snapshot();}
@@ -114,17 +114,18 @@ export function createHostedAcceptanceEvidence(game){
      accepted={score:pendingFinish.score,status:response.status,updated:response.status==='recorded',name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
     }else if(['rejected','review-required','expired','cancelled'].includes(response.status)){attemptOutcome=response.status;current=pendingFinish=null;}
    }else if(p?.action==='cancel'&&current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','publicRankingUpdated'])&&response.status==='cancelled'&&response.publicRankingUpdated===false){attemptOutcome=response.status;current=pendingFinish=null;}
-  }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&body.p_limit===5){
-   board=false;boardRows=null;
-   if(!Array.isArray(response)||response.length>5)return snapshot();
+  }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){
+   board=false;boardRows=null;boardLimit=null;
+   if(!Array.isArray(response)||response.length>body.p_limit)return snapshot();
    const valid=response.every((r,i)=>exact(r,['displayName','score','achievedAt'])&&nameOK(r.displayName)&&scoreOK(r.score)&&dateOK(r.achievedAt)&&(!i||r.score<response[i-1].score||(r.score===response[i-1].score&&Date.parse(r.achievedAt)>=Date.parse(response[i-1].achievedAt))));
    if(!valid)return snapshot();
+   boardLimit=body.p_limit;
    boardRows=response.map(r=>({displayName:r.displayName,score:r.score}));
    // A lower replay cannot displace a previously observed personal best.
-   // If the player drops out of the Top Five, the cutoff must explain it.
+   // If the player drops out of the requested board, the cutoff must explain it.
    const expected=Math.max(accepted.score,prior?.score??0);
    const listed=response.some(r=>r.displayName===accepted.name&&r.score===expected);
-   const excluded=response.length===5&&response[4].score>=expected;
+   const excluded=response.length===body.p_limit&&response[body.p_limit-1].score>=expected;
    board=accepted.updated
     ?accepted.score===expected&&listed
     :listed||excluded||(!prior&&response.some(r=>r.displayName===accepted.name&&r.score>expected));
@@ -135,7 +136,7 @@ export function createHostedAcceptanceEvidence(game){
   }
   if(accepted&&boardRows&&best){
    const listed=boardRows.some(r=>r.displayName===accepted.name&&r.score===observedBest);
-   const excluded=boardRows.length===5&&boardRows[4].score>=observedBest;
+   const excluded=boardRows.length===boardLimit&&boardRows[boardLimit-1].score>=observedBest;
    board=accepted.updated?accepted.score===observedBest&&listed:listed||excluded;
   }
   // A recovered refresh starts a new freshness interval. Do not let a

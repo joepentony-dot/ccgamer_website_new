@@ -1,0 +1,38 @@
+name: Desktop Cabinet Artwork Preload Qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'resources/images/emulator-cabinets/**'
+      - 'docs/desktop-immersive-preloads/**'
+      - 'scripts/verify-desktop-immersive-preload.py'
+      - '.github/workflows/desktop-immersive-artwork-preload.yml'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-cabinet-preload-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  artwork-preload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+          show-progress: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact head and dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          python -m pip install --disable-pip-version-check 'Pillow==11.3.0' 'PyYAML==6.0.2'
+      - name: Validate the single artwork batch and rehearse actual public staging
+        run: |
+          python scripts/verify-desktop-immersive-preload.py --base "${{ github.event.pull_request.base.sha }}" --stage
