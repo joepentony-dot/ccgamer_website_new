@@ -41,7 +41,7 @@ for(const [count,w,a] of [[0,false,0],[1,false,0],[2,false,0],[0,true,0],[0,fals
  assert.equal(result,needs>0);
  assert.equal(host.items.length,Math.min(avail.length,needs));
  assert.equal(new Set(host.items.map(i=>i.x+','+i.y)).size,host.items.length);
- for(const i of host.items){assert(!SYS.lootForbiddenCells(host,bridge).has(i.x+','+i.y));assert(i.x!==p.x||i.y!==p.y)}
+ for(const i of host.items){assert(i.id.startsWith('bridge-emergency-'+i.kind+'-'));assert(!SYS.lootForbiddenCells(host,bridge).has(i.x+','+i.y));assert(i.x!==p.x||i.y!==p.y)}
  // Collect remaining real floor supplies using same actual pickup owner.
  for(const item of host.items)box.onCollected({item,collector:p.id});
  assert.equal(p.firearmUnlocked,true);assert(p.weapon);assert(p.mana>0);

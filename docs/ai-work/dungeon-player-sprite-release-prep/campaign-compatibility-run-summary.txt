@@ -1,0 +1,82 @@
+=== arcade/lost-sizzler/tests/v10-41-r57-stable-bridge-contract.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r179-trickster-bridge-placement.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r186-warden-armour-reward-cap.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r195-equipment-merchant-presentation.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r286-inventory-presentation.mjs
+R286 inventory presentation PASS 32
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r286-player-torch-animation.mjs
+R286 player pose and torch presentation PASS 2310
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r286-weapon-presentation.mjs
+R286 firearm identity and presentation PASS 35280
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r297-auto-torch-inventory.mjs
+R297 auto-torch and inventory capacity PASS 166
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r452-isolated-refuge-secret-bridge.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r463-hazard-capacity.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r47-firearm-evolution.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r54-pickup-bronze-contract.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r69-rpg-equipment.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r71-equipment-inventory.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r80-wearable-equipment.mjs
+EXIT=0
+=== arcade/lost-sizzler/tests/v10-42-r87-fifteen-floor-campaign.mjs
+AssertionError [ERR_ASSERTION]: the far-side switch must provide both firearm and ammo failsafes when needed
+EXIT=1
+=== arcade/lost-sizzler/tests/v10-42-r87-fifteen-floor-theme.mjs
+EXIT=0
+Initial campaign static bridge ID assertion failed; restored canonical literal prefixes without changing actual IDs. Whole campaign then reached new direct-delivery branch: legacy isolated fixture provided no onCollected and expected overlapping player-tile items. New fixture tests zero stacked drops, both direct via canonical owner, one free tile + one direct delivery, same two-tile paths. Native standalone real onCollected bridge qualification 8/8 pass.
+=== v10-22-version-cache
+Error: ENOENT: no such file or directory, open '/workspace/scratch/b52a91336d2c/r490-artifact-full/js/ccg-home-community.js'
+EXIT=1
+=== v10-42-release-ready-ownership
+EXIT=0
+=== v10-42-startup-first-visual-state
+EXIT=0
+=== v10-42-startup-menu-first-paint
+EXIT=0
+=== v10-42-version-check-static-contract
+EXIT=0
+=== v10-42-update-marker-contract
+EXIT=0
+=== v10-42-stage8-itch-package
+AssertionError [ERR_ASSERTION]: C64 Dungeon Carnage itch package failed: ENOENT: no such file or directory, lstat '/workspace/scratch/b52a91336d2c/r490-artifact-full/games/games.json'
+EXIT=1
+=== v10-20-onboarding-safety
+EXIT=0
+=== v10-42-release-content-audit
+EXIT=0
+=== v10-42-r97-rpg-sprite-routes
+EXIT=0
+=== v10-42-r85-object-sprites
+EXIT=0
+Missing arcade artifact external inputs restored from exact head 49e02987bc (git blob checked): js/ccg-home-community.js d7689ef988d0827813cd376a2e85df6ab0c49a36; games/games.json b03ebb0261aded98f79338ff4595fd4a1f737dce; hero image b26ce0d2dbf53158c497f61007845d66b2c64d46; CTA CSS c2e570b963f1c9c60a981f599e751c5cbad9093d. Both original package and version/cache tests then passed.
+PASS V10.42 R51 Solo/Tutorial itch.io package contract
+Dungeon Carnage V10.42 build/cache/startup contract passed.
+RED: old zero-safe-cell fallback stacks both supplies on player
+GREEN: 8 native bridge scenarios; actual recovery, shared footprint, pickup owner and firearm evolution; side effects stubbed
+placement {"route":"/arcade/lost-sizzler/","seed":"R490-native-desktop-20261221","owner":true,"pickups":[],"unresolved":[],"clearanceViolations":0,"missingWind":[],"syntheticWindReserved":true}
+armour {"armorBefore":0,"armorAfter":2,"protectionCollected":true,"gearCollected":true,"index":0,"gearInactive":true,"stillCarried":true}
+torch {"autoEligible":true,"collected":true,"inactive":true,"lit":true,"before":0,"after":0}
+movement input and sprite pose passed
+melee pose passed
+fire pose passed
+desktop proof {"old":0,"diagnostics":{"generated":31,"draws":43,"failures":0,"prefetches":0,"prefetchStale":9,"prefetchDeduped":0,"prefetchLimited":0,"prefetchPending":1,"prefetchLimit":4,"cacheSize":31,"cacheLimit":160,"rawPixelCapacityBytes":2621440}}
+placement {"route":"/arcade/c64-dungeon-carnage/","seed":"R490-native-mobile-20261221","owner":true,"pickups":[],"unresolved":[],"clearanceViolations":0,"missingWind":[],"syntheticWindReserved":true}
+armour {"armorBefore":0,"armorAfter":2,"protectionCollected":true,"gearCollected":true,"index":0,"gearInactive":true,"stillCarried":true}
+torch {"autoEligible":true,"collected":true,"inactive":true,"lit":true,"before":0,"after":0}
+compact proof {"old":0,"diagnostics":{"generated":5,"draws":27,"failures":0,"prefetches":0,"prefetchStale":0,"prefetchDeduped":0,"prefetchLimited":0,"prefetchPending":0,"prefetchLimit":4,"cacheSize":5,"cacheLimit":160,"rawPixelCapacityBytes":2621440}}
+Whole player sprite: actual generated Solo, armour pickup/equip/unequip, torch collection/expiry/reserve, movement, melee/fire, alternate route compact/reduced motion passed.
+Dungeon Carnage R87 fifteen-floor campaign and floor-theme contract passed.

@@ -8,12 +8,12 @@ export function patchBridgeEmergencySupplies(source){
   // crossing is a local movement event; when safe ground is exhausted,
   // hand the remaining supply to that player through the normal pickup owner.
   const supplies=[];
-  if(noFirearm)supplies.push({kind:"weapon",title:"BRIDGE EMERGENCY FIREARM"});
-  if(needsAmmo)supplies.push({kind:"ammo",title:"BRIDGE EMERGENCY AMMO"});
+  if(noFirearm)supplies.push({id:\`bridge-emergency-weapon-\${Date.now()}\`,kind:"weapon",title:"BRIDGE EMERGENCY FIREARM"});
+  if(needsAmmo)supplies.push({id:\`bridge-emergency-ammo-\${Date.now()}\`,kind:"ammo",title:"BRIDGE EMERGENCY AMMO"});
   let placed=0,delivered=0;
   for(const supply of supplies){
     const cell=spots.shift();
-    const item={id:\`bridge-emergency-\${supply.kind}-\${Date.now()}\`,...supply,active:true,r114BridgeEmergency:true};
+    const item={...supply,active:true,r114BridgeEmergency:true};
     if(cell){host.items.push({...item,...cell});placed++}
     else{onCollected({item:{...item,x:p.x,y:p.y},collector:p.id});delivered++}
   }
