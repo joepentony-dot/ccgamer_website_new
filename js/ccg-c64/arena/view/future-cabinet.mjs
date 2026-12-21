@@ -36,7 +36,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
   const aztec=profile.key==='aztec-challenge'
-    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261220_aztec_vermin_local_rehearsal_v1')).createAztecLocalAttempt()
+    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261221_aztec_vermin_d6_v1')).createAztecLocalAttempt()
     :null;
   if(!isCurrent())return null;
   const link=await load(doc);

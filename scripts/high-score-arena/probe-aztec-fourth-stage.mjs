@@ -209,3 +209,5 @@ assert.equal(continuation.observedFinal?.kind,'aztec-fourth-challenge-evidence',
 assert.equal(continuation.observedFinal.score,continuation.terminal.card.score);
 assert.equal(continuation.observedFinal.eligibleForSubmission,false);
 console.log('AZTEC_STAGE4_EXPLORATION',JSON.stringify({reproduced,results}));
+assert.equal(continuation.observedFinal.score,3230);
+assert.equal(continuation.observedFinal.frame,21295);

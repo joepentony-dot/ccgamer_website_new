@@ -466,3 +466,27 @@ test('Aztec rejects transport and private pilot before touching auth or network'
  assert.equal(await openArenaHostedPilot({win,gameKey:aztec,fetchImpl:no,makeTransport:no}),null);
  assert.equal(calls,0);
 });
+
+test('Vermin accepts native D6 entry and retains a single local final after five losses',()=>{
+ const x=templeReturn();
+ for(let i=0;i<25;i++)x.card(4,3760);
+ x.transition(0,200);x.transition(0,200);
+ for(const scroll of [214,212,210,208,208,213,211]){
+  assert.equal(x.observe(scroll,30),null);
+  assert.equal(x.o.phase,'level4-active');
+ }
+ for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(212,30);}
+ x.transition(5,192);x.bcd(3880);x.transition(0,200);
+ for(let i=0;i<24;i++)assert.equal(x.card(4,3880),null);
+ const final=x.card(4,3880);
+ assert.equal(final.score,3880);assert.equal(final.eligibleForSubmission,false);
+ assert.equal(x.card(4,3880),null);
+});
+test('Vermin entry rejects unobserved initial scroll positions',()=>{
+ for(const d of [208,209,210,211,212,213,215]){
+  const x=templeReturn();
+  for(let i=0;i<25;i++)x.card(4,3760);
+  x.transition(0,200);x.observe(d,30);
+  assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+});
