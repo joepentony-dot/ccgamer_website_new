@@ -168,6 +168,10 @@ jobs:
           set -euo pipefail
           test "$(grep -Fc 'window.CCG_ARENA_TOP5_ENABLED = true;' emulator/c64/index.html)" = 1
           test "$(grep -Fc 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html)" = 1
+          test "$(grep -Fc 'window.CCG_ARENA_TOP5_AZTEC_ENABLED = false;' emulator/c64/index.html)" = 1
+          if grep -Eq 'window\.CCG_ARENA_TOP5_AZTEC_ENABLED\s*=\s*true' emulator/c64/index.html; then
+            echo 'Aztec activation is not allowed in this release'; exit 1
+          fi
           if grep -Eq 'window\.CCG_ARENA_TOP5_ENABLED\s*=\s*false|window\.CCG_ARENA_TOP5_DROPZONE_ENABLED\s*=\s*true' emulator/c64/index.html; then
             echo 'Unexpected Arena release flag'; exit 1
           fi
