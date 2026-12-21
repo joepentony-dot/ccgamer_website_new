@@ -113,7 +113,13 @@
       if(state.majorUntil>now){
         // Retained confirmations may update the hidden pickup state while the major banner stays visually dominant.
         // They are replayed after the major alert; routine low-priority pickups remain suppressed.
-        if(retain){state.pendingImportant=Array.from(arguments);return original.apply(this,arguments)}
+        if(retain){
+          // The core owns keyed actionable feedback and freezes its display
+          // clock while the rail is hidden. A second delayed replay could
+          // resurrect a held-chest warning after the same chest opens.
+          if(arguments[4]?.queueIfRetained!==true)state.pendingImportant=Array.from(arguments);
+          return original.apply(this,arguments)
+        }
         if(priority>=70)state.pendingImportant=Array.from(arguments);
         return false;
       }
