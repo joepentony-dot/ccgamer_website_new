@@ -387,3 +387,36 @@ for(const [i,score] of [10,1080,2700,3910,4460,5020].entries()){
   }
  });
 }
+
+test('all 36 ordered supported stage pairs retain the first local result until a clean new start',()=>{
+ const scores=[10,1080,2700,3910,4460,5020];
+ for(let first=1;first<=6;first++)for(let second=1;second<=6;second++){
+  const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+  let result,last;
+  const observe=s=>{last=s;result=tracker.observe(s,reader.observe(s));};
+  const x=returnForLevel(first,observe);
+  for(let i=0;i<25;i++)x.card(first,scores[first-1]);
+  const frozen=result;
+  assert.equal(frozen?.score,scores[first-1],first+' first score');
+  assert.equal(frozen.eligibleForSubmission,false);
+  x.card(first,scores[first-1]+10);
+  assert.equal(result,frozen);
+  assert.equal(tracker.observe({...last,ran:false},null),frozen);
+  const y=returnForLevel(second,observe);
+  for(let i=0;i<24;i++){y.card(second,scores[second-1]);assert.equal(result,null);}
+  y.card(second,scores[second-1]);
+  assert.equal(result?.score,scores[second-1],first+' → '+second);
+  assert.equal(result.eligibleForSubmission,false);
+  assert.notEqual(result,frozen);
+ }
+});
+
+test('unqualified seventh-stage transitions cannot produce a local final or a rankable result',()=>{
+ const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+ let result;
+ const x=sixthActive(s=>{result=tracker.observe(s,reader.observe(s));});
+ x.ram[3]=0x37;x.observe(216,28);
+ assert.equal(x.o.phase,'invalid');
+ for(let i=0;i<30;i++)x.card(7,6000);
+ assert.equal(x.o.final,null);assert.equal(result,null);
+});
