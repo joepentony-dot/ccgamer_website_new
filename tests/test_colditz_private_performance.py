@@ -152,16 +152,33 @@ const events={
   addEventListener:(name,cb)=>listeners.set(name,cb),
   removeEventListener:(name,cb)=>{if(listeners.get(name)===cb)listeners.delete(name)}
 };
+let canvasWidth=320, focused=true;
+let canvas={width:scenario==='zero-backing'?0:640,height:480,
+  getBoundingClientRect:()=>({x:0,y:0,width:canvasWidth,height:240})};
 const border={getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
-  querySelector:()=>({width:640,height:480})};
+  querySelector:()=>scenario==='missing-canvas'?null:canvas};
 const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible',
-  fullscreenElement:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>true,
-  querySelector:()=>scenario==='missing'?null:border,
+  fullscreenElement:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
+  querySelector:selector=>scenario==='missing'||selector==='canvas#canvas'?null:border,
   documentElement:{scrollWidth:1024,scrollHeight:768}};
 Object.assign(globalThis,{document,window:events,innerWidth:1024,innerHeight:768,devicePixelRatio:1,
   performance:{now:()=>now},setTimeout:(fn,delay)=>schedule(fn,now+delay),clearTimeout:cancel,
   requestAnimationFrame:fn=>schedule(()=>fn(scenario==='bad-clock'?0:now),
     now+(scenario==='stall'?10000:scenario==='slow'?100:20)),cancelAnimationFrame:cancel});
+let geometryCallback, backingCallback, geometryDisconnected=0;
+if(scenario!=='no-geometry-observers'){
+  globalThis.ResizeObserver=class{
+    constructor(cb){geometryCallback=cb}
+    observe(){schedule(()=>geometryCallback(),1)}
+    disconnect(){geometryDisconnected++}
+  };
+  globalThis.MutationObserver=class{
+    constructor(cb){backingCallback=cb}
+    observe(target,options){assert.equal(target,canvas);assert.deepEqual(options.attributeFilter,['width','height'])}
+    takeRecords(){return scenario==='pending-backing'?[{}]:[]}
+    disconnect(){geometryDisconnected++}
+  };
+}
 globalThis.PerformanceObserver=class {
   static supportedEntryTypes=scenario==='unsupported'?[]:['longtask'];
   observe(){}
@@ -172,11 +189,18 @@ const resultPromise=eval('('+source+')')();
 if(scenario==='visibility')schedule(()=>{document.visibilityState='hidden';listeners.get('visibilitychange')()},100);
 if(scenario==='resize')schedule(()=>listeners.get('resize')(),100);
 if(scenario==='fullscreen')schedule(()=>{document.fullscreenElement={};listeners.get('fullscreenchange')()},100);
+if(scenario==='focus')schedule(()=>{focused=false;listeners.get('blur')()},100);
+if(scenario==='canvas-resize')schedule(()=>{canvasWidth=100;geometryCallback()},100);
+if(scenario==='backing-mutation')schedule(()=>{backingCallback()},100);
+if(scenario==='canvas-replaced')schedule(()=>{canvas={...canvas}},100);
+if(scenario==='dpr-changed')schedule(()=>{devicePixelRatio=2},100);
+if(scenario==='scroll-changed')schedule(()=>{document.documentElement.scrollWidth=1280},100);
 while(tasks.length){tasks.sort((a,b)=>a.at-b.at);const t=tasks.shift();now=t.at;t.fn()}
 const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(tasks.length,0);
-assert.equal(disconnected,['hidden','missing','unsupported','starts-fullscreen'].includes(scenario)?0:1);
+assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers'].includes(scenario)?0:1);
+assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers'].includes(scenario)?0:2);
 console.log(JSON.stringify(result));
 """
 
@@ -233,6 +257,8 @@ class PerformanceEvidence(unittest.TestCase):
         self.assertEqual(s["longTasks"],0)
         self.assertTrue(s["longTaskSupported"])
         self.assertEqual(s["before"]["backingSize"],[640,480])
+        self.assertEqual(s["before"]["canvasRect"],[0,0,320,240])
+        self.assertTrue(s["geometryObserversSupported"])
 
     def test_slow_scheduling_reports_long_gaps(self):
         s = self.sample("slow")
@@ -260,6 +286,47 @@ class PerformanceEvidence(unittest.TestCase):
                 result = self.sample(scenario)
                 self.assertFalse(result["complete"])
                 self.assertEqual(result["reason"],reason)
+
+    def test_canvas_and_focus_changes_are_not_complete_samples(self):
+        for scenario,reason in (
+            ("missing-canvas","canvas-unavailable"),("zero-backing","canvas-unavailable"),
+            ("focus","focus-changed"),("canvas-resize","canvas-geometry-changed"),
+            ("backing-mutation","canvas-backing-changed"),("pending-backing","canvas-backing-changed"),
+            ("canvas-replaced","geometry-or-visibility-changed"),
+            ("dpr-changed","geometry-or-visibility-changed"),
+            ("scroll-changed","geometry-or-visibility-changed")):
+            with self.subTest(scenario=scenario):
+                sample=self.sample(scenario)
+                self.assertFalse(sample["complete"])
+                self.assertEqual(sample["reason"],reason)
+
+    def test_observer_absence_explicitly_reported(self):
+        sample=self.sample("no-geometry-observers")
+        self.assertFalse(sample["complete"])
+        self.assertEqual(sample["reason"],"geometry-observers-unavailable")
+        self.assertFalse(sample["geometryObserversSupported"])
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_transient_canvas_backing_resize_invalidates_sample(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch(headless=True)
+            try:
+                page=browser.new_page(viewport={"width":1024,"height":768})
+                page.set_content('<div class="emscripten_border"><canvas id="canvas" width="640" height="480"></canvas></div>')
+                # Resize then restore within the same JS turn. Endpoint-only
+                # comparisons could not detect the invalidated drawing surface.
+                page.evaluate("""() => setTimeout(() => {
+                  const canvas=document.querySelector('canvas');
+                  canvas.width=320; canvas.width=640;
+                },250)""")
+                sample=page.evaluate(PROBE.SAMPLE)
+                self.assertTrue(sample["geometryObserversSupported"])
+                self.assertFalse(sample["complete"])
+                self.assertEqual(sample["reason"],"canvas-backing-changed")
+                self.assertEqual(sample["before"]["backingSize"],sample["after"]["backingSize"])
+            finally:
+                browser.close()
 
     def test_desktop_mobile_desktop_and_restore(self):
         page = FakePage({"complete":True,"reason":"complete"})

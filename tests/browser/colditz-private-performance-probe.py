@@ -7,23 +7,42 @@ resized sample is explicitly incomplete; lack of Long Tasks API is not zero.
 SAMPLE = """() => new Promise(resolve => {
   const targetMs=6000, watchdogMs=8000, maxCallbacks=4096;
   const frameTimes=[];
-  let observer, longTaskCount=null, longestTaskMs=null;
+  let observer, resizeObserver, backingObserver, longTaskCount=null, longestTaskMs=null;
   let frameId=null, timeoutId=null, finished=false;
   const start=performance.now();
   let firstCallbackAt=null;
-  const geometry=()=>{
+  const findCanvas=()=> {
     const border=document.querySelector('.emscripten_border');
-    const rect=border?.getBoundingClientRect();
-    const canvas=border?.querySelector('canvas') ?? document.querySelector('canvas#canvas');
+    return {border,canvas:border?.querySelector('canvas') ?? document.querySelector('canvas#canvas')};
+  };
+  const initial=findCanvas();
+  const rectFor=element=>{
+    const rect=element?.getBoundingClientRect();
+    return rect ? [rect.x,rect.y,rect.width,rect.height] : null;
+  };
+  const geometry=()=>{
+    const {border,canvas}=findCanvas();
     return {viewport:[innerWidth,innerHeight], scrollSize:[
       document.documentElement.scrollWidth,document.documentElement.scrollHeight],
       pixelRatio:devicePixelRatio,
-      canvasRect:rect ? [rect.x,rect.y,rect.width,rect.height] : null,
+      borderRect:rectFor(border), canvasRect:rectFor(canvas),
       backingSize:canvas ? [canvas.width,canvas.height] : null,
       fullscreen:!!document.fullscreenElement,
       visible:document.visibilityState==='visible', focused:document.hasFocus()};
   };
   const before=geometry();
+  let geometryObserversSupported=false;
+  const validDimensions=(size,offset=0)=>Array.isArray(size) &&
+    size.length===offset+2 && size.every(Number.isFinite) &&
+    size[offset]>0 && size[offset+1]>0;
+  const sameArray=(a,b)=>a===b || (Array.isArray(a) && Array.isArray(b) &&
+    a.length===b.length && a.every((value,i)=>value===b[i]));
+  function changedGeometry(after) {
+    const current=findCanvas();
+    return current.canvas!==initial.canvas || current.border!==initial.border ||
+      before.pixelRatio!==after.pixelRatio ||
+      ['viewport','scrollSize','canvasRect','borderRect','backingSize'].some(k=>!sameArray(before[k],after[k]));
+  }
   function collect(entries) {
     for (const e of entries) {
       if (!Number.isFinite(e.duration) || e.duration<0) continue;
@@ -39,6 +58,14 @@ SAMPLE = """() => new Promise(resolve => {
     document.removeEventListener('visibilitychange',onVisibility);
     document.removeEventListener('fullscreenchange',onFullscreen);
     window.removeEventListener('resize',onResize);
+    window.removeEventListener('blur',onFocus);
+    window.removeEventListener('focus',onFocus);
+    // An undelivered mutation record at the last rAF still invalidates
+    // a nominally complete sample.
+    if(reason==='complete' && backingObserver?.takeRecords().length)
+      reason='canvas-backing-changed';
+    resizeObserver?.disconnect();
+    backingObserver?.disconnect();
     if(observer) {
       try { collect(observer.takeRecords()); }
       catch { longTaskCount=null; longestTaskMs=null; }
@@ -49,9 +76,8 @@ SAMPLE = """() => new Promise(resolve => {
     const intervals=frameTimes.slice(1).map((x,i)=>x-frameTimes[i]).sort((a,b)=>a-b);
     const span=frameTimes.length>1 ? frameTimes.at(-1)-frameTimes[0] : 0;
     if (reason==='complete' &&
-        (!after.visible || !after.canvasRect || after.canvasRect[2]<=0 || after.canvasRect[3]<=0 ||
-         before.viewport.some((n,i)=>n!==after.viewport[i]) ||
-         before.fullscreen!==after.fullscreen)) reason='geometry-or-visibility-changed';
+        (!after.visible || before.fullscreen!==after.fullscreen ||
+         before.focused!==after.focused || changedGeometry(after))) reason='geometry-or-visibility-changed';
     if(reason==='complete' && (intervals.length<1 || span<targetMs || elapsed>watchdogMs))
       reason='insufficient-frame-coverage';
     const percentile=p=>intervals.length ? intervals[Math.ceil(intervals.length*p)-1] : null;
@@ -63,11 +89,19 @@ SAMPLE = """() => new Promise(resolve => {
       maxMs:intervals.length ? intervals.at(-1) : null,
       gapsOver50Ms:intervals.filter(n=>n>50).length,
       longTaskSupported:longTaskCount!==null,longTasks:longTaskCount,longestTaskMs,
-      before,after});
+      geometryObserversSupported,before,after});
   }
   function onVisibility(){finish('visibility-changed')}
   function onFullscreen(){finish('fullscreen-changed')}
   function onResize(){finish('viewport-resized')}
+  function onFocus(){finish('focus-changed')}
+  // Observe asynchronously, not by forcing layout in every rAF callback.
+  // ResizeObserver's initial notification is normal, not an interruption.
+  function onGeometry(){if(changedGeometry(geometry()))finish('canvas-geometry-changed')}
+  // A canvas backing-store resize clears its drawing surface; even a
+  // same-value assignment may reset it. Treat any width/height write as an
+  // interruption, including transient changes between the endpoint reads.
+  function onBacking(){finish('canvas-backing-changed')}
   function tick(t){
     frameId=null;
     if(finished)return;
@@ -85,8 +119,24 @@ SAMPLE = """() => new Promise(resolve => {
   // before this sampler could subscribe to fullscreenchange.
   if(before.fullscreen) return finish('fullscreen-active');
   if(!before.visible) return finish('not-visible');
-  if(!before.canvasRect || before.canvasRect[2]<=0 || before.canvasRect[3]<=0)
+  if(!initial.canvas || !initial.border || !validDimensions(before.canvasRect,2) ||
+     !validDimensions(before.backingSize) || !validDimensions(before.borderRect,2) ||
+     !Number.isFinite(before.pixelRatio) || before.pixelRatio<=0)
     return finish('canvas-unavailable');
+  try {
+    if(typeof ResizeObserver==='function' && typeof MutationObserver==='function') {
+      resizeObserver=new ResizeObserver(onGeometry);
+      resizeObserver.observe(initial.border);
+      resizeObserver.observe(initial.canvas);
+      backingObserver=new MutationObserver(onBacking);
+      backingObserver.observe(initial.canvas,{attributes:true,attributeFilter:['width','height']});
+      geometryObserversSupported=true;
+    }
+  } catch {
+    resizeObserver?.disconnect(); backingObserver?.disconnect();
+    resizeObserver=backingObserver=null;
+  }
+  if(!geometryObserversSupported) return finish('geometry-observers-unavailable');
   try {
     if(PerformanceObserver.supportedEntryTypes.includes('longtask')) {
       observer=new PerformanceObserver(list=>collect(list.getEntries()));
@@ -103,6 +153,8 @@ SAMPLE = """() => new Promise(resolve => {
   document.addEventListener('visibilitychange',onVisibility);
   document.addEventListener('fullscreenchange',onFullscreen);
   window.addEventListener('resize',onResize);
+  window.addEventListener('blur',onFocus);
+  window.addEventListener('focus',onFocus);
   timeoutId=setTimeout(()=>finish('frame-watchdog'),watchdogMs);
   frameId=requestAnimationFrame(tick);
 })"""
