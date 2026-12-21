@@ -37,16 +37,26 @@ export function createHostedAcceptanceEvidence(game){
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
- let boardRows=null,boardLimit=null;
+ let boardRows=null,boardLimit=null,lastBoardRequest=0,lastBestRequest=0;
  let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
  }
  const seen=new Set();
- const snapshot=()=>({game,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
+ let pilotCheck=game==='crossfire'?'not-required':'unobserved',lastPilotRequest=0;
+ let attemptOutcome='unobserved';
+ const snapshot=()=>({game,pilotCheck,attemptOutcome,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
  function observe({origin,url,method,body,response,httpStatus,requestOrder,responseOrder}={}){
   if(origin!==SITE||method!=='POST'||typeof url!=='string'||!url.startsWith(SOURCE)||body?.p_game_key!==gameKey)return snapshot();
   const rpc=url.slice(SOURCE.length);
+  if(rpc==='ccg_arena_top5_pilot_admitted'&&game!=='crossfire'){
+   // Diagnostic only. Never substitute an admission check for a ranked start.
+   if(exact(body,['p_game_key'])&&positive(requestOrder)&&positive(responseOrder)&&requestOrder>lastPilotRequest&&requestOrder<responseOrder&&responseOrder>lastResponse){
+    lastPilotRequest=requestOrder;
+    pilotCheck=httpStatus===200&&typeof response==='boolean'?(response?'admitted':'denied'):'unavailable';
+   }
+   return snapshot();
+  }
   if(!['ccg_arena_top5_attempt','ccg_arena_top5_board','ccg_arena_top5_personal_best'].includes(rpc))return snapshot();
   if(!positive(requestOrder)||!positive(responseOrder)||requestOrder>=responseOrder||responseOrder<=lastResponse)return snapshot();
   lastResponse=responseOrder;
@@ -55,8 +65,21 @@ export function createHostedAcceptanceEvidence(game){
   if(rpc==='ccg_arena_top5_attempt'&&body.p_request?.action==='start'){
    if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
    else prior={name:accepted.name,score:observedBest};
+   attemptOutcome='start-unconfirmed';
    current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;boardLimit=null;
    if(!ok)breakSequence();
+  }
+  // A slow response must neither restore stale evidence nor invalidate a
+  // newer refresh. Keep the two independent reads on separate timelines.
+  if(accepted&&requestOrder>accepted.after){
+   if(rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){
+    if(requestOrder<=lastBoardRequest){if(!ok)failures++;return snapshot();}
+    lastBoardRequest=requestOrder;
+   }
+   if(rpc==='ccg_arena_top5_personal_best'){
+    if(requestOrder<=lastBestRequest){if(!ok)failures++;return snapshot();}
+    lastBestRequest=requestOrder;
+   }
   }
   if(!ok){failures++;
    if(accepted&&requestOrder>accepted.after){
@@ -69,11 +92,14 @@ export function createHostedAcceptanceEvidence(game){
    if(p?.action==='start'){
     if(exact(response,['status','verification','attemptId','nonce','expiresAt','publicRankingUpdated'])&&response.status==='started'&&response.verification===TRUST&&UUID.test(response.attemptId||'')&&!seen.has(response.attemptId)&&NONCE.test(response.nonce||'')&&dateOK(response.expiresAt)&&response.publicRankingUpdated===false&&validStart(p)){
      if(seen.size>=128){failures++;return snapshot();}
+     attemptOutcome='started';
      seen.add(response.attemptId);attempts++;current={id:response.attemptId,nonce:response.nonce,name:p.publishName,after:responseOrder};accepted=pendingFinish=null;board=best=confirmed=false;
     }else{failures++;breakSequence();}
    }else if(p?.action==='finish'){
     const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&positive(p.score)&&scoreOK(p.score)&&validFinish(p);
+    if(matched)attemptOutcome='finish-unconfirmed';
     if(matched&&ok&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&['recorded','not-ranked'].includes(response.status)&&response.publicRankingUpdated===(response.status==='recorded')){
+     attemptOutcome=response.status;
      accepted={score:p.score,status:response.status,updated:response.publicRankingUpdated,name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
     }else if(matched&&(!ok||response===null)){
      // A lost finish reply is not acceptance. Require an authoritative,
@@ -84,9 +110,10 @@ export function createHostedAcceptanceEvidence(game){
     }else{if(ok)failures++;if(matched&&response?.status!=='busy')pendingFinish=null;}
    }else if(p?.action==='status'&&current&&pendingFinish&&requestOrder>pendingFinish.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&response.publicRankingUpdated===false){
     if(['recorded','not-ranked'].includes(response.status)){
+     attemptOutcome=response.status;
      accepted={score:pendingFinish.score,status:response.status,updated:response.status==='recorded',name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
-    }else if(['rejected','review-required','expired','cancelled'].includes(response.status)){current=pendingFinish=null;}
-   }else if(p?.action==='cancel'&&current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','publicRankingUpdated'])&&response.status==='cancelled'&&response.publicRankingUpdated===false){current=pendingFinish=null;}
+    }else if(['rejected','review-required','expired','cancelled'].includes(response.status)){attemptOutcome=response.status;current=pendingFinish=null;}
+   }else if(p?.action==='cancel'&&current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','publicRankingUpdated'])&&response.status==='cancelled'&&response.publicRankingUpdated===false){attemptOutcome=response.status;current=pendingFinish=null;}
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){
    board=false;boardRows=null;boardLimit=null;
    if(!Array.isArray(response)||response.length>body.p_limit)return snapshot();
