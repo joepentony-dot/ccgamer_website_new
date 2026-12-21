@@ -81,6 +81,9 @@ SAMPLE = """() => new Promise(resolve => {
     if(frameTimes.length>=maxCallbacks) return finish('sample-limit');
     frameId=requestAnimationFrame(tick);
   }
+  // Fullscreen may have started during the viewport settling wait,
+  // before this sampler could subscribe to fullscreenchange.
+  if(before.fullscreen) return finish('fullscreen-active');
   if(!before.visible) return finish('not-visible');
   if(!before.canvasRect || before.canvasRect[2]<=0 || before.canvasRect[3]<=0)
     return finish('canvas-unavailable');
@@ -117,11 +120,16 @@ def sample_host_performance(page):
         for viewport in ({"width":1024,"height":768},
                          {"width":390,"height":844},
                          {"width":1024,"height":768}):
+            # A new fullscreen session can begin after the preceding sample
+            # finishes. Recheck immediately before every controlled resize.
+            if page.evaluate("() => !!document.fullscreenElement"):
+                raise ValueError("Fullscreen entered before the next sizing measurement")
             page.set_viewport_size(viewport)
             page.wait_for_timeout(1000)
             sample = page.evaluate(SAMPLE)
             sample["requestedViewport"] = viewport
-            if sample["before"]["viewport"] != [viewport["width"], viewport["height"]]:
+            if (sample["complete"] and
+                    sample["before"]["viewport"] != [viewport["width"], viewport["height"]]):
                 sample["complete"] = False
                 sample["reason"] = "unexpected-viewport"
             results.append(sample)

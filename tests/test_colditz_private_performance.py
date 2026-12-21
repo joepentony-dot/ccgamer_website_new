@@ -26,7 +26,7 @@ const events={
 const border={getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
   querySelector:()=>({width:640,height:480})};
 const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible',
-  fullscreenElement:null,hasFocus:()=>true,
+  fullscreenElement:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>true,
   querySelector:()=>scenario==='missing'?null:border,
   documentElement:{scrollWidth:1024,scrollHeight:768}};
 Object.assign(globalThis,{document,window:events,innerWidth:1024,innerHeight:768,devicePixelRatio:1,
@@ -47,17 +47,19 @@ while(tasks.length){tasks.sort((a,b)=>a.at-b.at);const t=tasks.shift();now=t.at;
 const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(tasks.length,0);
-assert.equal(disconnected,['hidden','missing','unsupported'].includes(scenario)?0:1);
+assert.equal(disconnected,['hidden','missing','unsupported','starts-fullscreen'].includes(scenario)?0:1);
 console.log(JSON.stringify(result));
 """
 
 
 class FakePage:
-    def __init__(self, result, fullscreen=False, failure=None):
+    def __init__(self, result, fullscreen=False, failure=None, enter_on_wait=False, enter_after_sample=False):
         self.viewport_size = {"width": 900, "height": 600}
         self.result = result
         self.fullscreen = fullscreen
         self.failure = failure
+        self.enter_on_wait = enter_on_wait
+        self.enter_after_sample = enter_after_sample
         self.sizes = []
     def evaluate(self, expression):
         if expression != PROBE.SAMPLE:
@@ -66,12 +68,20 @@ class FakePage:
             raise self.failure
         result = dict(self.result)
         result["before"] = {"viewport": [self.viewport_size["width"], self.viewport_size["height"]]}
+        if self.fullscreen:
+            # The executable JS harness separately covers this start-state
+            # detection; model a fullscreen viewport's different dimensions.
+            result.update(complete=False, reason="fullscreen-active")
+            result["before"]["viewport"] = [1920, 1080]
+        elif self.enter_after_sample:
+            self.fullscreen = True
         return result
     def set_viewport_size(self, size):
         self.viewport_size = size
         self.sizes.append(size)
     def wait_for_timeout(self, _):
-        pass
+        if self.enter_on_wait:
+            self.fullscreen = True
     def is_closed(self):
         return False
 
@@ -115,6 +125,7 @@ class PerformanceEvidence(unittest.TestCase):
             ("stall","frame-watchdog"),("hidden","not-visible"),
             ("missing","canvas-unavailable"),("visibility","visibility-changed"),
             ("resize","viewport-resized"),("fullscreen","fullscreen-changed"),
+            ("starts-fullscreen","fullscreen-active"),
             ("bad-clock","invalid-frame-clock")):
             with self.subTest(scenario=scenario):
                 result = self.sample(scenario)
@@ -136,6 +147,22 @@ class PerformanceEvidence(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             PROBE.sample_host_performance(page)
         self.assertEqual(page.viewport_size,{"width":900,"height":600})
+
+    def test_fullscreen_during_settling_preserves_reason_and_stops_resizing(self):
+        page = FakePage({"complete":True,"reason":"complete"}, enter_on_wait=True)
+        result = PROBE.sample_host_performance(page)
+        self.assertEqual(len(result),1)
+        self.assertFalse(result[0]["complete"])
+        self.assertEqual(result[0]["reason"],"fullscreen-active")
+        # The fullscreen viewport is different, but the interruption is the
+        # primary reason; no further resize or restore while fullscreen.
+        self.assertEqual(page.sizes,[{"width":1024,"height":768}])
+
+    def test_fullscreen_between_complete_sample_and_next_resize(self):
+        page = FakePage({"complete":True,"reason":"complete"}, enter_after_sample=True)
+        with self.assertRaisesRegex(ValueError, "Fullscreen entered before the next"):
+            PROBE.sample_host_performance(page)
+        self.assertEqual(page.sizes,[{"width":1024,"height":768}])
 
     @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
     def test_native_chromium_synthetic_geometry(self):
