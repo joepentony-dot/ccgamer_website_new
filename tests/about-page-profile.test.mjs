@@ -82,3 +82,10 @@ test('navigation sections, audio, responsive containment, and current metadata r
     assert.match(html,/data-ccg-sitewide-schema="about-html"/);
     assert.match(html,/about\.css\?v=20261221-profile/);
 });
+
+test('social sharing titles match the page title',()=>{
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+    assert.ok(title);
+    assert.equal(html.match(/<meta property="og:title" content="([^"]+)"/)?.[1],title);
+    assert.equal(html.match(/<meta name="twitter:title" content="([^"]+)"/)?.[1],title);
+});

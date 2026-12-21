@@ -24,6 +24,10 @@ on:
       - "tests/high-score-arena-aztec-stairs-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-gauntlet-input-policy.test.mjs"
       - "tests/high-score-arena-aztec-stage-boundary.test.mjs"
+      - "scripts/high-score-arena/verify-aztec-piranha-adaptive-final.mjs"
+      - "tests/fixtures/aztec-piranha-adaptive-local-final.txt"
+      - "tests/fixtures/aztec-hopaztec-clear.txt"
+      - "scripts/high-score-arena/aztec-native-closed-board.mjs"
       - "js/ccg-c64/arena/games/aztec-challenge/first-gauntlet-boundary.mjs"
       - "tests/fixtures/aztec-*-native-input.json"
       - "js/ccg-c64/arena/games/paradroid/ranked-observer.mjs"
@@ -268,3 +272,18 @@ jobs:
             ${{ runner.temp }}/aztec-stairs/
           if-no-files-found: ignore
           retention-days: 7
+
+  aztec-original-piranha-local-final:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Cold replay adaptive sixth-stage fifth loss and retain the local final
+        run: node scripts/high-score-arena/verify-aztec-piranha-adaptive-final.mjs
