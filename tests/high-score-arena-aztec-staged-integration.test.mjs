@@ -705,3 +705,20 @@ test('a zero-score fifth loss remains local continuation, not another reservatio
  assert.equal(t.c.canArm,false);assert.equal(t.c.filterNativeFire(0xef),0xef);
  assert.deepEqual(t.db.calls.filter(x=>x.rpc==='ccg_arena_top5_attempt').map(x=>x.body.p_request.action),['start','cancel']);t.c.dispose();
 });
+test('FIRE held before the initial native scorecard never auto-reserves',async()=>{
+ const t=controllerFixture();
+ assert.equal(t.c.filterNativeFire(0xef),0xef); // untouched boot/menu input
+ t.ready();assert.equal(t.c.filterNativeFire(0xef),0xff);
+ assert.equal(t.db.calls.length,0);assert.equal(t.statuses.length,0);
+ assert.equal(t.c.filterNativeFire(0xff),0xff);
+ assert.equal(t.c.filterNativeFire(0xef),0xff);
+ await until(()=>t.statuses.includes('ranked-started'));t.c.dispose();
+});
+test('membership checking at the ready card cannot trigger a delayed ranked attempt',async()=>{
+ const t=controllerFixture({participation:{mode:'checking'}});
+ t.ready();assert.equal(t.c.filterNativeFire(0xef),0xff);
+ await until(()=>t.statuses.includes('membership-not-ready'));assert.equal(t.db.calls.length,0);
+ t.setParticipation(member);t.ready();assert.equal(t.c.filterNativeFire(0xef),0xff);
+ assert.equal(t.db.calls.length,0);assert.equal(t.c.filterNativeFire(0xff),0xff);
+ assert.equal(t.c.filterNativeFire(0xef),0xff);await until(()=>t.statuses.includes('ranked-started'));t.c.dispose();
+});
