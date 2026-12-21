@@ -75,6 +75,39 @@ def report_interval(previous, current):
 START_MONITOR = """token => {
   if (globalThis.ccgPrivateAudioObservation) throw Error('Audio observer already active');
   let visibilityChanges = 0, count = 0, totalMs = 0, maxMs = 0, observer = null;
+  // A running snapshot at both ends can hide a suspended/failed backend in
+  // between. Observe at a low rate; do not retain audio or guest state.
+  const pollPeriodMs = 1000, lateGapMs = 2000;
+  let active = true, lastPollMs = null;
+  const polls = {count:0, running:0, notRunning:0, unavailable:0,
+    lateGaps:0, invalidClock:0, maxGapMs:0};
+  function captureAudio() {
+    try {
+      return {audio:typeof Module === 'undefined' ? null : Module.boxedwineAudio?.snapshot?.() ?? null,
+        audioSnapshotFailed:false};
+    } catch (_) { return {audio:null, audioSnapshotFailed:true}; }
+  }
+  function poll() {
+    if (!active) return;
+    polls.count++;
+    const now = performance.now();
+    if (!Number.isFinite(now) || now < 0 || (lastPollMs !== null && now < lastPollMs)) {
+      polls.invalidClock++;
+      lastPollMs = null;
+    } else {
+      if (lastPollMs !== null) {
+        const gap = now - lastPollMs;
+        polls.maxGapMs = Math.max(polls.maxGapMs, gap);
+        if (gap > lateGapMs) polls.lateGaps++;
+      }
+      lastPollMs = now;
+    }
+    const {audio, audioSnapshotFailed} = captureAudio();
+    if (audioSnapshotFailed || !audio || audio.backend !== 'audio-worklet' ||
+        typeof audio.state !== 'string') polls.unavailable++;
+    else if (audio.failed || audio.state !== 'running') polls.notRunning++;
+    else polls.running++;
+  }
   const changed = () => { visibilityChanges++; };
   const collect = entries => {
     for (const entry of entries) {
@@ -92,20 +125,22 @@ START_MONITOR = """token => {
     }
   }
   document.addEventListener('visibilitychange', changed);
+  poll();
+  const timer = setInterval(poll, pollPeriodMs);
   globalThis.ccgPrivateAudioObservation = {
     token,
     sample() {
       if (observer) collect(observer.takeRecords());
       const before = performance.now();
-      let audio = null, audioSnapshotFailed = false;
-      try {
-        audio = typeof Module === 'undefined' ? null : Module.boxedwineAudio?.snapshot?.() ?? null;
-      } catch (_) { audioSnapshotFailed = true; }
+      const {audio, audioSnapshotFailed} = captureAudio();
       const after = performance.now();
       return {token, before, after, visibility:document.visibilityState,
-        visibilityChanges, longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed};
+        visibilityChanges, longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
+        backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs}};
     },
     stop() {
+      active = false;
+      clearInterval(timer);
       observer?.disconnect();
       document.removeEventListener('visibilitychange', changed);
       delete globalThis.ccgPrivateAudioObservation;
@@ -185,6 +220,7 @@ def timed_report(previous, current):
         "visibleAtBothWithoutObservedChanges": (not visibility_changes and
             previous["visibility"] == current["visibility"] == "visible"),
         "longTasks": None,
+        "backendPolls": None,
         "audio": report_interval(previous.get("audio"), current.get("audio")),
         "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
     }
@@ -196,6 +232,32 @@ def timed_report(previous, current):
             result["longTasks"] = {"observedCount": b["count"] - a["count"],
                                    "observedDurationMs": round(b["totalMs"] - a["totalMs"], 3),
                                    "cumulativeMaxMs": round(b["maxMs"], 3)}
+    # Count only periodic observations between snapshots, not the endpoint
+    # reads. A zero-sample interval and gaps are explicit missing coverage.
+    # Even frequent successful polls cannot exclude sub-period interruptions.
+    a, b = previous.get("backendPolls"), current.get("backendPolls")
+    kset = ("count", "running", "notRunning", "unavailable", "lateGaps", "invalidClock")
+    def valid_polls(row, point):
+        return (isinstance(row, dict) and
+                all(type(row.get(k)) is int and row[k] >= 0 for k in kset) and
+                row["count"] == row["running"] + row["notRunning"] + row["unavailable"] and
+                row["lateGaps"] <= row["count"] and row["invalidClock"] <= row["count"] and
+                number(row.get("maxGapMs")) and row.get("pollPeriodMs") == 1000 and
+                row.get("lateGapMs") == 2000 and
+                (row.get("lastPollMs") is None or
+                 (number(row["lastPollMs"]) and row["lastPollMs"] <= point["before"])))
+    if valid_polls(a, previous) and valid_polls(b, current) and all(b[k] >= a[k] for k in kset) and b["maxGapMs"] >= a["maxGapMs"]:
+        delta = {k:b[k]-a[k] for k in kset}
+        if (delta["count"] == delta["running"] + delta["notRunning"] + delta["unavailable"] and
+                delta["lateGaps"] <= delta["count"] and delta["invalidClock"] <= delta["count"] and
+                (a["lastPollMs"] is None or b["lastPollMs"] is None or b["lastPollMs"] >= a["lastPollMs"])):
+            age = None if b["lastPollMs"] is None else current["before"] - b["lastPollMs"]
+            result["backendPolls"] = {**delta, "pollPeriodMs":1000, "lateGapMs":2000,
+                "lastPollAgeMs":None if age is None else round(age, 3),
+                "cumulativeMaxGapMs":round(b["maxGapMs"], 3),
+                "observedBackendProblem":bool(delta["notRunning"] or delta["unavailable"]),
+                "observationGap":(not delta["count"] or bool(delta["lateGaps"] or delta["invalidClock"])
+                                  or age is None or age > 2000)}
     audio = result["audio"]
     if audio.get("available") and not audio.get("deviceReset"):
         rate = current["audio"]["sampleRate"]
