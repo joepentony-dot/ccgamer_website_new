@@ -197,7 +197,7 @@ window.CCGProgression=(()=>{
   function stackLimit(item,player=null){
     if(item?.kind==="artefact")return Number.POSITIVE_INFINITY;
     if(item?.kind==="banishment")return 1;
-    const base=({potion:5,torch:3,teleport:5,mapReveal:2,repairKit:3,ammoPouch:3,greaterPotion:2,guardianCharm:2,smokeBomb:2,berserkerElixir:2,explorerCompass:2})[item?.kind];
+    const base=({potion:10,torch:5,teleport:10,mapReveal:2,repairKit:3,ammoPouch:3,greaterPotion:2,guardianCharm:2,smokeBomb:2,berserkerElixir:2,explorerCompass:2})[item?.kind];
     return base==null?Number.POSITIVE_INFINITY:base+magicSackTier(player)
   }
   function compactInventory(player){
