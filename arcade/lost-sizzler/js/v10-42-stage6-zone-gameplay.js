@@ -230,6 +230,11 @@
   function tuneHazard(hazard,profile,seed,worldState){
     if(!hazard)return hazard;
     const room=worldState?.rooms?.[hazard.roomId]||null,role=routeRole(room),salt=hash32(`${seed}|${hazard.id}|hazard|${role}|F${profile.floor||1}`);
+    // Canonical generated galleries own their mechanics and timing; zone metadata is presentation only.
+    if(hazard.r489CanonicalGallery===true){
+      hazard.v142Zone=profile.id;hazard.v142ZoneRouteRole=role;
+      state.hazardsTuned++;return hazard;
+    }
     const kinds=Array.isArray(profile.hazardKinds)&&profile.hazardKinds.length?profile.hazardKinds:["blade","arrows","embers"];
     hazard.type=kinds[salt%kinds.length];
     const base=Math.max(1500,Number(profile.hazardBase)||2300);
