@@ -168,31 +168,25 @@ def run(args):
                 expect(controller_status).to_have_text("Controller off")
                 print("Actual polling: held-stick arm gate, unknown/menu selection gated, keyboard takeover and explicit re-enable, F1 sync, four shoulder selections, no repeated selection, same-slot replacement stops and explicitly re-arms, disconnect stops.", flush=True)
                 page.wait_for_timeout(3000)
-                snapshot = page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null")
-                print("Audio (output-frame units):", audio_diagnostics.summarise(snapshot), flush=True)
-                # Optional isolated measurement. Keep raw cumulative starvation
-                # counters and report resets, never hide an interrupted stream.
-                if args.audio_seconds:
-                    page.evaluate("""()=>{window.ccgLongTasks=[];if(PerformanceObserver.supportedEntryTypes.includes('longtask')){
-                        const observer=new PerformanceObserver(list=>{for(const entry of list.getEntries()){
-                            window.ccgLongTasks.push({start:entry.startTime,duration:entry.duration});
-                            if(window.ccgLongTasks.length>1024)window.ccgLongTasks.shift();
-                        }});observer.observe({type:'longtask'});}}""")
-                    started=time.monotonic()
-                    previous=snapshot
-                    while time.monotonic()-started < args.audio_seconds:
-                        page.wait_for_timeout(min(5000, max(1,int(1000*(args.audio_seconds-(time.monotonic()-started))))))
-                        current = page.evaluate("()=>Module.boxedwineAudio?.snapshot() ?? null")
-                        delta = audio_diagnostics.report_interval(previous,current)
-                        if (not delta["available"] or delta.get("deviceReset") or
-                                not delta.get("allDevicesAdvanced") or delta.get("starvedOutputMs",0) or
-                                any(d["queueFailures"] for d in delta.get("devices",{}).values())):
-                            print("Audio observation", round(time.monotonic()-started,2), delta, flush=True)
-                        previous=current
-                    print("End audio:", audio_diagnostics.summarise(previous), flush=True)
-                    print("Observed browser long tasks:", page.evaluate("""()=>({count:ccgLongTasks.length,
-                        maxMs:Math.max(0,...ccgLongTasks.map(x=>x.duration))})"""), flush=True)
-                    print("This is numerical output evidence, not physical audible qualification.", flush=True)
+                token = audio_diagnostics.start_monitor(page)
+                try:
+                    snapshot = audio_diagnostics.observe(page)
+                    print("Audio (output-frame units):", audio_diagnostics.summarise(snapshot["audio"]), flush=True)
+                    # Report all bounded observations, including no-output, device
+                    # resets, visibility changes and unsupported Long Tasks.
+                    if args.audio_seconds:
+                        started = time.monotonic()
+                        previous = snapshot
+                        while time.monotonic()-started < args.audio_seconds:
+                            page.wait_for_timeout(min(5000, max(1,int(1000*(args.audio_seconds-(time.monotonic()-started))))))
+                            current = audio_diagnostics.observe(page)
+                            print("Audio/scheduling observation", round(time.monotonic()-started,2),
+                                  audio_diagnostics.timed_report(previous,current), flush=True)
+                            previous = current
+                        print("End audio:", audio_diagnostics.summarise(previous["audio"]), flush=True)
+                        print("Numerical output/scheduling observations, not physical audible or latency qualification.", flush=True)
+                finally:
+                    audio_diagnostics.stop_monitor(page, token)
                 print("Guest starvation warnings:", sum("starving for" in line for line in logs), flush=True)
                 assert not rejected and not errors and not failed
                 assert page.evaluate("async () => (await indexedDB.databases()).length") == 0

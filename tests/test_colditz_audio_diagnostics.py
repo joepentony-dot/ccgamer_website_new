@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import unittest
 spec = importlib.util.spec_from_file_location("diag", Path(__file__).parent / "browser/colditz_audio_diagnostics.py")
@@ -60,3 +61,132 @@ class AudioDiagnosticTests(unittest.TestCase):
         self.assertFalse(diag.report_interval(end,end)["allDevicesAdvanced"])
         self.assertFalse(diag.report_interval(end,None)["available"])
         self.assertFalse(diag.report_interval(end,dict(end,state="suspended"))["available"])
+
+
+def observation(t=1000, audio=None, **kwargs):
+    return dict({"token":"first", "before":t, "after":t+2,
+                 "hostBeforeNs":t*1_000_000, "hostAfterNs":(t+10)*1_000_000,
+                 "visibility":"visible", "visibilityChanges":0,
+                 "longTasks":{"count":1,"totalMs":55,"maxMs":55},
+                 "audio":snapshot() if audio is None else audio}, **kwargs)
+
+
+class TimedDiagnosticTests(unittest.TestCase):
+    def test_clock_bounds_and_per_device_output_coverage(self):
+        first = observation()
+        second = observation(2000, snapshot(rendered=66150,starved=441),
+                             longTasks={"count":2,"totalMs":155,"maxMs":100})
+        result = diag.timed_report(first, second)
+        self.assertTrue(result["timingAvailable"])
+        self.assertEqual(result["browserElapsedBoundsMs"],[998,1002])
+        self.assertEqual(result["hostElapsedBoundsMs"],[990,1010])
+        self.assertEqual(result["sampleRoundTripMs"],10)
+        self.assertEqual(result["audio"]["devices"][1]["renderedVsElapsedRatio"],.5)
+        self.assertEqual(result["audio"]["devices"][1]["renderedMinusElapsedMs"],-500)
+        self.assertEqual(result["audio"]["starvedOutputMs"],10)
+        self.assertEqual(result["longTasks"],dict(observedCount=1,observedDurationMs=100,cumulativeMaxMs=100))
+        self.assertTrue(result["visibleAtBothWithoutObservedChanges"])
+
+    def test_visibility_and_unavailable_long_tasks_are_not_clean_samples(self):
+        result = diag.timed_report(observation(),observation(2000, longTasks=None,visibilityChanges=2))
+        self.assertFalse(result["visibleAtBothWithoutObservedChanges"])
+        self.assertEqual(result["visibilityChanges"],2)
+        self.assertIsNone(result["longTasks"])
+        self.assertFalse(result["audio"]["allDevicesAdvanced"])
+        self.assertEqual(result["audio"]["devices"][1]["renderedVsElapsedRatio"],0)
+        self.assertFalse(diag.timed_report(observation(visibility="hidden"),observation(2000))["visibleAtBothWithoutObservedChanges"])
+
+    def test_discontinuous_and_suspended_samples_are_explicit(self):
+        first = observation()
+        for second in (None, observation(999), observation(2000,token="new"),
+                       observation(2000,hostBeforeNs=1), observation(2000,after=float("nan"))):
+            with self.subTest(second=second):
+                self.assertFalse(diag.timed_report(first,second)["timingAvailable"])
+        reset = diag.timed_report(first, observation(2000,snapshot(id=2)))
+        self.assertTrue(reset["audio"]["deviceReset"])
+        suspended = diag.timed_report(first, observation(2000,dict(snapshot(),state="suspended")))
+        self.assertTrue(suspended["timingAvailable"])
+        self.assertFalse(suspended["audio"]["available"])
+
+    def test_executable_browser_observer_lifecycle(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,support}=JSON.parse(readFileSync(0,'utf8'));
+let listeners=new Map(), disconnected=0, queued=[], time=10;
+globalThis.document={visibilityState:'visible',
+  addEventListener:(n,f)=>listeners.set(n,f),
+  removeEventListener:(n,f)=>{if(listeners.get(n)===f)listeners.delete(n);}};
+globalThis.performance={now:()=>++time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>({state:'running'})}};
+globalThis.PerformanceObserver=class{
+  static supportedEntryTypes=support?['longtask']:[];
+  constructor(cb){this.cb=cb}
+  observe(){}
+  takeRecords(){const result=queued;queued=[];return result}
+  disconnect(){disconnected++}
+};
+const begin=eval('('+start+')'), sample=eval('('+read+')'), end=eval('('+stop+')');
+begin('a'); assert.throws(()=>begin('b'),/already active/);
+assert.deepEqual(sample().audio,{state:'running'});
+assert.equal(sample().longTasks?.count??null,support?0:null);
+queued=[{duration:85},{duration:70}];
+document.visibilityState='hidden'; listeners.get('visibilitychange')();
+document.visibilityState='visible'; listeners.get('visibilitychange')();
+const s=sample(); assert.equal(s.visibilityChanges,2);
+assert.deepEqual(s.longTasks,support?{count:2,totalMs:155,maxMs:85}:null);
+assert.deepEqual(sample().longTasks,s.longTasks); // drained records are not counted twice
+Module.boxedwineAudio.snapshot=()=>{throw Error('unavailable')};
+assert.equal(sample().audio,null); assert.equal(sample().audioSnapshotFailed,true);
+end('wrong'); assert.notEqual(sample(),null);
+end('a'); assert.equal(sample(),null); assert.equal(listeners.size,0);
+assert.equal(disconnected,support?1:0);
+begin('new'); assert.equal(sample().visibilityChanges,0); end('new');
+"""
+        for support in (True, False):
+            subprocess.run(["node","--input-type=module","-e",harness],input=json.dumps(
+                dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,stop=diag.STOP_MONITOR,support=support)),
+                text=True,check=True,capture_output=True)
+
+
+@unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_AUDIO_FIXTURE"),
+                     "optional synthetic Chromium qualification")
+class AudioBrowserFixture(unittest.TestCase):
+    def test_actual_browser_long_task_observation(self):
+        # Real PerformanceObserver and scheduler; synthetic numeric runtime
+        # snapshot only, no audio playback, hardware, game or guest.
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.set_content("<main>Private diagnostics test</main>")
+                page.evaluate("""sample => {
+                  window.testAudio=sample;
+                  window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                }""", snapshot())
+                token = diag.start_monitor(page)
+                try:
+                    before = diag.observe(page)
+                    self.assertIsNotNone(before["longTasks"])
+                    # Intentionally occupy a single synthetic test task.
+                    page.evaluate("""sample => {
+                      const until=performance.now()+85;
+                      while(performance.now()<until) {}
+                      window.testAudio=sample;
+                    }""", snapshot(rendered=44110,starved=10))
+                    page.wait_for_timeout(150)
+                    after = diag.observe(page)
+                    result = diag.timed_report(before,after)
+                    self.assertTrue(result["timingAvailable"])
+                    self.assertGreaterEqual(result["longTasks"]["observedCount"],1)
+                    self.assertGreaterEqual(result["longTasks"]["observedDurationMs"],50)
+                    self.assertEqual(result["audio"]["devices"][1]["renderedFrames"],10)
+                    self.assertEqual(result["audio"]["devices"][1]["starvedFrames"],10)
+                finally:
+                    diag.stop_monitor(page,token)
+                self.assertIsNone(page.evaluate(diag.READ_MONITOR))
+            finally:
+                browser.close()

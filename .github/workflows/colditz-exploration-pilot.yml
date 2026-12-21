@@ -107,6 +107,10 @@ jobs:
         env:
           COLDITZ_NATIVE_PERF_FIXTURE: '1'
         run: python -m unittest discover -s tests -p test_colditz_private_performance.py -v
+      - name: Verify private audio scheduling with synthetic numeric counters
+        env:
+          COLDITZ_NATIVE_AUDIO_FIXTURE: '1'
+        run: python -m unittest discover -s tests -p test_colditz_audio_diagnostics.py -v
       - name: Verify desktop and mobile preparation with synthetic inputs
         run: python tests/browser/colditz-exploration.py
 

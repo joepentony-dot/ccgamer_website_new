@@ -68,3 +68,139 @@ def report_interval(previous, current):
         return {"available": True, **compare_samples(previous, current)}
     except ValueError as exc:
         return {"available": False, "reason": str(exc)}
+
+
+# Private probe only: observe numeric browser scheduling facts next to the
+# existing runtime counters. No sample data, game state, storage or network.
+START_MONITOR = """token => {
+  if (globalThis.ccgPrivateAudioObservation) throw Error('Audio observer already active');
+  let visibilityChanges = 0, count = 0, totalMs = 0, maxMs = 0, observer = null;
+  const changed = () => { visibilityChanges++; };
+  const collect = entries => {
+    for (const entry of entries) {
+      if (!Number.isFinite(entry.duration) || entry.duration < 0) continue;
+      count++; totalMs += entry.duration; maxMs = Math.max(maxMs, entry.duration);
+    }
+  };
+  if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
+    try {
+      observer = new PerformanceObserver(list => collect(list.getEntries()));
+      observer.observe({type:'longtask'});
+    } catch (_) {
+      observer?.disconnect();
+      observer = null;
+    }
+  }
+  document.addEventListener('visibilitychange', changed);
+  globalThis.ccgPrivateAudioObservation = {
+    token,
+    sample() {
+      if (observer) collect(observer.takeRecords());
+      const before = performance.now();
+      let audio = null, audioSnapshotFailed = false;
+      try {
+        audio = typeof Module === 'undefined' ? null : Module.boxedwineAudio?.snapshot?.() ?? null;
+      } catch (_) { audioSnapshotFailed = true; }
+      const after = performance.now();
+      return {token, before, after, visibility:document.visibilityState,
+        visibilityChanges, longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed};
+    },
+    stop() {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', changed);
+      delete globalThis.ccgPrivateAudioObservation;
+    }
+  };
+}"""
+
+READ_MONITOR = """() => globalThis.ccgPrivateAudioObservation?.sample() ?? null"""
+STOP_MONITOR = """token => {
+  const monitor = globalThis.ccgPrivateAudioObservation;
+  if (monitor?.token === token) monitor.stop();
+}"""
+
+
+def start_monitor(page):
+    import uuid
+    token = uuid.uuid4().hex
+    page.evaluate(START_MONITOR, token)
+    return token
+
+
+def observe(page):
+    import time
+    begin = time.monotonic_ns()
+    sample = page.evaluate(READ_MONITOR)
+    end = time.monotonic_ns()
+    if not isinstance(sample, dict):
+        raise ValueError("Private audio observer unavailable")
+    return dict(sample, hostBeforeNs=begin, hostAfterNs=end)
+
+
+def stop_monitor(page, token):
+    page.evaluate(STOP_MONITOR, token)
+
+
+def timed_report(previous, current):
+    """Pair counter deltas with clock/visibility and observed host contention.
+
+    Worklet counters may arrive asynchronously; ratios are diagnostic, not
+    proof of continuous output or a physical audio/input latency measurement.
+    Long tasks are attributed when observed (not a causal alignment).
+    """
+    import math
+
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+    if not isinstance(previous, dict) or not isinstance(current, dict):
+        return {"timingAvailable": False, "reason": "missing observation"}
+    if not previous.get("token") or previous["token"] != current.get("token"):
+        return {"timingAvailable": False, "reason": "observer changed"}
+    for point in (previous, current):
+        if (not all(number(point.get(k)) for k in ("before", "after", "hostBeforeNs", "hostAfterNs"))
+                or point["before"] > point["after"] or point["hostBeforeNs"] > point["hostAfterNs"]
+                or type(point.get("visibilityChanges")) is not int or point["visibilityChanges"] < 0
+                or point.get("visibility") not in ("visible", "hidden")):
+            return {"timingAvailable": False, "reason": "invalid observation"}
+    if (current["before"] <= previous["after"] or current["hostBeforeNs"] < previous["hostAfterNs"]
+            or current["visibilityChanges"] < previous["visibilityChanges"]):
+        return {"timingAvailable": False, "reason": "clock or observer discontinuity"}
+
+    # The exact instant of the runtime sample is bracketed by browser before/
+    # after; host call latency is a separate observation, not audio latency.
+    elapsed_min = current["before"] - previous["after"]
+    elapsed_max = current["after"] - previous["before"]
+    elapsed = (elapsed_min + elapsed_max) / 2
+    visibility_changes = current["visibilityChanges"] - previous["visibilityChanges"]
+    result = {
+        "timingAvailable": True,
+        "browserElapsedMs": round(elapsed, 3),
+        "browserElapsedBoundsMs": [round(elapsed_min, 3), round(elapsed_max, 3)],
+        "hostElapsedBoundsMs": [
+            round((current["hostBeforeNs"] - previous["hostAfterNs"]) / 1e6, 3),
+            round((current["hostAfterNs"] - previous["hostBeforeNs"]) / 1e6, 3)],
+        "sampleRoundTripMs": round((current["hostAfterNs"] - current["hostBeforeNs"]) / 1e6, 3),
+        "visibilityChanges": visibility_changes,
+        "visibleAtBothWithoutObservedChanges": (not visibility_changes and
+            previous["visibility"] == current["visibility"] == "visible"),
+        "longTasks": None,
+        "audio": report_interval(previous.get("audio"), current.get("audio")),
+        "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
+    }
+    a, b = previous.get("longTasks"), current.get("longTasks")
+    if all(isinstance(row, dict) and type(row.get("count")) is int and row["count"] >= 0
+           and number(row.get("totalMs")) and number(row.get("maxMs"))
+           and row["maxMs"] <= row["totalMs"] for row in (a, b)):
+        if all(b[k] >= a[k] for k in ("count", "totalMs", "maxMs")):
+            result["longTasks"] = {"observedCount": b["count"] - a["count"],
+                                   "observedDurationMs": round(b["totalMs"] - a["totalMs"], 3),
+                                   "cumulativeMaxMs": round(b["maxMs"], 3)}
+    audio = result["audio"]
+    if audio.get("available") and not audio.get("deviceReset"):
+        rate = current["audio"]["sampleRate"]
+        for row in audio["devices"].values():
+            rendered_ms = row["renderedFrames"] * 1000 / rate
+            row["renderedVsElapsedRatio"] = round(rendered_ms / elapsed, 4)
+            row["renderedMinusElapsedMs"] = round(rendered_ms - elapsed, 3)
+    return result

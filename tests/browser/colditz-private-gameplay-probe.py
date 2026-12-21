@@ -57,11 +57,6 @@ def request_allowed(url, method, origin, browser_local_folder):
     return method in ("GET", "HEAD")
 
 
-def audio_sample(page):
-    # Only numeric device counters; never collect PCM or original media.
-    return page.evaluate("() => Module.boxedwineAudio?.snapshot?.() ?? null")
-
-
 def run(args):
     from PIL import Image
     from playwright.sync_api import sync_playwright, expect
@@ -145,11 +140,13 @@ def run(args):
                     pixels = pixels.crop((4, 4, pixels.width - 4, pixels.height - 4))
                     extrema.append(pixels.getextrema())
                 audio_before = None
+                audio_token = None
                 if args.experimental_audio:
                     # Read numeric diagnostics only, no game files or game state.
                     try:
-                        audio_before = audio_sample(page)
-                        print("Audio diagnostics (output-frame units):", audio_diagnostics.summarise(audio_before))
+                        audio_token = audio_diagnostics.start_monitor(page)
+                        audio_before = audio_diagnostics.observe(page)
+                        print("Audio diagnostics (output-frame units):", audio_diagnostics.summarise(audio_before["audio"]))
                     except Exception as exc:
                         print("Audio diagnostics unavailable:", type(exc).__name__)
                     print("Verified same-origin worklet loaded:", any("CCG verified same-origin AudioWorklet loaded" in l for l in logs))
@@ -212,6 +209,16 @@ def run(args):
                                 previous_sha = receipt["sha"]
                                 print("Private original-slot snapshot preserved:", receipt)
                                 print("Record genuine HUD/ordinary Load separately; this is not a gameplay or victory pass.")
+                                if audio_token is not None:
+                                    # Existing checkpoint boundary, no extra
+                                    # interaction with the guest or save bytes.
+                                    try:
+                                        current = audio_diagnostics.observe(page)
+                                        print("Checkpoint audio/scheduling observation:",
+                                              audio_diagnostics.timed_report(audio_before, current))
+                                        audio_before = current
+                                    except Exception as exc:
+                                        print("Checkpoint audio diagnostics unavailable:", type(exc).__name__)
                                 next_target = input("Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
                                 if not next_target:
                                     break
@@ -225,12 +232,17 @@ def run(args):
                     input("When finished, press Enter in this terminal to close the private session: ")
                     if args.experimental_audio:
                         try:
-                            audio_after = audio_sample(page)
-                            print("End-of-session audio interval:",
-                                  audio_diagnostics.report_interval(audio_before, audio_after))
-                            print("End-of-session cumulative audio:", audio_diagnostics.summarise(audio_after))
+                            audio_after = audio_diagnostics.observe(page)
+                            print("End-of-session audio/scheduling observation:",
+                                  audio_diagnostics.timed_report(audio_before, audio_after))
+                            print("End-of-session cumulative audio:", audio_diagnostics.summarise(audio_after["audio"]))
                         except Exception as exc:
                             print("End-of-session audio qualification unavailable:", type(exc).__name__)
+                        if audio_token is not None:
+                            try:
+                                audio_diagnostics.stop_monitor(page, audio_token)
+                            except Exception as exc:
+                                print("Audio observer cleanup unavailable:", type(exc).__name__)
                         print("Total guest starvation warnings:", sum("starving for" in l for l in logs))
                         print("Numeric counters do not establish continuous audible playback or physical latency.")
                     assert not external and not errors
