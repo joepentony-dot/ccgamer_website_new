@@ -88,9 +88,16 @@ test('malformed receipts, malformed boards and inherited game keys fail closed',
  assert.throws(()=>createHostedAcceptanceEvidence('toString'));
 });
 
-test('hosted URL selects explicit pilot entry only for disabled eligible games',()=>{
- assert.equal(hostedAcceptanceUrl('crossfire'),origin+'/emulator/c64/');
- for(const game of ['dropzone','paradroid'])assert.equal(hostedAcceptanceUrl(game),origin+'/emulator/c64/?arena-pilot=1');
+test('hosted URL autoloads the exact registered CRT and only requests a pilot for disabled games',()=>{
+ for(const game of Object.keys(GAMES)){
+  const u=new URL(hostedAcceptanceUrl(game)),profile=arenaScoreProfile(GAMES[game]);
+  assert.equal(u.origin,origin);assert.equal(u.pathname,'/emulator/c64/');
+  assert.equal(u.searchParams.get('game'),profile.catalogId);
+  assert.equal(u.searchParams.get('autoplay'),'1');
+  assert.equal(u.searchParams.get('arena-pilot'),game==='crossfire'?null:'1');
+  assert.deepEqual([...u.searchParams.keys()],game==='crossfire'?['game','autoplay']:['game','autoplay','arena-pilot']);
+  assert(!u.searchParams.has('start'));assert(!u.searchParams.has('scores'));
+ }
  assert.throws(()=>hostedAcceptanceUrl('aztec'));assert.throws(()=>hostedAcceptanceUrl('constructor'));
 });
 test('lost finish reply requires matching terminal status and fresh reads',()=>{
