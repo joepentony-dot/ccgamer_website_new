@@ -18,15 +18,15 @@
     3:Object.freeze({id:"iron-memory",label:"IRON MEMORY",summary:"Recover the Key of Iron and survive the five-pad Memory Vault.",existing:true}),
     4:Object.freeze({id:"budget-sequence",label:"BUDGET TRIAL",summary:"Escort the scout, solve the torch sequence and survive the boulder corridor.",existing:true}),
     5:Object.freeze({id:"cartridge-trick",label:"CARTRIDGE TRICK",summary:"Cross the rotten bridge, recover the stolen stash and defeat the Cartridge Maw.",existing:true}),
-    6:Object.freeze({id:"tape-relays",label:"TAPE RELAYS",summary:"Activate four archive tape relays scattered across the labyrinth.",target:4}),
+    6:Object.freeze({id:"tape-relays",label:"ARCHIVE SEALS",summary:"Activate four archive seals scattered across the labyrinth.",target:4}),
     7:Object.freeze({id:"crypt-braziers",label:"CRYPT BRAZIERS",summary:"Carry a live torch through the crypt and ignite ten cold braziers.",target:10}),
     8:Object.freeze({id:"undercroft-lockdown",label:"UNDERCROFT LOCKDOWN",summary:"Enter and survive the Undercroft timed chamber.",target:1}),
-    9:Object.freeze({id:"timed-lockdown",label:"MODEM LOCKDOWN",summary:"Enter the timed chamber and survive its full countdown.",target:1}),
+    9:Object.freeze({id:"timed-lockdown",label:"DREAD LOCKDOWN",summary:"Enter the timed chamber and survive its full countdown.",target:1}),
     10:Object.freeze({id:"sid-abomination",label:"SID ABOMINATION",summary:"Defeat the SID Abomination and survive its changing arena phases.",existing:true}),
-    11:Object.freeze({id:"coolant-valves",label:"EMBER COOLANT",summary:"Shoot three coolant valves inside the late-floor hazard network.",target:3}),
+    11:Object.freeze({id:"coolant-valves",label:"EMBER FORGE VALVES",summary:"Shoot three forge pressure valves inside the late-floor hazard network.",target:3}),
     12:Object.freeze({id:"seven-pad-vault",label:"SEVEN-PAD VAULT",summary:"Complete the seven-pad Memory Vault before leaving the Foundry.",existing:true}),
-    13:Object.freeze({id:"high-score-hunt",label:"HIGH-SCORE HUNT",summary:"Find and destroy three marked High-Score Wardens.",target:3}),
-    14:Object.freeze({id:"crt-sequence",label:"CRT CALIBRATION",summary:"Shoot four numbered CRT relays in the displayed calibration order.",target:4}),
+    13:Object.freeze({id:"high-score-hunt",label:"OATHBREAKER HUNT",summary:"Find and destroy three marked Oathbreakers.",target:3}),
+    14:Object.freeze({id:"crt-sequence",label:"MIRROR SEQUENCE",summary:"Shoot four numbered mirror seals in the displayed seal order.",target:4}),
     15:Object.freeze({id:"blood-citadel",label:"BLOOD CITADEL",summary:"Bring all three Campaign Keys, defeat the Blood Archivist and complete the final Sigil escape.",existing:true})
   });
 
@@ -66,7 +66,13 @@
     return[...primary,...fallback].sort((a,b)=>(b.depth||0)-(a.depth||0)||a.id-b.id)
   }
   function takeCell(worldState,hostState,room,used){
-    const cells=roomCells(worldState,hostState,room).filter(q=>!used.has(cellKey(q.x,q.y)));
+    // R479: a trial mechanism or its supplied consumable must not sit in
+    // a firing lane, rolling-boulder track, doorway or a sealed hazard
+    // footprint. Require a nearby safe cardinal approach to the target.
+    const forbidden=SYS.lootForbiddenCells?.(hostState)||new Set();
+    const available=roomCells(worldState,hostState,room).filter(q=>!used.has(cellKey(q.x,q.y))&&!forbidden.has(cellKey(q.x,q.y)));
+    const coords=new Set(available.map(q=>cellKey(q.x,q.y)));
+    const cells=available.filter(q=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>coords.has(cellKey(q.x+dx,q.y+dy))));
     if(!cells.length)return null;
     const q=cells[Math.floor(cells.length/2)];used.add(cellKey(q.x,q.y));return q
   }
@@ -78,17 +84,25 @@
     const sw={id:`${trial.id}-switch-${index}`,x:q.x,y:q.y,roomId:q.roomId,active:true,toggled:false,wallMounted:true,remote:false,shotOnly:Boolean(shotOnly),r115Trial:true,r115TrialKind:trial.kind,r115TrialIndex:index,r115Label:label||`${trial.label} ${index+1}`};
     hostState.switches=hostState.switches||[];hostState.switches.push(sw);trial.nodes.push({id:sw.id,x:q.x,y:q.y,roomId:q.roomId,index,type:"switch"});return sw
   }
-  function addSupplies(worldState,hostState,runState,kind,count,prefix){
-    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState)].filter(Boolean),used=new Set();
+  function addSupplies(worldState,hostState,runState,kind,count,prefix,objectiveNodes=[]){
+    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState)].filter(Boolean),
+      used=new Set(objectiveNodes.map(q=>cellKey(q.x,q.y))),points=[];
+    // Search the other eligible rooms if the preferred one lacks a safe
+    // cell. Install the whole supply allocation or none, with no overlapping
+    // objective tile or partial unreachable trial.
     for(let i=0;i<count&&rooms.length;i++){
-      const room=rooms[i%rooms.length],q=takeCell(worldState,hostState,room,used);if(!q)continue;
-      hostState.items.push({id:`r115-${prefix}-${floorOf(runState)}-${i}`,x:q.x,y:q.y,kind,active:true,title:kind==="torch"?"CRYPT TRIAL TORCH":"TRIAL AMMO CACHE",r115TrialSupply:true})
+      let q=null;for(let offset=0;offset<rooms.length&&!q;offset++)q=takeCell(worldState,hostState,rooms[(i+offset)%rooms.length],used);
+      if(!q)return false;points.push(q);
     }
+    if(points.length!==count)return false;
+    hostState.items.push(...points.map((q,i)=>({id:`r115-${prefix}-${floorOf(runState)}-${i}`,x:q.x,y:q.y,kind,active:true,title:kind==="torch"?"CRYPT TRIAL TORCH":"TRIAL AMMO CACHE",r115TrialSupply:true})));
+    return true;
   }
   function installTapeRelays(worldState,hostState,runState){
     const trial=makeTrial(runState,"tape-relays",4),rooms=safeRooms(worldState,hostState),used=new Set();
-    for(let i=0;i<trial.target&&i<rooms.length;i++){const q=takeCell(worldState,hostState,rooms[i],used);if(q)addTrialSwitch(hostState,trial,q,i,{label:`TAPE RELAY ${i+1}`})}
-    if(trial.nodes.length<trial.target)return null;trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
+    const points=[];for(const room of rooms){if(points.length>=trial.target)break;const q=takeCell(worldState,hostState,room,used);if(q)points.push(q)}
+    if(points.length<trial.target)return null;
+    points.forEach((q,i)=>addTrialSwitch(hostState,trial,q,i,{label:`ARCHIVE SEAL ${i+1}`}));trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
   }
   // R297: objective rooms own their illumination, not decorative fixtures.
   function r297CryptRoomLights(worldState,hostState,trial){
@@ -124,7 +138,7 @@
       trial.nodes.push({id:`${trial.id}-brazier-${trial.nodes.length}`,x:q.x,y:q.y,roomId:q.roomId,index:trial.nodes.length,type:"brazier",lit:false})
     }
     if(trial.nodes.length<trial.target)return null;
-    addSupplies(worldState,hostState,runState,"torch",4,"crypt-torch");
+    if(!addSupplies(worldState,hostState,runState,"torch",4,"crypt-torch",trial.nodes))return null;
     trial.roomIds=[...new Set(trial.nodes.map(n=>n.roomId))];r297CryptRoomLights(worldState,hostState,trial);return trial
   }
   function installTimedTrial(hostState,runState,kind="timed-lockdown"){
@@ -133,12 +147,14 @@
   }
   function installCoolantValves(worldState,hostState,runState){
     const trial=makeTrial(runState,"coolant-valves",3),hazardRooms=(hostState.hazardRooms||[]).map(h=>worldState.rooms?.[h.roomId]).filter(Boolean),fallback=safeRooms(worldState,hostState),rooms=[...hazardRooms,...fallback.filter(r=>!hazardRooms.some(h=>h.id===r.id))],used=new Set();
-    for(let i=0;i<trial.target&&i<rooms.length;i++){const q=takeCell(worldState,hostState,rooms[i],used);if(q)addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`COOLANT VALVE ${i+1}`})}
-    if(trial.nodes.length<trial.target)return null;
-    addSupplies(worldState,hostState,runState,"ammo",2,"coolant-ammo");trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
+    const points=[];for(const room of rooms){if(points.length>=trial.target)break;const q=takeCell(worldState,hostState,room,used);if(q)points.push(q)}
+    if(points.length<trial.target)return null;
+    if(!addSupplies(worldState,hostState,runState,"ammo",2,"coolant-ammo",points))return null;
+    points.forEach((q,i)=>addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`FORGE VALVE ${i+1}`}));
+    trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
   }
   function installHighScoreHunt(hostState,runState){
-    const trial=makeTrial(runState,"high-score-hunt",3),pool=(hostState.enemies||[]).filter(e=>e?.alive&&e.champion&&!e.guardian&&!e.follower&&!e.deathStalker&&!e.bridgeThief).slice(0,3);
+    const trial=makeTrial(runState,"high-score-hunt",3),pool=(hostState.enemies||[]).filter(e=>e?.alive&&e.champion&&!e.guardian&&!e.follower&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.sigilDefender&&!e.exitWarden&&!e.skeletonHordeId&&!e.spiderNestId).slice(0,3);
     if(pool.length<trial.target)return null;
     const titles=["HIGH-SCORE WARDEN ALPHA","HIGH-SCORE WARDEN BETA","HIGH-SCORE WARDEN GAMMA"];
     pool.forEach((e,i)=>{e.r115TrialTarget=true;e.r115TrialIndex=i;e.championName=titles[i];e.maxHp=Math.ceil(Math.max(1,Number(e.maxHp||e.hp||1))*1.35);e.hp=e.maxHp;e.maxArmor=Math.max(Number(e.maxArmor||e.armor||0),6+i);e.armor=e.maxArmor});
@@ -153,10 +169,12 @@
   }
   function installCrtSequence(worldState,hostState,runState){
     const trial=makeTrial(runState,"crt-sequence",4),rooms=safeRooms(worldState,hostState),used=new Set();
-    for(let i=0;i<trial.target&&i<rooms.length;i++){const q=takeCell(worldState,hostState,rooms[i],used);if(q)addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`CRT RELAY ${i+1}`})}
-    if(trial.nodes.length<trial.target)return null;
+    const points=[];for(const room of rooms){if(points.length>=trial.target)break;const q=takeCell(worldState,hostState,room,used);if(q)points.push(q)}
+    if(points.length<trial.target)return null;
+    if(!addSupplies(worldState,hostState,runState,"ammo",2,"crt-ammo",points))return null;
+    points.forEach((q,i)=>addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`MIRROR SEAL ${i+1}`}));
     trial.sequence=seededOrder(runState,trial.target);trial.orderText=trial.sequence.map(i=>String(i+1)).join(" → ");trial.inputIndex=0;trial.failures=0;trial.roomIds=trial.nodes.map(n=>n.roomId);
-    addSupplies(worldState,hostState,runState,"ammo",2,"crt-ammo");return trial
+    return trial
   }
   function installTrial(worldState,hostState,runState){
     let trial=null;
@@ -183,13 +201,13 @@
   function trialText(hostState){
     const t=hostState?.floorTrial;if(!t)return"";
     const p=trialProgress(hostState);
-    if(t.kind==="tape-relays")return`Activate archive Tape Relays: ${p.progress}/${p.target}`;
+    if(t.kind==="tape-relays")return`Activate archive seals: ${p.progress}/${p.target}`;
     if(t.kind==="crypt-braziers")return`Ignite Crypt Braziers with an active torch: ${p.progress}/${p.target}`;
     if(t.kind==="undercroft-lockdown")return p.complete?"Undercroft Lockdown survived":"Enter the Undercroft timed chamber and survive the countdown";
-    if(t.kind==="timed-lockdown")return p.complete?"Modem Lockdown survived":"Enter the timed chamber and survive the full countdown";
-    if(t.kind==="coolant-valves")return`Shoot Ember Coolant Valves: ${p.progress}/${p.target}`;
-    if(t.kind==="high-score-hunt")return`Defeat marked High-Score Wardens: ${p.progress}/${p.target}`;
-    if(t.kind==="crt-sequence")return`CRT calibration ${p.progress}/${p.target} — order ${t.orderText}`;
+    if(t.kind==="timed-lockdown")return p.complete?"Dread Lockdown survived":"Enter the timed chamber and survive the full countdown";
+    if(t.kind==="coolant-valves")return`Shoot forge pressure valves: ${p.progress}/${p.target}`;
+    if(t.kind==="high-score-hunt")return`Defeat marked Oathbreakers: ${p.progress}/${p.target}`;
+    if(t.kind==="crt-sequence")return`Mirror seal sequence ${p.progress}/${p.target} — order ${t.orderText}`;
     return t.summary||t.label
   }
   function rewardCell(t){
@@ -239,7 +257,7 @@
   function introduceTrial(trial){
     if(!trial||trial.introduced)return;trial.introduced=true;
     try{
-      const suffix=trial.kind==="crt-sequence"?` Calibration order: ${trial.orderText}.`:trial.kind==="crypt-braziers"?" Four trial torches are guaranteed on this floor so the objective cannot run dry.":"";
+      const suffix=trial.kind==="crt-sequence"?` Seal order: ${trial.orderText}.`:trial.kind==="crypt-braziers"?" Four trial torches are guaranteed on this floor so the objective cannot run dry.":"";
       showToast(`FLOOR TRIAL — ${trial.label}`,`${trial.summary}${suffix}`,"cyan",11000)
     }catch(_){}
   }
@@ -787,9 +805,93 @@
     if(!hazard||hazard.r341Disabled)return false;
     hazard.r341Disabled=true;sw.active=false;sw.toggled=true;v.phase="disabled";h.revision=(h.revision||0)+1;return true;
   }
+  // R403: one optional two-locker salvage choice, distinct from immediate field-station healing.
+  function r403InstallSalvage(w,h,r){
+    const f=floorOf(r),pool=PGR.portableSupplyPool(r);
+    if(r?.tutorialSandbox||!r330EncounterFloor(r,f,[7,9,10,12,13,15],"salvage",r.r403SalvageFloor)||pool.length<2||h.r403Salvage)return null;
+    const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const q of [h.r307Merchant,h.r321Stone,h.r328Station,h.r309Runes,h.r341Brake,h.r114BossFight])if(q?.roomId!=null)busy.add(q.roomId);
+    for(const q of [...(h.switches||[]),...(h.chests||[])])if(q.r300Expedition||q.r300ExpeditionCache||q.r305VaultPad||q.r305VaultCache||q.r309Rune||q.r309RuneCache)busy.add(q.roomId??W.roomAt(w,q.x,q.y));
+    for(const q of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shrines||[]),...(h.shops||[]),...(h.enemies||[]),...(h.doors||[]),...(h.blockingDecor||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[]),h.stalker,h.guardian,h.alchemist,h.sanctuaryKeeper])if(Number.isFinite(q?.x)&&Number.isFinite(q?.y))reserved.add(cellKey(q.x,q.y));
+    const choices=[];
+    for(const room of w.rooms||[]){
+      if(!room||busy.has(room.id)||room.optional||room.sanctuary||room.sigilRoom||room.dedicatedHazard||room.voidRoom||room.traderRoom||room.dangerous||room.w<5||room.h<5)continue;
+      const cells=new Map(roomCells(w,h,room).filter(q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y))&&W.playerWalkable(w.map,q.x,q.y,h)).map(q=>[cellKey(q.x,q.y),q]));
+      for(const q of cells.values())for(const [dx,dy] of [[2,0],[0,2]]){
+        const other=cells.get(cellKey(q.x+dx,q.y+dy)),gap=cells.get(cellKey(q.x+dx/2,q.y+dy/2));
+        if(other&&gap)choices.push([q,other]);
+      }
+    }
+    if(!choices.length)return null;
+    const hash=PGR.portableSupplyHash(String(r.seed)+"|"+f+"|salvage-lockers"),cells=choices[hash%choices.length],first=hash%pool.length,second=(first+1+PGR.portableSupplyHash(String(r.seed)+"|salvage-choice")%(pool.length-1))%pool.length;
+    const options=[pool[first],pool[second]],id="r403-salvage-f"+f;
+    if(!options.every(k=>PGR.portableSupply(k)))return null;
+    h.switches.push(...cells.map((q,i)=>({id:id+"-"+i,...q,active:true,toggled:false,shotOnly:false,r403Salvage:options[i]})));
+    h.r403Salvage={id,roomId:cells[0].roomId,phase:"ready",options,choice:null};
+    r.r403SalvageFloor=f;return h.r403Salvage;
+  }
+  function r403ClaimSalvage(h,p,sw,shot=false){
+    const v=h?.r403Salvage;
+    if(!v||v.phase!=="ready"||!p||!(p.health>0)||shot||!sw?.active||p.x!==sw.x||p.y!==sw.y||!Array.isArray(v.options)||v.options.length!==2||new Set(v.options).size!==2)return null;
+    const rows=v.options.map((k,i)=>(h.switches||[]).find(q=>q.id===v.id+"-"+i&&q.r403Salvage===k&&q.active));
+    if(rows.some(q=>!q)||!rows.includes(sw))return null;
+    const def=PGR.portableSupply(sw.r403Salvage);
+    if(!def)return null;
+    if(!PGR.inventoryAdd(p,{kind:def.kind,name:def.name,short:def.short,qty:1}))return {full:true,name:def.name};
+    v.phase="claimed";v.choice=def.kind;
+    for(const row of rows){row.active=false;row.toggled=row===sw}
+    h.revision=(h.revision||0)+1;return {name:def.name,kind:def.kind};
+  }
+  // R405: balance three interconnected cisterns without a timer or resource cost.
+  function r405InstallSluice(w,h,r){
+    const f=floorOf(r);
+    if(r?.tutorialSandbox||!PGR.portableSupplyPool(r).length||!r330EncounterFloor(r,f,[8,10,11,12,14,15],"sluice",r.r405SluiceFloor)||h.r405Sluice)return null;
+    const busy=busyRooms(w,h),reachable=r304ExpeditionReachable(w,h),reserved=new Set();
+    for(const n of h.floorTrial?.nodes||[])busy.add(n.roomId);
+    for(const id of h.floorTrial?.roomIds||[])busy.add(id);
+    for(const q of [h.r307Merchant,h.r321Stone,h.r328Station,h.r309Runes,h.r341Brake,h.r114BossFight,h.r403Salvage])if(q?.roomId!=null)busy.add(q.roomId);
+    for(const q of [...(h.switches||[]),...(h.chests||[])])if(q.r300Expedition||q.r300ExpeditionCache||q.r305VaultPad||q.r305VaultCache||q.r309Rune||q.r309RuneCache)busy.add(q.roomId??W.roomAt(w,q.x,q.y));
+    for(const q of [...(h.items||[]),...(h.chests||[]),...(h.traps||[]),...(h.switches||[]),...(h.shrines||[]),...(h.shops||[]),...(h.enemies||[]),...(h.doors||[]),...(h.blockingDecor||[]),...(w.decor||[]),...(w.wallLights||[]),...(w.fireplaces||[]),h.stalker,h.guardian,h.alchemist,h.sanctuaryKeeper])if(Number.isFinite(q?.x)&&Number.isFinite(q?.y))reserved.add(cellKey(q.x,q.y));
+    const choices=[];
+    for(const room of w.rooms||[]){
+      if(!room||busy.has(room.id)||room.optional||room.sanctuary||room.sigilRoom||room.dedicatedHazard||room.voidRoom||room.traderRoom||room.dangerous||room.w<5||room.h<5)continue;
+      const cells=new Map(roomCells(w,h,room).filter(q=>reachable.has(cellKey(q.x,q.y))&&!reserved.has(cellKey(q.x,q.y))&&W.playerWalkable(w.map,q.x,q.y,h)).map(q=>[cellKey(q.x,q.y),q]));
+      for(const q of cells.values()){
+        const square=Array.from({length:9},(_,i)=>cells.get(cellKey(q.x+i%3,q.y+Math.floor(i/3))));
+        if(square.every(Boolean))choices.push([square[0],square[2],square[8],square[6]]);
+      }
+    }
+    if(!choices.length)return null;
+    const loot=PGR.portableLootForFloor(r,"sluice-reward");if(!loot||!PGR.portableSupply(loot.kind))return null;
+    const hash=PGR.portableSupplyHash(String(r.seed)+"|"+f+"|sluice"),cells=choices[hash%choices.length],id="r405-sluice-f"+f;
+    const levels=[4,1,1];for(let i=0;i<hash%3;i++)levels.push(levels.shift());
+    h.switches.push(...cells.map((q,i)=>({id:id+"-"+i,...q,active:i<3,toggled:false,shotOnly:false,r405Sluice:i})));
+    h.r405Sluice={id,roomId:cells[0].roomId,phase:"ready",levels,loot:loot.kind,moves:0};
+    r.r405SluiceFloor=f;return h.r405Sluice;
+  }
+  function r405UseSluice(h,p,sw,shot=false){
+    const v=h?.r405Sluice,i=sw?.r405Sluice;
+    if(!v||!p||!(p.health>0)||shot||!sw?.active||p.x!==sw.x||p.y!==sw.y||!Number.isInteger(i)||i<0||i>3||sw.id!==v.id+"-"+i||!(h.switches||[]).includes(sw))return null;
+    const rows=[0,1,2,3].map(k=>(h.switches||[]).find(q=>q.id===v.id+"-"+k&&q.r405Sluice===k));
+    if(rows.some(q=>!q)||!Array.isArray(v.levels)||v.levels.length!==3||!v.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=6)||v.levels.reduce((a,b)=>a+b,0)!==6)return null;
+    if(i===3){
+      if(v.phase!=="solved")return null;
+      const def=PGR.portableSupply(v.loot);if(!def)return null;
+      if(!PGR.inventoryAdd(p,{kind:def.kind,name:def.name,short:def.short,qty:1}))return {full:true};
+      v.phase="claimed";sw.active=false;sw.toggled=true;h.revision=(h.revision||0)+1;return {claimed:true,name:def.name};
+    }
+    if(v.phase!=="ready"||rows.slice(0,3).some(q=>!q.active)||rows[3].active)return null;
+    if(v.levels[i]===0)return {empty:true,levels:[...v.levels]};
+    v.levels[i]--;v.levels[(i+1)%3]++;v.moves++;
+    const solved=v.levels.every(n=>n===2);
+    if(solved){v.phase="solved";for(const row of rows.slice(0,3)){row.active=false;row.toggled=true}rows[3].active=true}
+    h.revision=(h.revision||0)+1;return {solved,levels:[...v.levels]};
+  }
   const baseDecorate=SYS.decorate.bind(SYS);
   SYS.decorate=function r115Decorate(worldState,hostState,runState){
-    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);r328InstallStation(worldState,resolved,runState);r341InstallBrake(worldState,resolved,runState);return resolved
+    const result=baseDecorate(worldState,hostState,runState),resolved=result||hostState;installTrial(worldState,resolved,runState);r300InstallExpedition(worldState,resolved,runState);r305InstallVault(worldState,resolved,runState);r307InstallMerchant(worldState,resolved,runState);r309InstallRunes(worldState,resolved,runState);r317PlaceSupplies(worldState,resolved,runState);r321InstallStone(worldState,resolved,runState);r328InstallStation(worldState,resolved,runState);r341InstallBrake(worldState,resolved,runState);r403InstallSalvage(worldState,resolved,runState);r405InstallSluice(worldState,resolved,runState);return resolved
   };
   const baseUpdateObjective=SYS.updateObjective.bind(SYS);
   SYS.updateObjective=function r115UpdateObjective(hostState,runState,explorePct=0){
@@ -808,6 +910,14 @@
   if(typeof activateSwitch==="function"){
     const baseActivateSwitch=activateSwitch;
     activateSwitch=function r115ActivateSwitch(sw,player,shot=false){
+      if(sw?.r405Sluice!=null){
+        const result=r405UseSluice(host,player,sw,shot);if(!result)return false;
+        if(result.full){showToast("SLUICE CACHE","Free inventory space. The reward remains available.","cyan",4000);return false}
+        if(result.empty){showToast("EMPTY CISTERN","Step on another valve to transfer water. Balance all three at 2.","cyan",3200);return false}
+        S.sfx(result.claimed?"pickup":result.solved?"open":"switch");
+        showToast(result.claimed?"SLUICE CACHE CLAIMED":result.solved?"CISTERNS BALANCED":"SLUICE — "+result.levels.join(" / "),result.claimed?result.name+" recovered.":result.solved?"The supply locker is unlocked.":"Each valve sends one unit to the next cistern. Target: 2 / 2 / 2.","gold",4400);updateQuests();return true;
+      }
+      if(sw?.r403Salvage){const result=r403ClaimSalvage(host,player,sw,shot);if(!result)return false;if(result.full){showToast("SALVAGE LOCKERS","Free inventory space. Both choices remain available.","cyan",4200);return false}S.sfx("pickup");showToast("SALVAGE RECOVERED",result.name+" collected. The other locker is sealed.","gold",5200);updateQuests();return true}
       if(sw?.r341Brake){if(!r341UseBrake(host,player,sw,shot))return false;S.sfx("door");showToast("CROSSBOWS DISARMED","The service brake has locked this gallery's firing mechanism. Other traps remain active.","green",6500);updateQuests();return true}
       if(sw?.r328Station){const result=r328ClaimStation(host,player,sw,shot);if(!result)return false;if(result.full){showToast("FIELD STATION",result.choice==="medical"?"Health is full. Medical supplies remain available.":result.choice==="armour"?"Armour is full. Repair supplies remain available.":"Ammo is full. Ammunition remains available.","cyan",3200);return false}S.sfx("pickup");showToast("FIELD STATION RESUPPLIED","+"+result.amount+(result.choice==="medical"?" HEALTH":result.choice==="armour"?" ARMOUR":" AMMO")+". Shared supplies exhausted.","green",5200);updateQuests();return true}
       if(sw?.r309Rune){
@@ -838,7 +948,7 @@
           try{
             const existing=(host.enemies||[]).some(e=>e.alive&&String(e.id||"").startsWith("crt-sequence-fail-"));
             if(!existing&&typeof spawnPuzzleAmbush==="function")spawnPuzzleAmbush(sw.roomId,player,1,"crt-sequence-fail");
-            S.sfx("alert");showToast("CRT CALIBRATION RESET",`Wrong relay. The required order is ${trial.orderText}. The sequence has reset to 0/${trial.target}; only one punishment guard can be active at a time.`,"red",9000)
+            S.sfx("alert");showToast("MIRROR SEQUENCE RESET",`Wrong seal. The required order is ${trial.orderText}. The sequence has reset to 0/${trial.target}; only one punishment guard can be active at a time.`,"red",9000)
           }catch(_){}
           return false
         }
@@ -879,6 +989,30 @@
       for(const sw of host.switches||[])if(sw.r300Expedition&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3){
         const p=ws(sw.x,sw.y);label(sw.toggled?"EXPEDITION NOTE — READ":"EXPEDITION NOTE — STEP ON",{x:p.x,y:p.y-9},sw.toggled?P.green:P.gold);
       }
+      const sluice=host.r405Sluice;
+      if(sluice)for(const sw of host.switches||[])if(sw.r405Sluice!=null&&visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,2)){
+        const i=sw.r405Sluice,q=ws(sw.x,sw.y),t=C.tile,ready=sluice.phase==="ready";
+        ctx.save();try{
+          ctx.shadowBlur=0;ctx.fillStyle="#23212a";ctx.fillRect(q.x+t*.12,q.y+t*.14,t*.76,t*.74);
+          ctx.strokeStyle="#927c56";ctx.lineWidth=2;ctx.strokeRect(q.x+t*.12,q.y+t*.14,t*.76,t*.74);
+          if(i<3){
+            ctx.fillStyle="#152c37";ctx.fillRect(q.x+t*.22,q.y+t*.23,t*.56,t*.55);
+            const level=Math.max(0,Math.min(6,sluice.levels[i])),height=t*.55*level/6;
+            ctx.fillStyle=level===2?"#7bd2ad":"#4ca5cf";ctx.fillRect(q.x+t*.22,q.y+t*.78-height,t*.56,height);
+            ctx.fillStyle="#f5dba0";ctx.fillRect(q.x+t*.19,q.y+t*.78-t*.55/3,t*.62,2);
+            ctx.font="bold "+Math.round(t*.28)+"px monospace";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#fff";ctx.fillText(String(level),q.x+t*.50,q.y+t*.44);
+          }else{
+            ctx.fillStyle=sluice.phase==="solved"?"#b99b5b":"#544756";ctx.fillRect(q.x+t*.24,q.y+t*.28,t*.52,t*.45);ctx.fillStyle="#e5c88c";ctx.fillRect(q.x+t*.44,q.y+t*.45,t*.12,t*.15);
+          }
+        }finally{ctx.restore()}
+        if(md(sw,focus)<=2)label(i<3?(ready?"VALVE "+(i+1)+" → "+((i+1)%3+1)+" · "+sluice.levels[i]+"/2":"CISTERN BALANCED"):sluice.phase==="solved"?"CLAIM SLUICE SUPPLIES":sluice.phase==="claimed"?"CACHE CLAIMED":"BALANCE 2 / 2 / 2",{x:q.x,y:q.y-8},ready?P.gold:P.green);
+      }
+      const salvage=host.r403Salvage;
+      if(salvage)for(const sw of host.switches||[])if(sw.r403Salvage&&visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,2)){
+        const q=ws(sw.x,sw.y),t=C.tile,ready=salvage.phase==="ready",chosen=sw.toggled,def=PGR.portableSupply(sw.r403Salvage);
+        ctx.save();try{ctx.shadowBlur=0;ctx.fillStyle="#211b2a";ctx.fillRect(q.x+t*.15,q.y+t*.20,t*.70,t*.65);ctx.fillStyle=ready?"#806d49":"#45414b";ctx.fillRect(q.x+t*.20,q.y+t*.24,t*.60,t*.50);ctx.strokeStyle=ready?"#e6bf78":"#746b79";ctx.lineWidth=2;ctx.strokeRect(q.x+t*.20,q.y+t*.24,t*.60,t*.50);ctx.fillStyle=ready?"#ffd28a":chosen?"#8fcba7":"#594b57";ctx.fillRect(q.x+t*.43,q.y+t*.43,t*.14,t*.16)}finally{ctx.restore()}
+        if(md(sw,focus)<=2)label(ready?(def?.name||"SUPPLY").toUpperCase()+" — CHOOSE ONE":chosen?"SALVAGE CLAIMED":"LOCKER SEALED",{x:q.x,y:q.y-8},ready?P.gold:P.cyan);
+      }
       const circuit=host.r309Runes;
       if(circuit)for(const sw of host.switches||[])if(sw.r309Rune&&visibleTo(focus,sw.x,sw.y)&&tileInRenderView(sw.x,sw.y,2)){
         const p=ws(sw.x,sw.y),t=C.tile,lit=Boolean(circuit.bits&(1<<sw.r309RuneIndex));
@@ -890,7 +1024,7 @@
         const p=ws(merchant.x,merchant.y);if(!drawR286NpcArtist(merchant,p,P.gold,"merchant",merchant.phase==="following"))drawMerchantNpc(merchant,p,P.gold);label(merchant.phase==="following"?"MERCHANT FOLLOWING":"STRANDED MERCHANT — APPROACH",p,P.gold);
       }
       const v=host.r305Vault;
-      for(const sw of host.switches||[])if(sw.r305VaultPad&&sw.active&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3)label("OPTIONAL SUPPLY VAULT — STEP ON",{...ws(sw.x,sw.y)},P.gold);
+      for(const sw of host.switches||[])if(sw.r305VaultPad&&sw.active&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3)label("OPTIONAL SUPPLY VAULT — ACTIVATE",{...ws(sw.x,sw.y)},P.gold);
       if(v?.phase==="running"&&focus){
         const p=ws(focus.x,focus.y),direction=r305VaultGuidance(host,focus,world,performance.now());
         label("VAULT "+Math.ceil(v.remaining/1000)+"s — "+direction+(v.fastBonus&&v.remaining>=v.limit/2?" • +3G BONUS":""),{x:p.x,y:p.y+C.tile+18},P.gold);
@@ -905,7 +1039,7 @@
       }
       if(!trial)return result;
       for(const sw of host.switches||[])if(sw.r115Trial&&visibleTo(focus,sw.x,sw.y)&&md(sw,focus)<=3){
-        const s=ws(sw.x,sw.y),text=trial.kind==="crt-sequence"?`CRT RELAY ${sw.r115TrialIndex+1} — ${sw.toggled?"CALIBRATED":"SHOOT"}`:trial.kind==="coolant-valves"?`COOLANT VALVE ${sw.r115TrialIndex+1} — ${sw.toggled?"OPEN":"SHOOT"}`:`TAPE RELAY ${sw.r115TrialIndex+1} — ${sw.toggled?"ONLINE":"STEP ON"}`;
+        const s=ws(sw.x,sw.y),text=trial.kind==="crt-sequence"?`MIRROR SEAL ${sw.r115TrialIndex+1} — ${sw.toggled?"SEALED":"SHOOT"}`:trial.kind==="coolant-valves"?`FORGE VALVE ${sw.r115TrialIndex+1} — ${sw.toggled?"OPEN":"SHOOT"}`:`ARCHIVE SEAL ${sw.r115TrialIndex+1} — ${sw.toggled?"ACTIVE":"WALK ON"}`;
         label(text,{x:s.x,y:s.y-9},sw.toggled?P.green:P.cyan)
       }
       return result
@@ -995,5 +1129,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation,useBrake:r341UseBrake,escortGuidance:r342EscortGuidance});
+  window.CCGLostSizzlerV142R115FloorTrials=Object.freeze({version:"V10.42-r115",state,PLAN,installTrial,trialProgress,trialText,refreshTrial,compassHint:r316CompassHint,pushStone:r321PushStone,resetStone:r321ResetStone,claimStation:r328ClaimStation,useBrake:r341UseBrake,claimSalvage:r403ClaimSalvage,useSluice:r405UseSluice,escortGuidance:r342EscortGuidance});
 })();

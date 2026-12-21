@@ -271,13 +271,28 @@ assert.doesNotMatch(renderer.slice(renderer.indexOf("function drawTilePerformanc
 
 // R128: run the real decorative painter, assert bounded pixels and no new
 // raster/cache/world owners. These checks share the existing visual VM harness.
-const wearPixels=[];stoneSandbox.ctx={fillRect(...rect){wearPixels.push(rect)}};
+// R455 paints sparse incised runes with Canvas strokes on formerly
+// technological floors. Record actual path segment bounds as well as masonry
+// rectangles, including the translated highlight and stroke width.
+const wearPixels=[],wearStack=[];let wearOffset=[0,0],wearPath=[],wearLast=null;
+stoneSandbox.ctx={
+  lineWidth:1,strokeStyle:"",fillStyle:"",
+  save(){wearStack.push({offset:[...wearOffset],lineWidth:this.lineWidth,strokeStyle:this.strokeStyle,fillStyle:this.fillStyle})},
+  restore(){const state=wearStack.pop();assert.ok(state,"balanced wear canvas state");wearOffset=state.offset;this.lineWidth=state.lineWidth;this.strokeStyle=state.strokeStyle;this.fillStyle=state.fillStyle},
+  translate(x,y){wearOffset=[wearOffset[0]+x,wearOffset[1]+y]},
+  beginPath(){wearPath=[];wearLast=null},
+  moveTo(x,y){wearLast=[x+wearOffset[0],y+wearOffset[1]]},
+  lineTo(x,y){const next=[x+wearOffset[0],y+wearOffset[1]];assert.ok(wearLast);wearPath.push([wearLast,next]);wearLast=next},
+  stroke(){for(const [a,b] of wearPath){const w=this.lineWidth;wearPixels.push([Math.min(a[0],b[0])-w/2,Math.min(a[1],b[1])-w/2,Math.abs(a[0]-b[0])+w,Math.abs(a[1]-b[1])+w])}},
+  fillRect(x,y,w,h){wearPixels.push([x+wearOffset[0],y+wearOffset[1],w,h])}
+};
 const wearCase=(floor,hash,wall,theme,room=null)=>{
   wearPixels.length=0;stoneSandbox.run.floor=floor;
   vm.runInContext(`drawCampaignSurfaceWear({x:12,y:24},${hash},${wall},${JSON.stringify(room)},${JSON.stringify(theme)})`,stoneSandbox);
+  assert.equal(wearStack.length,0,"wear cannot leak canvas state");assert.deepEqual(wearOffset,[0,0]);
   return wearPixels.map(rect=>[...rect]);
 };
-for(const [floor,h,wall,theme] of [[3,35,true,"IRON_KEEP"],[3,35,false,"IRON_KEEP"],[6,35,true,"TAPE_STORE"],[6,35,false,"TAPE_STORE"],[13,35,true,"HIGH_SCORE_CRYPT"],[13,35,false,"HIGH_SCORE_CRYPT"],[2,35,true,"1541_WORKSHOP"],[2,35,false,"1541_WORKSHOP"],[10,35,true,"SID_REACTOR"],[10,35,false,"SID_REACTOR"],[14,35,true,"CRT_MAZE"],[14,35,false,"CRT_MAZE"],[4,35,true,"BUDGET_BIN"],[4,35,false,"BUDGET_BIN"],[7,35,true,"MOSS_CRYPT"],[7,35,false,"MOSS_CRYPT"],[11,40,true,"EMBER_DUNGEON"],[11,40,false,"EMBER_DUNGEON"],[15,40,true,"BLOOD_CITADEL"],[15,40,false,"BLOOD_CITADEL"]]){
+for(const [floor,h,wall,theme] of [[3,91,true,"IRON_KEEP"],[3,91,false,"IRON_KEEP"],[6,91,true,"TAPE_STORE"],[6,91,false,"TAPE_STORE"],[13,91,true,"HIGH_SCORE_CRYPT"],[13,91,false,"HIGH_SCORE_CRYPT"],[2,91,true,"1541_WORKSHOP"],[2,91,false,"1541_WORKSHOP"],[10,91,true,"SID_REACTOR"],[10,91,false,"SID_REACTOR"],[14,91,true,"CRT_MAZE"],[14,91,false,"CRT_MAZE"],[4,35,true,"BUDGET_BIN"],[4,35,false,"BUDGET_BIN"],[7,35,true,"MOSS_CRYPT"],[7,35,false,"MOSS_CRYPT"],[11,40,true,"EMBER_DUNGEON"],[11,40,false,"EMBER_DUNGEON"],[15,40,true,"BLOOD_CITADEL"],[15,40,false,"BLOOD_CITADEL"]]){
   const first=wearCase(floor,h,wall,theme);
   assert.ok(first.length>=4,`floor ${floor} must add tangible ${wall?"wall":"floor"} detail`);
   for(const [x,y,w,hgt] of first)assert.ok(x>=12&&y>=24&&w>0&&hgt>0&&x+w<=54&&y+hgt<=66,"wear must stay inside its tile");
@@ -287,24 +302,24 @@ assert.equal(wearCase(1,35,true,"C64_ARCHIVE").length,0,"other floors must keep 
 assert.equal(wearCase(4,35,true,"BUDGET_BIN",{sanctuary:true}).length,0,"special rooms must remain unobstructed");
 assert.equal(wearCase(7,35,true,"IRON_KEEP",{variant:0}).length,0,"room-specific alternate theme must be preserved");
 for(const [floor,theme] of [[2,"1541_WORKSHOP"],[10,"SID_REACTOR"],[14,"CRT_MAZE"]]){
-  assert.ok(wearCase(floor,17,false,"WARP_GALLERY").length>0,"technology-floor wear must reach corridors");
-  assert.equal(wearCase(floor,35,true,theme,{sigilRoom:true}).length,0,"objective rooms must stay clear");
+  assert.ok(wearCase(floor,26,false,"WARP_GALLERY").length>0,"rune-floor wear must reach corridors");
+  assert.equal(wearCase(floor,91,true,theme,{sigilRoom:true}).length,0,"objective rooms must stay clear");
   assert.equal(wearCase(floor,36,true,theme).length,0,"wall marks must stay sparse");
 }
 for(const [floor,theme] of [[3,"IRON_KEEP"],[6,"TAPE_STORE"],[13,"HIGH_SCORE_CRYPT"]]){
-  assert.ok(wearCase(floor,17,false,"WARP_GALLERY").length>0,"new floor identity must reach corridors");
-  assert.equal(wearCase(floor,35,true,theme,{traderRoom:true}).length,0,"trader rooms must stay clear");
+  assert.ok(wearCase(floor,26,false,"WARP_GALLERY").length>0,"new floor identity must reach corridors");
+  assert.equal(wearCase(floor,91,true,theme,{traderRoom:true}).length,0,"trader rooms must stay clear");
   assert.equal(wearCase(floor,36,true,theme).length,0,"wall marks must stay sparse");
 }
 for(const [floor,theme] of [[5,"CARTRIDGE_BAY"],[8,"DEMO_LOUNGE"],[9,"MODEM_EXCHANGE"],[12,"PIXEL_FOUNDRY"]]){
   for(const wall of [true,false]){
-    const marks=wearCase(floor,35,wall,theme);
+    const marks=wearCase(floor,91,wall,theme);
     assert.ok(marks.length>=6,"each new floor must mark both types of surface");
     for(const [x,y,w,hgt] of marks)assert.ok(x>=12&&y>=24&&x+w<=54&&y+hgt<=66,"new marks must stay inside the tile");
-    assert.deepEqual(wearCase(floor,35,wall,theme),marks,"new marks must remain deterministic");
+    assert.deepEqual(wearCase(floor,91,wall,theme),marks,"new marks must remain deterministic");
   }
-  assert.ok(wearCase(floor,17,false,"WARP_GALLERY").length>0,"new identity must reach corridors");
-  assert.equal(wearCase(floor,35,true,theme,{sanctuary:true}).length,0,"sanctuaries must stay clear");
+  assert.ok(wearCase(floor,26,false,"WARP_GALLERY").length>0,"new identity must reach corridors");
+  assert.equal(wearCase(floor,91,true,theme,{sanctuary:true}).length,0,"sanctuaries must stay clear");
   assert.equal(wearCase(floor,36,true,theme).length,0,"wall marks must stay sparse");
 }
 assert.match(renderer,/drawCampaignSurfaceWear\(s,h,true,room,theme\)/,"rich walls must own wear");
