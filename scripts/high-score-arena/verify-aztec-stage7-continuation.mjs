@@ -108,5 +108,39 @@ assert.equal(frame,24458+tailFrames);assert.equal(frame,32466);
 assert.equal(events.length,1);assert.deepEqual(losses.slice(7),[{"frame":25478,"from":0,"to":1,"stage":54},{"frame":26203,"from":1,"to":2,"stage":54},{"frame":26942,"from":2,"to":3,"stage":54},{"frame":27963,"from":3,"to":4,"stage":54},{"frame":28197,"from":4,"to":5,"stage":54},{"frame":28199,"from":5,"to":0,"stage":54},{"frame":29274,"from":0,"to":1,"stage":54},{"frame":30061,"from":1,"to":2,"stage":54},{"frame":32316,"from":2,"to":0,"stage":55}]);assert.equal(observer.phase,'completed');
 assert.equal(display?.kind,'scorecard');assert.equal(display.players[0].level,7);assert.equal(display.players[0].score,6350);
 assert.equal(hash(machine.mem.ram),'f0d9e8d191585a03b5e8de2965623785a56be5283a679a72595eefb0449e162b');
+// Genuine stage-seven continuation via two FIRE pulses and neutral play.
+ // The previous failure remains the only final; stage-seven activity is evidence, not admission.
+const stageSevenTail=readFileSync(resolve(root,'tests/fixtures/aztec-stage7-terminal-continuation.txt'));
+assert.equal(hash(stageSevenTail),'c0a2412c4c854eb927d813be0ba22a31669909a731be1dd48773cebcf5318a49');
+const expectedSeventhModes=new Map([
+ [32644,[0,28,6350]],[33000,[1,28,6350]],[33390,[2,28,6350]],[33713,[3,28,6350]],
+ [34036,[4,28,6350]],[34393,[5,28,6350]],[34394,[5,20,6350]],[34396,[0,20,6360]],[34398,[0,20,6360]]
+]);
+const code=[
+ [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
+ [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']
+].map(([addr,hex])=>[addr,Buffer.from(hex,'hex')]);
+let stableSeventhCard=0,checkedModes=0;
+for(const line of stageSevenTail.toString('utf8').trim().split(/\r?\n/)){
+ assert(/^\d+ \d+$/.test(line));const [n,m]=line.split(' ').map(Number);
+ assert(n>0&&n<=2000&&[0,16].includes(m));
+ for(let i=0;i<n;i++){
+  step(m);const ram=machine.mem.ram,r=machine.vic2.regs;
+  if(frame>=32644){
+   assert.equal(ram[3],55);assert.equal(ram[8],1);assert.equal((machine.cia2.vicBank+((r[24]>>>4)*1024))&65535,1024);
+   for(const [addr,bytes] of code)assert.deepEqual(Buffer.from(ram.subarray(addr,addr+bytes.length)),bytes);
+   assert.deepEqual([...ram.subarray(0x64,0x68)],[0,0,0,0]);let score=0,multiplier=1;
+   for(const b of ram.subarray(0x60,0x64)){assert((b&15)<=9&&(b>>>4)<=9);score+=((b>>>4)*10+(b&15))*multiplier;multiplier*=100;}
+   const match=expectedSeventhModes.get(frame);
+   if(match){assert.deepEqual([ram[2],r[24],score],match);assert.equal(r[17],27);assert.equal(r[22],200);checkedModes++;}
+   if(frame>=34398){assert.deepEqual(display,{kind:'scorecard',selectedPlayers:1,players:[{slot:1,score:6360,level:7,phase:1}]});stableSeventhCard++;}
+  }
+ }
+}
+assert.equal(frame,34543);assert.equal(checkedModes,expectedSeventhModes.size);assert.equal(stableSeventhCard,146);
+assert.deepEqual(losses.slice(-6),[33000,33390,33713,34036,34393,34396].map((frame,i)=>({frame,from:i,to:i===5?0:i+1,stage:55})));
+assert.equal(hash(machine.mem.ram),'2edcb77ca369308379229605f5b560c71892586ef63a6f4936ce159dfea0e3bb');
+assert.equal(events.length,1);assert.equal(first.score,5480);assert.equal(observer.final,first);
+console.log('Seventh-stage continuation settled 6360; prior local final retained 5480; no admission');
 console.log('Adaptive losses',JSON.stringify(losses.slice(7)),'retained',JSON.stringify(first));
 cabinet.dispose();assert(panel.removed&&board.removed);assert(!stage.hasAttribute('data-ccg-arena-frame'));

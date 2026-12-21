@@ -28,6 +28,7 @@ on:
       - "scripts/high-score-arena/verify-aztec-stage7-continuation.mjs"
       - "tests/fixtures/aztec-piranha-multi-continuation.txt"
       - "tests/fixtures/aztec-piranha-stage7-continuation.txt"
+      - "tests/fixtures/aztec-stage7-terminal-continuation.txt"
       - "scripts/high-score-arena/verify-aztec-piranha-adaptive-final.mjs"
       - "tests/fixtures/aztec-piranha-adaptive-local-final.txt"
       - "tests/fixtures/aztec-hopaztec-clear.txt"
