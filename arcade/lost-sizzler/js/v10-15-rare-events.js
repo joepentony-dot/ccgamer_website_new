@@ -45,15 +45,20 @@
   }
   function freeCell(room,key){
     const cells=[];if(!room)return null;
+    const footprint=SYS.lootForbiddenCells(host);
     for(let y=room.y+2;y<=room.y+room.h-2;y++)for(let x=room.x+2;x<=room.x+room.w-2;x++){
-      if(world?.map?.[y]?.[x]!==0||!W.walkable(world.map,x,y,host)||occupied(x,y))continue;
+      if(world?.map?.[y]?.[x]!==0||!W.walkable(world.map,x,y,host)||occupied(x,y)||footprint.has(x+","+y)||r417NpcAt(host,x,y))continue;
       if((host?.doors||[]).some(d=>Math.abs(d.x-x)+Math.abs(d.y-y)<=2))continue;
       cells.push({x,y});
     }
     cells.sort((a,b)=>hash32(`${key}|${a.x},${a.y}`)-hash32(`${key}|${b.x},${b.y}`));return cells[0]||null;
   }
   function chooseRoom(key,opts){const rooms=eligibleRooms(opts);if(!rooms.length)return null;return rooms[hash32(`${state.floorKey}|${key}`)%rooms.length]}
-  function addCredits(x,y,total,title="GOLD"){const count=Math.max(1,Math.ceil(total/10));for(let i=0;i<count;i++){const q=safeNearby(x,y,`${title}|${i}`);host.items.push({id:`rare-credit-${Date.now()}-${i}-${Math.random()}`,x:q.x,y:q.y,kind:"credits",scoreValue:Math.min(10,total-i*10),active:true,title});}}
+  function addCredits(x,y,total,title="GOLD"){
+    const player=localPlayersSafe().find(p=>p.health>0)||p1;
+    const count=Math.max(0,Math.ceil(total/10));
+    for(let i=0;i<count;i++)r434PlaceGuaranteedLoot({x,y},player,{id:`rare-credit-${Date.now()}-${i}-${Math.random()}`,kind:"credits",scoreValue:Math.min(10,total-i*10),active:true,title});
+  }
   function safeNearby(x,y,key){const a=[];for(let r=0;r<=3;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const q={x:x+dx,y:y+dy};if(world?.map?.[q.y]?.[q.x]===0&&W.walkable(world.map,q.x,q.y,host)&&!occupied(q.x,q.y))a.push(q)}return a[hash32(`${state.floorKey}|${key}`)%Math.max(1,a.length)]||{x,y}}
   function spawnSimpleEnemy(id,q,kind,hp,extra={}){const e={id,...q,kind,hp,maxHp:hp,alive:true,aiState:"idle",facing:{x:1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:650,attackCooldown:750,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,...extra};host.enemies.push(e);host.revision=(host.revision||0)+1;return e}
 
@@ -161,13 +166,13 @@
   function updateTremor(){const t=state.plans.tremor;if(!t||t.done||Number(host.floorElapsed||0)<t.delayMs)return;t.done=true;const d=t.door;d.hidden=false;d.locked=false;d.open=true;d.opening=false;host.revision=(host.revision||0)+1;try{shake=Math.max(shake,11);S.sfx("explosion");burst(d.x,d.y,P.gold,30,1.6)}catch(_){}showToast("DUNGEON TREMOR","Stone cracks somewhere nearby. A previously sealed secret passage has been forced open.","gold",9000);}
 
   function startCabinetChallenge(chest,player){chest.active=false;state.plans.cabinet={active:true,timeMs:30000,kills:0,needed:8,failed:false,startDamage:Number(run.stats?.damageTaken||0),x:chest.x,y:chest.y};showToast("POSSESSED ARCADE CABINET","Challenge accepted: kill 8 enemies in 30 seconds without taking damage for a bonus cache.","purple",9500);host.revision=(host.revision||0)+1;}
-  function updateCabinet(dt){const c=state.plans.cabinet;if(!c?.active)return;c.timeMs-=dt;if(Number(run.stats?.damageTaken||0)>c.startDamage)c.failed=true;if(c.kills>=c.needed&&!c.failed){c.active=false;score+=900;host.chests.push({id:`cabinet-reward-${Date.now()}`,x:c.x,y:c.y,locked:false,active:true,depth:15,roomId:roomAt(c.x,c.y),cabinetReward:true});showToast("ARCADE CHALLENGE COMPLETE","8 kills, no damage. +900 score and a high-quality reward cache.","green",9000);return}if(c.timeMs<=0){c.active=false;showToast("ARCADE CHALLENGE FAILED",c.failed?"You took damage during the challenge.":`Time expired at ${c.kills}/${c.needed} kills.`,"red",7000)}}
+  function updateCabinet(dt){const c=state.plans.cabinet;if(!c?.active)return;c.timeMs-=dt;if(Number(run.stats?.damageTaken||0)>c.startDamage)c.failed=true;if(c.kills>=c.needed&&!c.failed){c.active=false;score+=900;const placed=r434PlaceGuaranteedLoot(c,p1,{id:`cabinet-reward-${state.floorKey}`,r440Chest:true,locked:false,active:true,depth:15,cabinetReward:true});showToast("ARCADE CHALLENGE COMPLETE",placed?"8 kills, no damage. +900 score and a high-quality reward cache.":"+900 score. Reward cache awaiting safe ground.","green",9000);return}if(c.timeMs<=0){c.active=false;showToast("ARCADE CHALLENGE FAILED",c.failed?"You took damage during the challenge.":`Time expired at ${c.kills}/${c.needed} kills.`,"red",7000)}}
 
   function mysteryPotion(player,item){const n=Number(item?.mysterySeed||0)%5;if(n===0){player.health=Math.min(player.maxHealth,player.health+5);showToast("MYSTERY POTION — HEARTY","+5 health.","green",6500)}else if(n===1){player.mana=Math.min(player.maxMana,player.mana+45);showToast("MYSTERY POTION — CHARGED","+45 ammo/energy.","cyan",6500)}else if(n===2){player.armor=Math.min(15,Number(player.armor||0)+6);showToast("MYSTERY POTION — IRON SKIN","+6 armour.","cyan",6500)}else if(n===3){player._mysterySpeedMs=20000;player._mysteryOldMove=Number(player.moveMultiplier||1);player.moveMultiplier=Math.max(.7,player.moveMultiplier*.82);showToast("MYSTERY POTION — QUICK FEET","Movement boosted for 20 seconds.","green",6500)}else{player._mysteryWobbleMs=15000;player._mysteryOldMove=Number(player.moveMultiplier||1);player.moveMultiplier=player.moveMultiplier*1.18;showToast("MYSTERY POTION — DODGY BATCH","Movement is sluggish for 15 seconds. You did ask what was in the bottle.","red",7000)}}
   function updateMysteryEffects(dt){for(const p of localPlayersSafe()){if(p._mysterySpeedMs>0){p._mysterySpeedMs-=dt;if(p._mysterySpeedMs<=0){p.moveMultiplier=p._mysteryOldMove||1;delete p._mysteryOldMove}}if(p._mysteryWobbleMs>0){p._mysteryWobbleMs-=dt;if(p._mysteryWobbleMs<=0){p.moveMultiplier=p._mysteryOldMove||1;delete p._mysteryOldMove}}}}
 
   function activateTreasureMap(item){state.plans.mapTarget={...item.target,active:true};showToast("TREASURE MAP FRAGMENT","A buried cache location has been marked. Follow the gold marker on the radar.","gold",8500);state.hintTarget={...item.target,label:"BURIED CACHE"};state.hintMarkerUntil=Infinity;}
-  function updateTreasureMap(){const m=state.plans.mapTarget;if(!m?.active||!p1)return;if(dist(p1,m)<=1.2){m.active=false;state.hintMarkerUntil=0;state.hintTarget=null;score+=600;host.chests.push({id:`buried-cache-${Date.now()}`,x:m.x,y:m.y,locked:false,active:true,depth:14,roomId:roomAt(m.x,m.y),buriedCache:true});showToast("BURIED CACHE FOUND","+600 score and a reward chest rises from the floor.","gold",8500)}}
+  function updateTreasureMap(){const m=state.plans.mapTarget;if(!m?.active||!p1)return;if(dist(p1,m)<=1.2){m.active=false;state.hintMarkerUntil=0;state.hintTarget=null;score+=600;const placed=r434PlaceGuaranteedLoot(m,p1,{id:`buried-cache-${state.floorKey}`,r440Chest:true,locked:false,active:true,depth:14,buriedCache:true});showToast("BURIED CACHE FOUND",placed?"+600 score and a reward chest rises from the floor.":"+600 score. Reward cache awaiting safe ground.","gold",8500)}}
 
   function updateBounty(){
     const b=state.bounty;if(!b||b.complete||b.failed)return;
@@ -228,13 +233,12 @@
 
   function specialDeath(enemy){
     if(!enemy||state.specialDeaths.has(enemy.id))return;state.specialDeaths.add(enemy.id);
-    if(enemy.mimicEnemy){score+=550;host.chests.push({id:`mimic-reward-${Date.now()}`,x:enemy.x,y:enemy.y,locked:false,active:true,depth:15,roomId:roomAt(enemy.x,enemy.y),mimicReward:true});showToast("MIMIC DEFEATED","+550 score and a better-than-normal reward chest.","gold",8000)}
-    if(enemy.treasureBat){
-      const q=safeNearby(enemy.x,enemy.y,`bat-reward|${enemy.id}`);
-      score+=350;
-      host.chests.push({id:`bat-reward-${Date.now()}`,x:q.x,y:q.y,locked:false,active:true,depth:14,roomId:roomAt(q.x,q.y),treasureBatReward:true});
-      host.revision=(host.revision||0)+1;
-      showToast("TREASURE BAT DOWN",`+350 score. An unlocked reward chest has appeared at ${q.x===enemy.x&&q.y===enemy.y?"its last position":"a nearby clear tile"}.`,"gold",7500)
+    if(enemy.mimicEnemy||enemy.treasureBat){
+      const mimic=Boolean(enemy.mimicEnemy),bonus=mimic?550:350;
+      const player=localPlayersSafe().find(p=>p.health>0)||p1;
+      const placed=r434PlaceGuaranteedLoot(enemy,player,{id:`rare-chest-${enemy.id}`,r440Chest:true,locked:false,active:true,depth:mimic?15:14,...(mimic?{mimicReward:true}:{treasureBatReward:true})});
+      score+=bonus;
+      showToast(mimic?"MIMIC DEFEATED":"TREASURE BAT DOWN",`+${bonus} score. ${placed?"Reward chest placed on safe ground.":"Reward chest held until safe ground is available."}`,"gold",8000);
     }
     if(enemy.taxman){const refund=Number(enemy.stolen||0)+200;score+=refund;addCredits(enemy.x,enemy.y,Math.min(refund,200),"TAX REFUND");showToast("TAXMAN CAUGHT",`Recovered ${Number(enemy.stolen||0)} stolen score plus a 200 score bonus.`,"gold",8000)}
     if(state.plans.cabinet?.active)state.plans.cabinet.kills++;

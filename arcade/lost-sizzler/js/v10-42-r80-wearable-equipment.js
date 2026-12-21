@@ -120,12 +120,11 @@
     return special||((seed>>>7)%100)<chance
   }
   function floorDrop(player,chest,item){
-    try{
-      host.items=host.items||[];
-      host.items.push({id:`wearable-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,x:Number(chest?.x??player?.x??0),y:Number(chest?.y??player?.y??0),kind:"armour",active:true,title:item.name,carriedItem:{...item}});
-      host.revision=(Number(host.revision)||0)+1;
-      if(typeof broadcastWorld==="function")broadcastWorld()
-    }catch(_){}
+    const origin={x:Number(chest?.x??player?.x??0),y:Number(chest?.y??player?.y??0)};
+    const reward={id:`wearable-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,kind:"armour",active:true,title:item.name,carriedItem:{...item}};
+    const placed=r434PlaceGuaranteedLoot(origin,player,reward);
+    if(typeof broadcastWorld==="function")broadcastWorld();
+    return placed;
   }
   function deliverWearable(player,chest,item){
     // Newly found single wearable gear can occupy an empty equipment slot
@@ -147,8 +146,8 @@
       try{if(typeof sync==="function")sync()}catch(_){}
       return true
     }
-    floorDrop(player,chest,item);
-    try{showToast("WEARABLE GEAR — INVENTORY FULL",`${item.name} has dropped beside the chest. Free a slot and collect it when ready.`,"red",9000)}catch(_){}
+    const placed=floorDrop(player,chest,item);
+    try{showToast("WEARABLE GEAR — INVENTORY FULL",`${item.name}. ${placed?"Placed on safe ground nearby.":"Held for safe placement."} Free a slot to collect it.`,"red",9000)}catch(_){}
     return false
   }
 

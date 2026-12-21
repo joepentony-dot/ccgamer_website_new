@@ -20,10 +20,17 @@ for(const [armor,tier,reinforced] of [[0,0,false],[1,1,false],[4,2,false],[7,3,f
   assert.equal(JSON.stringify(p),before);
 }
 for(const t of [{stage7NpcName:"Bex Harrow",shopType:"entrance"},{stage7NpcName:"Nix Calder",shopType:"hidden"},{stage7NpcName:"Orin Vale",shopType:"hidden"},{shopType:"hidden"}]){
-  const name=t.stage7NpcName?.toUpperCase()||"MERCHANT";
-  assert.equal(scope.merchantInteractionLabel(t),name+" — STEP ON");
-  assert.equal(scope.merchantInteractionLabel({...t,v142Alchemist:true}),"ALCHEMIST — STEP ON");
-  assert.equal(scope.merchantInteractionLabel({...t,title:"FLOOR ALCHEMIST"}),"ALCHEMIST — STEP ON");
+  assert.equal(scope.merchantInteractionLabel(t),"$");
+  assert.equal(scope.merchantInteractionLabel({...t,v142Alchemist:true}),"A");
+  assert.equal(scope.merchantInteractionLabel({...t,title:"FLOOR ALCHEMIST"}),"A");
+}
+for(const glyph of ["$","A","i","!","?","…"]){
+  calls.length=0;scope.r416NpcMarker({x:64,y:96},"#fc0",glyph);
+  assert.deepEqual(calls.filter(x=>x[0]==="fillText"),[["fillText",glyph,80,90.5]],"One compact world-space glyph");
+  const arc=calls.find(x=>x[0]==="arc");assert.equal(arc[1],80);assert.equal(arc[2],90);
+  assert.ok(arc[3]>=5&&arc[3]<=8,"Marker radius stays within the authored compact bounds");
+  assert.ok(calls.some(x=>x[0]==="shadowBlur"&&x[1]===0));
+  assert.ok(calls.some(x=>x[0]==="save")&&calls.some(x=>x[0]==="restore"));
 }
 function draw(q,m,n){
   quality=q;motion=m;time=n;calls.length=0;
@@ -39,5 +46,7 @@ for(const q of ["rich","reduced","severe"]){
 for(const q of ["reduced","severe"])assert.deepEqual(draw(q,false,0),draw(q,false,750));
 assert.notDeepEqual(draw("rich",false,0),draw("rich",false,750));
 assert.ok(draw("rich",false,0).some(x=>x[0]==="shadowBlur"&&x[1]===10));
-assert.match(source,/if\(md\(t,focus\)<=3\)label\(merchantInteractionLabel\(t\),s,col\)/);
-console.log("PASS R195 armour accents, Alchemist service prompt, merchant motion and quality");
+assert.match(source,/if\(md\(t,focus\)<=2\)r416NpcMarker\(s,col,merchantInteractionLabel\(t\)\)/);
+assert.doesNotMatch(source,/label\(merchantInteractionLabel/,"Old overlapping merchant label must not return");
+assert.doesNotMatch(source,/STEP ON/i,"No world-space STEP ON prompts");
+console.log("PASS R195 armour accents, compact service markers, merchant motion and quality");

@@ -17,10 +17,12 @@ function part(source,start,end){
   assert.ok(i>=0&&j>i,"Missing real-source code section: "+start);
   return source.slice(i,j);
 }
+const npcCollisionOwner=part(play,"function r417NpcAt(","function diagonalClear(");
 const ctx={window:{CCG_CONFIG:{worldWidth:24,worldHeight:24}}};
 vm.createContext(ctx);
 vm.runInContext(worldSource,ctx,{filename:"world.js"});
 const W=ctx.window.CCGWorld;
+vm.runInContext(systems,ctx,{filename:"systems.js"});
 const map=Array.from({length:24},()=>Array(24).fill(0));
 const roomA={id:0,x:0,y:0,w:3,h:3,theme:"C64_ARCHIVE"};
 const roomB={id:1,x:14,y:14,w:2,h:2,theme:"CPU_KITCHEN"};
@@ -47,7 +49,7 @@ const gameplay={
 };
 vm.createContext(gameplay);
 vm.runInContext(
-  part(play,"function diagonalClear(dx,dy,p){","function activateSwitch(")+
+  npcCollisionOwner+part(play,"function diagonalClear(dx,dy,p){","function activateSwitch(")+
   part(play,"function movePlayer(p,dx,dy,dash=false){","function dashPlayer(")+
   ";this.move=movePlayer;this.diagonalClear=diagonalClear;",
   gameplay,{filename:"game-play.js"}
@@ -78,9 +80,9 @@ gameplay.move(player,1,1);
 assert.deepEqual([player.x,player.y],[3,4],"Phone axis choice cannot bypass a live generator");
 delete ctx.window.matchMedia;
 
-assert.match(play,/const push=W\.movementDirection\?\.\(b\.dx,b\.dy,lp\.dir\)\|\|\{x:b\.dx,y:b\.dy\},px=lp\.x\+push\.x,py=lp\.y\+push\.y;if\(W\.playerWalkable\(world\.map,px,py,host\)\)/,
+assert.match(play,/const push=W\.movementDirection\?\.\(b\.dx,b\.dy,lp\.dir\)\|\|\{x:b\.dx,y:b\.dy\},px=lp\.x\+push\.x,py=lp\.y\+push\.y;if\(r417PlayerWalkable\(world\.map,px,py,host\)\)/,
   "Enemy projectile knockback must use solid-generator player collision");
-assert.match(play,/if\(!W\.playerWalkable\(world\.map,warp\.x,warp\.y,host\)\)/,
+assert.match(play,/if\(!r417PlayerWalkable\(world\.map,warp\.x,warp\.y,host\)\)/,
   "Tunnel travel must not place a player on a live generator");
 // Exercise the current boulder update with actual generator collision.
 const boulderOwner=part(play,"function updateBoulder(dt){","function triggerHauntedCorridor(");
@@ -88,11 +90,11 @@ for(const solid of [true,false]){
   const boulderPlayer={id:"P1",x:3,y:4,health:8},hits=[];
   const boulderHost={...worldHost,generators:[{...generator,alive:solid}],boulderTrap:{x:2,y:4,dx:1,dy:0,target:{x:8,y:4},active:true,warningMs:0,moveMs:0,stepMs:155,damage:2}};
   const env={W,world,host:boulderHost,mode:"playing",shake:0,score:0,localPlayers:()=>[boulderPlayer],authoritativeDamagePlayer:(p,n)=>hits.push(n),showToast(){},S:{sfx(){}}};
-  vm.createContext(env);vm.runInContext(boulderOwner+";this.tick=updateBoulder;",env);env.tick(1);
+  vm.createContext(env);vm.runInContext(npcCollisionOwner+boulderOwner+";this.tick=updateBoulder;",env);env.tick(1);
   assert.equal(hits.length,1,"Boulder contact must occur");
   assert.deepEqual([boulderPlayer.x,boulderPlayer.y],[solid?3:4,4],"Boulder push respects live generator, not destroyed generator");
 }
-assert.match(play,/if\(W\.playerWalkable\(world\.map,backX,backY,host\)/,
+assert.match(play,/if\(r417PlayerWalkable\(world\.map,backX,backY,host\)/,
   "Collision recoil must respect a live generator");
 
 // Actual generator damage owner: destroying it frees movement without deleting the floor.
@@ -101,14 +103,14 @@ const hit={
   S:{sfx(){}},P:{orange:"#f80",green:"#0f0"},Math:Object.create(Math),
   floatText(){},showToast(){},score:0,
   run:{stats:{generators:0},floor:2},stats:{generators:0},
-  SYS:{updateObjective(){}},
+  SYS:{updateObjective(){},lootForbiddenCells:ctx.window.CCGSystems.lootForbiddenCells},
   explored:new Map([["P1",new Set()]]),
   PGR:{roomCompletion:()=>0},
   shake:0
 };
 hit.Math.random=()=>1; // no optional artifact, focus on physical interaction.
 vm.createContext(hit);
-vm.runInContext(part(play,"function damageGenerator(g,power,p){","function hitStalker(")+";this.damageGenerator=damageGenerator;",hit,{filename:"game-play.js"});
+vm.runInContext(npcCollisionOwner+part(play,"function r422ForbiddenLootCell(","function bossRewardCell(")+part(play,"function damageGenerator(g,power,p){","function hitStalker(")+";this.damageGenerator=damageGenerator;",hit,{filename:"game-play.js"});
 const fighter={id:"P1",x:3,y:4};
 hit.damageGenerator(generator,1,fighter);
 assert.equal(generator.alive,true,"Damaged generator stays solid until defeated");
@@ -142,10 +144,14 @@ const teleportEnv={
   performance:{now:()=>5000}
 };
 vm.createContext(teleportEnv);
-vm.runInContext(part(local,"function r297CryptTeleportTarget(","function useMapReveal(")+";this.useTeleport=useTeleport;",teleportEnv);
+vm.runInContext(npcCollisionOwner+part(local,"function r297CryptTeleportTarget(","function useMapReveal(")+";this.useTeleport=useTeleport;",teleportEnv);
 assert.equal(teleportEnv.useTeleport(traveller),false,"Teleport cannot land on live generator");
 assert.equal(spent,0,"Blocked teleport must not consume the spell");
 warpGenerator.alive=false;
+teleportHost.r349Questgiver={x:15,y:15,active:true};
+assert.equal(teleportEnv.useTeleport(traveller),false,"Teleport cannot enter a solid questgiver tile");
+assert.equal(spent,0,"A blocked NPC landing retains the spell");
+delete teleportHost.r349Questgiver;
 assert.equal(teleportEnv.useTeleport(traveller),true,"Teleport still works after generator destroyed");
 assert.deepEqual([traveller.x,traveller.y],[15,15]);
 assert.equal(spent,1);

@@ -379,6 +379,24 @@ try{
     const output=path.resolve(process.env.CCG_DUNGEON_VISUAL_BASELINE_DIR);
     fs.mkdirSync(output,{recursive:true});
     const samples=[];
+    // Every bounded capture reports its precise location before touching the
+    // browser. A stalled evaluate must fail with an actionable stage, not a
+    // silent workflow-wide timeout. Partial evidence is not a passing baseline.
+    const progress=[];
+    const stage=async(label,work,limit=90000)=>{
+      const started=Date.now();let timer;
+      console.log("[visual] START "+label);
+      try{
+        const result=await Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Error("Visual capture timed out: "+label+" after "+limit+" ms")),limit);
+        })]);
+        progress.push({label,status:"complete",elapsedMs:Date.now()-started});
+        console.log("[visual] DONE "+label+" "+(Date.now()-started)+" ms");
+        return result;
+      }catch(error){progress.push({label,status:"failed",elapsedMs:Date.now()-started,error:String(error)});throw error}
+      finally{clearTimeout(timer);fs.writeFileSync(path.join(output,"capture-progress.json"),JSON.stringify(progress,null,2))}
+    };
+
     // R284: all-floor screenshots show starting rooms. Capture the actual
     // generated sanctuary on both devices and compare the exact R283 renderer.
     const sanctuarySamples=[];
@@ -558,7 +576,7 @@ try{
     // R286: the standard floor view starts far from the boss. Capture
     // original monster art from actual generated encounters, not mock actors.
     const bossSamples=[];
-    // The baseline job deliberately substitutes the R297 renderer. Retain its real sprite evidence rather than expecting the candidate-only artwork.
+    // The comparison job may substitute a historical renderer. Use its actual authored sprite owner, never infer a renderer version from the output directory.
     const captureLegacyR286Boss=async(page,label,floor)=>{
       const result=await page.evaluate(floor=>{
         const boss=host.enemies.find(e=>e.alive&&e.r114GrotesqueBoss&&Number(e.r114BossFloor)===floor);
@@ -651,7 +669,7 @@ try{
     // R286: capture the actual generated Count and dedicated hazard cells,
     // irrespective of the historical R285 renderer blob. Test-only activation
     // and camera relocation are restored synchronously before the next frame.
-    const r286RoomSamples=[];
+    const r286RoomSamples=[],r286RoomDevices=new Set();
     const captureR286Room=async(page,label,kind)=>{
       const result=await page.evaluate(kind=>{
         const count=kind==="count",actor=count?host.stalker:null;
@@ -661,10 +679,25 @@ try{
         const before=JSON.stringify({actor:host.stalker,hazards:host.hazardRooms,map:world.map,decor:world.decor});
         const saved={x:p1.x,y:p1.y,rx:p1.rx,ry:p1.ry},oldAwake=actor?.awake,oldElapsed=host.floorElapsed,oldQuality=dungeonRenderPerformance.quality,oldCam=cam,oldView=view,oldFocus=focus;
         const cameraEntries=Array.from(cameras,([key,value])=>[key,{...value}]),originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
-        const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?[assets.bladeHazard,assets.hazardHole]:kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
+        const nativeRotor=kind==="blade"&&typeof r346DrawSteelRotor==="function";
+        // Main may genuinely be the older R346 rotor. The candidate must
+        // retain the expanded R446 geometry; compare each real art revision.
+        const rotorProfile=nativeRotor?(typeof r446BladePose==="function"?"r446":"r346"):null;
+        if(nativeRotor&&typeof r333DrawBladeCassette!=="function")throw Error("Native steel rotor missing its mechanical cassette owner");
+        const originalRotor=nativeRotor?r346DrawSteelRotor:null,originalCassette=nativeRotor?r333DrawBladeCassette:null;
+        const assets=lostSizzlerPixelAssets,expected=count?[assets.npcArtistR286]:kind==="blade"?(nativeRotor?[]:[assets.bladeHazard,assets.hazardHole]):kind==="embers"?[...(assets.emberBedsR286||[]),assets.hazardsR248]:[assets.hazardCrossbowR286,assets.hazardsR248];
         if(expected.some(a=>!a?.complete||!a.naturalWidth))return null;
         const targets=count?[{cell:actor,hazard:null}]:hazards.flatMap(h=>(h.cells||[]).map(cell=>({cell,hazard:h})));
-        let calls=[];
+        let calls=[],targetCell=null,activeCassette=false;const testedViews=new Set();
+        // R478: the R346/R446 blade is drawn in native Canvas, not via
+        // blade-saw.png. Observe the actual active target cassette and rotor,
+        // including the four steel faces and eight sharpened edges it paints.
+        // The legacy bitmap probe remains intact for older comparison builds.
+        // Stop at the first real active target draw; validate its geometry
+        // outside evaluate. A wrong face/edge count must fail immediately,
+        // not cause hundreds of increasingly expensive re-render attempts.
+        const hasCapture=()=>nativeRotor?calls.some(c=>c.renderer==="native-steel-rotor"&&c.active):calls.some(c=>c.asset===0);
+        let probes=0;const probeStarted=performance.now(),probeLimit=24;
         try{
           dungeonRenderPerformance.quality="rich";
           if(actor)actor.awake=true;
@@ -676,21 +709,54 @@ try{
             }
             return originalDraw.call(this,image,...args);
           };
+          if(nativeRotor){
+            r333DrawBladeCassette=function(s,active,warning){
+              const target=targetCell&&ws(targetCell.x,targetCell.y);
+              activeCassette=Boolean(target&&active&&!warning&&s.x===target.x&&s.y===target.y);
+              return originalCassette.call(this,s,active,warning);
+            };
+            r346DrawSteelRotor=function(size,active,warning){
+              if(!activeCassette||!active||warning)return originalRotor.call(this,size,active,warning);
+              const t=ctx.getTransform(),screen={x:t.e,y:t.f};
+              if(screen.x<0||screen.x>=canvas.width||screen.y<0||screen.y>=canvas.height)return originalRotor.call(this,size,active,warning);
+              const originalFill=ctx.fill,hadFill=Object.hasOwn(ctx,"fill");
+              let fills=0,faces=0,edges=0;
+              ctx.fill=function(...args){
+                fills++;if(ctx.fillStyle==="#b6c8cf")faces++;if(ctx.fillStyle==="#f5f8e9")edges++;
+                return originalFill.apply(this,args);
+              };
+              try{
+                const result=originalRotor.call(this,size,active,warning);
+                calls.push({renderer:"native-steel-rotor",name:"r346DrawSteelRotor",source:null,screen,active,warning,size,tile:C.tile,faces,edges,fills});
+                return result;
+              }finally{if(hadFill)ctx.fill=originalFill;else delete ctx.fill;activeCassette=false}
+            };
+          }
           for(const {cell,hazard} of targets){
+            targetCell=cell;
             let elapsed=oldElapsed;
             if(hazard){elapsed=-1;for(let t=50;t<=24000;t+=50)if(SYS.hazardCellState(hazard,cell.x,cell.y,t).active){elapsed=t;break}if(elapsed<0)continue}
             const candidates=[];
             for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(Math.abs(dx)+Math.abs(dy)<1||Math.abs(dx)+Math.abs(dy)>3)continue;const x=cell.x+dx,y=cell.y+dy;if(W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y))candidates.push({x,y})}
+            candidates.sort((a,b)=>Math.abs(a.x-cell.x)+Math.abs(a.y-cell.y)-Math.abs(b.x-cell.x)-Math.abs(b.y-cell.y)||a.y-b.y||a.x-b.x);
             for(const q of candidates){
+              // A native rotor is validated at this exact target cell, not
+              // merely any visible steel rotor in the same camera/phase.
+              const signature=q.x+","+q.y+"|"+elapsed+(nativeRotor?"|"+cell.x+","+cell.y:"");
+              if(testedViews.has(signature))continue;
+              testedViews.add(signature);
               Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});host.floorElapsed=elapsed;
               if(!visibleTo(p1,cell.x,cell.y))continue;
-              cameras.clear();calls=[];renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
-              if(!calls.length||!calls.some(c=>c.asset===0))continue;
-              return{kind,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
+              if(probes>=probeLimit||performance.now()-probeStarted>=20000)return {miss:true,kind,floor:run.floor,reason:"bounded visible-camera search exhausted",probes,rotorProfile};
+              probes++;
+              cameras.clear();calls=[];activeCassette=false;renderView(p1,{x:0,y:0,w:canvas.width,h:canvas.height});
+              if(!hasCapture())continue;
+              return{kind,renderer:nativeRotor?"native-steel-rotor":"decoded-art",rotorProfile,probes,floor:run.floor,seed:String(PGR.floorSeed(run)),target:{x:cell.x,y:cell.y},position:q,elapsed,phase:hazard?"active":"test-awake",reducedMotion:dungeonReducedMotion(),calls,pixels:canvas.toDataURL("image/png")};
             }
           }
           return null;
         }finally{
+          if(nativeRotor){r346DrawSteelRotor=originalRotor;r333DrawBladeCassette=originalCassette}
           if(actor)actor.awake=oldAwake;Object.assign(p1,saved);host.floorElapsed=oldElapsed;dungeonRenderPerformance.quality=oldQuality;cam=oldCam;view=oldView;focus=oldFocus;
           cameras.clear();for(const [key,value] of cameraEntries)cameras.set(key,value);
           if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
@@ -698,11 +764,21 @@ try{
         }
       },kind);
       if(!result)return;
-      const {pixels,...metrics}=result;
-      assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
+      if(result.miss){console.log("[visual] ROOM SEARCH "+label+" "+JSON.stringify(result));return}
+      const {pixels,...metrics}=result,historical=path.basename(output)==="dungeon-r125-visual-before";
+      if(kind==="blade"&&!historical)assert.equal(metrics.rotorProfile,"r446","Candidate must retain the expanded R446 native rotor");
+      if(metrics.renderer==="native-steel-rotor"){
+        assert.equal(kind,"blade");
+        const profile=metrics.rotorProfile;
+        assert.ok(profile==="r446"||historical&&profile==="r346","Only the historical comparison may use the old R346 rotor");
+        const expectedEdges=profile==="r446"?8:4,expectedFills=profile==="r446"?29:21;
+        assert.ok(metrics.calls.length&&metrics.calls.every(c=>c.renderer==="native-steel-rotor"&&c.active&&!c.warning&&c.size===c.tile*.94&&c.faces===4&&c.edges===expectedEdges&&c.fills===expectedFills),"Actual active rotor geometry must match "+profile+": "+JSON.stringify(metrics.calls));
+      }else assert.ok(metrics.calls.length>0&&metrics.calls.some(c=>c.asset===0));
       if(kind==="count")assert.ok(metrics.calls.every(c=>c.source?.[1]===225&&c.source?.[2]===16&&c.source?.[3]===23));
       fs.writeFileSync(path.join(output,label+"-r286-room-"+kind+".png"),Buffer.from(pixels.split(",")[1],"base64"));
       r286RoomSamples.push({device:label,...metrics});
+      fs.writeFileSync(path.join(output,"r286-room-visual-evidence.partial.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));
+      console.log("[visual] CAPTURED "+label+" "+kind+" on floor "+metrics.floor+" ("+metrics.renderer+")");
     };
     // Destruction evidence uses disposable browser contexts after their
     // campaign captures. Actual generated furniture, canonical damage owner,
@@ -711,7 +787,8 @@ try{
     const captureR286Scenery=async(page,label)=>{
       const supported=await page.evaluate(()=>typeof drawR286SceneryArt==="function"&&typeof r286AdoptScenery==="function");
       if(!supported)return;
-      const result=await page.evaluate(()=>{
+      const comparison=path.basename(output)==="dungeon-r125-visual-before";
+      const result=await page.evaluate(comparison=>{
         const wanted=new Set(["pot","crate","barrel"]),samples=[];
         const assets=lostSizzlerPixelAssets.sceneryR286;
         const ready=a=>a?.complete&&a.naturalWidth>0;
@@ -724,44 +801,94 @@ try{
             startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
             dungeonRenderPerformance.quality="rich";
             for(const type of [...wanted]){
-              const prop=(host.blockingDecor||[]).find(d=>d.v286SceneryOnly&&d.type===type&&[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dy])=>W.walkable(world.map,d.x+dx,d.y+dy,host)&&!host.enemies.some(e=>e.alive&&e.x===d.x+dx&&e.y===d.y+dy)));
+              // R455 makes normal generated furniture authoritative.
+              // A legacy scenery-only marker is not required for real breakables.
+              const open=q=>r417PlayerWalkable(world.map,q.x,q.y,host)&&!host.enemies.some(e=>e.alive&&e.x===q.x&&e.y===q.y);
+              let prop=null,pos=null;
+              for(const d of (host.blockingDecor||[])){
+                if(d.type!==type||d.structural||!(d.hp>0))continue;
+                const room=world.rooms[d.roomId];
+                if(!room||room.sanctuary||room.traderRoom||room.sigilRoom||room.voidRoom||room.grandHall)continue;
+                const q=[[-1,0],[1,0],[0,-1],[0,1]].map(([dx,dy])=>({x:d.x+dx,y:d.y+dy})).find(q=>{
+                  if(!open(q))return false;
+                  Object.assign(p1,{x:q.x,y:q.y,rx:q.x,ry:q.y});
+                  return visibleTo(p1,d.x,d.y);
+                });
+                if(q){prop=d;pos=q;break;}
+              }
               if(!prop)continue;
-              const pos=[[-1,0],[1,0],[0,-1],[0,1]].map(([dx,dy])=>({x:prop.x+dx,y:prop.y+dy})).find(q=>W.walkable(world.map,q.x,q.y,host)&&!host.enemies.some(e=>e.alive&&e.x===q.x&&e.y===q.y));
-              Object.assign(p1,{x:pos.x,y:pos.y,rx:pos.x,ry:pos.y});
-              if(!visibleTo(p1,prop.x,prop.y))continue;
               const decor=world.decor.find(d=>d.id===prop.id),balance=()=>JSON.stringify({score,gold:p1.gold,xp:p1.xp,items:host.items.length,enemies:host.enemies.length});
               if(!decor||decor.destroyed||W.walkable(world.map,prop.x,prop.y,host))throw Error("R286 scenery intact ownership");
               const beforeBalance=balance(),id=prop.id,originalDraw=ctx.drawImage,hadDraw=Object.hasOwn(ctx,"drawImage");
-              const keys=new Map(Object.entries(assets).map(([k,v])=>[v,k]));let calls=[];
+              // R396's native pot used a generic primitive and had no persistent
+              // ceramic wreckage; the R454+ candidate must show the actual art.
+              // Only the real historical renderer is allowed this evidence path.
+              const legacyNativePot=comparison&&type==="pot"&&!prop.v286SceneryOnly&&r286SceneryArtKey(decor,0)===null;
+              const originalFill=ctx.fillRect,hadFill=Object.hasOwn(ctx,"fillRect");
+              const keys=new Map(Object.entries(assets).map(([k,v])=>[v,k]));let calls=[],targetDepth=0;
+              // Scope actual authored draw calls to this specific prop, not an
+              // unrelated crate or pot elsewhere in the viewport.
+              const painters=[
+                [drawR286SceneryArt,fn=>{drawR286SceneryArt=fn}],
+                [r294DrawNativeWoodWreckage,fn=>{r294DrawNativeWoodWreckage=fn}],
+                [drawDungeonBiomeFurnitureR210,fn=>{drawDungeonBiomeFurnitureR210=fn}]
+              ];
+              for(const [original,set] of painters)set(function(d,...args){
+                const target=d?.id===id;
+                if(target)targetDepth++;
+                try{return original.call(this,d,...args)}finally{if(target)targetDepth--}
+              });
               const camera={x:0,y:0,w:canvas.width,h:canvas.height};
               const snap=()=>{cameras.clear();calls=[];renderView(p1,camera);return {png:canvas.toDataURL("image/png"),calls:[...calls]}};
               try{
+                if(legacyNativePot)ctx.fillRect=function(x,y,w,h){
+                  const q=ws(prop.x,prop.y),t=C.tile;
+                  if(ctx.fillStyle==="#6f482b"&&Math.abs(x-(q.x+6))<.01&&Math.abs(y-(q.y+7))<.01&&w===t-12&&h===t-10){
+                    const tr=ctx.getTransform(),cx=x+w/2,cy=y+h/2,screen={x:tr.a*cx+tr.c*cy+tr.e,y:tr.b*cx+tr.d*cy+tr.f};
+                    if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({key:"legacy-pot-primitive",screen});
+                  }
+                  return originalFill.call(this,x,y,w,h);
+                };
                 ctx.drawImage=function(image,...args){
                   const originalCrate=image===lostSizzlerPixelAssets.npcArtistR286&&args.length===8&&args[0]>=288&&args[1]>=408&&args[0]+args[2]<=304&&args[1]+args[3]<=432;
-                  const key=keys.get(image)||(originalCrate?(args[0]===288&&args[1]===408&&args[2]===16&&args[3]===24?"crate-original":"crate-boards"):null);
-                  if(key){const d=args.length===8?args.slice(4):args.length===4?args:null;if(d){
+                  const cell=args.length===8&&args[2]===42&&args[3]===42&&args[1]===(floor-2)*42?args[0]/42:-1;
+                  const biome=image===r210FurnitureRaster?(cell===0||cell===1?"biome-crate":cell===2||cell===3?"biome-barrel":null):null;
+                  const key=keys.get(image)||biome||(originalCrate?(args[0]===288&&args[1]===408&&args[2]===16&&args[3]===24?"crate-original":"crate-boards"):null);
+                  if(targetDepth>0&&key){const d=args.length===8?args.slice(4):args.length===4?args:null;if(d){
                     const tr=ctx.getTransform(),x=d[0]+d[2]/2,y=d[1]+d[3]/2,screen={x:tr.a*x+tr.c*y+tr.e,y:tr.b*x+tr.d*y+tr.f};
                     if(screen.x>=0&&screen.x<canvas.width&&screen.y>=0&&screen.y<canvas.height)calls.push({key,source:args.length===8?args.slice(0,4):null,screen});
                   }}
                   return originalDraw.call(this,image,...args);
                 };
-                const before=snap(),intact=type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original"]:["closed-barrel"];
+                const before=snap(),intact=legacyNativePot?["legacy-pot-primitive"]:type==="pot"?["pot","ornate-pot"]:type==="crate"?["crate-original","biome-crate"]:["closed-barrel","biome-barrel"];
                 if(!before.calls.some(c=>intact.includes(c.key)))throw Error("R286 intact artist pixels not visible: "+type);
-                if(!damageFurnitureAt(prop.x,prop.y,Math.max(1,Number(prop.hp)||1),p1))throw Error("R286 real damage rejected");
+                // Exercise the real deterministic no-random-reward branch. Native furniture
+                // may legitimately spawn loot or an ambush on other rolls.
+                const originalRandom=Math.random;
+                try{
+                  Math.random=()=>.99;
+                  if(!damageFurnitureAt(prop.x,prop.y,Math.max(1,Number(prop.hp)||1),p1))throw Error("R286 real damage rejected");
+                }finally{Math.random=originalRandom}
                 if(host.blockingDecor.some(d=>d.id===id)||!decor.destroyed||!W.walkable(world.map,prop.x,prop.y,host)||balance()!==beforeBalance)throw Error("R286 destroyed scenery changed collision/economy incorrectly");
                 // Separate persistent wreckage from temporary particle overlays.
                 const impact=snap();particles.length=0;rings.length=0;floaters.length=0;shake=0;
                 const after=snap(),broken=type==="pot"?["shards-a","shards-b"]:type==="crate"&&typeof r293DrawCrateBoards==="function"?["crate-boards"]:["broken-barrel"];
-                if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type+" expected "+broken.join(",")+" observed "+JSON.stringify(after.calls.map(c=>c.key)));
-                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
+                if(legacyNativePot){
+                  if(after.calls.some(c=>c.key==="legacy-pot-primitive"||broken.includes(c.key)))throw Error("Historical native pot unexpectedly retained visible furniture after destruction");
+                }else if(!after.calls.some(c=>broken.includes(c.key)))throw Error("R286 wreckage art not visible: "+type+" expected "+broken.join(",")+" observed "+JSON.stringify(after.calls.map(c=>c.key)));
+                samples.push({type,floor,seed:String(PGR.floorSeed(run)),id,owner:legacyNativePot?"historical-native-primitive":prop.v286SceneryOnly?"legacy-adopted":"native",position:pos,target:{x:prop.x,y:prop.y},before,impact,after});
                 wanted.delete(type);
-              }finally{if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage}
+              }finally{
+                for(const [original,set] of painters)set(original);
+                if(hadDraw)ctx.drawImage=originalDraw;else delete ctx.drawImage;
+                if(hadFill)ctx.fillRect=originalFill;else delete ctx.fillRect;
+              }
             }
           }
         }
         if(wanted.size)throw Error("Missing native generated scenery: "+[...wanted].join(","));
         return samples;
-      });
+      },comparison);
       for(const sample of result){
         for(const phase of ["before","impact","after"]){
           const {png,...metrics}=sample[phase];sample[phase]=metrics;
@@ -781,7 +908,7 @@ try{
         const oldNow=Object.getOwnPropertyDescriptor(performance,"now"),oldTier=document.body.dataset.v141R47PerformanceTier;
         const savedMethods=new Map(["drawImage","bezierCurveTo","stroke"].map(k=>[k,{fn:ctx[k],own:Object.hasOwn(ctx,k)}]));
         const originalWind=drawWindyCorridor;
-        let calls=[],kind="",insideWind=false,pendingCurve=null,windOwners=0;
+        let calls=[],kind="",insideWind=false,pendingCurve=null,windOwners=0,waterReady=false;
         const show=(x,y)=>{const m=ctx.getTransform();return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}};
         const onScreen=q=>q.x>=0&&q.x<canvas.width&&q.y>=0&&q.y<canvas.height;
         const open=(x,y)=>W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y);
@@ -848,10 +975,10 @@ try{
                 for(const cell of cells.slice(0,24)){
                   const q=position(cell);if(!q)continue;place(q);if(!visibleTo(p1,cell.x,cell.y))continue;
                   // Warm the lazily loaded licensed water sprite, then restore the real clock while decoding.
-                  if(wanted==="water"){
+                  if(wanted==="water"&&!waterReady){
                     frame(0);if(oldNow)Object.defineProperty(performance,"now",oldNow);else delete performance.now;
                     const art=new Image();art.src="/arcade/lost-sizzler/assets/pixel/visual-overhaul/dawnlike/water-r262.png?v="+encodeURIComponent(String(document.querySelector('meta[name="ccg-lost-sizzler-cache"]')?.content||"latest"));
-                    await art.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));place(q);
+                    await art.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));waterReady=true;place(q);
                   }
                   const geometry=()=>JSON.stringify({map:world.map,decor:world.decor,blocking:host.blockingDecor,nest:host.spiderNest?.corridorCells}),before=geometry();
                   const first=frame(0);let second=frame(650);
@@ -887,6 +1014,7 @@ try{
       }
     };
     const capture=async(capturePage,label)=>{
+      await capturePage.bringToFront();
       const fixedSeed="ccg-premium-visual-baseline-2026-10-09";
       const launch=await capturePage.evaluate(seed=>{
         const started=beginRun({seed}),modal=document.getElementById("ccg-tutorial-stage-modal");
@@ -903,7 +1031,7 @@ try{
       assert.equal(launch.tutorialActive,false,label+" must not be in Tutorial mode");
       assert.equal(launch.modalVisible,false,label+" must not capture the Tutorial overlay");
       for(let floor=1;floor<=15;floor++){
-        const sample=await capturePage.evaluate(async selectedFloor=>{
+        const sample=await stage(label+" floor "+floor+" frame metrics",()=>capturePage.evaluate(async selectedFloor=>{
           run.floor=selectedFloor;
           run.deepest=Math.max(Number(run.deepest||1),selectedFloor);
           run.floorComplete=false;
@@ -960,7 +1088,7 @@ try{
             generated:{rooms:world.rooms?.length||0,wallLights:world.wallLights?.length||0,
               decor:world.decor?.length||0,wallTorches:world.decor?.filter(row=>row.type==="candleSconce").length||0}
           };
-        },floor);
+        },floor));
         assert.equal(sample.floor,floor,"visual baseline must capture the requested generated floor");
         assert.equal(sample.renderMotionReduced,sample.prefersReducedMotion,
           "the actual Canvas renderer must honour the device reduced-motion setting");
@@ -972,15 +1100,24 @@ try{
         assert.ok(sample.frameIntervalsMs.count>=40&&sample.canvas.width>0&&sample.canvas.height>0,
           "visual baseline must capture live rendered frames and a usable canvas");
         samples.push({device:label,...sample});
-        await capturePage.locator("#game").screenshot({path:path.join(output,`${label}-floor-${floor}-canvas.png`)});
-        await capturePage.screenshot({path:path.join(output,`${label}-floor-${floor}-hud.png`)});
+        await stage(label+" floor "+floor+" screenshot pair",async()=>{
+          await capturePage.locator("#game").screenshot({path:path.join(output,`${label}-floor-${floor}-canvas.png`)});
+          await capturePage.screenshot({path:path.join(output,`${label}-floor-${floor}-hud.png`)});
+        });
+        fs.writeFileSync(path.join(output,"frame-baseline.partial.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",cases:samples},null,2));
 
         if([5,10,15].includes(floor)){
           const historical=path.basename(output)==="dungeon-r125-visual-before";
-          if(historical){await captureLegacyR286Boss(capturePage,label,floor);}
-          else{await captureR286Boss(capturePage,label,floor);}
+          const usesR380=await capturePage.evaluate(()=>typeof r380DrawBossArt==="function"&&typeof r380BossCell==="function"&&typeof r380BossCells!=="undefined");
+          // Main has contained R380 art since R396; the before directory is not a version identifier.
+          // Only a genuinely older comparison renderer may use the legacy atlas contract.
+          if(historical&&!usesR380){await stage(label+" floor "+floor+" legacy boss",()=>captureLegacyR286Boss(capturePage,label,floor));}
+          else{assert.ok(usesR380,"Candidate must retain R380 boss art");await stage(label+" floor "+floor+" original boss",()=>captureR286Boss(capturePage,label,floor));}
         }
-        if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function"))for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await captureR286Room(capturePage,label,kind)}
+        if(await capturePage.evaluate(()=>typeof r286DrawCountArtist==="function"&&typeof r286DrawEmberBed==="function")){
+          r286RoomDevices.add(label);
+          for(const kind of ["count","blade","embers","arrows"]){if(!r286RoomSamples.some(row=>row.device===label&&row.kind===kind))await stage(label+" floor "+floor+" room "+kind,()=>captureR286Room(capturePage,label,kind))}
+        }
 
         if(isR285)for(const kind of r285Kinds){
           if(r285Samples.some(row=>row.device===label&&row.kind===kind))continue;
@@ -1113,8 +1250,8 @@ try{
       await desktopPage.waitForFunction(()=>document.body.dataset.runActive==="true"&&
         mode==="playing"&&document.body.dataset.tutorialActive!=="true",null,{timeout:20000});
       await capture(desktopPage,"desktop");
-      await captureR286Scenery(desktopPage,"desktop");
-      await captureR287Environment(desktopPage,"desktop");
+      await stage("desktop native scenery destruction",()=>captureR286Scenery(desktopPage,"desktop"),180000);
+      await stage("desktop water and wind",()=>captureR287Environment(desktopPage,"desktop"),180000);
     }finally{
       await desktopContext.close();
     }
@@ -1135,8 +1272,8 @@ try{
       await mobilePage.locator("#solo-btn").click({noWaitAfter:true});
       await mobilePage.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing",null,{timeout:20000});
       await capture(mobilePage,"mobile-reduced-motion");
-      await captureR286Scenery(mobilePage,"mobile-reduced-motion");
-      await captureR287Environment(mobilePage,"mobile-reduced-motion");
+      await stage("mobile-reduced-motion native scenery destruction",()=>captureR286Scenery(mobilePage,"mobile-reduced-motion"),180000);
+      await stage("mobile-reduced-motion water and wind",()=>captureR287Environment(mobilePage,"mobile-reduced-motion"),180000);
     }finally{
       await mobileContext.close();
     }
@@ -1148,10 +1285,17 @@ try{
     },null,2));
     if(r287EnvironmentSamples.length){assert.equal(r287EnvironmentSamples.length,4,"actual generated water and wind on both devices");fs.writeFileSync(path.join(output,"r287-environment-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r287EnvironmentSamples},null,2));}
     if(r286ScenerySamples.length){assert.equal(r286ScenerySamples.length,6,"native pot, crate and barrel before/impact/after on both devices");fs.writeFileSync(path.join(output,"r286-scenery-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286ScenerySamples},null,2));}
-    if(r286RoomSamples.length){assert.equal(r286RoomSamples.length,8,"Count and all three dedicated hazard types on both devices");fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));}
+    if(path.basename(output)!=="dungeon-r125-visual-before")assert.equal(r286RoomDevices.size,2,"Candidate must exercise the room renderer on both devices");
+    if(r286RoomDevices.size){
+      const expectedRooms=["desktop","mobile-reduced-motion"].flatMap(device=>["count","blade","embers","arrows"].map(kind=>device+":"+kind));
+      assert.deepEqual([...r286RoomSamples.map(row=>row.device+":"+row.kind)].sort(),expectedRooms.sort(),"Count and all three dedicated hazard types on both devices; missing samples are never a passing baseline");
+      fs.writeFileSync(path.join(output,"r286-room-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:r286RoomSamples},null,2));
+      fs.rmSync(path.join(output,"r286-room-visual-evidence.partial.json"),{force:true});
+    }
     if(bossSamples.length){assert.equal(bossSamples.length,6,"all three generated bosses on desktop and mobile");fs.writeFileSync(path.join(output,"r286-boss-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",samples:bossSamples},null,2));}
     if(isR284){assert.equal(sanctuarySamples.length,2);fs.writeFileSync(path.join(output,"r284-sanctuary-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousRef,previousBlob,currentBlob,samples:sanctuarySamples},null,2));}
     if(isR285){assert.equal(r285Samples.length,10);fs.writeFileSync(path.join(output,"r285-material-hazard-visual-evidence.json"),JSON.stringify({sourceHead:process.env.GITHUB_SHA||"local-working-copy",previousBlob:r285PreviousBlob,currentBlob:r285CurrentBlob,samples:r285Samples},null,2));}
+    fs.rmSync(path.join(output,"frame-baseline.partial.json"),{force:true});
     console.log(`Visual baseline captured ${samples.length} floor/device samples in ${output}`);
   }
 
