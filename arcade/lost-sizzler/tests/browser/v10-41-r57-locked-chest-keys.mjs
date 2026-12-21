@@ -142,7 +142,7 @@ try{
     host.chests=[row];
     const beforeQueue=toastQueue.length, retainedBefore=Boolean(retainedToast&&toastTimer>0);
     const result=tryChest(p1,row.x,row.y);
-    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),toast:String(document.getElementById("pickup-title")?.textContent||""),retainedBefore,queued:toastQueue.slice(beforeQueue).map(entry=>({title:String(entry.title),text:String(entry.text)}))};
+    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),toast:String(document.getElementById("pickup-title")?.textContent||""),retainedBefore,queued:toastQueue.slice(beforeQueue).map(entry=>({title:String(entry.title),text:String(entry.text),retain:Boolean(entry.retain)}))};
   });
   assert.equal(held.result,false,`a full Quick Inventory must hold the chest rather than lose its reward: ${JSON.stringify(held)}`);
   assert.equal(held.opened,false,`a held locked chest must remain unopened: ${JSON.stringify(held)}`);
@@ -154,11 +154,23 @@ try{
   // still require the actual player-visible message before the retry.
   if(!refusal.test(held.toast)){
     assert.equal(held.retainedBefore,true,`only a retained banner may defer the refusal: ${JSON.stringify(held)}`);
-    assert.ok(held.queued.some(entry=>refusal.test(entry.title)&&/Free a Quick Inventory slot|Free enough space/i.test(entry.text)),`the refusal must be newly queued with actionable feedback: ${JSON.stringify(held)}`);
-    await page.waitForFunction(()=>/INVENTORY FULL|CHEST HELD/i.test(String(document.getElementById("pickup-title")?.textContent||"")),null,{timeout:20000});
+    assert.ok(held.queued.some(entry=>refusal.test(entry.title)&&entry.retain&&/Free a Quick Inventory slot|Free enough space/i.test(entry.text)),`the refusal must be newly queued with actionable feedback: ${JSON.stringify(held)}`);
   }
-  const visibleRefusal=await page.evaluate(()=>String(document.getElementById("pickup-title")?.textContent||""));
-  assert.match(visibleRefusal,refusal,`the refusal must explain why the keyed chest did not open: ${JSON.stringify(held)}`);
+  // The actionable refusal must survive actual animation frames, not simply
+  // appear synchronously during the chest call and be replaced next tick.
+  await page.waitForFunction(()=>/INVENTORY FULL|CHEST HELD/i.test(String(document.getElementById("pickup-title")?.textContent||""))&&retainedToast===true&&UI.toast?.classList.contains("show"),null,{timeout:20000});
+  const feedback=await page.evaluate(()=>{
+    showToast("R57 ORDINARY FOLLOW-UP","The retained refusal should own the banner.","cyan",6000);
+    return{title:String(UI.toastTitle?.textContent||""),text:String(UI.toastText?.textContent||""),retained:retainedToast,queued:toastQueue.some(entry=>entry.title==="R57 ORDINARY FOLLOW-UP")};
+  });
+  assert.match(feedback.title,refusal,`ordinary feedback must not replace the retained chest refusal: ${JSON.stringify(feedback)}`);
+  assert.match(feedback.text,/Free a Quick Inventory slot|Free enough space/i);
+  assert.equal(feedback.retained,true);
+  assert.equal(feedback.queued,true);
+  await page.waitForTimeout(250);
+  const visibleRefusal=await page.evaluate(()=>({title:String(UI.toastTitle?.textContent||""),shown:UI.toast?.classList.contains("show"),retained:retainedToast}));
+  assert.match(visibleRefusal.title,refusal,`the refusal must explain why the keyed chest did not open: ${JSON.stringify({held,visibleRefusal})}`);
+  assert.equal(visibleRefusal.shown,true);assert.equal(visibleRefusal.retained,true);
 
   const retry=await page.evaluate(()=>{
     p1.inventory.pop();
