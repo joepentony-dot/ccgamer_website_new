@@ -1,0 +1,2 @@
+RED: old zero-safe-cell fallback stacks both supplies on player
+GREEN: 8 native bridge scenarios; actual recovery, shared footprint, pickup owner and firearm evolution; side effects stubbed

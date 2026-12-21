@@ -1,7 +1,8 @@
 {
-  "arcade/c64-dungeon-carnage/index.html": "324b37c8e08d61459987868a181e259dc583d754",
-  "arcade/lost-sizzler/index.html": "de522546a9d9e8576aabfe5e5e48ac2aa00bbd7f",
+  "arcade/c64-dungeon-carnage/index.html": "44c22fd6db36c057b1f017b3829d48760993e4da",
+  "arcade/lost-sizzler/index.html": "2eea1b70490fe822aae5e28ced635ae3ca2c56e0",
   "arcade/lost-sizzler/js/game-core.js": "760b94a3b20e6084c521f5ed9450765e5478b7f9",
+  "arcade/lost-sizzler/js/game-play.js": "028743edbfbaecc33803a7cd60cf5a8d717f88b1",
   "arcade/lost-sizzler/js/game-render.js": "6e512c5cfbf69173d0696821da41886ed6725cab",
   "arcade/lost-sizzler/js/player-frame-runtime.bundle.js": "0944671d7d90974180122aa0c720b498d1e43f91",
   "arcade/lost-sizzler/js/systems.js": "870cf695a3ee1de057b0024843d405c2884b1498",

@@ -11,8 +11,11 @@ import {blobSha} from './patch-game-renderer.mjs';
 import {prepare} from './prepare-player-sprite-release.mjs';
 import {patchLockedThresholdPickups,patchFinalWorldDoorwayRepair} from './prepare-locked-threshold-pickups.mjs';
 import {patchWindPickupExclusion} from './prepare-wind-pickup-exclusion.mjs';
+import {patchBridgeEmergencySupplies} from './prepare-bridge-emergency-supplies.mjs';
 const base='arcade/lost-sizzler/',runtime=base+'js/';
 const inputs={...JSON.parse(fs.readFileSync(new URL('sources.json',import.meta.url),'utf8')),
+ [runtime+'game-play.js']:'01aa7056cb839c49ee6f83cb5327d8b954840098',
+ [runtime+'v10-42-r47-firearm-evolution.js']:'c9c46f26c343c6e06c9e9aba62b481626f88cb35',
  [runtime+'systems.js']:'c92715fc220d9602760813b08a349cfc1cd43b81',
  [runtime+'game-core.js']:'6c3e2b04e86d7841e132b3a3c4a3c3defb965aa1',
  [runtime+'v10-42-stage6-zone-gameplay.js']:'e4033356a8fb398c3608315468cd036d107143fe',
@@ -34,7 +37,7 @@ function requireNewOutput(input,out){
 }
 export function prepareCombined(input,out,options={}){
  const src=path.resolve(input),dest=path.resolve(out);requireNewOutput(src,dest);
- // All original 24 inputs must be exact, including gate, package and route test.
+ // All original 26 inputs must be exact, including gate, package and route test.
  for(const [p,hash] of Object.entries(inputs))assert.equal(blobSha(read(src,p)),hash,'Reconcile source: '+p);
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-r490-preparation-'));
  try{
@@ -47,14 +50,15 @@ export function prepareCombined(input,out,options={}){
   for(const n of placementNames)files[runtime+n]=read(placements,runtime+n);
   files[runtime+'systems.js']=patchWindPickupExclusion(patchLockedThresholdPickups(files[runtime+'systems.js']));
   files[runtime+'game-core.js']=patchFinalWorldDoorwayRepair(files[runtime+'game-core.js']);
+  files[runtime+'game-play.js']=patchBridgeEmergencySupplies(read(src,runtime+'game-play.js'));
   // Both public aliases describe the actual combined change, including the
   // placement safety work. Keep earlier R489 notes and access gate unchanged.
   for(const p of ['arcade/c64-dungeon-carnage/index.html',base+'index.html']){
    const old='Existing gameplay and protected access remain unchanged.</p>\n            <p>R489 preserves';
-   const next='Emergency galleries avoid unsafe room and doorway locations; doorway pickups remain on their proven accessible or explicitly gated side, and wind-tunnel footprints are reserved against generated and live pickups. Existing combat, progression and protected access remain unchanged.</p>\n            <p>R489 preserves';
+   const next='Emergency galleries avoid unsafe room and doorway locations; doorway pickups remain on their proven accessible or explicitly gated side, and wind-tunnel footprints are reserved against generated and live pickups. Bridge emergency supplies use separate safe tiles or direct delivery if necessary. Existing combat, progression and protected access remain unchanged.</p>\n            <p>R489 preserves';
    assert.equal(files[p].split(old).length,2,'combined release note changed: '+p);files[p]=files[p].replace(old,next);
   }
-  assert.equal(Object.keys(files).length,10);
+  assert.equal(Object.keys(files).length,11);
   for(const [p,s] of Object.entries(files)){
    // Gate and package inputs are intentionally not outputs.
    place(root,'validation/'+p,s);
