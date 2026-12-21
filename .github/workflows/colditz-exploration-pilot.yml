@@ -1,0 +1,138 @@
+name: Colditz exploration pilot qualification
+on:
+  pull_request:
+    paths:
+      - 'games/ccg-games/colditz-exploration/**'
+      - 'tests/colditz-exploration.test.mjs'
+      - 'tests/browser/colditz-exploration.py'
+      - 'tests/colditz-local-runtime.test.mjs'
+      - 'tests/colditz-legacy-gl-probe.test.mjs'
+      - 'tests/browser/colditz-legacy-gl-probe.js'
+      - 'tests/browser/colditz-private-gameplay-probe.py'
+      - 'scripts/colditz-runtime-host.mjs'
+      - 'scripts/colditz-local-shell.mjs'
+      - 'scripts/colditz-browser-local-folder.mjs'
+      - 'tests/colditz-local-shell.test.mjs'
+      - 'tests/browser/colditz-private-local-folder-probe.py'
+      - 'scripts/colditz-audio-worklet.mjs'
+      - 'scripts/colditz-legacy-gl-build.patch'
+      - 'scripts/colditz-keypad-audio-reserve.patch'
+      - 'scripts/colditz-audio-reserve180.patch'
+      - 'scripts/colditz-audio-prime.patch'
+      - 'scripts/colditz-audio-reserve220.patch'
+      - 'tests/colditz-audio-reserve.test.mjs'
+      - 'docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json'
+      - 'tests/browser/colditz_audio_diagnostics.py'
+      - 'tests/test_colditz_audio_diagnostics.py'
+      - 'scripts/colditz-drop-guard.mjs'
+      - 'tests/colditz-drop-guard.test.mjs'
+      - 'tests/colditz-audio-prime.test.mjs'
+      - 'docs/ai-work/colditz-boxedwine-164-keypad-audio-prime-candidate.json'
+      - 'tests/browser/colditz-controller-probe.js'
+      - 'tests/colditz-controller-probe.test.mjs'
+      - 'tests/test_colditz_controller_browser.py'
+      - 'tests/browser/colditz-private-save-transfer.py'
+      - 'tests/test_colditz_private_save.py'
+      - 'tests/browser/colditz-private-performance-probe.py'
+      - 'tests/test_colditz_private_performance.py'
+      - 'docs/ai-work/colditz-boxedwine-164-keypad-100ms-candidate.json'
+      - 'docs/ai-work/colditz-boxedwine-164-keypad-180ms-candidate.json'
+      - 'tests/browser/colditz-legacy-gl-smoke.c'
+      - 'docs/ai-work/colditz-boxedwine-164-legacy-candidate.json'
+      - 'tests/browser/colditz-audio-worklet-probe.js'
+      - 'scripts/colditz-acquire-boxedwine.py'
+      - 'tests/test_colditz_acquire_boxedwine.py'
+      - 'tests/browser/colditz-runtime-preflight.py'
+      - '.github/workflows/colditz-exploration-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: colditz-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pilot:
+    # Playwright 1.55 supports Ubuntu 24.04; ubuntu-latest advanced to 26.04.
+    # Keep the real browser directory-picker checks on a supported standard runner.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /games/ccg-games/colditz-exploration/
+            /tests/colditz-exploration.test.mjs
+            /tests/browser/colditz-exploration.py
+            /tests/colditz-local-runtime.test.mjs
+            /tests/colditz-legacy-gl-probe.test.mjs
+            /tests/browser/colditz-legacy-gl-probe.js
+            /scripts/colditz-runtime-host.mjs
+            /scripts/colditz-local-shell.mjs
+            /scripts/colditz-browser-local-folder.mjs
+            /tests/colditz-local-shell.test.mjs
+            /tests/colditz-audio-reserve.test.mjs
+            /scripts/colditz-audio-reserve220.patch
+            /docs/ai-work/colditz-boxedwine-164-keypad-audio-prime-candidate.json
+            /docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json
+            /scripts/colditz-audio-worklet.mjs
+            /scripts/colditz-drop-guard.mjs
+            /tests/colditz-drop-guard.test.mjs
+            /tests/colditz-audio-prime.test.mjs
+            /tests/browser/colditz-controller-probe.js
+            /tests/colditz-controller-probe.test.mjs
+            /tests/test_colditz_controller_browser.py
+            /tests/browser/colditz-private-save-transfer.py
+            /tests/browser/colditz-private-gameplay-probe.py
+            /tests/test_colditz_private_save.py
+            /tests/browser/colditz_audio_diagnostics.py
+            /tests/test_colditz_audio_diagnostics.py
+            /tests/browser/colditz-private-performance-probe.py
+            /tests/test_colditz_private_performance.py
+      - name: Verify package boundaries
+        run: node --test tests/colditz-exploration.test.mjs tests/colditz-local-runtime.test.mjs tests/colditz-legacy-gl-probe.test.mjs tests/colditz-controller-probe.test.mjs tests/colditz-drop-guard.test.mjs tests/colditz-audio-prime.test.mjs tests/colditz-local-shell.test.mjs tests/colditz-audio-reserve.test.mjs
+      - name: Validate synthetic generated-save boundaries
+        run: python -m unittest discover -s tests -p test_colditz_private_save.py -v
+      - name: Validate audio output-clock diagnostics
+        run: python -m unittest discover -s tests -p test_colditz_audio_diagnostics.py -v
+      - name: Install existing CCG browser-test dependency
+        run: python -m pip install playwright==1.55.0
+      - name: Install Playwright-pinned headless Chromium for directory selection
+        run: python -m playwright install chromium --only-shell
+      - name: Verify private keyboard/controller handoff with synthetic inputs
+        env:
+          COLDITZ_NATIVE_CONTROLLER_FIXTURE: '1'
+        run: python -m unittest discover -s tests -p test_colditz_controller_browser.py -v
+      - name: Verify private host scheduling diagnostics with synthetic inputs
+        env:
+          COLDITZ_NATIVE_PERF_FIXTURE: '1'
+        run: python -m unittest discover -s tests -p test_colditz_private_performance.py -v
+      - name: Verify private audio scheduling with synthetic numeric counters
+        env:
+          COLDITZ_NATIVE_AUDIO_FIXTURE: '1'
+        run: python -m unittest discover -s tests -p test_colditz_audio_diagnostics.py -v
+      - name: Verify desktop and mobile preparation with synthetic inputs
+        run: python tests/browser/colditz-exploration.py
+
+  runtime-preflight:
+    # Public standard runner; no game data, deployments, secrets, binary uploads
+    # or paid services. Download only the official pinned engine and Wine root.
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/colditz-acquire-boxedwine.py
+            /tests/test_colditz_acquire_boxedwine.py
+            /tests/browser/colditz-runtime-preflight.py
+      - name: Validate pinned identity rejection cases
+        run: python -m unittest discover -s tests -p test_colditz_acquire_boxedwine.py -v
+      - name: Acquire and verify exact official Web build (no game files)
+        run: python scripts/colditz-acquire-boxedwine.py --output "$RUNNER_TEMP/ccg-boxedwine-164"
+      - name: Install existing CCG browser-test dependency
+        run: python -m pip install playwright==1.55.0
+      - name: Verify real runtime safe bootstrap before private gameplay
+        run: python tests/browser/colditz-runtime-preflight.py "$RUNNER_TEMP/ccg-boxedwine-164/runtime"

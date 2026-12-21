@@ -1,0 +1,207 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
+import { deriveLocalFolderRuntime } from '../scripts/colditz-local-shell.mjs';
+import { launchLocalRuntime, readPinnedRuntime, buildLocalGamePackage } from '../scripts/colditz-runtime-host.mjs';
+import { sourceFiles } from '../games/ccg-games/colditz-exploration/manifest.mjs';
+const sha = input => createHash('sha256').update(input).digest('hex');
+
+test('local-only mode rejects unpinned shell and never falls back to server app bytes', async () => {
+  const files = new Map([['boxedwine.html',Buffer.from('synthetic html')],['boxedwine-shell.js',Buffer.from('synthetic shell')]]);
+  assert.throws(()=>deriveLocalFolderRuntime(files), /exact pinned upstream/);
+  await assert.rejects(launchLocalRuntime({files,rootName:'root.zip'}, null, {browserLocalFolder:true,experimentalAudio:true}), /exact pinned upstream/);
+});
+
+test('local-only browser picker is explicit, single use, and has no network transport',async()=>{
+  const source = await readFile(new URL('../scripts/colditz-browser-local-folder.mjs',import.meta.url),'utf8');
+  assert.match(source,/picker\.addEventListener\('change', onChange\)/);
+  assert.match(source,/picker\.removeEventListener\('change', onChange\)/);
+  assert.match(source,/await prepareFolder\(files\)/);
+  assert.match(source,/await guardFullDrop\(executable.bytes\)/);
+  assert.match(source,/requested = true/);
+  assert.doesNotMatch(source,/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|indexedDB|serviceWorker)\b/);
+});
+
+test('exact derived private shell has no app archive HTTP route; only verified runtime/module files', {skip:!process.env.COLDITZ_PRIMED_RUNTIME || !process.env.COLDITZ_PRIMED_MANIFEST}, async t=>{
+  const manifest=JSON.parse(await readFile(process.env.COLDITZ_PRIMED_MANIFEST,'utf8'));
+  const runtime=await readPinnedRuntime(process.env.COLDITZ_PRIMED_RUNTIME,manifest);
+  const derived=deriveLocalFolderRuntime(runtime.files);
+  const shell=derived.get('boxedwine-shell.js').toString('utf8');
+  const branch=shell.slice(shell.indexOf('function buildAppFileSystem'),shell.indexOf('// Only disc 1 is loaded'));
+  assert.match(branch,/prepareBrowserLocalApp/);
+  assert.doesNotMatch(branch,/loadFile\(|fetch\(|getBase64Data/);
+  assert.notEqual(sha(derived.get('boxedwine-shell.js')),sha(runtime.files.get('boxedwine-shell.js')));
+  await assert.rejects(launchLocalRuntime(runtime,Buffer.from('not allowed'),{browserLocalFolder:true,experimentalAudio:true}), /must not receive server game bytes/);
+  const pilot=await launchLocalRuntime(runtime,null,{browserLocalFolder:true,experimentalAudio:true});
+  t.after(()=>pilot.close());
+  const url=new URL(pilot.url);
+  const archive=new URL('ccg-colditz-private.zip',url);
+  assert.equal((await fetch(archive)).status,404);
+  assert.equal((await fetch(archive,{method:'POST',body:'synthetic'})).status,405);
+  const html=await fetch(url);
+  assert.equal(html.status,200);
+  assert.match(await html.text(),/id="ccg-local-folder"/);
+  assert.equal((await fetch(new URL('ccg-local-folder.mjs',url))).status,200);
+  assert.equal((await fetch(new URL('drop-guard.mjs',url))).status,200);
+  url.searchParams.set('network','on');
+  assert.equal((await fetch(url)).status,403);
+  console.log('Private derived shell SHA:',sha(derived.get('boxedwine-shell.js')));
+  console.log('Private derived HTML SHA:',sha(derived.get('boxedwine.html')));
+});
+
+
+// Execute the actual served picker module with a controlled synthetic DOM.
+// No browser/guest acceptance is inferred. Real crypto, manifest and ZIP code
+// are used unless explicitly labelled as a synthetic success lifecycle fixture.
+async function pickerFixture(t, syntheticSuccess = false) {
+  const dir = await mkdtemp(join(tmpdir(), 'ccg-colditz-picker-'));
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  t.after(async () => {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+    await rm(dir,{recursive:true,force:true});
+  });
+  const sources = {
+    'ccg-local-folder.mjs': '../scripts/colditz-browser-local-folder.mjs',
+    'package.mjs': '../games/ccg-games/colditz-exploration/package.mjs',
+    'manifest.mjs': '../games/ccg-games/colditz-exploration/manifest.mjs',
+    'drop-guard.mjs': '../scripts/colditz-drop-guard.mjs'
+  };
+  for (const [name, path] of Object.entries(sources)) {
+    let source = await readFile(new URL(path, import.meta.url), 'utf8');
+    if (name === 'drop-guard.mjs') source = source.replace('../games/ccg-games/colditz-exploration/package.mjs', './package.mjs');
+    if (syntheticSuccess && name === 'package.mjs') source = `
+      export const fixedName = 'synthetic';
+      export async function prepareFolder(files) {
+        return [{path:fixedName,bytes:new Uint8Array(await files[0].arrayBuffer())}];
+      }
+      export function createZip(entries) {return new Blob([entries[0].bytes]);}
+    `;
+    if (syntheticSuccess && name === 'drop-guard.mjs') source = 'export async function guardFullDrop(bytes){return bytes;}';
+    await writeFile(join(dir,name),source);
+  }
+  const listeners = new Set();
+  const picker = {
+    disabled:true, files:[], _value:'',
+    set value(value) {this._value=value;if (value==='')this.files=[];},
+    get value(){return this._value;},
+    addEventListener(type,listener){assert.equal(type,'change');listeners.add(listener);},
+    removeEventListener(type,listener){assert.equal(type,'change');listeners.delete(listener);}
+  };
+  const status = {textContent:''};
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{
+    getElementById:id=>id==='ccg-local-folder'?picker:id==='ccg-local-status'?status:null
+  }});
+  const {prepareBrowserLocalApp} = await import(pathToFileURL(join(dir,'ccg-local-folder.mjs')));
+  const result = prepareBrowserLocalApp();
+  assert.throws(prepareBrowserLocalApp,/already requested/);
+  assert.equal(listeners.size,1);
+  const change = [...listeners][0];
+  return {picker,status,listeners,result,change};
+}
+
+function controlledFile(spec, gate, read) {
+  return {webkitRelativePath:'original/'+spec.path,size:spec.size,
+    arrayBuffer:async()=>{read(); await gate; return new ArrayBuffer(spec.size);}};
+}
+
+test('local-folder transaction ignores cancel and concurrent changes; exact verifier rejects and permits retry', async t=>{
+  const {picker,status,listeners,change} = await pickerFixture(t);
+  await change();
+  assert.match(status.textContent,/Choose your clean/);
+  assert.equal(picker.disabled,false);
+  let release, reads=0, unrelatedReads=0;
+  const gate = new Promise(resolve=>{release=resolve;});
+  picker.files=sourceFiles.map(spec=>controlledFile(spec,gate,()=>reads++));
+  const pending = change();
+  assert.equal(picker.disabled,true);
+  assert.match(status.textContent,/Verifying/);
+  // Even if a queued event encounters an unexpectedly enabled DOM input,
+  // the actual in-flight transaction—not the presentation—owns the lock.
+  picker.disabled=false;
+  picker.files=[{webkitRelativePath:'original/unrelated.txt',size:1,arrayBuffer:async()=>{unrelatedReads++;throw Error('private file');}}];
+  await change();
+  assert.equal(reads,1);
+  assert.equal(unrelatedReads,0);
+  release();
+  await pending;
+  assert.match(status.textContent,/Folder rejected/);
+  assert.equal(picker.disabled,false);
+  assert.equal(picker.files.length,0);
+  assert.equal(listeners.size,1);
+  picker.files=[{webkitRelativePath:'wrong/unrelated.txt',size:1,arrayBuffer:async()=>{unrelatedReads++;throw Error('private file');}}];
+  await change();
+  assert.equal(unrelatedReads,0);
+  assert.equal(picker.disabled,false);
+  assert.match(status.textContent,/Folder rejected/);
+});
+
+test('oversized native-style FileList is refused before enumeration or file reads', async t=>{
+  const {picker,status,listeners,change}=await pickerFixture(t);
+  let iterations=0;
+  picker.files={length:501,[Symbol.iterator](){iterations++;throw Error('must not enumerate oversized selection');}};
+  await change();
+  assert.equal(iterations,0);
+  assert.match(status.textContent,/Folder rejected/);
+  assert.equal(picker.disabled,false);
+  assert.equal(picker.files.length,0);
+  assert.equal(listeners.size,1);
+});
+
+test('synthetic success lifecycle makes handoff terminal and drops stale events', async t=>{
+  const {picker,status,listeners,result,change} = await pickerFixture(t,true);
+  let reads=0, release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  picker.files=[{arrayBuffer:async()=>{reads++;await gate;return Uint8Array.of(1,2,3).buffer;}}];
+  const pending=change();
+  picker.disabled=false;
+  await change();
+  assert.equal(reads,1);
+  release();
+  await pending;
+  assert.deepEqual(await result,Uint8Array.of(1,2,3));
+  assert.equal(listeners.size,0);
+  assert.equal(picker.disabled,true);
+  assert.equal(picker.files.length,0);
+  assert.match(status.textContent,/Verified local files/);
+  picker.disabled=false;
+  picker.files=[{arrayBuffer:async()=>{reads++;throw Error('stale selection');}}];
+  await change();
+  assert.equal(reads,1);
+  assert.match(status.textContent,/Verified local files/);
+});
+
+test('actual private original-folder picker retry hands off the exact verified guarded package once', {skip:!process.env.COLDITZ_ORIGINAL_FOLDER}, async t=>{
+  const {picker,status,listeners,result,change}=await pickerFixture(t);
+  const root=process.env.COLDITZ_ORIGINAL_FOLDER;
+  let unrelatedReads=0, reads=0;
+  const unrelated={webkitRelativePath:'original/private.txt',size:1,arrayBuffer:async()=>{unrelatedReads++;throw Error('private file');}};
+  picker.files=[unrelated];
+  await change();
+  assert.match(status.textContent,/Folder rejected/);
+  assert.equal(picker.disabled,false);
+  picker.files=[...await Promise.all(sourceFiles.map(async spec=>{
+    const data=await readFile(join(root,spec.path));
+    return {webkitRelativePath:'original/'+spec.path,size:data.length,arrayBuffer:async()=>{
+      reads++;return data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength);
+    }};
+  })),unrelated];
+  await change();
+  const actual=Buffer.from(await result);
+  const expected=await buildLocalGamePackage(root,{experimentalDropGuard:true});
+  assert.deepEqual(actual,expected);
+  assert.equal(reads,48);
+  assert.equal(unrelatedReads,0);
+  assert.equal(listeners.size,0);
+  assert.equal(picker.files.length,0);
+  assert.equal(picker.disabled,true);
+  picker.disabled=false;
+  picker.files=[unrelated];
+  await change();
+  assert.equal(unrelatedReads,0);
+  assert.match(status.textContent,/Verified local files/);
+});

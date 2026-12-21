@@ -1,0 +1,268 @@
+"""Numeric private diagnostics for the pinned Boxedwine AudioWorklet.
+
+The processor counts rendered and starved frames in the *output* quantum;
+the producer queue counts input-rate frames. Do not confuse these units.
+No audio is recorded, and a numerical pass is not an audible acceptance.
+"""
+def summarise(snapshot):
+    if not isinstance(snapshot, dict) or snapshot.get("backend") != "audio-worklet":
+        raise ValueError("Expected the actual AudioWorklet backend")
+    if snapshot.get("failed") or snapshot.get("state") != "running":
+        raise ValueError("AudioWorklet is not running")
+    output_rate = snapshot.get("sampleRate")
+    if type(output_rate) not in (int, float) or not 8000 <= output_rate <= 192000:
+        raise ValueError("Invalid hardware output sample rate")
+    devices, identities = [], set()
+    rows = snapshot.get("devices")
+    if not isinstance(rows, list):
+        raise ValueError("Invalid audio device list")
+    for device in rows:
+        if not isinstance(device, dict):
+            raise ValueError("Invalid audio device")
+        identity = device.get("id")
+        if type(identity) not in (int, str) or identity == "" or identity in identities:
+            raise ValueError("Missing or duplicate audio device id")
+        identities.add(identity)
+        for key in ("renderedFrames", "starvedFrames", "starvationEpisodes", "nonzeroSamples", "queueFailures"):
+            value = device.get(key)
+            if type(value) is not int or value < 0:
+                raise ValueError("Invalid device counter: " + key)
+        if device["starvedFrames"] > device["renderedFrames"]:
+            raise ValueError("Starved output frames exceed rendered output frames")
+        devices.append(dict(device, renderedSeconds=round(device["renderedFrames"]/output_rate, 3),
+                            starvedOutputMs=round(device["starvedFrames"]*1000/output_rate, 3)))
+    if not devices:
+        raise ValueError("No actual audio device")
+    return {"outputRate": output_rate, "devices": devices}
+
+
+def compare_samples(previous, current):
+    """Report output underruns between observations; any reset is explicit."""
+    first = summarise(previous)
+    second = summarise(current)
+    a, b = {d["id"]: d for d in first["devices"]}, {d["id"]: d for d in second["devices"]}
+    if first["outputRate"] != second["outputRate"] or a.keys() != b.keys():
+        return {"deviceReset": True, "reason": "output rate or device identity changed"}
+    if any(a[i].get("inputRate") != b[i].get("inputRate") for i in a):
+        return {"deviceReset": True, "reason": "input rate changed"}
+    keys = ("renderedFrames", "starvedFrames", "starvationEpisodes", "nonzeroSamples", "queueFailures")
+    deltas = {i: {k: b[i][k]-a[i][k] for k in keys} for i in a}
+    if any(v < 0 for row in deltas.values() for v in row.values()):
+        return {"deviceReset": True, "reason": "counter decreased"}
+    if any(row["starvedFrames"] > row["renderedFrames"] for row in deltas.values()):
+        return {"deviceReset": True, "reason": "inconsistent output-frame delta"}
+    for row in deltas.values():
+        # A running context with no output advancement is not a clean interval.
+        row["outputAdvanced"] = row["renderedFrames"] > 0
+        row["renderedSeconds"] = round(row["renderedFrames"]/second["outputRate"], 3)
+        row["starvedOutputMs"] = round(row["starvedFrames"]*1000/second["outputRate"], 3)
+    return {"deviceReset": False, "devices": deltas,
+            "allDevicesAdvanced": all(row["outputAdvanced"] for row in deltas.values()),
+            # Sum over devices, not elapsed interruption wall time if devices overlap.
+            "starvedOutputMs": round(sum(d["starvedFrames"] for d in deltas.values())*1000/second["outputRate"], 3)}
+
+
+def report_interval(previous, current):
+    """A missing or stopped sample never looks like a zero-starvation interval."""
+    try:
+        return {"available": True, **compare_samples(previous, current)}
+    except ValueError as exc:
+        return {"available": False, "reason": str(exc)}
+
+
+# Private probe only: observe numeric browser scheduling facts next to the
+# existing runtime counters. No sample data, game state, storage or network.
+START_MONITOR = """token => {
+  if (globalThis.ccgPrivateAudioObservation) throw Error('Audio observer already active');
+  let visibilityChanges = 0, count = 0, totalMs = 0, maxMs = 0, observer = null;
+  // A running snapshot at both ends can hide a suspended/failed backend in
+  // between. Observe at a low rate; do not retain audio or guest state.
+  const pollPeriodMs = 1000, lateGapMs = 2000;
+  let active = true, lastPollMs = null;
+  const polls = {count:0, running:0, notRunning:0, unavailable:0,
+    lateGaps:0, invalidClock:0, maxGapMs:0};
+  function captureAudio() {
+    try {
+      return {audio:typeof Module === 'undefined' ? null : Module.boxedwineAudio?.snapshot?.() ?? null,
+        audioSnapshotFailed:false};
+    } catch (_) { return {audio:null, audioSnapshotFailed:true}; }
+  }
+  function poll() {
+    if (!active) return;
+    polls.count++;
+    const now = performance.now();
+    if (!Number.isFinite(now) || now < 0 || (lastPollMs !== null && now < lastPollMs)) {
+      polls.invalidClock++;
+      lastPollMs = null;
+    } else {
+      if (lastPollMs !== null) {
+        const gap = now - lastPollMs;
+        polls.maxGapMs = Math.max(polls.maxGapMs, gap);
+        if (gap > lateGapMs) polls.lateGaps++;
+      }
+      lastPollMs = now;
+    }
+    const {audio, audioSnapshotFailed} = captureAudio();
+    if (audioSnapshotFailed || !audio || audio.backend !== 'audio-worklet' ||
+        typeof audio.state !== 'string') polls.unavailable++;
+    else if (audio.failed || audio.state !== 'running') polls.notRunning++;
+    else polls.running++;
+  }
+  const changed = () => { visibilityChanges++; };
+  const collect = entries => {
+    for (const entry of entries) {
+      if (!Number.isFinite(entry.duration) || entry.duration < 0) continue;
+      count++; totalMs += entry.duration; maxMs = Math.max(maxMs, entry.duration);
+    }
+  };
+  if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
+    try {
+      observer = new PerformanceObserver(list => collect(list.getEntries()));
+      observer.observe({type:'longtask'});
+    } catch (_) {
+      observer?.disconnect();
+      observer = null;
+    }
+  }
+  document.addEventListener('visibilitychange', changed);
+  poll();
+  const timer = setInterval(poll, pollPeriodMs);
+  globalThis.ccgPrivateAudioObservation = {
+    token,
+    sample() {
+      if (observer) collect(observer.takeRecords());
+      const before = performance.now();
+      const {audio, audioSnapshotFailed} = captureAudio();
+      const after = performance.now();
+      return {token, before, after, visibility:document.visibilityState,
+        visibilityChanges, longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
+        backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs}};
+    },
+    stop() {
+      active = false;
+      clearInterval(timer);
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', changed);
+      delete globalThis.ccgPrivateAudioObservation;
+    }
+  };
+}"""
+
+READ_MONITOR = """() => globalThis.ccgPrivateAudioObservation?.sample() ?? null"""
+STOP_MONITOR = """token => {
+  const monitor = globalThis.ccgPrivateAudioObservation;
+  if (monitor?.token === token) monitor.stop();
+}"""
+
+
+def start_monitor(page):
+    import uuid
+    token = uuid.uuid4().hex
+    page.evaluate(START_MONITOR, token)
+    return token
+
+
+def observe(page):
+    import time
+    begin = time.monotonic_ns()
+    sample = page.evaluate(READ_MONITOR)
+    end = time.monotonic_ns()
+    if not isinstance(sample, dict):
+        raise ValueError("Private audio observer unavailable")
+    return dict(sample, hostBeforeNs=begin, hostAfterNs=end)
+
+
+def stop_monitor(page, token):
+    page.evaluate(STOP_MONITOR, token)
+
+
+def timed_report(previous, current):
+    """Pair counter deltas with clock/visibility and observed host contention.
+
+    Worklet counters may arrive asynchronously; ratios are diagnostic, not
+    proof of continuous output or a physical audio/input latency measurement.
+    Long tasks are attributed when observed (not a causal alignment).
+    """
+    import math
+
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+    if not isinstance(previous, dict) or not isinstance(current, dict):
+        return {"timingAvailable": False, "reason": "missing observation"}
+    if not previous.get("token") or previous["token"] != current.get("token"):
+        return {"timingAvailable": False, "reason": "observer changed"}
+    for point in (previous, current):
+        if (not all(number(point.get(k)) for k in ("before", "after", "hostBeforeNs", "hostAfterNs"))
+                or point["before"] > point["after"] or point["hostBeforeNs"] > point["hostAfterNs"]
+                or type(point.get("visibilityChanges")) is not int or point["visibilityChanges"] < 0
+                or point.get("visibility") not in ("visible", "hidden")):
+            return {"timingAvailable": False, "reason": "invalid observation"}
+    if (current["before"] <= previous["after"] or current["hostBeforeNs"] < previous["hostAfterNs"]
+            or current["visibilityChanges"] < previous["visibilityChanges"]):
+        return {"timingAvailable": False, "reason": "clock or observer discontinuity"}
+
+    # The exact instant of the runtime sample is bracketed by browser before/
+    # after; host call latency is a separate observation, not audio latency.
+    elapsed_min = current["before"] - previous["after"]
+    elapsed_max = current["after"] - previous["before"]
+    elapsed = (elapsed_min + elapsed_max) / 2
+    visibility_changes = current["visibilityChanges"] - previous["visibilityChanges"]
+    result = {
+        "timingAvailable": True,
+        "browserElapsedMs": round(elapsed, 3),
+        "browserElapsedBoundsMs": [round(elapsed_min, 3), round(elapsed_max, 3)],
+        "hostElapsedBoundsMs": [
+            round((current["hostBeforeNs"] - previous["hostAfterNs"]) / 1e6, 3),
+            round((current["hostAfterNs"] - previous["hostBeforeNs"]) / 1e6, 3)],
+        "sampleRoundTripMs": round((current["hostAfterNs"] - current["hostBeforeNs"]) / 1e6, 3),
+        "visibilityChanges": visibility_changes,
+        "visibleAtBothWithoutObservedChanges": (not visibility_changes and
+            previous["visibility"] == current["visibility"] == "visible"),
+        "longTasks": None,
+        "backendPolls": None,
+        "audio": report_interval(previous.get("audio"), current.get("audio")),
+        "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
+    }
+    a, b = previous.get("longTasks"), current.get("longTasks")
+    if all(isinstance(row, dict) and type(row.get("count")) is int and row["count"] >= 0
+           and number(row.get("totalMs")) and number(row.get("maxMs"))
+           and row["maxMs"] <= row["totalMs"] for row in (a, b)):
+        if all(b[k] >= a[k] for k in ("count", "totalMs", "maxMs")):
+            result["longTasks"] = {"observedCount": b["count"] - a["count"],
+                                   "observedDurationMs": round(b["totalMs"] - a["totalMs"], 3),
+                                   "cumulativeMaxMs": round(b["maxMs"], 3)}
+    # Count only periodic observations between snapshots, not the endpoint
+    # reads. A zero-sample interval and gaps are explicit missing coverage.
+    # Even frequent successful polls cannot exclude sub-period interruptions.
+    a, b = previous.get("backendPolls"), current.get("backendPolls")
+    kset = ("count", "running", "notRunning", "unavailable", "lateGaps", "invalidClock")
+    def valid_polls(row, point):
+        return (isinstance(row, dict) and
+                all(type(row.get(k)) is int and row[k] >= 0 for k in kset) and
+                row["count"] == row["running"] + row["notRunning"] + row["unavailable"] and
+                row["lateGaps"] <= row["count"] and row["invalidClock"] <= row["count"] and
+                number(row.get("maxGapMs")) and row.get("pollPeriodMs") == 1000 and
+                row.get("lateGapMs") == 2000 and
+                (row.get("lastPollMs") is None or
+                 (number(row["lastPollMs"]) and row["lastPollMs"] <= point["before"])))
+    if valid_polls(a, previous) and valid_polls(b, current) and all(b[k] >= a[k] for k in kset) and b["maxGapMs"] >= a["maxGapMs"]:
+        delta = {k:b[k]-a[k] for k in kset}
+        if (delta["count"] == delta["running"] + delta["notRunning"] + delta["unavailable"] and
+                delta["lateGaps"] <= delta["count"] and delta["invalidClock"] <= delta["count"] and
+                (a["lastPollMs"] is None or b["lastPollMs"] is None or b["lastPollMs"] >= a["lastPollMs"])):
+            age = None if b["lastPollMs"] is None else current["before"] - b["lastPollMs"]
+            result["backendPolls"] = {**delta, "pollPeriodMs":1000, "lateGapMs":2000,
+                "lastPollAgeMs":None if age is None else round(age, 3),
+                "cumulativeMaxGapMs":round(b["maxGapMs"], 3),
+                "observedBackendProblem":bool(delta["notRunning"] or delta["unavailable"]),
+                "observationGap":(not delta["count"] or bool(delta["lateGaps"] or delta["invalidClock"])
+                                  or age is None or age > 2000)}
+    audio = result["audio"]
+    if audio.get("available") and not audio.get("deviceReset"):
+        rate = current["audio"]["sampleRate"]
+        for row in audio["devices"].values():
+            rendered_ms = row["renderedFrames"] * 1000 / rate
+            row["renderedVsElapsedRatio"] = round(rendered_ms / elapsed, 4)
+            row["renderedMinusElapsedMs"] = round(rendered_ms - elapsed, 3)
+    return result

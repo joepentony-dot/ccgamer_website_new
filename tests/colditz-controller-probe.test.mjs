@@ -1,0 +1,298 @@
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const code = readFileSync(new URL('./browser/colditz-controller-probe.js', import.meta.url), 'utf8');
+function fixture({synced=true}={}) {
+  const element = () => ({value:"",textContent:"",listeners:new Map(),children:[],
+    setAttribute(){}, append(...children){this.children.push(...children)},
+    addEventListener(type,fn){this.listeners.set(type,fn)}, blur(){}});
+  const sync = element(), controls = element();
+  const events = [], callbacks = new Map(), documentCallbacks = new Map();
+  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0;
+  const document = {
+    get hidden(){return !visible;}, hasFocus:()=>focused,
+    addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
+    getElementById:id=>id==='controls' ? controls : null,
+    createElement:tag=>tag==='select' ? sync : element(),
+    querySelector:selector=>selector.startsWith("select") ? sync : ({dispatchEvent:e=>events.push(e)})
+  };
+  const window = {};
+  vm.runInNewContext(code, {
+    window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>[currentPad]},
+    addEventListener:(type,fn)=>callbacks.set(type,fn),
+    KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
+    performance:{now:()=>clock}, setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
+  });
+  if (synced) callbacks.get("keydown")({code:"F1"});
+  const pad=(x=0,y=0,pressed=[])=>({index:0,id:'synthetic standard fixture',connected:true,mapping:'standard',axes:[x,y,0,0],
+    buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
+  currentPad=pad();
+  return {bridge:window.ccgPrivateController,sync,controls,events,callbacks,documentCallbacks,pad,
+    advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
+}
+test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
+  const f=fixture();
+  f.bridge.step(f.pad(0.8,-0.8,[15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code,e.keyCode,e.location]),[
+    ['keydown','Numpad6',102,3],['keydown','Numpad8',104,3],['keydown','ArrowRight',39,0]]);
+  f.bridge.step(f.pad(0.8,-0.8,[15]));
+  assert.equal(f.events.length,3);
+  f.bridge.step(f.pad());
+  assert.deepEqual(f.events.slice(3).map(e=>[e.type,e.code]),[
+    ['keyup','Numpad6'],['keyup','Numpad8'],['keyup','ArrowRight']]);
+});
+test('nonstandard, disconnected, or obscured controller releases active input',()=>{
+  const f=fixture(); f.bridge.step(f.pad(-0.8));
+  f.bridge.step({...f.pad(-0.8),mapping:'unknown'});
+  assert.equal(f.events.at(-1).type,'keyup');
+  f.bridge.step(f.pad(0,0.8));f.focus(false);f.bridge.step(f.pad(0,0.8));
+  assert.equal(f.events.at(-1).type,'keyup');
+  f.focus(true);f.bridge.step(f.pad(0,0,[0]));f.bridge.step({...f.pad(),connected:false});
+  assert.equal(f.events.at(-1).code,'Numpad5');assert.equal(f.events.at(-1).type,'keyup');
+});
+test('shoulders select one prisoner per press; use/action has distinct digit key',()=>{
+  const f=fixture(); f.bridge.step(f.pad(0,0,[5,0]));
+  assert.deepEqual(f.events.filter(e=>e.type==='keydown').map(e=>e.code),['Numpad5','F2']);
+  f.bridge.step(f.pad(0,0,[5,0]));assert.equal(f.events.length,2);
+  f.bridge.step(f.pad());f.bridge.step(f.pad(0,0,[5]));
+  assert.equal(f.events.at(-1).code,'F3');
+  f.bridge.step(f.pad());f.bridge.step(f.pad(0,0,[4]));
+  assert.equal(f.events.at(-1).code,'F2');
+});
+test('polling requires user gesture; blur or hidden page stops polling and releases keys',()=>{
+  const f=fixture();assert.throws(()=>f.bridge.start(0),/explicit user activation/);
+  f.userActivation(true);f.bridge.start(0);f.bridge.step(f.pad(0.8));
+  f.callbacks.get('blur')();assert.equal(f.canceled(),1);
+  assert.equal(f.events.at(-1).type,'keyup');
+  f.bridge.start(0);f.bridge.step(f.pad(0,0,[15]));
+  f.visible(false);f.documentCallbacks.get('visibilitychange')();
+  assert.equal(f.canceled(),2);assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('all standard controller buttons map to distinct controls; opposite D-pad input is neutral',()=>{
+  const f=fixture();
+  for(const [button,key] of [[0,'Numpad5'],[1,'Space'],[2,'F10'],[3,'F9'],[8,'F5'],[9,'Escape'],[12,'ArrowUp'],[13,'ArrowDown'],[14,'ArrowLeft'],[15,'ArrowRight']]) {
+    f.bridge.step(f.pad(0,0,[button]));assert.equal(f.events.at(-1).code,key);
+    f.bridge.step(f.pad());assert.equal(f.events.at(-1).type,'keyup');
+  }
+  f.callbacks.get('keydown')({code:'F1'});
+  const count=f.events.length;
+  f.bridge.step(f.pad(0,0,[12,13,14,15]));assert.equal(f.events.length,count);
+  f.bridge.step(f.pad(0,0,[4,5]));assert.equal(f.events.length,count);
+  f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.length,count);
+  f.bridge.step(f.pad());f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.at(-1).code,'F2');
+});
+test('polling waits for neutral after explicit activation and stops on a disappeared controller',()=>{
+  const f=fixture();f.userActivation(true);f.bridge.start(0);
+  f.poll(f.pad(0.9,0,[15]));assert.equal(f.events.length,0);
+  f.poll(f.pad());assert.equal(f.events.length,0);
+  f.poll(f.pad(0,0,[15]));assert.equal(f.events.at(-1).code,'ArrowRight');
+  f.poll(undefined);assert.equal(f.canceled(),1);assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('shoulder selection updates displayed prisoner independently of SDL keyboard propagation',()=>{
+  const f=fixture();
+  f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'1');
+  f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'2');
+  f.callbacks.get('keydown')({code:'F4'}); assert.equal(f.sync.value,'3');
+  f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'0');
+});
+
+test('unknown or possibly loaded prisoner never cycles on a guessed shoulder baseline',()=>{
+  const f=fixture({synced:false});
+  f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.length,0);
+  f.bridge.step(f.pad(0.8));assert.equal(f.events.at(-1).code,'Numpad6');
+  f.bridge.step(f.pad());f.callbacks.get('keydown')({code:'F3'});
+  f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.at(-1).code,'F4');
+  f.bridge.step(f.pad());f.bridge.step(f.pad(0,0,[9]));assert.equal(f.sync.value,'');
+  f.bridge.step(f.pad());const n=f.events.length;f.bridge.step(f.pad(0,0,[4]));assert.equal(f.events.length,n);
+  f.bridge.step(f.pad());f.callbacks.get('keydown')({code:'F2'});
+  f.bridge.step(f.pad(0,0,[4]));assert.equal(f.events.at(-1).code,'F1');
+});
+
+
+test('opposing shoulders immediately release previous prisoner selection and require neutral',()=>{
+  const f=fixture();
+  f.bridge.step(f.pad(0,0,[5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F2']]);
+  f.bridge.step(f.pad(0,0,[4,5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F2'],['keyup','F2']]);
+  f.bridge.step(f.pad(0,0,[4]));
+  assert.equal(f.events.length,2);
+  f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[4]));
+  assert.equal(f.events.at(-1).code,'F1'); assert.equal(f.events.at(-1).type,'keydown');
+  f.bridge.step(f.pad(0,0,[4,9]));
+  assert.ok(f.events.some(e=>e.type==='keyup'&&e.code==='F1'));
+  assert.equal(f.sync.value,'');
+  f.bridge.step(f.pad(0,0,[4]));
+  assert.equal(f.events.filter(e=>e.type==='keydown'&&e.code.startsWith('F')).length,2);
+});
+
+test('left stick hysteresis avoids threshold chatter and releases before reversal',()=>{
+  const f=fixture();
+  for (const x of [0.54,0.56,0.53,0.58,0.36,0.35,0.50,0.56,-0.56,0]) f.bridge.step(f.pad(x));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6'],
+    ['keydown','Numpad6'],['keyup','Numpad6'],
+    ['keydown','Numpad4'],['keyup','Numpad4']]);
+});
+
+test('same-slot device replacement cannot inherit held inputs or activation',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8));
+  f.poll({...f.pad(0,0,[15]),id:'different device'});
+  assert.equal(f.canceled(),1);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Numpad6'],['keyup','Numpad6']]);
+  f.bridge.start(0);
+  f.poll({...f.pad(0,0,[15]),id:'different device'});
+  assert.equal(f.events.length,2);
+  f.poll({...f.pad(),id:'different device'});
+  f.poll({...f.pad(0,0,[15]),id:'different device'});
+  assert.equal(f.events.at(-1).code,'ArrowRight');
+});
+
+test('connection event for reused index stops active polling even with identical device id',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
+  f.callbacks.get('gamepadconnected')({gamepad:{index:1}}); assert.equal(f.canceled(),0);
+  f.callbacks.get('gamepadconnected')({gamepad:{index:0}});
+  assert.equal(f.canceled(),1); assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('malformed or wrong-index snapshots fail closed and stale timers cannot restart controls',()=>{
+  const f=fixture(); f.userActivation(true); f.setPad(undefined);
+  assert.throws(()=>f.bridge.start(0),/unavailable/);
+  f.setPad(f.pad()); f.bridge.start(0); const old=f.callback();
+  f.poll(f.pad()); f.poll(f.pad(0.8));
+  f.poll({...f.pad(0.8),axes:[NaN,0]});
+  assert.equal(f.events.at(-1).type,'keyup');
+  f.setPad(f.pad()); f.bridge.start(0); f.poll(f.pad());
+  const n=f.events.length;
+  f.setPad(f.pad(0.8)); old(); assert.equal(f.events.length,n);
+  f.poll({...f.pad(0.8),index:1}); assert.equal(f.events.length,n);
+  assert.equal(f.canceled(),2);
+});
+
+test('long scheduler gap releases any held movement and inventory and requires neutral reactivation',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.advance(25); f.poll(f.pad());
+  f.advance(25); f.poll(f.pad(0.8,0,[15]));
+  assert.equal(f.events.length,2);
+  f.advance(250); f.poll(f.pad(0.8,0,[15]));
+  assert.equal(f.events.length,2); // strict upper bound, no repeated keydown
+  f.advance(251); f.poll(f.pad(-0.8,0,[14]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],
+    ['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1);
+  f.advance(25); f.poll(f.pad(-0.8,0,[14])); // stale interval
+  assert.equal(f.events.length,4);
+  f.bridge.start(0);
+  f.advance(25); f.poll(f.pad(-0.8,0,[14])); // held button cannot re-arm
+  assert.equal(f.events.length,4);
+  f.advance(25); f.poll(f.pad());
+  f.advance(25); f.poll(f.pad(-0.8));
+  assert.equal(f.events.at(-1).code,'Numpad4');
+  assert.equal(f.events.at(-1).type,'keydown');
+  f.advance(-1); f.poll(f.pad(-0.8)); // invalid backward clock
+  assert.equal(f.events.at(-1).type,'keyup');
+  assert.equal(f.canceled(),2);
+});
+test('pagehide and freeze release active keys and invalidate scheduled callbacks',()=>{
+  const f=fixture(); f.userActivation(true);
+  for(const [handler,event] of [[f.callbacks,'pagehide'],[f.documentCallbacks,'freeze']]) {
+    f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+    const old=f.callback();
+    handler.get(event)();
+    assert.equal(f.events.at(-1).type,'keyup'); assert.equal(f.events.at(-1).code.startsWith('F'),true);
+    const n=f.events.length;
+    f.setPad(f.pad(0.9)); old(); assert.equal(f.events.length,n);
+  }
+  assert.equal(f.canceled(),2);
+});
+
+
+test('trusted gameplay keyboard takes over held controller input before native delivery',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8,0,[15]));
+  const stale=f.callback();
+  // Synthetic controller events do not disarm the bridge.
+  f.callbacks.get('keydown')({type:'keydown',code:'ArrowRight',isTrusted:false});
+  assert.equal(f.canceled(),0);
+  // Unrelated typing is not tracked.
+  f.callbacks.get('keydown')({type:'keydown',code:'KeyA',isTrusted:true});
+  assert.equal(f.canceled(),0);
+  const keyboard={type:'keydown',code:'Numpad6',isTrusted:true};
+  f.callbacks.get('keydown')(keyboard);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],
+    ['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1);
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  const n=f.events.length;
+  f.setPad(f.pad(-0.8)); stale();
+  assert.equal(f.events.length,n);
+  f.callbacks.get('keyup')({type:'keyup',code:'Numpad6',isTrusted:false});
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  f.callbacks.get('keyup')({type:'keyup',code:'Numpad6',isTrusted:true});
+  f.bridge.start(0);
+  f.poll(f.pad(-0.8)); assert.equal(f.events.length,n);
+  f.poll(f.pad()); f.poll(f.pad(-0.8));
+  assert.equal(f.events.at(-1).code,'Numpad4');
+  assert.equal(f.events.at(-1).type,'keydown');
+});
+
+test('trusted prisoner/menu keys keep sync but hand controller ownership to keyboard',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0,0,[5])); assert.equal(f.sync.value,'1');
+  f.callbacks.get('keydown')({type:'keydown',code:'F4',isTrusted:true});
+  assert.equal(f.events.at(-1).code,'F2'); assert.equal(f.events.at(-1).type,'keyup');
+  assert.equal(f.sync.value,'3'); assert.equal(f.canceled(),1);
+  f.callbacks.get('keyup')({type:'keyup',code:'F4',isTrusted:true});
+  f.bridge.start(0); f.poll(f.pad());
+  f.callbacks.get('keyup')({type:'keyup',code:'ArrowRight',isTrusted:true}); // orphan after focus change
+  assert.equal(f.canceled(),2);
+  f.callbacks.get('keydown')({type:'keydown',code:'Escape',isTrusted:true});
+  assert.equal(f.sync.value,'');
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  f.callbacks.get('blur')();
+  f.setPad(f.pad()); f.bridge.start(0); f.poll(f.pad());
+  assert.equal(f.sync.value,'');
+});
+
+test('direct opposing shoulder swaps release old selection without cycling until observed neutral',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'1');
+  f.poll(f.pad(0,0,[4])); // right released and left pressed between polls
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F2'],['keyup','F2']]);
+  f.poll(f.pad(0,0,[5])); f.poll(f.pad(0,0,[4]));
+  assert.equal(f.sync.value,'1'); assert.equal(f.events.length,2);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[4]));
+  assert.equal(f.sync.value,'0'); assert.equal(f.events.at(-1).code,'F1');
+  f.poll(f.pad(0,0,[5])); // reverse direction also releases
+  assert.deepEqual(f.events.slice(2).map(e=>[e.type,e.code]),[['keydown','F1'],['keyup','F1']]);
+  f.poll(f.pad(0,0,[5])); assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'1'); assert.equal(f.events.at(-1).type,'keydown');
+});
+
+
+test('explicit prisoner selector change releases held controls, disarms and requires neutral before resuming',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8,0,[5]));
+  assert.equal(f.sync.value,'1');
+  f.sync.value='2'; f.sync.listeners.get('change')();
+  assert.equal(f.sync.value,'2'); assert.equal(f.canceled(),1);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','F2'],['keyup','Numpad6'],['keyup','F2']]);
+  assert.equal(f.controls.children.at(-1).textContent,'Controller off; prisoner resynced — enable again');
+  f.poll(f.pad(0.8,0,[5]));
+  assert.equal(f.events.length,4);
+  f.bridge.start(0); f.poll(f.pad(0.8,0,[5]));
+  assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'3'); assert.equal(f.events.at(-1).code,'F4');
+  f.poll(f.pad()); assert.equal(f.events.at(-1).type,'keyup');
+});

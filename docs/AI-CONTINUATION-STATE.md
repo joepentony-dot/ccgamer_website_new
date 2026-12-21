@@ -1,3 +1,10 @@
+## 20 December 2026 — Colditz Exploration Edition compatibility pilot (draft only)
+
+- Owner authorised separate [draft PR #3418](https://github.com/joepentony-dot/ccgamer_website_new/pull/3418) on `feature/colditz-exploration-pilot-20261220`, base `92e029189299ad72faecab858d79e5ad33d8d766`, implementation head `31137519a271d13d7cce0b4bb8ee1ea0335efbb3`. Candidate CCG Games subroute unlinked/noindex, explicit local file verification, fixed-EXE byte identity and local ZIP preparation. All four actual local Node tests passed, 48 ZIP entries/CRCs/fixed-EXE hash verified; local Chromium binary unavailable. No game data committed, no runtime embedded, no live/playable/merge claim. Preserve all other workstreams and no expenditure. See [Colditz workstream](ai-work/colditz-exploration-20261220.md); runtime, licensing, fresh-main/CI/review and owner approval remain release gates.
+
+
+- Subsequent private qualification: verified browser-local folder loading and exact guarded patch, 38 local automated groups, six preparation browser cases, actual game/save and synthetic controller polling. Public Play disabled; full natural escape, audible/hardware qualification, runtime licensing, fresh independent review, hosted checks and release approval remain outstanding. Current evidence is maintained in the linked workstream.
+
 ## 20 December 2026 — Content Publisher related-feature verification (PR #3407, not live)
 
 - Exact previous head `2291b84611dd9e4dce03ece0c1f74ee5740d903c` received an independent P2 related-card stale-deployment finding; reproduced and corrected in the existing admin receipt owner. Require matching pinned-main/live related-card projection and actual ordered generated HTML without changing the generator, public assets or editorial sources. 50/50 real watch pages, 200 generator cases, 270/270 combined Node regressions and 12/12 isolated native Chromium scenarios passed; see cumulative register `docs/ai-work/content-publishing-and-music.md`. Fresh independent review/hosted CI/fresh main/owner authorization/protected merge and real authenticated verification remain gates. No production changes or paid expenditure.

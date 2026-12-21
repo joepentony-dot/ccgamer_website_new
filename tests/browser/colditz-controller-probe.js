@@ -1,0 +1,233 @@
+// Private rehearsal only: translate an explicitly selected standard-mapped
+// Gamepad snapshot into distinct movement and inventory keyboard controls.
+// Never loaded on CCG production. No game data or network access.
+(() => {
+  const keys = Object.freeze({
+    Numpad8: ['8',104,3], Numpad2: ['2',98,3],
+    Numpad4: ['4',100,3], Numpad6: ['6',102,3], Numpad5: ['5',101,3],
+    ArrowUp: ['ArrowUp',38,0], ArrowDown: ['ArrowDown',40,0],
+    ArrowLeft: ['ArrowLeft',37,0], ArrowRight: ['ArrowRight',39,0],
+    Space: [' ',32,0], F9: ['F9',120,0], F10: ['F10',121,0],
+    F1: ['F1',112,0], F2: ['F2',113,0], F3: ['F3',114,0], F4: ['F4',115,0], F5: ['F5',116,0],
+    Escape: ['Escape',27,0]
+  });
+  const active = new Set();
+  // Keyboard and the controller ultimately share one guest keyboard. They
+  // must not both own a mapped key (SDL cannot tell which source released it).
+  const keyboardHeld = new Set();
+  let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
+  let waitingNeutral = false, session = 0;
+  const engageThreshold = 0.55, releaseThreshold = 0.35;
+  // Do not continue sending a held action across a long scheduler stall.
+  // A foreground 25ms poll can tolerate ordinary jitter; after 250ms
+  // without a poll the physical state was not observed for too long.
+  const maxPollGapMs = 250;
+  function validPad(pad) {
+    return pad?.mapping === 'standard' && pad.connected === true &&
+      Number.isInteger(pad.index) && pad.index >= 0 && typeof pad.id === 'string' &&
+      pad.axes?.length >= 2 && [pad.axes[0],pad.axes[1]].every(a => Number.isFinite(a) && Math.abs(a) <= 1) &&
+      pad.buttons?.length >= 16 && Array.from(pad.buttons).every(b => typeof b?.pressed === 'boolean');
+  }
+  function activeStatus() {
+    return prisoner === null ? 'Controller active; select current prisoner' : 'Controller active';
+  }
+  function setPrisoner(value) {
+    prisoner = Number.isInteger(value) && value >= 0 && value <= 3 ? value : null;
+    if (prisoner === null) shoulderKey = null;
+    const sync = document.querySelector('select[aria-label="Current prisoner (for shoulder cycling)"]');
+    if (sync) sync.value = prisoner === null ? "" : String(prisoner);
+    if (status && timer !== null && !waitingNeutral) status.textContent = activeStatus();
+  }
+  function emit(code, down) {
+    const [key,keyCode,location] = keys[code];
+    // SDL/Emscripten consumes DOM keyCode and location, not key text alone.
+    const evt = new KeyboardEvent(down ? 'keydown' : 'keyup',
+      {key, code, keyCode, which:keyCode, location, bubbles:true, cancelable:true, repeat:false});
+    const canvas = document.querySelector('.emscripten_border canvas:not([style*="display: none"])');
+    (canvas || document).dispatchEvent(evt);
+  }
+  function release() {
+    for (const code of active) emit(code, false);
+    active.clear();
+    lastLeft = lastRight = false;
+    shoulderKey = null;
+  }
+  function step(pad) {
+    if (!validPad(pad) || document.hidden || !document.hasFocus()) {
+      release(); return [];
+    }
+    const button = n => Boolean(pad.buttons?.[n]?.pressed);
+    const axis = n => Number.isFinite(pad.axes?.[n]) ? pad.axes[n] : 0;
+    const desired = new Set();
+    // Left stick is movement; D-pad is inventory/actions; never conflate them.
+    // Hysteresis prevents repeated SDL key edges when a stick jitters around
+    // the engage threshold. A reversal releases the old direction first.
+    for (const [code,value] of [['Numpad4',-axis(0)],['Numpad6',axis(0)],
+                               ['Numpad8',-axis(1)],['Numpad2',axis(1)]]) {
+      if (value > (active.has(code) ? releaseThreshold : engageThreshold)) desired.add(code);
+    }
+    for (const [b, code] of [[0,'Numpad5'],[1,'Space'],[2,'F10'],[3,'F9'],[8,'F5'],[9,'Escape']]) {
+      if (button(b)) desired.add(code);
+    }
+    // Opposite D-pad buttons must never emit contradictory inventory actions.
+    if (button(12) !== button(13)) desired.add(button(12) ? 'ArrowUp' : 'ArrowDown');
+    if (button(14) !== button(15)) desired.add(button(14) ? 'ArrowLeft' : 'ArrowRight');
+    // The original menu may load a save with a different current nation.
+    // No private guest-memory inspection or guessed initial prisoner.
+    if (button(9) && !active.has('Escape')) setPrisoner(null);
+    const left = button(4), right = button(5);
+    // A poll may see right-only followed directly by left-only (or vice
+    // versa), without observing the neutral/chord in between. Release the
+    // old selection immediately without accepting the new one. Only a
+    // genuinely observed neutral snapshot can re-arm shoulder selection.
+    if (left !== lastLeft || right !== lastRight) shoulderKey = null;
+    if (prisoner !== null && !button(9) && left !== right && !lastLeft && !lastRight) {
+      setPrisoner((prisoner + (right && !lastRight ? 1 : 3)) % 4);
+      shoulderKey = 'F' + (prisoner + 1);
+    }
+    // A conflicting chord releases any prior selection; require both buttons
+    // to return to neutral before another prisoner switch can begin.
+    if (left === right || button(9)) shoulderKey = null;
+    if (shoulderKey) desired.add(shoulderKey);
+    lastLeft = left; lastRight = right;
+    for (const code of active) if (!desired.has(code)) emit(code,false);
+    for (const code of desired) if (!active.has(code)) emit(code,true);
+    active.clear(); for (const code of desired) active.add(code);
+    return [...active];
+  }
+  function stop() {
+    if (timer !== null) clearInterval(timer);
+    ++session;
+    timer = null; index = null; waitingNeutral = false; release();
+    if (status) status.textContent = 'Controller off';
+  }
+  function start(selectedIndex) {
+    if (!navigator.userActivation?.isActive || !Number.isInteger(selectedIndex) || selectedIndex < 0) {
+      throw Error('Controller requires explicit user activation and selected index');
+    }
+    stop();
+    if (keyboardHeld.size) throw Error('Release gameplay keyboard keys before enabling controller');
+    const selected = navigator.getGamepads()[selectedIndex];
+    if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
+    index = selectedIndex; waitingNeutral = true;
+    const selectedId = selected.id, selectedSession = session;
+    if (status) status.textContent = 'Release controller buttons to start';
+    let lastPoll = performance.now();
+    timer = setInterval(() => {
+      // Ignore a callback queued by an earlier, already stopped activation.
+      if (selectedSession !== session) return;
+      try {
+        const now = performance.now();
+        if (!Number.isFinite(now) || !Number.isFinite(lastPoll) || now < lastPoll || now - lastPoll > maxPollGapMs) {
+          stop();
+          if (status) status.textContent = 'Controller off; polling interrupted — enable again';
+          return;
+        }
+        lastPoll = now;
+        const pad = navigator.getGamepads()[selectedIndex];
+        if (!validPad(pad) || pad.index !== selectedIndex || pad.id !== selectedId ||
+            document.hidden || !document.hasFocus()) { stop(); return; }
+        if (waitingNeutral) {
+          if (Array.from(pad.buttons).some(b => b.pressed) ||
+              Math.abs(pad.axes[0]) > releaseThreshold || Math.abs(pad.axes[1]) > releaseThreshold) return;
+          waitingNeutral = false;
+          if (status) status.textContent = activeStatus();
+        }
+        step(pad);
+      } catch { stop(); }
+    }, 25);
+  }
+  // Stop polling on focus loss; require an explicit new activation rather than
+  // reviving a previously held button when focus returns.
+  function stopForLifecycle() {
+    stop();
+    // Key releases may take place off-document. A new explicit activation
+    // is required; do not permanently retain an unobservable keyboard state.
+    keyboardHeld.clear();
+  }
+  addEventListener('blur', stopForLifecycle);
+  // Lifecycle changes can suspend timers without a blur event. Never carry
+  // active guest input through a frozen document or a back/forward restore.
+  addEventListener('pagehide', stopForLifecycle);
+  document.addEventListener('freeze', stopForLifecycle);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopForLifecycle(); });
+  function keyboardTakeover(e) {
+    // Browser-generated keyboard events (including real Playwright input)
+    // are trusted; our own dispatched controller events are not. Observe only
+    // mapped gameplay keys, not arbitrary text typed into the page.
+    if (!e.isTrusted || !Object.hasOwn(keys, e.code)) return;
+    if (e.type === 'keydown') keyboardHeld.add(e.code);
+    else keyboardHeld.delete(e.code);
+    // The capture listener releases synthetic keys BEFORE this native edge
+    // reaches the guest. Never cancel the physical keyboard event itself.
+    // An orphan trusted keyup can arrive after a refocus, so disarm on it too.
+    if (timer !== null) {
+      stop();
+      if (status) status.textContent = 'Controller off; keyboard in use — enable again';
+    }
+  }
+  addEventListener('keyup', keyboardTakeover, true);
+  addEventListener('keydown', e => {
+    keyboardTakeover(e);
+    if (e.code === 'Escape') setPrisoner(null);
+    else if (/^F[1-4]$/.test(e.code)) {
+      setPrisoner(Number(e.code[1]) - 1);
+    }
+  }, true);
+  // A replacement with the same public id can reuse an index. A connect
+  // event for the active slot also invalidates its prior explicit activation.
+  for (const event of ['gamepadconnected','gamepaddisconnected']) {
+    addEventListener(event, e => { if (e.gamepad.index === index) stop(); });
+  }
+  function mount() {
+    if (status) return;
+    const container = document.getElementById('controls');
+    if (!container) throw Error('Missing private runtime controls');
+    const sync = document.createElement('select');
+    sync.setAttribute('aria-label', 'Current prisoner (for shoulder cycling)');
+    const placeholder = document.createElement('option');
+    placeholder.value = ''; placeholder.textContent = 'Select current prisoner'; sync.append(placeholder);
+    for (const [i,name] of ['British','French','American','Polish'].entries()) {
+      const option = document.createElement('option'); option.value = String(i); option.textContent = name; sync.append(option);
+    }
+    sync.value = prisoner === null ? '' : String(prisoner);
+    sync.addEventListener('change', () => {
+      // The selector is an explicit assertion of the current guest nation,
+      // not a guest selection action. Release any old held selection first;
+      // prevent the next poll from acting on a changed baseline mid-press.
+      const value = sync.value;
+      const wasActive = timer !== null;
+      if (wasActive) stop();
+      setPrisoner(value === '' ? null : Number(value));
+      if (wasActive) status.textContent = 'Controller off; prisoner resynced — enable again';
+    });
+    const enable = document.createElement('button');
+    const disable = document.createElement('button');
+    status = document.createElement('span');
+    enable.textContent = 'Enable controller';
+    disable.textContent = 'Disable controller';
+    status.textContent = 'Controller off';
+    status.setAttribute('role','status');
+    enable.addEventListener('click', () => {
+      const pads = Array.from(navigator.getGamepads?.() || []).filter(validPad);
+      if (pads.length !== 1) {
+        stop();
+        status.textContent = pads.length ? 'Connect only one standard controller' : 'No standard controller detected';
+        return;
+      }
+      setPrisoner(sync.value === '' ? null : Number(sync.value));
+      try { start(pads[0].index); }
+      catch {
+        stop();
+        status.textContent = keyboardHeld.size
+          ? 'Release gameplay keyboard keys, then enable controller again'
+          : 'Selected controller unavailable; try again';
+      }
+      enable.blur();
+    });
+    disable.addEventListener('click', stop);
+    container.append(sync,enable,disable,status);
+  }
+  // Exposed only by explicit Playwright init script, never by production host.
+  window.ccgPrivateController = Object.freeze({start, stop, release, step, mount});
+})();

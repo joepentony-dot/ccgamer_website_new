@@ -1,0 +1,280 @@
+// Private developer rehearsal for an independently reviewed Boxedwine Web build.
+// Never deploy this server or its game/runtime files to CCG production.
+// No external downloads, public listener, persistence, or third-party handoff.
+import { createServer } from 'node:http';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFile, realpath, stat, open } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { resolve, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { deriveLocalFolderRuntime } from './colditz-local-shell.mjs';
+import { derivePinnedWorklet, workletName } from './colditz-audio-worklet.mjs';
+import { sourceFiles } from '../games/ccg-games/colditz-exploration/manifest.mjs';
+import { prepareFolder, createZip, fixedName } from '../games/ccg-games/colditz-exploration/package.mjs';
+
+const PRIVATE_APP = 'ccg-colditz-private.zip';
+const MAX_RUNTIME_BYTES = 384 * 1024 * 1024;
+const MAX_MANIFEST_BYTES = 128 * 1024;
+const LOCAL_READ_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0);
+const SHA = /^[a-f0-9]{64}$/;
+const NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
+const MIME = new Map(Object.entries({
+  html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8',
+  mjs:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8',
+  wasm:'application/wasm', zip:'application/zip', json:'application/json',
+  txt:'text/plain; charset=utf-8', png:'image/png', ico:'image/x-icon',
+  data:'application/octet-stream', bin:'application/octet-stream',
+  mem:'application/octet-stream', svg:'image/svg+xml'
+}));
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const safePath = name => typeof name === 'string' && name.split('/').every(s => NAME.test(s) && s !== '.' && s !== '..');
+const ext = name => name.split('.').at(-1).toLowerCase();
+
+// Read only the expected bytes from an already-opened regular file. An
+// exact digest is still required by the caller; a successful read is not
+// evidence of runtime or media rights. Kept exported for synthetic boundary
+// tests of short reads, growth and mutation without racing real private files.
+export async function readOpenedExactBytes(handle, size, name, initial) {
+  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_RUNTIME_BYTES ||
+      !initial.isFile() || initial.size !== size) throw Error('Local file size/type mismatch: ' + name);
+  const bytes = Buffer.allocUnsafe(size);
+  let offset = 0;
+  while (offset < size) {
+    const length = Math.min(1024 * 1024, size - offset);
+    const {bytesRead} = await handle.read(bytes, offset, length, offset);
+    if (!Number.isInteger(bytesRead) || bytesRead <= 0 || bytesRead > length)
+      throw Error('Local file changed: ' + name);
+    offset += bytesRead;
+  }
+  const tail = Buffer.alloc(1);
+  if ((await handle.read(tail, 0, 1, size)).bytesRead !== 0)
+    throw Error('Local file changed: ' + name);
+  const final = await handle.stat();
+  if (!final.isFile() || final.size !== initial.size ||
+      final.dev !== initial.dev || final.ino !== initial.ino ||
+      final.mtimeMs !== initial.mtimeMs || final.ctimeMs !== initial.ctimeMs)
+    throw Error('Local file changed: ' + name);
+  return bytes;
+}
+
+async function checkedLocalFile(root, name, size) {
+  if (!safePath(name) && !sourceFiles.some(spec => spec.path === name)) throw Error('Unsafe file path');
+  const path = resolve(root, name);
+  const actual = await realpath(path);
+  const rel = relative(root, actual);
+  // Disallow symlinks (including intermediate links) and any escape.
+  if (rel !== name.split('/').join(sep)) throw Error('Path escapes or aliases the selected folder');
+  // Do not stat one pathname then perform an unbounded readFile on a
+  // potentially different object. Open first (no final symlink or blocking
+  // FIFO on supported hosts), inspect that handle, and bound the reads.
+  const handle = await open(actual, LOCAL_READ_FLAGS);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size !== size) throw Error('Local file size/type mismatch: ' + name);
+    const current = await realpath(path);
+    const currentInfo = await stat(current);
+    if (current !== actual || currentInfo.dev !== info.dev || currentInfo.ino !== info.ino)
+      throw Error('Path escapes or aliases the selected folder');
+    return await readOpenedExactBytes(handle, size, name, info);
+  } finally {
+    await handle.close();
+  }
+}
+
+// The CLI manifest itself is also private input. Bound reads on the opened
+// descriptor before parsing; a late file growth cannot exceed the cap.
+export async function readLocalRuntimeManifest(path) {
+  const handle = await open(path, LOCAL_READ_FLAGS);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size < 1 || info.size > MAX_MANIFEST_BYTES)
+      throw Error('Invalid manifest size/type');
+    return JSON.parse((await readOpenedExactBytes(handle, info.size, 'runtime manifest', info)).toString('utf8'));
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function buildLocalGamePackage(originalFolder, { experimentalDropGuard = false } = {}) {
+  const root = await realpath(originalFolder);
+  const files = await Promise.all(sourceFiles.map(async spec => {
+    // Only allowlisted original files are ever read; ignored files are not enumerated.
+    const data = await checkedLocalFile(root, spec.path, spec.size);
+    return { webkitRelativePath: 'original/' + spec.path, size: data.length,
+      arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) };
+  }));
+  const entries = await prepareFolder(files);
+  if (experimentalDropGuard) {
+    const { guardFullDrop } = await import('./colditz-drop-guard.mjs');
+    const executable = entries.find(entry => entry.path === fixedName);
+    executable.bytes = await guardFullDrop(executable.bytes);
+  }
+  return Buffer.from(await createZip(entries).arrayBuffer());
+}
+
+// The manifest is deliberately not generated from unknown downloads by this tool.
+// An independently reviewed exact upstream build must have its revision and file
+// digests pinned separately. Pinning bytes alone does not prove trust or compatibility.
+export async function readPinnedRuntime(runtimeFolder, manifest) {
+  if (manifest?.schema !== 1 || manifest.mode !== 'single-threaded-non-jit' || manifest.source !== 'https://github.com/danoon2/Boxedwine' ||
+      !/^[a-f0-9]{40}$/.test(manifest.revision || '') ||
+      !NAME.test(manifest.root || '') || !manifest.root.endsWith('.zip') ||
+      !Array.isArray(manifest.files) || !manifest.files.length || manifest.files.length > 200) {
+    throw Error('An exact reviewed Boxedwine Web runtime manifest is required');
+  }
+  const root = await realpath(runtimeFolder);
+  const files = new Map();
+  let total = 0;
+  for (const entry of manifest.files) {
+    if (!entry || !safePath(entry.path) || !MIME.has(ext(entry.path)) ||
+        (entry.path === PRIVATE_APP || entry.path === workletName) || files.has(entry.path) ||
+        !Number.isSafeInteger(entry.size) || entry.size < 1 ||
+        !SHA.test(entry.sha256 || '')) throw Error('Invalid runtime file entry');
+    total += entry.size;
+    if (total > MAX_RUNTIME_BYTES) throw Error('Runtime exceeds private rehearsal memory budget');
+    const bytes = await checkedLocalFile(root, entry.path, entry.size);
+    if (hash(bytes) !== entry.sha256) throw Error('Runtime digest mismatch: ' + entry.path);
+    files.set(entry.path, bytes);
+  }
+  if (!files.has('boxedwine.html') || !files.has(manifest.root) ||
+      ![...files.keys()].some(n => ext(n) === 'wasm') ||
+      ![...files.keys()].some(n => ext(n) === 'js')) throw Error('Incomplete Boxedwine Web build');
+  return { files, rootName: manifest.root };
+}
+
+const headers = {
+  'Cache-Control':'no-store',
+  'Referrer-Policy':'no-referrer',
+  'X-Content-Type-Options':'nosniff',
+  'Cross-Origin-Opener-Policy':'same-origin',
+  'Cross-Origin-Embedder-Policy':'require-corp',
+  'Cross-Origin-Resource-Policy':'same-origin',
+  'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  // The upstream runtime has inline controls and compiled WASM. Only local
+  // sources are allowed; this is a temporary isolated loopback origin.
+  'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+};
+
+function getRange(value, size) {
+  if (value === undefined) return [0, size - 1, false];
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value);
+  if (!match || (!match[1] && !match[2])) return null;
+  let start, end;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix < 1) return null;
+    start = Math.max(0, size - suffix); end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= size) return null;
+  return [start, end, true];
+}
+
+export async function launchLocalRuntime(runtime, applicationZip, { experimentalAudio = false, browserLocalFolder = false } = {}) {
+  // Called only with readPinnedRuntime + buildLocalGamePackage in the CLI.
+  // Tests may inject tiny synthetic buffers; public code never accepts network input.
+  const files = browserLocalFolder ? deriveLocalFolderRuntime(runtime.files) : new Map(runtime.files);
+  if (files.has(PRIVATE_APP)) throw Error('Reserved application path');
+  if (files.has(workletName)) throw Error('Reserved worklet path');
+  if (experimentalAudio) files.set(workletName, derivePinnedWorklet(files.get('boxedwine.js')));
+  if (browserLocalFolder) {
+    if (applicationZip !== null || !experimentalAudio) throw Error('Private browser folder mode must not receive server game bytes');
+    const sourceModules = {
+      'ccg-local-folder.mjs': './colditz-browser-local-folder.mjs',
+      'package.mjs': '../games/ccg-games/colditz-exploration/package.mjs',
+      'manifest.mjs': '../games/ccg-games/colditz-exploration/manifest.mjs',
+      'drop-guard.mjs': './colditz-drop-guard.mjs'
+    };
+    for (const [name, path] of Object.entries(sourceModules)) {
+      if (files.has(name)) throw Error('Reserved local-folder module path');
+      let bytes = await readFile(new URL(path, import.meta.url));
+      if (name === 'drop-guard.mjs') bytes = Buffer.from(bytes.toString('utf8').replace('../games/ccg-games/colditz-exploration/package.mjs', './package.mjs'));
+      files.set(name, bytes);
+    }
+  } else {
+    files.set(PRIVATE_APP, applicationZip);
+  }
+  const prefix = '/' + randomBytes(24).toString('hex') + '/';
+  const params = new URLSearchParams({
+    root: runtime.rootName, app: PRIVATE_APP, p: fixedName,
+    w: 'c:/files', storage:'memory', rootfs:'memory', network:'off',
+    auto:'false', 'jit-record':'false', 'wine-override':'nomono'
+  });
+  const launchPath = prefix + 'boxedwine.html?' + params;
+  let origin, host;
+  const server = createServer((request, response) => {
+    const reject = code => { response.writeHead(code, headers); response.end(); };
+    if (request.headers.host !== host ||
+        (request.headers.origin !== undefined && request.headers.origin !== origin) ||
+        (request.headers['sec-fetch-site'] !== undefined &&
+         !['same-origin','none'].includes(request.headers['sec-fetch-site']))) return reject(403);
+    if (!['GET','HEAD'].includes(request.method)) return reject(405);
+    // Match raw paths: do not decode, normalise, traverse, expose directories,
+    // or serve anything outside the in-memory allowlist.
+    const path = (request.url || '').split('?')[0];
+    if (!path.startsWith(prefix)) return reject(404);
+    const name = path.slice(prefix.length);
+    // Prevent altered launch parameters from enabling networking, persistence,
+    // arbitrary images, overlays or an alternate executable.
+    if (name === 'boxedwine.html' && request.url !== launchPath) return reject(403);
+    const bytes = files.get(name);
+    if (!bytes) return reject(404);
+    const range = getRange(request.headers.range, bytes.length);
+    if (!range) {
+      response.writeHead(416, {...headers, 'Content-Range':'bytes */' + bytes.length});
+      return response.end();
+    }
+    const [start, end, partial] = range;
+    response.writeHead(partial ? 206 : 200, {
+      ...headers, 'Content-Type': MIME.get(ext(name)),
+      'Content-Length': end - start + 1, 'Accept-Ranges':'bytes',
+      ...(partial ? {'Content-Range':`bytes ${start}-${end}/${bytes.length}`} : {})
+    });
+    response.end(request.method === 'HEAD' ? undefined : bytes.subarray(start, end + 1));
+  });
+  // Ephemeral, IPv4 loopback only; never expose via a proxy/tunnel.
+  await new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', ok);
+  });
+  host = '127.0.0.1:' + server.address().port;
+  origin = 'http://' + host;
+  return {
+    url: origin + launchPath,
+    close: () => new Promise((ok, fail) => {
+      server.close(error => error ? fail(error) : ok());
+      server.closeAllConnections();
+    })
+  };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args[0] === '--reviewed-runtime-browser-folder-rehearsal' && args.length === 3) {
+    const [, runtimeDir, manifestPath] = args;
+    const runtime = await readPinnedRuntime(runtimeDir, await readLocalRuntimeManifest(manifestPath));
+    const pilot = await launchLocalRuntime(runtime, null, { experimentalAudio:true, browserLocalFolder:true });
+    console.log('Private browser-only local folder rehearsal. No game files on server.');
+    console.log(pilot.url);
+    for (const signal of ['SIGINT','SIGTERM']) process.once(signal, async () => { await pilot.close(); });
+    return;
+  }
+  if (args.length !== 4 || !['--reviewed-runtime-rehearsal', '--reviewed-runtime-audio-rehearsal', '--reviewed-runtime-drop-guard-rehearsal'].includes(args[0])) {
+    throw Error('Usage: node scripts/colditz-runtime-host.mjs --reviewed-runtime-rehearsal (or --reviewed-runtime-audio-rehearsal or --reviewed-runtime-drop-guard-rehearsal) ORIGINAL_FOLDER BOXEDWINE_WEB_FOLDER REVIEWED_MANIFEST.json');
+  }
+  const [ , original, runtimeDir, manifestPath] = args;
+  const manifest = await readLocalRuntimeManifest(manifestPath);
+  const runtime = await readPinnedRuntime(runtimeDir, manifest);
+  const app = await buildLocalGamePackage(original, { experimentalDropGuard: args[0] === '--reviewed-runtime-drop-guard-rehearsal' });
+  const pilot = await launchLocalRuntime(runtime, app, { experimentalAudio: args[0] !== '--reviewed-runtime-rehearsal' });
+  console.log('Private loopback rehearsal only — NOT qualified or published.');
+  console.log('Open the following URL in a fresh private browser window on this computer, then select Start.');
+  console.log(pilot.url);
+  console.log('Close the browser tab and press Ctrl+C to discard the in-memory session.');
+  for (const signal of ['SIGINT','SIGTERM']) process.once(signal, async () => { await pilot.close(); });
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+}
