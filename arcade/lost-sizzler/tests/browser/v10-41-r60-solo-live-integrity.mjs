@@ -34,12 +34,27 @@ try{
   await page.click("#solo-btn");
   await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="playing"&&playMode==="solo"&&Boolean(p1)&&Boolean(host)&&window.movePlayer?.__ccgV141R60CadenceSeal===true&&window.update?.__ccgV141R60TimeSmoothing===true,null,{timeout:30000});
   // A one-tick sighting is not enough: the final Solo host must retain exactly one CCG across the guarded R60 owner cadence.
-  await page.waitForFunction(()=>{
+  try{
+    await page.waitForFunction(()=>{
     const count=(host?.enemies||[]).filter(enemy=>String(enemy?.follower?.name||"").toUpperCase()==="CCG").length,now=performance.now();
     if(count!==1){window.__ccgR60StableCcgSince=0;return false}
     if(!Number(window.__ccgR60StableCcgSince||0))window.__ccgR60StableCcgSince=now;
     return now-Number(window.__ccgR60StableCcgSince||0)>=200
-  },null,{timeout:5000,polling:25});
+    },null,{timeout:5000,polling:25});
+  }catch(error){
+    // Preserve the exact roster and cadence assertion. Capture the actual
+    // failing random run rather than changing its seed or retrying it.
+    const evidence=await page.evaluate(()=>{
+      const api=window.CCGLostSizzlerV141R60LivePlayIntegrity,rows=host?.enemies||[];
+      return {seed:run?.seed,floor:run?.floor,floorSeed:run?String(PGR.floorSeed(run)):"",mode,playMode,runActive:document.body.dataset.runActive,tutorialActive:document.body.dataset.tutorialActive,hidden:document.hidden,stableSince:window.__ccgR60StableCcgSince||0,
+        ccg:rows.filter(enemy=>String(enemy?.follower?.name||"").toUpperCase()==="CCG").map(enemy=>({id:enemy.id,x:enemy.x,y:enemy.y,alive:enemy.alive})),
+        named:rows.filter(enemy=>enemy?.follower||enemy?.championName||enemy?.namedEnemy||enemy?.ccgBoss).map(enemy=>({id:enemy.id,name:enemy.follower?.name||enemy.championName||enemy.namedEnemy||"",alive:enemy.alive,roomId:W.roomAt(world,enemy.x,enemy.y)})),
+        deepRooms:(world?.rooms||[]).filter(room=>room&&!room.sanctuary&&Number(room.depth||0)>2).map(room=>({id:room.id,depth:room.depth})),
+        owner:{insertions:api?.state?.ccgInsertions,installed:api?.state?.installed,lastError:api?.state?.lastError,startWrapped:api?.state?.startWrapped}};
+    });
+    console.error("[r60 Solo] failed stable roster evidence: "+JSON.stringify(evidence));
+    throw error;
+  }
 
   console.log("[r60 Solo] AZALEA portrait and CCG roster must be restored");
   const roster=await page.evaluate(()=>{

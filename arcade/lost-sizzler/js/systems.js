@@ -819,7 +819,7 @@ window.CCGSystems=(()=>{
       if(map?.[y]?.[x]!==0)continue;
       if((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0))entrances.push({x,y});
     }
-    const safe=c=>map?.[c.y]?.[c.x]===0&&!entrances.some(e=>Math.abs(e.x-c.x)+Math.abs(e.y-c.y)<=2);
+    const safe=c=>map?.[c.y]?.[c.x]===0&&!blocked?.has(`${c.x},${c.y}`)&&!entrances.some(e=>Math.abs(e.x-c.x)+Math.abs(e.y-c.y)<=2);
     if(["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
     const cells=r461GalleryCells(room,map,type,variant);
     if(type!=="arrows")return cells.filter(safe);
@@ -885,11 +885,12 @@ window.CCGSystems=(()=>{
     for(const {room,type,cells,i,primary} of placements){
       const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"}};
       const profile=profiles[type],groups=profile?Math.max(...cells.map(q=>q.group))+1:type==="embers"?2:type==="blade"?3:4,mechanism=type==="arrows"?cells:[];
-      const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING",...(profile||{})};
+      const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING",...(profile||{}),r489CanonicalGallery:true};
       host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
-      if(profile)for(const q of cells)used.add(cell(q.x,q.y));
+      // Reserve every mechanism footprint, including complete legacy crossbow lanes.
+      for(const q of cells)used.add(cell(q.x,q.y));
       // Reserve guards for normal galleries, not compact safety fallbacks.
-      const guardSpace=!profile||Array.from({length:Math.max(0,room.h-1)},(_,y)=>y+room.y+1).some(y=>Array.from({length:Math.max(0,room.w-1)},(_,x)=>x+room.x+1).some(x=>world.map[y]?.[x]===0&&!used.has(cell(x,y))));
+      const guardSpace=Array.from({length:Math.max(0,room.h-1)},(_,y)=>y+room.y+1).some(y=>Array.from({length:Math.max(0,room.w-1)},(_,x)=>x+room.x+1).some(x=>world.map[y]?.[x]===0&&!used.has(cell(x,y))));
       if(primary&&guardSpace){const q=freeInRoom(world,room,used),hp=10+floor*2,armour=5+floor;host.enemies.push({id:`archive-knight-${floor}-${i}`,...q,kind:"knight",hp,maxHp:hp,armor:armour,maxArmor:armour,alive:true,aiState:"idle",facing:{x:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:980,attackCooldown:800,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,knight:true,meleeOnly:true,moveSpeedScale:1.18})}
     }
 
@@ -1256,7 +1257,9 @@ window.CCGSystems=(()=>{
     const lootOccupied=new Set([...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.shops||[]),...(host.npcs||[]),...(host.switches||[]),...(host.shrines||[]),world.start,world.exit].filter(Boolean).map(q=>cell(q.x,q.y)));
     for(const item of host.items||[]){
       if(!item||!forbiddenLoot.has(cell(item.x,item.y)))continue;
-      const room=world.rooms[W.roomAt(world,item.x,item.y)];
+      // Corridor-side thresholds are outside roomAt; use the actual unlocked door owner.
+      const door=(host.doors||[]).find(d=>d.x===item.x&&d.y===item.y);
+      const room=world.rooms[W.roomAt(world,item.x,item.y)]||(door&&!door.locked?world.rooms.find(r=>r.id===door.roomId):null);
       if(!room)continue;
       const candidates=[];
       for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
@@ -1264,7 +1267,7 @@ window.CCGSystems=(()=>{
         if(world.map[y]?.[x]===0&&!forbiddenLoot.has(k)&&!lootOccupied.has(k)&&W.playerWalkable(world.map,x,y,host))candidates.push({x,y});
       }
       candidates.sort((a,b)=>md(a,item)-md(b,item)||a.y-b.y||a.x-b.x);
-      if(!candidates.length&&["ammo","health","credits","xpOrb","torch","potion"].includes(item.kind)){
+      if(!candidates.length&&["ammo","health","credits","xpOrb","torch","potion","armour","weapon","rapid","teleport","mana"].includes(item.kind)){
         // Prefer a nearby alternative room over leaving a pickup on a hazard.
         for(const other of world.rooms||[]){
           if(!other||other.id===room.id||other.optional||other.sigilRoom||other.dangerous||other.id===world.exitRoomId)continue;
