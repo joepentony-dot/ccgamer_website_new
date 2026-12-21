@@ -76,6 +76,7 @@ try{
     p1.inventorySlots=5;p1.inventoryCapacityVersion=2;p1.magicSacks=0;
     p1.inventory=Array.from({length:PGR.inventoryCapacity(p1)},(_,index)=>({kind:"torch",name:"Reserve Torch "+(index+1),qty:PGR.stackLimit({kind:"torch"},p1)}));
     if(PGR.inventoryCanAdd(p1,{kind:"potion",qty:1}))throw new Error("Full chest fixture has spare capacity");
+    const torchCountBefore=PGR.inventoryKindCount(p1,"torch"),torchStackLimit=PGR.stackLimit({kind:"torch"},p1);
     const row={id:"r56-full-chest",x:p1.x,y:p1.y,active:true,locked:false,mimic:false,depth:2,
       loot:{kind:"potion",amount:1,qty:1,rarity:"COMMON",name:"COMMON Restoration Potion"}};
     host.chests=[row];
@@ -95,7 +96,7 @@ try{
       retainedActive=Boolean(retainedToast&&toastTimer>0),
       queuedHeld=toastQueue.some(entry=>/INVENTORY FULL|CHEST HELD/i.test(String(entry?.title||"")));
     return{result,opened:Boolean(row.opened),active:row.active,lootName:row.loot?.name,
-      inventory:(p1.inventory||[]).map(item=>item.kind),torchCount:PGR.inventoryKindCount(p1,"torch"),scoreGain:Number(score)-scoreBefore,
+      inventory:(p1.inventory||[]).map(item=>item.kind),torchCount:PGR.inventoryKindCount(p1,"torch"),torchCountBefore,torchStackLimit,scoreGain:Number(score)-scoreBefore,
       toast,calls,majorActive,
       majorPreserved:!majorActive||majorBefore===majorPanel?.querySelector(".major-copy b")?.textContent,
       retainedActive,queuedHeld};
@@ -105,7 +106,9 @@ try{
   assert.equal(fullChest.active,true);
   assert.equal(fullChest.lootName,"COMMON Restoration Potion","blocked chest must retain the uncollected reward");
   assert.deepEqual(fullChest.inventory,["torch","torch","torch","torch","torch"],"full chest must not mutate inventory");
-  assert.equal(fullChest.torchCount,15,"held chest must preserve all reserve torches");
+  assert.equal(fullChest.torchStackLimit,5,"R488 base reserve torch capacity must be five");
+  assert.equal(fullChest.torchCountBefore,25,"full chest fixture must hold five full reserve torch stacks");
+  assert.equal(fullChest.torchCount,fullChest.torchCountBefore,"held chest must preserve all reserve torches");
   assert.equal(fullChest.scoreGain,0,"held chest must not grant farmable score");
   assert.ok(fullChest.calls.some(title=>/INVENTORY FULL|CHEST HELD/i.test(title)),
     `the actual chest owner must attempt inventory-full feedback: ${JSON.stringify(fullChest)}`);
