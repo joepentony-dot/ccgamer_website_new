@@ -49,6 +49,9 @@ function seededMask(m,policy,frame){
  if(t<policy.firstJump)return 8;
  if(t<policy.firstJump+policy.gap)return 0;
  if(t<policy.firstJump+policy.gap+policy.secondJump)return 8;
+ // Artifact 17358815821 shows a narrow floor spike at x=140 in the
+ // black room at 18001. Probe earlier RIGHT pulses on that route only.
+ if(policy.spikeFrame&&frame>=policy.spikeFrame&&frame<policy.spikeFrame+25)return 8;
  return screenMask(m,policy);
 }
 // Prior artifacts 17333914640 and 17334351733 show that constant and
@@ -57,8 +60,9 @@ function seededMask(m,policy,frame){
 // player to hold left to stop and right to jump. Frame samples identify
 // falling white vertical hazards and the brown player sprite.
 // Gap 24 cleared the red pit room and reached the blue room, artifact 17358225670.
-const policies=[0,...[0,56,64,72].map(darkJump=>({mode:'seeded-vision',firstJump:25,gap:24,secondJump:25,distance:100,jump:48,darkJump}))];
-const label=d=>typeof d==='number'?String(d):`seeded-jump-${d.firstJump}-gap-${d.gap}-jump-${d.secondJump}-dark-${d.darkJump}`;
+const policies=[0,...[0,56].map(darkJump=>({mode:'seeded-vision',firstJump:25,gap:24,secondJump:25,distance:100,jump:48,darkJump}))];
+for(const spikeFrame of [17936,17948,17960,17972])policies.push({...policies[2],spikeFrame});
+const label=d=>typeof d==='number'?String(d):`seeded-jump-${d.firstJump}-gap-${d.gap}-jump-${d.secondJump}-dark-${d.darkJump}${d.spikeFrame?`-spike-${d.spikeFrame}`:""}`;
 function screenMask(m,policy){
  // Read only the already rendered framebuffer; never alter game memory.
  assert.equal(CANVAS_W,384);assert.equal(CANVAS_H,272);
@@ -165,6 +169,7 @@ for(const direction of policies){
  results.push({direction,terminal:t.terminal,observerPhase:t.observerPhase,observedFinal:t.observedFinal});
  if(direction===0){assert.equal(t.terminal?.card?.score,2700);assert.equal(t.terminal?.card?.level,3);assert.equal(t.observedFinal?.score,2700);assert.equal(t.observedFinal?.eligibleForSubmission,false);}
  if(direction?.darkJump===0){assert.equal(t.terminal?.card?.score,2820);assert.equal(t.terminal?.frame,17627);}
+ if(direction?.darkJump===56&&!direction.spikeFrame){assert.equal(t.terminal?.card?.score,2850);assert.equal(t.terminal?.frame,18097);}
  if(t.terminal?.card?.level===4){assert.deepEqual(trial(direction,t.inputs),t);reproduced=true;break;}
 }
 writeFileSync(resolve(out,'manifest.json'),JSON.stringify({mediaSha256:expected,evidenceOnly:true,level4CandidateReproduced:reproduced,results},null,2));
