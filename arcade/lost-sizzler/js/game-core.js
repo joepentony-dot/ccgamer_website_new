@@ -699,11 +699,18 @@ function noteTrainingRecoveryConfirmation(run,host,player){
   if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||player?.id!=="P1"||!f.cacheId||f.failed)return false;
   f.confirmed=true;return true;
 }
+// The single-use cache owner may remove the recovered box before the next
+// HUD sync. Record only successful recovery of this exact authored cache.
+function noteTrainingRecoveryClaim(run,host,player,cache,recovered){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||f.failed||!f.confirmed||player?.id!=="P1"||cache?.id!==f.cacheId||cache.active!==false||Number(recovered?.recovered||0)<1||Number(recovered?.remaining||0)>0||PGR.inventoryKindCount(player,"potion")<1)return false;
+  f.recoveryClaimed=true;return true;
+}
 function trainingRecoveryObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||!player)return null;
   if(f.failed)return "RECOVERY PRACTICE · Retry from the menu";
   const cache=(host.deathCaches||[]).find(c=>c.id===f.cacheId);
-  if(f.confirmed&&cache?.active===false&&PGR.inventoryKindCount(player,"potion")>=1)f.complete=true;
+  if(f.confirmed&&(f.recoveryClaimed||cache?.active===false)&&PGR.inventoryKindCount(player,"potion")>=1)f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
   if(f.cacheId&&!cache)return "RECOVERY PRACTICE · Cache lost. Return to menu to retry";
   if(f.cacheId&&!f.confirmed)return "RECOVERY PRACTICE · Confirm your respawn";
