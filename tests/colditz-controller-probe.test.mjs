@@ -4,12 +4,17 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 const code = readFileSync(new URL('./browser/colditz-controller-probe.js', import.meta.url), 'utf8');
 function fixture({synced=true}={}) {
-  const sync = {value:""};
+  const element = () => ({value:"",textContent:"",listeners:new Map(),children:[],
+    setAttribute(){}, append(...children){this.children.push(...children)},
+    addEventListener(type,fn){this.listeners.set(type,fn)}, blur(){}});
+  const sync = element(), controls = element();
   const events = [], callbacks = new Map(), documentCallbacks = new Map();
   let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0;
   const document = {
     get hidden(){return !visible;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
+    getElementById:id=>id==='controls' ? controls : null,
+    createElement:tag=>tag==='select' ? sync : element(),
     querySelector:selector=>selector.startsWith("select") ? sync : ({dispatchEvent:e=>events.push(e)})
   };
   const window = {};
@@ -23,7 +28,7 @@ function fixture({synced=true}={}) {
   const pad=(x=0,y=0,pressed=[])=>({index:0,id:'synthetic standard fixture',connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   currentPad=pad();
-  return {bridge:window.ccgPrivateController,sync,events,callbacks,documentCallbacks,pad,
+  return {bridge:window.ccgPrivateController,sync,controls,events,callbacks,documentCallbacks,pad,
     advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
@@ -254,4 +259,40 @@ test('trusted prisoner/menu keys keep sync but hand controller ownership to keyb
   f.callbacks.get('blur')();
   f.setPad(f.pad()); f.bridge.start(0); f.poll(f.pad());
   assert.equal(f.sync.value,'');
+});
+
+test('direct opposing shoulder swaps release old selection without cycling until observed neutral',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'1');
+  f.poll(f.pad(0,0,[4])); // right released and left pressed between polls
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F2'],['keyup','F2']]);
+  f.poll(f.pad(0,0,[5])); f.poll(f.pad(0,0,[4]));
+  assert.equal(f.sync.value,'1'); assert.equal(f.events.length,2);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[4]));
+  assert.equal(f.sync.value,'0'); assert.equal(f.events.at(-1).code,'F1');
+  f.poll(f.pad(0,0,[5])); // reverse direction also releases
+  assert.deepEqual(f.events.slice(2).map(e=>[e.type,e.code]),[['keydown','F1'],['keyup','F1']]);
+  f.poll(f.pad(0,0,[5])); assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'1'); assert.equal(f.events.at(-1).type,'keydown');
+});
+
+
+test('explicit prisoner selector change releases held controls, disarms and requires neutral before resuming',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8,0,[5]));
+  assert.equal(f.sync.value,'1');
+  f.sync.value='2'; f.sync.listeners.get('change')();
+  assert.equal(f.sync.value,'2'); assert.equal(f.canceled(),1);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','F2'],['keyup','Numpad6'],['keyup','F2']]);
+  assert.equal(f.controls.children.at(-1).textContent,'Controller off; prisoner resynced — enable again');
+  f.poll(f.pad(0.8,0,[5]));
+  assert.equal(f.events.length,4);
+  f.bridge.start(0); f.poll(f.pad(0.8,0,[5]));
+  assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'3'); assert.equal(f.events.at(-1).code,'F4');
+  f.poll(f.pad()); assert.equal(f.events.at(-1).type,'keyup');
 });

@@ -76,6 +76,11 @@
     // No private guest-memory inspection or guessed initial prisoner.
     if (button(9) && !active.has('Escape')) setPrisoner(null);
     const left = button(4), right = button(5);
+    // A poll may see right-only followed directly by left-only (or vice
+    // versa), without observing the neutral/chord in between. Release the
+    // old selection immediately without accepting the new one. Only a
+    // genuinely observed neutral snapshot can re-arm shoulder selection.
+    if (left !== lastLeft || right !== lastRight) shoulderKey = null;
     if (prisoner !== null && !button(9) && left !== right && !lastLeft && !lastRight) {
       setPrisoner((prisoner + (right && !lastRight ? 1 : 3)) % 4);
       shoulderKey = 'F' + (prisoner + 1);
@@ -186,7 +191,16 @@
       const option = document.createElement('option'); option.value = String(i); option.textContent = name; sync.append(option);
     }
     sync.value = prisoner === null ? '' : String(prisoner);
-    sync.addEventListener('change', () => setPrisoner(sync.value === '' ? null : Number(sync.value)));
+    sync.addEventListener('change', () => {
+      // The selector is an explicit assertion of the current guest nation,
+      // not a guest selection action. Release any old held selection first;
+      // prevent the next poll from acting on a changed baseline mid-press.
+      const value = sync.value;
+      const wasActive = timer !== null;
+      if (wasActive) stop();
+      setPrisoner(value === '' ? null : Number(value));
+      if (wasActive) status.textContent = 'Controller off; prisoner resynced — enable again';
+    });
     const enable = document.createElement('button');
     const disable = document.createElement('button');
     status = document.createElement('span');
