@@ -333,7 +333,7 @@ test('Sixth challenge refuses unsupported modes, player counts, scores, prematur
  const v={d011:27,d016:216,d018:28};
  const x=sixthActive();assert.equal(readAztecLocalScore(x.ram,0x400,v).players[0].score,5010);
  for(const alter of [q=>{q.ram[8]=2;},q=>{q.ram[2]=5;},q=>{q.ram[3]=0x37;},q=>{q.ram[0x1456]^=1;}]){const q=sixthActive();alter(q);assert.equal(readAztecLocalScore(q.ram,0x400,v),null);}
- for(const alter of [q=>q.transition(0),q=>{q.ram[2]=2;q.observe(216,28)},q=>{q.ram[8]=2;q.observe(216,28)},q=>{q.bcd(5000);q.observe(216,28)},q=>q.observe(215,28),q=>q.transition(5)]){
+ for(const alter of [q=>{q.transition(0);q.card(6,5020);},q=>{q.ram[2]=2;q.observe(216,28)},q=>{q.ram[8]=2;q.observe(216,28)},q=>{q.bcd(5000);q.observe(216,28)},q=>q.observe(215,28),q=>q.transition(5)]){
   const q=sixthActive();alter(q);assert.equal(q.o.phase,'invalid');assert.equal(q.o.final,null);
  }
  for(const alter of [q=>q.card(7,5020),q=>q.card(6,5020,2),q=>q.card(6,5010),q=>q.card(6,5020,1,ram=>{ram[0x64]=1}),q=>{q.card(6,5020);q.card(6,5030)},q=>q.transition(5)]){

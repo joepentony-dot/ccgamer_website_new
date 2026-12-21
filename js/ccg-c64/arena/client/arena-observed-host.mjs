@@ -1,14 +1,14 @@
-/** Shared observed-game host. Paradroid is currently the only explicitly admitted adapter. */
-import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
+/** Shared observed-game host. Adapters require explicit, game-specific admission. Aztec candidate is not mounted. */
+import {admittedArenaRunProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4';
 import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261220_rate_limit_v4';
 import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_rate_limit_v4';
-export function createObservedArenaHost({enabled=false,paradroidAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
- const profile=arenaScoreProfile(gameKey);
- if(enabled!==true||paradroidAdmission!==true||gameKey!=='c64-paradroid'||!profile||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!observer)return null;
+export function createObservedArenaHost({enabled=false,paradroidAdmission=false,aztecAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
+ const profile=admittedArenaRunProfile(gameKey,{paradroidAdmission,aztecAdmission});
+ if(enabled!==true||!['c64-paradroid','c64-aztec-challenge'].includes(gameKey)||!profile||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!observer)return null;
  let disposed=false,epoch=0,run=null,activeTransport=null,index=0,nativeArmed=false;
  const current=()=>!disposed&&isCurrent();
- const transport=()=>makeTransport({enabled:true,win,profile,fetchImpl,paradroidAdmission:true});
+ const transport=()=>makeTransport({enabled:true,win,profile,fetchImpl,paradroidAdmission,aztecAdmission});
  const reader=createArenaBoardReader({openTransport:transport,isCurrent:current,onBoard});
  const locked=()=>['starting','booting','running','submitting','settling-zero','submission-unknown'].includes(run?.phase);
  const ready=()=>current()&&observer.canArm===true&&!locked();
@@ -19,7 +19,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
  async function reserve(publishName){
   if(!ready())return null;
   invalidate();const rev=epoch,t=transport();if(!t)return null;
-  const next=makeRun({enabled:true,gameKey,paradroidAdmission:true,transport:t,autoRecover:true,prepareStart:()=>current()&&rev===epoch&&observer.canArm===true,
+  const next=makeRun({enabled:true,gameKey,paradroidAdmission,aztecAdmission,transport:t,autoRecover:true,prepareStart:()=>current()&&rev===epoch&&observer.canArm===true,
    onStatus:s=>{if(current()&&rev===epoch)onStatus(s);},
    onBoard:rows=>{if(current()&&rev===epoch)reader.publish(rows);},
    onResult:d=>{if(current()&&rev===epoch)onResult(d);}});
