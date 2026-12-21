@@ -46,7 +46,7 @@ export function createHostedAcceptanceEvidence(game){
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
  let boardRows=null,boardLimit=null,lastBoardRequest=0,lastBestRequest=0;
- let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
+ let lastStartRequest=0,confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
  }
@@ -71,6 +71,15 @@ export function createHostedAcceptanceEvidence(game){
   const previouslyFresh=!!accepted&&board&&best;
   const ok=Number.isInteger(httpStatus)&&httpStatus>=200&&httpStatus<300;
   if(rpc==='ccg_arena_top5_attempt'&&body.p_request?.action==='start'){
+   // An earlier start can complete after the player has already retried.
+   // Keep the newer receipt eligible but never infer an uninterrupted
+   // sequence across overlapping starts.
+   if(requestOrder<=lastStartRequest){
+    if(!ok)failures++;
+    streak=0;replaced=retained=false; // Preserve the known best for validation.
+    return snapshot();
+   }
+   lastStartRequest=requestOrder;
    if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
    else prior={name:accepted.name,score:observedBest};
    attemptOutcome='start-unconfirmed';
@@ -151,7 +160,7 @@ export function createHostedAcceptanceEvidence(game){
   // start requested during a failed refresh inherit the earlier boundary.
   if(accepted&&board&&best&&!previouslyFresh)confirmedAt=responseOrder;
   if(accepted&&board&&best&&!confirmed){
-   if(prior){
+   if(prior&&streak>0){
     if(accepted.score>prior.score)replaced=true;
     if(accepted.score<prior.score)retained=true;
    }

@@ -338,3 +338,25 @@ for(const [key,p_game_key] of Object.entries(GAMES)){
   assert.doesNotMatch(JSON.stringify(recovered),/PRIVATE_TEST_NAME|44444444|aaaaaaaa/);
  });
 }
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ for(const status of [200,503]){
+  test(key+' keeps the newer attempt when an older start returns '+status,()=>{
+   const e=createHostedAcceptanceEvidence(key);
+   counters.set(e,1); // First request is still in flight.
+   const body={p_game_key,p_request:startBody(p_game_key)};
+   const started=attemptId=>({status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+   call(e,'attempt',body,started(id2),200,2);
+   call(e,'attempt',body,status===200?started(id):null,status,1);
+   const receipt=attemptId=>call(e,'attempt',{p_game_key,p_request:finishBody(p_game_key,attemptId,930)},
+    {status:'recorded',verification:trust,attemptId,publicRankingUpdated:true});
+   assert.equal(receipt(id).accepted,null);
+   assert.equal(receipt(id2).accepted?.score,930);
+   call(e,'board',{p_game_key,p_limit:10},[row(name,930)]);
+   const result=call(e,'personal_best',{p_game_key},{score:930,achievedAt:date});
+   assert.equal(result.receiptAndRefreshConfirmed,true);
+   assert.equal(result.confirmedRuns,1);
+   assert.equal(result.failures,status===503?2:1); // Includes the mismatched finish.
+  });
+ }
+}
