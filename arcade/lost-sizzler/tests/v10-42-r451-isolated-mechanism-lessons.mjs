@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const core=fs.readFileSync(new URL('../js/game-core.js',import.meta.url),'utf8');
+const systems=fs.readFileSync(new URL('../js/systems.js',import.meta.url),'utf8');
+const isolate=core.slice(core.indexOf('function r413TrainingLayout('),core.indexOf('function r413InstructorInteraction('));
+const W={hashString:()=>12134,roomAt:(w,x,y)=>w.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)?.id??-1,playerWalkable:(map,x,y)=>map[y]?.[x]===0};
+const C={worldHeight:64,worldWidth:64};
+const ctx=vm.createContext({window:{CCG_CONFIG:C,CCGWorld:W,CCGProgression:{}},W,C,trainingChamberPlan:id=>({title:id,copy:'Practice instructions'})});
+vm.runInContext(systems,ctx);ctx.SYS=ctx.window.CCGSystems;vm.runInContext(isolate,ctx);
+const cases={'quest-basics':'prepareTrainingQuest','wind-basics':'prepareTrainingWind','crossbow-basics':'prepareTrainingHazard','boulder-basics':'prepareTrainingHazard','memory-basics':'prepareTrainingPuzzle','torch-basics':'prepareTrainingPuzzle'};
+for(const [id,helper] of Object.entries(cases)){
+  const run={tutorialSandbox:true,trainingChamber:id};
+  const {world:w,host:h}=ctx.r413TrainingLayout('seed',run);
+  assert.equal(w.rooms.length,1,id);assert.equal(w.map.flat().filter(c=>c===0).length,117,id);
+  assert.equal(h.enemies.length,0,id);assert.equal(h.generators.length,0,id);assert.equal(h.shops.length,0,id);
+  const spawn=ctx.SYS[helper](w,h,run);assert.ok(spawn,id+' fixture');assert.equal(h.trainingFixture.id,id);
+  assert.ok(ctx.r413InstallInstructor(w,h,run,spawn),id+' instructor');
+  const npc=h.r413Instructor,k=q=>q.x+','+q.y;
+  assert.equal(Math.abs(npc.x-spawn.x)+Math.abs(npc.y-spawn.y),1,id+' adjacency');
+  assert.ok(!ctx.SYS.lootForbiddenCells(h).has(k(npc)),id+' hazard collision');
+  const reserved=[h.r349Questgiver,h.trainingFixture.escape,h.trainingFixture.goal,h.memoryPuzzle?.activator,...(h.memoryPuzzle?.tiles||[]),...(h.sequenceTorchPuzzle?.torches||[]),...(h.spiderNest?.corridorCells||[]),...h.chests,...h.shrines,...h.items].filter(Boolean);
+  assert.ok(reserved.every(q=>k(q)!==k(npc)),id+' fixture collision');
+  if(id==='crossbow-basics')assert.equal(h.hazardRooms[0].cells.length,10);
+  if(id==='boulder-basics')assert.ok(h.boulderTrap);
+  if(id==='wind-basics')assert.equal(h.spiderNest.corridorCells.length,4);
+  if(id==='memory-basics')assert.ok(h.memoryPuzzle.tiles.length>=3);
+  if(id==='torch-basics')assert.equal(h.sequenceTorchPuzzle.torches.length,4);
+  if(id==='quest-basics')assert.equal(h.shrines.length,1);
+}
+assert.equal(ctx.r413TrainingLayout('seed',{tutorialSandbox:false,trainingChamber:'quest-basics'}),null);
+console.log('R451 six native isolated mechanism lessons and safe instructor placement PASS');
