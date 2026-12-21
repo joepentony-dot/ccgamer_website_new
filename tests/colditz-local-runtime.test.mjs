@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm, readFile, symlink } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile, symlink, mkdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { derivePinnedWorklet, workletName, workletSHA, primedWorkletSHA } from '../scripts/colditz-audio-worklet.mjs';
-import { readPinnedRuntime, launchLocalRuntime, buildLocalGamePackage } from '../scripts/colditz-runtime-host.mjs';
+import { readPinnedRuntime, launchLocalRuntime, buildLocalGamePackage, readOpenedExactBytes, readLocalRuntimeManifest } from '../scripts/colditz-runtime-host.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const fixture = {
@@ -46,6 +47,77 @@ test('symlink aliases are refused rather than serving other local files', {skip:
   const {dir,manifest}=await makeFixture(t);
   await symlink(join(dir,'boxedwine.js'),join(dir,'alias.js'));
   await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[...manifest.files,{...manifest.files[1],path:'alias.js'}]}),/escapes or aliases/);
+});
+
+test('opened-file reads are exact, bounded and reject truncation, growth and metadata changes',async()=>{
+  // Deliberately synthetic handle: force short reads and mutations without
+  // gambling on a filesystem race, and count the actual requested ranges.
+  const size=2*1024*1024+17;
+  const expected=Buffer.alloc(size,91);
+  const info={isFile:()=>true,size,dev:1,ino:2,mtimeMs:3,ctimeMs:4};
+  for(const scenario of ['valid','short','grown','mutated','replaced','not-file','wrong-size']){
+    const requests=[];
+    const initial=scenario==='not-file'?{...info,isFile:()=>false}:scenario==='wrong-size'?{...info,size:size+1}:info;
+    const handle={
+      async read(buffer,offset,length,position){
+        requests.push([position,length]);
+        assert(length<=1024*1024);
+        assert(position+length<=size+1);
+        if(position===size){
+          if(scenario==='grown'){buffer[offset]=7;return {bytesRead:1}}
+          return {bytesRead:0};
+        }
+        if(scenario==='short'&&position>=65536)return {bytesRead:0};
+        const count=Math.min(length,65536,size-position);
+        expected.copy(buffer,offset,position,position+count);
+        return {bytesRead:count};
+      },
+      async stat(){return scenario==='mutated'?{...info,mtimeMs:8}:scenario==='replaced'?{...info,ino:9}:info}
+    };
+    if(scenario==='valid'){
+      assert.deepEqual(await readOpenedExactBytes(handle,size,'fixture',initial),expected);
+      assert.deepEqual(requests.at(-1),[size,1]);
+      assert(requests.length>3,'short reads must be completed');
+    }else{
+      await assert.rejects(readOpenedExactBytes(handle,size,'fixture',initial),/Local file (changed|size\/type mismatch)/);
+      if(scenario==='not-file'||scenario==='wrong-size')assert.equal(requests.length,0);
+    }
+  }
+});
+
+test('local runtime rejects wrong-size files and nonregular opened objects',async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const path=join(dir,'boxedwine.js');
+  await writeFile(path,Buffer.alloc(fixture['boxedwine.js'].length+1));
+  await assert.rejects(readPinnedRuntime(dir,manifest),/size\/type mismatch/);
+  await rm(path);await mkdir(path);
+  await assert.rejects(readPinnedRuntime(dir,manifest));
+  if(process.platform==='linux'){
+    await rm(path,{recursive:true});
+    execFileSync('mkfifo',[path]);
+    // The no-block descriptor permits a prompt rejection without reading
+    // from or requiring a writer on the FIFO.
+    await assert.rejects(readPinnedRuntime(dir,manifest),/size\/type mismatch/);
+  }
+});
+
+test('private runtime manifest is bounded before JSON parsing',async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const path=join(dir,'manifest.json');
+  await writeFile(path,JSON.stringify(manifest));
+  assert.deepEqual(await readLocalRuntimeManifest(path),manifest);
+  await writeFile(path,Buffer.alloc(128*1024+1,32));
+  await assert.rejects(readLocalRuntimeManifest(path),/Invalid manifest size/);
+  await writeFile(path,'');
+  await assert.rejects(readLocalRuntimeManifest(path),/Invalid manifest size/);
+  await writeFile(path,'{"schema":');
+  await assert.rejects(readLocalRuntimeManifest(path),SyntaxError);
+  if(process.platform==='linux'){
+    await rm(path);await symlink(join(dir,'boxedwine.js'),path);
+    await assert.rejects(readLocalRuntimeManifest(path),error=>error.code==='ELOOP');
+    await rm(path);execFileSync('mkfifo',[path]);
+    await assert.rejects(readLocalRuntimeManifest(path),/Invalid manifest size\/type/);
+  }
 });
 
 test('private loopback startup contract, memory-only flags, exact bytes and request boundaries',async t=>{
