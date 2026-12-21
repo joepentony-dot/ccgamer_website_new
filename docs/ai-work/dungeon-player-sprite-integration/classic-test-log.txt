@@ -1,0 +1,15 @@
+{
+  "classicBundle": "pass",
+  "idlePrefetchBudget": "pass",
+  "dedupedWarmRequest": "pass",
+  "shadowAndSmoothingRestored": "pass",
+  "stats": {
+    "generated": 2,
+    "draws": 5,
+    "failures": 0,
+    "prefetches": 1,
+    "cacheSize": 2,
+    "cacheLimit": 160,
+    "rawPixelCapacityBytes": 2621440
+  }
+}

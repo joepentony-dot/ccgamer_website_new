@@ -1,0 +1,15 @@
+{
+  "frames": 3168,
+  "alphaPixels": {
+    "min": 874,
+    "max": 1382
+  },
+  "clippingOrBorder": 0,
+  "firstFailures": [],
+  "distinctSingleGear": 25,
+  "directions": 4,
+  "poses": 7,
+  "melee": 4,
+  "firearms": 6,
+  "cache": "tested"
+}
