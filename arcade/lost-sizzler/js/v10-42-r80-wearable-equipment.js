@@ -64,7 +64,10 @@
     if(item?.kind!=="wearable"||!Object.prototype.hasOwnProperty.call(R376_ART,slot))return null;
     let index=R376_RARITIES.indexOf(String(item.rarity||""));
     if(typeof GEAR_NAMES!=="undefined"){
-      const name=String(item.name||"").toUpperCase(),named=GEAR_NAMES[slot].findIndex(n=>name===n||name.endsWith(" "+n));
+      const name=String(item.name||"").toUpperCase().trim(),names=GEAR_NAMES[slot];
+      // Prefer exact identity, then the longest suffix: VAULT RUNNER BOOTS
+      // must not use the ordinary RUNNER BOOTS menu/world artwork.
+      const exact=names.indexOf(name),named=exact>=0?exact:names.map((n,i)=>({n,i})).filter(({n})=>name.endsWith(" "+n)).sort((a,b)=>b.n.length-a.n.length)[0]?.i??-1;
       if(named>=0)index=named;
     }
     if(index<0)index=({COMMON:0,RARE:1,SUPERIOR:2,ENCHANTED:3})[String(item.gearTier||"").toUpperCase()]??0;

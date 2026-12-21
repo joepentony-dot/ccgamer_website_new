@@ -848,57 +848,8 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   try{
     const floor=Math.max(1,Number(stage6Run?.floor||1));
     if(!hasUsableHazard()&&!(host.hazardRooms||[]).some(hazard=>hazard?.v142WardenCleansed===true)){
-      const rooms=[...(world?.rooms||[])],ordered=[
-        ...rooms.filter(room=>room&&room.dedicatedHazardReserved&&room.id!==world.startRoomId&&room.id!==world.exitRoomId),
-        ...rooms.filter(room=>room&&room.id!==world.startRoomId&&room.id!==world.exitRoomId),
-        ...rooms.filter(room=>room&&room.id===world.exitRoomId),
-        ...rooms.filter(room=>room&&room.id===world.startRoomId)
-      ];
-      let chosen=null,hazardRoomId=null,cells=[];
-      for(const room of ordered){
-        const found=[];
-        for(let y=Number(room.y);y<=Number(room.y)+Number(room.h);y++)for(let x=Number(room.x);x<=Number(room.x)+Number(room.w);x++){
-          if(world?.map?.[y]?.[x]===0)found.push({x,y,group:0})
-        }
-        if(found.length){chosen=room;hazardRoomId=Number(room.id);cells=found;break}
-      }
-      if(!cells.length){
-        // Absolute map-level fallback for pathological compact seeds where room
-        // bounds expose no walkable cells. Prefer ordinary room-owned cells,
-        // then roomless corridor cells, and keep start/exit coordinates last.
-        // A usable hazard must not disappear merely because roomAt() returns -1.
-        const mapCells=[];
-        for(let y=0;y<(world?.map||[]).length;y++){
-          const row=world.map[y]||[];
-          for(let x=0;x<row.length;x++){
-            if(row[x]!==0)continue;
-            const roomId=W.roomAt(world,x,y);
-            const room=roomId>=0?(rooms.find(candidate=>Number(candidate?.id)===Number(roomId))||rooms[roomId]||null):null;
-            const start=Number(x)===Number(world.start?.x)&&Number(y)===Number(world.start?.y);
-            const exit=Number(x)===Number(world.exit?.x)&&Number(y)===Number(world.exit?.y);
-            const roomless=roomId<0,edgeRoom=!roomless&&(roomId===world.startRoomId||roomId===world.exitRoomId);
-            mapCells.push({x,y,room,roomId,start,exit,roomless,edgeRoom});
-          }
-        }
-        mapCells.sort((a,b)=>
-          Number(a.start)-Number(b.start)
-          ||Number(a.exit)-Number(b.exit)
-          ||Number(a.edgeRoom)-Number(b.edgeRoom)
-          ||Number(a.roomless)-Number(b.roomless)
-          ||a.roomId-b.roomId||a.y-b.y||a.x-b.x
-        );
-        const fallback=mapCells[0]||null;
-        if(fallback){chosen=fallback.room;hazardRoomId=Number(fallback.roomId);cells=[{x:fallback.x,y:fallback.y,group:0}]}
-      }
-      if(cells.length&&Number.isFinite(hazardRoomId)){
-        host.hazardRooms=host.hazardRooms||[];
-        host.hazardRooms.push({
-          id:`hazard-${floor}-startworld-fallback`,roomId:hazardRoomId,type:"embers",cells,groups:2,
-          period:2550,warningMs:700,activeMs:760,phase:0,title:"EMBER-TILE VAULT",
-          v142StartWorldFallback:true,v142StartWorldRoomlessFallback:!chosen
-        });
-        if(chosen){chosen.dedicatedHazard=true;chosen.dedicatedHazardReserved=true;chosen.hazardType="embers";chosen.dangerous=true}
-      }
+      // Use the same safe placement owner as Stage6, even if its wrapper was replaced.
+      SYS.r490EnsureSafeEmergencyGallery(world,host,floor,"startworld");
     }
   }catch(error){console.error("[Dungeon Carnage] final startWorld hazard invariant failed",error)}
   try{
@@ -924,6 +875,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   if(W.placeWoodenObjectives?.(world,host))host.revision=(host.revision||0)+1;
   SYS.prepareSanctuaryPads(world,host);
   SYS.prepareSanctuaryResident(world,host,run);
+  SYS.r490RepairDoorwayPickups(world,host);
   }
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
   const spawn=practiceSpawn||world.start;
