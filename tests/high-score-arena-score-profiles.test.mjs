@@ -7,7 +7,10 @@ const runChecks=async(api,create)=>{
  assert(api.exactArenaScoreProfile(c)&&api.exactArenaScoreProfile(d),"existing exact transports retained");
  assert(!api.exactArenaScoreProfile({...c,mediaBytes:1}),"wrong media rejected");
  assert(!api.exactArenaScoreProfile(p)&&api.exactArenaScoreProfile(p,{paradroidAdmission:true}),"Paradroid explicit admission required");
- assert(!api.arenaScoreProfile("c64-aztec-challenge")&&!api.arenaScoreProfile("__proto__"),"unqualified and unknown games excluded");
+ const aztec=api.arenaScoreProfile("c64-aztec-challenge");
+ assert(aztec&&aztec.maxScore===99999999&&!api.arenaScoreProfile("__proto__"),"exact Aztec profile staged; unknown games excluded");
+ assert(!api.exactArenaScoreProfile(aztec)&&!api.exactArenaScoreProfile(aztec,{paradroidAdmission:true})&&api.exactArenaScoreProfile(aztec,{aztecAdmission:true}),"separate explicit Aztec profile admission required");
+ assert(!api.admittedArenaRunProfile(aztec.gameKey,{paradroidAdmission:true,dropzoneAdmission:true})&&api.admittedArenaRunProfile(aztec.gameKey,{aztecAdmission:true})===aztec,"no inherited Aztec admission");
  assert(!api.admittedArenaRunProfile(d.gameKey)&&api.admittedArenaRunProfile(d.gameKey,{dropzoneAdmission:true})===d,"Dropzone opt-in retained");
  const trust='community-unverified';let final=null;
  const transport={enabled:true,start:async()=>({status:'started',verification:trust,publicRankingUpdated:false}),finish:async f=>{final=f;return {status:'recorded',verification:trust,publicRankingUpdated:true}},cancel:async()=>true,status:async()=>null,board:async()=>[],close(){}};
