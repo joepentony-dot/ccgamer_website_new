@@ -128,6 +128,103 @@ def run_page(browser, origin, folder, width, success=False, stub=False):
         context.close()
 
 
+
+def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False):
+    """Isolated browser-local picker transaction, without a Wine/game runtime."""
+    context = browser.new_context(service_workers="block")
+    page = context.new_page()
+    errors, rejected = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    scripts = ROOT.parents[2] / "scripts"
+    # ROOT is .../games/ccg-games/colditz-exploration.
+    paths = {
+        "/ccg-local-folder.mjs": scripts / "colditz-browser-local-folder.mjs",
+        "/package.mjs": ROOT / "package.mjs",
+        "/manifest.mjs": ROOT / "manifest.mjs",
+        "/drop-guard.mjs": scripts / "colditz-drop-guard.mjs",
+    }
+
+    def guard(route):
+        url = urlsplit(route.request.url)
+        if (not route.request.url.startswith(origin) or
+                route.request.method != "GET" or url.query):
+            rejected.append(route.request.url)
+            route.abort()
+            return
+        if url.path == "/private-picker-fixture":
+            route.fulfill(content_type="text/html", body="""<!doctype html>
+                <title>Private picker test fixture</title>
+                <input id="ccg-local-folder" type="file" webkitdirectory multiple disabled>
+                <p id="ccg-local-status" role="status"></p>""")
+        elif url.path == "/favicon.ico":
+            route.fulfill(status=204, body="")
+        elif url.path in paths:
+            source = paths[url.path].read_text()
+            if url.path == "/drop-guard.mjs":
+                source = source.replace("../games/ccg-games/colditz-exploration/package.mjs", "./package.mjs")
+            if stub and url.path == "/package.mjs":
+                # Synthetic positive handoff ONLY; the real exact-package
+                # rejection and optional original-file path run separately.
+                source = """export const fixedName='synthetic';
+                    export async function prepareFolder(files) {
+                        if (files.length!==1 || files[0].name!=='fixture.txt')
+                            throw Error('Synthetic fixture required');
+                        return [{path:fixedName,bytes:new Uint8Array(await files[0].arrayBuffer())}];
+                    }
+                    export function createZip(entries) {return new Blob([entries[0].bytes]);}"""
+            elif stub and url.path == "/drop-guard.mjs":
+                source = "export async function guardFullDrop(bytes){return bytes;}"
+            route.fulfill(content_type="text/javascript", body=source)
+        else:
+            rejected.append(route.request.url)
+            route.abort()
+
+    context.route("**/*", guard)
+    try:
+        page.goto(origin + "private-picker-fixture")
+        page.evaluate("""async () => {
+            const picker = await import('./ccg-local-folder.mjs');
+            window.pickerHandoffs = 0;
+            picker.prepareBrowserLocalApp().then(async bytes => {
+                window.pickerHandoffs++;
+                const digest = await crypto.subtle.digest('SHA-256',bytes);
+                window.pickerReceipt = {size:bytes.length,
+                    sha:[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('')};
+            });
+        }""")
+        picker = page.locator("#ccg-local-folder")
+        status = page.locator("#ccg-local-status")
+        expect(picker).to_be_enabled()
+        picker.set_input_files(str(wrong_folder))
+        expect(status).to_contain_text("Folder rejected")
+        expect(picker).to_be_enabled()
+        assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
+        assert page.evaluate("window.pickerHandoffs") == 0
+        if success_folder is not None:
+            picker.set_input_files(str(success_folder))
+            expect(status).to_contain_text("Verified local files", timeout=30000)
+            expect(picker).to_be_disabled()
+            page.wait_for_function("!!window.pickerReceipt")
+            receipt = page.evaluate("window.pickerReceipt")
+            if stub:
+                data = (success_folder / "fixture.txt").read_bytes()
+                assert receipt == {"size":len(data),"sha":hashlib.sha256(data).hexdigest()}
+            else:
+                # Genuine folder only in explicit local runs, no bytes leave
+                # the browser; package equality is checked by the Node test.
+                assert receipt["size"] > 1000000 and len(receipt["sha"]) == 64
+            assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
+            # Simulate a stale UI change even if the input is re-enabled.
+            picker.evaluate("node => node.disabled=false")
+            picker.set_input_files(str(wrong_folder))
+            assert page.evaluate("window.pickerHandoffs") == 1
+            expect(status).to_contain_text("Verified local files")
+        assert not errors, errors
+        assert not rejected, rejected
+        assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+    finally:
+        context.close()
+
 def main():
     handler = functools.partial(LocalHandler, directory=str(ROOT))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -156,6 +253,16 @@ def main():
                     if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
                         run_page(browser, origin, Path(original).resolve(), width, success=True)
                         print(f"{width}px: actual local game ZIP verified (not gameplay)", flush=True)
+                wrong = Path(directory, "wrong")
+                wrong.mkdir()
+                (wrong / "unrelated.txt").write_text("synthetic negative folder")
+                run_private_picker(browser, origin, wrong, None)
+                print("Private picker: actual verifier rejects unrelated native folder", flush=True)
+                run_private_picker(browser, origin, wrong, fixture, stub=True)
+                print("Private picker: synthetic native folder retry and terminal handoff verified (not gameplay)", flush=True)
+                if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
+                    run_private_picker(browser, origin, wrong, Path(original).resolve())
+                    print("Private picker: genuine local folder retry and handoff verified (not gameplay)", flush=True)
             finally:
                 browser.close()
     finally:
