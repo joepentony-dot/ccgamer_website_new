@@ -1,0 +1,40 @@
+TARGETED PASS 28 native exact-world cases + original locked threshold regression red
+R464-1 generated 1 galleries, injected 10 locked thresholds
+R464-2 generated 1 galleries, injected 10 locked thresholds
+R464-3 generated 2 galleries, injected 10 locked thresholds
+R464-4 generated 2 galleries, injected 10 locked thresholds
+R464-5 generated 2 galleries, injected 9 locked thresholds
+R464-6 generated 2 galleries, injected 10 locked thresholds
+R464-7 generated 2 galleries, injected 10 locked thresholds
+R464-8 generated 3 galleries, injected 10 locked thresholds
+R464-9 generated 3 galleries, injected 5 locked thresholds
+R464-10 generated 3 galleries, injected 10 locked thresholds
+R464-11 generated 3 galleries, injected 10 locked thresholds
+R464-12 generated 4 galleries, injected 10 locked thresholds
+R464-13 generated 4 galleries, injected 10 locked thresholds
+R464-14 generated 4 galleries, injected 10 locked thresholds
+R464-15 generated 4 galleries, injected 11 locked thresholds
+R489-census-1-1 generated 1 galleries, injected 10 locked thresholds
+R489-census-1-2 generated 1 galleries, injected 10 locked thresholds
+R489-census-1-3 generated 2 galleries, injected 10 locked thresholds
+R489-census-1-4 generated 2 galleries, injected 10 locked thresholds
+R489-census-1-5 generated 2 galleries, injected 9 locked thresholds
+R489-census-1-6 generated 2 galleries, injected 10 locked thresholds
+R489-census-1-7 generated 2 galleries, injected 10 locked thresholds
+R489-census-1-8 generated 3 galleries, injected 10 locked thresholds
+R489-census-1-9 generated 3 galleries, injected 10 locked thresholds
+R489-census-1-10 generated 3 galleries, injected 8 locked thresholds
+R489-census-1-11 generated 3 galleries, injected 10 locked thresholds
+R489-census-1-12 generated 4 galleries, injected 10 locked thresholds
+R489-census-1-13 generated 4 galleries, injected 10 locked thresholds
+R489-census-1-14 generated 4 galleries, injected 10 locked thresholds
+R489-census-1-15 generated 4 galleries, injected 10 locked thresholds
+{
+  "targeted": 28,
+  "worlds": 30,
+  "galleries": 80,
+  "actualDoorways": 1241,
+  "injected": 292,
+  "unresolved": 0,
+  "existingRepaired": 18
+}
