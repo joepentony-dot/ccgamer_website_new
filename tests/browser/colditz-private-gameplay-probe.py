@@ -1,8 +1,9 @@
 """Explicit private developer probe; not part of public CI and not a gameplay pass.
 
 Use only a lawfully held original folder and independently verified runtime.
-No files are uploaded or screenshots saved. The optional compatibility probe
-is deliberately diagnostic, not installed in the CCG page or loopback host.
+No files are uploaded or screenshots saved. Explicit manual local checkpoint
+export is optional. The compatibility probe is deliberately diagnostic, not
+installed in the CCG page or loopback host.
 """
 import argparse
 import io
@@ -29,6 +30,8 @@ def private_host_command(args):
         raise ValueError("Host performance requires a private headed gameplay session")
     if args.preload_generated_save and not args.manual:
         raise ValueError("Save transfer requires a private headed manual qualification")
+    if getattr(args, "export_generated_save", None) and (not args.manual or not args.browser_local_folder):
+        raise ValueError("Checkpoint export requires private manual browser-local-folder qualification")
     if args.experimental_drop_guard and not args.experimental_audio:
         raise ValueError("Drop guard trial requires explicit experimental audio mode")
     if args.browser_local_folder:
@@ -66,6 +69,8 @@ def run(args):
     perf_probe = importlib.util.module_from_spec(perf_spec)
     perf_spec.loader.exec_module(perf_probe)
     command = private_host_command(args)
+    if args.export_generated_save:
+        save_transfer.validate_export_target(args.export_generated_save, REPO)
     save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
                   if args.preload_generated_save else None)
     host = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
@@ -169,10 +174,48 @@ def run(args):
                     print("Private manual session: press Space to start; F1–F4 select prisoners; "
                           "Left/Right cycle items. Check all 14 quantities per prisoner, "
                           "hold/release stability, numpad movement and audio. "
-                          "No screenshots or save files are collected by this probe.")
+                          "No screenshots are collected; save export is explicit and local only.")
                     if args.sample_host_performance:
                         input("Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
                         print("Host browser samples:", perf_probe.sample_host_performance(page))
+                    if args.export_generated_save:
+                        target = args.export_generated_save
+                        previous_sha = args.save_sha256
+                        while target:
+                            input("Use the original game to Save to slot 1 and finish saving, then press Enter here to preserve a NEW private checkpoint: ")
+                            assert not external and not errors
+                            assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+                            receipt = None
+                            data = None
+                            try:
+                                data, sha = save_transfer.read_first_slot(page, previous_sha)
+                            except Exception as exc:
+                                print("Private export read failed:", type(exc).__name__, str(exc))
+                            # Recheck before writing a local checkpoint. Never
+                            # save through a session that violated isolation.
+                            assert not external and not errors
+                            assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+                            if data is not None:
+                                try:
+                                    receipt = save_transfer.preserve_checkpoint(target, data, sha, REPO)
+                                except (OSError, ValueError) as exc:
+                                    print("Private export preservation failed:", type(exc).__name__, str(exc))
+                                finally:
+                                    data = None
+                            if receipt:
+                                previous_sha = receipt["sha"]
+                                print("Private original-slot snapshot preserved:", receipt)
+                                print("Record genuine HUD/ordinary Load separately; this is not a gameplay or victory pass.")
+                                next_target = input("Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
+                                if not next_target:
+                                    break
+                                target = Path(next_target)
+                                continue
+                            retry = input("Keep the game open: Enter to retry, a NEW private .sav path to change target, or 'skip' to finish without export: ").strip()
+                            if retry == "skip":
+                                break
+                            if retry:
+                                target = Path(retry)
                     input("When finished, press Enter in this terminal to close the private session: ")
                     if args.experimental_audio:
                         try:
@@ -209,6 +252,7 @@ if __name__ == "__main__":
     parser.add_argument("--browser-local-folder", action="store_true", help="Use the isolated local-folder picker; no app bytes in the server (requires explicit audio and drop guard opt-in)")
     parser.add_argument("--experimental-controller", action="store_true", help="Opt-in private standard-gamepad bridge controls")
     parser.add_argument("--preload-generated-save", type=Path, help="Private exact first-slot save from your own isolated session; only before Start")
+    parser.add_argument("--export-generated-save", type=Path, help="Explicit new .sav path in existing private 0700 directory outside repository; manual original-game first-slot Save only")
     parser.add_argument("--save-sha256", help="Independently recorded SHA-256 of that generated save")
     parser.add_argument("--sample-host-performance", action="store_true", help="Manual actual gameplay: measure desktop/mobile browser scheduling and sizing, not guest FPS")
     parser.add_argument("--manual", action="store_true", help="Keep a headed local Chromium session open for manual testing; requires a desktop browser, not headless shell")
