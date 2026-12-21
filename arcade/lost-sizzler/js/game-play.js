@@ -650,9 +650,9 @@ function r492OfferTargetReachable(row,hostState,worldState,reachable){
   // their layout; reject an explicitly disconnected or invalid room.
   return id==null||reachable.has(id);
 }
-function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null,recentStats=[]){
+function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null,recentStats=[],reachableOverride){
   const recent=new Set(recentStats),catalogue=r382ContractCatalogue(floor).sort((a,b)=>Number(recent.has(a.stat))-Number(recent.has(b.stat)));
-  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat)),reachable=r492ReachableRooms(worldState);
+  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat)),reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
   const visited=new Set(hostState.enteredRoomIds||[]);visited.add(currentRoom);
   const roomTargets=(worldState?.rooms||[]).filter(r=>r&&!r.optional&&!r.sanctuary&&r.id!==worldState.startRoomId&&!visited.has(r.id)&&(!reachable||reachable.has(r.id))).map(r=>r.id);
   for(const spec of catalogue){
@@ -696,14 +696,14 @@ function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"
   }
   return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
 }
-function r492ContractUnavailable(runState,quest,hostState,worldState){
+function r492ContractUnavailable(runState,quest,hostState,worldState,reachableOverride){
   if(!quest||quest.claimed||quest.r492Completed||r349ContractProgress(runState,quest,hostState)>=quest.goal)return false;
   if(Array.isArray(quest.encounterTargets)){
     const current=r382ContractTargets(hostState,quest.stat);
     return quest.encounterTargets.some(id=>!current.some(q=>q.id===id));
   }
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)){
-    const visited=new Set(quest.visitedRoomTargets||[]),reachable=r492ReachableRooms(worldState);
+    const visited=new Set(quest.visitedRoomTargets||[]),reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
     return visited.size+quest.roomTargets.filter(id=>!visited.has(id)&&(!reachable||reachable.has(id))).length<quest.goal;
   }
   return false;
@@ -733,7 +733,7 @@ function r418ContractPlan(p,target,options={}){
   const base={name:r349ContractSpec(floor).name,key,ledgerKey,ledgerName,npcId:npc.id,previous:q,followup,runRef:run,hostRef:host};
   if(q&&!followup){
     const progress=r349ContractProgress(run,q,host),ready=!q.claimed&&progress>=q.goal&&(!practice||(host.shrines||[]).find(x=>x.id===host.trainingFixture.shrineId)?.active===false);
-    return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":r492ContractUnavailable(run,q,host,world)?"unavailable":"progress"};
+    return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":r492ContractUnavailable(run,q,host,world,options.reachable)?"unavailable":"progress"};
   }
   const existing=[...history,...([run.r349Contracts?.[key]]),...r414FloorResidentContracts(run)].filter(Boolean);
   // Recent floors only influence preference, never eligibility. An
@@ -743,7 +743,7 @@ function r418ContractPlan(p,target,options={}){
     const k=String(f);
     for(const old of [run.r349Contracts?.[k],...(run.r382ContractHistory?.[k]||[]),...Object.entries(run.r383ResidentContracts||{}).filter(([id])=>id===k||id.startsWith(k+":")).map(([,q])=>q)])if(old?.stat)previousStats.push(old.stat);
   }
-  const spec=practice?((host.shrines||[]).some(x=>x.id===host.trainingFixture.shrineId&&x.active===true)?r349ContractSpec(5):null):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y),previousStats);
+  const spec=practice?((host.shrines||[]).some(x=>x.id===host.trainingFixture.shrineId&&x.active===true)?r349ContractSpec(5):null):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y),previousStats,options.reachable);
   if(!spec)return {...base,action:"none"};
   const next={...spec,r492Giver:{id:String(npc.id),name:spec.name,floor:run.floor,roomId:npc.roomId??W.roomAt(world,npc.x,npc.y),x:npc.x,y:npc.y,kind:resident?"Sanctuary resident":"Questgiver"},...(spec.reward?{reward:{...spec.reward,rarity:run.floor>=11?"GOLD MEDAL":run.floor>=6||spec.stat==="wardens"?"SIZZLER":"UNCOMMON"}}:{}),baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
   if(Array.isArray(next.roomTargets)){

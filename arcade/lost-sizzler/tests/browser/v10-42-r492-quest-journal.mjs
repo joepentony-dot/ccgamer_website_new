@@ -58,7 +58,10 @@ try{
    if(await button.getAttribute("aria-expanded")==="false")await button.click();
    return page.locator("#r492-quest-journal-body")
  }
- let j=await journal();assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
+ let j=await journal();
+ const previewCosts=await page.evaluate(()=>{const body=document.getElementById("r492-quest-journal-body"),originalPlan=r418ContractPlan,originalReachable=r492ReachableRooms,wasHidden=body.hidden;let previews=0,scans=0;try{r418ContractPlan=(...args)=>{previews++;return originalPlan(...args)};r492ReachableRooms=(...args)=>{scans++;return originalReachable(...args)};body.hidden=true;r492RenderQuestJournal();const closed={previews,scans};body.hidden=false;r492RenderQuestJournal();return {closed,opened:{previews:previews-closed.previews,scans:scans-closed.scans}}}finally{r418ContractPlan=originalPlan;r492ReachableRooms=originalReachable;body.hidden=wasHidden;r492RenderQuestJournal()}});
+ assert.deepEqual(previewCosts.closed,{previews:0,scans:0},"collapsed journal never computes offers");assert.ok(previewCosts.opened.previews>0);assert.equal(previewCosts.opened.scans,1,"expanded journal shares one fresh topology scan");
+ assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
  await page.evaluate(()=>toggleInventory());
  // Native shrine refuses to consume an unaccepted training quest.
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1)});

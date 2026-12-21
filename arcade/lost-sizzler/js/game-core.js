@@ -1237,9 +1237,11 @@ function r492TrackQuestCompletion(){
     }
   }
 }
-function r492QuestGivers(runState,hostState,worldState){
+function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reachable}={}){
   const rows=[],floor=Number(runState?.floor||1);
-  const add=(npc,kind,name,q)=>{if(!npc||npc.active===false)return;const preview=r418ContractPlan(p1,{npc,kind:kind==="Sanctuary resident"?"resident":"quest"},{journal:true});rows.push({id:String(npc.id),name:q?.name||name,kind,roomId:npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:q,preview})};
+  // One fresh reachability snapshot per expanded journal render, never while collapsed.
+  if(includePreview&&reachable===undefined)reachable=r492ReachableRooms(worldState);
+  const add=(npc,kind,name,q)=>{if(!npc||npc.active===false)return;const preview=includePreview?r418ContractPlan(p1,{npc,kind:kind==="Sanctuary resident"?"resident":"quest"},{journal:true,reachable}):null;rows.push({id:String(npc.id),name:q?.name||name,kind,roomId:npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:q,preview})};
   if(hostState?.r349Questgiver)add(hostState.r349Questgiver,"Questgiver",r349ContractSpec(runState.tutorialSandbox?5:floor).name,runState.r349Contracts?.[String(floor)]);
   for(const npc of hostState?.r414Residents||[hostState?.r383Resident].filter(Boolean))add(npc,"Sanctuary resident",r349ContractSpec(npc.contractFloor||Math.max(2,floor)).name,runState.r383ResidentContracts?.[npc.contractKey||String(floor)]);
   return rows;
@@ -1250,12 +1252,13 @@ function r492RenderQuestJournal(){
   if(!section){section=document.createElement("section");section.id="r492-quest-journal";section.className="r492-quest-journal";const button=document.createElement("button");button.id="r492-quest-journal-toggle";button.type="button";button.setAttribute("aria-controls","r492-quest-journal-body");button.setAttribute("aria-expanded","false");const body=document.createElement("div");body.id="r492-quest-journal-body";body.hidden=true;button.onclick=()=>{body.hidden=!body.hidden;button.setAttribute("aria-expanded",String(!body.hidden));if(!body.hidden)r492RenderQuestJournal()};section.append(button,body);const notice=panel.querySelector("#inventory-mobile-notice");panel.insertBefore(section,notice||panel.firstChild)}
   section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
   if(section.hidden)return;
-  const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed).length;
+  const body=section.querySelector("#r492-quest-journal-body"),includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
+  const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed).length;
   section.querySelector("button").textContent="QUEST JOURNAL · "+count+" ACTIVE / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
-  const body=section.querySelector("#r492-quest-journal-body");if(body.hidden)return;
+  if(body.hidden)return;
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage";
   const objective=rows.map(({floor,quest:q,kind})=>{
-    const current=floor===run.floor,progress=q.claimed||q.r492Completed?q.goal:current?r349ContractProgress(run,q,host):Math.max(0,Number(q.r492Progress)||0),status=q.claimed?"REWARD COLLECTED":!current?"FLOOR LEFT":progress>=q.goal?"QUEST COMPLETE — CLAIM REWARD":r492ContractUnavailable(run,q,host,world)?"UNAVAILABLE":"IN PROGRESS";
+    const current=floor===run.floor,progress=q.claimed||q.r492Completed?q.goal:current?r349ContractProgress(run,q,host):Math.max(0,Number(q.r492Progress)||0),status=q.claimed?"REWARD COLLECTED":!current?"FLOOR LEFT":progress>=q.goal?"QUEST COMPLETE — CLAIM REWARD":r492ContractUnavailable(run,q,host,world,reachable)?"UNAVAILABLE":"IN PROGRESS";
     const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current?" · "+roomName(giver.roomId):"";
     return `<article class="r492-quest-card"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(status)}</span><p>${esc(q.task)}</p><progress max="${Math.max(1,Number(q.goal)||1)}" value="${Math.min(Number(q.goal)||1,progress)}" aria-label="Quest progress"></progress><small>${progress}/${q.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>Reward: ${Math.max(0,Number(q.gold)||0)} Gold${q.reward?.name?" · "+esc(q.reward.name):""}</small></article>`
   }).join("");
