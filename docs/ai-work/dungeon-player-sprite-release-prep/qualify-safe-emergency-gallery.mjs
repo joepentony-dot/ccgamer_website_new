@@ -10,7 +10,7 @@ function realm(root){
  for(const f of ["systems.js","v10-42-stage6-zone-gameplay.js"])vm.runInContext(read(root,f),ctx,{filename:f});
  return ctx.window;
 }
-const room=(id,x,y,flags={})=>({id,x,y,w:8,h:8,...flags});
+const room=(id,x,y,flags={})=>({id,x,y,w:8,h:8,depth:3,...flags});
 function fixture(){
  const rooms=[room(0,1,1),room(1,12,1,{sanctuary:true}),room(2,23,1,{sigilRoom:true}),room(3,34,1),room(4,45,1),room(5,56,1)];
  const map=Array.from({length:12},()=>Array(66).fill(1));
@@ -26,8 +26,9 @@ let checks=0;
 const stage=next.CCGLostSizzlerV142Stage6ZoneGameplay,sys=next.CCGSystems;
 for(const owner of ["stage6","startworld"]){
  function call(w,h){return owner==="stage6"?stage.ensureDedicatedHazard(w,h,{floor:4},null,"green"):sys.r490EnsureSafeEmergencyGallery(w,h,4,owner)}
- for(const mode of ["ordinary","noSafeRoom","cleansed","existing","lockedDoorClearance","compact","corridor","occupied"]){
+ for(const mode of ["ordinary","noSafeRoom","cleansed","existing","lockedDoorClearance","compact","corridor","occupied","shallow"]){
   const {w,h}=fixture();
+  if(mode==="shallow")w.rooms[4].depth=1;
   if(mode==="noSafeRoom")w.rooms[4].sanctuary=true;
   if(mode==="cleansed")h.hazardRooms=[{v142WardenCleansed:true,cells:[]}];
   if(mode==="existing")h.hazardRooms=[{type:"blade",cells:[{x:49,y:7}]}];

@@ -1,0 +1,12 @@
+placement {"route":"/arcade/lost-sizzler/","seed":"R490-native-desktop-20261221","owner":true,"pickups":[],"unresolved":[],"clearanceViolations":0,"missingWind":[],"syntheticWindReserved":true}
+armour {"armorBefore":0,"armorAfter":2,"protectionCollected":true,"gearCollected":true,"index":0,"gearInactive":true,"stillCarried":true}
+torch {"autoEligible":true,"collected":true,"inactive":true,"lit":true,"before":0,"after":0}
+movement input and sprite pose passed
+melee pose passed
+fire pose passed
+desktop proof {"old":0,"diagnostics":{"generated":32,"draws":44,"failures":0,"prefetches":0,"prefetchStale":9,"prefetchDeduped":0,"prefetchLimited":0,"prefetchPending":1,"prefetchLimit":4,"cacheSize":32,"cacheLimit":160,"rawPixelCapacityBytes":2621440}}
+placement {"route":"/arcade/c64-dungeon-carnage/","seed":"R490-native-mobile-20261221","owner":true,"pickups":[],"unresolved":[],"clearanceViolations":0,"missingWind":[],"syntheticWindReserved":true}
+armour {"armorBefore":0,"armorAfter":2,"protectionCollected":true,"gearCollected":true,"index":0,"gearInactive":true,"stillCarried":true}
+torch {"autoEligible":true,"collected":true,"inactive":true,"lit":true,"before":0,"after":0}
+compact proof {"old":0,"diagnostics":{"generated":5,"draws":29,"failures":0,"prefetches":0,"prefetchStale":0,"prefetchDeduped":0,"prefetchLimited":0,"prefetchPending":0,"prefetchLimit":4,"cacheSize":5,"cacheLimit":160,"rawPixelCapacityBytes":2621440}}
+Whole player sprite: actual generated Solo, armour pickup/equip/unequip, torch collection/expiry/reserve, movement, melee/fire, alternate route compact/reduced motion passed.

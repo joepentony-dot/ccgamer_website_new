@@ -3,10 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import {patchWindPickupExclusion} from "./prepare-wind-pickup-exclusion.mjs";
+import {patchGentleOpeningGalleryDepth} from "./prepare-gentle-opening-gallery-depth.mjs";
 const [input,beforePath,stage]=process.argv.slice(2);
 const read=(dir,n)=>fs.readFileSync(path.join(dir,n),"utf8");
 const before=fs.readFileSync(beforePath,"utf8"),after=read(stage,"systems.js");
-assert.equal(after,patchWindPickupExclusion(before),"Test exact integrated candidate");
+assert.equal(after,patchGentleOpeningGalleryDepth(patchWindPickupExclusion(before)),"Test exact integrated candidate");
 function create(s,full=false){
   const ctx=vm.createContext({window:{},localStorage:{getItem(){return null},setItem(){}},console});
   for(const n of ["config.js","progression.js","world.js","v10-42-r7-room-objective-director.js","v10-42-r8-breakable-interaction-director.js","v10-42-r10-breakable-objective-runtime.js"])vm.runInContext(read(input,n),ctx,{filename:n});

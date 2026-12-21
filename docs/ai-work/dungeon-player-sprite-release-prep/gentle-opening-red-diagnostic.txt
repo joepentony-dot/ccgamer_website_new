@@ -1,0 +1,19 @@
+FLOOR {"before":[{"id":"hazard-7-0","room":5,"depth":4,"type":"arrows","guaranteed":true},{"id":"hazard-7-1","room":1,"depth":1,"type":"siphonGrate","guaranteed":false}],"after":[{"id":"hazard-7-0","room":5,"depth":4,"type":"arrows","guaranteed":true}],"label":"desktop","floor":7,"seed":"R490-native-all-floors-desktop-F7","items":67,"doors":41,"galleries":1,"types":["arrows"],"windCells":15,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+1 !== 2
+
+    at file:///workspace/scratch/b52a91336d2c/r490-artifact-full/arcade/lost-sizzler/tests/browser/local-r490-floor7-diagnostic.mjs:53:46 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 1,
+  expected: 2,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0

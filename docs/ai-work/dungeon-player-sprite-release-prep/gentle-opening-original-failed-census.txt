@@ -1,0 +1,25 @@
+FLOOR {"label":"desktop","floor":1,"seed":"R490-native-all-floors-desktop-F1","items":54,"doors":44,"galleries":1,"types":["embers"],"windCells":0,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+FLOOR {"label":"desktop","floor":2,"seed":"R490-native-all-floors-desktop-F2","items":68,"doors":45,"galleries":1,"types":["arrows"],"windCells":0,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+FLOOR {"label":"desktop","floor":3,"seed":"R490-native-all-floors-desktop-F3","items":61,"doors":38,"galleries":2,"types":["blade","embers"],"windCells":15,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+FLOOR {"label":"desktop","floor":4,"seed":"R490-native-all-floors-desktop-F4","items":58,"doors":41,"galleries":2,"types":["embers","arrows"],"windCells":0,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+FLOOR {"label":"desktop","floor":5,"seed":"R490-native-all-floors-desktop-F5","items":59,"doors":45,"galleries":2,"types":["arrows","counterweight"],"windCells":0,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+FLOOR {"label":"desktop","floor":6,"seed":"R490-native-all-floors-desktop-F6","items":61,"doors":41,"galleries":2,"types":["blade","runeMine"],"windCells":15,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+FLOOR {"label":"desktop","floor":7,"seed":"R490-native-all-floors-desktop-F7","items":67,"doors":41,"galleries":1,"types":["arrows"],"windCells":15,"unreservedWind":0,"invalidItems":[],"unresolved":[],"doorClearanceViolations":0,"controller":"dungeon-solo","playerWalkable":true}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+1 !== 2
+
+    at file:///workspace/scratch/b52a91336d2c/r490-artifact-full/arcade/lost-sizzler/tests/browser/local-r490-generated-floors.mjs:49:46 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 1,
+  expected: 2,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0

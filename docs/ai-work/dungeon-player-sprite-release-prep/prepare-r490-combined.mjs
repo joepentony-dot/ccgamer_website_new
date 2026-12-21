@@ -11,9 +11,11 @@ import {blobSha} from './patch-game-renderer.mjs';
 import {prepare} from './prepare-player-sprite-release.mjs';
 import {patchLockedThresholdPickups,patchFinalWorldDoorwayRepair} from './prepare-locked-threshold-pickups.mjs';
 import {patchWindPickupExclusion} from './prepare-wind-pickup-exclusion.mjs';
+import {patchGentleOpeningGalleryDepth} from './prepare-gentle-opening-gallery-depth.mjs';
 import {patchBridgeEmergencySupplies} from './prepare-bridge-emergency-supplies.mjs';
 const base='arcade/lost-sizzler/',runtime=base+'js/';
 const inputs={...JSON.parse(fs.readFileSync(new URL('sources.json',import.meta.url),'utf8')),
+ [runtime+'v10-20-onboarding-safety.js']:'ee7cec7d0fff333d15e5704bcf6d053df1f4877e',
  [runtime+'v10-41-stage8-npc-dialogue.js']:'ed25facef4a8d82d614166950a7ee612046cd23c',
  [base+'tests/browser/v10-41-stage8-environmental-storytelling.mjs']:'76909ec8592b326996fad317a85123197c48098f',
  [runtime+'game-play.js']:'01aa7056cb839c49ee6f83cb5327d8b954840098',
@@ -39,7 +41,7 @@ function requireNewOutput(input,out){
 }
 export function prepareCombined(input,out,options={}){
  const src=path.resolve(input),dest=path.resolve(out);requireNewOutput(src,dest);
- // All original 28 inputs must be exact, including gate, package and route test.
+ // All 29 inputs must be exact, including gate, package and route test.
  for(const [p,hash] of Object.entries(inputs))assert.equal(blobSha(read(src,p)),hash,'Reconcile source: '+p);
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-r490-preparation-'));
  try{
@@ -50,7 +52,7 @@ export function prepareCombined(input,out,options={}){
   assert.equal(run.status,0,run.stderr||run.stdout);
   const files=Object.fromEntries(Object.keys(spriteHashes).map(p=>[p,read(sprite,p)]));
   for(const n of placementNames)files[runtime+n]=read(placements,runtime+n);
-  files[runtime+'systems.js']=patchWindPickupExclusion(patchLockedThresholdPickups(files[runtime+'systems.js']));
+  files[runtime+'systems.js']=patchGentleOpeningGalleryDepth(patchWindPickupExclusion(patchLockedThresholdPickups(files[runtime+'systems.js'])));
   files[runtime+'game-core.js']=patchFinalWorldDoorwayRepair(files[runtime+'game-core.js']);
   files[runtime+'game-play.js']=patchBridgeEmergencySupplies(read(src,runtime+'game-play.js'));
   // Preserve all existing Stage8 assertions; select a legal pre-story step
@@ -68,6 +70,9 @@ export function prepareCombined(input,out,options={}){
   const fullBrowserPath=base+'tests/browser/v10-42-r490-full-player-sprite.mjs';
   assert(!fs.existsSync(path.join(src,fullBrowserPath)),'Reconcile existing successor browser contract');
   files[fullBrowserPath]=fs.readFileSync(new URL('v10-42-r490-full-player-sprite.mjs',import.meta.url),'utf8');
+  const censusPath=base+'tests/browser/v10-42-r490-generated-floor-census.mjs';
+  assert(!fs.existsSync(path.join(src,censusPath)),'Reconcile existing successor census');
+  files[censusPath]=fs.readFileSync(new URL('v10-42-r490-generated-floor-census.mjs',import.meta.url),'utf8');
   // Both public aliases describe the actual combined change, including the
   // placement safety work. Keep earlier R489 notes and access gate unchanged.
   for(const p of ['arcade/c64-dungeon-carnage/index.html',base+'index.html']){
@@ -75,7 +80,7 @@ export function prepareCombined(input,out,options={}){
    const next='Emergency galleries avoid unsafe room and doorway locations; doorway pickups remain on their proven accessible or explicitly gated side, and wind-tunnel footprints are reserved against generated and live pickups. Bridge emergency supplies use separate safe tiles or direct delivery if necessary. Existing combat, progression and protected access remain unchanged.</p>\n            <p>R489 preserves';
    assert.equal(files[p].split(old).length,2,'combined release note changed: '+p);files[p]=files[p].replace(old,next);
   }
-  assert.equal(Object.keys(files).length,13);
+  assert.equal(Object.keys(files).length,14);
   for(const [p,s] of Object.entries(files)){
    // Gate and package inputs are intentionally not outputs.
    place(root,'validation/'+p,s);
