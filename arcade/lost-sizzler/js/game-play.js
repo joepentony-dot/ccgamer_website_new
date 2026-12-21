@@ -317,7 +317,7 @@ function activateSwitch(s,p,shot=false){
   s.active=false;s.toggled=true;const d=host.doors.find(x=>x.id===s.doorId);if(d){d.locked=false;if(s.revealSecret){d.hidden=false;d.discovered=true;stats.secrets++;run.stats.secrets++;showToast("REMOTE SECRET REVEALED","A suspicious wall elsewhere in the dungeon has opened. Shooting switches is now apparently accepted maintenance procedure.","gold",8500)}else{showToast(shot?"WALL SWITCH SHOT":"WALL SWITCH",`A remote gate begins grinding open${s.remote?" elsewhere in the dungeon":""}.`,"green",7000)}beginDoorOpening(d,s.revealSecret?1150:1050)}S.sfx(s.revealSecret?"secret":"door");host.revision++;return true
 }
 function triggerSwitch(p){for(const s of host.switches||[])if(s.active&&!s.shotOnly&&s.x===p.x&&s.y===p.y)activateSwitch(s,p,false)}
-function triggerShrine(p){for(const s of host.shrines||[])if(s.active&&s.x===p.x&&s.y===p.y){s.active=false;run.stats.shrines++;S.sfx("shrine");const n=Math.random();if(n<.34){p.maxHealth++;p.health=Math.min(p.maxHealth,p.health+2);p.hpBarMs=3000;showToast("SHRINE OF ENDURANCE","+1 maximum health and +2 health now.","green")}else if(n<.68){p.damageBonus=(p.damageBonus||0)+1;p.maxMana=Math.max(30,p.maxMana-8);p.mana=Math.min(p.mana,p.maxMana);showToast("CURSED FIRE BUTTON","+1 damage, but maximum ammo falls by 8. Power usually sends an invoice.","red",7200)}else{p.armor=Math.min(PGR.armourCap?.(p)||12,p.armor+4);run.alert=Math.min(100,run.alert+18);showToast("NOISY SHRINE","+4 armour, but the dungeon alert level jumps sharply.","gold")}}}
+function triggerShrine(p){for(const s of host.shrines||[])if(s.active&&s.x===p.x&&s.y===p.y){if(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&s.id===host.trainingFixture?.shrineId&&!run.r349Contracts?.[String(run.floor)]){showToast("SPEAK TO SISTER ROWAN","Accept the quest before activating the practice shrine.","gold",6000);return false}s.active=false;run.stats.shrines++;S.sfx("shrine");const n=Math.random();if(n<.34){p.maxHealth++;p.health=Math.min(p.maxHealth,p.health+2);p.hpBarMs=3000;showToast("SHRINE OF ENDURANCE","+1 maximum health and +2 health now.","green")}else if(n<.68){p.damageBonus=(p.damageBonus||0)+1;p.maxMana=Math.max(30,p.maxMana-8);p.mana=Math.min(p.mana,p.maxMana);showToast("CURSED FIRE BUTTON","+1 damage, but maximum ammo falls by 8. Power usually sends an invoice.","red",7200)}else{p.armor=Math.min(PGR.armourCap?.(p)||12,p.armor+4);run.alert=Math.min(100,run.alert+18);showToast("NOISY SHRINE","+4 armour, but the dungeon alert level jumps sharply.","gold")}}}
 const trapCycleHits=new Map();
 function trapCycleId(t,now=performance.now()){
   const period=Math.max(1,Number(t?.period)||1),phase=Number(t?.phase)||0;
@@ -525,11 +525,11 @@ function r382ContractCatalogue(floor){
 function r382ContractTargets(hostState,stat){
   if(!hostState)return [];
   const targets=(rows,done,valid=()=>true)=>(rows||[]).filter(q=>q&&q.id!=null&&valid(q)).map(q=>({id:String(q.id),done:done(q),roomId:q.roomId,label:q.championName?(window.CCGDungeonEnemyIdentity?.label?.(q)||q.championName):null}));
-  if(stat==="wardens")return targets(hostState.enemies,q=>q.alive===false,q=>q.sigilDefender===true||(hostState.sigilDefenderIds||[]).includes(q.id));
+  if(stat==="wardens")return targets(hostState.enemies,q=>q.alive===false,q=>typeof q.alive==="boolean"&&(q.sigilDefender===true||(hostState.sigilDefenderIds||[]).includes(q.id)));
   if(stat==="arena"||stat==="timed")return targets(stat==="arena"?hostState.arenas:hostState.timedRooms,q=>q.cleared===true);
-  if(stat==="champions")return targets(hostState.enemies,q=>q.alive===false,q=>q.champion&&!q.deathStalker&&!q.voidStalker);
-  if(stat==="generators")return targets(hostState.generators,q=>q.alive===false);
-  if(stat==="shrines")return targets(hostState.shrines,q=>q.active===false);
+  if(stat==="champions")return targets(hostState.enemies,q=>q.alive===false,q=>typeof q.alive==="boolean"&&q.champion&&!q.deathStalker&&!q.voidStalker);
+  if(stat==="generators")return targets(hostState.generators,q=>q.alive===false,q=>typeof q.alive==="boolean");
+  if(stat==="shrines")return targets(hostState.shrines,q=>q.active===false,q=>typeof q.active==="boolean");
   if(stat==="secrets")return targets(hostState.doors,q=>q.discovered===true||(q.hidden===false&&!q.locked),q=>q.type==="secret"||q.secretPassage);
   // R479: bind the five genuinely different authored floor trials to
   // their real nodes, switches or named champions. Partial trials cannot
@@ -613,13 +613,34 @@ function r382ContractTargets(hostState,stat){
   }
   const q=({rescue:hostState.rescue,memory:hostState.memoryPuzzle,torches:hostState.sequenceTorchPuzzle,bridge:hostState.weightBridge})[stat];
   if(!q)return [];
+  if(stat==="rescue"&&(typeof q.rescued!=="boolean"))return [];
+  if((stat==="memory"||stat==="torches")&&typeof q.solved!=="boolean")return [];
+  if(stat==="bridge"&&(q.thiefDefeated===true&&(q.crossed===false||q.rebuilt===false)||q.collapsed===true&&!q.rebuilt&&!q.switchId&&!q.rebuildSwitchId&&!hostState.switches?.some(sw=>sw.weightBridgeSwitch||sw.bridgeId===q.id)))return [];
   return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true,roomId:q.roomId}];
+}
+// R492: an offer must refer to a live, generated, structurally reachable
+// target. Existing accepted target IDs remain the source of progress.
+function r492ReachableRooms(worldState){
+  if(!Array.isArray(worldState?.rooms)||!Array.isArray(worldState?.graph)||!Number.isInteger(worldState.startRoomId))return null;
+  const valid=new Set(worldState.rooms.map(r=>r.id)),seen=new Set([worldState.startRoomId]),queue=[worldState.startRoomId];
+  for(let i=0;i<queue.length;i++)for(const edge of worldState.graph[queue[i]]||[]){const id=typeof edge==="object"?edge?.to:edge;if(valid.has(id)&&!seen.has(id)){seen.add(id);queue.push(id)}}
+  return seen;
+}
+function r492OfferTargetReachable(row,hostState,worldState,reachable){
+  if(!reachable)return true;
+  let id=row.roomId;
+  if(id==null){const actor=[...(hostState.enemies||[]),...(hostState.generators||[]),...(hostState.shrines||[]),...(hostState.doors||[])].find(q=>String(q.id)===row.id);
+    if(actor&&Number.isInteger(actor.x)&&Number.isInteger(actor.y))id=(worldState.rooms||[]).find(r=>actor.x>=r.x&&actor.x<=r.x+r.w&&actor.y>=r.y&&actor.y<=r.y+r.h)?.id;
+  }
+  // Corridor mechanisms may have no room ID. The original owner validates
+  // their layout; reject an explicitly disconnected or invalid room.
+  return id==null||reachable.has(id);
 }
 function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null,recentStats=[]){
   const recent=new Set(recentStats),catalogue=r382ContractCatalogue(floor).sort((a,b)=>Number(recent.has(a.stat))-Number(recent.has(b.stat)));
-  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat));
+  const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat)),reachable=r492ReachableRooms(worldState);
   const visited=new Set(hostState.enteredRoomIds||[]);visited.add(currentRoom);
-  const roomTargets=(worldState?.rooms||[]).filter(r=>r&&!r.optional&&!r.sanctuary&&r.id!==worldState.startRoomId&&!visited.has(r.id)).map(r=>r.id);
+  const roomTargets=(worldState?.rooms||[]).filter(r=>r&&!r.optional&&!r.sanctuary&&r.id!==worldState.startRoomId&&!visited.has(r.id)&&(!reachable||reachable.has(r.id))).map(r=>r.id);
   for(const spec of catalogue){
     if(used.has(spec.title)||priorStats.has(spec.stat))continue;
     if(spec.stat==="rooms"){
@@ -627,7 +648,9 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
       continue;
     }
     if(spec.stat==="wardens"&&(hostState.sigilResolved||hostState.sigilRoomId==null||r382ContractTargets(hostState,"wardens").some(q=>q.done)))continue;
-    let remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done);
+    const singleOwner=({rescue:hostState.rescue,memory:hostState.memoryPuzzle,torches:hostState.sequenceTorchPuzzle,bridge:hostState.weightBridge})[spec.stat];
+    if(["rescue","memory","torches","bridge"].includes(spec.stat)&&!singleOwner?.id)continue;
+    let remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done&&r492OfferTargetReachable(q,hostState,worldState,reachable));
     // Do not issue a new champion contract that consumes an existing
     // encounter's mandatory or named target. Legacy saved IDs remain valid.
     if(spec.stat==="champions"){
@@ -650,7 +673,7 @@ function r419RewardItem(quest){
   return {kind:"wearable",slot:reward.slot,rarity:reward.rarity,name:reward.name,short:reward.name,qty:1,...owner.effectValues(reward.slot,reward.rarity),desc:"Earned for completing "+quest.title+"."};
 }
 function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
-  if(quest.claimed)return quest.goal;
+  if(quest.claimed||quest.r492Completed===true)return quest.goal;
   if(quest.stat==="wardens"&&Array.isArray(quest.encounterTargets)){const rows=r382ContractTargets(hostState,"wardens");const done=quest.encounterTargets.every(id=>rows.some(q=>q.id===id&&q.done));return done&&hostState?.sigilResolved===true&&rows.every(q=>q.done)?quest.goal:0;}
   if(Array.isArray(quest.encounterTargets)){const allowed=new Set(quest.encounterTargets);return Math.min(quest.goal,r382ContractTargets(hostState,quest.stat).filter(q=>q.done&&allowed.has(q.id)).length);}
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)&&Array.isArray(quest.visitedRoomTargets)){
@@ -658,6 +681,18 @@ function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"
     return Math.min(quest.goal,new Set(quest.visitedRoomTargets.filter(id=>allowed.has(id))).size);
   }
   return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
+}
+function r492ContractUnavailable(runState,quest,hostState,worldState){
+  if(!quest||quest.claimed||quest.r492Completed||r349ContractProgress(runState,quest,hostState)>=quest.goal)return false;
+  if(Array.isArray(quest.encounterTargets)){
+    const current=r382ContractTargets(hostState,quest.stat);
+    return quest.encounterTargets.some(id=>!current.some(q=>q.id===id));
+  }
+  if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)){
+    const visited=new Set(quest.visitedRoomTargets||[]),reachable=r492ReachableRooms(worldState);
+    return visited.size+quest.roomTargets.filter(id=>!visited.has(id)&&(!reachable||reachable.has(id))).length<quest.goal;
+  }
+  return false;
 }
 function r351RecordContractRoom(runState,roomId){
   const key=String(runState?.floor),quests=[runState?.r349Contracts?.[key],...r414FloorResidentContracts(runState)];let changed=false;
@@ -674,8 +709,8 @@ function r414FloorResidentContracts(runState){
   return Object.entries(runState?.r383ResidentContracts||{}).filter(([key])=>key===floor||key.startsWith(floor+":")).map(([,q])=>q).filter(Boolean);
 }
 // R418: pure preview, explicit commit and independent per-NPC contract ledger.
-function r418ContractPlan(p,target){
-  if(!p||!target?.npc||!run||run.daily||run.specialMode||run.tutorial||md(p,target.npc)!==1)return null;
+function r418ContractPlan(p,target,options={}){
+  if(!p||!target?.npc||!run||run.daily||run.specialMode||run.tutorial||(!options.journal&&md(p,target.npc)!==1))return null;
   const npc=target.npc,resident=target.kind==="resident",practice=Boolean(!resident&&run.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host.trainingFixture?.id==="quest-basics"&&npc.id===host.trainingFixture.npcId);
   if(resident?(run.floor<1||run.tutorialSandbox||!(host.r414Residents||[host.r383Resident]).includes(npc)||!npc.active):(npc!==host.r349Questgiver||(run.floor<2&&!practice)||(run.tutorialSandbox&&!practice)))return null;
   const key=String(run.floor),ledgerKey=resident?(npc.contractKey||key):key,ledgerName=resident?"r383ResidentContracts":"r349Contracts",q=run[ledgerName]?.[ledgerKey],history=run.r382ContractHistory?.[key]||[],floor=resident?npc.contractFloor:practice?5:run.floor;
@@ -684,7 +719,7 @@ function r418ContractPlan(p,target){
   const base={name:r349ContractSpec(floor).name,key,ledgerKey,ledgerName,npcId:npc.id,previous:q,followup,runRef:run,hostRef:host};
   if(q&&!followup){
     const progress=r349ContractProgress(run,q,host),ready=!q.claimed&&progress>=q.goal&&(!practice||(host.shrines||[]).find(x=>x.id===host.trainingFixture.shrineId)?.active===false);
-    return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":"progress"};
+    return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":r492ContractUnavailable(run,q,host,world)?"unavailable":"progress"};
   }
   const existing=[...history,...([run.r349Contracts?.[key]]),...r414FloorResidentContracts(run)].filter(Boolean);
   // Recent floors only influence preference, never eligibility. An
@@ -694,9 +729,9 @@ function r418ContractPlan(p,target){
     const k=String(f);
     for(const old of [run.r349Contracts?.[k],...(run.r382ContractHistory?.[k]||[]),...Object.entries(run.r383ResidentContracts||{}).filter(([id])=>id===k||id.startsWith(k+":")).map(([,q])=>q)])if(old?.stat)previousStats.push(old.stat);
   }
-  const spec=practice?r349ContractSpec(5):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y),previousStats);
+  const spec=practice?((host.shrines||[]).some(x=>x.id===host.trainingFixture.shrineId&&x.active===true)?r349ContractSpec(5):null):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y),previousStats);
   if(!spec)return {...base,action:"none"};
-  const next={...spec,...(spec.reward?{reward:{...spec.reward,rarity:run.floor>=11?"GOLD MEDAL":run.floor>=6||spec.stat==="wardens"?"SIZZLER":"UNCOMMON"}}:{}),baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
+  const next={...spec,r492Giver:{id:String(npc.id),name:spec.name,floor:run.floor,roomId:npc.roomId??W.roomAt(world,npc.x,npc.y),x:npc.x,y:npc.y,kind:resident?"Sanctuary resident":"Questgiver"},...(spec.reward?{reward:{...spec.reward,rarity:run.floor>=11?"GOLD MEDAL":run.floor>=6||spec.stat==="wardens"?"SIZZLER":"UNCOMMON"}}:{}),baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
   if(Array.isArray(next.roomTargets)){
     next.visitedRoomTargets=[];
   }
@@ -719,6 +754,7 @@ function r418CommitContract(p,target,preview){
       const item=r419RewardItem(q);
       if(!item||!PGR.inventoryAdd(p,item))return false;
     }
+    if(q.r492Completed!==true){q.r492Completed=true;if(typeof r492NotifyQuestComplete==="function")r492NotifyQuestComplete(q)}
     q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
     host.revision++;S.sfx("pickup");updateQuests();sync();return true;
   }
@@ -759,7 +795,7 @@ function r459QuestDisplay(preview){
   const q=preview.quest;if(!q)return null;
   const goal=Math.max(1,Math.floor(Number(q.goal)||1));
   const progress=Math.min(goal,Math.max(0,Math.floor(Number(preview.progress)||0)));
-  return {goal,progress,status:preview.action==="done"?"Reward collected":preview.action==="claim"?"Ready to claim":preview.action==="accept"?"Available contract":"In progress",remaining:goal-progress};
+  return {goal,progress,status:preview.action==="done"?"Reward collected":preview.action==="claim"?"Ready to claim":preview.action==="accept"?"Available contract":preview.action==="unavailable"?"Unavailable":"In progress",remaining:goal-progress};
 }
 function r418OpenDialogue(p,target){
   if(mode!=="playing"||r418Dialogue)return false;
@@ -773,7 +809,7 @@ function r418OpenDialogue(p,target){
   add("span","DUNGEON CONTRACT","shop-kicker",identity);add("h2",preview.name,"",identity).id="r418-quest-name";
   const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
   const q=preview.quest;
-  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor."};
+  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:"This task is no longer available. No reward has been claimed."};
   const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action],"shop-note");
   if(q){
     const display=r459QuestDisplay(preview);

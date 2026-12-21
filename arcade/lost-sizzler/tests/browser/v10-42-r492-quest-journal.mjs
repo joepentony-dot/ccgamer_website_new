@@ -1,0 +1,76 @@
+// R491 assisted native course qualification: use real objective, damage, inventory,
+// puzzle, cache and exit owners; controlled player repositioning and simulated ticks.
+// Never set an objective, lesson completion, course index or reward flag directly.
+// Local tests can optionally select a preinstalled native Chromium executable.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {chromium} from "playwright";
+const here=path.dirname(fileURLToPath(import.meta.url)),repo=path.resolve(here,"../../../..");
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".ogg":"audio/ogg",".mp3":"audio/mpeg"};
+const sockets=new Set();
+const server=http.createServer((req,res)=>{
+  try{
+    const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname),file=path.resolve(repo,"."+(pathname.endsWith("/")?pathname+"index.html":pathname));
+    if(!file.startsWith(repo+path.sep)){res.writeHead(403).end();return}
+    fs.readFile(file,(error,data)=>{if(error){res.writeHead(404,{connection:"close"}).end();return}res.writeHead(200,{"content-type":mime[path.extname(file).toLowerCase()]||"application/octet-stream","cache-control":"no-store",connection:"close"}).end(data)});
+  }catch(error){res.writeHead(500).end(String(error))}
+});
+server.on("connection",s=>{sockets.add(s);s.on("close",()=>sockets.delete(s))});
+await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});
+const origin="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
+
+const mobile=process.env.CCG_MOBILE==="1";const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1});
+const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
+await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+try{
+ await page.goto(origin+"/arcade/lost-sizzler/",{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+
+
+ // Live offer catalogue: completed and malformed encounter fixtures cannot
+ // become an offer even when all other opportunities are exhausted.
+ const eligibility=await page.evaluate(()=>{
+   const room={id:0,x:0,y:0,w:8,h:8},other={id:1,x:10,y:0,w:8,h:8},w={rooms:[room,other],startRoomId:0,graph:[[{to:1}],[{to:0}]]},e={id:"s",alive:true,skeletonHordeId:"h",roomId:1},h={enteredRoomIds:[0,1],enemies:[e],skeletonHorde:{id:"h",roomId:1,enemyIds:["s"],cleared:false}};
+   const offer=()=>r350ContractOffer(2,h,w,[],0);
+   const valid=offer()?.stat;
+   w.graph=[[],[]];const disconnected=offer();w.graph=[[{to:1}],[{to:0}]];
+   e.alive=false;h.skeletonHorde.cleared=true;const cleared=offer();
+   h.skeletonHorde.cleared=false;const inconsistent=offer();
+   e.alive=true;h.skeletonHorde.enemyIds=["missing"];const missing=offer();
+   h.skeletonHorde.enemyIds=["s"];const reserved=r350ContractOffer(2,h,w,[{title:"Break the Bone Horde",stat:"horde"}],0);
+   return {valid,disconnected,cleared,inconsistent,missing,reserved}
+ });
+ assert.equal(eligibility.valid,"horde");for(const key of ["disconnected","cleared","inconsistent","missing","reserved"])assert.equal(eligibility[key],null,key);
+ console.log("live catalogue rejects completed, missing, disconnected, inconsistent and reserved horde targets");
+ assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
+ await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ async function journal(){
+   await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
+   const button=page.locator("#r492-quest-journal-toggle");await button.waitFor();
+   if(await button.getAttribute("aria-expanded")==="false")await button.click();
+   return page.locator("#r492-quest-journal-body")
+ }
+ let j=await journal();assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
+ await page.evaluate(()=>toggleInventory());
+ // Native shrine refuses to consume an unaccepted training quest.
+ await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1)});
+ assert.equal(await page.evaluate(()=>host.shrines[0].active),true);
+ await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
+ await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
+ j=await journal();assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);
+ await page.evaluate(()=>toggleInventory());
+ await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
+ await page.waitForSelector("#r492-quest-complete");const banner=page.locator("#r492-quest-complete");
+ assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);
+ await page.evaluate(()=>{sync();sync()});assert.equal(await banner.locator(".r492-quest-complete-copy>div").filter({hasText:"Forgotten Blessings"}).count(),1);
+ j=await journal();assert.match(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);assert.match(await j.innerText(),/1\/1/);assert.match(await j.innerText(),/3 Gold/);
+ await page.evaluate(()=>toggleInventory());await page.waitForTimeout(500);
+ await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
+ await page.getByRole("button",{name:"CLAIM REWARD",exact:true}).click();
+ await page.waitForFunction(()=>mode==="menu",null,{timeout:10000});
+ assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
+}finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

@@ -1200,12 +1200,79 @@ function floorChallengeReward(spec){
   try{S.sfx("open")}catch(_){}
   return true;
 }
+// R492: one journal backed by the existing run-owned NPC contract ledgers.
+function r492JournalContracts(runState){
+  const rows=[];
+  const add=(key,quest,kind)=>{
+    if(!quest)return;const floor=Number(String(key).split(":")[0]);if(!Number.isInteger(floor)||floor<1)return;
+    rows.push({floor,quest,kind,key:String(key)});
+  };
+  for(const [key,q] of Object.entries(runState?.r349Contracts||{}))add(key,q,"Questgiver");
+  for(const [key,qs] of Object.entries(runState?.r382ContractHistory||{}))for(const q of Array.isArray(qs)?qs:[])add(key,q,"Questgiver");
+  for(const [key,q] of Object.entries(runState?.r383ResidentContracts||{}))add(key,q,"Sanctuary resident");
+  return rows.sort((a,b)=>b.floor-a.floor||Number(Boolean(a.quest.claimed))-Number(Boolean(b.quest.claimed)));
+}
+function r492NotifyQuestComplete(q){
+  if(typeof document==="undefined"||!document.createElement||!run)return;
+  const detail=q.name?"Return to "+q.name+" to claim your reward.":q.detail||"Objective completed.";
+  showToast("QUEST COMPLETE",q.title+" — "+detail,"green",7000,{retain:true,dedupeKey:"quest-complete-"+run.floor+"-"+q.title,queueIfRetained:true});
+  // A separate, non-interactive banner cannot be displaced by XP or a
+  // simultaneous pickup. Keep all completion names visible if simultaneous.
+  let banner=document.getElementById("r492-quest-complete");
+  if(!banner){banner=document.createElement("div");banner.id="r492-quest-complete";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");banner.className="r492-quest-complete";const title=document.createElement("strong");title.textContent="QUEST COMPLETE";const copy=document.createElement("div");copy.className="r492-quest-complete-copy";banner.append(title,copy);(UI.shop?.parentElement||document.body).append(banner)}
+  const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.textContent=q.title+" · "+(q.name?"Return to "+q.name:detail);copy.append(line);
+  S.sfx("win");
+  const owner=run,marker=String(performance.now());banner.dataset.marker=marker;
+  setTimeout(()=>{if(run!==owner||banner.dataset.marker===marker)banner.remove()},4400);
+}
+function r492TrackQuestCompletion(){
+  if(!run||!host||!p1)return;
+  for(const {floor,quest:q} of r492JournalContracts(run)){
+    if(floor!==run.floor||q.claimed||q.r492Completed===true)continue;
+    const progress=r349ContractProgress(run,q,host);
+    q.r492Progress=progress;
+    if(progress>=q.goal){
+      q.r492Completed=true;host.revision=(host.revision||0)+1;
+      r492NotifyQuestComplete(q);
+    }
+  }
+}
+function r492QuestGivers(runState,hostState,worldState){
+  const rows=[],floor=Number(runState?.floor||1);
+  const add=(npc,kind,name,q)=>{if(!npc||npc.active===false)return;const preview=r418ContractPlan(p1,{npc,kind:kind==="Sanctuary resident"?"resident":"quest"},{journal:true});rows.push({id:String(npc.id),name:q?.name||name,kind,roomId:npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:q,preview})};
+  if(hostState?.r349Questgiver)add(hostState.r349Questgiver,"Questgiver",r349ContractSpec(runState.tutorialSandbox?5:floor).name,runState.r349Contracts?.[String(floor)]);
+  for(const npc of hostState?.r414Residents||[hostState?.r383Resident].filter(Boolean))add(npc,"Sanctuary resident",r349ContractSpec(npc.contractFloor||Math.max(2,floor)).name,runState.r383ResidentContracts?.[npc.contractKey||String(floor)]);
+  return rows;
+}
+function r492RenderQuestJournal(){
+  const panel=UI.inventory?.querySelector(".inventory-panel");if(!panel||!run||!host)return;
+  let section=panel.querySelector("#r492-quest-journal");
+  if(!section){section=document.createElement("section");section.id="r492-quest-journal";section.className="r492-quest-journal";const button=document.createElement("button");button.id="r492-quest-journal-toggle";button.type="button";button.setAttribute("aria-controls","r492-quest-journal-body");button.setAttribute("aria-expanded","false");const body=document.createElement("div");body.id="r492-quest-journal-body";body.hidden=true;button.onclick=()=>{body.hidden=!body.hidden;button.setAttribute("aria-expanded",String(!body.hidden));if(!body.hidden)r492RenderQuestJournal()};section.append(button,body);const notice=panel.querySelector("#inventory-mobile-notice");panel.insertBefore(section,notice||panel.firstChild)}
+  section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
+  if(section.hidden)return;
+  const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed).length;
+  section.querySelector("button").textContent="QUEST JOURNAL · "+count+" ACTIVE / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
+  const body=section.querySelector("#r492-quest-journal-body");if(body.hidden)return;
+  const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage";
+  const objective=rows.map(({floor,quest:q,kind})=>{
+    const current=floor===run.floor,progress=q.claimed||q.r492Completed?q.goal:current?r349ContractProgress(run,q,host):Math.max(0,Number(q.r492Progress)||0),status=q.claimed?"REWARD COLLECTED":!current?"FLOOR LEFT":progress>=q.goal?"QUEST COMPLETE — CLAIM REWARD":r492ContractUnavailable(run,q,host,world)?"UNAVAILABLE":"IN PROGRESS";
+    const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current?" · "+roomName(giver.roomId):"";
+    return `<article class="r492-quest-card"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(status)}</span><p>${esc(q.task)}</p><progress max="${Math.max(1,Number(q.goal)||1)}" value="${Math.min(Number(q.goal)||1,progress)}" aria-label="Quest progress"></progress><small>${progress}/${q.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>Reward: ${Math.max(0,Number(q.gold)||0)} Gold${q.reward?.name?" · "+esc(q.reward.name):""}</small></article>`
+  }).join("");
+  const directory=givers.map(g=>{
+    const offer=g.preview?.action==="accept"?g.preview.quest:null;
+    const status=offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?"Contract unavailable":g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
+    return `<article class="r492-quest-giver"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
+  }).join("");
+  const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");
+  body.innerHTML='<h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Questgivers on this floor</h3>'+(directory||'<p>No questgivers on this floor.</p>');
+}
 function updateQuests(){
-  if(!run||!host)return;const explore=Math.round(PGR.roomCompletion(explored.get(p1?.id)||new Set(),world)*100),objective=SYS.objectiveText(host,run,explore),spec=floorChallengeSpec(),challengeDone=floorChallengeComplete(spec,explore),q=[{id:"main",label:objective,v:host.objective?.complete?1:0,t:1}];
-  if(spec?.challenge){q.push({id:`floor-challenge-${run.floor}`,label:`FLOOR CHALLENGE — ${spec.challengeTitle}: ${spec.challengeDesc}`,v:challengeDone?1:0,t:1});if(challengeDone)floorChallengeReward(spec)}
-  q.push({id:"games",label:"Rescue 1 C64 game",v:stats.games,t:1},{id:"secrets",label:"Find 2 secret rooms",v:stats.secrets,t:2},{id:"champions",label:"Defeat 2 champions",v:run.stats.champions,t:2});
+  if(!run||!host)return;r492TrackQuestCompletion();const explore=Math.round(PGR.roomCompletion(explored.get(p1?.id)||new Set(),world)*100),objective=SYS.objectiveText(host,run,explore),spec=floorChallengeSpec(),challengeDone=floorChallengeComplete(spec,explore),q=[{id:"main",label:objective,v:host.objective?.complete?1:0,t:1}];
+  if(!run.tutorialSandbox&&spec?.challenge){q.push({id:`floor-challenge-${run.floor}`,label:`FLOOR CHALLENGE — ${spec.challengeTitle}: ${spec.challengeDesc}`,v:challengeDone?1:0,t:1});if(challengeDone)floorChallengeReward(spec)}
+  if(!run.tutorialSandbox)q.push({id:"games",label:"Rescue 1 C64 game",v:stats.games,t:1},{id:"secrets",label:"Find 2 secret rooms",v:stats.secrets,t:2},{id:"champions",label:"Defeat 2 champions",v:run.stats.champions,t:2});
   const bridge=host.weightBridge;
-  if(bridge?.discovered){
+  if(!run.tutorialSandbox&&bridge?.discovered){
     const stolen=(bridge.stolenItems||[]).reduce((n,row)=>n+Math.max(1,Math.floor(Number(row?.carriedItem?.qty)||1)),0);
     const label=!bridge.crossed
       ?"TRICKSTER BRIDGE — Drop carried items, then cross empty-handed for the far-side cache"
@@ -1216,7 +1283,8 @@ function updateQuests(){
           :"TRICKSTER BRIDGE — Dungeon Thief defeated and stolen stash recovered";
     q.splice(1,0,{id:"bridge-trick",label,v:bridge.thiefDefeated?1:0,t:1})
   }
-  for(const x of q.slice(1))if(x.v>=x.t&&!questDone.has(x.id)){questDone.add(x.id);score+=350;showToast("SIDE QUEST COMPLETE",`${x.label} — +350 score. Side quests do not add pickup XP.`,"green")}
+  for(const x of q.slice(1))if(x.v>=x.t&&!questDone.has(x.id)){questDone.add(x.id);score+=350;r492NotifyQuestComplete({title:x.label,detail:"+350 score. Side quests do not add pickup XP."})}
+  host.r492FloorObjectives=q.map(x=>({...x}));
   const contract=run.r349Contracts?.[String(run.floor)];
   if(contract&&host.r349Questgiver){
     for(const past of run.r382ContractHistory?.[String(run.floor)]||[])q.push({id:"npc-past-"+run.floor,label:past.title+" — Reward collected",v:1,t:1});
@@ -1380,7 +1448,7 @@ function renderNamedDossier(){if(!UI.namedDossierList)return;const dossier=PGR.r
 function showNamedDossier(name="",pauseRun=true){dossierFocusName=typeof name==="string"?name:"";renderNamedDossier();UI.namedDossier?.classList.remove("hidden");if(pauseRun&&mode==="playing"){mode="dossier";input.clear()}}
 function hideNamedDossier(){UI.namedDossier?.classList.add("hidden");dossierFocusName="";if(mode==="dossier")mode="playing"}
 function inventoryUnavailableNotice(title,text,tone="cyan"){const notice=$("inventory-mobile-notice");if(notice){notice.textContent=`${title}: ${text}`;notice.className=`inventory-mobile-notice ${tone}`}showToast(title,text,tone,6000)}
-function renderInventoryPanel(){if(!p1)return;PGR.compactInventory?.(p1);
+function renderInventoryPanel(){if(!p1)return;PGR.compactInventory?.(p1);r492RenderQuestJournal();
   const explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100),weapon=p1.weapon||baseWeapon(),clue=run.torchClueSeen&&Array.isArray(run.torchSequence)?`<small class="clue-log">CLUE LOG • FADED BLOOD: ${run.torchSequence.join(" → ")}</small>`:"";
   if(UI.inventoryObjective)UI.inventoryObjective.innerHTML=`<b>CURRENT OBJECTIVE</b><span>${esc(SYS.objectiveText(host,run,explore))}</span><small>${esc(PGR.floorInfo(run).name)}${run.modifier?` • ${esc(run.modifier.name)}`:""}</small>${clue}`;
   const cap=PGR.floorLevelCap(run),atCap=p1.level>=cap,load=document.getElementById("inventory-loadout");if(load)load.innerHTML=`<b>PLAYER STATUS</b><span>LV ${p1.level}/${cap} FLOOR CAP • HP ${p1.health}/${p1.maxHealth} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana} • EARNED XP ${p1.totalXp||0} • ${atCap?"XP STOPPED AT CAP":`LEVEL XP ${p1.xp}/${PGR.xpNeed(p1.level)}`}</span><small>${esc(weapon.displayName||weapon.name)} • MAP ${explore}% • ${p1.torchMs>0?`TORCH ${Math.ceil(p1.torchMs/1000)}s`:"NO ACTIVE TORCH"}</small>`;
