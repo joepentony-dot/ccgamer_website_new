@@ -373,3 +373,5 @@ jobs:
         run: node --test tests/high-score-arena-aztec-private-pilot.test.mjs tests/future-cabinet.test.mjs
       - name: Verify native lower attempt keeps private PB and clears private board on sign-out (no live RPC)
         run: node scripts/high-score-arena/qualify-aztec-native-full-cabinet.mjs --lower --pilot
+      - name: Verify all seven native stages through the mounted private cabinet (no live RPC)
+        run: node scripts/high-score-arena/qualify-aztec-native-full-cabinet.mjs --pilot
