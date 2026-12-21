@@ -53,6 +53,13 @@ const helper=`  // Emergency hazards are optional when no safe chamber exists. N
 `;
 src["systems.js"]=replace(src["systems.js"],"  // R478: match each intended",helper+"  // R478: match each intended");
 src["systems.js"]=replace(src["systems.js"],"return{decorate,lootForbiddenCells,","return{decorate,lootForbiddenCells,r490EnsureSafeEmergencyGallery,");
+src["systems.js"]=replace(src["systems.js"],"    const intended=floor>=5?r486GalleryTypes(floor,count):null;",`    // Locked doors may not be discoverable as open map thresholds. Enforce
+    // the same breathing space for every actual doorway before planning lanes.
+    for(const d of host.doors||[])if(Number.isInteger(d?.x)&&Number.isInteger(d?.y)){
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(Math.abs(dx)+Math.abs(dy)<=2)blocked.add(cell(d.x+dx,d.y+dy));
+    }
+    const intended=floor>=5?r486GalleryTypes(floor,count):null;`);
+
 const stage=src["v10-42-stage6-zone-gameplay.js"],a=stage.indexOf("    const sortCandidates=list=>list.sort("),b=stage.indexOf("\n  function applyZoneGameplay(",a);
 assert.ok(a>0&&b>a);
 src["v10-42-stage6-zone-gameplay.js"]=stage.slice(0,a)+`    if(!SYS.r490EnsureSafeEmergencyGallery(worldState,hostState,floorOf(runState),"stage6"))return false;
