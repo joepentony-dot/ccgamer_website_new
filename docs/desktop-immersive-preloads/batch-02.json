@@ -1,0 +1,797 @@
+{
+  "version": 1,
+  "batch": "02",
+  "activationAllowed": false,
+  "entries": [
+    {
+      "slug": "gribblys-day-out",
+      "sha256": "19e2206b8f2b278d0adc8e615559097c8dbefcc96cbda256292bd78f84f6a7a7",
+      "bytes": 71400
+    },
+    {
+      "slug": "gryzor",
+      "sha256": "ce92a0d0aa4031a3545b1ddbd2016ad17dbe6676e0d6c3184ad22980b4253674",
+      "bytes": 91082
+    },
+    {
+      "slug": "guzzler",
+      "sha256": "b4ca175a5bfbea635519df07f403a53f8212f1818f6c1ae36a497d0bcc3186a9",
+      "bytes": 60702
+    },
+    {
+      "slug": "gyropod",
+      "sha256": "b579723ac9feb5efcdcee1722c692e94203bb13ddb0d617bacab01aa27ebdb7e",
+      "bytes": 65716
+    },
+    {
+      "slug": "hacker",
+      "sha256": "968ae150b258780b92e4d5bb6666bc1888ad86252511b32944374b5ee1687c2b",
+      "bytes": 43882
+    },
+    {
+      "slug": "halls-of-the-things",
+      "sha256": "d64619cd2e84bd0d97ce6c01266659e599133e47b7583bf13936a72b3f48135f",
+      "bytes": 84026
+    },
+    {
+      "slug": "hawkeye",
+      "sha256": "b81d15a3cab345b06530e6373101419adf1d8db7de399add922c446c2d3c3870",
+      "bytes": 57800
+    },
+    {
+      "slug": "he-man-and-the-masters-of-the-universe-the-ilearth-stone",
+      "sha256": "cf2e443742b718e5d46096d1d59b0f265a94cc2a4acbe0856cf6719a422cfab5",
+      "bytes": 60198
+    },
+    {
+      "slug": "head-over-heels",
+      "sha256": "e7f80b6e81d3ff8376f33a53c92a8a3af3aa3284245874e48a181815336f8061",
+      "bytes": 43900
+    },
+    {
+      "slug": "heartland",
+      "sha256": "d81d23eedcba8333bc998450872905e429fb4a3ea505b97bdb15a0fd7818dffd",
+      "bytes": 43076
+    },
+    {
+      "slug": "henrys-house",
+      "sha256": "3fdfeaa22ae9a47f0c579a18064bdbebeb41d25417fe96ca3fbc83fbd1007b84",
+      "bytes": 59166
+    },
+    {
+      "slug": "herberts-dummy-run",
+      "sha256": "d6be192f0dd63f75a906e764f170cbd808e5aef4846116104056caec8a93639e",
+      "bytes": 60702
+    },
+    {
+      "slug": "hero",
+      "sha256": "5009c75bb8645b723ffb12eeba0eb6dfa1110d0a0ad791d597f91f2c0742e7d1",
+      "bytes": 37190
+    },
+    {
+      "slug": "hero-of-the-golden-talisman",
+      "sha256": "f9b48790e0b2f37b3a5cec4b43510d6ec613cf49d8329903244b42a6c2b3ceca",
+      "bytes": 84776
+    },
+    {
+      "slug": "high-noon",
+      "sha256": "20d07b3cab69c219580951e75d7de975d18504d3173d81295360a98820f1508e",
+      "bytes": 63908
+    },
+    {
+      "slug": "highlander",
+      "sha256": "f6b7dfc7a6d117166107ef4f1887c359b7462e842b9e71169b4b3c11593a69df",
+      "bytes": 59812
+    },
+    {
+      "slug": "hollywood-or-bust",
+      "sha256": "555203911f8bbfa0f8ed7de143f7a8cd1d29e53a8ff154355af95735e5eb2d99",
+      "bytes": 65178
+    },
+    {
+      "slug": "hover-bovver",
+      "sha256": "c5553241d06356bd9bd2e1c25f8b28994334bd7cd4d2b8ec6188ff555a15e44d",
+      "bytes": 80538
+    },
+    {
+      "slug": "how-to-be-a-complete-bastard",
+      "sha256": "6c4b68b043a652a650b5ad9e24a5da278402eaf877084912b63e6f9429e03b85",
+      "bytes": 36296
+    },
+    {
+      "slug": "hunchback",
+      "sha256": "34048e720019be3a215cd3d96642e7ed74aaa3f33fd530326b63848b11374f59",
+      "bytes": 56234
+    },
+    {
+      "slug": "hunchback-2-quasimodos-revenge",
+      "sha256": "153e7c0d3973ba6356bad2e2dacc445ffefc2d3ac5e2fa76a09c7a651baf728f",
+      "bytes": 67494
+    },
+    {
+      "slug": "hunchback-at-the-olympics",
+      "sha256": "3f5e904327a095dffa7f037223332fbe1bd1683d97330ac2c4ccebf8e6fdc27c",
+      "bytes": 102752
+    },
+    {
+      "slug": "hyper-sports",
+      "sha256": "12a4cfd1e4cace732919595d406d5762a637a092367342d674509664fba10ec8",
+      "bytes": 56204
+    },
+    {
+      "slug": "ik-c64",
+      "sha256": "3c3aca6f3d7492f643058da0243dde3c03ab14f02a0a2ccf47aab58ee94bc3f7",
+      "bytes": 49758
+    },
+    {
+      "slug": "ikari-warriors",
+      "sha256": "4c455fd3030ca824a11d0f999ecd05c806303c5300917a9bb142a101db41e238",
+      "bytes": 55784
+    },
+    {
+      "slug": "impossible-mission",
+      "sha256": "20b4a85f88a78d007f9d92907f4dd9b18d1122ee499e01b3da8ba635956d1a6f",
+      "bytes": 64302
+    },
+    {
+      "slug": "indiana-jones-in-the-lost-kingdom",
+      "sha256": "fac3cfb85fe97a2769c135344d220319644025ed3fa9b9448c60dc92ffba2d79",
+      "bytes": 47490
+    },
+    {
+      "slug": "infernal-runner",
+      "sha256": "ff6373ed531724922819213f257df172d3e0eb0e99d46314a2e843895bc210ae",
+      "bytes": 110140
+    },
+    {
+      "slug": "insects-in-space",
+      "sha256": "d88f9a651ed2246f55c6259d220c675b608230e0a700f3d4e39b707fb561b1e5",
+      "bytes": 52344
+    },
+    {
+      "slug": "international-basketball",
+      "sha256": "5dc6079ede9da7e7a289931ac788ed8fe8fa04d550f2f62113c651da3610c0a0",
+      "bytes": 62450
+    },
+    {
+      "slug": "international-soccer",
+      "sha256": "024615ad737f2f8a171b31463f4806e54cad327931cd90de694cc9d7edd5523f",
+      "bytes": 58524
+    },
+    {
+      "slug": "international-tennis",
+      "sha256": "55cce4df6fc779790098cf3ad4b623dad7c305d80cf34ea716466d3d0dd4db73",
+      "bytes": 85422
+    },
+    {
+      "slug": "into-the-eagles-nest",
+      "sha256": "8d05b63273deaf484e052b0a4c1a4af46914a85d42760bfbcec528baa303669c",
+      "bytes": 94372
+    },
+    {
+      "slug": "invade-a-load",
+      "sha256": "34864b5e5fe345690d03794f1bbe2510d9c319979cf4f5bafa275cd0a28530d7",
+      "bytes": 28164
+    },
+    {
+      "slug": "iridis-alpha",
+      "sha256": "7cec42f10c060e8a8dc9ef7ba8fbc83546051a804a60073c184d71aa3b6ac40b",
+      "bytes": 71282
+    },
+    {
+      "slug": "ivan-ironman-stewarts-super-off-road",
+      "sha256": "80c1d3a9b79ffb4c5834e758a62e5550b8e9ce24651f9a52c2cd65cfa7388c35",
+      "bytes": 42806
+    },
+    {
+      "slug": "jack-the-nipper",
+      "sha256": "ed17ac86606839c5a89f95a23da4a657799a0aefaa2633a270d2e8e97e46e52a",
+      "bytes": 58180
+    },
+    {
+      "slug": "jack-the-nipper-2-in-coconut-capers",
+      "sha256": "21cde0466097a0a469c080358031c2f2c62db81464d4b2e60a5cd1ab9c8c3eb7",
+      "bytes": 112494
+    },
+    {
+      "slug": "jammin",
+      "sha256": "7fa711a914517bb65d3061b1342a10da988274cb8194c500c765d89ecc13acef",
+      "bytes": 69402
+    },
+    {
+      "slug": "jet-set-willy",
+      "sha256": "b3e9aabb6bc59df3314dae4af1038d08976b5dde78fa1efb94971a631bb74d23",
+      "bytes": 77048
+    },
+    {
+      "slug": "joe-blade",
+      "sha256": "b7fcfe6db566ddbbdf647eaf8d422c39b63734beb7ed95da6e385905da539148",
+      "bytes": 85090
+    },
+    {
+      "slug": "joe-blade-2",
+      "sha256": "9de9600259b5c963cae3ba578676cd9d20515fde8f66244bbc935caaabe4aaa7",
+      "bytes": 89174
+    },
+    {
+      "slug": "judge-dredd",
+      "sha256": "f8e99193e36935d58480373645b3510888cb0e21a3d755690f8a1f689bb17fe4",
+      "bytes": 54828
+    },
+    {
+      "slug": "jumpman",
+      "sha256": "e94a5e248ac79fe455728e37526690401cd4dfbbed390361ac3a3884108dff37",
+      "bytes": 43368
+    },
+    {
+      "slug": "jungle-hunt",
+      "sha256": "5682eca05137dffe6c9bcb2a5151c8df351e229f8961600d6a406c7f0dd5f324",
+      "bytes": 81598
+    },
+    {
+      "slug": "jupiter-lander",
+      "sha256": "1e556ee920de76c8133868e503890081fd973033961b6616dc6b28cefd979125",
+      "bytes": 76928
+    },
+    {
+      "slug": "kamikaze",
+      "sha256": "cf1839296df6e75126871713995900ea292581dfc75089408044a5754785b9c3",
+      "bytes": 53874
+    },
+    {
+      "slug": "karateka",
+      "sha256": "3b1ba818a51375d64ababdd61d8c559942988b6662e31a0435ce86c66a8f77e4",
+      "bytes": 57520
+    },
+    {
+      "slug": "kickman",
+      "sha256": "9b401f259095c2080bd7e75bb3e7fa3acc028564dda40a6879933502e6f96b4c",
+      "bytes": 82058
+    },
+    {
+      "slug": "kikstart-2",
+      "sha256": "621c9c3b790443d7fa0711b47dd3a1c596def9c01e8d80fc9da27c27240069b7",
+      "bytes": 65292
+    },
+    {
+      "slug": "klax",
+      "sha256": "1faab51cec2f40de48cc578dfc82e776a556540498b6924c18eb58c9be1a53aa",
+      "bytes": 54766
+    },
+    {
+      "slug": "knight-games",
+      "sha256": "484c2e63b1c0ad8cf5b14617b9d80ed8b104e4568513d4fe2ed81d96adcccba0",
+      "bytes": 64896
+    },
+    {
+      "slug": "knight-tyme",
+      "sha256": "87ae0c202f3dbf5298a4b098e2857489f85f6009093129cc2a92936787527562",
+      "bytes": 62158
+    },
+    {
+      "slug": "knightmare",
+      "sha256": "fc6b0ff091a3e53e3c23b7154039447e79aa060ecd2be63734bd5acd636d5004",
+      "bytes": 78410
+    },
+    {
+      "slug": "kobyashi-naru",
+      "sha256": "23066bb98bd0fa36a3c16bb5cc1800995aef1985f371b8a789144892c40a79c9",
+      "bytes": 89502
+    },
+    {
+      "slug": "kung-fu-master",
+      "sha256": "e52fd16173ce76b782303ca12fb68b1d60c549730afb7e231ddd7a1802d566f0",
+      "bytes": 83676
+    },
+    {
+      "slug": "labyrinth",
+      "sha256": "6e5ae9bf6eba525a8c85c362c346bdff7eea9eb4b2c36c04f98ae5bb305fca96",
+      "bytes": 45340
+    },
+    {
+      "slug": "las-vegas-casino",
+      "sha256": "e231b5f1da44e26784c3e592b9d4cbdca52d763e75b297bd732da3bf96fc2999",
+      "bytes": 57854
+    },
+    {
+      "slug": "laser-squad",
+      "sha256": "68350d92fb8782af87ad8838d82c1cb1cf8074769c1a4e0e46df3383d4ca62e1",
+      "bytes": 87316
+    },
+    {
+      "slug": "last-ninja-2-back-with-a-vengeance",
+      "sha256": "e63f7ed16d9cf0bcc91474981b23420fed6d3d2b4f113f5bac045751484c1ea7",
+      "bytes": 84278
+    },
+    {
+      "slug": "lazarian",
+      "sha256": "324913d323a7b4aa045d136f6c43c8c98407335ebeb56dfbef31a11b50ccaff7",
+      "bytes": 78834
+    },
+    {
+      "slug": "lazy-jones",
+      "sha256": "38509b1ec0666f0c165c9661b98cdca3096a58a2cb435412bf68c864b2c55efe",
+      "bytes": 79878
+    },
+    {
+      "slug": "le-mans",
+      "sha256": "feb85862a892300a908aeb8f38a97b02e00e631c085a933db9daf4be80e7c62b",
+      "bytes": 62336
+    },
+    {
+      "slug": "leader-board",
+      "sha256": "9a12b8d3b90d01bd5fd0daa7fc13afffabb17a07e454e74f6ad934bed735468c",
+      "bytes": 59638
+    },
+    {
+      "slug": "legacy-of-the-ancients",
+      "sha256": "95547c0378a42cef0fa264ee9523a1581cd37252c2df2d618b44681421a27526",
+      "bytes": 113512
+    },
+    {
+      "slug": "little-computer-people",
+      "sha256": "2dc1172c834008e647d3402b63c991b9ddb6065e812e4ff14abc1d9cda6413db",
+      "bytes": 61408
+    },
+    {
+      "slug": "live-and-let-die",
+      "sha256": "d64c224b0c8ad1e2e92d0875b31273d10e01b6be221af4df444ae486bd994a73",
+      "bytes": 53522
+    },
+    {
+      "slug": "lode-runner",
+      "sha256": "9c3d9c4124590fddb41e919f9ae749b8b991170d49e0ab8e242172a9e6273d56",
+      "bytes": 24978
+    },
+    {
+      "slug": "mad-doctor",
+      "sha256": "464f0b934307debac164a4b95389efcbd80e6559143886a3c633c0dc94710b5c",
+      "bytes": 54624
+    },
+    {
+      "slug": "mad-nurse",
+      "sha256": "32b1b007a125aec5de3cc9dc5d8619b6bff4ef7ceea9398866fe20dd38141621",
+      "bytes": 52982
+    },
+    {
+      "slug": "magic-carpet",
+      "sha256": "09a6be483ded90dc23326d458727253267150a3f74450f2c574e75a800d2e546",
+      "bytes": 73930
+    },
+    {
+      "slug": "maniac-mansion",
+      "sha256": "dc3b57d502baf63c90cb6826aa561546a1abff10edaf0588ea12757fa7e8340c",
+      "bytes": 64364
+    },
+    {
+      "slug": "manic-miner",
+      "sha256": "f3069bc89b83de1c78c2e8f428db8c39cebc20c31b193da060f4a1544a5cf15a",
+      "bytes": 59336
+    },
+    {
+      "slug": "master-of-magic",
+      "sha256": "6072eb25cd3b554af165d2c40e31e1173d2de09f5059790115d7bddec062cfe5",
+      "bytes": 98026
+    },
+    {
+      "slug": "master-of-the-lamps",
+      "sha256": "f57a2867dc776bfdc329b8596fae139b9775947a34376f760bc718a6b3f5407e",
+      "bytes": 55488
+    },
+    {
+      "slug": "match-day-2",
+      "sha256": "b97871b91c4d7504388e3cdf3a0a699c6983e72a800ca6d55bef5be602fe26b3",
+      "bytes": 59596
+    },
+    {
+      "slug": "max-headroom",
+      "sha256": "1ad66137cba3e9bb1c912400bd51901bc57aa8953463582fb89bce6b2683862d",
+      "bytes": 32060
+    },
+    {
+      "slug": "mean-streets",
+      "sha256": "7b6739ac6b53753f6142f70c0e8bb3631ef1793ac0d3033056ebb82507b62536",
+      "bytes": 63382
+    },
+    {
+      "slug": "miami-vice",
+      "sha256": "e4b1054ee460af00df7cc5e4f618249cb4765be2ee1a12ee91abb60e2cfccab3",
+      "bytes": 47544
+    },
+    {
+      "slug": "micro-mouse-goes-debugging",
+      "sha256": "e1bd5b5c065a66362a610bcdb90da0f333c28285a537c495f69b6328056f9552",
+      "bytes": 61296
+    },
+    {
+      "slug": "microprose-soccer",
+      "sha256": "2b6ff9d4fa91b1d9769d967f8cce842c5ad7fc8d1ff74ccd0e49dfc275382329",
+      "bytes": 82978
+    },
+    {
+      "slug": "mikie",
+      "sha256": "1ccc016db8331367072c1da84c9f58a55ed5644ab26b0b2dc344f0ab0e51cb41",
+      "bytes": 103114
+    },
+    {
+      "slug": "milk-race",
+      "sha256": "e7f4b8da962ceeb7957a1d1660afd2d50abb907fec660d1aad78ddfbdfcb8da1",
+      "bytes": 91922
+    },
+    {
+      "slug": "miner-2049er",
+      "sha256": "be45969dad65763d57fb293c72303caf15243673132c86ac067929969903bb42",
+      "bytes": 90002
+    },
+    {
+      "slug": "montezumas-revenge",
+      "sha256": "15b3dc6a0e83cd1af06dd71a26298d4310c12a83a5508a50760e31ef7f80f1eb",
+      "bytes": 125924
+    },
+    {
+      "slug": "monty-on-the-run",
+      "sha256": "779cd9fc22e4690fdef07d8c796771c342854bcc9546de28c3da2388d928fa9f",
+      "bytes": 60958
+    },
+    {
+      "slug": "moon-shuttle",
+      "sha256": "d6824988e3d8adb9a9c4ce1bc6b46c176c337a8191d0c2432aa201004f29a583",
+      "bytes": 91622
+    },
+    {
+      "slug": "mountie-micks-death-ride",
+      "sha256": "93e656651d6fbd6212d6cb20156c38063fe8e49596d0f70762fa020774382be4",
+      "bytes": 89078
+    },
+    {
+      "slug": "mr-robot-and-his-robot-factory",
+      "sha256": "f12fe8982119e33f468832b6ede77618364f401405d796ae46344f67c37e974a",
+      "bytes": 58992
+    },
+    {
+      "slug": "mule",
+      "sha256": "27fa2f139240ece98953d92aae257cb55770ed1614184aa8724413665145e1ca",
+      "bytes": 63476
+    },
+    {
+      "slug": "mutant-monty",
+      "sha256": "a2734a5b12f63417a9378bcc866c7985ab8a79d50b53e540127d635b24af921b",
+      "bytes": 74570
+    },
+    {
+      "slug": "myth-history-in-the-making",
+      "sha256": "f35cb07a300f0e05f7c97278c4018c590169e6318569224f7d7dcd1392515208",
+      "bytes": 54178
+    },
+    {
+      "slug": "nebulus",
+      "sha256": "0475b76b61d6bc507e29b3542597c2161938bd78935545a94ebfd9a745c10fbd",
+      "bytes": 55946
+    },
+    {
+      "slug": "nemesis",
+      "sha256": "6be635f8624fd1697dfa877c12406fe381f33fd453e679f72a920dc21a5ee8ef",
+      "bytes": 87080
+    },
+    {
+      "slug": "nemesis-the-warlock",
+      "sha256": "fd298d0752b0b784117a20de46492399cc792d292689d53bf25e649126d2316b",
+      "bytes": 63496
+    },
+    {
+      "slug": "neuromancer",
+      "sha256": "adbba02b54eb5e447580224ddbe3f83d7ac6a1ddd4ea2609e733a1725bc2db04",
+      "bytes": 29808
+    },
+    {
+      "slug": "nexus",
+      "sha256": "6da8df3b5171e758a47ff4f869a764573019993abd84cad7bd2e915c0cf8a0fc",
+      "bytes": 66500
+    },
+    {
+      "slug": "night-driver",
+      "sha256": "1ff128520814891ac0b5c803e8aa5acd11ce1f62b185851da2d116512648ff02",
+      "bytes": 58956
+    },
+    {
+      "slug": "nightshade",
+      "sha256": "6817e52c1727ef4cd38f4ffa3f35c974643a1ebfaf7e95232ae5de52a3aff335",
+      "bytes": 59520
+    },
+    {
+      "slug": "ninja",
+      "sha256": "3c6c361c18576992b38d47002fef13bd3a04f0ba1c8017eccb72f5f269e9495b",
+      "bytes": 69358
+    },
+    {
+      "slug": "ninja-massacre",
+      "sha256": "8a03435746a0e522fae5841a1ced312b05d51fd90a627febe7e7a29b6707baf2",
+      "bytes": 82480
+    },
+    {
+      "slug": "nodes-of-yesod",
+      "sha256": "4e6a2a857d72703ad4f861ea0ab9e59db8c6ef3b1d63405d8eb8be01675d2a8c",
+      "bytes": 64754
+    },
+    {
+      "slug": "nosferatu-the-vampyre",
+      "sha256": "c509a5565f8b3d5537c19a6815b86311e1686fd7d3a14dc46252a5754bdc874a",
+      "bytes": 33282
+    },
+    {
+      "slug": "olli-and-lissa",
+      "sha256": "00f851a05218922a95de57684715dd9be943364aa81567ff19bcb0f7a2b35bb8",
+      "bytes": 58072
+    },
+    {
+      "slug": "ollie-s-follies",
+      "sha256": "58e47703df688885d3dc4e82e898cb0f4a2a587671d852e95e7965018409ea1b",
+      "bytes": 63088
+    },
+    {
+      "slug": "omega-race",
+      "sha256": "f27cfffdfda4ca2a6e88a2abe4ecc63fd700a3bda51e732059a9a0a5f6ae1f78",
+      "bytes": 43276
+    },
+    {
+      "slug": "one-man-and-his-droid",
+      "sha256": "0b31f4d6364be981a845093fd32ff763ae75f5c6dbc4c8a8b25308edc0ec8393",
+      "bytes": 71660
+    },
+    {
+      "slug": "operation-wolf",
+      "sha256": "c653c06397a97929bfee9f975b5ac88d345d17d2ac253a1cf97631115cc69c21",
+      "bytes": 56366
+    },
+    {
+      "slug": "orc-attack",
+      "sha256": "78aa5a02a15d904c8b63274bfc822e5266fd3ae0d7731f333fa9fc8798601a7f",
+      "bytes": 62728
+    },
+    {
+      "slug": "outlaws",
+      "sha256": "ca4c254cb2e0fcc4dc95c1238549358445b6b19a0426add74682bf6d0f3d6875",
+      "bytes": 56160
+    },
+    {
+      "slug": "painterboy",
+      "sha256": "227e375213bb8baf60012919f2f06b366ac897655e77b2ccbe4dc2062d19fdb0",
+      "bytes": 51284
+    },
+    {
+      "slug": "paperboy",
+      "sha256": "57f3523c324dc340b57cfff01be6c66c1555b9293177fa9b73651be04ce39181",
+      "bytes": 63686
+    },
+    {
+      "slug": "park-patrol",
+      "sha256": "2f7420e553d188c6d165e093d26114160775a1f1d27eb1c7fd66151326a214f2",
+      "bytes": 67450
+    },
+    {
+      "slug": "pitfall",
+      "sha256": "70589a57333c53d08ed66d499381c9bcac54168234b9c893e198462e1c561f23",
+      "bytes": 46744
+    },
+    {
+      "slug": "pitfall-2-lost-caverns",
+      "sha256": "ecddb0d705e6ad549822ff669a10f3aaf3ff7d6d1ae38431b6472275153dbca6",
+      "bytes": 54156
+    },
+    {
+      "slug": "pitstop-2",
+      "sha256": "89953856e1fbae31ba2574e5ed96c34df3f282f9110e39340ab39dcf4a3b758e",
+      "bytes": 68514
+    },
+    {
+      "slug": "pneumatic-hammers",
+      "sha256": "1aac99deaed5f244a30aa5e1704cb02ece0dbb5a91fe13e3ef512e8f285364c6",
+      "bytes": 78846
+    },
+    {
+      "slug": "pole-position",
+      "sha256": "a9bde52955a2994e90e031603d5c8529b9ddbfc6df00ee4eb48d1193ae20d85e",
+      "bytes": 56566
+    },
+    {
+      "slug": "poster-paster",
+      "sha256": "922b923f5f21a25ebf89f22f0cd0f9b61bd81d218f38ede2bc596dba784c5b38",
+      "bytes": 53904
+    },
+    {
+      "slug": "power-drift",
+      "sha256": "ec3d87cc3c150a7dde40fa28abb834e7175bf5c44e5d73f2602622adb855870a",
+      "bytes": 37508
+    },
+    {
+      "slug": "predator",
+      "sha256": "a19a92cdf78e89707c974db23d4322f1140562ee90d78c7dc7c409983ffb464e",
+      "bytes": 77804
+    },
+    {
+      "slug": "prince-clumsy",
+      "sha256": "cceae8388f9189b3815096a64854ef2010b3012ae2fb18f7d2cc4fa50a532833",
+      "bytes": 80426
+    },
+    {
+      "slug": "project-firestart",
+      "sha256": "d8d39d0a6155d81f2d579cafeccaa03989150e2133a88e34ac0144d2baedda76",
+      "bytes": 75954
+    },
+    {
+      "slug": "project-stealth-fighter",
+      "sha256": "ab16148a019d764e7a00758418c34b67bd4899a6a44a4e94cc8405bc8beec17a",
+      "bytes": 63552
+    },
+    {
+      "slug": "psycho-hopper",
+      "sha256": "5ca69cabf3db5c8c12a6cd67e9b9b5d1303fcff3e110ee8d8a10706f326081e9",
+      "bytes": 74616
+    },
+    {
+      "slug": "pyjamarama",
+      "sha256": "77eafb8fe5cde0de15c8df7341556751c61eb1670ecd0ee1d9942d2493db291b",
+      "bytes": 87060
+    },
+    {
+      "slug": "q-bert",
+      "sha256": "14baf06c4aa7ff8196352f6189ccc75138c2fcc13162fae20e4c5072ee9c85ab",
+      "bytes": 34462
+    },
+    {
+      "slug": "quick-draw-mcgraw",
+      "sha256": "4fe6f2200d474d738bbb6412691cc942183f271d94b1509636fa53938e0ed008",
+      "bytes": 74162
+    },
+    {
+      "slug": "quinx",
+      "sha256": "8b7859cfe8ec6efbf1626142aef7f35820fc02a04ae22e730231a97205890e61",
+      "bytes": 57634
+    },
+    {
+      "slug": "radar-rat-race",
+      "sha256": "62607fc8e49a7fd3d90921966dcf6ec95830fa04e17478fb814590b061ce31d2",
+      "bytes": 69584
+    },
+    {
+      "slug": "raging-beast",
+      "sha256": "e2fcdcd4afb77b29811b6b8e582adf47e9daf81ca3d874bdb6ac72e342e0ceee",
+      "bytes": 68040
+    },
+    {
+      "slug": "rags-to-riches",
+      "sha256": "ffa563ed2c4ef31dbac8b5ca1903f6dc71ceb3bb8f2bd5663064b252710ec7fd",
+      "bytes": 64092
+    },
+    {
+      "slug": "raid-on-bungeling-bay",
+      "sha256": "8f2a1045ec7abbea893ef97de4bb87e75c8117513cf2e3423fc2788ab15adc46",
+      "bytes": 57368
+    },
+    {
+      "slug": "raid-over-moscow",
+      "sha256": "6a9187ab274e3b3a3789b6326db6c7966de0aa32d15557a09bc180c03bae795f",
+      "bytes": 62680
+    },
+    {
+      "slug": "rambo-first-blood-part-2",
+      "sha256": "159594d6d33f8eed368acef20a20c5d8d7f0383d8d3ce91f9fef621ecf218f05",
+      "bytes": 54568
+    },
+    {
+      "slug": "rampage",
+      "sha256": "157c35d38187a70cda4ba8c512a0096b2eec541577839e696d65aadab0b7f511",
+      "bytes": 35340
+    },
+    {
+      "slug": "rastan",
+      "sha256": "8e8a878949518fcae308b3deff9a5c1e3d469e5b92ad617d0fc57587655ab891",
+      "bytes": 80368
+    },
+    {
+      "slug": "realm-of-impossibility",
+      "sha256": "0d457f3320c0d5d2bff4401b4f377f974917f754ab4b59d768386f1d45a4a17d",
+      "bytes": 50912
+    },
+    {
+      "slug": "rebel",
+      "sha256": "6d99733eed608e3aab46d765c5862ffbd61ff1bf3f19f44904ae19199a7413c1",
+      "bytes": 79496
+    },
+    {
+      "slug": "red-heat",
+      "sha256": "140ec5f4f75702ec5692aff38eec17e661653b220e2833505575a5ae58389bd0",
+      "bytes": 57604
+    },
+    {
+      "slug": "renegade",
+      "sha256": "761e197bfaab112dddf6e020762b7279aa95bb2a87086ba8626745e66d34e851",
+      "bytes": 63312
+    },
+    {
+      "slug": "rescue-on-fractalus",
+      "sha256": "4e7f01307d138fdd60edf1f3249ec370c8d45b4c6562267e988811fa26aa6121",
+      "bytes": 52084
+    },
+    {
+      "slug": "revenge-of-the-mutant-camels",
+      "sha256": "85fbeef68a22e49728210afb920132dcb6d3b67deffe561c486b12b8d5dfe785",
+      "bytes": 59466
+    },
+    {
+      "slug": "river-raid",
+      "sha256": "9bb53566f2e47864943dcf0ab39f45c1819699e4a63e04d8ff7813db922623a6",
+      "bytes": 66180
+    },
+    {
+      "slug": "robin-of-the-wood",
+      "sha256": "336e9fd7101a4d3371bf8816214cdc44f0755ddacbf18a7195ba9573d44ccbd9",
+      "bytes": 72376
+    },
+    {
+      "slug": "robocop",
+      "sha256": "65aef33621dbdc1f3ee23b3ddc25fc5f640fb181c824833037fc3b73bdad1dc4",
+      "bytes": 73640
+    },
+    {
+      "slug": "rock-n-wrestle",
+      "sha256": "a00bfb0265cb1c2dea96ec177cbe6616586278faf5641c324cadd196b55c9402",
+      "bytes": 67838
+    },
+    {
+      "slug": "rocket-ball",
+      "sha256": "9c3e5ccc9bb74cf85a028498a63334e1b8d202034e1bd826bc27ab18142778a2",
+      "bytes": 78262
+    },
+    {
+      "slug": "roller-coaster-rumbler",
+      "sha256": "b3d07603c3adceda2fd57dc5ae238c78bce274366ef532fbff075b5224f7d10e",
+      "bytes": 83642
+    },
+    {
+      "slug": "rolling-thunder",
+      "sha256": "76d94cf9b7d7a32ad21847dcc3f4e7733f7bfc086ed7ed042787deb0f48538ea",
+      "bytes": 43324
+    },
+    {
+      "slug": "saboteur",
+      "sha256": "a26f5932d2837d32a1b835802afc003d0b2d2868bce76ba50e03951a7cd03cb9",
+      "bytes": 60296
+    },
+    {
+      "slug": "saboteur-2-avenging-angel",
+      "sha256": "14d3e33c71f9ac55d8bdda680ab902ef13452fd477c2f2ad38e115e646fc93d9",
+      "bytes": 64782
+    },
+    {
+      "slug": "samantha-fox-strip-poker",
+      "sha256": "b6de69ac8df3ff2871378e9ec4440bc2cf7153a77b455e883f248406f7f24e7f",
+      "bytes": 49642
+    },
+    {
+      "slug": "samurai-warrior-the-battles-of-usagi-yojimbo",
+      "sha256": "b27bb4aeb201cf5f0b34e82d1c6abba2e69fea2bf44aa7697fe294d071fd9e6e",
+      "bytes": 90878
+    },
+    {
+      "slug": "sanxion",
+      "sha256": "8b53d31779bca9716f62328b63fa9f3f3f80c99611d5f03399644f5db0f32138",
+      "bytes": 72178
+    },
+    {
+      "slug": "sas-combat-simulator",
+      "sha256": "539865badcc852f01ea6c94cc0e0bd4d0a94a07815e2a2f117166cc6796a4071",
+      "bytes": 88658
+    },
+    {
+      "slug": "savage-pond",
+      "sha256": "c41a2bbc02cf15a2ed55d1e9bea469db9971c3f0049602212a82e0b8fc1adf76",
+      "bytes": 68640
+    },
+    {
+      "slug": "scarabaeus",
+      "sha256": "77d4a4460f60f751bb8c7b122ec3bdcc5efb9aaa7cae5c50574d4e8ca3987cb1",
+      "bytes": 64122
+    }
+  ]
+}
