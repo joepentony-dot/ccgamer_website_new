@@ -49,6 +49,22 @@ try{
         assert.equal(row.floor,floor);assert.equal(row.galleries,expected);assert.equal(row.types.length,expected);assert(row.galleryDepths.every(d=>d>(floor===1?2:1)), "gallery outside gentle opening");
         assert.deepEqual(row.invalidItems,[]);assert.deepEqual(row.unresolved,[]);assert.equal(row.unreservedWind,0);assert.equal(row.doorClearanceViolations,0);assert.equal(row.controller,"dungeon-solo");assert.equal(row.playerWalkable,true);
       }
+      // Full runtime, not just the generator: the old gentle-opening owner
+      // removes shallow hordes after decoration. The featured Floor 7
+      // challenge must survive all late owners across varied room layouts.
+      for(const seed of ["R491-native-variation-20261221",...Array.from({length:10},(_,i)=>"R490-horde-placement-"+i)]){
+        const horde=await page.evaluate(seed=>{
+          if(!beginRun({seed}))throw Error("seeded run refused");
+          run.floor=7;run.deepest=7;run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+          startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+          const encounter=host.skeletonHorde,room=world.rooms.find(r=>r.id===encounter?.roomId);
+          const actors=(encounter?.enemyIds||[]).map(id=>host.enemies.find(e=>e.id===id));
+          const supplies=(host.items||[]).filter(i=>i.active!==false&&i.r115TrialSupply),badSupplies=supplies.filter(i=>r417NpcAt(host,i.x,i.y)||!r417PlayerWalkable(world.map,i.x,i.y,host)||world.rooms[W.roomAt(world,i.x,i.y)]?.optional);
+          return {seed,id:encounter?.id,depth:room?.depth,sanctuary:!!room?.sanctuary,gallery:!!room?.dedicatedHazard,actors:actors.length,supplies:supplies.length,badSupplies:badSupplies.map(i=>i.id),valid:actors.every(e=>e?.alive&&e.skeletonHordeId===encounter.id)};
+        },seed);
+        assert.ok(horde.id&&horde.depth>1&&!horde.sanctuary&&!horde.gallery&&horde.actors>0&&horde.valid&&horde.supplies>0&&horde.badSupplies.length===0,"Floor 7 live horde missing or unsafe: "+JSON.stringify(horde));
+        console.log("HORDE "+JSON.stringify({label,...horde}));
+      }
       assert.deepEqual(errors,[]);
     }finally{await context.close()}
   }

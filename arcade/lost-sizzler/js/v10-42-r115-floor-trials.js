@@ -39,6 +39,10 @@
     // Defeated enemies / broken generators free their cells. Active death
     // caches still own their tile until all recoverable contents are claimed.
     if(activeAt(hostState.items,row=>row.active!==false)||activeAt(hostState.chests,row=>row.active!==false)||activeAt(hostState.switches,row=>row.active!==false)||activeAt(hostState.shrines,row=>row.active!==false)||activeAt(hostState.deathCaches,row=>row.active!==false)||activeAt(hostState.enemies,row=>row.alive===true)||activeAt(hostState.generators,row=>row.alive===true))return true;
+    // NPC tiles are solid to the real player movement owner. Late trial
+    // supplies and switches must never occupy a shopkeeper or questgiver.
+    const npcs=[...(hostState.shops||[]),...(hostState.r414Residents||[]),hostState.trader,hostState.startShop,hostState.r349Questgiver,hostState.r383Resident,hostState.r413Instructor,hostState.rescue];
+    if(activeAt(npcs,row=>row.active!==false&&!row.rescued))return true;
     if((hostState.doors||[]).some(row=>Number(row.x)===x&&Number(row.y)===y))return true;
     return false
   };
@@ -85,7 +89,9 @@
     hostState.switches=hostState.switches||[];hostState.switches.push(sw);trial.nodes.push({id:sw.id,x:q.x,y:q.y,roomId:q.roomId,index,type:"switch"});return sw
   }
   function addSupplies(worldState,hostState,runState,kind,count,prefix,objectiveNodes=[]){
-    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState)].filter(Boolean),
+    // Essential trial supplies must be obtainable without buying a key
+    // or entering an optional locked annex. Keep the entrance first.
+    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState).filter(r=>!r.optional&&!r.sigilRoom&&!worldState.lockedRooms?.has(r.id))].filter(Boolean),
       used=new Set(objectiveNodes.map(q=>cellKey(q.x,q.y))),points=[];
     // Search the other eligible rooms if the preferred one lacks a safe
     // cell. Install the whole supply allocation or none, with no overlapping

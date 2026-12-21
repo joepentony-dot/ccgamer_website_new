@@ -952,7 +952,21 @@ window.CCGSystems=(()=>{
   function installSkeletonHorde(world,host,run,rooms,used){
     const floor=Math.max(1,run?.floor||1),busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId,host.spiderNest?.roomId].filter(x=>x!=null));
     for(const h of host.hazardRooms||[])busy.add(h.roomId);for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);
-    const room=rooms.filter(r=>!r.optional&&!r.sanctuary&&!r.sigilRoom&&!busy.has(r.id)&&r.w>=8&&r.h>=7).map(r=>({r,key:world.random()})).sort((a,b)=>a.key-b.key)[0]?.r||null;
+    const eligible=r=>!r.optional&&!r.sanctuary&&!r.sigilRoom&&!busy.has(r.id);
+    const ranked=rooms.filter(r=>eligible(r)&&r.w>=8&&r.h>=7).map(r=>({r,key:world.random()})).sort((a,b)=>a.key-b.key);
+    // The gentle-opening owner intentionally removes hordes at depths 0–1
+    // (and all hordes on floor 1). Preserve seeded ranking/RNG but choose
+    // only a genuinely surviving room on later floors.
+    let room=ranked.find(({r})=>floor===1||Number(r.depth||0)>1)?.r||null;
+    // The featured floor-seven horde must not disappear for compact layouts.
+    // Prefer a free, non-optional deep room with a full cohort's capacity;
+    // never occupy a shop, sanctuary, puzzle objective or dedicated gallery.
+    if(!room&&floor===7){
+      room=rooms.filter(r=>eligible(r)&&Number(r.depth||0)>1&&r.w>=5&&r.h>=5&&
+        !roomHasCoreFeature(host,r.id)&&![host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge,host.bloodClue].some(q=>q?.roomId===r.id)&&
+        Array.from({length:r.h-1},(_,y)=>r.y+y+1).reduce((n,y)=>n+Array.from({length:r.w-1},(_,x)=>r.x+x+1).filter(x=>world.map[y]?.[x]===0&&!used.has(cell(x,y))).length,0)>=12)
+        .sort((a,b)=>b.w*b.h-a.w*a.h||b.depth-a.depth||a.id-b.id)[0]||null;
+    }
     host.skeletonHorde=null;if(!room)return null;room.skeletonHorde=true;room.dangerous=true;room.theme=room.theme==="SPIDER_NEST"?room.theme:"MOSS_CRYPT";
     const available=[];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(world.map[y]?.[x]===0&&!used.has(cell(x,y)))available.push({x,y});
     const wanted=Math.min(12,8+floor),ids=[];for(let i=0;i<wanted&&available.length;i++){const pick=Math.floor(world.random()*available.length),q=available.splice(pick,1)[0];used.add(cell(q.x,q.y));const hp=2;host.enemies.push({id:`bone-horde-${floor}-${i}`,...q,kind:"skeleton",hp,maxHp:hp,alive:true,aiState:"idle",facing:{x:i%2?1:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:680+Math.floor(world.random()*360),attackCooldown:850+Math.floor(world.random()*300),chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,skeleton:true,skeletonHordeId:`bone-horde-floor-${floor}`});ids.push(`bone-horde-${floor}-${i}`)}
