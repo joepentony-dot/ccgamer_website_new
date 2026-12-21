@@ -103,7 +103,12 @@ function showToast(title,text,tone="gold",duration=9000,options={}){
   toastQueue.length=0;displayToast(entry);return true;
 }
 function updateToast(dt){
-  if(toastTimer<=0)return;toastTimer-=dt;if(toastTimer>0)return;UI.toast.classList.remove("show");retainedToast=false;activeToastKey="";const next=toastQueue.shift();if(next)displayToast(next);
+  if(toastTimer<=0)return;toastTimer-=dt;if(toastTimer>0)return;UI.toast.classList.remove("show");retainedToast=false;activeToastKey="";
+  // A retained entry is only queued by explicit opt-in. Give that actionable
+  // feedback its full display before disposable ordinary messages; otherwise
+  // an ordinary interruption could clear it before the player ever sees it.
+  const required=toastQueue.findIndex(entry=>entry.retain);
+  const next=required<0?toastQueue.shift():toastQueue.splice(required,1)[0];if(next)displayToast(next);
 }
 function rememberTrail(p){let a=playerTrails.get(p.id);if(!a){a=[];playerTrails.set(p.id,a)}const last=a[a.length-1];if(!last||last.x!==p.x||last.y!==p.y){a.push({x:p.x,y:p.y});if(a.length>900)a.splice(0,a.length-900)}}
 function baseWeapon(){return{id:"pulse",name:"Pulse Blaster",displayName:"COMMON Pulse Blaster",rarity:"COMMON",power:1,delay:1,shots:1,ammo:1,element:"energy",ttl:18,mods:[],rating:1,desc:"Reliable single-shot blaster."}}

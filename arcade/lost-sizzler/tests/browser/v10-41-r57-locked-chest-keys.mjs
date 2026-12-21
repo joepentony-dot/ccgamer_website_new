@@ -172,6 +172,38 @@ try{
   assert.match(visibleRefusal.title,refusal,`the refusal must explain why the keyed chest did not open: ${JSON.stringify({held,visibleRefusal})}`);
   assert.equal(visibleRefusal.shown,true);assert.equal(visibleRefusal.retained,true);
 
+  // Independent review reproduced a queued refusal lost behind ordinary
+  // feedback. Recreate that ordering using the real still-locked chest,
+  // then advance precisely to the original retained banner's expiry.
+  const interruption=await page.evaluate(()=>{
+    const row=host.chests[0],beforeKeys=p1.bronzeKeys;
+    showToast("R57 PRIOR RETAINED CONFIRMATION","An earlier reward owns the banner.","gold",6000,{retain:true});
+    showToast("R57 COLLISION","Ordinary feedback is already queued.","cyan",6000);
+    const result=tryChest(p1,row.x,row.y);
+    const before=toastQueue.map(entry=>({title:entry.title,retain:entry.retain}));
+    const prior=UI.toastTitle.textContent;
+    updateToast(toastTimer+1);
+    const afterExpiry=UI.toastTitle.textContent;
+    showToast("R57 DOOR CLOSED","An ordinary interruption must not discard the refusal.","cyan",6000);
+    return {result,beforeKeys,keys:p1.bronzeKeys,opened:row.opened,active:row.active,
+      prior,before,afterExpiry,afterInterrupt:UI.toastTitle.textContent,
+      retained:retainedToast,queued:toastQueue.map(entry=>entry.title)};
+  });
+  assert.equal(interruption.result,false);
+  assert.equal(interruption.beforeKeys,interruption.keys);
+  assert.equal(interruption.opened,false);assert.equal(interruption.active,true);
+  assert.equal(interruption.prior,"R57 PRIOR RETAINED CONFIRMATION");
+  assert.equal(interruption.before[0]?.title,"R57 COLLISION");
+  assert.ok(interruption.before.slice(1).some(entry=>refusal.test(entry.title)&&entry.retain),
+    `held refusal must have been queued after ordinary feedback: ${JSON.stringify(interruption)}`);
+  assert.match(interruption.afterExpiry,refusal,`required feedback takes priority at expiry: ${JSON.stringify(interruption)}`);
+  assert.match(interruption.afterInterrupt,refusal);
+  assert.equal(interruption.retained,true);
+  assert.ok(interruption.queued.includes("R57 DOOR CLOSED"));
+  await page.waitForFunction(()=>/INVENTORY FULL|CHEST HELD/i.test(UI.toastTitle?.textContent||"")&&UI.toast?.classList.contains("show")&&retainedToast===true);
+  await page.waitForTimeout(250);
+  assert.match(await page.locator("#pickup-title").textContent(),refusal);
+
   const retry=await page.evaluate(()=>{
     p1.inventory.pop();
     const row=host.chests[0];
