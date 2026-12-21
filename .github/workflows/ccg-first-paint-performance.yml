@@ -8,6 +8,8 @@ on:
       - "resources/css/ccg-master.css"
       - "js/analytics.js"
       - "js/ccg-mode-engine.js"
+      - "js/ccg-release-check.js"
+      - "tests/release-check-network-browser.mjs"
       - "tests/game-mobile-mode-audio.test.mjs"
       - "tests/game-mobile-mode-audio-browser.mjs"
       - "service-worker.js"
@@ -298,3 +300,46 @@ jobs:
           name: game-mode-audio-comparison
           path: game-audio-reports/
           if-no-files-found: error
+
+  release-fingerprint-network-comparison:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact baseline
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - name: Select release-check changes
+        id: scope
+        run: |
+          if cmp -s baseline/js/ccg-release-check.js candidate/js/ccg-release-check.js && cmp -s baseline/tests/release-check-network-browser.mjs candidate/tests/release-check-network-browser.mjs; then
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.measure == 'true'
+        with:
+          node-version: "22"
+      - name: Compare actual release-check network ordering in Chromium
+        if: steps.scope.outputs.measure == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ccg-release-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-release-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          node --check candidate/tests/release-check-network-browser.mjs
+          node candidate/tests/release-check-network-browser.mjs

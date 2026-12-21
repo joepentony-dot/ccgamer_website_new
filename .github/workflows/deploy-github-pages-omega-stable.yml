@@ -51,6 +51,7 @@ jobs:
             --exclude='_site/' \
             --exclude='.idea/' \
             --exclude='.vscode/' \
+            --exclude='.vs/' \
             --exclude='node_modules/' \
             --exclude='supabase/' \
             --exclude='scripts/' \

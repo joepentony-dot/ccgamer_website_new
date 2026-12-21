@@ -20,7 +20,7 @@ try{
   if(done)return;
   try{
    const url=request.url(),method=request.method();
-   if(method!=='POST'||!['attempt','board','personal_best'].some(s=>url===root+s))return;
+   if(method!=='POST'||!['attempt','board','personal_best','pilot_admitted'].some(s=>url===root+s))return;
    const origin=new URL(request.frame().url()).origin;
    if(origin!==site)return;
    const raw=request.postData();
@@ -60,7 +60,8 @@ try{
   });
  }
  page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);
- console.log('Sign in normally. For Dropzone or Paradroid, return to the same explicit pilot URL after sign-in; the server must already have granted access. Load the selected original CRT and play consecutive positive-score games on one account. Include a new personal best and a lower score. Close the emulator tab after the accepted receipts, board and personal best are visible. No account details are exported.');
+ console.log('Exact qualification URL: '+hostedAcceptanceUrl(game));
+ console.log('Sign in normally. After sign-in, return to the exact game URL printed above. For Dropzone or Paradroid, the server must already have granted private access. The pinned original CRT is selected and autoloaded, but normal F1/FIRE is still your action. Play consecutive positive-score games on one account. Include a new personal best and a lower score. Close the emulator tab after the accepted receipts, board and personal best are visible. No account details are exported.');
  try{
   await page.goto(hostedAcceptanceUrl(game),{waitUntil:'domcontentloaded'});
   await stopped;

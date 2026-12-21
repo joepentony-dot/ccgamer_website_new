@@ -41,17 +41,29 @@ delete document.body.dataset.tutorialActive;
 hasCapacity=false;
 ok(!canTake(p,{kind:"potion"})&&capacityChecks===4,"other carried loot still blocked");
 ok(canTake(p,{kind:"armour"})&&capacityChecks===4,"non-carried loot unaffected");
+// R488 base capacities measured against all sack tiers and each main consumable.
 for(let tier=0;tier<=3;tier++){
  const player={magicSacks:tier,inventory:[],inventorySlots:5,inventoryCapacityVersion:2};
- for(const [kind,base] of [["potion",5],["torch",3],["teleport",5],["mapReveal",2],["banishment",1]]){
+ for(const [kind,base] of [["potion",10],["torch",5],["teleport",10],["mapReveal",2],["banishment",1]]){
   const limit=kind==="banishment"?1:base+tier;ok(P.stackLimit({kind},player)===limit,"stack limit "+kind);
  }
- for(let n=0;n<4;n++)player.inventory.push({kind:"spare"+n,qty:1});
- player.inventory.push({kind:"potion",qty:4+tier});
- ok(P.inventoryCanAdd(player,{kind:"potion",qty:1}),"remaining capacity");
- ok(!P.inventoryCanAdd(player,{kind:"potion",qty:2}),"reject multi-quantity overflow");
- ok(P.inventoryAdd(player,{kind:"potion",qty:1}),"merge into full bag");
- ok(!P.inventoryCanAdd(player,{kind:"potion",qty:1}),"full stack");
+ for(const [kind,base] of [["potion",10],["torch",5],["teleport",10]]){
+  const limit=base+tier;
+  player.inventory=Array.from({length:4},(_,n)=>({kind:"spare"+n,qty:1}));
+  player.inventory.push({kind,qty:limit-1});
+  ok(P.inventoryCanAdd(player,{kind,qty:1}),"remaining capacity "+kind);
+  ok(!P.inventoryCanAdd(player,{kind,qty:2}),"reject multi-quantity overflow "+kind);
+  ok(!P.inventoryAdd(player,{kind,qty:2}),"atomic failed add "+kind);
+  ok(P.inventoryKindCount(player,kind)===limit-1,"failed add preserves quantity "+kind);
+  ok(P.inventoryAdd(player,{kind,qty:1}),"merge into full bag "+kind);
+  ok(!P.inventoryCanAdd(player,{kind,qty:1}),"full stack "+kind);
+  ok(P.inventoryKindCount(player,kind)===limit,"full stack quantity "+kind);
+  const oldLimit=kind==="torch"?3:5,oldPack={...player,inventory:[{kind,qty:oldLimit},{kind,qty:oldLimit},{kind,qty:1}]};
+  const restored=JSON.parse(JSON.stringify(oldPack));P.compactInventory(restored);
+  ok(P.inventoryKindCount(restored,kind)===oldLimit*2+1,"legacy save quantity preservation "+kind);
+  ok(restored.inventory.length===Math.ceil((oldLimit*2+1)/limit),"legacy save compacts into new limits "+kind);
+  ok(restored.inventory.every(x=>x.qty<=limit),"never exceeds revised limit "+kind);
+ }
  ok(!P.inventoryCanAdd(player,{kind:"banishment",qty:2}),"single charge");
 }
 console.log("R297 auto-torch and inventory capacity PASS",checks);
