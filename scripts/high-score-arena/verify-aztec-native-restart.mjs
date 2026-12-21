@@ -1,6 +1,7 @@
 // Original-media local cabinet qualification. No rankings, network, game
 // injection, snapshot restore, or browser-layout/authenticated backend claims.
 import assert from 'node:assert/strict';
+import {assertAztecClosedBoard} from './aztec-native-closed-board.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -23,10 +24,10 @@ const roms={};for(const spec of HOSTED_C64_ROMS){
  assert.equal(b.length,spec.bytes);assert.equal(hash(b),spec.sha256);roms[spec.key]=b;
 }
 // Real cabinet and score tracker, minimal local DOM for text assertions.
-const attrs=new Map(),panels=[];
-const node=()=>({textContent:'',children:[],removed:false,append(...items){this.children.push(...items);},remove(){this.removed=true;},setAttribute(){}});
+const attrs=new Map(),panels=[],below=[];
+const node=()=>({textContent:'',children:[],removed:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},remove(){this.removed=true;},setAttribute(){}});
 const doc={createElement:node};
-const stage={ownerDocument:doc,append(...items){panels.push(...items);},hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key)};
+const stage={ownerDocument:doc,append(...items){panels.push(...items);},insertAdjacentElement(position,item){assert.equal(position,'afterend');below.push(item);return item;},hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key)};
 const entry={id:'owner-crt-more-aztec-challenge',title:'Aztec Challenge',format:'crt',filename:'aztec-challenge.crt',url:'/emulator/c64/media/cartridge-replacements/aztec-challenge.crt',bytes:crt.length,sha256:digest,approved:true};
 async function load(){
  const m=new C64Machine();m.loadROMs(roms);assert.equal(m.loadCartridge(crt).hwType,19);
@@ -36,7 +37,7 @@ async function load(){
  const [panel,board]=panels.slice(n);
  assert.equal(panel.children[1].textContent,'—');
  assert.equal(panel.children[2].textContent,'WAITING FOR SCORE');
- assert.equal(board.children[1].textContent,'LEADERBOARD PENDING');
+ assertAztecClosedBoard(board);assertAztecClosedBoard(below.at(-1));
  let frame=0,priorDeaths=0;
  const losses=[],finals=[];
  let previous='';

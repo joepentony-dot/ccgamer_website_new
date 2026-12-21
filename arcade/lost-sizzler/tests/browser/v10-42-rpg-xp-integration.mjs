@@ -98,16 +98,29 @@ try{
   assert.equal(crossed.pending,1,"Crossing the threshold must queue one permanent RPG choice.");
   await page.waitForFunction(()=>mode==="levelup"&&!document.getElementById("level-up")?.classList.contains("hidden")&&document.querySelectorAll("#level-up-choices button").length===4);
 
-  const choices=await page.evaluate(()=>[...document.querySelectorAll("#level-up-choices button")].map((button,index)=>({index,text:button.textContent||""})));
+  // R415 exposes the same +1 upgrade as an accessible card with its
+  // current → next value and concrete effect, rather than the old flat label.
+  const choices=await page.evaluate(()=>[...document.querySelectorAll("#level-up-choices button")].map((button,index)=>({
+    index,id:button.dataset.attribute,name:button.querySelector("b")?.textContent||"",
+    change:button.querySelector(".r415-stat-change")?.textContent||"",
+    benefit:button.querySelector(".r415-stat-benefit")?.textContent||"",
+    accessible:button.getAttribute("aria-label")||"",
+    current:Number(p1.rpgStats?.[button.dataset.attribute])
+  })));
   assert.equal(choices.length,4,"V10.42 must offer four RPG attribute choices at level-up.");
   const attributeNames=["MIGHT","VITALITY","AGILITY","ENDURANCE","LUCK","ARCANA"];
-  assert.ok(choices.every(choice=>attributeNames.some(name=>choice.text.startsWith(`${name} +1`))),`Every level-up option must be a V10.42 RPG attribute: ${JSON.stringify(choices)}`);
-  assert.equal(new Set(choices.map(choice=>attributeNames.find(name=>choice.text.startsWith(`${name} +1`)))).size,4,"The four RPG choices must be distinct attributes.");
+  for(const choice of choices){
+    assert.ok(attributeNames.includes(choice.name)&&choice.id===choice.name.toLowerCase(),`Every level-up option must be a V10.42 RPG attribute: ${JSON.stringify(choice)}`);
+    assert.equal(choice.current,5,"Every attribute must start at the established baseline.");
+    assert.equal(choice.change,`${choice.current} → ${choice.current+1}`,"The displayed card must promise exactly +1 to its own attribute.");
+    assert.ok(choice.accessible.startsWith(`${choice.name} +1.`)&&choice.benefit.trim(),"The accessible name must identify the increment, and the card must communicate its effect.");
+  }
+  assert.equal(new Set(choices.map(choice=>choice.id)).size,4,"The four RPG choices must be distinct attributes.");
 
   const preferred=["VITALITY","AGILITY","ENDURANCE","ARCANA"];
-  const chosenName=preferred.find(name=>choices.some(choice=>choice.text.startsWith(`${name} +1`)));
+  const chosenName=preferred.find(name=>choices.some(choice=>choice.name===name));
   assert.ok(chosenName,"At least one choice with an immediately observable build effect must be offered.");
-  const chosen=choices.find(choice=>choice.text.startsWith(`${chosenName} +1`));
+  const chosen=choices.find(choice=>choice.name===chosenName);
   await page.locator("#level-up-choices button").nth(chosen.index).click();
   await page.waitForFunction(()=>mode==="playing"&&p1.pendingLevels===0&&document.getElementById("level-up")?.classList.contains("hidden"));
 

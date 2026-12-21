@@ -340,3 +340,50 @@ test('Sixth challenge refuses unsupported modes, player counts, scores, prematur
   const q=sixthReturn();alter(q);assert.equal(q.o.phase,'invalid');assert.equal(q.o.final,null);
  }
 });
+
+function returnForLevel(level,observe){
+ if(level>=4)return [verminReturn,hopaztecReturn,sixthReturn][level-4](observe);
+ const x=[fixture,level2,level3][level-1](observe);
+ for(let n=1;n<=4;n++){
+  if(level===1)x.live(n,10);
+  else {x.ram[2]=n;level===2?x.observe(216,30,18):x.observe(216,28);}
+ }
+ if(level===2){x.ram[2]=5;x.observe(216,20,18);}
+ else x.transition(5);
+ x.bcd([10,1080,2700][level-1]);x.transition(0,200);
+ return x;
+}
+for(const [i,score] of [10,1080,2700,3910,4460,5020].entries()){
+ const level=i+1;
+ test('Aztec stage '+level+' rejects interrupted final confirmation and rearms on a clean new attempt',()=>{
+  const control=createAztecLocalAttempt(),live=createLocalScoreReader('aztec-challenge');
+  let confirmed;
+  const valid=returnForLevel(level,s=>{confirmed=control.observe(s,live.observe(s));});
+  for(let k=0;k<24;k++){valid.card(level,score);assert.equal(confirmed,null);}
+  valid.card(level,score);
+  assert.equal(confirmed?.score,score);
+  assert.equal(confirmed.eligibleForSubmission,false);
+  for(const interruption of ['idle','second player','packed score']){
+   for(let before=0;before<25;before++){
+    const tracker=createAztecLocalAttempt(),reader=createLocalScoreReader('aztec-challenge');
+    let last,result;
+    const observe=s=>{last=s;result=tracker.observe(s,reader.observe(s));};
+    const x=returnForLevel(level,observe);
+    for(let k=0;k<before;k++){x.card(level,score);assert.equal(result,null);}
+    if(interruption==='idle')result=tracker.observe({...last,ran:false},null);
+    else x.card(level,score,1,ram=>{
+     if(interruption==='second player')ram[8]=2;
+     else ram[0x60]=0xfa;
+    });
+    assert.equal(result,null);
+    x.ram[8]=1;
+    for(let k=0;k<26;k++){x.card(level,score);assert.equal(result,null,interruption+' at '+before);}
+    const fresh=returnForLevel(1,observe);
+    for(let k=0;k<24;k++){fresh.card(1,10);assert.equal(result,null);}
+    fresh.card(1,10);
+    assert.equal(result?.score,10);
+    assert.equal(result.eligibleForSubmission,false);
+   }
+  }
+ });
+}

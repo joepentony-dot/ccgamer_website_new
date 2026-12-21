@@ -70,16 +70,21 @@ export function readAztecLocalScore(ram,base,vic){
   if(first===null||second===null||(ram[8]===1&&second!==0))return null;
   return {kind:'live-ram',selectedPlayers:ram[8],players:[{slot:1,score:first},{slot:2,score:second}].slice(0,ram[8])};
 }
-const logo=[[2,15,'313233323433353637'],[3,15,'b1b2b3b2b4b3b5b6b7']];
-const terminal=[[2,2,'40600a42620e30181f0e1b'],[3,2,'c0e08ac2e28eb0989f8e9b'],[10,13,'4d6d1b0a171c4262121c1c121817'],[11,13,'cded9b8a979cc2e2929c9c929897'],[22,14,'4d6d0e1b426212170a1d0e0d'],[23,14,'cded8e9bc2e292978a9d8e8d']];
-function marked(ram,base,markers){return markers.every(([row,column,hex])=>{
-  const bytes=field(ram,base,row,column,hex.length/2);
-  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')===hex;
-});}
+const logo=compile([[2,15,'313233323433353637'],[3,15,'b1b2b3b2b4b3b5b6b7']]);
+const terminal=compile([[2,2,'40600a42620e30181f0e1b'],[3,2,'c0e08ac2e28eb0989f8e9b'],[10,13,'4d6d1b0a171c4262121c1c121817'],[11,13,'cded9b8a979cc2e2929c9c929897'],[22,14,'4d6d0e1b426212170a1d0e0d'],[23,14,'cded8e9bc2e292978a9d8e8d']]);
+// Decode fixed glyph signatures once, not on every emulated PAL frame.
+function compile(markers){return markers.map(([row,col,hex])=>[row*40+col,Uint8Array.from(hex.match(/../g),byte=>parseInt(byte,16))]);}
+const scoreBorder=compile([[2,38,'307c'],[3,38,'b0fc']]);
+function marked(ram,base,markers){
+ for(const [offset,bytes] of markers){
+  for(let i=0;i<bytes.length;i++)if(ram[base+offset+i]!==bytes[i])return false;
+ }
+ return true;
+}
 export function readParadroidDisplay(ram,base,vic){
   if(!valid(ram,base,vic,0x4800,0x10,0xc8,0x2d)||!marked(ram,base,logo))return null;
   // The right-hand border and its preceding blank anchor the score field.
-  if(!marked(ram,base,[[2,38,'307c'],[3,38,'b0fc']]))return null;
+  if(!marked(ram,base,scoreBorder))return null;
   let digits='';
   for(let column=24;column<=37;column++){
     const upper=ram[base+80+column],lower=ram[base+120+column];
@@ -101,7 +106,7 @@ export function createLocalScoreReader(key){
     observe({ram,screenBase,vic,ran}){
       const observation=ran===true?read(ram,screenBase,vic):null;
       if(!observation){last=null;streak=0;return null;}
-      const signature=JSON.stringify(observation);
+      const signature=key==='paradroid'?observation.kind+':'+observation.score:JSON.stringify(observation);
       streak=last===signature?Math.min(25,streak+1):1;last=signature;
       // A local displayed score is not a ranked run or a verified final score.
       return {...observation,stableFrames:streak,terminalDisplayStable:observation.kind==='terminal-screen'&&streak===25};

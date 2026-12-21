@@ -2,7 +2,7 @@
 // Native level 2 return card observed at frame 7005, artifact 16999117188.
 // Not a ranked host: seven-challenge progression and authenticated rearm are not qualified.
 // Caller must independently verify the exact approved cartridge and fresh machine.
-import {readAztecScorecard,readAztecLocalScore} from "../../view/future-local-score.mjs";
+import {readAztecScorecard,readAztecLocalScore} from "../../view/future-local-score.mjs?ccg_rev=20261220_aztec_vermin_local_rehearsal_v1";
 const MAX_TRANSITION=12,STABLE=25;
 const VERMIN_D016=new Set([208,209,210,211,212,213,214,216]);
 const CODE=[

@@ -58,13 +58,22 @@ function hazardDefeat({hp=1,power=10,active=true,vortex=false,stalker=false}={})
   Object.assign(context,{C:context.window.CCG_CONFIG,W:context.window.CCGWorld,PGR:context.window.CCGProgression,SYS:context.window.CCGSystems});
   const follower={...context.C.followerElites[0]};
   const enemy={id:"hazard-target",x:5,y:5,hp,maxHp:hp,kind:"guard",alive:true,...(stalker?{deathStalker:true,voidStalker:true}:{follower})};
-  context.p1={id:"p1",x:4,y:5,totalXp:0,inventory:[],inventorySlots:3};context.localPlayers=()=>[context.p1];
+  context.p1={id:"p1",x:4,y:5,health:10,totalXp:0,inventory:[],inventorySlots:3};context.localPlayers=()=>[context.p1];
   context.world={rooms:[{id:0,x:1,y:1,w:10,h:10}],map:Array.from({length:13},()=>Array(13).fill(0))};
   context.run={floor:4,elapsed:0,stats:{kills:0},namedDossierAutoShown:false};
   context.host={enemies:[enemy],items:[],blockingDecor:[],doors:[],traps:[{x:6,y:5,active,kind:"spike",period:5000,phase:0}],
     rareVortexPit:vortex?{training:false,cells:[{x:6,y:5}]}:null,revision:0};
   const gameplay=read("js/game-play.js");
   vm.runInContext(gameplay.slice(0,gameplay.indexOf("function knockPlayerAway")),context,{filename:"game-play.js::knockEnemyAway"});
+  // Include the real safe-placement and solid NPC owners used by named rewards.
+  // A stub that simply pushes loot would hide a trap-footprint regression.
+  const sourceSection=(start,end)=>{
+    const a=gameplay.indexOf(start),b=gameplay.indexOf(end,a+start.length);
+    assert.ok(a>=0&&b>a,"Missing gameplay owner: "+start);
+    return gameplay.slice(a,b);
+  };
+  vm.runInContext(sourceSection("function r417NpcAt(","function r417BumpNpc(")+
+    sourceSection("function r422ForbiddenLootCell(","function bossRewardCell("),context,{filename:"game-play.js::safe-loot"});
   vm.runInContext(read("js/game-local-runtime.js"),context,{filename:"game-local-runtime.js"});
   vm.runInContext(env,context,{filename:"v10-21-environmental-polish.js"});
   assert.equal(context.window.CCGLostSizzlerEnvironmentalV121.state.installed.knock,true);
@@ -79,7 +88,12 @@ for(const scenario of [{},{hp:3,power:1},{vortex:true}]){
   assert.equal(c.PGR.readDossier()[follower.name].defeats,1,"First named defeat must persist exactly once");
   assert.equal(c.run.enemyDefeats[0].count,1);
   assert.equal(c.score,500);assert.equal(c.p1.totalXp,250);
-  assert.equal(c.host.items.filter(item=>item.id.startsWith("named-loot-")).length,1);
+  const caches=c.host.items.filter(item=>item.id.startsWith("named-loot-"));
+  assert.equal(caches.length,1);
+  assert.ok(!c.SYS.lootForbiddenCells(c.host).has(caches[0].x+","+caches[0].y),
+    "Hazard-assisted kills must never deposit named rewards on the trap footprint");
+  assert.ok(c.W.playerWalkable(c.world.map,caches[0].x,caches[0].y,c.host),
+    "Named rewards must be accessible to the player");
   assert.equal(effects.length,1,"Death visual must not be emitted twice");
   assert.equal(scheduled.filter(timer=>timer.ms===320).length,1,"The one-time dossier opening must be scheduled once");
   c.damageEnemy(enemy,10,"energy",c.p1);

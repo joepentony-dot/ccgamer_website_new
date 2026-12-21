@@ -2,6 +2,7 @@
 // Original cartridge evidence only. No snapshot restore, level skip, memory write or submission.
 import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
+import {assertAztecClosedBoard} from './aztec-native-closed-board.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync,mkdirSync,appendFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -43,15 +44,15 @@ const finalEvents=[];
 // authenticated submission test. No transport is enabled.
 let cabinet=null,cabinetPanel=null,cabinetFirstFrame=null;
 if(verifyVermin){
- const attrs=new Map(),panels=[];
- const node=()=>({textContent:'',children:[],append(...items){this.children.push(...items);},remove(){},setAttribute(){}});
+ const attrs=new Map(),panels=[],below=[];
+ const node=()=>({textContent:'',children:[],append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},remove(){},setAttribute(){}});
  const doc={createElement:node};
- const stage={ownerDocument:doc,append(...items){panels.push(...items);},hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key)};
+ const stage={ownerDocument:doc,append(...items){panels.push(...items);},insertAdjacentElement(position,item){assert.equal(position,'afterend');below.push(item);return item;},hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key)};
  const entry={id:'owner-crt-more-aztec-challenge',title:'Aztec Challenge',format:'crt',filename:'aztec-challenge.crt',url:'/emulator/c64/media/cartridge-replacements/aztec-challenge.crt',bytes:crt.length,sha256:expected,approved:true};
  cabinet=await mountFutureCabinet({entry,bytes:crt,stage,doc,isCurrent:()=>true,getMachine:()=>m,load:async()=>({remove(){}}),rankedEnabled:false});
  assert(cabinet,'Native cabinet exact-media digest must pass');
  [cabinetPanel]=panels;
- assert.equal(panels[1].children[1].textContent,'LEADERBOARD PENDING');
+ assertAztecClosedBoard(panels[1]);assertAztecClosedBoard(below.at(-1));
 }
 let frame=0,mask=0,cursor=0,previous=0;
 const inputs=[],losses=[],motion=[],transitions=[];

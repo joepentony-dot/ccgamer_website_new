@@ -1,5 +1,6 @@
 // Cold original-media Hopaztec replay. Real cabinet + evidence observer; no network or ranking.
 import assert from 'node:assert/strict';
+import {assertAztecClosedBoard} from './aztec-native-closed-board.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -40,16 +41,16 @@ const route=routeFile.toString('utf8').trim().split(/\r?\n/).map(line=>{
 });
 assert.equal(route.length,146);assert.equal(route.reduce((sum,x)=>sum+x.frames,0),28582-prefix.expected.frame);
 const machine=new C64Machine();machine.loadROMs(roms);assert.equal(machine.loadCartridge(crt).hwType,19);
-const attrs=new Map(),panels=[];
-const node=()=>({textContent:'',children:[],removed:false,append(...items){this.children.push(...items);},remove(){this.removed=true;},setAttribute(){}});
+const attrs=new Map(),panels=[],below=[];
+const node=()=>({textContent:'',children:[],removed:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},remove(){this.removed=true;},setAttribute(){}});
 const doc={createElement:node};
-const stage={ownerDocument:doc,append(...items){panels.push(...items);},hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key)};
+const stage={ownerDocument:doc,append(...items){panels.push(...items);},insertAdjacentElement(position,item){assert.equal(position,'afterend');below.push(item);return item;},hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key)};
 const entry={id:'owner-crt-more-aztec-challenge',title:'Aztec Challenge',format:'crt',filename:'aztec-challenge.crt',url:'/emulator/c64/media/cartridge-replacements/aztec-challenge.crt',bytes:crt.length,sha256:digest,approved:true};
 const noRanked=()=>{throw Error('Local Aztec must never load a ranked transport');};
 const cabinet=await mountFutureCabinet({entry,bytes:crt,stage,doc,isCurrent:()=>true,getMachine:()=>machine,load:async()=>({remove(){}}),rankedEnabled:false,loadPilot:noRanked,loadRanked:noRanked});
 assert(cabinet);const [panel,board]=panels;
 assert.equal(panel.children[2].textContent,'WAITING FOR SCORE');
-assert.equal(board.children[1].textContent,'LEADERBOARD PENDING');
+assertAztecClosedBoard(board);assertAztecClosedBoard(below.at(-1));
 const observer=createAztecFirstGauntletBoundary();
 let frame=0,lastDeaths=0,display=null,first=null;const losses=[],events=[];
 const expectedFinal={kind:'aztec-fifth-challenge-evidence',score:4680,frame:27633,stableFrames:25,verified:false,eligibleForSubmission:false};
@@ -74,7 +75,7 @@ function step(mask){
   assert.equal(panel.children[0].textContent,'FIRST FINAL SCORE');
   assert.equal(panel.children[1].textContent,'4,680');
  }
- assert.equal(board.children[1].textContent,'LEADERBOARD PENDING');
+ assertAztecClosedBoard(board);assertAztecClosedBoard(below.at(-1));
  if(frame===21118)assert.deepEqual(observer.verminClear,{kind:'aztec-vermin-clear-evidence',level:5,phase:1,score:4570,deaths:2,frame,stableFrames:25,verified:false,eligibleForSubmission:false});
  if(frame===21222)assert.equal(hash(ram),'f833616e27f76524501226024e78e3b0e763f0855e0a7e21291234b30cd32080');
  if(frame===21239){assert.equal(observer.phase,'level5-active');assert.deepEqual(display,{kind:'live-ram',selectedPlayers:1,players:[{slot:1,score:4570}]});}

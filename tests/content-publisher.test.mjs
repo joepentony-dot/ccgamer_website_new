@@ -10,7 +10,7 @@ const optimiser = fs.readFileSync('admin/js/content-publisher-image-optimizer.js
 const announceJs = fs.readFileSync('admin/js/announce.js', 'utf8');
 const retroLoader = fs.readFileSync('js/retro-specials-loader.js', 'utf8');
 const retroSpecials = JSON.parse(fs.readFileSync('data/retro-specials.json', 'utf8'));
-const css = fs.readFileSync('resources/css/ccg-content-publisher.css', 'utf8');
+const css = fs.readFileSync('admin/css/ccg-content-publisher.css', 'utf8');
 const youtubeMetadataSync = fs.readFileSync('scripts/sync-youtube-video-metadata.js', 'utf8');
 const videoSeoValidator = fs.readFileSync('scripts/validate-video-seo.js', 'utf8');
 const gamesPublishingWorkflow = fs.readFileSync('.github/workflows/games-publishing.yml', 'utf8');
@@ -22,7 +22,15 @@ test('publisher is a private role-gated admin page', () => {
   assert.match(html, /admin\/js\/content-publisher\.js/);
   assert.match(js, /ensureRole\(\['editor', 'admin', 'superadmin'\]\)/);
   assert.doesNotMatch(html, /<style[\s>]/i);
-  assert.match(html, /resources\/css\/ccg-content-publisher\.css/);
+  assert.match(html, /href="\/admin\/css\/ccg-content-publisher\.css\?v=[^"]+"/);
+});
+
+test('publisher-only styles stay under the service worker excluded admin namespace', () => {
+  assert.match(html, /href="\/admin\/css\/ccg-content-publisher\.css\?v=[^"]+"/);
+  assert.doesNotMatch(html, /resources\/css\/ccg-content-publisher\.css/);
+  assert.match(css, /\.publisher-dashboard-grid\s*\{/);
+  const workflow = fs.readFileSync('.github/workflows/content-publisher-validation.yml', 'utf8');
+  assert.equal((workflow.match(/"admin\/css\/ccg-content-publisher\.css"/g) || []).length, 2);
 });
 
 test('default admin route forwards safely to the unified publisher', () => {
@@ -77,7 +85,9 @@ test('new game source is staged and optional enrichment does not block live conf
   assert.match(js, /refs\/heads\/admin\/intake-/);
   assert.match(js, /ccg:game-intake-saved/);
   assert.match(reconciler, /inputs: \{ intake \}/);
-  assert.match(reconciler, /verifyPublishedGameRevision/);
+  assert.match(reconciler, /verifyExactGameReceipt\(job,config\)/);
+  assert.match(js, /configurePublisherRecovery\(verifySavedGameJob\)/);
+  assert.match(js, /checkSourceReceipt\(\{receipt:row,config/);
   assert.match(reconciler, /Enrichment pending/);
   assert.doesNotMatch(js, /enrichment\.complete && await waitForLiveUrl/);
 });
@@ -97,14 +107,16 @@ test('publisher keeps the established 3D-box path and removes the unavailable ga
 });
 
 test('existing-game updates can add 3D boxes without retaining game-music upload code or creating empty commits', () => {
-  assert.match(optimiser, /content-publisher-existing-game-update\.js\?v=publisher-20261202-canonical-verification/);
+  assert.match(optimiser, /content-publisher-status-reconciler\.js\?v=publisher-20261220-feature-related-strict/);
+  const reconciler = fs.readFileSync('admin/js/content-publisher-status-reconciler.js', 'utf8');
+  assert.match(reconciler, /content-publisher-existing-game-update\.js\?v=publisher-20261220-feature-related-strict/);
   assert.match(editJs, /data-game-box3d-file/);
   assert.match(editJs, /resources\/images\/games\/boxes-3d\//);
   assert.doesNotMatch(editJs, /game-music|ccgUploadMusic|ccgValidateMusic|data-game-music-file/i);
   assert.match(editJs, /tree\?\.sha === baseTree/);
   assert.match(editJs, /No empty Git commit was created/);
   assert.match(editJs, /if \(!sourceChanged\)/);
-  assert.match(editJs, /Asset confirmed live/);
+  assert.match(editJs, /Check the saved game receipt to compare every deployed artwork byte/);
 });
 
 test('image optimiser preserves thumbnail handling while adding a box3d role', () => {
@@ -142,8 +154,10 @@ test('publisher supports a new Zzap awards year without hand-editing archive cod
 });
 
 test('YouTube URLs are normalised without exposing credentials', () => {
-  assert.match(js, /host === 'youtu\.be'/);
-  assert.match(js, /\['shorts', 'live', 'embed'\]/);
+  const identity = fs.readFileSync('admin/js/content-publisher-feature-identity.mjs', 'utf8');
+  assert.match(identity, /host === 'youtu\.be'/);
+  assert.match(identity, /\['shorts', 'live', 'embed'\]/);
+  assert.match(js, /return parseYoutubeReference\(value\)/);
   assert.match(js, /\^\[A-Za-z0-9_-\]\{11\}\$/);
   assert.match(js, /VideoObject markup stays withheld until YouTube exposes verified metadata/);
 });
@@ -194,7 +208,7 @@ test('game publisher can auto-build factual description copy without overwriting
   assert.match(js, /Commodore 64/);
   assert.match(js, /verified credits, video coverage, magazine review links and preservation resources/i);
   assert.match(js, /gameDescriptionTouched/);
-  assert.match(js, /if \(!force && state\.gameDescriptionTouched\) return/);
+  assert.match(js, /if \(force !== true && \(state\.gameDescriptionTouched \|\| getExistingGameDraftBaseline\(\)\)\) return/);
   assert.match(js, /description: gameValue\('description'\) \|\| buildAutoGameDescription\(\)/);
   assert.doesNotMatch(js, /buildAutoGameDescription[\s\S]*fast-paced|addictive|classic gameplay/i);
 });
@@ -218,4 +232,18 @@ test('new game publishing enforces the Lighthouse image contract', () => {
   assert.match(js, /New game thumbnails must use WebP/);
   assert.match(js, /Thumbnail optimisation must finish as WebP before publishing/);
   assert.match(rebuildGames, /validate-game-performance-contract\.mjs/);
+});
+
+test('receipt and reconciler module URLs stay single-instance across all publisher entrypoints', () => {
+  const files = ['admin/content-publisher.html', ...fs.readdirSync('admin/js')
+    .filter(file=>/^content-publisher.*\.(?:m?js)$/.test(file)).map(file=>'admin/js/'+file)];
+  const byModule = new Map();
+  for (const file of files) {
+    for (const match of fs.readFileSync(file,'utf8').matchAll(/(?:\.\/|\/admin\/js\/)(content-publisher(?:\.js|-(?:source-receipts\.mjs|feature-identity\.mjs|feature-receipts\.mjs|live-verification\.mjs|status-reconciler\.js|existing-game-update\.js|image-optimizer\.js)))(\?v=[^'"]+)?(?=['"])/g)) {
+      assert.ok(match[2],file+' uses an unversioned '+match[1]);
+      const versions=byModule.get(match[1])||new Set();versions.add(match[2]);byModule.set(match[1],versions);
+    }
+  }
+  assert.equal(byModule.size,8);
+  for(const [name,versions] of byModule)assert.equal(versions.size,1,name);
 });
