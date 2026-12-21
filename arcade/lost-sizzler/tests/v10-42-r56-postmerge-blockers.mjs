@@ -32,16 +32,68 @@ assert.match(
   /hazardReserveCount=.*>=3\?2:1[\s\S]*dedicatedHazardReserved=true[\s\S]*featureRooms=rooms\.filter\(room=>!hazardReservedRoomIds\.has\(room\.id\)\)/,
   "dedicated hazard capacity must be reserved before later room owners claim the same floor spaces"
 );
-assert.match(
-  systems,
-  /hardHazardEligible=\(room,minW=6,minH=5\)=>Boolean\([\s\S]*reservedHazardRooms=\(world\.rooms\|\|\[\]\)\.filter\(room=>Boolean\(room\?\.dedicatedHazardReserved&&room\.id!==world\.startRoomId&&room\.id!==world\.exitRoomId&&room\.w>=2&&room\.h>=2\)\)[\s\S]*choices=\[\.\.\.shuffleHazardRooms\(reservedHazardRooms\),/,
-  "reserved dedicated-hazard rooms must remain authoritative even if stale soft room-owner flags survive a repeated decoration pass"
-);
-assert.match(
-  systems,
-  /while\(\(host\.hazardRooms\|\|\[\]\)\.length<count\)[\s\S]*candidate\?\.dedicatedHazardReserved[\s\S]*candidate\.w>=2&&candidate\.h>=2[\s\S]*if\(!cells\.length\)cells\.push\(/,
-  "compact dedicated-hazard fallback must preserve the floor invariant and still synthesize a playable hazard cell when only a tiny reserved room remains"
-);
+// R463/R478: reservations are preferred, not permission to overwrite another
+// room owner or force an unsafe layout. Exercise the actual installer.
+const extract=(from,to)=>{
+  const a=systems.indexOf(from),b=systems.indexOf(to,a+from.length);
+  assert.ok(a>=0&&b>a,"production helper boundaries");
+  return systems.slice(a,b);
+};
+const install=new Function(
+  'const cell=(x,y)=>x+","+y;const centre=r=>({x:Math.floor(r.x+r.w/2),y:Math.floor(r.y+r.h/2)});'+
+  extract("  function freeInRoom(","  function freeNear(")+
+  extract("  function r298ArrowCells(","  function r347HazardGroup(")+
+  extract("  function r297BladeBankCell(","  function installSkeletonHorde(")+
+  "return installDedicatedHazardRooms;"
+)();
+function fixture(){
+  const rooms=Array.from({length:8},(_,id)=>({id,x:2+id*16,y:2,w:12,h:10}));
+  const map=Array.from({length:16},()=>Array(132).fill(1));
+  for(const r of rooms)for(let y=r.y;y<=r.y+r.h;y++)for(let x=r.x;x<=r.x+r.w;x++)map[y][x]=0;
+  return {rooms,map,startRoomId:0,exitRoomId:7,random:()=>0.5};
+}
+function run(world,floor,extra={},primary=world.rooms){
+  const host={enemies:[],...extra};
+  install(world,host,{floor},primary,new Set());
+  return host.hazardRooms;
+}
+{
+  const w=fixture();
+  w.rooms[5].dedicatedHazardReserved=true;
+  w.rooms[5].dedicatedHazard=true; // harmless marker from an earlier pass
+  assert.deepEqual(run(w,1).map(q=>q.roomId),[5],"eligible reserved room precedes unreserved rooms");
+}
+for(const flag of ["sanctuary","sigilRoom","spiderNest"]){
+  const w=fixture();
+  w.rooms[5].dedicatedHazardReserved=true;w.rooms[5][flag]=true;
+  const q=run(w,1);
+  assert.equal(q.length,1);
+  assert.ok(q.every(h=>h.roomId!==5),"reservation cannot override "+flag);
+}
+for(const field of ["generators","arenas","timedRooms"]){
+  const w=fixture();w.rooms[5].dedicatedHazardReserved=true;
+  const q=run(w,1,{[field]:[{roomId:5}]});
+  assert.equal(q.length,1);assert.ok(q.every(h=>h.roomId!==5),"reservation cannot override "+field);
+}
+for(const field of ["trader","startShop","rescue","bloodClue","memoryPuzzle","sequenceTorchPuzzle","weightBridge","spiderNest"]){
+  const w=fixture();w.rooms[5].dedicatedHazardReserved=true;
+  const q=run(w,1,{[field]:{roomId:5}});
+  assert.equal(q.length,1);assert.ok(q.every(h=>h.roomId!==5),"reservation cannot override "+field);
+}
+{
+  const w=fixture();
+  for(const id of [0,7])w.rooms[id].dedicatedHazardReserved=true;
+  const q=run(w,12);
+  assert.equal(q.length,4);assert.equal(new Set(q.map(h=>h.roomId)).size,4);
+  assert.ok(q.every(h=>h.roomId!==0&&h.roomId!==7&&h.cells.length&&h.cells.every(c=>w.map[c.y]?.[c.x]===0)));
+}
+{
+  const w=fixture();
+  w.rooms[5].dedicatedHazardReserved=true;
+  // No valid floor cell anywhere: a forced compact fallback would violate safety.
+  w.map=w.map.map(row=>row.map(()=>1));
+  assert.deepEqual(run(w,12),[],"impossible layouts must never fabricate a hazard cell");
+}
 assert.match(
   systems,
   /const sigilChoices=world\.rooms\.filter\(r=>r\.optional&&!r\.dedicatedHazardReserved\)/,
