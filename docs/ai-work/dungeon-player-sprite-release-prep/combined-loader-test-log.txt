@@ -1,0 +1,11 @@
+{
+  "routes": 2,
+  "unauthorisedLoaderRejects": 4,
+  "authorisedDeferredLoaderPasses": 2,
+  "authorisedParserOrderPasses": 2,
+  "protectedAccessUnchanged": true,
+  "versionToken": "20261221r490",
+  "actualItchIndexTransformPass": true,
+  "packageCopiesJsDirectory": true,
+  "limitation": "isolated actual loader function harness and index transform, no browser or full package build"
+}

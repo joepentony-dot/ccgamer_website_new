@@ -1,0 +1,49 @@
+{
+  "nativeCanvas": "pass",
+  "queueGlobalBound": 4,
+  "duplicateActorRequests": 20,
+  "pressureActors": 40,
+  "staleEquipForgetClearInvalidAndInvisibleDraw": "pass",
+  "schedulerThrowAndRepeat": "pass",
+  "coldDraws": 240,
+  "warmDraws": 1024,
+  "coldDrawMs": {
+    "median": 0.826,
+    "p95": 1.522,
+    "max": 3.513
+  },
+  "warmDrawMs": {
+    "median": 0.047,
+    "p95": 0.09,
+    "max": 0.426
+  },
+  "runtime": {
+    "generated": 54,
+    "draws": 72,
+    "failures": 0,
+    "prefetches": 8,
+    "prefetchStale": 6,
+    "prefetchDeduped": 19,
+    "prefetchLimited": 36,
+    "prefetchPending": 0,
+    "prefetchLimit": 4,
+    "cacheSize": 2,
+    "cacheLimit": 160,
+    "rawPixelCapacityBytes": 2621440
+  },
+  "benchmark": {
+    "generated": 240,
+    "draws": 1264,
+    "failures": 0,
+    "prefetches": 0,
+    "prefetchStale": 0,
+    "prefetchDeduped": 0,
+    "prefetchLimited": 0,
+    "prefetchPending": 0,
+    "prefetchLimit": 4,
+    "cacheSize": 160,
+    "cacheLimit": 160,
+    "rawPixelCapacityBytes": 2621440
+  },
+  "fullBrowser": false
+}

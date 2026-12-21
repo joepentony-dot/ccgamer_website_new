@@ -1,0 +1,19 @@
+# Combined R490 preparation, 21 December 2026
+
+Checkpoint only. R489 #3431 exact current head dabf38e10e39bfa40a2d5be88eb55dd729919eb5, 7/9 hosted green, independent exact-head review clean, still awaiting Full and PR Qualification. Do not merge the checkpoint; no public gate change, no paid expenditure. After R489 is actually verified live, create a fresh successor from main and reconcile any changed hashes before transfer.
+
+## New sprite performance fix
+
+Reproduced old idle prefetch issue: 20 actors requesting identical next sprite scheduled 20 idle callbacks. New runtime globally deduplicates by complete frame key, bounds outstanding idle callbacks to four including stale actors, and discards obsolete work after equip/unequip, torch/weapon/pose change, explicit fallback/forget, invalid draw, cache clear, or no visible render for over 120 ms. Clear now invalidates previously recorded torch origins and queued speculation. Real visible draw remains synchronous on cache miss; previous 160-entry LRU limit and complete-frame rendering unchanged. Scheduler exceptions and repeated callback invocation do not strand pending capacity.
+
+Native Skia pressure proof: 20 identical actor requests -> one idle callback; 40 actor workload stays <=4 pending; stale and expired speculation ignored; 240 unique cold + 1024 warm draws, zero failures, 160-frame cache cap. Local isolated sprite draw p95 approx 1.5 ms cold and 0.09 ms warm; not full-game/browser frame time or FPS. Full 3,168 base + 7,308 animation + 1,488 protection cases, 148 actual patched renderer draws, 12 gear/torch transitions, 100 icon cases, three legacy fallbacks and classic bundle tests requalified. Native renderer does not mutate player state and uses no old overlays on new path.
+
+## Single scratch assembly
+
+Run `node build-classic-bundle.mjs` then `node prepare-r490-combined.mjs INPUT EMPTY_OUTPUT`. It validates 16 exact inputs (including unmodified owner gate, package script and public route test), prepares both sprite and safety outputs in independent temporary scratch folders, reconciles prior R490 door placement work, validates all JS syntax and writes exactly ten files. The two protected routes have accurate combined release notes. No gate or package script changes. `combined-staged-output-hashes.json` contains exact ten expected Git blobs; two independent assemblies were byte-for-byte identical. The original seven-file sprite-only preparation remains reproducible via `staged-output-hashes.json`.
+
+`qualify-safe-emergency-gallery.mjs INPUT EMPTY_OUTPUT` passed 16 targeted cases on assembled output. The assembled Systems/core/Stage6 hashes match the prior native locked-threshold checkpoint exactly: 28 targeted, 30 seeded composed worlds, 80 galleries, 1,241 real doorways, 18 naturally moved pickups, 292 deliberately injected key/bronze-key threshold faults repaired, no unresolved in census. Impossible/ambiguous ownership is intentionally recorded rather than crossing a lock/deleting a pickup. Full campaign still unqualified.
+`qualify-gear-transactions.mjs INPUT EMPTY_OUTPUT` and `qualify-protected-loader.mjs INPUT EMPTY_OUTPUT` passed (4 unauthorised rejections, 2 authorised deferred and 2 parser-order checks; actual itch index transform). Full package not built from partial source tree.
+`v10-42-r490-full-player-sprite.mjs` draft strengthened to check actual generated floor pickup/door placement, installed safety owners and prefetch cap at desktop and compact reduced-motion route. Syntax only; native Chromium binary is not installed, full actual hosted browser and controller/desktop/mobile/package checks are still required. Retain the draft and all test sources in the release PR at appropriate paths after R489 is live; do not relax old tests or treat these preparation tests as release authorisation.
+
+No production merge, public access change or expenditure.

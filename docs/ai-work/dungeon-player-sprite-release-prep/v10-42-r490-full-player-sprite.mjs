@@ -28,6 +28,18 @@ async function setup(route,viewport,reduce=false){
   await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(window.CCGDungeonPlayerFrameArt)&&Boolean(document.getElementById("solo-btn")),null,{timeout:90000});
   await page.click("#solo-btn");
   await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&typeof mode!=="undefined"&&mode==="playing"&&Boolean(p1)&&Boolean(host)&&window.CCGDungeonPlayerFrameArt.diagnostics().draws>0,null,{timeout:25000});
+  // Actual generated playable floor, before introducing any fixture objects.
+  const placement=await page.evaluate(()=>{
+    const forbidden=SYS.lootForbiddenCells(host),doorKeys=new Set((host.doors||[]).map(d=>d.x+","+d.y));
+    const pickups=(host.items||[]).filter(i=>i.active!==false&&(doorKeys.has(i.x+","+i.y)||forbidden.has(i.x+","+i.y)));
+    let clearanceViolations=0;
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])for(const d of host.doors||[])if(Math.abs(q.x-d.x)+Math.abs(q.y-d.y)<=2)clearanceViolations++;
+    return{owner:typeof SYS.r490RepairDoorwayPickups==="function"&&typeof SYS.r490EnsureSafeEmergencyGallery==="function",pickups:pickups.map(i=>i.id),unresolved:host.r490DoorwayPickupRepair?.unresolved||[],clearanceViolations};
+  });
+  assert.equal(placement.owner,true,"combined placement owners installed");
+  assert.deepEqual(placement.pickups,[],"actual generated floor pickup safety");
+  assert.deepEqual(placement.unresolved,[],"actual generated floor unresolved doorway safety");
+  assert.equal(placement.clearanceViolations,0,"actual generated floor gallery threshold clearance");
   await page.evaluate(()=>{
     const actual=window.CCGDungeonPlayerFrameArt,proof={rows:[],oldOverlays:0};window.__ccgSpriteBrowserProof=proof;
     window.CCGDungeonPlayerFrameArt={...actual,draw(ctx,p,options){
@@ -89,12 +101,12 @@ try{
   const ammo=await desktop.page.evaluate(()=>{p1.firearmUnlocked=true;p1.weapon=baseWeapon();p1.mana=20;const ammo=p1.mana;const dir=[{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}].find(d=>!breakableFurnitureAhead(p1,d)&&W.playerWalkable(world.map,p1.x+d.x,p1.y+d.y,host));if(!dir)throw Error("No clear firing direction");queueAttack(p1,dir);return ammo});
   await desktop.page.waitForFunction(ammo=>p1.mana<ammo&&window.__ccgSpriteBrowserProof.rows.some(x=>x.pose==="fire"&&x.muzzle),ammo);
   const proof=await desktop.page.evaluate(()=>({old:window.__ccgSpriteBrowserProof.oldOverlays,diagnostics:window.CCGDungeonPlayerFrameArt.diagnostics()}));
-  assert.equal(proof.old,0);assert.equal(proof.diagnostics.failures,0);assert.ok(proof.diagnostics.cacheSize<=proof.diagnostics.cacheLimit);
+  assert.equal(proof.old,0);assert.equal(proof.diagnostics.failures,0);assert.ok(proof.diagnostics.cacheSize<=proof.diagnostics.cacheLimit);assert.equal(proof.diagnostics.prefetchLimit,4);assert.ok(proof.diagnostics.prefetchPending<=proof.diagnostics.prefetchLimit);
   assert.deepEqual(desktop.errors,[]);await desktop.context.close();
   const mobile=await setup("/arcade/c64-dungeon-carnage/",{width:873,height:393},true);
   await collectAndEquip(mobile.page);
   await mobile.page.waitForFunction(()=>window.__ccgSpriteBrowserProof.rows.some(x=>x.still));
   const compact=await mobile.page.evaluate(()=>({old:window.__ccgSpriteBrowserProof.oldOverlays,diagnostics:window.CCGDungeonPlayerFrameArt.diagnostics()}));
-  assert.equal(compact.old,0);assert.equal(compact.diagnostics.failures,0);assert.deepEqual(mobile.errors,[]);await mobile.context.close();
+  assert.equal(compact.old,0);assert.equal(compact.diagnostics.failures,0);assert.equal(compact.diagnostics.prefetchLimit,4);assert.ok(compact.diagnostics.prefetchPending<=compact.diagnostics.prefetchLimit);assert.deepEqual(mobile.errors,[]);await mobile.context.close();
   console.log("Whole player sprite: actual generated Solo, armour pickup/equip/unequip, torch collection/expiry/reserve, movement, melee/fire, alternate route compact/reduced motion passed.");
 }finally{await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}
