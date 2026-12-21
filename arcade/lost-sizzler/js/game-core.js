@@ -1218,12 +1218,17 @@ function r492NotifyQuestComplete(q){
   showToast("QUEST COMPLETE",q.title+" — "+detail,"green",7000,{retain:true,dedupeKey:"quest-complete-"+run.floor+"-"+q.title,queueIfRetained:true});
   // A separate, non-interactive banner cannot be displaced by XP or a
   // simultaneous pickup. Keep all completion names visible if simultaneous.
+  const owner=run,floor=run.floor;
   let banner=document.getElementById("r492-quest-complete");
+  // A new run or floor must never inherit the previous completion banner.
+  if(banner&&(banner.r492Owner!==owner||banner.r492Floor!==floor)){banner.remove();banner=null}
   if(!banner){banner=document.createElement("div");banner.id="r492-quest-complete";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");banner.className="r492-quest-complete";const title=document.createElement("strong");title.textContent="QUEST COMPLETE";const copy=document.createElement("div");copy.className="r492-quest-complete-copy";banner.append(title,copy);(UI.shop?.parentElement||document.body).append(banner)}
+  banner.r492Owner=owner;banner.r492Floor=floor;
   const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.textContent=q.title+" · "+(q.name?"Return to "+q.name:detail);copy.append(line);
   S.sfx("win");
-  const owner=run,marker=String(performance.now());banner.dataset.marker=marker;
-  setTimeout(()=>{if(run!==owner||banner.dataset.marker===marker)banner.remove()},4400);
+  // Object identity also distinguishes simultaneous completions in the same clock tick.
+  const marker={};banner.r492Marker=marker;
+  setTimeout(()=>{if(banner.r492Marker===marker)banner.remove()},4400);
 }
 function r492TrackQuestCompletion(){
   if(!run||!host||!p1)return;
