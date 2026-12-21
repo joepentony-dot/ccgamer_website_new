@@ -140,14 +140,25 @@ try{
     if(PGR.inventoryCanAdd(p1,{kind:"potion",qty:1}))throw new Error("Full chest fixture has spare capacity");
     const row={id:"r57-locked-full",x:p1.x,y:p1.y,active:true,opened:false,locked:true,mimic:false,depth:2,loot:{kind:"potion",amount:1,qty:1,rarity:"COMMON",name:"COMMON Restoration Potion"}};
     host.chests=[row];
+    const beforeQueue=toastQueue.length, retainedBefore=Boolean(retainedToast&&toastTimer>0);
     const result=tryChest(p1,row.x,row.y);
-    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),toast:String(document.getElementById("pickup-title")?.textContent||"")};
+    return{result,opened:Boolean(row.opened),active:Boolean(row.active),keys:Number(p1.bronzeKeys||0),toast:String(document.getElementById("pickup-title")?.textContent||""),retainedBefore,queued:toastQueue.slice(beforeQueue).map(entry=>({title:String(entry.title),text:String(entry.text)}))};
   });
   assert.equal(held.result,false,`a full Quick Inventory must hold the chest rather than lose its reward: ${JSON.stringify(held)}`);
   assert.equal(held.opened,false,`a held locked chest must remain unopened: ${JSON.stringify(held)}`);
   assert.equal(held.active,true,`a held locked chest must remain available for retry: ${JSON.stringify(held)}`);
   assert.equal(held.keys,1,`a held locked chest must not consume its bronze key before the reward can be collected: ${JSON.stringify(held)}`);
-  assert.match(held.toast,/INVENTORY FULL|CHEST HELD/i,`the refusal must explain why the keyed chest did not open: ${JSON.stringify(held)}`);
+  const refusal=/INVENTORY FULL|CHEST HELD/i;
+  // A retained earlier confirmation owns the actual banner until expiry.
+  // Require a newly queued refusal, not a stale title, in that case, and
+  // still require the actual player-visible message before the retry.
+  if(!refusal.test(held.toast)){
+    assert.equal(held.retainedBefore,true,`only a retained banner may defer the refusal: ${JSON.stringify(held)}`);
+    assert.ok(held.queued.some(entry=>refusal.test(entry.title)&&/Free a Quick Inventory slot|Free enough space/i.test(entry.text)),`the refusal must be newly queued with actionable feedback: ${JSON.stringify(held)}`);
+    await page.waitForFunction(()=>/INVENTORY FULL|CHEST HELD/i.test(String(document.getElementById("pickup-title")?.textContent||"")),null,{timeout:20000});
+  }
+  const visibleRefusal=await page.evaluate(()=>String(document.getElementById("pickup-title")?.textContent||""));
+  assert.match(visibleRefusal,refusal,`the refusal must explain why the keyed chest did not open: ${JSON.stringify(held)}`);
 
   const retry=await page.evaluate(()=>{
     p1.inventory.pop();
