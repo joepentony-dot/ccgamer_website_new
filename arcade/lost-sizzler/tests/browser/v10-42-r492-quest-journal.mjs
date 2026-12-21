@@ -27,8 +27,25 @@ const mobile=process.env.CCG_MOBILE==="1";const context=await browser.newContext
 const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
 await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
 try{
- await page.goto(origin+"/arcade/lost-sizzler/",{waitUntil:"domcontentloaded"});
+ await page.goto(origin+(mobile?"/arcade/c64-dungeon-carnage/":"/arcade/lost-sizzler/"),{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+ const manifest=JSON.parse(fs.readFileSync(path.join(repo,"arcade/lost-sizzler/version.json"),"utf8"));
+ const identity=await page.evaluate(()=>({
+  build:window.CCGLostSizzlerV142Bootstrap?.build,
+  cache:window.CCGLostSizzlerV142Bootstrap?.cache,
+  bodyBuild:document.body.dataset.v142Build,
+  metaBuild:document.querySelector('meta[name="ccg-lost-sizzler-build"]')?.content,
+  metaCache:document.querySelector('meta[name="ccg-lost-sizzler-cache"]')?.content,
+  ordered:[...document.querySelectorAll("script[data-ccg-v142-ordered]")].map(e=>new URL(e.src).searchParams.get("v"))
+ }));
+ assert.equal(identity.build,manifest.build,"live ordered bootstrap build must match release manifest");
+ assert.equal(identity.cache,manifest.cacheToken,"live ordered bootstrap cache must match release manifest");
+ assert.equal(identity.bodyBuild,manifest.build);
+ assert.equal(identity.metaBuild,manifest.build);
+ assert.equal(identity.metaCache,manifest.cacheToken);
+ assert.ok(identity.ordered.length>0&&identity.ordered.every(v=>v===manifest.cacheToken),"all ordered modules must use the current release token");
+ console.log("native public route, ordered modules and manifest cache parity PASS");
+
 
 
  // Live offer catalogue: completed and malformed encounter fixtures cannot
