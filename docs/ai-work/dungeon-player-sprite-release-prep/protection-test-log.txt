@@ -1,0 +1,7 @@
+{
+  "protectionFrames": 1488,
+  "distinctProtectionStates": 6,
+  "allDirections": 4,
+  "clipping": 0,
+  "namedBodyPersistsAtZeroDurability": true
+}

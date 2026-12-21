@@ -1,0 +1,15 @@
+{
+  "arcade/c64-dungeon-carnage/index.html": "e00873d39539ca9b9e1ad3bf2680ced3add4f2a9",
+  "arcade/lost-sizzler/index.html": "656ae076e3333ad77904cf28fbec0fe60d0b7882",
+  "arcade/lost-sizzler/js/asset-overrides.js": "3a1305ede88342ad9a5dd1478391d5d8dc015987",
+  "arcade/lost-sizzler/js/config.js": "a7320d81817b56468aa970cf48025bcc1d7d9a0b",
+  "arcade/lost-sizzler/js/game-local-runtime.js": "3276f8944cffe4b3cf1059f29f8900d1b9d6bdac",
+  "arcade/lost-sizzler/js/game-render.js": "7a375274add040167b01c7275d67297fd8bff25f",
+  "arcade/lost-sizzler/js/progression.js": "e642c31ac7099c8316ea0c465d9d6d24bb26c88e",
+  "arcade/lost-sizzler/js/v10-42-bootstrap.js": "7d0bfd5d78312af1c067dce06dea49093db746fe",
+  "arcade/lost-sizzler/js/v10-42-r80-wearable-equipment.js": "015fb4c2863c6c05dc195dac80dbaafee483bfd1",
+  "arcade/lost-sizzler/version.json": "6f4b40ba0a07cfb69071d7f963b3c0daea815bcc",
+  "js/ccg-play-maintenance-owner-gate.js": "95f4c2aa06ebd06aedce743dfe218c8da9eff481",
+  "scripts/build-c64-dungeon-carnage-itch-package.mjs": "5b4ce5b37ef85752755561c2647090df02f2ec89",
+  "tests/dungeon-carnage-public-route.test.mjs": "0063fedfc59b18eff6e822608930497a3e23bd1b"
+}

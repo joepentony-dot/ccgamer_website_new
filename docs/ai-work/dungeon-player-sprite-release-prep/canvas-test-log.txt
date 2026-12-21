@@ -1,0 +1,18 @@
+{
+  "exactRendererBlob": "7a375274add040167b01c7275d67297fd8bff25f",
+  "actualCompletePlayerDraws": 148,
+  "legacyFallbacks": 3,
+  "localP2RemoteAndDiagonals": true,
+  "torchLightOriginMatches": true,
+  "normalPriorOverlayCalls": 0,
+  "cache": {
+    "generated": 89,
+    "draws": 148,
+    "failures": 0,
+    "prefetches": 0,
+    "cacheSize": 89,
+    "cacheLimit": 160,
+    "rawPixelCapacityBytes": 2621440
+  },
+  "engine": "native Skia Canvas2D via @napi-rs/canvas (not Chromium)"
+}

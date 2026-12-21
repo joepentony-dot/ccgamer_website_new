@@ -1,0 +1,34 @@
+{
+  "frames": 7308,
+  "unsafeCount": 0,
+  "firstUnsafe": [],
+  "uniqueFrames": {
+    "south-idle": 3,
+    "south-move": 8,
+    "south-melee": 8,
+    "south-fire": 4,
+    "south-hurt": 4,
+    "east-idle": 3,
+    "east-move": 8,
+    "east-melee": 8,
+    "east-fire": 4,
+    "east-hurt": 4,
+    "north-idle": 3,
+    "north-move": 8,
+    "north-melee": 8,
+    "north-fire": 4,
+    "north-hurt": 4,
+    "west-idle": 3,
+    "west-move": 8,
+    "west-melee": 8,
+    "west-fire": 4,
+    "west-hurt": 4
+  },
+  "canonicalPhases": {
+    "idle": 6,
+    "move": 8,
+    "melee": 8,
+    "fire": 5,
+    "hurt": 4
+  }
+}

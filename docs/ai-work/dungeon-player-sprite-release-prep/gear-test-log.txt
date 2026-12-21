@@ -1,0 +1,13 @@
+{
+  "gearIdentities": 25,
+  "iconVariantChecks": 100,
+  "oldVaultRunnerBoots": "feet-1",
+  "corrected": "feet-2",
+  "actualEquipTorchAndUnequipTransitions": 12,
+  "ordinaryArmourPickup": true,
+  "carriedVsWorn": true,
+  "autoTorchAndReservedUse": true,
+  "realCheckpointSerialization": true,
+  "fullInventoryRejectionPreserved": true,
+  "scope": "actual source owners with isolated DOM/audio/network harness + native Skia canvas; not a browser campaign"
+}
