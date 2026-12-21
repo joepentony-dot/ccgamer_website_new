@@ -8,10 +8,13 @@ Run outside the repository. A previously acquired Wine root may be reused.
 """
 import argparse
 import hashlib
+import http.client
 import json
 import re
 import shutil
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from html.parser import HTMLParser
@@ -72,25 +75,65 @@ def validate_identity(data):
     return identity
 
 
+class InterruptedTransfer(RuntimeError):
+    """A retryable connection/read interruption, never a verification failure."""
+
+
+def network_call(operation, *args, **kwargs):
+    # Only the network open/read operations may classify errors for retries.
+    # TLS/certificate errors, HTTP errors, redirects and local file errors
+    # remain terminal. Do not reinterpret a short clean EOF as transport failure.
+    try:
+        return operation(*args, **kwargs)
+    except (OSError, http.client.IncompleteRead) as error:
+        reason = error.reason if isinstance(error, urllib.error.URLError) else error
+        if isinstance(reason, (TimeoutError, ConnectionResetError,
+                               ConnectionAbortedError, http.client.IncompleteRead)):
+            raise InterruptedTransfer(type(reason).__name__) from error
+        raise
+
+
 def receive(url, destination, *, limit, expected=None):
     # All URLs are constant pinned sources. No redirects, no credentials, no uploads.
-    opener = urllib.request.build_opener(NoRedirect)
-    request = urllib.request.Request(url, headers={"User-Agent": "CCG-Colditz-Runtime-Qualification/1"})
-    h = hashlib.sha256()
-    size = 0
-    with opener.open(request, timeout=25) as response, destination.open("xb") as out:
-        if response.status != 200 or response.geturl() != url:
-            raise ValueError("Unexpected upstream HTTP response")
-        while chunk := response.read(1024 * 1024):
-            size += len(chunk)
-            if size > limit:
-                raise ValueError("Download exceeded its bounded size")
-            h.update(chunk)
-            out.write(chunk)
-    actual = {"bytes": size, "sha256": h.hexdigest()}
-    if expected and actual != expected:
-        raise ValueError("Upstream download hash/size mismatch: " + destination.name)
-    return actual
+    # Reserve the destination exclusively before accessing the network. A failed
+    # attempt is discarded in full: no Range/resume or partially trusted bytes.
+    out = destination.open("xb")
+    complete = False
+    try:
+        with out:
+            for attempt, delay in enumerate((2, 4, None), start=1):
+                h = hashlib.sha256()
+                size = 0
+                out.seek(0)
+                out.truncate()
+                opener = urllib.request.build_opener(NoRedirect)
+                request = urllib.request.Request(url, headers={"User-Agent": "CCG-Colditz-Runtime-Qualification/1"})
+                try:
+                    with network_call(opener.open, request, timeout=25) as response:
+                        if response.status != 200 or response.geturl() != url:
+                            raise ValueError("Unexpected upstream HTTP response")
+                        while chunk := network_call(response.read, 1024 * 1024):
+                            size += len(chunk)
+                            if size > limit:
+                                raise ValueError("Download exceeded its bounded size")
+                            h.update(chunk)
+                            out.write(chunk)
+                except InterruptedTransfer as error:
+                    if delay is None:
+                        raise
+                    print(f"Transient transport interruption for {destination.name} "
+                          f"(attempt {attempt}/3, {error}); restarting in {delay}s.", flush=True)
+                    time.sleep(delay)
+                    continue
+                actual = {"bytes": size, "sha256": h.hexdigest()}
+                if expected and actual != expected:
+                    raise ValueError("Upstream download hash/size mismatch: " + destination.name)
+                break
+        complete = True
+        return actual
+    finally:
+        if not complete:
+            destination.unlink(missing_ok=True)
 
 
 def verify_root(path):

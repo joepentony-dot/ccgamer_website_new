@@ -2,12 +2,16 @@
 import copy
 import hashlib
 import importlib.util
+import io
+import ssl
+import urllib.error
 import json
 import os
 import tempfile
 import zipfile
 from pathlib import Path
 import unittest
+from unittest.mock import Mock, patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/colditz-acquire-boxedwine.py"
 SPEC = importlib.util.spec_from_file_location("colditz_acquire", SCRIPT)
@@ -83,6 +87,91 @@ class AcquisitionBoundary(unittest.TestCase):
         fields["runtime"]["boxedwine.wasm"]["bytes"] = MOD.MAX_CORE + 1
         with self.assertRaisesRegex(ValueError, "Invalid pinned"):
             MOD.validate_identity(sign(fields))
+
+    @staticmethod
+    def response(url, data, status=200):
+        response = io.BytesIO(data)
+        response.status = status
+        response.geturl = lambda: url
+        return response
+
+    def test_receive_restarts_after_connection_and_midstream_timeout(self):
+        data = b"verified runtime bytes"
+        spec = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        url = MOD.BASE + "st/boxedwine.js"
+        failed = self.response(url, b"")
+        failed.read = Mock(side_effect=[b"partial", TimeoutError("stalled read")])
+        good = self.response(url, data)
+        opener = Mock()
+        opener.open.side_effect = [urllib.error.URLError(TimeoutError("connect timeout")), failed, good]
+        with tempfile.TemporaryDirectory() as temp, patch.object(MOD.urllib.request, "build_opener", return_value=opener), patch("time.sleep") as sleep:
+            target = Path(temp) / "runtime.js"
+            self.assertEqual(MOD.receive(url, target, limit=len(data), expected=spec), spec)
+            self.assertEqual(target.read_bytes(), data)
+            self.assertEqual(opener.open.call_count, 3)
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
+            for call in opener.open.call_args_list:
+                self.assertEqual(call.args[0].full_url, url)
+                self.assertEqual(call.kwargs["timeout"], 25)
+                self.assertIsNone(call.args[0].get_header("Range"))
+            self.assertTrue(failed.closed)
+            self.assertTrue(good.closed)
+
+    def test_receive_exhaustion_never_leaves_partial_output(self):
+        url = MOD.BASE + "graphics-builds.json"
+        responses = [self.response(url, b"") for _ in range(3)]
+        for response in responses:
+            response.read = Mock(side_effect=[b"partial", TimeoutError("stalled")])
+        opener = Mock()
+        opener.open.side_effect = responses
+        with tempfile.TemporaryDirectory() as temp, patch.object(MOD.urllib.request, "build_opener", return_value=opener), patch("time.sleep") as sleep:
+            target = Path(temp) / "identity.json"
+            with self.assertRaisesRegex(MOD.InterruptedTransfer, "TimeoutError") as interrupted:
+                MOD.receive(url, target, limit=256)
+            self.assertIsInstance(interrupted.exception.__cause__, TimeoutError)
+            self.assertFalse(target.exists())
+            self.assertEqual(opener.open.call_count, 3)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertTrue(all(response.closed for response in responses))
+
+    def test_receive_never_retries_integrity_tls_status_or_redirect_failures(self):
+        url = MOD.BASE + "st/boxedwine.js"
+        data = b"expected"
+        spec = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        cases = [
+            ("hash/size mismatch", self.response(url, b"wrongxxx")),
+            ("hash/size mismatch", self.response(url, b"short")),
+            ("bounded size", self.response(url, data + b"x")),
+            ("Unexpected upstream HTTP response", self.response(url, data, status=206)),
+            ("Unexpected upstream HTTP response", self.response(url + ".other", data)),
+            ("certificate verify failed", urllib.error.URLError(ssl.SSLCertVerificationError("certificate verify failed"))),
+            ("Unexpected redirect", ValueError("Unexpected redirect from pinned HTTPS source")),
+            ("HTTP Error 404", urllib.error.HTTPError(url, 404, "Not Found", {}, None)),
+        ]
+        for message, result in cases:
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as temp, patch("time.sleep") as sleep:
+                opener = Mock()
+                if isinstance(result, Exception):
+                    opener.open.side_effect = result
+                else:
+                    opener.open.return_value = result
+                with patch.object(MOD.urllib.request, "build_opener", return_value=opener):
+                    target = Path(temp) / "runtime.js"
+                    with self.assertRaisesRegex((ValueError, urllib.error.URLError), message):
+                        MOD.receive(url, target, limit=len(data), expected=spec)
+                    self.assertFalse(target.exists())
+                    self.assertEqual(opener.open.call_count, 1)
+                    sleep.assert_not_called()
+
+    def test_receive_preserves_existing_destination_without_network(self):
+        url = MOD.BASE + "graphics-builds.json"
+        with tempfile.TemporaryDirectory() as temp, patch.object(MOD.urllib.request, "build_opener") as build:
+            target = Path(temp) / "identity.json"
+            target.write_bytes(b"prior verified file")
+            with self.assertRaises(FileExistsError):
+                MOD.receive(url, target, limit=256)
+            self.assertEqual(target.read_bytes(), b"prior verified file")
+            build.return_value.open.assert_not_called()
 
     @unittest.skipUnless(os.getenv("COLDITZ_VERIFIED_WINE_ROOT"), "optional private filesystem test")
     def test_real_verified_root(self):
