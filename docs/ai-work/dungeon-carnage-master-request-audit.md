@@ -1,3 +1,21 @@
+## 21 December 2026 — current cumulative acceptance checkpoint (R489 candidate)
+
+R487 #3401 is merged/live at 80614d3b1709f6877ca35f7cecf77398ac7bbf3a. R488 #3427 merged at 8d6faae6f84dd4604848fe6abc044e76f0a89423; all five push workflows successful, actual production smoke 50726004428 observed V10.42 r488 / 20261221r488 at 04:11:49Z and retained closed Round 2 gate. No owner playthrough or public/commercial activation. Base potion/warp/torch stacks 10/10/5 plus 0–3 Magic Sacks. R489 is an isolated candidate, not CI qualified, merged or live. Baseline main c1a755ebcc4f06b67a4cd482cb605b372e8ef0bd.
+
+| Cumulative requirement | Verified evidence / gap | Stage / next action |
+|---|---|---|
+| 30–40 distinct standard species (aim 40) | Prior R484 actual generation audit: 30; up to 10 additional distinct behaviours | Prior R487 deployed; recount active runtime, expand after placement safety |
+| 20–25 mechanically distinct traps | R489 isolated V8: 80 galleries, nine distinct types across 30 composed worlds; bespoke boulder/wind/bridge not recounted as full mechanical total | Candidate only; full host, safe emergency fallback and distinct mechanic census required |
+| 35–40 encounters, 25–30 side quests | Prior 25 active solo contract types, not equivalent to independent encounters/quests; five wrap mandatory trials | Recount and implement verified deficits |
+| 10–15 minibosses, 20+ secrets, 15+ events, 50+ achievements | Current counts not established | Recount actual mechanics and validate |
+| 10+ RPG themes, 10+ recurring NPCs, 15+ puzzles | Current counts not established | Recount; preserve quality and distinct behaviour |
+| 15 floors, 21 authored training launches, five rarities, five gear slots / 25 base designs | Prior R487 code/qualification audit | Deployed; full owner acceptance, visuals and replayability remain open |
+| Inventory/economy | R488 expanded capacities deployed, previous native/Chromium gates passed; potion/weapon discounts, per-floor cap, sale, recovery and named Flask drops remain acceptance requirements | Audit active transaction owners and save/load |
+| Safe trap and pickup topology | Baseline two-campaign composed sample: 80 galleries collapsed to three type labels, 27 furniture/6 lights/1 shrine/3 chest overlaps and 16 forbidden active pickups. Candidate same 30 seeds: all 80, nine types; zero audited overlaps, nine blocked-cell legacy cases pass | Isolated V8 actual source only; hosted full tests and genuine independent review required; startWorld and Stage6 forced fallback, locked threshold edge cases and full playable host still open |
+| Full visual, controller/mobile, NPC/quest, save/score/Gold, boss and ceremony acceptance | Not complete | Preserve cumulative owner requirements below and current work order; no owner acceptance until agreed overhaul verified live |
+
+Historical entries below retain prior findings and do not supersede this release state. No paid expenditure. Next: qualify R489, then remove unsafe emergency hazard fallbacks using the canonical safe planner, audit late owners and expand traps/encounters without inflating counts.
+
 ## 7 November 2026 — current acceptance correction after verified #2958
 
 The old R137 Q/M/D columns below are historical request-stage snapshots. #2958 is now merged/deployed at `148db2cfe21b15260460e5b24c14ef655190bbe0`; fresh APIs verify independent exact-head review, pre-merge qualification, post-merge six-shard Full `42278181603`, 25-job Lighthouse `42278181612`, Pages/smoke/navigation success. Current main `54d9b25965d10ff11cf8bcb4699ba8facd91db3e` retains the same Dungeon tree and served R154 identity. Do not describe R153/R154 as still unmerged or infer original owner acceptance from their integration.

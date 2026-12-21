@@ -639,3 +639,69 @@ test('staged explicit Aztec grant does not bypass missing website auth',async()=
  const s=captureTrace(300)[0];for(let i=0;i<25;i++)await host.observe(s,{ran:true,mask:0});assert(host.canArm);
  assert.equal(await host.reserve('Fixture Pilot'),null);assert.equal(db.calls.length,0);host.dispose();
 });
+
+import {createAztecNativeControllerCandidate} from '../js/ccg-c64/arena/games/aztec-challenge/native-ranked-controller.mjs';
+const admittedController={enabled:true,mediaVerified:true,freshMachine:true,aztecAdmission:true};
+const member={mode:'ranked',memberId:'11111111-1111-4111-8111-111111111111',displayName:'Fixture Pilot',consent:true};
+function controllerFixture({participation=member,fetchOverride}={}){
+ const db=fakeAuthenticatedArena(),statuses=[];
+ let p=participation;
+ const c=createAztecNativeControllerCandidate({...admittedController,win:db.win,
+  fetchImpl:fetchOverride?fetchOverride(db.fetchImpl):db.fetchImpl,getParticipation:()=>p,onStartStatus:s=>statuses.push(s)});
+ const samples=captureTrace(300),observe=s=>c.observe({...s,meta:{ran:true,mask:0}});
+ return {db,c,statuses,samples,observe,ready(n=25){for(let i=0;i<n;i++)observe(samples[0]);},setParticipation(next){p=next;c.participationChanged();}};
+}
+async function until(predicate){
+ for(let i=0;i<100;i++){if(predicate())return;await new Promise(resolve=>setImmediate(resolve));}
+ assert(predicate(),'expected asynchronous transition');
+}
+test('native controller requires all four admission gates and stays unmounted',()=>{
+ const db=fakeAuthenticatedArena();
+ for(const key of Object.keys(admittedController)){
+  assert.equal(createAztecNativeControllerCandidate({...admittedController,[key]:false,win:db.win,getParticipation:()=>member,fetchImpl:db.fetchImpl}),null);
+ }
+ assert.equal(db.calls.length,0);
+});
+test('normal FIRE is held until 25 stable frames and authenticated start acknowledgement',async()=>{
+ let release;const held=new Promise(resolve=>{release=resolve;});
+ const t=controllerFixture({fetchOverride:fetcher=>async(url,init)=>{
+  const body=JSON.parse(init.body);if(body.p_request?.action==='start')await held;return fetcher(url,init);
+ }});
+ t.ready(1);assert.equal(t.c.filterNativeFire(0xef),0xff);assert.equal(t.c.canArm,false);
+ t.ready(24);assert(t.c.canArm);assert.equal(t.c.filterNativeFire(0xef),0xff);
+ await until(()=>t.statuses.includes('preparing'));assert.equal(t.c.filterNativeFire(0xef),0xff);
+ release();await until(()=>t.statuses.includes('ranked-started'));
+ assert.equal(t.c.observerPhase,'armed');assert.equal(t.c.filterNativeFire(0xff),0xef);
+ let result;for(const sample of t.samples.slice(1)){const r=await t.observe(sample);if(r)result=r;}
+ assert.equal(result.status,'recorded');assert.equal(t.db.best,300);assert.equal(t.c.observerPhase,'completed');
+ assert.equal(t.c.filterNativeFire(0xef),0xef);
+ assert.equal(t.db.calls.filter(x=>x.body.p_request?.action==='finish').length,1);t.c.dispose();
+});
+test('guest FIRE stays native and signing in before next frame cannot adopt that attempt',()=>{
+ const t=controllerFixture({participation:{mode:'guest'}});
+ t.ready();assert.equal(t.c.filterNativeFire(0xef),0xef);assert.equal(t.c.observerPhase,'invalid');
+ t.setParticipation(member);t.ready();assert.equal(t.c.canArm,false);assert.equal(t.c.filterNativeFire(0xef),0xef);
+ for(const sample of t.samples.slice(1))t.observe(sample);
+ assert.equal(t.db.calls.length,0);t.c.dispose();
+});
+test('sign-out during reservation never delivers delayed ranked FIRE and leaves local play available',async()=>{
+ let release;const held=new Promise(resolve=>{release=resolve;});
+ const t=controllerFixture({fetchOverride:fetcher=>async(url,init)=>{
+  const body=JSON.parse(init.body);if(body.p_request?.action==='start')await held;return fetcher(url,init);
+ }});
+ t.ready();assert.equal(t.c.filterNativeFire(0xef),0xff);await until(()=>t.statuses.includes('preparing'));
+ t.setParticipation({mode:'guest'});release();await until(()=>t.db.calls.some(x=>x.body.p_request?.action==='cancel'));
+ assert.equal(t.c.filterNativeFire(0xff),0xff);assert.equal(t.c.filterNativeFire(0xef),0xef);
+ assert(!t.statuses.includes('ranked-started'));assert.equal(t.db.best,0);t.c.dispose();
+});
+test('a zero-score fifth loss remains local continuation, not another reservation',async()=>{
+ const t=controllerFixture();
+ const zero=captureTrace(0);t.ready();assert.equal(t.c.filterNativeFire(0xef),0xff);
+ await until(()=>t.statuses.includes('ranked-started'));
+ assert.equal(t.c.filterNativeFire(0xff),0xef);
+ let result;for(const sample of zero.slice(1)){const r=await t.observe(sample);if(r)result=r;}
+ assert.equal(result.status,'cancelled');
+ for(let i=0;i<35;i++)await t.observe(zero.at(-1));
+ assert.equal(t.c.canArm,false);assert.equal(t.c.filterNativeFire(0xef),0xef);
+ assert.deepEqual(t.db.calls.filter(x=>x.rpc==='ccg_arena_top5_attempt').map(x=>x.body.p_request.action),['start','cancel']);t.c.dispose();
+});

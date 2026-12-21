@@ -6,7 +6,7 @@ import {readAztecScorecard,readAztecLocalScore} from '../../view/future-local-sc
 const KINDS=new Set(['aztec-first-gauntlet-evidence','aztec-second-challenge-evidence',
  'aztec-third-challenge-evidence','aztec-fourth-challenge-evidence',
  'aztec-fifth-challenge-evidence','aztec-sixth-challenge-evidence','aztec-seventh-challenge-evidence']);
-const freshCard=({ram,screenBase,vic})=>{
+export const isAztecFreshScorecard=({ram,screenBase,vic}={})=>{
  if(!(ram instanceof Uint8Array)||ram.length!==65536||ram[8]!==1||ram[3]!==0x31||ram[2]!==0||ram.subarray(0x60,0x68).some(x=>x!==0))return false;
  const p=readAztecScorecard(ram,screenBase,vic)?.players[0];
  return p?.slot===1&&p.score===0&&p.level===1&&p.phase===1;
@@ -23,14 +23,14 @@ export function createAztecRankedObserverCandidate({mediaVerified=false,freshMac
  }
  return Object.freeze({
   get phase(){return phase;},get canArm(){return phase==='waiting'&&!spent&&readyCount===25;},get invalidReason(){return reason;},
-  reset,arm(){if(!this.canArm)return false;spent=true;phase='armed';wait=0;return true;},
+  reset,abandonLocal(){if(phase==='waiting')fail('local-start');},arm(){if(!this.canArm)return false;spent=true;phase='armed';wait=0;return true;},
   observe(sample,ran=true){
    if(phase==='completed'||phase==='invalid')return null;
    if(ran!==true||sample?.ran===false||!(sample?.ram instanceof Uint8Array)||sample.ram.length!==65536)return fail('frame-not-run');
    const {ram,screenBase,vic}=sample;
    if(ram[8]===2)return fail('two-player');
    if(phase==='waiting'){
-    if(!freshCard(sample)){
+    if(!isAztecFreshScorecard(sample)){
      const live=readAztecLocalScore(ram,screenBase,vic);
      if(boundary||live?.kind==='live-ram'||live?.kind==='scorecard')return fail('nonfresh-or-unarmed-run');
      return null;
