@@ -255,14 +255,17 @@ function prepareTrainingCombat(world,host,run){
       let scoutCell=cells[4],supplyCells=cells.slice(1,4),firearmCell=null;
       if(world.r413Training){
         const reserved=new Set([cells[0].x+","+cells[0].y]);
-        const allocate=(preferred)=>{
-          const candidates=[preferred];
-          for(let yy=room.y+1;yy<room.y+room.h;yy++)for(let xx=room.x+1;xx<room.x+room.w;xx++)candidates.push({x:xx,y:yy});
-          const q=candidates.find(q=>safe(q.x,q.y)&&!reserved.has(q.x+","+q.y));
+        const allocate=(preferred,actor=null)=>{
+          const candidates=[preferred],fallback=[];
+          for(let yy=room.y+1;yy<room.y+room.h;yy++)for(let xx=room.x+1;xx<room.x+room.w;xx++)fallback.push({x:xx,y:yy});
+          fallback.sort((a,b)=>Math.abs(a.x-preferred.x)+Math.abs(a.y-preferred.y)-Math.abs(b.x-preferred.x)-Math.abs(b.y-preferred.y));
+          candidates.push(...fallback);
+          const ownSafe=q=>actor&&actor.x===q.x&&actor.y===q.y&&W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&![host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.blockingDecor,world.decor].some(list=>(list||[]).some(o=>o&&o!==actor&&o.x===q.x&&o.y===q.y))&&!(host.hazardRooms||[]).some(h=>(h.cells||[]).some(c=>c.x===q.x&&c.y===q.y));
+          const q=candidates.find(q=>(safe(q.x,q.y)||ownSafe(q))&&!reserved.has(q.x+","+q.y));
           if(q)reserved.add(q.x+","+q.y);
           return q;
         };
-        scoutCell=allocate({x:room.x+room.w-2,y:room.y+room.h-2});
+        scoutCell=allocate({x:room.x+room.w-2,y:room.y+room.h-2},scout);
         supplyCells=supplies.map((item,i)=>allocate({x:room.x+room.w-3+i,y:room.y+2}));
         firearmCell=allocate({x:room.x+room.w-4,y:room.y+2});
         if(!scoutCell||!firearmCell||supplyCells.some(q=>!q))continue;
