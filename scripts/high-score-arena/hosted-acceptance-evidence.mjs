@@ -9,7 +9,15 @@ export const GAMES=Object.freeze({crossfire:'c64-crossfire-sierra-online',dropzo
 const TRUST='community-unverified';
 export function hostedAcceptanceUrl(game){
  if(!Object.hasOwn(GAMES,game))throw Error('Unsupported pilot game');
- return SITE+'/emulator/c64/'+(game==='crossfire'?'':'?arena-pilot=1');
+ const profile=arenaScoreProfile(GAMES[game]);
+ if(!profile?.catalogId)throw Error('Missing exact catalogue profile');
+ // Autoload only the pinned media. Normal F1/FIRE remains user-controlled;
+ // the existing server pilot entitlement is still required for disabled games.
+ const url=new URL('/emulator/c64/',SITE);
+ url.searchParams.set('game',profile.catalogId);
+ url.searchParams.set('autoplay','1');
+ if(game!=='crossfire')url.searchParams.set('arena-pilot','1');
+ return url.href;
 }
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const NONCE=/^[a-f0-9]{64}$/;
@@ -37,30 +45,62 @@ export function createHostedAcceptanceEvidence(game){
  let current=null,accepted=null,pendingFinish=null,board=false,best=false,attempts=0,failures=0,confirmedRuns=0,lastResponse=0,confirmed=false;
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
- let boardRows=null;
- let confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
+ let boardRows=null,boardLimit=null,lastBoardRequest=0,lastBestRequest=0;
+ let lastStartRequest=0,confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
  }
  const seen=new Set();
- const snapshot=()=>({game,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
+ let pilotCheck=game==='crossfire'?'not-required':'unobserved',lastPilotRequest=0;
+ let attemptOutcome='unobserved';
+ const snapshot=()=>({game,pilotCheck,attemptOutcome,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
  function observe({origin,url,method,body,response,httpStatus,requestOrder,responseOrder}={}){
   if(origin!==SITE||method!=='POST'||typeof url!=='string'||!url.startsWith(SOURCE)||body?.p_game_key!==gameKey)return snapshot();
   const rpc=url.slice(SOURCE.length);
+  if(rpc==='ccg_arena_top5_pilot_admitted'&&game!=='crossfire'){
+   // Diagnostic only. Never substitute an admission check for a ranked start.
+   if(exact(body,['p_game_key'])&&positive(requestOrder)&&positive(responseOrder)&&requestOrder>lastPilotRequest&&requestOrder<responseOrder&&responseOrder>lastResponse){
+    lastPilotRequest=requestOrder;
+    pilotCheck=httpStatus===200&&typeof response==='boolean'?(response?'admitted':'denied'):'unavailable';
+   }
+   return snapshot();
+  }
   if(!['ccg_arena_top5_attempt','ccg_arena_top5_board','ccg_arena_top5_personal_best'].includes(rpc))return snapshot();
   if(!positive(requestOrder)||!positive(responseOrder)||requestOrder>=responseOrder||responseOrder<=lastResponse)return snapshot();
   lastResponse=responseOrder;
   const previouslyFresh=!!accepted&&board&&best;
   const ok=Number.isInteger(httpStatus)&&httpStatus>=200&&httpStatus<300;
   if(rpc==='ccg_arena_top5_attempt'&&body.p_request?.action==='start'){
+   // An earlier start can complete after the player has already retried.
+   // Keep the newer receipt eligible but never infer an uninterrupted
+   // sequence across overlapping starts.
+   if(requestOrder<=lastStartRequest){
+    if(!ok)failures++;
+    streak=0;replaced=retained=false; // Preserve the known best for validation.
+    return snapshot();
+   }
+   lastStartRequest=requestOrder;
    if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
    else prior={name:accepted.name,score:observedBest};
-   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;
+   attemptOutcome='start-unconfirmed';
+   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;boardLimit=null;
    if(!ok)breakSequence();
+  }
+  // A slow response must neither restore stale evidence nor invalidate a
+  // newer refresh. Keep the two independent reads on separate timelines.
+  if(accepted&&requestOrder>accepted.after){
+   if(rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){
+    if(requestOrder<=lastBoardRequest){if(!ok)failures++;return snapshot();}
+    lastBoardRequest=requestOrder;
+   }
+   if(rpc==='ccg_arena_top5_personal_best'){
+    if(requestOrder<=lastBestRequest){if(!ok)failures++;return snapshot();}
+    lastBestRequest=requestOrder;
+   }
   }
   if(!ok){failures++;
    if(accepted&&requestOrder>accepted.after){
-    if(rpc==='ccg_arena_top5_board'&&body.p_limit===5){board=false;boardRows=null;}
+    if(rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){board=false;boardRows=null;boardLimit=null;}
     if(rpc==='ccg_arena_top5_personal_best'){best=false;observedBest=null;}
    }
    if(rpc!=='ccg_arena_top5_attempt'||body.p_request?.action!=='finish')return snapshot();}
@@ -69,11 +109,14 @@ export function createHostedAcceptanceEvidence(game){
    if(p?.action==='start'){
     if(exact(response,['status','verification','attemptId','nonce','expiresAt','publicRankingUpdated'])&&response.status==='started'&&response.verification===TRUST&&UUID.test(response.attemptId||'')&&!seen.has(response.attemptId)&&NONCE.test(response.nonce||'')&&dateOK(response.expiresAt)&&response.publicRankingUpdated===false&&validStart(p)){
      if(seen.size>=128){failures++;return snapshot();}
+     attemptOutcome='started';
      seen.add(response.attemptId);attempts++;current={id:response.attemptId,nonce:response.nonce,name:p.publishName,after:responseOrder};accepted=pendingFinish=null;board=best=confirmed=false;
     }else{failures++;breakSequence();}
    }else if(p?.action==='finish'){
     const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&positive(p.score)&&scoreOK(p.score)&&validFinish(p);
+    if(matched)attemptOutcome='finish-unconfirmed';
     if(matched&&ok&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&['recorded','not-ranked'].includes(response.status)&&response.publicRankingUpdated===(response.status==='recorded')){
+     attemptOutcome=response.status;
      accepted={score:p.score,status:response.status,updated:response.publicRankingUpdated,name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
     }else if(matched&&(!ok||response===null)){
      // A lost finish reply is not acceptance. Require an authoritative,
@@ -84,20 +127,22 @@ export function createHostedAcceptanceEvidence(game){
     }else{if(ok)failures++;if(matched&&response?.status!=='busy')pendingFinish=null;}
    }else if(p?.action==='status'&&current&&pendingFinish&&requestOrder>pendingFinish.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&response.publicRankingUpdated===false){
     if(['recorded','not-ranked'].includes(response.status)){
+     attemptOutcome=response.status;
      accepted={score:pendingFinish.score,status:response.status,updated:response.status==='recorded',name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
-    }else if(['rejected','review-required','expired','cancelled'].includes(response.status)){current=pendingFinish=null;}
-   }else if(p?.action==='cancel'&&current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','publicRankingUpdated'])&&response.status==='cancelled'&&response.publicRankingUpdated===false){current=pendingFinish=null;}
-  }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&body.p_limit===5){
-   board=false;boardRows=null;
-   if(!Array.isArray(response)||response.length>5)return snapshot();
+    }else if(['rejected','review-required','expired','cancelled'].includes(response.status)){attemptOutcome=response.status;current=pendingFinish=null;}
+   }else if(p?.action==='cancel'&&current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&exact(response,['status','publicRankingUpdated'])&&response.status==='cancelled'&&response.publicRankingUpdated===false){attemptOutcome=response.status;current=pendingFinish=null;}
+  }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){
+   board=false;boardRows=null;boardLimit=null;
+   if(!Array.isArray(response)||response.length>body.p_limit)return snapshot();
    const valid=response.every((r,i)=>exact(r,['displayName','score','achievedAt'])&&nameOK(r.displayName)&&scoreOK(r.score)&&dateOK(r.achievedAt)&&(!i||r.score<response[i-1].score||(r.score===response[i-1].score&&Date.parse(r.achievedAt)>=Date.parse(response[i-1].achievedAt))));
    if(!valid)return snapshot();
+   boardLimit=body.p_limit;
    boardRows=response.map(r=>({displayName:r.displayName,score:r.score}));
    // A lower replay cannot displace a previously observed personal best.
-   // If the player drops out of the Top Five, the cutoff must explain it.
+   // If the player drops out of the requested board, the cutoff must explain it.
    const expected=Math.max(accepted.score,prior?.score??0);
    const listed=response.some(r=>r.displayName===accepted.name&&r.score===expected);
-   const excluded=response.length===5&&response[4].score>=expected;
+   const excluded=response.length===body.p_limit&&response[body.p_limit-1].score>=expected;
    board=accepted.updated
     ?accepted.score===expected&&listed
     :listed||excluded||(!prior&&response.some(r=>r.displayName===accepted.name&&r.score>expected));
@@ -108,14 +153,14 @@ export function createHostedAcceptanceEvidence(game){
   }
   if(accepted&&boardRows&&best){
    const listed=boardRows.some(r=>r.displayName===accepted.name&&r.score===observedBest);
-   const excluded=boardRows.length===5&&boardRows[4].score>=observedBest;
+   const excluded=boardRows.length===boardLimit&&boardRows[boardLimit-1].score>=observedBest;
    board=accepted.updated?accepted.score===observedBest&&listed:listed||excluded;
   }
   // A recovered refresh starts a new freshness interval. Do not let a
   // start requested during a failed refresh inherit the earlier boundary.
   if(accepted&&board&&best&&!previouslyFresh)confirmedAt=responseOrder;
   if(accepted&&board&&best&&!confirmed){
-   if(prior){
+   if(prior&&streak>0){
     if(accepted.score>prior.score)replaced=true;
     if(accepted.score<prior.score)retained=true;
    }

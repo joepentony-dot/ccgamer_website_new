@@ -6,12 +6,13 @@ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i,
 const caps=JSON.parse(config.match(/levelCaps:\s*(\[[^\]]+\])/)[1]);
 const source=cut(prog,"  function xpNeed(","  function skillChoices(")+cut(local,"function onCollectRequest(","function requestCollect(")+cut(local,"function collectedName(","function storeConsumable(")+cut(local,"function pickupXP(","function usePotion(")+cut(core,"function itemHelp(","function itemIconSVG(")+cut(render,"function groundItemLabel(","function drawItem(");
 // Non-orb display paths must not require the pickup owner to be installed.
-const helpOnly=new Function("C",cut(core,"function itemHelp(","function itemIconSVG(")+"\nreturn itemHelp;")({player:{torchRadius:4,torchMs:10000,inventorySlots:12},stalker:{}});
 const realProgression=new Function("window",config+"\n"+prog+"\nreturn window.CCGProgression")({});
+const helpOnly=new Function("C","PGR",cut(core,"function itemHelp(","function itemIconSVG(")+"\nreturn itemHelp;")({player:{torchRadius:4,torchMs:10000,inventorySlots:12},stalker:{}},realProgression);
 const groundOnly=new Function("PGR",cut(render,"function groundItemLabel(","function drawItem(")+"\nreturn groundItemLabel;")(realProgression);
 assert.match(helpOnly("health"),/Restores 3 HP/);
 assert.match(helpOnly("torch"),/Found torches ignite automatically/);
 assert.match(helpOnly("torch"),/purchased and reserve torches can be stored/);
+assert.match(helpOnly("torch"),new RegExp("Base stack is "+realProgression.stackLimit({kind:"torch"})));
 assert.equal(groundOnly({kind:"health"}),"HEALTH POTION");
 assert.equal(groundOnly({kind:"game",title:"Test"}),"Test");
 const context=new Function("caps","realProgression",source+`
@@ -20,7 +21,7 @@ const p1={id:"a",level:1,xp:0,totalXp:0},p2={id:"b",level:1,xp:0,totalXp:0};
 const host={items:[],revision:0};let score=42;
 const run={floor:1,floorXP:0},world={},explored=new Map(),events=[];
 const P={gold:"gold",green:"green",cyan:"cyan",white:"white",pink:"pink"};
-const S={sfx:()=>{}},SYS={updateObjective:()=>{}},PGR={roomCompletion:()=>0,checkAchievements:()=>{},portableSupply:realProgression.portableSupply};
+const S={sfx:()=>{}},SYS={updateObjective:()=>{}},PGR={roomCompletion:()=>0,checkAchievements:()=>{},portableSupply:realProgression.portableSupply,stackLimit:realProgression.stackLimit};
 const findLocal=id=>[p1,p2].find(p=>p.id===id),resourcePickupBlock=()=>null,inventoryFullForPickup=()=>false;
 const showToast=(...a)=>events.push(["toast",...a]),sync=()=>{},ring=()=>{},burst=()=>{};
 const floatPickupText=(p,s)=>events.push(["float",p.id,s]),performance={now:()=>1};

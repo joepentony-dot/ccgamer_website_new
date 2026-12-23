@@ -70,24 +70,33 @@ assert.ok(runtime.indexOf("function damageEnemy(",start)>start);
 const end=runtime.indexOf("function onFX(",start);
 assert.ok(start>=0&&end>start);
 const localDamage=runtime.slice(start,end);
+const play=read(game+"js/game-play.js");
+function section(a,b){const i=play.indexOf(a),j=play.indexOf(b,i);assert.ok(i>=0&&j>i);return play.slice(i,j);}
+const lootRuntime=section("function r417NpcAt(","function r417BumpNpc(")+section("function r422ForbiddenLootCell(","function bossRewardCell(");
+const generated={window:{},console,Math,Date,performance};
+vm.createContext(generated);
+for(const file of ["config.js","progression.js","world.js","systems.js","ai.js"]){
+  vm.runInContext(read(game+"js/"+file),generated,{filename:file});
+}
+const {CCGWorld:W,CCGSystems:SYS,CCGAI:AI}=generated.window;
 const items=[],calls=[],knock=[];
 const enemy={id:"treasure-goblin",x:13,y:17,kind:"treasure",hp:1,maxHp:4,alive:true,treasureGoblin:true,armor:0};
 const player={id:"p1",x:12,y:17,health:10,maxHealth:10,weapon:{}};
 const sandbox={
   host:{items,enemies:[enemy],revision:0},
-  run:{floor:9,stats:{kills:0}},p1:player,world:{},score:0,stats:{},Date,Math,
+  run:{floor:9,stats:{kills:0}},p1:player,world:{map:Array.from({length:32},()=>Array(32).fill(0))},W,score:0,stats:{},Date,Math,
   P:{purple:"#505",blue:"#55f",orange:"#f80",cyan:"#0ff",white:"#fff",pink:"#f9f",gold:"#ff0",red:"#f00"},
   C:{enemy:{hitStunMs:1000},keyTarget:3},explored:new Map([["p1",new Set()]]),
   S:{sfx:()=>{}},elementalDamage:(e,p)=>p,isDeathStalkerEnemy:()=>false,
   recordEnemyDefeat:()=>{},awardXP:()=>{},onFX:()=>{},burst:()=>{},ring:()=>{},floatText:()=>{},
   knockEnemyAway:(e)=>{knock.push(true);e.x++},
   showToast:(...args)=>calls.push(args),updateQuests:()=>{},recoverBridgeThiefStash:()=>{},
-  SYS:{updateObjective:()=>{},sigilDefendersAlive:()=>[]},
+  SYS:{...SYS,updateObjective:()=>{},sigilDefendersAlive:()=>[]},
   PGR:{lootForChest:()=>({kind:"artefact",rarity:"GOLD MEDAL",name:"Gold Medal Artefact"}),roomCompletion:()=>0},
   window:{CCGLostSizzlerV141LandingNotificationPolish:{showMajor:(...args)=>{calls.push(args);return true}}}
 };
 vm.createContext(sandbox);
-vm.runInContext(localDamage,sandbox);
+vm.runInContext(lootRuntime+localDamage,sandbox);
 sandbox.damageEnemy(enemy,3,"energy",player);
 assert.equal(enemy.alive,false);
 assert.equal(enemy.treasureGoblinDefeated,true);
@@ -101,12 +110,6 @@ console.log("R119 treasure goblin kill: one accessible drop and major alert: PAS
 
 // Exercise actual generated Goblins and their real AI selection/countdown,
 // including leaving the room neighbourhood after the first sighting.
-const generated={window:{},console,Math,Date,performance};
-vm.createContext(generated);
-for(const file of ["config.js","progression.js","world.js","systems.js","ai.js"]){
-  vm.runInContext(read(game+"js/"+file),generated,{filename:file});
-}
-const {CCGWorld:W,CCGSystems:SYS,CCGAI:AI}=generated.window;
 let goblinCases=0;
 for(const floor of [1,9,15])for(let trial=0;trial<3;trial++){
   const seed=`ccg-r133-goblin-${floor}-${trial}`,world=W.generate(seed),host=W.createHostState(world);
@@ -155,13 +158,16 @@ for(const floor of [1,9,15])for(let trial=0;trial<3;trial++){
   sandbox.Math=seededMath;
   sandbox.PGR=generated.window.CCGProgression;
   sandbox.run={floor,stats:{kills:0}};
-  sandbox.host={items:[],enemies:[defeatCandidate],revision:0};
+  sandbox.world=world;
+  sandbox.host={...host,items:[],enemies:[defeatCandidate],revision:0};
+  Object.assign(player,near);
   const killTile={x:defeatCandidate.x,y:defeatCandidate.y};
   sandbox.damageEnemy(defeatCandidate,999,"energy",player);
   assert.equal(defeatCandidate.alive,false);assert.equal(defeatCandidate.treasureGoblinDefeated,true);
   assert.equal(sandbox.host.items.length,1,`${seed}: real generated Goblin defeat must create exactly one loot drop`);
   const drop=sandbox.host.items[0];
-  assert.equal(drop.x,killTile.x);assert.equal(drop.y,killTile.y);
+  assert.ok(!SYS.lootForbiddenCells(sandbox.host).has(drop.x+','+drop.y), 'reward must avoid reserved hazard cells');
+  assert.ok(sandbox.r417PlayerWalkable(world.map,drop.x,drop.y,sandbox.host));
   assert.equal(drop.kind,"loot");assert.equal(drop.active,true);
   assert.ok(drop.loot?.kind,"real loot generator must produce a collectable reward");
   assert.ok(W.walkable(world.map,drop.x,drop.y,host),`${seed}: loot must remain on an accessible kill tile`);

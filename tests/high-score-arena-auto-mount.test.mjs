@@ -105,7 +105,7 @@ function resetFixture({entry=aztec,media=true,running=true,session="library:"+en
   onlineLibraryEntries:catalogued?[entry]:[],Uint8Array,machineState:{},stageNote:{},vault:{snapshot(){return {};}},
   clearArenaPreview(){events.push("dispose");},cancelAutoStart(){},resetAudioForMachine(){},setAudioPaused(){},
   applyJoystickInput(){},setControlState(){},
-  mountSelectedArenaPreview(e,b){assert.equal(e,entry);assert.equal(b,bytes);events.push("remount");}
+  mountSelectedArenaPreview(e,b,options){assert.equal(e,entry);assert.equal(b,bytes);assert.equal(options,undefined,"ordinary RESET never certifies fresh ranked boot");events.push("remount");}
  });
  runInContext(app.slice(resetStart,resetEnd)+"\nglobalThis.reset=resetMachine;",ctx);
  ctx.reset();
@@ -118,3 +118,33 @@ assert.deepEqual(resetFixture({session:"session:other"}),["dispose","reset"]);
 assert.deepEqual(resetFixture({catalogued:false}),["dispose","reset"]);
 assert.deepEqual(resetFixture({running:false}),[]);
 console.log("Aztec local cabinet remount after native reset and isolation checks passed.");
+
+const aztecEntry={id:"owner-crt-more-aztec-challenge",title:"Aztec Challenge",format:"crt",filename:"aztec-challenge.crt",url:"/emulator/c64/media/cartridge-replacements/aztec-challenge.crt",bytes:65728,sha256:"5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795",approved:true};
+const aztecBytes=new Uint8Array(aztecEntry.bytes);
+const aztecLoads=[];
+let aztecQueue=true;
+const aztecCtx=createContext({
+ onlineLibraryLoadingGame:false,selectedLibraryEntryId:aztecEntry.id,onlineLibraryEntries:[aztecEntry],onlineLibraryStatus:{},stageNote:{},
+ onlineLibraryPackCache:new Map(),onlineLibraryDiskIndex:0,activeLibraryEntryId:null,pendingMedia:null,
+ window:{location:{origin:site,href:site+"/emulator/c64/",search:"?arena-pilot=1"}},URL,Uint8Array,
+ crypto:{subtle:{async digest(algorithm,bytes){assert.equal(algorithm,"SHA-256");assert.equal(bytes.length,aztecEntry.bytes);return Uint8Array.from(Buffer.from(aztecEntry.sha256,"hex")).buffer;}}},
+ isVerifiedSierraCrossfireCrt,isFutureArenaCabinetEntry:e=>e.id===aztecEntry.id,
+ async fetch(url){assert.equal(url,site+aztecEntry.url);return {ok:true,async arrayBuffer(){return aztecBytes.slice().buffer;}};},
+ setLibrarySuggestionsOpen(){},refreshOnlineLibrarySuggestions(){},updateSelectedLibraryGame(){},updateOnlineDiskUi(){},configureJump(){},
+ async queueMedia(media,opts){assert.equal(media.gameKey,"library:"+aztecEntry.id);assert.equal(opts.freshBoot,true);return aztecQueue;},
+ mountSelectedArenaPreview(entry,bytes,opts){assert.equal(entry,aztecEntry);assert.equal(bytes.length,aztecEntry.bytes);aztecLoads.push(opts.freshArenaBoot);}
+});
+runInContext(app.slice(start,end)+"\nglobalThis.load=loadSelectedLibraryEntry;",aztecCtx);
+await aztecCtx.load();assert.deepEqual(aztecLoads,[true]);assert.equal(aztecCtx.onlineLibraryStatus.textContent,"GAME STARTED");
+aztecQueue=false;await aztecCtx.load();assert.deepEqual(aztecLoads,[true]);
+const html=readFileSync(new URL("../emulator/c64/index.html",import.meta.url),"utf8");
+assert.equal((html.match(/window\.CCG_ARENA_TOP5_AZTEC_ENABLED\s*=\s*false;/g)||[]).length,1);
+assert(!/window\.CCG_ARENA_TOP5_AZTEC_ENABLED\s*=\s*true/.test(html));
+assert.equal((app.match(/freshArenaBoot: true/g)||[]).length,1,"only successful fresh library LOAD certifies boot");
+assert(app.includes("window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_ENABLED===true"));
+console.log("Aztec dedicated default-off flag; only genuine fresh library LOAD certifies boot.");
+
+assert.equal((html.match(/window\.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED\s*=\s*false;/g)||[]).length,1);
+assert(!/window\.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED\s*=\s*true/.test(html));
+assert(app.includes("window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED===true"));
+console.log("Aztec private pilot default-off and fresh LOAD-only.");
