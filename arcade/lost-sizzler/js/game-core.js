@@ -991,11 +991,20 @@ async function startTrainingChamber(chamber){
 }
 const R491_TRAINING_ORDER=Object.freeze(["combat-basics","equipment-basics","merchant-basics","trap-basics","crossbow-basics","boulder-basics","wind-basics","memory-basics","torch-basics","bridge-basics","quest-basics","secret-basics","sanctuary-basics","rescue-basics","recovery-basics","alchemy-basics","death-stalker","count-loadula","guardian-basics","exit-basics","sigil-basics"]);
 let r491Course=null;
+// Session-only retry checkpoint; never read or write the campaign save.
+let r491CourseRetryIndex=null;
 async function r491StartCourse(){
   if(mode!=="menu"||r491Course||trainingLaunchPending)return false;
-  const course={index:0};r491Course=course;
-  try{const started=await startTrainingChamber(R491_TRAINING_ORDER[0]);if(!started&&r491Course===course)r491Course=null;return started}
-  catch(error){if(r491Course===course)r491Course=null;throw error}
+  const index=Number.isInteger(r491CourseRetryIndex)&&r491CourseRetryIndex>=0&&r491CourseRetryIndex<R491_TRAINING_ORDER.length?r491CourseRetryIndex:0;
+  const course={index};r491Course=course;
+  try{
+    const started=await startTrainingChamber(R491_TRAINING_ORDER[index]);
+    if(r491Course===course){
+      if(started)r491CourseRetryIndex=null;
+      else{r491Course=null;r491CourseRetryIndex=index}
+    }
+    return started;
+  }catch(error){if(r491Course===course){r491Course=null;r491CourseRetryIndex=index}throw error}
 }
 function r491ScheduleTrainingCompletion(owner,fixtureHost){
   if(mode!=="playing"||owner!==run||fixtureHost!==host||!fixtureHost.trainingFixture?.complete||fixtureHost.r491CompletionPending)return;
@@ -1017,8 +1026,8 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
       course.index=next;r491Course=course;
       const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
       const failed=()=>{
-        r491Course=null;
-        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select this lesson from the training menu to retry.";
+        r491Course=null;r491CourseRetryIndex=next;
+        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select the full training course again to resume here.";
       };
       if(!onboarding){failed();return}
       const old=onboarding.choiceAccepted;onboarding.choiceAccepted=true;
@@ -1029,6 +1038,7 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
     }
     r491Course=null;
     if(next===R491_TRAINING_ORDER.length){
+      r491CourseRetryIndex=null;
       try{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")}catch(_){}
       const banner=document.createElement("div");banner.id="ccg-tutorial-complete-banner";banner.setAttribute("role","status");
       const heading=document.createElement("b");heading.textContent="TUTORIAL COMPLETE";const detail=document.createElement("span");detail.textContent="All 21 practical lessons completed. You are ready for the dungeon.";
