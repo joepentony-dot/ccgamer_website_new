@@ -1642,14 +1642,10 @@ function renderGame(game) {
                 // into the revealed iframe when hiding the active Play button.
                 const transferKeyboardFocus = event.detail === 0 && document.activeElement === videoFacade;
                 const src = videoEmbed.dataset.videoSrc || embedUrl;
-                const url = new URL(src);
-                url.searchParams.set("autoplay", "1");
-                const requested = new URLSearchParams(window.location.search).get("t");
-                const chapterLinks = Array.from(videoSection?.querySelectorAll("[data-ccg-game-chapter]") || []);
-                if (requested !== null && /^\d+$/.test(requested) && chapterLinks.some((link) => link.dataset.ccgGameChapter === requested)) {
-                    url.searchParams.set("start", requested);
-                }
-                videoEmbed.src = url.toString();
+                const requested = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("t") : null;
+                const chapterLinks = requested !== null ? Array.from(videoSection?.querySelectorAll("[data-ccg-game-chapter]") || []) : [];
+                const startParam = requested !== null && /^\d+$/.test(requested) && chapterLinks.some((link) => link.dataset.ccgGameChapter === requested) ? `&start=${requested}` : "";
+                videoEmbed.src = src.includes("?") ? `${src}&autoplay=1${startParam}` : `${src}?autoplay=1${startParam}`;
                 videoEmbed.hidden = false;
                 videoFacade.hidden = true;
                 if (transferKeyboardFocus) {
