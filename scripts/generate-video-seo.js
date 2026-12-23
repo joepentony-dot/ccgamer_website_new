@@ -332,6 +332,16 @@ function enhanceGameGraph(html, game, videoId, metadata) {
     };
     const duration = validDuration(metadata?.duration);
     if (duration) videoObject.duration = duration;
+    const chapters = verifiedGameChapters(metadata);
+    if (chapters.length && /\bid=(["'])game-video-facade\1/i.test(html)) {
+      videoObject.hasPart = chapters.map((chapter) => ({
+        "@type": "Clip",
+        name: chapter.name,
+        startOffset: chapter.start,
+        endOffset: chapter.end,
+        url: `${canonicalUrl}?t=${chapter.start}#game-video-section`
+      }));
+    }
 
     const gameObject = withoutVideo.find((entry) => {
       const types = Array.isArray(entry?.["@type"]) ? entry["@type"] : [entry?.["@type"]];
