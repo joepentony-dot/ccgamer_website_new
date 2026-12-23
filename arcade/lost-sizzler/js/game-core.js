@@ -922,7 +922,13 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   SYS.r490RepairDoorwayPickups(world,host);
   }
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
-  if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn))delete host.trainingFixture;
+  if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn)){
+    // An unavailable optional briefing annex must not discard a valid lesson.
+    if(practiceSpawn&&host.trainingFixture&&W.playerWalkable(world.map,practiceSpawn.x,practiceSpawn.y,host)){
+      world.start={...practiceSpawn};world.startRoomId=W.roomAt(world,practiceSpawn.x,practiceSpawn.y);
+      host.trainingFixture.r491BriefingUnavailable=true;
+    }else delete host.trainingFixture;
+  }
   const spawn=authored?world.start:(practiceSpawn||world.start);
   if(preserve||checkpointRestore)r435RestorePendingLoot(run,host,spawn);
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
