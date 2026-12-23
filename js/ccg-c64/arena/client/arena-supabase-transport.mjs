@@ -52,10 +52,11 @@ async function boundedJSON(response,cap){
  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap){await reader.cancel();return null;}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch{return null;}finally{reader.releaseLock();}
 }
-export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false,pilotSession=null}={}){
- if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!exactArenaScoreProfile(profile,{paradroidAdmission})||typeof fetchImpl!=='function')return null;
+export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false,aztecAdmission=false,pilotSession=null}={}){
+ if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!exactArenaScoreProfile(profile,{paradroidAdmission,aztecAdmission})||typeof fetchImpl!=='function')return null;
  const pilot=pilotSession===null?null:Object.freeze({id:pilotSession?.id,sid:pilotSession?.sid});
- if(pilot&&(!['c64-dropzone','c64-paradroid'].includes(profile.gameKey)||!UUID.test(pilot.id||'')||!UUID.test(pilot.sid||'')))return null;
+ if(pilot&&(!['c64-dropzone','c64-paradroid','c64-aztec-challenge'].includes(profile.gameKey)||!UUID.test(pilot.id||'')||!UUID.test(pilot.sid||'')||
+   (profile.gameKey==='c64-aztec-challenge'&&(aztecAdmission!==true||win.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED!==true||win.CCG_ARENA_TOP5_AZTEC_ENABLED===true))))return null;
  const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,cancelRecovery=false,requestInFlight=false,abort=null,lastStatusAt=0;
  async function rpc(name,body,{auth=true,cap=4096,expectedMemberId=null}={}){
   if(closed)return null;
@@ -154,8 +155,9 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
  * server confirms admission and synchronously clear private UI on revocation.
  * A fresh page/selection is required after auth changes.
  */
-export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchImpl=globalThis.fetch,isCurrent=()=>true,onRevoked=()=>{},makeTransport=createArenaSupabaseTransport}={}){
- const flag=gameKey==='c64-dropzone'?'CCG_ARENA_TOP5_DROPZONE_ENABLED':gameKey==='c64-paradroid'?'CCG_ARENA_TOP5_PARADROID_ENABLED':null;
+export async function openArenaHostedPilot({win=globalThis.window,gameKey,aztecPilotAdmission=false,fetchImpl=globalThis.fetch,isCurrent=()=>true,onRevoked=()=>{},makeTransport=createArenaSupabaseTransport}={}){
+ const flag=gameKey==='c64-dropzone'?'CCG_ARENA_TOP5_DROPZONE_ENABLED':gameKey==='c64-paradroid'?'CCG_ARENA_TOP5_PARADROID_ENABLED':gameKey==='c64-aztec-challenge'?'CCG_ARENA_TOP5_AZTEC_ENABLED':null;
+ if(gameKey==='c64-aztec-challenge'&&(aztecPilotAdmission!==true||win?.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED!==true))return null;
  if(!flag||win?.location?.origin!==SITE||!['/emulator/c64/','/emulator/c64/index.html'].includes(win.location.pathname)||win.CCG_ARENA_TOP5_ENABLED!==true||win[flag]===true||!isCurrent())return null;
  const q=new URLSearchParams(win.location.search||'');
  if(q.getAll('arena-pilot').length!==1||q.get('arena-pilot')!=='1')return null;
@@ -221,7 +223,7 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,fetchI
  const profile=arenaScoreProfile(gameKey);
  function open(){
   if(!current()||!session||!client)return null;
-  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',pilotSession:{id:session.id,sid:session.sid}});
+  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',aztecAdmission:gameKey==='c64-aztec-challenge'&&aztecPilotAdmission===true,pilotSession:{id:session.id,sid:session.sid}});
   if(!t)return null;
   transports.add(t);
   function close(){if(cleanup.has(t))return;if(transports.delete(t))t.close();}

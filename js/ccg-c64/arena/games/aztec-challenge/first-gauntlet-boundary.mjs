@@ -22,7 +22,7 @@ function scoreBCD(ram){
  return total;
 }
 export function createAztecFirstGauntletBoundary(){
- let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null,templeClear=null,verminClear=null,hopaztecClear=null;
+ let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null,templeClear=null,verminClear=null,hopaztecClear=null,piranhaClear=null;
  const fail=()=>{phase="invalid";streak=0;return null;};
  function observe({ram,screenBase,vic,ran,frame}={}){
   if(["invalid","completed","unqualified-stage"].includes(phase))return null;
@@ -334,8 +334,86 @@ export function createAztecFirstGauntletBoundary(){
    if(deaths===4&&ram[2]===5&&mode(screenBase,vic,0xd8,0x14)){
     score=points;transition=0;phase="level6-returning";return null;
    }
-   // A seventh-challenge clear is not yet qualified.
+   // Native original-media continuation reached the seventh card. This
+   // transition alone is never a first final or admission evidence.
+   if(ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14)){
+    score=points;transition=0;phase="level6-success-returning";return null;
+   }
    return fail();
+  }
+  if(phase==="level6-success-returning"||phase==="level6-success-reset"){
+   if(++transition>MAX_TRANSITION)return fail();
+   const points=scoreBCD(ram);if(points===null||points<score)return fail();
+   if(phase==="level6-success-returning"&&!card&&ram[3]===0x36&&ram[2]===deaths&&mode(screenBase,vic,0xd8,0x14)){score=points;return null;}
+   if(ram[3]!==0x37||ram[2]!==0||!mode(screenBase,vic,0xc8,0x14))return fail();
+   score=points;
+   if(!card){phase="level6-success-reset";return null;}
+   const p=card.players[0];
+   if(phase!=="level6-success-reset"||p.level!==7||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level6-success-confirming";return null;
+  }
+  if(phase==="level6-success-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x37||ram[2]!==0||p.level!==7||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    piranhaClear=Object.freeze({kind:"aztec-piranha-clear-evidence",level:7,phase:1,score,deaths,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    // Candidate only: native continued-run entry/failure is observed, but
+    // no first-attempt qualification or ranked admission has been granted.
+    phase="piranha-cleared";
+   }
+   return null;
+  }
+  if(phase==="piranha-cleared"){
+   if(ram[3]!==0x37||ram[2]!==0||scoreBCD(ram)!==score)return fail();
+   const p=card?.players[0];
+   if(p){if(p.level!==7||p.phase!==1||p.score!==score)return fail();return null;}
+   if(live?.kind!=="live-ram"||!mode(screenBase,vic,0xc8,0x1c))return fail();
+   deaths=0;phase="level7-active";return null;
+  }
+  if(phase==="level7-active"){
+   const points=scoreBCD(ram);
+   if(points===null||points<score||ram[3]!==0x37)return fail();
+   const observed=live?.kind==="live-ram"&&mode(screenBase,vic,0xc8,0x1c)?live:null;
+   if(observed){
+    if(ram[2]<deaths||ram[2]>deaths+1)return fail();
+    score=points;deaths=ram[2];return null;
+   }
+   // Two genuine original-media fifth-loss paths: continuation frame
+   // 34393 remains C8/1C for one frame; uninterrupted first attempt
+   // frame 29011 switches directly to C8/14 (reset 29013, card 29016).
+   // Both require four observed prior losses, the exact fifth loss,
+   // no scorecard yet, then the existing reset and stable matching card.
+   if(deaths===4&&ram[2]===5&&!card){
+    if(mode(screenBase,vic,0xc8,0x1c)){
+     score=points;transition=0;phase="level7-fifth-loss";return null;
+    }
+    if(mode(screenBase,vic,0xc8,0x14)){
+     score=points;transition=0;phase="level7-returning";return null;
+    }
+   }
+   return fail();
+  }
+  if(["level7-fifth-loss","level7-returning","level7-reset-return"].includes(phase)){
+   if(++transition>MAX_TRANSITION||ram[3]!==0x37)return fail();
+   const points=scoreBCD(ram);if(points===null||points<score)return fail();score=points;
+   if(!card){
+    if(phase==="level7-fifth-loss"&&ram[2]===5&&mode(screenBase,vic,0xc8,0x1c))return null;
+    if((phase==="level7-fifth-loss"||phase==="level7-returning")&&ram[2]===5&&mode(screenBase,vic,0xc8,0x14)){phase="level7-returning";return null;}
+    if((phase==="level7-returning"||phase==="level7-reset-return")&&ram[2]===0&&mode(screenBase,vic,0xc8,0x14)){phase="level7-reset-return";return null;}
+    return fail();
+   }
+   const p=card.players[0];
+   if(phase!=="level7-reset-return"||ram[2]!==0||p.level!==7||p.phase!==1||p.score!==score)return fail();
+   streak=1;phase="level7-confirming";return null;
+  }
+  if(phase==="level7-confirming"){
+   const p=card?.players[0];
+   if(!p||ram[3]!==0x37||ram[2]!==0||p.level!==7||p.phase!==1||p.score!==score||scoreBCD(ram)!==score)return fail();
+   if(++streak===STABLE){
+    final=Object.freeze({kind:"aztec-seventh-challenge-evidence",score,frame,stableFrames:STABLE,verified:false,eligibleForSubmission:false});
+    phase="completed";return final;
+   }
+   return null;
   }
   if(phase==="level6-returning"||phase==="level6-reset-return"){
    if(++transition>MAX_TRANSITION||ram[3]!==0x36)return fail();
@@ -463,5 +541,5 @@ export function createAztecFirstGauntletBoundary(){
   }
   return null;
  }
- return Object.freeze({observe,get phase(){return phase;},get final(){return final;},get stageClear(){return stageClear;},get stairsClear(){return stairsClear;},get templeClear(){return templeClear;},get verminClear(){return verminClear;},get hopaztecClear(){return hopaztecClear;}});
+ return Object.freeze({observe,get phase(){return phase;},get final(){return final;},get stageClear(){return stageClear;},get stairsClear(){return stairsClear;},get templeClear(){return templeClear;},get verminClear(){return verminClear;},get hopaztecClear(){return hopaztecClear;},get piranhaClear(){return piranhaClear;}});
 }

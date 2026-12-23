@@ -26,6 +26,17 @@ on:
       - "tests/high-score-arena-aztec-stage-boundary.test.mjs"
       - "scripts/high-score-arena/verify-aztec-piranha-multi-continuation.mjs"
       - "scripts/high-score-arena/verify-aztec-stage7-continuation.mjs"
+      - "scripts/high-score-arena/qualify-aztec-stage7-first-native-controller.mjs"
+      - "scripts/high-score-arena/qualify-aztec-native-controller-candidate.mjs"
+      - "scripts/high-score-arena/qualify-aztec-ranked-observer-candidate.mjs"
+      - "js/ccg-c64/arena/games/aztec-challenge/native-ranked-controller.mjs"
+      - "js/ccg-c64/arena/games/aztec-challenge/ranked-cabinet.mjs"
+      - "js/ccg-c64/arena/games/aztec-challenge/ranked-observer.mjs"
+      - "tests/high-score-arena-aztec-staged-integration.test.mjs"
+      - "tests/high-score-arena-aztec-private-pilot.test.mjs"
+      - "scripts/high-score-arena/qualify-aztec-native-full-cabinet.mjs"
+      - "tests/future-cabinet.test.mjs"
+      - "tests/fixtures/aztec-stage7-first-native-input.txt"
       - "tests/fixtures/aztec-piranha-multi-continuation.txt"
       - "tests/fixtures/aztec-piranha-stage7-continuation.txt"
       - "tests/fixtures/aztec-stage7-terminal-continuation.txt"
@@ -159,6 +170,10 @@ jobs:
           set -euo pipefail
           test "$(grep -Fc 'window.CCG_ARENA_TOP5_ENABLED = true;' emulator/c64/index.html)" = 1
           test "$(grep -Fc 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html)" = 1
+          test "$(grep -Fc 'window.CCG_ARENA_TOP5_AZTEC_ENABLED = false;' emulator/c64/index.html)" = 1
+          if grep -Eq 'window\.CCG_ARENA_TOP5_AZTEC_ENABLED\s*=\s*true' emulator/c64/index.html; then
+            echo 'Aztec activation is not allowed in this release'; exit 1
+          fi
           if grep -Eq 'window\.CCG_ARENA_TOP5_ENABLED\s*=\s*false|window\.CCG_ARENA_TOP5_DROPZONE_ENABLED\s*=\s*true' emulator/c64/index.html; then
             echo 'Unexpected Arena release flag'; exit 1
           fi
@@ -322,3 +337,41 @@ jobs:
           node-version: "22"
       - name: Cold replay original seventh-stage continuation; retain the earlier first local final
         run: node scripts/high-score-arena/verify-aztec-stage7-continuation.mjs
+
+  aztec-native-first-attempt-and-cabinet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify dedicated default-off admission, guest safety and shared cabinet
+        run: node --test tests/high-score-arena-aztec-staged-integration.test.mjs tests/future-cabinet.test.mjs tests/high-score-arena-score-profiles.test.mjs
+      - name: Cold replay original cartridge first failure through inert authenticated RPC
+        run: node scripts/high-score-arena/qualify-aztec-native-controller-candidate.mjs
+      - name: Cold replay all seven stages without any earlier fifth loss and assert one inert receipt
+        run: node scripts/high-score-arena/qualify-aztec-stage7-first-native-controller.mjs
+
+  aztec-private-pilot-cabinet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Restricted member admission and immediate expiry/sign-out
+        run: node --test tests/high-score-arena-aztec-private-pilot.test.mjs tests/future-cabinet.test.mjs
+      - name: Verify native lower attempt keeps private PB and clears private board on sign-out (no live RPC)
+        run: node scripts/high-score-arena/qualify-aztec-native-full-cabinet.mjs --lower --pilot
+      - name: Verify all seven native stages through the mounted private cabinet (no live RPC)
+        run: node scripts/high-score-arena/qualify-aztec-native-full-cabinet.mjs --pilot

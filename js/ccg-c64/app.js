@@ -214,7 +214,7 @@ function observeArenaPreviewFrame(frameMeta) {
 // Visual-only cabinets are restricted again by their SHA-bound module.
 const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
-async function mountSelectedArenaPreview(entry, bytes) {
+async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false } = {}) {
   if (!screenStage) return;
   if (isDropzoneArenaEntry(entry)) {
     const generation = arenaPreviewGeneration;
@@ -246,11 +246,16 @@ async function mountSelectedArenaPreview(entry, bytes) {
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261220_aztec_vermin_local_rehearsal_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261221_aztec_private_pilot_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
-        rankedEnabled: window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_PARADROID_ENABLED===true
+        rankedEnabled: window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_PARADROID_ENABLED===true,
+        // A restored save, continuation, ordinary reset or another game's flag
+        // cannot admit Aztec. Only the verified fresh library LOAD path can.
+        aztecRankedEnabled: window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_ENABLED===true,
+        aztecFreshMachine: freshArenaBoot===true,
+        aztecPilotEnabled: window.CCG_ARENA_TOP5_ENABLED===true && window.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED===true
       });
       if (!isCurrent()) {
         controller?.dispose();
@@ -3064,8 +3069,9 @@ async function loadSelectedLibraryEntry() {
       // Preserve Sierra Crossfire's existing mounting, F1 and score behavior.
       void mountSelectedArenaPreview(entry, bytes);
     } else if (queued && isFutureArenaCabinetEntry(entry)) {
-      // Visual only: no score observation or online session is enabled.
-      void mountSelectedArenaPreview(entry, bytes);
+      // queueMedia completed with freshBoot:true. The separate Aztec flag
+      // remains default-off, and this is the ONLY caller certifying a fresh boot.
+      void mountSelectedArenaPreview(entry, bytes, { freshArenaBoot: true });
     } else if (queued && typeof mountSelectedDesktopArtwork === "function") {
       void mountSelectedDesktopArtwork(entry, bytes);
     }
