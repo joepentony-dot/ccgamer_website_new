@@ -52,7 +52,9 @@ const navCore = read("js/ccg-nav-core.js");
   "memberSubmissionForm",
   "member_submissions",
   "get_my_member_activity",
-  "HANDLE_PATTERN",
+  "import { validateProfileUsername } from '/js/ccg-auth-core.js';",
+  "return validateProfileUsername(value, state.profile?.username);",
+  "const username = selectedPublicUsername(document.getElementById('memberPublicUsername')?.value);",
   "Your profile remains private unless you switch this on"
 ].forEach((needle) => {
   if (!hubModule.includes(needle)) problems.push(`Member Community module is missing: ${needle}.`);
