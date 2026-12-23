@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Rehearse exact production staging, then inventory it without deployment."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import yaml
+
+NAMES = (
+    "Stage public website only",
+    "Build and validate canonical game, retro, genre and sitemap SEO",
+    "Canonicalize first-paint public header shell",
+    "Fail closed on C64 emulator links and game-page SEO parity",
+    "Verify staged public features",
+    "Guarantee GoatCounter on every staged HTML page",
+    "Check published-site size",
+)
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    if os.environ.get("GITHUB_ACTIONS") != "true" or Path(os.environ.get("GITHUB_WORKSPACE", "/")).resolve() != root:
+        raise RuntimeError("Requires disposable Actions checkout")
+    staged = root / "_site"
+    if staged.exists() or staged.is_symlink():
+        raise RuntimeError("Staging directory already exists")
+    workflow = yaml.safe_load((root / ".github/workflows/deploy-github-pages-omega-stable.yml").read_text())
+    jobs = [j["steps"] for j in workflow["jobs"].values() if "steps" in j and any(s.get("name") == NAMES[0] for s in j["steps"])]
+    if len(jobs) != 1:
+        raise RuntimeError("Unexpected staging job")
+    steps = jobs[0]
+    start = next(i for i,s in enumerate(steps) if s.get("name") == NAMES[0])
+    selected = steps[start:start+len(NAMES)]
+    if tuple(s.get("name") for s in selected) != NAMES:
+        raise RuntimeError("Production staging sequence changed")
+    for step in selected:
+        if "run" not in step or set(step) - {"name","run","shell"} or step.get("shell","bash") != "bash":
+            raise RuntimeError("Unexpected staging step")
+    try:
+        for step in selected:
+            subprocess.run(["bash","-euo","pipefail","-c",step["run"]], cwd=root, check=True)
+        report = Path(os.environ["RUNNER_TEMP"]) / "ccg-pages-storage.json"
+        with report.open("w") as f:
+            subprocess.run([sys.executable,str(root/"scripts/audit-pages-storage.py"),str(staged)],stdout=f,check=True)
+        import json
+        data=json.loads(report.read_text())
+        print(json.dumps({k:v for k,v in data.items() if k!="duplicate_groups"},indent=2))
+        print("Full inventory retained as a workflow artifact; no deployment.")
+    finally:
+        if staged.exists():
+            shutil.rmtree(staged)
+    subprocess.run(["git","diff","--exit-code"],cwd=root,check=True)
+
+if __name__ == "__main__":
+    main()
