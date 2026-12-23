@@ -107,7 +107,11 @@
     const seed=hashText(`${chest?.id||"chest"}|${floor}|${depth}`);
     const slot=SLOT_ORDER[(seed>>>5)%SLOT_ORDER.length];
     const promotionChance=Math.min(70,8+depth*3+luck*4);
-    const power=Math.min(4,Math.max(0,Math.floor((floor-1)/2)+(((seed>>>11)%100)<promotionChance?1:0)));
+    // Spread equipment progression across the full fifteen-floor campaign.
+    // Deep caches and luck can promote a drop, but ordinary midgame loot
+    // should not all collapse into the highest rarity.
+    const basePower=Math.min(4,Math.floor((floor-1)/3));
+    const power=Math.min(4,Math.max(0,basePower+(((seed>>>11)%100)<promotionChance?1:0)));
     const rarity=PGR.RARITY[power]||"COMMON",values=effectValues(slot,rarity),baseName=GEAR_NAMES[slot][power]||SLOT_LABELS[slot],name=baseName.startsWith(values.gearTier+" ")?baseName:`${values.gearTier} ${baseName}`;
     return{kind:"wearable",slot,rarity,name,short:name,...values,desc:`${SLOT_LABELS[slot]} wearable. ${effectText({slot,...values})}. Equipped gear survives floor transitions but drops into your death box when you die.`}
   }
