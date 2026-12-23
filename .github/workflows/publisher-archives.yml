@@ -72,7 +72,7 @@ jobs:
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.head_ref || github.ref_name }}
-          fetch-depth: 1
+          fetch-depth: 0
           show-progress: false
 
       - name: Set up Node.js
@@ -160,7 +160,18 @@ jobs:
 
       - name: Rebuild sitemaps
         if: steps.sitemap-impact.outputs.refresh == 'true'
-        run: node scripts/generate-sitemaps.js
+        shell: bash
+        run: |
+          # Content-derived sitemap dates require the complete source history.
+          test "$(git rev-parse --is-shallow-repository)" = false
+          node scripts/generate-sitemaps.js
+
+      - name: Require unrelated commerce sitemap to remain unchanged
+        shell: bash
+        run: |
+          # The publisher output allowlist deliberately excludes this child.
+          # Never publish a rewritten index with an unstaged commerce child.
+          git diff --exit-code HEAD -- sitemap-commerce.xml
 
       - name: Validate sitemaps
         run: node scripts/validate-sitemaps.js
