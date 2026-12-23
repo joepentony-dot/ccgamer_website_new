@@ -1,0 +1,21 @@
+name: CCG Game Chapter Contracts
+on:
+  pull_request:
+    paths:
+      - 'scripts/generate-video-seo.js'
+      - 'js/load-single-game.js'
+      - 'tests/game-video-chapters.test.cjs'
+      - '.github/workflows/game-chapter-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  chapter-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check js/load-single-game.js
+      - run: node --test tests/game-video-chapters.test.cjs
