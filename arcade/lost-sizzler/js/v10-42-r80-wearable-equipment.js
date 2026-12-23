@@ -112,7 +112,20 @@
     // should not all collapse into the highest rarity.
     const basePower=Math.min(4,Math.floor((floor-1)/3));
     const power=Math.min(4,Math.max(0,basePower+(((seed>>>11)%100)<promotionChance?1:0)));
-    const rarity=PGR.RARITY[power]||"COMMON",values=effectValues(slot,rarity),baseName=GEAR_NAMES[slot][power]||SLOT_LABELS[slot],name=baseName.startsWith(values.gearTier+" ")?baseName:`${values.gearTier} ${baseName}`;
+    const rarity=PGR.RARITY[power]||"COMMON",values=effectValues(slot,rarity),baseName=GEAR_NAMES[slot][power]||SLOT_LABELS[slot];
+    // Optional specialisations exchange one armour-cap point for a stronger
+    // existing slot perk. No new combat owner or saved-item migration.
+    const specialised=power>=1&&slot!=="body"&&((seed>>>19)%100)<25;
+    let prefix="";
+    if(specialised){
+      values.armourBonus=Math.max(0,values.armourBonus-1);
+      if(slot==="head"){values.torchBonusMs+=6000;prefix="PATHFINDER"}
+      if(slot==="hands"){values.scavengerBonus+=.05;prefix="SCAVENGER"}
+      if(slot==="feet"){values.moveFactor=Math.max(.85,values.moveFactor-.03);prefix="RUNNER"}
+      if(slot==="trinket"){values.potionBonus+=1;prefix="ALCHEMIST"}
+    }
+    const ordinaryName=baseName.startsWith(values.gearTier+" ")?baseName:`${values.gearTier} ${baseName}`;
+    const name=prefix?`${prefix} ${ordinaryName}`:ordinaryName;
     return{kind:"wearable",slot,rarity,name,short:name,...values,desc:`${SLOT_LABELS[slot]} wearable. ${effectText({slot,...values})}. Equipped gear survives floor transitions but drops into your death box when you die.`}
   }
   function makeTrainingKit(){
