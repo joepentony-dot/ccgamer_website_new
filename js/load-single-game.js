@@ -1642,7 +1642,14 @@ function renderGame(game) {
                 // into the revealed iframe when hiding the active Play button.
                 const transferKeyboardFocus = event.detail === 0 && document.activeElement === videoFacade;
                 const src = videoEmbed.dataset.videoSrc || embedUrl;
-                videoEmbed.src = src.includes("?") ? `${src}&autoplay=1` : `${src}?autoplay=1`;
+                const url = new URL(src);
+                url.searchParams.set("autoplay", "1");
+                const requested = new URLSearchParams(window.location.search).get("t");
+                const chapterLinks = Array.from(videoSection?.querySelectorAll("[data-ccg-game-chapter]") || []);
+                if (requested !== null && /^\d+$/.test(requested) && chapterLinks.some((link) => link.dataset.ccgGameChapter === requested)) {
+                    url.searchParams.set("start", requested);
+                }
+                videoEmbed.src = url.toString();
                 videoEmbed.hidden = false;
                 videoFacade.hidden = true;
                 if (transferKeyboardFocus) {
@@ -1654,6 +1661,22 @@ function renderGame(game) {
                     }
                 }
             };
+        }
+        if (videoSection) {
+            for (const link of videoSection.querySelectorAll("[data-ccg-game-chapter]")) {
+                link.onclick = (event) => {
+                    if (!videoEmbed || !videoFacade || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                    const start = link.dataset.ccgGameChapter;
+                    if (!/^\d+$/.test(start)) return;
+                    event.preventDefault();
+                    const url = new URL(embedUrl);
+                    url.searchParams.set("autoplay", "1");
+                    url.searchParams.set("start", start);
+                    videoEmbed.src = url.toString();
+                    videoEmbed.hidden = false;
+                    videoFacade.hidden = true;
+                };
+            }
         }
         if (videoBtn) {
             videoBtn.href = `https://www.youtube.com/watch?v=${vid}`;
