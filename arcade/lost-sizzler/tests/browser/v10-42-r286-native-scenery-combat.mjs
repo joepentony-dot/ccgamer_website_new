@@ -43,10 +43,12 @@ try{
       const result=await page.evaluate(()=>{
         const assert=(condition,detail)=>{if(!condition)throw Error(detail)};
         const dirs=[{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
-        const candidates=()=> (host.blockingDecor||[]).filter(d=>d.v286SceneryOnly);
+        // R454 retires synthetic R286 copies of R8 scenery. Ordinary native
+        // ceramic pots are now generated directly by the furniture owner.
+        const candidates=()=> (host.blockingDecor||[]).filter(d=>d.type==="pot"&&!d.structural&&!d.v286SceneryOnly&&d.hp===1&&world.decor.some(q=>q.id===d.id&&q.blocking&&!q.destroyed&&q.hp===d.hp));
         const findLane=d=>dirs.find(v=>[1,2].every(k=>{
           const x=d.x-v.x*k,y=d.y-v.y*k;
-          return W.walkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(host.switches||[]).some(e=>e.active&&e.x===x&&e.y===y);
+          return r417PlayerWalkable(world.map,x,y,host)&&!SYS.lootForbiddenCells(host).has(x+","+y)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(host.chests||[]).some(e=>e.active&&e.x===x&&e.y===y)&&!(host.switches||[]).some(e=>e.active&&e.x===x&&e.y===y);
         }));
         let selected=null,dir=null,attempts=0;
         // Do not insert furniture or call the adoption helper directly.
@@ -66,7 +68,17 @@ try{
         const identity={id:selected.id,x:selected.x,y:selected.y,type:selected.type,hp:selected.hp};
         const decor=()=>world.decor.find(d=>d.id===identity.id);
         const blocker=()=>host.blockingDecor.find(d=>d.id===identity.id);
-        const balance=()=>JSON.stringify({score,gold:p1.gold,xp:p1.xp,items:host.items.length,enemies:host.enemies.length,lootCount:host.v131FurnitureItems||0});
+        const balance=()=>({score,gold:p1.gold,xp:p1.xp,items:host.items.map(i=>i.id),enemies:host.enemies.length,lootCount:host.v131FurnitureItems||0});
+        const assertBreakEconomy=(before,label)=>{
+          const after=balance(),newItems=host.items.filter(i=>!before.items.includes(i.id));
+          // A native pot may now produce one ordinary furniture drop. It
+          // cannot directly award score, gold or XP, or spawn an ambusher.
+          assert(after.score===before.score&&after.gold===before.gold&&after.xp===before.xp&&after.enemies===before.enemies,label+" no unsolicited economy or enemy");
+          assert(before.items.every(id=>after.items.includes(id))&&newItems.length<=1&&after.lootCount-before.lootCount===newItems.length,label+" at most one legitimate native drop");
+          for(const item of newItems)assert(item.furnitureDrop&&item.active&&W.walkable(world.map,item.x,item.y,host)&&!SYS.lootForbiddenCells(host).has(item.x+","+item.y),label+" legal furniture drop");
+          assert(damageFurnitureAt(identity.x,identity.y,1,p1)===false,label+" destroyed prop cannot be hit a second time");
+          assert(JSON.stringify(balance())===JSON.stringify(after),label+" no repeat reward");
+        };
         const place=k=>{Object.assign(p1,{x:identity.x-dir.x*k,y:identity.y-dir.y*k,rx:identity.x-dir.x*k,ry:identity.y-dir.y*k,dir:{...dir},hitStunMs:0,controlLocked:false,controlsLocked:false});fire1=0;fire2=0;bullets.length=0;enemyBullets.length=0;mode="playing"};
         assert(!W.walkable(world.map,identity.x,identity.y,host),"intact collision");
         assert(identity.hp===1,"native pot durability");
@@ -80,7 +92,7 @@ try{
         assert(!blocker()&&decor()?.destroyed&&decor().hp===0,"melee destroyed real native prop");
         assert(p1.mana===initialAmmo&&bullets.length===0,"melee no ammo or bullet");
         assert(W.walkable(world.map,identity.x,identity.y,host),"melee collision released");
-        assert(balance()===beforeMelee,"melee no extra economy");
+        assertBreakEconomy(beforeMelee,"melee");
         const saved=PGR.loadCheckpoint();assert(saved?.floor===run.floor,"saved floor entry");
         run=saved.run;p1=saved.player;score=saved.score;playMode="solo";mode="playing";
         startWorld(PGR.floorSeed(run),false,true,true);mode="playing";
@@ -93,7 +105,7 @@ try{
         stepProjectiles();stepProjectiles();
         assert(!blocker()&&decor()?.destroyed&&decor().hp===0,"actual projectile destroyed native prop");
         assert(bullets.length===0&&W.walkable(world.map,identity.x,identity.y,host),"projectile consumed and collision released");
-        assert(balance()===beforeFire,"projectile no extra economy");
+        assertBreakEconomy(beforeFire,"projectile");
         PGR.clearCheckpoint();
         return {floor:run.floor,attempts,identity,melee:true,projectile:true,restoration:true};
       });

@@ -126,6 +126,10 @@
     ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(cx,base+tile*.07,w*.58,tile*.105,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=`rgba(${p.body},.92)`;ctx.strokeStyle=`rgba(${p.edge},.82)`;ctx.lineWidth=Math.max(1,tile*.035);
     const kind=String(prop.kind||"");
+    if(prop.destroyed&&/(?:^|[-_])(?:pot|urn|vase)$/.test(kind)){
+      ctx.globalAlpha=1;if(typeof drawR286SceneryArt==="function"&&drawR286SceneryArt({type:"pot",destroyed:true,v286SceneryOnly:true},s,Math.floor(prop.x*31+prop.y*17))) {ctx.restore();return}
+      ctx.fillStyle="#a67d65";for(const [dx,dy] of [[-.23,0],[.08,-.04],[.24,.03]]){ctx.beginPath();ctx.moveTo(cx+tile*dx,base+tile*dy);ctx.lineTo(cx+tile*(dx+.09),base+tile*(dy-.07));ctx.lineTo(cx+tile*(dx+.15),base+tile*dy);ctx.closePath();ctx.fill()}ctx.restore();return;
+    }
     // Artist wreckage is already subdued; preserve the original shadow and fallback alpha.
     if(prop.destroyed)ctx.globalAlpha=1;
     const artist=drawR286ObjectiveScenery(prop,s)||drawR294WebbedWood(ctx,s,tile,prop);

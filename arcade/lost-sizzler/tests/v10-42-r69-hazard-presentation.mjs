@@ -17,34 +17,42 @@ assert.match(render,/bladeHazard:make\(selected\("bladeHazard","assets\/pixel\/v
   "dedicated blade traps must use the imported CC0 blade asset");
 assert.match(render,/hazardHole:make\(selected\("hazardHole","assets\/pixel\/visual-overhaul\/0x72\/hole\.png"\)\)/,
   "dedicated blade traps must retain visible floor housing");
-assert.match(render,/hazard\.type==="blade"[\s\S]*blade\?\.complete&&blade\.naturalWidth[\s\S]*ctx\.drawImage\(blade/,
-  "blade hazard renderer must prefer the imported asset while keeping a fallback");
-assert.match(render,/spin:still\?0:active\?time\/54[\s\S]*warning\?Math\.sin/,
-  "blade hardware must animate distinctly in warning and active phases");
-assert.match(render,/if\(active&&!reduced\)\{ctx\.save\(\);ctx\.globalCompositeOperation="lighter"[\s\S]*ctx\.fillRect/,
-  "active blade hardware must add sparks only when decorative motion is enabled, without altering damage ownership");
-
- // Execute actual blade owner under all quality/motion/phase combinations.
- const bladeStart=render.indexOf("function r248WebHazardFrame("),bladeEnd=render.indexOf("// Wind presentation",bladeStart);
- assert.ok(bladeStart>=0&&bladeEnd>bladeStart);
- let depth=0,clock=0,quality="rich",motionEnabled=true,phase="idle",ops=[],stateCalls=0;
- const art={complete:true,naturalWidth:16,naturalHeight:16};
- const bladeCtx=new Proxy({save(){depth++},restore(){depth--}},{get(t,k){return t[k]??((...args)=>ops.push([k,...args]))},set(t,k,v){ops.push([k,v]);t[k]=v;return true}});
- const host={floorElapsed:731,hazardRooms:[{type:"blade",cells:[{x:3,y:4,group:2}]}]};
- const scope={host,run:{elapsed:1},ctx:bladeCtx,C:{tile:42},P:{red:"#f00",gold:"#fc0"},focus:{},performance:{now:()=>clock},dungeonReducedMotion:()=>!motionEnabled,dungeonRenderQuality:()=>quality,tileInRenderView:()=>true,visibleTo:()=>true,ws:(x,y)=>({x:x*42,y:y*42}),lostSizzlerPixelAssets:{bladeHazard:art,hazardHole:art},SYS:{hazardCellState(h,x,y,elapsed){stateCalls++;assert.deepEqual([h.type,x,y,elapsed],["blade",3,4,731]);return {active:phase==="active",warning:phase==="warning"}}}};
- const paint=new Function(...Object.keys(scope),render.slice(bladeStart,bladeEnd)+"\nreturn drawDedicatedHazards;")(...Object.values(scope));
- function sample(time){clock=time;ops=[];const before=stateCalls,original=JSON.stringify(host);paint();assert.equal(depth,0);assert.equal(stateCalls,before+1);assert.equal(JSON.stringify(host),original);return ops.slice()}
- for(const q of ["rich","reduced","severe"])for(const motion of [false,true])for(const state of ["idle","warning","active"]){
-   quality=q;motionEnabled=motion;phase=state;
-   const a=sample(100),b=sample(625),animated=q==="rich"&&motion;
-   assert.equal(a.filter(v=>v[0]==="drawImage").length,2);
-   assert.equal(a.filter(v=>v[0]==="globalCompositeOperation"&&v[1]==="lighter").length,animated&&state==="active"?1:0);
-   const rotations=a.filter(v=>v[0]==="rotate");assert.equal(rotations.length,5);assert.deepEqual(rotations.slice(1).map(v=>v[1]),[0,Math.PI/2,Math.PI,Math.PI*1.5]);
-   if(!animated||state==="idle")assert.equal(a.find(v=>v[0]==="rotate")[1],0);
-   if(!animated)assert.deepEqual(a,b);
-   if(animated&&state!=="idle")assert.notEqual(a.find(v=>v[0]==="rotate")[1],b.find(v=>v[0]==="rotate")[1]);
-   if(state==="warning")assert.ok(a.some(v=>v[0]==="setLineDash"&&v[1].length===2));
- }
+// R346 replaced the imported saw with one original steel rotor; R446 ties
+// its size and motion to the authoritative simulation phase. Keep the
+// imported housing when available, and a readable fallback without it.
+assert.match(render,/r346DrawSteelRotor\(C\.tile\*bladePose\.size,active,warning\)/,
+  "blade hazard must use the single original steel rotor");
+const bladeStart=render.indexOf("function r248WebHazardFrame("),bladeEnd=render.indexOf("// Wind presentation",bladeStart);
+assert.ok(bladeStart>=0&&bladeEnd>bladeStart);
+let depth=0,clock=0,quality="rich",motionEnabled=true,phase="idle",ops=[],stateCalls=0;
+const art={complete:true,naturalWidth:16,naturalHeight:16},missing={complete:false,naturalWidth:0,naturalHeight:0};
+const bladeCtx=new Proxy({save(){depth++},restore(){depth--}},{get(t,k){return t[k]??((...args)=>ops.push([k,...args]))},set(t,k,v){ops.push([k,v]);t[k]=v;return true}});
+const hazard={type:"blade",period:2300,warningMs:700,phase:0,cells:[{x:3,y:4,group:2}]};
+const host={floorElapsed:0,hazardRooms:[hazard]};
+const assets={bladeHazard:art,hazardHole:art};
+const scope={host,run:{elapsed:1},ctx:bladeCtx,C:{tile:42},P:{red:"#f00",gold:"#fc0"},focus:{},performance:{now:()=>clock},dungeonReducedMotion:()=>!motionEnabled,dungeonRenderQuality:()=>quality,tileInRenderView:()=>true,visibleTo:()=>true,ws:(x,y)=>({x:x*42,y:y*42}),lostSizzlerPixelAssets:assets,SYS:{hazardCellState(h,x,y,elapsed){stateCalls++;assert.equal(h,hazard);assert.deepEqual([x,y,elapsed],[3,4,host.floorElapsed]);return {active:phase==="active",warning:phase==="warning"}}}};
+const {paint,pose}=new Function(...Object.keys(scope),render.slice(bladeStart,bladeEnd)+"\nreturn {paint:drawDedicatedHazards,pose:r446BladePose};")(...Object.values(scope));
+function sample(time,elapsed){clock=time;host.floorElapsed=elapsed;ops=[];const before=stateCalls,original=JSON.stringify(host);paint();assert.equal(depth,0);assert.equal(stateCalls,before+1);assert.equal(JSON.stringify(host),original);return ops.slice()}
+for(const q of ["rich","reduced","severe"])for(const motion of [false,true])for(const state of ["idle","warning","active"])for(const loaded of [false,true]){
+  quality=q;motionEnabled=motion;phase=state;assets.bladeHazard=loaded?art:missing;assets.hazardHole=loaded?art:missing;
+  const times=state==="warning"?[140,560]:state==="active"?[800,1200]:[1800,2100],animated=q==="rich"&&motion;
+  const a=sample(100,times[0]),b=sample(625,times[1]),sameSimulation=sample(625,times[0]);
+  const expected=pose(hazard,{active:state==="active",warning:state==="warning"},times[0],!animated);
+  assert.equal(a.filter(v=>v[0]==="drawImage").length,loaded?1:0,"only the optional floor housing may use an image; the rotor must always be native");
+  if(loaded)assert.equal(a.find(v=>v[0]==="drawImage")[1],art);
+  assert.equal(a.filter(v=>v[0]==="globalCompositeOperation"&&v[1]==="lighter").length,animated&&state==="active"?1:0);
+  const rotations=a.filter(v=>v[0]==="rotate");assert.equal(rotations.length,5,"one rotor plus four steel blades");
+  assert.deepEqual(rotations.slice(1).map(v=>v[1]),[0,Math.PI/2,Math.PI,Math.PI*1.5]);
+  assert.equal(rotations[0][1],expected.spin);
+  assert.equal(sameSimulation.find(v=>v[0]==="rotate")[1],expected.spin,"wall time alone must never rotate the gameplay warning");
+  const p2=pose(hazard,{active:state==="active",warning:state==="warning"},times[1],!animated);
+  assert.equal(expected.size,state==="active"?.94:state==="warning"?(animated?.64+.16*times[0]/700:.80):.64);
+  if(!animated||state==="idle")assert.equal(expected.spin,0);
+  if(!animated)assert.deepEqual(a,b,"reduced graphics and accessibility motion must remain steady");
+  if(animated&&state!=="idle")assert.notEqual(expected.spin,p2.spin);
+  if(animated&&state==="warning")assert.ok(p2.size>expected.size,"warning rotor must extend progressively");
+  if(state==="warning")assert.ok(a.some(v=>v[0]==="setLineDash"&&v[1].length===2),"warning is visible with or without artwork");
+}
 
 assert.match(render,/drawAmbientMotes\(\)[\s\S]*!dungeonRenderRichFx\(\)/,
   "ambient decoration must shed itself outside the hysteretic R70 rich-quality state");
@@ -114,8 +122,25 @@ assert.match(audio,/bladehit:\(\)=>/,
   "blade contact must have a dedicated impact SFX cue");
 assert.match(play,/S\.sfx\("hazardwarn"\)[\s\S]*hazardWarning/,
   "hazard-cycle warning must pair its SFX with the recorded warning voice");
-assert.match(play,/S\.sfx\(hazard\.type==="blade"\?"bladehit":"trap"\)/,
-  "dedicated blade contact must use its impact SFX without changing hazard damage ownership");
+// R485/R486 crusher and counterweight mechanisms share the steel impact cue.
+// Check the actual contact owner, including warning-only and duplicate-contact paths.
+const contactStart=play.indexOf("const r298HazardSamples=new WeakMap();");
+const contactEnd=play.indexOf("function surroundingsTick()",contactStart);
+assert.ok(contactStart>=0&&contactEnd>contactStart);
+for(const kind of ["blade","crusher","counterweight","arrows","embers","gasVent","arcRune","runeMine","siphonGrate"]){
+  const player={id:"P1",x:3,y:4,health:10,mana:10},trap={id:"test",type:kind,roomId:2,period:2300,title:"test"};
+  const state={warning:true,active:false,group:0,cycle:0},sounds=[],voices=[],damage=[];
+  const contactHost={floorElapsed:100,hazardRooms:[trap]};
+  const contactScope={host:contactHost,run:{elapsed:0},world:{},localPlayers:()=>[player],W:{roomAt:()=>2},SYS:{hazardCellState:()=>state,inSanctuary:()=>false},S:{sfx:(name)=>sounds.push(name)},window:{CCGLostSizzlerVoice:{say:(name)=>voices.push(name)}},P:{red:"red",orange:"orange",green:"green",cyan:"cyan"},C:{player:{ammoFlashMs:250}},burst(){},floatText(){},sync(){},authoritativeDamagePlayer:(...args)=>damage.push(args)};
+  const update=new Function(...Object.keys(contactScope),play.slice(contactStart,contactEnd)+"\nreturn updateDedicatedHazards;")(...Object.values(contactScope));
+  update(16);update(16);
+  assert.deepEqual(sounds,["hazardwarn"]);assert.deepEqual(voices,["hazardWarning"]);assert.equal(damage.length,0);
+  state.warning=false;state.active=true;contactHost.floorElapsed=800;
+  update(16);update(1100);
+  assert.deepEqual(sounds,["hazardwarn",["blade","crusher","counterweight"].includes(kind)?"bladehit":"trap"]);
+  if(kind==="siphonGrate"){assert.equal(damage.length,0);assert.equal(player.mana,7)}
+  else {assert.equal(damage.length,1);assert.deepEqual(damage[0],[player,1,false,"test trap"])}
+}
 
-assert.match(render,/lift:active\?\.78:warning\?\.68:\.48/,"blade trap art must distinguish idle, warning and active sizes");
+// Phase-dependent rotor sizes are verified above in the actual renderer.
 console.log("Dungeon R69 hazard presentation contract remains compatible with R70 hysteretic performance recovery.");

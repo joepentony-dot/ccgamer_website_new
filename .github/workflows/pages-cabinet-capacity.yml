@@ -1,0 +1,38 @@
+name: Pages Cabinet Deployment Capacity Qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/pages-cabinet-capacity.yml'
+      - 'scripts/verify-pages-staging-capacity.py'
+permissions:
+  contents: read
+concurrency:
+  group: pages-cabinet-capacity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  full-cabinet-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+          show-progress: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate and dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          command -v rsync
+          python -m pip install --disable-pip-version-check 'Pillow==11.3.0' 'PyYAML==6.0.2'
+      - name: Rehearse full 448-image public staging without deploying
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python scripts/verify-pages-staging-capacity.py

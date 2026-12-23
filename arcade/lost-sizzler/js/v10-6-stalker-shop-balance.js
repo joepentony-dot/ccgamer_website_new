@@ -32,8 +32,10 @@
   }
 
   if(originalShowToast){
-    showToast=function(title,text,tone,duration){
-      return originalShowToast(title,updatePriceSentence(text),tone,duration);
+    showToast=function(title,text,...rest){
+      // Only price copy belongs to this legacy layer. Preserve all notification
+      // ownership/voice metadata (retain, queueIfRetained, dedupeKey, dropIfBusy).
+      return originalShowToast.call(this,title,updatePriceSentence(text),...rest);
     };
   }
 

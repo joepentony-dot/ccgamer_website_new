@@ -5,10 +5,23 @@ on:
     branches:
       - main
     paths:
+      - "games/games.json"
       - "admin/index.html"
       - "admin/content-publisher.html"
       - "admin/help.html"
       - "admin/js/content-publisher.js"
+      - "admin/js/content-publisher-drafts.mjs"
+      - "admin/js/content-publisher-feature-identity.mjs"
+      - "admin/js/content-publisher-review.mjs"
+      - "admin/js/content-publisher-feature-receipts.mjs"
+      - "admin/js/content-publisher-source-receipts.mjs"
+      - "tests/content-publisher-source-receipts.test.mjs"
+      - "tests/content-publisher-review-receipts.test.mjs"
+      - "tests/content-publisher-dashboard.test.mjs"
+      - "tests/content-publisher-drafts.test.mjs"
+      - "tests/content-publisher-feature-edit.test.mjs"
+      - "admin/js/content-publisher-write-guard.mjs"
+      - "tests/content-publisher-write-guard.test.mjs"
       - "admin/js/content-publisher-asset-preflight.mjs"
       - "admin/js/content-publisher-recovery-state.mjs"
       - "admin/js/content-publisher-retry-guard.mjs"
@@ -28,17 +41,24 @@ on:
       - "admin/js/collection-values.js"
       - "admin/js/guard.js"
       - "resources/css/ccg-content-publisher.css"
+      - "admin/css/ccg-content-publisher.css"
       - "js/load-single-game.js"
       - "js/collection-loader.js"
       - "js/ccg-zzap64-matcher.js"
       - "data/zzap64-review-links.json"
       - "data/retro-specials.json"
+      - "data/retro-events.json"
+      - "data/amiga-demo-music.json"
       - "js/retro-specials-loader.js"
       - "scripts/discover-new-lemon-source.js"
       - "scripts/audit-admin-runtime-bootstrap.js"
       - "workers/game-music-upload/src/handler.mjs"
       - "workers/game-music-upload/src/worker.mjs"
       - "workers/game-music-upload/wrangler.toml"
+      - "tests/content-publisher-browser-acceptance.mjs"
+      - "admin/js/content-publisher-retirement.mjs"
+      - "scripts/plan-content-retirement.mjs"
+      - "tests/content-publisher-retirement.test.mjs"
       - "tests/content-publisher.test.mjs"
       - "tests/content-publisher-box3d-optimizer.test.mjs"
       - "scripts/ensure-goatcounter-coverage.js"
@@ -55,10 +75,23 @@ on:
     branches:
       - main
     paths:
+      - "games/games.json"
       - "admin/index.html"
       - "admin/content-publisher.html"
       - "admin/help.html"
       - "admin/js/content-publisher.js"
+      - "admin/js/content-publisher-drafts.mjs"
+      - "admin/js/content-publisher-feature-identity.mjs"
+      - "admin/js/content-publisher-review.mjs"
+      - "admin/js/content-publisher-feature-receipts.mjs"
+      - "admin/js/content-publisher-source-receipts.mjs"
+      - "tests/content-publisher-source-receipts.test.mjs"
+      - "tests/content-publisher-review-receipts.test.mjs"
+      - "tests/content-publisher-dashboard.test.mjs"
+      - "tests/content-publisher-drafts.test.mjs"
+      - "tests/content-publisher-feature-edit.test.mjs"
+      - "admin/js/content-publisher-write-guard.mjs"
+      - "tests/content-publisher-write-guard.test.mjs"
       - "admin/js/content-publisher-asset-preflight.mjs"
       - "admin/js/content-publisher-recovery-state.mjs"
       - "admin/js/content-publisher-retry-guard.mjs"
@@ -78,17 +111,24 @@ on:
       - "admin/js/collection-values.js"
       - "admin/js/guard.js"
       - "resources/css/ccg-content-publisher.css"
+      - "admin/css/ccg-content-publisher.css"
       - "js/load-single-game.js"
       - "js/collection-loader.js"
       - "js/ccg-zzap64-matcher.js"
       - "data/zzap64-review-links.json"
       - "data/retro-specials.json"
+      - "data/retro-events.json"
+      - "data/amiga-demo-music.json"
       - "js/retro-specials-loader.js"
       - "scripts/discover-new-lemon-source.js"
       - "scripts/audit-admin-runtime-bootstrap.js"
       - "workers/game-music-upload/src/handler.mjs"
       - "workers/game-music-upload/src/worker.mjs"
       - "workers/game-music-upload/wrangler.toml"
+      - "tests/content-publisher-browser-acceptance.mjs"
+      - "admin/js/content-publisher-retirement.mjs"
+      - "scripts/plan-content-retirement.mjs"
+      - "tests/content-publisher-retirement.test.mjs"
       - "tests/content-publisher.test.mjs"
       - "tests/content-publisher-box3d-optimizer.test.mjs"
       - "scripts/ensure-goatcounter-coverage.js"
@@ -122,6 +162,14 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check admin/js/content-publisher.js
+          node --check admin/js/content-publisher-retirement.mjs
+          node --check scripts/plan-content-retirement.mjs
+          node --check admin/js/content-publisher-drafts.mjs
+          node --check admin/js/content-publisher-feature-identity.mjs
+          node --check admin/js/content-publisher-review.mjs
+          node --check admin/js/content-publisher-feature-receipts.mjs
+          node --check admin/js/content-publisher-source-receipts.mjs
+          node --check admin/js/content-publisher-write-guard.mjs
           node --check admin/js/content-publisher-asset-preflight.mjs
           node --check admin/js/content-publisher-recovery-state.mjs
           node --check admin/js/content-publisher-retry-guard.mjs
@@ -148,6 +196,13 @@ jobs:
       - name: Run publisher and collection regression tests
         run: |
           node --test tests/content-publisher.test.mjs
+          node --test tests/content-publisher-retirement.test.mjs
+          node --test tests/content-publisher-drafts.test.mjs
+          node --test tests/content-publisher-feature-edit.test.mjs
+          node --test tests/content-publisher-review-receipts.test.mjs
+          node --test tests/content-publisher-dashboard.test.mjs
+          node --test tests/content-publisher-source-receipts.test.mjs
+          node --test tests/content-publisher-write-guard.test.mjs
           node --test tests/content-publisher-box3d-optimizer.test.mjs
           node --test tests/content-publisher-asset-preflight.test.mjs
           node --test tests/content-publisher-recovery-state.test.mjs
@@ -161,6 +216,27 @@ jobs:
           node --test tests/admin-collection-values.test.mjs
           node --test tests/game-zzap-links.test.mjs
           node --test tests/cloudflare-audio-admin.test.mjs
+
+      - name: Validate dedicated retirement review exact diff
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'admin/publisher-retirement/')
+        shell: bash
+        env:
+          RETIREMENT_BASE: ${{ github.event.pull_request.base.sha }}
+          RETIREMENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          RETIREMENT_BRANCH: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$RETIREMENT_BASE" "$RETIREMENT_HEAD"
+          node scripts/plan-content-retirement.mjs --validate-review "$RETIREMENT_BASE" "$RETIREMENT_HEAD" "$RETIREMENT_BRANCH"
+
+      - name: Rehearse publisher in native Chromium (isolated fixtures)
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ccg-content-publisher-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-content-publisher-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_BIN"
+          node tests/content-publisher-browser-acceptance.mjs
 
       - name: Run admin runtime bootstrap audit
         run: node scripts/audit-admin-runtime-bootstrap.js

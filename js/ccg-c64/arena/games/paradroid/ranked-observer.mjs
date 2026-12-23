@@ -6,13 +6,18 @@
  * Native evidence run 49784725251 confirms the fixed-position prompt
  * appears but does not remain at row 22 for 25 consecutive PAL frames.
  */
-const briefing=[[2,2,'3b5b1b120e0f121710'],[3,2,'bbdb9b928e8f929790']];
-const prompt=[[22,10,'49691b0e1c1c300f121b0e301d183019150a22'],[23,10,'c9e99b8e9c9cb08f929b8eb09d98b099958aa2']];
-const gameOn=[[2,2,'40600a42620e30181725'],[3,2,'c0e08ac2e28eb09897a5']];
-const gameOver=[[2,2,'40600a42620e30181f0e1b'],[3,2,'c0e08ac2e28eb0989f8e9b']];
-const blank=[[2,2,'3030303030303030303030'],[3,2,'b0b0b0b0b0b0b0b0b0b0b0']];
+const briefing=compile([[2,2,'3b5b1b120e0f121710'],[3,2,'bbdb9b928e8f929790']]);
+const prompt=compile([[22,10,'49691b0e1c1c300f121b0e301d183019150a22'],[23,10,'c9e99b8e9c9cb08f929b8eb09d98b099958aa2']]);
+const gameOn=compile([[2,2,'40600a42620e30181725'],[3,2,'c0e08ac2e28eb09897a5']]);
+const gameOver=compile([[2,2,'40600a42620e30181f0e1b'],[3,2,'c0e08ac2e28eb0989f8e9b']]);
+const blank=compile([[2,2,'3030303030303030303030'],[3,2,'b0b0b0b0b0b0b0b0b0b0b0']]);
+// Decode fixed glyph signatures once, not on every emulated PAL frame.
+function compile(markers){return markers.map(([row,col,hex])=>[row*40+col,Uint8Array.from(hex.match(/../g),byte=>parseInt(byte,16))]);}
 function marked(ram,base,markers){
- return markers.every(([row,col,hex])=>Array.from(ram.subarray(base+row*40+col,base+row*40+col+hex.length/2),b=>b.toString(16).padStart(2,'0')).join('')===hex);
+ for(const [offset,bytes] of markers){
+  for(let i=0;i<bytes.length;i++)if(ram[base+offset+i]!==bytes[i])return false;
+ }
+ return true;
 }
 function validScreen(ram,base,vic){
  return ram instanceof Uint8Array&&ram.length===65536&&base===0x4800&&vic?.d011===0x10&&vic.d016===0xc8&&vic.d018===0x2d;
