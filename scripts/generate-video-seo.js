@@ -129,6 +129,25 @@ function durationSeconds(isoDuration) {
   return total > 0 && total <= 28800 ? total : null;
 }
 
+function verifiedGameChapters(metadata) {
+  if (metadata?.verifiedBy !== "youtube-data-api-v3") return [];
+  const duration = durationSeconds(metadata.duration);
+  if (!duration) return [];
+  const chapters = [];
+  for (const line of String(metadata.description || "").split(/\r?\n/)) {
+    const match = line.match(/^\s*((?:\d{1,2}:)?\d{1,2}:\d{2})\s*(?:[-–—|:]\s*)?(.+?)\s*$/);
+    if (!match) continue;
+    const parts = match[1].split(":").map(Number);
+    if (parts.slice(1).some((part) => part >= 60)) return [];
+    const start = parts.reduce((total, part) => total * 60 + part, 0);
+    const name = stripHtml(match[2]).trim();
+    if (!name || start >= duration || (chapters.length && start - chapters[chapters.length - 1].start < 10)) return [];
+    chapters.push({ start, name, label: match[1] });
+  }
+  if (chapters.length < 3 || chapters[0].start !== 0 || duration - chapters[chapters.length - 1].start < 10) return [];
+  return chapters.map((chapter, index) => ({ ...chapter, end: chapters[index + 1]?.start ?? duration }));
+}
+
 function videoPresentation(game, metadata) {
   const title = stripHtml(game?.title || "Retro game");
   const generatedTitle = `${title} – ${platformShort(game)} Gameplay & Review | Cheeky Commodore Gamer`;
@@ -267,6 +286,13 @@ function enhanceVideoSection(html, game, videoId, metadata) {
     body = body.replace(buttonRe, button);
   }
 
+  const chapterBlockRe = /<div data-ccg-game-chapters>[\s\S]*?<\/div>/gi;
+  body = body.replace(chapterBlockRe, "");
+  const chapters = verifiedGameChapters(metadata);
+  if (chapters.length && /\bid=(["'])game-video-facade\1/i.test(body)) {
+    const links = chapters.map((chapter) => `<li><a href="https://www.youtube.com/watch?v=${escapeHtml(videoId)}&amp;t=${chapter.start}s" data-ccg-game-chapter="${chapter.start}">${escapeHtml(chapter.label)} — ${escapeHtml(chapter.name)}</a></li>`).join("");
+    body += `<div data-ccg-game-chapters><h3>Video chapters</h3><ol>${links}</ol></div>`;
+  }
   return html.replace(sectionRe, () => `${opening}${body}${match[4]}`);
 }
 
@@ -306,6 +332,16 @@ function enhanceGameGraph(html, game, videoId, metadata) {
     };
     const duration = validDuration(metadata?.duration);
     if (duration) videoObject.duration = duration;
+    const chapters = verifiedGameChapters(metadata);
+    if (chapters.length && /\bid=(["'])game-video-facade\1/i.test(html)) {
+      videoObject.hasPart = chapters.map((chapter) => ({
+        "@type": "Clip",
+        name: chapter.name,
+        startOffset: chapter.start,
+        endOffset: chapter.end,
+        url: `${canonicalUrl}?t=${chapter.start}#game-video-section`
+      }));
+    }
 
     const gameObject = withoutVideo.find((entry) => {
       const types = Array.isArray(entry?.["@type"]) ? entry["@type"] : [entry?.["@type"]];
@@ -420,5 +456,6 @@ module.exports = {
   enhanceVideoSection,
   videoPresentation,
   validDuration,
-  validUploadDate
+  validUploadDate,
+  verifiedGameChapters
 };
