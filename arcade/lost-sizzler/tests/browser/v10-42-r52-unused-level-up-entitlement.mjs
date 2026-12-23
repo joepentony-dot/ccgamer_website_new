@@ -44,7 +44,7 @@ try{
   assert.equal(opened.queued,true,"a stored entitlement must enter the choice queue");
   assert.equal(opened.mode,"levelup","a newly surfaced entitlement must open the level-up panel");
   assert.equal(opened.pending,1,"opening the panel must not consume the entitlement");
-  assert.match(opened.copy,/unused level-up/i,"the panel must describe the stored entitlement");
+  assert.match(opened.copy,/^LEVEL \d+ · 1 POINT AVAILABLE · Choose one attribute$/i,"the panel must describe the one stored entitlement and its action");
 
   await page.locator("#level-up").click({position:{x:4,y:4}});
   await page.waitForFunction(()=>mode==="playing"&&document.getElementById("level-up").classList.contains("hidden"));
@@ -103,7 +103,7 @@ try{
   await page.waitForFunction(()=>mode==="levelup"&&p1.pendingLevels===1,null,{timeout:5000});
   const multi=await page.evaluate(()=>({pending:p1.pendingLevels,copy:UI.levelCopy?.textContent||""}));
   assert.equal(multi.pending,1,"spending one of two earned levels must leave one entitlement");
-  assert.match(multi.copy,/unused level-up/i,"the remaining entitlement must immediately remain selectable");
+  assert.match(multi.copy,/^LEVEL \d+ · 1 POINT AVAILABLE · Choose one attribute$/i,"the remaining entitlement must immediately remain selectable");
   await page.click("#level-up-later");
   await page.waitForFunction(()=>mode==="playing"&&p1.pendingLevels===1);
   const multiDeferred=await page.evaluate(()=>({

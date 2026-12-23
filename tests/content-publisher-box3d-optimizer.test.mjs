@@ -167,3 +167,29 @@ test('failed optional box conversion blocks publication until replacement or rem
   h.doc.dispatchEvent(submit);
   assert.equal(stopped, false);
 });
+
+test('cleared thumbnail cannot reappear after an asynchronous optimisation finishes', async () => {
+  const h = harness();
+  h.thumbnail.files = [sourceImage('old-game.png', 'image/png', 4000, 3000)];
+  const pending = h.api.optimiseSelectedImage();
+  h.thumbnail.files = [];
+  h.slug.value = 'next-game';
+  h.destination.value = 'resources/images/thumbnails/all/next-game.webp';
+  await h.api.optimiseSelectedImage();
+  await pending;
+  assert.deepEqual(h.thumbnail.files, []);
+  assert.equal(h.destination.value, 'resources/images/thumbnails/all/next-game.webp');
+  assert.equal(h.released, 1);
+});
+test('cleared 3D artwork cannot be assigned to a newly selected game', async () => {
+  const h = harness();
+  h.box.files = [sourceImage('old-box.png', 'image/png', 2400, 3600)];
+  const pending = h.api.optimiseBox3dSelectedImage(h.box.status);
+  h.box.files = [];
+  h.slug.value = 'next-game';
+  await h.api.optimiseBox3dSelectedImage(h.box.status);
+  await pending;
+  assert.deepEqual(h.box.files, []);
+  assert.match(h.box.status.textContent, /No optional 3D box selected/);
+  assert.equal(h.released, 1);
+});

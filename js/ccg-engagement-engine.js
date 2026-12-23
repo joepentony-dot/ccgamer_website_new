@@ -661,17 +661,38 @@
         });
     }
 
+    async function resolveSingleGame(suppliedGame) {
+        // Prefer the canonical page event even if it arrives while loading.
+        if (suppliedGame?.title) state.currentGame = suppliedGame;
+        if (state.currentGame) return state.currentGame;
+
+        // Canonical single-game pages already load the full catalogue. Reuse
+        // it rather than competing for bandwidth with another search index.
+        // Legacy routes and missing/failed shared records keep their fallback.
+        if (pageId === "single-game" && typeof window.ccgLoadSharedGames === "function") {
+            try {
+                const games = await window.ccgLoadSharedGames();
+                const game = findGame(Array.isArray(games) ? games : [], state.currentGame);
+                if (game) return game;
+            } catch (error) {
+                // Keep the existing search-index fallback.
+            }
+        }
+
+        if (state.currentGame) return state.currentGame;
+        const games = await loadGames();
+        return findGame(games, state.currentGame || suppliedGame);
+    }
+
     async function enhanceSingleGame(suppliedGame) {
         const isSingleGame = pageId === "single-game"
             || Boolean(document.querySelector(".ccg-page--single-game"))
             || Boolean(currentGameSlug());
         if (!isSingleGame) return;
 
-        // The current page event carries the canonical catalogue record. Never let
-        // an earlier, slower search-index request overwrite it with cached metadata.
-        if (suppliedGame?.title) state.currentGame = suppliedGame;
-        const games = state.currentGame ? [] : await loadGames();
-        const game = findGame(games, state.currentGame || suppliedGame);
+        const resolvedGame = await resolveSingleGame(suppliedGame);
+        // A newer event can arrive between the async result and this render.
+        const game = state.currentGame || resolvedGame;
         if (!game) return;
 
         if (!existingBreadcrumbs()) renderBreadcrumbs(game);

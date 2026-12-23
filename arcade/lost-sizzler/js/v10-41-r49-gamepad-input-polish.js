@@ -130,6 +130,10 @@
     if(!pad||pad.connected===false){releaseSlot(index);return false}
     if(editable()){releaseSlot(index);return false}
     if(!enterContext(index,pad))return false;
+    // R487: game-play's quest dialogue has its own neutral/edge and focus
+    // owner. Keep context transitions (including the neutral handoff back
+    // to gameplay/menu), but never navigate or confirm its buttons twice.
+    if(String(mode||"")==="questdialogue"){releaseSlot(index);return false}
     if(gameplay()){
       if(index===1&&!split()){releaseSlot(index);return false}
       processGameplayPad(index,pad);return true
