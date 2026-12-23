@@ -252,9 +252,24 @@ function prepareTrainingCombat(world,host,run){
     // Use one contiguous five-tile lane. Never create an actor on blocked or hazardous terrain.
     for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
       const cells=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!cells.every(p=>safe(p.x,p.y)))continue;
-      Object.assign(scout,world.r413Training?{x:room.x+room.w-2,y:room.y+room.h-2}:cells[4],{aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
-      supplies.forEach((item,i)=>Object.assign(item,world.r413Training?{x:room.x+room.w-3+i,y:room.y+2}:cells[i+1]));
-      if(world.r413Training){const firearm={id:"training-firearm",kind:"weapon",active:true,x:room.x+room.w-4,y:room.y+2};host.items.push(firearm);supplies.push(firearm)}
+      let scoutCell=cells[4],supplyCells=cells.slice(1,4),firearmCell=null;
+      if(world.r413Training){
+        const reserved=new Set([cells[0].x+","+cells[0].y]);
+        const allocate=(preferred)=>{
+          const candidates=[preferred];
+          for(let yy=room.y+1;yy<room.y+room.h;yy++)for(let xx=room.x+1;xx<room.x+room.w;xx++)candidates.push({x:xx,y:yy});
+          const q=candidates.find(q=>safe(q.x,q.y)&&!reserved.has(q.x+","+q.y));
+          if(q)reserved.add(q.x+","+q.y);
+          return q;
+        };
+        scoutCell=allocate({x:room.x+room.w-2,y:room.y+room.h-2});
+        supplyCells=supplies.map((item,i)=>allocate({x:room.x+room.w-3+i,y:room.y+2}));
+        firearmCell=allocate({x:room.x+room.w-4,y:room.y+2});
+        if(!scoutCell||!firearmCell||supplyCells.some(q=>!q))continue;
+      }
+      Object.assign(scout,scoutCell,{aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
+      supplies.forEach((item,i)=>Object.assign(item,supplyCells[i]));
+      if(firearmCell){const firearm={id:"training-firearm",kind:"weapon",active:true,...firearmCell};host.items.push(firearm);supplies.push(firearm)}
       const entrance=cells[0];
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,enemyId:scout.id,itemIds:supplies.map(it=>it.id),spawn:entrance,collectedIds:[],moved:false,defeated:false,complete:false};
       host.revision=(host.revision||0)+1;
