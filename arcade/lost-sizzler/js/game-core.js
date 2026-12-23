@@ -1016,9 +1016,14 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
     if(next>=0&&next<R491_TRAINING_ORDER.length){
       course.index=next;r491Course=course;
       const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
-      if(!onboarding){r491Course=null;return}
+      const failed=()=>{
+        r491Course=null;
+        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select this lesson from the training menu to retry.";
+      };
+      if(!onboarding){failed();return}
       const old=onboarding.choiceAccepted;onboarding.choiceAccepted=true;
-      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))r491Course=null}
+      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))failed()}
+      catch(error){console.error("[Dungeon Carnage] training transition failed",error);failed()}
       finally{onboarding.choiceAccepted=old}
       return;
     }
