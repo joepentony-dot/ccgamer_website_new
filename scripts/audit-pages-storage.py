@@ -21,6 +21,30 @@ def dependency_inventory(root):
                 result[token].append(rel)
     return result
 
+def legacy_pair_inventory(root):
+    legacy = root / "arcade/lost-sizzler"
+    canonical = root / "arcade/c64-dungeon-carnage"
+    result = {"identical_bytes": 0, "identical_files": 0, "different": [], "legacy_only": [], "by_extension": {}}
+    for p in sorted(legacy.rglob("*")):
+        if not p.is_file() or p.is_symlink():
+            continue
+        rel = p.relative_to(legacy)
+        other = canonical / rel
+        if not other.is_file() or other.is_symlink():
+            result["legacy_only"].append(rel.as_posix())
+            continue
+        with p.open("rb") as a, other.open("rb") as b:
+            same = hashlib.file_digest(a, "sha256").digest() == hashlib.file_digest(b, "sha256").digest()
+        if not same:
+            result["different"].append(rel.as_posix())
+            continue
+        size = p.stat().st_size
+        result["identical_bytes"] += size
+        result["identical_files"] += 1
+        ext = p.suffix.lower() or "(none)"
+        result["by_extension"][ext] = result["by_extension"].get(ext, 0) + size
+    return result
+
 def audit(root):
     groups = collections.defaultdict(list)
     directories = collections.Counter()
@@ -49,6 +73,7 @@ def audit(root):
             "largest_files": sorted(largest, reverse=True)[:100],
             "duplicate_groups": duplicates,
             "dependency_reference_files": dependency_inventory(root),
+            "legacy_pair_inventory": legacy_pair_inventory(root),
             "theoretical_duplicate_bytes": sum(x["theoretical_redundant_bytes"] for x in duplicates),
             "notice": "Identical bytes do not establish safe removal. Preserve URL and runtime contracts. File bytes exclude directory metadata."}
 
