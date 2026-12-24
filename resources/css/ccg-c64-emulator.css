@@ -3409,3 +3409,23 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
 .ccg-c64-panel--library .ccg-c64-library-row select:hover {
   border-color: #7affae;
 }
+
+
+/* Mobile bezel decoration: out of flow, never intercepts gameplay input. */
+.ccg-c64-mobile-bezel-panel {
+  display: none;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .ccg-c64-console.is-mobile-playing.is-mobile-zoomed .ccg-c64-screen-stage > .ccg-c64-mobile-bezel-panel:not([hidden]) {
+    position: absolute;
+    display: block;
+    box-sizing: border-box;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    contain: layout paint;
+  }
+}
