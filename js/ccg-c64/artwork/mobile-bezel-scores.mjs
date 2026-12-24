@@ -10,8 +10,8 @@ export function mobileArenaSummary(model,{personal=null,privateBoard=false}={}){
       rows.push(Object.freeze({rank:row.rank,name:row.name,score:row.score}));
     }
   }
-  const best=Number.isSafeInteger(personal?.best)&&personal.best>=0?personal.best:null;
-  const rank=Number.isSafeInteger(personal?.rank)&&personal.rank>0?personal.rank:null;
+  const best=!privateBoard&&Number.isSafeInteger(personal?.best)&&personal.best>=0?personal.best:null;
+  const rank=!privateBoard&&Number.isSafeInteger(personal?.rank)&&personal.rank>0?personal.rank:null;
   return Object.freeze({rows:Object.freeze(rows),best,rank,
     status:privateBoard?"private":rows.length?"ranked":model?.status==="empty"?"empty":"unavailable"});
 }
