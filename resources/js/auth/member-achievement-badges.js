@@ -366,7 +366,7 @@ async function awardEligibleBadges() {
   return (Array.isArray(data) ? data : []).filter(row => row?.newly_awarded === true).map(row => badgeKey(row.badge_key)).filter(Boolean);
 }
 
-async function loadAchievementData() {
+async function loadAchievementData(expectedUserId) {
   const [catalogResult, badgesResult] = await Promise.all([
     state.client.rpc('get_member_badge_catalog'),
     state.client.rpc('get_my_member_badges')
@@ -375,6 +375,7 @@ async function loadAchievementData() {
   if (catalogResult.error) throw catalogResult.error;
   if (badgesResult.error) throw badgesResult.error;
 
+  if (state.user?.id !== expectedUserId) return null;
   renderAchievements(catalogResult.data, badgesResult.data);
   return {catalog:catalogResult.data,earned:badgesResult.data};
 }
@@ -393,7 +394,9 @@ async function refreshAchievements({ award = false, manual = false } = {}) {
 
   try {
     const newlyAwarded = award ? await awardEligibleBadges() : [];
-    const confirmed = await loadAchievementData();
+    if (state.user?.id !== awardUserId) return;
+    const confirmed = await loadAchievementData(awardUserId);
+    if (!confirmed || state.user?.id !== awardUserId) return;
     if (newlyAwarded.length) {
       try {
         const {mountAchievementNotifications} = await import('../achievement-notification-view.mjs');
@@ -408,7 +411,7 @@ async function refreshAchievements({ award = false, manual = false } = {}) {
           notices?.enqueue({source:'member',key,title:text(entry.badge_name),description:text(entry.badge_description),rarity:entry.badge_category === 'platinum' ? 'platinum' : 'standard'});
         }
       } catch { /* Optional presentation must not affect confirmed awards. */ }
-      document.dispatchEvent(new CustomEvent('ccg:member-achievement-earned'));
+      if (state.user?.id === awardUserId) document.dispatchEvent(new CustomEvent('ccg:member-achievement-earned'));
     }
   } catch (error) {
     if (isMissingSchema(error)) {
@@ -455,6 +458,8 @@ async function init() {
       state.noticeController?.reset();
       state.noticeController = null;
       state.user = null;
+      document.getElementById('memberAchievementGrid')?.replaceChildren();
+      setStatus('Sign in again to view achievements.');
       window.clearTimeout(state.refreshTimer);
     });
     state.authSubscription = authListener?.data?.subscription || null;
