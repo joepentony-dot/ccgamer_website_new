@@ -58,7 +58,16 @@ def main():
         print(f"Lemon cache external literal reference files: {len(external)}")
         for path in external:
             print(f"  EXTERNAL: {path}")
-        if cache.is_dir() and not cache.is_symlink() and not external:
+        # Exact reviewed CLI file only: its sole cache reference is an ignore entry.
+        reviewed = staged / "tools/seo/seo-audit.js"
+        import hashlib
+        known_ignore_only = (external == ["tools/seo/seo-audit.js"]
+            and reviewed.is_file()
+            and hashlib.sha256(reviewed.read_bytes()).hexdigest() == hashlib.sha256((root / "tools/seo/seo-audit.js").read_bytes()).hexdigest()
+            and reviewed.read_text().count("lemon-cache") == 1
+            and "  'data/lemon-cache'," in reviewed.read_text()
+            and "const IGNORE_DIRS = new Set([" in reviewed.read_text())
+        if cache.is_dir() and not cache.is_symlink() and (not external or known_ignore_only):
             before = int(subprocess.check_output(["du","-sb",str(staged)],text=True).split()[0])
             shutil.rmtree(cache)
             for step in selected[1:]:
