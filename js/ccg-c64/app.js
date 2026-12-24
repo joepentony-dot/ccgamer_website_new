@@ -144,7 +144,10 @@ function clearMobileArtwork() {
   mobileArtworkRequest = null;
   mobileArtworkLoaded?.dispose();
   mobileArtworkLoaded = null;
-  for (const panel of mobileBezelPresentation?.panels || []) panel.style.removeProperty("background-image");
+  for (const panel of mobileBezelPresentation?.panels || []) {
+    panel.style.removeProperty("background-image");
+    panel.replaceChildren();
+  }
 }
 async function refreshMobileArtwork() {
   const selection = mobileArtworkSelection;
@@ -168,6 +171,12 @@ async function refreshMobileArtwork() {
     mobileArtworkLoaded = art;
     for (const panel of presentation.panels) {
       panel.style.backgroundImage = 'url("' + art.url + '")';
+      if (panel.dataset.mobileBezelPosition === "upper") {
+        const title = document.createElement("span");
+        title.className = "ccg-c64-mobile-bezel-title";
+        title.textContent = String(selection.entry.title || "").trim();
+        panel.replaceChildren(title);
+      }
     }
   } catch { /* Optional decoration only. */ }
   finally { if (mobileArtworkRequest === request) mobileArtworkRequest = null; }
