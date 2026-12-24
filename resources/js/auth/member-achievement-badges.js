@@ -53,7 +53,9 @@ const state = {
   refreshTimer: null,
   refreshing: false,
   queued: false,
-  sectionObserver: null
+  sectionObserver: null,
+  noticeController: null,
+  authSubscription: null
 };
 
 function text(value) {
@@ -398,6 +400,7 @@ async function refreshAchievements({ award = false, manual = false } = {}) {
         const {data: identity, error: identityError} = await state.client.auth.getUser();
         if (identityError || identity?.user?.id !== awardUserId || state.user?.id !== awardUserId) return;
         const notices = mountAchievementNotifications(document);
+        state.noticeController = notices;
         const earned = new Set((Array.isArray(confirmed.earned) ? confirmed.earned : []).map(row => badgeKey(row.badge_key)));
         for (const key of newlyAwarded) {
           const entry = (Array.isArray(confirmed.catalog) ? confirmed.catalog : []).find(row => badgeKey(row.badge_key) === key);
@@ -446,6 +449,19 @@ async function init() {
     if (error) throw error;
     state.user = data?.user || null;
     if (!state.user) return;
+    const initialUserId = state.user.id;
+    const authListener = state.client.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.id === initialUserId) return;
+      state.noticeController?.reset();
+      state.noticeController = null;
+      state.user = null;
+      window.clearTimeout(state.refreshTimer);
+    });
+    state.authSubscription = authListener?.data?.subscription || null;
+    window.addEventListener('pagehide', event => {
+      state.noticeController?.reset();
+      if (!event.persisted) state.authSubscription?.unsubscribe();
+    });
 
     await refreshAchievements({ award: true });
     window.setTimeout(scheduleAwardCheck, 1400);
