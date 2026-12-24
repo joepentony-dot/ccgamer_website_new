@@ -14,7 +14,11 @@ export function observeMobileBezel({stage,screen,upper,lower,controls=[],win=sta
     const active=media.matches && stage.closest(".ccg-c64-console.is-mobile-playing.is-mobile-zoomed");
     const exclusions=controls.filter(el=>el.getClientRects().length && win.getComputedStyle(el).visibility!=="hidden")
       .map(el=>el.getBoundingClientRect()).filter(r=>r.width>0 && r.height>0);
-    const slots=active?mobileBezelSlots(stage.getBoundingClientRect(),screen.getBoundingClientRect(),{exclusions}):null;
+    // Absolute children are positioned from the inner border edge, not the outer DOMRect.
+    const rect=stage.getBoundingClientRect();
+    const left=rect.left+stage.clientLeft,top=rect.top+stage.clientTop;
+    const bounds={left,top,right:left+stage.clientWidth,bottom:top+stage.clientHeight};
+    const slots=active?mobileBezelSlots(bounds,screen.getBoundingClientRect(),{exclusions}):null;
     apply(upper,slots?.upper);apply(lower,slots?.lower);
   }
   const observer=new win.ResizeObserver(update);
@@ -24,6 +28,8 @@ export function observeMobileBezel({stage,screen,upper,lower,controls=[],win=sta
   const mutation=win.MutationObserver&&consoleElement?new win.MutationObserver(update):null;
   mutation?.observe(consoleElement,{attributes:true,attributeFilter:["class"]});
   media.addEventListener("change",update);
+  win.addEventListener("resize",update);
+  win.visualViewport?.addEventListener("resize",update);
   update();
-  return {refresh:update,dispose(){if(disposed)return;disposed=true;observer.disconnect();mutation?.disconnect();media.removeEventListener("change",update);apply(upper,null);apply(lower,null);}};
+  return {refresh:update,dispose(){if(disposed)return;disposed=true;observer.disconnect();mutation?.disconnect();media.removeEventListener("change",update);win.removeEventListener("resize",update);win.visualViewport?.removeEventListener("resize",update);apply(upper,null);apply(lower,null);}};
 }
