@@ -2,8 +2,14 @@
   "version": 1,
   "channelId": "UCHROCLVcatA449Gg-PoqlKw",
   "source": "youtube-atom-feed",
-  "syncedAt": "2026-12-23T23:00:14.384Z",
+  "syncedAt": "2026-12-24T18:47:07.144Z",
   "videos": [
+    {
+      "id": "Z0EccjTvJfo",
+      "title": "Maria’s Christmas Box (1988) – When Strip Poker Became a Horror Show! #Shorts",
+      "publishedAt": "2026-12-24T14:00:38.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/Z0EccjTvJfo/mqdefault.jpg"
+    },
     {
       "id": "uuDZBwBN3w0",
       "title": "Merry Christmas from Cheeky Commodore Gamer – What a Year!",
@@ -33,12 +39,6 @@
       "title": "Spelunker (C64) – The Most Fragile Video Game Hero EVER?! #Shorts",
       "publishedAt": "2026-12-06T14:30:19.000Z",
       "thumbnail": "https://i.ytimg.com/vi/doz23aDkt7A/mqdefault.jpg"
-    },
-    {
-      "id": "YU-6g-unpyM",
-      "title": "RoboCop (ZX Spectrum) – 1989's Biggest Hit... But Where's the Colour?! #Shorts",
-      "publishedAt": "2026-12-05T14:30:33.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/YU-6g-unpyM/mqdefault.jpg"
     }
   ]
 }
