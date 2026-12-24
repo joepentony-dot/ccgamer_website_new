@@ -4,6 +4,10 @@ export function mountAchievementNotifications(doc=document){
  if(instances.has(doc))return instances.get(doc);
  const win=doc.defaultView;
  if(!doc.body||!win)return null;
+ const css="/resources/css/achievement-notifications.css";
+ if(!doc.querySelector(`link[href="${css}"]`)){
+  const link=doc.createElement("link");link.rel="stylesheet";link.href=css;doc.head.append(link);
+ }
  const host=doc.createElement("aside");host.className="ccg-achievement-notice";host.hidden=true;
  const emblem=doc.createElement("span");emblem.className="ccg-achievement-notice__emblem";emblem.textContent="★";emblem.setAttribute("aria-hidden","true");
  const body=doc.createElement("div");body.className="ccg-achievement-notice__body";body.setAttribute("role","status");body.setAttribute("aria-live","polite");body.setAttribute("aria-atomic","true");
