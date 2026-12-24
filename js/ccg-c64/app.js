@@ -492,7 +492,7 @@ function syncMobileZoom() {
     ? "Disable mobile game zoom"
     : "Enable mobile game zoom");
   if (mobileZoomButton) mobileZoomButton.textContent = zooming ? "ZOOM: ON" : "ZOOM: OFF";
-  if (mobileBezelPresentation) void refreshMobileArtwork();
+  if (typeof mobileBezelPresentation !== "undefined" && mobileBezelPresentation) void refreshMobileArtwork();
 }
 
 function toggleMobileZoom() {
