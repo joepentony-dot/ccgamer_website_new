@@ -3963,6 +3963,42 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
   button.addEventListener("contextmenu", event => event.preventDefault());
 }
 
+// Optional mobile decoration: failure must never prevent emulator boot.
+let mobileBezelPresentation = null;
+let mobileBezelMountPending = false;
+async function mountMobileBezelPresentation() {
+  if (mobileBezelPresentation || mobileBezelMountPending || !screenStage || !screenBezel ||
+      !mobilePlayMedia?.matches) return;
+  mobileBezelMountPending = true;
+  const panels = [];
+  try {
+    const {observeMobileBezel} = await import("./artwork/mobile-bezel-observer.mjs");
+    for (const position of ["upper", "lower"]) {
+      const panel = document.createElement("div");
+      panel.className = "ccg-c64-mobile-bezel-panel";
+      panel.dataset.mobileBezelPosition = position;
+      panel.hidden = true;
+      panel.setAttribute("aria-hidden", "true");
+      panels.push(panel);
+      screenStage.append(panel);
+    }
+    const controls = [...new Set([mobilePlaybar, mobileGameActions, mobileKeyboardPanel,
+      mobileVaultPanel, controlsDeck, actionDeck, touchDpad,
+      ...document.querySelectorAll(".ccg-c64-touch-controls, .ccg-c64-touch-options")].filter(Boolean))];
+    const observer = observeMobileBezel({stage: screenStage, screen: screenBezel,
+      upper: panels[0], lower: panels[1], controls});
+    if (!observer) throw new Error("Mobile bezel observation unavailable");
+    mobileBezelPresentation = {observer, panels};
+  } catch (error) {
+    for (const panel of panels) panel.remove();
+    console.warn("[ccg-c64] Optional mobile bezel unavailable:", error);
+  } finally {
+    mobileBezelMountPending = false;
+  }
+}
+void mountMobileBezelPresentation();
+mobilePlayMedia?.addEventListener?.("change", mountMobileBezelPresentation);
+
 void refreshVaultGameList();
 
 fullscreenButton?.addEventListener("click", async () => {
