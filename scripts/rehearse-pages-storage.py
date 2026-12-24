@@ -44,7 +44,11 @@ def main():
             subprocess.run([sys.executable,str(root/"scripts/audit-pages-storage.py"),str(staged)],stdout=f,check=True)
         import json
         data=json.loads(report.read_text())
-        print(json.dumps({k:v for k,v in data.items() if k!="duplicate_groups"},indent=2))
+        print(json.dumps({k:v for k,v in data.items() if k not in ("duplicate_groups","dependency_reference_files")},indent=2))
+        for token, paths in data["dependency_reference_files"].items():
+            print(f"Reference token {token}: {len(paths)} files")
+            for path in paths[:100]:
+                print(f"  {path}")
         print("Full inventory retained as a workflow artifact; no deployment.")
     finally:
         if staged.exists():
