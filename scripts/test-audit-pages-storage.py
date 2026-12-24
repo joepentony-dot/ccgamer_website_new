@@ -26,6 +26,25 @@ class StorageAuditTests(unittest.TestCase):
             self.assertEqual(result["duplicate_groups"][0]["paths"], ["a/one.webp", "b/two.webp"])
             self.assertEqual(dict(result["extensions"])[".webp"], 9)
 
+    def test_legacy_pair_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            legacy = root / "arcade/lost-sizzler"
+            canonical = root / "arcade/c64-dungeon-carnage"
+            legacy.mkdir(parents=True)
+            canonical.mkdir(parents=True)
+            (legacy / "music.mp3").write_bytes(b"same")
+            (canonical / "music.mp3").write_bytes(b"same")
+            (legacy / "index.html").write_bytes(b"redirect")
+            (canonical / "index.html").write_bytes(b"game")
+            (legacy / "old.txt").write_bytes(b"legacy")
+            result = module.legacy_pair_inventory(root)
+            self.assertEqual(result["identical_bytes"], 4)
+            self.assertEqual(result["identical_files"], 1)
+            self.assertEqual(result["different"], ["index.html"])
+            self.assertEqual(result["legacy_only"], ["old.txt"])
+            self.assertEqual(result["by_extension"], {".mp3": 4})
+
     def test_empty_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             result = module.audit(Path(directory))
