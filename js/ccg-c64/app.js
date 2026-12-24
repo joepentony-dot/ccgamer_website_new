@@ -185,8 +185,8 @@ async function refreshMobileArtwork() {
 
 function clearDesktopArtwork() {
   desktopArtworkGeneration++;
-  mobileArtworkSelection = null;
-  clearMobileArtwork();
+  if (typeof mobileArtworkSelection !== "undefined") mobileArtworkSelection = null;
+  if (typeof clearMobileArtwork === "function") clearMobileArtwork();
   desktopArtworkModule?.unmountDesktopCabinet(screenStage);
 }
 function canMountDesktopArtwork(entry) {
@@ -199,9 +199,11 @@ function canMountDesktopArtwork(entry) {
       String(entry.title || "").toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(name));
 }
 async function mountSelectedDesktopArtwork(entry, bytes) {
-  clearMobileArtwork();
-  mobileArtworkSelection = mobilePlayMedia?.matches ? {entry,bytes,machine} : null;
-  void refreshMobileArtwork();
+  if (typeof mobilePlayMedia !== "undefined" && typeof clearMobileArtwork === "function") {
+    clearMobileArtwork();
+    mobileArtworkSelection = mobilePlayMedia?.matches ? {entry,bytes,machine} : null;
+    if (mobileArtworkSelection) void refreshMobileArtwork();
+  }
   if (!canMountDesktopArtwork(entry)) return;
   const generation = desktopArtworkGeneration;
   const verifiedMachine = machine;
