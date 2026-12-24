@@ -4112,9 +4112,11 @@ async function bootWithHostedFirmware() {
 }
 hostedFirmwareReadyPromise = bootWithHostedFirmware();
 
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
   clearArenaPreview();
+  const restoreSelection = event.persisted ? mobileArtworkSelection : null;
   if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
+  if (restoreSelection) mobileArtworkSelection = restoreSelection;
   releaseAllInput();
   setAudioPaused(true);
   stopFrameLoop();
@@ -4122,6 +4124,7 @@ window.addEventListener("pagehide", () => {
 
 window.addEventListener("pageshow", event => {
   if (!event.persisted || !running || !machine || frameHandle) return;
+  void refreshMobileArtwork();
   setAudioPaused(paused || warpLoadActive);
   if (!document.hidden) sidAudio.resume();
   frameHandle = requestAnimationFrame(frameLoop);
