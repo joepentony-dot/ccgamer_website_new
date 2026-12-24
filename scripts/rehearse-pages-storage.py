@@ -47,8 +47,26 @@ def main():
         print(json.dumps({k:v for k,v in data.items() if k not in ("duplicate_groups","dependency_reference_files")},indent=2))
         for token, paths in data["dependency_reference_files"].items():
             print(f"Reference token {token}: {len(paths)} files")
-            for path in paths[:100]:
+            for path in paths:
+                if path.startswith(("data/lemon-cache/", "arcade/lost-sizzler/", "arcade/c64-dungeon-carnage/")):
+                    continue
                 print(f"  {path}")
+        # Measure a reversible cache-only exclusion in disposable staging.
+        cache = staged / "data/lemon-cache"
+        external = [p for p in data["dependency_reference_files"]["lemon-cache"]
+                    if not p.startswith("data/lemon-cache/")]
+        print(f"Lemon cache external literal reference files: {len(external)}")
+        for path in external:
+            print(f"  EXTERNAL: {path}")
+        if cache.is_dir() and not cache.is_symlink() and not external:
+            before = int(subprocess.check_output(["du","-sb",str(staged)],text=True).split()[0])
+            shutil.rmtree(cache)
+            for step in selected[1:]:
+                subprocess.run(["bash","-euo","pipefail","-c",step["run"]],cwd=root,check=True)
+            after = int(subprocess.check_output(["du","-sb",str(staged)],text=True).split()[0])
+            print(f"Experimental cache exclusion: {before} -> {after} bytes; recovered {before-after} bytes. No deployment.")
+        else:
+            print("Cache exclusion experiment withheld: external references or missing directory.")
         print("Full inventory retained as a workflow artifact; no deployment.")
     finally:
         if staged.exists():
