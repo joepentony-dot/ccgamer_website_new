@@ -1,0 +1,23 @@
+name: Universal Achievement Notifications
+on:
+  pull_request:
+    paths:
+      - 'resources/js/achievement-notification-*.mjs'
+      - 'resources/js/auth/member-achievement-badges.js'
+      - 'resources/css/achievement-notifications.css'
+      - 'tests/achievement-notification-*.test.mjs'
+      - '.github/workflows/achievement-notifications.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/achievement-notification-queue.test.mjs
+      - run: node --check resources/js/achievement-notification-view.mjs
+      - run: node --input-type=module --check < resources/js/auth/member-achievement-badges.js
