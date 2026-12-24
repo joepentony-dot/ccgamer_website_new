@@ -134,8 +134,49 @@ const screenStage = document.querySelector(".ccg-c64-screen-stage");
 // No manifest, import, styling or image network work on mobile or Arena.
 let desktopArtworkGeneration = 0;
 let desktopArtworkModule = null;
+let mobileBezelPresentation = null;
+let mobileBezelMountPending = false;
+let mobileArtworkSelection = null;
+let mobileArtworkRequest = null;
+let mobileArtworkLoaded = null;
+function clearMobileArtwork() {
+  mobileArtworkRequest?.abort();
+  mobileArtworkRequest = null;
+  mobileArtworkLoaded?.dispose();
+  mobileArtworkLoaded = null;
+  for (const panel of mobileBezelPresentation?.panels || []) panel.style.removeProperty("background-image");
+}
+async function refreshMobileArtwork() {
+  const selection = mobileArtworkSelection;
+  const presentation = mobileBezelPresentation;
+  const eligible = () => Boolean(selection && presentation && mobileArtworkSelection === selection &&
+    mobileBezelPresentation === presentation && mobilePlayConsole?.classList.contains("is-mobile-zoomed") &&
+    window.matchMedia?.("(pointer: coarse) and (orientation: portrait)")?.matches &&
+    running && activeLibraryEntryId === selection.entry.id &&
+    currentSessionGame.gameKey === "library:" + selection.entry.id);
+  if (!eligible()) { clearMobileArtwork(); return; }
+  if (mobileArtworkRequest || mobileArtworkLoaded) return;
+  const request = new AbortController();
+  mobileArtworkRequest = request;
+  try {
+    const {loadMobileBezelArtwork} = await import("./artwork/mobile-bezel-artwork.mjs");
+    const current = () => eligible() && mobileArtworkRequest === request && !request.signal.aborted;
+    const art = await loadMobileBezelArtwork({entry:selection.entry,bytes:selection.bytes,
+      win:window,isCurrent:current,signal:request.signal});
+    if (!current()) { art?.dispose(); return; }
+    if (!art) return;
+    mobileArtworkLoaded = art;
+    for (const panel of presentation.panels) {
+      panel.style.backgroundImage = 'url("' + art.url + '")';
+    }
+  } catch { /* Optional decoration only. */ }
+  finally { if (mobileArtworkRequest === request) mobileArtworkRequest = null; }
+}
+
 function clearDesktopArtwork() {
   desktopArtworkGeneration++;
+  mobileArtworkSelection = null;
+  clearMobileArtwork();
   desktopArtworkModule?.unmountDesktopCabinet(screenStage);
 }
 function canMountDesktopArtwork(entry) {
@@ -148,6 +189,9 @@ function canMountDesktopArtwork(entry) {
       String(entry.title || "").toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(name));
 }
 async function mountSelectedDesktopArtwork(entry, bytes) {
+  clearMobileArtwork();
+  mobileArtworkSelection = {entry,bytes};
+  void refreshMobileArtwork();
   if (!canMountDesktopArtwork(entry)) return;
   const generation = desktopArtworkGeneration;
   const verifiedMachine = machine;
@@ -439,6 +483,7 @@ function syncMobileZoom() {
     ? "Disable mobile game zoom"
     : "Enable mobile game zoom");
   if (mobileZoomButton) mobileZoomButton.textContent = zooming ? "ZOOM: ON" : "ZOOM: OFF";
+  if (mobileBezelPresentation) void refreshMobileArtwork();
 }
 
 function toggleMobileZoom() {
@@ -3964,8 +4009,7 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
 }
 
 // Optional mobile decoration: failure must never prevent emulator boot.
-let mobileBezelPresentation = null;
-let mobileBezelMountPending = false;
+
 async function mountMobileBezelPresentation() {
   if (mobileBezelPresentation || mobileBezelMountPending || !screenStage || !screenBezel ||
       !mobilePlayMedia?.matches) return;
@@ -3989,6 +4033,9 @@ async function mountMobileBezelPresentation() {
       upper: panels[0], lower: panels[1], controls});
     if (!observer) throw new Error("Mobile bezel observation unavailable");
     mobileBezelPresentation = {observer, panels};
+    const portrait = window.matchMedia('(pointer: coarse) and (orientation: portrait)');
+    portrait.addEventListener?.('change', refreshMobileArtwork);
+    void refreshMobileArtwork();
   } catch (error) {
     for (const panel of panels) panel.remove();
     console.warn("[ccg-c64] Optional mobile bezel unavailable:", error);
