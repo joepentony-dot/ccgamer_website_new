@@ -106,7 +106,12 @@ jobs:
           fi
 
           if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            # A shallow fetch of an already-present baseline truncates the
+            # history needed by Git-derived sitemap content dates.
+            if ! git cat-file -e "$BASE_SHA^{commit}"; then
+              git fetch --no-tags origin "$BASE_SHA"
+            fi
+            test "$(git rev-parse --is-shallow-repository)" = false
             git show "$BASE_SHA:tools/seo/static-pages.json" > /tmp/phase4d-baseline/static-pages.json
             git show "$BASE_SHA:sitemap.xml" > /tmp/phase4d-baseline/sitemap.xml
             git show "$BASE_SHA:sitemap-pages.xml" > /tmp/phase4d-baseline/sitemap-pages.xml

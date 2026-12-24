@@ -79,7 +79,7 @@ function latestLastmodFromSitemap(filename) {
   return dates.at(-1) || "";
 }
 
-function readAdditionalSitemaps() {
+function readAdditionalSitemaps(commerceLastmod) {
   const entriesByFilename = new Map();
 
   if (fs.existsSync(sitemapIndexPath)) {
@@ -100,7 +100,9 @@ function readAdditionalSitemaps() {
 
       entriesByFilename.set(filename, {
         loc,
-        lastmod: String(match[2] || "").trim() || latestLastmodFromSitemap(filename),
+        lastmod: filename === "sitemap-commerce.xml" && commerceLastmod
+          ? commerceLastmod
+          : String(match[2] || "").trim() || latestLastmodFromSitemap(filename),
       });
     }
   }
@@ -111,7 +113,8 @@ function readAdditionalSitemaps() {
 
     entriesByFilename.set(filename, {
       loc: `${SITE_ORIGIN}/${filename}`,
-      lastmod: latestLastmodFromSitemap(filename),
+      lastmod: filename === "sitemap-commerce.xml" && commerceLastmod
+        ? commerceLastmod : latestLastmodFromSitemap(filename),
     });
     console.log(`[generate-sitemaps] Discovered unindexed local child sitemap: ${filename}`);
   }
@@ -209,7 +212,12 @@ const finalPass = process.argv.includes("--final-pass");
 // Composer synchronization rewrites page metadata and invalidates the later
 // authoritative SEO opportunity plan; it belongs to the initial pass only.
 if (!finalPass) synchronizeComposerArchives();
-const additionalSitemaps = readAdditionalSitemaps();
+// The commerce child is curated separately; refresh only its content dates
+// before preserving its location and newest date in the regenerated index.
+const commerceLastmod = fs.existsSync(path.join(repoRoot, "sitemap-commerce.xml"))
+  ? require("../tools/seo/commerce-sitemap-lastmod.js").refreshCommerceSitemapLastmods(repoRoot)
+  : null;
+const additionalSitemaps = readAdditionalSitemaps(commerceLastmod);
 require("../tools/seo/generate-sitemap.js");
 pruneUnmaterializedRetroHubUrls();
 restoreAdditionalSitemaps(additionalSitemaps);
