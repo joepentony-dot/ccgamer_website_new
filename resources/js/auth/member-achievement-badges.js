@@ -384,6 +384,7 @@ async function refreshAchievements({ award = false, manual = false } = {}) {
     return;
   }
 
+  const awardUserId = state.user.id;
   state.refreshing = true;
   state.queued = false;
   setStatus(manual ? 'Checking current activity…' : 'Updating achievements…');
@@ -394,6 +395,8 @@ async function refreshAchievements({ award = false, manual = false } = {}) {
     if (newlyAwarded.length) {
       try {
         const {mountAchievementNotifications} = await import('../achievement-notification-view.mjs');
+        const {data: identity, error: identityError} = await state.client.auth.getUser();
+        if (identityError || identity?.user?.id !== awardUserId || state.user?.id !== awardUserId) return;
         const notices = mountAchievementNotifications(document);
         const earned = new Set((Array.isArray(confirmed.earned) ? confirmed.earned : []).map(row => badgeKey(row.badge_key)));
         for (const key of newlyAwarded) {
