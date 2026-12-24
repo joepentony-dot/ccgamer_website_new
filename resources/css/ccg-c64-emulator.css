@@ -3304,6 +3304,94 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.75fr) minmax(0, 1.4fr);
 }
 
+
+
+/* Mobile bezel decoration: out of flow, never intercepts gameplay input. */
+.ccg-c64-mobile-bezel-panel {
+  display: none;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .ccg-c64-console.is-mobile-playing.is-mobile-zoomed .ccg-c64-screen-stage > .ccg-c64-mobile-bezel-panel:not([hidden]) {
+    position: absolute;
+    display: block;
+    box-sizing: border-box;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    contain: layout paint;
+  }
+}
+
+/* Distinct crops from one verified cabinet image; no extra image assets. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] {
+    background-position: center top;
+  }
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="lower"] {
+    background-position: center bottom;
+  }
+  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-title {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 0.25rem 0.65rem;
+    color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,0.9));
+    font-size: clamp(0.75rem, 3.4vw, 1.1rem);
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Compact read-only scores: never expand the gameplay stage. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-scores {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 3px 8px;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: rgba(5, 9, 18, 0.78);
+    color: #f4f6ff;
+    font-size: clamp(10px, 2.8vw, 14px);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] .ccg-c64-mobile-bezel-scores {
+    inset: 0 0 auto;
+  }
+  .ccg-c64-mobile-bezel-scores > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ccg-c64-mobile-bezel-scores > div > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ccg-c64-mobile-bezel-scores > div > strong {
+    flex: none;
+    color: #f5ce76;
+    white-space: nowrap;
+  }
+}
+
 /* Owner-approved FIND A GAME green beacon — 15 October 2026.
    Colour-only, scoped to the existing emulator library section.
    All layout, hidden states, touch targets and the LOAD mechanism remain owned
@@ -3408,91 +3496,4 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
 .ccg-c64-panel--library .ccg-c64-library-row button:hover:not(:disabled),
 .ccg-c64-panel--library .ccg-c64-library-row select:hover {
   border-color: #7affae;
-}
-
-
-/* Mobile bezel decoration: out of flow, never intercepts gameplay input. */
-.ccg-c64-mobile-bezel-panel {
-  display: none;
-}
-@media (pointer: coarse) and (orientation: portrait) {
-  .ccg-c64-console.is-mobile-playing.is-mobile-zoomed .ccg-c64-screen-stage > .ccg-c64-mobile-bezel-panel:not([hidden]) {
-    position: absolute;
-    display: block;
-    box-sizing: border-box;
-    overflow: hidden;
-    pointer-events: none;
-    user-select: none;
-    background-position: center;
-    background-size: cover;
-    background-repeat: no-repeat;
-    contain: layout paint;
-  }
-}
-
-/* Distinct crops from one verified cabinet image; no extra image assets. */
-@media (pointer: coarse) and (orientation: portrait) {
-  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] {
-    background-position: center top;
-  }
-  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="lower"] {
-    background-position: center bottom;
-  }
-  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-title {
-    position: absolute;
-    inset: auto 0 0;
-    padding: 0.25rem 0.65rem;
-    color: #fff;
-    background: linear-gradient(transparent, rgba(0,0,0,0.9));
-    font-size: clamp(0.75rem, 3.4vw, 1.1rem);
-    font-weight: 700;
-    line-height: 1.2;
-    text-align: center;
-    text-shadow: 0 1px 3px #000;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-/* Compact read-only scores: never expand the gameplay stage. */
-@media (pointer: coarse) and (orientation: portrait) {
-  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-scores {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    padding: 3px 8px;
-    box-sizing: border-box;
-    overflow: hidden;
-    background: rgba(5, 9, 18, 0.78);
-    color: #f4f6ff;
-    font-size: clamp(10px, 2.8vw, 14px);
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
-  }
-  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] .ccg-c64-mobile-bezel-scores {
-    inset: 0 0 auto;
-  }
-  .ccg-c64-mobile-bezel-scores > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    min-width: 0;
-  }
-  .ccg-c64-mobile-bezel-scores > div > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ccg-c64-mobile-bezel-scores > div > strong {
-    flex: none;
-    color: #f5ce76;
-    white-space: nowrap;
-  }
 }
