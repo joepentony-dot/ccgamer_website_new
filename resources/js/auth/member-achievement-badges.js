@@ -361,7 +361,7 @@ async function awardEligibleBadges() {
     target_user_id: state.user.id
   });
   if (error) throw error;
-  return (Array.isArray(data) ? data : []).some((row) => row?.newly_awarded === true);
+  return (Array.isArray(data) ? data : []).filter(row => row?.newly_awarded === true).map(row => badgeKey(row.badge_key)).filter(Boolean);
 }
 
 async function loadAchievementData() {
@@ -374,6 +374,7 @@ async function loadAchievementData() {
   if (badgesResult.error) throw badgesResult.error;
 
   renderAchievements(catalogResult.data, badgesResult.data);
+  return {catalog:catalogResult.data,earned:badgesResult.data};
 }
 
 async function refreshAchievements({ award = false, manual = false } = {}) {
@@ -388,9 +389,19 @@ async function refreshAchievements({ award = false, manual = false } = {}) {
   setStatus(manual ? 'Checking current activity…' : 'Updating achievements…');
 
   try {
-    const newlyAwarded = award ? await awardEligibleBadges() : false;
-    await loadAchievementData();
-    if (newlyAwarded) {
+    const newlyAwarded = award ? await awardEligibleBadges() : [];
+    const confirmed = await loadAchievementData();
+    if (newlyAwarded.length) {
+      try {
+        const {mountAchievementNotifications} = await import('../achievement-notification-view.mjs');
+        const notices = mountAchievementNotifications(document);
+        const earned = new Set((Array.isArray(confirmed.earned) ? confirmed.earned : []).map(row => badgeKey(row.badge_key)));
+        for (const key of newlyAwarded) {
+          const entry = (Array.isArray(confirmed.catalog) ? confirmed.catalog : []).find(row => badgeKey(row.badge_key) === key);
+          if (!entry || !earned.has(key)) continue;
+          notices?.enqueue({source:'member',key,title:text(entry.badge_name),description:text(entry.badge_description),rarity:entry.badge_category === 'platinum' ? 'platinum' : 'standard'});
+        }
+      } catch { /* Optional presentation must not affect confirmed awards. */ }
       document.dispatchEvent(new CustomEvent('ccg:member-achievement-earned'));
     }
   } catch (error) {
