@@ -26,15 +26,19 @@ export function renderMobileBezelScores({upper,lower,model,personal,privateBoard
 // A session-scoped sink for the Arena owner to supply existing validated updates.
 // Never reads DOM score text, starts a transport, or accepts a stale session.
 export function createMobileBezelScoreSink({getPanels,isCurrent}){
- let disposed=false,latest=null;
+ let disposed=false,latest=null,owned=[];
  function clear(){
-  for(const panel of getPanels()||[])panel.querySelector(".ccg-c64-mobile-bezel-scores")?.remove();
+  for(const node of owned)node.remove();
+  owned=[];
  }
  function refresh(){
   if(disposed||!isCurrent()){clear();return false;}
   const [upper,lower]=getPanels()||[];
   if(!latest||!upper||!lower)return false;
-  return renderMobileBezelScores({upper,lower,...latest});
+  clear();
+  const result=renderMobileBezelScores({upper,lower,...latest});
+  owned=[upper,lower].map(panel=>panel.querySelector(".ccg-c64-mobile-bezel-scores")).filter(Boolean);
+  return result;
  }
  return Object.freeze({
   publish({model,personal=null,privateBoard=false}={}){
