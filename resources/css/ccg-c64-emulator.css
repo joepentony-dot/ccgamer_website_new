@@ -3454,3 +3454,45 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
     text-overflow: ellipsis;
   }
 }
+
+/* Compact read-only scores: never expand the gameplay stage. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-scores {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 3px 8px;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: rgba(5, 9, 18, 0.78);
+    color: #f4f6ff;
+    font-size: clamp(10px, 2.8vw, 14px);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] .ccg-c64-mobile-bezel-scores {
+    inset: 0 0 auto;
+  }
+  .ccg-c64-mobile-bezel-scores > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ccg-c64-mobile-bezel-scores > div > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ccg-c64-mobile-bezel-scores > div > strong {
+    flex: none;
+    color: #f5ce76;
+    white-space: nowrap;
+  }
+}
