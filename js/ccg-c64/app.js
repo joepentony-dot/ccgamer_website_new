@@ -146,7 +146,7 @@ function clearMobileArtwork() {
   mobileArtworkLoaded = null;
   for (const panel of mobileBezelPresentation?.panels || []) {
     panel.style.removeProperty("background-image");
-    panel.replaceChildren();
+    panel.querySelector(".ccg-c64-mobile-bezel-title")?.remove();
   }
 }
 async function refreshMobileArtwork() {
@@ -155,7 +155,7 @@ async function refreshMobileArtwork() {
   const eligible = () => Boolean(selection && presentation && mobileArtworkSelection === selection &&
     mobileBezelPresentation === presentation && mobilePlayConsole?.classList.contains("is-mobile-zoomed") &&
     window.matchMedia?.("(pointer: coarse) and (orientation: portrait)")?.matches &&
-    running && activeLibraryEntryId === selection.entry.id &&
+    running && machine === selection.machine && activeLibraryEntryId === selection.entry.id &&
     currentSessionGame.gameKey === "library:" + selection.entry.id);
   if (!eligible()) { clearMobileArtwork(); return; }
   if (mobileArtworkRequest || mobileArtworkLoaded) return;
@@ -175,7 +175,8 @@ async function refreshMobileArtwork() {
         const title = document.createElement("span");
         title.className = "ccg-c64-mobile-bezel-title";
         title.textContent = String(selection.entry.title || "").trim();
-        panel.replaceChildren(title);
+        panel.querySelector(".ccg-c64-mobile-bezel-title")?.remove();
+        panel.append(title);
       }
     }
   } catch { /* Optional decoration only. */ }
@@ -199,7 +200,7 @@ function canMountDesktopArtwork(entry) {
 }
 async function mountSelectedDesktopArtwork(entry, bytes) {
   clearMobileArtwork();
-  mobileArtworkSelection = {entry,bytes};
+  mobileArtworkSelection = mobilePlayMedia?.matches ? {entry,bytes,machine} : null;
   void refreshMobileArtwork();
   if (!canMountDesktopArtwork(entry)) return;
   const generation = desktopArtworkGeneration;
