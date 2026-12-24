@@ -13,3 +13,8 @@ test('hides panels on tight screens',()=>{
 test('rejects overflowing gameplay',()=>{
  assert.equal(mobileBezelSlots({left:0,top:0,right:320,bottom:250},{left:0,top:-1,right:320,bottom:240}),null);
 });
+test('rejects unsafe geometry options',()=>{
+ const s={left:0,top:0,right:320,bottom:500};
+ const g={left:0,top:100,right:320,bottom:350};
+ for(const options of [{gap:-1},{gap:NaN},{minHeight:0},{minHeight:Infinity}]) assert.equal(mobileBezelSlots(s,g,options),null);
+});
