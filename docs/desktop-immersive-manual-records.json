@@ -1,0 +1,2269 @@
+{
+  "version": 1,
+  "archiveSHA256": "efcdc4f9dd6fe7b9adcb65e72196a13d35c0cb3caceb79c45082da73f12c053d",
+  "productionApproved": false,
+  "records": [
+    {
+      "slug": "720-degrees",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1987 U.S. Gold European C64 title 720\u00b0; catalogue spells out Degrees",
+      "record": {
+        "databaseId": "420310",
+        "title": "720\u00b0 (European Version)",
+        "year": "1987",
+        "publisher": "U.S. Gold",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "282791d0-90e6-4e82-a454-b7b0234c3c35.jpg",
+            "region": "Europe",
+            "crc32": "3850038032"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "7bfbd99b-b10c-440e-85b2-0e666ea3a417.jpg",
+            "region": "Spain",
+            "crc32": "521908810"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "r2_49b06990-05a8-4018-b5ad-3710d627c410.png",
+            "region": "Europe",
+            "crc32": "2241613791"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "airwolf",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1985 Elite C64 record, not Antsoft Air Wolf",
+      "record": {
+        "databaseId": "10352",
+        "title": "Airwolf",
+        "year": "1985",
+        "publisher": "Elite Systems",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "27ab77c4-6313-4975-baea-c433d7c84dcc.jpg",
+            "region": "Europe",
+            "crc32": "1855439157"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "f8c698bc-6fe9-47c2-809d-2f5b1a47c29e.jpg",
+            "region": "France",
+            "crc32": "726373220"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "b470581b-79f9-4977-8f9e-690495cd4bfe.jpg",
+            "region": "United Kingdom",
+            "crc32": "180494493"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "65b1d059-6364-4bdd-b515-1c6a4496fddd.jpg",
+            "region": "United Kingdom",
+            "crc32": "3398287872"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "30099f3b-533c-4ea1-a9df-01dee4753b8c.png",
+            "region": "Europe",
+            "crc32": "949747430"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "27110b6e-d3f9-483c-b090-f45583422f2f.jpg",
+            "region": "United Kingdom",
+            "crc32": "1778753827"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "f9bd1b4f-7214-40f9-bfcb-280b09ec49d5.png",
+            "region": "Europe",
+            "crc32": "2255334341"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "195bb23a-9b0b-4650-8d5b-fc37beb2ae70.png",
+            "region": null,
+            "crc32": "2777149509"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "72b0211f-0c75-43b0-8f7d-1d1d1c8ec8c0.png",
+            "region": null,
+            "crc32": "3595600915"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e18efd88-29f4-4a12-b5d2-ec03d85470ed.png",
+            "region": null,
+            "crc32": "2729195308"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_be960748-0de3-40c7-bf32-691542328f4e.png",
+            "region": "Europe",
+            "crc32": "14465398"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "automania",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 Mikro-Gen Automania: Manic Mechanic",
+      "record": {
+        "databaseId": "29700",
+        "title": "Automania: Manic Mechanic",
+        "year": "1984",
+        "publisher": "Mikro-Gen",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "56b121b6-6f9d-4f03-928a-5cc889d9570c.png",
+            "region": "Europe",
+            "crc32": "4265729022"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "4cb4f02c-975a-4a6f-8fbe-ab7705fffde7.png",
+            "region": null,
+            "crc32": "1821120842"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "beach-head-2",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1985 Access sequel with full subtitle, not original Beach-Head",
+      "record": {
+        "databaseId": "24323",
+        "title": "Beach-Head II: The Dictator Strikes Back",
+        "year": "1985",
+        "publisher": "Access Software",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "90036599-05f7-47a3-8642-bfc20ead488e.jpg",
+            "region": "Europe",
+            "crc32": "3613992519"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "759e6215-754d-45cb-bb24-1c1da165fa48.jpg",
+            "region": "Europe",
+            "crc32": "927237233"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "f660e091-12dc-4fe7-a873-f09e3c2c2562.jpg",
+            "region": "North America",
+            "crc32": "2705235984"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "8f825657-1717-4c4e-b802-cead67d17992.jpg",
+            "region": "The Netherlands",
+            "crc32": "927237233"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "7088c4c6-e481-4340-a8e7-f7f6d390ec7e.jpg",
+            "region": "Europe",
+            "crc32": "593103098"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "90712b86-02c3-4440-9abe-78bd69fadfc0.jpg",
+            "region": "North America",
+            "crc32": "1413781489"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "a2a8831d-43e6-441f-9888-6fb24b8608e8.png",
+            "region": "Europe",
+            "crc32": "2786090561"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "31a8d669-dca3-4c37-8de1-7b8dc34fe852.png",
+            "region": "North America",
+            "crc32": "87382591"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "ac10da06-dcbc-41ab-a598-54f6893738ce.png",
+            "region": null,
+            "crc32": "298480281"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "89171bb6-9af9-4e19-9b89-0dc3e5df400d.png",
+            "region": "Europe",
+            "crc32": "2460953831"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "bionic-commando",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "Verified native cartridge title: Commodore version by Software Creations, produced by GO!, copyright 1987 Capcom. European PAL edition, not different NTSC release.",
+      "record": {
+        "databaseId": "6509",
+        "title": "Bionic Commando (PAL Version)",
+        "year": "1988",
+        "publisher": "Kixx",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "e9c90a54-df7c-448a-9195-e7b554df6f03.jpg",
+            "region": "Europe",
+            "crc32": "3736540286"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "ac7a3015-327b-4e59-8854-dcf4e13dd8b1.jpg",
+            "region": "Europe",
+            "crc32": "212783757"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "f7f5b3f2-daab-4610-8ebc-2605debd558b.jpg",
+            "region": "Europe",
+            "crc32": "2393772964"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "2a894dce-658a-4751-a8dc-5137259f3f33.png",
+            "region": null,
+            "crc32": "520470686"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_bc034cd0-4f5a-4619-b6c8-2613470b9456.png",
+            "region": "Europe",
+            "crc32": "2056459871"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "black-knight",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 Interdisc version, not 1996 TimSoft",
+      "record": {
+        "databaseId": "138457",
+        "title": "Black Knight (Interdisc)",
+        "year": "1984",
+        "publisher": "Interdisc",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "eff75937-33c8-4025-8081-468d948ab411.png",
+            "region": "Europe",
+            "crc32": "4101079623"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "bb8f07ed-7386-4801-b98e-ebae442c447c.png",
+            "region": "Australia",
+            "crc32": "2054172159"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "77306d02-9366-4c57-880e-b5a4b074270b.png",
+            "region": null,
+            "crc32": "1029630227"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "blockbusters",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1988 TV Games edition, not Macsen or Markt & Technik",
+      "record": {
+        "databaseId": "158342",
+        "title": "Blockbusters (TV Games)",
+        "year": "1988",
+        "publisher": "TV Games",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "a46193f3-0dc7-44c7-af7f-0753559ba961.jpg",
+            "region": "Europe",
+            "crc32": "200223534"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "f0fc1a0a-e569-4fcd-a4a0-e5f3f0e7503e.jpg",
+            "region": "Europe",
+            "crc32": "2572079025"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "boulder-dash",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 First Star original, not Boulder Dash Plus",
+      "record": {
+        "databaseId": "6438",
+        "title": "Boulder Dash",
+        "year": "1984",
+        "publisher": "First Star Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "6092b945-8449-49c0-bb36-9305da0aafd1.jpg",
+            "region": "United Kingdom",
+            "crc32": "3694322674"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "629d508d-280d-43f2-ac62-884a2cb18432.jpg",
+            "region": "North America",
+            "crc32": "3545499161"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "0f986732-5e70-49fe-8dc4-4e60e74faff5.jpg",
+            "region": "United Kingdom",
+            "crc32": "1763258387"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "f6d07c83-0989-4ea5-8422-cdf574a1ba5f.jpg",
+            "region": "North America",
+            "crc32": "4213439686"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "70e604e4-69bb-478c-ab53-8093c254e572.jpg",
+            "region": "North America",
+            "crc32": "3498539529"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "7e66379e-87df-41a5-9575-21b192b6db70.jpg",
+            "region": "Europe",
+            "crc32": "2895236951"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "0e2b8af7-601f-4cc5-ae3d-6d063002ee9b.jpg",
+            "region": "United Kingdom",
+            "crc32": "1145165659"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "5c7aacea-d051-4806-9ec3-44630b0422f0.jpg",
+            "region": "North America",
+            "crc32": "2386580537"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "8e658f56-5bb3-49ac-a2c9-86108bb470d0.png",
+            "region": "World",
+            "crc32": "2780478807"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "105f5221-60c8-4c8d-bb40-9f113b37bbf8.png",
+            "region": "United Kingdom",
+            "crc32": "3773813466"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "93707789-7ffb-432c-a7b9-79c70cacedfe.jpg",
+            "region": null,
+            "crc32": "3827991796"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "card-sharks",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "Accolade record matches catalogue publisher; year differs, review edition before promotion",
+      "record": {
+        "databaseId": "140296",
+        "title": "Card Sharks (Accolade)",
+        "year": "1987",
+        "publisher": "Accolade",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "1579b1a7-43ad-4ac0-8780-081eeaf363fd.jpg",
+            "region": "North America",
+            "crc32": "2059458857"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "abfa5191-3e37-4120-9aec-9e3acdc35253.png",
+            "region": "North America",
+            "crc32": "1999968624"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "affad73e-61d1-48ba-9ff1-8d12efcaf10b.png",
+            "region": null,
+            "crc32": "3203867169"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "chopper",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1985 Creative Sparks Chopper, not 1990 Aircop 2000; catalogue Sparklers line requires edition review",
+      "record": {
+        "databaseId": "140660",
+        "title": "Chopper (Creative Sparks)",
+        "year": "1985",
+        "publisher": "Creative Sparks",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "aab2d2e0-3eb7-4b00-bcc7-955bc7d25056.png",
+            "region": "United Kingdom",
+            "crc32": "3190706397"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "328c758c-7fde-405c-b27d-6570975f9e83.jpg",
+            "region": "United Kingdom",
+            "crc32": "1887405783"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "26e21586-de41-441e-a6be-6615dedc9685.png",
+            "region": null,
+            "crc32": "3239245935"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "cliff-hanger",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 New Generation Software original, not Ion",
+      "record": {
+        "databaseId": "32047",
+        "title": "Cliff Hanger",
+        "year": "1984",
+        "publisher": "New Generation Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "6c74ad39-83ae-4397-af50-16ef173b991c.jpg",
+            "region": "Europe",
+            "crc32": "3298755270"
+          },
+          {
+            "type": "Banner",
+            "filename": "1d79eab6-d475-41f2-93ba-ab93be2cd884.png",
+            "region": "Europe",
+            "crc32": "207106293"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "1011c38a-6e9a-49ad-b197-5db5652d40df.png",
+            "region": "Europe",
+            "crc32": "2166350859"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "80439344-9f7a-4ae2-969a-d1825701adcd.png",
+            "region": "Europe",
+            "crc32": "1750217040"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "cobra",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1986 Ocean movie game titled Stallone: Cobra",
+      "record": {
+        "databaseId": "25469",
+        "title": "Stallone: Cobra",
+        "year": "1986",
+        "publisher": "Ocean Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "1352c073-cdab-4cb7-860b-77f66b65d016.jpg",
+            "region": "United Kingdom",
+            "crc32": "3888503457"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "e5c72626-e9c4-4506-8ee3-4f0ec4ddc6b3.jpg",
+            "region": "Europe",
+            "crc32": "2129286383"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "e1fe4da8-7629-44eb-9cb3-942f9dd47ee3.jpg",
+            "region": "Europe",
+            "crc32": "3031746889"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "212cf305-1ba3-443c-8e6c-aa6f4c096bfa.jpg",
+            "region": "Spain",
+            "crc32": "1514437926"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "991fa883-f8b2-464e-a8ee-1fe5dc521a44.jpg",
+            "region": "Europe",
+            "crc32": "1934505920"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "r2_c72838ba-ecc1-4aa3-9fbc-da07a7fd463e.jpg",
+            "region": "Europe",
+            "crc32": "3794267875"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "r2_7c1e1c35-2b52-416c-a1de-b5fb830c89db.png",
+            "region": "Europe",
+            "crc32": "1179892677"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "4c8d47c7-6766-4757-8232-2a6ea7163c45.jpg",
+            "region": null,
+            "crc32": "2679064311"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "congo-bongo",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "Verified native 1983 Sega copyright title screen and cartridge media; version 1, not 1985 disk edition.",
+      "record": {
+        "databaseId": "181901",
+        "title": "Congo Bongo (Version 1)",
+        "year": "1983",
+        "publisher": "Sega Enterprises",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "d1d90290-4a2b-48f1-8a88-00d115ca3a99.jpg",
+            "region": "North America",
+            "crc32": "315196763"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e43cefc1-f842-4f42-b0cd-bc84395e4ecb.png",
+            "region": null,
+            "crc32": "2094857202"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "countdown-to-meltdown",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "Exact 1984 title; MAD reissue vs catalogue Activision/Creative Sparks requires edition review",
+      "record": {
+        "databaseId": "144195",
+        "title": "Countdown to Meltdown",
+        "year": "1984",
+        "publisher": "MAD (Mastertronic Added Dimension)",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "7b561c48-c55c-4f2c-b002-644c6c72ad54.jpg",
+            "region": "Europe",
+            "crc32": "3655885794"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "afce9b51-4271-42ab-b5a6-fa6faefd1234.png",
+            "region": "Spain",
+            "crc32": "3237614506"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "2d756dcd-aa5b-45bd-9ae7-8ed5ef2057f2.png",
+            "region": "Europe",
+            "crc32": "582487331"
+          },
+          {
+            "type": "Fanart - Box - Front",
+            "filename": "d9ef105c-1f14-4d86-994f-2ca944e9adb8.png",
+            "region": null,
+            "crc32": "3218220545"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "defender",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1983 Atarisoft arcade conversion, not later homonyms",
+      "record": {
+        "databaseId": "26828",
+        "title": "Defender (Atarisoft)",
+        "year": "1983",
+        "publisher": "Atarisoft",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "45e48a82-b789-4673-b814-5e39b9ea6b06.jpg",
+            "region": "North America",
+            "crc32": "1583492539"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "r2_e5d6bf9e-f80b-440b-bcdb-05f62909f519.png",
+            "region": "North America",
+            "crc32": "2245011409"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "385a20a2-964f-4ee8-8c8a-4c9a4bb8333f.png",
+            "region": null,
+            "crc32": "2877004311"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "die-hard",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1990 Activision, not CP Verlag or sequel",
+      "record": {
+        "databaseId": "27066",
+        "title": "Die Hard (Activision)",
+        "year": "1990",
+        "publisher": "Activision",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "1e3b9e14-0490-4116-abbf-3552adc635c2.jpg",
+            "region": "North America",
+            "crc32": "122278323"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "87ec706e-29a6-4cff-a3e4-fcd5ab6c0e36.png",
+            "region": null,
+            "crc32": "1110008038"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "0861ae87-43af-4818-80c2-80c5f9706275.jpg",
+            "region": null,
+            "crc32": "3764255199"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "25938dd3-56c1-4202-8a72-b1b6072d70ee.jpg",
+            "region": null,
+            "crc32": "1064378707"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "b1c3a8eb-1b64-481d-98b1-2e2c344b22c9.jpg",
+            "region": null,
+            "crc32": "1254293444"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "416c88f6-6726-4c72-afce-c2155d183638.jpg",
+            "region": null,
+            "crc32": "3457244949"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "donkey-kong",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1983 Atarisoft release, not later 1986 Ocean conversion",
+      "record": {
+        "databaseId": "137143",
+        "title": "Donkey Kong (Atarisoft)",
+        "year": "1983",
+        "publisher": "Atarisoft",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "00bdcdbf-b9a8-4bdf-835d-b72c366c960c.jpg",
+            "region": "North America",
+            "crc32": "1343089768"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e6bc1b65-bdda-4b1c-a77b-752f6423bf1b.png",
+            "region": null,
+            "crc32": "3286665929"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "cc60d4da-f7c3-4fbd-8f7f-7ddbcdf22f7d.jpg",
+            "region": null,
+            "crc32": "2687071212"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "finders-keepers",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1985 Mastertronic original, not Carousel Software",
+      "record": {
+        "databaseId": "34356",
+        "title": "Finders Keepers (Mastertronic)",
+        "year": "1985",
+        "publisher": "Mastertronic",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "cb8f5c92-0eeb-4caf-a55e-c4934e7d0fd0.jpg",
+            "region": "Europe",
+            "crc32": "3954954065"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "b32e88b0-0ef4-4729-9ed3-76abb31047dd.jpg",
+            "region": "North America",
+            "crc32": "1219380135"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "5337b534-ff56-4a8d-8438-f8a5ae57a233.png",
+            "region": null,
+            "crc32": "961630133"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_d05fddf8-ed48-435a-af57-5fb48d334fcc.png",
+            "region": "Europe",
+            "crc32": "2437417113"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "fba6448f-a30d-4e93-b258-767e08613396.jpg",
+            "region": null,
+            "crc32": "1341456621"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "ghost-hunters",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1987 Codemasters original, not 2026 homonym",
+      "record": {
+        "databaseId": "152144",
+        "title": "Ghost Hunters",
+        "year": "1987",
+        "publisher": "Codemasters",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "330c2643-ff38-4d81-a95a-1bc4a9fed5d7.jpg",
+            "region": "Europe",
+            "crc32": "3017413218"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "2be75a90-50be-418c-8761-979dcb1a2917.png",
+            "region": null,
+            "crc32": "1103037961"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_affb3f7b-b12f-47e1-a48e-78a264e9b1e2.png",
+            "region": "Europe",
+            "crc32": "2052150095"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "give-my-regards-to-broad-street",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1985 Argus full Paul McCartney title",
+      "record": {
+        "databaseId": "152466",
+        "title": "Paul McCartney's Give My Regards to Broad Street",
+        "year": "1985",
+        "publisher": "Argus Press Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "a591ebdb-38f2-436d-a645-078042fa6cdd.jpg",
+            "region": "United Kingdom",
+            "crc32": "3889152945"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "0041f3ff-5fa1-463b-9690-f427fc74b88a.jpg",
+            "region": "North America",
+            "crc32": "1507303986"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "3fd5d439-9b03-4ca4-8b15-b44f6b49bb15.jpg",
+            "region": "United Kingdom",
+            "crc32": "3173846419"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "6819b9ef-662e-4eb9-9de5-4007c6dfbc7a.png",
+            "region": null,
+            "crc32": "4208738612"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "d152fd96-f469-4bbe-b3de-7db192b0ff8c.jpg",
+            "region": null,
+            "crc32": "4122047671"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "high-noon",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 Ocean game also catalogued Highnoon",
+      "record": {
+        "databaseId": "10365",
+        "title": "Highnoon",
+        "year": "1984",
+        "publisher": "Ocean Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "c8186e38-d3e5-4ab9-9962-9bcd08e673af.jpg",
+            "region": "Europe",
+            "crc32": "3775215882"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "697c26dd-c0a3-4994-86af-12a4052f2f17.jpg",
+            "region": "North America",
+            "crc32": "335790106"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "fdcc5084-c343-46fd-a790-4eb409d39aaa.jpg",
+            "region": "Spain",
+            "crc32": "1703892195"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "346a1993-836e-48c9-8d74-2ff3ad7f8ee7.jpg",
+            "region": "Europe",
+            "crc32": "1750738455"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "b5c7e2ed-2c87-45fc-ac8b-a2ef1a4c0e12.png",
+            "region": "Europe",
+            "crc32": "211503009"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "38367a6a-9c2a-4801-82cd-633b3b4862a5.png",
+            "region": "North America",
+            "crc32": "836840034"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_6c27cf43-db98-40ba-9079-0704f185167c.jpg",
+            "region": "World",
+            "crc32": "3635318772"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "hunchback-2-quasimodos-revenge",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "Ocean sequel full title; 1984 versus catalogue 1985 requires edition review",
+      "record": {
+        "databaseId": "32580",
+        "title": "Hunchback II: Quasimodo's Revenge",
+        "year": "1984",
+        "publisher": "Ocean Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "8e804e9c-d28b-486c-9402-19f107d0e3ac.jpg",
+            "region": "Europe",
+            "crc32": "1499768656"
+          },
+          {
+            "type": "Banner",
+            "filename": "5cb73f8c-5cec-4dc9-97a8-611d2faa9b42.jpg",
+            "region": "Europe",
+            "crc32": "236996333"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "1caa9de5-2502-4f9c-915a-891b884d0786.jpg",
+            "region": "Europe",
+            "crc32": "4043474407"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "cf1dd379-3d18-4600-ba0b-1b9e85b5a92d.png",
+            "region": null,
+            "crc32": "235275560"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_ea052a3e-8701-42a7-850f-f4f93ba83127.png",
+            "region": "Europe",
+            "crc32": "1410357937"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "ikari-warriors",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1988 Elite release in record title, not 1987 Data East USA; reissue publisher review",
+      "record": {
+        "databaseId": "6414",
+        "title": "Ikari Warriors (Elite Systems)",
+        "year": "1988",
+        "publisher": "Encore",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "36cc6f61-50a8-4c17-991d-04f51916f2ef.jpg",
+            "region": "France",
+            "crc32": "1495941133"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "b1e2aa58-d76c-4718-877b-54e0eb684128.jpg",
+            "region": "Europe",
+            "crc32": "313024517"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "fca41f26-7ea6-43a2-8698-fbd8a76e5141.jpg",
+            "region": "Spain",
+            "crc32": "142500900"
+          },
+          {
+            "type": "Banner",
+            "filename": "7d207d91-ca32-42db-8345-7e28c8bd0b28.jpg",
+            "region": null,
+            "crc32": "3940122576"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "f3c230e8-53b9-4958-8c34-8802ecd084b7.jpg",
+            "region": "Europe",
+            "crc32": "3266420442"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "130ac89a-07fa-4d2e-95f5-9e6edfe9cf94.jpg",
+            "region": "Europe",
+            "crc32": "1249401669"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "7adae77a-dd24-4745-a188-c17f48210ab9.png",
+            "region": null,
+            "crc32": "633387653"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "3d4de2a8-726d-4fbd-862a-3e0a18bea323.png",
+            "region": null,
+            "crc32": "1960221061"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "international-tennis",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1985 Commodore UK record, not Zeppelin",
+      "record": {
+        "databaseId": "156568",
+        "title": "International Tennis (Commodore Business Machines UK)",
+        "year": "1985",
+        "publisher": "Commodore Business Machines (UK)",
+        "assets": [
+          {
+            "type": "Banner",
+            "filename": "6845c0c2-d611-49d1-8f23-9abc859c534e.png",
+            "region": "Europe",
+            "crc32": "24470148"
+          },
+          {
+            "type": "Banner",
+            "filename": "3bb7490a-64be-4c51-8745-0a13bf8bb926.jpg",
+            "region": "Europe",
+            "crc32": "3235587341"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "e70784c8-d3a1-45c0-8cc3-656dc882dde0.jpg",
+            "region": "Europe",
+            "crc32": "3374601250"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "35ed2864-0cb1-41a6-b076-b668e990fe44.png",
+            "region": null,
+            "crc32": "102106507"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "judge-dredd",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "Melbourne House release, not 1991 Virgin Mastertronic; year differs",
+      "record": {
+        "databaseId": "6752",
+        "title": "Judge Dredd (Melbourne House)",
+        "year": "1986",
+        "publisher": "Melbourne House",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "a321ce48-2a12-459f-b85c-6fb2662b8bc9.jpg",
+            "region": null,
+            "crc32": "441096788"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "620e15de-ea19-42e0-9b28-401d34c2ccad.jpg",
+            "region": "Europe",
+            "crc32": "3746259845"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "5fbb0399-5a0a-4adb-9624-81a9e57a387e.jpg",
+            "region": "Europe",
+            "crc32": "2987115638"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "64c3339d-dc99-4049-9c8f-311e85538f84.png",
+            "region": null,
+            "crc32": "1954778675"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "f04d1e43-70ba-4dfe-97e7-51386dc77db0.png",
+            "region": null,
+            "crc32": "842914194"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "beadaed2-4d7d-4147-bd79-94d93e65161c.jpg",
+            "region": null,
+            "crc32": "3052788584"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_0c0c5c6f-0504-4ec8-9cd4-99b699e61916.jpg",
+            "region": "Europe",
+            "crc32": "1800545427"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "jumpman",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1983 Epyx game, not Tronic Verlag or Junior",
+      "record": {
+        "databaseId": "6748",
+        "title": "Jumpman (Epyx)",
+        "year": "1983",
+        "publisher": "Epyx",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "76c3b41d-7084-434b-9957-ec6467472840.jpg",
+            "region": null,
+            "crc32": "3543203923"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "3b63b2e5-8960-4e4c-8d74-15a6282bae07.jpg",
+            "region": "North America",
+            "crc32": "969243603"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "60ff5d67-5f2d-41c0-9540-7e862f621bdf.jpg",
+            "region": "North America",
+            "crc32": "3805800095"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "89f3be0c-3027-4cb3-b316-24a36d90cb52.jpg",
+            "region": "Europe",
+            "crc32": "3046034685"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "0d435450-e048-4b51-830f-b53c11c8a922.jpg",
+            "region": "Europe",
+            "crc32": "558513580"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "7748ab4e-a934-45a3-b39d-4d0384fb93f1.png",
+            "region": "United States",
+            "crc32": "1445212710"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "259418e3-60f5-4f88-9254-69dd1e07b746.png",
+            "region": null,
+            "crc32": "601283386"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "5f5ca3f4-bcdb-43da-9fec-bc5d0b0cf4b2.png",
+            "region": null,
+            "crc32": "2752969996"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "jupiter-lander",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1982 Commodore original, not R&M",
+      "record": {
+        "databaseId": "90618",
+        "title": "Jupiter Lander (Commodore Business Machines)",
+        "year": "1982",
+        "publisher": "Commodore Business Machines",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "720b71cb-7471-4dd8-adcb-c7a34f2bdf35.jpg",
+            "region": "North America",
+            "crc32": "3287449976"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "b9cd2e60-a823-4104-ad8e-7f575659d8a7.jpg",
+            "region": "Canada",
+            "crc32": "2734409936"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "dcb1316a-4f03-4ef8-85d3-e3cc09fa6949.png",
+            "region": "North America",
+            "crc32": "1320329418"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "0422422b-fda3-47fc-b692-4015023d22e3.png",
+            "region": null,
+            "crc32": "1429607682"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "kamikaze",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1990 Codemasters, not 1984 Supersoft or Starship Andromeda",
+      "record": {
+        "databaseId": "145956",
+        "title": "Kamikaze",
+        "year": "1990",
+        "publisher": "Codemasters",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "3fc03f3e-2e14-4b3b-86c4-9e1e4b4e2123.jpg",
+            "region": "Europe",
+            "crc32": "1015027079"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "8d7d5d1f-7355-43af-bace-400c10fc0952.png",
+            "region": null,
+            "crc32": "638276725"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_d7e401cf-476d-4b4b-9f54-e18bd4df3374.png",
+            "region": "Europe",
+            "crc32": "30524783"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "kikstart-2",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1987 Mastertronic sequel with Course Designer",
+      "record": {
+        "databaseId": "18453",
+        "title": "Kikstart 2 Plus Course Designer",
+        "year": "1987",
+        "publisher": "Mastertronic",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "ca2a8573-faad-41e0-aef8-89d08ede9a33.jpg",
+            "region": "North America",
+            "crc32": "3859666166"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "652d7b86-d414-4399-a5d0-dcffc6faafc7.jpg",
+            "region": "Europe",
+            "crc32": "2712711350"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "f4f418f2-2aad-476f-b7fc-cbc6b4090500.png",
+            "region": null,
+            "crc32": "1884591836"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "le-mans",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1982 Commodore Lemans, not Markt & Technik",
+      "record": {
+        "databaseId": "159398",
+        "title": "Lemans",
+        "year": "1982",
+        "publisher": "Commodore Business Machines",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "6196a278-f4ad-4bd3-8823-b17c2dcfdc52.jpg",
+            "region": "North America",
+            "crc32": "4166764837"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "c46e62c3-fdbd-491f-8d5f-9479757975cd.jpg",
+            "region": "Europe",
+            "crc32": "4216832827"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "7026896c-689d-452d-8c43-355bade347a1.jpg",
+            "region": "United Kingdom",
+            "crc32": "3453595697"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "d6b7fd59-dd1d-4f52-b9c8-46238b1ae763.png",
+            "region": "Europe",
+            "crc32": "2753955056"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "3a991640-5918-4d49-87dc-7c60669acac3.png",
+            "region": "North America",
+            "crc32": "999475957"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "live-and-let-die",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1988 Domark James Bond game full title",
+      "record": {
+        "databaseId": "123430",
+        "title": "Ian Fleming's James Bond 007 in Live and Let Die: The Computer Game",
+        "year": "1988",
+        "publisher": "Domark Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "be50cf3b-e75f-4b86-82ef-18feb81cc327.jpg",
+            "region": null,
+            "crc32": "326723792"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "df4be67d-7338-498e-ba61-ab97bd1d7c1e.jpg",
+            "region": "Germany",
+            "crc32": "3763814557"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "31d1d2e7-9084-4db2-a03b-ec3c39852844.jpg",
+            "region": "Europe",
+            "crc32": "2747403479"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "3bf5a543-52f1-4f8c-9d51-64a2ca01c1bc.jpg",
+            "region": "Europe",
+            "crc32": "1099817077"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "b9abf0e1-b816-4090-b7f9-e12cdc730ef2.jpg",
+            "region": null,
+            "crc32": "3436823307"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "f9582f9f-d846-4ff4-bf30-7cbd4a0c960d.png",
+            "region": null,
+            "crc32": "3172724559"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "7b03447b-0eee-474d-9920-fcb33e7c5f60.jpg",
+            "region": "World",
+            "crc32": "2341965564"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "ninja",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1986 Mastertronic, not Computermat or Softgold",
+      "record": {
+        "databaseId": "122599",
+        "title": "Ninja (Mastertronic)",
+        "year": "1986",
+        "publisher": "Mastertronic",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "1a2d16eb-26ce-4a3e-9b16-ac818d255709.jpg",
+            "region": "North America",
+            "crc32": "13312238"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "05eefb31-b512-444f-994d-219677a8f51a.jpg",
+            "region": "North America",
+            "crc32": "556263839"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "4c4343ae-36f9-43d9-89b7-eed2abcda002.jpg",
+            "region": "Europe",
+            "crc32": "167061193"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e9c2441c-14ce-41dc-917b-f601d6047340.png",
+            "region": null,
+            "crc32": "4126517301"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "b89b0a5a-d954-4bc8-809d-ee867de49ac4.jpg",
+            "region": null,
+            "crc32": "3484025728"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "olli-and-lissa",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1987 Firebird original, not third game",
+      "record": {
+        "databaseId": "159067",
+        "title": "Olli and Lissa",
+        "year": "1987",
+        "publisher": "Firebird Software",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "688cb105-e27b-4bc0-b217-2461c8a5c849.jpg",
+            "region": "Europe",
+            "crc32": "3070039221"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "29a55b43-cc1b-4dea-9a7d-bac8591bd28e.png",
+            "region": "Europe",
+            "crc32": "2897488145"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "6faa3fe8-ce49-49a8-b3ea-eb9f001ba512.png",
+            "region": null,
+            "crc32": "318434597"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "rampage",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1987 Activision European version; exact regional media edition still requires review",
+      "record": {
+        "databaseId": "7379",
+        "title": "Rampage (European Version)",
+        "year": "1987",
+        "publisher": "Activision",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "63279948-fc80-44c1-8875-7a391d1f7234.jpg",
+            "region": null,
+            "crc32": "2999039092"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "0be3e1f6-96e3-49e2-b2df-f8b066cbeb8c.jpg",
+            "region": "Europe",
+            "crc32": "146421454"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "e16c755b-983a-458d-a2e1-7d5d95357a4f.jpg",
+            "region": "United Kingdom",
+            "crc32": "1459613030"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "2891b3d0-b0c8-4411-80fb-f5c4e2f3570a.png",
+            "region": null,
+            "crc32": "3244917095"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "3dd4fd48-23c3-4123-bf24-9e98ccd86120.jpg",
+            "region": null,
+            "crc32": "3868052208"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "red-heat",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1989 Ocean film adaptation, not demo/homonym",
+      "record": {
+        "databaseId": "139252",
+        "title": "Red Heat (Ocean Software)",
+        "year": "1989",
+        "publisher": "Ocean Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "ddc08663-ff41-4b66-b241-36361c5f9965.jpg",
+            "region": null,
+            "crc32": "157002820"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "546e9ad4-e7bb-4749-b6d7-7ab3a27bbeff.jpg",
+            "region": "Europe",
+            "crc32": "1711614064"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "1cad9f38-27ed-4d61-88f7-4cadeada1cc5.jpg",
+            "region": "Europe",
+            "crc32": "2541278914"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "9130215d-4083-4ffe-8dfb-9ce306c0163b.jpg",
+            "region": "Spain",
+            "crc32": "1009077857"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "997203aa-4024-4f13-9922-80824dc81035.png",
+            "region": null,
+            "crc32": "2930975112"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e0ef7932-e760-4d31-8ea1-b92a2c0c017b.png",
+            "region": null,
+            "crc32": "1116445011"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "b49e7612-ba89-4b9b-b189-56a5d8f41166.jpg",
+            "region": null,
+            "crc32": "1283586427"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "slalom",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1983 Tronix title with exclamation mark, not Elwood",
+      "record": {
+        "databaseId": "172969",
+        "title": "Slalom!",
+        "year": "1983",
+        "publisher": "Tronix Publishing",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "e7d376e4-e116-4f44-a33d-28c95b545290.jpg",
+            "region": "North America",
+            "crc32": "1291946426"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "spellbound",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "Exact 1986 MAD/Mastertronic catalogue publisher, Richard Darling coder on C64 live listing. The live record has separate public ID and no unchanged archived UUID; preserve old record and explicitly verify exact live title/year/publisher.",
+      "record": {
+        "databaseId": "474243",
+        "title": "Spellbound",
+        "year": "1986",
+        "publisher": "MAD (Mastertronic)",
+        "assets": [
+          {
+            "type": "Fanart - Box - Front",
+            "filename": "654e6c04-5b00-4e58-81ad-95ad9c936ba7.jpg",
+            "region": null,
+            "crc32": "1942310933"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "stormbringer",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1987 MAD Mastertronic game, not B-Soft PD",
+      "record": {
+        "databaseId": "150927",
+        "title": "Stormbringer (M.A.D.)",
+        "year": "1987",
+        "publisher": "MAD (Mastertronic Added Dimension)",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "d0dc0aff-9c1c-4746-992e-8b842d78a026.jpg",
+            "region": "Europe",
+            "crc32": "2290400959"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "04df0e6d-33f4-43eb-a29c-723732709b69.png",
+            "region": null,
+            "crc32": "1036979254"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "system-15000",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 Craig Communications second edition; media edition review required",
+      "record": {
+        "databaseId": "163578",
+        "title": "System 15000: 2nd Edition",
+        "year": "1984",
+        "publisher": "Craig Communications",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "09b9ec2b-9245-4a84-9e63-e6e560303a53.jpg",
+            "region": null,
+            "crc32": "3911007145"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "7035a70e-bc89-4dee-a196-eb35ef27623f.png",
+            "region": "Europe",
+            "crc32": "3346607025"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e24907ad-1945-45fc-b6af-994c1f3ca19a.png",
+            "region": null,
+            "crc32": "2141402532"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "the-castles-of-dr-creep",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 Br\u00f8derbund original, Doctor spelled out",
+      "record": {
+        "databaseId": "25730",
+        "title": "The Castles of Doctor Creep",
+        "year": "1984",
+        "publisher": "Br\u00f8derbund Software",
+        "assets": [
+          {
+            "type": "Banner",
+            "filename": "45c87d94-22ad-41c1-9db1-fdcadda53d40.png",
+            "region": "North America",
+            "crc32": "302761400"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "24f1375f-4c5e-4774-966d-bf96468a4ab6.jpg",
+            "region": "North America",
+            "crc32": "1639100336"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "c1dc20c5-21f4-4c24-932a-61ce86784953.jpg",
+            "region": "Europe",
+            "crc32": "4031913138"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "ac9a7930-c320-4bb4-92e5-657dd4648cc6.png",
+            "region": null,
+            "crc32": "2895563520"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "the-great-escape",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1986 Ocean title, not Napoli Alga or Dilithium",
+      "record": {
+        "databaseId": "6541",
+        "title": "The Great Escape (Ocean Software)",
+        "year": "1986",
+        "publisher": "Ocean Software",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "7f061527-e00e-4a56-a661-894ae1b60f32.jpg",
+            "region": "Europe",
+            "crc32": "3397610280"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "f9c45792-2459-443f-83e6-a9a016538a43.jpg",
+            "region": "Germany",
+            "crc32": "1586027163"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "7a5f659d-bb77-4f41-a857-7a5ce647c568.jpg",
+            "region": "Europe",
+            "crc32": "2443276074"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "aa0018ba-c250-4bf2-a66b-134f53bf33a6.jpg",
+            "region": "North America",
+            "crc32": "4050490120"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "ff25b954-7397-42ba-a6e7-521bd47497e0.png",
+            "region": null,
+            "crc32": "238557164"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "920898eb-e2f0-4123-902b-4b5fb3808ee6.png",
+            "region": null,
+            "crc32": "1816395252"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "the-hitchhikers-guide-to-the-galaxy",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 Infocom authorized adaptation, not 1983 Supersoft",
+      "record": {
+        "databaseId": "26161",
+        "title": "The Hitchhiker's Guide to the Galaxy",
+        "year": "1984",
+        "publisher": "Infocom",
+        "assets": [
+          {
+            "type": "Banner",
+            "filename": "962cf516-6f8b-4314-bf41-b00e0af77b4c.jpg",
+            "region": "North America",
+            "crc32": "2588450462"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "4dcabd5d-a568-4417-b3a4-c30e56d0deb8.jpg",
+            "region": "North America",
+            "crc32": "25672312"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "efebef01-e7b4-4503-9b6e-726afdd68096.jpg",
+            "region": "North America",
+            "crc32": "3379799309"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "2abeefd3-73f3-4e2d-99b5-12b3726d80fb.jpg",
+            "region": "North America",
+            "crc32": "828106263"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "6ff12875-009f-4c69-925c-87a53ff7c3f1.png",
+            "region": null,
+            "crc32": "1296847069"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "the-last-ninja",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1987 System 3 original with Activision credit, not Ion or sequels",
+      "record": {
+        "databaseId": "6401",
+        "title": "The Last Ninja (System 3 Software)",
+        "year": "1987",
+        "publisher": "Activision",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "fe7345ed-aeee-426e-beb0-fee8d9a714e4.jpg",
+            "region": "Germany",
+            "crc32": "2860106406"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "278649cd-1ccf-4958-9ea0-0b5b2fc14565.jpg",
+            "region": "Europe",
+            "crc32": "2773045405"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "35d95b90-32e5-4a60-b5dc-6dd84fcfb6ad.jpg",
+            "region": "North America",
+            "crc32": "2314303901"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "3e5d81fa-4cdb-4a4a-8313-4ff2ed323baf.jpg",
+            "region": "Europe",
+            "crc32": "390734380"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "a664ca45-aeba-4644-a899-7ce5d6694933.jpg",
+            "region": "North America",
+            "crc32": "1598810610"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "2741c1d5-d1ae-4574-8ab6-1ba2debea3b4.jpg",
+            "region": "Europe",
+            "crc32": "856502688"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "c95a25ab-49a9-4618-b8f4-6dc76373c949.jpg",
+            "region": "Europe",
+            "crc32": "1732839604"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "77cd4f06-3b2c-48d2-bf41-1e150ae2f218.jpg",
+            "region": "Europe",
+            "crc32": "2605603712"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "f5eeb81e-6dfe-4d1a-9034-948da97d4515.png",
+            "region": "Europe",
+            "crc32": "4268413887"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "c32398fa-9712-428b-9d8c-df9d085da7cf.png",
+            "region": "North America",
+            "crc32": "2306690986"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "f3c7785c-d5aa-4570-bb3d-0acfb05bdf6f.png",
+            "region": "Europe",
+            "crc32": "1872830820"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "9b27e19f-83a4-41c9-a436-fc5d12f0cccb.jpg",
+            "region": null,
+            "crc32": "1593563521"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "b20f82cc-8844-4efa-b122-8366dbb4f3a5.jpg",
+            "region": null,
+            "crc32": "2734161602"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "the-sword-of-fargoal",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1983 Epyx Sword of Fargoal, article difference",
+      "record": {
+        "databaseId": "30136",
+        "title": "Sword of Fargoal",
+        "year": "1983",
+        "publisher": "Epyx",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "ce3510cd-e86f-4832-87b8-cc6d5b9e5902.jpg",
+            "region": "Europe",
+            "crc32": "2517007901"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "3e282964-0ec9-445d-8bfa-96d8612b7ee0.jpg",
+            "region": "Europe",
+            "crc32": "1652527584"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "fc2e4f98-e6ae-45d0-8e54-bf8baea719fe.jpg",
+            "region": "North America",
+            "crc32": "2674158375"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "11cb58b7-a42f-44bf-a813-4e1b22751e0e.jpg",
+            "region": "North America",
+            "crc32": "398502858"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "e2fbb729-dbf7-40ba-889f-8bd17c8d9053.png",
+            "region": null,
+            "crc32": "3103821477"
+          },
+          {
+            "type": "Fanart - Background",
+            "filename": "r2_5cc35eab-4a8b-48c8-b73e-8ad65ad696fe.jpg",
+            "region": "World",
+            "crc32": "530766455"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "thunderbirds",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1985 Firebird original, not 1989 Grandslam",
+      "record": {
+        "databaseId": "163709",
+        "title": "Thunderbirds (Firebird Software)",
+        "year": "1985",
+        "publisher": "Firebird Software",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "595f47ab-89a0-4782-858c-71466d0df625.jpg",
+            "region": "Europe",
+            "crc32": "4170146743"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "20d945ad-db87-4608-8b5b-caa0d04b9730.jpg",
+            "region": "Europe",
+            "crc32": "931672584"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "67a9d703-a528-43ed-b581-4e9e4a61add0.png",
+            "region": null,
+            "crc32": "3623838243"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "tilt",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1990 Codemasters title, not 1991 Genias",
+      "record": {
+        "databaseId": "160093",
+        "title": "Tilt (Codemasters)",
+        "year": "1990",
+        "publisher": "Codemasters Software",
+        "assets": [
+          {
+            "type": "Box - Front",
+            "filename": "290dcd19-78a5-4489-a39b-f0f6435d663e.jpg",
+            "region": "Europe",
+            "crc32": "2046394598"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "41ea2a54-d8c6-45cd-bde1-dc483fa2348e.jpg",
+            "region": "Europe",
+            "crc32": "613164171"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "2ef42c4d-8a31-4929-a234-3573e01e8d5d.png",
+            "region": "Europe",
+            "crc32": "4162344238"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "trashman",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 New Generation title, reissue publisher differs",
+      "record": {
+        "databaseId": "160540",
+        "title": "Trashman (New Generation)",
+        "year": "1984",
+        "publisher": "James Day",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "fe6bb3dd-5497-46eb-8636-3d96f4ed5798.jpg",
+            "region": null,
+            "crc32": "2974169525"
+          },
+          {
+            "type": "Banner",
+            "filename": "399ecc8a-7fad-4377-b776-1261b2867f5a.jpg",
+            "region": null,
+            "crc32": "1194815278"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "ea0be2ea-bc75-4cd4-9b80-14180f1034f7.jpg",
+            "region": "Europe",
+            "crc32": "1337206586"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "3ddb5b1d-512e-41e1-96f9-d31f53931ae3.png",
+            "region": "Europe",
+            "crc32": "26281234"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "uridium",
+      "oldStatus": "ambiguous-c64-title",
+      "metadataStatus": "manual-record-review",
+      "reason": "1986 original, not Uridium Plus; Mindscape/Hewson edition review",
+      "record": {
+        "databaseId": "6655",
+        "title": "Uridium",
+        "year": "1986",
+        "publisher": "Mindscape",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "3b4b9bcc-eefa-4343-af62-28e2d2128b69.jpg",
+            "region": null,
+            "crc32": "3552136583"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "24b48bd1-cbbb-4b16-a1cf-7583e09befda.jpg",
+            "region": "United Kingdom",
+            "crc32": "4159825179"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "deb049ec-f1ce-4a74-91e2-81794826f277.jpg",
+            "region": "North America",
+            "crc32": "2755721954"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "0e6d6ecc-d9dd-458a-b88b-31fe1cbd8d41.jpg",
+            "region": "Europe",
+            "crc32": "3890396192"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "bbb5ffd1-12e7-41ed-bbb9-8ba5d856dfa6.jpg",
+            "region": "United Kingdom",
+            "crc32": "3387409475"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "e07eb210-7899-4aaf-99f4-b8afb0caa7bf.jpg",
+            "region": "Europe",
+            "crc32": "799702344"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "ef05fb5e-b163-4f4d-84f9-4b7d92f5ed7e.png",
+            "region": null,
+            "crc32": "4224933944"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "vendetta",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1990 System 3 game, not 1989 Bratpack",
+      "record": {
+        "databaseId": "7754",
+        "title": "Vendetta (System 3 Software)",
+        "year": "1990",
+        "publisher": "System 3 Software",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "b87baf84-823c-4b57-b1cf-dcff003dc710.jpg",
+            "region": null,
+            "crc32": "2957122756"
+          },
+          {
+            "type": "Banner",
+            "filename": "b87e0b49-f998-4415-9dbd-9a1162ce0599.jpg",
+            "region": "Europe",
+            "crc32": "2831000063"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "4665d577-b78b-4243-90fd-87a066a689b4.jpg",
+            "region": "Europe",
+            "crc32": "170158830"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "85747af6-df69-4148-aa90-b6b857d6d1ba.png",
+            "region": "Spain",
+            "crc32": "1362153708"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "aed46fe1-2708-47b1-8628-fc1ec119ef26.jpg",
+            "region": "Europe",
+            "crc32": "1479019769"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "bf367272-ade4-4477-81e8-db3418eabb13.jpg",
+            "region": "Europe",
+            "crc32": "3002547583"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "8557beeb-69d8-4397-a80a-0020ac98588a.png",
+            "region": null,
+            "crc32": "2924678387"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "3e36619a-0023-40e9-b1fd-b9fa28a554f9.png",
+            "region": null,
+            "crc32": "2264151187"
+          }
+        ]
+      },
+      "productionApproved": false
+    },
+    {
+      "slug": "zaxxon",
+      "oldStatus": "manual-title-research",
+      "metadataStatus": "manual-record-review",
+      "reason": "1984 Synapse/U.S. Gold conversion, not Sega or Super Zaxxon",
+      "record": {
+        "databaseId": "6663",
+        "title": "Zaxxon (Synapse Software)",
+        "year": "1984",
+        "publisher": "U.S. Gold",
+        "assets": [
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "4f57e50d-fc7f-40f3-ba03-eaaf201e9040.jpg",
+            "region": "United Kingdom",
+            "crc32": "927256313"
+          },
+          {
+            "type": "Advertisement Flyer - Front",
+            "filename": "e4a42ab6-2a18-4382-acc2-2deeb1484c3c.jpg",
+            "region": "North America",
+            "crc32": "3104667441"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "c281ce8c-5e0a-47a8-bd1b-f44233bbbac6.jpg",
+            "region": "Europe",
+            "crc32": "32312375"
+          },
+          {
+            "type": "Box - Front",
+            "filename": "b6bd2224-a47e-45b8-9cf1-8674998e85c0.jpg",
+            "region": "North America",
+            "crc32": "2174744073"
+          },
+          {
+            "type": "Box - Front - Reconstructed",
+            "filename": "e21072be-550d-4bf5-abec-0e86c478679f.jpg",
+            "region": "North America",
+            "crc32": "2964173875"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "51bf54a0-1afb-46c3-ba8a-222d6eccf037.png",
+            "region": null,
+            "crc32": "3256393876"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "10a460ee-4fed-4810-af76-73df39f8cc6a.png",
+            "region": null,
+            "crc32": "599330456"
+          },
+          {
+            "type": "Clear Logo",
+            "filename": "8e3bce8c-f4ba-481b-873f-d86eb84822f8.png",
+            "region": null,
+            "crc32": "3615411213"
+          }
+        ]
+      },
+      "productionApproved": false
+    }
+  ],
+  "held": {
+    "android-nim": "No verifiable exact C64 record in archive",
+    "bionic-commando": "PAL/NTSC program variant unresolved",
+    "congo-bongo": "Two materially different C64 conversions; verify CRT identity first",
+    "face-off": "Archive media title/size and release mismatch require native identity confirmation"
+  }
+}
