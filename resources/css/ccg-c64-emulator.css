@@ -3429,3 +3429,28 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
     contain: layout paint;
   }
 }
+
+/* Distinct crops from one verified cabinet image; no extra image assets. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] {
+    background-position: center top;
+  }
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="lower"] {
+    background-position: center bottom;
+  }
+  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-title {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 0.25rem 0.65rem;
+    color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,0.9));
+    font-size: clamp(0.75rem, 3.4vw, 1.1rem);
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
