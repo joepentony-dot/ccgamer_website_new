@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'resources/js/achievement-notification-*.mjs'
+      - 'resources/js/secret-logo-discovery-*.mjs'
       - 'resources/js/auth/member-achievement-badges.js'
       - 'resources/css/achievement-notifications.css'
       - 'tests/achievement-notification-*.test.mjs'
@@ -18,6 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/achievement-notification-queue.test.mjs
+      - run: node --test tests/achievement-notification-*.test.mjs
       - run: node --check resources/js/achievement-notification-view.mjs
       - run: node --input-type=module --check < resources/js/auth/member-achievement-badges.js
