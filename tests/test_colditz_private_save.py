@@ -275,6 +275,65 @@ class SaveBoundary(unittest.TestCase):
             self.assertEqual(target.read_bytes(),b"existing checkpoint")
             self.assertEqual(list(private.iterdir()),[target])
 
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_replaced_export_directory_before_open_is_rejected(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            moved=root/"previous-private"; target=private/"checkpoint.sav"
+            data=bytes(MOD.SIZE); sha=hashlib.sha256(data).hexdigest()
+            original_open=MOD.os.open
+            def racing_open(path, flags, *args, **kwargs):
+                if path == private and flags & MOD.os.O_DIRECTORY:
+                    private.rename(moved); private.mkdir(mode=0o700)
+                return original_open(path, flags, *args, **kwargs)
+            with patch.object(MOD.os,"open",racing_open), self.assertRaisesRegex(ValueError,"directory changed"):
+                MOD.preserve_checkpoint(target,data,sha,repo)
+            self.assertEqual(list(private.iterdir()),[])
+            self.assertEqual(list(moved.iterdir()),[])
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_directory_moved_into_repository_while_staging_never_commits(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            moved=repo/"accidental-export"; target=private/"checkpoint.sav"
+            data=bytes(MOD.SIZE); sha=hashlib.sha256(data).hexdigest()
+            original_fsync=MOD.os.fsync
+            def racing_fsync(fd):
+                original_fsync(fd)
+                if not moved.exists():
+                    private.rename(moved); private.mkdir(mode=0o700)
+                    # The original path now refers to a different directory.
+                    (private/"previous.sav").write_bytes(b"preserve me")
+            with patch.object(MOD.os,"fsync",racing_fsync), self.assertRaisesRegex(ValueError,"directory changed"):
+                MOD.preserve_checkpoint(target,data,sha,repo)
+            self.assertEqual(list(moved.iterdir()),[])
+            self.assertEqual((private/"previous.sav").read_bytes(),b"preserve me")
+            self.assertFalse(target.exists())
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_directory_relocated_after_link_does_not_issue_false_receipt(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            moved=root/"relocated"; target=private/"checkpoint.sav"
+            data=bytes(MOD.SIZE); sha=hashlib.sha256(data).hexdigest()
+            original_link=MOD.os.link
+            def racing_link(src,dst,**kwargs):
+                original_link(src,dst,**kwargs)
+                private.rename(moved); private.mkdir(mode=0o700)
+            with patch.object(MOD.os,"link",racing_link), self.assertRaisesRegex(ValueError,"checkpoint may already exist"):
+                MOD.preserve_checkpoint(target,data,sha,repo)
+            # Do not delete the valid generated save once linked, even if the
+            # directory moved. Report uncertainty rather than a false receipt.
+            self.assertEqual(MOD.verify_generated_save(moved/target.name,sha),data)
+            self.assertFalse(target.exists())
+            self.assertEqual(list(moved.iterdir()),[moved/target.name])
+
     def test_local_folder_resume_uses_only_runtime_host_inputs(self):
         args = SimpleNamespace(
             original="/local/original", runtime="/local/runtime", manifest="/local/pins.json",

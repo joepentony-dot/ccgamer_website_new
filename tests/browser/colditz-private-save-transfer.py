@@ -139,6 +139,11 @@ def read_first_slot(page, imported_sha=None):
 
 def validate_export_target(path: Path, repository: Path):
     """Reject unsafe or occupied locations before beginning a gameplay session."""
+    return _validated_export_target(path, repository)[0]
+
+
+def _validated_export_target(path: Path, repository: Path):
+    """Return the private destination and the identity observed at preflight."""
     if os.name != "posix":
         raise ValueError("Checkpoint preservation requires the POSIX private rehearsal host")
     path = path.absolute()
@@ -152,7 +157,30 @@ def validate_export_target(path: Path, repository: Path):
         raise ValueError("Checkpoint directory must be owned by you and private (0700)")
     if path.exists() or path.is_symlink():
         raise FileExistsError("Refusing to replace an existing checkpoint")
-    return path
+    return path, info
+
+
+def _assert_export_directory(path, repository, directory_fd, preflight):
+    """Reject observable parent replacement, relocation or permission changes.
+
+    The opened descriptor anchors all filesystem mutations; this check also
+    verifies that it still names the intended private location. As with any
+    pathname check, it cannot exclude a rename by another process between
+    observations. Do not move/change the directory during a rehearsal.
+    """
+    try:
+        parent = path.parent.resolve(strict=True)
+        repo = repository.resolve(strict=True)
+        opened = os.fstat(directory_fd)
+        named = path.parent.stat(follow_symlinks=False)
+        if (parent != path.parent or parent == repo or repo in parent.parents or
+                not os.path.samestat(preflight, opened) or
+                not os.path.samestat(opened, named) or
+                not stat.S_ISDIR(opened.st_mode) or opened.st_uid != os.getuid() or
+                opened.st_mode & 0o077):
+            raise ValueError("Checkpoint directory changed; choose a stable private directory")
+    except OSError as exc:
+        raise ValueError("Checkpoint directory changed; choose a stable private directory") from exc
 
 
 def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path):
@@ -163,15 +191,13 @@ def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path):
     import secrets
     if not isinstance(sha, str) or not SHA.fullmatch(sha) or len(data) != SIZE or hashlib.sha256(data).hexdigest() != sha:
         raise ValueError("Export checksum mismatch")
-    path = validate_export_target(path, repository)
+    path, preflight = _validated_export_target(path, repository)
     # Anchor the temp file, exclusive link and cleanup to one opened private
     # directory. Never truncate a previous checkpoint or follow a final alias.
     directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     temp = None
     try:
-        info = os.fstat(directory_fd)
-        if info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise ValueError("Checkpoint directory must remain private")
+        _assert_export_directory(path, repository, directory_fd, preflight)
         name = ".colditz-checkpoint-" + secrets.token_hex(16)
         fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                      0o600, dir_fd=directory_fd)
@@ -185,9 +211,17 @@ def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path):
                 raise ValueError("Private export readback mismatch")
         # Atomic non-replacing link, including against concurrent exports
         # or a dangling symlink at the destination.
+        _assert_export_directory(path, repository, directory_fd, preflight)
         os.link(temp, path.name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd,
                 follow_symlinks=False)
         os.fsync(directory_fd)
+        try:
+            _assert_export_directory(path, repository, directory_fd, preflight)
+        except ValueError as exc:
+            # The link succeeded; never erase a genuine checkpoint to make
+            # the error disappear. Do not issue a success receipt for a path
+            # that no longer identifies the opened directory.
+            raise ValueError("Checkpoint directory changed; checkpoint may already exist in the relocated directory. Locate and verify before retrying") from exc
     finally:
         try:
             if temp is not None:
