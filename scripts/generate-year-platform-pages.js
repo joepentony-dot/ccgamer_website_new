@@ -1200,6 +1200,17 @@ function buildClientScript() {
         var cards = Array.prototype.slice.call(document.querySelectorAll("[data-archive-game]"));
         if (!cards.length) return;
 
+        // Archive card metadata is static for the lifetime of this document.
+        // Avoid repeated DOM attribute lookups during search and filter events.
+        var entries = cards.map(function (card) {
+            return {
+                card: card,
+                title: card.getAttribute("data-game-title") || "",
+                system: card.getAttribute("data-game-system"),
+                year: card.getAttribute("data-game-year")
+            };
+        });
+
         var search = document.querySelector("[data-archive-search]");
         var yearSelect = document.querySelector("[data-archive-year]");
         var systemButtons = Array.prototype.slice.call(document.querySelectorAll("[data-archive-system]"));
@@ -1212,17 +1223,18 @@ function buildClientScript() {
             var activeYear = yearSelect ? yearSelect.value : "all";
             var visible = 0;
 
-            cards.forEach(function (card) {
-                var matchesSearch = !query || (card.getAttribute("data-game-title") || "").indexOf(query) !== -1;
-                var matchesSystem = activeSystem === "all" || card.getAttribute("data-game-system") === activeSystem;
-                var matchesYear = activeYear === "all" || card.getAttribute("data-game-year") === activeYear;
+            entries.forEach(function (entry) {
+                var matchesSearch = !query || entry.title.indexOf(query) !== -1;
+                var matchesSystem = activeSystem === "all" || entry.system === activeSystem;
+                var matchesYear = activeYear === "all" || entry.year === activeYear;
                 var show = matchesSearch && matchesSystem && matchesYear;
-                card.hidden = !show;
+                // Do not invalidate style or accessibility state for an unchanged card.
+                if (entry.card.hidden !== !show) entry.card.hidden = !show;
                 if (show) visible += 1;
             });
 
-            if (count) count.textContent = String(visible);
-            if (empty) empty.hidden = visible !== 0;
+            if (count && count.textContent !== String(visible)) count.textContent = String(visible);
+            if (empty && empty.hidden !== (visible !== 0)) empty.hidden = visible !== 0;
         }
 
         if (search) search.addEventListener("input", applyFilters);
