@@ -1,0 +1,129 @@
+{
+  "slug": "face-off",
+  "databaseId": "150120",
+  "recordTitle": "FaceOff!",
+  "recordYear": "1987",
+  "recordPublisher": "GameStar",
+  "livePageURL": "https://gamesdb.launchbox-app.com/games/images/100120-faceoff",
+  "livePageSHA256": "b619aeec8410f8378a3be5dc4ba55048299cfcb03dad2cf3651bbe85435dddc0",
+  "assets": [
+    {
+      "filename": "b320ec2e-700b-4155-8511-ccefb8b9f565.png",
+      "type": "Clear Logo",
+      "region": null,
+      "crc32": "2589591236",
+      "sha256": "58403c50773b949a67aeec48908dcb048cb1ae902697a5bfca39c0837d8540f2",
+      "dimensions": [
+        603,
+        271
+      ],
+      "format": "PNG",
+      "role": "logo",
+      "livePageURL": "https://gamesdb.launchbox-app.com/games/images/100120-faceoff",
+      "livePageSHA256": "b619aeec8410f8378a3be5dc4ba55048299cfcb03dad2cf3651bbe85435dddc0",
+      "livePageTitle": "FaceOff!",
+      "liveImageID": "873233",
+      "archiveCRC32": "2589591236",
+      "repeatDownloadVerified": false,
+      "opaque": false
+    },
+    {
+      "filename": "a3f566b9-35f8-4c89-85e0-e6c76a7b45c4.jpg",
+      "type": "Box - Front",
+      "region": "North America",
+      "crc32": "3036942911",
+      "sha256": "46f4dd21b5667bc708a6766f4ddf5df2afca10b9e8491893e575fe70cb3f6779",
+      "dimensions": [
+        545,
+        700
+      ],
+      "format": "JPEG",
+      "role": "art",
+      "livePageURL": "https://gamesdb.launchbox-app.com/games/images/100120-faceoff",
+      "livePageSHA256": "b619aeec8410f8378a3be5dc4ba55048299cfcb03dad2cf3651bbe85435dddc0",
+      "livePageTitle": "FaceOff!",
+      "liveImageID": "627710",
+      "archiveCRC32": "3036942911",
+      "repeatDownloadVerified": false,
+      "opaque": true
+    }
+  ],
+  "ok": true,
+  "errors": [],
+  "livePageTitle": "FaceOff!",
+  "archivedAssets": [
+    {
+      "type": "Advertisement Flyer - Front",
+      "filename": "62ca1712-f6eb-4051-b9d7-a3185904ac5e.jpg",
+      "region": "North America",
+      "crc32": "373424055"
+    },
+    {
+      "type": "Advertisement Flyer - Front",
+      "filename": "10c8c217-4fb9-4027-ae3b-e0de65ec7475.jpg",
+      "region": "North America",
+      "crc32": "1769913675"
+    },
+    {
+      "type": "Box - Front",
+      "filename": "a3f566b9-35f8-4c89-85e0-e6c76a7b45c4.jpg",
+      "region": "North America",
+      "crc32": "3036942911"
+    },
+    {
+      "type": "Clear Logo",
+      "filename": "b320ec2e-700b-4155-8511-ccefb8b9f565.png",
+      "region": null,
+      "crc32": "2589591236"
+    }
+  ],
+  "platform": "Commodore 64",
+  "desktopOnly": true,
+  "productionApproved": false,
+  "ownerVisualApproval": false,
+  "mediaBindingApproved": false,
+  "recordPurpose": "artwork-review-only",
+  "expectedWrongMediaSHA256": "a54a6afa12e97b409d144b7b7818336b22ba82debfb2fb7d170bf5686fabc834",
+  "blockedEntryId": "archive-02972",
+  "sourceRecord": "https://gamesdb.launchbox-app.com/games/details/100120-faceoff",
+  "catalogueYear": 1989,
+  "identityNote": "Box and clear logo explicitly identify GameStar FaceOff!, the MindSpan Commodore 64 ice-hockey game. LaunchBox records 1987; CCG records 1989 (Activision). The exact existing PRG is the 1985 COMPUTE! air-hockey game, not this title. No runtime binding or metadata correction is authorised by this artwork evidence.",
+  "composition": {
+    "left": [
+      "art1",
+      [
+        12,
+        280,
+        285,
+        640
+      ]
+    ],
+    "right": [
+      "art1",
+      [
+        275,
+        218,
+        542,
+        676
+      ]
+    ],
+    "accent": [
+      238,
+      97,
+      80
+    ],
+    "metal": [
+      25,
+      46,
+      77
+    ],
+    "backgroundColor": [
+      25,
+      46,
+      77
+    ],
+    "batch": true,
+    "coverCrop": true,
+    "fitPrimary": false
+  }
+}

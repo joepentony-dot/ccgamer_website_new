@@ -1,0 +1,82 @@
+name: Desktop Immersive Cabinet Batch (review only)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-immersive-batch-qualification.yml'
+      - 'scripts/build-desktop-immersive-*.py'
+      - 'scripts/build-desktop-game-overlays.py'
+      - 'tests/test_desktop_immersive*.py'
+      - 'tests/desktop-artwork-all-browser.mjs'
+      - 'tests/desktop-immersive-serving-release.mjs'
+      - 'scripts/verify-desktop-immersive-*.py'
+      - 'emulator/c64/desktop-cabinets.json'
+      - 'resources/images/emulator-cabinets/**'
+      - 'docs/desktop-immersive-serving-approval.json'
+      - 'docs/desktop-immersive-compact-review-ledger.json'
+      - 'tests/desktop-artwork-face-off-hold-browser.mjs'
+      - 'docs/desktop-immersive-source-pins/**'
+      - 'docs/desktop-immersive-manual-records.json'
+      - 'docs/desktop-immersive-live-recovery.json'
+      - 'docs/desktop-immersive-source-audit.json'
+      - 'docs/desktop-immersive-face-off-artwork-hold.json'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-immersive-batch-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          show-progress: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate head and safe desktop-only configuration
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          python -m pip install 'Pillow==11.3.0' 'PyYAML==6.0.2'
+          python -m unittest discover -s tests -p 'test_desktop_immersive*.py' -v
+          python scripts/verify-desktop-immersive-serving.py --browser-output "$RUNNER_TEMP/immersive-serving-exact"
+          node tests/desktop-immersive-serving-release.mjs
+      - name: Qualify actual Pages staging and size before any deployment
+        run: python scripts/verify-desktop-immersive-staged-size.py
+      - name: Fetch only pinned C64 source bytes and render off-checkout
+        run: |
+          python scripts/build-desktop-immersive-batch.py --source "$RUNNER_TEMP/immersive-source" --registry docs/desktop-immersive-source-pins --output "$RUNNER_TEMP/immersive-batch" --fetch --workers 8
+      - name: Build separately authorised Android Nim candidate from exact CCG artwork
+        run: python scripts/build-desktop-immersive-android-exception.py --output "$RUNNER_TEMP/immersive-android"
+      - name: Build FaceOff! isolated artwork-only hold (no media binding)
+        run: python scripts/build-desktop-immersive-face-off-hold.py --source "$RUNNER_TEMP/face-off-held-source" --output "$RUNNER_TEMP/face-off-artwork-hold" --fetch
+      - name: Validate all actual corrected WebPs in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ccg-cabinet-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          export CCG_EXPECTED_IMMERSIVE_COUNT="$(python -c 'import json;print(json.load(open("docs/desktop-immersive-source-pins/index.json"))["entryCount"])')"
+          CCG_EXPECTED_IMMERSIVE_COUNT=448 CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-serving-exact" node tests/desktop-artwork-all-browser.mjs
+          CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-batch" node tests/desktop-artwork-all-browser.mjs
+          CCG_EXPECTED_IMMERSIVE_COUNT=1 CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-android" node tests/desktop-artwork-all-browser.mjs
+          CCG_FACE_OFF_HOLD_DIR="$RUNNER_TEMP/face-off-artwork-hold" node tests/desktop-artwork-face-off-hold-browser.mjs
+          git diff --exit-code
+      - name: Retain review-only cabinet assets and exact source/render evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-immersive-cabinet-review-batch
+          path: |
+            ${{ runner.temp }}/immersive-batch/
+            ${{ runner.temp }}/immersive-android/
+            ${{ runner.temp }}/face-off-artwork-hold/
+          if-no-files-found: error
+          retention-days: 7

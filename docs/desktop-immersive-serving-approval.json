@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "purpose": "owner-approved-compact-serving-candidate",
+  "ownerApprovedCompactCopies": true,
+  "ownerApprovalDate": "2026-12-20",
+  "ownerApprovalQuote": "Yes, proceed with the compact copies and continue with actual implementation of all 448 overlays on PR #3338, resolve FaceOff!, complete qualification and prepare for safe production merge, maintaining all safeguards and zero expenditure.",
+  "desktopOnly": true,
+  "scope": 448,
+  "excluded": [
+    "face-off",
+    "crossfire",
+    "dropzone",
+    "aztec-challenge",
+    "paradroid"
+  ],
+  "reviewLedgerSHA256": "fc9bd3fb941cafcfc21ef17c8da84a140ac8515ce2fc85a66c5b41b347350af4",
+  "servingManifestSHA256": "e08a6f2ab4dccd314acd5901c133d34ec670f0a566b545349733b7abf25dfcd5",
+  "compactBytes": 29497668,
+  "productionMergeApproved": false,
+  "productionDeployed": false,
+  "qualificationRequired": [
+    "all hosted checks",
+    "independent exact-head review",
+    "fresh main alignment",
+    "actual staged site under existing 1 GB gate",
+    "live verification after authorised merge"
+  ]
+}
