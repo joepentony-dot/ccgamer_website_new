@@ -77,3 +77,167 @@ test('community signup requires a public name and uses shared auth; fallback wri
   assert.match(community, /\.insert\(payload\)/);
   assert.match(community, /error\.code === '23505'.*fetchProfile/);
 });
+
+test('standalone login rejects external, ambiguous and self-referential return paths', () => {
+  const page=fs.readFileSync('auth/login.html','utf8');
+  const fn=page.match(/    function getSafeReturnPath\(\) \{[\s\S]*?\n    \}(?=\n\n    function redirectAfterLogin)/)?.[0];
+  assert.ok(fn);
+  const run=(value)=>new Function('window','URL','URLSearchParams',fn+'\nreturn getSafeReturnPath();')({
+    location:{origin:'https://www.cheekycommodoregamer.co.uk',pathname:'/auth/login.html',
+      search:'?returnTo='+encodeURIComponent(value)}
+  },URL,URLSearchParams);
+  for(const value of ['//outside.invalid','/\\outside.invalid','/\t/outside.invalid','https://outside.invalid','/../..//outside.invalid','/auth/login.html?retry=1','/auth/./login.html','#bad']) assert.equal(run(value),'/',value);
+  for(const value of ['/games/wasteland/','/admin/?view=videos#results','/games/../home.html']) assert.equal(run(value),new URL(value,'https://www.cheekycommodoregamer.co.uk').pathname+new URL(value,'https://www.cheekycommodoregamer.co.uk').search+new URL(value,'https://www.cheekycommodoregamer.co.uk').hash);
+  assert.match(page,/window\.location\.replace\(getSafeReturnPath\(\)\)/);
+});
+
+test('reset minimum matches signup, existing short login passwords remain supported and structured errors are actionable', async () => {
+  const updates=[],logins=[];
+  let loginError={code:'email_not_confirmed'};
+  let updateError=null;
+  globalThis.window={ccgSupabase:{getClient:()=>({auth:{
+    updateUser:async payload=>{updates.push(payload);return {error:updateError}},
+    signInWithPassword:async payload=>{logins.push(payload);return {error:loginError}}
+  }})}};
+  try {
+    const reset=fs.readFileSync('auth/reset.html','utf8');
+    assert.equal((reset.match(/minlength="10"/g)||[]).length,2);
+    assert.match(reset,/password\.length < 10/);
+    for(const password of ['','short','123456789']) assert.ok((await auth.updatePassword(password)).error);
+    assert.equal(updates.length,0);
+    assert.equal((await auth.updatePassword('1234567890')).error,null);
+    assert.equal(updates.length,1);
+    updateError={code:'weak_password'};
+    assert.match((await auth.updatePassword('another-good-password')).error.message,/stronger password/);
+    updateError={code:'weak_password',message:'Password should be at least 14 characters'};
+    assert.match((await auth.updatePassword('another-good-password')).error.message,/14 characters/);
+    assert.match((await auth.loginUser('person@gmail.com','old')).error.message,/confirm your email/);
+    assert.equal(logins[0].password,'old');
+    loginError={code:'invalid_credentials'};
+    assert.match((await auth.loginUser('person@gmail.com','old')).error.message,/Invalid email or password/);
+  } finally { delete globalThis.window; }
+});
+
+
+async function exerciseStandaloneAuthPage(page, operation) {
+  let handler, calls=0, release, reject, mode='pending';
+  const states=[], button={disabled:false};
+  const form={querySelector:()=>button, addEventListener:(_name,fn)=>{handler=fn;}};
+  const fields={email:{value:'person@example.invalid'},password:{value:'good-password'},confirmPassword:{value:'good-password'},formMessage:{}};
+  const module=page.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1].replace(/^\s*import .*;\s*$/gm,'');
+  if(!module) throw Error('missing module');
+  const request=async()=>{calls++; if(mode==='pending')return new Promise((res,rej)=>{release=res;reject=rej;});if(mode==='throw')throw Error('offline');return {error:{message:'Provider rejected request.'}};};
+  const win={location:{search:'',origin:'https://www.cheekycommodoregamer.co.uk',pathname:'/auth/login.html',replace(){}}};
+  new Function('byId','setMessage','attachPasswordToggle','initAuthBadge','getCurrentUser','loginUser','sendPasswordReset','updatePassword','window',module)(
+    id=>id.endsWith('Form')?form:fields[id]||{},(_target,message,kind)=>states.push({message,kind}),()=>{},()=>{},async()=>({data:{user:null}}),request,request,request,win);
+  const event={preventDefault(){}};
+  const checks=[];
+  const first=handler(event);
+  const duplicate=handler(event);
+  checks.push([operation+' pending single flight',calls===1&&button.disabled]);
+  if(calls!==1){release({error:{message:'Rejected'}});return checks;}
+  release({error:{message:'Rejected'}});
+  await Promise.all([first,duplicate]);
+  checks.push([operation+' unlock after provider rejection',!button.disabled&&states.at(-1)?.kind==='error']);
+  mode='throw'; await handler(event);
+  checks.push([operation+' unlock after thrown failure',calls===2&&!button.disabled&&states.at(-1)?.kind==='error']);
+  mode='reject';await handler(event);
+  checks.push([operation+' retry after failure',calls===3&&!button.disabled&&states.at(-1)?.kind==='error']);
+  return checks;
+}
+
+test('standalone login, forgot and reset prevent duplicate in-flight auth requests and recover after failures', async () => {
+  for (const operation of ['login','forgot','reset']) {
+    const page=fs.readFileSync('auth/'+operation+'.html','utf8');
+    for (const [label,passed] of await exerciseStandaloneAuthPage(page,operation)) assert.ok(passed,label);
+  }
+});
+
+test('structured provider security and recovery errors remain actionable without exposing provider details', async () => {
+  let error;
+  const cases = [
+  [
+    "captcha_failed",
+    "login",
+    "captcha",
+    "Security verification"
+  ],
+  [
+    "email_address_invalid",
+    "register",
+    "invalid_email",
+    "permanent email"
+  ],
+  [
+    "signup_disabled",
+    "register",
+    "registration_disabled",
+    "currently unavailable"
+  ],
+  [
+    "email_provider_disabled",
+    "register",
+    "registration_disabled",
+    "currently unavailable"
+  ],
+  [
+    "same_password",
+    "update-password",
+    "weak_password",
+    "different from"
+  ],
+  [
+    "reauthentication_needed",
+    "update-password",
+    "session",
+    "fresh password reset"
+  ],
+  [
+    "session_not_found",
+    "update-password",
+    "session",
+    "recovery session has expired"
+  ],
+  [
+    "flow_state_expired",
+    "update-password",
+    "session",
+    "recovery session has expired"
+  ],
+  [
+    "flow_state_not_found",
+    "update-password",
+    "session",
+    "recovery session has expired"
+  ],
+  [
+    "over_request_rate_limit",
+    "login",
+    "rate_limit",
+    "Too many attempts"
+  ],
+  [
+    "email_not_confirmed",
+    "login",
+    "credentials",
+    "confirm your email"
+  ]
+];
+  globalThis.window = { ccgSupabase: { getClient: () => ({ auth: {
+    signUp: async () => ({error}),
+    signInWithPassword: async () => ({error}),
+    updateUser: async () => ({error})
+  } }) } };
+  try {
+    for (const [code, context, category, fragment] of cases) {
+      error = {code};
+      const result = context === 'register'
+        ? await auth.registerUser('person@gmail.com','good-password',{},'RetroFan64')
+        : context === 'update-password'
+          ? await auth.updatePassword('new-good-password')
+          : await auth.loginUser('person@gmail.com','old');
+      assert.equal(result.error.category,category,code);
+      assert.ok(result.error.message.includes(fragment),code);
+    }
+  } finally { delete globalThis.window; }
+});

@@ -5,7 +5,12 @@ on:
       - 'js/ccg-auth-core.js'
       - 'js/ccg-community-auth.js'
       - 'auth/register.html'
+      - 'auth/login.html'
+      - 'auth/reset.html'
+      - 'auth/forgot.html'
       - 'tests/member-signup-identity.test.mjs'
+      - 'tests/member-community-audit.test.mjs'
+      - 'scripts/audit-member-community.js'
       - 'tests/community-signup-security.test.mjs'
       - 'tests/auth-registration-contract.test.mjs'
       - 'tests/community-profile-identity.test.mjs'
@@ -29,7 +34,8 @@ jobs:
           node-version: '22'
       - run: |
           node --check js/ccg-community-auth.js
-          node --test tests/member-signup-identity.test.mjs tests/auth-registration-contract.test.mjs tests/community-profile-identity.test.mjs tests/community-signup-security.test.mjs
+          node --check scripts/audit-member-community.js
+          node --test tests/member-community-audit.test.mjs tests/member-signup-identity.test.mjs tests/auth-registration-contract.test.mjs tests/community-profile-identity.test.mjs tests/community-signup-security.test.mjs
   member-signup-native:
     runs-on: ubuntu-latest
     timeout-minutes: 8

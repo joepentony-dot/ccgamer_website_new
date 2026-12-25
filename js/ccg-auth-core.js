@@ -63,6 +63,7 @@ function buildErrorInfo(error, context) {
   const message = String(error?.message || '').trim();
   const lower = message.toLowerCase();
   const status = Number(error?.status || error?.code || 0) || null;
+  const code = String(error?.code || '');
 
   let category = 'server';
   let userMessage = 'Authentication failed. Please try again.';
@@ -70,6 +71,33 @@ function buildErrorInfo(error, context) {
   if (status === 429 || /^(?:over_request_rate_limit|over_email_send_rate_limit|over_sms_send_rate_limit)$/.test(String(error?.code || '')) || lower.includes('rate limit')) {
     category = 'rate_limit';
     userMessage = 'Too many attempts. Please wait and try again.';
+  } else if (code === 'captcha_failed') {
+    category = 'captcha';
+    userMessage = 'Security verification could not be completed. Please try again.';
+  } else if (context === 'register' && code === 'email_address_invalid') {
+    category = 'invalid_email';
+    userMessage = 'Please use a valid, permanent email address.';
+  } else if (context === 'register' && (code === 'signup_disabled' || code === 'email_provider_disabled')) {
+    category = 'registration_disabled';
+    userMessage = 'Registration is currently unavailable. Please try again later.';
+  } else if (context === 'update-password' && code === 'same_password') {
+    category = 'weak_password';
+    userMessage = 'Choose a password different from your current password.';
+  } else if (context === 'update-password' && code === 'reauthentication_needed') {
+    category = 'session';
+    userMessage = 'Please sign in again or request a fresh password reset link.';
+  } else if (context === 'update-password' && ['session_not_found', 'flow_state_expired', 'flow_state_not_found'].includes(code)) {
+    category = 'session';
+    userMessage = 'Your recovery session has expired. Please request a fresh password reset link.';
+  } else if (code === 'email_not_confirmed') {
+    category = 'credentials';
+    userMessage = 'Please confirm your email before logging in.';
+  } else if (code === 'invalid_credentials') {
+    category = 'credentials';
+    userMessage = 'Invalid email or password.';
+  } else if (code === 'weak_password' && !message) {
+    category = 'weak_password';
+    userMessage = 'Password does not meet the security requirements. Choose a stronger password.';
   } else if (!message) {
     category = 'unknown';
     userMessage = 'Unexpected authentication error. Please try again.';
@@ -83,15 +111,17 @@ function buildErrorInfo(error, context) {
     category = 'credentials';
     userMessage = 'Please confirm your email before logging in.';
   } else if (
-    lower.includes('password should be at least')
+    code === 'weak_password'
+    || lower.includes('password should be at least')
     || lower.includes('password must be at least')
     || lower.includes('weak password')
     || lower.includes('weak_password')
   ) {
     category = 'weak_password';
     const minimumMatch = message.match(/at least\s+(\d+)\s+characters?/i);
-    const minimum = minimumMatch ? minimumMatch[1] : '10';
-    userMessage = `Password must be at least ${minimum} characters.`;
+    userMessage = minimumMatch
+      ? `Password must be at least ${minimumMatch[1]} characters.`
+      : 'Password does not meet the security requirements. Choose a stronger password.';
   } else if (lower.includes('already registered') || lower.includes('user already registered')) {
     category = 'duplicate_email';
     userMessage = 'This email is already registered. Use Forgot password to reset your password.';
@@ -320,6 +350,11 @@ export async function updatePassword(newPassword) {
   const safePassword = String(newPassword ?? '');
   if (!safePassword) {
     return { error: { category: 'credentials', message: 'New password is required.', detail: 'Missing password value.' } };
+  }
+  // New passwords use the same minimum as registration. Login remains compatible
+  // with existing passwords; the provider remains authoritative for enforcement.
+  if (safePassword.length < 10) {
+    return { error: { category: 'weak_password', message: 'Password must be at least 10 characters.' } };
   }
 
   try {
