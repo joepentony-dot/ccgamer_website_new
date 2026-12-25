@@ -4056,7 +4056,7 @@ async function mountMobileBezelPresentation() {
   }
 }
 void mountMobileBezelPresentation();
-mobilePlayMedia?.addEventListener?.("change", mountMobileBezelPresentation);
+if (typeof mobilePlayMedia !== "undefined") mobilePlayMedia?.addEventListener?.("change", mountMobileBezelPresentation);
 
 void refreshVaultGameList();
 
