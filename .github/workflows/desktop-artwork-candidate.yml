@@ -1,0 +1,331 @@
+name: Desktop Artwork Candidate Qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-artwork-candidate.yml'
+      - 'scripts/build-desktop-game-overlays.py'
+      - 'scripts/build-desktop-artwork-review.py'
+      - 'scripts/build-desktop-immersive-overlays.py'
+      - 'scripts/audit-desktop-launchbox-immersive.py'
+      - 'tests/test_desktop_immersive_overlays.py'
+      - 'tests/desktop-artwork-all-browser.mjs'
+      - 'tests/desktop-artwork-browser-csp.mjs'
+      - '_headers'
+      - 'tests/test_desktop_game_overlay_routes.py'
+      - 'tests/desktop-game-artwork-cabinet.test.mjs'
+      - 'tests/desktop-game-artwork-runtime.test.mjs'
+      - 'tests/desktop-game-artwork-runtime-browser.mjs'
+      - 'tests/desktop-artwork-turrican-native.mjs'
+      - 'tests/desktop-artwork-turrican-browser.mjs'
+      - 'js/ccg-c64/app.js'
+      - 'js/ccg-c64/coi-bootstrap.js'
+      - 'emulator/c64/index.html'
+      - 'tests/desktop-artwork-production-bootstrap.test.mjs'
+      - 'tests/desktop-game-artwork-geometry.mjs'
+      - 'resources/css/ccg-c64-desktop-cabinets.css'
+      - 'js/ccg-c64/artwork/**'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-artwork-candidate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  offline-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          show-progress: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate and install rendering dependency
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          python -m pip install 'Pillow==11.3.0'
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+      - name: Execute offline identity and artwork adapter tests
+        run: |
+          python -m unittest discover -s tests -p test_desktop_game_overlay_routes.py -v
+          node --test tests/desktop-game-artwork-cabinet.test.mjs tests/desktop-game-artwork-runtime.test.mjs tests/desktop-artwork-production-bootstrap.test.mjs
+          python scripts/verify-desktop-immersive-serving.py
+          node tests/desktop-immersive-serving-release.mjs
+      - name: Verify native compilation selection against the original CRT
+        run: node tests/desktop-artwork-turrican-native.mjs
+      - name: Render six source-art pilots outside the checkout
+        run: |
+          python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-pilots" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf --only 1942 720-degrees ace-of-aces mule night-driver sid-meiers-pirates
+      - name: Validate candidate-only output and exact aperture
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          from PIL import Image
+          out=Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-pilots'
+          report=json.loads((out/'candidate-report.json').read_text())
+          assert report['desktopOnly'] is True and report['productionApproved'] is False
+          assert report['size']==[1600,900] and report['aperture']==[384,138,1216,762]
+          aliases={'mule':'m-u-l-e.webp','night-driver':'night-driver+.webp','sid-meiers-pirates':'sid-meier-s-pirates.webp'}
+          expected={'1942','720-degrees','ace-of-aces',*aliases}
+          assert len(report['entries'])==6 and {row['slug'] for row in report['entries']}==expected
+          for row in report['entries']:
+              assert row['status']=='candidate-not-approved',row
+              assert len(row['mediaSHA256'])==64
+              slug=row['slug']
+              expected_source=aliases.get(slug,slug+'.webp')
+              assert Path(row['source']).name.casefold()==expected_source.casefold(), row
+              assert row['artworkMatch']==('reviewed-alias' if slug in aliases else 'exact-slug'), row
+              assert hashlib.sha256(Path(row['source']).read_bytes()).hexdigest()==row['sourceSHA256']
+              assert row['previewSource'].startswith('resources/images/thumbnails/all/')
+              assert hashlib.sha256(Path(row['previewSource']).read_bytes()).hexdigest()==row['previewSHA256']
+              file=out/'images'/row['slug']/'overlay.webp'
+              assert file.is_file() and file.stat().st_size==row['bytes']
+              assert hashlib.sha256(file.read_bytes()).hexdigest()==row['candidateSHA256']
+              with Image.open(file) as image:
+                  assert image.size==(1600,900)
+                  assert image.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
+              print(row['slug'], row['entryId'], row['mediaSHA256'], row['bytes'])
+          PY
+          git diff --exit-code
+      - name: Validate native desktop screen geometry
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ccg-cabinet-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node tests/desktop-game-artwork-geometry.mjs
+          CCG_DESKTOP_PILOT_DIR="$RUNNER_TEMP/desktop-artwork-pilots" node tests/desktop-game-artwork-runtime-browser.mjs
+      - name: Retain non-production artwork pilots
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-legacy-catalogue-pilots
+          path: ${{ runner.temp }}/desktop-artwork-pilots/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Stage seven individually matched owner-authorised LaunchBox source sets
+        id: launchbox-stage
+        continue-on-error: true
+        run: |
+          python scripts/build-desktop-game-overlays.py --stage-launchbox --output "$RUNNER_TEMP/desktop-launchbox-intake"
+      - name: Retain candidate-only original source records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-launchbox-intake-unapproved
+          path: ${{ runner.temp }}/desktop-launchbox-intake/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Inventory every additional C64 catalogue title without rendering
+        run: |
+          args=()
+          if [ -f "$RUNNER_TEMP/desktop-launchbox-intake/launchbox-intake.json" ]; then
+            args+=(--launchbox-intake "$RUNNER_TEMP/desktop-launchbox-intake")
+          fi
+          python scripts/build-desktop-game-overlays.py --audit-only --output "$RUNNER_TEMP/desktop-artwork-audit" "${args[@]}"
+          python - <<'PY'
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-audit'
+          report=json.loads((root/'candidate-report.json').read_text())
+          games=json.loads(Path('games/games.json').read_text())
+          arena={'crossfire','dropzone','aztec-challenge','paradroid'}
+          expected={g['slug'] for g in games if g.get('system')=='C64' and g.get('videoid') and g['slug'] not in arena}
+          rows=report['entries']
+          assert report['desktopOnly'] is True and report['auditOnly'] is True and report['productionApproved'] is False
+          assert len(rows)==len(expected) and {r['slug'] for r in rows}==expected
+          assert not (root/'images').exists()
+          counts=Counter(r['status'] for r in rows)
+          print('Full catalogue:', len(expected), 'statuses:', dict(counts))
+          assert counts['candidate-ready']>=6,counts
+          PY
+      - name: Retain exact catalogue inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-catalogue-audit
+          path: ${{ runner.temp }}/desktop-artwork-audit/candidate-report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Render all source-matched catalogue candidates offline
+        run: |
+          args=()
+          if [ -f "$RUNNER_TEMP/desktop-launchbox-intake/launchbox-intake.json" ]; then
+            args+=(--launchbox-intake "$RUNNER_TEMP/desktop-launchbox-intake")
+          fi
+          python scripts/build-desktop-game-overlays.py --output "$RUNNER_TEMP/desktop-artwork-batch" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "${args[@]}"
+      - name: Verify every candidate and inventory correspondence
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from collections import Counter
+          from pathlib import Path
+          from PIL import Image
+          root=Path(os.environ['RUNNER_TEMP'])
+          audit=json.loads((root/'desktop-artwork-audit/candidate-report.json').read_text())
+          batch=root/'desktop-artwork-batch'
+          report=json.loads((batch/'candidate-report.json').read_text())
+          assert report['desktopOnly'] is True and report['productionApproved'] is False and report['auditOnly'] is False
+          assert report['size']==[1600,900] and report['aperture']==[384,138,1216,762]
+          def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+          expected={r['slug']:r for r in audit['entries']}
+          rows=report['entries']
+          assert len(rows)==len(expected) and {r['slug'] for r in rows}==set(expected)
+          rendered=set()
+          media_ids=set()
+          failed=[]
+          for row in rows:
+              before=expected[row['slug']]
+              if before['status']!='candidate-ready':
+                  assert row==before,(row,before)
+                  continue
+              if row['status']=='render-failed':
+                  failed.append(row)
+                  continue
+              assert row['status']=='candidate-not-approved',row
+              for key,value in before.items():
+                  if key!='status':
+                      assert row.get(key)==value,(row,key)
+              if row['entryId']=='turrican-trilogy':
+                  assert row['runtimeSelectionRequired'] is True and row['runtimeApproved'] is False,row
+                  assert row['mediaSHA256']=='b5f78050c95a74ca03c4727ecfffa772a21e35568139fe166cc247aae74c1636',row
+                  assert row['compilationSlot']=={'turrican':1,'turrican-2-the-final-fight':2}[row['slug']],row
+                  identity=(row['entryId'],row['compilationSlot'])
+              else:
+                  assert 'compilationSlot' not in row,row
+                  identity=(row['entryId'],None)
+              assert identity not in media_ids,row
+              media_ids.add(identity)
+              if row.get('sourceOrigin')=='ccg-catalogue-preview':
+                  assert row['slug'] in {'android-nim','bismark'},row
+                  assert row['originalReleaseArtwork'] is False and not row.get('previewSource'),row
+              assert digest(Path(row['source']))==row['sourceSHA256'],row
+              if row.get('previewSource'):
+                  assert digest(Path(row['previewSource']))==row['previewSHA256'],row
+              if row.get('sourceOrigin')=='launchbox':
+                  assert row['sourcePermission'].startswith('CCG owner attestation 2026-12-20'),row
+                  if row['slug']=='serenade':
+                      assert not row.get('logoSource') and not row.get('logoSHA256'),row
+                  else:
+                      assert digest(Path(row['logoSource']))==row['logoSHA256'],row
+                  if row['slug'] in {'serenade','invade-a-load','rags-to-riches'}:
+                      assert row['originalReleaseArtwork'] is False and row.get('replacedCatalogueSHA256'),row
+                  assert row['sourceRecord'].startswith('https://gamesdb.launchbox-app.com/games/images/'),row
+              path=batch/'images'/row['slug']/'overlay.webp'
+              assert row['candidate']==path.relative_to(batch).as_posix(),row
+              assert path.is_file() and path.stat().st_size==row['bytes']
+              assert digest(path)==row['candidateSHA256'],row
+              with Image.open(path) as image:
+                  assert image.size==(1600,900)
+                  assert image.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
+              rendered.add(path)
+          assert set(batch.glob('images/*/overlay.webp'))==rendered
+          # Serving copies are independently validated against the exact owner-approved manifest.
+          assert all(r['slug']!='face-off' and r['entryId']!='archive-02972' for r in json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries'])
+          print('Catalogue candidate results:',dict(Counter(r['status'] for r in rows)))
+          print('Verified candidate images:',len(rendered),'bytes:',sum(p.stat().st_size for p in rendered))
+          for row in failed: print('RENDER FAILED',row)
+          assert not failed,'One or more source-matched renders failed; inspect retained report'
+          PY
+          git diff --exit-code
+      - name: Qualify actual compilation switching in Chromium with both generated WebPs
+        run: |
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/desktop-artwork-batch" node tests/desktop-artwork-turrican-browser.mjs
+      - name: Verify all candidate images in Chromium with the checked-in CSP
+        run: |
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/desktop-artwork-batch" node tests/desktop-artwork-all-browser.mjs
+      - name: Prepare complete hash-bound visual review sheets (no approval)
+        run: |
+          python scripts/build-desktop-artwork-review.py --batch "$RUNNER_TEMP/desktop-artwork-batch" --output "$RUNNER_TEMP/desktop-artwork-review" --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+      - name: Retain visual review sheets and pending decisions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-legacy-catalogue-visual-review
+          path: ${{ runner.temp }}/desktop-artwork-review/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Retain unapproved full catalogue candidates
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-legacy-catalogue-batch
+          path: ${{ runner.temp }}/desktop-artwork-batch/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Require exact LaunchBox candidate source qualification
+        if: always()
+        run: |
+          test "${{ steps.launchbox-stage.outcome }}" = success
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report=json.loads((Path(os.environ['RUNNER_TEMP'])/'desktop-artwork-batch/candidate-report.json').read_text())
+          rows={row['slug']:row for row in report['entries']}
+          for slug in ('20-tons','knightmare','karateka','smash-tv','rags-to-riches','invade-a-load','serenade'):
+              assert rows[slug]['status']=='candidate-not-approved',rows[slug]
+              assert rows[slug]['sourceOrigin']=='launchbox',rows[slug]
+          for slug in ('android-nim','bismark'):
+              assert rows[slug]['status']=='candidate-not-approved',rows[slug]
+              assert rows[slug]['sourceOrigin']=='ccg-catalogue-preview',rows[slug]
+          for slug,slot in [('turrican',1),('turrican-2-the-final-fight',2)]:
+              assert rows[slug]['status']=='candidate-not-approved',rows[slug]
+              assert rows[slug]['compilationSlot']==slot and rows[slug]['runtimeApproved'] is False
+          assert sum(r['status']=='candidate-not-approved' for r in rows.values())==449, '449 linked-title baseline requires exact reconciliation'
+          PY
+
+      - name: Verify corrected immersive-bezel renderer and metadata discovery safeguards
+        run: python -m unittest discover -s tests -p test_desktop_immersive_overlays.py -v
+      - name: Render the three source-verified immersive bezel pilots
+        run: |
+          python scripts/build-desktop-immersive-overlays.py --fetch --source "$RUNNER_TEMP/immersive-source" --output "$RUNNER_TEMP/immersive-pilot"
+          python - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from PIL import Image
+          out=Path(os.environ['RUNNER_TEMP'])/'immersive-pilot'
+          report=json.loads((out/'candidate-report.json').read_text())
+          assert report['design']=='immersive-arcade-bezel-v1'
+          assert report['productionApproved'] is False and report['desktopOnly'] is True
+          assert {r['slug'] for r in report['entries']}=={'1942','turrican','turrican-2-the-final-fight'}
+          for row in report['entries']:
+              assert row['status']=='candidate-not-approved' and row['sourceOrigin']=='launchbox'
+              assert row['sourceRecord'].startswith('https://gamesdb.launchbox-app.com/games/images/')
+              assert {r['type'] for r in row['sourceAssets']}=={'Fanart - Background','Clear Logo'}
+              p=out/row['candidate']
+              assert 0<p.stat().st_size==row['bytes']<=1024*1024
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==row['candidateSHA256']
+              with Image.open(p) as im:
+                  assert im.size==(1600,900)
+                  assert im.convert('RGB').crop((384,138,1216,762)).getextrema()==((0,0),(0,0),(0,0))
+          # Serving copies are independently validated against the exact owner-approved manifest.
+          assert all(r['slug']!='face-off' and r['entryId']!='archive-02972' for r in json.loads(Path('emulator/c64/desktop-cabinets.json').read_text())['entries'])
+          PY
+      - name: Qualify corrected bezel mounting and real compilation switching
+        run: |
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          CCG_DESKTOP_PILOT_DIR="$RUNNER_TEMP/immersive-pilot" node tests/desktop-game-artwork-runtime-browser.mjs
+          mkdir "$RUNNER_TEMP/immersive-native"
+          CCG_DESKTOP_BATCH_DIR="$RUNNER_TEMP/immersive-pilot" CCG_DESKTOP_SCREENSHOT_DIR="$RUNNER_TEMP/immersive-native" node tests/desktop-artwork-turrican-browser.mjs
+          git diff --exit-code
+      - name: Retain distinct corrected-style review candidates
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artwork-immersive-bezel-pilot-unapproved
+          path: |
+            ${{ runner.temp }}/immersive-pilot/
+            ${{ runner.temp }}/immersive-native/
+          if-no-files-found: error
+          retention-days: 7

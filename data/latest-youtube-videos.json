@@ -2,8 +2,20 @@
   "version": 1,
   "channelId": "UCHROCLVcatA449Gg-PoqlKw",
   "source": "youtube-atom-feed",
-  "syncedAt": "2026-12-19T06:16:06.592Z",
+  "syncedAt": "2026-12-25T13:52:39.861Z",
   "videos": [
+    {
+      "id": "Z0EccjTvJfo",
+      "title": "Maria’s Christmas Box (1988) – When Strip Poker Became a Horror Show! #Shorts",
+      "publishedAt": "2026-12-24T14:00:38.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/Z0EccjTvJfo/mqdefault.jpg"
+    },
+    {
+      "id": "REUjFOuhvVQ",
+      "title": "Top 25 Military Games on the Commodore 64 & Amiga – My All-Time Favourites",
+      "publishedAt": "2026-12-21T18:30:29.000Z",
+      "thumbnail": "https://i.ytimg.com/vi/REUjFOuhvVQ/mqdefault.jpg"
+    },
     {
       "id": "PYF8WYMkdXo",
       "title": "Stalag 1 (C64) – The WWII Prison Escape Game in Reverse!",
@@ -27,18 +39,6 @@
       "title": "RoboCop (ZX Spectrum) – 1989's Biggest Hit... But Where's the Colour?! #Shorts",
       "publishedAt": "2026-12-05T14:30:33.000Z",
       "thumbnail": "https://i.ytimg.com/vi/YU-6g-unpyM/mqdefault.jpg"
-    },
-    {
-      "id": "FJZ9srp91vQ",
-      "title": "Dungeon Master Amiga (1988) – The RPG That Changed Dungeon Crawling Forever",
-      "publishedAt": "2026-12-02T18:30:24.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/FJZ9srp91vQ/mqdefault.jpg"
-    },
-    {
-      "id": "i6vIprxO13c",
-      "title": "Endorfun (1995) – The PC Game with 100 Subliminal Messages! #Shorts",
-      "publishedAt": "2026-11-29T14:30:29.000Z",
-      "thumbnail": "https://i.ytimg.com/vi/i6vIprxO13c/mqdefault.jpg"
     }
   ]
 }
