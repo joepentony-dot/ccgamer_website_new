@@ -201,7 +201,7 @@ function canMountDesktopArtwork(entry) {
 async function mountSelectedDesktopArtwork(entry, bytes) {
   if (typeof mobilePlayMedia !== "undefined" && typeof clearMobileArtwork === "function") {
     clearMobileArtwork();
-    mobileArtworkSelection = mobilePlayMedia?.matches ? {entry,bytes,machine} : null;
+    mobileArtworkSelection = typeof mobilePlayMedia !== "undefined" && mobilePlayMedia?.matches ? {entry,bytes,machine} : null;
     if (mobileArtworkSelection) void refreshMobileArtwork();
   }
   if (!canMountDesktopArtwork(entry)) return;
