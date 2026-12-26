@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage R491 successor qualification (NOT live)
+
+- R490 #3439 remains the guarded candidate; R491 continues on `dungeon/r491-quest-journal-eligibility` only. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md) for exact refs, 213 completed canonical Node checks and the local Chromium executable/download blocker; full qualification, independent review and protected release gates remain outstanding. R489 last verified live, no expenditure. No other workstream changed.
+
 ## 21 December 2026 — About Me profile and gallery refresh (BRANCH ONLY)
 
 - Owner-requested dedicated About-page candidate `feature/about-profile-refresh-20261221` on main `05377a0633c8735de78bd6e41e02f4c532ac260e`; see [About profile workstream](ai-work/about-profile-20261221.md). Exact uploaded portrait; 16 archival photographs retained, per-photo presentation and AI-assisted studio restoration with original available. Native isolated Chromium at four viewport sizes and 3/3 source checks passed; no full-site/Lighthouse or production claim. Cache v352, exact-head CI/review/reconciliation and authorised guarded release pending. No other workstreams or expenditure changed.

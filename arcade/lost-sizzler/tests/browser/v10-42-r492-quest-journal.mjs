@@ -99,13 +99,26 @@ try{
  await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
  j=await journal();assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ // Controlled missing-owner incident on the actual accepted contract.
+ // The inventory pauses the game. No quest completion or reward is forged.
+ const ownerBefore=await page.evaluate(()=>{const n=host.r349Questgiver,gold=run.gold,active=n.active;n.active=false;r492RenderQuestJournal();return {gold,active}});
+ assert.equal(await j.locator('[data-quest-status="giver-missing"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ assert.match(await j.innerText(),/QUESTGIVER UNAVAILABLE/);
+ assert.doesNotMatch(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);
+ assert.equal(await page.evaluate(()=>run.gold),ownerBefore.gold);
+ await page.evaluate(active=>{host.r349Questgiver.active=active;r492RenderQuestJournal()},ownerBefore.active);
+ assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  await page.evaluate(()=>toggleInventory());
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
  await page.waitForSelector("#r492-quest-complete");const banner=page.locator("#r492-quest-complete");
  assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);
  await page.evaluate(()=>{sync();sync()});assert.equal(await banner.locator(".r492-quest-complete-copy>div").filter({hasText:"Forgotten Blessings"}).count(),1);
  j=await journal();assert.match(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);assert.match(await j.innerText(),/1\/1/);assert.match(await j.innerText(),/3 Gold/);assert.equal(await j.locator('[data-quest-status="ready"]').filter({hasText:"Forgotten Blessings"}).count(),1);assert.match(await j.innerText(),/before leaving the floor/i);
+ // Even with an earned reward, a substituted NPC cannot open a claim.
+ // Restore the exact owner synchronously, before any subsequent gameplay tick.
  await page.evaluate(()=>toggleInventory());await page.waitForTimeout(500);
+ const wrongOwner=await page.evaluate(()=>{const n=host.r349Questgiver,id=n.id,gold=run.gold;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;try{n.id=id+"-wrong-owner";return {opened:r349QuestgiverInteraction(p1),before:gold,after:run.gold,dialogue:Boolean(r418Dialogue)}}finally{n.id=id}});
+ assert.deepEqual(wrongOwner,{opened:false,before:wrongOwner.before,after:wrongOwner.before,dialogue:false});
  await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
  await page.getByRole("button",{name:"CLAIM REWARD",exact:true}).click();
  await page.waitForFunction(()=>mode==="menu",null,{timeout:10000});
