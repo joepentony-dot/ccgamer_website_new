@@ -107,7 +107,7 @@ async function verifyPracticeProgressAndRestart(){
  const c=main.indexOf("function syncTrainingRestartButton("),d=main.indexOf("function showRulebook(",c);assert(c>=0&&d>c);
  const rapi=new Function('let run={tutorialSandbox:true,trainingChamber:"combat-basics"},mode="paused",calls=[],allowed=true,r491Course=null;const R491_TRAINING_ORDER=["combat-basics"],window={};const document={fullscreenElement:null},trainingChamberPlan=x=>x==="combat-basics"?{}:null,requestPlayFullscreen=()=>Promise.resolve(allowed),quitToMenu=async()=>{calls.push("quit");run=null;mode="menu"},beginRun=o=>{calls.push(o.trainingChamber);mode="playing";return true},settlePauseAttackCadence=()=>calls.push("settle"),focusGameplayKeyboard=()=>calls.push("focus");'+main.slice(c,d)+'return {restart:restartTrainingChamber,calls,set:(r,m)=>{run=r;mode=m},allow:v=>allowed=v}')();
  rapi.allow(false);assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.length,0);rapi.allow(true);const aa=rapi.restart(),bb=rapi.restart();assert.equal(await bb,false);assert.equal(await aa,true);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus");rapi.set({floor:1},"paused");assert.equal(await rapi.restart(),false);
- assert(local.includes("noteTrainingDefeat(run,host,e,attacker)"));assert(local.includes("noteTrainingPickup(run,host,i,p)"));assert(core.includes("UI.mission.textContent=trainingText||"));
+ assert(local.includes("noteTrainingDefeat(run,host,e,attacker)"));assert(local.includes("noteTrainingPickup(run,host,i,p)"));assert(core.includes("r492WriteHudText(UI.mission,trainingText||"));
 }
 await verifyPracticeProgressAndRestart();
 console.log("R357 practice completion and restart PASS");

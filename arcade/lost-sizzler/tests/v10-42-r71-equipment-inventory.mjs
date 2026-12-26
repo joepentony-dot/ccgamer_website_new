@@ -92,14 +92,27 @@ const renderInventory=gameWindow.CCGLostSizzlerV142R71EquipmentInventory.render;
 assert.equal(typeof renderInventory,"function");
 const beforeCopyInventory=JSON.stringify(gameContext.p1.inventory);
 renderInventory();
-assert.match(notice.textContent,/TAB closes inventory/,"minimal document retains keyboard guidance");
+assert.match(notice.textContent,/TAB moves focus · ESC closes inventory/,"minimal document retains keyboard guidance");
 fakeDocument.body={classList:{contains:()=>false}};
 renderInventory();
-assert.match(notice.textContent,/TAB closes inventory/,"desktop retains keyboard guidance");
+assert.match(notice.textContent,/TAB moves focus · ESC closes inventory/,"desktop retains keyboard guidance");
 fakeDocument.body={classList:{contains:name=>name==="v104-touch-device"}};
 renderInventory();
 assert.match(notice.textContent,/BACK TO GAME/,"touch inventory explains its persistent return control");
-assert.doesNotMatch(notice.textContent,/TAB closes inventory/,"touch instructions must not require a keyboard");
+assert.doesNotMatch(notice.textContent,/TAB|ESC closes/,"touch instructions must not require a keyboard");
+// Render happens before the tutorial records the inventory-open flag.
+fakeDocument.body={classList:{contains:()=>false}};
+for(const opened of [false,true]){
+  gameWindow.CCGLostSizzlerOnboardingV120={state:{active:true,step:3,inventoryOpened:opened,inventoryClosed:false}};
+  renderInventory();
+  assert.match(notice.textContent,/TAB again closes inventory/,"inventory lesson retains its actual second-Tab action");
+}
+for(const state of [{active:false,step:3},{active:true,step:4},{active:true,step:3,inventoryClosed:true}]){
+  gameWindow.CCGLostSizzlerOnboardingV120={state};
+  renderInventory();
+  assert.match(notice.textContent,/TAB moves focus · ESC closes inventory/,"other lessons and ordinary play retain modal focus guidance");
+}
+delete gameWindow.CCGLostSizzlerOnboardingV120;
 assert.equal(JSON.stringify(gameContext.p1.inventory),beforeCopyInventory,"device-specific presentation must not mutate carried items");
 delete fakeDocument.body;
 
