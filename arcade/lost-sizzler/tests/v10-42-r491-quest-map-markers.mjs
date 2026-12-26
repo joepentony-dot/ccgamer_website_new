@@ -52,4 +52,25 @@ assert.deepEqual(markers(run,host,world,explored,()=>({action:"accept"})),[{x:4,
 assert.deepEqual(markers({...offerRun,daily:true},previewHost,world,explored,()=>{throw Error("daily preview")}),[]);
 assert.match(section(map,"closeMap","onKey"),/state\.questMarkers=\[\]/);
 assert.ok(map.indexOf('for(const marker of state.questMarkers)')<map.indexOf('drawMarker(context,p1,"#6cecff","player","YOU")'),"player YOU marker remains topmost");
+
+// Journal directory and map share the same explored tile + entered room
+// rule, without leaking hidden NPC names, rooms or speculative offers.
+let directoryPreviews=[],scans=0;
+const directory=new Function("window","W","p1","r418ContractPlan","r492ReachableRooms",section(play,"r349ContractSpec","r382ContractCatalogue")+section(core,"r492QuestGivers","r492JournalEntryState")+section(core,"r492KnownQuestGiverRoom","r492QuestMapMarkers")+"return r492QuestGivers")({}, {roomAt:()=>-1}, {},(p,{npc},opts)=>{directoryPreviews.push([npc.id,opts.reachable]);if(npc.id==="broken")throw Error("fixture");return {action:"accept"}},()=>{scans++;return new Set([0,1])});
+const dirHost={...previewHost,r349Questgiver:{...primary,roomId:99},r414Residents:[resident,unknownNpc,unexploredNpc,{...resident,id:"broken"},{...resident,id:"inactive",active:false}]};
+const rows=directory(offerRun,dirHost,world,{exploredCells:explored});
+assert.deepEqual(rows.map(r=>r.id),["main","r","broken"]);
+assert.equal(rows[0].roomId,0,"actual room wins over stale nominal NPC ID");
+assert.equal(rows[2].previewFailed,true,"one malformed preview cannot suppress the remaining directory");
+assert.deepEqual(directoryPreviews.map(r=>r[0]),["main","r","broken"]);
+assert.equal(scans,1);assert.equal(directoryPreviews[0][1],directoryPreviews[1][1]);
+directoryPreviews=[];scans=0;
+assert.equal(directory(offerRun,dirHost,world,{includePreview:false,exploredCells:explored}).length,3);
+assert.deepEqual(directoryPreviews,[]);assert.equal(scans,0);
+assert.deepEqual(directory(offerRun,dirHost,world,{exploredCells:new Set()}),[]);
+assert.equal(scans,0,"no hidden NPC preview or flood fill");
+assert.ok(directory({...offerRun,tutorialSandbox:true},dirHost,world,{exploredCells:new Set()}).some(r=>r.id==="main"),"training keeps authored introduction");
+assert.deepEqual(markers({...run,r349Contracts:{5:{...active,r492Completed:true}},r383ResidentContracts:{}},{...host,enteredRoomIds:[]},world,explored),[],"reward cue also requires entered chamber");
+assert.match(core,/KNOWN QUESTGIVER/);assert.match(core,/Discovered questgivers/);
+
 console.log("R491 quest map markers: explored tile/room ownership, target/reward precedence, no spoilers, missing owners, floor reset and single-open snapshot PASS");

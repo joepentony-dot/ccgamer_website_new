@@ -1254,11 +1254,23 @@ function r492TrackQuestCompletion(){
     }
   }
 }
-function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reachable}={}){
-  const rows=[],floor=Number(runState?.floor||1);
+function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reachable,exploredCells}={}){
+  const rows=[],floor=Number(runState?.floor||1),known=new Set(hostState?.enteredRoomIds||[]);
   // One fresh reachability snapshot per expanded journal render, never while collapsed.
-  if(includePreview&&reachable===undefined)reachable=r492ReachableRooms(worldState);
-  const add=(npc,kind,name,q)=>{if(!npc||npc.active===false)return;const preview=includePreview?r418ContractPlan(p1,{npc,kind:kind==="Sanctuary resident"?"resident":"quest"},{journal:true,reachable}):null;rows.push({id:String(npc.id),name:q?.name||name,kind,roomId:npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:q,preview})};
+  const add=(npc,kind,name,q)=>{
+    if(!npc||npc.active===false||kind==="Sanctuary resident"&&!npc.active)return;
+    const room=r492KnownQuestGiverRoom(npc,worldState,known,exploredCells);
+    // The authored training lesson deliberately introduces its questgiver.
+    // Campaign directories must agree with the explored-only full map.
+    if(!room&&!runState.tutorialSandbox)return;
+    let preview=null,previewFailed=false;
+    if(includePreview){
+      if(reachable===undefined)reachable=r492ReachableRooms(worldState);
+      try{preview=r418ContractPlan(p1,{npc,kind:kind==="Sanctuary resident"?"resident":"quest"},{journal:true,reachable})}
+      catch(_){previewFailed=true}
+    }
+    rows.push({id:String(npc.id),name:q?.name||name,kind,roomId:room?.id??npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:q,preview,previewFailed});
+  };
   if(hostState?.r349Questgiver)add(hostState.r349Questgiver,"Questgiver",r349ContractSpec(runState.tutorialSandbox?5:floor).name,runState.r349Contracts?.[String(floor)]);
   for(const npc of hostState?.r414Residents||[hostState?.r383Resident].filter(Boolean))add(npc,"Sanctuary resident",r349ContractSpec(npc.contractFloor||Math.max(2,floor)).name,runState.r383ResidentContracts?.[npc.contractKey||String(floor)]);
   return rows;
@@ -1289,6 +1301,12 @@ function r492QuestGiverPresent(runState,hostState,row){
   const npc=hostState?.r349Questgiver;
   return Boolean(npc&&npc.active!==false&&(!giver?.id||String(npc.id)===String(giver.id)));
 }
+// Actual explored tile AND entered chamber, never a nominal/stale room ID.
+function r492KnownQuestGiverRoom(npc,worldState,known,exploredCells){
+  if(!npc||npc.active===false||!Number.isSafeInteger(npc.x)||!Number.isSafeInteger(npc.y)||worldState?.map?.[npc.y]?.[npc.x]===undefined||!exploredCells?.has(npc.x+","+npc.y))return null;
+  const room=(worldState.rooms||[]).find(r=>r&&npc.x>=r.x&&npc.x<=r.x+r.w&&npc.y>=r.y&&npc.y<=r.y+r.h);
+  return room&&known.has(room.id)?room:null;
+}
 // Snapshot accepted quest cues on map opening only. Marker coordinates
 // must already be explored; a visited room anchor is not an exact target.
 // Never expose secret-door positions or undiscovered survey destinations.
@@ -1304,7 +1322,7 @@ function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPr
     if(r349ContractProgress(runState,q,hostState)>=q.goal){
       const npc=row.kind==="Sanctuary resident"?(hostState.r414Residents||[hostState.r383Resident].filter(Boolean)).find(n=>n?.active&&String(n.id)===String(q.npcId)&&String(n.contractKey||row.floor)===row.key):hostState.r349Questgiver;
       // Claim markers show only the actual original giver, never saved stale coordinates.
-      add(npc,"reward");continue;
+      if(r492KnownQuestGiverRoom(npc,worldState,known,exploredCells))add(npc,"reward");continue;
     }
     if(q.stat==="secrets"||q.stat==="rooms"||!Array.isArray(q.encounterTargets))continue;
     if(reachable===undefined)reachable=r492ReachableRooms(worldState);
@@ -1327,9 +1345,7 @@ function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPr
     const candidates=[{npc:hostState.r349Questgiver,kind:"quest"},...(hostState.r414Residents||[hostState.r383Resident].filter(Boolean)).map(npc=>({npc,kind:"resident"}))];
     for(const target of candidates){
       const npc=target.npc;
-      if(!npc||npc.active===false||target.kind==="resident"&&!npc.active||!visible(npc))continue;
-      const room=rooms.find(r=>r&&npc.x>=r.x&&npc.x<=r.x+r.w&&npc.y>=r.y&&npc.y<=r.y+r.h);
-      if(!room||!known.has(room.id))continue;
+      if(!npc||target.kind==="resident"&&!npc.active||!r492KnownQuestGiverRoom(npc,worldState,known,exploredCells))continue;
       // An existing target/reward cue at this cell wins; no extra preview needed.
       if(markers.has(npc.x+","+npc.y))continue;
       if(reachable===undefined)reachable=r492ReachableRooms(worldState);
@@ -1371,15 +1387,15 @@ function r492RenderQuestJournal(){
   section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
   if(section.hidden)return;
   const includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
-  const givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=r492CurrentContracts(run).length;
-  section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
+  const givers=r492QuestGivers(run,host,world,{includePreview,reachable,exploredCells:explored.get(p1?.id)}),count=r492CurrentContracts(run).length;
+  section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" KNOWN QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
   const rows=r492JournalContracts(run);
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage",currentRoom=p1?W.roomAt(world,p1.x,p1.y):null;
   const owner=run,hostOwner=host;
   const objective=rows.map((row,index)=>{
     const {floor,quest:q,kind}=row,current=floor===run.floor,state=r492JournalEntryState(run,host,world,row,reachable);
-    const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current&&state.status!=="giver-missing"?" · "+roomName(giver.roomId):"";
+    const giver=givers.find(g=>g.quest===q),location=giver&&current&&state.status!=="giver-missing"?" · "+roomName(giver.roomId):"";
     const targets=current&&state.status==="active"?r492ContractGuidance(q,host,world,currentRoom).map(line=>"<small>"+esc(line)+"</small>").join(""):"";
     const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
     const withdraw=state.status==="giver-missing"&&state.progress<state.goal&&!run.tutorialSandbox&&!run.tutorial?'<button type="button" data-orphan-withdraw="'+index+'">Withdraw quest (no reward)</button>':"";
@@ -1387,11 +1403,11 @@ function r492RenderQuestJournal(){
   }).join("");
   const directory=givers.map(g=>{
     const offer=g.preview?.action==="accept"?g.preview.quest:null;
-    const status=g.quest&&!g.preview?"Existing contract belongs to an unavailable questgiver":offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?"Contract unavailable — speak to withdraw":g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
-    return `<article class="r492-quest-giver"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
+    const status=g.previewFailed?"Speak in person":g.quest&&!g.preview?"Existing contract belongs to an unavailable questgiver":offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?"Contract unavailable — speak to withdraw":g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
+    return `<article class="r492-quest-giver" data-quest-giver-id="${esc(g.id)}"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
   }).join("");
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");
-  body.innerHTML='<h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Questgivers on this floor</h3>'+(directory||'<p>No questgivers on this floor.</p>');
+  body.innerHTML='<h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Discovered questgivers on this floor</h3>'+(directory||'<p>Explore the floor to discover questgivers.</p>');
   for(const choice of body.querySelectorAll("[data-orphan-withdraw]"))choice.onclick=()=>{
     const row=rows[Number(choice.dataset.orphanWithdraw)];
     r492WithdrawMissingGiver(row,owner,hostOwner);

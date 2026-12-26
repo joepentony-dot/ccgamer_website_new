@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage discovered quest directory (NOT live)
+
+- R491 aligns journal directory and reward/offer map markers with explored-tile plus entered-room discovery; accepted history and training preserved. Fourteen integrated targeted suites passed; hosted native pending. R490 2ccb415 three of thirteen fresh hosted families passed at inspection; review and production gates pending. No release or expenditure.
+
 ## 26 December 2026 — Dungeon Carnage R490 final-browser qualification repair (NOT live)
 
 - R490 old head 44cad1fa passed 12/13 families, sole full browser contract R55 post-pause joystick failed. Actual controller fixture reproduced one-vs-two neutral poll boundary; fixed browser synchronization and added component regression, 150/150 local tests passed. New R490 head 2ccb41599293c9466ebd18ece4d3a89aec819b27, fresh review requested. R491 runtime unchanged; preserve its existing checkpoint and integrate repaired tests from R490 after qualification. No release or spend.

@@ -174,6 +174,16 @@ try{
  j=await journal();
  const campaignCard=j.locator('[data-quest-status="active"]').filter({hasText:campaignOffer.title});
  await campaignCard.waitFor();
+ // A discovered NPC is listed, but a deliberately concealed tile cannot
+ // expose its directory location or remove the existing accepted ledger.
+ const giverId=await page.evaluate(()=>{reveal(p1);markRoomVisit(p1);r492RenderQuestJournal();return String(host.r349Questgiver.id)});
+ const directoryHasGiver=()=>j.locator("[data-quest-giver-id]").evaluateAll((rows,id)=>rows.some(row=>row.dataset.questGiverId===id),giverId);
+ assert.equal(await directoryHasGiver(),true);
+ await page.evaluate(()=>{const n=host.r349Questgiver;explored.get(p1.id).delete(n.x+","+n.y);r492RenderQuestJournal()});
+ assert.equal(await directoryHasGiver(),false,"journal cannot disclose a concealed giver tile");
+ assert.equal(await campaignCard.count(),1,"concealment never removes accepted quest history");
+ await page.evaluate(()=>{reveal(p1);r492RenderQuestJournal()});
+ assert.equal(await directoryHasGiver(),true);
  const snapshot=await page.evaluate(()=>{
    const npc=host.r349Questgiver,active=npc.active;
    npc.active=false;r492RenderQuestJournal();
