@@ -85,3 +85,40 @@ test('shared auth core rejects short registration passwords with an explicit mes
   assert.match(authCore, /Password must be at least 10 characters\./);
   assert.match(authCore, /category: 'weak_password'/);
 });
+
+
+async function checkRegistrationReadiness(page, getCurrentUser) {
+  let submitHandler;
+  let requests = 0;
+  const button = {disabled:true};
+  const form = {hidden:true, querySelector:()=>button, addEventListener:(_name,handler)=>{submitHandler=handler;}};
+  const message = {text:'',kind:''};
+  const module = page.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;\s*$/gm,'');
+  const run = new Function('byId','setMessage','getCurrentUser','registerUser','validatePublicName','signupEmailIsAdmissible','logoutUser','return (async()=>{'+module+'})()');
+  const fields={email:{value:'member@fixture.invalid'},username:{value:'RetroFan64'},displayName:{value:''},password:{value:'fixture-password'},confirmPassword:{value:'fixture-password'}};
+  await run(id=>id==='registerForm'?form:id==='formMessage'?message:fields[id], (target,text,kind)=>{target.text=text;target.kind=kind;},getCurrentUser,async()=>{requests++;return {error:{message:'Fixture rejection'}};},()=>true,()=>true,async()=>{throw Error('unexpected logout');});
+  const state={hidden:form.hidden,disabled:button.disabled,text:message.text,kind:message.kind};
+  await submitHandler({preventDefault(){}});
+  return {...state,requests};
+}
+
+test('standalone registration stays locked unless auth preflight positively establishes a signed-out state', async () => {
+  const cases = [
+    ['anonymous',async()=>({data:{user:null},error:null}),false,1],
+    ['signed in',async()=>({data:{user:{id:'fixture'}},error:null}),true,0],
+    ['provider error',async()=>({data:{user:null},error:{message:'private fixture error'}}),true,0],
+    ['provider error with user',async()=>({data:{user:{id:'fixture'}},error:{message:'private fixture error'}}),true,0],
+    ['thrown failure',async()=>{throw Error('private fixture error');},true,0],
+    ['missing response',async()=>null,true,0],
+    ['missing user field',async()=>({data:{},error:null}),true,0],
+    ['undefined user',async()=>({data:{user:undefined},error:null}),true,0]
+  ];
+  for (const [label,probe,locked,requests] of cases) {
+    const result = await checkRegistrationReadiness(registerPage,probe);
+    assert.equal(result.hidden,locked,label);
+    assert.equal(result.disabled,locked,label);
+    assert.equal(result.requests,requests,label);
+    assert.doesNotMatch(result.text,/private fixture error/,label);
+    if(locked && label!=='signed in') assert.match(result.text,/currently unavailable/,label);
+  }
+});
