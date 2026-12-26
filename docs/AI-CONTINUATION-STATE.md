@@ -1,3 +1,7 @@
+## 26 December 2026 — Retro Gaming Showdown checkpoint 14 (BRANCH ONLY)
+
+- Same branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 behind). Existing metadata/SEO/feed owner inspected, current official API quota/scope/policy methods reviewed; no actual project permissions or pin method established. Shared synthetic read-reservation contract and existing reader/coordinator/SQLite integration: 94/94 tests, actual fixture 7 mock calls for two-video opening+settlement; replay zero extra. No live quota/transport, publisher, data or schedule. Next policy-qualified voting decision and common owner verification. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
+
 ## 26 December 2026 — Retro Gaming Showdown checkpoint 13 (BRANCH ONLY)
 
 - Existing branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 behind). Hardened tournament transition/receipt validation and qualified existing coordinator against disposable actual SQLite transaction adapter: restart/child process, global video ID claims, conflicting connections, rollback and unknown-result replay. 89/89 local tests. Backend PHP/PDO/MySQL owner inspected, unchanged; SQLite test-only, no production database/migration/account/security change; backup/registration safeguards retained. Next existing backend and publisher contract qualification subject to policy/rights/approval. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
