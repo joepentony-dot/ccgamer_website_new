@@ -60,7 +60,7 @@ const contract=new Function("PGR","window",play.slice(i,j)+
  const host={revision:1,r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),arenas:[{id:"arena",cleared:false}],memoryPuzzle:{id:"memory",solved:false},enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{};
  let faults=new Set(),effects=[];
  const effect=name=>{effects.push(name);if(faults.has(name))throw Error("synthetic "+name+" failure")};
- const updateQuests=()=>effect("quests"),sync=()=>effect("sync"),S={sfx(){effect("audio")}},r492NotifyQuestComplete=()=>effect("banner");
+ const updateQuests=()=>effect("quests"),sync=()=>effect("sync"),S={sfx(){effect("audio")}},r492NotifyQuestComplete=()=>effect("banner"),r492RefreshQuestCompletionClaim=(q,owner,floor)=>{if(owner!==run||floor!==run.floor||!q.claimed)throw Error("payment must precede refresh");effect("settled notice")};
  let target={npc:residents[0],kind:"resident"};
  return {run,p,host,select:n=>{target={npc:residents[n],kind:"resident"}},preview:()=>r418ContractPlan(p,target),commit:q=>r418CommitContract(p,target,q),rewardHint:q=>r492RewardClaimHint(p,q),faults:names=>{faults=new Set(names);effects=[]},effects:()=>effects.slice()};`)(P,rewardWindow);
 const offerA=contract.preview();
@@ -108,7 +108,11 @@ assert.deepEqual(emitted,["banner","audio","quests","sync"],"each advisory effec
 assert.equal(contract.p.inventory[0].name,b.reward.name);
 assert.equal(contract.preview().action,"done");
 contract.select(0);contract.p.x=4;contract.p.y=3;
+a.r492Completed=true;a.r492Progress=a.goal;
+contract.faults(["settled notice"]);
 assert.equal(contract.commit(contract.preview()),true);assert.equal(contract.run.gold,a.gold+b.gold);assert.equal(contract.p.inventory.length,2);
+assert.deepEqual(contract.effects(),["settled notice","audio","quests","sync"],"already announced reward refreshes its existing notice, not a new completion");
+contract.faults([]);
 assert.equal(contract.commit(contract.preview()),false);
 assert.equal(contract.preview().action,"done");
 contract.p.x=10;assert.equal(contract.preview(),null);

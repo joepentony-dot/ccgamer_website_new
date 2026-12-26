@@ -929,6 +929,7 @@ function r418CommitContract(p,target,preview){
     run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
     host.revision++;
     if(notify&&typeof r492NotifyQuestComplete==="function")r492QuestAfterCommit("completion banner",()=>r492NotifyQuestComplete(q));
+    else if(!notify&&typeof r492RefreshQuestCompletionClaim==="function")r492QuestAfterCommit("settled completion banner",()=>r492RefreshQuestCompletionClaim(q,run,run.floor));
     r492QuestAfterCommit("reward audio",()=>S.sfx("pickup"));
     r492RefreshCommittedQuest();return true;
   }

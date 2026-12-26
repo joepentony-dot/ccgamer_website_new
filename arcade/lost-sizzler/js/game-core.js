@@ -1280,11 +1280,22 @@ function r492NotifyQuestComplete(q,giverAvailable=true){
   if(banner&&(banner.r492Owner!==owner||banner.r492Floor!==floor)){banner.remove();banner=null}
   if(!banner){banner=document.createElement("div");banner.id="r492-quest-complete";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");banner.className="r492-quest-complete";const title=document.createElement("strong");title.textContent="QUEST COMPLETE";const copy=document.createElement("div");copy.className="r492-quest-complete-copy";banner.append(title,copy);(UI.shop?.parentElement||document.body).append(banner)}
   banner.r492Owner=owner;banner.r492Floor=floor;
-  const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.textContent=q.title+" · "+(q.name&&giverAvailable&&q.claimed!==true?"Return to "+q.name:detail);copy.append(line);
+  const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.r492Quest=q;line.textContent=q.title+" · "+(q.name&&giverAvailable&&q.claimed!==true?"Return to "+q.name:detail);copy.append(line);
   // Object identity also distinguishes simultaneous completions in the same clock tick.
   const marker={};banner.r492Marker=marker;
   setTimeout(()=>{if(banner.r492Marker===marker)banner.remove()},4400);
   try{S.sfx("win")}catch(error){console.warn("[Dungeon Carnage] Quest completion audio failed safely",error)}
+}
+// Payment resolves the original return instruction, not a second objective.
+ // Retire only this keyed action and update any still-visible completion
+ // line, without replaying sound or extending another quest's banner timer.
+function r492RefreshQuestCompletionClaim(q,owner,floor){
+  if(!q?.claimed||!run||owner!==run||floor!==run.floor)return;
+  try{cancelActionToast("quest-complete-"+floor+"-"+q.title)}catch(error){console.warn("[Dungeon Carnage] Paid quest toast retirement failed safely",error)}
+  const banner=typeof document!=="undefined"?document.getElementById("r492-quest-complete"):null;
+  if(!banner||banner.r492Owner!==owner||banner.r492Floor!==floor)return;
+  const copy=banner.querySelector(".r492-quest-complete-copy");
+  for(const line of copy?.children||[])if(line.r492Quest===q)line.textContent=q.title+" · Reward collected.";
 }
 function r492TrackQuestCompletion(){
   if(!run||!host||!p1)return;
