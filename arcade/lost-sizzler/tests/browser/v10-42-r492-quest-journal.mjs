@@ -45,6 +45,17 @@ try{
  assert.equal(identity.metaCache,manifest.cacheToken);
  assert.ok(identity.ordered.length>0&&identity.ordered.every(v=>v===manifest.cacheToken),"all ordered modules must use the current release token");
  console.log("native public route, ordered modules and manifest cache parity PASS");
+ // Exact map owner: an entered room with a blocked centre still receives a
+ // known approximate pin, but never an undiscovered or disconnected cell.
+ const roomAnchors=await page.evaluate(()=>{
+   const w={rooms:[{id:0,x:0,y:0,w:6,h:6},{id:1,x:8,y:0,w:6,h:6}],start:{x:1,y:1},startRoomId:0,map:Array.from({length:8},()=>Array(16).fill(0))};
+   const h={r349Questgiver:{id:"giver",active:true,x:2,y:2},enteredRoomIds:[0,1],generators:[{id:"target",x:12,y:4,roomId:1,alive:true}]};
+   const r={floor:5,stats:{},r349Contracts:{5:{stat:"generators",goal:1,encounterTargets:["target"],r492Giver:{id:"giver"}}}};
+   w.map[3][11]=1;
+   const explored=new Set(["11,3","10,3"]);
+   return {known:r492QuestMapMarkers(r,h,w,explored),unknown:r492QuestMapMarkers(r,{...h,enteredRoomIds:[0]},w,explored),hidden:r492QuestMapMarkers(r,h,w,new Set(["11,3"]))};
+ });
+ assert.deepEqual(roomAnchors,{known:[{x:10,y:3,kind:"target-room"}],unknown:[],hidden:[]});
  // Actual progression and wearable owners, isolated preview only: no live
  // contract/reward flags are manufactured. Gold-only rewards remain slotless.
  const rewardCapacity=await page.evaluate(()=>{

@@ -1310,12 +1310,32 @@ function r492KnownQuestGiverRoom(npc,worldState,known,exploredCells){
   const room=(worldState.rooms||[]).find(r=>r&&npc.x>=r.x&&npc.x<=r.x+r.w&&npc.y>=r.y&&npc.y<=r.y+r.h);
   return room&&known.has(room.id)?room:null;
 }
+// Room cues represent a discovered chamber, not the unobserved target.
+ // Prefer the centre, then the nearest genuinely explored, connected floor
+ // cell. Bound the search to map dimensions even with legacy room metadata.
+function r492QuestRoomAnchor(room,worldState,exploredCells,reachable){
+  if(!room||![room.x,room.y,room.w,room.h].every(Number.isSafeInteger)||room.w<0||room.h<0)return null;
+  const map=worldState.map,cells=reachable?.r492Cells,cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2);
+  const eligible=(x,y)=>{const k=x+","+y;return map[y]?.[x]===0&&exploredCells.has(k)&&(!cells||cells.has(k))};
+  if(eligible(cx,cy))return {x:cx,y:cy};
+  let best=null,distance=Infinity;
+  for(let y=Math.max(0,room.y);y<=Math.min(map.length-1,room.y+room.h);y++){
+    const row=map[y];if(!Array.isArray(row))continue;
+    for(let x=Math.max(0,room.x);x<=Math.min(row.length-1,room.x+room.w);x++){
+      if(!eligible(x,y))continue;
+      const d=Math.abs(x-cx)+Math.abs(y-cy);
+      // Row-major iteration makes equal-distance choices deterministic.
+      if(d<distance){best={x,y};distance=d}
+    }
+  }
+  return best;
+}
 // Snapshot accepted quest cues on map opening only. Marker coordinates
 // must already be explored; a visited room anchor is not an exact target.
 // Never expose secret-door positions or undiscovered survey destinations.
 function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPreview){
   if(!runState||!hostState||!Array.isArray(worldState?.map)||!exploredCells?.has||runState.daily||runState.specialMode||runState.tutorial&&!runState.tutorialSandbox)return [];
-  const rows=r492CurrentContracts(runState),markers=new Map(),rooms=worldState.rooms||[],known=new Set(hostState.enteredRoomIds||[]);
+  const rows=r492CurrentContracts(runState),markers=new Map(),anchors=new Map(),rooms=worldState.rooms||[],known=new Set(hostState.enteredRoomIds||[]);
   if(!rows.length&&typeof offerPreview!=="function")return [];
   const visible=q=>q&&Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)&&worldState.map[q.y]?.[q.x]!==undefined&&exploredCells.has(q.x+","+q.y);
   const priority={offer:0,"target-room":1,target:2,reward:3},add=(q,kind)=>{if(!visible(q))return;const key=q.x+","+q.y,previous=markers.get(key);if(!previous||priority[kind]>priority[previous.kind])markers.set(key,{x:q.x,y:q.y,kind})};
@@ -1338,8 +1358,8 @@ function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPr
       if(room&&!known.has(room.id))continue;
       if(exact&&visible(target)){add(target,"target");continue}
       if(!room||!known.has(room.id))continue;
-      const anchor={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
-      if(worldState.map[anchor.y]?.[anchor.x]===0)add(anchor,"target-room");
+      if(!anchors.has(room))anchors.set(room,r492QuestRoomAnchor(room,worldState,exploredCells,reachable));
+      const anchor=anchors.get(room);if(anchor)add(anchor,"target-room");
     }
   }
   if(typeof offerPreview==="function"){

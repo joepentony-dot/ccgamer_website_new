@@ -23,6 +23,19 @@ const alternatives={...noReward,r349Contracts:{5:{...active,goal:1,encounterTarg
 assert.deepEqual(markers(alternatives,host,dividedWorld,new Set(["4,4","12,4"])),[{x:4,y:4,kind:"target"}],"only reachable alternatives receive map markers");
 assert.deepEqual(markers(noReward,host,world,explored),[{x:4,y:4,kind:"target"},{x:11,y:3,kind:"target-room"}],"approximate marker uses actually explored room anchor");
 assert.deepEqual(markers(noReward,host,world,new Set(["4,4","19,4"])),[{x:4,y:4,kind:"target"}],"no marker on unexplored anchor or unvisited room even if tile revealed");
+// A discovered room's centre can be unrevealed or blocked. Use a known,
+// physically connected traversable cell near the centre, not a hidden pin.
+assert.deepEqual(markers(noReward,host,world,new Set(["4,4","10,2","13,4","19,4"])),[{x:4,y:4,kind:"target"},{x:10,y:2,kind:"target-room"}],"known room remains marked even with centre unrevealed");
+const blockedCentre={...world,map:world.map.map(row=>[...row])};blockedCentre.map[3][11]=1;
+assert.deepEqual(markers(noReward,host,blockedCentre,new Set(["4,4","11,3","10,3"])),[{x:4,y:4,kind:"target"},{x:10,y:3,kind:"target-room"}],"solid room centre never gets an approximate target pin");
+const isolatedCell={...world,map:world.map.map(row=>[...row])};
+for(const [x,y] of [[9,2],[11,2],[10,1],[10,3]])isolatedCell.map[y][x]=1;
+assert.deepEqual(markers(noReward,host,isolatedCell,new Set(["4,4","10,2","13,4"])),[{x:4,y:4,kind:"target"},{x:13,y:4,kind:"target-room"}],"previously seen but disconnected floor cell is not a valid fallback");
+assert.deepEqual(markers(noReward,host,world,new Set(["4,4","10,3","12,3"])),[{x:4,y:4,kind:"target"},{x:10,y:3,kind:"target-room"}],"equally near explored floor cells have deterministic row-major tie break");
+assert.deepEqual(markers(noReward,{...host,enteredRoomIds:[0]},world,new Set(["4,4","10,3","13,4"])),[{x:4,y:4,kind:"target"}],"fallback never discloses a room not actually entered");
+const multiHost={...host,generators:[...host.generators,generator("another",13,5,1)]};
+const multiRun={...noReward,r349Contracts:{5:{...active,goal:5,encounterTargets:[...active.encounterTargets,"another"]}}};
+assert.deepEqual(markers(multiRun,multiHost,world,new Set(["4,4","10,3"])),[{x:4,y:4,kind:"target"},{x:10,y:3,kind:"target-room"}],"multiple objectives share one honest room marker");
 assert.deepEqual(markers({...noReward,r349Contracts:{5:{...active,encounterTargets:["missing"],goal:1}}},host,world,explored),[],"unavailable contract has no misleading target markers");
 assert.deepEqual(markers({...run,r349Contracts:{5:{...active,stat:"secrets",goal:1,encounterTargets:["secret"]}},r383ResidentContracts:{}},host,world,explored),[],"secret passages never get target pins");
 assert.deepEqual(markers({...run,r349Contracts:{5:{...active,stat:"rooms",goal:1,roomTargets:[2]}},r383ResidentContracts:{}},host,world,explored),[],"survey destinations never get target pins");
