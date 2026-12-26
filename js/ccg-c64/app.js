@@ -134,8 +134,59 @@ const screenStage = document.querySelector(".ccg-c64-screen-stage");
 // No manifest, import, styling or image network work on mobile or Arena.
 let desktopArtworkGeneration = 0;
 let desktopArtworkModule = null;
+let mobileBezelPresentation = null;
+let mobileBezelMountPending = false;
+let mobileArtworkSelection = null;
+let mobileArtworkRequest = null;
+let mobileArtworkLoaded = null;
+function clearMobileArtwork() {
+  mobileArtworkRequest?.abort();
+  mobileArtworkRequest = null;
+  mobileArtworkLoaded?.dispose();
+  mobileArtworkLoaded = null;
+  for (const panel of mobileBezelPresentation?.panels || []) {
+    panel.style.removeProperty("background-image");
+    panel.querySelector(".ccg-c64-mobile-bezel-title")?.remove();
+  }
+}
+async function refreshMobileArtwork() {
+  const selection = mobileArtworkSelection;
+  const presentation = mobileBezelPresentation;
+  const eligible = () => Boolean(selection && presentation && mobileArtworkSelection === selection &&
+    mobileBezelPresentation === presentation && mobilePlayConsole?.classList.contains("is-mobile-zoomed") &&
+    window.matchMedia?.("(pointer: coarse) and (orientation: portrait)")?.matches &&
+    running && machine === selection.machine && activeLibraryEntryId === selection.entry.id &&
+    currentSessionGame.gameKey === "library:" + selection.entry.id);
+  if (!eligible()) { clearMobileArtwork(); return; }
+  if (mobileArtworkRequest || mobileArtworkLoaded) return;
+  const request = new AbortController();
+  mobileArtworkRequest = request;
+  try {
+    const {loadMobileBezelArtwork} = await import("./artwork/mobile-bezel-artwork.mjs");
+    const current = () => eligible() && mobileArtworkRequest === request && !request.signal.aborted;
+    const art = await loadMobileBezelArtwork({entry:selection.entry,bytes:selection.bytes,
+      win:window,isCurrent:current,signal:request.signal});
+    if (!current()) { art?.dispose(); return; }
+    if (!art) return;
+    mobileArtworkLoaded = art;
+    for (const panel of presentation.panels) {
+      panel.style.backgroundImage = 'url("' + art.url + '")';
+      if (panel.dataset.mobileBezelPosition === "upper") {
+        const title = document.createElement("span");
+        title.className = "ccg-c64-mobile-bezel-title";
+        title.textContent = String(selection.entry.title || "").trim();
+        panel.querySelector(".ccg-c64-mobile-bezel-title")?.remove();
+        panel.append(title);
+      }
+    }
+  } catch { /* Optional decoration only. */ }
+  finally { if (mobileArtworkRequest === request) mobileArtworkRequest = null; }
+}
+
 function clearDesktopArtwork() {
   desktopArtworkGeneration++;
+  if (typeof mobileArtworkSelection !== "undefined") mobileArtworkSelection = null;
+  if (typeof clearMobileArtwork === "function") clearMobileArtwork();
   desktopArtworkModule?.unmountDesktopCabinet(screenStage);
 }
 function canMountDesktopArtwork(entry) {
@@ -148,6 +199,11 @@ function canMountDesktopArtwork(entry) {
       String(entry.title || "").toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(name));
 }
 async function mountSelectedDesktopArtwork(entry, bytes) {
+  if (typeof mobilePlayMedia !== "undefined" && typeof clearMobileArtwork === "function") {
+    clearMobileArtwork();
+    mobileArtworkSelection = typeof mobilePlayMedia !== "undefined" && mobilePlayMedia?.matches ? {entry,bytes,machine} : null;
+    if (mobileArtworkSelection) void refreshMobileArtwork();
+  }
   if (!canMountDesktopArtwork(entry)) return;
   const generation = desktopArtworkGeneration;
   const verifiedMachine = machine;
@@ -439,6 +495,7 @@ function syncMobileZoom() {
     ? "Disable mobile game zoom"
     : "Enable mobile game zoom");
   if (mobileZoomButton) mobileZoomButton.textContent = zooming ? "ZOOM: ON" : "ZOOM: OFF";
+  if (typeof mobileBezelPresentation !== "undefined" && mobileBezelPresentation) void refreshMobileArtwork();
 }
 
 function toggleMobileZoom() {
@@ -3963,6 +4020,44 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
   button.addEventListener("contextmenu", event => event.preventDefault());
 }
 
+// Optional mobile decoration: failure must never prevent emulator boot.
+
+async function mountMobileBezelPresentation() {
+  if (mobileBezelPresentation || mobileBezelMountPending || !screenStage || !screenBezel ||
+      !mobilePlayMedia?.matches) return;
+  mobileBezelMountPending = true;
+  const panels = [];
+  try {
+    const {observeMobileBezel} = await import("./artwork/mobile-bezel-observer.mjs");
+    for (const position of ["upper", "lower"]) {
+      const panel = document.createElement("div");
+      panel.className = "ccg-c64-mobile-bezel-panel";
+      panel.dataset.mobileBezelPosition = position;
+      panel.hidden = true;
+      panel.setAttribute("aria-hidden", "true");
+      panels.push(panel);
+      screenStage.append(panel);
+    }
+    const controls = [...new Set([mobilePlaybar, mobileGameActions, mobileKeyboardPanel,
+      mobileVaultPanel, controlsDeck, actionDeck, touchDpad,
+      ...document.querySelectorAll(".ccg-c64-touch-controls, .ccg-c64-touch-options")].filter(Boolean))];
+    const observer = observeMobileBezel({stage: screenStage, screen: screenBezel,
+      upper: panels[0], lower: panels[1], controls});
+    if (!observer) throw new Error("Mobile bezel observation unavailable");
+    mobileBezelPresentation = {observer, panels};
+    const portrait = window.matchMedia('(pointer: coarse) and (orientation: portrait)');
+    portrait.addEventListener?.('change', refreshMobileArtwork);
+    void refreshMobileArtwork();
+  } catch (error) {
+    for (const panel of panels) panel.remove();
+    console.warn("[ccg-c64] Optional mobile bezel unavailable:", error);
+  } finally {
+    mobileBezelMountPending = false;
+  }
+}
+void mountMobileBezelPresentation();
+if (typeof mobilePlayMedia !== "undefined") mobilePlayMedia?.addEventListener?.("change", mountMobileBezelPresentation);
+
 void refreshVaultGameList();
 
 fullscreenButton?.addEventListener("click", async () => {
@@ -4019,9 +4114,11 @@ async function bootWithHostedFirmware() {
 }
 hostedFirmwareReadyPromise = bootWithHostedFirmware();
 
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
   clearArenaPreview();
+  const restoreSelection = event.persisted ? mobileArtworkSelection : null;
   if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
+  if (restoreSelection) mobileArtworkSelection = restoreSelection;
   releaseAllInput();
   setAudioPaused(true);
   stopFrameLoop();
@@ -4029,6 +4126,7 @@ window.addEventListener("pagehide", () => {
 
 window.addEventListener("pageshow", event => {
   if (!event.persisted || !running || !machine || frameHandle) return;
+  void refreshMobileArtwork();
   setAudioPaused(paused || warpLoadActive);
   if (!document.hidden) sidAudio.resume();
   frameHandle = requestAnimationFrame(frameLoop);

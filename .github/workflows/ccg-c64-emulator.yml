@@ -10,6 +10,7 @@ on:
       - "_headers"
       - "tools/seo/static-pages.json"
       - "tests/ccg-c64-*.test.mjs"
+      - "tests/mobile-bezel-*.test.mjs"
       - ".github/workflows/ccg-c64-emulator.yml"
   workflow_dispatch:
 
@@ -28,6 +29,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Verify mobile bezel geometry, score privacy and session lifecycle
+        run: node --test tests/mobile-bezel-geometry.test.mjs tests/mobile-bezel-scores.test.mjs tests/mobile-bezel-score-view.test.mjs tests/mobile-bezel-observer.test.mjs
 
       - name: Check CCG shell and ROM contract
         run: node tests/ccg-c64-emulator-stage1.test.mjs
