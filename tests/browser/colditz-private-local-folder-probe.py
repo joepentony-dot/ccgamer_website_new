@@ -184,7 +184,7 @@ def run(args):
                 print("Guest starvation warnings:", evidence.markers["starving for"], flush=True)
                 evidence.verify_boundary(page)
                 print("Safety: no observed rejected/external/app-archive requests, transport/HTTP/JavaScript failures,"
-                      " popups, crashes, document continuity failures, WebSocket attempts or IndexedDB.", flush=True)
+                      " popups, crashes, document continuity failures, WebSocket attempts or occupied IndexedDB/localStorage/sessionStorage/CacheStorage at sampled boundaries.", flush=True)
             finally:
                 ctx.close()
                 browser.close()

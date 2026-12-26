@@ -40,6 +40,18 @@ PACKAGE_READBACK_JS = """async () => {
     return {size: count, sha: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('')};
 }"""
 
+# The private launch uses an ephemeral browser context and a memory-only
+# guest filesystem. A clean IndexedDB count alone cannot establish that the
+# observed document did not use other browser stores. Return counts only,
+# never storage names, keys, values or contents. These are boundary samples,
+# not continuous surveillance or proof that transient writes did not occur.
+STORAGE_TYPES = ("IndexedDB", "localStorage", "sessionStorage", "CacheStorage")
+STORAGE_READBACK_JS = """async () => {
+    const [databases, cacheNames] = await Promise.all([indexedDB.databases(), caches.keys()]);
+    return {IndexedDB: databases.length, localStorage: localStorage.length,
+            sessionStorage: sessionStorage.length, CacheStorage: cacheNames.length};
+}"""
+
 START_MARKERS = ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY",
                  "networking disabled")
 # Filename is consistent with other private Colditz probes (hyphenated).
@@ -152,7 +164,7 @@ class SessionEvidence:
         "starving for",
     )
     FAILURE_TYPES = ("disallowed", "request-failed", "http-status", "javascript",
-                     "popup", "crash", "websocket", "navigation", "page-closed")
+                     "popup", "crash", "websocket", "navigation", "page-closed", "storage")
 
     def __init__(self):
         self.markers = dict.fromkeys(self.MARKERS, 0)
@@ -182,8 +194,20 @@ class SessionEvidence:
         self.assert_clean()
         if self._document_boundary is not None:
             self._document_boundary(page)
-        if page.evaluate("async () => (await indexedDB.databases()).length") != 0:
-            raise RuntimeError("Private session unexpectedly created IndexedDB")
+        try:
+            receipt = page.evaluate(STORAGE_READBACK_JS)
+        except Exception:
+            self.fail("storage")
+            raise RuntimeError("Private browser storage observation unavailable") from None
+        if (not isinstance(receipt, dict) or set(receipt) != set(STORAGE_TYPES) or
+                any(type(receipt[name]) is not int or receipt[name] < 0 for name in STORAGE_TYPES)):
+            self.fail("storage")
+            raise RuntimeError("Invalid private browser storage observation")
+        occupied = [name for name in STORAGE_TYPES if receipt[name] != 0]
+        if occupied:
+            # A later empty snapshot cannot erase an observed violation.
+            self.fail("storage")
+            raise RuntimeError("Private session unexpectedly used browser storage: " + ", ".join(occupied))
         # Browser events may arrive while the async storage check dispatches.
         self.assert_clean()
         if self._document_boundary is not None:
@@ -549,7 +573,7 @@ def run(args):
                         print("Total guest starvation warnings:", evidence.markers["starving for"])
                         print("Numeric counters do not establish continuous audible playback or physical latency.")
                     evidence.verify_boundary(page)
-                    print("End-of-session safety: no observed browser transport/document-continuity/isolation/JavaScript failures or IndexedDB. "
+                    print("End-of-session safety: no observed browser transport/document-continuity/isolation/JavaScript failures or occupied IndexedDB/localStorage/sessionStorage/CacheStorage at sampled boundaries. "
                           "Visual acceptance must be recorded separately.")
                 return 3
             finally:

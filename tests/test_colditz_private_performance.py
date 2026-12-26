@@ -211,6 +211,10 @@ class ManualOperatorWait(unittest.TestCase):
             finally:
                 browser.close()
 
+def clean_storage_receipt():
+    return {"IndexedDB": 0, "localStorage": 0, "sessionStorage": 0, "CacheStorage": 0}
+
+
 class PrivateSessionEvidence(unittest.TestCase):
     def test_only_known_marker_counts_are_retained(self):
         from types import SimpleNamespace
@@ -231,7 +235,7 @@ class PrivateSessionEvidence(unittest.TestCase):
             def evaluate(self, source):
                 self.source = source
                 evidence.fail("request-failed")
-                return 0
+                return clean_storage_receipt()
         with self.assertRaisesRegex(RuntimeError, "request-failed"):
             evidence.verify_boundary(Page())
 
@@ -239,7 +243,7 @@ class PrivateSessionEvidence(unittest.TestCase):
         from types import SimpleNamespace
         evidence = GAMEPLAY.SessionEvidence()
         with self.assertRaisesRegex(RuntimeError, "IndexedDB"):
-            evidence.verify_boundary(SimpleNamespace(evaluate=lambda _: 1))
+            evidence.verify_boundary(SimpleNamespace(evaluate=lambda _: {**clean_storage_receipt(), "IndexedDB": 1}))
         for reason in evidence.FAILURE_TYPES:
             with self.subTest(reason=reason):
                 evidence = GAMEPLAY.SessionEvidence()
@@ -253,6 +257,73 @@ class PrivateSessionEvidence(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "http-status"):
             evidence.assert_clean()
 
+    def test_executable_storage_boundary_detects_each_store_without_reading_values(self):
+        harness = r"""
+import {readFileSync} from 'node:fs';
+const {source,store}=JSON.parse(readFileSync(0,'utf8'));
+const count=name=>Number(store===name);
+globalThis.indexedDB={databases:async()=>Array(count('IndexedDB')).fill({name:'must-not-return'})};
+globalThis.caches={keys:async()=>Array(count('CacheStorage')).fill('must-not-return')};
+for(const name of ['localStorage','sessionStorage'])
+  Object.defineProperty(globalThis,name,{value:{length:count(name),getItem(){throw Error('must not read')}}});
+console.log(JSON.stringify(await eval('('+source+')')()));
+"""
+        for store in (None, "IndexedDB", "localStorage", "sessionStorage", "CacheStorage"):
+            with self.subTest(store=store):
+                class Page:
+                    def evaluate(self, source):
+                        result = subprocess.run(["node", "--input-type=module", "-e", harness],
+                            input=json.dumps({"source": source, "store": store}),
+                            capture_output=True, text=True, check=True, timeout=10)
+                        self.receipt = json.loads(result.stdout)
+                        return self.receipt
+                page = Page()
+                evidence = GAMEPLAY.SessionEvidence()
+                if store is None:
+                    evidence.verify_boundary(page)
+                else:
+                    with self.assertRaises(RuntimeError):
+                        evidence.verify_boundary(page)
+                self.assertNotIn("must-not-return", repr(page.receipt))
+
+    def test_detected_non_guest_browser_storage_latches_failure(self):
+        from types import SimpleNamespace
+        for store in ("IndexedDB", "localStorage", "sessionStorage", "CacheStorage"):
+            with self.subTest(store=store):
+                evidence = GAMEPLAY.SessionEvidence()
+                receipt = {"IndexedDB": 0, "localStorage": 0, "sessionStorage": 0, "CacheStorage": 0}
+                receipt[store] = 1
+                page = SimpleNamespace(evaluate=lambda _: dict(receipt))
+                with self.assertRaisesRegex(RuntimeError, store):
+                    evidence.verify_boundary(page)
+                receipt[store] = 0
+                with self.assertRaisesRegex(RuntimeError, "storage"):
+                    evidence.verify_boundary(page)
+
+    def test_missing_or_malformed_storage_receipt_fails_closed(self):
+        from types import SimpleNamespace
+        clean = {"IndexedDB": 0, "localStorage": 0, "sessionStorage": 0, "CacheStorage": 0}
+        for result in (None, 0, {"IndexedDB": 0}, {**clean, "CacheStorage": False},
+                       {**clean, "localStorage": -1}, {**clean, "sessionStorage": 0.0},
+                       {**clean, "unexpected": 0}):
+            with self.subTest(result=result):
+                evidence = GAMEPLAY.SessionEvidence()
+                with self.assertRaises(RuntimeError):
+                    evidence.verify_boundary(SimpleNamespace(evaluate=lambda _: result))
+                with self.assertRaisesRegex(RuntimeError, "storage"):
+                    evidence.assert_clean()
+
+    def test_storage_observation_unavailable_is_terminal_and_sanitized(self):
+        from types import SimpleNamespace
+        evidence = GAMEPLAY.SessionEvidence()
+        def unavailable(_):
+            raise ValueError("synthetic private storage details")
+        with self.assertRaisesRegex(RuntimeError, "storage observation unavailable") as failed:
+            evidence.verify_boundary(SimpleNamespace(evaluate=unavailable))
+        self.assertNotIn("private storage details", str(failed.exception))
+        with self.assertRaisesRegex(RuntimeError, "storage"):
+            evidence.assert_clean()
+
     def test_private_document_navigation_is_single_use_and_exact(self):
         from types import SimpleNamespace
         launch = "http://127.0.0.1:9876/private/boxedwine.html?storage=memory"
@@ -264,7 +335,7 @@ class PrivateSessionEvidence(unittest.TestCase):
                 frame = SimpleNamespace(url="about:blank")
                 page = SimpleNamespace(url="about:blank", main_frame=frame,
                     on=lambda name, handler: events.__setitem__(name, handler),
-                    evaluate=lambda _: 0)
+                    evaluate=lambda _: clean_storage_receipt())
                 ctx = SimpleNamespace(on=lambda *_: None,
                     route=lambda pattern, handler: routes.__setitem__(pattern, handler),
                     route_web_socket=lambda *_: None)
@@ -335,10 +406,52 @@ class PrivateSessionEvidence(unittest.TestCase):
         def evaluate(_):
             # Reload/replacement can dispatch while the storage promise resolves.
             events["framenavigated"](frame)
-            return 0
+            return clean_storage_receipt()
         page.evaluate = evaluate
         with self.assertRaisesRegex(RuntimeError, "navigation"):
             evidence.verify_boundary(page)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_private_boundary_detects_browser_stores(self):
+        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import Route
+        from unittest.mock import patch
+        origin = "http://127.0.0.1:9876"
+        scenarios = (
+            ("IndexedDB", """() => new Promise((resolve,reject)=>{
+                const req=indexedDB.open('synthetic-only');
+                req.onsuccess=()=>{req.result.close();resolve()};
+                req.onerror=reject;
+            })"""),
+            ("localStorage", "() => localStorage.setItem('synthetic-only','fixture')"),
+            ("sessionStorage", "() => sessionStorage.setItem('synthetic-only','fixture')"),
+            ("CacheStorage", "async () => { await caches.open('synthetic-only'); }"),
+        )
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                for store, script in scenarios:
+                    with self.subTest(store=store):
+                        ctx = browser.new_context(service_workers="block")
+                        try:
+                            ctx.route("**/*", lambda route: route.fulfill(
+                                content_type="text/html", body='<title>synthetic</title><link rel=icon href="data:,">'))
+                            page = ctx.new_page()
+                            evidence = GAMEPLAY.SessionEvidence()
+                            with patch.object(Route, "continue_", lambda route: route.fallback()):
+                                evidence.attach(ctx, page, origin + "/", True)
+                                page.goto(origin + "/", timeout=5000)
+                                evidence.verify_boundary(page)
+                                page.evaluate(script)
+                                with self.assertRaisesRegex(RuntimeError, store):
+                                    evidence.verify_boundary(page)
+                                self.assertEqual(evidence.failures["storage"], 1)
+                                with self.assertRaisesRegex(RuntimeError, "storage"):
+                                    evidence.verify_boundary(page)
+                        finally:
+                            ctx.close()
+            finally:
+                browser.close()
 
     @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
     def test_native_transport_failures_abort_operator_wait(self):
@@ -415,7 +528,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
         page = SimpleNamespace(
             url="about:blank", main_frame=SimpleNamespace(url="about:blank"),
             on=lambda event, callback: handlers.__setitem__(("page", event), callback),
-            evaluate=lambda _: 0)
+            evaluate=lambda _: clean_storage_receipt())
         ctx = SimpleNamespace(
             on=lambda event, callback: handlers.__setitem__(("context", event), callback),
             route=lambda pattern, callback: routes.__setitem__(pattern, callback),
@@ -475,7 +588,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                  "sha": self.probe.GUARDED_PACKAGE_SHA}
         result = {**valid, "sha": "0" * 64}
         page = SimpleNamespace(evaluate=lambda source: (
-            events.append("storage") or 0 if "indexedDB" in source else
+            events.append("storage") or clean_storage_receipt() if "indexedDB" in source else
             events.append("digest") or result))
         preload = lambda: events.append("preload")
         with self.assertRaisesRegex(RuntimeError, "marker"):
@@ -501,7 +614,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                 def evaluate(source):
                     if "indexedDB" in source:
                         events.append("storage")
-                        return 0
+                        return clean_storage_receipt()
                     events.append("digest")
                     if scenario == "digest-transport-failed":
                         evidence.fail("request-failed")
@@ -539,7 +652,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                 def evaluate(source):
                     if "indexedDB" in source:
                         events.append("storage")
-                        return 0
+                        return clean_storage_receipt()
                     events.append("digest")
                     return valid
                 receipt = GAMEPLAY.start_verified_guest(SimpleNamespace(evaluate=evaluate),
