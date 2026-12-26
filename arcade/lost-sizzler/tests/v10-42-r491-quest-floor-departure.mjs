@@ -55,12 +55,35 @@ for(const [name,fn] of Object.entries(tests)){try{fn()}catch(e){throw new Error(
 
 // Exercise the actual floor-completion owner with a lightweight UI fixture.
 // No browser or real player save is involved.
-const node=()=>({textContent:"",innerHTML:"",style:{},classList:{remove(){}}});
+const node=()=>({textContent:"",innerHTML:"",style:{},classList:{remove(){},add(){}}});
 const UI={floorTitle:node(),floorSummary:node(),descend:node(),stay:node(),extract:node(),floorComplete:node()};
-const exitRun={...run,bankedXP:50,stats:{kills:2,secrets:1,chests:3},r349Contracts:{5:q({title:"<unsafe>",encounterTargets:["dead"]})}};
-const exitContext={run:exitRun,host,world,mode:"playing",input:{clear(){}},bankClearedFloorProgress:()=>[],PGR:{checkAchievements(){},floorInfo:()=>({name:"Test"})},p1:{},UI,C:{maxFloors:15},S:{sfx(){}},esc:s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"),r492FloorDepartureNotice:api.notice};
-vm.runInNewContext(slice(core,"floorComplete","stayOnFloor")+"\nfloorComplete('fixture');",exitContext);
+const partial=q({title:"Partial work",npcId:"r1",goal:2,encounterTargets:["dead","live"],r492Progress:0});
+const exitRun={...run,deepest:5,bankedXP:50,stats:{kills:2,secrets:1,chests:3},r349Contracts:{5:q({title:"<unsafe>",encounterTargets:["dead"]})},r383ResidentContracts:{"5:1":partial}};
+const completed=exitRun.r349Contracts[5],notifications=[];
+const exitContext={run:exitRun,host,world,mode:"playing",input:{clear(){}},bankClearedFloorProgress:()=>[],PGR:{checkAchievements(){},floorInfo:()=>({name:"Test"}),chooseFloorModifier:()=>null,floorSeed:()=>42},p1:{},UI,C:{maxFloors:15},S:{sfx(){},startMusic(){}},esc:s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"),r492FloorDepartureNotice:api.notice,r492NotifyQuestComplete:(q,available)=>notifications.push([q.title,available]),r435CarryPendingLoot(){},startWorld(){},captureFloorEntryCheckpoint(){},setTimeout(){},window:{},console};
+vm.runInNewContext(slice(play,"r349ContractSpec","r351RecordContractRoom")+slice(core,"r492JournalContracts","r492NotifyQuestComplete")+slice(core,"r492TrackQuestCompletion","r492QuestGivers")+slice(core,"r492QuestGiverPresent","r492KnownQuestGiverRoom")+slice(core,"floorComplete","stayOnFloor")+slice(core,"descendFloor","extractRun")+"\nfloorComplete('fixture');",exitContext);
 assert.match(UI.floorSummary.innerHTML,/&lt;unsafe&gt;/);
 assert.doesNotMatch(UI.floorSummary.innerHTML,/<unsafe>/);
 assert.equal(UI.descend.style.display,"");assert.equal(UI.stay.style.display,"");assert.equal(UI.extract.textContent,"Save Loot & Exit");assert.equal(exitRun.floorComplete,true);
-console.log("R491 quest journal & floor departure: "+(Object.keys(tests).length+1)+" cases passed");
+// No intervening sync: final exit contact must record exact accepted
+// completion and partial progress before the previous host is retired.
+assert.equal(completed.r492Completed,true,"floor-clear owner captures newly earned quest before descent");
+assert.equal(completed.r492Progress,1);assert.equal(partial.r492Progress,1);
+assert.deepEqual(notifications,[["<unsafe>",true]]);
+vm.runInContext("floorComplete('duplicate contact');descendFloor();",exitContext);
+assert.equal(exitRun.floor,6);assert.equal(notifications.length,1,"duplicate exit contact is not a second quest notification");
+assert.equal(api.state(exitRun,{},world,{floor:5,key:"5",quest:completed,kind:"Questgiver"}).status,"left-ready");
+const previous=api.state(exitRun,{},world,{floor:5,key:"5:1",quest:partial,kind:"Sanctuary resident"});
+assert.equal(previous.status,"left-incomplete");assert.equal(previous.progress,1,"actual final progress remains readable after host retirement");
+assert.equal(completed.claimed,undefined);assert.equal(partial.claimed,undefined,"exit never claims any optional reward");
+// Optional presentation failure must not stop floor-clear or leave other
+// completed/partial contracts behind in the retired host.
+const failedBanner=q({title:"Banner failure",encounterTargets:["dead"]}),second=q({title:"Second",npcId:"r1",encounterTargets:["dead"]}),last=q({title:"Partial",npcId:"r2",goal:2,encounterTargets:["dead","live"]});
+const failedRun={...run,bankedXP:50,stats:{kills:0,secrets:0,chests:0},r349Contracts:{5:failedBanner},r383ResidentContracts:{"5:1":second,"5:2":last}};
+let warnings=0;
+exitContext.run=failedRun;exitContext.mode="playing";exitContext.r492NotifyQuestComplete=()=>{throw Error("synthetic banner failure")};exitContext.console={warn:(...args)=>{assert.match(String(args[1]),/synthetic banner failure/);warnings++}};
+vm.runInContext("floorComplete('fixture with failed banner');",exitContext);
+assert.equal(warnings,1);assert.equal(failedRun.floorComplete,true);
+assert.equal(failedBanner.r492Completed,true);assert.equal(second.r492Completed,true);assert.equal(last.r492Progress,1);
+assert.match(UI.floorSummary.innerHTML,/Second/);
+console.log("R491 quest journal & floor departure: "+(Object.keys(tests).length+2)+" cases passed");
