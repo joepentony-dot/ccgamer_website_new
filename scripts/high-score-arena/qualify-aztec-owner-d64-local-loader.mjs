@@ -92,6 +92,90 @@ async function run(label){
  c.dispose();assert(panel.removed&&board.removed&&phone.removed&&siblings[0].removed);
  return {...summary,label:undefined};
 }
-const first=await run('fresh local file');ctx.reset();assert.equal(resetCabinetRequests,1);assert.equal(m.currentD64,disk);assert.equal(ctx.autoStartSteps[1].type,'LOAD"-AZTEC CHALLENGE",8,1\r');
+// Explicit offline replay of recorded native stage-clear input. The fixture
+// contains joystick commands only, with the exact local disk and ROM pins.
+async function runGauntlet(holdFrames,stairsMode=false){
+ const fixtureBytes=readFileSync(resolve(root,'tests/fixtures/aztec-owner-d64-gauntlet-native-input.json'));
+ assert.equal(hash(fixtureBytes),'069e4f46c3ac41379a1cfe8bbf0e108462dbd7a9480b943ec20ccb7927958e93');
+ const fixture=JSON.parse(fixtureBytes);assert.equal(fixture.mediaSha256,digest);
+ const route=fixture.routes.find(r=>r.holdFrames===holdFrames);assert(route,'Select hold 24 or 30');
+ const {expected}=fixture;assert.equal(route.inputs.length,37);
+ let stairs=null,events=route.inputs;
+ if(stairsMode){
+  const stairsBytes=readFileSync(resolve(root,'tests/fixtures/aztec-owner-d64-stairs-final-native-input.json'));
+  assert.equal(hash(stairsBytes),'54b74c9b3f778ff26ea475e3b7aa8bb02da9d43e874aa5cae620a3c143f01ccd');
+  stairs=JSON.parse(stairsBytes);assert.equal(stairs.mediaSha256,digest);
+  assert.equal(stairs.gauntletFixtureSha256,hash(fixtureBytes));assert.equal(holdFrames,24);
+  assert.equal(stairs.offset,expected.frame-7005);events=events.concat(stairs.inputs);
+  for(const [i,event] of stairs.inputs.entries()){
+   assert(Number.isSafeInteger(event.frame)&&event.frame>expected.frame&&event.frame<=stairs.expected.endFrame);
+   assert([0,1,2,4,8,16].includes(event.mask));if(i)assert(event.frame>stairs.inputs[i-1].frame);
+  }
+  assert.equal(events.at(-1).mask,0);
+ }
+
+ for(const [i,event] of route.inputs.entries()){
+  assert(Number.isSafeInteger(event.frame)&&event.frame>=1&&event.frame<=expected.frame);
+  assert([0,1,2,16].includes(event.mask));if(i)assert(event.frame>route.inputs[i-1].frame);
+ }
+ assert.deepEqual(route.inputs[0],{frame:1,mask:0});assert.equal(route.inputs.at(-1).mask,0);
+ const {c,panels,siblings}=await makeCabinet(),[panel,board,phone]=panels;
+ const observer=createAztecFirstGauntletBoundary({localDiagnosticMediaSha256:digest});
+ let card=null,live=null,cursor=0,mask=0,maximumLosses=0,stairsLive=null,fifth=null,firstFinal=null,continued=null,terminalRam=null;
+ for(let frame=1;frame<=(stairs?.expected.endFrame??expected.frame);frame++){
+  if(frame===1100||frame===1108)m.cia1.setKey(...KEY_MAP.F1,frame===1100);
+  if(events[cursor]?.frame===frame)mask=events[cursor++].mask;
+  m.joyPort1=255;m.joyPort2=255^mask;assert(m.runFrame());
+  if(ctx.autoStartSteps){ctx.autoWarpFrameCount++;if(frame%4===0)ctx.service();}
+  const ram=m.mem.ram,v=m.vic2.regs,screenBase=(m.cia2.vicBank+((v[24]>>>4)*1024))&65535;
+  const sample={ram,screenBase,vic:{d011:v[17],d016:v[22],d018:v[24]},ran:true,frame};
+  c.observe(ram,{ran:true});
+  const seen=readAztecLocalScore(ram,screenBase,sample.vic);
+  if(seen?.kind==='scorecard'&&seen.selectedPlayers===1&&seen.players[0].score===0)card??=frame;
+  if(card===null)continue;
+  if(seen?.kind==='live-ram'){
+   live??=frame;
+   if(frame<=expected.frame)maximumLosses=Math.max(maximumLosses,ram[2]);
+   if(ram[3]===0x32){stairsLive??=frame;if(firstFinal&&frame>firstFinal.frame)continued??=frame;}
+  }
+  if(stairs&&ram[8]===1&&ram[3]===0x32&&ram[2]===5)fifth??=frame;
+  observer.observe(sample);
+  assert.notEqual(observer.phase,'invalid');
+  if(!firstFinal&&observer.final){firstFinal=observer.final;terminalRam=hash(ram);}
+  if(!stairs||frame<stairs.expected.finalFrame){
+   assert.equal(observer.final,null);assert.notEqual(panel.children[0].textContent,'FIRST FINAL SCORE');
+  }else{
+   assert.equal(observer.final,firstFinal);assert.equal(firstFinal?.score,stairs.expected.score);
+   assert.equal(firstFinal?.frame,stairs.expected.finalFrame);
+   assert.equal(panel.children[0].textContent,'FIRST FINAL SCORE');
+   assert.equal(panel.children[1].textContent,firstFinal.score.toLocaleString('en-GB'));
+   assert.equal(phone.children[1].textContent,'FIRST FINAL SCORE');
+   assert.equal(phone.children[2].textContent,panel.children[1].textContent);
+   assert.equal(panel.children[2].textContent,'FIRST FINAL · '+panel.children[1].textContent+' · NOT SUBMITTED');
+  }
+ }
+ const clear=observer.stageClear;
+ assert.deepEqual({firstCard:card,firstLive:live,frame:clear?.frame,level:clear?.level,phase:clear?.phase,score:clear?.score,deaths:clear?.deaths,stableFrames:clear?.stableFrames},expected);
+ assert.equal(observer.phase,stairs?'completed':'stage-cleared');assert.equal(maximumLosses,0);assert.equal(cursor,events.length);
+ assert.equal(clear.verified,false);assert.equal(clear.eligibleForSubmission,false);
+ if(stairs){
+  assert.equal(stairsLive,stairs.expected.live);assert.equal(fifth,stairs.expected.fifth);
+  assert.equal(firstFinal?.kind,'aztec-second-challenge-evidence');assert.equal(firstFinal?.stableFrames,stairs.expected.stableFrames);
+  assert.equal(firstFinal?.verified,false);assert.equal(firstFinal?.eligibleForSubmission,false);assert(continued,'Expected genuine local continuation after second-challenge final');
+ }else{
+  assert.equal(panel.children[0].textContent,'LAST SCORECARD');assert.equal(panel.children[1].textContent,clear.score.toLocaleString('en-GB'));assert.equal(panel.children[2].textContent,'LOCAL · NOT SUBMITTED');
+  assert.equal(phone.children[1].textContent,'LAST SCORECARD');assert.equal(phone.children[2].textContent,panel.children[1].textContent);
+ }
+ for(const b of [board,phone.children[4],siblings[0]]){assert.equal(b.children[1].children.length,10);assert.equal(b.children[2].textContent,'LOCAL DISK · SCORING CLOSED');}
+ assert(!ctx.autoStartSteps&&!ctx.warpLoadActive);assert.equal(hash(disk.img),digest);assert.equal(disk.dirty,false);
+ console.log(JSON.stringify({holdFrames,card,live,maximumLosses,clear,...(stairs?{stairsLive,fifth,firstFinal,continued,terminalRamSha256:terminalRam}:{}),ramSha256:hash(m.mem.ram),localCabinet:true,network:false,eligibleForLeaderboard:false}));
+ c.dispose();assert(panel.removed&&board.removed&&phone.removed&&siblings[0].removed);
+}
+if(process.argv[3]==='--gauntlet'||process.argv[3]==='--stairs-final'){
+ assert.equal(process.argv.length,5);await runGauntlet(Number(process.argv[4]),process.argv[3]==='--stairs-final');
+}else{
+ assert.equal(process.argv.length,3,'Use local disk path or append --gauntlet 24|30 or --stairs-final 24');
+ const first=await run('fresh local file');ctx.reset();assert.equal(resetCabinetRequests,1);assert.equal(m.currentD64,disk);assert.equal(ctx.autoStartSteps[1].type,'LOAD"-AZTEC CHALLENGE",8,1\r');
 const second=await run('same-machine cold RESET');assert.deepEqual(second,first,'cold reset did not reproduce the native attempt');
 console.log(JSON.stringify({passes:2,actualAppLoader:true,actualAppReset:true,identical:true,network:false,eligibleForLeaderboard:false}));
+}

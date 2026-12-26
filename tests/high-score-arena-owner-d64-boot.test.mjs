@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {webcrypto} from 'node:crypto';
+import {createHash,webcrypto} from 'node:crypto';
 import {createContext,runInContext} from 'node:vm';
 import {createLocalDiskBootController,isLocalDirectoryBootCandidate} from '../js/ccg-c64/core/media/local-disk-boot.mjs';
 import {D64,d64Variant} from '../js/ccg-c64/core/media/d64.js';
@@ -138,4 +138,28 @@ test('actual SWAP DISK and drive-mode handlers revoke the local cabinet without 
   else {drive();assert.equal(machine.truedriveEnabled,true);drive();assert.equal(machine.truedriveEnabled,false);}
   assert.deepEqual(events,recognized?['clear']:[]);assert.equal(boot.canRestart(machine,'local:a'),false);
  }
+});
+
+
+// These are native joystick events only. Keep the privately provided game
+// absent from hosted CI; this test guards the fixture pins, not a claim that CI
+// ran the D64 or that the fixture is an admitted scoring profile.
+test('owner disk stage-progression fixtures are exact ordinary joystick events only',()=>{
+ const read=(name,pin)=>{
+  const b=readFileSync(new URL('./fixtures/'+name,import.meta.url));
+  assert.equal(createHash('sha256').update(b).digest('hex'),pin);return JSON.parse(b);
+ };
+ const gauntletPin='069e4f46c3ac41379a1cfe8bbf0e108462dbd7a9480b943ec20ccb7927958e93';
+ const g=read('aztec-owner-d64-gauntlet-native-input.json',gauntletPin);
+ const stairs=read('aztec-owner-d64-stairs-final-native-input.json','54b74c9b3f778ff26ea475e3b7aa8bb02da9d43e874aa5cae620a3c143f01ccd');
+ assert.equal(g.mediaSha256,digest);assert.equal(stairs.mediaSha256,digest);assert.equal(stairs.gauntletFixtureSha256,gauntletPin);
+ const valid=(events,start,end,allowed)=>{
+  let last=start-1;for(const e of events){assert.deepEqual(Object.keys(e).sort(),['frame','mask']);assert(Number.isSafeInteger(e.frame)&&e.frame>last&&e.frame<=end);assert(allowed.includes(e.mask));last=e.frame;}assert.equal(events.at(-1).mask,0);
+ };
+ assert.deepEqual(g.routes.map(r=>r.holdFrames),[24,30]);assert.notDeepEqual(g.routes[0].inputs,g.routes[1].inputs);
+ for(const r of g.routes){assert.equal(r.inputs.length,37);assert.deepEqual(r.inputs[0],{frame:1,mask:0});valid(r.inputs,1,g.expected.frame,[0,1,2,16]);}
+ assert.deepEqual(g.expected,{firstCard:1103,firstLive:1287,frame:5273,level:2,phase:1,score:1180,deaths:0,stableFrames:25});
+ assert.equal(stairs.offset,g.expected.frame-7005);assert.equal(stairs.inputs.length,58);
+ valid(stairs.inputs,g.expected.frame+1,stairs.expected.endFrame,[0,1,2,4,8,16]);
+ assert.deepEqual(stairs.expected,{live:5397,fifth:8401,finalFrame:8430,score:1260,level:2,stableFrames:25,endFrame:9220});
 });
