@@ -103,7 +103,7 @@ installFloorCheckpointContinuity();
 function hideStaticPanels(){UI.rulebook?.classList.add("hidden");UI.support?.classList.add("hidden");UI.shop?.classList.add("hidden");UI.savePanel?.classList.add("hidden");UI.artefactChoice?.classList.add("hidden");pendingBanishmentReward=null;activeShop=null;hideItemInfo();hideNamedDossier()}
 function closeInventoryForMenu(){if(UI.inventory&&!UI.inventory.classList.contains("hidden"))UI.inventory.classList.add("hidden");if(mode==="inventory")mode="playing"}
 function clearAbandonedRun(){
-  r418AbandonDialogue();
+  r418AbandonDialogue();document.getElementById?.("r492-quest-complete")?.remove();
   try{if(typeof pendingDeathConfirmation!=="undefined")pendingDeathConfirmation=null}catch(_){}
   try{window.CCGLostSizzlerV142R72MapDeathFeedback?.hideDeath?.()}catch(_){}
   world=null;host=null;p1=null;p2=null;run=null;window.__CCG_WORLD=null;score=0;won=false;floorEntryCheckpoint=null;savePromptReason="";pendingBanishmentReward=null;activeShop=null;
@@ -281,12 +281,23 @@ function maybeDoubleTapDash(player,code,now=performance.now()){
   return true
 }
 
+// Only the visible journal's focused controls own native scrolling and
+// Space activation; game input stays paused and other inventory bindings
+// (including the tutorial TAB lesson and Escape) are unaffected.
+function r492QuestJournalOwnsKeyboard(e,panel){
+  if(!panel||panel.classList.contains("hidden"))return false;
+  const section=panel.querySelector("#r492-quest-journal"),body=section?.querySelector("#r492-quest-journal-body"),button=section?.querySelector("#r492-quest-journal-toggle");
+  if(!section||section.hidden||!body||!button)return false;
+  if(e.target===button&&e.code==="Space")return true;
+  return !body.hidden&&body.contains(e.target)&&["ArrowUp","ArrowDown","PageUp","PageDown","Home","End","Space"].includes(e.code);
+}
 addEventListener("keydown",e=>{
   if(window.CCGDungeonControllerHost?.isSettingsOpen())return;
   // Forms and text editors own their keyboard input. This must happen before
   // the gameplay preventDefault calls so Space remains usable in bug reports,
   // emails, player names and any future editable admin/game field.
   if(isEditableKeyboardTarget(e.target))return;
+  if(mode==="inventory"&&r492QuestJournalOwnsKeyboard(e,UI.inventory))return;
   if(e.code==="Tab"&&mode==="inventory"){
     // The active Tutorial inventory lesson explicitly teaches TAB to open and
     // TAB again to close. Preserve that existing lesson without sacrificing
