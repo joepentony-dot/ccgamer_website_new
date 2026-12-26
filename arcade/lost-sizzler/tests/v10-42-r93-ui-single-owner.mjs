@@ -137,4 +137,31 @@ statsPlayer.level=5;syncStats();assert.match(statusUI.quickXpText.value,/CAP REA
 statsRun.floor=3;state.cap=6;syncStats();assert.equal(statusUI.quickXpText.value,"EARNED XP 100");assert.match(statusUI.quickXpNext.value,/70 TO NEXT/);
 statusUI.health.value="stale";attrs.set("aria-label","stale");syncStats();assert.equal(statusUI.health.value,"7/10");assert.equal(attrs.get("aria-label"),"Choose one of 2 unused level-ups");
 
+// The foundation's installed sync owner also refreshes the same Gold node.
+// Execute its real helper after the actual base sync, not just the base writer.
+const foundation=read("js/dungeon-progression-foundation.js");
+const goldStart=foundation.indexOf("  function ensureGoldHud(){");
+const goldEnd=foundation.indexOf("  function textReplacementPairs(){",goldStart);
+assert.ok(goldStart>=0&&goldEnd>goldStart);
+const goldBalanceLine=foundation.match(/^  function goldBalance\(runState\)\{[^\n]+$/m)?.[0];
+assert.ok(goldBalanceLine);
+const goldAdapter=new Function("node","run",`
+  const nonNegativeInt=value=>Math.max(0,Math.floor(Number(value)||0));
+  const currentRun=()=>run,document={getElementById:id=>id==="hud-gold"?node:null};
+  ${goldBalanceLine}
+  ${foundation.slice(goldStart,goldEnd)}
+  return syncGoldHud;
+`)(fixedGold,statsRun);
+const composedGoldSync=()=>{syncStats();goldAdapter()};
+composedGoldSync();
+const goldSteady=fixedGold.writes;
+for(let i=0;i<25;i++)composedGoldSync();
+assert.equal(fixedGold.writes,goldSteady,"foundation must not replace unchanged Gold after base sync");
+statsRun.gold+=3;composedGoldSync();
+assert.equal(fixedGold.value,String(statsRun.gold));
+assert.equal(fixedGold.writes,goldSteady+1,"actual balance change publishes once across both owners");
+fixedGold.value="stale";composedGoldSync();
+assert.equal(fixedGold.value,String(statsRun.gold));
+assert.equal(fixedGold.writes,goldSteady+2,"stale external Gold readout is repaired once");
+
 console.log("Dungeon Carnage R93 UI single-owner flicker and staged keyring contract passed.");
