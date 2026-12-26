@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const root=new URL('./',import.meta.url);
-const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','operator-fixture.mjs':'text/javascript'};
+const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','operator-fixture.mjs':'text/javascript','history-fixture.mjs':'text/javascript'};
 const server=createServer(async(req,res)=>{
  const name=req.url==='/'?'index.html':req.url.slice(1);
  if(!Object.hasOwn(types,name)){res.writeHead(404).end();return;}
@@ -43,6 +43,14 @@ try{
    await page.getByRole('button',{name:'Reset'}).click();
    assert.equal(await page.locator('#progress').textContent(),'0 / '+n);
   }
+  await page.getByRole('button',{name:'Generate fictional qualifying cups'}).click();
+  await page.getByRole('button',{name:'Preview ranked seeds'}).click();
+  assert.equal(await page.locator('#seed-list li').count(),16);
+  await page.getByRole('button',{name:'Start displayed championship'}).click();
+  assert.equal(await page.locator('#progress').textContent(),'0 / 16');
+  await page.getByRole('button',{name:'Finish demo'}).click();
+  assert.equal(await page.locator('#hall-list .hall-row').count()>=16,true);
+  assert.match(await page.locator('#hall-list').textContent(),/1 championship titles/);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await page.close();
   console.log(width+'px: full 16/32/64 fixture, round selection, tie, rematch, podium, reset, no page overflow or external reads PASS');
  }
