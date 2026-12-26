@@ -145,3 +145,39 @@ test('website durable source lock rejects non-fixture identity, forged choice, c
   assert.deepEqual(s.settleWebsite(id,m,1).counts,{A:0,B:0});
  }finally{s.close();}
 });
+
+test('private durable hub ledger hides held results, serializes releases and survives reopening for both sources',async t=>{
+ const path=await setup(t);let time=0;const options={clock:()=>time,resolveMember:memberLookup};
+ let a=openFixtureStore(path,options),b=openFixtureStore(path,options);
+ const yt='fixture-youtube',card=(draft,matchId=m)=>draft.groups.flatMap(g=>g.cards).find(c=>c.id===matchId);
+ const release=(tournamentId,action,expectedReleaseRevision,matchId=m,attempt=1)=>({tournamentId,matchId,attempt,action,expectedReleaseRevision});
+ try{
+  a.seedWebsite(websiteInitial());a.seed(initial(yt));
+  assert.throws(()=>a.stageHubRelease(release(id,'open',0)),/Unbound/);
+  a.openWebsite(id,m,1);await a.castWebsite(ballot());
+  assert.equal(card(a.readHubDraft(id)).status,'ready');
+  assert.throws(()=>a.stageHubRelease({...release(id,'open',0),releasedAt:0}),/Invalid/);
+  assert.equal(a.stageHubRelease(release(id,'open',0)).status,'staged');
+  assert.equal(b.stageHubRelease(release(id,'open',0)).status,'already-staged');
+  assert.throws(()=>b.stageHubRelease(release(id,'reveal',1)),/premature/);
+  await createCoordinator({store:a,reader:reader({win:true})}).open(args(yt));
+  assert.equal(a.stageHubRelease(release(yt,'open',0)).status,'staged');
+  time=48*H;a.settleWebsite(id,m,1);
+  await createCoordinator({store:a,reader:reader({win:true})}).settle(args(yt));
+  assert.equal(card(b.readHubDraft(id)).status,'awaiting');
+  assert.equal(card(b.readHubDraft(id)).slots[0].votes,null);
+  assert.equal(card(b.readHubDraft(id),'R2M1').slots[0].title,'To be decided');
+  assert.equal(b.stageHubRelease(release(id,'reveal',0)).status,'conflict');
+  assert.equal(b.stageHubRelease(release(id,'reveal',1)).status,'staged');
+  assert.equal(a.stageHubRelease(release(yt,'reveal',1)).status,'staged');
+ }finally{a.close();b.close();}
+ a=openFixtureStore(path,options);
+ try{
+  for(const tournamentId of [id,yt]){
+   const draft=a.readHubDraft(tournamentId);assert.equal(draft.revision,2);
+   assert.equal(draft.publishEnabled,false);assert.equal(draft.releaseQualified,false);
+   assert.equal(card(draft).slots[0].votes,1);assert.equal(card(draft,'R2M1').slots[0].title,'Demo game 0');
+   assert.doesNotMatch(JSON.stringify(draft),/demo-member|videoIds|V0000000001|sessionToken/);
+  }
+ }finally{a.close();}
+});

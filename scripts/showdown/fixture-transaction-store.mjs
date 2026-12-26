@@ -7,6 +7,7 @@ import {isAbsolute,dirname} from 'node:path';
 import {createTournament,openWebsiteFixtureMatch,expectedPreparedSettlement} from './engine.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {checkCommitContract} from './transaction-contract.mjs';
+import {replayReleaseEvents,projectFixture} from './presentation.mjs';
 const fail=m=>{throw new Error(m);};
 const fixtureId=x=>typeof x==='string'&&/^fixture-[a-z0-9-]{1,80}$/.test(x);
 const fixtureVideo=x=>typeof x==='string'&&/^V[0-9]{10}$/.test(x);
@@ -22,7 +23,8 @@ export function openFixtureStore(path,{faultAfterClaims=false,faultAfterBallotDe
   db.exec(`CREATE TABLE IF NOT EXISTS fixture_tournaments(id TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK(revision>=0), state TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS fixture_receipts(op_key TEXT PRIMARY KEY, tournament_id TEXT NOT NULL REFERENCES fixture_tournaments(id), receipt TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS fixture_video_claims(video_id TEXT PRIMARY KEY, tournament_id TEXT NOT NULL REFERENCES fixture_tournaments(id), op_key TEXT NOT NULL REFERENCES fixture_receipts(op_key) DEFERRABLE INITIALLY DEFERRED);
-  CREATE TABLE IF NOT EXISTS fixture_website_ballots(tournament_id TEXT NOT NULL REFERENCES fixture_tournaments(id),match_id TEXT NOT NULL,attempt INTEGER NOT NULL CHECK(attempt>0),member_id TEXT NOT NULL,choice TEXT NOT NULL CHECK(choice IN ('A','B')),PRIMARY KEY(tournament_id,match_id,attempt,member_id));`);
+  CREATE TABLE IF NOT EXISTS fixture_website_ballots(tournament_id TEXT NOT NULL REFERENCES fixture_tournaments(id),match_id TEXT NOT NULL,attempt INTEGER NOT NULL CHECK(attempt>0),member_id TEXT NOT NULL,choice TEXT NOT NULL CHECK(choice IN ('A','B')),PRIMARY KEY(tournament_id,match_id,attempt,member_id));
+  CREATE TABLE IF NOT EXISTS fixture_hub_releases(tournament_id TEXT NOT NULL REFERENCES fixture_tournaments(id), sequence INTEGER NOT NULL CHECK(sequence>0), match_id TEXT NOT NULL, attempt INTEGER NOT NULL CHECK(attempt>0), action TEXT NOT NULL CHECK(action IN ('open','reveal')), released_at INTEGER NOT NULL, PRIMARY KEY(tournament_id,sequence), UNIQUE(tournament_id,match_id,attempt,action));`);
  }catch(e){db.close();throw e;}
  function transaction(fn){
   db.exec('BEGIN IMMEDIATE');
@@ -100,7 +102,38 @@ export function openFixtureStore(path,{faultAfterClaims=false,faultAfterBallotDe
    return {synthetic:true,status:result.attempts.at(-1).status,matchId,attempt,counts,winner:result.result?.winner??null};
   });
  }
- return Object.freeze({seed,seedWebsite,openWebsite,castWebsite,settleWebsite,
+ // Private owner rehearsal: no public writer, caller-supplied counts, or release timestamps.
+ function releaseEvents(id){
+  return db.prepare('SELECT match_id AS matchId,attempt,action,released_at AS releasedAt FROM fixture_hub_releases WHERE tournament_id=? ORDER BY sequence').all(id).map(r=>({...r}));
+ }
+ function stageHubRelease(input){
+  const fields=['tournamentId','matchId','attempt','action','expectedReleaseRevision'];
+  if(!input||Object.keys(input).length!==fields.length||!fields.every(k=>Object.hasOwn(input,k))||
+     !fixtureId(input.tournamentId)||typeof input.matchId!=='string'||!Number.isSafeInteger(input.attempt)||input.attempt<1||
+     !['open','reveal'].includes(input.action)||!Number.isSafeInteger(input.expectedReleaseRevision)||input.expectedReleaseRevision<0)fail('Invalid hub release request');
+  const {tournamentId:id,matchId,attempt,action,expectedReleaseRevision}=input;
+  return transaction(()=>{
+   const current=load(id);if(!current)fail('Unknown fixture tournament');
+   const events=releaseEvents(id),prior=events.findIndex(e=>e.matchId===matchId&&e.attempt===attempt&&e.action===action);
+   if(prior>=0)return {synthetic:true,status:'already-staged',releaseRevision:prior+1};
+   if(events.length!==expectedReleaseRevision)return {synthetic:true,status:'conflict',releaseRevision:events.length};
+   const event={matchId,attempt,action,releasedAt:now()};
+   replayReleaseEvents(current.state,[...events,event],event.releasedAt);
+   db.prepare('INSERT INTO fixture_hub_releases VALUES(?,?,?,?,?,?)').run(id,events.length+1,matchId,attempt,action,event.releasedAt);
+   return {synthetic:true,status:'staged',releaseRevision:events.length+1};
+  });
+ }
+ function readHubDraft(id){
+  if(!fixtureId(id))fail('Synthetic tournament only');
+  return transaction(()=>{
+   const current=load(id);if(!current)fail('Unknown fixture tournament');
+   const events=releaseEvents(id),at=now(),shadow=replayReleaseEvents(current.state,events,at);
+   const entries=shadow.entrants.map(key=>({key,title:'Demo game '+key.slice(5),system:''}));
+   return {mode:'private-fixture-hub-draft',synthetic:true,publishEnabled:false,releaseQualified:false,tournamentId:id,
+    genre:shadow.genre,revision:events.length,...projectFixture(shadow,entries,{synthetic:true,now:at})};
+  });
+ }
+ return Object.freeze({seed,seedWebsite,openWebsite,castWebsite,settleWebsite,stageHubRelease,readHubDraft,
   async read(id,key){
    if(!fixtureId(id))fail('Synthetic tournament only');
    // Read state and receipt in one transaction; readers never see half a write.

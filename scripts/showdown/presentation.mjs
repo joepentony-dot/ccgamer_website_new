@@ -1,6 +1,6 @@
 // A private, synthetic-only projection for the local design rehearsal.
 // Production projection must separately qualify publication and data-use policy.
-import {podium,createTournament,openMatch,expectedPreparedSettlement} from './engine.mjs';
+import {podium,createTournament,openMatch,openWebsiteFixtureMatch,expectedPreparedSettlement} from './engine.mjs';
 import {catalogueIndex} from './media-rights.mjs';
 const fail = message => {throw new Error(message);};
 export const roundName=(round,total)=>round===total?'Grand final':round===total-1?'Semi-finals':round===total-2?'Quarter-finals':'Round of '+2**(total-round+1);
@@ -41,7 +41,18 @@ export function projectHubDraft({state,catalogue,releaseEvents,now}){
      !Array.isArray(releaseEvents)||releaseEvents.length>4096)fail('Invalid hub draft inputs');
   const index=catalogueIndex(catalogue);
   if(!Array.isArray(state.entrants)||state.entrants.some(k=>!index.has(k)))fail('Canonical catalogue required');
+  const shadow=replayReleaseEvents(state,releaseEvents,now);
+  const result=projectBracket(shadow,state.entrants.map(k=>index.get(k)),now);
+  return {mode:'private-public-hub-draft',tournamentId:state.id,genre:state.genre,revision:releaseEvents.length,
+    publishEnabled:false,releaseQualified:false, ...result};
+}
+
+// Shared private release replay. Authority is established by the caller's transaction store.
+export function replayReleaseEvents(state,releaseEvents,now){
+  if(!Number.isSafeInteger(now)||now<0||!Array.isArray(releaseEvents)||releaseEvents.length>4096||
+     ![undefined,'website-fixture'].includes(state?.voteSource))fail('Invalid release replay');
   let shadow=createTournament({id:state.id,genre:state.genre,entrants:state.entrants,hours:state.hours});
+  if(state.voteSource==='website-fixture')shadow={...shadow,voteSource:state.voteSource};
   if(state.matches.length!==shadow.matches.length||state.rounds!==shadow.rounds||
      shadow.matches.some(s=>{const m=state.matches.find(x=>x.id===s.id);return !m||m.round!==s.round||
        JSON.stringify(m.sources)!==JSON.stringify(s.sources)||!Array.isArray(m.attempts)||!Array.isArray(m.slots)||m.slots.length!==2;}))fail('Invalid internal bracket topology');
@@ -55,7 +66,7 @@ export function projectHubDraft({state,catalogue,releaseEvents,now}){
     if(!p||!a||a.number!==e.attempt)fail('Unbound release event');
     if(e.action==='open'){
       if(e.attempt!==p.attempts.length+1||e.releasedAt<a.openedAt||JSON.stringify(p.slots)!==JSON.stringify(m.slots))fail('Unrevealed dependency or stale opening');
-      shadow=openMatch(shadow,e.matchId,{openedAt:a.openedAt,videoIds:a.videoIds});
+      shadow=state.voteSource==='website-fixture'?openWebsiteFixtureMatch(shadow,e.matchId,{openedAt:a.openedAt}):openMatch(shadow,e.matchId,{openedAt:a.openedAt,videoIds:a.videoIds});
       if(shadow.matches.find(x=>x.id===e.matchId).attempts.at(-1).deadline!==a.deadline)fail('Opening deadline mismatch');
     }else{
       const visible=p.attempts.at(-1);
@@ -67,7 +78,5 @@ export function projectHubDraft({state,catalogue,releaseEvents,now}){
       shadow=next;
     }
   }
-  const result=projectBracket(shadow,state.entrants.map(k=>index.get(k)),now);
-  return {mode:'private-public-hub-draft',tournamentId:state.id,genre:state.genre,revision:releaseEvents.length,
-    publishEnabled:false,releaseQualified:false, ...result};
+  return shadow;
 }
