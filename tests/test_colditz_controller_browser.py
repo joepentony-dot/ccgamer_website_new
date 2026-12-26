@@ -554,5 +554,72 @@ class ControllerBrowserFixture(unittest.TestCase):
                 browser.close()
 
 
+    def test_prisoner_baseline_invalidates_unowned_scripted_keys_and_ambiguous_host_input(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div><input id="filename">'
+                                 '<div class="emscripten_border"><canvas id="game" tabindex="0"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                  window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                  Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                  window.edges=[];
+                  for(const type of ['keydown','keyup'])
+                    addEventListener(type,e=>{if(/^F[1-4]$/.test(e.code))
+                      edges.push([e.type,e.code,e.isTrusted]);});
+                  ccgPrivateController.mount();
+                }""")
+                sync = page.get_by_label("Current prisoner (for shoulder cycling)")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                canvas = page.locator("#game")
+                canvas.focus()
+                page.keyboard.press("F2")
+                expect(sync).to_have_value("1")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                page.evaluate("""() => {
+                  for (const code of ['F4','Escape'])
+                    document.querySelector('#game').dispatchEvent(new KeyboardEvent('keydown',
+                      {key:code,code,bubbles:true,cancelable:true}));
+                }""")
+                expect(sync).to_have_value("")
+                expect(status).to_contain_text("unverified selection input")
+                canvas.focus()
+                page.keyboard.press("F2")
+                expect(sync).to_have_value("1")
+                page.locator("#filename").focus()
+                page.keyboard.press("F4")
+                expect(sync).to_have_value("")
+                enable.click()
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => {edges.length=0;testPad.buttons[5].pressed=true}")
+                page.wait_for_timeout(150)
+                self.assertEqual(page.evaluate("edges"), [])
+                page.evaluate("() => testPad.buttons[5].pressed=false")
+                page.wait_for_timeout(100)
+                canvas.focus()
+                page.keyboard.press("F3")
+                expect(sync).to_have_value("2")
+                expect(status).to_have_text("Controller off; keyboard in use — enable again")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                page.evaluate("() => {edges.length=0;testPad.buttons[5].pressed=true}")
+                expect(sync).to_have_value("3")
+                page.evaluate("() => testPad.buttons[5].pressed=false")
+                page.wait_for_function("edges.length===2")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","F4",False], ["keyup","F4",False]])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+
 if __name__ == "__main__":
     unittest.main()

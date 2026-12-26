@@ -12,6 +12,7 @@
     Escape: ['Escape',27,0]
   });
   const active = new Set();
+  const bridgeEvents = new WeakSet();
   // Keyboard and the controller ultimately share one guest keyboard. They
   // must not both own a mapped key (SDL cannot tell which source released it).
   const keyboardHeld = new Set();
@@ -72,8 +73,12 @@
   function emit(code, down) {
     const [key,keyCode,location] = keys[code];
     // SDL/Emscripten consumes DOM keyCode and location, not key text alone.
-    const event = () => new KeyboardEvent(down ? 'keydown' : 'keyup',
-      {key, code, keyCode, which:keyCode, location, bubbles:true, cancelable:true, repeat:false});
+    const event = () => {
+      const e = new KeyboardEvent(down ? 'keydown' : 'keyup',
+        {key, code, keyCode, which:keyCode, location, bubbles:true, cancelable:true, repeat:false});
+      bridgeEvents.add(e);
+      return e;
+    };
     // Release on the surface that owned keydown, never on a replacement.
     // Detached targets no longer bubble to document/window; deliver keyup
     // separately to the old target and document for those listeners.
@@ -277,10 +282,12 @@
   // emitting gamepad edges before a trusted pointer or keyboard-focus
   // interaction with those controls. A normal canvas click is not a handoff.
   // The next explicit Enable still requires an observed neutral snapshot.
+  function hostControlTarget(target) {
+    return target?.closest?.('button,input,select,textarea,label,a[href],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="combobox"]');
+  }
   function hostControlTakeover(e) {
     if (timer === null || !e.isTrusted || e.target === surface) return;
-    const control = e.target?.closest?.('button,input,select,textarea,label,a[href],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="combobox"]');
-    if (!control) return;
+    if (!hostControlTarget(e.target)) return;
     stop();
     if (status) status.textContent = 'Controller off; host control in use — enable again';
   }
@@ -304,9 +311,33 @@
   addEventListener('keyup', keyboardTakeover, true);
   addEventListener('keydown', e => {
     keyboardTakeover(e);
+    // The polling bridge updates its own selection when it emits a planned
+    // shoulder or menu edge. Other synthetic selection/menu events are
+    // ambiguous: the guest may still consume them, so don't guess the
+    // resulting nation or continue an active controller session.
+    if (bridgeEvents.has(e)) return;
+    if (!e.isTrusted) {
+      if (e.code === 'Escape' || /^F[1-4]$/.test(e.code)) {
+        if (timer !== null) stop();
+        setPrisoner(null);
+        if (status) status.textContent = 'Controller off; unverified selection input — resync and enable again';
+      }
+      return;
+    }
     if (e.code === 'Escape') setPrisoner(null);
     else if (/^F[1-4]$/.test(e.code)) {
-      setPrisoner(Number(e.code[1]) - 1);
+      // A trusted function key aimed at host UI, a modified/browser shortcut,
+      // a repeat without a fresh selection edge, or a missing game surface
+      // is ambiguous: SDL might receive it, or might not. Require explicit
+      // resync rather than guessing. Do not suppress the physical key.
+      if (hostControlTarget(e.target) || e.ctrlKey || e.altKey || e.metaKey ||
+          e.shiftKey || (e.repeat && prisoner !== Number(e.code[1]) - 1) ||
+          e.defaultPrevented || document.hidden ||
+          !document.hasFocus() || !findSurface()) {
+        setPrisoner(null);
+      } else {
+        setPrisoner(Number(e.code[1]) - 1);
+      }
     }
   }, true);
   // A replacement with the same public id can reuse an index. A connect

@@ -20,7 +20,7 @@ function fixture({synced=true}={}) {
       return this.visible;
     },
     getBoundingClientRect(){return {width:this.width,height:this.height}},
-    dispatchEvent:e=>{events.push(e); targets.push(name); onEdge(e)}});
+    dispatchEvent:e=>{events.push(e); targets.push(name); callbacks.get(e.type)?.(e); onEdge(e)}});
   const originalSurface = surface('original');
   let currentSurface = originalSurface;
   let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0;
@@ -46,11 +46,15 @@ function fixture({synced=true}={}) {
     performance:{now:()=>clock}, setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
   });
   wrapper.parentNode=document;
-  if (synced) callbacks.get("keydown")({code:"F1"});
+  function trustedKey(code, options={}) {
+    callbacks.get('keydown')({type:'keydown',code,isTrusted:true,...options});
+    callbacks.get('keyup')({type:'keyup',code,isTrusted:true,...options});
+  }
+  if (synced) trustedKey('F1');
   const pad=(x=0,y=0,pressed=[])=>({index:0,id:'synthetic standard fixture',connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   currentPad=pad();
-  return {bridge:window.ccgPrivateController,sync,controls,events,targets,callbacks,documentCallbacks,pad,
+  return {bridge:window.ccgPrivateController,sync,controls,events,targets,callbacks,documentCallbacks,pad,trustedKey,
     originalSurface, wrapper, observers,
     removeRecord:(parent,node)=>{for(const observer of observers)
       if(observer.parents.has(parent)) observer.records.push({removedNodes:[node]});},
@@ -104,7 +108,7 @@ test('all standard controller buttons map to distinct controls; opposite D-pad i
     f.bridge.step(f.pad(0,0,[button]));assert.equal(f.events.at(-1).code,key);
     f.bridge.step(f.pad());assert.equal(f.events.at(-1).type,'keyup');
   }
-  f.callbacks.get('keydown')({code:'F1'});
+  f.trustedKey('F1');
   const count=f.events.length;
   f.bridge.step(f.pad(0,0,[12,13,14,15]));assert.equal(f.events.length,count);
   f.bridge.step(f.pad(0,0,[4,5]));assert.equal(f.events.length,count);
@@ -123,7 +127,7 @@ test('shoulder selection updates displayed prisoner independently of SDL keyboar
   const f=fixture();
   f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'1');
   f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'2');
-  f.callbacks.get('keydown')({code:'F4'}); assert.equal(f.sync.value,'3');
+  f.trustedKey('F4'); assert.equal(f.sync.value,'3');
   f.bridge.step(f.pad()); f.bridge.step(f.pad(0,0,[5])); assert.equal(f.sync.value,'0');
 });
 
@@ -131,11 +135,11 @@ test('unknown or possibly loaded prisoner never cycles on a guessed shoulder bas
   const f=fixture({synced:false});
   f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.length,0);
   f.bridge.step(f.pad(0.8));assert.equal(f.events.at(-1).code,'Numpad6');
-  f.bridge.step(f.pad());f.callbacks.get('keydown')({code:'F3'});
+  f.bridge.step(f.pad());f.trustedKey('F3');
   f.bridge.step(f.pad(0,0,[5]));assert.equal(f.events.at(-1).code,'F4');
   f.bridge.step(f.pad());f.bridge.step(f.pad(0,0,[9]));assert.equal(f.sync.value,'');
   f.bridge.step(f.pad());const n=f.events.length;f.bridge.step(f.pad(0,0,[4]));assert.equal(f.events.length,n);
-  f.bridge.step(f.pad());f.callbacks.get('keydown')({code:'F2'});
+  f.bridge.step(f.pad());f.trustedKey('F2');
   f.bridge.step(f.pad(0,0,[4]));assert.equal(f.events.at(-1).code,'F1');
 });
 
@@ -624,4 +628,52 @@ test('unrelated child removal and stale disconnected observer cannot disarm a ne
   old.callback([{removedNodes:[f.originalSurface]}]);
   assert.equal(f.canceled(),1); assert.equal(f.events.at(-1).code,'Numpad4');
   assert.equal(f.events.at(-1).type,'keydown');
+});
+
+test('unowned synthetic prisoner/menu events invalidate the baseline and stop active polling',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0,0,[5])); // own event still updates exactly once
+  assert.equal(f.sync.value,'1');
+  assert.equal(f.canceled(),0);
+  f.callbacks.get('keydown')({type:'keydown',code:'F4',isTrusted:false});
+  assert.equal(f.sync.value,'');
+  assert.equal(f.canceled(),1);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F2'],['keyup','F2']]);
+  f.trustedKey('F1');
+  f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'1');
+  f.poll(f.pad());
+  f.poll(f.pad(0,0,[9])); // bridge-generated Escape invalidates without stopping.
+  assert.equal(f.sync.value,'');
+  assert.equal(f.canceled(),1);
+  f.trustedKey('F1');
+  f.bridge.start(0); f.poll(f.pad());
+  f.callbacks.get('keydown')({type:'keydown',code:'Escape',isTrusted:false});
+  assert.equal(f.sync.value,'');
+  assert.equal(f.canceled(),3);
+});
+
+test('ambiguous trusted selection cannot become a new shoulder baseline',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  const host={closest:()=>({})};
+  for(const invalid of [{target:host},{ctrlKey:true},{altKey:true},{metaKey:true},{shiftKey:true},
+                        {repeat:true},{defaultPrevented:true}]) {
+    f.trustedKey('F1');
+    assert.equal(f.sync.value,'0');
+    f.trustedKey('F4',invalid);
+    assert.equal(f.sync.value,'');
+    f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+    assert.equal(f.events.length,0);
+    f.bridge.stop();
+  }
+  f.trustedKey('F2'); assert.equal(f.sync.value,'1');
+  f.trustedKey('F2',{repeat:true}); assert.equal(f.sync.value,'1');
+  f.originalSurface.visible=false;
+  f.trustedKey('F4'); assert.equal(f.sync.value,'');
+  f.originalSurface.visible=true;
+  f.focus(false); f.trustedKey('F3'); assert.equal(f.sync.value,'');
+  f.focus(true);
+  f.trustedKey('F3'); assert.equal(f.sync.value,'2');
+  f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.events.at(-1).code,'F4');
 });
