@@ -10,7 +10,6 @@ import {
 
 const ALLOWED_ORIGIN = "https://www.cheekycommodoregamer.co.uk";
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
-const DUPLICATE_WINDOW_MINUTES = 10;
 const SEND_CONCURRENCY = 3;
 const ALLOWED_CONTENT_TYPES = new Set(["game", "retro_special", "retro_event", "demo_music"]);
 const ALLOWED_MODES = new Set(["new_content", "featured_classic", "spotlight_pick"]);
@@ -296,51 +295,38 @@ Deno.serve(async (req: Request) => {
   const thumbnail = resolveThumbnail(payload.content_thumbnail || payload.game_thumbnail, siteOrigin);
   const recipientScope = testEmail ? "test" : "members";
   const preference = preferenceColumn(contentType);
-  if (notifyMembers) {
-    const duplicateSince = new Date(Date.now() - DUPLICATE_WINDOW_MINUTES * 60_000).toISOString();
-
-    const { data: recent, error: recentError } = await serviceClient
-      .from("content_announcements")
-      .select("id, status, created_at")
-      .eq("content_type", contentType)
-      .eq("content_slug", slug)
-      .eq("recipient_scope", recipientScope)
-      .gte("created_at", duplicateSince)
-      .in("status", ["processing", "sent", "partial"])
-      .limit(1);
-
-    if (recentError) {
-      return json({ success: false, error: "Phase 20B database migration has not been applied" }, 503);
-    }
-    if (Array.isArray(recent) && recent.length) {
-      return json({ success: false, error: "This announcement was already sent recently" }, 409);
-    }
-  }
-
   const subject = subjectFor(mode, contentType, category, title);
-  const { data: announcement, error: insertError } = await serviceClient
-    .from("content_announcements")
-    .insert({
-      actor_user_id: actorId,
-      content_type: contentType,
-      content_category: category,
-      content_slug: slug,
-      content_title: title,
-      content_url: contentUrl,
-      mode,
-      recipient_scope: recipientScope,
-      preference_column: preference,
-      status: "processing",
-      subject,
-    })
-    .select("id")
-    .single();
+  const reservation = {
+    actor_user_id: actorId,
+    content_type: contentType,
+    content_category: category,
+    content_slug: slug,
+    content_title: title,
+    content_url: contentUrl,
+    mode,
+    recipient_scope: recipientScope,
+    preference_column: preference,
+    status: "processing",
+    subject,
+  };
 
-  if (insertError || !announcement?.id) {
-    return json({ success: false, error: "Unable to create announcement log" }, 500);
+  // Member delivery must use the database's atomic claim; no legacy fallback.
+  // The scalar RPC result is the committed audit row ID, not a recipient token.
+  const claim = notifyMembers
+    ? await serviceClient.rpc("ccg_reserve_member_announcement", { p_claim: reservation })
+    : await serviceClient.from("content_announcements").insert(reservation).select("id").single();
+  if (claim.error) {
+    if (notifyMembers && claim.error.code === "PCC01") {
+      return json({ success: false, error: "This announcement is recent or requires delivery reconciliation" }, 409);
+    }
+    return json({ success: false, error: "Unable to reserve announcement safely" }, notifyMembers ? 503 : 500);
+  }
+  const reservedId = notifyMembers ? claim.data : claim.data?.id;
+  if (typeof reservedId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservedId)) {
+    return json({ success: false, error: "Invalid announcement reservation receipt" }, 503);
   }
 
-  const announcementId = announcement.id;
+  const announcementId = reservedId;
 
   try {
     let recipients: Recipient[] = [];

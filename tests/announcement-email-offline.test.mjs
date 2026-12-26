@@ -113,13 +113,21 @@ function notificationHarness({role='admin',invalidSession=false,duplicate=false,
   const providerFailed=new Set(providerFailure);
   const service={
     auth:{admin:{listUsers:async({page})=>({data:{users:page===1?users:[]},error:null})}},
+    async rpc(name,{p_claim}){
+      assert.equal(name,'ccg_reserve_member_announcement');
+      assert.equal(p_claim.recipient_scope,'members');
+      assert.equal(p_claim.status,'processing');
+      if(duplicate || writes.some(w=>w.method==='insert'&&w.table==='content_announcements'&&w.row.content_type===p_claim.content_type&&w.row.content_slug===p_claim.content_slug))return {data:null,error:{code:'PCC01'}};
+      writes.push({table:'content_announcements',method:'insert',row:p_claim});
+      return {data:'00000000-0000-4000-8000-000000000001',error:null};
+    },
     from(table) {
       let method='select',filters=[],row;
       const q={
         select(){return q},eq(k,v){filters.push([k,v]);return q},gte(){return q},in(){return q},limit(){return q},
         insert(v){method='insert';row=v;return q},update(v){method='update';row=v;return q},
         async maybeSingle(){assert.equal(table,'profiles');assert.ok(filters.some(([k,v])=>k==='id'&&v==='actor'));return {data:{role},error:null}},
-        async single(){assert.equal(table,'content_announcements');assert.equal(method,'insert');writes.push({table,method,row});return {data:{id:'fixture-announcement'},error:null}},
+        async single(){assert.equal(table,'content_announcements');assert.equal(method,'insert');writes.push({table,method,row});return {data:{id:'00000000-0000-4000-8000-000000000001'},error:null}},
         then(resolve,reject){try{
           queries.push({table,method,filters});
           if(method!=='select'){writes.push({table,method,row});return Promise.resolve({data:null,error:null}).then(resolve,reject)}
@@ -207,4 +215,12 @@ test('a missing unsubscribe token falls back to account preference link, without
   const h=notificationHarness({recipientProfiles});let response=await h.handler(req(goodPayload,goodHeaders));assert.equal(response.status,200);
   assert.equal(h.sends.length,1);assert.match(h.sends[0].text,/Manage notification choices:/);
   assert.doesNotMatch(h.sends[0].text,/unsubscribe\.html\?token=|Stop these emails:/);
+});
+
+test('two concurrent same-key member announcements reserve one synthetic audit row before any sends',async()=>{
+  const h=notificationHarness();
+  const results=await Promise.all([h.handler(req(goodPayload,goodHeaders)),h.handler(req(goodPayload,goodHeaders))]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  assert.equal(h.writes.filter(w=>w.method==='insert'&&w.table==='content_announcements').length,1);
+  assert.equal(h.sends.length,2);
 });
