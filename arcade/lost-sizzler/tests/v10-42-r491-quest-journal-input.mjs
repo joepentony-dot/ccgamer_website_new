@@ -5,10 +5,12 @@ const core=read("game-core.js"),main=read("game-main.js");
 const section=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j)};
 const reset=new Function(section(core,"function r492ResetJournalOwner(","function r492RenderQuestJournal(")+"return r492ResetJournalOwner")();
 const owns=new Function(section(main,"function r492QuestJournalOwnsKeyboard(","addEventListener(\"keydown\"")+"return r492QuestJournalOwnsKeyboard")();
+const css=fs.readFileSync(new URL("../css/v10-42-r71-equipment-inventory.css",import.meta.url),"utf8");
+const setView=new Function(section(core,"function r492SetJournalView(","function r492RenderQuestJournal(")+"return r492SetJournalView")();
 const body={hidden:false,innerHTML:"old quest",scrollTop:120,contains:n=>n===body||n===child};
 const attrs={},button={setAttribute:(k,v)=>attrs[k]=v},child={},other={};
 const journal={hidden:false,querySelector:s=>s.endsWith("body")?body:button};
-const panel={classList:{contains:()=>false},querySelector:()=>journal};
+const panel={dataset:{},classList:{contains:()=>false},querySelector:()=>journal};
 const evt=(target,code)=>({target,code});
 const owner={floor:2};
 assert.equal(reset(journal,body,button,owner),true);
@@ -27,6 +29,20 @@ assert.equal(owns(evt(other,"Space"),panel),false,"other inventory controls rema
 journal.hidden=true;assert.equal(owns(evt(button,"Space"),panel),false);
 journal.hidden=false;panel.classList.contains=()=>true;assert.equal(owns(evt(body,"End"),panel),false);
 assert.equal(owns(evt(body,"End"),null),false);
+// The actual renderer changes modes without creating a second modal.
+journal.hidden=false;body.hidden=true;
+assert.equal(setView(panel,journal,body,button),false);assert.equal(panel.dataset.r492JournalView,"inventory");assert.equal(attrs["aria-expanded"],"false");
+body.hidden=false;
+assert.equal(setView(panel,journal,body,button),true);assert.equal(panel.dataset.r492JournalView,"journal");assert.equal(attrs["aria-expanded"],"true");
+journal.hidden=true;
+assert.equal(setView(panel,journal,body,button),false);assert.equal(panel.dataset.r492JournalView,"hidden");assert.equal(body.hidden,true);
+assert.equal(attrs["aria-expanded"],"false");
+assert.match(css,/data-r492-journal-view="inventory"\]\{\s*grid-template-rows:auto auto auto minmax\(0,1fr\) auto!important/);
+for(const [selector,row] of [["#r492-quest-journal",2],["#inventory-mobile-notice",3],[".r71-inventory-layout",4],[".inventory-footer-actions",5]]){
+  assert.ok(css.includes('data-r492-journal-view="inventory"]>'+selector+'{grid-row:'+row+'!important'),selector+" is explicitly placed");
+}
+assert.match(css,/data-r492-journal-view="journal"\]>.r71-inventory-layout\{display:none!important\}/);
+assert.match(css,/data-r492-journal-view="journal"\]\{\s*grid-template-rows:auto minmax\(0,1fr\) auto!important/);
 assert.match(core,/body\.tabIndex=0;body\.setAttribute\("role","region"\)/);
 assert.match(main,/if\(mode==="inventory"&&r492QuestJournalOwnsKeyboard\(e,UI.inventory\)\)return;/);
 console.log("R491 quest journal keyboard ownership and run/floor reset PASS");

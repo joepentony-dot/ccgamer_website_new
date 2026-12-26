@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage dedicated inventory journal / broad regression (NOT live)
+
+- Existing R491 branch now has a dedicated bounded quest reader instead of compressing the equipment panel within the fixed grid. Preserves keyboard/controller/touch ownership, Back to Game and collapsed no-preview path. Concurrent original-giver follow-up integrity work 07cd3eed retained; all 11 targeted R491 suites passed on integrated actual runtime with both improvements. Earlier integrated R490+R491+fresh-main 399 scheduled tests completed: 398 passed including all fifteen floors (R87); sole v10-9-stability test blocked by missing Chromium executable, no browser assertions completed. Stage 8 itch package intentionally not invoked. Native desktop/mobile geometry/review still required. R490 13/13 hosted families green, exact independent review clean; shared release slot unacknowledged. No release, public unlock, distribution build or spend.
+
 ## 26 December 2026 — Dungeon Carnage original-giver follow-up integrity (NOT live)
 
 - R491 departure flag now requires the original active questgiver and campaign context; no false follow-up after an inactive or replacement giver. Actual isolated runtime 13/13 and expanded withdrawal suite 188 assertions passed with minimal adapters, old source reproduced failure. Native and integrated qualification outstanding. R490 remains 13/13 hosted families, all six Chromium shards and independent review passed; main unchanged, shared release slot pending. No release, unlock or spend.

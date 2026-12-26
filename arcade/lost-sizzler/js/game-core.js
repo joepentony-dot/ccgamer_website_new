@@ -1381,17 +1381,28 @@ function r492ResetJournalOwner(section,body,button,owner){
   button.setAttribute("aria-expanded","false");
   return true;
 }
+// A dedicated journal reader replaces the equipment content while it is
+// open. The parent grid must not auto-place the inventory notice after the
+// explicitly positioned layout/footer. Keep the existing modal owner.
+function r492SetJournalView(panel,section,body,button){
+  if(section.hidden)body.hidden=true;
+  const open=!section.hidden&&!body.hidden;
+  panel.dataset.r492JournalView=section.hidden?"hidden":open?"journal":"inventory";
+  button.setAttribute("aria-expanded",String(open));
+  return open;
+}
 function r492RenderQuestJournal(){
   const panel=UI.inventory?.querySelector(".inventory-panel");if(!panel||!run||!host)return;
   let section=panel.querySelector("#r492-quest-journal");
-  if(!section){section=document.createElement("section");section.id="r492-quest-journal";section.className="r492-quest-journal";const button=document.createElement("button");button.id="r492-quest-journal-toggle";button.type="button";button.setAttribute("aria-controls","r492-quest-journal-body");button.setAttribute("aria-expanded","false");const body=document.createElement("div");body.id="r492-quest-journal-body";body.hidden=true;body.tabIndex=0;body.setAttribute("role","region");body.setAttribute("aria-label","Quest journal entries");button.onclick=()=>{body.hidden=!body.hidden;button.setAttribute("aria-expanded",String(!body.hidden));if(!body.hidden)r492RenderQuestJournal();else if(body.contains(document.activeElement))button.focus({preventScroll:true})};section.append(button,body);const notice=panel.querySelector("#inventory-mobile-notice");panel.insertBefore(section,notice||panel.firstChild)}
+  if(!section){section=document.createElement("section");section.id="r492-quest-journal";section.className="r492-quest-journal";const button=document.createElement("button");button.id="r492-quest-journal-toggle";button.type="button";button.setAttribute("aria-controls","r492-quest-journal-body");button.setAttribute("aria-expanded","false");const body=document.createElement("div");body.id="r492-quest-journal-body";body.hidden=true;body.tabIndex=0;body.setAttribute("role","region");body.setAttribute("aria-label","Quest journal entries");button.onclick=()=>{body.hidden=!body.hidden;if(body.hidden&&body.contains(document.activeElement))button.focus({preventScroll:true});r492RenderQuestJournal()};section.append(button,body);const notice=panel.querySelector("#inventory-mobile-notice");panel.insertBefore(section,notice||panel.firstChild)}
   const body=section.querySelector("#r492-quest-journal-body"),button=section.querySelector("button");
   r492ResetJournalOwner(section,body,button,run);
   section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
+  const includePreview=r492SetJournalView(panel,section,body,button);
   if(section.hidden)return;
-  const includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
+  const reachable=includePreview?r492ReachableRooms(world):undefined;
   const givers=r492QuestGivers(run,host,world,{includePreview,reachable,exploredCells:explored.get(p1?.id)}),count=r492CurrentContracts(run).length;
-  section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" KNOWN QUESTGIVER"+(givers.length===1?"":"S");
+  button.textContent=includePreview?"BACK TO EQUIPMENT & INVENTORY":"QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" KNOWN QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
   const rows=r492JournalContracts(run);
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage",currentRoom=p1?W.roomAt(world,p1.x,p1.y):null;
