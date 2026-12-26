@@ -2043,6 +2043,7 @@ function r286PunyPresentation(e,now,still){
 // Paint each directional/action cell once; normal render only blits the cache.
 // All dimensions are integer source pixels; no filtered vector art in gameplay.
 const r322EnemyPalettes=Object.freeze({
+  lanternRevenant:["#221b2b","#453446","#695362","#9b7d75","#c7aa85","#f3c16a","#fff1a4"],
   frostWeaver:["#1c2937","#304c62","#507991","#80b3c5","#b9dae1","#e0f3f2","#a8f7ff"],
   runeSiphon:["#221f39","#403356","#705388","#ad79b5","#d0a3df","#9ed7dc","#f4dbff"],
   wardingAcolyte:["#202b29","#344b40","#587153","#8c9b6b","#cfbc81","#e7dcb0","#e6f3c6"],
@@ -2089,6 +2090,27 @@ function r322EnemyCell(kind,row,state,frame){
   }};
   const back=row===4,side=row===2||row===6,walk=state==="move",attack=state==="attack",hurt=state==="hurt",death=state==="death",f=Math.max(0,Math.min(3,Math.floor(Number(frame)||0)));
   const bob=walk?f%2:state==="idle"?f%2:0,step=walk?(f%2?1:-1):0,arm=attack?[0,-3,-5,-1][f]:0;
+  // Original iron-lantern revenant: hood, ragged robes, articulated lantern arm.
+  if(kind==="lanternRevenant"){
+    if(death&&f>=2){poly([[2,25],[8,21],[17,23],[23,21],[27,26],[22,29],[4,28]],1);rect(6,25,7,2,3);rect(19,23,5,5,2);rect(20,24,3,2,4);return {width,height,pixels,colours}}
+    const y=bob+(hurt?2:death?3:0),reach=attack?[0,2,4,1][f]:0;
+    poly([[10,3+y],[17,3+y],[21,10+y],[18,14+y],[10,14+y],[6,10+y]],1);
+    poly([[11,4+y],[16,4+y],[19,10+y],[9,10+y]],3);
+    poly([[10,13+y],[18,13+y],[21,19+y],[23,26],[18,25],[16,29],[12,26],[8,28],[4,25],[7,17+y]],1);
+    poly([[11,14+y],[17,14+y],[19,22],[17,26],[14,24],[10,26],[7,24]],2);
+    poly([[13,15+y],[16,16+y],[16,24],[13,25]],3);
+    rect(9,15+y,2,7,4);rect(9+step,25,3,3,2);rect(16-step,25,3,3,2);
+    if(back){rect(12,6+y,4,5,2);rect(13,13+y,2,10,4);rect(10,17+y,8,1,3)}
+    else if(side){rect(14,9+y,5,4,2);rect(17,10+y,2,1,7);rect(16,14+y,2,6,4)}
+    else{rect(10,9+y,8,4,2);put(12,10+y,7);put(16,10+y,7);rect(13,12+y,2,1,5);rect(11,16+y,6,2,4)}
+    const lx=side?19:18,ly=16+y-reach,ax=lx+Math.min(3,reach);
+    poly([[17,13+y],[20,13+y],[ax+2,ly],[ax,ly+3],[17,17+y]],3);
+    rect(ax,ly,3,2,5);rect(ax+1,ly+2,1,3,4);
+    rect(ax-1,ly+4,6,7,1);rect(ax,ly+5,4,5,5);rect(ax+1,ly+6,2,3,7);rect(ax-1,ly+10,6,1,4);rect(ax+2,ly+4,1,6,3);
+    if(attack&&f>0){put(ax+1,ly+3,7);put(ax-2,ly+7,6);put(ax+5,ly+7,6)}
+    if(row===6)for(let j=0;j<height;j++)for(let i=0;i<width/2;i++){const a=j*width+i,b=j*width+width-1-i,v=pixels[a];pixels[a]=pixels[b];pixels[b]=v}
+    return {width,height,pixels,colours};
+  }
   // Original pose-specific crystalline spider with articulated frost legs.
   if(kind==="frostWeaver"){
     if(death&&f>=2){poly([[3,24],[9,19],[13,23],[19,20],[25,26],[20,29],[6,28]],1);rect(8,24,4,2,5);rect(15,23,5,3,3);rect(21,25,3,2,6);return {width,height,pixels,colours}}
@@ -2678,7 +2700,7 @@ function r322DrawEnemy(e,cx,cy,creatureOwner=false){
   const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PunyPresentation(e,performance.now(),still),row=punyEnemyDirectionRow(e);
   const frame=still?(pose.state==="death"?2:pose.state==="attack"?2:pose.state==="hurt"?1:0):pose.frame;
   const image=r322EnemyCanvas(artKind,row,pose.state,frame);if(!image)return false;
-  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="runeSiphon"?1.19:e.kind==="wardingAcolyte"?1.24:e.kind==="ashSalamander"?1.27:e.kind==="frostWeaver"?1.24:e.kind==="carrionRat"?1.14:e.kind==="stormIdol"?1.38:e.kind==="copperScorpion"?1.24:e.kind==="cofferMimic"?1.20:e.kind==="boneHound"?1.22:e.kind==="shellbackBeetle"?1.23:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
+  const size=Math.round(C.tile*((e.exitWarden||e.guardian||e.champion)?1.48:e.kind==="runeSiphon"?1.19:e.kind==="wardingAcolyte"?1.24:e.kind==="ashSalamander"?1.27:e.kind==="frostWeaver"?1.24:e.kind==="lanternRevenant"?1.28:e.kind==="carrionRat"?1.14:e.kind==="stormIdol"?1.38:e.kind==="copperScorpion"?1.24:e.kind==="cofferMimic"?1.20:e.kind==="boneHound"?1.22:e.kind==="shellbackBeetle"?1.23:e.kind==="caveToad"?1.20:e.kind==="bloodLeech"?1.14:e.kind==="sporecap"?1.22:e.kind==="stoneGolem"?1.34:e.kind==="graveMoth"?1.18:e.kind==="berserker"?1.26:artKind==="wraith"?1.20:artKind.startsWith("shieldKnight")?1.24:1.12)),height=Math.round(size*30/28),x=Math.round(cx-size/2+pose.x*C.tile/42),y=Math.round(cy-height*.67+pose.y*C.tile/42);
   ctx.save();try{ctx.imageSmoothingEnabled=false;if(e.flash>0&&!still){ctx.globalAlpha*=.78;ctx.filter="brightness(1.5)"}ctx.drawImage(image,x,y,size,height)}catch(_){return false}finally{ctx.restore()}
   punyEnemyDiagnostics.draws++;punyEnemyDiagnostics.states[pose.state]=(punyEnemyDiagnostics.states[pose.state]||0)+1;
   punyEnemyDiagnostics.last={kind:e.kind,state:pose.state,row,frame,size,source:"r322-original"};return true;
@@ -3219,20 +3241,21 @@ function r320DrawBombardierWarnings(){
 function r484DrawSpeciesWarnings(){
   const t=C.tile;
   for(const e of host.enemies||[]){
-    if(!e.alive||!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver"].includes(e.kind))continue;
+    if(!e.alive||!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver","lanternRevenant"].includes(e.kind))continue;
     const fire=e.kind==="ashSalamander"&&e.r484TrailMs>0,warning=e.r484WindupMs>0;if(!fire&&!warning)continue;
-    const ward=e.kind==="wardingAcolyte"&&Array.isArray(e.r484WardTargets),siphon=e.kind==="runeSiphon",frost=e.kind==="frostWeaver";
-    const color=frost?"#a8edff":fire?"#ffaf63":ward?"#c8efb0":siphon?"#d5b7f7":"#f3cd83";
+    const ward=e.kind==="wardingAcolyte"&&Array.isArray(e.r484WardTargets),siphon=e.kind==="runeSiphon",frost=e.kind==="frostWeaver",lantern=e.kind==="lanternRevenant";
+    const color=lantern?"#ffe0a2":frost?"#a8edff":fire?"#ffaf63":ward?"#c8efb0":siphon?"#d5b7f7":"#f3cd83";
     const progress=Math.max(0,Math.min(1,fire?e.r484TrailMs/Math.max(1,e.r484TrailDuration):1-e.r484WindupMs/Math.max(1,e.r484WindupDuration)));
     for(const q of (fire?e.r484TrailCells:e.r484Cells)||[]){
       if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
       const p=ws(q.x,q.y),cx=p.x+t*.5,cy=p.y+t*.5;ctx.save();try{
-        ctx.shadowBlur=0;ctx.fillStyle=frost?"rgba(49,139,192,.35)":fire?"rgba(201,80,30,.53)":ward?"rgba(87,143,74,.27)":siphon?"rgba(128,76,172,.35)":"rgba(166,107,48,.31)";
+        ctx.shadowBlur=0;ctx.fillStyle=lantern?"rgba(169,111,42,.36)":frost?"rgba(49,139,192,.35)":fire?"rgba(201,80,30,.53)":ward?"rgba(87,143,74,.27)":siphon?"rgba(128,76,172,.35)":"rgba(166,107,48,.31)";
         ctx.fillRect(p.x+2,p.y+2,t-4,t-4);ctx.strokeStyle=color;ctx.lineWidth=fire?3:2;ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);
         ctx.beginPath();
         if(ward){ctx.moveTo(cx-t*.2,cy-t*.16);ctx.lineTo(cx+t*.2,cy-t*.16);ctx.lineTo(cx+t*.17,cy+t*.04);ctx.lineTo(cx,cy+t*.21);ctx.lineTo(cx-t*.17,cy+t*.04);ctx.lineTo(cx-t*.2,cy-t*.16)}
         else if(fire){ctx.moveTo(cx-t*.21,cy+t*.15);ctx.lineTo(cx-t*.13,cy-t*.08);ctx.lineTo(cx-t*.03,cy+t*.05);ctx.lineTo(cx+t*.07,cy-t*.2);ctx.lineTo(cx+t*.21,cy+t*.15)}
         else if(siphon){ctx.moveTo(cx-t*.17,cy-t*.2);ctx.lineTo(cx+t*.17,cy-t*.2);ctx.lineTo(cx-t*.13,cy+t*.2);ctx.lineTo(cx+t*.17,cy+t*.2)}
+        else if(lantern){const a=t*.19;ctx.moveTo(cx-a,cy-a);ctx.lineTo(cx+a,cy-a);ctx.lineTo(cx+a,cy+a);ctx.lineTo(cx-a,cy+a);ctx.lineTo(cx-a,cy-a);ctx.moveTo(cx,cy-a*.8);ctx.lineTo(cx,cy+a*.8)}
         else if(frost){const a=t*.21;if(e.r492FrostPhase==="core"){ctx.moveTo(cx,cy-a);ctx.lineTo(cx+a,cy);ctx.lineTo(cx,cy+a);ctx.lineTo(cx-a,cy);ctx.lineTo(cx,cy-a)}else{ctx.moveTo(cx-a,cy);ctx.lineTo(cx+a,cy);ctx.moveTo(cx,cy-a);ctx.lineTo(cx,cy+a);ctx.moveTo(cx-a*.65,cy-a*.65);ctx.lineTo(cx+a*.65,cy+a*.65);ctx.moveTo(cx+a*.65,cy-a*.65);ctx.lineTo(cx-a*.65,cy+a*.65)}}
         else if(e.kind==="ashSalamander"&&e.r484Dir){const d=e.r484Dir;ctx.moveTo(cx-d.x*t*.18-d.y*t*.19,cy-d.y*t*.18+d.x*t*.19);ctx.lineTo(cx+d.x*t*.18,cy+d.y*t*.18);ctx.lineTo(cx-d.x*t*.18+d.y*t*.19,cy-d.y*t*.18-d.x*t*.19)}
         else{ctx.moveTo(cx-t*.18,cy-t*.19);ctx.lineTo(cx,cy+t*.18);ctx.lineTo(cx+t*.18,cy-t*.19)}

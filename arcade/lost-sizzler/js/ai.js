@@ -855,7 +855,7 @@ window.CCGAI=(()=>{
   // leaves fire only on its actually vacated cells. All damage remains in the
   // authoritative hooks; no new entities, trap budget, or reward accounting.
   function r484ClearWindup(e){
-    e.r484WindupMs=0;e.r484Origin=null;e.r484Cells=null;e.r484WardTargets=null;e.r484Dir=null;e.r492FrostCenter=null;e.r492FrostPhase=null;
+    e.r484WindupMs=0;e.r484Origin=null;e.r484Cells=null;e.r484WardTargets=null;e.r484Dir=null;e.r492FrostCenter=null;e.r492FrostPhase=null;e.r492LanternTarget=null;
   }
   function r484ClearTrail(e){e.r484TrailMs=0;e.r484TrailCells=null;e.r484TrailRoom=null;e.r484HitIds=null}
   function r484WardEligible(e,a,room,host,map,world,forbidden){
@@ -882,16 +882,25 @@ window.CCGAI=(()=>{
     return cells.filter(q=>!r483Same(e,q)&&r481SafeCell(q,room,host,map,world,forbidden)&&lineOfSight(map,e,q,5,host));
   }
   function r484SpeciesStep(e,seen,players,dt,host,map,hooks,world){
-    const k=kind(e);if(!r299Ordinary(e)||e.r115TrialTarget||!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver"].includes(k))return false;
+    const k=kind(e);if(!r299Ordinary(e)||e.r115TrialTarget||!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver","lanternRevenant"].includes(k))return false;
     const room=W.roomAt(world,e.x,e.y),valid=p=>p?.health>0&&room>=0&&W.roomAt(world,p.x,p.y)===room&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y);
     if(room<0||window.CCGSystems?.inSanctuary?.(world,e.x,e.y)){r484ClearWindup(e);return false}
     const forbiddenCells=()=>window.CCGSystems?.lootForbiddenCells?.(host,host?.weightBridge,true)||new Set();
     if(e.r484WindupMs>0){
       e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);if(e.r484WindupMs>0)return true;
-      const origin=e.r484Origin,marked=e.r484Cells||[],wards=e.r484WardTargets,d=e.r484Dir,center=e.r492FrostCenter,phase=e.r492FrostPhase;r484ClearWindup(e);
-      e.attackCooldown=k==="wardingAcolyte"?2600:k==="ashSalamander"||k==="frostWeaver"?3100:2300;e.moveCooldown=650;
+      const origin=e.r484Origin,marked=e.r484Cells||[],wards=e.r484WardTargets,d=e.r484Dir,center=e.r492FrostCenter,phase=e.r492FrostPhase,lanternTarget=e.r492LanternTarget;r484ClearWindup(e);
+      e.attackCooldown=k==="wardingAcolyte"?2600:k==="ashSalamander"||k==="frostWeaver"?3100:k==="lanternRevenant"?3500:2300;e.moveCooldown=650;
       if(!r483Same(e,origin))return true;
       const forbidden=forbiddenCells();
+      if(k==="lanternRevenant"){
+        // A lantern tether is bound to one warned player and one fixed tile.
+        // It cannot transfer to a second player, track movement or fire through a new obstruction.
+        const p=(players||[]).find(v=>String(v?.id||"")===lanternTarget);
+        if(valid(p)&&Number.isFinite(p.torchMs)&&p.torchMs>5000&&marked.some(q=>r483Same(q,p))&&r482Lane(e,d,room,host,map,world,forbidden,4).some(q=>r483Same(q,p))){
+          markAttackAnimation(e,"cast",500);hooks.lanternDrain?.(e,p,1);
+        }
+        return true;
+      }
       if(k==="frostWeaver"){
         if(phase!=="ring"&&phase!=="core")return true;
         const legal=r492FrostCells(e,center,phase,room,host,map,world,forbidden),cells=legal.filter(q=>marked.some(v=>r483Same(v,q)));
@@ -951,6 +960,12 @@ window.CCGAI=(()=>{
         if(man(e,seen)!==1||!r481SafeCell(seen,room,host,map,world,forbidden))return false;
         cells=[{x:seen.x,y:seen.y}];ms=1100;notice="WARDING ACOLYTE — STAFF STRIKE!";
       }
+    }else if(k==="lanternRevenant"){
+      // Prefer a lit target in a legal cardinal lane, even when an unlit player is closer.
+      const target=(players||[]).filter(p=>valid(p)&&String(p.id||"")&&Number.isFinite(p.torchMs)&&p.torchMs>5000&&!smokeConceals(e,p)&&r482Lane(e,shotDirection(e,p),room,host,map,world,forbidden,4).some(q=>r483Same(q,p))).sort((a,b)=>man(e,a)-man(e,b)||String(a.id).localeCompare(String(b.id)))[0];
+      if(!target)return false;
+      d=shotDirection(e,target);cells=[{x:target.x,y:target.y}];e.r492LanternTarget=String(target.id);
+      ms=1600;notice="LANTERN REVENANT — LIGHT TETHER!";
     }else if(k==="frostWeaver"){
       const center={x:seen.x,y:seen.y};cells=r492FrostCells(e,center,"ring",room,host,map,world,forbidden);
       if(cells.length<2)return false;
@@ -971,7 +986,7 @@ window.CCGAI=(()=>{
     e.r484Origin={x:e.x,y:e.y};e.r484Cells=cells;e.r484WardTargets=targets;e.r484Dir=d;
     e.r484WindupDuration=ms;e.r484WindupMs=ms;e.moveCooldown=ms;e.aiState="chase";e.facing=d;e.coverTarget=null;e.flankTarget=null;
     markAttackAnimation(e,k==="ashSalamander"?"melee":"cast",ms);
-    hooks.notice?.("<strong>"+notice+"</strong> "+(targets?"Interrupt the spell before the allies are protected.":k==="frostWeaver"?"The centre is safe until the outer ice breaks. Watch for the second warning.":"Leave the marked tiles or interrupt the attack."),"alert",e);
+    hooks.notice?.("<strong>"+notice+"</strong> "+(targets?"Interrupt the spell before the allies are protected.":k==="frostWeaver"?"The centre is safe until the outer ice breaks. Watch for the second warning.":k==="lanternRevenant"?"Break the tether by leaving the marked tile or interrupting the caster.":"Leave the marked tiles or interrupt the attack."),"alert",e);
     return true;
   }
   function stepOne(e,host,map,players,dt,hooks,world){
