@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           stage="$(mktemp -d)"
           trap 'rm -rf "$stage"' EXIT
-          rsync -a --prune-empty-dirs --exclude='.git/' --exclude='.github/' --exclude='_site/' --exclude='.idea/' --exclude='.vscode/' --exclude='.vs/' --exclude='node_modules/' --exclude='supabase/' --exclude='scripts/' --exclude='/data/lemon-cache/' --exclude='tests/' --exclude='docs/' --exclude='package.json' --exclude='package-lock.json' --exclude='*.md' --exclude='*.py' --exclude='*.sql' --exclude='*.ts' --exclude='*.tsx' --exclude='*.ps1' --exclude='*.bat' --exclude='*.sh' --exclude='.DS_Store' --exclude='Thumbs.db' ./ "$stage/"
+          rsync -a --prune-empty-dirs --exclude='.git/' --exclude='.github/' --exclude='_site/' --exclude='.idea/' --exclude='.vscode/' --exclude='.vs/' --exclude='node_modules/' --exclude='supabase/' --exclude='scripts/' --exclude='/data/lemon-cache/' --exclude='/github_repo.txt' --exclude='/games/games-backup.json' --exclude='tests/' --exclude='docs/' --exclude='package.json' --exclude='package-lock.json' --exclude='*.md' --exclude='*.py' --exclude='*.sql' --exclude='*.ts' --exclude='*.tsx' --exclude='*.ps1' --exclude='*.bat' --exclude='*.sh' --exclude='.DS_Store' --exclude='Thumbs.db' ./ "$stage/"
           rm -rf "$stage/arcade/c64-dungeon-carnage"
           cp -a "$stage/arcade/lost-sizzler" "$stage/arcade/c64-dungeon-carnage"
           printf '%s\n' '<a href="/arcade/c64-dungeon-carnage/">Continue</a>' > "$stage/arcade/lost-sizzler/index.html"
