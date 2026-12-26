@@ -19,7 +19,7 @@ const escort=new Function(section(trialSource,"  function r307Recruit(","  const
 const cases={6:"relicSeals",7:"cryptBraziers",11:"forgeValves",13:"oathbreakers",14:"mirrorSeals"},added=[...Object.values(cases),"merchantEscort"],clone=x=>JSON.parse(JSON.stringify(x));
 const only=(stat,h,w)=>api.offer(8,h,w,api.catalogue(8).filter(q=>q.stat!==stat),w.startRoomId);
 const counts={},natural=new Set(),seen=new Set();
-assert.equal(api.catalogue(8).length,26);assert.equal(new Set(api.catalogue(8).map(q=>q.stat)).size,26);
+assert.equal(api.catalogue(8).length,27);assert.equal(new Set(api.catalogue(8).map(q=>q.stat)).size,27);
 assert.equal(box.window.CCGDungeonEnemyIdentity.label({championName:"HIGH-SCORE WARDEN ALPHA"}),"Ashen Inquisitor");
 for(const stat of added)assert.equal(only(stat,{}, {rooms:[],startRoomId:0}),null);
 for(let seed=0;seed<2;seed++)for(const floor of [6,7,10,11,12,13,14,15]){

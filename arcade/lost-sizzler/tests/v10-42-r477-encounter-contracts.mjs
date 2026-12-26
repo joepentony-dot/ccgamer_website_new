@@ -67,8 +67,8 @@ function complete(stat,h,quest,w){
  assert.equal(api.progress(r,clone(quest),clone(h)),quest.goal,stat+" JSON round trip");
  assert.equal(only(stat,h,w||layout),null,stat+" completed encounter must not reoffer");
 }
-assert.equal(api.catalogue(8).length,26);
-assert.equal(new Set(api.catalogue(8).map(q=>q.title)).size,26);
+assert.equal(api.catalogue(8).length,27);
+assert.equal(new Set(api.catalogue(8).map(q=>q.title)).size,27);
 for(const stat of added){
  assert.equal(only(stat,{}),null,stat+" absent");
  const h=fixture(stat),q=only(stat,h);
@@ -130,4 +130,4 @@ for(let seed=0;seed<2;seed++)for(let floor=2;floor<=15;floor++){
 }
 assert.equal(seen.size,added.length,"All eight new types must appear in the real sampled encounters");
 assert.equal([...natural].filter(x=>added.includes(x)).length,added.length,"All eight new contracts must surface naturally");
-console.log("R477 new encounter-bound contracts PASS",{catalogue:26,fixtures:added.length,generated,counts,natural:[...natural]});
+console.log("R477 new encounter-bound contracts PASS",{catalogue:27,fixtures:added.length,generated,counts,natural:[...natural]});

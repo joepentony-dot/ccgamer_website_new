@@ -499,6 +499,7 @@ function r382ContractCatalogue(floor){
     oathbreakers:["Hunt the Three Oathbreakers","oathbreakers",3,"Defeat all three marked Oathbreaker champions.","Three sworn guardians have turned against their order. Hunt each one before returning to me.",10,"hands","Oathbreaker Grips"],
     mirrorSeals:["The Mirror Maze Seals","mirrorSeals",4,"Shoot the four numbered mirror seals in the shown order. A wrong shot resets the sequence.","The maze's arcane seals respond to a prescribed sequence. Read the order before firing; a mistake awakens a guard.",9,"head","Mirrorguard Crown"],
     merchantEscort:["Safe Passage for the Merchant","merchantEscort",1,"Find the stranded merchant and escort them into a sanctuary.","A travelling merchant is trapped beyond the safe halls. Stay close and guide them to a lit sanctuary.",6,"feet","Caravan Guard Boots"],
+    prismSurvey:["The Last Lightkeepers","prismSurvey",3,"With a lit torch, step onto each paired Gloom Prism just after its charge ends.","The prisms pulse in turns. Take a lit torch and inspect all three pairs in their recovery intervals. Return with your findings.",9,"trinket","Lightkeeper Charm"],
     rooms:["The Uncharted Halls","rooms",3,"Survey three unexplored chambers beyond the sanctuary.","Our maps have blank spaces. Visit the unexplored halls and return with knowledge of what lies beyond.",4,"feet","Cartographer Boots"]
   };
   const preferences={
@@ -515,14 +516,53 @@ function r382ContractCatalogue(floor){
   const trials=["relicSeals","cryptBraziers","forgeValves","oathbreakers","mirrorSeals"];
   const rare=["brake","sluice","stone","runes","expedition","boulder","nest","merchantEscort"];
   const preferred=preferences[base.name]||[];
-  const order=[...new Set([...trials,...preferred.filter(k=>rare.includes(k)),...rare,...preferred,...Object.keys(adventures)])];
+  const order=[...new Set([...trials,"prismSurvey",...preferred.filter(k=>rare.includes(k)),...rare,...preferred,...Object.keys(adventures)])];
   return order.map(key=>{
     const [title,stat,goal,task,brief,gold,slot,rewardName]=adventures[key];
     const rarity=floor>=11?"GOLD MEDAL":floor>=6||key==="wardens"?"SIZZLER":"UNCOMMON";
     return {...base,title,stat,goal,task,brief,gold,reward:{slot,name:rewardName,rarity}};
   });
 }
+// R492: survey each complete prism mechanism during its own recovery
+// interval. This is a new optional movement/timing objective, not another
+// trap type or a renamed room-visit quota.
+function r492PrismSurveyTargets(hostState){
+  const rows=(hostState?.hazardRooms||[]).filter(h=>h?.type==="gloomPrism"&&h.r489CanonicalGallery===true);
+  if(rows.length!==1)return [];
+  const h=rows[0],cells=h.cells;
+  if(!h.id||h.roomId==null||h.groups!==3||!Array.isArray(cells)||cells.length!==6||
+    !Number.isFinite(h.period)||!Number.isFinite(h.warningMs)||!Number.isFinite(h.activeMs)||
+    h.warningMs<800||h.activeMs<300||h.period<=h.warningMs+h.activeMs||
+    h.r341Disabled||h.v142WardenCleansed)return [];
+  if(new Set(cells.map(q=>q.x+","+q.y)).size!==6)return [];
+  const result=[];
+  for(let unit=0;unit<3;unit++){
+    const pair=cells.filter(q=>q.r485Unit===unit);
+    if(pair.length!==2||!pair.every(q=>q.group===unit&&q.r485Length===2&&Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y))||
+      ![0,1].every(i=>pair.some(q=>q.r485Segment===i))||Math.abs(pair[0].x-pair[1].x)+Math.abs(pair[0].y-pair[1].y)!==1)return [];
+    const anchor=pair.find(q=>q.r485Segment===0);
+    result.push({id:String(h.id)+":survey:"+unit,roomId:h.roomId,x:anchor.x,y:anchor.y,done:Array.isArray(h.r492SurveyedPrisms)&&h.r492SurveyedPrisms.includes(unit)});
+  }
+  return result;
+}
+function r492RecordPrismSurvey(p,hostState,runState,worldState,elapsed,systems,worldOwner){
+  if(!p||!(p.health>0)||!Number.isFinite(p.torchMs)||p.torchMs<=0||runState?.floor!==15||runState.daily||runState.specialMode||runState.tutorial||runState.tutorialSandbox||!Number.isFinite(elapsed)||elapsed<0||systems.inSanctuary(worldState,p.x,p.y))return false;
+  const key=String(runState.floor),quests=[runState.r349Contracts?.[key],...r414FloorResidentContracts(runState)].filter(q=>q?.stat==="prismSurvey"&&!q.claimed&&!q.r492Withdrawn&&!q.r492Completed&&Array.isArray(q.encounterTargets));
+  if(!quests.length)return false;
+  const h=(hostState.hazardRooms||[]).find(q=>q.type==="gloomPrism"&&q.r489CanonicalGallery===true);
+  const rows=r492PrismSurveyTargets(hostState);
+  if(!h||rows.length!==3||worldOwner.roomAt(worldState,p.x,p.y)!==h.roomId)return false;
+  const cell=h.cells.find(q=>q.x===p.x&&q.y===p.y);
+  if(!cell)return false;
+  const row=rows[cell.r485Unit],state=systems.hazardCellState(h,p.x,p.y,elapsed);
+  if(!row||row.done||!quests.some(q=>q.encounterTargets.includes(row.id))||state.stage!=="recover"||state.active||state.warning||state.group!==cell.group||state.cycle<0)return false;
+  if(!Array.isArray(h.r492SurveyedPrisms))h.r492SurveyedPrisms=[];
+  h.r492SurveyedPrisms.push(cell.r485Unit);
+  hostState.revision=(Number(hostState.revision)||0)+1;
+  return true;
+}
 function r382ContractTargets(hostState,stat){
+  if(stat==="prismSurvey")return r492PrismSurveyTargets(hostState);
   if(!hostState)return [];
   const targets=(rows,done,valid=()=>true)=>(rows||[]).filter(q=>q&&q.id!=null&&valid(q)).map(q=>({id:String(q.id),done:done(q),roomId:q.roomId,...(Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)?{x:q.x,y:q.y}:{}),label:q.championName?(window.CCGDungeonEnemyIdentity?.label?.(q)||q.championName):null}));
   if(stat==="wardens")return targets(hostState.enemies,q=>q.alive===false,q=>typeof q.alive==="boolean"&&(q.sigilDefender===true||(hostState.sigilDefenderIds||[]).includes(q.id)));
@@ -1567,6 +1607,10 @@ function movePlayer(p,dx,dy,dash=false){
       if(host.exitOpen){floorComplete(p.name);return}
       const why=!host.objective?.complete?"The floor objective is still incomplete.":!host.exitSigilCollected?"The exit needs the EXIT SIGIL carried by the Sigil Warden.":"The exit mechanism has not released yet.";
       S.sfx("locked");showToast("FLOOR EXIT SEALED",why,"red",9000);
+    }
+    if(mode==="playing"&&!dash&&p.x===nx&&p.y===ny&&r492RecordPrismSurvey(p,host,run,world,Number(host.floorElapsed??run.elapsed??0),SYS,W)){
+      r492QuestAfterCommit("prism survey",()=>floatText(p.x,p.y,"PRISM SURVEYED",P.cyan));
+      r492RefreshCommittedQuest();
     }
     updateRoomMessage(p,false);reveal(p);movementTriggers(p,true)
   }
