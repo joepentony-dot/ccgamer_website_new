@@ -1213,9 +1213,20 @@ function r492JournalContracts(runState){
   for(const [key,qs] of Object.entries(runState?.r492WithdrawnContracts||{}))for(const q of Array.isArray(qs)?qs:[])if(q?.r492Withdrawn===true)add(key,q,q.npcId?"Sanctuary resident":"Questgiver");
   return rows.sort((a,b)=>b.floor-a.floor||Number(Boolean(a.quest.claimed||a.quest.r492Withdrawn))-Number(Boolean(b.quest.claimed||b.quest.r492Withdrawn)));
 }
-function r492NotifyQuestComplete(q){
+// Hot-path ownership: historical and withdrawn rows are journal-only.
+ // Check only the current floor's active and unclaimed contracts; reading
+ // older resident ledgers or sorting the complete journal is unnecessary.
+function r492CurrentContracts(runState){
+  const floor=Number(runState?.floor);if(!Number.isInteger(floor)||floor<1)return [];
+  const key=String(floor),rows=[],add=(id,q,kind)=>{if(q&&!q.claimed&&!q.r492Withdrawn)rows.push({floor,quest:q,kind,key:id})};
+  add(key,runState.r349Contracts?.[key],"Questgiver");
+  const residents=runState.r383ResidentContracts||{};
+  for(const id of Object.keys(residents))if(id===key||id.startsWith(key+":"))add(id,residents[id],"Sanctuary resident");
+  return rows;
+}
+function r492NotifyQuestComplete(q,giverAvailable=true){
   if(typeof document==="undefined"||!document.createElement||!run)return;
-  const detail=q.name?"Return to "+q.name+" to claim your reward.":q.detail||"Objective completed.";
+  const detail=q.name?(giverAvailable?"Return to "+q.name+" to claim your reward.":"Questgiver unavailable. Your completed objective remains recorded."):q.detail||"Objective completed.";
   showToast("QUEST COMPLETE",q.title+" — "+detail,"green",7000,{retain:true,dedupeKey:"quest-complete-"+run.floor+"-"+q.title,queueIfRetained:true});
   // A separate, non-interactive banner cannot be displaced by XP or a
   // simultaneous pickup. Keep all completion names visible if simultaneous.
@@ -1225,7 +1236,7 @@ function r492NotifyQuestComplete(q){
   if(banner&&(banner.r492Owner!==owner||banner.r492Floor!==floor)){banner.remove();banner=null}
   if(!banner){banner=document.createElement("div");banner.id="r492-quest-complete";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");banner.className="r492-quest-complete";const title=document.createElement("strong");title.textContent="QUEST COMPLETE";const copy=document.createElement("div");copy.className="r492-quest-complete-copy";banner.append(title,copy);(UI.shop?.parentElement||document.body).append(banner)}
   banner.r492Owner=owner;banner.r492Floor=floor;
-  const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.textContent=q.title+" · "+(q.name?"Return to "+q.name:detail);copy.append(line);
+  const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.textContent=q.title+" · "+(q.name&&giverAvailable?"Return to "+q.name:detail);copy.append(line);
   S.sfx("win");
   // Object identity also distinguishes simultaneous completions in the same clock tick.
   const marker={};banner.r492Marker=marker;
@@ -1233,13 +1244,13 @@ function r492NotifyQuestComplete(q){
 }
 function r492TrackQuestCompletion(){
   if(!run||!host||!p1)return;
-  for(const {floor,quest:q} of r492JournalContracts(run)){
-    if(floor!==run.floor||q.claimed||q.r492Withdrawn===true||q.r492Completed===true)continue;
+  for(const row of r492CurrentContracts(run)){
+    const q=row.quest;if(q.r492Completed===true)continue;
     const progress=r349ContractProgress(run,q,host);
     q.r492Progress=progress;
     if(progress>=q.goal){
       q.r492Completed=true;host.revision=(host.revision||0)+1;
-      r492NotifyQuestComplete(q);
+      r492NotifyQuestComplete(q,r492QuestGiverPresent(run,host,row));
     }
   }
 }
@@ -1280,7 +1291,7 @@ function r492QuestGiverPresent(runState,hostState,row){
 }
 function r492FloorDepartureNotice(runState,hostState,worldState){
   if(!runState||runState.tutorialSandbox||runState.tutorial||runState.daily||runState.specialMode)return "";
-  const rows=r492JournalContracts(runState).filter(row=>row.floor===runState.floor&&!row.quest.claimed&&!row.quest.r492Withdrawn);
+  const rows=r492CurrentContracts(runState);
   if(!rows.length)return "";
   const reachable=r492ReachableRooms(worldState),entries=rows.map(row=>({row,...r492JournalEntryState(runState,hostState,worldState,row,reachable)}));
   const ready=entries.filter(e=>e.status==="ready"),active=entries.filter(e=>e.status==="active"),unavailable=entries.filter(e=>e.status==="unavailable"),missing=entries.filter(e=>e.status==="giver-missing");
@@ -1310,9 +1321,10 @@ function r492RenderQuestJournal(){
   section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
   if(section.hidden)return;
   const includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
-  const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed&&!quest.r492Withdrawn).length;
+  const givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=r492CurrentContracts(run).length;
   section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
+  const rows=r492JournalContracts(run);
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage";
   const objective=rows.map(row=>{
     const {floor,quest:q,kind}=row,current=floor===run.floor,state=r492JournalEntryState(run,host,world,row,reachable);

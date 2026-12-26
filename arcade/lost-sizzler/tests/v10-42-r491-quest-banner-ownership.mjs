@@ -2,7 +2,7 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 function verify(source){
- const begin=source.indexOf("function r492NotifyQuestComplete(q){"),end=source.indexOf("\nfunction r492TrackQuestCompletion(){",begin);
+ const begin=source.indexOf("function r492NotifyQuestComplete(q,giverAvailable=true){"),end=source.indexOf("\nfunction r492TrackQuestCompletion(){",begin);
  if(begin<0||end<0)throw Error("canonical source missing");
  const make=new Function("document","UI","S","showToast","setTimeout","performance",source.slice(begin,end)+"\nlet run;return {notify:r492NotifyQuestComplete,setRun:v=>run=v}");
  function fixture(){
@@ -17,7 +17,7 @@ function verify(source){
   const document={body:new El(),createElement:()=>new El(),getElementById:id=>ids.get(id)||null};
   const api=make(document,{}, {sfx(){}},()=>{},(fn,delay)=>{if(delay!==4400)throw Error("duration changed");timers.push(fn)}, {now:()=>123});
   const run={floor:1};api.setRun(run);
-  const notify=title=>api.notify({title,name:"Rowan"});
+  const notify=(title,giverAvailable=true)=>api.notify({title,name:"Rowan"},giverAvailable);
   const banner=()=>document.getElementById("r492-quest-complete");
   const lines=()=>banner()?.querySelector(".r492-quest-complete-copy").children.map(e=>e.textContent)||[];
   return {run,api,notify,banner,lines,timers};
@@ -26,6 +26,7 @@ function verify(source){
   "same-clock completions retain both until latest expiry"(){let f=fixture();f.notify("First");f.notify("Second");if(f.lines().length!==2)throw Error("lost simultaneous completion");f.timers[0]();if(f.lines().length!==2)throw Error("old timer removed newest completion");f.timers[1]();if(f.banner())throw Error("latest timer did not expire")},
   "new run excludes previous text and stale timer"(){let f=fixture();f.notify("Old");f.api.setRun({floor:1});f.notify("New");if(f.lines().join("")!=="New · Return to Rowan")throw Error("old run text leaked");f.timers[0]();if(!f.banner())throw Error("old run timer removed new banner");f.timers[1]();if(f.banner())throw Error("new timer did not expire")},
   "next floor excludes previous text and timer"(){let f=fixture();f.notify("Old");f.run.floor=2;f.notify("New");if(f.lines().join("")!=="New · Return to Rowan")throw Error("old floor text leaked");f.timers[0]();if(!f.banner())throw Error("old floor timer removed new banner");f.timers[1]();if(f.banner())throw Error("new timer did not expire")},
+  "missing original giver never requests a return"(){let f=fixture();f.notify("Missing",false);if(!f.lines()[0]?.includes("Questgiver unavailable")||f.lines()[0]?.includes("Return to Rowan"))throw Error("misleading missing giver completion")},
   "single completion expires normally"(){let f=fixture();f.notify("Only");if(f.lines().length!==1)throw Error("missing notification");f.timers[0]();if(f.banner())throw Error("did not expire")},
   "run transition without further completion expires old banner"(){let f=fixture();f.notify("Only");f.api.setRun(null);f.timers[0]();if(f.banner())throw Error("stale banner survived expiry")}
  };

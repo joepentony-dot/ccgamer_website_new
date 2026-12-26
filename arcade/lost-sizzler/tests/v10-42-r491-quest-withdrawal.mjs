@@ -42,5 +42,5 @@ api.reset();api.host().generators[0].alive=false;old=api.plan();assert.equal(old
 api.reset();old=api.plan();api.host().r349Questgiver.active=false;assert.equal(api.plan(),null);assert.equal(api.withdraw(old),false);
 api.reset();old=api.plan();api.run().daily=true;assert.equal(api.withdraw(old),false);
 api.reset();old=api.plan();assert.equal(api.withdraw({...old,action:"claim"}),false);
-assert.match(play,/WITHDRAW QUEST \(NO REWARD\)/);assert.match(core,/q\.r492Withdrawn===true\|\|q\.r492Completed===true/);
+assert.match(play,/WITHDRAW QUEST \(NO REWARD\)/);assert.match(core,/q&&!q\.claimed&&!q\.r492Withdrawn/);
 console.log("R491 explicit unavailable quest withdrawal: campaign/resident archive, no reward, replacement, reload, stale/recovered/completed/remote/training guards PASS");
