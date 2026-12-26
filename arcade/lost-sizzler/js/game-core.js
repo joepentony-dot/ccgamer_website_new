@@ -1251,6 +1251,31 @@ function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reac
   for(const npc of hostState?.r414Residents||[hostState?.r383Resident].filter(Boolean))add(npc,"Sanctuary resident",r349ContractSpec(npc.contractFloor||Math.max(2,floor)).name,runState.r383ResidentContracts?.[npc.contractKey||String(floor)]);
   return rows;
 }
+// Shared quest status for the journal and the floor exit. Progress is
+// bounded for older saves and no preview performs a reward or ledger write.
+function r492JournalEntryState(runState,hostState,worldState,row,reachable){
+  const q=row.quest,current=row.floor===runState.floor,goal=Math.max(1,Math.floor(Number(q.goal)||1));
+  const raw=q.claimed||q.r492Completed===true?goal:current?r349ContractProgress(runState,q,hostState):Number(q.r492Progress)||0;
+  const progress=Math.min(goal,Math.max(0,Math.floor(Number(raw)||0)));
+  if(q.claimed)return {goal,progress,status:"claimed",label:"REWARD COLLECTED",hint:""};
+  if(!current)return {goal,progress,status:progress>=goal?"left-ready":"left-incomplete",label:progress>=goal?"FLOOR LEFT — REWARD UNCLAIMED":"FLOOR LEFT — QUEST UNFINISHED",hint:"This quest belongs to a previous floor."};
+  if(progress>=goal)return {goal,progress,status:"ready",label:"QUEST COMPLETE — CLAIM REWARD",hint:"Speak to "+(q.name||"the questgiver")+" before leaving the floor."};
+  if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))return {goal,progress,status:"unavailable",label:"UNAVAILABLE",hint:"Required targets are no longer available. You can continue the campaign."};
+  return {goal,progress,status:"active",label:"IN PROGRESS",hint:""};
+}
+function r492FloorDepartureNotice(runState,hostState,worldState){
+  if(!runState||runState.tutorialSandbox||runState.tutorial||runState.daily||runState.specialMode)return "";
+  const rows=r492JournalContracts(runState).filter(row=>row.floor===runState.floor&&!row.quest.claimed);
+  if(!rows.length)return "";
+  const reachable=r492ReachableRooms(worldState),entries=rows.map(row=>({row,...r492JournalEntryState(runState,hostState,worldState,row,reachable)}));
+  const ready=entries.filter(e=>e.status==="ready"),active=entries.filter(e=>e.status==="active"),unavailable=entries.filter(e=>e.status==="unavailable");
+  const notes=[];
+  if(ready.length)notes.push(ready.length+" completed quest"+(ready.length===1?" has":"s have")+" unclaimed rewards: "+ready.map(e=>e.row.quest.title+" ("+(e.row.quest.name||"questgiver")+")").join("; ")+".");
+  if(active.length)notes.push(active.length+" optional quest"+(active.length===1?" remains":"s remain")+" unfinished.");
+  if(unavailable.length)notes.push(unavailable.length+" quest"+(unavailable.length===1?" is":"s are")+" unavailable and will not block your progress.");
+  if(ready.length||active.length)notes.push("Stay on this floor to collect rewards or finish optional quests; leaving the floor ends these opportunities.");
+  return notes.join(" ");
+}
 function r492RenderQuestJournal(){
   const panel=UI.inventory?.querySelector(".inventory-panel");if(!panel||!run||!host)return;
   let section=panel.querySelector("#r492-quest-journal");
@@ -1259,13 +1284,15 @@ function r492RenderQuestJournal(){
   if(section.hidden)return;
   const body=section.querySelector("#r492-quest-journal-body"),includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
   const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed).length;
-  section.querySelector("button").textContent="QUEST JOURNAL · "+count+" ACTIVE / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
+  section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage";
   const objective=rows.map(({floor,quest:q,kind})=>{
-    const current=floor===run.floor,progress=q.claimed||q.r492Completed?q.goal:current?r349ContractProgress(run,q,host):Math.max(0,Number(q.r492Progress)||0),status=q.claimed?"REWARD COLLECTED":!current?"FLOOR LEFT":progress>=q.goal?"QUEST COMPLETE — CLAIM REWARD":r492ContractUnavailable(run,q,host,world,reachable)?"UNAVAILABLE":"IN PROGRESS";
+    const current=floor===run.floor,state=r492JournalEntryState(run,host,world,{floor,quest:q},reachable);
     const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current?" · "+roomName(giver.roomId):"";
-    return `<article class="r492-quest-card"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(status)}</span><p>${esc(q.task)}</p><progress max="${Math.max(1,Number(q.goal)||1)}" value="${Math.min(Number(q.goal)||1,progress)}" aria-label="Quest progress"></progress><small>${progress}/${q.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>Reward: ${Math.max(0,Number(q.gold)||0)} Gold${q.reward?.name?" · "+esc(q.reward.name):""}</small></article>`
+    const targets=current&&state.status==="active"&&q.targetHints?.length?"<small>Target: "+esc(q.targetHints.join(", "))+"</small>":"";
+    const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
+    return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>Reward: ${Math.max(0,Number(q.gold)||0)} Gold${q.reward?.name?" · "+esc(q.reward.name):""}</small>${targets}${hint}</article>`
   }).join("");
   const directory=givers.map(g=>{
     const offer=g.preview?.action==="accept"?g.preview.quest:null;
@@ -1475,7 +1502,7 @@ function bankClearedFloorProgress(){
   if(run?.stats)run.stats.floors=countedFloors;
   return collection
 }
-function floorComplete(by){if(run.tutorialSandbox){if(mode==="playing"&&completeTrainingExit(run,host,world,p1)){S.sfx("win");showToast("TRAINING COMPLETE","You opened the stairs and reached the exit. No campaign progress has been saved.","green",8000);sync()}return}if(run.floorComplete||mode!=="playing")return;run.floorComplete=true;mode="floorcomplete";input.clear();const collection=bankClearedFloorProgress();PGR.checkAchievements(run,p1);UI.floorTitle.textContent=`FLOOR ${run.floor} CLEARED`;UI.floorSummary.innerHTML=`${esc(PGR.floorInfo(run).name)} cleared by ${esc(by)}.<br><br>XP safely kept from cleared floors: ${run.bankedXP}<br>Unique C64 titles permanently saved on this device: ${collection.length}<br><small>Duplicates count once.</small><br>Kills: ${run.stats.kills} • Secrets: ${run.stats.secrets} • Chests: ${run.stats.chests}<br><br>${run.floor<C.maxFloors?"Descend when ready, stay on this floor to finish optional business, or bank your loot and exit.":"The Citadel is finished. You can still stay on this floor before ending the run."}`;UI.descend.style.display=run.floor<C.maxFloors?"":"none";if(UI.stay)UI.stay.style.display="";UI.extract.textContent=run.floor<C.maxFloors?"Save Loot & Exit":"Finish Run";UI.floorComplete.classList.remove("hidden");S.sfx("win")}
+function floorComplete(by){if(run.tutorialSandbox){if(mode==="playing"&&completeTrainingExit(run,host,world,p1)){S.sfx("win");showToast("TRAINING COMPLETE","You opened the stairs and reached the exit. No campaign progress has been saved.","green",8000);sync()}return}if(run.floorComplete||mode!=="playing")return;run.floorComplete=true;mode="floorcomplete";input.clear();const collection=bankClearedFloorProgress();PGR.checkAchievements(run,p1);const questNotice=r492FloorDepartureNotice(run,host,world);UI.floorTitle.textContent=`FLOOR ${run.floor} CLEARED`;UI.floorSummary.innerHTML=`${esc(PGR.floorInfo(run).name)} cleared by ${esc(by)}.<br><br>XP safely kept from cleared floors: ${run.bankedXP}<br>Unique C64 titles permanently saved on this device: ${collection.length}<br><small>Duplicates count once.</small><br>Kills: ${run.stats.kills} • Secrets: ${run.stats.secrets} • Chests: ${run.stats.chests}<br><br>${run.floor<C.maxFloors?"Descend when ready, stay on this floor to finish optional business, or bank your loot and exit.":"The Citadel is finished. You can still stay on this floor before ending the run."}${questNotice?`<p class="r492-floor-quest-notice">${esc(questNotice)}</p>`:""}`;UI.descend.style.display=run.floor<C.maxFloors?"":"none";if(UI.stay)UI.stay.style.display="";UI.extract.textContent=run.floor<C.maxFloors?"Save Loot & Exit":"Finish Run";UI.floorComplete.classList.remove("hidden");S.sfx("win")}
 function stayOnFloor(){if(!run||mode!=="floorcomplete")return false;UI.floorComplete.classList.add("hidden");run.floorComplete=false;mode="playing";input.clear();S.startMusic();focusGameplayKeyboard();showToast("FLOOR CLEARED — EXPLORATION CONTINUES","Optional rooms, caches and unresolved objectives remain available. Return to the exit when you are ready to descend.","cyan",7600);sync();return true}
 function descendFloor(){if(!run?.floorComplete||mode!=="floorcomplete")return false;if(run.floor>=C.maxFloors)return endRun("Citadel cleared");UI.floorComplete.classList.add("hidden");r435CarryPendingLoot(run,host);run.floor++;run.deepest=Math.max(run.deepest,run.floor);run.floorComplete=false;run.consecutiveDeaths=0;run.modifier=PGR.chooseFloorModifier(run);startWorld(PGR.floorSeed(run),false,true);mode="playing";S.startMusic();try{window.CCGLostSizzlerVoice?.say?.("descending",{cooldown:0})}catch(_){}const enteredFloor=run.floor;if(enteredFloor>=3)setTimeout(()=>{if(mode!=="playing"||run?.floor!==enteredFloor)return;try{window.CCGLostSizzlerVoice?.say?.(enteredFloor>=5?"buriedWarning":"deepeningDungeon",{cooldown:0})}catch(_){}},3300);captureFloorEntryCheckpoint();setTimeout(()=>offerFloorSave(false),120);PGR.checkAchievements(run,p1)}
 function extractRun(){if(!run?.floorComplete||mode!=="floorcomplete")return false;UI.floorComplete.classList.add("hidden");return endRun(run.floor===C.maxFloors?"Citadel cleared":"Loot banked and run extracted")}

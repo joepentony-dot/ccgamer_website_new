@@ -921,3 +921,7 @@
 #r492-quest-complete{position:fixed;z-index:10200;left:50%;top:16%;transform:translateX(-50%);max-width:min(700px,90vw);width:max-content;padding:14px 22px;text-align:center;pointer-events:none;color:#fff7da;background:rgba(14,29,23,.95);border:2px solid #bce19f;border-radius:8px;box-shadow:0 6px 35px #000b}
 #r492-quest-complete strong{display:block;color:#d3f4ac;font:900 clamp(26px,5vw,48px)/1.15 system-ui,sans-serif;letter-spacing:.04em;text-shadow:0 2px 5px #000}
 .r492-quest-complete-copy{font:600 clamp(14px,2.5vw,19px)/1.4 system-ui,sans-serif;margin-top:5px}
+
+.r492-quest-card[data-quest-status="active"] .r492-quest-status{color:#f8dfa1!important}
+.r492-quest-card[data-quest-status="unavailable"] .r492-quest-status,.r492-quest-card[data-quest-status^="left-"] .r492-quest-status{color:#e9b2a6!important}
+.r492-floor-quest-notice{margin:12px 0 0;padding:10px 12px;border:1px solid #c9ab68;border-radius:6px;background:#242b33;color:#f8dfa1;font:600 14px/1.5 system-ui,sans-serif;text-align:left}
