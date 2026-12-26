@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>CCG Music Challenge — development rehearsal</title>
+<link rel="stylesheet" href="preview.css">
+<script type="module" src="preview.mjs"></script>
+</head>
+<body>
+<main>
+<header class="masthead">
+<div class="brand"><span class="spectrum" aria-hidden="true"></span> CCG / MUSIC CHALLENGE</div>
+<h1 id="mode-title">Guess the Game</h1>
+<p>Listen, identify and beat the clock.</p>
+<p class="notice">Practice rehearsal · fictional games and composers · original test signals only · no leaderboard submissions</p>
+</header>
+<div class="layout">
+<section aria-labelledby="game-heading" class="game">
+<div class="game-head"><h2 id="game-heading">Five-round challenge</h2><span class="practice-tag">Practice</span></div>
+<fieldset id="modes" class="modes">
+<legend>Challenge mode</legend>
+<label><input type="radio" name="mode" value="game" checked><span>Guess the Game</span></label>
+<label><input type="radio" name="mode" value="composer"><span>Guess the Composer</span></label>
+</fieldset>
+<div class="stats"><span id="round">Round — / 5</span><span id="score">Score 0</span><span id="time">15s</span></div>
+<progress id="timer" max="15000" value="15000" aria-label="Time remaining"></progress>
+<div class="signal-panel"><div class="signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p id="status" role="status" aria-live="polite">Ready to play.</p></div>
+<div class="controls"><button id="start">Start challenge</button><button id="replay" disabled>Replay signal</button><button id="hint" disabled>Show text cue</button><button id="next" disabled>Next round</button></div>
+<div id="answers" class="grid" aria-label="Answer choices"></div>
+</section>
+<aside aria-labelledby="practice-heading" class="samples-panel"><h2 id="practice-heading">Signal library</h2><p>Learn the fictional names before starting. Listen or read the pulse count.</p><div id="samples" class="grid"></div><section class="stream-panel" aria-labelledby="stream-heading"><h2 id="stream-heading">Local stream overlay</h2><p>Read-only browser source for OBS. The host plays the sound; the overlay is silent.</p><div class="controls"><button id="overlay-open" disabled>Create overlay link</button><button id="overlay-close" disabled>Close overlay</button></div><label for="overlay-url">Browser source URL</label><input id="overlay-url" readonly value="" placeholder="Create a local link" aria-label="Browser source URL"><p id="overlay-status" role="status"></p></section></aside>
+</div>
+</main>
+</body>
+</html>

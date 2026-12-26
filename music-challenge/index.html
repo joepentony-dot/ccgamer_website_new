@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="CCG Music Challenge practice preview: identify original fictional sound signals. No ranked scores.">
+<title>Music Challenge | Cheeky Commodore Gamer</title>
+<link rel="stylesheet" href="./practice.css">
+<script type="module" src="./practice.mjs"></script>
+</head>
+<body>
+<main>
+<nav aria-label="Music navigation"><a class="hub-link" href="/music/">← Music Hub</a></nav>
+<header class="masthead">
+<div class="brand"><span class="spectrum" aria-hidden="true"></span> CHEEKY COMMODORE GAMER</div>
+<h1>Music Challenge</h1>
+<p>Guess the Game — learn six fictional signals and beat the clock.</p>
+<p class="notice">Free practice preview. Original test pulses, not actual game soundtracks. Scores are local and unranked.</p>
+</header>
+<p id="availability" role="status">Practice is not yet available on this website.</p>
+<section id="practice" hidden aria-labelledby="game-heading">
+<div class="layout">
+<section class="game">
+<div class="game-head"><h2 id="game-heading">Five-round challenge</h2><span class="practice-tag">Unranked practice</span></div>
+<div class="stats"><span id="round">Round — / 5</span><span id="score">Score 0</span><span id="time">15s</span></div>
+<progress id="timer" max="15000" value="15000" aria-label="Time remaining"></progress>
+<div class="signal-panel"><p id="status" role="status">Learn the signals, then start when ready.</p></div>
+<div class="controls"><button id="start">Start challenge</button><button id="replay" disabled>Replay signal</button><button id="hint" disabled>Show text cue</button><button id="next" disabled>Next round</button></div>
+<div id="answers" class="grid" aria-label="Answer choices"></div>
+</section>
+<aside class="samples-panel"><h2>Signal library</h2><p>Practise each fictional game’s pulse count before the challenge.</p><div id="samples" class="grid"></div></aside>
+</div>
+</section>
+<noscript>JavaScript is required for the practice challenge.</noscript>
+</main>
+</body>
+</html>
