@@ -59,6 +59,23 @@ try{
     await page.locator('#answers').getByRole('button',{name:composer}).click();
     await page.getByText(/Correct!/).waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const practice=await browser.newPage({viewport:{width,height:850}});
+    practice.on('pageerror',error=>failures.push(error.message));
+    practice.on('request',request=>{if(!request.url().startsWith(server.origin+'/music-challenge/'))external.push(request.url());});
+    await practice.goto(server.origin+'/music-challenge/');
+    await practice.getByRole('button',{name:'Start challenge'}).click();
+    for(let i=0;i<5;i++){
+      await practice.getByRole('button',{name:'Show text cue'}).click();
+      await practice.getByText(/Text cue:/).waitFor();
+      const count=Number((await practice.locator('#status').textContent()).match(/(\d+) pulse/)[1]);
+      const answer=(await practice.locator('#samples button').allTextContents())[count-1].split(' — ')[0];
+      await practice.locator('#answers').getByRole('button',{name:answer}).click();
+      await practice.getByText(/Correct!/).waitFor();
+      await practice.getByRole('button',{name:i===4?'See result':'Next round'}).click();
+    }
+    await practice.getByText(/No score submitted/).waitFor();
+    assert.equal(await practice.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await practice.close();
     assert.deepEqual(failures,[]);assert.deepEqual(external,[]);
     await page.close();
     console.log(width+'px: five rounds, actual WebAudio invocation, replay, answer, result, composer mode switch, no external requests/errors or horizontal overflow PASS');
