@@ -20,6 +20,9 @@ test('empty or partial rights cannot generate match plans',()=>{
 test('all metadata, explicit seed order and horizon produce only eight private first-round manifests',()=>{
  const p={...proposal,seedOrder:[...keys].reverse()},r=run(p,grants);
  assert.equal(r.firstRound.length,8);assert.deepEqual(r.firstRound[0].players.map(e=>e.key),['C64:g15','C64:g14']);
+ assert.deepEqual(r.firstRound[0].votingDrafts.map(d=>d.source),['youtube-comments','website-member']);
+ assert.ok(r.firstRound[0].votingDrafts.every(d=>d.publishEnabled===false&&d.deadline===null));
+ assert.match(r.firstRound[0].votingDrafts[1].pinnedComment,/comments are discussion only/);
  assert.equal(r.firstRound[0].variants.length,2);assert.equal(r.firstRound[0].hours,48);
  assert.equal(r.releaseQualified,false);assert.equal(r.publishEnabled,false);assert.equal(r.scheduleEnabled,false);
  assert.ok(r.gates.some(g=>g.status==='unverified'));assert.doesNotMatch(JSON.stringify(r),/media\/|evidence-1|sha256|grantId/);
