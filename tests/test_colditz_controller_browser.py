@@ -251,5 +251,62 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+
+    def test_inventory_conflicts_require_neutral_per_axis(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas tabindex="0"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                  window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                  window.polls=0;
+                  Object.defineProperty(navigator,'getGamepads',{value:()=>{polls++;return [testPad]}});
+                  window.edges=[];
+                  for(const type of ['keydown','keyup'])
+                    addEventListener(type,e=>{if(/^Arrow/.test(e.code))
+                      edges.push([e.type,e.code,e.isTrusted]);});
+                  ccgPrivateController.mount();
+                }""")
+                page.get_by_role("button", name="Enable controller").click()
+                expect(page.get_by_role("status")).to_contain_text("Controller active")
+
+                def snapshot(buttons):
+                    before = page.evaluate("""buttons => {
+                      for (const n of [12,13,14,15]) testPad.buttons[n].pressed=buttons.includes(n);
+                      return polls;
+                    }""", buttons)
+                    page.wait_for_function("before => polls > before", arg=before)
+
+                snapshot([12,14])
+                snapshot([12,13,14])
+                snapshot([13,14])
+                snapshot([13,15])
+                snapshot([13,15])
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","ArrowUp",False], ["keydown","ArrowLeft",False],
+                    ["keyup","ArrowUp",False], ["keyup","ArrowLeft",False]])
+                # A neutral vertical pair re-arms independently, while the
+                # still held horizontal pair remains locked.
+                snapshot([15])
+                snapshot([13,15])
+                self.assertEqual(page.evaluate("edges.at(-1)"), ["keydown","ArrowDown",False])
+                snapshot([13])
+                snapshot([13,15])
+                self.assertEqual(page.evaluate("edges.at(-1)"), ["keydown","ArrowRight",False])
+                snapshot([])
+                self.assertEqual(page.evaluate("edges.slice(4)"), [
+                    ["keydown","ArrowDown",False], ["keydown","ArrowRight",False],
+                    ["keyup","ArrowDown",False], ["keyup","ArrowRight",False]])
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,10 @@
   const keyboardHeld = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false, session = 0, surface = null;
+  // Inventory pickup/drop and left/right selection are edge actions. Retain
+  // independent per-axis chord state; 0=neutral, 1/2=one side, 3=locked until
+  // both buttons are observed released. Do not infer edges between polls.
+  const dpadState = [0, 0];
   const engageThreshold = 0.55, releaseThreshold = 0.35;
   // Do not continue sending a held action across a long scheduler stall.
   // A foreground 25ms poll can tolerate ordinary jitter; after 250ms
@@ -76,6 +80,7 @@
     }
     lastLeft = lastRight = false;
     shoulderKey = null;
+    dpadState.fill(0);
   }
   function checkSurface() {
     if (surface && findSurface() === surface) return true;
@@ -105,9 +110,23 @@
     for (const [b, code] of [[0,'Numpad5'],[1,'Space'],[2,'F10'],[3,'F9'],[8,'F5'],[9,'Escape']]) {
       if (button(b)) desired.add(code);
     }
-    // Opposite D-pad buttons must never emit contradictory inventory actions.
-    if (button(12) !== button(13)) desired.add(button(12) ? 'ArrowUp' : 'ArrowDown');
-    if (button(14) !== button(15)) desired.add(button(14) ? 'ArrowLeft' : 'ArrowRight');
+    // A chord or direct opposite swap releases the old inventory key and
+    // locks that pair until neutral. Releasing only one side of a chord
+    // must not accidentally drop/pick up an item or cycle the inventory.
+    // The other D-pad axis and analog movement remain independent.
+    for (const [i, first, second, firstKey, secondKey] of [
+      [0, 12, 13, 'ArrowUp', 'ArrowDown'], [1, 14, 15, 'ArrowLeft', 'ArrowRight']
+    ]) {
+      const mask = (button(first) ? 1 : 0) | (button(second) ? 2 : 0);
+      const previous = dpadState[i];
+      if (mask === 0) dpadState[i] = 0;
+      else if (mask === 3 || previous === 3 || (previous !== 0 && previous !== mask))
+        dpadState[i] = 3;
+      else {
+        dpadState[i] = mask;
+        desired.add(mask === 1 ? firstKey : secondKey);
+      }
+    }
     // The original menu may load a save with a different current nation.
     // No private guest-memory inspection or guessed initial prisoner.
     if (button(9) && !active.has('Escape')) setPrisoner(null);

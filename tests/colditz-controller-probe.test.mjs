@@ -387,3 +387,43 @@ test('surface hidden during a synchronous movement keydown cannot receive furthe
     ['keydown','Numpad6'],['keyup','Numpad6']]);
   assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
 });
+
+test('inventory D-pad conflicts cannot turn releasing one button into an unintended pickup, drop or cycle',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0,0,[12,14])); // pickup and cycle left
+  f.poll(f.pad(0,0,[12,13,14])); // opposing pickup/drop, horizontal unchanged
+  f.poll(f.pad(0,0,[13,14])); // release pickup; drop must remain gated
+  f.poll(f.pad(0,0,[13,15])); // direct left/right swap without observed neutral
+  f.poll(f.pad(0,0,[13,15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','ArrowUp'],['keydown','ArrowLeft'],
+    ['keyup','ArrowUp'],['keyup','ArrowLeft']]);
+  // Axes re-arm independently, with a genuinely neutral snapshot per pair.
+  f.poll(f.pad(0,0,[15])); // vertical neutral, horizontal still locked
+  f.poll(f.pad(0,0,[13,15]));
+  assert.equal(f.events.at(-1).code,'ArrowDown');
+  assert.equal(f.events.at(-1).type,'keydown');
+  f.poll(f.pad(0,0,[13])); // horizontal neutral only
+  f.poll(f.pad(0,0,[13,15]));
+  assert.equal(f.events.at(-1).code,'ArrowRight');
+  assert.equal(f.events.at(-1).type,'keydown');
+  f.poll(f.pad());
+  assert.deepEqual(f.events.slice(-2).map(e=>[e.type,e.code]),
+    [['keyup','ArrowDown'],['keyup','ArrowRight']]);
+});
+
+test('initial opposing inventory chord and interrupted polling require release before a new action',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0,0,[12,13])); f.poll(f.pad(0,0,[13]));
+  assert.equal(f.events.length,0);
+  f.poll(undefined);
+  f.setPad(f.pad(0,0,[13])); f.bridge.start(0);
+  f.poll(f.pad(0,0,[13])); assert.equal(f.events.length,0);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[13]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','ArrowDown']]);
+  f.poll(f.pad(0,0,[12])); // direct swap releases Drop, does not Pick up
+  f.poll(f.pad(0,0,[12]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','ArrowDown'],['keyup','ArrowDown']]);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[12]));
+  assert.equal(f.events.at(-1).code,'ArrowUp');
+});
