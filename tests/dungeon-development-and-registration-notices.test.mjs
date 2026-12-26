@@ -31,13 +31,22 @@ test("protected runtime and owner preview access are preserved", () => {
   assert.match(gate, /showMemberGate\(publicReason/);
 });
 
-test("registration offers a maintenance notice, no credential collection", () => {
-  assert.match(register, /Registration Temporarily Unavailable/);
-  assert.match(register, /database and account services/);
-  assert.match(register, /Existing account holders can still sign in/);
+test("registration is fail-closed until shared authenticated readiness and never serializes credentials natively", () => {
   assert.match(register, /<meta name="robots" content="noindex,follow"/);
   assert.match(register, /href="\.\/login\.html"/);
-  assert.doesNotMatch(register, /<form\b|type="password"|registerUser\(|ccg-supabase-client\.js/);
+  assert.match(register, /<form id="registerForm" method="post" hidden>/);
+  assert.match(register, /<button type="submit" class="auth-btn" disabled>/);
+  assert.doesNotMatch(register, /<input[^>]+\bname\s*=|<form[^>]+\baction\s*=|auth\.signUp\s*\(/i);
+  assert.match(register, /from '\.\.\/js\/ccg-auth-core\.js'/);
+  assert.match(register, /event\.preventDefault\(\)/);
+  assert.match(register, /if \(!ready \|\| pending \|\| complete\) return;/);
+  assert.ok(register.indexOf("form.addEventListener('submit'") < register.indexOf("await getRegistrationReadiness()"));
+  assert.match(register, /current\.data\.user !== null/);
+  assert.match(register, /ready = true;\s*form\.hidden = false;\s*submit\.disabled = false;/);
+  assert.match(register, /Registration is currently unavailable/);
+  assert.match(register, /result\.data\.session[\s\S]*?await logoutUser\(\)/);
+  assert.match(register, /Check your email for the confirmation link before signing in/);
+  assert.match(authCss, /\.auth-notifications/);
   assert.match(authCss, /\.auth-maintenance-note/);
   assert.match(authCss, /\.auth-maintenance-actions/);
 });
