@@ -1,6 +1,7 @@
 // Native local acceptance probe; run with installed Chromium and Playwright.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {sendBroadcastAction} from './broadcast-action.mjs';
 import {startBroadcast} from './broadcast-server.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const relay=await startBroadcast();
@@ -35,11 +36,16 @@ try{
    assert.equal(await page.locator('#overlay').getAttribute('data-status'),'awaiting');
    await page.getByRole('button',{name:'Reveal tie',exact:true}).click();
    assert.equal(await page.locator('.match[data-status=rematch]').count(),1);
-   await page.getByRole('button',{name:'Send selected match (hold result)'}).click();
+   await page.getByRole('button',{name:'Stage selected match / hold result'}).click();
    await overlay.getByText('Result pending',{exact:false}).first().waitFor();
    assert.equal(await overlay.locator('.winner').count(),0);
    assert.deepEqual(await overlay.locator('.votes').allTextContents(),['—','—']);
-   await page.getByRole('button',{name:'Reveal on broadcast'}).click();
+   if(n===16){
+    const r=await (await fetch(relay.base+'/snapshot')).json();
+    await sendBroadcastAction({base:relay.base,action:'reveal',expectedRevision:r.revision,token:relay.automationToken});
+    await page.getByRole('button',{name:'Connect local relay'}).click();
+    await page.getByText('Connected to local rehearsal.',{exact:false}).waitFor();
+   }else await page.getByRole('button',{name:'Reveal on broadcast'}).click();
    await overlay.getByText('24-hour rematch required').waitFor();
    assert.deepEqual(await overlay.locator('.votes').allTextContents(),['1 vote','1 vote']);
    await page.getByRole('button',{name:'Clear broadcast'}).click();
