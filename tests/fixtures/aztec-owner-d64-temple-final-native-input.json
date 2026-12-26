@@ -1,0 +1,32 @@
+{
+  "description": "Ordinary FIRE and neutral input after verified local D64 Stairs clearance; genuine third-challenge first final and subsequent native continuation, never a ranked submission.",
+  "mediaSha256": "f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94",
+  "stairsClearFixtureSha256": "5fa94295a0ac8a6decbd4d118b46e71245ae31859def66e707c5841edd073d54",
+  "expected": {
+    "live": 11047,
+    "fifth": 12426,
+    "finalFrame": 12455,
+    "score": 2360,
+    "stableFrames": 25,
+    "continued": 12579,
+    "endFrame": 13105
+  },
+  "inputs": [
+    {
+      "frame": 11023,
+      "mask": 16
+    },
+    {
+      "frame": 11123,
+      "mask": 0
+    },
+    {
+      "frame": 12555,
+      "mask": 16
+    },
+    {
+      "frame": 12655,
+      "mask": 0
+    }
+  ]
+}

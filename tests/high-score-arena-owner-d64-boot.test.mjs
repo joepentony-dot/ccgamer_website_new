@@ -166,6 +166,10 @@ test('owner disk stage-progression fixtures are exact ordinary joystick events o
  assert.equal(cleared.mediaSha256,digest);assert.equal(cleared.gauntletFixtureSha256,gauntletPin);
  assert.equal(cleared.inputs.length,154);valid(cleared.inputs,g.expected.frame+1,cleared.expected.endFrame,[0,1,2,4,8,16]);
  assert.deepEqual(cleared.expected,{live:5397,firstCard:10899,frame:10923,level:3,phase:1,score:2300,deaths:3,stableFrames:25,endFrame:10923});
+ const temple=read('aztec-owner-d64-temple-final-native-input.json','c9f85116fbe31ac2d8ffaf20caded6330b016da62017a65879b8a17c74504bd9');
+ assert.equal(temple.mediaSha256,digest);assert.equal(temple.stairsClearFixtureSha256,'5fa94295a0ac8a6decbd4d118b46e71245ae31859def66e707c5841edd073d54');
+ assert.equal(temple.inputs.length,4);valid(temple.inputs,cleared.expected.endFrame+1,temple.expected.endFrame,[0,16]);
+ assert.deepEqual(temple.expected,{live:11047,fifth:12426,finalFrame:12455,score:2360,stableFrames:25,continued:12579,endFrame:13105});
 });
 
 // Test the release URLs, including both the local and the unmodified ranked
