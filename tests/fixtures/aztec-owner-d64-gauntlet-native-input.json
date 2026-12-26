@@ -1,0 +1,322 @@
+{
+  "description": "Two ordinary joystick routes recorded from cold, unchanged owner-provided local D64. No game bytes, saved states or eligibility. F1 down 1100/up 1108; each event sets joystick port 2 mask until the next event.",
+  "mediaSha256": "f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94",
+  "expected": {
+    "firstCard": 1103,
+    "firstLive": 1287,
+    "frame": 5273,
+    "level": 2,
+    "phase": 1,
+    "score": 1180,
+    "deaths": 0,
+    "stableFrames": 25
+  },
+  "routes": [
+    {
+      "holdFrames": 24,
+      "inputs": [
+        {
+          "frame": 1,
+          "mask": 0
+        },
+        {
+          "frame": 1250,
+          "mask": 16
+        },
+        {
+          "frame": 1288,
+          "mask": 0
+        },
+        {
+          "frame": 1343,
+          "mask": 1
+        },
+        {
+          "frame": 1367,
+          "mask": 0
+        },
+        {
+          "frame": 1554,
+          "mask": 1
+        },
+        {
+          "frame": 1578,
+          "mask": 0
+        },
+        {
+          "frame": 1795,
+          "mask": 1
+        },
+        {
+          "frame": 1819,
+          "mask": 0
+        },
+        {
+          "frame": 2035,
+          "mask": 2
+        },
+        {
+          "frame": 2059,
+          "mask": 0
+        },
+        {
+          "frame": 2271,
+          "mask": 2
+        },
+        {
+          "frame": 2295,
+          "mask": 0
+        },
+        {
+          "frame": 2512,
+          "mask": 1
+        },
+        {
+          "frame": 2536,
+          "mask": 0
+        },
+        {
+          "frame": 2750,
+          "mask": 2
+        },
+        {
+          "frame": 2774,
+          "mask": 0
+        },
+        {
+          "frame": 2989,
+          "mask": 1
+        },
+        {
+          "frame": 3013,
+          "mask": 0
+        },
+        {
+          "frame": 3225,
+          "mask": 1
+        },
+        {
+          "frame": 3249,
+          "mask": 0
+        },
+        {
+          "frame": 3466,
+          "mask": 1
+        },
+        {
+          "frame": 3490,
+          "mask": 0
+        },
+        {
+          "frame": 3704,
+          "mask": 1
+        },
+        {
+          "frame": 3728,
+          "mask": 0
+        },
+        {
+          "frame": 3939,
+          "mask": 2
+        },
+        {
+          "frame": 3963,
+          "mask": 0
+        },
+        {
+          "frame": 4181,
+          "mask": 1
+        },
+        {
+          "frame": 4205,
+          "mask": 0
+        },
+        {
+          "frame": 4417,
+          "mask": 1
+        },
+        {
+          "frame": 4441,
+          "mask": 0
+        },
+        {
+          "frame": 4657,
+          "mask": 2
+        },
+        {
+          "frame": 4681,
+          "mask": 0
+        },
+        {
+          "frame": 4893,
+          "mask": 2
+        },
+        {
+          "frame": 4917,
+          "mask": 0
+        },
+        {
+          "frame": 5132,
+          "mask": 1
+        },
+        {
+          "frame": 5156,
+          "mask": 0
+        }
+      ]
+    },
+    {
+      "holdFrames": 30,
+      "inputs": [
+        {
+          "frame": 1,
+          "mask": 0
+        },
+        {
+          "frame": 1250,
+          "mask": 16
+        },
+        {
+          "frame": 1288,
+          "mask": 0
+        },
+        {
+          "frame": 1343,
+          "mask": 1
+        },
+        {
+          "frame": 1373,
+          "mask": 0
+        },
+        {
+          "frame": 1554,
+          "mask": 1
+        },
+        {
+          "frame": 1584,
+          "mask": 0
+        },
+        {
+          "frame": 1795,
+          "mask": 1
+        },
+        {
+          "frame": 1825,
+          "mask": 0
+        },
+        {
+          "frame": 2035,
+          "mask": 2
+        },
+        {
+          "frame": 2065,
+          "mask": 0
+        },
+        {
+          "frame": 2271,
+          "mask": 2
+        },
+        {
+          "frame": 2301,
+          "mask": 0
+        },
+        {
+          "frame": 2512,
+          "mask": 1
+        },
+        {
+          "frame": 2542,
+          "mask": 0
+        },
+        {
+          "frame": 2750,
+          "mask": 2
+        },
+        {
+          "frame": 2780,
+          "mask": 0
+        },
+        {
+          "frame": 2989,
+          "mask": 1
+        },
+        {
+          "frame": 3019,
+          "mask": 0
+        },
+        {
+          "frame": 3225,
+          "mask": 1
+        },
+        {
+          "frame": 3255,
+          "mask": 0
+        },
+        {
+          "frame": 3466,
+          "mask": 1
+        },
+        {
+          "frame": 3496,
+          "mask": 0
+        },
+        {
+          "frame": 3704,
+          "mask": 1
+        },
+        {
+          "frame": 3734,
+          "mask": 0
+        },
+        {
+          "frame": 3939,
+          "mask": 2
+        },
+        {
+          "frame": 3969,
+          "mask": 0
+        },
+        {
+          "frame": 4181,
+          "mask": 1
+        },
+        {
+          "frame": 4211,
+          "mask": 0
+        },
+        {
+          "frame": 4417,
+          "mask": 1
+        },
+        {
+          "frame": 4447,
+          "mask": 0
+        },
+        {
+          "frame": 4657,
+          "mask": 2
+        },
+        {
+          "frame": 4687,
+          "mask": 0
+        },
+        {
+          "frame": 4893,
+          "mask": 2
+        },
+        {
+          "frame": 4923,
+          "mask": 0
+        },
+        {
+          "frame": 5132,
+          "mask": 1
+        },
+        {
+          "frame": 5162,
+          "mask": 0
+        }
+      ]
+    }
+  ]
+}
