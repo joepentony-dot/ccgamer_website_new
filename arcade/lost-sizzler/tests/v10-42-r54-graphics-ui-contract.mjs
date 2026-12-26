@@ -22,8 +22,8 @@ assert.match(html,/id="hud-bronze">BRONZE 0<\/strong>/,"the critical HUD must na
 assert.match(html,/If a chest is inside a room you already unlocked with a bronze key,[\s\S]*costs no second key/i,"the Rulebook must explain the single-key bronze-room rule");
 assert.match(html,/Firearms grow stronger as you descend,[\s\S]*rare named weapons can change or refine their firing pattern/i,"the Dungeon Guide must explain evolving and rare firearm progression without implementation detail");
 
-assert.match(core,/UI\.bronze\.textContent=\`BRONZE \$\{p1\.bronzeKeys\|\|0\}\`/,"the live HUD must show the actual Bronze Key count rather than a combined key total");
-assert.match(core,/UI\.quickKeyring\.textContent=\`MAIN \$\{host\.keysCollected\|\|0\}\/\$\{C\.keyTarget\}\$\{host\.exitSigilCollected\?" • SIGIL 1":" • SIGIL 0"\}\`/,"the secondary key line must leave Bronze Keys to the dedicated prominent counter");
+assert.match(core,/r492WriteHudText\(UI\.bronze,\`BRONZE \$\{p1\.bronzeKeys\|\|0\}\`\)/,"the live HUD must show the actual Bronze Key count rather than a combined key total");
+assert.match(core,/r492WriteHudText\(UI\.quickKeyring,\`MAIN \$\{host\.keysCollected\|\|0\}\/\$\{C\.keyTarget\}\$\{host\.exitSigilCollected\?" • SIGIL 1":" • SIGIL 0"\}\`/,"the secondary key line must leave Bronze Keys to the dedicated prominent counter");
 assert.doesNotMatch(core,/const totalKeys=\(host\.keysCollected/,"the Bronze HUD must not reuse the old combined-key total");
 
 assert.match(css,/\.keys-card strong\{[^}]*overflow:visible[^}]*text-overflow:clip/,"Bronze Key count styling must not ellipsize the value");

@@ -1,0 +1,392 @@
+// R491 assisted native course qualification: use real objective, damage, inventory,
+// puzzle, cache and exit owners; controlled player repositioning and simulated ticks.
+// Never set an objective, lesson completion, course index or reward flag directly.
+// Local tests can optionally select a preinstalled native Chromium executable.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {chromium} from "playwright";
+const here=path.dirname(fileURLToPath(import.meta.url)),repo=path.resolve(here,"../../../..");
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".ogg":"audio/ogg",".mp3":"audio/mpeg"};
+const sockets=new Set();
+const server=http.createServer((req,res)=>{
+  try{
+    const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname),file=path.resolve(repo,"."+(pathname.endsWith("/")?pathname+"index.html":pathname));
+    if(!file.startsWith(repo+path.sep)){res.writeHead(403).end();return}
+    fs.readFile(file,(error,data)=>{if(error){res.writeHead(404,{connection:"close"}).end();return}res.writeHead(200,{"content-type":mime[path.extname(file).toLowerCase()]||"application/octet-stream","cache-control":"no-store",connection:"close"}).end(data)});
+  }catch(error){res.writeHead(500).end(String(error))}
+});
+server.on("connection",s=>{sockets.add(s);s.on("close",()=>sockets.delete(s))});
+await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});
+const origin="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
+
+const mobile=process.env.CCG_MOBILE==="1";const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1});
+const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
+await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+try{
+ await page.goto(origin+(mobile?"/arcade/c64-dungeon-carnage/":"/arcade/lost-sizzler/"),{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+ const manifest=JSON.parse(fs.readFileSync(path.join(repo,"arcade/lost-sizzler/version.json"),"utf8"));
+ const identity=await page.evaluate(()=>({
+  build:window.CCGLostSizzlerV142Bootstrap?.build,
+  cache:window.CCGLostSizzlerV142Bootstrap?.cache,
+  bodyBuild:document.body.dataset.v142Build,
+  metaBuild:document.querySelector('meta[name="ccg-lost-sizzler-build"]')?.content,
+  metaCache:document.querySelector('meta[name="ccg-lost-sizzler-cache"]')?.content,
+  ordered:[...document.querySelectorAll("script[data-ccg-v142-ordered]")].map(e=>new URL(e.src).searchParams.get("v"))
+ }));
+ assert.equal(identity.build,manifest.build,"live ordered bootstrap build must match release manifest");
+ assert.equal(identity.cache,manifest.cacheToken,"live ordered bootstrap cache must match release manifest");
+ assert.equal(identity.bodyBuild,manifest.build);
+ assert.equal(identity.metaBuild,manifest.build);
+ assert.equal(identity.metaCache,manifest.cacheToken);
+ assert.ok(identity.ordered.length>0&&identity.ordered.every(v=>v===manifest.cacheToken),"all ordered modules must use the current release token");
+ console.log("native public route, ordered modules and manifest cache parity PASS");
+ const isolation=await page.evaluate(()=>{
+   const forbidden=[{daily:true},{specialMode:"horde-survivor"},{tutorial:true},{tutorialSandbox:true,trainingChamber:"combat-basics"}];
+   return forbidden.map(flags=>{
+     const r={floor:5,...flags};for(const key of ["r349Contracts","r383ResidentContracts","r382ContractHistory","r492WithdrawnContracts"])Object.defineProperty(r,key,{get(){throw Error("isolated ledger read "+key)}});
+     const h={enteredRoomIds:[]},w={map:[[0]],rooms:[]};
+     return [r492CurrentContracts(r).length,r492JournalContracts(r).length,r492ContractHudRows(r,h).length,r492QuestGivers(r,h,w,{exploredCells:new Set()}).length,r492QuestMapMarkers(r,h,w,new Set(),()=>{throw Error("isolated preview")}).length];
+   });
+ });
+ assert.deepEqual(isolation,Array.from({length:4},()=>[0,0,0,0,0]));
+ // Exact map owner: an entered room with a blocked centre still receives a
+ // known approximate pin, but never an undiscovered or disconnected cell.
+ const roomAnchors=await page.evaluate(()=>{
+   const w={rooms:[{id:0,x:0,y:0,w:6,h:6},{id:1,x:8,y:0,w:6,h:6}],start:{x:1,y:1},startRoomId:0,map:Array.from({length:8},()=>Array(16).fill(0))};
+   const h={r349Questgiver:{id:"giver",active:true,x:2,y:2},enteredRoomIds:[0,1],generators:[{id:"target",x:12,y:4,roomId:1,alive:true}]};
+   const r={floor:5,stats:{},r349Contracts:{5:{stat:"generators",goal:1,encounterTargets:["target"],r492Giver:{id:"giver"}}}};
+   w.map[3][11]=1;
+   const explored=new Set(["11,3","10,3"]);
+   return {known:r492QuestMapMarkers(r,h,w,explored),unknown:r492QuestMapMarkers(r,{...h,enteredRoomIds:[0]},w,explored),hidden:r492QuestMapMarkers(r,h,w,new Set(["11,3"]))};
+ });
+ assert.deepEqual(roomAnchors,{known:[{x:10,y:3,kind:"target-room"}],unknown:[],hidden:[]});
+ // Actual progression and wearable owners, isolated preview only: no live
+ // contract/reward flags are manufactured. Gold-only rewards remain slotless.
+ const rewardCapacity=await page.evaluate(()=>{
+   const quest={title:"Capacity fixture",gold:7,reward:{slot:"hands",rarity:"UNCOMMON",name:"Fixture gloves"}};
+   const full={inventorySlots:6,inventory:Array.from({length:8},(_,n)=>({kind:"wearable",slot:"head",name:"Existing "+n,qty:1}))};
+   const snapshot=JSON.stringify(full),fullHint=r492RewardClaimHint(full,quest);
+   const intact=JSON.stringify(full)===snapshot,free={...full,inventory:full.inventory.slice(0,-1)};
+   return {fullHint,intact,freeHint:r492RewardClaimHint(free,quest),goldHint:r492RewardClaimHint(full,{gold:7}),badHint:r492RewardClaimHint(full,{...quest,reward:{...quest.reward,slot:"invalid"}})};
+ });
+ assert.match(rewardCapacity.fullHint,/Free one inventory slot/);assert.equal(rewardCapacity.intact,true);
+ assert.equal(rewardCapacity.freeHint,"");assert.equal(rewardCapacity.goldHint,"");assert.match(rewardCapacity.badHint,/temporarily unavailable/);
+
+
+
+ // Live offer catalogue: completed and malformed encounter fixtures cannot
+ // become an offer even when all other opportunities are exhausted.
+ const eligibility=await page.evaluate(()=>{
+   const room={id:0,x:0,y:0,w:8,h:8},other={id:1,x:10,y:0,w:8,h:8},w={rooms:[room,other],startRoomId:0,graph:[[{to:1}],[{to:0}]]},e={id:"s",alive:true,skeletonHordeId:"h",roomId:1},h={enteredRoomIds:[0,1],enemies:[e],skeletonHorde:{id:"h",roomId:1,enemyIds:["s"],cleared:false}};
+   const offer=()=>r350ContractOffer(2,h,w,[],0);
+   const valid=offer()?.stat;
+   w.graph=[[],[]];const disconnected=offer();
+   // An actual carved annex remains eligible even if its late connection
+   // is absent from the generator's original graph.
+   w.start={x:1,y:1};w.map=Array.from({length:9},()=>Array(19).fill(1));for(let x=0;x<19;x++)w.map[1][x]=0;
+   const lateConnected=offer()?.stat;w.map[1][9]=1;const physicalDisconnected=offer();delete w.map;delete w.start;w.graph=[[{to:1}],[{to:0}]];
+   e.alive=false;h.skeletonHorde.cleared=true;const cleared=offer();
+   h.skeletonHorde.cleared=false;const inconsistent=offer();
+   e.alive=true;h.skeletonHorde.enemyIds=["missing"];const missing=offer();
+   h.skeletonHorde.enemyIds=["s"];const reserved=r350ContractOffer(2,h,w,[{title:"Break the Bone Horde",stat:"horde"}],0);
+   return {valid,lateConnected,physicalDisconnected,disconnected,cleared,inconsistent,missing,reserved}
+ });
+ assert.equal(eligibility.valid,"horde");assert.equal(eligibility.lateConnected,"horde");for(const key of ["physicalDisconnected","disconnected","cleared","inconsistent","missing","reserved"])assert.equal(eligibility[key],null,key);
+ console.log("live catalogue rejects completed, missing, disconnected, inconsistent and reserved horde targets");
+ const targetCells=await page.evaluate(()=>{
+   const w={rooms:[{id:0,x:0,y:0,w:8,h:6}],startRoomId:0,start:{x:1,y:1},map:Array.from({length:8},()=>Array(10).fill(1))};
+   for(let x=1;x<=6;x++)w.map[1][x]=0;w.map[5][6]=0;
+   const history=r382ContractCatalogue(2).filter(q=>q.stat!=="generators");
+   const isolated={id:"isolated",x:6,y:5,roomId:0,alive:true},approach={id:"approach",x:6,y:2,roomId:0,alive:true};
+   const offer=generators=>r350ContractOffer(2,{generators},w,history,0)?.encounterTargets??null;
+   const accepted={stat:"generators",encounterTargets:["isolated"],goal:1};
+   return {isolated:offer([isolated]),approach:offer([approach]),unavailable:r492ContractUnavailable({stats:{}},accepted,{generators:[isolated]},w)};
+ });
+ assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
+ assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
+ await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ // Actual native practice HUD should not display unrelated Warden work
+ // or replace unchanged nodes on repeated synchronous quest updates.
+ const steadyHud=await page.evaluate(()=>{
+   updateQuests();const questNode=UI.quests,first=questNode.firstElementChild,html=questNode.innerHTML;
+   const observer=new MutationObserver(()=>{});observer.observe(questNode,{childList:true,subtree:true});
+   try{
+     for(let i=0;i<10;i++)updateQuests();
+     return {sameFirst:first===questNode.firstElementChild,sameHtml:html===questNode.innerHTML,mutations:observer.takeRecords().length,warden:Boolean(questNode.querySelector("[data-v142-warden-contract]"))};
+   }finally{observer.disconnect()}
+ });
+ assert.deepEqual(steadyHud,{sameFirst:true,sameHtml:true,mutations:0,warden:false});
+ // Native composed keyring retains its final text node through repeated
+ // syncs; base/campaign/Warden intermediate variants never reach the DOM.
+ const steadyKeyring=await page.evaluate(()=>{
+   sync();const node=UI.quickKeyring,first=node.firstChild,before=node.textContent;
+   const observer=new MutationObserver(()=>{});observer.observe(node,{childList:true,characterData:true,subtree:true});
+   try{for(let i=0;i<10;i++)sync();return {sameNode:node.firstChild===first,sameText:node.textContent===before,mutations:observer.takeRecords().length,stageReleased:node.r492HudStage===undefined}}
+   finally{observer.disconnect()}
+ });
+ assert.deepEqual(steadyKeyring,{sameNode:true,sameText:true,mutations:0,stageReleased:true});
+ const stableReadouts=await page.evaluate(()=>{
+   sync();const nodes=[UI.keys,UI.room,UI.mission,UI.quickSpecials,UI.weapon,UI.power,UI.health,UI.p2,UI.mana,UI.score,UI.kills,UI.time,UI.alert,UI.bronze,UI.bronzeHub,UI.quickPotion,UI.quickLevel,UI.quickXpText,UI.quickXpNext,UI.quickLevelUp,UI.quickUtility,UI.net,UI.sound,document.getElementById("hud-gold")].filter(Boolean),before=nodes.map(n=>[n.firstChild,n.textContent,n.title]),observers=nodes.map(n=>{const o=new MutationObserver(()=>{});o.observe(n,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["title","aria-label"]});return o});
+   try{
+     for(let i=0;i<10;i++)sync();
+     const changed=nodes.map((n,i)=>({id:n.id||n.className||String(i),mutations:observers[i].takeRecords().length,stable:n.firstChild===before[i][0]&&n.textContent===before[i][1]&&n.title===before[i][2]}));
+     return {stable:changed.every(row=>row.stable),mutations:changed.reduce((count,row)=>count+row.mutations,0),stagesReleased:nodes.every(n=>n.r492HudStage===undefined),changed:changed.filter(row=>!row.stable||row.mutations>0)}
+   }
+   finally{for(const o of observers)o.disconnect()}
+ });
+ assert.deepEqual(stableReadouts,{stable:true,mutations:0,stagesReleased:true,changed:[]});
+ assert.doesNotMatch(await page.evaluate(()=>UI.quickSpecials.textContent),/WARD ROUTE:|RESERVED F[0-9]/,"authored quest practice must not advertise campaign field routes");
+ async function journal(){
+   await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
+   const button=page.locator("#r492-quest-journal-toggle");await button.waitFor();
+   if(await button.getAttribute("aria-expanded")==="false")await button.click();
+   return page.locator("#r492-quest-journal-body")
+ }
+ let j=await journal();
+ const toggle=page.locator("#r492-quest-journal-toggle");
+ async function journalGeometry(){
+   return page.evaluate(()=>{
+     const panel=document.querySelector("#inventory-panel .inventory-panel"),rect=e=>{const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,height:b.height,width:b.width,visible:e.getClientRects().length>0}};
+     return {view:panel.dataset.r492JournalView,panel:rect(panel),header:rect(panel.querySelector(".mobile-panel-head")),toggle:rect(panel.querySelector("#r492-quest-journal-toggle")),reader:rect(panel.querySelector("#r492-quest-journal-body")),notice:rect(panel.querySelector("#inventory-mobile-notice")),equipment:rect(panel.querySelector(".r71-inventory-layout")),footer:rect(panel.querySelector(".inventory-footer-actions")),returnButton:rect(panel.querySelector("#inventory-close-top"))};
+   });
+ }
+ function assertJournalView(g){
+   assert.equal(g.view,"journal");assert.equal(g.equipment.visible,false,"equipment controls are excluded from expanded journal focus");
+   assert.equal(g.notice.visible,false);assert.ok(g.reader.height>100&&g.reader.width>100,"reader has real independent viewport");
+   assert.ok(g.toggle.bottom<=g.reader.top+2&&g.reader.bottom<=g.panel.bottom+2,"journal reader fits below its toggle within inventory");
+   assert.ok(g.returnButton.visible&&g.returnButton.bottom<=g.panel.bottom+2,"persistent Back to Game remains available");
+ }
+ assertJournalView(await journalGeometry());
+ assert.match(await toggle.innerText(),/BACK TO EQUIPMENT & INVENTORY/);
+ const beforeInput=await page.evaluate(()=>({x:p1.x,y:p1.y,mana:p1.mana,mode}));
+ await toggle.focus();await page.keyboard.press("Space");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").hidden);
+ assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+ const equipmentGeometry=await journalGeometry();
+ assert.equal(equipmentGeometry.view,"inventory");assert.ok(equipmentGeometry.notice.visible&&equipmentGeometry.equipment.visible);
+ assert.ok(equipmentGeometry.header.bottom<=equipmentGeometry.toggle.top+2&&equipmentGeometry.toggle.bottom<=equipmentGeometry.notice.top+2&&equipmentGeometry.notice.bottom<=equipmentGeometry.equipment.top+2,"header, journal toggle, notice and equipment occupy ordered distinct rows");
+ if(!mobile)assert.ok(equipmentGeometry.equipment.height>100&&equipmentGeometry.footer.bottom<=equipmentGeometry.panel.bottom+2,"desktop inventory is not clipped by implicit rows");
+ await page.keyboard.press("Space");await page.waitForFunction(()=>!document.getElementById("r492-quest-journal-body").hidden);
+ assert.equal(await toggle.getAttribute("aria-expanded"),"true");
+ assertJournalView(await journalGeometry());
+ assert.equal(await j.getAttribute("role"),"region");assert.equal(await j.getAttribute("tabindex"),"0");
+ await j.focus();
+ if(await j.evaluate(e=>e.scrollHeight>e.clientHeight+2)){
+   await page.keyboard.press("End");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").scrollTop>0);
+   await page.keyboard.press("Home");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").scrollTop===0);
+ }
+ assert.deepEqual(await page.evaluate(()=>({x:p1.x,y:p1.y,mana:p1.mana,mode})),beforeInput,"journal keyboard controls do not move/fire");
+ // Real R49 menu adapter, controlled Gamepad API samples. The journal
+ // reader is focusable with vertical navigation and horizontal scrolling
+ // cannot activate a background inventory action or gameplay attack.
+ const padJournal=await page.evaluate(()=>{
+   const api=window.CCGLostSizzlerV141R49GamepadInput,section=document.getElementById("r492-quest-journal"),button=section.querySelector("button"),body=section.querySelector("#r492-quest-journal-body");
+   const pad={connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+   let t=performance.now()+250;
+   function step(indices=[]){pad.buttons.forEach((b,i)=>{b.pressed=indices.includes(i);b.value=b.pressed?1:0});api.processSnapshot(0,pad,t+=240)}
+   const outside=document.createElement("button");outside.textContent="fixture outside inventory";outside.style.cssText="position:fixed;top:0;left:0";let outsideClicks=0;outside.onclick=()=>outsideClicks++;document.body.append(outside);outside.focus();
+   try{
+     step();step();step([0]);const focusedInside=document.getElementById("inventory-panel").contains(document.activeElement),expanded=!body.hidden;
+     step();button.focus();step([13]);const focusedReader=document.activeElement===body;
+     body.scrollTop=0;const max=Math.max(0,body.scrollHeight-body.clientHeight);
+     step();step([15]);const right=body.scrollTop;
+     step();step([14]);const left=body.scrollTop;
+     const clicksBefore=api.state.menuClicks;step();step([0]);const noReaderAction=api.state.menuClicks===clicksBefore;
+     step();
+     return {outsideClicks,focusedInside,expanded,focusedReader,max,right,left,noReaderAction,mode,x:p1.x,y:p1.y,mana:p1.mana}
+   }finally{outside.remove();body.scrollTop=0;button.focus({preventScroll:true})}
+ });
+ assert.equal(padJournal.outsideClicks,0);assert.equal(padJournal.focusedInside,true);assert.equal(padJournal.expanded,true);
+ assert.equal(padJournal.focusedReader,true);assert.equal(padJournal.noReaderAction,true);
+ if(padJournal.max>0)assert.ok(padJournal.right>padJournal.left,"horizontal navigation scrolls the focused journal");
+ assert.deepEqual({x:padJournal.x,y:padJournal.y,mana:padJournal.mana,mode:padJournal.mode},beforeInput,"controller journal controls do not move/fire or close inventory");
+ console.log("native scoped controller journal navigation and read-only focus PASS");
+
+ const previewCosts=await page.evaluate(()=>{const body=document.getElementById("r492-quest-journal-body"),originalPlan=r418ContractPlan,originalReachable=r492ReachableRooms,originalHistory=r492JournalContracts,wasHidden=body.hidden;let previews=0,scans=0,historyReads=0;try{r418ContractPlan=(...args)=>{previews++;return originalPlan(...args)};r492ReachableRooms=(...args)=>{scans++;return originalReachable(...args)};r492JournalContracts=(...args)=>{historyReads++;return originalHistory(...args)};body.hidden=true;r492RenderQuestJournal();const closed={previews,scans,historyReads};body.hidden=false;r492RenderQuestJournal();return {closed,opened:{previews:previews-closed.previews,scans:scans-closed.scans,historyReads:historyReads-closed.historyReads}}}finally{r418ContractPlan=originalPlan;r492ReachableRooms=originalReachable;r492JournalContracts=originalHistory;body.hidden=wasHidden;r492RenderQuestJournal()}});
+ assert.deepEqual(previewCosts.closed,{previews:0,scans:0,historyReads:0},"collapsed journal never computes offers or historical journal rows");assert.equal(previewCosts.opened.historyReads,1,"expanded journal constructs historical rows once");assert.ok(previewCosts.opened.previews>0);assert.equal(previewCosts.opened.scans,1,"expanded journal shares one fresh topology scan");
+ assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
+ assert.equal(await page.evaluate(()=>r492QuestNpcCue(run,host,host.r349Questgiver,"quest")),"!","authored shrine supplies the exact confirmed world cue");
+ await page.evaluate(()=>toggleInventory());
+ // The actual authored offer and departure path do not read campaign history.
+ const practiceIsolation=await page.evaluate(()=>{
+   const names=["r382ContractHistory","r383ResidentContracts","r492WithdrawnContracts","r349Contracts"];
+   const descriptors=names.map(key=>[key,Object.getOwnPropertyDescriptor(run,key)]);
+   const restore=()=>{for(const [key,desc] of descriptors){if(desc)Object.defineProperty(run,key,desc);else delete run[key]}};
+   const forbid=key=>({configurable:true,get(){throw Error("practice read "+key)}});
+   const target={npc:host.r349Questgiver,kind:"quest"},gold=run.gold;
+   try{
+     for(const key of names.slice(0,3))Object.defineProperty(run,key,forbid(key));
+     const offer=r418ContractPlan(p1,target,{journal:true});
+     Object.defineProperty(run,"r349Contracts",forbid("departure ledger"));r418RecordQuestDeparture(p1);
+     Object.defineProperty(run,"r349Contracts",{configurable:true,writable:true,value:{[run.floor]:{stat:"generators",goal:1,claimed:false,title:"Foreign contract"}}});
+     return {offer:offer?.action,rejected:r418ContractPlan(p1,target,{journal:true})===null,hud:trainingObjective(run,host,p1),goldStable:gold===run.gold};
+   }finally{restore()}
+ });
+ assert.equal(practiceIsolation.offer,"accept");assert.equal(practiceIsolation.rejected,true);assert.match(practiceIsolation.hud,/restart this lesson/i);assert.equal(practiceIsolation.goldStable,true);
+ // Native shrine refuses to consume an unaccepted training quest.
+ await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1)});
+ assert.equal(await page.evaluate(()=>host.shrines[0].active),true);
+ await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
+ await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
+ j=await journal();assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);assert.match(await j.innerText(),/1 target remaining/);assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ // Controlled missing-owner incident on the actual accepted contract.
+ // The inventory pauses the game. No quest completion or reward is forged.
+ const ownerBefore=await page.evaluate(()=>{const n=host.r349Questgiver,gold=run.gold,active=n.active;n.active=false;r492RenderQuestJournal();return {gold,active}});
+ assert.equal(await j.locator('[data-quest-status="giver-missing"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ assert.equal(await page.evaluate(()=>r492QuestNpcCue(run,host,host.r349Questgiver,"quest")),null,"inactive owner never emits a world cue");
+ assert.match(await j.innerText(),/QUESTGIVER UNAVAILABLE/);
+ assert.match(await j.innerText(),/Restart this practice lesson/);
+ assert.equal(await j.locator("[data-orphan-withdraw]").count(),0,"authored training never offers withdrawal");
+ assert.doesNotMatch(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);
+ assert.equal(await page.evaluate(()=>run.gold),ownerBefore.gold);
+ await page.evaluate(active=>{host.r349Questgiver.active=active;r492RenderQuestJournal()},ownerBefore.active);
+ assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ // Simulate loss of the exact authored shrine while inventory pauses the game.
+ // Restore the original active state before ordinary lesson progression.
+ const targetSnapshot=await page.evaluate(()=>{
+   const shrine=host.shrines.find(s=>s.id===host.trainingFixture.shrineId);
+   const original=shrine.active,ledger=JSON.stringify(run.r349Contracts),gold=run.gold,stats=run.stats.shrines;
+   run.stats.shrines=stats+1;
+   shrine.active=false;r492RenderQuestJournal();
+   return {original,ledger,gold,stats,hud:trainingObjective(run,host,p1),action:r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true})?.action};
+ });
+ assert.equal(targetSnapshot.action,"unavailable");assert.match(targetSnapshot.hud,/Shrine unavailable/);
+ const unavailablePractice=j.locator('[data-quest-status="unavailable"]').filter({hasText:"Forgotten Blessings"});
+ assert.equal(await unavailablePractice.count(),1);
+ assert.match(await unavailablePractice.innerText(),/Restart this practice lesson/);
+ assert.match(await j.innerText(),/Practice target unavailable — restart this lesson/);
+ assert.doesNotMatch(await unavailablePractice.innerText(),/withdraw|continue the campaign/i);
+ assert.equal(await j.locator("[data-orphan-withdraw]").count(),0);
+ assert.deepEqual(await page.evaluate(()=>({ledger:JSON.stringify(run.r349Contracts),gold:run.gold})),{ledger:targetSnapshot.ledger,gold:targetSnapshot.gold});
+ await page.evaluate(({original,stats})=>{host.shrines.find(s=>s.id===host.trainingFixture.shrineId).active=original;run.stats.shrines=stats;r492RenderQuestJournal()},targetSnapshot);
+ assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ await page.evaluate(()=>toggleInventory());
+ // Existing map owner pauses the real training runtime and takes one
+ // explored-only quest snapshot; it must clear on closing the map.
+ const mapOpened=await page.evaluate(()=>{const owner=window.CCGLostSizzlerSoloFullMapV141;const expected=r492QuestMapMarkers(run,host,world,explored.get(p1.id)||new Set(),(target,reachable)=>r418ContractPlan(p1,target,{journal:true,reachable}));return {expected,opened:owner.open(),actual:owner.state.questMarkers,mode}});
+ assert.equal(mapOpened.opened,true);assert.equal(mapOpened.mode,"fullmap");assert.deepEqual(mapOpened.actual,mapOpened.expected);
+ await page.waitForSelector("#ccg-solo-full-map:not(.hidden)");
+ for(const kind of ["target","reward","offer"]){const present=mapOpened.actual.some(m=>m.kind===kind||kind==="target"&&m.kind==="target-room");assert.equal(await page.locator('[data-quest-map-kind="'+kind+'"]').isVisible(),present,kind+" legend follows actual marker types")}
+ assert.match(await page.locator("#ccg-solo-full-map-canvas").getAttribute("aria-label"),/Full explored dungeon map/);
+ await page.locator("#ccg-solo-full-map-close").click();
+ assert.deepEqual(await page.evaluate(()=>({mode,markers:window.CCGLostSizzlerSoloFullMapV141.state.questMarkers})),{mode:"playing",markers:[]});
+ await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
+ assert.equal(await page.evaluate(()=>run.r349Contracts[String(run.floor)].r492PracticeActivated),true);
+ assert.equal(await page.evaluate(()=>r492QuestNpcCue(run,host,host.r349Questgiver,"quest")),"?","earned reward cue belongs to original giver");
+ await page.waitForSelector("#r492-quest-complete");const banner=page.locator("#r492-quest-complete");
+ assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);
+ await page.evaluate(()=>{sync();sync()});assert.equal(await banner.locator(".r492-quest-complete-copy>div").filter({hasText:"Forgotten Blessings"}).count(),1);
+ j=await journal();assert.match(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);assert.doesNotMatch(await j.locator('[data-quest-status="ready"]').filter({hasText:"Forgotten Blessings"}).innerText(),/target remaining/);assert.match(await j.innerText(),/1\/1/);assert.match(await j.innerText(),/3 Gold/);assert.equal(await j.locator('[data-quest-status="ready"]').filter({hasText:"Forgotten Blessings"}).count(),1);assert.match(await j.innerText(),/before leaving the floor/i);
+ // Older authored records lack a saved giver binding. The lesson fixture
+ // still owns the claim; replacing its NPC must not lose earned progress.
+ const oldOwner=await page.evaluate(()=>{
+   const n=host.r349Questgiver,id=n.id,q=run.r349Contracts[String(run.floor)],binding=q.r492Giver,gold=run.gold;
+   try{
+     delete q.r492Giver;n.id=id+"-legacy-replacement";
+     const row={floor:run.floor,key:String(run.floor),quest:q,kind:"Questgiver"};
+     const state=r492JournalEntryState(run,host,world,row);
+     const pins=r492QuestMapMarkers(run,host,world,explored.get(p1.id)||new Set());
+     return {state:state.status,progress:state.progress,hint:state.hint,rewardPins:pins.filter(x=>x.kind==="reward").length,goldStable:gold===run.gold};
+   }finally{n.id=id;q.r492Giver=binding}
+ });
+ assert.equal(oldOwner.state,"giver-missing");assert.equal(oldOwner.progress,1);assert.match(oldOwner.hint,/restart this practice lesson/i);assert.equal(oldOwner.rewardPins,0);assert.equal(oldOwner.goldStable,true);
+ // Even with an earned reward, a substituted NPC cannot open a claim.
+ // Restore the exact owner synchronously, before any subsequent gameplay tick.
+ await page.evaluate(()=>toggleInventory());await page.waitForTimeout(500);
+ const wrongOwner=await page.evaluate(()=>{const n=host.r349Questgiver,id=n.id,gold=run.gold;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;try{n.id=id+"-wrong-owner";return {cue:r492QuestNpcCue(run,host,n,"quest"),opened:r349QuestgiverInteraction(p1),before:gold,after:run.gold,dialogue:Boolean(r418Dialogue)}}finally{n.id=id}});
+ assert.deepEqual(wrongOwner,{cue:null,opened:false,before:wrongOwner.before,after:wrongOwner.before,dialogue:false});
+ await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
+ await page.getByRole("button",{name:"CLAIM REWARD",exact:true}).click();
+ await page.waitForFunction(()=>mode==="menu",null,{timeout:10000});
+ // A new run on the same floor must not inherit the completed journal.
+ assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
+ await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
+ assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+ assert.equal(await j.innerHTML(),"");
+ await toggle.click();assert.match(await j.innerText(),/No quests accepted/i);
+ assert.doesNotMatch(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);
+ // Controlled progression to a generated campaign floor. No objective,
+ // reward or ledger is forged; an actual eligible offer must be accepted.
+ await page.evaluate(()=>quitToMenu());
+ // Individual practice does not complete onboarding. Explicitly model an
+ // already-onboarded campaign player, without granting course completion.
+ const campaignLaunch=await page.evaluate(()=>{
+   const api=window.CCGLostSizzlerOnboardingV120,seenBefore=api.isTutorialSeen(),completeBefore=api.isTutorialComplete();
+   localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
+   const started=beginRun({seed:"r491-orphan-journal-native"});
+   return {started,seenBefore,completeBefore,completeAfter:api.isTutorialComplete(),mode,seed:run?.seed,sandbox:Boolean(run?.tutorialSandbox)};
+ });
+ assert.deepEqual(campaignLaunch,{started:true,seenBefore:false,completeBefore:false,completeAfter:false,mode:"playing",seed:"r491-orphan-journal-native",sandbox:false},"practice must not complete onboarding; the seeded campaign must really start");
+ const campaignSearch=await page.evaluate(()=>{
+   const trace=[];
+   for(let floor=2;floor<=5;floor++){
+     run.floor=floor;run.modifier=PGR.chooseFloorModifier(run);
+     startWorld(PGR.floorSeed(run),false,true,false);
+     const npc=host.r349Questgiver;if(!npc){trace.push({floor,reason:"missing giver"});continue;}
+     const cell=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:npc.x+dx,y:npc.y+dy})).find(q=>W.playerWalkable(world.map,q.x,q.y,host));
+     if(!cell){trace.push({floor,reason:"no walkable approach",npc:npc.id});continue;}
+     p1.x=p1.rx=cell.x;p1.y=p1.ry=cell.y;
+     const plan=r418ContractPlan(p1,{npc,kind:"quest"});
+     if(plan?.action!=="accept"||!r349QuestgiverInteraction(p1)){trace.push({floor,reason:"no accepted offer or dialogue",action:plan?.action,npc:npc.id,mode});continue;}
+     return {offer:{floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")},trace};
+   }
+   return {offer:null,trace};
+ });
+ const campaignOffer=campaignSearch.offer;
+ assert.ok(campaignOffer,"generated campaign must offer an eligible actual quest: "+JSON.stringify(campaignSearch.trace));
+ assert.equal(campaignOffer.cue,"i","world proximity prompts conversation; the map/journal provide precise offer eligibility");
+ await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
+ j=await journal();
+ const campaignCard=j.locator('[data-quest-status="active"]').filter({hasText:campaignOffer.title});
+ await campaignCard.waitFor();
+ // A discovered NPC is listed, but a deliberately concealed tile cannot
+ // expose its directory location or remove the existing accepted ledger.
+ const giverId=await page.evaluate(()=>{reveal(p1);markRoomVisit(p1);r492RenderQuestJournal();return String(host.r349Questgiver.id)});
+ const directoryHasGiver=()=>j.locator("[data-quest-giver-id]").evaluateAll((rows,id)=>rows.some(row=>row.dataset.questGiverId===id),giverId);
+ assert.equal(await directoryHasGiver(),true);
+ // A replacement retains its own directory identity, without claiming the
+ // original NPC's ledger or advertising a quest offer. Restore immediately.
+ const ownerSwap=await page.evaluate(()=>{
+   const npc=host.r349Questgiver,id=npc.id,gold=run.gold,current=run.r349Contracts[String(run.floor)];npc.id=id+"-replacement";
+   try{
+     r492RenderQuestJournal();
+     const row=[...document.querySelectorAll("[data-quest-giver-id]")].find(e=>e.dataset.questGiverId===npc.id);
+     return {text:row?.textContent,ledgerSame:current===run.r349Contracts[String(run.floor)],goldStable:gold===run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")};
+   }finally{npc.id=id;r492RenderQuestJournal()}
+ });
+ assert.match(ownerSwap.text,/different questgiver/);assert.equal(ownerSwap.ledgerSame,true);assert.equal(ownerSwap.goldStable,true);assert.equal(ownerSwap.cue,null);
+ await page.evaluate(()=>{const n=host.r349Questgiver;explored.get(p1.id).delete(n.x+","+n.y);r492RenderQuestJournal()});
+ assert.equal(await directoryHasGiver(),false,"journal cannot disclose a concealed giver tile");
+ assert.equal(await campaignCard.count(),1,"concealment never removes accepted quest history");
+ await page.evaluate(()=>{reveal(p1);r492RenderQuestJournal()});
+ assert.equal(await directoryHasGiver(),true);
+ const snapshot=await page.evaluate(()=>{
+   const npc=host.r349Questgiver,active=npc.active;
+   npc.active=false;r492RenderQuestJournal();
+   return {active,gold:run.gold,inventory:JSON.stringify(p1.inventory),revision:host.revision};
+ });
+ const missing=j.locator('[data-quest-status="giver-missing"]').filter({hasText:campaignOffer.title});
+ const withdraw=missing.getByRole("button",{name:"Withdraw quest (no reward)"});
+ await withdraw.waitFor();
+ // Recovery after render must invalidate the captured withdrawal action.
+ await page.evaluate(active=>{host.r349Questgiver.active=active},snapshot.active);
+ await withdraw.click();
+ assert.equal(await campaignCard.count(),1,"recovered giver cannot lose the contract");
+ assert.equal(await page.evaluate(()=>host.revision),snapshot.revision);
+ await page.evaluate(()=>{host.r349Questgiver.active=false;r492RenderQuestJournal()});
+ await withdraw.focus();await page.keyboard.press("Space");
+ const archived=j.locator('[data-quest-status="withdrawn"]').filter({hasText:campaignOffer.title});
+ await archived.waitFor();
+ assert.match(await archived.innerText(),/No reward earned/);
+ assert.deepEqual(await page.evaluate(()=>({gold:run.gold,inventory:JSON.stringify(p1.inventory),active:run.r349Contracts?.[String(run.floor)]??null,archive:run.r492WithdrawnContracts?.[String(run.floor)]?.length,mode,focus:document.activeElement?.id})),{gold:snapshot.gold,inventory:snapshot.inventory,active:null,archive:1,mode:"inventory",focus:"r492-quest-journal-body"});
+ await page.evaluate(()=>{host.r349Questgiver.active=true;r492RenderQuestJournal()});
+ const next=await page.evaluate(()=>{const plan=r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true});return {action:plan?.action,stat:plan?.quest?.stat}});
+ assert.notEqual(next?.stat,campaignOffer.stat,"withdrawn quest cannot be reissued");
+ console.log("native generated campaign missing-owner recovery, stale click, keyboard withdrawal, no reward, archive and replacement guard PASS");
+ assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
+}finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

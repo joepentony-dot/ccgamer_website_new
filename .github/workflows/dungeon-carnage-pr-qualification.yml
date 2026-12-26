@@ -190,6 +190,7 @@ jobs:
             "arcade/lost-sizzler/tests/browser/v10-42-bug-reporter.mjs"
             "arcade/lost-sizzler/tests/browser/v10-42-r55-shop-feedback.mjs"
             "arcade/lost-sizzler/tests/browser/v10-42-trusted-music-launch.mjs"
+            "arcade/lost-sizzler/tests/browser/v10-42-r492-quest-journal.mjs"
           )
           failures=()
           for test_file in "${tests[@]}"; do
@@ -203,6 +204,15 @@ jobs:
               failures+=("$test_file")
             fi
           done
+          echo "::group::R491 native quest journal portrait mobile"
+          set +e
+          CCG_MOBILE=1 timeout --signal=TERM --kill-after=30s 8m node arcade/lost-sizzler/tests/browser/v10-42-r492-quest-journal.mjs
+          status=$?
+          set -e
+          echo "::endgroup::"
+          if [ "$status" -ne 0 ]; then
+            failures+=("v10-42-r492-quest-journal.mjs (portrait mobile)")
+          fi
           if [ "${#failures[@]}" -gt 0 ]; then
             printf 'Focused Chromium regression failures:\n'
             printf ' - %s\n' "${failures[@]}"
