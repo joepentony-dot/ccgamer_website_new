@@ -6,7 +6,8 @@ function clean(value) {
 
 // UX validation mirrors the backend's public-name policy; the database remains authoritative.
 export function validatePublicName(value, maxLength = 24) {
-  const name = clean(value);
+  // Normalize before measuring or passing a chosen identity to the database.
+  const name = clean(value).normalize('NFC');
   if (Array.from(name).length < 2 || Array.from(name).length > maxLength) return null;
   if (!/\p{L}/u.test(name) || /^(?:member|player|guest|anonymous|unknown|ccg member|[0-9a-f]{8}|player-[0-9a-z]{6})$/i.test(name)) return null;
   if (/[\p{Cc}\p{Cf}\p{Co}<>@\u2028\u2029\uFDD0-\uFDEF]/u.test(name)) return null;
@@ -98,6 +99,9 @@ function buildErrorInfo(error, context) {
   } else if (code === 'weak_password' && !message) {
     category = 'weak_password';
     userMessage = 'Password does not meet the security requirements. Choose a stronger password.';
+  } else if (context === 'register' && (lower.includes('ccg_profiles_username_canonical_key') || error?.constraint === 'ccg_profiles_username_canonical_key')) {
+    category = 'public_name';
+    userMessage = 'That public username is already in use. Choose another username.';
   } else if (!message) {
     category = 'unknown';
     userMessage = 'Unexpected authentication error. Please try again.';
@@ -133,7 +137,7 @@ function buildErrorInfo(error, context) {
     userMessage = 'Please use a valid, permanent email address.';
   } else if (context === 'register' && lower.includes('database error saving new user')) {
     category = 'signup_rejected';
-    userMessage = 'Registration could not be completed. Check your permanent email address and public username, then try again.';
+    userMessage = 'Registration could not be completed. Check your permanent email address, or try another public username.';
   } else if (lower.includes('jwt') || lower.includes('session') || lower.includes('token')) {
     category = 'session';
     userMessage = 'Session issue detected. Please sign in again.';

@@ -264,9 +264,9 @@
       '  <section data-ccg-auth-view="signup" hidden>' +
       '    <form id="ccg-signup-form" class="ccg-community-form">' +
       '      <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>' +
-      '      <label>Public username<input type="text" name="username" required minlength="2" maxlength="24" autocomplete="username"></label>' +
-      '      <label>Public display name (optional)<input type="text" name="display_name" minlength="2" maxlength="64" autocomplete="nickname"></label>' +
-      '      <p>Choose a public name or gaming alias, not your email address. Leave the display name blank to use your chosen username.</p>' +
+      '      <label>Public username<input type="text" name="username" required minlength="2" maxlength="96" autocomplete="username"></label>' +
+      '      <label>Public display name (optional)<input type="text" name="display_name" minlength="2" maxlength="256" autocomplete="nickname"></label>' +
+      '      <p>Choose a public username (2–24 characters), not your email address. Leave the optional display name (2–64 characters) blank to use your username.</p>' +
       '      <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>' +
       '      <p>Use at least 10 characters, including a letter and a digit.</p>' +
       '      <fieldset class="ccg-signup-notifications"><legend>Optional email updates</legend>' +
@@ -415,6 +415,7 @@
 
         if (error) {
           if (isCommunityUnavailableError(error)) return setMessage(communityUnavailableMessage(), 'error');
+          if (String(error.code || '') === '23505') return setMessage('That public username is already in use. Choose another username.', 'error');
           return setMessage(error.message, 'error');
         }
         setMessage('Profile ready!', 'success');

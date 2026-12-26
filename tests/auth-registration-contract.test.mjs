@@ -15,7 +15,7 @@ const pgcryptoFix = fs.readFileSync(
 
 test('standalone registration uses shared identity validation, requires a public username and protects native submission', () => {
   assert.match(registerPage, /<form id="registerForm" method="post" hidden>/);
-  assert.match(registerPage, /id="username" type="text" minlength="2" maxlength="24" autocomplete="username" required/);
+  assert.match(registerPage, /id="username" type="text" minlength="2" maxlength="96" autocomplete="username" required/);
   assert.equal((registerPage.match(/minlength="10" autocomplete="new-password" required/g)||[]).length, 2);
   assert.doesNotMatch(registerPage, /<input[^>]+\bname=|auth\.signUp|innerHTML/);
   assert.match(registerPage, /registerUser\(email, password, preferences, username, displayName\)/);

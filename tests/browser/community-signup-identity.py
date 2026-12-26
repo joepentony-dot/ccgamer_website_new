@@ -121,7 +121,7 @@ def check(browser, width, height):
         expect(message).to_contain_text("meaningful public username")
         expect(submit).to_be_enabled()
         assert page.evaluate("window.__signupProbe.calls.length") == 0
-        username.fill("Séamus64")
+        username.fill("Se\u0301amus64")
         password.fill("short")
         # Direct dispatch deliberately bypasses the HTML minlength check.
         # The shared module must reject weak credentials independently.
@@ -131,7 +131,7 @@ def check(browser, width, height):
         assert page.evaluate("window.__signupProbe.calls.length") == 0
         password.fill("fixture-password-only")
         if width > 700:
-            display.fill("Seán O'Brien")
+            display.fill("Sea\u0301n O'Brien")
         # Two submissions in the same task and another while the API is pending.
         form.evaluate("""f => {
           f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -150,7 +150,7 @@ def check(browser, width, height):
         page.evaluate("window.__signupProbe.finish({ error: { message: 'Please register with a valid, permanent email address.' } })")
         expect(message).to_contain_text("permanent email")
         expect(submit).to_be_enabled()
-        expect(username).to_have_value("Séamus64")
+        expect(username).to_have_value("Se\u0301amus64")
         form.get_by_label("Email me about new games and content", exact=True).check()
         submit.click()
         page.wait_for_function("window.__signupProbe.calls.length === 2")
@@ -376,7 +376,7 @@ def check_standalone_registration(browser, width, height):
         username.fill("Guest")
         submit.click()
         expect(message).to_contain_text("meaningful public username")
-        username.fill("Séamus64")
+        username.fill("Se\u0301amus64")
         display.fill("Member")
         submit.click()
         expect(message).to_contain_text("meaningful public display name")
@@ -391,7 +391,7 @@ def check_standalone_registration(browser, width, height):
         assert page.evaluate("window.__signupProbe.calls.length") == 0
         confirm.fill("fixture-password-only")
         if width > 700:
-            display.fill("Seán O'Brien")
+            display.fill("Sea\u0301n O'Brien")
         form.evaluate("""f => {
           f.dispatchEvent(new Event('submit', {bubbles:true,cancelable:true}));
           f.dispatchEvent(new Event('submit', {bubbles:true,cancelable:true}));
@@ -408,7 +408,7 @@ def check_standalone_registration(browser, width, height):
         page.evaluate("window.__signupProbe.finish({error:{status:429}})")
         expect(message).to_contain_text("Too many attempts")
         expect(submit).to_be_enabled()
-        expect(username).to_have_value("Séamus64")
+        expect(username).to_have_value("Se\u0301amus64")
         form.get_by_label("Email me about new games and content", exact=True).check()
         submit.click()
         page.wait_for_function("window.__signupProbe.calls.length === 2")

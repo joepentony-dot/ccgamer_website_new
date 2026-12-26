@@ -17,6 +17,15 @@ test('public-name policy allows meaningful international gaming aliases but reje
   assert.equal(auth.validatePublicName('A'.repeat(64), 64), 'A'.repeat(64));
 });
 
+test('canonically equivalent chosen names normalize before validation and length checks', () => {
+  assert.equal(auth.validatePublicName('Se\u0301amus64'), 'Séamus64');
+  assert.equal(auth.validatePublicName('Séamus64'), 'Séamus64');
+  assert.equal(auth.validatePublicName('e\u0301'.repeat(24)), 'é'.repeat(24));
+  assert.equal(auth.validatePublicName('e\u0301'.repeat(25)), null);
+  assert.equal(auth.validatePublicName('Joe\u{E0061}Retro'), null);
+  assert.equal(auth.validateProfileUsername('Se\u0301amus64', 'Séamus64'), 'Séamus64');
+});
+
 test('legacy profile compatibility is limited to the exact previously accepted handle', () => {
   const long='legacy-handle-with-longer-name';
   assert.equal(auth.validatePublicName(long),null);
@@ -70,7 +79,7 @@ test('profile bootstrap never publishes an email local-part and preserves select
 });
 
 test('community signup requires a public name and uses shared auth; fallback writes do not overwrite existing profiles', () => {
-  assert.match(community, /name="username" required minlength="2" maxlength="24"/);
+  assert.match(community, /name="username" required minlength="2" maxlength="96"/);
   assert.match(community, /core\.registerUser\(email, password, preferences, username, displayName\)/);
   assert.doesNotMatch(community, /auth\.signUp|Math\.random\(\)|metadata\.full_name/);
   assert.match(community, /if \(!selectedUsername\) return null;/);

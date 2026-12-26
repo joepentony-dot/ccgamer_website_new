@@ -77,6 +77,20 @@ test('deliberate distinct public username and display name reach actual shared s
   assert.equal(x.resets(),1);
 });
 
+test('signup sends canonical usernames and display names and handles username conflict safely', async()=> {
+  const x=setup();
+  x.fields.username='Se\u0301amus64';
+  x.fields.display_name='Se\u0301amus 64';
+  x.setResponse(async()=>({error:{code:'23505',message:'duplicate key value violates unique constraint "ccg_profiles_username_canonical_key"'}}));
+  await x.submit();
+  assert.equal(x.calls[0].options.data.username,'Séamus64');
+  assert.equal(x.calls[0].options.data.display_name,'Séamus 64');
+  assert.match(x.message.textContent,/public username is already in use/);
+  assert.doesNotMatch(x.message.textContent,/ccg_profiles_username_canonical_key/);
+  assert.equal(x.resets(),0);
+  assert.equal(x.button.disabled,false);
+});
+
 test('optional display name uses the deliberately selected username, never the private email',async()=>{
   const x=setup(); x.fields.display_name=''; await x.submit();
   assert.equal(x.calls[0].options.data.display_name,'RetroFan64');
