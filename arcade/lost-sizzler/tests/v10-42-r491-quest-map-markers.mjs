@@ -124,6 +124,11 @@ assert.deepEqual(directoryPreviews,[]);assert.equal(scans,0);
 assert.deepEqual(markers(staleLesson,lessonHost,world,explored,()=>{throw Error("invalid practice preview")}),[]);
 const lessonOffers=markers(lesson,lessonHost,world,explored,({npc})=>{assert.equal(npc.id,"main");return {action:"accept"}});
 assert.deepEqual(lessonOffers,[{x:2,y:2,kind:"offer"}]);
+const legacyLesson={...lesson,r349Contracts:{5:{stat:"shrines",goal:1,baseline:0}},stats:{shrines:1}};
+const validPracticeHost={...lessonHost,trainingFixture:{id:"quest-basics",npcId:"main",shrineId:"authored"},shrines:[{id:"authored",active:false}]};
+assert.deepEqual(markers(legacyLesson,validPracticeHost,world,explored),[{x:2,y:2,kind:"reward"}]);
+assert.deepEqual(markers(legacyLesson,{...validPracticeHost,r349Questgiver:{...primary,id:"substitute"}},world,explored),[],"legacy practice reward stays tied to authored NPC");
+assert.deepEqual(markers(legacyLesson,{...validPracticeHost,trainingFixture:{id:"quest-basics",shrineId:"authored"}},world,explored),[],"missing authored NPC identity never promises claim");
 assert.deepEqual(markers({...run,r349Contracts:{5:{...active,r492Completed:true}},r383ResidentContracts:{}},{...host,enteredRoomIds:[]},world,explored),[],"reward cue also requires entered chamber");
 assert.match(core,/KNOWN QUESTGIVER/);assert.match(core,/Discovered questgivers/);
 

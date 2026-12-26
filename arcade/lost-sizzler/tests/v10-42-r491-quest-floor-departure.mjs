@@ -31,7 +31,7 @@ const tests={
    const r={...run,tutorialSandbox:true,trainingChamber:"quest-basics",stats:{shrines:0}};
    const quest=q({stat:"shrines",baseline:0,encounterTargets:undefined});
    const row={floor:5,key:"5",quest,kind:"Questgiver"};
-   const h={...host,trainingFixture:{id:"quest-basics",shrineId:"authored"},shrines:[{id:"authored",active:true}]};
+   const h={...host,trainingFixture:{id:"quest-basics",npcId:"giver",shrineId:"authored"},shrines:[{id:"authored",active:true}]};
    assert.equal(api.state(r,h,world,row).status,"active");
    for(const shrines of [[],[{id:"substitute",active:true}],[{id:"authored",active:false}]]){
      h.shrines=shrines;const snapshot=JSON.stringify([r,h,quest]),s=api.state(r,h,world,row);
@@ -39,6 +39,13 @@ const tests={
    }
    h.shrines=[{id:"authored",active:true}];assert.equal(api.state(r,h,world,row).status,"active");
    h.shrines[0].active=false;r.stats.shrines=1;assert.equal(api.state(r,h,world,row).status,"ready");
+   // Legacy authored contracts have no saved r492Giver; the fixture still
+   // identifies the real NPC. A replacement cannot advertise an earned claim.
+   const replaced={...h,r349Questgiver:{...h.r349Questgiver,id:"wrong"}};
+   const missing=api.state(r,replaced,world,row);
+   assert.equal(missing.status,"giver-missing");assert.equal(missing.progress,1);assert.match(missing.hint,/completed objective remains recorded/i);
+   assert.equal(api.state(r,{...h,trainingFixture:{...h.trainingFixture,npcId:undefined}},world,row).status,"giver-missing");
+   assert.equal(api.state(r,h,world,row).status,"ready","restoring original fixture retains earned progress");
    assert.equal(api.state(run,host,world,{floor:5,quest:q({encounterTargets:["lost"]})}).status,"unavailable");
    assert.match(api.state(run,host,world,{floor:5,quest:q({encounterTargets:["lost"]})}).hint,/withdraw this quest/);
  },

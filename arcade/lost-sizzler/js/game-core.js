@@ -1312,7 +1312,7 @@ function r492JournalEntryState(runState,hostState,worldState,row,reachable){
   if(q.r492Withdrawn===true)return {goal,progress,status:"withdrawn",label:"QUEST WITHDRAWN — NO REWARD",hint:"Archived; speak to the questgiver for other available work."};
   if(q.claimed)return {goal,progress,status:"claimed",label:"REWARD COLLECTED",hint:""};
   if(!current)return {goal,progress,status:progress>=goal?"left-ready":"left-incomplete",label:progress>=goal?"FLOOR LEFT — REWARD UNCLAIMED":"FLOOR LEFT — QUEST UNFINISHED",hint:"This quest belongs to a previous floor."};
-  if(!r492QuestGiverPresent(runState,hostState,row))return {goal,progress,status:"giver-missing",label:progress>=goal?"QUEST COMPLETE — GIVER UNAVAILABLE":"QUESTGIVER UNAVAILABLE",hint:progress>=goal?"The original questgiver is unavailable. Your completed objective remains recorded.":runState.tutorialSandbox||runState.tutorial?"The training questgiver is unavailable. Restart this practice lesson to restore the required objective.":"The original questgiver is unavailable. You may withdraw this unfinished optional quest without a reward, or continue the campaign."};
+  if(!r492QuestGiverPresent(runState,hostState,row))return {goal,progress,status:"giver-missing",label:progress>=goal?"QUEST COMPLETE — GIVER UNAVAILABLE":"QUESTGIVER UNAVAILABLE",hint:progress>=goal?"The original questgiver is unavailable. Your completed objective remains recorded."+(runState.tutorialSandbox||runState.tutorial?" Restart this practice lesson to restore the questgiver.":""):runState.tutorialSandbox||runState.tutorial?"The training questgiver is unavailable. Restart this practice lesson to restore the required objective.":"The original questgiver is unavailable. You may withdraw this unfinished optional quest without a reward, or continue the campaign."};
   if(progress>=goal)return {goal,progress,status:"ready",label:"QUEST COMPLETE — CLAIM REWARD",hint:"Speak to "+(q.name||"the questgiver")+" before leaving the floor."};
   if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))return {goal,progress,status:"unavailable",label:"UNAVAILABLE",hint:runState.tutorialSandbox||runState.tutorial?"The required practice target is unavailable. Restart this practice lesson to restore it.":"Required targets are no longer available. Speak to the questgiver to withdraw this quest, or continue the campaign."};
   return {goal,progress,status:"active",label:"IN PROGRESS",hint:""};
@@ -1321,6 +1321,12 @@ function r492JournalEntryState(runState,hostState,worldState,row,reachable){
 // sanctuary slot. Old campaign saves without a giver ID retain their floor NPC.
 function r492QuestGiverPresent(runState,hostState,row){
   const q=row.quest,giver=q.r492Giver,floor=String(runState.floor);
+  // Even an older unbound shrine quest belongs to the authored lesson NPC.
+  // A replacement must not receive the claim location or completion prompt.
+  if(runState.tutorialSandbox&&runState.trainingChamber==="quest-basics"){
+    const npc=hostState?.r349Questgiver,fixture=hostState?.trainingFixture;
+    return Boolean(row.kind!=="Sanctuary resident"&&q.npcId==null&&q.stat==="shrines"&&fixture?.id==="quest-basics"&&fixture.npcId!=null&&npc&&npc.active!==false&&npc.id===fixture.npcId&&(giver?.id==null||String(npc.id)===String(giver.id)));
+  }
   if(row.kind==="Sanctuary resident"||q.npcId!=null){
     const residents=hostState?.r414Residents||[hostState?.r383Resident].filter(Boolean);
     const key=String(row.key??floor);

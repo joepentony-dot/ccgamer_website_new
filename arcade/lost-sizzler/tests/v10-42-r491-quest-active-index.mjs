@@ -38,7 +38,13 @@ const practice={floor:1,tutorialSandbox:true,trainingChamber:"quest-basics",r349
 for(const key of ["r383ResidentContracts","r382ContractHistory","r492WithdrawnContracts"])Object.defineProperty(practice,key,{get(){throw Error("practice read "+key)}});
 assert.deepEqual(make.active(practice).map(row=>row.quest.title),["authored"]);
 assert.deepEqual(make.all(practice).map(row=>row.quest.title),["authored"]);
-make.set(practice,{revision:0,r349Questgiver:{id:"practice",active:true}});make.track();assert.equal(make.reads(),1);assert.equal(practice.r349Contracts[1].r492Completed,true);
+const realPracticeHost={revision:0,r349Questgiver:{id:"practice",active:true},trainingFixture:{id:"quest-basics",npcId:"practice"}};
+make.set(practice,realPracticeHost);make.track();assert.equal(make.reads(),1);assert.equal(practice.r349Contracts[1].r492Completed,true);
+assert.deepEqual(make.notifications(),[["authored",true]]);
+const oldLesson={...practice,r349Contracts:{1:quest("legacy", {stat:"shrines",progress:1})}};
+make.set(oldLesson,{...realPracticeHost,r349Questgiver:{id:"replacement",active:true}});make.track();
+assert.deepEqual(make.notifications(),[["legacy",false]],"legacy authored completion cannot direct player to substituted NPC");
+assert.equal(oldLesson.r349Contracts[1].r492Completed,true);
 assert.deepEqual(make.active({floor:1,tutorialSandbox:true,trainingChamber:"quest-basics",r349Contracts:{1:quest("wrong type",{stat:"generators"})}}),[]);
 
 const history={floor:5,r349Contracts:{4:quest("old"),5:primary},r382ContractHistory:{5:[claimed]},r492WithdrawnContracts:{5:[withdrawn]}};

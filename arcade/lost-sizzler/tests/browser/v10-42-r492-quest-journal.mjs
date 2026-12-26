@@ -250,6 +250,19 @@ try{
  assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);
  await page.evaluate(()=>{sync();sync()});assert.equal(await banner.locator(".r492-quest-complete-copy>div").filter({hasText:"Forgotten Blessings"}).count(),1);
  j=await journal();assert.match(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);assert.doesNotMatch(await j.locator('[data-quest-status="ready"]').filter({hasText:"Forgotten Blessings"}).innerText(),/target remaining/);assert.match(await j.innerText(),/1\/1/);assert.match(await j.innerText(),/3 Gold/);assert.equal(await j.locator('[data-quest-status="ready"]').filter({hasText:"Forgotten Blessings"}).count(),1);assert.match(await j.innerText(),/before leaving the floor/i);
+ // Older authored records lack a saved giver binding. The lesson fixture
+ // still owns the claim; replacing its NPC must not lose earned progress.
+ const oldOwner=await page.evaluate(()=>{
+   const n=host.r349Questgiver,id=n.id,q=run.r349Contracts[String(run.floor)],binding=q.r492Giver,gold=run.gold;
+   try{
+     delete q.r492Giver;n.id=id+"-legacy-replacement";
+     const row={floor:run.floor,key:String(run.floor),quest:q,kind:"Questgiver"};
+     const state=r492JournalEntryState(run,host,world,row);
+     const pins=r492QuestMapMarkers(run,host,world,explored.get(p1.id)||new Set());
+     return {state:state.status,progress:state.progress,hint:state.hint,rewardPins:pins.filter(x=>x.kind==="reward").length,goldStable:gold===run.gold};
+   }finally{n.id=id;q.r492Giver=binding}
+ });
+ assert.equal(oldOwner.state,"giver-missing");assert.equal(oldOwner.progress,1);assert.match(oldOwner.hint,/restart this practice lesson/i);assert.equal(oldOwner.rewardPins,0);assert.equal(oldOwner.goldStable,true);
  // Even with an earned reward, a substituted NPC cannot open a claim.
  // Restore the exact owner synchronously, before any subsequent gameplay tick.
  await page.evaluate(()=>toggleInventory());await page.waitForTimeout(500);
