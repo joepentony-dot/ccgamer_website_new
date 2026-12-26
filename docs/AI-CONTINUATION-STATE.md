@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage NPC world-cue ownership (NOT live)
+
+- R491 nearby questgiver marks now respect original owner, active state, accepted ledger, follow-up and exact authored shrine. Unverified generated offers use neutral talk cues; real eligible offers remain on map/journal. No render-time flood fill. Ten R491 suites, R415 including R419 generated 180 cases, NPC sprite/merchant/marker checks including 72 rescue cases passed locally. Native test extended, not executed. R490 12/13 families, five of six final Chromium shards success, shard 2 running at inspection. No release, public unlock or spend.
+
 ## 26 December 2026 — Dungeon Carnage controller-accessible quest journal (NOT live)
 
 - R491 scopes the existing R49 menu adapter to the actual inventory/active subpanel, safely selects on stale focus, adds read-only quest journal focus with Left/Right page scroll, and preserves Up/Down navigation and existing action ownership. Ten targeted suites, 150/150 controller component tests, R49, R55, R51 and R487 contracts passed locally against the integrated candidate. Native desktop/mobile test expanded but not yet executed. R490 12/13 families, final Full Qualification two browser shards passed with four still pending at inspection. No release, public unlock or spend.

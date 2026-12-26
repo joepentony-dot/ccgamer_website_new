@@ -1410,7 +1410,7 @@ function r492RenderQuestJournal(){
     return `<article class="r492-quest-giver" data-quest-giver-id="${esc(g.id)}"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
   }).join("");
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");
-  body.innerHTML='<p>Controller: select controls with Up/Down; focus this reading area and use Left/Right to scroll.</p><h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Discovered questgivers on this floor</h3>'+(directory||'<p>Explore the floor to discover questgivers.</p>');
+  body.innerHTML='<p>Controller: select controls with Up/Down; focus this reading area and use Left/Right to scroll.</p><p>Nearby questgivers: i = speak, … = active contract, ? = reward ready. The full map marks confirmed offers.</p><h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Discovered questgivers on this floor</h3>'+(directory||'<p>Explore the floor to discover questgivers.</p>');
   for(const choice of body.querySelectorAll("[data-orphan-withdraw]"))choice.onclick=()=>{
     const row=rows[Number(choice.dataset.orphanWithdraw)];
     r492WithdrawMissingGiver(row,owner,hostOwner);
@@ -1428,7 +1428,7 @@ function r492ContractHudRows(runState,hostState){
   if(contract){
     const present=r492QuestGiverPresent(runState,hostState,{quest:contract,key:floor,kind:"Questgiver"});
     const progress=r349ContractProgress(runState,contract,hostState);
-    const status=contract.claimed?(!runState.tutorialSandbox&&present&&!history.length?"Reward collected · Return later for more work":"Reward collected"):!present?"Questgiver unavailable · See quest journal":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")";
+    const status=contract.claimed?(!runState.tutorialSandbox&&present&&!history.length?"Reward collected · Return later to ask about more work":"Reward collected"):!present?"Questgiver unavailable · See quest journal":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")";
     rows.push({id:"npc-contract-"+floor,label:contract.title+" — "+status,v:contract.claimed?1:0,t:1});
   }
   for(const [key,q] of Object.entries(runState.r383ResidentContracts||{})){

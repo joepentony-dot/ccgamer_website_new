@@ -128,6 +128,7 @@ try{
  const previewCosts=await page.evaluate(()=>{const body=document.getElementById("r492-quest-journal-body"),originalPlan=r418ContractPlan,originalReachable=r492ReachableRooms,originalHistory=r492JournalContracts,wasHidden=body.hidden;let previews=0,scans=0,historyReads=0;try{r418ContractPlan=(...args)=>{previews++;return originalPlan(...args)};r492ReachableRooms=(...args)=>{scans++;return originalReachable(...args)};r492JournalContracts=(...args)=>{historyReads++;return originalHistory(...args)};body.hidden=true;r492RenderQuestJournal();const closed={previews,scans,historyReads};body.hidden=false;r492RenderQuestJournal();return {closed,opened:{previews:previews-closed.previews,scans:scans-closed.scans,historyReads:historyReads-closed.historyReads}}}finally{r418ContractPlan=originalPlan;r492ReachableRooms=originalReachable;r492JournalContracts=originalHistory;body.hidden=wasHidden;r492RenderQuestJournal()}});
  assert.deepEqual(previewCosts.closed,{previews:0,scans:0,historyReads:0},"collapsed journal never computes offers or historical journal rows");assert.equal(previewCosts.opened.historyReads,1,"expanded journal constructs historical rows once");assert.ok(previewCosts.opened.previews>0);assert.equal(previewCosts.opened.scans,1,"expanded journal shares one fresh topology scan");
  assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
+ assert.equal(await page.evaluate(()=>r492QuestNpcCue(run,host,host.r349Questgiver,"quest")),"!","authored shrine supplies the exact confirmed world cue");
  await page.evaluate(()=>toggleInventory());
  // Native shrine refuses to consume an unaccepted training quest.
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1)});
@@ -139,6 +140,7 @@ try{
  // The inventory pauses the game. No quest completion or reward is forged.
  const ownerBefore=await page.evaluate(()=>{const n=host.r349Questgiver,gold=run.gold,active=n.active;n.active=false;r492RenderQuestJournal();return {gold,active}});
  assert.equal(await j.locator('[data-quest-status="giver-missing"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ assert.equal(await page.evaluate(()=>r492QuestNpcCue(run,host,host.r349Questgiver,"quest")),null,"inactive owner never emits a world cue");
  assert.match(await j.innerText(),/QUESTGIVER UNAVAILABLE/);
  assert.match(await j.innerText(),/Restart this practice lesson/);
  assert.equal(await j.locator("[data-orphan-withdraw]").count(),0,"authored training never offers withdrawal");
@@ -177,6 +179,7 @@ try{
  assert.deepEqual(await page.evaluate(()=>({mode,markers:window.CCGLostSizzlerSoloFullMapV141.state.questMarkers})),{mode:"playing",markers:[]});
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
  assert.equal(await page.evaluate(()=>run.r349Contracts[String(run.floor)].r492PracticeActivated),true);
+ assert.equal(await page.evaluate(()=>r492QuestNpcCue(run,host,host.r349Questgiver,"quest")),"?","earned reward cue belongs to original giver");
  await page.waitForSelector("#r492-quest-complete");const banner=page.locator("#r492-quest-complete");
  assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);
  await page.evaluate(()=>{sync();sync()});assert.equal(await banner.locator(".r492-quest-complete-copy>div").filter({hasText:"Forgotten Blessings"}).count(),1);
@@ -184,8 +187,8 @@ try{
  // Even with an earned reward, a substituted NPC cannot open a claim.
  // Restore the exact owner synchronously, before any subsequent gameplay tick.
  await page.evaluate(()=>toggleInventory());await page.waitForTimeout(500);
- const wrongOwner=await page.evaluate(()=>{const n=host.r349Questgiver,id=n.id,gold=run.gold;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;try{n.id=id+"-wrong-owner";return {opened:r349QuestgiverInteraction(p1),before:gold,after:run.gold,dialogue:Boolean(r418Dialogue)}}finally{n.id=id}});
- assert.deepEqual(wrongOwner,{opened:false,before:wrongOwner.before,after:wrongOwner.before,dialogue:false});
+ const wrongOwner=await page.evaluate(()=>{const n=host.r349Questgiver,id=n.id,gold=run.gold;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;try{n.id=id+"-wrong-owner";return {cue:r492QuestNpcCue(run,host,n,"quest"),opened:r349QuestgiverInteraction(p1),before:gold,after:run.gold,dialogue:Boolean(r418Dialogue)}}finally{n.id=id}});
+ assert.deepEqual(wrongOwner,{cue:null,opened:false,before:wrongOwner.before,after:wrongOwner.before,dialogue:false});
  await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
  await page.getByRole("button",{name:"CLAIM REWARD",exact:true}).click();
  await page.waitForFunction(()=>mode==="menu",null,{timeout:10000});
@@ -211,11 +214,12 @@ try{
      p1.x=p1.rx=cell.x;p1.y=p1.ry=cell.y;
      const plan=r418ContractPlan(p1,{npc,kind:"quest"});
      if(plan?.action!=="accept"||!r349QuestgiverInteraction(p1))continue;
-     return {floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold};
+     return {floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")};
    }
    return null;
  });
  assert.ok(campaignOffer,"generated campaign must offer an eligible actual quest");
+ assert.equal(campaignOffer.cue,"i","world proximity prompts conversation; the map/journal provide precise offer eligibility");
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
  j=await journal();
  const campaignCard=j.locator('[data-quest-status="active"]').filter({hasText:campaignOffer.title});

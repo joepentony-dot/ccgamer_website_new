@@ -4908,6 +4908,25 @@ function drawMerchantNpc(t,s,col){
   ctx.fillStyle=v.trim;ctx.fillRect(-3,5,6,5);ctx.fillStyle="#11131a";ctx.font='bold 5px "Courier New"';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(t.shopType==="entrance"?"S":"$",0,8);
   ctx.restore()
 }
+// World markers are lightweight conversation cues, not speculative offers.
+// The journal/map perform the real floor eligibility preview when opened;
+// the renderer must never flood-fill a dungeon or compile a catalogue per frame.
+function r492QuestNpcCue(runState,hostState,npc,kind){
+  if(!runState||!npc||npc.active===false||runState.daily||runState.specialMode||runState.tutorial)return null;
+  const resident=kind==="resident",floor=String(runState.floor),practice=!resident&&runState.tutorialSandbox&&runState.trainingChamber==="quest-basics"&&hostState.trainingFixture?.id==="quest-basics"&&npc.id===hostState.trainingFixture.npcId;
+  if(resident?(!npc.active||runState.tutorialSandbox||!(hostState.r414Residents||[hostState.r383Resident]).includes(npc)):(npc!==hostState.r349Questgiver||runState.tutorialSandbox&&!practice||!practice&&runState.floor<2))return null;
+  const key=resident?String(npc.contractKey||floor):floor,q=(resident?runState.r383ResidentContracts:runState.r349Contracts)?.[key];
+  // A replacement NPC, or another resident sharing a legacy key, cannot
+  // advertise the previous owner's progress or reward.
+  if(q&&(q.r492Withdrawn||resident&&String(q.npcId)!==String(npc.id)||q.r492Giver?.id&&String(q.r492Giver.id)!==String(npc.id)))return null;
+  if(q&&!q.claimed)return r349ContractProgress(runState,q,hostState)>=q.goal?"?":"…";
+  if(q?.claimed&&(resident||practice||!q.r382Departed||(runState.r382ContractHistory?.[floor]||[]).length))return null;
+  // Authored practice has one exact, cheaply verifiable target. A generated
+  // floor's fresh offer remains unconfirmed until speaking or opening the
+  // journal/map; show a neutral talk cue instead of a false exclamation.
+  if(practice)return r492PracticeShrine(hostState,null)?.active===true?"!":"i";
+  return "i";
+}
 function drawSpecialObjects(){
   const instructor=host.r413Instructor;
   if(run?.tutorialSandbox&&world?.r413Training&&instructor?.active&&visibleTo(focus,instructor.x,instructor.y)&&tileInRenderView(instructor.x,instructor.y,2)){
@@ -4916,15 +4935,15 @@ function drawSpecialObjects(){
     if(md(instructor,focus)<=2)r416NpcMarker(s,P.gold,"i");
   }
   const questNpc=host.r349Questgiver;
-  if(questNpc&&(run?.floor>=2||run?.tutorialSandbox&&run.trainingChamber==="quest-basics")&&visibleTo(focus,questNpc.x,questNpc.y)&&tileInRenderView(questNpc.x,questNpc.y,2)){
-    const spec=r349ContractSpec(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"?5:run.floor),q=run.r349Contracts?.[String(run.floor)],s=ws(questNpc.x,questNpc.y),ready=q&&!q.claimed&&r349ContractProgress(run,q)>=q.goal;
+  if(questNpc&&questNpc.active!==false&&(run?.floor>=2||run?.tutorialSandbox&&run.trainingChamber==="quest-basics")&&visibleTo(focus,questNpc.x,questNpc.y)&&tileInRenderView(questNpc.x,questNpc.y,2)){
+    const spec=r349ContractSpec(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"?5:run.floor),s=ws(questNpc.x,questNpc.y);
     if(!r381DrawNpc(questNpc,s,P.gold,R381_QUEST_ART[spec.name]||spec.role))if(!drawR286NpcArtist(questNpc,s,P.gold,spec.role))drawMerchantNpc(questNpc,s,P.gold);
-    if(md(questNpc,focus)<=2&&(!q?.claimed||(!run.tutorialSandbox&&!run.r382ContractHistory?.[String(run.floor)]?.length)))r416NpcMarker(s,ready?P.green:P.gold,ready?"?":q&&!q.claimed?"…":"!");
+    if(md(questNpc,focus)<=2){const cue=r492QuestNpcCue(run,host,questNpc,"quest");if(cue)r416NpcMarker(s,cue==="?"?P.green:P.gold,cue)}
   }
   for(const resident of host.r414Residents||[host.r383Resident].filter(Boolean))if(resident?.active&&visibleTo(focus,resident.x,resident.y)&&tileInRenderView(resident.x,resident.y,2)){
-    const spec=r349ContractSpec(resident.contractFloor),q=run.r383ResidentContracts?.[resident.contractKey||String(run.floor)],s=ws(resident.x,resident.y),ready=q&&!q.claimed&&r349ContractProgress(run,q,host)>=q.goal;
+    const spec=r349ContractSpec(resident.contractFloor),s=ws(resident.x,resident.y);
     if(!r381DrawNpc(resident,s,P.green,R381_QUEST_ART[spec.name]||spec.role))drawMerchantNpc(resident,s,P.green);
-    if(md(resident,focus)<=2&&!q?.claimed)r416NpcMarker(s,ready?P.green:P.gold,ready?"?":q?"…":"!");
+    if(md(resident,focus)<=2){const cue=r492QuestNpcCue(run,host,resident,"resident");if(cue)r416NpcMarker(s,cue==="?"?P.green:P.gold,cue)}
   }
   const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=2)r416NpcMarker(s,col,merchantInteractionLabel(t))}
   for(const c of host.deathCaches||[])if(c.active&&visibleTo(focus,c.x,c.y)){const s=ws(c.x,c.y);ctx.save();ctx.fillStyle="#2a1c31";ctx.strokeStyle=P.red;ctx.lineWidth=2;ctx.shadowColor=P.red;ctx.shadowBlur=9;ctx.fillRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.strokeRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.fillStyle=P.white;ctx.fillRect(s.x+10,s.y+12,C.tile-20,3);ctx.fillStyle=P.red;ctx.fillRect(s.x+C.tile/2-2,s.y+18,4,5);ctx.restore();if(md(c,focus)<=3)label("DEATH CACHE — RECOVER SCORE, XP & LOOT",s,P.red)}
