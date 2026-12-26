@@ -2303,12 +2303,55 @@ function updateFloorObjective(){
   updateQuests()
 }
 
+// R492: late-floor ambient events are real, bounded gameplay changes.
+// Preserve the established event cadence and the existing early-floor mix.
+function r492LateRoomEvent(roll){
+  if(Number(run?.floor||1)<8||run?.tutorialSandbox||host.trainingFixture||
+    host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
+    (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
+    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared))return false;
+  const living=localPlayers().filter(p=>p&&p.health>0);
+  if(!living.length)return false;
+  if(roll<.80){
+    if(!Number.isFinite(run.alert)||run.alert<=0)return false;
+    const reduction=Math.min(14,run.alert);
+    run.alert-=reduction;host.alertLevel=run.alert;
+    showToast("PATROL LULL","The patrols have fallen quiet. Dungeon alert has eased.","cyan",6500);
+    return true;
+  }
+  if(roll<.88){
+    // Only an existing, powered, ordinary nest; never create or revive one.
+    const eligible=(host.generators||[]).filter(g=>g&&g.alive===true&&g.powered===true&&
+      /^gen\d+$/.test(String(g.id))&&g.roomId!==host.sigilRoomId&&
+      Number.isFinite(g.spawnCooldown)&&g.spawnCooldown>=0&&g.spawnCooldown<12000);
+    const nest=eligible.reduce((best,g)=>!best||g.spawnCooldown<best.spawnCooldown?g:best,null);
+    if(!nest)return false;
+    nest.spawnCooldown=12000;
+    showToast("NEST DORMANCY","An ordinary monster nest has gone dormant. Its next spawn is delayed.","cyan",6500);
+    return true;
+  }
+  if(roll<.96){
+    let gained=0;
+    for(const p of living){
+      if(!Number.isFinite(p.torchMs)||p.torchMs<=0)continue;
+      const cap=Number(C.player.torchMs)+Math.max(0,Number(p.torchBonusMs)||0)+Math.max(0,Number(PGR.wearableTorchBonus?.(p))||0);
+      if(!Number.isFinite(cap))continue;
+      const add=Math.min(6000,Math.max(0,cap-p.torchMs));
+      p.torchMs+=add;gained+=add;
+    }
+    if(!gained)return false;
+    showToast("EMBER RESURGENCE","Active flames recover up to six seconds of light. Reserve torches are unchanged.","gold",6500);
+    return true;
+  }
+  return false;
+}
 function updateRoomEvents(dt){
   if(run?.tutorialSandbox&&world?.r413Training)return;
   host.nextEvent=(host.nextEvent||30000)-dt;if(host.nextEvent>0)return;host.nextEvent=42000+Math.random()*28000;const r=Math.random();
   if(r<.25){const live=(host.generators||[]).filter(g=>g.alive);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
   else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of host.enemies.filter(e=>e.alive&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}
   else if(r<.72){const room=world.rooms[Math.floor(Math.random()*world.rooms.length)];if(room&&!room.optional){const q=r423LocalLootCell({x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)});if(!q)return;host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared somewhere in the explored dungeon.","cyan",6500)}}
+  else if(r492LateRoomEvent(r)){/* handled by the bounded late-floor event owner */}
   else{showToast("THE DUNGEON SHIFTS","Lights flicker, mechanisms turn and the patrol pattern changes. Nothing here intends to stay static.","gold",6500);run.alert=Math.min(100,run.alert+8)}host.revision++;
 }
 function processAchievements(){if(!run)return;PGR.checkAchievements(run,p1);const a=run.achievementQueue.shift();if(a)showToast("ACHIEVEMENT UNLOCKED",a.title,"gold",7600)}

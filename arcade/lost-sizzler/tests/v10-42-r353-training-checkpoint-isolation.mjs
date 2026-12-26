@@ -702,3 +702,5 @@ await import("./v10-42-r492-late-gallery-mechanisms.mjs");
 await import("./v10-42-r492-gloom-prism.mjs");
 await import("./v10-42-r492-prism-survey.mjs");
 await import("./v10-42-r492-aegis-lattice.mjs");
+
+await import("./v10-42-r492-late-room-events.mjs");
