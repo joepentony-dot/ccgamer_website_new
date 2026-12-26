@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
+const coreSource=fs.readFileSync(new URL("../js/game-core.js",import.meta.url),"utf8");
+const purposeSource=fs.readFileSync(new URL("../js/v10-42-warden-purpose-overhaul.js",import.meta.url),"utf8");
 const source=fs.readFileSync(new URL("../js/v10-42-warden-charge-routes.js",import.meta.url),"utf8");
 const progressionSource=fs.readFileSync(new URL("../js/progression.js",import.meta.url),"utf8");
 let tick=null;
@@ -9,7 +11,8 @@ const toasts=[];
 const player={inventory:[],banishmentEssence:0,forceFull:false};
 const run={floor:2,stats:{},v142SealFragments:0,v142WardenFloors:{}};
 let host={generators:[{id:"g2",alive:true}],arenas:[],shrines:[]};
-const UI={quickSpecials:{textContent:"WARD BREAK 0"}};
+const trackedText=value=>({value,writes:0,get textContent(){return this.value},set textContent(text){this.value=String(text);this.writes++}});
+const UI={quickSpecials:trackedText("WARD BREAK 0")};
 const progression={
   firstInventory(p,kind){return (p.inventory||[]).findIndex(item=>item?.kind===kind)},
   inventoryCanAdd(p){return !p.forceFull},
@@ -178,5 +181,52 @@ assert.equal(context.run.v142WardChargeRoutes["3"].delivered,true);
 assert.equal(context.run.v142WardChargeRoutes["3"].rewardType,"essence");
 tick();
 assert.equal(player.banishmentEssence,3,"No conversion may be repeated after delivery");
+
+
+// Timed route maintenance must not replace a steady HUD or misread a route-only
+// readout as an active effect. An authored practice run owns its own lesson.
+const steady=UI.quickSpecials.writes;
+for(let i=0;i<25;i++)tick();
+assert.equal(UI.quickSpecials.writes,steady,"25 unchanged route scans must not write text");
+UI.quickSpecials.textContent="WARD ROUTE: STALE";
+tick();assert.equal(UI.quickSpecials.textContent,"WARD ROUTE: MEMORY VAULT → +1 ESSENCE","replace an old route at the start of the readout, do not append");
+const practice={floor:4,tutorialSandbox:true,trainingChamber:"quest-basics",stats:{},v142WardChargeRoutes:{"2":{floor:2,unlocked:true,pending:true,delivered:false}}};
+context.run=practice;context.host={shrines:[{active:false}]};player.inventory=[];player.banishmentEssence=0;
+UI.quickSpecials.textContent="TORCH 20s • WARD ROUTE: STALE • RESERVED F2";
+const savedPractice=JSON.stringify(practice),practiceToasts=toasts.length;
+tick();assert.equal(UI.quickSpecials.textContent,"TORCH 20s","practice shows actual effects without campaign route or reservation");
+assert.equal(JSON.stringify(practice),savedPractice,"practice cannot consume stale campaign route records or initialise new ones");
+assert.equal(player.inventory.length,0);assert.equal(player.banishmentEssence,0);assert.equal(toasts.length,practiceToasts);
+assert.equal(api.unlockRoute(4,context.host,practice),false);
+assert.equal(api.deliverRoute(2,player,practice),false);
+assert.equal(api.deliverPendingRoutes(player,practice),0);
+assert.equal(JSON.stringify(practice),savedPractice);
+
+// Execute actual base assignment, actual Warden purpose sync decorator and
+// complete charge route owner in installed order, supplying controlled state.
+const helperStart=coreSource.indexOf("function r492HudText("),helperEnd=coreSource.indexOf("function sync(){",helperStart);
+const coreWrite=coreSource.match(/(?:UI\.quickSpecials\.textContent=|r492WriteHudText\(UI\.quickSpecials,)badges\.join\(" · "\)\|\|"NO ACTIVE BUFFS"\)?/)?.[0];
+const purposeStart=purposeSource.indexOf("  if(baseSync){"),purposeEnd=purposeSource.indexOf("  if(baseTriggerTimed)",purposeStart);
+assert.ok(helperStart>=0&&helperEnd>helperStart&&coreWrite&&purposeEnd>purposeStart);
+const hud=trackedText(""),fixturePlayer={inventory:[{kind:"banishment"}]},fixtureRun={floor:2,stats:{}},fixture={window:{CCG_CONFIG:{maxFloors:15},CCGProgression:progression},UI:{quickSpecials:hud},run:fixtureRun,host:{generators:[{alive:true}]},p1:fixturePlayer,mode:"playing",console,clearInterval(){},addEventListener(){},setInterval(){return 1}};
+let badges=["BANISH ×1","TORCH 20s"];
+fixture.getBadges=()=>badges;
+vm.createContext(fixture);
+vm.runInContext(coreSource.slice(helperStart,helperEnd)+`
+ function sync(){const badges=getBadges();${coreWrite};return "base receipt"}
+ const PROG={inventoryKindCount:p=>p.inventory.length},currentPlayer=()=>p1,banishmentStateV142=()=>null;
+ (function(){const baseSync=sync;${purposeSource.slice(purposeStart,purposeEnd)}})();
+`,fixture);
+vm.runInContext(source,fixture);
+assert.equal(fixture.sync(),"base receipt");
+assert.equal(hud.value,"WARD BREAK ×1 · TORCH 20s • WARD ROUTE: DESTROY GENERATOR");
+const syncWrites=hud.writes;
+for(let i=0;i<25;i++)fixture.sync();
+assert.equal(hud.writes,syncWrites,"cooperating HUD writers publish no unchanged intermediate text");
+badges=["BANISH ×1","TORCH 19s"];fixture.sync();
+assert.equal(hud.writes,syncWrites+1);assert.match(hud.value,/TORCH 19s/);
+fixtureRun.tutorialSandbox=true;fixtureRun.trainingChamber="death-stalker";fixture.sync();
+assert.equal(hud.value,"WARD BREAK ×1 · TORCH 19s","authored Warden lesson retains its real charge and active buffs");
+assert.equal(hud.r492HudStage,undefined);
 
 console.log("PASS v10-42 Warden charge routes contract");

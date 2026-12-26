@@ -131,11 +131,12 @@ try{
  });
  assert.deepEqual(steadyKeyring,{sameNode:true,sameText:true,mutations:0,stageReleased:true});
  const stableReadouts=await page.evaluate(()=>{
-   sync();const nodes=[UI.keys,UI.room,UI.mission],before=nodes.map(n=>[n.firstChild,n.textContent]),observers=nodes.map(n=>{const o=new MutationObserver(()=>{});o.observe(n,{childList:true,characterData:true,subtree:true});return o});
+   sync();const nodes=[UI.keys,UI.room,UI.mission,UI.quickSpecials],before=nodes.map(n=>[n.firstChild,n.textContent]),observers=nodes.map(n=>{const o=new MutationObserver(()=>{});o.observe(n,{childList:true,characterData:true,subtree:true});return o});
    try{for(let i=0;i<10;i++)sync();return {stable:nodes.every((n,i)=>n.firstChild===before[i][0]&&n.textContent===before[i][1]),mutations:observers.reduce((count,o)=>count+o.takeRecords().length,0),stagesReleased:nodes.every(n=>n.r492HudStage===undefined)}}
    finally{for(const o of observers)o.disconnect()}
  });
  assert.deepEqual(stableReadouts,{stable:true,mutations:0,stagesReleased:true});
+ assert.doesNotMatch(await page.evaluate(()=>UI.quickSpecials.textContent),/WARD ROUTE:|RESERVED F[0-9]/,"authored quest practice must not advertise campaign field routes");
  async function journal(){
    await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
    const button=page.locator("#r492-quest-journal-toggle");await button.waitFor();
