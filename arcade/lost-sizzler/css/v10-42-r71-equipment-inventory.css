@@ -929,3 +929,34 @@
 #r492-quest-journal-toggle:focus-visible,#r492-quest-journal-body:focus-visible{outline:2px solid #f8dfa1;outline-offset:3px}
 
 .r492-quest-card[data-quest-status="withdrawn"] .r492-quest-status{color:#c8c2b6!important}
+
+
+/* R491 journal view: explicitly own every desktop grid row. The equipment
+   grid is not a second focusable panel underneath the expanded reader. */
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]{
+  grid-template-rows:auto auto auto minmax(0,1fr) auto!important;
+}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>.mobile-panel-head{grid-row:1!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>#r492-quest-journal{grid-row:2!important;margin:0}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>#inventory-mobile-notice{grid-row:3!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>.r71-inventory-layout{grid-row:4!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>.inventory-footer-actions{grid-row:5!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"]{
+  grid-template-rows:auto minmax(0,1fr) auto!important;
+}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"]>.mobile-panel-head{grid-row:1!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"]>#r492-quest-journal{
+  grid-row:2!important;display:grid;grid-template-rows:auto minmax(0,1fr);
+  min-height:0;min-width:0;margin:0;flex:1 1 0!important;
+}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"]>#inventory-mobile-notice,
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"]>.r71-inventory-layout{display:none!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"]>.inventory-footer-actions{grid-row:3!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"] #r492-quest-journal-body{
+  min-height:0;min-width:0;max-height:none;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;overscroll-behavior:contain;
+}
+/* Narrow non-touch panels have auto height. Retain a bounded reader while
+   the R213 fixed-height touch panel uses its available flex space. */
+@media(max-width:900px){
+  body:not(.v104-touch-device) #inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"] #r492-quest-journal-body{max-height:60dvh}
+}

@@ -87,11 +87,30 @@ try{
  }
  let j=await journal();
  const toggle=page.locator("#r492-quest-journal-toggle");
+ async function journalGeometry(){
+   return page.evaluate(()=>{
+     const panel=document.querySelector("#inventory-panel .inventory-panel"),rect=e=>{const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,height:b.height,width:b.width,visible:e.getClientRects().length>0}};
+     return {view:panel.dataset.r492JournalView,panel:rect(panel),header:rect(panel.querySelector(".mobile-panel-head")),toggle:rect(panel.querySelector("#r492-quest-journal-toggle")),reader:rect(panel.querySelector("#r492-quest-journal-body")),notice:rect(panel.querySelector("#inventory-mobile-notice")),equipment:rect(panel.querySelector(".r71-inventory-layout")),footer:rect(panel.querySelector(".inventory-footer-actions")),returnButton:rect(panel.querySelector("#inventory-close-top"))};
+   });
+ }
+ function assertJournalView(g){
+   assert.equal(g.view,"journal");assert.equal(g.equipment.visible,false,"equipment controls are excluded from expanded journal focus");
+   assert.equal(g.notice.visible,false);assert.ok(g.reader.height>100&&g.reader.width>100,"reader has real independent viewport");
+   assert.ok(g.toggle.bottom<=g.reader.top+2&&g.reader.bottom<=g.panel.bottom+2,"journal reader fits below its toggle within inventory");
+   assert.ok(g.returnButton.visible&&g.returnButton.bottom<=g.panel.bottom+2,"persistent Back to Game remains available");
+ }
+ assertJournalView(await journalGeometry());
+ assert.match(await toggle.innerText(),/BACK TO EQUIPMENT & INVENTORY/);
  const beforeInput=await page.evaluate(()=>({x:p1.x,y:p1.y,mana:p1.mana,mode}));
  await toggle.focus();await page.keyboard.press("Space");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").hidden);
  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+ const equipmentGeometry=await journalGeometry();
+ assert.equal(equipmentGeometry.view,"inventory");assert.ok(equipmentGeometry.notice.visible&&equipmentGeometry.equipment.visible);
+ assert.ok(equipmentGeometry.header.bottom<=equipmentGeometry.toggle.top+2&&equipmentGeometry.toggle.bottom<=equipmentGeometry.notice.top+2&&equipmentGeometry.notice.bottom<=equipmentGeometry.equipment.top+2,"header, journal toggle, notice and equipment occupy ordered distinct rows");
+ if(!mobile)assert.ok(equipmentGeometry.equipment.height>100&&equipmentGeometry.footer.bottom<=equipmentGeometry.panel.bottom+2,"desktop inventory is not clipped by implicit rows");
  await page.keyboard.press("Space");await page.waitForFunction(()=>!document.getElementById("r492-quest-journal-body").hidden);
  assert.equal(await toggle.getAttribute("aria-expanded"),"true");
+ assertJournalView(await journalGeometry());
  assert.equal(await j.getAttribute("role"),"region");assert.equal(await j.getAttribute("tabindex"),"0");
  await j.focus();
  if(await j.evaluate(e=>e.scrollHeight>e.clientHeight+2)){
