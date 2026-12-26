@@ -1,14 +1,19 @@
 // A deliberately synthetic design rehearsal; no real catalogue or YouTube connection.
 import {createRehearsal,fixtureCommand,operatorProjection,overlayProjection,archiveProjection,remainingHours} from './operator-fixture.mjs';
+import {recordCompletedFixture,hallOfFame,createChampionRehearsal,qualifyDemoChampions} from './history-fixture.mjs';
 const $=s=>document.querySelector(s);
 if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   $('#blocked').hidden=false;
 }else{
-  let session,chosen,selected;
+  let session,chosen,selected,sequence=0,history=[],seeds=[];
   const element=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;};
   function reset(){
     const n=Number($('#size').value);
-    session=createRehearsal(n,Number($('#hours').value));selected='R1M1';
+    session=createRehearsal(n,Number($('#hours').value),{id:'fixture-cup-'+(++sequence)});
+    resetView();
+  }
+  function resetView(){
+    selected='R1M1';seeds=[];
     chosen=matchMedia('(max-width:640px)').matches?'R1':'all';
     $('#round').replaceChildren();for(const [id,name] of [['all','All rounds'],...project().groups.map(g=>[g.id,g.name])]){
       const o=element('option','',name);o.value=id;$('#round').append(o);
@@ -50,11 +55,26 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
         element('span','overlay-count',p.votes===null?'—':p.votes+' votes'));
       players.append(box);}
     frame.append(players,element('p','overlay-footer',card.status==='voting'?remainingHours(card.remainingMs)+' simulated hours remaining':card.status==='rematch'?'24-hour rematch required':card.status==='decided'?'Winner revealed':statuses[card.status]));
-    const archive=archiveProjection(session),history=$('#history');
-    history.hidden=!archive;history.replaceChildren();
-    if(archive)history.append(element('h2','','Completed tournament record'),
+    const archive=archiveProjection(session),record=$('#history');
+    record.hidden=!archive;record.replaceChildren();
+    if(archive){history=recordCompletedFixture(history,session);record.append(element('h2','','Completed tournament record'),
       element('p','',archive.size+' entrants · '+archive.matches+' matches · '+archive.rematches+' rematches'),
-      element('p','','Champion: '+archive.podium.champion+' · Runner-up: '+archive.podium.runnerUp+' · Third: '+archive.podium.third+' · Fourth: '+archive.podium.fourth));
+      element('p','','Champion: '+archive.podium.champion+' · Runner-up: '+archive.podium.runnerUp+' · Third: '+archive.podium.third+' · Fourth: '+archive.podium.fourth));}
+    renderHistory();
+  }
+  function renderHistory(){
+    const rows=hallOfFame(history),eligible=rows.filter(r=>r.genreTitles>0);
+    $('#history-summary').textContent=history.length+' completed fixture tournaments · '+eligible.length+' unique qualifying champions';
+    const list=$('#hall-list');list.replaceChildren();
+    for(const r of rows){const line=element('li','hall-row');
+      line.append(element('strong','',r.title),element('span','',r.genreTitles+' genre titles · '+r.championshipTitles+' championship titles'));list.append(line);}
+    const size=Number($('#champion-size').value);
+    $('#preview-seeds').disabled=eligible.length<size;
+    $('#seed-list').replaceChildren();
+    for(const key of seeds)$('#seed-list').append(element('li','',eligible.find(e=>e.key===key).title));
+    const active=session.state.matches.some(m=>m.attempts.length)&&!archiveProjection(session);
+    $('#start-championship').disabled=seeds.length!==size||active;
+    $('#seed-status').textContent=active?'Finish or reset the active demo before starting a championship.':seeds.length?'Review the displayed seed order before starting.':'Select a field size and preview qualifying seeds.';
   }
   function render(revealed){
     const model=project(), root=$('#bracket');root.replaceChildren();root.dataset.single=String(chosen!=='all');
@@ -81,6 +101,18 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     for(const id of ['#reveal','#tie','#finish'])$(id).disabled=!nextMatch();
     renderOperator();
   }
+  $('#champion-size').addEventListener('change',()=>{seeds=[];renderHistory();});
+  $('#generate-qualifiers').addEventListener('click',()=>{
+    history=qualifyDemoChampions(history,Number($('#champion-size').value));seeds=[];renderHistory();
+    $('#status').textContent='Synthetic qualifying cups completed by the fixture engine.';
+  });
+  $('#preview-seeds').addEventListener('click',()=>{
+    seeds=hallOfFame(history).filter(r=>r.genreTitles>0).slice(0,Number($('#champion-size').value)).map(r=>r.key);renderHistory();
+  });
+  $('#start-championship').addEventListener('click',()=>{
+    session=createChampionRehearsal(history,{id:'fixture-cup-'+(++sequence),keys:seeds,hours:Number($('#hours').value)});
+    $('#size').value=String(session.entries.length);resetView();$('#status').textContent='Synthetic Champion of Champions started.';
+  });
   $('#size').addEventListener('change',reset);
   $('#hours').addEventListener('change',reset);
   $('#operator-match').addEventListener('change',()=>{selected=$('#operator-match').value;renderOperator();});
