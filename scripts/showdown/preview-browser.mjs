@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const root=new URL('./',import.meta.url);
-const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','operator-fixture.mjs':'text/javascript','history-fixture.mjs':'text/javascript'};
+const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','operator-fixture.mjs':'text/javascript','history-fixture.mjs':'text/javascript','prediction-fixture.mjs':'text/javascript'};
 const server=createServer(async(req,res)=>{
  const name=req.url==='/'?'index.html':req.url.slice(1);
  if(!Object.hasOwn(types,name)){res.writeHead(404).end();return;}
@@ -24,6 +24,12 @@ try{
    await page.locator('#size').selectOption(String(n));
    await page.locator('#round').selectOption('R1');
    assert.equal(await page.locator('.match').count(),n/2);
+   await page.locator('#predict-a').click();
+   assert.match(await page.locator('#prediction-status').textContent(),/Your pick: A/);
+   assert.equal(await page.locator('#predict-b').isDisabled(),true);
+   await page.locator('#prediction-profile').selectOption('demo-fan-2');
+   assert.equal(await page.locator('#predict-b').isDisabled(),false);
+   await page.locator('#prediction-profile').selectOption('demo-fan-1');
    await page.getByRole('button',{name:'Open fixture vote'}).click();
    assert.equal(await page.locator('#overlay').getAttribute('data-status'),'voting');
    assert.equal(await page.locator('#operator-b').isDisabled(),true);
