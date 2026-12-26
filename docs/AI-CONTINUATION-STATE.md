@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge local stream overlay (draft #3460)
+
+- Same feature branch; local browser-source style silent read-only overlay, five-minute host-controlled capability, no answer identifiers/cue/receipt or viewer-driven score/round changes. 71/71 local Node tests and syntax checks pass. Native browser unavailable (missing Chromium binary), actual OBS/Streamer.bot unverified, no independent release approval/CI, no real soundtrack approvals or live scoring. Main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Retain all production gates, no additional workflows/schedules/paid expenditure. See docs/ai-work/music-challenge.md.
+
 ## 26 December 2026 — Music Challenge second mode and responsive presentation (draft #3460)
 
 - Same draft, prior head `cbb235607bd9609649157b2d55469c737b3a51b5`, current main unchanged. Guess the Composer fictional fixture mode with authoritative session-bound selection, retro responsive loopback UI, mode switching and 68/68 Node tests. Native browser remains unavailable; no real audio, rank, public layout, route, database or schedule. See [workstream](ai-work/music-challenge.md).

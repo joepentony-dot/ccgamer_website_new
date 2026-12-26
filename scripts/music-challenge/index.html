@@ -31,7 +31,7 @@
 <div class="controls"><button id="start">Start challenge</button><button id="replay" disabled>Replay signal</button><button id="hint" disabled>Show text cue</button><button id="next" disabled>Next round</button></div>
 <div id="answers" class="grid" aria-label="Answer choices"></div>
 </section>
-<aside aria-labelledby="practice-heading" class="samples-panel"><h2 id="practice-heading">Signal library</h2><p>Learn the fictional names before starting. Listen or read the pulse count.</p><div id="samples" class="grid"></div></aside>
+<aside aria-labelledby="practice-heading" class="samples-panel"><h2 id="practice-heading">Signal library</h2><p>Learn the fictional names before starting. Listen or read the pulse count.</p><div id="samples" class="grid"></div><section class="stream-panel" aria-labelledby="stream-heading"><h2 id="stream-heading">Local stream overlay</h2><p>Read-only browser source for OBS. The host plays the sound; the overlay is silent.</p><div class="controls"><button id="overlay-open" disabled>Create overlay link</button><button id="overlay-close" disabled>Close overlay</button></div><label for="overlay-url">Browser source URL</label><input id="overlay-url" readonly value="" placeholder="Create a local link" aria-label="Browser source URL"><p id="overlay-status" role="status"></p></section></aside>
 </div>
 </main>
 </body>

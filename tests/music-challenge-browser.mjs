@@ -15,6 +15,15 @@ try{
     page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
     await page.goto(server.origin);
     await page.getByRole('button',{name:'Start challenge'}).click();
+    await page.getByRole('button',{name:'Create overlay link'}).click();
+    await page.waitForFunction(()=>document.querySelector('#overlay-url').value.includes('/overlay#'));
+    const overlay=await browser.newPage({viewport:{width,height:850}});
+    overlay.on('pageerror',error=>failures.push(error.message));
+    overlay.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
+    await overlay.goto(await page.locator('#overlay-url').inputValue());
+    await overlay.getByRole('heading',{name:'Guess the Game'}).waitFor();
+    assert.equal(await overlay.locator('#choices > div').count(),4);
+    assert.doesNotMatch(await overlay.locator('#message').textContent(),/Answer:/);
     await page.getByRole('button',{name:'Show text cue'}).click();
     await page.getByText(/Text cue:/).waitFor();
     const clue=await page.locator('#status').textContent();
@@ -24,6 +33,11 @@ try{
     await page.locator('#answers').getByRole('button',{name:title}).click();
     await page.getByText(/Correct!/).waitFor();
     assert.match(await page.locator('#status').textContent(),/Correct!/);
+    await overlay.getByText('Answer: '+title,{exact:true}).waitFor();
+    assert.equal(await overlay.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.getByRole('button',{name:'Close overlay'}).click();
+    await overlay.getByText(/Overlay closed or expired/).waitFor();
+    await overlay.close();
     assert.ok(Number((await page.locator('#score').textContent()).split(' ')[1])>=100);
     for(let i=1;i<5;i++){
       await page.getByRole('button',{name:'Next round'}).click();

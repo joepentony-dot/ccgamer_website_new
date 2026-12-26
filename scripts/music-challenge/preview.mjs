@@ -4,6 +4,7 @@ const byId=id=>document.getElementById(id);
 const start=byId('start'),replay=byId('replay'),hint=byId('hint'),next=byId('next');
 const status=byId('status'),answers=byId('answers'),samples=byId('samples');
 const client=createSessionClient();
+const overlayOpen=byId('overlay-open'),overlayClose=byId('overlay-close'),overlayUrl=byId('overlay-url'),overlayStatus=byId('overlay-status');
 let state,context,playback=[],timer,busy=false,previousKey,requestId,closed=false,pending,requestMode;
 const modeInputs=[...document.querySelectorAll('input[name="mode"]')];
 const selectedMode=()=>modeInputs.find(input=>input.checked)?.value??'game';
@@ -36,6 +37,7 @@ function playSignal({pulses,frequency}){
 function controls(){
   const playing=state?.phase==='playing',revealed=state?.phase==='revealed';
   start.disabled=busy||Boolean(playing||revealed);
+  overlayOpen.disabled=busy||!state;overlayClose.disabled=busy;
   for(const input of modeInputs)input.disabled=busy||Boolean(playing||revealed)||Boolean(requestId);
   start.textContent=state?.phase==='finished'?'Play again':'Start challenge';
   next.disabled=busy||!revealed;next.textContent=state?.round===state?.total?'See result':'Next round';
@@ -104,8 +106,13 @@ if(location.hostname!=='127.0.0.1'){
   }
   updateMode('game');
   for(const input of modeInputs)input.onchange=()=>{updateMode(selectedMode());};
+  overlayOpen.onclick=()=>run(async()=>{
+    const link=await client.openOverlay(state);overlayUrl.value=location.origin+link.path;overlayStatus.textContent='Copy this URL into an OBS browser source. Expires after five minutes.';
+  });
+  overlayClose.onclick=()=>run(async()=>{await client.closeOverlay();overlayUrl.value='';overlayStatus.textContent='Overlay closed.';});
   start.onclick=()=>run(async()=>{
     try{await prepareAudio();}catch{} // text cue remains available without WebAudio
+    if(!requestId&&overlayUrl.value){await client.closeOverlay();overlayUrl.value='';overlayStatus.textContent='Create a new overlay for this session.';}
     if(!requestId){requestId=crypto.randomUUID();requestMode=selectedMode();}render(await client.start(requestId,requestMode));await playRound();
   });
   next.onclick=()=>run(async()=>{try{await prepareAudio();}catch{}render(await client.next(state));await playRound();});

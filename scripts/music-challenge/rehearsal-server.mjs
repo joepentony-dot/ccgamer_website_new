@@ -4,16 +4,19 @@ import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {createSessionAuthority,SessionError} from './session-authority.mjs';
+import {createBroadcastProjection} from './broadcast-projection.mjs';
 const staticFiles=new Map([['/','index.html'],['/preview.css','preview.css'],
   ['/preview.mjs','preview.mjs'],['/fixture-signals.mjs','fixture-signals.mjs'],
-  ['/session-client.mjs','session-client.mjs']]);
+  ['/session-client.mjs','session-client.mjs'],['/overlay','overlay.html'],['/overlay.css','overlay.css'],['/overlay.mjs','overlay.mjs']]);
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8'};
 const commands=new Map([['start',['requestId']],['resume',[]],['read',['sessionId']],
-  ['cue',['sessionId','roundToken']],['answer',['sessionId','roundToken','choiceId']],['next',['sessionId','roundToken']]]);
+  ['cue',['sessionId','roundToken']],['answer',['sessionId','roundToken','choiceId']],['next',['sessionId','roundToken']],
+  ['overlay-open',['sessionId']],['overlay-close',[]],['overlay-state',['ticket']]]);
 const COOKIE='ccg_fixture';
 const TTL=30*60*1000;
 export async function startRehearsal({port=0,clock=Date.now,authorityClock,random,receiptStore}={}) {
   const identities=new Map();
+  const broadcast=createBroadcastProjection({clock});
   const authority=createSessionAuthority({authenticate:token=>{
     const entry=identities.get(token);
     return entry&&entry.expires>clock()?{kind:'guest',id:token}:null;
@@ -33,7 +36,7 @@ export async function startRehearsal({port=0,clock=Date.now,authorityClock,rando
     try {
       if(req.method==='GET'&&staticFiles.has(req.url)){
         const name=staticFiles.get(req.url),headers={'content-type':types[name.split('.').at(-1)],
-          'cache-control':'no-store','x-content-type-options':'nosniff',
+          'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer',
           'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"};
         if(req.url==='/'){
           const at=clock();for(const [key,value] of identities)if(value.expires<=at)identities.delete(key);
@@ -55,7 +58,21 @@ export async function startRehearsal({port=0,clock=Date.now,authorityClock,rando
       if(command==='start'&&body&&Object.hasOwn(body,'mode'))fields=['requestId','mode'];
       if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==fields.length||
         !fields.every(field=>Object.hasOwn(body,field)&&typeof body[field]==='string'))return send(400,{error:'INVALID_COMMAND'});
-      send(200,authority[command](cookie(req),...fields.map(field=>body[field])));
+      const owner=cookie(req);
+      if(command==='overlay-state'){
+        const state=broadcast.read(body.ticket);return state?send(200,state):send(404,{error:'OVERLAY_NOT_FOUND'});
+      }
+      if(command==='overlay-open'||command==='overlay-close'){
+        const entry=identities.get(owner);
+        if(!entry||entry.expires<=clock())return send(401,{error:'AUTH_REQUIRED'});
+        if(command==='overlay-close'){broadcast.revoke(owner);return send(200,{closed:true});}
+        return send(200,broadcast.open(owner,authority.read(owner,body.sessionId)));
+      }
+      const result=authority[command](owner,...fields.map(field=>body[field]));
+      // Only trusted successful host commands update the read-only projection.
+      // The cue response has no session state and is never published.
+      if(result?.sessionId)broadcast.publish(owner,result,{replaceSession:command==='start'});
+      send(200,result);
     }catch(error){
       if(error instanceof SessionError)return send(error.code==='AUTH_REQUIRED'?401:error.code==='SESSION_NOT_FOUND'?404:409,{error:error.code});
       send(500,{error:'FIXTURE_UNAVAILABLE'});
