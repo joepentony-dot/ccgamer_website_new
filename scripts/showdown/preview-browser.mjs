@@ -1,17 +1,9 @@
 // Native local acceptance probe; run with installed Chromium and Playwright.
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import {startBroadcast} from './broadcast-server.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
-const root=new URL('./',import.meta.url);
-const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','operator-fixture.mjs':'text/javascript','history-fixture.mjs':'text/javascript','prediction-fixture.mjs':'text/javascript'};
-const server=createServer(async(req,res)=>{
- const name=req.url==='/'?'index.html':req.url.slice(1);
- if(!Object.hasOwn(types,name)){res.writeHead(404).end();return;}
- res.writeHead(200,{'content-type':types[name]});res.end(await readFile(new URL(name,root)));
-});
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const relay=await startBroadcast();
 let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
@@ -19,7 +11,13 @@ try{
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
   const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:'))external.push(r.url());});
-  await page.goto('http://127.0.0.1:'+server.address().port);await page.locator('#app').waitFor();
+  await page.goto(relay.base);await page.locator('#app').waitFor();
+  const overlay=await browser.newPage({viewport:{width:1920,height:1080},reducedMotion:'reduce'});
+  overlay.on('pageerror',e=>errors.push(e.message));overlay.on('request',r=>{if(!r.url().startsWith(relay.base+'/'))external.push(r.url());});
+  await overlay.goto(relay.base+'/overlay');
+  await page.locator('#broadcast-token').fill(relay.token);
+  await page.getByRole('button',{name:'Connect local relay'}).click();
+  await page.getByText('Connected to local rehearsal.',{exact:false}).waitFor();
   for(const n of [16,32,64]){
    await page.locator('#size').selectOption(String(n));
    await page.locator('#round').selectOption('R1');
@@ -37,11 +35,20 @@ try{
    assert.equal(await page.locator('#overlay').getAttribute('data-status'),'awaiting');
    await page.getByRole('button',{name:'Reveal tie',exact:true}).click();
    assert.equal(await page.locator('.match[data-status=rematch]').count(),1);
+   await page.getByRole('button',{name:'Send selected match (hold result)'}).click();
+   await overlay.getByText('Result pending',{exact:false}).first().waitFor();
+   assert.equal(await overlay.locator('.winner').count(),0);
+   assert.deepEqual(await overlay.locator('.votes').allTextContents(),['—','—']);
+   await page.getByRole('button',{name:'Reveal on broadcast'}).click();
+   await overlay.getByText('24-hour rematch required').waitFor();
+   assert.deepEqual(await overlay.locator('.votes').allTextContents(),['1 vote','1 vote']);
+   await page.getByRole('button',{name:'Clear broadcast'}).click();
+   await overlay.locator('#scene').waitFor({state:'hidden'});
    await page.getByRole('button',{name:'Reveal next result'}).click();
    assert.equal(await page.locator('.match[data-status=decided]').count(),1);
    await page.getByRole('button',{name:'Finish demo'}).click();
    assert.equal(await page.locator('#progress').textContent(),n+' / '+n);
-   assert.equal(await page.locator('.place').count(),4);
+   assert.equal(await page.locator('#podium .place').count(),4);
    assert.equal(await page.locator('#history').isVisible(),true);
    await page.locator('#round').selectOption('THIRD');
    assert.equal(await page.locator('.match[data-status=decided]').count(),1);
@@ -57,7 +64,7 @@ try{
   await page.getByRole('button',{name:'Finish demo'}).click();
   assert.equal(await page.locator('#hall-list .hall-row').count()>=16,true);
   assert.match(await page.locator('#hall-list').textContent(),/1 championship titles/);
-  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await page.close();
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await page.close();await overlay.close();
   console.log(width+'px: full 16/32/64 fixture, round selection, tie, rematch, podium, reset, no page overflow or external reads PASS');
  }
-}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+}finally{await browser?.close();await relay.close();}
