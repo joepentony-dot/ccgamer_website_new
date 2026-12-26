@@ -14,6 +14,8 @@ on:
       - "supabase/migrations/20260806150000_reliable_content_announcements.sql"
       - "scripts/apply-phase20b-content-preferences.py"
       - "tests/reliable-content-announcements.test.mjs"
+      - "tests/announcement-email-offline.test.mjs"
+      - "supabase/functions/send-auth-email/index.ts"
       - ".github/workflows/reliable-content-announcements.yml"
   workflow_dispatch:
 
@@ -70,7 +72,7 @@ jobs:
           deno check supabase/functions/send-new-game-notification/index.ts
 
       - name: Run announcement regressions
-        run: node --test tests/reliable-content-announcements.test.mjs
+        run: node --test tests/reliable-content-announcements.test.mjs tests/announcement-email-offline.test.mjs
 
       - name: Check whitespace
         run: git diff --check
