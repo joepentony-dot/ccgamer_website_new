@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage release reconciliation and dual-route cache qualification (NOT live)
+
+- Eight remaining R353 imported regression modules passed individually; prior early R353 checks and 14 targeted suites retained. Exact R490+R491 full dry-run and fresh-main storage reconciliation verified, only shared documentation prepend conflict resolved locally while retaining both records. Both route cache/readiness tests passed, existing cache contract now checks both public entries. R490 11/13 hosted families passed, independent clean, remaining two running. No release or spend.
+
 ## 26 December 2026 — Dungeon Carnage exact authored shrine activation (NOT live)
 
 - R491 binds practice quest to the exact shrine and records activation only through the real shrine owner; HUD/journal/dialogue agree, earned objective survives later target loss. Fourteen integrated targeted suites and authored fixture R453/R487 passed, broader R353 underway; native browser outstanding. R490 clean exact review and 11/13 hosted families passed at inspection. No release or expenditure.
