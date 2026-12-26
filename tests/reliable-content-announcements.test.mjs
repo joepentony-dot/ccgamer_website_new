@@ -111,7 +111,7 @@ test('database migration provides privacy-safe logging and preference support', 
 test('administrator response distinguishes committed, partial and uncertain delivery without inviting resend', () => {
   const source = announceJs.match(/function announcementResponseStatus\([\s\S]*?\n}\n/);
   assert.ok(source);
-  const classify = Function(source[0] + '\\nreturn announcementResponseStatus;')();
+  const classify = Function(source[0] + '\nreturn announcementResponseStatus;')();
   const cases = [[true,200,{"success":true,"attempted":2,"sent":2,"failed":0},false,"Announcement completed"],[true,200,{"success":true,"attempted":2,"sent":2,"failed":0,"activity_log_recorded":false},false,"Secondary activity log unavailable"],[true,200,{"success":true,"attempted":2,"sent":1,"failed":1},true,"Do not resend"],[false,503,{"delivery_reconciliation_required":true,"attempted":2,"sent":2,"failed":0},true,"sent: 2"],[false,409,{},true,"already reserved"],[false,502,{"attempted":2,"sent":0,"failed":2},true,"Do not resend"],[true,200,{},true,"Do not resend"],[true,200,{"success":true,"attempted":3,"sent":2,"failed":0},true,"Do not resend"],[false,403,{"error":"Forbidden"},true,"Forbidden"],[true,200,{"success":true,"attempted":0,"sent":0,"failed":0},false,"Announcement completed"],[false,503,null,true,"Do not resend"]];
   for (const [ok, status, body, error, message] of cases) {
     const outcome = classify(ok, status, body);
