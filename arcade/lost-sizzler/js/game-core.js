@@ -1543,7 +1543,7 @@ function r492ContractHudRows(runState,hostState){
   if(contract&&(scope!=="practice"||contract.stat==="shrines")){
     const present=r492QuestGiverPresent(runState,hostState,{quest:contract,key:floor,kind:"Questgiver"});
     const progress=r349ContractProgress(runState,contract,hostState);
-    const status=contract.claimed?(!runState.tutorialSandbox&&present&&!history.length?"Reward collected · Return later to ask about more work":"Reward collected"):!present?"Questgiver unavailable · See quest journal":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")";
+    const status=contract.claimed?(!runState.tutorialSandbox&&present&&!history.length?"Reward collected · Return later to ask about more work":"Reward collected"):!present?"Questgiver unavailable · See quest journal":progress>=contract.goal?"Return to "+contract.name:scope==="practice"&&r492PracticeShrine(hostState,contract)?.active!==true?"Practice target unavailable · Restart this lesson":contract.task+" ("+progress+"/"+contract.goal+")";
     rows.push({id:"npc-contract-"+floor,label:contract.title+" — "+status,v:contract.claimed?1:0,t:1});
   }
   if(scope==="practice")return rows;

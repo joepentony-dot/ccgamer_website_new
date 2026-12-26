@@ -78,3 +78,23 @@ assert.match(render,/questNpc&&questNpc\.active!==false/);
 assert.match(render,/md\(questNpc,focus\)<=2\)\{const cue=r492QuestNpcCue\(run,host,questNpc,"quest"\);if\(cue\)r416NpcMarker/);
 assert.match(render,/md\(resident,focus\)<=2\)\{const cue=r492QuestNpcCue\(run,host,resident,"resident"\);if\(cue\)r416NpcMarker/);
 console.log('R491 world NPC cues: exact giver ownership, neutral dialogue, legitimate practice/reward, departed follow-up and render-cost guard PASS');
+
+
+// Use actual authored quest progress, not a stub: the compact HUD must
+// agree with the lesson's recovery instruction without a topology scan.
+const practiceHud=new Function(section(source,'r492ContractScope','r492CurrentContracts')+section(source,'r492QuestGiverPresent','r492KnownQuestGiverRoom')+section(play,'r492PracticeShrine','r492ContractGuidance')+section(source,'r492ContractHudRows','r492RenderQuestHud')+'return r492ContractHudRows')();
+const hudPracticeQuest={title:'Forgotten Blessings',name:'Sister Rowan',task:'Activate the shrine',stat:'shrines',goal:1,baseline:0,r492PracticeShrineId:'shrine',r492PracticeActivated:false,r492Giver:{id:'rowan'}};
+const hudPracticeRun={floor:1,tutorialSandbox:true,trainingChamber:'quest-basics',stats:{shrines:0},r349Contracts:{1:hudPracticeQuest}};
+const hudPracticeHost={r349Questgiver:{id:'rowan',active:true},trainingFixture:{id:'quest-basics',npcId:'rowan',shrineId:'shrine'},shrines:[]};
+const hudLabel=(r,h)=>practiceHud(r,h)[0].label;
+for(const shrines of [[],[{id:'wrong',active:true}],[{id:'shrine',active:false}],[{id:'shrine',active:true},{id:'shrine',active:true}]]){
+  assert.match(hudLabel(hudPracticeRun,{...hudPracticeHost,shrines}),/Restart this lesson/);
+}
+assert.match(hudLabel(hudPracticeRun,{...hudPracticeHost,shrines:[{id:'shrine',active:true}]}),/Activate the shrine/);
+assert.match(hudLabel({...hudPracticeRun,r349Contracts:{1:{...hudPracticeQuest,r492PracticeActivated:true}}},hudPracticeHost),/Return to Sister Rowan/);
+assert.match(hudLabel({...hudPracticeRun,r349Contracts:{1:{...hudPracticeQuest,claimed:true}}},hudPracticeHost),/Reward collected/);
+assert.match(hudLabel(hudPracticeRun,{...hudPracticeHost,r349Questgiver:{id:'replacement',active:true}}),/Questgiver unavailable/);
+assert.match(hudLabel({...hudPracticeRun,tutorialSandbox:false},hudPracticeHost),/Activate the shrine/);
+const hudBefore=JSON.stringify([hudPracticeRun,hudPracticeHost]);practiceHud(hudPracticeRun,hudPracticeHost);assert.equal(JSON.stringify([hudPracticeRun,hudPracticeHost]),hudBefore);
+assert.doesNotMatch(section(source,'r492ContractHudRows','r492RenderQuestHud'),/r492ReachableRooms|r492ContractUnavailable/);
+console.log('R491 authored quest compact HUD: missing, wrong, inactive and ambiguous shrine recovery; earned and paid progress; original giver; campaign isolation PASS');
