@@ -317,7 +317,7 @@ function activateSwitch(s,p,shot=false){
   s.active=false;s.toggled=true;const d=host.doors.find(x=>x.id===s.doorId);if(d){d.locked=false;if(s.revealSecret){d.hidden=false;d.discovered=true;stats.secrets++;run.stats.secrets++;showToast("REMOTE SECRET REVEALED","A suspicious wall elsewhere in the dungeon has opened. Shooting switches is now apparently accepted maintenance procedure.","gold",8500)}else{showToast(shot?"WALL SWITCH SHOT":"WALL SWITCH",`A remote gate begins grinding open${s.remote?" elsewhere in the dungeon":""}.`,"green",7000)}beginDoorOpening(d,s.revealSecret?1150:1050)}S.sfx(s.revealSecret?"secret":"door");host.revision++;return true
 }
 function triggerSwitch(p){for(const s of host.switches||[])if(s.active&&!s.shotOnly&&s.x===p.x&&s.y===p.y)activateSwitch(s,p,false)}
-function triggerShrine(p){for(const s of host.shrines||[])if(s.active&&s.x===p.x&&s.y===p.y){if(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&s.id===host.trainingFixture?.shrineId&&!run.r349Contracts?.[String(run.floor)]){showToast("SPEAK TO SISTER ROWAN","Accept the quest before activating the practice shrine.","gold",6000);return false}s.active=false;run.stats.shrines++;S.sfx("shrine");const n=Math.random();if(n<.34){p.maxHealth++;p.health=Math.min(p.maxHealth,p.health+2);p.hpBarMs=3000;showToast("SHRINE OF ENDURANCE","+1 maximum health and +2 health now.","green")}else if(n<.68){p.damageBonus=(p.damageBonus||0)+1;p.maxMana=Math.max(30,p.maxMana-8);p.mana=Math.min(p.mana,p.maxMana);showToast("CURSED FIRE BUTTON","+1 damage, but maximum ammo falls by 8. Power usually sends an invoice.","red",7200)}else{p.armor=Math.min(PGR.armourCap?.(p)||12,p.armor+4);run.alert=Math.min(100,run.alert+18);showToast("NOISY SHRINE","+4 armour, but the dungeon alert level jumps sharply.","gold")}}}
+function triggerShrine(p){for(const s of host.shrines||[])if(s.active&&s.x===p.x&&s.y===p.y){const practice=run?.tutorialSandbox&&run.trainingChamber==="quest-basics"&&s.id===host.trainingFixture?.shrineId,q=practice?run.r349Contracts?.[String(run.floor)]:null;if(practice&&(!q||q.stat!=="shrines"||q.claimed||r492PracticeShrine(host,q)!==s)){showToast("SPEAK TO SISTER ROWAN","Accept the quest before activating the practice shrine.","gold",6000);return false}s.active=false;if(practice&&q.r492PracticeShrineId!=null)q.r492PracticeActivated=true;run.stats.shrines++;S.sfx("shrine");const n=Math.random();if(n<.34){p.maxHealth++;p.health=Math.min(p.maxHealth,p.health+2);p.hpBarMs=3000;showToast("SHRINE OF ENDURANCE","+1 maximum health and +2 health now.","green")}else if(n<.68){p.damageBonus=(p.damageBonus||0)+1;p.maxMana=Math.max(30,p.maxMana-8);p.mana=Math.min(p.mana,p.maxMana);showToast("CURSED FIRE BUTTON","+1 damage, but maximum ammo falls by 8. Power usually sends an invoice.","red",7200)}else{p.armor=Math.min(PGR.armourCap?.(p)||12,p.armor+4);run.alert=Math.min(100,run.alert+18);showToast("NOISY SHRINE","+4 armour, but the dungeon alert level jumps sharply.","gold")}}}
 const trapCycleHits=new Map();
 function trapCycleId(t,now=performance.now()){
   const period=Math.max(1,Number(t?.period)||1),phase=Number(t?.phase)||0;
@@ -740,8 +740,24 @@ function r419RewardItem(quest){
   if(!owner?.effectValues||!["head","body","hands","feet","trinket"].includes(reward.slot))return null;
   return {kind:"wearable",slot:reward.slot,rarity:reward.rarity,name:reward.name,short:reward.name,qty:1,...owner.effectValues(reward.slot,reward.rarity),desc:"Earned for completing "+quest.title+"."};
 }
+// Practice is authored, with exactly one physical shrine and one quest.
+function r492PracticeShrine(hostState,quest){
+  const fixture=hostState?.trainingFixture,id=quest?.r492PracticeShrineId??fixture?.shrineId;
+  if(fixture?.id!=="quest-basics"||id==null||String(fixture.shrineId)!==String(id))return null;
+  const rows=(hostState.shrines||[]).filter(s=>s?.id!=null&&String(s.id)===String(id));
+  return rows.length===1&&typeof rows[0].active==="boolean"?rows[0]:null;
+}
 function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
-  if(quest.claimed||quest.r492Completed===true)return quest.goal;
+  if(quest.claimed)return quest.goal;
+  if(runState.tutorialSandbox&&runState.trainingChamber==="quest-basics"&&quest.stat==="shrines"){
+    // The real shrine action records this binding before any reward/UI work.
+    // A later disappearance cannot erase the earned objective.
+    if(quest.r492PracticeShrineId!=null)return quest.r492PracticeActivated===true?quest.goal:0;
+    // Old practice records lack a binding; require both the exact shrine
+    // and the original stat delta, never an unrelated counter alone.
+    return r492PracticeShrine(hostState,quest)?.active===false&&Math.floor(Number(runState.stats?.shrines)||0)-quest.baseline>=quest.goal?quest.goal:0;
+  }
+  if(quest.r492Completed===true)return quest.goal;
   if(quest.stat==="wardens"&&Array.isArray(quest.encounterTargets)){
     const rows=r382ContractTargets(hostState,"wardens"),unique=r492UniqueContractTargets(rows),allowed=new Set(quest.encounterTargets);
     const done=allowed.size>=quest.goal&&allowed.size>0&&[...allowed].every(id=>unique.some(q=>q.id===id&&q.done));
@@ -790,12 +806,11 @@ function r492ContractGuidance(quest,hostState,worldState,currentRoom){
   return lines;
 }
 function r492ContractUnavailable(runState,quest,hostState,worldState,reachableOverride){
-  if(!quest||quest.claimed||quest.r492Completed||r349ContractProgress(runState,quest,hostState)>=quest.goal)return false;
-  // Authored quest practice has one exact shrine, not a generated target list.
+  if(!quest||quest.claimed||r349ContractProgress(runState,quest,hostState)>=quest.goal)return false;
   if(runState.tutorialSandbox&&runState.trainingChamber==="quest-basics"&&quest.stat==="shrines"){
-    const fixture=hostState?.trainingFixture;
-    return !(fixture?.id==="quest-basics"&&fixture.shrineId!=null&&(hostState.shrines||[]).some(s=>s?.id===fixture.shrineId&&s.active===true));
+    return r492PracticeShrine(hostState,quest)?.active!==true;
   }
+  if(quest.r492Completed)return false;
   if(Array.isArray(quest.encounterTargets)){
     const rows=r382ContractTargets(hostState,quest.stat),current=r492UniqueContractTargets(rows),allowed=new Set(quest.encounterTargets);
     const reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
@@ -833,7 +848,7 @@ function r418ContractPlan(p,target,options={}){
   const followup=Boolean(!resident&&!practice&&q?.claimed&&q.r382Departed&&!history.length);
   const base={name:r349ContractSpec(floor).name,key,ledgerKey,ledgerName,npcId:npc.id,previous:q,followup,runRef:run,hostRef:host};
   if(q&&!followup){
-    const progress=r349ContractProgress(run,q,host),ready=!q.claimed&&progress>=q.goal&&(!practice||(host.shrines||[]).find(x=>x.id===host.trainingFixture.shrineId)?.active===false);
+    const progress=r349ContractProgress(run,q,host),ready=!q.claimed&&progress>=q.goal;
     return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":r492ContractUnavailable(run,q,host,world,options.reachable)?"unavailable":"progress"};
   }
   const withdrawn=Array.isArray(run.r492WithdrawnContracts?.[key])?run.r492WithdrawnContracts[key]:[];
@@ -846,7 +861,8 @@ function r418ContractPlan(p,target,options={}){
     for(const old of [run.r349Contracts?.[k],...(run.r382ContractHistory?.[k]||[]),...Object.entries(run.r383ResidentContracts||{}).filter(([id])=>id===k||id.startsWith(k+":")).map(([,q])=>q)])if(old?.stat)previousStats.push(old.stat);
   }
   const giverRoom=npc.roomId??W.roomAt(world,npc.x,npc.y);
-  const spec=practice?((host.shrines||[]).some(x=>x.id===host.trainingFixture.shrineId&&x.active===true)?r349ContractSpec(5):null):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y),previousStats,options.reachable,giverRoom);
+  const practiceShrine=practice?r492PracticeShrine(host,null):null;
+  const spec=practice?(practiceShrine?.active===true?{...r349ContractSpec(5),encounterTargets:[String(practiceShrine.id)],r492PracticeShrineId:String(practiceShrine.id),r492PracticeActivated:false}:null):r350ContractOffer(floor,host,world,existing,W.roomAt(world,p.x,p.y),previousStats,options.reachable,giverRoom);
   if(!spec)return {...base,action:"none"};
   const next={...spec,r492Giver:{id:String(npc.id),name:spec.name,floor:run.floor,roomId:giverRoom,x:npc.x,y:npc.y,kind:resident?"Sanctuary resident":"Questgiver"},...(spec.reward?{reward:{...spec.reward,rarity:run.floor>=11?"GOLD MEDAL":run.floor>=6||spec.stat==="wardens"?"SIZZLER":"UNCOMMON"}}:{}),baseline:Math.max(0,Math.floor(Number(run.stats?.[spec.stat])||0)),claimed:false,...(resident?{npcId:npc.id}:{})};
   if(Array.isArray(next.roomTargets)){

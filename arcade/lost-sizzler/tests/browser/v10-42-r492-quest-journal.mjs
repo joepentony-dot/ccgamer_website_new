@@ -124,11 +124,12 @@ try{
  // Restore the original active state before ordinary lesson progression.
  const targetSnapshot=await page.evaluate(()=>{
    const shrine=host.shrines.find(s=>s.id===host.trainingFixture.shrineId);
-   const original=shrine.active,ledger=JSON.stringify(run.r349Contracts),gold=run.gold;
+   const original=shrine.active,ledger=JSON.stringify(run.r349Contracts),gold=run.gold,stats=run.stats.shrines;
+   run.stats.shrines=stats+1;
    shrine.active=false;r492RenderQuestJournal();
-   return {original,ledger,gold,action:r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true})?.action};
+   return {original,ledger,gold,stats,hud:trainingObjective(run,host,p1),action:r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true})?.action};
  });
- assert.equal(targetSnapshot.action,"unavailable");
+ assert.equal(targetSnapshot.action,"unavailable");assert.match(targetSnapshot.hud,/Shrine unavailable/);
  const unavailablePractice=j.locator('[data-quest-status="unavailable"]').filter({hasText:"Forgotten Blessings"});
  assert.equal(await unavailablePractice.count(),1);
  assert.match(await unavailablePractice.innerText(),/Restart this practice lesson/);
@@ -136,7 +137,7 @@ try{
  assert.doesNotMatch(await unavailablePractice.innerText(),/withdraw|continue the campaign/i);
  assert.equal(await j.locator("[data-orphan-withdraw]").count(),0);
  assert.deepEqual(await page.evaluate(()=>({ledger:JSON.stringify(run.r349Contracts),gold:run.gold})),{ledger:targetSnapshot.ledger,gold:targetSnapshot.gold});
- await page.evaluate(active=>{host.shrines.find(s=>s.id===host.trainingFixture.shrineId).active=active;r492RenderQuestJournal()},targetSnapshot.original);
+ await page.evaluate(({original,stats})=>{host.shrines.find(s=>s.id===host.trainingFixture.shrineId).active=original;run.stats.shrines=stats;r492RenderQuestJournal()},targetSnapshot);
  assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  await page.evaluate(()=>toggleInventory());
  // Existing map owner pauses the real training runtime and takes one
@@ -149,6 +150,7 @@ try{
  await page.locator("#ccg-solo-full-map-close").click();
  assert.deepEqual(await page.evaluate(()=>({mode,markers:window.CCGLostSizzlerSoloFullMapV141.state.questMarkers})),{mode:"playing",markers:[]});
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
+ assert.equal(await page.evaluate(()=>run.r349Contracts[String(run.floor)].r492PracticeActivated),true);
  await page.waitForSelector("#r492-quest-complete");const banner=page.locator("#r492-quest-complete");
  assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);
  await page.evaluate(()=>{sync();sync()});assert.equal(await banner.locator(".r492-quest-complete-copy>div").filter({hasText:"Forgotten Blessings"}).count(),1);

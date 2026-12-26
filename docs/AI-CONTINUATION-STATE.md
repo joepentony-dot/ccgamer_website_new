@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage exact authored shrine activation (NOT live)
+
+- R491 binds practice quest to the exact shrine and records activation only through the real shrine owner; HUD/journal/dialogue agree, earned objective survives later target loss. Fourteen integrated targeted suites and authored fixture R453/R487 passed, broader R353 underway; native browser outstanding. R490 clean exact review and 11/13 hosted families passed at inspection. No release or expenditure.
+
 ## 26 December 2026 — Dungeon Carnage authored quest target recovery (NOT live)
 
 - R491 identifies missing/substituted/inactive required practice shrine; restart guidance in journal, directory and dialogue. Actual-source isolated V8 floor-departure and withdrawal suites pass, native pending. See Dungeon runtime checkpoint. No release or spend.

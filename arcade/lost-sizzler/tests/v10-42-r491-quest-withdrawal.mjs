@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
 const play=read("game-play.js"),core=read("game-core.js");
 const section=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j)};
-const api=new Function("window",section(play,"function r349ContractSpec(","function triggerTrader(")+section(core,"function r492JournalContracts(","function r492NotifyQuestComplete(")+section(core,"function r492TrackQuestCompletion(","function r492QuestGivers(")+section(core,"function r492JournalEntryState(","function r492ResetJournalOwner(")+`
+const api=new Function("window",section(play,"function r349ContractSpec(","function triggerTrader(")+section(core,"function r492JournalContracts(","function r492NotifyQuestComplete(")+section(core,"function r492TrackQuestCompletion(","function r492QuestGivers(")+section(core,"function r492JournalEntryState(","function r492ResetJournalOwner(")+section(core,"function trainingQuestObjective(","function r413TrainingLayout(")+`
 let run,host,world,p,p1,target,mode="inventory",changes=0,syncs=0;
 function r492NotifyQuestComplete(){throw Error("withdrawn ledger must never emit completion")}
 const W={roomAt:()=>0},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
@@ -16,7 +16,7 @@ function reset(resident=false){
  run={floor:5,gold:37,stats:{generators:0},...(resident?{r383ResidentContracts:{"5:giver":q({npcId:"giver"})}}:{r349Contracts:{5:q()}})};
  target={npc,kind:resident?"resident":"quest"};changes=syncs=0;
 }
-return {reset,orphan:(row,owner=run,hostOwner=host)=>r492WithdrawMissingGiver(row,owner,hostOwner),mode:value=>{mode=value},plan:(options)=>r418ContractPlan(p,target,options),catalogue:floor=>r382ContractCatalogue(floor),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
+return {reset,trainingHud:()=>trainingQuestObjective(run,host,p),orphan:(row,owner=run,hostOwner=host)=>r492WithdrawMissingGiver(row,owner,hostOwner),mode:value=>{mode=value},plan:(options)=>r418ContractPlan(p,target,options),catalogue:floor=>r382ContractCatalogue(floor),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
 `)({});
 const check=(resident=false)=>{
  api.reset(resident);const before=api.plan();assert.equal(before.action,"unavailable");
@@ -104,4 +104,25 @@ trainingHost.shrines=[{id:"authored",active:true}];assert.equal(api.plan().actio
 trainingHost.shrines[0].active=false;trainingRun.stats.shrines=1;
 assert.equal(api.plan().action,"claim");assert.equal(api.withdraw(api.plan()),false);
 assert.equal(trainingRun.gold,37);
+// Actual authored shrine activation owns the new exact practice ledger.
+api.reset();const practiceRun=api.run(),practiceHost=api.host();
+practiceRun.tutorialSandbox=true;practiceRun.trainingChamber="quest-basics";practiceRun.stats.shrines=0;practiceRun.r349Contracts={};
+practiceHost.trainingFixture={id:"quest-basics",npcId:"giver",shrineId:"authored"};
+practiceHost.shrines=[{id:"authored",active:true,roomId:0}];
+let practiceOffer=api.plan();assert.equal(practiceOffer.action,"accept");assert.equal(practiceOffer.quest.r492PracticeShrineId,"authored");assert.deepEqual(practiceOffer.quest.encounterTargets,["authored"]);
+practiceHost.shrines.push({id:"authored",active:true,roomId:0});assert.equal(api.plan().action,"none");assert.equal(api.commit(practiceOffer),false);
+practiceHost.shrines.pop();assert.equal(api.commit(api.plan()),true);
+const bound=practiceRun.r349Contracts[5];practiceRun.stats.shrines=4;assert.equal(api.plan().action,"progress","unrelated shrine stats cannot complete authored quest");
+practiceHost.shrines[0].active=false;assert.equal(api.plan().action,"unavailable","inactive without real action cannot complete");
+assert.equal(api.state(api.journal()[0]).status,"unavailable");assert.match(api.trainingHud(),/Shrine unavailable/);
+practiceHost.shrines[0].active=true;assert.match(api.trainingHud(),/Activate the shrine/);
+const trigger=new Function("run","host","window","r492PracticeShrine","S","PGR","showToast",section(play,"function triggerShrine(","const trapCycleHits")+"return triggerShrine");
+const shrineLookup=new Function(section(play,"function r492PracticeShrine(","function r349ContractProgress(")+"return r492PracticeShrine")();
+const player={x:2,y:2,health:6,maxHealth:8,maxMana:40,mana:40,armor:0};
+Object.assign(practiceHost.shrines[0],{x:2,y:2});practiceRun.alert=0;
+trigger(practiceRun,practiceHost,{},shrineLookup,{sfx(){}},{armourCap:()=>12},()=>{})(player);
+assert.equal(bound.r492PracticeActivated,true);assert.equal(api.plan().action,"claim");
+practiceHost.shrines=[];assert.equal(api.plan().action,"claim","earned authored objective survives missing shrine after activation");
+assert.equal(api.state(api.journal()[0]).status,"ready");assert.match(api.trainingHud(),/Claim Reward/);
+assert.equal(practiceRun.gold,37);
 console.log("R491 explicit unavailable quest withdrawal: campaign/resident archive, no reward, replacement, reload, stale/recovered/completed/remote/training guards PASS");

@@ -729,12 +729,15 @@ function trainingSecretObjective(run,host,player){
 }
 function trainingQuestObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="quest-basics"||!player)return null;
-  const q=run.r349Contracts?.[String(run.floor)],shrine=(host.shrines||[]).find(s=>s.id===f.shrineId);
-  if(q?.claimed&&shrine?.active===false)f.complete=true;
+  const q=run.r349Contracts?.[String(run.floor)],shrine=r492PracticeShrine(host,q);
+  if(q?.claimed&&(q.r492PracticeShrineId!=null?q.r492PracticeActivated===true:shrine?.active===false))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
+  const npc=host.r349Questgiver;
+  if(!npc||npc.active===false||npc.id!==f.npcId)return "QUEST PRACTICE · Questgiver unavailable — restart this lesson";
+  if(q&&r349ContractProgress(run,q,host)>=q.goal)return "QUEST PRACTICE · Return to Sister Rowan and choose Claim Reward";
+  if(shrine?.active!==true)return "QUEST PRACTICE · Shrine unavailable — restart this lesson";
   if(!q)return "QUEST PRACTICE · Move towards Sister Rowan and choose Accept Quest";
-  if(shrine?.active)return "QUEST PRACTICE · Activate the shrine";
-  return "QUEST PRACTICE · Return to Sister Rowan and choose Claim Reward";
+  return "QUEST PRACTICE · Activate the shrine";
 }
 // R413: authored practice chambers. Keep the engine's coordinate grid but
 // carve ONLY the lesson room; never run campaign generation/decorators here.
@@ -1279,7 +1282,7 @@ function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reac
 // bounded for older saves and no preview performs a reward or ledger write.
 function r492JournalEntryState(runState,hostState,worldState,row,reachable){
   const q=row.quest,current=row.floor===runState.floor,goal=Math.max(1,Math.floor(Number(q.goal)||1));
-  const raw=q.claimed||q.r492Completed===true?goal:current&&!q.r492Withdrawn?r349ContractProgress(runState,q,hostState):Number(q.r492Progress)||0;
+  const raw=q.claimed?goal:current&&!q.r492Withdrawn?r349ContractProgress(runState,q,hostState):q.r492Completed===true?goal:Number(q.r492Progress)||0;
   const progress=Math.min(goal,Math.max(0,Math.floor(Number(raw)||0)));
   if(q.r492Withdrawn===true)return {goal,progress,status:"withdrawn",label:"QUEST WITHDRAWN — NO REWARD",hint:"Archived; speak to the questgiver for other available work."};
   if(q.claimed)return {goal,progress,status:"claimed",label:"REWARD COLLECTED",hint:""};
