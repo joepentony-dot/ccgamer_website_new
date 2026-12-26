@@ -1,0 +1,43 @@
+// Native local acceptance probe; run with installed Chromium and Playwright.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const root=new URL('./',import.meta.url);
+const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript'};
+const server=createServer(async(req,res)=>{
+ const name=req.url==='/'?'index.html':req.url.slice(1);
+ if(!Object.hasOwn(types,name)){res.writeHead(404).end();return;}
+ res.writeHead(200,{'content-type':types[name]});res.end(await readFile(new URL(name,root)));
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ for(const width of [320,390,1280]){
+  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+  const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:'))external.push(r.url());});
+  await page.goto('http://127.0.0.1:'+server.address().port);await page.locator('#app').waitFor();
+  for(const n of [16,32,64]){
+   await page.locator('#size').selectOption(String(n));
+   await page.locator('#round').selectOption('R1');
+   assert.equal(await page.locator('.match').count(),n/2);
+   await page.getByRole('button',{name:'Simulate tie'}).click();
+   assert.equal(await page.locator('.match[data-status=rematch]').count(),1);
+   await page.getByRole('button',{name:'Reveal next result'}).click();
+   assert.equal(await page.locator('.match[data-status=decided]').count(),1);
+   await page.getByRole('button',{name:'Finish demo'}).click();
+   assert.equal(await page.locator('#progress').textContent(),n+' / '+n);
+   assert.equal(await page.locator('.place').count(),4);
+   await page.locator('#round').selectOption('THIRD');
+   assert.equal(await page.locator('.match[data-status=decided]').count(),1);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.getByRole('button',{name:'Reset'}).click();
+   assert.equal(await page.locator('#progress').textContent(),'0 / '+n);
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await page.close();
+  console.log(width+'px: full 16/32/64 fixture, round selection, tie, rematch, podium, reset, no page overflow or external reads PASS');
+ }
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
