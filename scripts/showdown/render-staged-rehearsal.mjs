@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 const run=promisify(execFile);
-export async function runSyntheticStagedRehearsal(){
+export async function runSyntheticStagedRehearsal({draftVotingSource='youtube-comments'}={}){
  const root=await mkdtemp(join(tmpdir(),'ccg-original-visuals-'));
  try{
   await mkdir(join(root,'media'));
@@ -29,12 +29,12 @@ export async function runSyntheticStagedRehearsal(){
     sha256:createHash('sha256').update(await readFile(file)).digest('hex'),reviewRef:'synthetic-review',reviewerId:'synthetic-reviewer',holderRef:'synthetic-holder',evidenceRef:'synthetic-only',
     reviewedAt:0,validFrom:0,expiresAt:1000,scopes:['shorts','landscape','thumbnail'],gameVisualRights:'verified',captureRights:'verified',artworkRights:'verified',audioPolicy:'strip',startMs:1000,durationMs:16000});
   }
-  const current={catalogue,ledger:{schemaVersion:1,grants},state:createTournament({id:'synthetic-cup',genre:'arcade',entrants:catalogue.map(g=>'C64:'+g.id)}),stateRevision:'fixture-r1',rightsRevision:'fixture-l1'};
+  const current={catalogue,draftVotingSource,ledger:{schemaVersion:1,grants},state:createTournament({id:'synthetic-cup',genre:'arcade',entrants:catalogue.map(g=>'C64:'+g.id)}),stateRevision:'fixture-r1',rightsRevision:'fixture-l1'};
   return await renderStagedRehearsal({root,matchId:'R1M1',readCurrent:async()=>structuredClone(current),clock:()=>1,through:500});
  }finally{await rm(root,{recursive:true,force:true});}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const result=await runSyntheticStagedRehearsal();
+ const result=await runSyntheticStagedRehearsal({draftVotingSource:process.argv.includes('--website-draft')?'website-member':'youtube-comments'});
  try{console.log(JSON.stringify(result,null,2));}
  finally{if(!process.argv.includes('--keep-local'))await rm(result.directory,{recursive:true,force:true});}
 }
