@@ -142,6 +142,11 @@ def validate_export_target(path: Path, repository: Path):
     return _validated_export_target(path, repository)[0]
 
 
+def prepare_export_target(path: Path, repository: Path):
+    """Capture the intended private destination before a manual gameplay interval."""
+    return _validated_export_target(path, repository)
+
+
 def _validated_export_target(path: Path, repository: Path):
     """Return the private destination and the identity observed at preflight."""
     if os.name != "posix":
@@ -183,7 +188,7 @@ def _assert_export_directory(path, repository, directory_fd, preflight):
         raise ValueError("Checkpoint directory changed; choose a stable private directory") from exc
 
 
-def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path):
+def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path, *, prepared=None):
     """Atomically create a new private checkpoint, never overwrite an older one.
 
     POSIX local rehearsal only; explicit existing private directory, no upload.
@@ -192,6 +197,11 @@ def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path):
     if not isinstance(sha, str) or not SHA.fullmatch(sha) or len(data) != SIZE or hashlib.sha256(data).hexdigest() != sha:
         raise ValueError("Export checksum mismatch")
     path, preflight = _validated_export_target(path, repository)
+    if prepared is not None:
+        intended_path, intended_directory = prepared
+        if path != intended_path or not os.path.samestat(preflight, intended_directory):
+            raise ValueError("Checkpoint directory changed since selection; explicitly select a new private destination")
+        preflight = intended_directory
     # Anchor the temp file, exclusive link and cleanup to one opened private
     # directory. Never truncate a previous checkpoint or follow a final alias.
     directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

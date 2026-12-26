@@ -178,6 +178,40 @@ def wait_for_operator(page, prompt, reader=input, *, evidence=None):
         return value
 
 
+def select_export_target(value, operator):
+    """Validate a new explicit target before another gameplay/save interval."""
+    while value:
+        try:
+            return save_transfer.prepare_export_target(Path(value), REPO)
+        except (OSError, ValueError) as exc:
+            print("Private checkpoint destination rejected:", type(exc).__name__, str(exc))
+            value = operator("Enter a valid NEW private .sav path, or Enter to finish export: ").strip()
+    return None
+
+
+def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary):
+    """Retry the same verified immutable snapshot; never ask for another guest Save.
+
+    The bytes stay in local process memory only until success or explicit skip.
+    Every write attempt still checks current browser isolation and the selected
+    private destination. No retry can silently accept a replaced directory.
+    """
+    while prepared is not None:
+        verify_boundary()
+        try:
+            return save_transfer.preserve_checkpoint(
+                prepared[0], data, sha, REPO, prepared=prepared)
+        except (OSError, ValueError) as exc:
+            print("Private export preservation failed:", type(exc).__name__, str(exc))
+        retry = operator("Verified snapshot retained in memory. Enter to retry the same destination, "
+                         "a NEW private .sav path to change target, or 'skip' to discard this pending snapshot: ").strip()
+        if retry == "skip":
+            return None
+        if retry:
+            prepared = select_export_target(retry, operator)
+    return None
+
+
 def run(args):
     from PIL import Image
     from playwright.sync_api import sync_playwright, expect
@@ -185,8 +219,8 @@ def run(args):
     perf_probe = importlib.util.module_from_spec(perf_spec)
     perf_spec.loader.exec_module(perf_probe)
     command = private_host_command(args)
-    if args.export_generated_save:
-        save_transfer.validate_export_target(args.export_generated_save, REPO)
+    prepared_export = (save_transfer.prepare_export_target(args.export_generated_save, REPO)
+                       if args.export_generated_save else None)
     save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
                   if args.preload_generated_save else None)
     host = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
@@ -300,52 +334,43 @@ def run(args):
                             print("Host scheduling qualification unavailable:", type(exc).__name__, str(exc))
                             print("Exit fullscreen if active; continue manual gameplay/save qualification.")
                         print("These samples measure browser scheduling, not actual guest FPS or input/audio latency.")
-                    if args.export_generated_save:
-                        target = args.export_generated_save
+                    if prepared_export is not None:
+                        target = prepared_export
                         previous_sha = args.save_sha256
-                        while target:
+                        while target is not None:
                             operator("Use the original game to Save to slot 1 and finish saving, then press Enter here to preserve a NEW private checkpoint: ")
                             evidence.verify_boundary(page)
-                            receipt = None
-                            data = None
                             try:
                                 data, sha = save_transfer.read_first_slot(page, previous_sha)
                             except Exception as exc:
                                 print("Private export read failed:", type(exc).__name__, str(exc))
-                            # Recheck before writing a local checkpoint. Never
-                            # save through a session that violated isolation.
-                            evidence.verify_boundary(page)
-                            if data is not None:
-                                try:
-                                    receipt = save_transfer.preserve_checkpoint(target, data, sha, REPO)
-                                except (OSError, ValueError) as exc:
-                                    print("Private export preservation failed:", type(exc).__name__, str(exc))
-                                finally:
-                                    data = None
-                            if receipt:
-                                previous_sha = receipt["sha"]
-                                print("Private original-slot snapshot preserved:", receipt)
-                                print("Record genuine HUD/ordinary Load separately; this is not a gameplay or victory pass.")
-                                if audio_token is not None:
-                                    # Existing checkpoint boundary, no extra
-                                    # interaction with the guest or save bytes.
-                                    try:
-                                        current = audio_diagnostics.observe(page)
-                                        print("Checkpoint audio/scheduling observation:",
-                                              audio_diagnostics.timed_report(audio_before, current))
-                                        audio_before = current
-                                    except Exception as exc:
-                                        print("Checkpoint audio diagnostics unavailable:", type(exc).__name__)
-                                next_target = operator("Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
-                                if not next_target:
+                                retry = operator("Keep the game open: Enter to retry the guest Save/read, or 'skip' to finish export: ").strip()
+                                if retry == "skip":
                                     break
-                                target = Path(next_target)
                                 continue
-                            retry = operator("Keep the game open: Enter to retry, a NEW private .sav path to change target, or 'skip' to finish without export: ").strip()
-                            if retry == "skip":
+                            try:
+                                receipt = preserve_verified_snapshot(
+                                    target, data, sha, operator, lambda: evidence.verify_boundary(page))
+                            finally:
+                                # Do not retain private bytes beyond this export attempt.
+                                data = None
+                            if not receipt:
                                 break
-                            if retry:
-                                target = Path(retry)
+                            previous_sha = receipt["sha"]
+                            print("Private original-slot snapshot preserved:", receipt)
+                            print("Record genuine HUD/ordinary Load separately; this is not a gameplay or victory pass.")
+                            if audio_token is not None:
+                                # Existing checkpoint boundary, no extra
+                                # interaction with the guest or save bytes.
+                                try:
+                                    current = audio_diagnostics.observe(page)
+                                    print("Checkpoint audio/scheduling observation:",
+                                          audio_diagnostics.timed_report(audio_before, current))
+                                    audio_before = current
+                                except Exception as exc:
+                                    print("Checkpoint audio diagnostics unavailable:", type(exc).__name__, str(exc))
+                            next_target = operator("Enter a NEW private .sav path to preserve another checkpoint after further gameplay, or Enter to finish export: ").strip()
+                            target = select_export_target(next_target, operator)
                     operator("When finished, press Enter in this terminal to close the private session: ")
                     if args.experimental_audio:
                         try:

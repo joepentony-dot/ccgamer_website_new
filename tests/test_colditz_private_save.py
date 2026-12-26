@@ -334,6 +334,85 @@ class SaveBoundary(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(list(moved.iterdir()),[moved/target.name])
 
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_export_target_identity_survives_manual_session(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"
+            prepared=MOD.prepare_export_target(target,repo)
+            private.rename(root/"relocated"); private.mkdir(mode=0o700)
+            data=bytes(MOD.SIZE); sha=hashlib.sha256(data).hexdigest()
+            with self.assertRaisesRegex(ValueError,"directory changed"):
+                MOD.preserve_checkpoint(target,data,sha,repo,prepared=prepared)
+            self.assertEqual(list(private.iterdir()),[])
+            self.assertEqual(list((root/"relocated").iterdir()),[])
+            # An explicitly reselected stable directory may be used.
+            prepared=MOD.prepare_export_target(target,repo)
+            self.assertEqual(MOD.preserve_checkpoint(target,data,sha,repo,prepared=prepared)["sha"],sha)
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_snapshot_retry_preserves_same_verified_bytes_without_another_guest_save(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            first=private/"first.sav"; second=private/"second.sav"
+            prepared=PROBE.save_transfer.prepare_export_target(first,repo)
+            data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+            first.write_bytes(b"other checkpoint")
+            prompts=[]; checks=[]
+            def operator(prompt):
+                prompts.append(prompt)
+                return str(second)
+            with patch.object(PROBE,"REPO",repo):
+                result=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,lambda: checks.append(True))
+            self.assertEqual(result["sha"],sha)
+            self.assertEqual(first.read_bytes(),b"other checkpoint")
+            self.assertEqual(second.read_bytes(),data)
+            self.assertEqual(len(prompts),1)
+            self.assertEqual(len(checks),2)
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_snapshot_retry_obeys_isolation_failure_before_second_write(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            first=private/"first.sav"; second=private/"second.sav"
+            prepared=PROBE.save_transfer.prepare_export_target(first,repo)
+            data=bytes(MOD.SIZE); sha=hashlib.sha256(data).hexdigest()
+            first.write_bytes(b"existing")
+            n=0
+            def boundary():
+                nonlocal n
+                n+=1
+                if n==2:
+                    raise RuntimeError("browser isolation lost")
+            with patch.object(PROBE,"REPO",repo), self.assertRaisesRegex(RuntimeError,"isolation lost"):
+                PROBE.preserve_verified_snapshot(prepared,data,sha,lambda _:str(second),boundary)
+            self.assertFalse(second.exists())
+            self.assertEqual(first.read_bytes(),b"existing")
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_pending_snapshot_skip_or_invalid_destination_never_overwrites(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"
+            prepared=PROBE.save_transfer.prepare_export_target(target,repo)
+            target.write_bytes(b"existing")
+            data=bytes(MOD.SIZE); sha=hashlib.sha256(data).hexdigest()
+            with patch.object(PROBE,"REPO",repo):
+                for answers in (["skip"], [str(repo/"forbidden.sav"), ""]):
+                    replies=iter(answers)
+                    self.assertIsNone(PROBE.preserve_verified_snapshot(
+                        prepared,data,sha,lambda _:next(replies),lambda:None))
+            self.assertEqual(target.read_bytes(),b"existing")
+            self.assertEqual(list(repo.iterdir()),[])
+            self.assertEqual(list(private.iterdir()),[target])
+
     def test_local_folder_resume_uses_only_runtime_host_inputs(self):
         args = SimpleNamespace(
             original="/local/original", runtime="/local/runtime", manifest="/local/pins.json",
