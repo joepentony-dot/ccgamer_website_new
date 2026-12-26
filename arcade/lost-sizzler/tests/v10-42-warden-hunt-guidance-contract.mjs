@@ -224,4 +224,30 @@ assert.equal(lifecycleExit,"BASE FLOOR COMPLETE:R42 REGRESSION","Non-exit lifecy
 assert.equal(floorCalls,6,"Lifecycle passthrough should call the underlying floor completion exactly once");
 assert.equal(host.v142WardenExitConfirm,undefined,"Lifecycle passthrough must not arm Warden exit confirmation");
 
+
+ // A presentation failure after real completion must not re-enter the
+ // authoritative floor completion handler. Exercise actual exit contact
+ // and non-contact lifecycle completion while preserving its return.
+run.v142WardChargeRoutes["2"].unlocked=true;
+run.v142WardChargeRoutes["2"].pending=true;
+run.v142WardChargeRoutes["2"].delivered=false;
+const originalSummary=UI.floorSummary;
+let summaryAttempts=0;
+UI.floorSummary={get innerHTML(){summaryAttempts++;throw new Error("synthetic summary failure")}};
+for(const x of [9,8]){
+  player.x=x;const before=floorCalls;
+  assert.equal(context.floorComplete("TESTER"),"BASE FLOOR COMPLETE:TESTER");
+  assert.equal(floorCalls,before+1,"summary failure must not invoke floor completion twice");
+}
+assert.equal(summaryAttempts,2,"both completion paths attempted the summary");
+UI.floorSummary=originalSummary;
+// The base owner may fail after mutating state. Never retry it.
+let failingCalls=0;
+const failingContext={...context,window:{...context.window},updateQuests:()=>{},startWorld:()=>true,
+  floorComplete:()=>{failingCalls++;throw new Error("base completion failure")}};
+delete failingContext.window.__CCG_LOST_SIZZLER_V142_WARDEN_HUNT_GUIDANCE__;
+vm.createContext(failingContext);vm.runInContext(source,failingContext);
+assert.throws(()=>failingContext.floorComplete("TESTER"),/base completion failure/);
+assert.equal(failingCalls,1,"a thrown base completion must not be retried");
+
 console.log("PASS v10-42 Warden hunt guidance + non-blocking optional exit contract");

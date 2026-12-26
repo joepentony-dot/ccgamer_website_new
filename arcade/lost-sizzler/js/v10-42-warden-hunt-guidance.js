@@ -139,19 +139,33 @@
     UI.floorSummary.innerHTML+=`<br><br><strong data-v142-reserved-ward-route="true">WARD-BREAK REWARD RESERVED</strong><br>${esc(floors)} field-route reward${pending.length===1?" is":"s are"} safe in run state. ${esc(reservationHelp(P()))}`;return true;
   }
   function guardedFloorComplete(by){
-    if(!baseFloorComplete)return false;const r=R(),h=H(),n=floor(r);if(!r||!h||r.floorComplete||M()!=="playing")return baseFloorComplete(by);
-    if(!playerExitContact(by,h)){const result=baseFloorComplete(by);appendReservationSummary(r);return result}
-    const issues=exitIssues(n,r,h),blocking=issues.filter(issue=>issue.blocking),key=exitIssueKey(issues),now=Date.now(),armed=h.v142WardenExitConfirm;
-    if(blocking.length&&(!armed||Number(armed.floor)!==n||armed.key!==key||now>Number(armed.until||0))){
-      h.v142WardenExitConfirm={floor:n,key,until:now+EXIT_CONFIRM_MS};sfx("locked");
-      const safe=issues.filter(issue=>!issue.blocking).map(issue=>issue.text);toast("WARDEN BUSINESS REMAINS",`${blocking.map(issue=>issue.text).join(" ")}${safe.length?` ${safe.join(" ")}`:""} Step off the floor exit and enter it again within ${Math.round(EXIT_CONFIRM_MS/1000)} seconds if you still want to leave.`,"red",EXIT_CONFIRM_MS);return false;
-    }
-    if(h.v142WardenExitConfirm)delete h.v142WardenExitConfirm;const result=baseFloorComplete(by);appendReservationSummary(r);return result;
+    if(!baseFloorComplete)return false;
+    let summaryRun=null;
+    // Advisory failures may not prevent normal floor completion. Keep
+    // the real completion owner outside this try/catch: it may have
+    // already committed rewards or transitioned the run before throwing.
+    try{
+      const r=R(),h=H(),n=floor(r);
+      if(r&&h&&!r.floorComplete&&M()==="playing"){
+        summaryRun=r;
+        if(playerExitContact(by,h)){
+          const issues=exitIssues(n,r,h),blocking=issues.filter(issue=>issue.blocking),key=exitIssueKey(issues),now=Date.now(),armed=h.v142WardenExitConfirm;
+          if(blocking.length&&(!armed||Number(armed.floor)!==n||armed.key!==key||now>Number(armed.until||0))){
+            h.v142WardenExitConfirm={floor:n,key,until:now+EXIT_CONFIRM_MS};sfx("locked");
+            const safe=issues.filter(issue=>!issue.blocking).map(issue=>issue.text);toast("WARDEN BUSINESS REMAINS",`${blocking.map(issue=>issue.text).join(" ")}${safe.length?` ${safe.join(" ")}`:""} Step off the floor exit and enter it again within ${Math.round(EXIT_CONFIRM_MS/1000)} seconds if you still want to leave.`,"red",EXIT_CONFIRM_MS);return false;
+          }
+          if(h.v142WardenExitConfirm)delete h.v142WardenExitConfirm;
+        }
+      }
+    }catch(error){console.warn("[Lost Sizzler V10.42] Warden exit guidance failed safely",error)}
+    const result=baseFloorComplete(by);
+    if(summaryRun)try{appendReservationSummary(summaryRun)}catch(error){console.warn("[Lost Sizzler V10.42] Warden reservation summary failed safely",error)}
+    return result;
   }
 
   if(baseUpdateQuests)updateQuests=function(...args){const result=baseUpdateQuests(...args);try{renderWardenQuest()}catch(error){console.warn("[Lost Sizzler V10.42] Warden quest guidance failed safely",error)}return result};
   if(baseStartWorld)startWorld=function(...args){const result=baseStartWorld(...args);try{briefFloor(false);renderWardenQuest()}catch(error){console.warn("[Lost Sizzler V10.42] Warden floor briefing failed safely",error)}return result};
-  if(baseFloorComplete)floorComplete=function(by){try{return guardedFloorComplete(by)}catch(error){console.warn("[Lost Sizzler V10.42] Warden exit guard failed safely",error);return baseFloorComplete(by)}};
+  if(baseFloorComplete)floorComplete=function(by){return guardedFloorComplete(by)};
 
   try{renderWardenQuest();briefFloor(false)}catch(_){}
   window.CCGLostSizzlerV142WardenHuntGuidance={version:"V10.42 r178",profiles:PROFILES,huntState,routeInstruction,reservationHelp,rewardText,questHtml,renderWardenQuest,floorBriefText,briefFloor,exitIssues,playerExitContact,guardedFloorComplete,appendReservationSummary};
