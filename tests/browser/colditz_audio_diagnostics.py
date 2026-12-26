@@ -81,6 +81,54 @@ START_MONITOR = """token => {
   let active = true, lastPollMs = null;
   const polls = {count:0, running:0, notRunning:0, unavailable:0,
     lateGaps:0, invalidClock:0, maxGapMs:0};
+  // Context state alone can stay "running" while output counters stall or
+  // devices are reset and then catch up between manual observations. Retain
+  // only the preceding numeric counter snapshot, never PCM or guest data.
+  const devicePolls = {baseline:0, advanced:0, stalled:0, discontinuous:0, unavailable:0};
+  const counterKeys = ['renderedFrames','starvedFrames','starvationEpisodes','nonzeroSamples','queueFailures'];
+  let priorDevices = null;
+  function inspectDeviceCounters(audio) {
+    let current = null;
+    if (audio?.backend === 'audio-worklet' && audio.state === 'running' && !audio.failed &&
+        Number.isFinite(audio.sampleRate) && audio.sampleRate >= 8000 && audio.sampleRate <= 192000 &&
+        Array.isArray(audio.devices) && audio.devices.length) {
+      const devices = new Map();
+      for (const device of audio.devices) {
+        const id = device?.id;
+        if (!(Number.isSafeInteger(id) || (typeof id === 'string' && id.length)) ||
+            devices.has(id) || !Number.isFinite(device.inputRate) || device.inputRate <= 0 ||
+            !counterKeys.every(k => Number.isSafeInteger(device[k]) && device[k] >= 0) ||
+            device.starvedFrames > device.renderedFrames) {
+          devices.clear();
+          break;
+        }
+        devices.set(id, {inputRate:device.inputRate,
+          ...Object.fromEntries(counterKeys.map(k=>[k,device[k]]))});
+      }
+      if (devices.size) current = {rate:audio.sampleRate, devices};
+    }
+    let outcome = 'unavailable';
+    if (current) {
+      if (!priorDevices) outcome = 'baseline';
+      else {
+        outcome = 'advanced';
+        const before = priorDevices.devices, after = current.devices;
+        if (current.rate !== priorDevices.rate || before.size !== after.size) outcome = 'discontinuous';
+        else for (const [id, device] of after) {
+          const previous = before.get(id);
+          if (!previous || previous.inputRate !== device.inputRate ||
+              counterKeys.some(k=>device[k] < previous[k]) ||
+              device.starvedFrames - previous.starvedFrames > device.renderedFrames - previous.renderedFrames) {
+            outcome = 'discontinuous';
+            break;
+          }
+          if (device.renderedFrames === previous.renderedFrames) outcome = 'stalled';
+        }
+      }
+    }
+    devicePolls[outcome]++;
+    priorDevices = current; // never bridge an unavailable/non-running poll
+  }
   function captureAudio() {
     try {
       return {audio:typeof Module === 'undefined' ? null : Module.boxedwineAudio?.snapshot?.() ?? null,
@@ -107,6 +155,7 @@ START_MONITOR = """token => {
         typeof audio.state !== 'string') polls.unavailable++;
     else if (audio.failed || audio.state !== 'running') polls.notRunning++;
     else polls.running++;
+    inspectDeviceCounters(audio);
   }
   const changed = () => { visibilityChanges++; };
   const collect = entries => {
@@ -136,7 +185,8 @@ START_MONITOR = """token => {
       const after = performance.now();
       return {token, before, after, visibility:document.visibilityState,
         visibilityChanges, longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
-        backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs}};
+        backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
+        deviceCounterPolls:{...devicePolls}};
     },
     stop() {
       active = false;
@@ -221,6 +271,7 @@ def timed_report(previous, current):
             previous["visibility"] == current["visibility"] == "visible"),
         "longTasks": None,
         "backendPolls": None,
+        "deviceCounterPolls": None,
         "audio": report_interval(previous.get("audio"), current.get("audio")),
         "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
     }
@@ -258,6 +309,31 @@ def timed_report(previous, current):
                 "observedBackendProblem":bool(delta["notRunning"] or delta["unavailable"]),
                 "observationGap":(not delta["count"] or bool(delta["lateGaps"] or delta["invalidClock"])
                                   or age is None or age > 2000)}
+    # These are sampled counter transitions, not acoustic interruptions.
+    # Validate each cumulative receipt against the corresponding periodic
+    # backend count; malformed or older receipts remain unavailable.
+    ca, cb = previous.get("deviceCounterPolls"), current.get("deviceCounterPolls")
+    counter_outcomes = ("baseline", "advanced", "stalled", "discontinuous", "unavailable")
+
+    def valid_counter_polls(row, backend):
+        return (isinstance(row, dict) and isinstance(backend, dict) and
+                all(type(row.get(k)) is int and row[k] >= 0 for k in counter_outcomes) and
+                sum(row[k] for k in counter_outcomes) == backend["count"] and
+                sum(row[k] for k in counter_outcomes if k != "unavailable") <= backend["running"])
+
+    backend_delta = result["backendPolls"]
+    if (backend_delta is not None and valid_counter_polls(ca, a) and valid_counter_polls(cb, b)
+            and all(cb[k] >= ca[k] for k in counter_outcomes)):
+        delta = {k: cb[k] - ca[k] for k in counter_outcomes}
+        if (sum(delta.values()) == backend_delta["count"] and
+                sum(delta[k] for k in counter_outcomes if k != "unavailable") <= backend_delta["running"]):
+            pairs = delta["advanced"] + delta["stalled"] + delta["discontinuous"]
+            gap = (backend_delta["observationGap"] or bool(delta["unavailable"] or delta["baseline"])
+                   or not pairs)
+            problem = bool(delta["stalled"] or delta["discontinuous"])
+            result["deviceCounterPolls"] = {**delta, "observedPairs": pairs,
+                "observedCounterProblem": problem, "observationGap": gap,
+                "allObservedPairsAdvanced": not gap and not problem}
     audio = result["audio"]
     if audio.get("available") and not audio.get("deviceReset"):
         rate = current["audio"]["sampleRate"]
