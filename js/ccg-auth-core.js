@@ -316,6 +316,16 @@ export async function registerUser(email, password, notificationPreferences = {}
           : 'Registration requires email verification. Please contact CCG support before signing in.'
       } };
     }
+    // A successful confirmation-pending signup has an explicit null session
+    // and a provider-issued user identity. Never report success for an
+    // incomplete response, and never retry signup automatically.
+    if (result?.data?.session !== null ||
+        typeof result?.data?.user?.id !== 'string' || !result.data.user.id.trim()) {
+      return { data: null, error: {
+        category: 'registration_unconfirmed',
+        message: 'Registration could not be confirmed. Please try again later.'
+      } };
+    }
     return result;
   } catch (error) {
     return { data: null, error: buildErrorInfo(error, 'register') };

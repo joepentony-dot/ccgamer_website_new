@@ -20,7 +20,7 @@ function setup(initialProfile) {
   let recoveryUpdateMatched = true;
   const updates = [];
   const calls = [], fields = {username:'RetroFan64',display_name:"Seán O'Brien",email:'retro@gmail.com',password:'long-password'};
-  let resets = 0, response = async () => ({data:{user:{},session:null},error:null});
+  let resets = 0, response = async () => ({data:{user:{id:'fixture-signup'},session:null},error:null});
   const signinCalls = [];
   let signinResponse = async () => ({data:null,error:{message:'Invalid login credentials'}});
   for (const id of ['ccg-signin-form','ccg-signup-form','ccg-username-form']) {
@@ -107,7 +107,7 @@ test('double submit before module load and during request is bounded, rejected r
   assert.equal(x.button.disabled,false);
   assert.equal(x.resets(),0);
   assert.match(x.message.textContent,/permanent email/);
-  x.setResponse(async()=>({data:{session:null},error:null}));
+  x.setResponse(async()=>({data:{user:{id:'fixture-retry'},session:null},error:null}));
   await x.submit();
   assert.equal(x.calls.length,2);
 });
@@ -256,4 +256,21 @@ test('thrown sign-in network error restores controls for a legitimate retry', as
   assert.match(x.message.textContent,/try again/i);
   x.setSigninResponse(async()=>({error:{message:'Invalid login credentials'}}));
   await x.signin(); assert.equal(x.signinCalls.length,2);
+});
+
+
+test('incomplete provider signup results cannot claim email confirmation or reset the modal', async()=>{
+  for(const data of [null, {}, {session:null}, {session:null,user:{}},
+    {session:null,user:{id:''}}, {session:null,user:{id:' '}},
+    {session:null,user:{id:42}}, {user:{id:'fixture'}},
+    {session:false,user:{id:'fixture'}}]) {
+    const x=setup();
+    x.setResponse(async()=>({data,error:null}));
+    await x.submit();
+    assert.equal(x.calls.length,1);
+    assert.equal(x.resets(),0);
+    assert.equal(x.message.dataset.type,'error');
+    assert.match(x.message.textContent,/could not be confirmed/);
+    assert.equal(x.button.disabled,false);
+  }
 });
