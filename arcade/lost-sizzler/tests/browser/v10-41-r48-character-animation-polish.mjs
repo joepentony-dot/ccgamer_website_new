@@ -85,17 +85,30 @@ try{
     const clone=value=>JSON.parse(JSON.stringify(value));
     const p2=clone(p1);p2.id="r48-p2";p2.name="R48 P2";
     const remote=clone(p1);remote.id="r48-remote";remote.name="R48 REMOTE";
+    const art=window.CCGDungeonPlayerFrameArt;
+    if(typeof art?.draw!=="function")throw Error("R490 authored player art unavailable");
+    const authoredBefore=art.diagnostics().draws;
     drawPlayer(p1,"p1");drawPlayer(p2,"p2");drawPlayer(remote,"remote");
+    const authoredDelta=art.diagnostics().draws-authoredBefore;
+    // The new whole-frame owner intentionally does not sample legacy cells.
+    // Exercise the actual unavailable-art fallback separately and retain all
+    // original gutter, identity and sampling assertions on that path.
+    const fallbackBefore=api.state.safePlayerDraws;
+    try{
+      window.CCGDungeonPlayerFrameArt={...art,draw:()=>null};
+      drawPlayer(p1,"p1");drawPlayer(p2,"p2");drawPlayer(remote,"remote");
+    }finally{window.CCGDungeonPlayerFrameArt=art}
     const last=api.state.lastPlayerDraw,check=api.verifyPaddedAtlas(),replacementCheck=api.verifyReplacementPaddedAtlas(),source=api.verifySourceFrameMargins();
-    return{delta:api.state.safePlayerDraws-before,last,check,replacementCheck,source,playerDraws:api.state.playerDraws,replacementBuilds:api.state.replacementAtlasBuilds}
+    return{authoredDelta,delta:api.state.safePlayerDraws-fallbackBefore,last,check,replacementCheck,source,playerDraws:api.state.playerDraws,replacementBuilds:api.state.replacementAtlasBuilds}
   });
-  assert.ok(players.delta>=3,"P1, P2 and remote player rendering must all pass through the padded-cell safety path");
+  assert.ok(players.authoredDelta>=3,"P1, P2 and remote player rendering must all use the authored whole-frame owner by default");
+  assert.ok(players.delta>=3,"P1, P2 and remote fallback rendering must all pass through the padded-cell safety path");
   assert.equal(players.source.ok,true,"live player drawing must continue to use source poses with untouched transparent margins");
   assert.equal(players.check.ok,true,"fallback explorer atlas must retain transparent gutters");
   assert.equal(players.replacementCheck.ok,false,"generic replacement player atlas must remain unavailable unless an explicit CCG-specific replacement is configured");
   assert.equal(players.replacementCheck.reason,"replacement-atlas-unavailable","generic Puny player art must not silently become the playable hero");
   assert.equal(players.replacementBuilds,0,"no generic replacement player atlas may be constructed by default");
-  assert.equal(players.last.sourceKind,"explorer","live P1/P2/remote drawing must retain the padded CCG explorer identity by default");
+  assert.equal(players.last.sourceKind,"explorer","live P1/P2/remote drawing must retain the padded CCG explorer identity when authored art is unavailable");
   assert.ok(players.last.sourceX%36===0&&players.last.sourceY%36===0,"player source sampling must start exactly on padded-cell boundaries");
   assert.equal(players.last.sourceW,36,"player source sampling must include one whole padded cell and nothing from its neighbour");
   assert.equal(players.last.sourceH,36,"player source sampling must include one whole padded row cell and nothing from its neighbour");
