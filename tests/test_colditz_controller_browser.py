@@ -360,6 +360,26 @@ class ControllerBrowserFixture(unittest.TestCase):
                 self.assertEqual(page.evaluate("edges.slice(6)"), [
                     ["keydown","ArrowDown",False], ["keyup","ArrowDown",False],
                     ["keydown","Escape",False], ["keyup","Escape",False]])
+                # F5 pause/resume is also an exclusive transition. Start from
+                # an active gameplay gesture and exercise the real polling
+                # event order, then try to cross directly into Escape/drop.
+                snapshot([15], 0.8)
+                snapshot([15,8,0,13], 0.8)
+                snapshot([8,9,13], -0.8)
+                snapshot([9,13], -0.8)
+                snapshot([8,13])
+                self.assertEqual(page.evaluate("edges.slice(10)"), [
+                    ["keydown","Numpad6",False], ["keydown","ArrowRight",False],
+                    ["keyup","Numpad6",False], ["keyup","ArrowRight",False],
+                    ["keydown","F5",False], ["keyup","F5",False]])
+                snapshot([])
+                snapshot([8])
+                snapshot([])
+                snapshot([13])
+                snapshot([])
+                self.assertEqual(page.evaluate("edges.slice(16)"), [
+                    ["keydown","F5",False], ["keyup","F5",False],
+                    ["keydown","ArrowDown",False], ["keyup","ArrowDown",False]])
                 self.assertEqual(errors, [])
             finally:
                 browser.close()

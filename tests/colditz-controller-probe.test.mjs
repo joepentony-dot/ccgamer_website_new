@@ -469,3 +469,35 @@ test('fresh menu chord cannot execute a gameplay edge and disconnect requires a 
   assert.deepEqual(f.events.slice(3).map(e=>[e.type,e.code]),
     [['keyup','Escape'],['keydown','Escape']]);
 });
+
+test('pause toggle releases gameplay and inventory before F5; held controls cannot cross pause/resume',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8,0,[15]));
+  f.poll(f.pad(0.8,0,[8,15,0,13,5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],
+    ['keyup','Numpad6'],['keyup','ArrowRight'],['keydown','F5']]);
+  assert.equal(f.sync.value,'0'); // F5 does not infer a new prisoner.
+  f.poll(f.pad(-0.8,0,[8,9,13]));
+  f.poll(f.pad(-0.8,0,[9,13])); // Pause released; menu/drop remain blocked.
+  f.poll(f.pad(0,0,[8,13])); // No observed neutral, no second pause.
+  assert.deepEqual(f.events.slice(5).map(e=>[e.type,e.code]),[['keyup','F5']]);
+  f.poll(f.pad());
+  f.poll(f.pad(0,0,[8])); f.poll(f.pad()); // intentionally resume
+  f.poll(f.pad(0,0,[13])); f.poll(f.pad());
+  assert.deepEqual(f.events.slice(6).map(e=>[e.type,e.code]),[
+    ['keydown','F5'],['keyup','F5'],['keydown','ArrowDown'],['keyup','ArrowDown']]);
+});
+
+test('fresh pause chord emits only F5 and interrupted activation cannot toggle or act until neutral',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8,-0.8,[0,1,2,3,5,8,12,15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F5']]);
+  f.poll(undefined);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','F5'],['keyup','F5']]);
+  f.setPad(f.pad(0,0,[8,13])); f.bridge.start(0);
+  f.poll(f.pad(0,0,[8,13])); f.poll(f.pad(0,0,[13]));
+  assert.equal(f.events.length,2);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[8,9,13])); // fresh menu wins over pause
+  assert.deepEqual(f.events.slice(2).map(e=>[e.type,e.code]),[['keydown','Escape']]);
+});

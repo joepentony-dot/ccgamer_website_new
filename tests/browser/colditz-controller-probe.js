@@ -21,10 +21,11 @@
   // independent per-axis chord state; 0=neutral, 1/2=one side, 3=locked until
   // both buttons are observed released. Do not infer edges between polls.
   const dpadState = [0, 0];
-  // Escape crosses the guest gameplay/menu boundary. 0=armed, 1=Escape
-  // held, 2=await complete neutral. Do not carry movement or action edges
-  // across that boundary and do not guess whether the guest menu is open.
-  let menuPhase = 0;
+  // Escape and F5 cross guest menu/pause boundaries. Null=armed,
+  // 8/9=the selected transition button held, -1=await complete neutral.
+  // Never carry movement or actions across either boundary. Do not guess
+  // whether the guest is paused or the menu is open.
+  let transitionButton = null;
   const engageThreshold = 0.55, releaseThreshold = 0.35;
   // Do not continue sending a held action across a long scheduler stall.
   // A foreground 25ms poll can tolerate ordinary jitter; after 250ms
@@ -89,7 +90,7 @@
     lastLeft = lastRight = false;
     shoulderKey = null;
     dpadState.fill(0);
-    menuPhase = 0;
+    transitionButton = null;
   }
   function checkSurface() {
     if (surface && findSurface() === surface) return true;
@@ -106,16 +107,20 @@
     // current surface once on activation instead of following replacements.
     if (!surface && timer === null) surface = findSurface();
     if (!checkSurface()) return [];
-    const escapePressed = pad.buttons[9].pressed;
-    if (menuPhase === 0 && escapePressed) menuPhase = 1;
-    else if (menuPhase === 1 && !escapePressed) menuPhase = 2;
-    if (menuPhase === 2 && neutralPad(pad)) menuPhase = 0;
-    // While gated, the desired set contains at most Escape. The unchanged
-    // release-before-press dispatch clears the old gameplay keys first.
-    // Suppress every other button/stick until a fully neutral poll; after
-    // that, ordinary menu navigation and another Escape press work normally.
-    const button = n => menuPhase !== 0 ? n === 9 && menuPhase === 1 : pad.buttons[n].pressed;
-    const axis = n => menuPhase !== 0 ? 0 : pad.axes[n];
+    if (transitionButton === null) {
+      // A simultaneous fresh menu/pause chord preserves the existing
+      // Escape priority. A later chord cannot replace a held transition.
+      if (pad.buttons[9].pressed) transitionButton = 9;
+      else if (pad.buttons[8].pressed) transitionButton = 8;
+    } else if (transitionButton >= 0 && !pad.buttons[transitionButton].pressed) {
+      transitionButton = -1;
+    }
+    if (transitionButton === -1 && neutralPad(pad)) transitionButton = null;
+    // While gated, the desired set contains at most the chosen transition.
+    // Release-before-press dispatch clears prior gameplay keys first.
+    // Require a fully neutral snapshot before further actions or a new toggle.
+    const button = n => transitionButton !== null ? n === transitionButton : pad.buttons[n].pressed;
+    const axis = n => transitionButton !== null ? 0 : pad.axes[n];
     const desired = new Set();
     // Left stick is movement; D-pad is inventory/actions; never conflate them.
     // Hysteresis prevents repeated SDL key edges when a stick jitters around
