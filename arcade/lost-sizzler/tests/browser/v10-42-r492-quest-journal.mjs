@@ -76,6 +76,19 @@ try{
    return page.locator("#r492-quest-journal-body")
  }
  let j=await journal();
+ const toggle=page.locator("#r492-quest-journal-toggle");
+ const beforeInput=await page.evaluate(()=>({x:p1.x,y:p1.y,mana:p1.mana,mode}));
+ await toggle.focus();await page.keyboard.press("Space");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").hidden);
+ assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+ await page.keyboard.press("Space");await page.waitForFunction(()=>!document.getElementById("r492-quest-journal-body").hidden);
+ assert.equal(await toggle.getAttribute("aria-expanded"),"true");
+ assert.equal(await j.getAttribute("role"),"region");assert.equal(await j.getAttribute("tabindex"),"0");
+ await j.focus();
+ if(await j.evaluate(e=>e.scrollHeight>e.clientHeight+2)){
+   await page.keyboard.press("End");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").scrollTop>0);
+   await page.keyboard.press("Home");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").scrollTop===0);
+ }
+ assert.deepEqual(await page.evaluate(()=>({x:p1.x,y:p1.y,mana:p1.mana,mode})),beforeInput,"journal keyboard controls do not move/fire");
  const previewCosts=await page.evaluate(()=>{const body=document.getElementById("r492-quest-journal-body"),originalPlan=r418ContractPlan,originalReachable=r492ReachableRooms,wasHidden=body.hidden;let previews=0,scans=0;try{r418ContractPlan=(...args)=>{previews++;return originalPlan(...args)};r492ReachableRooms=(...args)=>{scans++;return originalReachable(...args)};body.hidden=true;r492RenderQuestJournal();const closed={previews,scans};body.hidden=false;r492RenderQuestJournal();return {closed,opened:{previews:previews-closed.previews,scans:scans-closed.scans}}}finally{r418ContractPlan=originalPlan;r492ReachableRooms=originalReachable;body.hidden=wasHidden;r492RenderQuestJournal()}});
  assert.deepEqual(previewCosts.closed,{previews:0,scans:0},"collapsed journal never computes offers");assert.ok(previewCosts.opened.previews>0);assert.equal(previewCosts.opened.scans,1,"expanded journal shares one fresh topology scan");
  assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
@@ -85,16 +98,24 @@ try{
  assert.equal(await page.evaluate(()=>host.shrines[0].active),true);
  await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
- j=await journal();assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);
+ j=await journal();assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  await page.evaluate(()=>toggleInventory());
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
  await page.waitForSelector("#r492-quest-complete");const banner=page.locator("#r492-quest-complete");
  assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);
  await page.evaluate(()=>{sync();sync()});assert.equal(await banner.locator(".r492-quest-complete-copy>div").filter({hasText:"Forgotten Blessings"}).count(),1);
- j=await journal();assert.match(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);assert.match(await j.innerText(),/1\/1/);assert.match(await j.innerText(),/3 Gold/);
+ j=await journal();assert.match(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);assert.match(await j.innerText(),/1\/1/);assert.match(await j.innerText(),/3 Gold/);assert.equal(await j.locator('[data-quest-status="ready"]').filter({hasText:"Forgotten Blessings"}).count(),1);assert.match(await j.innerText(),/before leaving the floor/i);
  await page.evaluate(()=>toggleInventory());await page.waitForTimeout(500);
  await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
  await page.getByRole("button",{name:"CLAIM REWARD",exact:true}).click();
  await page.waitForFunction(()=>mode==="menu",null,{timeout:10000});
+ // A new run on the same floor must not inherit the completed journal.
+ assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
+ await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
+ assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+ assert.equal(await j.innerHTML(),"");
+ await toggle.click();assert.match(await j.innerText(),/No quests accepted/i);
+ assert.doesNotMatch(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);
  assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

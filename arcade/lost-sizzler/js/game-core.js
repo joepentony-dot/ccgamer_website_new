@@ -1276,13 +1276,24 @@ function r492FloorDepartureNotice(runState,hostState,worldState){
   if(ready.length||active.length)notes.push("Stay on this floor to collect rewards or finish optional quests; leaving the floor ends these opportunities.");
   return notes.join(" ");
 }
+// Inventory DOM persists across runs. Never carry old quest cards, scroll
+// position or expansion state into a new run/floor.
+function r492ResetJournalOwner(section,body,button,owner){
+  if(section.r492Owner===owner&&section.r492Floor===owner.floor)return false;
+  section.r492Owner=owner;section.r492Floor=owner.floor;
+  body.hidden=true;body.innerHTML="";body.scrollTop=0;
+  button.setAttribute("aria-expanded","false");
+  return true;
+}
 function r492RenderQuestJournal(){
   const panel=UI.inventory?.querySelector(".inventory-panel");if(!panel||!run||!host)return;
   let section=panel.querySelector("#r492-quest-journal");
-  if(!section){section=document.createElement("section");section.id="r492-quest-journal";section.className="r492-quest-journal";const button=document.createElement("button");button.id="r492-quest-journal-toggle";button.type="button";button.setAttribute("aria-controls","r492-quest-journal-body");button.setAttribute("aria-expanded","false");const body=document.createElement("div");body.id="r492-quest-journal-body";body.hidden=true;button.onclick=()=>{body.hidden=!body.hidden;button.setAttribute("aria-expanded",String(!body.hidden));if(!body.hidden)r492RenderQuestJournal()};section.append(button,body);const notice=panel.querySelector("#inventory-mobile-notice");panel.insertBefore(section,notice||panel.firstChild)}
+  if(!section){section=document.createElement("section");section.id="r492-quest-journal";section.className="r492-quest-journal";const button=document.createElement("button");button.id="r492-quest-journal-toggle";button.type="button";button.setAttribute("aria-controls","r492-quest-journal-body");button.setAttribute("aria-expanded","false");const body=document.createElement("div");body.id="r492-quest-journal-body";body.hidden=true;body.tabIndex=0;body.setAttribute("role","region");body.setAttribute("aria-label","Quest journal entries");button.onclick=()=>{body.hidden=!body.hidden;button.setAttribute("aria-expanded",String(!body.hidden));if(!body.hidden)r492RenderQuestJournal();else if(body.contains(document.activeElement))button.focus({preventScroll:true})};section.append(button,body);const notice=panel.querySelector("#inventory-mobile-notice");panel.insertBefore(section,notice||panel.firstChild)}
+  const body=section.querySelector("#r492-quest-journal-body"),button=section.querySelector("button");
+  r492ResetJournalOwner(section,body,button,run);
   section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
   if(section.hidden)return;
-  const body=section.querySelector("#r492-quest-journal-body"),includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
+  const includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
   const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed).length;
   section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
