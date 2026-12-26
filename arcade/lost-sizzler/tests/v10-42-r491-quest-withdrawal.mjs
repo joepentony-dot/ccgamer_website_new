@@ -16,7 +16,7 @@ function reset(resident=false){
  run={floor:5,gold:37,stats:{generators:0},...(resident?{r383ResidentContracts:{"5:giver":q({npcId:"giver"})}}:{r349Contracts:{5:q()}})};
  target={npc,kind:resident?"resident":"quest"};changes=syncs=0;
 }
-return {reset,trainingHud:()=>trainingQuestObjective(run,host,p),orphan:(row,owner=run,hostOwner=host)=>r492WithdrawMissingGiver(row,owner,hostOwner),mode:value=>{mode=value},plan:(options)=>r418ContractPlan(p,target,options),catalogue:floor=>r382ContractCatalogue(floor),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
+return {reset,depart:()=>r418RecordQuestDeparture(p),trainingHud:()=>trainingQuestObjective(run,host,p),orphan:(row,owner=run,hostOwner=host)=>r492WithdrawMissingGiver(row,owner,hostOwner),mode:value=>{mode=value},plan:(options)=>r418ContractPlan(p,target,options),catalogue:floor=>r382ContractCatalogue(floor),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
 `)({});
 const check=(resident=false)=>{
  api.reset(resident);const before=api.plan();assert.equal(before.action,"unavailable");
@@ -125,4 +125,33 @@ assert.equal(bound.r492PracticeActivated,true);assert.equal(api.plan().action,"c
 practiceHost.shrines=[];assert.equal(api.plan().action,"claim","earned authored objective survives missing shrine after activation");
 assert.equal(api.state(api.journal()[0]).status,"ready");assert.match(api.trainingHud(),/Claim Reward/);
 assert.equal(practiceRun.gold,37);
+// Follow-up eligibility belongs to the original active giver, not a replacement.
+for(const [name,runPatch,npcPatch,questPatch,expected] of [
+ ["original",{}, {},{},true],
+ ["inactive",{}, {active:false},{},false],
+ ["substituted",{}, {id:"replacement"},{},false],
+ ["unclaimed",{}, {},{claimed:false},false],
+ ["legacy unbound",{}, {},{r492Giver:undefined},true],
+ ["tutorial sandbox",{tutorialSandbox:true}, {},{},false],
+ ["tutorial",{tutorial:true}, {},{},false],
+ ["daily",{daily:true}, {},{},false],
+ ["special",{specialMode:true}, {},{},false]
+]){
+ api.reset();const r=api.run(),h=api.host(),npc=h.r349Questgiver,q=r.r349Contracts[5];
+ Object.assign(r,runPatch);Object.assign(q,{claimed:true,r492Giver:{id:"giver"}},questPatch);
+ h.r349Questgiver={...npc,...npcPatch};api.p().x=9;api.depart();
+ assert.equal(Boolean(q.r382Departed),expected,name);
+ assert.equal(r.gold,37);assert.equal(api.p().inventory.length,0);assert.deepEqual(api.counts(),{changes:0,syncs:0});
+}
+api.reset();{
+ const r=api.run(),h=api.host(),npc=h.r349Questgiver,q=r.r349Contracts[5];
+ Object.assign(q,{claimed:true,r492Giver:{id:"giver"}});
+ api.depart();assert.equal(Boolean(q.r382Departed),false,"adjacent after claim is not departure");
+ h.r349Questgiver=null;api.p().x=9;api.depart();assert.equal(Boolean(q.r382Departed),false,"missing giver is not departure");
+ h.r349Questgiver={...npc,id:"replacement"};api.depart();assert.equal(Boolean(q.r382Departed),false,"replacement cannot unlock next quest");
+ h.r349Questgiver=npc;api.p().x=3;assert.equal(api.plan().action,"done","restored original does not offer follow-up prematurely");
+ api.p().x=9;api.depart();assert.equal(q.r382Departed,true);
+ api.p().x=3;assert.equal(api.plan().followup,true,"real departure unlocks original giver follow-up");
+ h.r349Questgiver=null;api.depart();assert.equal(q.r382Departed,true,"earned departure is not erased");
+}
 console.log("R491 explicit unavailable quest withdrawal: campaign/resident archive, no reward, replacement, reload, stale/recovered/completed/remote/training guards PASS");

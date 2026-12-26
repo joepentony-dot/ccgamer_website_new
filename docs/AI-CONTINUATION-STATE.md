@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage original-giver follow-up integrity (NOT live)
+
+- R491 departure flag now requires the original active questgiver and campaign context; no false follow-up after an inactive or replacement giver. Actual isolated runtime 13/13 and expanded withdrawal suite 188 assertions passed with minimal adapters, old source reproduced failure. Native and integrated qualification outstanding. R490 remains 13/13 hosted families, all six Chromium shards and independent review passed; main unchanged, shared release slot pending. No release, unlock or spend.
+
 ## 26 December 2026 — Dungeon Carnage inventory guidance / fresh-main composition (NOT live)
 
 - Existing R491 branch corrects both route slot/stack help (5–8 slots, 10 potions/warps, 5 torches, three possible Magic Sacks) and desktop Tab/Shift+Tab focus / Escape close guidance while preserving the special tutorial second-Tab close and touch Back to Game. R71, R196 and release cache/ordered-bootstrap tests passed locally. Prior integrated R490+R491+main Node run underway, 246 completed successful at inspection. R490 13/13 hosted families successful, clean review, all threads resolved; fresh main unchanged, Master Control slot requested in #3439/#3422, no acknowledgment yet. No merge, public unlock, distribution build or expenditure.

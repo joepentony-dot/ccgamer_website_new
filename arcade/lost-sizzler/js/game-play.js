@@ -929,7 +929,10 @@ function r492ArchiveContract(ledgerName,ledgerKey,q){
 // Keep departure bookkeeping separate from acceptance and reward ownership.
 function r418RecordQuestDeparture(p){
   const q=run?.r349Contracts?.[String(run.floor)],npc=host?.r349Questgiver;
-  if(p&&npc&&q?.claimed&&!run.tutorialSandbox&&md(p,npc)>1)q.r382Departed=true;
+  // Only the original active giver can establish departure for a follow-up.
+  if(!p||!npc||npc.active===false||!q?.claimed||run.tutorialSandbox||run.tutorial||run.daily||run.specialMode)return;
+  if(q.r492Giver?.id!=null&&String(q.r492Giver.id)!==String(npc.id))return;
+  if(md(p,npc)>1)q.r382Departed=true;
 }
 // Retain the named interaction entry points for runtime/test compatibility;
 // they now require a deliberate adjacent dialogue action, never an approach.
