@@ -7,7 +7,7 @@ const WORKER_URL = "/emulator/c64/coi-service-worker.js";
 const WORKER_SCOPE = "/emulator/c64/";
 const RELOAD_KEY = "ccg.c64.coi.reloadCount";
 const MAX_RELOADS = 2;
-const APP_URL = "/js/ccg-c64/app.js?ccg_rev=20261221_desktop_cabinets_v1";
+const APP_URL = "/js/ccg-c64/app.js?ccg_rev=20261226_aztec_vermin_d6_v2";
 
 // The owner-approved production desktop rollout opts in here, before either
 // isolated or compatibility app startup. An explicitly disabled flag stays
