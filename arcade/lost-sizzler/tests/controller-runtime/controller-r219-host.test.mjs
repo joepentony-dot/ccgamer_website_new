@@ -23,3 +23,16 @@ test('input epoch observes player and mode transitions before delayed callback c
 test('tutorial tap is immediate and never creates held keys or armed attack',()=>{const f=fixture(),epoch=f.host.inputEpoch();assert(f.host.pulseAttack(0,epoch));assert.equal(f.shots.length,1);assert.equal(f.input.size,0);assert([...f.held.values()].every(v=>!v));assert(f.host.pulseAttack(0,epoch));assert.equal(f.shots.length,2)});
 test('tutorial tap coalesces with keyboard and pad FIRE ownership',()=>{const f=fixture();f.neutral();f.down('Numpad0');assert(!f.host.pulseAttack(0,f.host.inputEpoch()));assert.equal(f.shots.length,1);f.frame(0);f.up('Numpad0');assert(!f.host.pulseAttack(0,f.host.inputEpoch()));assert.equal(f.shots.length,1);f.frame();assert(f.host.pulseAttack(0,f.host.inputEpoch()));assert.equal(f.shots.length,2);assert.equal(f.input.size,0)});
 test('tutorial pulse rejects stale pointer epochs and nonplaying contexts',()=>{const f=fixture(),epoch=f.host.inputEpoch();f.nextRun();assert(!f.host.pulseAttack(0,epoch));assert.equal(f.shots.length,0);f.mode('paused');assert(!f.host.pulseAttack(0,f.host.inputEpoch()));f.mode('playing');assert(f.host.pulseAttack(0,f.host.inputEpoch()));assert.equal(f.shots.length,1)});
+
+test('post-resume capture barrier consumes a poll before neutral rearm; FIRE then queues exactly once',()=>{
+  const f=fixture();f.mode('paused');f.host.frame([]);f.mode('playing');f.host.reset();
+  f.frame();for(let frame=0;frame<8;frame++)f.frame(0);
+  assert.equal(f.shots.length,0);assert.equal(f.host.runtime.padAttackHeld(0),false);assert.equal(f.input.has('Space'),false);
+  f.frame();f.frame(0);
+  assert.equal(f.shots.length,1);assert.equal(f.host.runtime.padAttackHeld(0),true);assert.equal(f.input.has('Space'),true);
+  f.frame(0);assert.equal(f.shots.length,1);
+  f.frame();assert(!f.input.has('Space'));
+  const fresh=fixture();fresh.mode('paused');fresh.host.frame([]);fresh.mode('playing');fresh.host.reset();
+  fresh.frame();fresh.frame();fresh.frame(0);
+  assert.equal(fresh.shots.length,1);assert.equal(fresh.host.runtime.padAttackHeld(0),true);
+});

@@ -95,12 +95,10 @@ assert.match(play,/updateRoomEvents\(dt\);processAchievements\(\);[\s\S]*updateA
 assert.match(play,/window\.CCGLostSizzlerV142R58AuthoritativeTrapCore=authoritativeTrapApi/);
 assert.match(play,/function resetAuthoritativeTrapContacts\(\)[\s\S]*trapCycleHits\.clear\(\)/,"authoritative trap ledger must expose an explicit world-transition reset");
 assert.match(core,/CCGLostSizzlerV142R58AuthoritativeTrapCore\?\.reset\?\.\(\)/,"every new world/floor must clear old player\/trap cycle ownership before play resumes");
-const hazardFallbackBlock=core.match(/\/\/ Absolute map-level fallback[\s\S]*?final startWorld hazard invariant failed",error\)\}/)?.[0]||"";
-assert.doesNotMatch(hazardFallbackBlock,/if\(roomId<0\)continue/,"final dedicated-hazard fallback must retain roomless walkable cells");
-assert.match(hazardFallbackBlock,/roomless=roomId<0/,"final dedicated-hazard fallback must classify roomless corridor cells");
-assert.match(hazardFallbackBlock,/hazardRoomId=Number\(fallback\.roomId\)/,"final dedicated-hazard fallback must preserve a roomless -1 ownership id when necessary");
-assert.match(hazardFallbackBlock,/roomId:hazardRoomId/,"final dedicated-hazard object must use the resolved fallback room id rather than require a room object");
-assert.match(hazardFallbackBlock,/v142StartWorldRoomlessFallback:!chosen/,"roomless emergency hazards must remain explicitly diagnosable");
+// Emergency hazards now have one safe, owned-room placement authority, not a roomless corridor fallback.
+assert.match(core,/SYS\.r490EnsureSafeEmergencyGallery\(world,host,floor,"startworld"\)/,"final world start must share the safe emergency placement owner");
+assert.doesNotMatch(core,/Absolute map-level fallback|v142StartWorldRoomlessFallback/,"final world start must not force a corridor hazard");
+assert.match(stage6,/SYS\.r490EnsureSafeEmergencyGallery\(worldState,hostState,floorOf\(runState\),"stage6"\)/,"Stage 6 must use the same safe placement owner");
 assert.doesNotMatch(core,/Final ordinary-trap family guarantee/,"R67 must not recreate ordinary FIRE/SPIKE/SHOCK families at final world start");
 assert.doesNotMatch(core,/Post-initialisation family seal/,"R67 must not re-seal ordinary FIRE/SPIKE/SHOCK after late world staging");
 assert.match(core,/R67: ordinary procedurally generated FIRE\/SPIKE\/SHOCK floor traps are[\s\S]*host\.traps=\[\];/,"final world-start must hard-clear retired ordinary traps");

@@ -29,6 +29,8 @@ const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usag
 
 try{
   const context=await browser.newContext({viewport:{width:1560,height:800}});
+  // This contract exercises the returning player's campaign, not first-run training.
+  await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
   const page=await context.newPage();
   page.setDefaultTimeout(45000);
   const pageErrors=[];

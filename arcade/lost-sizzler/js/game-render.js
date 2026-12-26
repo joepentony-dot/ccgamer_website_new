@@ -3678,6 +3678,24 @@ function r286DrawCarriedTorch(p,cx,cy,d,now,still){
 function drawPlayer(p,kind="p1"){
   const now=performance.now(),s=ws(p.rx,p.ry),col=kind==="p2"?P.green:kind==="remote"?P.cyan:P.gold,moving=Math.abs((p.x??p.rx)-p.rx)+Math.abs((p.y??p.ry)-p.ry)>.025,still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PlayerPresentationPose(p,moving,now,still),phase=now/105+(String(p.id||kind).length%7),step=moving&&!still?Math.sin(phase)*3:0,bob=Number(pose.y||0),cx=s.x+C.tile/2+Number(pose.x||0),cy=s.y+C.tile/2+bob,d=p.dir||{x:1,y:0};ctx.save();ctx.imageSmoothingEnabled=false;
   r291ActorContact(s,C.tile);if(p.r315SmokeMs>0){ctx.save();ctx.fillStyle="rgba(163,169,174,.24)";for(const [x,y,r] of [[-.28,.12,.23],[.23,.16,.25],[0,-.13,.29]]){ctx.beginPath();ctx.arc(cx+x*C.tile,cy+y*C.tile,r*C.tile,0,Math.PI*2);ctx.fill()}ctx.restore()}ctx.shadowColor=col;ctx.shadowBlur=p.torchMs>0?13:6;
+  // Whole-actor artwork: one prepared, bounded-cache sprite draw. Preserve
+  // an explicitly owner-selected legacy sheet and other arcade game modes.
+  const playerArt=window.CCGDungeonPlayerFrameArt,customSheet=Boolean(window.CCG_ASSET_OVERRIDES?.images?.visuals?.playerSheet);
+  const specialPlayerMode=String(window.CCGLostSizzlerSpecialModes?.active?.type||document.body?.dataset?.specialMode||"");
+  const weaponVisual=r286WeaponPresentation(p,now);
+  const prepared=(!customSheet&&!specialPlayerMode)?playerArt?.draw?.(ctx,p,{cx,cy,tile:C.tile,pose,visual:weaponVisual,now,still}):null;
+  if(prepared){
+    if(pose.state==="melee")r291DrawAuthoredMeleeSweep(p,cx,cy,now,still);
+    if(pose.state==="fire"&&prepared.muzzle&&weaponVisual.firing){
+      ctx.save();try{
+        ctx.translate(prepared.muzzle.x,prepared.muzzle.y);ctx.rotate(prepared.muzzle.angle);ctx.scale(C.tile/42,C.tile/42);
+        r291MuzzleFx(-1,weaponVisual,still);
+      }finally{ctx.restore()}
+    }
+  }else{
+    // Legacy path only if new art is unavailable, explicit replacement sheet
+    // is selected, or another arcade mode is active. No overlay on new art.
+    playerArt?.forget?.(p);
   const replacement=lostSizzlerPixelAssets.playerReplacement,punyReady=replacement?.complete&&replacement.naturalWidth>=768&&replacement.naturalHeight>=256,sheet=punyReady?replacement:lostSizzlerPixelAssets.explorer,swingActive=pose.state==="melee",hurt=pose.state==="hurt";
   if(punyReady){const cell=punyPlayerCell(pose,d,still?0:now);ctx.drawImage(sheet,cell.column*32,cell.row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else if(sheet?.complete&&sheet.naturalWidth>=192){const row=d.y>0?0:d.x>0?1:d.y<0?2:3,column=Math.max(0,Math.min(5,Number(pose.column)||0));ctx.drawImage(sheet,column*32,row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else{
     // Fallback uses the same eight-stage movement/attack offsets as the sheet.
@@ -3688,7 +3706,8 @@ function drawPlayer(p,kind="p1"){
   if(swingActive&&!hurt&&(punyReady||sheet?.complete&&sheet.naturalWidth>=192))r291DrawAuthoredMeleeSweep(p,cx,cy,now,still);
   drawPlayerEquipmentOverlay(p,cx,cy,d,{step,still,pose:pose.state});
   r286DrawCarriedTorch(p,cx,cy,d,now,still);
-  if(hurt){ctx.fillStyle=P.cyan;ctx.fillRect(cx-12,cy-19,4,3);ctx.fillRect(cx+8,cy-18,4,3)}ctx.restore();if(kind==="remote")label(p.name,{x:s.x,y:s.y-2},col);drawTransientHealth(p,s,col);drawPlayerResources(p,s,col,kind)
+  }
+  if(pose.state==="hurt"){ctx.fillStyle=P.cyan;ctx.fillRect(cx-12,cy-19,4,3);ctx.fillRect(cx+8,cy-18,4,3)}ctx.restore();if(kind==="remote")label(p.name,{x:s.x,y:s.y-2},col);drawTransientHealth(p,s,col);drawPlayerResources(p,s,col,kind)
 }
 // R208: reuse the existing licensed, owner-selectable R118 torch frames.
 function drawDungeonWallTorchR208(s,h,now,animateFx,severe){
@@ -5792,7 +5811,7 @@ function drawDynamicLighting(){
   if(focus.torchMs>0){
     const s=ws(focus.rx,focus.ry),pulse=r291FlamePulse(now,r291TorchSeed(focus),animateFx),flicker=animateFx?.96+.35*(pulse-1):1;
     const moving=Math.abs((focus.x??focus.rx)-focus.rx)+Math.abs((focus.y??focus.ry)-focus.ry)>.025;
-    const pose=r286PlayerPresentationPose(focus,moving,now,!animateFx),origin=r291CarriedTorchOrigin(s.x+C.tile/2+Number(pose.x||0),s.y+C.tile/2+Number(pose.y||0),focus.dir||{x:1,y:0},C.tile);
+    const pose=r286PlayerPresentationPose(focus,moving,now,!animateFx),origin=globalThis.CCGDungeonPlayerFrameArt?.lastTorchOrigin?.(focus,now,C.tile)||r291CarriedTorchOrigin(s.x+C.tile/2+Number(pose.x||0),s.y+C.tile/2+Number(pose.y||0),focus.dir||{x:1,y:0},C.tile);
     lightPool(s.x+C.tile/2,s.y+C.tile/2,C.player.torchRadius*C.tile*flicker,"255,177,67",severe?.15:.21*pulse,14,severe?"255,177,67":"180,95,37",severe?"255,177,67":"255,197,100");
     if(!severe)lightPool(origin.flameX,origin.flameY,C.tile*3.2,"255,229,139",.18*pulse,6)
   }

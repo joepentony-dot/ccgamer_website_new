@@ -63,7 +63,7 @@
       if(!allowGeneric)return false;
       return report("DISTILLATION BLOCKED","Check the available unlocked inventory slots. The Alchemist requires Essence, not Score or Gold.","red","distillation-blocked")
     }
-    if(typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold()&&typeof r297NormalMerchant==="function"&&r297NormalMerchant(shop)){
+    if(typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold()){
       const price=key==="magicSack"?PGR.merchantSackPrice(p):r297MerchantGoldPrice(shop);
       if(PGR.merchantGoldBalance(run)<price){state.fallbacks++;return setStatus("NOT ENOUGH GOLD",`This purchase costs ${price} Gold. You currently have ${PGR.merchantGoldBalance(run)}.`,"red","insufficient-gold")}
       if(inventoryBlocked(key)){state.fallbacks++;return setStatus("INVENTORY FULL","Free a stack slot or expand your inventory.","red","inventory-full")}

@@ -12,7 +12,7 @@ const start=source.indexOf("  function makeWeightBridge(");
 const end=source.indexOf("  function installOptionalPuzzles(",start);
 assert.ok(start>=0&&end>start,"The canonical Trickster Bridge placement owner must exist");
 const actual=source.slice(start,end);
-const generate=new Function("world","host","room","gate","used",`
+const generate=new Function("world","host","room","gate","used","centreOnly",`
   const cell=(x,y)=>x+","+y;
   const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
   const optionalEntranceSide=(r,g)=>
@@ -25,7 +25,7 @@ const generate=new Function("world","host","room","gate","used",`
     return null;
   };
   ${actual}
-  return makeWeightBridge(world,host,room,gate,used);
+  return makeWeightBridge(world,host,room,gate,used,centreOnly);
 `);
 
 const gates={
@@ -34,14 +34,14 @@ const gates={
 };
 let verified=0;
 for(const [side,position] of Object.entries(gates)){
-  const scenario=(reserved=[],wall=null)=>{
+  const scenario=(reserved=[],wall=null,centreOnly=true)=>{
     const room={id:2,x:8,y:8,w:12,h:10,depth:5};
     const gate={id:"optional-gate",...position,locked:true,type:"bronze"};
     const world={map:Array.from({length:30},()=>Array(30).fill(0))};
     const host={chests:[{id:"existing-cache",x:9,y:9,roomId:room.id,locked:true,active:true}],switches:[]};
     if(wall)world.map[wall.y][wall.x]=1;
     const used=new Set(reserved.map(q=>q.x+","+q.y));
-    const bridge=generate(world,host,room,gate,used);
+    const bridge=generate(world,host,room,gate,used,centreOnly);
     return{bridge,host,gate};
   };
   const clear=scenario();
@@ -60,6 +60,13 @@ for(const [side,position] of Object.entries(gates)){
     assert.equal(blocked.bridge,null,`Reserved ${kind} must reject ${side} crossing`);
     assert.equal(blocked.gate.locked,true,"Rejected bridge must not unlock an optional room");
     assert.equal(blocked.host.switches.length,0,"Rejected bridge must not install an orphan switch");
+    // The campaign's adaptive fallback may pick a different layout, but
+    // must never reuse the occupied approach, span, or landing.
+    const adaptive=scenario([where],null,false);
+    assert.ok(adaptive.bridge,`Adaptive ${side} chamber must find another clear crossing`);
+    const span=[...adaptive.bridge.bridgeTiles].sort((a,b)=>dx?(a.x-b.x)*dx:(a.y-b.y)*dy);
+    const lane=[{x:span[0].x-dx,y:span[0].y-dy},...span,{x:span.at(-1).x+dx,y:span.at(-1).y+dy}];
+    assert.ok(!lane.some(q=>q.x===where.x&&q.y===where.y),`Adaptive crossing must avoid reserved ${kind}`);
     verified++;
   }
   assert.equal(scenario([],landing).bridge,null,`Wall at ${side} landing cannot create a usable bridge`);

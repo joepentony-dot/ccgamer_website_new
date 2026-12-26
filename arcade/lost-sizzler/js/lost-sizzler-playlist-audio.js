@@ -465,6 +465,9 @@
   }
 
   async function start(){
+    // The playlist owns music but the original Web Audio context still owns
+    // synthesized sound effects. Resume it on the same trusted gesture.
+    if(enabled){try{Promise.resolve(original.start?.()).catch(()=>{})}catch(_){}}
     started=true;
     musicBus.claim("dungeon",()=>stopMusic(false));
     try{original.stopMusic?.()}catch(_){}
