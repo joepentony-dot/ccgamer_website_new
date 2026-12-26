@@ -1282,17 +1282,21 @@ function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reac
     // The authored training lesson deliberately introduces its questgiver.
     // Campaign directories must agree with the explored-only full map.
     if(!room&&!runState.tutorialSandbox)return;
+    // The directory describes the NPC actually present, not another owner
+    // whose accepted ledger happens to occupy the same floor/resident slot.
+    const ownerBlocked=r492QuestOwnerBlocked(q,npc,kind==="Sanctuary resident"),practiceInvalid=scope==="practice"&&Boolean(q&&q.stat!=="shrines");
+    const owned=ownerBlocked||practiceInvalid?null:q;
     let preview=null,previewFailed=false;
-    if(includePreview){
+    if(includePreview&&!ownerBlocked&&!practiceInvalid){
       if(reachable===undefined)reachable=r492ReachableRooms(worldState);
       try{preview=r418ContractPlan(p1,{npc,kind:kind==="Sanctuary resident"?"resident":"quest"},{journal:true,reachable})}
       catch(_){previewFailed=true}
     }
-    rows.push({id:String(npc.id),name:q?.name||name,kind,roomId:room?.id??npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:q,preview,previewFailed});
+    rows.push({id:String(npc.id),name:owned?.name||name,kind,roomId:room?.id??npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:owned,preview,previewFailed,ownerBlocked,practiceInvalid});
   };
   if(scope==="practice"){
     const npc=hostState?.r349Questgiver,fixture=hostState?.trainingFixture,q=runState.r349Contracts?.[String(floor)];
-    if(npc&&fixture?.id==="quest-basics"&&npc.id===fixture.npcId)add(npc,"Questgiver",r349ContractSpec(5).name,q?.stat==="shrines"?q:null);
+    if(npc&&fixture?.id==="quest-basics"&&npc.id===fixture.npcId)add(npc,"Questgiver",r349ContractSpec(5).name,q);
     return rows;
   }
   if(floor>=2&&hostState?.r349Questgiver)add(hostState.r349Questgiver,"Questgiver",r349ContractSpec(floor).name,runState.r349Contracts?.[String(floor)]);
@@ -1330,6 +1334,11 @@ function r492KnownQuestGiverRoom(npc,worldState,known,exploredCells){
   if(!npc||npc.active===false||!Number.isSafeInteger(npc.x)||!Number.isSafeInteger(npc.y)||worldState?.map?.[npc.y]?.[npc.x]===undefined||!exploredCells?.has(npc.x+","+npc.y))return null;
   const room=(worldState.rooms||[]).find(r=>r&&npc.x>=r.x&&npc.x<=r.x+r.w&&npc.y>=r.y&&npc.y<=r.y+r.h);
   return room&&known.has(room.id)?room:null;
+}
+// Shared directory/map guard. The legacy primary without a bound giver
+// retains its floor NPC; resident contracts always carry an exact NPC ID.
+function r492QuestOwnerBlocked(q,npc,resident){
+  return Boolean(q&&(resident&&(q.npcId==null||String(q.npcId)!==String(npc.id))||q.r492Giver?.id!=null&&String(q.r492Giver.id)!==String(npc.id)));
 }
 // Room cues represent a discovered chamber, not the unobserved target.
  // Prefer the centre, then the nearest genuinely explored, connected floor
@@ -1391,6 +1400,8 @@ function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPr
     for(const target of candidates){
       const npc=target.npc;
       if(!npc||target.kind==="resident"&&!npc.active||!r492KnownQuestGiverRoom(npc,worldState,known,exploredCells))continue;
+      const resident=target.kind==="resident",key=String(runState.floor),q=resident?runState.r383ResidentContracts?.[npc.contractKey||key]:runState.r349Contracts?.[key];
+      if(r492QuestOwnerBlocked(q,npc,resident)||scope==="practice"&&q&&q.stat!=="shrines")continue;
       // An existing target/reward cue at this cell wins; no extra preview needed.
       if(markers.has(npc.x+","+npc.y))continue;
       if(reachable===undefined)reachable=r492ReachableRooms(worldState);
@@ -1460,7 +1471,7 @@ function r492RenderQuestJournal(){
   }).join("");
   const directory=givers.map(g=>{
     const offer=g.preview?.action==="accept"?g.preview.quest:null;
-    const status=g.previewFailed?"Speak in person":g.quest&&!g.preview?"Existing contract belongs to an unavailable questgiver":offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?(run.tutorialSandbox||run.tutorial?"Practice target unavailable — restart this lesson":"Contract unavailable — speak to withdraw"):g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
+    const status=g.practiceInvalid?"Practice quest record unavailable — restart this lesson":g.ownerBlocked?"This slot belongs to a different questgiver — see accepted quests":g.previewFailed?"Speak in person":g.quest&&!g.preview?"Existing contract belongs to an unavailable questgiver":offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?(run.tutorialSandbox||run.tutorial?"Practice target unavailable — restart this lesson":"Contract unavailable — speak to withdraw"):g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
     return `<article class="r492-quest-giver" data-quest-giver-id="${esc(g.id)}"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
   }).join("");
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");

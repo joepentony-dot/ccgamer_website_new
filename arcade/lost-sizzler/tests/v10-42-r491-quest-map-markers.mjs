@@ -87,6 +87,26 @@ assert.equal(directory(offerRun,dirHost,world,{includePreview:false,exploredCell
 assert.deepEqual(directoryPreviews,[]);assert.equal(scans,0);
 assert.deepEqual(directory(offerRun,dirHost,world,{exploredCells:new Set()}),[]);
 assert.equal(scans,0,"no hidden NPC preview or flood fill");
+// A discovered NPC sharing another questgiver's slot is not the quest owner.
+const oldPrimary={...active,name:"Original primary",r492Giver:{id:"old-main"}};
+const ownedResident={...reward,name:"Original resident",npcId:"r",r492Giver:{id:"r"}};
+const ownerRun={...offerRun,r349Contracts:{5:oldPrimary},r383ResidentContracts:{"5:r":ownedResident}};
+directoryPreviews=[];scans=0;
+const ownershipRows=directory(ownerRun,dirHost,world,{exploredCells:explored});
+assert.deepEqual(ownershipRows.map(r=>[r.id,r.quest?.name??null,r.ownerBlocked]),[["main",null,true],["r","Original resident",false],["broken",null,true]]);
+assert.notEqual(ownershipRows[0].name,oldPrimary.name,"replacement cannot inherit original quest name");
+assert.notEqual(ownershipRows[2].name,ownedResident.name,"another resident cannot inherit original quest name");
+assert.deepEqual(directoryPreviews.map(r=>r[0]),["r"],"blocked NPC needs no offer preview");
+const collapsedOwners=directory(ownerRun,dirHost,world,{includePreview:false,exploredCells:explored});
+assert.deepEqual(collapsedOwners.map(r=>r.ownerBlocked),[true,false,true]);
+assert.equal(collapsedOwners[1].quest,ownedResident);
+const legacyOwner=directory({...ownerRun,r349Contracts:{5:{...oldPrimary,r492Giver:undefined}}},dirHost,world,{includePreview:false,exploredCells:explored})[0];
+assert.equal(legacyOwner.ownerBlocked,false,"legacy unbound primary retains its floor giver");
+assert.equal(legacyOwner.quest.name,"Original primary");
+const splitOwnerHost={...dirHost,r414Residents:[resident,{...resident,id:"replacement-resident",x:10,y:3}]};
+let blockedPreviews=0;
+assert.deepEqual(markers(ownerRun,splitOwnerHost,world,new Set([...explored,"10,3"]),()=>{blockedPreviews++;return {action:"accept"}}),[{x:11,y:3,kind:"reward"}]);
+assert.equal(blockedPreviews,0,"mismatched owner must not receive or compute an offer pin");
 const lesson={...offerRun,tutorialSandbox:true,trainingChamber:"quest-basics"},lessonHost={...dirHost,trainingFixture:{id:"quest-basics",npcId:"main"}};
 assert.deepEqual(directory(lesson,lessonHost,world,{exploredCells:new Set()}).map(r=>r.id),["main"],"training introduces only its authored questgiver");
 assert.deepEqual(directory(lesson,{...lessonHost,trainingFixture:{id:"quest-basics",npcId:"wrong"}},world,{exploredCells:explored}),[],"substituted practice giver cannot advertise");
@@ -96,6 +116,12 @@ for(const flags of [{daily:true},{specialMode:"horde-survivor"},{tutorial:true},
   assert.deepEqual(markers(disabled,previewHost,world,explored,()=>{throw Error("disabled preview")}),[]);
   assert.deepEqual(directoryPreviews,[]);assert.equal(scans,0);
 }
+const staleLesson={...lesson,r349Contracts:{5:oldPrimary}};
+directoryPreviews=[];scans=0;
+const stalePracticeRows=directory(staleLesson,lessonHost,world,{exploredCells:explored});
+assert.equal(stalePracticeRows[0].practiceInvalid,true);assert.equal(stalePracticeRows[0].quest,null);
+assert.deepEqual(directoryPreviews,[]);assert.equal(scans,0);
+assert.deepEqual(markers(staleLesson,lessonHost,world,explored,()=>{throw Error("invalid practice preview")}),[]);
 const lessonOffers=markers(lesson,lessonHost,world,explored,({npc})=>{assert.equal(npc.id,"main");return {action:"accept"}});
 assert.deepEqual(lessonOffers,[{x:2,y:2,kind:"offer"}]);
 assert.deepEqual(markers({...run,r349Contracts:{5:{...active,r492Completed:true}},r383ResidentContracts:{}},{...host,enteredRoomIds:[]},world,explored),[],"reward cue also requires entered chamber");

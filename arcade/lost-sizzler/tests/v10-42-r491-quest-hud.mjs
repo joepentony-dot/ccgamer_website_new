@@ -68,6 +68,7 @@ assert.equal(cue(training,th,main,'quest'),'!');
 assert.equal(cue(training,{...th,shrines:[]},main,'quest'),'i');
 assert.equal(cue(training,{...th,trainingFixture:{...th.trainingFixture,npcId:'wrong'}},main,'quest'),null);
 assert.equal(cue(training,{...th,r414Residents:[a]},a,'resident'),null);
+assert.equal(cue({...training,r349Contracts:{1:{...contract,r492Completed:true}}},th,main,'quest'),null,"stale unrelated practice contract must not advertise a claim");
 const practice={stat:'shrines',goal:1,r492PracticeShrineId:'shrine',r492PracticeActivated:true,r492Giver:{id:'actual'}};
 assert.equal(cue({...training,r349Contracts:{1:practice}},{...th,shrines:[]},main,'quest'),'?','earned practice reward survives target disappearance');
 const worldBefore=JSON.stringify([rr,h]);

@@ -295,6 +295,17 @@ try{
  const giverId=await page.evaluate(()=>{reveal(p1);markRoomVisit(p1);r492RenderQuestJournal();return String(host.r349Questgiver.id)});
  const directoryHasGiver=()=>j.locator("[data-quest-giver-id]").evaluateAll((rows,id)=>rows.some(row=>row.dataset.questGiverId===id),giverId);
  assert.equal(await directoryHasGiver(),true);
+ // A replacement retains its own directory identity, without claiming the
+ // original NPC's ledger or advertising a quest offer. Restore immediately.
+ const ownerSwap=await page.evaluate(()=>{
+   const npc=host.r349Questgiver,id=npc.id,gold=run.gold,current=run.r349Contracts[String(run.floor)];npc.id=id+"-replacement";
+   try{
+     r492RenderQuestJournal();
+     const row=[...document.querySelectorAll("[data-quest-giver-id]")].find(e=>e.dataset.questGiverId===npc.id);
+     return {text:row?.textContent,ledgerSame:current===run.r349Contracts[String(run.floor)],goldStable:gold===run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")};
+   }finally{npc.id=id;r492RenderQuestJournal()}
+ });
+ assert.match(ownerSwap.text,/different questgiver/);assert.equal(ownerSwap.ledgerSame,true);assert.equal(ownerSwap.goldStable,true);assert.equal(ownerSwap.cue,null);
  await page.evaluate(()=>{const n=host.r349Questgiver;explored.get(p1.id).delete(n.x+","+n.y);r492RenderQuestJournal()});
  assert.equal(await directoryHasGiver(),false,"journal cannot disclose a concealed giver tile");
  assert.equal(await campaignCard.count(),1,"concealment never removes accepted quest history");

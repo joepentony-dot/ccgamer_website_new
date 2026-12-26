@@ -4918,7 +4918,7 @@ function r492QuestNpcCue(runState,hostState,npc,kind){
   const key=resident?String(npc.contractKey||floor):floor,q=(resident?runState.r383ResidentContracts:runState.r349Contracts)?.[key];
   // A replacement NPC, or another resident sharing a legacy key, cannot
   // advertise the previous owner's progress or reward.
-  if(q&&(q.r492Withdrawn||resident&&String(q.npcId)!==String(npc.id)||q.r492Giver?.id&&String(q.r492Giver.id)!==String(npc.id)))return null;
+  if(q&&(q.r492Withdrawn||practice&&q.stat!=="shrines"||resident&&String(q.npcId)!==String(npc.id)||q.r492Giver?.id&&String(q.r492Giver.id)!==String(npc.id)))return null;
   if(q&&!q.claimed)return r349ContractProgress(runState,q,hostState)>=q.goal?"?":"…";
   if(q?.claimed&&(resident||practice||!q.r382Departed||(runState.r382ContractHistory?.[floor]||[]).length))return null;
   // Authored practice has one exact, cheaply verifiable target. A generated
