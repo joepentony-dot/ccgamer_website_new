@@ -105,9 +105,9 @@
     // credentials. Do not reveal the form before its handler is installed.
     try {
       const current = await getCurrentUser();
-      if (current?.error || !current?.data || !Object.prototype.hasOwnProperty.call(current.data, 'user') || current.data.user === undefined) {
+      if (current?.error || !current?.data || (current.data.user !== null && (typeof current.data.user?.id !== 'string' || !current.data.user.id))) {
         setMessage(message, 'Registration is currently unavailable. Please try again later.', 'error');
-      } else if (current.data.user) {
+      } else if (current.data.user !== null) {
         setMessage(message, 'You are already signed in. Return to CCG to manage your account.', 'info');
       } else {
         ready = true;

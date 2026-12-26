@@ -111,7 +111,10 @@ test('standalone registration stays locked unless auth preflight positively esta
     ['thrown failure',async()=>{throw Error('private fixture error');},true,0],
     ['missing response',async()=>null,true,0],
     ['missing user field',async()=>({data:{},error:null}),true,0],
-    ['undefined user',async()=>({data:{user:undefined},error:null}),true,0]
+    ['undefined user',async()=>({data:{user:undefined},error:null}),true,0],
+    ['false user',async()=>({data:{user:false},error:null}),true,0],
+    ['empty user string',async()=>({data:{user:''},error:null}),true,0],
+    ['invalid user object',async()=>({data:{user:{}},error:null}),true,0]
   ];
   for (const [label,probe,locked,requests] of cases) {
     const result = await checkRegistrationReadiness(registerPage,probe);
