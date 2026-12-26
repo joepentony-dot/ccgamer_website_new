@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage inventory guidance / fresh-main composition (NOT live)
+
+- Existing R491 branch corrects both route slot/stack help (5–8 slots, 10 potions/warps, 5 torches, three possible Magic Sacks) and desktop Tab/Shift+Tab focus / Escape close guidance while preserving the special tutorial second-Tab close and touch Back to Game. R71, R196 and release cache/ordered-bootstrap tests passed locally. Prior integrated R490+R491+main Node run underway, 246 completed successful at inspection. R490 13/13 hosted families successful, clean review, all threads resolved; fresh main unchanged, Master Control slot requested in #3439/#3422, no acknowledgment yet. No merge, public unlock, distribution build or expenditure.
+
 ## 26 December 2026 — Dungeon Carnage NPC world-cue ownership (NOT live)
 
 - R491 nearby questgiver marks now respect original owner, active state, accepted ledger, follow-up and exact authored shrine. Unverified generated offers use neutral talk cues; real eligible offers remain on map/journal. No render-time flood fill. Ten R491 suites, R415 including R419 generated 180 cases, NPC sprite/merchant/marker checks including 72 rescue cases passed locally. Native test extended, not executed. R490 12/13 families, five of six final Chromium shards success, shard 2 running at inspection. No release, public unlock or spend.

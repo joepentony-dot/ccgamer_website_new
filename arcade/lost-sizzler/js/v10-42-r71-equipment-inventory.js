@@ -33,11 +33,20 @@
     return "/arcade/lost-sizzler/assets/pixel/explorer-sheet-v10-34.png";
   }
 
+  function inventoryReturnHint(){
+    if(document.body?.classList?.contains?.("v104-touch-device"))return "BACK TO GAME";
+    // The onboarding inventory lesson deliberately closes with a second Tab.
+    // Its open flag is recorded after this renderer, so use the active lesson.
+    const tutorial=window.CCGLostSizzlerOnboardingV120?.state;
+    if(tutorial?.active===true&&Number(tutorial.step)===3&&!tutorial.inventoryClosed)return "TAB again closes inventory";
+    return "TAB moves focus · ESC closes inventory";
+  }
+
   function ensureLayout(){
     const panel=document.querySelector("#inventory-panel .inventory-panel");if(!panel)return null;
     panel.classList.add("r71-inventory-panel");
     const title=panel.querySelector(".mobile-panel-head h2");if(title)title.textContent="Equipment & Inventory";
-    const notice=document.getElementById("inventory-mobile-notice");if(notice)notice.textContent=document.body?.classList?.contains?.("v104-touch-device")?"Use BACK TO GAME to return · USE activates a carried item · INFO shows full details":"TAB closes inventory · USE activates a carried item · INFO shows full details";
+    const notice=document.getElementById("inventory-mobile-notice");if(notice)notice.textContent=inventoryReturnHint()+" · USE activates a carried item · INFO shows full details";
     let layout=panel.querySelector(".r71-inventory-layout");
     if(!layout){
       layout=document.createElement("section");layout.className="r71-inventory-layout";
@@ -146,7 +155,7 @@
     const pack=PGR.inventoryOverview(player),notice=document.getElementById("inventory-mobile-notice");
     const summary=pack.used+"/"+pack.capacity+" SLOTS USED · "+pack.free+" FREE · "+pack.locked+" LOCKED · MAGIC SACKS "+pack.sacks+"/3";
     list.setAttribute("aria-label","Carried inventory slots. "+summary);
-    if(notice){notice.dataset.r318PackFull=String(pack.full);const returnHint=document.body?.classList?.contains?.("v104-touch-device")?"BACK TO GAME":"TAB closes inventory";notice.textContent=summary+" — "+returnHint+" · "+(pack.full?"Matching stacks can still accept items; sell or drop surplus.":"USE activates supplies · INFO shows details.");}
+    if(notice){notice.dataset.r318PackFull=String(pack.full);const returnHint=inventoryReturnHint();notice.textContent=summary+" — "+returnHint+" · "+(pack.full?"Matching stacks can still accept items; sell or drop surplus.":"USE activates supplies · INFO shows details.");}
 
     list.querySelectorAll(".inventory-slot").forEach((slot,index)=>{
       slot.dataset.r71Slot=String(index+1);
