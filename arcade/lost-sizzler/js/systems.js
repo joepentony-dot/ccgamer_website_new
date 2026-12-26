@@ -737,6 +737,9 @@ window.CCGSystems=(()=>{
       // A directional flame grows along the whole conduit and remains hot
       // until the shared cutoff, unlike a travelling isolated arc.
       delay=q.r485Segment*260;hold=duration-delay;
+    }else if(hazard.type==="gloomPrism"){
+      if(q.r485Length!==2||q.r485Segment<0||q.r485Segment>1)return off;
+      // Both linked lenses drain active light during the same charge.
     }else if(hazard.type==="siphonGrate"){if(q.r485Length!==3||q.r485Segment<0||q.r485Segment>2)return off}
     else return off;
     const start=warning+delay,end=start+hold;if(end>=period)return off;
@@ -746,7 +749,7 @@ window.CCGSystems=(()=>{
   }
   function hazardCellState(hazard,x,y,elapsed=0){
     if(["counterweight","runeMine"].includes(hazard?.type))return r486ActivationState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),Number(elapsed));
-    if(["crusher","gasVent","arcRune","siphonGrate","echoSeal","flameJet"].includes(hazard?.type)){
+    if(["crusher","gasVent","arcRune","siphonGrate","echoSeal","flameJet","gloomPrism"].includes(hazard?.type)){
       return r485HazardState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),elapsed);
     }
     if(hazard?.type==="arrows"&&hazard.r298ArrowMechanism&&hazard.r341Disabled)return {active:false,warning:false,firing:false,group:-1,progress:0};
@@ -791,7 +794,7 @@ window.CCGSystems=(()=>{
   // conductors) are either placed intact or rejected. Sparse islands preserve
   // a permanently safe cardinal network connecting every open threshold.
   function r485GalleryLayout(room,map,type,variant,entrances,blocked){
-    if(!["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet"].includes(type))return [];
+    if(!["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism"].includes(type))return [];
     const key=(x,y)=>x+","+y,inside=(x,y)=>x>=room.x&&x<=room.x+room.w&&y>=room.y&&y<=room.y+room.h;
     const dirs=[[1,0],[-1,0],[0,1],[0,-1]],open=(x,y)=>inside(x,y)&&map?.[y]?.[x]===0;
     const legal=(x,y)=>open(x,y)&&x>=room.x+2&&x<=room.x+room.w-2&&y>=room.y+2&&y<=room.y+room.h-2&&
@@ -818,7 +821,7 @@ window.CCGSystems=(()=>{
     for(const a of points){
       if(cluster>=3)break;
       const horizontal=(variant+a.x+a.y)%2===0,dx=horizontal?1:0,dy=horizontal?0:1;
-      const offsets=type==="gasVent"?[[0,0],...dirs]:type==="crusher"?[[0,0],[dx,dy]]:(type==="runeMine"||type==="echoSeal")?[[0,0],[1,0],[0,1],[1,1]]:type==="siphonGrate"?[[0,0],[dx,dy],[-dy,dx]]:[[0,0],[dx,dy],[dx*2,dy*2]];
+      const offsets=type==="gasVent"?[[0,0],...dirs]:(type==="crusher"||type==="gloomPrism")?[[0,0],[dx,dy]]:(type==="runeMine"||type==="echoSeal")?[[0,0],[1,0],[0,1],[1,1]]:type==="siphonGrate"?[[0,0],[dx,dy],[-dy,dx]]:[[0,0],[dx,dy],[dx*2,dy*2]];
       const next=offsets.map(([ox,oy],i)=>({x:a.x+ox,y:a.y+oy,group:cluster,r485Unit:cluster,r485Segment:i,r485Length:offsets.length,r485Axis:horizontal?"h":"v"}));
       if(next.some(q=>!legal(q.x,q.y)||occupied.has(key(q.x,q.y))||dirs.some(([vx,vy])=>occupied.has(key(q.x+vx,q.y+vy)))))continue;
       if(!connected(next))continue;
@@ -851,7 +854,7 @@ window.CCGSystems=(()=>{
   // R492 extends the late campaign without changing the existing gallery budget.
   function r492GalleryTypes(floor,count){
     const plan=r486GalleryTypes(floor,count);
-    return plan.map(type=>floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":type);
+    return plan.map(type=>floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":floor===15&&type==="crusher"?"gloomPrism":type);
   }
   // Keep two tiles of breathing room at every open room threshold.
   function r462SafeGallery(room,map,type,variant,blocked=null){
@@ -861,7 +864,7 @@ window.CCGSystems=(()=>{
       if((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0))entrances.push({x,y});
     }
     const safe=c=>map?.[c.y]?.[c.x]===0&&!blocked?.has(`${c.x},${c.y}`)&&!entrances.some(e=>Math.abs(e.x-c.x)+Math.abs(e.y-c.y)<=2);
-    if(["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
+    if(["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
     const cells=r461GalleryCells(room,map,type,variant);
     if(type!=="arrows")return cells.filter(safe);
     // Reject whole lanes, never leave a projectile crossing a protected gap.
@@ -916,7 +919,7 @@ window.CCGSystems=(()=>{
   // crossbow slot. Reassign earlier choices when a later slot has fewer valid
   // rooms. Keep every doorway exclusion and never force an unsafe emergency.
   function r478PlanHazardRooms(world,floor,count,choices,emergency,intended=null,blocked=null){
-    const legacy=["blade","embers","arrows"],types=intended?[...new Set([...intended,...legacy,"crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet"])]:legacy,primary=choices.map(q=>({room:q.room,primary:true})),seen=new Set(primary.map(q=>q.room.id));
+    const legacy=["blade","embers","arrows"],types=intended?[...new Set([...intended,...legacy,"crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism"])]:legacy,primary=choices.map(q=>({room:q.room,primary:true})),seen=new Set(primary.map(q=>q.room.id));
     const pool=[...primary,...emergency.filter(room=>!seen.has(room.id)).map(room=>({room,primary:false}))];
     const slots=Array.from({length:count},(_,i)=>({i,type:intended?.[i]||types[(floor+i)%types.length]})),owners=new Map(),plan=new Map(),layouts=new Map();
     function layout(slot,candidate){
@@ -973,7 +976,7 @@ window.CCGSystems=(()=>{
     const intended=floor>=5?r492GalleryTypes(floor,count):null;
     const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);
     for(const {room,type,cells,i,primary} of placements){
-      const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"},echoSeal:{period:4200,warningMs:1150,activeMs:350,title:"ECHO SEAL CHAMBER"},flameJet:{period:3500,warningMs:1150,activeMs:1250,title:"DRAGON-FLAME CONDUITS"}};
+      const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"},echoSeal:{period:4200,warningMs:1150,activeMs:350,title:"ECHO SEAL CHAMBER"},flameJet:{period:3500,warningMs:1150,activeMs:1250,title:"DRAGON-FLAME CONDUITS"},gloomPrism:{period:3600,warningMs:1400,activeMs:850,title:"GLOOM PRISM GALLERY"}};
       const profile=profiles[type],groups=profile?Math.max(...cells.map(q=>q.group))+1:type==="embers"?2:type==="blade"?3:4,mechanism=type==="arrows"?cells:[];
       const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING",...(profile||{}),r489CanonicalGallery:true};
       host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;

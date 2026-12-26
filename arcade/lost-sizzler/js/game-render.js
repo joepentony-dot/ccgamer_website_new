@@ -5604,6 +5604,14 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
       rect(state.pulse===0&&warning?"#ffdb80":"#4a403d",.30,.76,.13,.06);
       rect(state.pulse===1&&(warning||active)?"#ffdb80":"#4a403d",.57,.76,.13,.06);
       if(active){circle("#f3a0cf",.5,.5,reduced?.32:.23+.12*progress,false);circle("#fce1ed",.5,.5,.08)}
+    }else if(hazard.type==="gloomPrism"){
+      // Dark crystal set in a silver socket, with amber warning shutters.
+      rect("#292737",.12,.12,.76,.76);rect("#83839b",.16,.16,.68,.68);
+      rect("#211b32",.23,.23,.54,.54);
+      path(active?"#ad91f4":warning?"#efcb85":"#6d588a",.055,[[.5,.20],[.72,.46],[.5,.76],[.28,.46],[.5,.20]],true);
+      path(active?"#ece0ff":"#b0a1ce",.032,[[.5,.26],[.44,.47],[.5,.69]]);
+      rect(lamp,.14,.79,.10,.05);rect(lamp,.76,.79,.10,.05);
+      if(active){circle("#ad91f4",.5,.47,reduced?.30:.22+.12*progress,false);circle("#eadbff",.5,.47,.07)}
     }else if(hazard.type==="flameJet"){
       const horizontal=cell.r485Axis!=="v";
       const strip=(c,x,y,w,h)=>horizontal?rect(c,x,y,w,h):rect(c,y,x,h,w);
@@ -5650,7 +5658,7 @@ function drawDedicatedHazards(){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
     if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
-    if(["crusher","gasVent","arcRune","echoSeal","flameJet"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
+    if(["crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 

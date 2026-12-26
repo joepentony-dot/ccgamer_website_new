@@ -47,5 +47,5 @@ let frames=0;for(const type of ["echoSeal","flameJet"])for(const phase of ["idle
  calls=[];draw({x:0,y:0},{type},q,{warning:phase==="warning",active:phase==="active",stage:phase,progress:.5,pulse:1},reduced);
  assert.equal(depth,0);assert(calls.length>=6);assert.equal(calls.some(v=>v[0]==="border"),phase==="warning"||phase==="active");frames++;
 }
-assert(render.includes('"arcRune","echoSeal","flameJet"].includes(hazard.type)){r485DrawGalleryCell'));
+assert(render.includes('"arcRune","echoSeal","flameJet","gloomPrism"].includes(hazard.type)){r485DrawGalleryCell'));
 console.log("R492 late-floor echo and flame mechanisms", {checks,frames});

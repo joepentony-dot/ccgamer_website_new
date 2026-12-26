@@ -5,7 +5,7 @@ const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
 const box={window:{},Math,Date,console,performance,localStorage:{getItem(){return null},setItem(){}}};vm.createContext(box);
 for(const n of ["config.js","progression.js","world.js","v10-42-r7-room-objective-director.js","v10-42-r8-breakable-interaction-director.js","v10-42-r10-breakable-objective-runtime.js","systems.js"])vm.runInContext(read(n),box);
 const {CCGWorld:W,CCGSystems:SYS,CCGProgression:PGR}=box.window;
-const newTypes=["crusher","gasVent","arcRune"],advanced=[...newTypes,"counterweight","runeMine","siphonGrate","echoSeal","flameJet"],counts=Object.fromEntries(advanced.map(t=>[t,0])),key=(x,y)=>x+","+y,dirs=[[1,0],[-1,0],[0,1],[0,-1]],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const newTypes=["crusher","gasVent","arcRune"],advanced=[...newTypes,"counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism"],counts=Object.fromEntries(advanced.map(t=>[t,0])),key=(x,y)=>x+","+y,dirs=[[1,0],[-1,0],[0,1],[0,-1]],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const source=read("systems.js"),a=source.indexOf("  function r298ArrowCells("),b=source.indexOf("  function r347HazardGroup(",a),c=source.indexOf("  function r297BladeBankCell("),d=source.indexOf("  function installDedicatedHazardRooms(",c);
 const isolated=vm.createContext({});vm.runInContext(source.slice(a,b)+source.slice(c,d),isolated);
 const plan=(floor,count)=>Array.from(isolated.r492GalleryTypes(floor,count));
@@ -22,7 +22,7 @@ function checkRoute(room,map,cells,solid=[]){
  return seen;
 }
 function checkUnit(type,unit){
- const length=type==="crusher"?2:type==="gasVent"?5:(type==="runeMine"||type==="echoSeal")?4:3;
+ const length=(type==="crusher"||type==="gloomPrism")?2:type==="gasVent"?5:(type==="runeMine"||type==="echoSeal")?4:3;
  assert.equal(unit.length,length);assert.equal(new Set(unit.map(q=>q.r485Segment)).size,length);
  const ordered=unit.slice().sort((a,b)=>a.r485Segment-b.r485Segment),first=ordered[0];
  for(let i=0;i<length;i++){const q=ordered[i];assert.equal(q.r485Segment,i);assert.equal(q.r485Length,length);assert.equal(q.group,first.group);assert.equal(q.r485Unit,first.r485Unit)}
@@ -115,4 +115,4 @@ let frames=0;for(const type of newTypes)for(const phase of ["idle","warning","ac
  assert.equal(depth,0);assert(calls.length>6);assert.equal(calls.some(v=>v[0]==="border"),phase==="warning"||phase==="active");frames++;
 }
 assert(render.includes('r485DrawGalleryCell(s,hazard,cell,state,reduced);continue'));
-console.log("R485/R486/R492 eight advanced gallery types: full units, permanent safe paths, exact timed states, damage route and renderer PASS",{counts,generated,units,layoutCases,stateCases,frames});
+console.log("R485/R486/R492 nine advanced gallery types: full units, permanent safe paths, exact timed states, damage route and renderer PASS",{counts,generated,units,layoutCases,stateCases,frames});
