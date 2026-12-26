@@ -1,0 +1,69 @@
+// Loopback-only development rehearsal. No real accounts, audio or ranking.
+import {createServer} from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {createSessionAuthority,SessionError} from './session-authority.mjs';
+const staticFiles=new Map([['/','index.html'],['/preview.css','preview.css'],
+  ['/preview.mjs','preview.mjs'],['/fixture-signals.mjs','fixture-signals.mjs'],
+  ['/session-client.mjs','session-client.mjs']]);
+const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8'};
+const commands=new Map([['start',['requestId']],['resume',[]],['read',['sessionId']],
+  ['cue',['sessionId','roundToken']],['answer',['sessionId','roundToken','choiceId']],['next',['sessionId','roundToken']]]);
+const COOKIE='ccg_fixture';
+const TTL=30*60*1000;
+export async function startRehearsal({port=0,clock=Date.now,authorityClock,random}={}) {
+  const identities=new Map();
+  const authority=createSessionAuthority({authenticate:token=>{
+    const entry=identities.get(token);
+    return entry&&entry.expires>clock()?{kind:'guest',id:token}:null;
+  },clock:authorityClock,random});
+  function cookie(req) {
+    const entries=String(req.headers.cookie??'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+'='));
+    return entries.length===1?entries[0].slice(COOKIE.length+1):'';
+  }
+  let origin;
+  const server=createServer(async(req,res)=>{
+    const send=(status,body,extra={})=>{
+      if(res.writableEnded)return;
+      res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',
+        'x-content-type-options':'nosniff',...extra});res.end(JSON.stringify(body));
+    };
+    if(!origin||req.headers.host!==new URL(origin).host)return send(403,{error:'LOCAL_ONLY'});
+    try {
+      if(req.method==='GET'&&staticFiles.has(req.url)){
+        const name=staticFiles.get(req.url),headers={'content-type':types[name.split('.').at(-1)],
+          'cache-control':'no-store','x-content-type-options':'nosniff',
+          'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"};
+        if(req.url==='/'){
+          const at=clock();for(const [key,value] of identities)if(value.expires<=at)identities.delete(key);
+          if(!identities.has(cookie(req))){
+            if(identities.size>=256)return send(503,{error:'CAPACITY_REACHED'});
+            const id=randomUUID();identities.set(id,{expires:at+TTL});
+            headers['set-cookie']=COOKIE+'='+id+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=1800';
+          }
+        }
+        const content=await readFile(new URL(name,import.meta.url));res.writeHead(200,headers);res.end(content);return;
+      }
+      const command=req.url?.startsWith('/fixture/')?req.url.slice(9):'';
+      if(req.method!=='POST'||!commands.has(command))return send(404,{error:'NOT_FOUND'});
+      if(req.headers.origin!==origin)return send(403,{error:'ORIGIN_REQUIRED'});
+      if(req.headers['content-type']!=='application/json')return send(415,{error:'CONTENT_TYPE'});
+      const fields=commands.get(command),chunks=[];let bytes=0;
+      for await(const chunk of req){bytes+=chunk.length;if(bytes>2048){send(413,{error:'TOO_LARGE'});return;}chunks.push(chunk);}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'INVALID_JSON'});}
+      if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==fields.length||
+        !fields.every(field=>Object.hasOwn(body,field)&&typeof body[field]==='string'))return send(400,{error:'INVALID_COMMAND'});
+      send(200,authority[command](cookie(req),...fields.map(field=>body[field])));
+    }catch(error){
+      if(error instanceof SessionError)return send(error.code==='AUTH_REQUIRED'?401:error.code==='SESSION_NOT_FOUND'?404:409,{error:error.code});
+      send(500,{error:'FIXTURE_UNAVAILABLE'});
+    }
+  });
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});
+  origin='http://127.0.0.1:'+server.address().port;
+  return Object.freeze({origin,close:()=>new Promise(resolve=>server.close(resolve))});
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  const server=await startRehearsal({port:8765});console.log('Local fixture rehearsal: '+server.origin);
+}

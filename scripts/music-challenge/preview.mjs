@@ -1,92 +1,107 @@
-import {createFixtureChallenge, FIXTURES, PUBLIC_RELEASE_ENABLED} from './engine.mjs';
-const byId = id => document.getElementById(id);
-const start = byId('start'), replay = byId('replay'), hint = byId('hint'), next = byId('next');
-const status = byId('status'), answers = byId('answers'), samples = byId('samples');
-let challenge, context, playback = [], timer, busy = false, previousPhase;
-const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-function stopSound() {
-  for (const node of playback) { try { node.stop(); } catch {} }
-  playback = [];
+import {FIXTURES} from './fixture-signals.mjs';
+import {createSessionClient} from './session-client.mjs';
+const byId=id=>document.getElementById(id);
+const start=byId('start'),replay=byId('replay'),hint=byId('hint'),next=byId('next');
+const status=byId('status'),answers=byId('answers'),samples=byId('samples');
+const client=createSessionClient();
+let state,context,playback=[],timer,busy=false,previousKey,requestId,closed=false,pending;
+function stopSound(){
+  for(const node of playback){try{node.stop();}catch{}}
+  playback=[];
 }
-async function prepareAudio() {
-  if (!context) context = new AudioContext();
+async function prepareAudio(){
+  if(!context)context=new AudioContext();
   await context.resume();
 }
-function playSignal({pulses,frequency}) {
+function playSignal({pulses,frequency}){
+  if(!context)return;
   stopSound();
-  const begin = context.currentTime + .02;
-  for (let i=0;i<pulses;i++) {
-    const oscillator=context.createOscillator(), gain=context.createGain();
-    const time=begin+i*.22;
+  const begin=context.currentTime+.02;
+  for(let i=0;i<pulses;i++){
+    const oscillator=context.createOscillator(),gain=context.createGain(),time=begin+i*.22;
     oscillator.frequency.value=frequency;
-    gain.gain.setValueAtTime(0,time);
-    gain.gain.linearRampToValueAtTime(.09,time+.015);
-    gain.gain.linearRampToValueAtTime(0,time+.13);
-    oscillator.connect(gain).connect(context.destination);
+    gain.gain.setValueAtTime(0,time);gain.gain.linearRampToValueAtTime(.09,time+.015);
+    gain.gain.linearRampToValueAtTime(0,time+.13);oscillator.connect(gain).connect(context.destination);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();playback=playback.filter(node=>node!==oscillator);};
     oscillator.start(time);oscillator.stop(time+.14);playback.push(oscillator);
   }
 }
-function render(state) {
-  byId('round').textContent = 'Round '+state.round+' / '+state.total;
-  byId('score').textContent = 'Score '+state.score;
-  byId('time').textContent = Math.ceil(state.remainingMs/1000)+'s';
-  byId('timer').value = state.remainingMs;
-  const playing=state.phase==='playing';
-  replay.disabled=hint.disabled=!playing;
-  next.disabled=state.phase!=='revealed';
-  next.textContent=state.round===state.total?'See result':'Next round';
-  start.disabled=state.phase!=='finished';
-  start.textContent=state.phase==='finished'?'Play again':'Start challenge';
-  for(const b of samples.querySelectorAll('button')) b.disabled=playing;
-  if (state.phase!==previousPhase || (playing && answers.children.length===0)) {
-    previousPhase=state.phase;
-    if (playing) {
+function controls(){
+  const playing=state?.phase==='playing',revealed=state?.phase==='revealed';
+  start.disabled=busy||Boolean(playing||revealed);
+  start.textContent=state?.phase==='finished'?'Play again':'Start challenge';
+  next.disabled=busy||!revealed;next.textContent=state?.round===state?.total?'See result':'Next round';
+  replay.disabled=hint.disabled=busy||!playing;
+  for(const b of samples.querySelectorAll('button'))b.disabled=busy||playing;
+  for(const b of answers.querySelectorAll('button'))b.disabled=busy||!playing;
+}
+function render(value){
+  if(closed)return;
+  state=value;
+  byId('round').textContent='Round '+state.round+' / '+state.total;
+  byId('score').textContent='Score '+state.score;
+  byId('time').textContent=Math.ceil(state.remainingMs/1000)+'s';byId('timer').value=state.remainingMs;
+  const key=state.sessionId+':'+state.roundToken+':'+state.phase;
+  if(key!==previousKey){
+    previousKey=key;
+    if(state.phase==='playing'){
       status.textContent='Which fictional game uses this signal?';
+      const selected=state;
       answers.replaceChildren(...state.options.map(option=>{
-        const button=document.createElement('button');button.textContent=option.title;
-        button.dataset.id=option.id;
-        button.onclick=()=>{render(challenge.answer(option.id));};
-        return button;
+        const button=document.createElement('button');button.textContent=option.title;button.dataset.id=option.id;
+        button.onclick=()=>run(async()=>render(await client.answer(selected,option.id)));return button;
       }));
-    } else {
+    }else{
       stopSound();
-      for(const button of answers.children){
-        button.disabled=true;
-        if(button.dataset.id===state.result?.correctId) button.dataset.correct='true';
-      }
-      if(state.phase==='revealed') status.textContent=(state.result.answer===null?'Time up. ':state.result.correct?'Correct! ':'Not quite. ')+state.result.correctTitle+' • +'+state.result.points+' points';
+      for(const b of answers.children)if(b.dataset.id===state.result?.correctId)b.dataset.correct='true';
+      if(state.phase==='revealed')status.textContent=(state.result.answer===null?'Time up. ':state.result.correct?'Correct! ':'Not quite. ')+state.result.correctTitle+' • +'+state.result.points+' points';
       if(state.phase==='finished'){
-        status.textContent='Finished! '+state.score+' practice points. No score submitted.';
-        answers.replaceChildren();
-        clearInterval(timer);timer=null;
+        status.textContent='Finished! '+state.receipt.score+' practice points. No score submitted.';
+        requestId=null;answers.replaceChildren();clearInterval(timer);timer=null;
       }
     }
   }
+  controls();
+  if(!timer&&state.phase!=='finished')timer=setInterval(()=>run(async()=>render(await client.read(state)),true),350);
 }
-async function begin(restart) {
-  if(busy)return;
-  busy=true;
-  try {
-    await prepareAudio();
-    if(restart){clearInterval(timer);challenge=createFixtureChallenge();previousPhase=null;answers.replaceChildren();}
-    const state=challenge.next();
-    render(state);
-    const cue=challenge.cue();if(cue)playSignal(cue);
-    if(!timer && state.phase==='playing')timer=setInterval(()=>render(challenge.tick()),100);
-  } catch {status.textContent='Audio unavailable. Try again with sound enabled.';}
-  finally {busy=false;}
+function resetExpired(){
+  state=null;previousKey=null;requestId=null;clearInterval(timer);timer=null;stopSound();
+  answers.replaceChildren();byId('round').textContent='Round — / 5';byId('score').textContent='Score 0';
+  byId('time').textContent='15s';byId('timer').value=15000;
 }
-if (!local || PUBLIC_RELEASE_ENABLED) {
+async function run(action,silent=false){
+  if(closed)return;
+  if(busy){if(!silent&&!pending){pending=action;controls();}return;}
+  busy=true;if(!silent)controls();
+  try{await action();}
+  catch(error){
+    if(error.code==='SESSION_NOT_FOUND'){resetExpired();status.textContent='Session expired. Start a new challenge.';}
+    else if(error.code==='SESSION_ACTIVE'){
+      try{render(await client.resume());}catch{status.textContent='Could not resume. Reload this local rehearsal.';}
+    }else if(error.code==='ROUND_CLOSED'||error.code==='STALE_ROUND'){
+      try{render(await client.read(state));}catch{status.textContent='Connection interrupted. Try again.';}
+    }else if(!silent)status.textContent='Connection interrupted. Try again or reload the local rehearsal.';
+  }finally{busy=false;const queued=pending;pending=null;if(queued&&!closed)void run(queued);else controls();}
+}
+async function playRound(){
+  if(state?.phase!=='playing')return;
+  const signal=await client.cue(state);if(context)playSignal(signal);
+}
+if(location.hostname!=='127.0.0.1'){
   start.disabled=true;status.textContent='Development rehearsal is available on loopback only.';
-} else {
+}else{
   for(const f of FIXTURES){
     const button=document.createElement('button');button.textContent=f.title+' — '+f.pulses+' pulse'+(f.pulses===1?'':'s');
-    button.onclick=async()=>{if(busy)return;busy=true;try{await prepareAudio();playSignal(f);}catch{status.textContent='Audio unavailable.';}finally{busy=false;}};
-    samples.append(button);
+    button.onclick=()=>run(async()=>{await prepareAudio();playSignal(f);});samples.append(button);
   }
-  start.onclick=()=>begin(true);next.onclick=()=>begin(false);
-  replay.onclick=()=>{const cue=challenge.cue();if(cue)playSignal(cue);render(challenge.tick());};
-  hint.onclick=()=>{const cue=challenge.cue();if(cue)status.textContent='Text cue: '+cue.pulses+' pulse(s).';render(challenge.tick());};
-  window.addEventListener('pagehide',()=>{clearInterval(timer);stopSound();context?.close();},{once:true});
+  start.onclick=()=>run(async()=>{
+    try{await prepareAudio();}catch{} // text cue remains available without WebAudio
+    requestId??=crypto.randomUUID();render(await client.start(requestId));await playRound();
+  });
+  next.onclick=()=>run(async()=>{try{await prepareAudio();}catch{}render(await client.next(state));await playRound();});
+  replay.onclick=()=>run(async()=>{await prepareAudio();await playRound();});
+  hint.onclick=()=>run(async()=>{const cue=await client.cue(state);status.textContent='Text cue: '+cue.pulses+' pulse(s).';});
+  run(async()=>{try{render(await client.resume());}catch(error){if(error.code!=='SESSION_NOT_FOUND')throw error;}});
+  window.addEventListener('pagehide',()=>{closed=true;clearInterval(timer);stopSound();context?.close();},{once:true});
+  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 }

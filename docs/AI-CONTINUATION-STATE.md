@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge authoritative playable preview (draft #3460)
+
+- Same draft; prior head `61289aaba4d0290fbdce51b8577be8ce6305f7ee`, main unchanged. Existing fixture preview now uses local authoritative session endpoints rather than client scoring; loopback-only synthetic guest and explicit asset/command allowlists. 36/36 combined Node cases, including exact preview transport and reload/timeout coverage. Native browser executable still missing; no real accounts, audio, database, ranking, production route or schedule. See [workstream](ai-work/music-challenge.md).
+
 ## 26 December 2026 — Music Challenge server-authority fixture (draft #3460)
 
 - Same draft branch; prior head `539e683609be5255a2d85a8f98d9f885d9e8a0ff`, main unchanged. Existing fixture engine wrapped in single-process authoritative session owner/clock/round-token/settlement layer. 34/34 combined Node tests including native loopback HTTP rejection of forged scores, cross-account access and duplicate settles. No real auth, durable store, audio, production ranking, route, or schedule. Independent review, native browser and exact-head CI remain open. See [workstream](ai-work/music-challenge.md).
