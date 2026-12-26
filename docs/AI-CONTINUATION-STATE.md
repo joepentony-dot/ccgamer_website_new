@@ -1,3 +1,7 @@
+## 26 December 2026 — Retro Gaming Showdown checkpoint 12 (BRANCH ONLY)
+
+- Same sole branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 behind). Shared local fixture-delivery envelope and atomic idempotent private staging, existing staged renderer adapter and actual FFmpeg delivery rehearsal: 30s Short, 42s landscape, thumbnail; exact SHA-256 recheck and identical replay; synthetic only, temporary files cleaned. 84/84 tests; Music Challenge #3460 inspected and coordinated without branch changes. No real rights, live publisher/API, durable production persistence, browser/CI or release. Next shared publisher ownership and existing backend transaction handoff. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
+
 ## 26 December 2026 — Retro Gaming Showdown checkpoint 11 (BRANCH ONLY)
 
 - Existing branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 behind). Implemented read-only pilot readiness CLI, proposed C64 shooting field of 16 canonical catalogue games (no seed order/approval), rights and workload audit and gated private first-round manifest planning. Actual pinned catalogue 669 games, 71 C64 shooting candidates, 0/16 selected metadata-eligible, no release/schedule, 80/80 local tests. Base scenario 16 matches/32 videos/~20 days, 4-rematch planning allowance only; no API quota reservation. Next shared publisher/backend handoff and real rights/permission and native/release qualifications. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
