@@ -1411,7 +1411,8 @@ function r492RenderQuestJournal(){
     const {floor,quest:q,kind}=row,current=floor===run.floor,state=r492JournalEntryState(run,host,world,row,reachable);
     const giver=givers.find(g=>g.quest===q),location=giver&&current&&state.status!=="giver-missing"?" · "+roomName(giver.roomId):"";
     const targets=current&&state.status==="active"?r492ContractGuidance(q,host,world,currentRoom,reachable).map(line=>"<small>"+esc(line)+"</small>").join(""):"";
-    const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
+    const rewardHint=state.status==="ready"?r492RewardClaimHint(p1,q):"";
+    const hint=[state.hint,rewardHint].filter(Boolean).map(line=>"<small>"+esc(line)+"</small>").join("");
     const withdraw=state.status==="giver-missing"&&state.progress<state.goal&&!run.tutorialSandbox&&!run.tutorial?'<button type="button" data-orphan-withdraw="'+index+'">Withdraw quest (no reward)</button>':"";
     return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>${state.status==="withdrawn"?"No reward earned":"Reward: "+Math.max(0,Number(q.gold)||0)+" Gold"+(q.reward?.name?" · "+esc(q.reward.name):"")}</small>${targets}${hint}${withdraw}</article>`
   }).join("");

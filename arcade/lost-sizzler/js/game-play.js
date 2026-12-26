@@ -740,6 +740,23 @@ function r419RewardItem(quest){
   if(!owner?.effectValues||!["head","body","hands","feet","trinket"].includes(reward.slot))return null;
   return {kind:"wearable",slot:reward.slot,rarity:reward.rarity,name:reward.name,short:reward.name,qty:1,...owner.effectValues(reward.slot,reward.rarity),desc:"Earned for completing "+quest.title+"."};
 }
+// Quest reward gear occupies a carried slot. Query the actual inventory
+// authority on a detached copy: inventoryCanAdd compacts/migrates its
+// argument, which must never alter the player just for a preview or refusal.
+function r492RewardClaimCheck(p,q){
+  if(!q?.reward)return {status:"gold",item:null};
+  const item=r419RewardItem(q);
+  if(!item)return {status:"unavailable",item:null};
+  if(!p||typeof PGR==="undefined"||typeof PGR.inventoryCanAdd!=="function")return {status:"unknown",item};
+  const probe={...p,inventory:Array.isArray(p.inventory)?p.inventory.map(row=>row?{...row}:row):[]};
+  return {status:PGR.inventoryCanAdd(probe,item)?"ready":"space",item};
+}
+function r492RewardClaimHint(p,q){
+  const {status}=r492RewardClaimCheck(p,q);
+  if(status==="space")return "Free one inventory slot, then return. Your earned reward remains recorded.";
+  if(status==="unavailable")return "Reward item is temporarily unavailable. Your earned reward remains recorded; speak to the questgiver again to recheck.";
+  return "";
+}
 // Practice is authored, with exactly one physical shrine and one quest.
 function r492PracticeShrine(hostState,quest){
   const fixture=hostState?.trainingFixture,id=quest?.r492PracticeShrineId??fixture?.shrineId;
@@ -888,8 +905,8 @@ function r418CommitContract(p,target,preview){
     // A full inventory leaves the reward owed, with neither gold nor claim
     // committed. Existing saved contracts without equipment remain valid.
     if(q.reward){
-      const item=r419RewardItem(q);
-      if(!item||!PGR.inventoryAdd(p,item))return false;
+      const check=r492RewardClaimCheck(p,q);
+      if(!check.item||check.status==="space"||!PGR.inventoryAdd(p,check.item))return false;
     }
     if(q.r492Completed!==true){q.r492Completed=true;if(typeof r492NotifyQuestComplete==="function")r492NotifyQuestComplete(q)}
     q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
@@ -979,7 +996,8 @@ function r418OpenDialogue(p,target){
   const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
   const q=preview.quest;
   const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:run.tutorialSandbox||run.tutorial?"The required practice target is unavailable. Restart this practice lesson to restore it.":"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
-  const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action],"shop-note");
+  const rewardHint=preview.action==="claim"?r492RewardClaimHint(p,q):"";
+  const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action]+(rewardHint?" "+rewardHint:""),"shop-note");
   if(q){
     const display=r459QuestDisplay(preview);
     add("span",display.status,"shop-kicker");
@@ -1006,7 +1024,7 @@ function r418OpenDialogue(p,target){
   const actions=add("div","","shop-controls"),buttons=[];
   if(preview.action==="accept"||preview.action==="claim"){
     const confirm=add("button",preview.action==="accept"?"ACCEPT QUEST":"CLAIM REWARD","primary",actions);confirm.type="button";
-    confirm.onclick=()=>{if(r418Dialogue?.panel!==panel)return;const accepted=r418CommitContract(p,target,preview);if(!accepted&&preview.action==="claim"&&q.reward){message.textContent="The reward is still owed. Check your inventory space or speak to me again.";return}r418CloseDialogue();if(!accepted)showToast("CONTRACT UPDATED","Speak to the questgiver again to review the available work.","gold",4500)};
+    confirm.onclick=()=>{if(r418Dialogue?.panel!==panel)return;const accepted=r418CommitContract(p,target,preview);if(!accepted&&preview.action==="claim"&&q.reward){const fresh=r418ContractPlan(p,target);message.textContent=fresh?.action==="claim"&&fresh.quest===q?(r492RewardClaimHint(p,q)||"The reward is still owed. Check your inventory space or speak to me again."):"The contract has changed. Leave and speak to me again.";return}r418CloseDialogue();if(!accepted)showToast("CONTRACT UPDATED","Speak to the questgiver again to review the available work.","gold",4500)};
     buttons.push(confirm);
   }
   if(preview.action==="unavailable"&&!run.tutorialSandbox){

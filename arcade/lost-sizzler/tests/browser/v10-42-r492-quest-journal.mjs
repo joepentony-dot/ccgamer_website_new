@@ -45,6 +45,17 @@ try{
  assert.equal(identity.metaCache,manifest.cacheToken);
  assert.ok(identity.ordered.length>0&&identity.ordered.every(v=>v===manifest.cacheToken),"all ordered modules must use the current release token");
  console.log("native public route, ordered modules and manifest cache parity PASS");
+ // Actual progression and wearable owners, isolated preview only: no live
+ // contract/reward flags are manufactured. Gold-only rewards remain slotless.
+ const rewardCapacity=await page.evaluate(()=>{
+   const quest={title:"Capacity fixture",gold:7,reward:{slot:"hands",rarity:"UNCOMMON",name:"Fixture gloves"}};
+   const full={inventorySlots:6,inventory:Array.from({length:8},(_,n)=>({kind:"wearable",slot:"head",name:"Existing "+n,qty:1}))};
+   const snapshot=JSON.stringify(full),fullHint=r492RewardClaimHint(full,quest);
+   const intact=JSON.stringify(full)===snapshot,free={...full,inventory:full.inventory.slice(0,-1)};
+   return {fullHint,intact,freeHint:r492RewardClaimHint(free,quest),goldHint:r492RewardClaimHint(full,{gold:7}),badHint:r492RewardClaimHint(full,{...quest,reward:{...quest.reward,slot:"invalid"}})};
+ });
+ assert.match(rewardCapacity.fullHint,/Free one inventory slot/);assert.equal(rewardCapacity.intact,true);
+ assert.equal(rewardCapacity.freeHint,"");assert.equal(rewardCapacity.goldHint,"");assert.match(rewardCapacity.badHint,/temporarily unavailable/);
 
 
 
