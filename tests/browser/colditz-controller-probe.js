@@ -238,6 +238,20 @@
   addEventListener('pagehide', stopForLifecycle);
   document.addEventListener('freeze', stopForLifecycle);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopForLifecycle(); });
+  // Same-document runtime controls (fullscreen, file picker, settings,
+  // prisoner selector, etc.) do not necessarily blur the window. Stop
+  // emitting gamepad edges before a trusted pointer or keyboard-focus
+  // interaction with those controls. A normal canvas click is not a handoff.
+  // The next explicit Enable still requires an observed neutral snapshot.
+  function hostControlTakeover(e) {
+    if (timer === null || !e.isTrusted || e.target === surface) return;
+    const control = e.target?.closest?.('button,input,select,textarea,label,a[href],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="combobox"]');
+    if (!control) return;
+    stop();
+    if (status) status.textContent = 'Controller off; host control in use — enable again';
+  }
+  addEventListener('pointerdown', hostControlTakeover, true);
+  addEventListener('focusin', hostControlTakeover, true);
   function keyboardTakeover(e) {
     // Browser-generated keyboard events (including real Playwright input)
     // are trusted; our own dispatched controller events are not. Observe only
@@ -286,7 +300,9 @@
       const wasActive = timer !== null;
       if (wasActive) stop();
       setPrisoner(value === '' ? null : Number(value));
-      if (wasActive) status.textContent = 'Controller off; prisoner resynced — enable again';
+      // A trusted focus/pointer event may already have stopped polling
+      // before this change event. The resync status must remain accurate.
+      status.textContent = 'Controller off; prisoner resynced — enable again';
     });
     const enable = document.createElement('button');
     const disable = document.createElement('button');

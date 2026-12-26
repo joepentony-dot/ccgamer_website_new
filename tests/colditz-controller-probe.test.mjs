@@ -501,3 +501,38 @@ test('fresh pause chord emits only F5 and interrupted activation cannot toggle o
   f.poll(f.pad()); f.poll(f.pad(0,0,[8,9,13])); // fresh menu wins over pause
   assert.deepEqual(f.events.slice(2).map(e=>[e.type,e.code]),[['keydown','Escape']]);
 });
+
+test('trusted host-control pointer and focus interactions release held gamepad actions before UI use',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+  const stale=f.callback(), hostControl={closest:()=>hostControl};
+  // A game canvas click and an untrusted synthetic UI event must not disarm.
+  f.callbacks.get('pointerdown')?.({isTrusted:true,target:f.originalSurface});
+  f.callbacks.get('focusin')?.({isTrusted:false,target:hostControl});
+  assert.equal(f.canceled(),0);
+  f.callbacks.get('pointerdown')?.({isTrusted:true,target:hostControl});
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1);
+  assert.match(f.controls.children.at(-1).textContent,/host control/);
+  f.setPad(f.pad(0.8,0,[15])); stale();
+  assert.equal(f.events.length,4);
+  f.bridge.start(0); f.poll(f.pad(0.8,0,[15])); // still held: no edge
+  assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[13]));
+  f.callbacks.get('focusin')?.({isTrusted:true,target:hostControl});
+  assert.deepEqual(f.events.slice(4).map(e=>[e.type,e.code]),[
+    ['keydown','ArrowDown'],['keyup','ArrowDown']]);
+  assert.equal(f.canceled(),2);
+});
+
+test('host interaction before first neutral snapshot invalidates activation without sending any key',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  const control={closest:()=>control};
+  f.callbacks.get('focusin')?.({isTrusted:true,target:control});
+  const before=f.events.length;
+  f.poll(f.pad()); f.poll(f.pad(0.8,0,[13]));
+  assert.equal(f.canceled(),1);
+  assert.equal(f.events.length,before);
+  assert.equal(f.sync.value,'0');
+});
