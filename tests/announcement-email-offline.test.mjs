@@ -108,7 +108,7 @@ const profiles=[
   {id:'orphan',notify_new_games:true,notify_newsletter:true,banned:false,unsub_token:'fixture-token-z'}
 ];
 const users=profiles.filter(p=>p.id!=='orphan').map(p=>({id:p.id,email:p.id+'@fixture.invalid',email_confirmed_at:p.id==='unconfirmed'?null:'2026-12-01T00:00:00Z'}));
-function notificationHarness({role='admin',invalidSession=false,duplicate=false,providerFailure=[],env={},recipientProfiles=profiles,outcomeFault='',activityFault=''}={}) {
+function notificationHarness({role='admin',invalidSession=false,duplicate=false,providerFailure=[],env={},recipientProfiles=profiles,outcomeFault='',activityFault='',providerDetail='{}',providerThrow=false}={}) {
   let sends=[], queries=[], writes=[];
   const providerFailed=new Set(providerFailure);
   const service={
@@ -159,7 +159,8 @@ function notificationHarness({role='admin',invalidSession=false,duplicate=false,
     if(url===db+'/auth/v1/user'){assert.equal(opts.headers.apikey,'fixture-anon');return new Response(JSON.stringify(invalidSession?{}:{id:'actor',email:'actor@fixture.invalid'}),{status:invalidSession?401:200})}
     assert.equal(url,resend,'all unexpected network routes are blocked');
     assert.equal(opts.headers.Authorization,'Bearer fixture-resend');let m=JSON.parse(opts.body);sends.push(m);
-    return new Response('{}',{status:providerFailed.has(m.to[0])?429:200});
+    if(providerThrow)throw Error(providerDetail);
+    return new Response(providerDetail,{status:providerFailed.has(m.to[0])?429:200});
   });
   return {handler,sends,queries,writes};
 }
@@ -264,5 +265,21 @@ test('secondary log failure never overwrites a committed primary delivery outcom
     const updates=h.writes.filter(w=>w.table==='content_announcements'&&w.method==='update');
     assert.equal(updates.length,1);assert.equal(updates[0].row.status,'sent');
     assert.equal(h.sends.length,2);
+  }
+});
+
+test('provider errors containing synthetic private values never enter audit or admin response',async()=>{
+  const sentinel='private-recipient@fixture.invalid /community/unsubscribe.html?token=synthetic-private-token';
+  for(const providerThrow of [false,true]){
+    const h=notificationHarness({providerFailure:['game-only@fixture.invalid','both@fixture.invalid'],providerDetail:sentinel,providerThrow});
+    const r=await h.handler(req(goodPayload,goodHeaders));
+    assert.equal(r.status,502);
+    const body=await r.json();assert.equal(body.attempted,2);assert.equal(body.sent,0);assert.equal(body.failed,2);
+    assert.match(body.error,/Do not resend/);
+    const update=h.writes.find(w=>w.table==='content_announcements'&&w.method==='update');
+    assert.ok(update);
+    assert.equal(update.row.error_detail,providerThrow?'Email provider acknowledgement unavailable':'Email provider returned HTTP 429');
+    const retained=JSON.stringify({body,writes:h.writes});
+    assert.doesNotMatch(retained,/private-recipient@fixture\.invalid|synthetic-private-token/);
   }
 });

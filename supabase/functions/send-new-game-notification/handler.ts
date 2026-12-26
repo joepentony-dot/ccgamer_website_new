@@ -153,18 +153,26 @@ async function sendViaResend(args: {
   if (args.replyTo) body.reply_to = args.replyTo;
   if (args.attachments.length) body.attachments = args.attachments;
 
-  const response = await fetch(RESEND_ENDPOINT, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${args.apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-
+  // Provider response bodies and transport exceptions are untrusted: they can
+  // contain recipient addresses, unsubscribe URLs or other personal data.
+  let response: Response;
+  try {
+    response = await fetch(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${args.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Email provider acknowledgement unavailable");
+  }
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`Resend failed (${response.status}): ${detail.slice(0, 300)}`);
+    const status = response.status;
+    throw new Error(Number.isInteger(status) && status >= 100 && status <= 599
+      ? `Email provider returned HTTP ${status}`
+      : "Email provider returned an invalid response");
   }
 }
 
@@ -405,7 +413,11 @@ Deno.serve(async (req: Request) => {
         });
         return { sent: true, error: "" };
       } catch (error) {
-        return { sent: false, error: error instanceof Error ? error.message : String(error) };
+        // Only retain fixed provider diagnostics; never persist arbitrary exception text.
+        const detail = error instanceof Error ? error.message : "";
+        const safe = /^(?:Email provider returned HTTP [1-5][0-9]{2}|Email provider acknowledgement unavailable|Email provider returned an invalid response)$/.test(detail)
+          ? detail : "Announcement email preparation or provider acknowledgement failed";
+        return { sent: false, error: safe };
       }
     });
 
@@ -461,7 +473,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (failed > 0 && sent === 0 && attempted > 0) {
-      return json({ success: false, error: "No announcement emails were delivered", attempted, sent, failed,
+      return json({ success: false, error: "No provider acceptance was confirmed. Do not resend; reconcile the announcement.", attempted, sent, failed,
         activity_log_recorded: activityLogRecorded }, 502);
     }
 
@@ -478,7 +490,9 @@ Deno.serve(async (req: Request) => {
       activity_log_recorded: activityLogRecorded,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    // Database and recipient lookup errors may contain private values. Do not
+    // persist or return raw exception text in the summary audit or admin response.
+    const message = "Announcement processing failed. Do not resend; reconcile the announcement.";
     const failureRecorded = await persistAnnouncementOutcome(serviceClient, announcementId, {
       status: "failed",
       error_detail: message.slice(0, 1000),
