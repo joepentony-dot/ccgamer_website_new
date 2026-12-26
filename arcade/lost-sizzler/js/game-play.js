@@ -1988,11 +1988,16 @@ function updateDedicatedHazards(dt){
       if(p.hazardHitCooldown>0)break;
       const contactX=Number(p.x),contactY=Number(p.y),damageBefore=Number(p.__ccgLastDamageAt||0);
       p._ccgDedicatedHazardContactKey=activeContactKey;p.hazardHitCooldown=1050;
-      S.sfx(["blade","crusher","counterweight"].includes(hazard.type)?"bladehit":"trap");
-      burst(p.x,p.y,hazard.type==="embers"?P.orange:hazard.type==="gasVent"?P.green:hazard.type==="arcRune"?P.cyan:P.red,18,1.3);
-      floatText(p.x,p.y,"HAZARD -1",P.red);
+      const healthBefore=Number(p.health),deathsBefore=Number(run?.stats?.deaths||0);
       authoritativeDamagePlayer(p,1,false,`${hazard.title||"hazard chamber"} trap`);
       const damageAfter=Number(p.__ccgLastDamageAt||0);
+      // A denied contact must not report damage. Use the original contact
+      // coordinates even if the canonical death handler relocated the player.
+      if(Number(p.health)<healthBefore||Number(run?.stats?.deaths||0)>deathsBefore){
+        try{S.sfx(["blade","crusher","counterweight"].includes(hazard.type)?"bladehit":"trap")}catch(_){}
+        try{burst(contactX,contactY,hazard.type==="embers"?P.orange:hazard.type==="gasVent"?P.green:hazard.type==="arcRune"?P.cyan:P.red,18,1.3)}catch(_){}
+        try{floatText(contactX,contactY,"HAZARD -1",P.red)}catch(_){}
+      }
       if(damageAfter>damageBefore)try{dispatchEvent(new CustomEvent("ccg:hazard-damage",{detail:{playerId:String(p.id||p.name||"P1"),hazardId:String(hazard.id||""),type:String(hazard.type||"hazard"),x:contactX,y:contactY,at:damageAfter}}))}catch(_){}
       break;
     }
