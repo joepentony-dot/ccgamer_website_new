@@ -2,7 +2,7 @@
 // credential lookup or asset acquisition. The report is never a release receipt.
 import {auditMediaRights} from './media-rights.mjs';
 import {createTournament} from './engine.mjs';
-import {planMatch} from './production-plan.mjs';
+import {planMatch,draftVotingModes} from './production-plan.mjs';
 import {votingSourceReadiness} from './voting-source-readiness.mjs';
 const H=3600000,DAY=24*H;
 const fail=message=>{throw new Error(message);};
@@ -43,7 +43,11 @@ export function inspectPilot({catalogue,ledger,proposal,at,through}){
     const state=createTournament({id:proposal.id,genre:proposal.genre,entrants:seeds,hours:48});
     for(const m of state.matches.filter(m=>m.round===1)){
       const p=planMatch({state,matchId:m.id,catalogue:audit.eligible,grants:audit.grants,reviewAt:at,plannedThrough:through});
-      firstRound.push({matchId:m.id,players:p.players.map(({choice,key,title})=>({choice,key,title})),hours:p.hours,
+      const votingDrafts=draftVotingModes.map(draftVotingSource=>{
+        const draft=planMatch({state,matchId:m.id,catalogue:audit.eligible,grants:audit.grants,reviewAt:at,plannedThrough:through,draftVotingSource});
+        return {source:draftVotingSource,description:draft.metadata.description,pinnedComment:draft.metadata.pinnedComment,deadline:null,publishEnabled:false};
+      });
+      firstRound.push({votingDrafts,matchId:m.id,players:p.players.map(({choice,key,title})=>({choice,key,title})),hours:p.hours,
         variants:p.variants.map(({format,width,height,durationMs})=>({format,width,height,durationMs})),thumbnail:{width:p.thumbnail.width,height:p.thumbnail.height}});
     }
   }
