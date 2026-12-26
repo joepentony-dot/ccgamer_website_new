@@ -112,7 +112,8 @@ test('default-off and wrong-origin overlays never access Supabase, even via old 
  const x=setup({drop:false}),c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl});
  assert(c);await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'ARM NEXT GAME'),null);assert(!x.stage.before);c.dispose();
 });
-test('Dropzone closed boards agree without hiding genuine service unavailability',async()=>{
+test('Dropzone closed boards agree without hiding genuine service unavailability',async t=>{
+ let unexpected=0;t.mock.method(globalThis,'fetch',async()=>{unexpected++;throw Error('unexpected default transport in isolated fixture');});
  for(const [drop,expected] of [[false,'SCORING CLOSED'],[true,'LEADERBOARD UNAVAILABLE']]){
   const x=setup({drop,guest:true});let reads=0;
   const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:async()=>{reads++;throw Error('fixture unavailable');}});
@@ -125,7 +126,7 @@ test('Dropzone closed boards agree without hiding genuine service unavailability
     assert.equal(surface.find(el=>el.className==='ccg-arena-compact-status').textContent,expected);
     assert.equal(surface.find(el=>el.tag==='ol').children.length,10);
    }
-   assert.equal(reads,drop?1:0);
+   assert.equal(reads,drop?1:0);assert.equal(unexpected,0);
   }finally{c.dispose();}
  }
 });
