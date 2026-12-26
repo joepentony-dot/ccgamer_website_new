@@ -13,7 +13,8 @@
     setAttackHeldInput:(p,held)=>setAttackHeldInput(p,held),
     queueAttack:(p,dir)=>{
       // Tutorial's authoritative immediate FIRE is a separate existing owner.
-      const tutorial=document.body?.dataset?.tutorialActive==='true';
+      const tutorial=document.body?.dataset?.tutorialActive==='true'||
+        (typeof r491CourseOwnsRun==='function'&&r491CourseOwnsRun());
       const fire=window.CCGLostSizzlerV142R58AuthoritativeFireCore;
       if(tutorial&&p===p1&&typeof fire?.attackNow==='function')return fire.attackNow();
       return queueAttack(p,dir);

@@ -13,7 +13,7 @@ window.CCGSystems=(()=>{
   function lootForbiddenCells(host,bridge=host?.weightBridge,includeDoors=true){
     const forbidden=new Set();
     const add=q=>{if(q&&Number.isInteger(Number(q.x))&&Number.isInteger(Number(q.y))&&q.x!=null&&q.y!=null)forbidden.add(cell(Number(q.x),Number(q.y)))};
-    for(const rows of [includeDoors?host?.doors:[],host?.traps,bridge?.pitTiles,host?.rareVortexPit?.cells])for(const q of rows||[])add(q);
+    for(const rows of [includeDoors?host?.doors:[],host?.traps,bridge?.pitTiles,host?.rareVortexPit?.cells,host?.spiderNest?.corridorCells])for(const q of rows||[])add(q);
     for(const h of host?.hazardRooms||[])for(const q of h.cells||[])add(q);
     if(bridge&&!bridge.rebuilt&&!bridge.stabilized)for(const q of bridge.bridgeTiles||[])add(q);
     const b=host?.boulderTrap,a=b?.start,z=b?.end;
@@ -349,8 +349,25 @@ window.CCGSystems=(()=>{
     for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){const q={x,y};if(world.map[y]?.[x]===0&&!used.has(cell(x,y))&&pred(q))return q}return null
   }
   function optionalEntranceSide(room,gate){if(gate.x<room.x)return"west";if(gate.x>room.x+room.w)return"east";if(gate.y<room.y)return"north";return"south"}
-  function makeWeightBridge(world,host,room,gate,used){
-    const side=optionalEntranceSide(room,gate),cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),pit=[],bridge=[];
+  function makeWeightBridge(world,host,room,gate,used,centreOnly=false){
+    const side=optionalEntranceSide(room,gate),center={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)},horizontal=side==="west"||side==="east";
+    // Keep the authored centre first. Narrow or occupied annexes may need
+    // the span moved one or more cells; test every legal interior approach
+    // before rejecting an otherwise usable generated bridge chamber.
+    const centers=[center];
+    if(!centreOnly){
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(x===center.x&&y===center.y)continue;
+        if(horizontal?(x-2<room.x||x+2>room.x+room.w):(y-2<room.y||y+2>room.y+room.h))continue;
+        centers.push({x,y});
+      }
+      centers.sort((a,b)=>md(a,center)-md(b,center));
+    }
+    for(const q of centers){const result=tryWeightBridgeLayout(world,host,room,gate,used,side,q.x,q.y);if(result)return result}
+    return null;
+  }
+  function tryWeightBridgeLayout(world,host,room,gate,used,side,cx,cy){
+    const pit=[],bridge=[];
     if(side==="west"||side==="east"){
       for(let x=cx-1;x<=cx+1;x++)for(let y=room.y;y<=room.y+room.h;y++){const q={x,y};if(y===cy)bridge.push(q);else pit.push(q)}
     }else{
@@ -366,19 +383,21 @@ window.CCGSystems=(()=>{
     const approach={x:sorted[0].x-dx,y:sorted[0].y-dy};
     const landing={x:sorted[sorted.length-1].x+dx,y:sorted[sorted.length-1].y+dy};
     const crossing=[approach,...bridge,landing];
-    if([...pit,...crossing].some(q=>world.map[q.y]?.[q.x]!==0))return null;
+    if([...pit,...crossing].some(q=>world.map[q.y]?.[q.x]!==0||q.x<room.x||q.x>room.x+room.w||q.y<room.y||q.y>room.y+room.h))return null;
     if(crossing.some(q=>used.has(cell(q.x,q.y))))return null;
+    const reserved=new Set(used);for(const q of [...pit,...crossing])reserved.add(cell(q.x,q.y));
     const far=q=>side==="west"?q.x>cx+2:side==="east"?q.x<cx-2:side==="north"?q.y>cy+2:q.y<cy-2;
-    let reward=firstFreeCell(world,room,used,far);if(!reward){reward=firstFreeCell(world,room,used,q=>side==="west"?q.x>cx:side==="east"?q.x<cx:side==="north"?q.y>cy:q.y<cy)}if(!reward)return null;
+    const reward=firstFreeCell(world,room,reserved,far);if(!reward)return null;
+    reserved.add(cell(reward.x,reward.y));
     const wallCandidate=q=>{
-      if(!far(q)||used.has(cell(q.x,q.y))||world.map[q.y]?.[q.x]!==0)return false;
+      if(!far(q)||reserved.has(cell(q.x,q.y))||world.map[q.y]?.[q.x]!==0)return false;
       return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>world.map[q.y+dy]?.[q.x+dx]!==0)
     };
     let bridgeSwitch=null;
     for(let y=room.y+1;y<room.y+room.h&&!bridgeSwitch;y++)for(let x=room.x+1;x<room.x+room.w;x++){const q={x,y};if(!wallCandidate(q)||md(q,reward)<2)continue;bridgeSwitch={x,y};break}
-    if(!bridgeSwitch)bridgeSwitch=firstFreeCell(world,room,used,q=>far(q)&&md(q,reward)>=2);
+    if(!bridgeSwitch)bridgeSwitch=firstFreeCell(world,room,reserved,q=>far(q)&&md(q,reward)>=2);
     if(!bridgeSwitch)return null;
-    for(const q of bridge)used.add(cell(q.x,q.y));used.add(cell(reward.x,reward.y));used.add(cell(bridgeSwitch.x,bridgeSwitch.y));
+    for(const q of crossing)used.add(cell(q.x,q.y));used.add(cell(reward.x,reward.y));used.add(cell(bridgeSwitch.x,bridgeSwitch.y));
     gate.type="room";gate.locked=false;gate.hidden=false;gate.weightBridgeGate=true;
     let chest=(host.chests||[]).find(c=>c.roomId===room.id);if(!chest){chest={id:"weight-bridge-chest",...reward,locked:false,active:true,depth:(room.depth||0)+15,roomId:room.id};host.chests.push(chest)}else{chest.x=reward.x;chest.y=reward.y;chest.locked=false;chest.active=true;chest.depth=(room.depth||0)+15}chest.weightBridgeReward=true;chest.r114TrickTreatReward=true;
     const switchId="weight-bridge-rebuild-switch";
@@ -532,7 +551,7 @@ window.CCGSystems=(()=>{
       const side=optionalEntranceSide(room,gate),dx=side==="west"?1:side==="east"?-1:0,dy=side==="north"?1:side==="south"?-1:0;
       const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),spawn={x:cx-2*dx,y:cy-2*dy},landing={x:cx+2*dx,y:cy+2*dy};
       if(![spawn,landing].every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y))))continue;
-      const b=makeWeightBridge(world,host,room,gate,new Set(used));if(!b)continue;
+      const b=makeWeightBridge(world,host,room,gate,new Set(used),true);if(!b)continue;
       host.weightBridge=b;
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,landing,bridgeId:b.id,itemIds:[],collectedIds:[],complete:false};
       host.revision=(host.revision||0)+1;return spawn;
@@ -826,6 +845,50 @@ window.CCGSystems=(()=>{
     // Reject whole lanes, never leave a projectile crossing a protected gap.
     return cells.filter(c=>cells.every(q=>q.y!==c.y||q.laneStart!==c.laneStart||q.laneEnd!==c.laneEnd||safe(q)));
   }
+  // Match the live gentle-opening owner: Floor 1 protects depths 0–2; later floors protect depths 0–1.
+  const r490GalleryBeyondGentleOpening=(room,floor)=>Number(room?.depth||0)>(Number(floor)===1?2:1);
+  // Emergency hazards are optional when no safe chamber exists. Never
+  // sacrifice a start, exit, threshold, quest, shrine or an only passage.
+  function r490EnsureSafeEmergencyGallery(world,host,floor,origin="stage6"){
+    if(!world||!host)return false;
+    const existing=host.hazardRooms||[];
+    if(existing.some(h=>h?.v142WardenCleansed===true||h?.cells?.length))return false;
+    const busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,
+      ...[host.trader,host.startShop,host.spiderNest,host.rescue,host.bloodClue,host.memoryPuzzle,
+        host.sequenceTorchPuzzle,host.weightBridge,...(host.generators||[]),...(host.arenas||[]),
+        ...(host.timedRooms||[]),...(host.shops||[]),...(host.shrines||[])].map(q=>q?.roomId)].filter(id=>id!=null).map(Number));
+    if(host.guardian)busy.add(Number(W.roomAt(world,host.guardian.x,host.guardian.y)));
+    const blocked=lootForbiddenCells(host);
+    for(const q of [world.start,world.exit,host.guardian,host.rescue,host.trader,host.startShop,...(host.items||[]),
+      ...(host.chests||[]),...(host.generators||[]),...(host.switches||[]),...(host.shops||[]),
+      ...(host.shrines||[]),...(host.enemies||[]),...(host.blockingDecor||[]),...(world.wallLights||[])]){
+      if(Number.isInteger(q?.x)&&Number.isInteger(q?.y))blocked.add(cell(q.x,q.y));
+    }
+    const doors=(host.doors||[]).filter(q=>Number.isInteger(q?.x)&&Number.isInteger(q?.y));
+    const rooms=(world.rooms||[]).filter(r=>r&&r490GalleryBeyondGentleOpening(r,floor)&&!busy.has(Number(r.id))&&!r.sanctuary&&!r.sigilRoom&&!r.spiderNest)
+      .sort((a,b)=>Number(Boolean(b.dedicatedHazardReserved))-Number(Boolean(a.dedicatedHazardReserved))||b.w*b.h-a.w*a.h||a.id-b.id);
+    const walk=(x,y)=>world.map?.[y]?.[x]===0&&!blocked.has(cell(x,y));
+    for(const room of rooms){
+      const points=r462SafeGallery(room,world.map,"embers",0,blocked).filter(q=>
+        // All eight surrounding tiles are safe walking space: a single ember
+        // cannot sever a route even if this is an unusually compact room.
+        q.x>=room.x+2&&q.x<=room.x+room.w-2&&q.y>=room.y+2&&q.y<=room.y+room.h-2
+        && Number(W.roomAt(world,q.x,q.y))===Number(room.id)
+        && !doors.some(d=>md(d,q)<=2)
+        && [-1,0,1].every(dx=>[-1,0,1].every(dy=>walk(q.x+dx,q.y+dy))));
+      points.sort((a,b)=>md(a,centre(room))-md(b,centre(room))||a.y-b.y||a.x-b.x);
+      if(!points.length)continue;
+      const q=points[0];
+      host.hazardRooms=existing.filter(h=>h?.cells?.length||h?.v142WardenCleansed===true);
+      host.hazardRooms.push({id:"hazard-"+floor+"-"+origin+"-fallback",roomId:room.id,type:"embers",
+        cells:[{x:q.x,y:q.y,group:0}],groups:2,period:2550,warningMs:850,activeMs:650,phase:0,
+        title:"EMBER-TILE VAULT",r489CanonicalGallery:true,r490SafeEmergencyGallery:true});
+      room.dedicatedHazard=true;room.dedicatedHazardReserved=true;room.hazardType="embers";room.dangerous=true;
+      delete host.r490HazardOmission;return true;
+    }
+    host.r490HazardOmission="no-safe-emergency-gallery";
+    return false;
+  }
   // R478: match each intended gallery type to a compatible, unique room
   // before placing any hazards. Rejected crossbow lanes must not consume the
   // crossbow slot. Reassign earlier choices when a later slot has fewer valid
@@ -877,9 +940,14 @@ window.CCGSystems=(()=>{
     const floor=Math.max(1,run?.floor||1),count=floor>=12?4:floor>=8?3:floor>=3?2:1,busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId,host.spiderNest?.roomId].filter(x=>x!=null));
     for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);if(host.guardian)busy.add(W.roomAt(world,host.guardian.x,host.guardian.y));
     for(const feature of [host.bloodClue,host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge])if(feature?.roomId!=null)busy.add(feature.roomId);
-    const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&hazardEligible(room,2,2))),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)];host.hazardRooms=[];
+    const hardHazardEligible=(room,minW=6,minH=5)=>Boolean(room&&r490GalleryBeyondGentleOpening(room,floor)&&!room.sanctuary&&!room.sigilRoom&&!room.spiderNest&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=minW&&room.h>=minH),hazardEligible=(room,minW=8,minH=7)=>Boolean(hardHazardEligible(room,minW,minH)&&!busy.has(room.id)),reservedHazardRooms=(world.rooms||[]).filter(room=>Boolean(room?.dedicatedHazardReserved&&hazardEligible(room,2,2))),reservedHazardRoomIds=new Set(reservedHazardRooms.map(room=>room.id)),primaryHazardRooms=rooms.filter(room=>!reservedHazardRoomIds.has(room.id)&&hazardEligible(room)),fallbackHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room)&&!reservedHazardRoomIds.has(room.id)&&!primaryHazardRooms.some(candidate=>candidate.id===room.id)),strictHazardRoomIds=new Set([...reservedHazardRooms,...primaryHazardRooms,...fallbackHazardRooms].map(room=>room.id)),relaxedHazardRooms=reservedHazardRooms.length+primaryHazardRooms.length+fallbackHazardRooms.length>=count?[]:(world.rooms||[]).filter(room=>hazardEligible(room,6,5)&&!strictHazardRoomIds.has(room.id)),shuffleHazardRooms=list=>list.map(room=>({room,key:world.random()})).sort((a,b)=>a.key-b.key),choices=[...shuffleHazardRooms(reservedHazardRooms),...shuffleHazardRooms(primaryHazardRooms),...shuffleHazardRooms(fallbackHazardRooms),...shuffleHazardRooms(relaxedHazardRooms)];host.hazardRooms=[];
     const emergency=(world.rooms||[]).filter(r=>hardHazardEligible(r,2,2)&&!busy.has(r.id)).sort((a,b)=>Number(Boolean(b.dedicatedHazardReserved))-Number(Boolean(a.dedicatedHazardReserved)));
     const blocked=new Set([...(host.doors||[]),...(host.items||[]),...(host.chests||[]),...(host.generators||[]),...(host.switches||[]),...(host.shrines||[]),...(host.shops||[]),...(world.wallLights||[]),...((host.blockingDecor)||[])].filter(q=>Number.isInteger(q?.x)&&Number.isInteger(q?.y)).map(q=>cell(q.x,q.y)));
+    // Locked doors may not be discoverable as open map thresholds. Enforce
+    // the same breathing space for every actual doorway before planning lanes.
+    for(const d of host.doors||[])if(Number.isInteger(d?.x)&&Number.isInteger(d?.y)){
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(Math.abs(dx)+Math.abs(dy)<=2)blocked.add(cell(d.x+dx,d.y+dy));
+    }
     const intended=floor>=5?r486GalleryTypes(floor,count):null;
     const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);
     for(const {room,type,cells,i,primary} of placements){
@@ -903,7 +971,21 @@ window.CCGSystems=(()=>{
   function installSkeletonHorde(world,host,run,rooms,used){
     const floor=Math.max(1,run?.floor||1),busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,host.trader?.roomId,host.startShop?.roomId,host.spiderNest?.roomId].filter(x=>x!=null));
     for(const h of host.hazardRooms||[])busy.add(h.roomId);for(const g of host.generators||[])busy.add(g.roomId);for(const a of host.arenas||[])busy.add(a.roomId);for(const t of host.timedRooms||[])busy.add(t.roomId);if(host.rescue)busy.add(host.rescue.roomId);
-    const room=rooms.filter(r=>!r.optional&&!r.sanctuary&&!r.sigilRoom&&!busy.has(r.id)&&r.w>=8&&r.h>=7).map(r=>({r,key:world.random()})).sort((a,b)=>a.key-b.key)[0]?.r||null;
+    const eligible=r=>!r.optional&&!r.sanctuary&&!r.sigilRoom&&!busy.has(r.id);
+    const ranked=rooms.filter(r=>eligible(r)&&r.w>=8&&r.h>=7).map(r=>({r,key:world.random()})).sort((a,b)=>a.key-b.key);
+    // The gentle-opening owner intentionally removes hordes at depths 0–1
+    // (and all hordes on floor 1). Preserve seeded ranking/RNG but choose
+    // only a genuinely surviving room on later floors.
+    let room=ranked.find(({r})=>floor===1||Number(r.depth||0)>1)?.r||null;
+    // The featured floor-seven horde must not disappear for compact layouts.
+    // Prefer a free, non-optional deep room with a full cohort's capacity;
+    // never occupy a shop, sanctuary, puzzle objective or dedicated gallery.
+    if(!room&&floor===7){
+      room=rooms.filter(r=>eligible(r)&&Number(r.depth||0)>1&&r.w>=5&&r.h>=5&&
+        !roomHasCoreFeature(host,r.id)&&![host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge,host.bloodClue].some(q=>q?.roomId===r.id)&&
+        Array.from({length:r.h-1},(_,y)=>r.y+y+1).reduce((n,y)=>n+Array.from({length:r.w-1},(_,x)=>r.x+x+1).filter(x=>world.map[y]?.[x]===0&&!used.has(cell(x,y))).length,0)>=12)
+        .sort((a,b)=>b.w*b.h-a.w*a.h||b.depth-a.depth||a.id-b.id)[0]||null;
+    }
     host.skeletonHorde=null;if(!room)return null;room.skeletonHorde=true;room.dangerous=true;room.theme=room.theme==="SPIDER_NEST"?room.theme:"MOSS_CRYPT";
     const available=[];for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(world.map[y]?.[x]===0&&!used.has(cell(x,y)))available.push({x,y});
     const wanted=Math.min(12,8+floor),ids=[];for(let i=0;i<wanted&&available.length;i++){const pick=Math.floor(world.random()*available.length),q=available.splice(pick,1)[0];used.add(cell(q.x,q.y));const hp=2;host.enemies.push({id:`bone-horde-${floor}-${i}`,...q,kind:"skeleton",hp,maxHp:hp,alive:true,aiState:"idle",facing:{x:i%2?1:-1,y:0},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:680+Math.floor(world.random()*360),attackCooldown:850+Math.floor(world.random()*300),chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0,skeleton:true,skeletonHordeId:`bone-horde-floor-${floor}`});ids.push(`bone-horde-${floor}-${i}`)}
@@ -929,17 +1011,17 @@ window.CCGSystems=(()=>{
     const hazardReserveCount=reserveFloor>=12?4:reserveFloor>=8?3:reserveFloor>=3?2:1;
     const hauntedCorridorRoomIds=new Set([world.hauntedCorridor?.a,world.hauntedCorridor?.b].filter(id=>id!=null));
     const hazardReserveSort=list=>[...list].sort((a,b)=>(b.w*b.h)-(a.w*a.h)||Number(b.depth||0)-Number(a.depth||0)||Number(a.id)-Number(b.id));
-    const hazardReserveLarge=hazardReserveSort(rooms.filter(room=>room&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=6&&room.h>=5));
+    const hazardReserveLarge=hazardReserveSort(rooms.filter(room=>room&&r490GalleryBeyondGentleOpening(room,reserveFloor)&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=6&&room.h>=5));
     const hazardReserveLargeIds=new Set(hazardReserveLarge.map(room=>room.id));
-    const hazardReserveCompact=hazardReserveSort(rooms.filter(room=>room&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=3&&room.h>=3&&!hazardReserveLargeIds.has(room.id)));
+    const hazardReserveCompact=hazardReserveSort(rooms.filter(room=>room&&r490GalleryBeyondGentleOpening(room,reserveFloor)&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=3&&room.h>=3&&!hazardReserveLargeIds.has(room.id)));
     const hazardReserveNonOptionalIds=new Set([...hazardReserveLarge,...hazardReserveCompact].map(room=>room.id));
-    const hazardReserveOptional=hazardReserveSort((world.rooms||[]).filter(room=>room?.optional&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=3&&room.h>=3&&!hazardReserveNonOptionalIds.has(room.id)));
+    const hazardReserveOptional=hazardReserveSort((world.rooms||[]).filter(room=>room?.optional&&r490GalleryBeyondGentleOpening(room,reserveFloor)&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=3&&room.h>=3&&!hazardReserveNonOptionalIds.has(room.id)));
     const hazardReservePreferredIds=new Set([...hazardReserveLarge,...hazardReserveCompact,...hazardReserveOptional].map(room=>room.id));
-    const hazardReserveTiny=hazardReserveSort(rooms.filter(room=>room&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=2&&room.h>=2&&!hazardReservePreferredIds.has(room.id)));
+    const hazardReserveTiny=hazardReserveSort(rooms.filter(room=>room&&r490GalleryBeyondGentleOpening(room,reserveFloor)&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=2&&room.h>=2&&!hazardReservePreferredIds.has(room.id)));
     const hazardReserveTinyIds=new Set(hazardReserveTiny.map(room=>room.id));
-    const hazardReserveOptionalTiny=hazardReserveSort((world.rooms||[]).filter(room=>room?.optional&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=2&&room.h>=2&&!hazardReservePreferredIds.has(room.id)&&!hazardReserveTinyIds.has(room.id)));
+    const hazardReserveOptionalTiny=hazardReserveSort((world.rooms||[]).filter(room=>room?.optional&&r490GalleryBeyondGentleOpening(room,reserveFloor)&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=2&&room.h>=2&&!hazardReservePreferredIds.has(room.id)&&!hazardReserveTinyIds.has(room.id)));
     const hazardReserveCoveredIds=new Set([...hazardReservePreferredIds,...hazardReserveTinyIds,...hazardReserveOptionalTiny.map(room=>room.id)]);
-    const hazardReserveAnyTiny=hazardReserveSort((world.rooms||[]).filter(room=>room&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=2&&room.h>=2&&!hazardReserveCoveredIds.has(room.id)));
+    const hazardReserveAnyTiny=hazardReserveSort((world.rooms||[]).filter(room=>room&&r490GalleryBeyondGentleOpening(room,reserveFloor)&&room.id!==world.startRoomId&&room.id!==world.exitRoomId&&room.w>=2&&room.h>=2&&!hazardReserveCoveredIds.has(room.id)));
     const hazardReservePriority=list=>[
       ...list.filter(room=>!hauntedCorridorRoomIds.has(room.id)),
       ...list.filter(room=>hauntedCorridorRoomIds.has(room.id))
@@ -1253,13 +1335,15 @@ window.CCGSystems=(()=>{
     }
     host.events=[];host.nextEvent=30000+Math.floor(world.random()*18000);host.alertLevel=0;host.floorElapsed=0;host.mapRewards={r75:false,r90:false,r100:false};world.archiveGames=PGR.persistentCollection().slice(-8);host.revision++;
     // R425: preserve generated pickups while removing door/trap overlaps.
+    r490RepairDoorwayPickups(world,host);
     const forbiddenLoot=lootForbiddenCells(host);
     const lootOccupied=new Set([...(host.items||[]),...(host.chests||[]),...(host.enemies||[]),...(host.blockingDecor||[]),...(host.generators||[]),...(host.shops||[]),...(host.npcs||[]),...(host.switches||[]),...(host.shrines||[]),world.start,world.exit].filter(Boolean).map(q=>cell(q.x,q.y)));
     for(const item of host.items||[]){
       if(!item||!forbiddenLoot.has(cell(item.x,item.y)))continue;
-      // Corridor-side thresholds are outside roomAt; use the actual unlocked door owner.
+      // Actual thresholds are owned exclusively by the reachability-aware repair.
       const door=(host.doors||[]).find(d=>d.x===item.x&&d.y===item.y);
-      const room=world.rooms[W.roomAt(world,item.x,item.y)]||(door&&!door.locked?world.rooms.find(r=>r.id===door.roomId):null);
+      if(door||(host.spiderNest?.corridorCells||[]).some(q=>q.x===item.x&&q.y===item.y))continue;
+      const room=world.rooms[W.roomAt(world,item.x,item.y)];
       if(!room)continue;
       const candidates=[];
       for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
@@ -1284,6 +1368,91 @@ window.CCGSystems=(()=>{
     // Convert chest placeholders to data-driven loot.
     for(const chest of host.chests||[]){const room=world.rooms[chest.roomId];chest.depth=room?.depth||0;chest.loot=PGR.lootForChest(chest,run,world.random);chest.reward=null}
     return host;
+  }
+
+  // Move loose generated pickups off thresholds without paying, revealing or
+  // opening any real lock. Ordinary unlocked doors may open during exploration;
+  // use a separate topology view to decide which side is actually reachable.
+  function r490RepairDoorwayPickups(world,host){
+    if(!world?.map||!host)return {moved:0,unresolved:[]};
+    const doors=new Map(),closed=new Set(),ambiguous=new Set();
+    for(const d of host.doors||[]){
+      const k=cell(d.x,d.y);
+      if(doors.has(k))ambiguous.add(k);
+      doors.set(k,d);
+      if(d.locked||d.hidden||(!d.open&&d.type!=='room'))closed.add(k);
+    }
+    // Wind tunnels extinguish carried torches; reserve their full footprint
+    // for both generation and live drops, including roomless corridor cells.
+    const wind=new Map((host.spiderNest?.corridorCells||[]).filter(q=>Number.isInteger(q?.x)&&Number.isInteger(q?.y)).map(q=>[cell(q.x,q.y),q]));
+    const moving=(host.items||[]).filter(q=>q&&q.active!==false&&(doors.has(cell(q.x,q.y))||wind.has(cell(q.x,q.y))));
+    const result={moved:0,unresolved:[]};
+    if(!moving.length)return result;
+    const view={...host,doors:(host.doors||[]).map(d=>d.type==='room'&&!d.locked&&!d.hidden?{...d,open:true}:d)};
+    const forbidden=lootForbiddenCells(host),occupied=new Set();
+    for(const rows of [host.items,host.chests,host.enemies,host.generators,host.blockingDecor,host.switches,
+      host.shrines,host.shops,host.npcs,host.deathCaches,world.decor,world.wallLights,world.fireplaces,
+      world.sanctuaryPads,[world.start,world.exit,host.guardian,host.rescue,host.stalker,host.trader,host.startShop,host.r349Questgiver]]){
+      for(const q of rows||[])if(Number.isInteger(q?.x)&&Number.isInteger(q?.y))occupied.add(cell(q.x,q.y));
+    }
+    const rooms=new Map((world.rooms||[]).map(r=>[r.id,r]));
+    const walk=(x,y)=>!closed.has(cell(x,y))&&world.map?.[y]?.[x]===0&&W.playerWalkable(world.map,x,y,view);
+    const flood=(starts,allow=()=>true)=>{
+      const seen=new Set(),queue=[];
+      const add=(x,y,d)=>{
+        const k=cell(x,y);
+        if(seen.has(k)||!walk(x,y)||!allow(x,y))return;
+        seen.add(k);queue.push({x,y,d});
+      };
+      for(const p of starts)if(p)add(p.x,p.y,0);
+      for(let i=0;i<queue.length;i++)for(const [dx,dy] of DIRS)add(queue[i].x+dx,queue[i].y+dy,queue[i].d+1);
+      return {seen,queue};
+    };
+    const publicSide=flood([world.start]).seen;
+    const isPublic=(x,y)=>publicSide.has(cell(x,y));
+    const adjacent=d=>DIRS.map(([dx,dy])=>({x:d.x+dx,y:d.y+dy}));
+    const protectedRoom=(x,y)=>{const r=rooms.get(W.roomAt(world,x,y));return Boolean(r?.optional||r?.sigilRoom||world.lockedRooms?.has(r?.id)||world.optionalCells?.has(cell(x,y)))};
+    const usable=q=>!forbidden.has(cell(q.x,q.y))&&!occupied.has(cell(q.x,q.y));
+    for(const item of moving){
+      const k=cell(item.x,item.y),actualDoor=doors.get(k),inWind=wind.has(k);
+      // A wind cell is not a door. Use its own room, if present, solely for
+      // ownership preference; never borrow a neighbouring locked room.
+      const d=actualDoor||{x:item.x,y:item.y,roomId:W.roomAt(world,item.x,item.y)},room=rooms.get(d.roomId);
+      const fail=reason=>result.unresolved.push({id:item.id??null,kind:item.kind??null,doorId:d.id??null,x:item.x,y:item.y,reason,...(inWind?{wind:true}:{})});
+      if(ambiguous.has(cell(item.x,item.y))){fail('ambiguous-door-ownership');continue}
+      const essential=item.kind==='key'||item.kind==='bronze';
+      // Explicitly owned gated rewards stay on their side. Secret passage
+      // doors own the approach room, not their pocket; never guess its owner.
+      const jackpot=String(item.id||'').startsWith('jackpot-');
+      const ownerId=item.roomId??(jackpot?host.jackpotTreasureRoom?.roomId:null);
+      const owner=rooms.get(ownerId);
+      const gatedOwner=!!(owner?.optional||owner?.sigilRoom||world.lockedRooms?.has(owner?.id));
+      if(!essential&&gatedOwner&&ownerId!==d.roomId){fail('gated-reward-owner-mismatch');continue}
+      if(jackpot&&ownerId==null){fail('jackpot-owner-unproven');continue}
+      const explicitGated=!essential&&ownerId!=null&&ownerId===d.roomId
+        &&!!(room?.optional||room?.sigilRoom||d.sigilGate||world.lockedRooms?.has(room?.id));
+      if((item.secretPassage||item.kind==='exitSigil')&&!explicitGated){fail('explicit-gated-owner-unknown');continue}
+      if(explicitGated&&d.secretPassage){fail('secret-pocket-owner-unknown');continue}
+      const neighbours=adjacent(d);
+      let region=null;
+      if(explicitGated){
+        const own=(x,y)=>W.roomAt(world,x,y)===room?.id&&!isPublic(x,y);
+        region=flood(neighbours,own);
+        if(!region.queue.length){fail('gated-side-unproven');continue}
+      }else{
+        region=flood(neighbours,isPublic);
+        if(!region.queue.length){fail('no-proven-public-approach');continue}
+      }
+      // Nearest by real cardinal route, then preferred room, then stable y/x.
+      // Public pickups never cross into an optional/Sigil chamber even if
+      // an invalid map accidentally exposes that chamber to the start.
+      const free=region.queue.filter(q=>usable(q)&&(explicitGated||!protectedRoom(q.x,q.y)));
+      free.sort((a,b)=>a.d-b.d||Number(W.roomAt(world,b.x,b.y)===d.roomId)-Number(W.roomAt(world,a.x,a.y)===d.roomId)||a.y-b.y||a.x-b.x);
+      if(!free.length){fail('no-unoccupied-safe-cell-on-owned-side');continue}
+      const q=free[0];item.x=q.x;item.y=q.y;occupied.add(cell(q.x,q.y));result.moved++;
+    }
+    host.r490DoorwayPickupRepair=result;
+    return result;
   }
 
   // R468: repair only inaccessible mandatory generators after final decoration.
@@ -1511,5 +1680,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,lootForbiddenCells,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,lootForbiddenCells,r490RepairDoorwayPickups,r490EnsureSafeEmergencyGallery,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();

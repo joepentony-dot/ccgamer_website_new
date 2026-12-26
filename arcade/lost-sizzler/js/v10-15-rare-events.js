@@ -64,7 +64,7 @@
 
   function planFloor(seed,checkpointRestore=false){
     state.floorKey=floorKey(seed);state.startedAt=performance.now();state.activePlayMs=0;state.hintMs=0;state.hintStage=0;state.hintTarget=null;state.hintMarkerUntil=0;state.lastObjectiveSignature="";state.lastPlayerCell=p1?`${p1.x},${p1.y}`:"";state.lastMoveAt=0;state.plans={};state.golden=null;state.bounty=null;state.mutation=null;state.ghost=null;state.ghostRecord=[];state.ghostSampleMs=0;state.announcedRooms.clear();state.specialDeaths.clear();
-    if(checkpointRestore)return;
+    if(checkpointRestore||run?.tutorialSandbox)return;
     installMutation();installMimic();installCursedCartridge();installMerchant();installGoldenRoom();installAdventurer();installTremor();installCabinet();installTreasureBat();installTaxman();installMysteryPotion();installDeveloperRoom();installBounty();installTreasureMap();loadWeeklyGhost();
   }
 
@@ -229,7 +229,7 @@
   async function loadWeeklyGhost(){if(!run?.daily)return;try{const raw=sessionStorage.getItem("ccg-weekly-ghost-preview");if(raw)state.ghost=JSON.parse(raw)}catch(_){}}
   function drawGhost(){const g=state.ghost;if(!g?.path?.length||!run?.daily||!focus)return;const same=g.path.filter(q=>q.f===Number(run.floor||1));if(!same.length)return;const t=Number(run.elapsed||0);let q=same[0];for(const p of same){if(p.t<=t)q=p;else break}if(!q||!visibleTo(focus,q.x,q.y))return;const s=typeof ws==="function"?ws(q.x,q.y):{x:q.x*C.tile,y:q.y*C.tile};ctx.save();ctx.globalAlpha=.28;ctx.fillStyle=P.cyan;ctx.shadowColor=P.cyan;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(s.x+C.tile/2,s.y+C.tile/2,C.tile*.28,0,Math.PI*2);ctx.fill();ctx.font="bold 10px monospace";ctx.textAlign="center";ctx.fillText(g.playerName||"WEEKLY GHOST",s.x+C.tile/2,s.y-4);ctx.restore();}
 
-  function updateRare(dt){if(!host||!run||mode!=="playing")return;state.activePlayMs+=Math.max(0,Number(dt||0));announceStartSystems();updateMerchant(dt);updateAdventurer(dt);updateBat(dt);updateTaxman(dt);updateTremor();if(state.golden?.active){state.golden.timeMs-=dt;state.golden.waveMs-=dt;if(state.golden.waveMs<=0){state.golden.waveMs=6500;spawnGoldenWave()}if(state.golden.timeMs<=0)finishGoldenRoom()}for(const p of localPlayersSafe())beginGoldenRoom(p);updateCabinet(dt);updateMysteryEffects(dt);updateTreasureMap();updateBounty();updateHints(dt);recordGhost(dt);}
+  function updateRare(dt){if(!host||!run||run.tutorialSandbox||mode!=="playing")return;state.activePlayMs+=Math.max(0,Number(dt||0));announceStartSystems();updateMerchant(dt);updateAdventurer(dt);updateBat(dt);updateTaxman(dt);updateTremor();if(state.golden?.active){state.golden.timeMs-=dt;state.golden.waveMs-=dt;if(state.golden.waveMs<=0){state.golden.waveMs=6500;spawnGoldenWave()}if(state.golden.timeMs<=0)finishGoldenRoom()}for(const p of localPlayersSafe())beginGoldenRoom(p);updateCabinet(dt);updateMysteryEffects(dt);updateTreasureMap();updateBounty();updateHints(dt);recordGhost(dt);}
 
   function specialDeath(enemy){
     if(!enemy||state.specialDeaths.has(enemy.id))return;state.specialDeaths.add(enemy.id);

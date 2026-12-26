@@ -220,3 +220,29 @@ test("Sigil reward remains pending if insertion fails despite apparent capacity"
   assert.equal(g.runtime.run.v142EscapeFlaskPending,false);
   assert.equal(g.runtime.run.gold,47);assert.equal(g.runtime.score,812);
 });
+
+test("committed Flask trade refreshes Vessel UI even if broadcast fails",()=>{
+  const g=game({essence:3});g.runtime.UI.shopArtefacts={textContent:"3"};
+  g.runtime.broadcastWorld=()=>{throw Error("offline broadcast")};
+  let synced=0;g.runtime.sync=()=>{synced++};
+  assert.equal(g.runtime.buyShopItem("banishment"),true);
+  assert.equal(g.flasks().length,1);assert.equal(g.player.banishmentEssence,0);
+  assert.equal(g.runtime.UI.shopArtefacts.textContent,"0");
+  assert.equal(g.trace.renderCalls,1);assert.equal(synced,1);
+  assert.equal(g.api.diagnostics.refreshFailures,1);
+});
+test("committed Flask trade refreshes Vessel UI even if a later render wrapper fails",()=>{
+  const g=game({essence:3});g.runtime.UI.shopArtefacts={textContent:"3"};
+  g.runtime.renderShop=()=>{throw Error("late wrapper")};
+  let synced=0;g.runtime.sync=()=>{synced++};
+  assert.equal(g.runtime.buyShopItem("banishment"),true);
+  assert.equal(g.runtime.UI.shopArtefacts.textContent,"0");
+  assert.equal(synced,1);assert.equal(g.api.diagnostics.refreshFailures,1);
+});
+test("final Vessel wallet reflects a committed exchange even when another sync writes stale text",()=>{
+  const g=game({essence:3});g.runtime.UI.shopArtefacts={textContent:"3"};
+  g.runtime.sync=()=>{g.runtime.UI.shopArtefacts.textContent="3"};
+  assert.equal(g.runtime.buyShopItem("banishment"),true);
+  assert.equal(g.runtime.UI.shopArtefacts.textContent,"0");
+  assert.equal(g.flasks().length,1);
+});

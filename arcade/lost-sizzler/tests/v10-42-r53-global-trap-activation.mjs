@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import vm from "node:vm";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 
@@ -53,7 +54,37 @@ assert.match(systems,/const hazard=\{r298ArrowMechanism:mechanism\.length>0,id:p
 assert.match(systems,/R67 intentionally does not restore ordinary FIRE\/SPIKE\/SHOCK traps/,"the base decorator must document the retired ordinary-trap boundary");
 assert.match(stage6,/hostState\.traps=\[\];[\s\S]*ensureDedicatedHazard\(worldState,hostState,runState,profile,seed\)/,"Stage 6 must clear ordinary traps and then preserve/restore only a dedicated hazard room");
 assert.doesNotMatch(stage6,/reconcileTrapFamilies\(hostState,seed,worldState,\{\.\.\.profile,floor\}\);/,"Stage 6 must not invoke the legacy ordinary trap-family restoration path");
-assert.match(stage6,/function ensureDedicatedHazard\([\s\S]*hostState\.hazardRooms\.push\(hazard\)/,"Stage 6 must be able to restore a real dedicated hazard room when needed");
+assert.match(stage6,/function ensureDedicatedHazard\([\s\S]*SYS\.r490EnsureSafeEmergencyGallery\(worldState,hostState,floorOf\(runState\),"stage6"\)/,"Stage 6 must delegate emergency placement to the shared safe gallery owner");
+const context=vm.createContext({window:{CCG_CONFIG:{},CCGProgression:{},CCGWorld:{roomAt:(w,x,y)=>w.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)?.id??-1}}});
+vm.runInContext(systems,context);
+const ensure=context.window.CCGSystems.r490EnsureSafeEmergencyGallery;
+const emergencyFixture=()=>{
+  const rooms=[{id:0,x:2,y:2,w:6,h:6,depth:0},{id:1,x:12,y:2,w:8,h:8,depth:3},{id:2,x:24,y:2,w:6,h:6,depth:4}];
+  const map=Array.from({length:16},()=>Array(35).fill(1));
+  for(const r of rooms)for(let y=r.y;y<=r.y+r.h;y++)for(let x=r.x;x<=r.x+r.w;x++)map[y][x]=0;
+  for(let x=8;x<=24;x++)map[5][x]=0;
+  return {world:{rooms,map,startRoomId:0,exitRoomId:2},host:{hazardRooms:[],doors:[{x:12,y:5}],items:[{x:16,y:6}]}};
+};
+{
+  const {world,host}=emergencyFixture();
+  assert.equal(ensure(world,host,1),true);
+  const [hazard]=host.hazardRooms,[q]=hazard.cells;
+  assert.equal(hazard.roomId,1);assert.equal(hazard.r490SafeEmergencyGallery,true);
+  assert.ok(Math.abs(q.x-12)+Math.abs(q.y-5)>2);
+  assert.ok(Math.max(Math.abs(q.x-16),Math.abs(q.y-6))>1);
+  assert.equal(world.rooms[1].dedicatedHazard,true);
+  assert.equal(ensure(world,host,1),false,'must not duplicate an existing gallery');
+}
+for(const reason of ['shallow','sanctuary','roomless-only','blocked','cleansed']){
+  const {world,host}=emergencyFixture();
+  if(reason==='shallow')world.rooms[1].depth=2;
+  if(reason==='sanctuary')world.rooms[1].sanctuary=true;
+  if(reason==='roomless-only')world.rooms.splice(1,1);
+  if(reason==='blocked')for(let y=2;y<=10;y++)for(let x=12;x<=20;x++)host.items.push({x,y});
+  if(reason==='cleansed')host.hazardRooms.push({v142WardenCleansed:true,cells:[]});
+  assert.equal(ensure(world,host,1),false,reason+' must not force an unsafe gallery');
+  assert.equal(host.hazardRooms.some(h=>h.cells.length>0),false);
+}
 assert.match(systems,/function hazardCellState\(hazard,x,y,elapsed=0\)/,"dedicated hazards must use the canonical warning/active phase resolver");
 assert.match(render,/function drawDedicatedHazards\(\)[\s\S]*SYS\.hazardCellState\(hazard,cell\.x,cell\.y,elapsed\)/,"dedicated hazard presentation must use the same canonical warning/active phase resolver");
 
