@@ -70,7 +70,12 @@ async function race(slug, first, second, rollback) {
   assert.match(sql(role(claim(slug+'-other'))),uuid);
   assert.equal(count(slug+'-other'),1);
   a.finish(rollback?'rollback;':'commit;');
-  const ar=await a.result,br=await b.result;
+  const bounded = async promise => {
+    let timer;
+    try { return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Session completion timeout')),12000);})]); }
+    finally { clearTimeout(timer); }
+  };
+  const [ar,br]=await bounded(Promise.all([a.result,b.result]));
   assert.equal(ar.code,0,ar.err);
   if(rollback){assert.equal(br.code,0,br.err);assert.match(br.out.trim(),uuid);}
   else{assert.notEqual(br.code,0);assert.match(br.err,/PCC01/);}
@@ -83,7 +88,11 @@ try {
   docker(['run','-d','--rm','--network','none','--name',name,
     '--label','ccg.test=announcement-reservation','-e','POSTGRES_HOST_AUTH_METHOD=trust','postgres:17']);
   owned=true;
-  await until(()=>{try{return sql('select 1;')==='1';}catch{return false;}},'PostgreSQL startup');
+  await until(()=>{try{
+    // TCP readiness excludes the entrypoint's temporary socket-only bootstrap server.
+    docker(['exec',name,'pg_isready','-h','127.0.0.1','-U','postgres','-d','postgres']);
+    return sql('select 1;')==='1';
+  }catch{return false;}},'PostgreSQL startup');
   const version=Number(sql('show server_version_num;'));
   assert.ok(version>=170000&&version<180000,'PostgreSQL 17 required');
   console.log('PostgreSQL server_version_num='+version);
