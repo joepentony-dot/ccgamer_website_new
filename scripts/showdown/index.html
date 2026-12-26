@@ -29,6 +29,15 @@
 <h3>Broadcast overlay rehearsal</h3><section id="overlay" aria-label="Broadcast overlay preview"></section>
 </section>
 <section id="history" class="operator" hidden></section>
+<section class="operator" aria-label="Synthetic Hall of Fame">
+<h2>Hall of Fame</h2><p id="history-summary" role="status"></p>
+<ul id="hall-list" class="hall-list"></ul>
+<h3>Champion of Champions</h3>
+<div class="controls"><label>Championship size <select id="champion-size"><option value="16">16 champions</option><option value="32">32 champions</option><option value="64">64 champions</option></select></label>
+<button id="generate-qualifiers">Generate fictional qualifying cups</button><button id="preview-seeds">Preview ranked seeds</button><button id="start-championship">Start displayed championship</button></div>
+<p id="seed-status"></p><ol id="seed-list" class="seed-list"></ol>
+<p>Rehearsal only: no real records. History is cleared when this page is reloaded.</p>
+</section>
 <section id="podium" aria-label="Final standings" hidden></section>
 <section id="bracket" aria-label="Tournament bracket" tabindex="0"></section>
 <footer>Local fixture only · no uploads, rankings, accounts or live voting.</footer>
