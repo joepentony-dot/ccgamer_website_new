@@ -13,9 +13,16 @@ const pgcryptoFix = fs.readFileSync(
   'utf8'
 );
 
-test('standalone registration remains paused; the community modal enforces the ten-character policy', () => {
-  assert.match(registerPage, /Registration Temporarily Unavailable/);
-  assert.doesNotMatch(registerPage, /<form\b|auth\.signUp/);
+test('standalone registration uses shared identity validation, requires a public username and protects native submission', () => {
+  assert.match(registerPage, /<form id="registerForm" method="post" hidden>/);
+  assert.match(registerPage, /id="username" type="text" minlength="2" maxlength="24" autocomplete="username" required/);
+  assert.equal((registerPage.match(/minlength="10" autocomplete="new-password" required/g)||[]).length, 2);
+  assert.doesNotMatch(registerPage, /<input[^>]+\bname=|auth\.signUp|innerHTML/);
+  assert.match(registerPage, /registerUser\(email, password, \{\}, username, displayName\)/);
+  assert.match(registerPage, /validatePublicName\(username\)/);
+  assert.match(registerPage, /signupEmailIsAdmissible\(email\)/);
+  assert.match(registerPage, /password !== byId\('confirmPassword'\)\.value/);
+  assert.match(registerPage, /Check your email for the confirmation link before signing in/);
   const community = fs.readFileSync('js/ccg-community-auth.js', 'utf8');
   assert.match(community, /minlength="10" autocomplete="new-password"/);
   assert.doesNotMatch(community, /minlength="6" autocomplete="new-password"/);

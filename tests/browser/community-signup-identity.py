@@ -318,6 +318,105 @@ def check_legacy_recovery(browser, width, height, needs_repair):
         ctx.close()
 
 
+
+def check_standalone_registration(browser, width, height):
+    ctx = browser.new_context(viewport={"width": width, "height": height}, service_workers="block")
+    external = []
+    assets = {
+        "/auth/register.html": "text/html",
+        "/resources/css/auth.css": "text/css",
+        "/js/ccg-auth-core.js": "application/javascript",
+        "/resources/js/auth/ui-helpers.js": "application/javascript",
+    }
+    # Only the actual candidate page, shared auth module and CSS are served.
+    # Stub the provider, analytics and config scripts; no real network or account.
+    def intercept(route):
+        url = route.request.url
+        path = url[len(ORIGIN):] if url.startswith(ORIGIN + "/") else ""
+        if path in assets:
+            route.fulfill(status=200, content_type=assets[path], path=str(ROOT / path.lstrip("/")))
+        elif path in ("/js/analytics.js", "/js/ccg-supabase-config.js", "/js/ccg-supabase-client.js", "/favicon.ico"):
+            route.fulfill(status=200, content_type="application/javascript", body="")
+        else:
+            external.append(url)
+            route.abort()
+
+    ctx.route("**/*", intercept)
+    ctx.add_init_script(script="(" + STUB + ")(); window.ccgSupabase.getCurrentUserContext = async () => ({user:null});")
+    page = ctx.new_page()
+    page.set_default_timeout(10000)
+    try:
+        page.goto(ORIGIN + "/auth/register.html", wait_until="load")
+        form = page.locator("#registerForm")
+        expect(form).to_be_visible()
+        email = form.get_by_label("Email", exact=True)
+        username = form.get_by_label("Public username", exact=True)
+        display = form.get_by_label("Public display name (optional)", exact=True)
+        password = form.get_by_label("Password", exact=True)
+        confirm = form.get_by_label("Confirm password", exact=True)
+        submit = form.get_by_role("button", name="Create account", exact=True)
+        message = page.locator("#formMessage")
+        for control in (email, username, display, password, confirm, submit):
+            control.scroll_into_view_if_needed()
+            rect = control.bounding_box()
+            assert rect and rect["x"] >= 0 and rect["x"] + rect["width"] <= width + 1, (width, rect)
+        email.fill("member@sub.yopmail.com")
+        username.fill("RetroFan64")
+        password.fill("fixture-password-only")
+        confirm.fill("fixture-password-only")
+        submit.click()
+        expect(message).to_contain_text("permanent email")
+        email.fill("member+fixture@my-custom-domain.co.uk")
+        username.fill("Guest")
+        submit.click()
+        expect(message).to_contain_text("meaningful public username")
+        username.fill("Séamus64")
+        display.fill("Member")
+        submit.click()
+        expect(message).to_contain_text("meaningful public display name")
+        display.fill("")
+        password.fill("short")
+        form.dispatch_event("submit")
+        expect(message).to_contain_text("at least 10 characters")
+        password.fill("fixture-password-only")
+        confirm.fill("different-fixture")
+        submit.click()
+        expect(message).to_contain_text("Passwords do not match")
+        assert page.evaluate("window.__signupProbe.calls.length") == 0
+        confirm.fill("fixture-password-only")
+        if width > 700:
+            display.fill("Seán O'Brien")
+        form.evaluate("""f => {
+          f.dispatchEvent(new Event('submit', {bubbles:true,cancelable:true}));
+          f.dispatchEvent(new Event('submit', {bubbles:true,cancelable:true}));
+        }""")
+        page.wait_for_function("window.__signupProbe.calls.length === 1 && typeof window.__signupProbe.finish === 'function'")
+        expect(submit).to_be_disabled()
+        form.dispatch_event("submit")
+        assert page.evaluate("window.__signupProbe.calls.length") == 1
+        data = page.evaluate("window.__signupProbe.calls[0].options.data")
+        assert data["username"] == "Séamus64"
+        assert data["display_name"] == ("Seán O'Brien" if width > 700 else "Séamus64")
+        assert not data["notify_new_games"] and not data["notify_newsletter"]
+        page.evaluate("window.__signupProbe.finish({error:{status:429}})")
+        expect(message).to_contain_text("Too many attempts")
+        expect(submit).to_be_enabled()
+        expect(username).to_have_value("Séamus64")
+        submit.click()
+        page.wait_for_function("window.__signupProbe.calls.length === 2")
+        page.evaluate("window.__signupProbe.finish({data:{user:{id:'fixture-only'},session:null},error:null})")
+        expect(message).to_contain_text("confirmation link")
+        expect(form).not_to_be_visible()
+        assert password.input_value() == "" and confirm.input_value() == ""
+        form.dispatch_event("submit")
+        assert page.evaluate("window.__signupProbe.calls.length") == 2
+        assert page.evaluate("window.__signupProbe.profileAccess") == 0
+        assert not external, external
+        print(f"PASS {width}x{height}: standalone registration validation, confirmation, single-flight and retry; no real network")
+    finally:
+        ctx.close()
+
+
 def main():
     with sync_playwright() as pw:
         exe = os.environ.get("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium")
@@ -325,6 +424,7 @@ def main():
         try:
             for width, height in ((320, 568), (390, 844), (1440, 900)):
                 check(browser, width, height)
+                check_standalone_registration(browser, width, height)
                 for needs_repair in (False, True):
                     check_legacy_recovery(browser, width, height, needs_repair)
         finally:
