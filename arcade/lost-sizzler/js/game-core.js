@@ -1289,6 +1289,40 @@ function r492QuestGiverPresent(runState,hostState,row){
   const npc=hostState?.r349Questgiver;
   return Boolean(npc&&npc.active!==false&&(!giver?.id||String(npc.id)===String(giver.id)));
 }
+// Snapshot accepted quest cues on map opening only. Marker coordinates
+// must already be explored; a visited room anchor is not an exact target.
+// Never expose secret-door positions or undiscovered survey destinations.
+function r492QuestMapMarkers(runState,hostState,worldState,exploredCells){
+  if(!runState||!hostState||!Array.isArray(worldState?.map)||!exploredCells?.has||runState.daily||runState.specialMode||runState.tutorial&&!runState.tutorialSandbox)return [];
+  const rows=r492CurrentContracts(runState),markers=new Map(),rooms=worldState.rooms||[],known=new Set(hostState.enteredRoomIds||[]);
+  if(!rows.length)return [];
+  const visible=q=>q&&Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)&&worldState.map[q.y]?.[q.x]!==undefined&&exploredCells.has(q.x+","+q.y);
+  const add=(q,kind)=>{if(!visible(q))return;const key=q.x+","+q.y,previous=markers.get(key);if(!previous||kind==="reward"||kind==="target"&&previous.kind==="target-room")markers.set(key,{x:q.x,y:q.y,kind})};
+  let reachable;
+  for(const row of rows){
+    const q=row.quest;if(!r492QuestGiverPresent(runState,hostState,row))continue;
+    if(r349ContractProgress(runState,q,hostState)>=q.goal){
+      const npc=row.kind==="Sanctuary resident"?(hostState.r414Residents||[hostState.r383Resident].filter(Boolean)).find(n=>n?.active&&String(n.id)===String(q.npcId)&&String(n.contractKey||row.floor)===row.key):hostState.r349Questgiver;
+      // Claim markers show only the actual original giver, never saved stale coordinates.
+      add(npc,"reward");continue;
+    }
+    if(q.stat==="secrets"||q.stat==="rooms"||!Array.isArray(q.encounterTargets))continue;
+    if(reachable===undefined)reachable=r492ReachableRooms(worldState);
+    if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))continue;
+    const allowed=new Set(q.encounterTargets);
+    for(const target of r492UniqueContractTargets(r382ContractTargets(hostState,q.stat))){
+      if(target.done||!allowed.has(target.id))continue;
+      const exact=Number.isSafeInteger(target.x)&&Number.isSafeInteger(target.y);
+      const room=exact?rooms.find(r=>r&&target.x>=r.x&&target.x<=r.x+r.w&&target.y>=r.y&&target.y<=r.y+r.h):rooms.find(r=>r?.id===target.roomId);
+      if(room&&!known.has(room.id))continue;
+      if(exact&&visible(target)){add(target,"target");continue}
+      if(!room||!known.has(room.id))continue;
+      const anchor={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
+      if(worldState.map[anchor.y]?.[anchor.x]===0)add(anchor,"target-room");
+    }
+  }
+  return [...markers.values()];
+}
 function r492FloorDepartureNotice(runState,hostState,worldState){
   if(!runState||runState.tutorialSandbox||runState.tutorial||runState.daily||runState.specialMode)return "";
   const rows=r492CurrentContracts(runState);

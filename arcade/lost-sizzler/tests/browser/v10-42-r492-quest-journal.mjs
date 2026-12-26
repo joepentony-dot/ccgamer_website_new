@@ -119,6 +119,13 @@ try{
  await page.evaluate(active=>{host.r349Questgiver.active=active;r492RenderQuestJournal()},ownerBefore.active);
  assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  await page.evaluate(()=>toggleInventory());
+ // Existing map owner pauses the real training runtime and takes one
+ // explored-only quest snapshot; it must clear on closing the map.
+ const mapOpened=await page.evaluate(()=>{const owner=window.CCGLostSizzlerSoloFullMapV141;const expected=r492QuestMapMarkers(run,host,world,explored.get(p1.id)||new Set());return {expected,opened:owner.open(),actual:owner.state.questMarkers,mode}});
+ assert.equal(mapOpened.opened,true);assert.equal(mapOpened.mode,"fullmap");assert.deepEqual(mapOpened.actual,mapOpened.expected);
+ await page.waitForSelector("#ccg-solo-full-map:not(.hidden)");assert.match(await page.locator(".ccg-full-map-legend").innerText(),/QUEST TARGET/);assert.match(await page.locator(".ccg-full-map-legend").innerText(),/QUEST REWARD/);
+ await page.locator("#ccg-solo-full-map-close").click();
+ assert.deepEqual(await page.evaluate(()=>({mode,markers:window.CCGLostSizzlerSoloFullMapV141.state.questMarkers})),{mode:"playing",markers:[]});
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
  await page.waitForSelector("#r492-quest-complete");const banner=page.locator("#r492-quest-complete");
  assert.match(await banner.innerText(),/QUEST COMPLETE/);assert.ok(parseFloat(await banner.locator("strong").evaluate(e=>getComputedStyle(e).fontSize))>=26);

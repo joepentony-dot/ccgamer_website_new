@@ -28,6 +28,7 @@ assert.deepEqual(guidance(wardens,guardianHost,world,1),["Defenders defeated —
 assert.deepEqual(guidance({...wardens,encounterTargets:["missing"]},guardianHost,world,1),[]);
 assert.deepEqual(guidance(wardens,{...guardianHost,enemies:[...guardianHost.enemies,enemy("later",2,"Guard II",true,{sigilDefender:true})]},world,1),["Accepted defenders defeated — finish the remaining Sigil Guard."]);
 assert.deepEqual(guidance({stat:"champions",goal:1,targetHints:["Legacy"]},host,world,1),["Target: Legacy"]);
+const escort={stat:"merchantEscort",goal:1,encounterTargets:["m"]},escortHost={enteredRoomIds:[0,1],r307Merchant:{id:"m",phase:"following",roomId:0,x:12,y:2,targetX:2,targetY:2,targetRoomId:0}};assert.match(guidance(escort,escortHost,world,1).join(" "),/This room/,"moving escort guidance follows actual coordinates, not spawn room");
 assert.match(play,/preview\.action==="progress"\)for\(const line of r492ContractGuidance/);
 assert.match(core,/state\.status==="active"\?r492ContractGuidance/);
 console.log("R491 live quest guidance: remaining IDs, discovered rooms, stale location, undisclosed secrets, survey and Sigil settlement PASS");

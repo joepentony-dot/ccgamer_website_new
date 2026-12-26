@@ -562,7 +562,7 @@ function r382ContractTargets(hostState,stat){
   if(stat==="merchantEscort"){
     const m=hostState.r307Merchant;
     if(!m?.id||!["waiting","following","rescued"].includes(m.phase)||m.targetRoomId==null||![m.x,m.y,m.targetX,m.targetY].every(Number.isSafeInteger))return [];
-    return [{id:String(m.id),roomId:m.roomId,done:m.phase==="rescued"}];
+    return [{id:String(m.id),roomId:m.roomId,x:m.x,y:m.y,done:m.phase==="rescued"}];
   }
   // R477: bind optional encounters to their existing persistent state owners.
   // Missing mechanisms, incomplete generated layouts and retired targets are
@@ -616,7 +616,7 @@ function r382ContractTargets(hostState,stat){
   if(stat==="rescue"&&(typeof q.rescued!=="boolean"))return [];
   if((stat==="memory"||stat==="torches")&&typeof q.solved!=="boolean")return [];
   if(stat==="bridge"&&(q.thiefDefeated===true&&(q.crossed===false||q.rebuilt===false)||q.collapsed===true&&!q.rebuilt&&!q.switchId&&!q.rebuildSwitchId&&!hostState.switches?.some(sw=>sw.weightBridgeSwitch||sw.bridgeId===q.id)))return [];
-  return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true,roomId:q.roomId}];
+  return [{id:String(q.id||stat),done:stat==="rescue"?q.rescued===true:stat==="bridge"?q.thiefDefeated===true:q.solved===true,roomId:q.roomId,...(stat==="rescue"&&Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)?{x:q.x,y:q.y}:{})}];
 }
 // R492: an offer must refer to a live, generated, structurally reachable
 // target. Existing accepted target IDs remain the source of progress.

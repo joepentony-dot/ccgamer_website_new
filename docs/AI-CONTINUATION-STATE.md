@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage known quest map cues (NOT live)
+
+- R490 #3439 ten of thirteen hosted workflow families passed at inspection, review clean; three gates outstanding. R491 extends existing full map with explored-only accepted target and reward markers, fourteen locally integrated suites passed. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). Hosted browser/final release gates outstanding, R489 last verified live, £0.
+
 ## 26 December 2026 — Dungeon Carnage remaining quest guidance (NOT live)
 
 - R490 #3439 six of thirteen hosted workflow families passed at inspection; review clean, merge held. R491 adds non-spoiling live remaining-target guidance to existing quest journal/dialogue, thirteen locally integrated suites passed. Earlier 394/396 canonical checks remain precedent only; hosted browser and release gates outstanding. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). £0.
