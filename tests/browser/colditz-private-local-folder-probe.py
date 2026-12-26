@@ -43,6 +43,7 @@ def run(args):
             browser = pw.chromium.launch(executable_path=str(args.chromium) if args.chromium else None, headless=True)
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
             try:
+                ctx.add_init_script(gameplay.START_INTERLOCK_JS)
                 for probe in ("colditz-legacy-gl-probe.js", "colditz-audio-worklet-probe.js", "colditz-controller-probe.js"):
                     ctx.add_init_script(path=Path(__file__).with_name(probe))
                 page = ctx.new_page()

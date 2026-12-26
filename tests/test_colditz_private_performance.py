@@ -615,6 +615,12 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                     if "indexedDB" in source:
                         events.append("storage")
                         return clean_storage_receipt()
+                    if source == GAMEPLAY.ARM_START_JS:
+                        events.append("arm")
+                        return True
+                    if source == GAMEPLAY.FINISH_START_JS:
+                        events.append("finish")
+                        return True
                     events.append("digest")
                     if scenario == "digest-transport-failed":
                         evidence.fail("request-failed")
@@ -632,7 +638,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                 if scenario == "valid":
                     self.assertEqual(GAMEPLAY.start_verified_guest(page, start, evidence, True, preload), valid)
                     self.assertEqual(events, ["storage", "digest", "storage", "preload",
-                                              "storage", "digest", "storage", "start"])
+                                              "storage", "digest", "storage", "arm", "start", "finish"])
                 else:
                     with self.assertRaises((ValueError, RuntimeError)):
                         GAMEPLAY.start_verified_guest(page, start, evidence, True, preload)
@@ -653,13 +659,137 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                     if "indexedDB" in source:
                         events.append("storage")
                         return clean_storage_receipt()
+                    if source == GAMEPLAY.ARM_START_JS:
+                        events.append("arm")
+                        return True
+                    if source == GAMEPLAY.FINISH_START_JS:
+                        events.append("finish")
+                        return True
                     events.append("digest")
                     return valid
                 receipt = GAMEPLAY.start_verified_guest(SimpleNamespace(evaluate=evaluate),
                     SimpleNamespace(click=lambda: events.append("start")), evidence, browser_local)
                 self.assertEqual(receipt, valid if browser_local else None)
-                self.assertEqual(events, ["storage", "digest", "storage", "start"]
-                                 if browser_local else ["storage", "start"])
+                self.assertEqual(events, ["storage", "digest", "storage", "arm", "start", "finish"]
+                                 if browser_local else ["storage", "arm", "start", "finish"])
+
+    def test_shared_start_requires_one_consumed_guarded_activation(self):
+        from types import SimpleNamespace
+        for scenario in ("valid", "guard-absent", "not-consumed", "interrupted-click",
+                         "evidence-failed-while-arming"):
+            with self.subTest(scenario=scenario):
+                events = []
+                evidence = GAMEPLAY.SessionEvidence()
+                for marker in GAMEPLAY.START_MARKERS:
+                    evidence.markers[marker] = 1
+
+                def evaluate(source):
+                    if "indexedDB" in source:
+                        return clean_storage_receipt()
+                    if source == GAMEPLAY.ARM_START_JS:
+                        events.append("arm")
+                        if scenario == "evidence-failed-while-arming":
+                            evidence.fail("navigation")
+                        return scenario != "guard-absent"
+                    if source == GAMEPLAY.FINISH_START_JS:
+                        events.append("finish")
+                        return scenario == "valid"
+                    self.fail("Unexpected browser expression")
+
+                def click():
+                    events.append("click")
+                    if scenario == "interrupted-click":
+                        raise RuntimeError("synthetic click interruption")
+
+                page = SimpleNamespace(evaluate=evaluate)
+                start = SimpleNamespace(click=click)
+                if scenario == "valid":
+                    GAMEPLAY.start_verified_guest(page, start, evidence, False)
+                    self.assertEqual(events, ["arm", "click", "finish"])
+                else:
+                    with self.assertRaises(RuntimeError):
+                        GAMEPLAY.start_verified_guest(page, start, evidence, False)
+                    self.assertEqual(events, ["arm", "finish"] if scenario in
+                                     ("guard-absent", "evidence-failed-while-arming")
+                                     else ["arm", "click", "finish"])
+
+    def test_executable_start_interlock_blocks_early_duplicate_and_replaced_activation(self):
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {source,arm,finish}=JSON.parse(readFileSync(0,'utf8'));
+let current={id:'startbtn',isConnected:true,disabled:false,hidden:false,
+  getClientRects:()=>[{}]}, listener;
+globalThis.window={addEventListener(type,callback,capture) {
+  assert.equal(type,'click');assert.equal(capture,true);listener=callback;
+}};
+globalThis.document={getElementById:id=>id==='startbtn'?current:null};
+eval(source);
+function click(target=current,trusted=true) {
+  let cancelled=false,stop=false;
+  listener({composedPath:()=>[target],isTrusted:trusted,
+    preventDefault:()=>cancelled=true,stopImmediatePropagation:()=>stop=true});
+  assert.equal(cancelled,stop);
+  return !cancelled;
+}
+assert.equal(click(),false,'manual Start before verification');
+assert.equal(click({id:'unrelated'}),true,'other controls unaffected');
+assert.equal(eval('('+arm+')')(),true);
+assert.equal(click(current,false),false,'untrusted scripted activation');
+const prior=current;
+current={...prior};
+assert.equal(click(current),false,'replacement Start is not authorized');
+current=prior;
+assert.equal(click(),true,'single trusted verified activation');
+assert.equal(click(),false,'duplicate blocked');
+assert.equal(eval('('+finish+')')(),true);
+assert.equal(eval('('+arm+')')(),false,'spent guard cannot rearm');
+assert.equal(click(),false);
+// New synthetic document: failure before the click disarms permanently.
+eval(source);
+assert.equal(eval('('+arm+')')(),true);
+assert.equal(eval('('+finish+')')(),false);
+assert.equal(click(),false,'interrupted activation leaves no armed click');
+assert.equal(eval('('+arm+')')(),false);
+"""
+        subprocess.run(["node", "--input-type=module", "-e", harness],
+                       input=json.dumps({"source": GAMEPLAY.START_INTERLOCK_JS,
+                                         "arm": GAMEPLAY.ARM_START_JS,
+                                         "finish": GAMEPLAY.FINISH_START_JS}),
+                       text=True, check=True, capture_output=True, timeout=15)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_start_interlock_preserves_only_verified_trusted_click(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                ctx = browser.new_context(service_workers="block")
+                try:
+                    ctx.add_init_script(GAMEPLAY.START_INTERLOCK_JS)
+                    page = ctx.new_page()
+                    page.goto("data:text/html,<button id=startbtn>Start</button><button id=other>Other</button>")
+                    page.evaluate("""() => {
+                        window.starts=0; window.others=0;
+                        document.getElementById('startbtn').onclick=()=>window.starts++;
+                        document.getElementById('other').onclick=()=>window.others++;
+                    }""")
+                    start = page.locator("#startbtn")
+                    start.click()
+                    page.locator("#other").click()
+                    self.assertEqual(page.evaluate("window.starts"), 0)
+                    self.assertEqual(page.evaluate("window.others"), 1)
+                    self.assertTrue(page.evaluate(GAMEPLAY.ARM_START_JS))
+                    page.evaluate("document.getElementById('startbtn').click()")
+                    self.assertEqual(page.evaluate("window.starts"), 0)
+                    start.click()
+                    self.assertTrue(page.evaluate(GAMEPLAY.FINISH_START_JS))
+                    start.click()
+                    self.assertEqual(page.evaluate("window.starts"), 1)
+                finally:
+                    ctx.close()
+            finally:
+                browser.close()
 
     def test_readback_executes_bounded_browser_hash_and_never_returns_archive(self):
         # Execute the exact JS from the real probe in Node, with a synthetic FS.

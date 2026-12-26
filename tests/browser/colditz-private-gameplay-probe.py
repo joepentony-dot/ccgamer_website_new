@@ -52,6 +52,45 @@ STORAGE_READBACK_JS = """async () => {
             sessionStorage: sessionStorage.length, CacheStorage: cacheNames.length};
 }"""
 
+# Private headed qualification shows an enabled Start control while asynchronous
+# package/storage and optional original-save checks are still running. Block
+# Start-button click activation until the common verified path arms exactly one
+# trusted click. This is an accidental-start interlock, not a sandbox against
+# arbitrary script or direct guest API calls; the pinned runtime's auto=false
+# and transport/package/document boundaries remain mandatory.
+START_INTERLOCK_JS = """(() => {
+    let armedElement = null, armedOnce = false, consumed = false;
+    window.addEventListener('click', event => {
+      const target = event.composedPath().find(node => node?.id === 'startbtn');
+      if (!target) return;
+      if (target === armedElement && target === document.getElementById('startbtn') &&
+          target.isConnected && !target.disabled && !target.hidden &&
+          event.isTrusted && !consumed) {
+        consumed = true;
+        armedElement = null;
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    globalThis.ccgPrivateStartInterlock = Object.freeze({
+      arm() {
+        const start = document.getElementById('startbtn');
+        if (armedOnce || consumed || !start?.isConnected || start.disabled ||
+            start.hidden || !start.getClientRects().length) return false;
+        armedOnce = true;
+        armedElement = start;
+        return true;
+      },
+      finish() {
+        armedElement = null;
+        return consumed;
+      }
+    });
+})();"""
+ARM_START_JS = "() => globalThis.ccgPrivateStartInterlock?.arm() === true"
+FINISH_START_JS = "() => globalThis.ccgPrivateStartInterlock?.finish() === true"
+
 START_MARKERS = ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY",
                  "networking disabled")
 # Filename is consistent with other private Colditz probes (hyphenated).
@@ -316,7 +355,21 @@ def start_verified_guest(page, start, evidence, browser_local_folder, preload=No
             # Recheck after the asynchronous save preloader, before Start.
             receipt = verify_browser_package(page)
             evidence.verify_boundary(page)
-    start.click()
+    # Both launch entrypoints install the capturing interlock at document
+    # initialization, before the runtime can display its Start control.
+    # Never arm during an async hash or save preload. Disarm even on failure;
+    # a successful click call is not proof its event reached the interlock.
+    consumed = False
+    try:
+        if page.evaluate(ARM_START_JS) is not True:
+            raise RuntimeError("Private Start activation interlock unavailable")
+        evidence.assert_clean()
+        start.click()
+    finally:
+        consumed = page.evaluate(FINISH_START_JS) is True
+    evidence.assert_clean()
+    if not consumed:
+        raise RuntimeError("Private Start activation was not observed")
     return receipt
 
 
@@ -414,6 +467,7 @@ def run(args):
             browser = p.chromium.launch(headless=not args.manual, executable_path=str(args.chromium))
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
             try:
+                ctx.add_init_script(START_INTERLOCK_JS)
                 if args.experimental_gl:
                     ctx.add_init_script(path=Path(__file__).with_name("colditz-legacy-gl-probe.js"))
                 if args.experimental_audio:
