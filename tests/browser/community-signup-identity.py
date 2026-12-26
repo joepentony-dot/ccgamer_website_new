@@ -428,6 +428,71 @@ def check_standalone_registration(browser, width, height):
         ctx.close()
 
 
+
+def check_auth_native_fallback(browser, width, height):
+    """Block the real auth-module import and exercise native browser form behavior.
+
+    All requests are intercepted. Synthetic fields are never sent to any network.
+    Even a programmatic native form.submit() must produce no credential payload.
+    """
+    cases = (
+        ("login", ("email", "password")),
+        ("forgot", ("email",)),
+        ("reset", ("password", "confirmPassword")),
+    )
+    for name, fields in cases:
+        ctx = browser.new_context(viewport={"width": width, "height": height}, service_workers="block")
+        path = "/auth/" + name + ".html"
+        posts = []
+        unexpected = []
+        blocked_module = []
+        def intercept(route):
+            request = route.request
+            url = request.url
+            if url == ORIGIN + path and request.method == "GET":
+                route.fulfill(status=200, content_type="text/html", path=str(ROOT / path.lstrip("/")))
+            elif request.method == "POST" and url == ORIGIN + path:
+                posts.append((url, request.post_data or ""))
+                route.fulfill(status=200, content_type="text/html", body="<p>Isolated empty native POST</p>")
+            elif url == ORIGIN + "/resources/css/auth.css":
+                route.fulfill(status=200, content_type="text/css", path=str(ROOT / "resources/css/auth.css"))
+            elif url == ORIGIN + "/resources/js/auth/auth-core.js":
+                blocked_module.append(True)
+                route.abort()
+            elif url in tuple(ORIGIN + p for p in (
+                "/js/analytics.js", "/js/ccg-supabase-config.js", "/js/ccg-supabase-client.js",
+                "/resources/js/auth/ui-helpers.js", "/resources/js/auth/auth-status.js", "/favicon.ico",
+            )):
+                route.fulfill(status=200, content_type="application/javascript", body="")
+            else:
+                unexpected.append((request.method, url))
+                route.abort()
+        ctx.route("**/*", intercept)
+        page = ctx.new_page()
+        page.set_default_timeout(10000)
+        try:
+            page.goto(ORIGIN + path, wait_until="load")
+            form = page.locator("form")
+            expect(form).to_be_visible()
+            expect(form.locator('button[type="submit"]')).to_be_disabled()
+            expect(page.locator("#formMessage")).to_contain_text("Loading secure")
+            assert blocked_module, path
+            for field in fields:
+                control = form.locator("#" + field)
+                control.fill("test@fixture.invalid" if field == "email" else "fixture-only-password")
+                assert control.get_attribute("name") is None, (path, field)
+            assert form.evaluate("f => [...new FormData(f).entries()]") == []
+            form.locator("#" + fields[-1]).press("Enter")
+            assert not posts and page.url == ORIGIN + path, (path, posts, page.url)
+            with page.expect_navigation(wait_until="load"):
+                form.evaluate("f => HTMLFormElement.prototype.submit.call(f)")
+            assert posts == [(ORIGIN + path, "")], (path, posts)
+            assert not unexpected, unexpected
+            print(f"PASS {width}x{height}: {name} disabled with module import failure, forced native POST empty; no external network")
+        finally:
+            ctx.close()
+
+
 def main():
     with sync_playwright() as pw:
         exe = os.environ.get("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium")
@@ -436,6 +501,7 @@ def main():
             for width, height in ((320, 568), (390, 844), (1440, 900)):
                 check(browser, width, height)
                 check_standalone_registration(browser, width, height)
+                check_auth_native_fallback(browser, width, height)
                 for needs_repair in (False, True):
                     check_legacy_recovery(browser, width, height, needs_repair)
         finally:
