@@ -297,8 +297,25 @@ export async function registerUser(email, password, notificationPreferences = {}
     });
     if (result.error) return { data: null, error: buildErrorInfo(result.error, 'register') };
 
-    // A signup with confirmation pending has no authenticated profile-write session.
-    if (result.data?.session) await ensureProfileBootstrap(result.data?.user || result.data.session.user || null, preferences);
+    // Both signup surfaces require mailbox confirmation. An immediate session
+    // indicates provider configuration drift; do not bootstrap a profile or
+    // return an authenticated signup to either caller. Provider confirmation
+    // remains a mandatory deployment gate, not a client-side security boundary.
+    if (result.data?.session) {
+      let logoutFailed = false;
+      try {
+        const logout = await supabase.auth.signOut({ scope: 'local' });
+        logoutFailed = Boolean(logout?.error);
+      } catch (_error) {
+        logoutFailed = true;
+      }
+      return { data: null, error: {
+        category: 'registration_confirmation_required',
+        message: logoutFailed
+          ? 'Registration requires email verification. Sign out before continuing and contact CCG support.'
+          : 'Registration requires email verification. Please contact CCG support before signing in.'
+      } };
+    }
     return result;
   } catch (error) {
     return { data: null, error: buildErrorInfo(error, 'register') };

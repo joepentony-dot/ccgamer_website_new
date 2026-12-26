@@ -241,3 +241,31 @@ test('structured provider security and recovery errors remain actionable without
     }
   } finally { delete globalThis.window; }
 });
+
+test('unexpected authenticated signup fails closed before profile bootstrap, without signing out other devices', async () => {
+  for (const mode of ['success','error','throw']) {
+    const logoutCalls = [];
+    let profileCalls = 0;
+    globalThis.window = { ccgSupabase: { getClient: () => ({
+      auth: {
+        signUp: async () => ({data:{user:{id:'fixture'},session:{user:{id:'fixture'}}},error:null}),
+        signOut: async options => {
+          logoutCalls.push(options);
+          if (mode === 'throw') throw Error('synthetic transport failure');
+          return {error:mode === 'error' ? {message:'synthetic transport failure'} : null};
+        }
+      },
+      from() { profileCalls++; throw Error('unexpected profile access'); }
+    }) } };
+    try {
+      const result = await auth.registerUser('person@gmail.com','good-password',{},'RetroFan64');
+      assert.equal(result.data,null);
+      assert.equal(result.error.category,'registration_confirmation_required');
+      assert.deepEqual(logoutCalls,[{scope:'local'}]);
+      assert.equal(profileCalls,0);
+      assert.match(result.error.message,/email verification/);
+      assert.doesNotMatch(result.error.message,/synthetic transport/);
+      if (mode !== 'success') assert.match(result.error.message,/Sign out before continuing/);
+    } finally { delete globalThis.window; }
+  }
+});
