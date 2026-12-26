@@ -81,3 +81,67 @@ test('unknown acknowledgement readback does not repeat provider call; non-synthe
   await assert.rejects(c.open(args()),/unverified/);assert.equal((await c.open(args())).status,'already-committed');assert.equal(r.count(),1);
  }finally{s.close();}
 });
+
+const websiteInitial=(tournamentId=id)=>({...initial(tournamentId),voteSource:'website-fixture'});
+const ballot=(choice='A',sessionToken='one',attempt=1)=>({tournamentId:id,matchId:m,attempt,sessionToken,choice});
+const memberLookup=async token=>({memberId:token==='other'?'demo-member-2':'demo-member-1',active:token!=='inactive',synthetic:token!=='real'});
+test('durable website votes deduplicate across connections and restart, settle exactly once and advance',async t=>{
+ const path=await setup(t);let time=0;const options={clock:()=>time,resolveMember:memberLookup};
+ let a=openFixtureStore(path,options),b=openFixtureStore(path,options);
+ try{
+  a.seedWebsite(websiteInitial());assert.equal(a.openWebsite(id,m,1).deadline,48*H);
+  const same=await Promise.all([a.castWebsite(ballot()),b.castWebsite(ballot('A','second-session'))]);
+  assert.deepEqual(same.map(x=>x.status).sort(),['already-recorded','recorded']);
+  await assert.rejects(b.castWebsite(ballot('B','second-session')),/immutable/);
+  assert.equal((await a.read(id,'unused')).state.matches[0].attempts[0].counts,undefined);
+  assert.throws(()=>a.settleWebsite(id,m,1),/Invalid prepared/);
+ }finally{a.close();b.close();}
+ a=openFixtureStore(path,options);b=openFixtureStore(path,options);
+ try{
+  assert.equal((await a.castWebsite(ballot())).status,'already-recorded');
+  time=48*H;await assert.rejects(b.castWebsite(ballot('B','other')),/closed/);
+  const result=a.settleWebsite(id,m,1);
+  assert.deepEqual(result.counts,{A:1,B:0});assert.equal(result.winner,'demo:0');
+  assert.deepEqual(b.settleWebsite(id,m,1),result);
+  const final=await b.read(id,'unused');assert.equal(final.revision,2);
+  assert.equal(final.state.matches[8].slots[0],'demo:0');
+  const {DatabaseSync}=await import('node:sqlite');const db=new DatabaseSync(path);
+  try{assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fixture_website_ballots').get().n,0);}finally{db.close();}
+ }finally{a.close();b.close();}
+});
+test('website ties preserve earlier result and allow fresh ballot during 24h rematch; rollback retains votes',async t=>{
+ const path=await setup(t);let time=0;const options={clock:()=>time,resolveMember:memberLookup};
+ let s=openFixtureStore(path,{...options,faultAfterBallotDeletion:true});
+ try{
+  s.seedWebsite(websiteInitial());s.openWebsite(id,m,1);
+  await s.castWebsite(ballot());await s.castWebsite(ballot('B','other'));
+  time=48*H;assert.throws(()=>s.settleWebsite(id,m,1),/Injected website/);
+  assert.equal((await s.read(id,'unused')).state.matches[0].attempts[0].status,'open');
+ }finally{s.close();}
+ s=openFixtureStore(path,options);
+ try{
+  const tie=s.settleWebsite(id,m,1);assert.deepEqual(tie.counts,{A:1,B:1});
+  assert.equal(s.openWebsite(id,m,2).deadline,72*H);
+  await assert.rejects(s.castWebsite(ballot()),/stale/);
+  await s.castWebsite(ballot('B','one',2));
+  assert.deepEqual(s.settleWebsite(id,m,1),tie);
+  time=72*H;assert.equal(s.settleWebsite(id,m,2).winner,'demo:1');
+ }finally{s.close();}
+});
+test('website durable source lock rejects non-fixture identity, forged choice, cross-source settlement and delayed auth',async t=>{
+ const path=await setup(t);let time=0;let unblock;const wait=new Promise(r=>{unblock=r;});
+ const s=openFixtureStore(path,{clock:()=>time,resolveMember:async token=>{if(token==='delayed')await wait;return memberLookup(token);}});
+ try{
+  s.seedWebsite(websiteInitial());s.seed(initial('fixture-youtube'));s.openWebsite(id,m,1);
+  assert.throws(()=>s.openWebsite('fixture-youtube',m,1),/source only/);
+  await assert.rejects(s.castWebsite({...ballot(),tournamentId:'fixture-youtube'}),/source only/);
+  await assert.rejects(s.castWebsite(ballot('A','inactive')),/active fixture/);
+  await assert.rejects(s.castWebsite(ballot('A','real')),/active fixture/);
+  await assert.rejects(s.castWebsite({...ballot(),memberId:'demo-member-8'}),/Invalid/);
+  const delayed=s.castWebsite(ballot('A','delayed'));time=48*H;unblock();await assert.rejects(delayed,/closed/);
+  // Even a generic direct commit with the correct revision cannot settle website votes.
+  const snapshot=await s.read(id,'unused');
+  await assert.rejects(s.commit({tournamentId:id,key:'forged',expectedRevision:snapshot.revision,claimVideoIds:[]}),/YouTube transaction/);
+  assert.deepEqual(s.settleWebsite(id,m,1).counts,{A:0,B:0});
+ }finally{s.close();}
+});
