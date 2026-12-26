@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {draftVotingInstruction} from './production-plan.mjs';
 import {buildStagedFixture} from './staged-render.mjs';
 import {validateFixture,visualPanels,validateStagedFixture} from '../media-production/fixture-renderer.mjs';
 import {showdownFixture} from './render-rehearsal.mjs';
@@ -10,7 +11,7 @@ function fixture(){
   const x=p[kind];inputs.push({grantId:x.grantId,sha256:x.sha256,path:'/private/'+x.grantId});
   qualified.push({grantId:x.grantId,choice:p.choice,kind});
  }
- return {publishEnabled:false,inputs,qualified,plan:{identity:['cup','R1M1',1],players,variants:showdownFixture().variants}};
+ return {publishEnabled:false,inputs,qualified,plan:{draftVotingSource:'youtube-comments',metadata:{deadline:null,votingSource:'youtube-comments',description:draftVotingInstruction('youtube-comments'),pinnedComment:draftVotingInstruction('youtube-comments')},identity:['cup','R1M1',1],players,variants:showdownFixture().variants}};
 }
 test('staged fixture binds same A/B names, timings, artwork/footage and digest',()=>{
  const p=fixture(),{fixture:plan,visuals}=buildStagedFixture(p);validateFixture(plan);
@@ -37,4 +38,11 @@ test('raw/missing/non-absolute staged inputs rejected before probe',async()=>{
  const {fixture:plan,visuals}=buildStagedFixture(fixture());
  await assert.rejects(validateStagedFixture(plan,[]),/four/);
  await assert.rejects(validateStagedFixture(plan,[{...visuals[0],path:'https://example.test/asset'},...visuals.slice(1)]),/identity/);
+});
+
+test('website draft displays its source and refuses mixed copy',()=>{
+ const p=fixture(),mode='website-member';p.plan.draftVotingSource=mode;p.plan.metadata={deadline:null,votingSource:mode,description:draftVotingInstruction(mode),pinnedComment:draftVotingInstruction(mode)};
+ const draft=buildStagedFixture(p).fixture;validateFixture(draft);
+ assert.deepEqual(draft.scenes.at(-1),{id:'vote',heading:'VOTE ON THE CCG WEBSITE',line1:'Signed-in CCG members only',line2:'Comments do not count',accent:'cyan'});
+ p.plan.metadata.pinnedComment+=draftVotingInstruction('youtube-comments');assert.throws(()=>buildStagedFixture(p),/metadata mismatch/);
 });
