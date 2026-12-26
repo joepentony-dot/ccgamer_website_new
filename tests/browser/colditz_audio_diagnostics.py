@@ -85,6 +85,11 @@ START_MONITOR = """token => {
   // devices are reset and then catch up between manual observations. Retain
   // only the preceding numeric counter snapshot, never PCM or guest data.
   const devicePolls = {baseline:0, advanced:0, stalled:0, discontinuous:0, unavailable:0};
+  // Endpoint delta counters can look clean after a device resets and catches
+  // up. Preserve observed fault-bearing coherent poll pairs, even if the
+  // device later disappears. These count observations, not acoustic glitches,
+  // devices, frame totals or elapsed interruption time.
+  const faultPolls = {starvationPairs:0, queueFailurePairs:0};
   const counterKeys = ['renderedFrames','starvedFrames','starvationEpisodes','nonzeroSamples','queueFailures'];
   let priorDevices = null;
   function inspectDeviceCounters(audio) {
@@ -113,6 +118,7 @@ START_MONITOR = """token => {
       else {
         outcome = 'advanced';
         const before = priorDevices.devices, after = current.devices;
+        let starvation = false, queueFailure = false;
         if (current.rate !== priorDevices.rate || before.size !== after.size) outcome = 'discontinuous';
         else for (const [id, device] of after) {
           const previous = before.get(id);
@@ -123,6 +129,14 @@ START_MONITOR = """token => {
             break;
           }
           if (device.renderedFrames === previous.renderedFrames) outcome = 'stalled';
+          starvation ||= device.starvedFrames > previous.starvedFrames ||
+                        device.starvationEpisodes > previous.starvationEpisodes;
+          queueFailure ||= device.queueFailures > previous.queueFailures;
+        }
+        // Only interpret a pair if every device has a comparable baseline.
+        if (outcome === 'advanced' || outcome === 'stalled') {
+          if (starvation) faultPolls.starvationPairs++;
+          if (queueFailure) faultPolls.queueFailurePairs++;
         }
       }
     }
@@ -186,7 +200,7 @@ START_MONITOR = """token => {
       return {token, before, after, visibility:document.visibilityState,
         visibilityChanges, longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
-        deviceCounterPolls:{...devicePolls}};
+        deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls}};
     },
     stop() {
       active = false;
@@ -272,6 +286,7 @@ def timed_report(previous, current):
         "longTasks": None,
         "backendPolls": None,
         "deviceCounterPolls": None,
+        "deviceFaultPolls": None,
         "audio": report_interval(previous.get("audio"), current.get("audio")),
         "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
     }
@@ -334,6 +349,30 @@ def timed_report(previous, current):
             result["deviceCounterPolls"] = {**delta, "observedPairs": pairs,
                 "observedCounterProblem": problem, "observationGap": gap,
                 "allObservedPairsAdvanced": not gap and not problem}
+    # Count valid fault-bearing poll pairs, separately from endpoint frame/queue
+    # deltas. The first pair may span the first manual observation, and polling
+    # is asynchronous: these counts identify observed evidence, not exact
+    # timing, a number of distinct glitches, or a continuous acoustic verdict.
+    fa, fb = previous.get("deviceFaultPolls"), current.get("deviceFaultPolls")
+    fault_keys = ("starvationPairs", "queueFailurePairs")
+
+    def valid_fault_polls(row, counters):
+        return (isinstance(row, dict) and
+                all(type(row.get(k)) is int and
+                    0 <= row[k] <= counters["advanced"] + counters["stalled"]
+                    for k in fault_keys))
+
+    counter_delta = result["deviceCounterPolls"]
+    if (counter_delta is not None and valid_fault_polls(fa, ca) and
+            valid_fault_polls(fb, cb) and all(fb[k] >= fa[k] for k in fault_keys)):
+        delta = {k: fb[k] - fa[k] for k in fault_keys}
+        if all(v <= counter_delta["advanced"] + counter_delta["stalled"] for v in delta.values()):
+            result["deviceFaultPolls"] = {
+                **delta,
+                "observedStarvation": bool(delta["starvationPairs"]),
+                "observedQueueFailure": bool(delta["queueFailurePairs"]),
+                "observationGap": (counter_delta["observationGap"] or
+                                   bool(counter_delta["discontinuous"]))}
     audio = result["audio"]
     if audio.get("available") and not audio.get("deviceReset"):
         rate = current["audio"]["sampleRate"]

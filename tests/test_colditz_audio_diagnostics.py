@@ -166,6 +166,94 @@ class TimedDiagnosticTests(unittest.TestCase):
         self.assertTrue(late_report["observationGap"])
         self.assertFalse(late_report["allObservedPairsAdvanced"])
 
+    def test_fault_polls_are_retained_when_endpoint_counters_recover(self):
+        def counters(baseline=1, advanced=0, stalled=0, discontinuous=0, unavailable=0):
+            return dict(baseline=baseline, advanced=advanced, stalled=stalled,
+                        discontinuous=discontinuous, unavailable=unavailable)
+        def backend(count, last):
+            return dict(count=count,running=count,notRunning=0,unavailable=0,
+                        lateGaps=0,invalidClock=0,maxGapMs=1000,
+                        lastPollMs=last,pollPeriodMs=1000,lateGapMs=2000)
+        first = observation(1000, backendPolls=backend(1,1000),
+                            deviceCounterPolls=counters(),
+                            deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0))
+        second = observation(5000,snapshot(rendered=220500),
+                             backendPolls=backend(5,5000),
+                             deviceCounterPolls=counters(advanced=2,stalled=1,discontinuous=1),
+                             deviceFaultPolls=dict(starvationPairs=1,queueFailurePairs=2))
+        result = diag.timed_report(first,second)
+        self.assertEqual(result["audio"]["starvedOutputMs"],0)
+        self.assertEqual(result["audio"]["devices"][1]["queueFailures"],0)
+        faults = result["deviceFaultPolls"]
+        self.assertEqual(faults["starvationPairs"],1)
+        self.assertEqual(faults["queueFailurePairs"],2)
+        self.assertTrue(faults["observedStarvation"])
+        self.assertTrue(faults["observedQueueFailure"])
+        self.assertTrue(faults["observationGap"])  # reset prevents continuous coverage
+        clean = dict(second,deviceCounterPolls=counters(advanced=4),
+                     deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0))
+        clean_result = diag.timed_report(first,clean)["deviceFaultPolls"]
+        self.assertFalse(clean_result["observationGap"])
+        self.assertFalse(clean_result["observedStarvation"])
+        self.assertFalse(clean_result["observedQueueFailure"])
+        for bad in (None,dict(starvationPairs=4,queueFailurePairs=0),
+                    dict(starvationPairs=True,queueFailurePairs=0),
+                    dict(starvationPairs=0,queueFailurePairs=-1)):
+            self.assertIsNone(diag.timed_report(first,dict(second,deviceFaultPolls=bad))["deviceFaultPolls"])
+
+    def test_executable_fault_polls_survive_reset_and_do_not_double_count(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null, time=0, audio=first;
+globalThis.setInterval=fn=>{timer=fn;return 42};
+globalThis.clearInterval=()=>{timer=null};
+globalThis.document={visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'), sample=eval('('+read+')'), end=eval('('+stop+')');
+const poll=()=>{time+=1000;timer()};
+begin('a');
+assert.deepEqual(sample().deviceFaultPolls,{starvationPairs:0,queueFailurePairs:0});
+const device=audio.devices[0];
+device.renderedFrames+=44100;
+device.starvedFrames=8; device.starvationEpisodes=1; device.queueFailures=1;
+poll();
+assert.deepEqual(sample().deviceFaultPolls,{starvationPairs:1,queueFailurePairs:1});
+// The same cumulative fault counters are not a second observation of a delta.
+poll(); sample(); sample();
+assert.deepEqual(sample().deviceFaultPolls,{starvationPairs:1,queueFailurePairs:1});
+// Queue failures may advance even while rendered output has stalled.
+device.queueFailures++;
+poll();
+assert.deepEqual(sample().deviceFaultPolls,{starvationPairs:1,queueFailurePairs:2});
+// A reset cannot erase the history, nor manufacture a new counted fault.
+device.renderedFrames=10;device.starvedFrames=0;device.starvationEpisodes=0;device.queueFailures=0;
+poll();
+assert.equal(sample().deviceCounterPolls.discontinuous,1);
+device.renderedFrames=220500;
+poll();
+assert.deepEqual(sample().deviceFaultPolls,{starvationPairs:1,queueFailurePairs:2});
+// Reject a whole inconsistent pair, including a fault on a different device.
+audio.devices.push({...device,id:2}); poll();
+device.renderedFrames+=44100; device.starvedFrames++; device.starvationEpisodes++;
+audio.devices[1].renderedFrames=0; poll();
+assert.deepEqual(sample().deviceFaultPolls,{starvationPairs:1,queueFailurePairs:2});
+// Both devices advancing with new faults still count as one pair, not two.
+for(const d of audio.devices){d.renderedFrames+=44100;d.starvedFrames++;d.starvationEpisodes++;d.queueFailures++}
+poll();
+assert.deepEqual(sample().deviceFaultPolls,{starvationPairs:2,queueFailurePairs:3});
+end('a');
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
     def test_executable_device_counter_poll_observes_transient_discontinuity(self):
         import json
         import subprocess
@@ -401,14 +489,23 @@ class AudioBrowserFixture(unittest.TestCase):
                     page.wait_for_function(
                         "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.stalled > n",
                         arg=before["deviceCounterPolls"]["stalled"], timeout=5000)
+                    # The fault is visible at a periodic observation, but a
+                    # subsequent reset/catch-up hides it in endpoint deltas.
+                    fault = snapshot(rendered=88200,starved=240,episodes=1)
+                    fault["devices"][0]["queueFailures"] = 1
+                    page.evaluate("sample => {window.testAudio=sample}", fault)
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().deviceFaultPolls.starvationPairs > n",
+                        arg=before["deviceFaultPolls"]["starvationPairs"],timeout=5000)
                     page.evaluate("sample => {window.testAudio=sample}", snapshot(rendered=10))
                     page.wait_for_function(
                         "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.discontinuous > n",
                         arg=before["deviceCounterPolls"]["discontinuous"], timeout=5000)
+                    after_reset = diag.observe(page)
                     page.evaluate("sample => {window.testAudio=sample}", snapshot(rendered=220500))
                     page.wait_for_function(
                         "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced > n",
-                        arg=before["deviceCounterPolls"]["advanced"], timeout=5000)
+                        arg=after_reset["deviceCounterPolls"]["advanced"], timeout=5000)
                     result = diag.timed_report(before, diag.observe(page))
                     self.assertTrue(result["audio"]["available"])
                     self.assertFalse(result["audio"]["deviceReset"])
@@ -418,6 +515,13 @@ class AudioBrowserFixture(unittest.TestCase):
                     self.assertGreaterEqual(result["deviceCounterPolls"]["discontinuous"],1)
                     self.assertGreaterEqual(result["deviceCounterPolls"]["advanced"],1)
                     self.assertFalse(result["deviceCounterPolls"]["allObservedPairsAdvanced"])
+                    self.assertEqual(result["audio"]["starvedOutputMs"],0)
+                    self.assertEqual(result["audio"]["devices"][1]["queueFailures"],0)
+                    self.assertEqual(result["deviceFaultPolls"]["starvationPairs"],1)
+                    self.assertEqual(result["deviceFaultPolls"]["queueFailurePairs"],1)
+                    self.assertTrue(result["deviceFaultPolls"]["observedStarvation"])
+                    self.assertTrue(result["deviceFaultPolls"]["observedQueueFailure"])
+                    self.assertTrue(result["deviceFaultPolls"]["observationGap"])
                 finally:
                     diag.stop_monitor(page,token)
                 self.assertIsNone(page.evaluate(diag.READ_MONITOR))
