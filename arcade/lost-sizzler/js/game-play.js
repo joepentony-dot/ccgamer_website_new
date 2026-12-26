@@ -654,7 +654,7 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
   const recent=new Set(recentStats),catalogue=r382ContractCatalogue(floor).sort((a,b)=>Number(recent.has(a.stat))-Number(recent.has(b.stat)));
   const used=new Set(history.map(q=>q.title)),priorStats=new Set(history.map(q=>q.stat)),reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
   const visited=new Set(hostState.enteredRoomIds||[]);visited.add(currentRoom);
-  const roomTargets=(worldState?.rooms||[]).filter(r=>r&&!r.optional&&!r.sanctuary&&r.id!==worldState.startRoomId&&!visited.has(r.id)&&(!reachable||reachable.has(r.id))).map(r=>r.id);
+  const roomTargets=[...new Set((worldState?.rooms||[]).filter(r=>r&&!r.optional&&!r.sanctuary&&r.id!==worldState.startRoomId&&!visited.has(r.id)&&(!reachable||reachable.has(r.id))).map(r=>r.id))];
   for(const spec of catalogue){
     if(used.has(spec.title)||priorStats.has(spec.stat))continue;
     if(spec.stat==="rooms"){
@@ -664,7 +664,12 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
     if(spec.stat==="wardens"&&(hostState.sigilResolved||hostState.sigilRoomId==null||r382ContractTargets(hostState,"wardens").some(q=>q.done)))continue;
     const singleOwner=({rescue:hostState.rescue,memory:hostState.memoryPuzzle,torches:hostState.sequenceTorchPuzzle,bridge:hostState.weightBridge})[spec.stat];
     if(["rescue","memory","torches","bridge"].includes(spec.stat)&&!singleOwner?.id)continue;
-    let remaining=r382ContractTargets(hostState,spec.stat).filter(q=>!q.done&&r492OfferTargetReachable(q,hostState,worldState,reachable));
+    const targets=r382ContractTargets(hostState,spec.stat);
+    const unique=r492UniqueContractTargets(targets);
+    let remaining=unique.filter(q=>!q.done&&r492OfferTargetReachable(q,hostState,worldState,reachable));
+    // The Sigil Guard requires every defender, not merely whichever ones
+    // can be reached. Never offer a partial or ambiguous mandatory group.
+    if(spec.stat==="wardens"&&(unique.length!==targets.length||remaining.length!==targets.length))continue;
     // Do not issue a new champion contract that consumes an existing
     // encounter's mandatory or named target. Legacy saved IDs remain valid.
     if(spec.stat==="champions"){
@@ -686,10 +691,20 @@ function r419RewardItem(quest){
   if(!owner?.effectValues||!["head","body","hands","feet","trinket"].includes(reward.slot))return null;
   return {kind:"wearable",slot:reward.slot,rarity:reward.rarity,name:reward.name,short:reward.name,qty:1,...owner.effectValues(reward.slot,reward.rarity),desc:"Earned for completing "+quest.title+"."};
 }
+// Ambiguous duplicate IDs cannot be awarded or offered as distinct targets.
+function r492UniqueContractTargets(rows){
+  const counts=new Map();
+  for(const row of rows)counts.set(row.id,(counts.get(row.id)||0)+1);
+  return rows.filter(row=>counts.get(row.id)===1);
+}
 function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
   if(quest.claimed||quest.r492Completed===true)return quest.goal;
-  if(quest.stat==="wardens"&&Array.isArray(quest.encounterTargets)){const rows=r382ContractTargets(hostState,"wardens");const done=quest.encounterTargets.every(id=>rows.some(q=>q.id===id&&q.done));return done&&hostState?.sigilResolved===true&&rows.every(q=>q.done)?quest.goal:0;}
-  if(Array.isArray(quest.encounterTargets)){const allowed=new Set(quest.encounterTargets);return Math.min(quest.goal,r382ContractTargets(hostState,quest.stat).filter(q=>q.done&&allowed.has(q.id)).length);}
+  if(quest.stat==="wardens"&&Array.isArray(quest.encounterTargets)){
+    const rows=r382ContractTargets(hostState,"wardens"),unique=r492UniqueContractTargets(rows),allowed=new Set(quest.encounterTargets);
+    const done=allowed.size>=quest.goal&&allowed.size>0&&[...allowed].every(id=>unique.some(q=>q.id===id&&q.done));
+    return done&&hostState?.sigilResolved===true&&unique.length===rows.length&&rows.every(q=>q.done)?quest.goal:0;
+  }
+  if(Array.isArray(quest.encounterTargets)){const allowed=new Set(quest.encounterTargets);return Math.min(quest.goal,r492UniqueContractTargets(r382ContractTargets(hostState,quest.stat)).filter(q=>q.done&&allowed.has(q.id)).length);}
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)&&Array.isArray(quest.visitedRoomTargets)){
     const allowed=new Set(quest.roomTargets);
     return Math.min(quest.goal,new Set(quest.visitedRoomTargets.filter(id=>allowed.has(id))).size);
@@ -699,12 +714,15 @@ function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"
 function r492ContractUnavailable(runState,quest,hostState,worldState,reachableOverride){
   if(!quest||quest.claimed||quest.r492Completed||r349ContractProgress(runState,quest,hostState)>=quest.goal)return false;
   if(Array.isArray(quest.encounterTargets)){
-    const current=r382ContractTargets(hostState,quest.stat);
-    return quest.encounterTargets.some(id=>!current.some(q=>q.id===id));
+    const rows=r382ContractTargets(hostState,quest.stat),current=r492UniqueContractTargets(rows),allowed=new Set(quest.encounterTargets);
+    const reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
+    const possible=q=>q.done||r492OfferTargetReachable(q,hostState,worldState,reachable);
+    if(quest.stat==="wardens")return allowed.size<quest.goal||current.length!==rows.length||[...allowed].some(id=>!current.some(q=>q.id===id&&possible(q)))||current.some(q=>!possible(q));
+    return current.filter(q=>allowed.has(q.id)&&possible(q)).length<quest.goal;
   }
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)){
-    const visited=new Set(quest.visitedRoomTargets||[]),reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
-    return visited.size+quest.roomTargets.filter(id=>!visited.has(id)&&(!reachable||reachable.has(id))).length<quest.goal;
+    const allowed=new Set(quest.roomTargets),visited=new Set((quest.visitedRoomTargets||[]).filter(id=>allowed.has(id))),reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
+    return visited.size+[...allowed].filter(id=>!visited.has(id)&&(!reachable||reachable.has(id))).length<quest.goal;
   }
   return false;
 }
