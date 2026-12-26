@@ -74,7 +74,7 @@ assert.ok(map.indexOf('for(const marker of state.questMarkers)')<map.indexOf('dr
 // Journal directory and map share the same explored tile + entered room
 // rule, without leaking hidden NPC names, rooms or speculative offers.
 let directoryPreviews=[],scans=0;
-const directory=new Function("window","W","p1","r418ContractPlan","r492ReachableRooms",section(play,"r349ContractSpec","r382ContractCatalogue")+section(core,"r492QuestGivers","r492JournalEntryState")+section(core,"r492KnownQuestGiverRoom","r492QuestMapMarkers")+"return r492QuestGivers")({}, {roomAt:()=>-1}, {},(p,{npc},opts)=>{directoryPreviews.push([npc.id,opts.reachable]);if(npc.id==="broken")throw Error("fixture");return {action:"accept"}},()=>{scans++;return new Set([0,1])});
+const directory=new Function("window","W","p1","r418ContractPlan","r492ReachableRooms",section(play,"r349ContractSpec","r382ContractCatalogue")+section(core,"r492ContractScope","r492CurrentContracts")+section(core,"r492QuestGivers","r492JournalEntryState")+section(core,"r492KnownQuestGiverRoom","r492QuestMapMarkers")+"return r492QuestGivers")({}, {roomAt:()=>-1}, {},(p,{npc},opts)=>{directoryPreviews.push([npc.id,opts.reachable]);if(npc.id==="broken")throw Error("fixture");return {action:"accept"}},()=>{scans++;return new Set([0,1])});
 const dirHost={...previewHost,r349Questgiver:{...primary,roomId:99},r414Residents:[resident,unknownNpc,unexploredNpc,{...resident,id:"broken"},{...resident,id:"inactive",active:false}]};
 const rows=directory(offerRun,dirHost,world,{exploredCells:explored});
 assert.deepEqual(rows.map(r=>r.id),["main","r","broken"]);
@@ -87,7 +87,17 @@ assert.equal(directory(offerRun,dirHost,world,{includePreview:false,exploredCell
 assert.deepEqual(directoryPreviews,[]);assert.equal(scans,0);
 assert.deepEqual(directory(offerRun,dirHost,world,{exploredCells:new Set()}),[]);
 assert.equal(scans,0,"no hidden NPC preview or flood fill");
-assert.ok(directory({...offerRun,tutorialSandbox:true},dirHost,world,{exploredCells:new Set()}).some(r=>r.id==="main"),"training keeps authored introduction");
+const lesson={...offerRun,tutorialSandbox:true,trainingChamber:"quest-basics"},lessonHost={...dirHost,trainingFixture:{id:"quest-basics",npcId:"main"}};
+assert.deepEqual(directory(lesson,lessonHost,world,{exploredCells:new Set()}).map(r=>r.id),["main"],"training introduces only its authored questgiver");
+assert.deepEqual(directory(lesson,{...lessonHost,trainingFixture:{id:"quest-basics",npcId:"wrong"}},world,{exploredCells:explored}),[],"substituted practice giver cannot advertise");
+for(const flags of [{daily:true},{specialMode:"horde-survivor"},{tutorial:true},{tutorialSandbox:true,trainingChamber:"combat-basics"}]){
+  const disabled={...offerRun,...flags};directoryPreviews=[];scans=0;
+  assert.deepEqual(directory(disabled,dirHost,world,{exploredCells:explored}),[]);
+  assert.deepEqual(markers(disabled,previewHost,world,explored,()=>{throw Error("disabled preview")}),[]);
+  assert.deepEqual(directoryPreviews,[]);assert.equal(scans,0);
+}
+const lessonOffers=markers(lesson,lessonHost,world,explored,({npc})=>{assert.equal(npc.id,"main");return {action:"accept"}});
+assert.deepEqual(lessonOffers,[{x:2,y:2,kind:"offer"}]);
 assert.deepEqual(markers({...run,r349Contracts:{5:{...active,r492Completed:true}},r383ResidentContracts:{}},{...host,enteredRoomIds:[]},world,explored),[],"reward cue also requires entered chamber");
 assert.match(core,/KNOWN QUESTGIVER/);assert.match(core,/Discovered questgivers/);
 

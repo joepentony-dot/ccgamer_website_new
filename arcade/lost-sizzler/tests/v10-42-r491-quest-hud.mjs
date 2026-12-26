@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const source=fs.readFileSync(new URL('../js/game-core.js',import.meta.url),'utf8');
 const start=source.indexOf('function r492ContractHudRows('),end=source.indexOf('function updateQuests(){',start);
 assert.ok(start>=0&&end>start);
-const rows=new Function('r349ContractProgress',source.slice(source.indexOf('function r492QuestGiverPresent('),source.indexOf('function r492FloorDepartureNotice('))+source.slice(start,end)+';return r492ContractHudRows')((run,q,host)=>q.claimed?q.goal:q.progress||0);
+const rows=new Function('r349ContractProgress',source.slice(source.indexOf('function r492ContractScope('),source.indexOf('function r492CurrentContracts('))+source.slice(source.indexOf('function r492QuestGiverPresent('),source.indexOf('function r492FloorDepartureNotice('))+source.slice(start,end)+';return r492ContractHudRows')((run,q,host)=>q.claimed?q.goal:q.progress||0);
 const quest=(extra={})=>({title:'Foundry',name:'Bram',task:'Break generator',goal:1,...extra});
 const giver={id:'a',active:true};
 const host={r349Questgiver:giver,r414Residents:[{id:'b',active:true,contractKey:'5:b'}]};
@@ -20,7 +20,14 @@ assert.deepEqual(check(r).map(x=>x.label),['Foundry — Reward collected','Found
 assert.match(check({...r,r383ResidentContracts:{'5:b':quest({npcId:'other',progress:1})}})[1].label,/Questgiver unavailable/);
 assert.match(check({...r,r383ResidentContracts:{'5:b':quest({npcId:'b',claimed:true})}},{...host,r414Residents:[]})[1].label,/Reward collected/);
 assert.match(check({floor:5,r349Contracts:{5:quest({claimed:true})}})[0].label,/Return later/);
-assert.doesNotMatch(check({floor:5,tutorialSandbox:true,r349Contracts:{5:quest({claimed:true})}})[0].label,/Return later/);
+assert.doesNotMatch(check({floor:1,tutorialSandbox:true,trainingChamber:"quest-basics",r349Contracts:{1:quest({stat:"shrines",claimed:true})}})[0].label,/Return later/);
+for(const flags of [{daily:true},{specialMode:"horde-survivor"},{tutorial:true},{tutorialSandbox:true,trainingChamber:"combat-basics"},{tutorialSandbox:true}]){
+  const disabled={floor:5,...flags};for(const key of ["r349Contracts","r383ResidentContracts","r382ContractHistory","r492WithdrawnContracts"])Object.defineProperty(disabled,key,{get(){throw Error("disabled HUD read "+key)}});
+  assert.deepEqual(check(disabled),[]);
+}
+const lesson={floor:1,tutorialSandbox:true,trainingChamber:"quest-basics",r349Contracts:{1:quest({stat:"shrines",claimed:true})}};
+for(const key of ["r383ResidentContracts","r382ContractHistory","r492WithdrawnContracts"])Object.defineProperty(lesson,key,{get(){throw Error("practice HUD read "+key)}});
+assert.deepEqual(check(lesson).map(x=>x.label),["Foundry — Reward collected"]);
 assert.match(check({...run,r349Contracts:{5:quest({claimed:true})}})[1].label,/Reward collected$/);
 assert.match(source,/q\.push\(\.\.\.r492ContractHudRows\(run,host\)\)/);
 console.log('R491 compact quest HUD: collected history, replacement, exact NPC ownership, missing questgiver, floor isolation and tutorial guards PASS');

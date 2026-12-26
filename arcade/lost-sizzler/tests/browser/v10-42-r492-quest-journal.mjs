@@ -45,6 +45,15 @@ try{
  assert.equal(identity.metaCache,manifest.cacheToken);
  assert.ok(identity.ordered.length>0&&identity.ordered.every(v=>v===manifest.cacheToken),"all ordered modules must use the current release token");
  console.log("native public route, ordered modules and manifest cache parity PASS");
+ const isolation=await page.evaluate(()=>{
+   const forbidden=[{daily:true},{specialMode:"horde-survivor"},{tutorial:true},{tutorialSandbox:true,trainingChamber:"combat-basics"}];
+   return forbidden.map(flags=>{
+     const r={floor:5,...flags};for(const key of ["r349Contracts","r383ResidentContracts","r382ContractHistory","r492WithdrawnContracts"])Object.defineProperty(r,key,{get(){throw Error("isolated ledger read "+key)}});
+     const h={enteredRoomIds:[]},w={map:[[0]],rooms:[]};
+     return [r492CurrentContracts(r).length,r492JournalContracts(r).length,r492ContractHudRows(r,h).length,r492QuestGivers(r,h,w,{exploredCells:new Set()}).length,r492QuestMapMarkers(r,h,w,new Set(),()=>{throw Error("isolated preview")}).length];
+   });
+ });
+ assert.deepEqual(isolation,Array.from({length:4},()=>[0,0,0,0,0]));
  // Exact map owner: an entered room with a blocked centre still receives a
  // known approximate pin, but never an undiscovered or disconnected cell.
  const roomAnchors=await page.evaluate(()=>{

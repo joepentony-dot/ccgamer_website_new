@@ -23,6 +23,24 @@ assert.equal(primary.r492Completed,true);assert.equal(missing.r492Completed,true
 make.track();assert.equal(make.reads(),3);assert.equal(host.revision,6);assert.equal(make.notifications().length,3);
 assert.deepEqual(make.active({floor:6,r349Contracts:{5:primary},r383ResidentContracts:{"5:r":resident}}),[]);
 assert.deepEqual(make.active({floor:0}),[]);
+// Non-contract modes must not even read stale campaign ledgers.
+for(const flags of [{daily:true},{specialMode:"horde-survivor"},{tutorial:true},{tutorialSandbox:true,trainingChamber:"combat-basics"},{tutorialSandbox:true}]){
+  const stale={floor:5,...flags,r349Contracts:{5:quest("stale",{progress:1})},r383ResidentContracts:{"5:r":quest("stale resident",{npcId:"resident",progress:1})}};
+  const before=JSON.stringify(stale),h={revision:9,r349Questgiver:{id:"main",active:true}};
+  make.set(stale,h);make.track();
+  assert.equal(make.reads(),0,"disabled mode never computes campaign progress");assert.equal(h.revision,9);assert.deepEqual(make.notifications(),[]);
+  assert.deepEqual(make.active(stale),[]);assert.deepEqual(make.all(stale),[]);
+  assert.equal(JSON.stringify(stale),before,"disabled mode preserves ledger untouched");
+  for(const key of ["r349Contracts","r383ResidentContracts","r382ContractHistory","r492WithdrawnContracts"])Object.defineProperty(stale,key,{get(){throw Error("disabled mode read "+key)}});
+  assert.deepEqual(make.active(stale),[]);assert.deepEqual(make.all(stale),[]);
+}
+const practice={floor:1,tutorialSandbox:true,trainingChamber:"quest-basics",r349Contracts:{1:quest("authored",{stat:"shrines",progress:1}),4:quest("old campaign",{progress:1})}};
+for(const key of ["r383ResidentContracts","r382ContractHistory","r492WithdrawnContracts"])Object.defineProperty(practice,key,{get(){throw Error("practice read "+key)}});
+assert.deepEqual(make.active(practice).map(row=>row.quest.title),["authored"]);
+assert.deepEqual(make.all(practice).map(row=>row.quest.title),["authored"]);
+make.set(practice,{revision:0,r349Questgiver:{id:"practice",active:true}});make.track();assert.equal(make.reads(),1);assert.equal(practice.r349Contracts[1].r492Completed,true);
+assert.deepEqual(make.active({floor:1,tutorialSandbox:true,trainingChamber:"quest-basics",r349Contracts:{1:quest("wrong type",{stat:"generators"})}}),[]);
+
 const history={floor:5,r349Contracts:{4:quest("old"),5:primary},r382ContractHistory:{5:[claimed]},r492WithdrawnContracts:{5:[withdrawn]}};
 assert.deepEqual(make.all(history).map(row=>row.quest.title),["primary","claimed","withdrawn","old"]);
 const render=slice("r492RenderQuestJournal","r492ContractHudRows");

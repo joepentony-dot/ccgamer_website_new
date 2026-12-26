@@ -1205,24 +1205,37 @@ function floorChallengeReward(spec){
 }
 // R492: one journal backed by the existing run-owned NPC contract ledgers.
 function r492JournalContracts(runState){
-  const rows=[];
+  const rows=[],scope=r492ContractScope(runState);if(scope==="none")return rows;
   const add=(key,quest,kind)=>{
     if(!quest)return;const floor=Number(String(key).split(":")[0]);if(!Number.isInteger(floor)||floor<1)return;
     rows.push({floor,quest,kind,key:String(key)});
   };
+  if(scope==="practice"){
+    const key=String(runState.floor),q=runState.r349Contracts?.[key];
+    if(q?.stat==="shrines"&&!q.r492Withdrawn)add(key,q,"Questgiver");
+    return rows;
+  }
   for(const [key,q] of Object.entries(runState?.r349Contracts||{}))add(key,q,"Questgiver");
   for(const [key,qs] of Object.entries(runState?.r382ContractHistory||{}))for(const q of Array.isArray(qs)?qs:[])add(key,q,"Questgiver");
   for(const [key,q] of Object.entries(runState?.r383ResidentContracts||{}))add(key,q,"Sanctuary resident");
   for(const [key,qs] of Object.entries(runState?.r492WithdrawnContracts||{}))for(const q of Array.isArray(qs)?qs:[])if(q?.r492Withdrawn===true)add(key,q,q.npcId?"Sanctuary resident":"Questgiver");
   return rows.sort((a,b)=>b.floor-a.floor||Number(Boolean(a.quest.claimed||a.quest.r492Withdrawn))-Number(Boolean(b.quest.claimed||b.quest.r492Withdrawn)));
 }
+// NPC contracts belong only to campaign or the authored quest lesson.
+// Other modes never read stale campaign ledgers or evoke completion effects.
+function r492ContractScope(runState){
+  if(!runState||runState.daily||runState.specialMode||runState.tutorial)return "none";
+  return runState.tutorialSandbox?(runState.trainingChamber==="quest-basics"?"practice":"none"):"campaign";
+}
 // Hot-path ownership: historical and withdrawn rows are journal-only.
  // Check only the current floor's active and unclaimed contracts; reading
  // older resident ledgers or sorting the complete journal is unnecessary.
 function r492CurrentContracts(runState){
-  const floor=Number(runState?.floor);if(!Number.isInteger(floor)||floor<1)return [];
+  const scope=r492ContractScope(runState),floor=Number(runState?.floor);if(scope==="none"||!Number.isInteger(floor)||floor<1)return [];
   const key=String(floor),rows=[],add=(id,q,kind)=>{if(q&&!q.claimed&&!q.r492Withdrawn)rows.push({floor,quest:q,kind,key:id})};
-  add(key,runState.r349Contracts?.[key],"Questgiver");
+  const primary=runState.r349Contracts?.[key];
+  if(scope==="practice"){if(primary?.stat==="shrines")add(key,primary,"Questgiver");return rows}
+  add(key,primary,"Questgiver");
   const residents=runState.r383ResidentContracts||{};
   for(const id of Object.keys(residents))if(id===key||id.startsWith(key+":"))add(id,residents[id],"Sanctuary resident");
   return rows;
@@ -1258,7 +1271,8 @@ function r492TrackQuestCompletion(){
   }
 }
 function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reachable,exploredCells}={}){
-  const rows=[],floor=Number(runState?.floor||1),known=new Set(hostState?.enteredRoomIds||[]);
+  const rows=[],scope=r492ContractScope(runState);if(scope==="none")return rows;
+  const floor=Number(runState?.floor||1),known=new Set(hostState?.enteredRoomIds||[]);
   // One fresh reachability snapshot per expanded journal render, never while collapsed.
   const add=(npc,kind,name,q)=>{
     if(!npc||npc.active===false||kind==="Sanctuary resident"&&!npc.active)return;
@@ -1274,7 +1288,12 @@ function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reac
     }
     rows.push({id:String(npc.id),name:q?.name||name,kind,roomId:room?.id??npc.roomId??W.roomAt(worldState,npc.x,npc.y),quest:q,preview,previewFailed});
   };
-  if(hostState?.r349Questgiver)add(hostState.r349Questgiver,"Questgiver",r349ContractSpec(runState.tutorialSandbox?5:floor).name,runState.r349Contracts?.[String(floor)]);
+  if(scope==="practice"){
+    const npc=hostState?.r349Questgiver,fixture=hostState?.trainingFixture,q=runState.r349Contracts?.[String(floor)];
+    if(npc&&fixture?.id==="quest-basics"&&npc.id===fixture.npcId)add(npc,"Questgiver",r349ContractSpec(5).name,q?.stat==="shrines"?q:null);
+    return rows;
+  }
+  if(floor>=2&&hostState?.r349Questgiver)add(hostState.r349Questgiver,"Questgiver",r349ContractSpec(floor).name,runState.r349Contracts?.[String(floor)]);
   for(const npc of hostState?.r414Residents||[hostState?.r383Resident].filter(Boolean))add(npc,"Sanctuary resident",r349ContractSpec(npc.contractFloor||Math.max(2,floor)).name,runState.r383ResidentContracts?.[npc.contractKey||String(floor)]);
   return rows;
 }
@@ -1334,7 +1353,7 @@ function r492QuestRoomAnchor(room,worldState,exploredCells,reachable){
 // must already be explored; a visited room anchor is not an exact target.
 // Never expose secret-door positions or undiscovered survey destinations.
 function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPreview){
-  if(!runState||!hostState||!Array.isArray(worldState?.map)||!exploredCells?.has||runState.daily||runState.specialMode||runState.tutorial&&!runState.tutorialSandbox)return [];
+  const scope=r492ContractScope(runState);if(scope==="none"||!hostState||!Array.isArray(worldState?.map)||!exploredCells?.has)return [];
   const rows=r492CurrentContracts(runState),markers=new Map(),anchors=new Map(),rooms=worldState.rooms||[],known=new Set(hostState.enteredRoomIds||[]);
   if(!rows.length&&typeof offerPreview!=="function")return [];
   const visible=q=>q&&Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)&&worldState.map[q.y]?.[q.x]!==undefined&&exploredCells.has(q.x+","+q.y);
@@ -1365,7 +1384,8 @@ function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPr
   if(typeof offerPreview==="function"){
     // Discover NPCs before computing a preview. In particular the map eye
     // cannot reveal a questgiver in a room the player has never entered.
-    const candidates=[{npc:hostState.r349Questgiver,kind:"quest"},...(hostState.r414Residents||[hostState.r383Resident].filter(Boolean)).map(npc=>({npc,kind:"resident"}))];
+    const primary=hostState.r349Questgiver,fixture=hostState.trainingFixture;
+    const candidates=scope==="practice"?(fixture?.id==="quest-basics"&&primary&&primary.id===fixture.npcId?[{npc:primary,kind:"quest"}]:[]):[{npc:primary,kind:"quest"},...(hostState.r414Residents||[hostState.r383Resident].filter(Boolean)).map(npc=>({npc,kind:"resident"}))];
     for(const target of candidates){
       const npc=target.npc;
       if(!npc||target.kind==="resident"&&!npc.active||!r492KnownQuestGiverRoom(npc,worldState,known,exploredCells))continue;
@@ -1420,7 +1440,7 @@ function r492RenderQuestJournal(){
   section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
   const includePreview=r492SetJournalView(panel,section,body,button);
   if(section.hidden)return;
-  const reachable=includePreview?r492ReachableRooms(world):undefined;
+  const scope=r492ContractScope(run),reachable=includePreview&&scope!=="none"?r492ReachableRooms(world):undefined;
   const givers=r492QuestGivers(run,host,world,{includePreview,reachable,exploredCells:explored.get(p1?.id)}),count=r492CurrentContracts(run).length;
   button.textContent=includePreview?"BACK TO EQUIPMENT & INVENTORY":"QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" KNOWN QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
@@ -1442,7 +1462,7 @@ function r492RenderQuestJournal(){
     return `<article class="r492-quest-giver" data-quest-giver-id="${esc(g.id)}"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
   }).join("");
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");
-  body.innerHTML='<p>Controller: select controls with Up/Down; focus this reading area and use Left/Right to scroll.</p><p>Nearby questgivers: i = speak, … = active contract, ? = reward ready. The full map marks confirmed offers.</p><h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Discovered questgivers on this floor</h3>'+(directory||'<p>Explore the floor to discover questgivers.</p>');
+  body.innerHTML='<p>Controller: select controls with Up/Down; focus this reading area and use Left/Right to scroll.</p>'+(scope==="none"?'':'<p>Nearby questgivers: i = speak, … = active contract, ? = reward ready. The full map marks confirmed offers.</p>')+'<h3>Floor objectives</h3>'+floorObjectives+(scope==="none"?'<p>This practice lesson has no NPC contracts.</p>':'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Discovered questgivers on this floor</h3>'+(directory||'<p>Explore the floor to discover questgivers.</p>'));
   for(const choice of body.querySelectorAll("[data-orphan-withdraw]"))choice.onclick=()=>{
     const row=rows[Number(choice.dataset.orphanWithdraw)];
     r492WithdrawMissingGiver(row,owner,hostOwner);
@@ -1452,17 +1472,19 @@ function r492RenderQuestJournal(){
 // The compact quest HUD must not depend on a replacement contract being
 // present: a withdrawn follow-up leaves the earlier collected reward intact.
 function r492ContractHudRows(runState,hostState){
-  const rows=[],floor=String(runState.floor),history=runState.r382ContractHistory?.[floor]||[];
+  const rows=[],scope=r492ContractScope(runState);if(scope==="none")return rows;
+  const floor=String(runState.floor),history=scope==="practice"?[]:runState.r382ContractHistory?.[floor]||[];
   for(const [index,past] of history.entries()){
     if(past?.claimed)rows.push({id:"npc-past-"+floor+"-"+index,label:past.title+" — Reward collected",v:1,t:1});
   }
   const contract=runState.r349Contracts?.[floor];
-  if(contract){
+  if(contract&&(scope!=="practice"||contract.stat==="shrines")){
     const present=r492QuestGiverPresent(runState,hostState,{quest:contract,key:floor,kind:"Questgiver"});
     const progress=r349ContractProgress(runState,contract,hostState);
     const status=contract.claimed?(!runState.tutorialSandbox&&present&&!history.length?"Reward collected · Return later to ask about more work":"Reward collected"):!present?"Questgiver unavailable · See quest journal":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")";
     rows.push({id:"npc-contract-"+floor,label:contract.title+" — "+status,v:contract.claimed?1:0,t:1});
   }
+  if(scope==="practice")return rows;
   for(const [key,q] of Object.entries(runState.r383ResidentContracts||{})){
     if(!q||!(key===floor||key.startsWith(floor+":")))continue;
     const present=r492QuestGiverPresent(runState,hostState,{quest:q,key,kind:"Sanctuary resident"});
