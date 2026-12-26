@@ -28,7 +28,18 @@ assert.deepEqual(guidance(wardens,guardianHost,world,1),["Defenders defeated —
 assert.deepEqual(guidance({...wardens,encounterTargets:["missing"]},guardianHost,world,1),[]);
 assert.deepEqual(guidance(wardens,{...guardianHost,enemies:[...guardianHost.enemies,enemy("later",2,"Guard II",true,{sigilDefender:true})]},world,1),["Accepted defenders defeated — finish the remaining Sigil Guard."]);
 assert.deepEqual(guidance({stat:"champions",goal:1,targetHints:["Legacy"]},host,world,1),["Target: Legacy"]);
-const escort={stat:"merchantEscort",goal:1,encounterTargets:["m"]},escortHost={enteredRoomIds:[0,1],r307Merchant:{id:"m",phase:"following",roomId:0,x:12,y:2,targetX:2,targetY:2,targetRoomId:0}};assert.match(guidance(escort,escortHost,world,1).join(" "),/This room/,"moving escort guidance follows actual coordinates, not spawn room");
+const escort={stat:"merchantEscort",goal:1,encounterTargets:["m"]},escortHost={enteredRoomIds:[0,1],r307Merchant:{id:"m",phase:"following",roomId:0,x:12,y:2,targetX:2,targetY:2,targetRoomId:0}};assert.match(guidance(escort,escortHost,{...world,sanctuaryRooms:[0]},1).join(" "),/This room/,"moving escort guidance follows actual coordinates, not spawn room");
+// Older saved contracts may have alternatives beyond the completion goal.
+const divided={rooms:[{id:0,x:0,y:0,w:3,h:4},{id:1,x:5,y:0,w:3,h:4}],start:{x:1,y:1},map:Array.from({length:5},()=>[0,0,0,0,1,0,0,0,0])};
+const alternatives={stat:"champions",goal:1,encounterTargets:["accessible","isolated"]};
+const dividedHost={enteredRoomIds:[0,1],enemies:[enemy("accessible",0,"Reachable Champion",true,{x:2,y:2}),enemy("isolated",1,"Isolated Champion",true,{x:6,y:2})]};
+const dividedBefore=JSON.stringify([divided,alternatives,dividedHost]);
+const reachableLines=guidance(alternatives,dividedHost,divided,0).join(" ");
+assert.match(reachableLines,/1 target remaining/);assert.match(reachableLines,/Reachable Champion/);assert.match(reachableLines,/This room/);
+assert.doesNotMatch(reachableLines,/Isolated Champion|Room 2|not yet known/);
+assert.equal(JSON.stringify([divided,alternatives,dividedHost]),dividedBefore);
+const isolatedGuard={stat:"wardens",goal:1,encounterTargets:["isolated"]};
+assert.deepEqual(guidance(isolatedGuard,{sigilResolved:false,enemies:[enemy("isolated",1,"Isolated Guard",true,{x:6,y:2,sigilDefender:true})]},divided,0),[],"inaccessible undefeated guard is never described as defeated");
 assert.match(play,/preview\.action==="progress"\)for\(const line of r492ContractGuidance/);
 assert.match(core,/state\.status==="active"\?r492ContractGuidance/);
 console.log("R491 live quest guidance: remaining IDs, discovered rooms, stale location, undisclosed secrets, survey and Sigil settlement PASS");

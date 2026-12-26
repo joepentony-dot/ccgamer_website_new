@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage reachable quest guidance (NOT live)
+
+- R491 filters map and dialogue/journal cues to reachable accepted alternatives; no misleading inaccessible target or undefeated Sigil guardian settlement. Ten R491 suites, five earlier qualification commands including all 21 training fixtures passed on the locally integrated R490/R491 candidate. R490 exact head 2ccb415: 12/13 hosted families successful; Full Qualification remains incomplete. Fresh-main Arena merge dry-run clean, no Dungeon or Arena path changes relative to their respective source heads. No unlock, release or expenditure.
+
 ## 26 December 2026 — Dungeon Carnage release reconciliation and dual-route cache qualification (NOT live)
 
 - Eight remaining R353 imported regression modules passed individually; prior early R353 checks and 14 targeted suites retained. Exact R490+R491 full dry-run and fresh-main storage reconciliation verified, only shared documentation prepend conflict resolved locally while retaining both records. Both route cache/readiness tests passed, existing cache contract now checks both public entries. R490 11/13 hosted families passed, independent clean, remaining two running. No release or spend.

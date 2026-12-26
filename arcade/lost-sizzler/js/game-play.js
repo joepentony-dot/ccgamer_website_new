@@ -772,7 +772,7 @@ function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"
 }
 // Guide the player to remaining accepted targets without revealing the
 // coordinates or room numbers of undiscovered chambers or secret passages.
-function r492ContractGuidance(quest,hostState,worldState,currentRoom){
+function r492ContractGuidance(quest,hostState,worldState,currentRoom,reachableOverride){
   if(!quest||quest.claimed||quest.r492Completed||quest.r492Withdrawn)return [];
   const goal=Math.max(1,Math.floor(Number(quest.goal)||1)),lines=[];
   if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)){
@@ -781,8 +781,12 @@ function r492ContractGuidance(quest,hostState,worldState,currentRoom){
     return lines;
   }
   if(!Array.isArray(quest.encounterTargets))return Array.isArray(quest.targetHints)&&quest.targetHints.length?["Target: "+quest.targetHints.join(", ")]:[];
-  const allowed=new Set(quest.encounterTargets),all=r382ContractTargets(hostState,quest.stat),unique=r492UniqueContractTargets(all),rows=unique.filter(row=>allowed.has(row.id)),remaining=rows.filter(row=>!row.done);
-  if(quest.stat==="wardens"&&!remaining.length&&allowed.size>=goal&&rows.length===allowed.size&&hostState?.sigilResolved!==true){
+  const allowed=new Set(quest.encounterTargets),all=r382ContractTargets(hostState,quest.stat),unique=r492UniqueContractTargets(all),rows=unique.filter(row=>allowed.has(row.id));
+  const reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
+  // Legacy contracts can contain more saved targets than their goal. Guide
+  // only to still-eligible alternatives, never to a structurally isolated one.
+  const remaining=rows.filter(row=>!row.done&&r492OfferTargetReachable(row,hostState,worldState,reachable)&&r492EscortRouteAvailable(quest.stat,hostState,worldState,reachable));
+  if(quest.stat==="wardens"&&rows.every(row=>row.done)&&allowed.size>=goal&&rows.length===allowed.size&&hostState?.sigilResolved!==true){
     return [unique.length===all.length&&unique.every(row=>row.done)?"Defenders defeated — resolve the Exit Sigil to complete this quest.":"Accepted defenders defeated — finish the remaining Sigil Guard."];
   }
   if(!remaining.length)return lines;

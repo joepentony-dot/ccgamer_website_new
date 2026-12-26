@@ -16,6 +16,11 @@ const before=JSON.stringify({run,host,world});
 assert.deepEqual(markers(run,host,world,explored),[{x:4,y:4,kind:"target"},{x:11,y:3,kind:"reward"}],"reward marker wins over approximate target at same cell; unexplored room remains hidden");
 assert.equal(JSON.stringify({run,host,world}),before,"map cue generation is read-only");
 const noReward={...run,r383ResidentContracts:{}};
+// A finishable legacy quest can have more saved targets than its goal:
+ // do not mark inaccessible alternatives, even if previously explored.
+const dividedWorld={...world,map:world.map.map(row=>row.map((v,x)=>x===7?1:v))};
+const alternatives={...noReward,r349Contracts:{5:{...active,goal:1,encounterTargets:["near","known"]}}};
+assert.deepEqual(markers(alternatives,host,dividedWorld,new Set(["4,4","12,4"])),[{x:4,y:4,kind:"target"}],"only reachable alternatives receive map markers");
 assert.deepEqual(markers(noReward,host,world,explored),[{x:4,y:4,kind:"target"},{x:11,y:3,kind:"target-room"}],"approximate marker uses actually explored room anchor");
 assert.deepEqual(markers(noReward,host,world,new Set(["4,4","19,4"])),[{x:4,y:4,kind:"target"}],"no marker on unexplored anchor or unvisited room even if tile revealed");
 assert.deepEqual(markers({...noReward,r349Contracts:{5:{...active,encounterTargets:["missing"],goal:1}}},host,world,explored),[],"unavailable contract has no misleading target markers");

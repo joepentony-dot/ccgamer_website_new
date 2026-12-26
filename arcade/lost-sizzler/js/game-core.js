@@ -1332,7 +1332,7 @@ function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPr
     if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))continue;
     const allowed=new Set(q.encounterTargets);
     for(const target of r492UniqueContractTargets(r382ContractTargets(hostState,q.stat))){
-      if(target.done||!allowed.has(target.id))continue;
+      if(target.done||!allowed.has(target.id)||!r492OfferTargetReachable(target,hostState,worldState,reachable)||!r492EscortRouteAvailable(q.stat,hostState,worldState,reachable))continue;
       const exact=Number.isSafeInteger(target.x)&&Number.isSafeInteger(target.y);
       const room=exact?rooms.find(r=>r&&target.x>=r.x&&target.x<=r.x+r.w&&target.y>=r.y&&target.y<=r.y+r.h):rooms.find(r=>r?.id===target.roomId);
       if(room&&!known.has(room.id))continue;
@@ -1399,7 +1399,7 @@ function r492RenderQuestJournal(){
   const objective=rows.map((row,index)=>{
     const {floor,quest:q,kind}=row,current=floor===run.floor,state=r492JournalEntryState(run,host,world,row,reachable);
     const giver=givers.find(g=>g.quest===q),location=giver&&current&&state.status!=="giver-missing"?" · "+roomName(giver.roomId):"";
-    const targets=current&&state.status==="active"?r492ContractGuidance(q,host,world,currentRoom).map(line=>"<small>"+esc(line)+"</small>").join(""):"";
+    const targets=current&&state.status==="active"?r492ContractGuidance(q,host,world,currentRoom,reachable).map(line=>"<small>"+esc(line)+"</small>").join(""):"";
     const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
     const withdraw=state.status==="giver-missing"&&state.progress<state.goal&&!run.tutorialSandbox&&!run.tutorial?'<button type="button" data-orphan-withdraw="'+index+'">Withdraw quest (no reward)</button>':"";
     return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>${state.status==="withdrawn"?"No reward earned":"Reward: "+Math.max(0,Number(q.gold)||0)+" Gold"+(q.reward?.name?" · "+esc(q.reward.name):"")}</small>${targets}${hint}${withdraw}</article>`
