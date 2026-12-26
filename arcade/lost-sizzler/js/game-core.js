@@ -1513,6 +1513,17 @@ function r492ContractHudRows(runState,hostState){
   }
   return rows;
 }
+// The HUD state is still evaluated every sync; only unchanged DOM writes
+// are suppressed. Read back the real serialization (entities may normalize).
+// The installed Warden decorator updates the same rendered snapshot.
+function r492RenderQuestHud(node,markup){
+  if(!node)return false;
+  const current=String(node.innerHTML||""),cache=node.r492QuestHud;
+  if(cache?.base===markup&&cache.rendered===current)return false;
+  if(current!==markup)node.innerHTML=markup;
+  node.r492QuestHud={base:markup,rendered:String(node.innerHTML||"")};
+  return true;
+}
 function updateQuests(){
   if(!run||!host)return;r492TrackQuestCompletion();const explore=Math.round(PGR.roomCompletion(explored.get(p1?.id)||new Set(),world)*100),objective=SYS.objectiveText(host,run,explore),spec=floorChallengeSpec(),challengeDone=floorChallengeComplete(spec,explore),q=[{id:"main",label:objective,v:host.objective?.complete?1:0,t:1}];
   if(!run.tutorialSandbox&&spec?.challenge){q.push({id:`floor-challenge-${run.floor}`,label:`FLOOR CHALLENGE — ${spec.challengeTitle}: ${spec.challengeDesc}`,v:challengeDone?1:0,t:1});if(challengeDone)floorChallengeReward(spec)}
@@ -1532,7 +1543,7 @@ function updateQuests(){
   for(const x of q.slice(1))if(x.v>=x.t&&!questDone.has(x.id)){questDone.add(x.id);score+=350;r492NotifyQuestComplete({title:x.label,detail:"+350 score. Side quests do not add pickup XP."})}
   host.r492FloorObjectives=q.map(x=>({...x}));
   q.push(...r492ContractHudRows(run,host));
-  UI.quests.innerHTML=q.map(x=>`<div class="${x.v>=x.t?"quest-done":""}">${x.v>=x.t?"✓ ":""}${esc(x.label)} ${x.t>1?`<b>${Math.min(x.v,x.t)}/${x.t}</b>`:""}</div>`).join("");
+  r492RenderQuestHud(UI.quests,q.map(x=>`<div class="${x.v>=x.t?"quest-done":""}">${x.v>=x.t?"✓ ":""}${esc(x.label)} ${x.t>1?`<b>${Math.min(x.v,x.t)}/${x.t}</b>`:""}</div>`).join(""));
 }
 function awardXP(p,amount,reason){if(!p||!run)return;const r=PGR.gainXP(p,run,amount,reason);if(r.debtPaid)floatText(p.x,p.y,`-${r.debtPaid} XP DEBT`,P.purple);if(r.amount)floatText(p.x,p.y,`+${r.amount} XP`,P.cyan);if(r.discarded&&p._capNoticeFloor!==run.floor){p._capNoticeFloor=run.floor;showToast(`FLOOR ${run.floor} LEVEL CAP ${r.cap}`,"Further XP on this floor is discarded. Descend to raise the cap and continue levelling.","cyan",8000)}if(r.levels.length){const pickupAt=Number(p._ccgPickupAudioAt||0),pickupAge=performance.now()-pickupAt,levelDelay=pickupAt>0&&pickupAge>=0&&pickupAge<240?Math.ceil(260-pickupAge):0;if(levelDelay>0)setTimeout(()=>S.sfx("level"),levelDelay);else S.sfx("level");try{window.dispatchEvent(new CustomEvent("ccg:level-up",{detail:{player:p,levels:[...r.levels],level:p.level,floor:run.floor,reason:String(reason||"")}}))}catch(_){}showToast(`LEVEL ${p.level}`,p.level>=r.cap?`Upgrade earned. Floor ${run.floor} is now capped at Level ${r.cap}. Descend for further progression.`:"Choose a permanent upgrade for this run.","gold",7000);queueLevelChoice(p)}sync()}
 function pendingLevelCount(p){return Math.max(0,Math.floor(Number(p?.pendingLevels)||0))}

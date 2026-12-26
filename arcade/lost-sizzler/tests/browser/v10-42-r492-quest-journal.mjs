@@ -110,6 +110,17 @@ try{
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ // Actual native practice HUD should not display unrelated Warden work
+ // or replace unchanged nodes on repeated synchronous quest updates.
+ const steadyHud=await page.evaluate(()=>{
+   updateQuests();const questNode=UI.quests,first=questNode.firstElementChild,html=questNode.innerHTML;
+   const observer=new MutationObserver(()=>{});observer.observe(questNode,{childList:true,subtree:true});
+   try{
+     for(let i=0;i<10;i++)updateQuests();
+     return {sameFirst:first===questNode.firstElementChild,sameHtml:html===questNode.innerHTML,mutations:observer.takeRecords().length,warden:Boolean(questNode.querySelector("[data-v142-warden-contract]"))};
+   }finally{observer.disconnect()}
+ });
+ assert.deepEqual(steadyHud,{sameFirst:true,sameHtml:true,mutations:0,warden:false});
  async function journal(){
    await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
    const button=page.locator("#r492-quest-journal-toggle");await button.waitFor();

@@ -89,9 +89,21 @@
     const reservation=waiting?`<br><span class="v142-warden-reservation" data-v142-pending-reward="true">WARD-BREAK REWARD RESERVED (F${esc(floors)}) · ${esc(reservationHelp(p))}</span>`:"";
     return`<div class="v142-warden-contract${done}" data-v142-warden-contract="true">${tick}<b>OPTIONAL WARDEN — ${esc(profile.name)}</b><br>${esc(state.title)} · ${esc(state.detail)}${reservation}<br><small>${esc(rewardText(n,r))}</small></div>`;
   }
+  // The focused authored lessons and legacy onboarding do not offer
+  // campaign Warden contracts. Keep their main objective isolated.
+  function lessonMode(r){return Boolean(r?.tutorialSandbox||r?.tutorial)}
   function renderWardenQuest(){
-    const r=R(),p=P();if(!r||!p||!UI?.quests)return false;
-    const base=String(UI.quests.innerHTML||"").replace(/<div class="v142-warden-contract[\s\S]*?<\/div>/g,"");UI.quests.innerHTML=base+questHtml(floor(r),r,p);return true;
+    const r=R(),p=P();if(!r||!p||typeof UI==="undefined"||!UI?.quests)return false;const node=UI.quests;
+    const current=String(node.innerHTML||""),extra=lessonMode(r)?"":questHtml(floor(r),r,p),previous=node.r492WardenHud;
+    if(previous?.markup===extra&&previous.rendered===current)return true;
+    const base=current.replace(/<div class="v142-warden-contract[\s\S]*?<\/div>/g,""),next=base+extra;
+    if(next!==current)node.innerHTML=next;
+    const rendered=String(node.innerHTML||"");
+    node.r492WardenHud={markup:extra,rendered};
+    // Cooperate with the base HUD cache only when its snapshot still owns
+    // the DOM. An external edit must invalidate it on the next base sync.
+    if(node.r492QuestHud?.rendered===current)node.r492QuestHud.rendered=rendered;
+    return true;
   }
 
   function floorBriefText(n=floor(),r=R(),p=P()){
@@ -99,14 +111,14 @@
     return`${profile.threat} ${profile.cleanse} Kill the Warden and claim its cache for up to 2 Seal Fragments on this floor. ${routeInstruction(n,r,p)} If you leave an available Warden alive, Warden Debt permanently gives later major guardians +10% maximum HP and +1 armour for this run.`;
   }
   function briefFloor(force=false){
-    const r=R(),p=P(),n=floor(r),row=record(n,r);if(!r||!p||!["playing","inventory","paused"].includes(M()))return false;if(row?.noWarden||row?.available===false)return false;
+    const r=R(),p=P();if(!r||!p||lessonMode(r)||!["playing","inventory","paused"].includes(M()))return false;const n=floor(r),row=record(n,r);if(row?.noWarden||row?.available===false)return false;
     r.v142WardenBriefedFloors=Array.isArray(r.v142WardenBriefedFloors)?r.v142WardenBriefedFloors:[];if(!force&&r.v142WardenBriefedFloors.includes(n))return false;
     if(!r.v142WardenBriefedFloors.includes(n))r.v142WardenBriefedFloors.push(n);
     const profile=PROFILES[n]||PROFILES[5];toast(`OPTIONAL WARDEN CONTRACT — ${profile.name}`,floorBriefText(n,r,p),"cyan",14000);return true;
   }
 
   function exitIssues(n=floor(),r=R(),h=H()){
-    if(!r)return[];const row=record(n,r),domain=h?.v142WardenDomain,issues=[],resolved=Boolean(row?.resolved||row?.cleansed||domain?.cleansed),available=!row?.noWarden&&row?.available!==false&&Boolean(row?.available===true||domain?.active||domain?.cleansed||resolved);
+    if(!r||lessonMode(r))return[];const row=record(n,r),domain=h?.v142WardenDomain,issues=[],resolved=Boolean(row?.resolved||row?.cleansed||domain?.cleansed),available=!row?.noWarden&&row?.available!==false&&Boolean(row?.available===true||domain?.active||domain?.cleansed||resolved);
     if(available&&!resolved){
       issues.push({kind:"warden-debt",blocking:false,text:"OPTIONAL WARDEN NOT CLEARED — the main floor objective is complete. Descending without defeating the Warden adds 1 Warden Debt stack: later major guardians gain +10% maximum HP and +1 armour."});
     }else if(resolved&&!row?.cacheFragmentAwarded&&Boolean(row?.killFragmentAwarded||row?.fragmentAwarded)){
@@ -121,6 +133,7 @@
     return[P(),P2()].some(player=>Boolean(player)&&Number(player.x)===Number(exit.x)&&Number(player.y)===Number(exit.y)&&String(player.name??"")===name);
   }
   function appendReservationSummary(r=R()){
+    if(lessonMode(r))return false;
     const pending=pendingRouteRows(r);if(!pending.length||!UI?.floorSummary)return false;const floors=pending.map(x=>`F${Number(x.floor)}`).join(", ");
     if(String(UI.floorSummary.innerHTML||"").includes("data-v142-reserved-ward-route"))return false;
     UI.floorSummary.innerHTML+=`<br><br><strong data-v142-reserved-ward-route="true">WARD-BREAK REWARD RESERVED</strong><br>${esc(floors)} field-route reward${pending.length===1?" is":"s are"} safe in run state. ${esc(reservationHelp(P()))}`;return true;
