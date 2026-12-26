@@ -2,11 +2,12 @@
 import {createRehearsal,fixtureCommand,operatorProjection,overlayProjection,archiveProjection,remainingHours} from './operator-fixture.mjs';
 import {recordCompletedFixture,hallOfFame,createChampionRehearsal,qualifyDemoChampions} from './history-fixture.mjs';
 import {placePrediction,reconcilePredictions,abandonPredictions,predictionView} from './prediction-fixture.mjs';
+import {makeBroadcastCue} from './broadcast-fixture.mjs';
 const $=s=>document.querySelector(s);
 if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   $('#blocked').hidden=false;
 }else{
-  let session,chosen,selected,sequence=0,history=[],seeds=[],predictions=[];
+  let session,chosen,selected,sequence=0,history=[],seeds=[],predictions=[],relayRevision=null,relayBusy=false;
   const element=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;};
   function reset(){
     const n=Number($('#size').value);
@@ -62,7 +63,7 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     if(archive){history=recordCompletedFixture(history,session);record.append(element('h2','','Completed tournament record'),
       element('p','',archive.size+' entrants · '+archive.matches+' matches · '+archive.rematches+' rematches'),
       element('p','','Champion: '+archive.podium.champion+' · Runner-up: '+archive.podium.runnerUp+' · Third: '+archive.podium.third+' · Fourth: '+archive.podium.fourth));}
-    renderHistory();renderPredictions();
+    renderHistory();renderPredictions();relayControls();
   }
   function renderHistory(){
     const rows=hallOfFame(history),eligible=rows.filter(r=>r.genreTitles>0);
@@ -93,6 +94,34 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     const milestones=$('#prediction-milestones');milestones.replaceChildren();
     for(const m of view.milestones)milestones.append(element('li','',m.label+' — preview only'));
     if(!view.milestones.length)milestones.append(element('li','','No milestones reached for this demo profile.'));
+  }
+  function relayControls(){
+    const status=overlayProjection(session,selected).status;
+    $('#broadcast-hold').disabled=relayBusy||relayRevision===null;
+    $('#broadcast-reveal').disabled=relayBusy||relayRevision===null||!['decided','rematch'].includes(status);
+    $('#broadcast-clear').disabled=relayBusy||relayRevision===null;
+    $('#broadcast-connect').disabled=relayBusy;
+  }
+  async function relayAction(action){
+    if(relayBusy)return;
+    relayBusy=true;relayControls();
+    try{
+      if(action==='connect'){
+        const response=await fetch('/snapshot',{cache:'no-store',signal:AbortSignal.timeout(2500)});
+        if(!response.ok)throw new Error('Local relay not running');
+        const data=await response.json();if(!Number.isSafeInteger(data.revision))throw new Error('Invalid relay state');
+        relayRevision=data.revision;
+        $('#broadcast-address').textContent=location.origin+'/overlay';
+        $('#broadcast-status').textContent='Connected to local rehearsal. Review selected match before sending.';
+      }else{
+        const cue=action==='clear'?null:makeBroadcastCue(session,selected,{reveal:action==='reveal'});
+        const response=await fetch('/cue',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('#broadcast-token').value},body:JSON.stringify({expectedRevision:relayRevision,cue}),signal:AbortSignal.timeout(2500)});
+        if(!response.ok)throw new Error(response.status===409?'Relay changed: reconnect and review.':'Cue rejected: verify local operator token.');
+        const data=await response.json();relayRevision=data.revision;
+        $('#broadcast-status').textContent='Local cue '+relayRevision+' accepted.';
+      }
+    }catch(e){relayRevision=null;$('#broadcast-status').textContent=e.message;}
+    finally{relayBusy=false;relayControls();}
   }
   function render(revealed){
     const model=project(), root=$('#bracket');root.replaceChildren();root.dataset.single=String(chosen!=='all');
@@ -136,6 +165,7 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   for(const [id,choice] of [['#predict-a','A'],['#predict-b','B']])$(id).addEventListener('click',()=>{
     predictions=placePrediction(predictions,session,{profile:$('#prediction-profile').value,matchId:selected,choice});renderPredictions();
   });
+  for(const [id,action] of [['#broadcast-connect','connect'],['#broadcast-hold','hold'],['#broadcast-reveal','reveal'],['#broadcast-clear','clear']])$(id).addEventListener('click',()=>relayAction(action));
   $('#size').addEventListener('change',reset);
   $('#hours').addEventListener('change',reset);
   $('#operator-match').addEventListener('change',()=>{selected=$('#operator-match').value;renderOperator();});
