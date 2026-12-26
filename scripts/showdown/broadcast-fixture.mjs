@@ -9,6 +9,7 @@ export function validateCue(cue){
     !Number.isSafeInteger(cue.attempt)||cue.attempt<0||typeof cue.reveal!=='boolean'||
     !Number.isSafeInteger(cue.windowHours)||cue.windowHours<1||cue.windowHours>168||
     !Array.isArray(cue.players)||cue.players.length!==2)fail('Invalid synthetic cue');
+  if((['pending','ready'].includes(cue.status)?cue.attempt!==0:cue.attempt<1)||((cue.status==='rematch'||cue.attempt>1)&&cue.windowHours!==24))fail('Invalid cue attempt');
   if(cue.status==='voting'?(!Number.isSafeInteger(cue.remainingMs)||cue.remainingMs<=0||cue.remainingMs>cue.windowHours*3600000):cue.remainingMs!==null)fail('Invalid cue clock');
   if(cue.reveal!==['rematch','decided'].includes(cue.status))fail('Reveal state mismatch');
   for(const [i,p] of cue.players.entries()){
@@ -20,6 +21,14 @@ export function validateCue(cue){
     if(cue.status==='rematch'?(a.votes!==b.votes||a.winner||b.winner):(a.votes===b.votes||a.winner!==(a.votes>b.votes)||b.winner!==(b.votes>a.votes)))fail('Result mismatch');
   }
   return structuredClone(cue);
+}
+// Derive the hidden cue from the exact validated settled result. The automation
+// transport can never supply or replace vote totals or winner information.
+export function stageResultCue(revealed){
+  const result=validateCue(revealed);
+  if(!result.reveal||!['decided','rematch'].includes(result.status))fail('Settled synthetic result required');
+  const held=validateCue({...result,status:'awaiting',reveal:false,players:result.players.map(p=>({...p,winner:false,votes:null}))});
+  return {held,revealed:result};
 }
 export function makeBroadcastCue(session,id,{reveal=false}={}){
   if(session?.synthetic!==true)fail('Synthetic rehearsal only');
