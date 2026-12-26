@@ -333,6 +333,9 @@ export function buildBrandedPlainText(args: BrandedEmailArgs): string {
     `Support CCG: ${PAYPAL_URL}`,
     "",
     `Manage notification choices: ${args.preferencesUrl}`,
+    ...(!args.isTest && args.unsubscribeUrl && args.unsubscribeUrl !== args.preferencesUrl
+      ? [`Stop these emails: ${args.unsubscribeUrl}`]
+      : []),
     "",
     "— Cheeky Commodore Gamer 😇🕹👌",
   ];
