@@ -4,7 +4,7 @@
 
 ## 26 December 2026 — Arena native consecutive qualification and fresh-main reconciliation (branch only)
 
-- [Arena workstream](ai-work/high-score-arena-crossfire.md): prepared exact non-force reconciliations with storage release `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5`; both shared continuation histories preserved. Local original-media native consecutive mounted tests Crossfire 90→150, Dropzone 280→280 with unchanged PB timestamp, Paradroid 50→75 and cold replay exact. Existing closed-board checkpoint `940acb117daa6a94021d8bee4738b12bbae474f8` fixes Crossfire/Dropzone deliberate closure versus genuine outage, focused regressions passed; not deployed. Exact CI/review/release/cache alignment and authenticated production/device acceptance remain required; Aztec D64 rejected, no backend install/private scoring/public activation, no production scores. £0.
+- [Arena workstream](ai-work/high-score-arena-crossfire.md): prepared exact non-force reconciliations with storage release `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5`; both shared continuation histories preserved. Local original-media native consecutive mounted tests Crossfire 90→150, Dropzone 280→280 with unchanged PB timestamp, Paradroid 50→75 and cold replay exact. Existing closed-board checkpoint `cd6ca095fdc0f00a1d5e4dc74624cfc89a185522` fixes Crossfire/Dropzone deliberate closure versus genuine outage, focused regressions passed; not deployed. Exact CI/review/release/cache alignment and authenticated production/device acceptance remain required; Aztec D64 rejected, no backend install/private scoring/public activation, no production scores. £0.
 
 ## 26 December 2026 — consolidated High Score Arena Codex qualification (branch only)
 
