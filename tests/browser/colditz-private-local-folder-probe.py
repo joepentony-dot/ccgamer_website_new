@@ -164,7 +164,8 @@ def run(args):
                 page.wait_for_timeout(3000)
                 token = audio_diagnostics.start_monitor(page)
                 try:
-                    snapshot = audio_diagnostics.observe(page)
+                    snapshot = audio_diagnostics.observe(
+                        page, guest_warning_count=lambda: evidence.markers["starving for"])
                     print("Audio (output-frame units):", audio_diagnostics.summarise(snapshot["audio"]), flush=True)
                     # Report all bounded observations, including no-output, device
                     # resets, visibility changes and unsupported Long Tasks.
@@ -174,7 +175,8 @@ def run(args):
                         while time.monotonic()-started < args.audio_seconds:
                             page.wait_for_timeout(min(5000, max(1,int(1000*(args.audio_seconds-(time.monotonic()-started))))))
                             evidence.assert_clean()
-                            current = audio_diagnostics.observe(page)
+                            current = audio_diagnostics.observe(
+                                page, guest_warning_count=lambda: evidence.markers["starving for"])
                             print("Audio/scheduling observation", round(time.monotonic()-started,2),
                                   audio_diagnostics.timed_report(previous,current), flush=True)
                             previous = current

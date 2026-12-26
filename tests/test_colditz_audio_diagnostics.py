@@ -71,6 +71,55 @@ def observation(t=1000, audio=None, **kwargs):
                  "audio":snapshot() if audio is None else audio}, **kwargs)
 
 
+class GuestWarningTimingTests(unittest.TestCase):
+    def test_observe_brackets_guest_console_counter_without_extra_browser_calls(self):
+        count = 4
+        calls = []
+        class Page:
+            def evaluate(self, expression):
+                nonlocal count
+                calls.append(expression)
+                count += 3  # A console event can dispatch during the async read.
+                return {"token": "same", "audio": snapshot(),
+                        "guestWarningCount": {"before": 99, "after": 99}}
+        receipt = diag.observe(Page(), guest_warning_count=lambda: count)
+        self.assertEqual(calls, [diag.READ_MONITOR])
+        self.assertEqual(receipt["guestWarningCount"], {"before": 4, "after": 7})
+        self.assertIsNone(diag.observe(Page()).get("guestWarningCount"))
+
+    def test_distinguish_guest_warnings_from_worklet_starvation(self):
+        first = observation(1000, guestWarningCount={"before": 4, "after": 7})
+        second = observation(2000, snapshot(rendered=88200),
+                             guestWarningCount={"before": 9, "after": 12})
+        report = diag.timed_report(first, second)
+        self.assertEqual(report["audio"]["starvedOutputMs"], 0)
+        self.assertEqual(report["guestWarnings"], {
+            "observedDeltaBounds": [2, 8], "definitelyObserved": True,
+            "possiblyObserved": True, "exact": False})
+        # Guest-side warnings do not establish an audible dropout, and a
+        # worklet underrun can occur with no additional guest log marker.
+        first = observation(1000, guestWarningCount={"before": 6, "after": 6})
+        second = observation(2000, snapshot(rendered=88200, starved=441),
+                             guestWarningCount={"before": 6, "after": 6})
+        report = diag.timed_report(first, second)
+        self.assertEqual(report["audio"]["starvedOutputMs"], 10)
+        self.assertEqual(report["guestWarnings"], {
+            "observedDeltaBounds": [0, 0], "definitelyObserved": False,
+            "possiblyObserved": False, "exact": True})
+
+    def test_missing_invalid_or_reset_warning_counter_is_unavailable(self):
+        first = observation(1000, guestWarningCount={"before": 4, "after": 7})
+        for bad in (None, {}, {"before": 7, "after": 6},
+                    {"before": 6, "after": 8}, {"before": True, "after": 8},
+                    {"before": 7, "after": -1}, {"before": 7.0, "after": 8}):
+            with self.subTest(bad=bad):
+                self.assertIsNone(diag.timed_report(
+                    first, observation(2000, guestWarningCount=bad))["guestWarnings"])
+        uncertain = diag.timed_report(first, observation(2000,
+            guestWarningCount={"before": 7, "after": 7}))["guestWarnings"]
+        self.assertFalse(uncertain["definitelyObserved"])
+        self.assertTrue(uncertain["possiblyObserved"])
+
 class TimedDiagnosticTests(unittest.TestCase):
     def test_clock_bounds_and_per_device_output_coverage(self):
         first = observation()
@@ -379,6 +428,45 @@ begin('new'); assert.equal(sample().visibilityChanges,0); assert.equal(sample().
 @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_AUDIO_FIXTURE"),
                      "optional synthetic Chromium qualification")
 class AudioBrowserFixture(unittest.TestCase):
+    def test_browser_console_warning_receipt_distinct_from_numeric_output(self):
+        # Real console delivery and observer lifecycle; synthetic log marker
+        # and numeric counters only, no audio, runtime, or game files.
+        from playwright.sync_api import sync_playwright
+        gameplay_spec = importlib.util.spec_from_file_location(
+            "gameplay_warning_fixture",
+            Path(__file__).parent / "browser/colditz-private-gameplay-probe.py")
+        gameplay = importlib.util.module_from_spec(gameplay_spec)
+        gameplay_spec.loader.exec_module(gameplay)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                evidence = gameplay.SessionEvidence()
+                page.on("console", evidence.console)
+                page.evaluate("""sample => {
+                    window.testAudio=sample;
+                    window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                }""", snapshot())
+                token = diag.start_monitor(page)
+                try:
+                    warning_count = lambda: evidence.markers["starving for"]
+                    first = diag.observe(page, guest_warning_count=warning_count)
+                    with page.expect_console_message() as _:
+                        page.evaluate("""sample => {
+                            window.testAudio=sample;
+                            console.log('synthetic fixture starving for a buffer');
+                        }""", snapshot(rendered=88200))
+                    page.wait_for_timeout(25)
+                    second = diag.observe(page, guest_warning_count=warning_count)
+                    report = diag.timed_report(first, second)
+                    self.assertEqual(report["guestWarnings"]["observedDeltaBounds"], [1, 1])
+                    self.assertEqual(report["audio"]["starvedOutputMs"], 0)
+                    self.assertTrue(report["guestWarnings"]["definitelyObserved"])
+                finally:
+                    diag.stop_monitor(page, token)
+            finally:
+                browser.close()
+
     def test_actual_browser_long_task_observation(self):
         # Real PerformanceObserver and scheduler; synthetic numeric runtime
         # snapshot only, no audio playback, hardware, game or guest.

@@ -226,14 +226,25 @@ def start_monitor(page):
     return token
 
 
-def observe(page):
+def observe(page, *, guest_warning_count=None):
     import time
+    # The existing SessionEvidence console callback runs on the Playwright
+    # owner thread. Console delivery can occur during evaluate, so bracket
+    # the counter with two host reads rather than pretending the browser
+    # snapshot and console counter have one exact shared clock.
+    guest_before = guest_warning_count() if guest_warning_count is not None else None
     begin = time.monotonic_ns()
     sample = page.evaluate(READ_MONITOR)
     end = time.monotonic_ns()
+    guest_after = guest_warning_count() if guest_warning_count is not None else None
     if not isinstance(sample, dict):
         raise ValueError("Private audio observer unavailable")
-    return dict(sample, hostBeforeNs=begin, hostAfterNs=end)
+    receipt = dict(sample, hostBeforeNs=begin, hostAfterNs=end)
+    # This is a host-owned count; never accept a browser-supplied value.
+    receipt.pop("guestWarningCount", None)
+    if guest_warning_count is not None:
+        receipt["guestWarningCount"] = {"before": guest_before, "after": guest_after}
+    return receipt
 
 
 def stop_monitor(page, token):
@@ -287,6 +298,7 @@ def timed_report(previous, current):
         "backendPolls": None,
         "deviceCounterPolls": None,
         "deviceFaultPolls": None,
+        "guestWarnings": None,
         "audio": report_interval(previous.get("audio"), current.get("audio")),
         "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
     }
@@ -373,6 +385,21 @@ def timed_report(previous, current):
                 "observedQueueFailure": bool(delta["queueFailurePairs"]),
                 "observationGap": (counter_delta["observationGap"] or
                                    bool(counter_delta["discontinuous"]))}
+    # These are host-observed log-marker increments, not the time or
+    # duration of a guest starvation event. Allow delivery while either
+    # observation is in progress; missing/reset/malformed counts stay unknown.
+    ga, gb = previous.get("guestWarningCount"), current.get("guestWarningCount")
+    if all(isinstance(row, dict) and set(row) == {"before", "after"} and
+           all(type(row[k]) is int and row[k] >= 0 for k in ("before", "after"))
+           and row["before"] <= row["after"] for row in (ga, gb)):
+        if ga["after"] <= gb["before"]:
+            lower = gb["before"] - ga["after"]
+            upper = gb["after"] - ga["before"]
+            result["guestWarnings"] = {
+                "observedDeltaBounds": [lower, upper],
+                "definitelyObserved": lower > 0,
+                "possiblyObserved": upper > 0,
+                "exact": lower == upper}
     audio = result["audio"]
     if audio.get("available") and not audio.get("deviceReset"):
         rate = current["audio"]["sampleRate"]

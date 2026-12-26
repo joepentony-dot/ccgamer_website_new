@@ -530,7 +530,8 @@ def run(args):
                     # Read numeric diagnostics only, no game files or game state.
                     try:
                         audio_token = audio_diagnostics.start_monitor(page)
-                        audio_before = audio_diagnostics.observe(page)
+                        audio_before = audio_diagnostics.observe(
+                            page, guest_warning_count=lambda: evidence.markers["starving for"])
                         print("Audio diagnostics (output-frame units):", audio_diagnostics.summarise(audio_before["audio"]))
                     except Exception as exc:
                         print("Audio diagnostics unavailable:", type(exc).__name__)
@@ -602,7 +603,8 @@ def run(args):
                                 # Existing checkpoint boundary, no extra
                                 # interaction with the guest or save bytes.
                                 try:
-                                    current = audio_diagnostics.observe(page)
+                                    current = audio_diagnostics.observe(
+                                        page, guest_warning_count=lambda: evidence.markers["starving for"])
                                     print("Checkpoint audio/scheduling observation:",
                                           audio_diagnostics.timed_report(audio_before, current))
                                     audio_before = current
@@ -613,7 +615,8 @@ def run(args):
                     operator("When finished, press Enter in this terminal to close the private session: ")
                     if args.experimental_audio:
                         try:
-                            audio_after = audio_diagnostics.observe(page)
+                            audio_after = audio_diagnostics.observe(
+                                page, guest_warning_count=lambda: evidence.markers["starving for"])
                             print("End-of-session audio/scheduling observation:",
                                   audio_diagnostics.timed_report(audio_before, audio_after))
                             print("End-of-session cumulative audio:", audio_diagnostics.summarise(audio_after["audio"]))
