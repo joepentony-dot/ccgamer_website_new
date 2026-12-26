@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { createLocalDiskBootController } from "../js/ccg-c64/core/media/local-disk-boot.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = fs.readFileSync(path.join(root, "js/ccg-c64/app.js"), "utf8");
@@ -40,11 +41,13 @@ const state = { position: 42 };
 let started = 0;
 let reset = 0;
 let cancelled = 0;
+let previewClears = 0;
+const localDiskBoot = createLocalDiskBootController();
 const machine = {
   ram: state,
   currentD64: { img: first.slice() },
   setD64(d) { this.currentD64 = d; this.diskChanges = (this.diskChanges || 0) + 1; },
-  setTrueDrive(v) { this.trueDrive = v; },
+  setTrueDrive(v) { this.trueDrive = v; this.truedriveEnabled = v; },
   reset() { reset++; },
   injectRun() { started++; },
 };
@@ -56,6 +59,8 @@ const list = {
 };
 const globals = {
   machine, running: true, mountedDisk, mountedDiskKey, diskSideCache,
+  localDiskBoot, currentSessionGame: { gameKey: "library:demo" },
+  clearArenaPreview() { previewClears++; },
   driveMode: "fast",
   vault: { getBytes() { return new Uint8Array([1]); }, snapshot() { return {}; } },
   D64: class { constructor(b) { this.img = b.slice(); } },
@@ -110,6 +115,26 @@ ctx.swap({ name: "disk2.d64", type: "d64", bytes: second }, "library:demo:1");
 assert.deepEqual(Array.from(machine.currentD64.img), [8, 77, 10],
   "Returning to side 2 must retain in-game disk writes");
 assert.equal(machine.ram.position, 42, "Running game must keep its position in memory");
+assert.equal(previewClears, 0, "Ordinary hot swaps must not dispose an unrelated preview");
+
+// Model the state AFTER a separately verified local disk was mounted.
+// A hot swap must invalidate that exact local-only restart and its cabinet,
+// without power-cycling the machine or issuing BASIC commands.
+const verifiedGameKey = "local:verified.d64";
+globals.currentSessionGame = { gameKey: verifiedGameKey };
+const verifiedDisk = machine.currentD64;
+verifiedDisk.writeProtected = true;
+verifiedDisk.dirty = false;
+localDiskBoot.remember(machine, verifiedDisk, verifiedGameKey);
+assert(localDiskBoot.canRestart(machine, verifiedGameKey));
+const previousRevision = localDiskBoot.revision;
+ctx.swap({ name: "disk1.d64", type: "d64", bytes: first }, "library:demo:0");
+assert.equal(previewClears, 1, "Hot swap must dispose the previous verified-local cabinet");
+assert.equal(localDiskBoot.revision, previousRevision + 1);
+assert.equal(localDiskBoot.canRestart(machine, verifiedGameKey), false);
+assert.equal(reset, 0, "Verified-local swap must not reset");
+assert.equal(started, 0, "Verified-local swap must not issue RUN");
+assert.equal(machine.ram.position, 42, "Verified-local swap must preserve the running game memory");
 
 const multi = {
   id: "demo", disks: [
