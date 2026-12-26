@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "c64-shooting-pilot-draft",
+  "genre": "shooting",
+  "system": "C64",
+  "candidateKeys": [
+    "C64:1942", "C64:attack_of_the_mutant_camels", "C64:cosmic_convoy",
+    "C64:crazy_comets", "C64:delta", "C64:dropzone", "C64:falcon_patrol",
+    "C64:gorf", "C64:iridis_alpha", "C64:nemesis", "C64:omega_race",
+    "C64:rtype", "C64:saint_dragon", "C64:sanxion", "C64:uridium", "C64:x_out"
+  ],
+  "seedOrder": null,
+  "rematchAllowance": 4
+}
