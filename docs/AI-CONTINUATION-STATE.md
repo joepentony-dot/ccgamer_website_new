@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage R490 final-browser qualification repair (NOT live)
+
+- R490 old head 44cad1fa passed 12/13 families, sole full browser contract R55 post-pause joystick failed. Actual controller fixture reproduced one-vs-two neutral poll boundary; fixed browser synchronization and added component regression, 150/150 local tests passed. New R490 head 2ccb41599293c9466ebd18ece4d3a89aec819b27, fresh review requested. R491 runtime unchanged; preserve its existing checkpoint and integrate repaired tests from R490 after qualification. No release or spend.
+
 ## 26 December 2026 — Dungeon Carnage native quest-recovery qualification (NOT live)
 
 - R491 protects required training guidance and extends existing desktop/mobile hosted browser qualification for orphan recovery. Fourteen targeted integrated suites passed, native Chromium absent locally. R490 #3439 12/13 hosted families passed, Full Qualification outstanding; #3461 Pages deployment success observed. No release or spend.
