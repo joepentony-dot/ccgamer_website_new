@@ -7,6 +7,7 @@ installed in the CCG page or loopback host.
 """
 import argparse
 import io
+import hashlib
 import importlib.util
 from pathlib import Path
 import subprocess
@@ -98,11 +99,12 @@ class SessionEvidence:
         "starving for",
     )
     FAILURE_TYPES = ("disallowed", "request-failed", "http-status", "javascript",
-                     "popup", "crash", "websocket")
+                     "popup", "crash", "websocket", "navigation", "page-closed")
 
     def __init__(self):
         self.markers = dict.fromkeys(self.MARKERS, 0)
         self.failures = dict.fromkeys(self.FAILURE_TYPES, 0)
+        self._document_boundary = None
 
     def console(self, event):
         for marker in self.markers:
@@ -125,12 +127,52 @@ class SessionEvidence:
 
     def verify_boundary(self, page):
         self.assert_clean()
+        if self._document_boundary is not None:
+            self._document_boundary(page)
         if page.evaluate("async () => (await indexedDB.databases()).length") != 0:
             raise RuntimeError("Private session unexpectedly created IndexedDB")
         # Browser events may arrive while the async storage check dispatches.
         self.assert_clean()
+        if self._document_boundary is not None:
+            self._document_boundary(page)
 
-    def attach(self, ctx, page, origin, browser_local_folder):
+    def attach(self, ctx, page, launch_url, browser_local_folder):
+        # One new blank page, one exact immutable launch document. Same-origin
+        # HTTP alone cannot distinguish a replacement/reloaded guest from the
+        # originally observed session. Do not keep raw observed URLs or log
+        # the private launch capability: retain only its exact digest.
+        if self._document_boundary is not None or page.url != "about:blank":
+            raise ValueError("Private evidence must attach once to a fresh blank page")
+        parsed = urlsplit(launch_url)
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or
+                not parsed.port or parsed.username or parsed.password or parsed.fragment):
+            raise ValueError("Expected an exact private loopback launch document")
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        expected = hashlib.sha256(launch_url.encode("utf-8")).digest()
+        requested = False
+        committed = False
+
+        def matches(url):
+            return hashlib.sha256(url.encode("utf-8")).digest() == expected
+
+        def document_boundary(candidate):
+            if candidate is not page or not committed or not matches(candidate.url):
+                self.fail("navigation")
+            self.assert_clean()
+
+        self._document_boundary = document_boundary
+
+        def navigated(frame):
+            nonlocal committed
+            # The runtime has no permitted subframe or second navigation.
+            # Includes observed same-document changes and same-URL reloads.
+            if frame != page.main_frame or not requested or committed or not matches(frame.url):
+                self.fail("navigation")
+            else:
+                committed = True
+
+        page.on("framenavigated", navigated)
+        page.on("close", lambda _: self.fail("page-closed"))
         page.on("console", self.console)
         page.on("pageerror", lambda _: self.fail("javascript"))
         page.on("crash", lambda _: self.fail("crash"))
@@ -139,7 +181,15 @@ class SessionEvidence:
         ctx.on("page", lambda _: self.fail("popup"))
 
         def guard(route):
-            if request_allowed(route.request.url, route.request.method, origin, browser_local_folder):
+            nonlocal requested
+            request = route.request
+            if request.is_navigation_request():
+                if requested or request.method != "GET" or not matches(request.url):
+                    self.fail("navigation")
+                    route.abort()
+                    return
+                requested = True
+            if request_allowed(request.url, request.method, origin, browser_local_folder):
                 route.continue_()
             else:
                 self.fail("disallowed")
@@ -287,8 +337,6 @@ def run(args):
         url = next((line.strip() for line in host.stdout if line.startswith("http://127.0.0.1:")), None)
         if not url:
             raise RuntimeError("Private runtime failed to start")
-        parsed = urlsplit(url)
-        origin = f"{parsed.scheme}://{parsed.netloc}"
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=not args.manual, executable_path=str(args.chromium))
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
@@ -301,7 +349,7 @@ def run(args):
                     ctx.add_init_script(path=Path(__file__).with_name("colditz-controller-probe.js"))
                 page = ctx.new_page()
                 evidence = SessionEvidence()
-                evidence.attach(ctx, page, origin, args.browser_local_folder)
+                evidence.attach(ctx, page, url, args.browser_local_folder)
 
                 def operator(prompt):
                     return wait_for_operator(page, prompt, evidence=evidence)
@@ -452,7 +500,7 @@ def run(args):
                         print("Total guest starvation warnings:", evidence.markers["starving for"])
                         print("Numeric counters do not establish continuous audible playback or physical latency.")
                     evidence.verify_boundary(page)
-                    print("End-of-session safety: no observed browser transport/isolation/JavaScript failures or IndexedDB. "
+                    print("End-of-session safety: no observed browser transport/document-continuity/isolation/JavaScript failures or IndexedDB. "
                           "Visual acceptance must be recorded separately.")
                 return 3
             finally:

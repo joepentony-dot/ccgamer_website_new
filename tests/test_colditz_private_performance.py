@@ -182,6 +182,93 @@ class PrivateSessionEvidence(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "http-status"):
             evidence.assert_clean()
 
+    def test_private_document_navigation_is_single_use_and_exact(self):
+        from types import SimpleNamespace
+        launch = "http://127.0.0.1:9876/private/boxedwine.html?storage=memory"
+        for scenario in ("correct", "wrong-initial-url", "reload", "same-document",
+                         "other-document", "child-frame", "missing-commit",
+                         "boundary-url-changed", "close"):
+            with self.subTest(scenario=scenario):
+                events, routes, actions = {}, {}, []
+                frame = SimpleNamespace(url="about:blank")
+                page = SimpleNamespace(url="about:blank", main_frame=frame,
+                    on=lambda name, handler: events.__setitem__(name, handler),
+                    evaluate=lambda _: 0)
+                ctx = SimpleNamespace(on=lambda *_: None,
+                    route=lambda pattern, handler: routes.__setitem__(pattern, handler),
+                    route_web_socket=lambda *_: None)
+                evidence = GAMEPLAY.SessionEvidence()
+                evidence.attach(ctx, page, launch, True)
+                def request(url, navigation=True):
+                    routes["**/*"](SimpleNamespace(
+                        request=SimpleNamespace(url=url, method="GET",
+                            is_navigation_request=lambda: navigation),
+                        continue_=lambda: actions.append("allow"),
+                        abort=lambda: actions.append("deny")))
+                def commit(url, target=frame):
+                    target.url = url
+                    if target is frame:
+                        page.url = url
+                    events["framenavigated"](target)
+                if scenario == "wrong-initial-url":
+                    request(launch + "&extra=1")
+                    self.assertEqual(actions, ["deny"])
+                else:
+                    request(launch)
+                    self.assertEqual(actions, ["allow"])
+                    if scenario != "missing-commit":
+                        commit(launch)
+                        evidence.verify_boundary(page)
+                        request("http://127.0.0.1:9876/private/runtime.js", False)
+                        self.assertEqual(actions[-1], "allow")
+                    if scenario == "reload":
+                        request(launch)
+                        self.assertEqual(actions[-1], "deny")
+                    elif scenario == "same-document":
+                        commit(launch + "#changed")
+                    elif scenario == "other-document":
+                        commit("about:blank")
+                    elif scenario == "child-frame":
+                        commit("about:blank", SimpleNamespace())
+                    elif scenario == "boundary-url-changed":
+                        page.url = launch + "#unobserved"
+                    elif scenario == "close":
+                        events["close"](page)
+                if scenario == "correct":
+                    evidence.verify_boundary(page)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "navigation|document|closed"):
+                        evidence.verify_boundary(page)
+                    # Returning to the launch URL cannot recover a failed session.
+                    page.url = launch
+                    with self.assertRaises(RuntimeError):
+                        evidence.verify_boundary(page)
+
+    def test_document_change_during_storage_read_is_terminal(self):
+        from types import SimpleNamespace
+        launch = "http://127.0.0.1:9876/private/boxedwine.html?storage=memory"
+        events, routes = {}, {}
+        frame = SimpleNamespace(url="about:blank")
+        page = SimpleNamespace(url="about:blank", main_frame=frame,
+            on=lambda name, handler: events.__setitem__(name, handler))
+        ctx = SimpleNamespace(on=lambda *_: None,
+            route=lambda pattern, handler: routes.__setitem__(pattern, handler),
+            route_web_socket=lambda *_: None)
+        evidence = GAMEPLAY.SessionEvidence()
+        evidence.attach(ctx, page, launch, True)
+        routes["**/*"](SimpleNamespace(
+            request=SimpleNamespace(url=launch, method="GET", is_navigation_request=lambda: True),
+            continue_=lambda: None, abort=lambda: self.fail("Exact launch rejected")))
+        frame.url = page.url = launch
+        events["framenavigated"](frame)
+        def evaluate(_):
+            # Reload/replacement can dispatch while the storage promise resolves.
+            events["framenavigated"](frame)
+            return 0
+        page.evaluate = evaluate
+        with self.assertRaisesRegex(RuntimeError, "navigation"):
+            evidence.verify_boundary(page)
+
     @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
     def test_native_transport_failures_abort_operator_wait(self):
         from playwright.sync_api import sync_playwright
@@ -196,6 +283,10 @@ class PrivateSessionEvidence(unittest.TestCase):
                     ("request-failed", "fetch('/abort').catch(()=>{})"),
                     ("disallowed", "fetch('/ccg-colditz-private.zip').catch(()=>{})"),
                     ("websocket", "new WebSocket(location.origin.replace('http:', 'ws:') + '/guest')"),
+                    ("navigation", "location.reload()"),
+                    ("navigation", "location.hash = '#new-document-state'"),
+                    ("navigation", "location.assign('about:blank')"),
+                    ("navigation", "location.assign('/other-document')"),
                 )
                 for case, action in cases:
                     with self.subTest(case=case):
@@ -216,8 +307,8 @@ class PrivateSessionEvidence(unittest.TestCase):
                             page = ctx.new_page()
                             evidence = GAMEPLAY.SessionEvidence()
                             with patch.object(Route, "continue_", lambda route: route.fallback()):
-                                evidence.attach(ctx, page, origin, True)
-                                page.goto(origin, timeout=5000)
+                                evidence.attach(ctx, page, origin + "/", True)
+                                page.goto(origin + "/", timeout=5000)
                                 evidence.verify_boundary(page)
                                 page.evaluate("() => setTimeout(() => {" + action + "}, 250)")
                                 def reader(_):
@@ -251,6 +342,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
         from types import SimpleNamespace
         handlers, routes, sockets = {}, {}, {}
         page = SimpleNamespace(
+            url="about:blank", main_frame=SimpleNamespace(url="about:blank"),
             on=lambda event, callback: handlers.__setitem__(("page", event), callback),
             evaluate=lambda _: 0)
         ctx = SimpleNamespace(
@@ -258,16 +350,22 @@ class PrivateLocalFolderReadback(unittest.TestCase):
             route=lambda pattern, callback: routes.__setitem__(pattern, callback),
             route_web_socket=lambda pattern, callback: sockets.__setitem__(pattern, callback))
         origin = "http://127.0.0.1:9876"
-        evidence = self.probe.attach_local_folder_evidence(ctx, page, origin)
-        evidence.verify_boundary(page)
+        launch = origin + "/private/boxedwine.html?storage=memory"
+        evidence = self.probe.attach_local_folder_evidence(ctx, page, launch)
         actions = []
+        routes["**/*"](SimpleNamespace(
+            request=SimpleNamespace(url=launch, method="GET", is_navigation_request=lambda: True),
+            continue_=lambda: actions.append("allow"), abort=lambda: self.fail("Launch rejected")))
+        page.url = page.main_frame.url = launch
+        handlers[("page", "framenavigated")](page.main_frame)
+        evidence.verify_boundary(page)
         for path, method, expected in (
             ("/runtime.js", "GET", "allow"),
             ("/ccg-colditz-private.zip", "GET", "deny"),
             ("/runtime.js", "POST", "deny"),
         ):
             routes["**/*"](SimpleNamespace(
-                request=SimpleNamespace(url=origin + path, method=method),
+                request=SimpleNamespace(url=origin + path, method=method, is_navigation_request=lambda: False),
                 continue_=lambda: actions.append("allow"),
                 abort=lambda: actions.append("deny")))
             self.assertEqual(actions[-1], expected)
@@ -440,8 +538,8 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                     ctx.route("**/*", transport)
                     page = ctx.new_page()
                     with patch.object(Route, "continue_", lambda route: route.fallback()):
-                        evidence = self.probe.attach_local_folder_evidence(ctx, page, origin)
-                        page.goto(origin, timeout=5000)
+                        evidence = self.probe.attach_local_folder_evidence(ctx, page, origin + "/")
+                        page.goto(origin + "/", timeout=5000)
                         evidence.verify_boundary(page)
                         page.evaluate("""size => {
                           const data = new Uint8Array(size); data[size-1] = 83;

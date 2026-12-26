@@ -9,7 +9,6 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parents[2]
 # Reuse the manual gameplay probe's existing fail-closed isolation evidence.
@@ -28,9 +27,9 @@ PACKAGE_READBACK_JS = gameplay.PACKAGE_READBACK_JS
 verify_browser_package = gameplay.verify_browser_package
 
 
-def attach_local_folder_evidence(ctx, page, origin):
+def attach_local_folder_evidence(ctx, page, launch_url):
     evidence = gameplay.SessionEvidence()
-    evidence.attach(ctx, page, origin, browser_local_folder=True)
+    evidence.attach(ctx, page, launch_url, browser_local_folder=True)
     return evidence
 
 
@@ -44,8 +43,6 @@ def run(args):
     try:
         url = next((line.strip() for line in host.stdout if line.startswith("http://127.0.0.1:")), None)
         assert url, "Private host unavailable"
-        parsed = urlsplit(url)
-        origin = f"{parsed.scheme}://{parsed.netloc}"
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=str(args.chromium) if args.chromium else None, headless=True)
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
@@ -53,7 +50,7 @@ def run(args):
                 for probe in ("colditz-legacy-gl-probe.js", "colditz-audio-worklet-probe.js", "colditz-controller-probe.js"):
                     ctx.add_init_script(path=Path(__file__).with_name(probe))
                 page = ctx.new_page()
-                evidence = attach_local_folder_evidence(ctx, page, origin)
+                evidence = attach_local_folder_evidence(ctx, page, url)
                 page.goto(url, timeout=90000)
                 picker = page.locator("#ccg-local-folder")
                 status = page.locator("#ccg-local-status")
@@ -191,7 +188,7 @@ def run(args):
                 print("Guest starvation warnings:", evidence.markers["starving for"], flush=True)
                 evidence.verify_boundary(page)
                 print("Safety: no observed rejected/external/app-archive requests, transport/HTTP/JavaScript failures,"
-                      " popups, crashes, WebSocket attempts or IndexedDB.", flush=True)
+                      " popups, crashes, document continuity failures, WebSocket attempts or IndexedDB.", flush=True)
             finally:
                 ctx.close()
                 browser.close()
