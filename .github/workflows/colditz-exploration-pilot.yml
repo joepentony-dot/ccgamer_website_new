@@ -84,6 +84,7 @@ jobs:
             /tests/test_colditz_controller_browser.py
             /tests/browser/colditz-private-save-transfer.py
             /tests/browser/colditz-private-gameplay-probe.py
+            /tests/browser/colditz-private-local-folder-probe.py
             /tests/test_colditz_private_save.py
             /tests/browser/colditz_audio_diagnostics.py
             /tests/test_colditz_audio_diagnostics.py

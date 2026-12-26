@@ -235,6 +235,177 @@ class PrivateSessionEvidence(unittest.TestCase):
                 browser.close()
 
 
+
+class PrivateLocalFolderReadback(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "local_folder", Path(__file__).resolve().parent / "browser/colditz-private-local-folder-probe.py")
+        self.probe = importlib.util.module_from_spec(spec)
+        # Also permit loading the preceding direct CLI probe as a module.
+        import sys
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
+            spec.loader.exec_module(self.probe)
+
+    def test_private_local_folder_uses_full_isolation_boundary(self):
+        from types import SimpleNamespace
+        handlers, routes, sockets = {}, {}, {}
+        page = SimpleNamespace(
+            on=lambda event, callback: handlers.__setitem__(("page", event), callback),
+            evaluate=lambda _: 0)
+        ctx = SimpleNamespace(
+            on=lambda event, callback: handlers.__setitem__(("context", event), callback),
+            route=lambda pattern, callback: routes.__setitem__(pattern, callback),
+            route_web_socket=lambda pattern, callback: sockets.__setitem__(pattern, callback))
+        origin = "http://127.0.0.1:9876"
+        evidence = self.probe.attach_local_folder_evidence(ctx, page, origin)
+        evidence.verify_boundary(page)
+        actions = []
+        for path, method, expected in (
+            ("/runtime.js", "GET", "allow"),
+            ("/ccg-colditz-private.zip", "GET", "deny"),
+            ("/runtime.js", "POST", "deny"),
+        ):
+            routes["**/*"](SimpleNamespace(
+                request=SimpleNamespace(url=origin + path, method=method),
+                continue_=lambda: actions.append("allow"),
+                abort=lambda: actions.append("deny")))
+            self.assertEqual(actions[-1], expected)
+        handlers[("context", "response")](SimpleNamespace(status=503))
+        handlers[("context", "page")](object())
+        handlers[("page", "crash")](object())
+        sockets["**/*"](object())
+        self.assertEqual(evidence.failures["disallowed"], 2)
+        for reason in ("http-status", "popup", "crash", "websocket"):
+            self.assertEqual(evidence.failures[reason], 1)
+        with self.assertRaisesRegex(RuntimeError, "http-status"):
+            evidence.verify_boundary(page)
+
+    def test_readback_only_accepts_exact_numeric_digest_receipt(self):
+        from types import SimpleNamespace
+        valid = {"size": self.probe.GUARDED_PACKAGE_SIZE,
+                 "sha": self.probe.GUARDED_PACKAGE_SHA}
+        self.assertEqual(self.probe.verify_browser_package(
+            SimpleNamespace(evaluate=lambda _: dict(valid))), valid)
+        for result in (
+            {"size": valid["size"] - 1, "sha": valid["sha"]},
+            {"size": valid["size"], "sha": "0" * 64},
+            {**valid, "bytes": [0]},
+            None, [],
+        ):
+            with self.subTest(result=result), self.assertRaisesRegex(RuntimeError, "package"):
+                self.probe.verify_browser_package(SimpleNamespace(evaluate=lambda _: result))
+
+    def test_readback_executes_bounded_browser_hash_and_never_returns_archive(self):
+        # Execute the exact JS from the real probe in Node, with a synthetic FS.
+        # A positive digest is separately checked against the genuine local
+        # original in the opt-in test below.
+        harness = r"""
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const {source,size,scenario}=JSON.parse(readFileSync(0,'utf8'));
+const crypto=webcrypto;
+const data = new Uint8Array(size); data[size-1]=83;
+let opened=0,closed=0;
+globalThis.FS={
+  lstat(path){assert.equal(path,'/ccg-colditz-private.zip');
+    return {mode:scenario==='wrong-type'?2:1,size:scenario==='wrong-size'?size+1:size};},
+  isFile:mode=>mode===1,
+  open(path,flags){assert.equal(path,'/ccg-colditz-private.zip');assert.equal(flags,0);
+    opened++;return {}},
+  read(stream,bytes,offset,length,position){assert.equal(offset,0);assert.equal(position,0);assert.equal(length,size+1);
+    bytes.set(data);return scenario==='short'?size-1:scenario==='grown'?size+1:size},
+  close(){closed++}
+};
+try {
+  const receipt=await eval('('+source+')')();
+  assert.equal(scenario,'valid');assert.deepEqual(Object.keys(receipt).sort(),['sha','size']);
+  assert.equal(receipt.size,size);assert.match(receipt.sha,/^[a-f0-9]{64}$/);
+  assert.equal(receipt.sha,Buffer.from(await webcrypto.subtle.digest('SHA-256',data)).toString('hex'));
+} catch(error) {
+  assert.notEqual(scenario,'valid'); assert.match(error.message,/package/);
+}
+assert.equal(opened,closed);
+assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
+"""
+        for scenario in ("valid", "wrong-type", "wrong-size", "short", "grown"):
+            with self.subTest(scenario=scenario):
+                subprocess.run(["node", "--input-type=module", "-e", harness],
+                    input=json.dumps({"source": self.probe.PACKAGE_READBACK_JS,
+                                      "size": self.probe.GUARDED_PACKAGE_SIZE, "scenario": scenario}),
+                    text=True, check=True, capture_output=True, timeout=15)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_private_folder_readback_and_http_rejection(self):
+        from hashlib import sha256
+        from playwright.sync_api import sync_playwright, Route
+        from unittest.mock import patch
+        origin = "http://127.0.0.1:9876"
+        size = self.probe.GUARDED_PACKAGE_SIZE
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                ctx = browser.new_context(service_workers="block")
+                try:
+                    def transport(route):
+                        if route.request.url == origin + "/bad":
+                            route.fulfill(status=503, body="synthetic failure")
+                        else:
+                            route.fulfill(content_type="text/html",
+                                          body='<title>synthetic readback</title><link rel=icon href="data:,">')
+                    ctx.route("**/*", transport)
+                    page = ctx.new_page()
+                    with patch.object(Route, "continue_", lambda route: route.fallback()):
+                        evidence = self.probe.attach_local_folder_evidence(ctx, page, origin)
+                        page.goto(origin, timeout=5000)
+                        evidence.verify_boundary(page)
+                        page.evaluate("""size => {
+                          const data = new Uint8Array(size); data[size-1] = 83;
+                          globalThis.FS = {
+                            lstat: () => ({mode:1,size}), isFile: mode => mode===1,
+                            open: () => ({}), read: (stream,bytes) => {bytes.set(data); return size},
+                            close: () => {}
+                          };
+                        }""", size)
+                        # Only synthetic bytes in this native browser fixture.
+                        receipt = page.evaluate(self.probe.PACKAGE_READBACK_JS)
+                        self.assertEqual(receipt, {"size": size, "sha": sha256(bytes(size-1)+b"S").hexdigest()})
+                        with self.assertRaisesRegex(RuntimeError, "package"):
+                            self.probe.verify_browser_package(page)
+                        page.evaluate("() => fetch('/bad').then(response => response.text())")
+                        with self.assertRaisesRegex(RuntimeError, "http-status"):
+                            evidence.verify_boundary(page)
+                finally:
+                    ctx.close()
+            finally:
+                browser.close()
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_ORIGINAL_FOLDER"), "optional private original folder")
+    def test_genuine_local_package_receipt_matches_independent_pin(self):
+        # Local only: no ZIP leaves Node, and no original file enters a fixture
+        # or hosted test. The fake FS presents the already verified host package.
+        harness = r"""
+import {buildLocalGamePackage} from './scripts/colditz-runtime-host.mjs';
+import {webcrypto} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(0,'utf8');
+const archive=await buildLocalGamePackage(process.env.COLDITZ_ORIGINAL_FOLDER,{experimentalDropGuard:true});
+const crypto=webcrypto;
+globalThis.FS={
+  lstat:()=>({mode:1,size:archive.length}),isFile:mode=>mode===1,
+  open:()=>({}),read:(stream,bytes)=>{bytes.set(archive);return archive.length;},close:()=>{}
+};
+process.stdout.write(JSON.stringify(await eval('('+source+')')()));
+"""
+        result = subprocess.run(["node", "--input-type=module", "-e", harness],
+            cwd=self.probe.REPO, input=self.probe.PACKAGE_READBACK_JS, text=True,
+            capture_output=True, check=True, timeout=30)
+        from types import SimpleNamespace
+        self.assertEqual(self.probe.verify_browser_package(
+            SimpleNamespace(evaluate=lambda _: json.loads(result.stdout))),
+            {"size": 1707445, "sha": "bd8dee937f2dab2b2280cde4d90f35d1c2fd0f95046268c9c1dfd494d5a38c0a"})
+
 # Actual browser-side program, fake scheduling clock/DOM only.
 HARNESS = r"""
 import assert from 'node:assert/strict';

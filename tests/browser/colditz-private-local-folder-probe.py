@@ -4,20 +4,61 @@ No original game data is hosted, captured or uploaded; physical hardware and
 completion of an escape are separate manual acceptance checks.
 """
 import argparse
+import importlib.util
 import subprocess
 import tempfile
 import time
-import colditz_audio_diagnostics as audio_diagnostics
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright, expect
-
 REPO = Path(__file__).resolve().parents[2]
-PRIVATE_APP = "ccg-colditz-private.zip"
+# Reuse the manual gameplay probe's existing fail-closed isolation evidence.
+# No second implementation with a weaker request, popup or socket boundary.
+spec = importlib.util.spec_from_file_location(
+    "colditz_gameplay", Path(__file__).with_name("colditz-private-gameplay-probe.py"))
+gameplay = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gameplay)
+audio_diagnostics = gameplay.audio_diagnostics
+
+# Independent exact guarded ZIP receipt (previous genuine 48-entry/CRC check
+# and exact original-folder package verification). No game bytes in this file.
+GUARDED_PACKAGE_SIZE = 1707445
+GUARDED_PACKAGE_SHA = "bd8dee937f2dab2b2280cde4d90f35d1c2fd0f95046268c9c1dfd494d5a38c0a"
+PACKAGE_READBACK_JS = """async () => {
+    const path = '/ccg-colditz-private.zip';
+    const size = 1707445;
+    const info = FS.lstat(path);
+    if (!FS.isFile(info.mode) || info.size !== size)
+      throw Error('Unexpected private package size/type');
+    // Bound the read independently of the stat. Return only a size/digest
+    // receipt across DevTools, never the original application byte array.
+    const bytes = new Uint8Array(size + 1);
+    const stream = FS.open(path, 0);
+    let count;
+    try { count = FS.read(stream, bytes, 0, bytes.length, 0); }
+    finally { FS.close(stream); }
+    if (count !== size) throw Error('Private package read length mismatch');
+    const hash = await crypto.subtle.digest('SHA-256', bytes.subarray(0, size));
+    return {size: count, sha: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('')};
+}"""
+
+
+def attach_local_folder_evidence(ctx, page, origin):
+    evidence = gameplay.SessionEvidence()
+    evidence.attach(ctx, page, origin, browser_local_folder=True)
+    return evidence
+
+
+def verify_browser_package(page):
+    receipt = page.evaluate(PACKAGE_READBACK_JS)
+    if receipt != {"size": GUARDED_PACKAGE_SIZE, "sha": GUARDED_PACKAGE_SHA}:
+        raise RuntimeError("Private browser package differs from the exact guarded receipt")
+    return receipt
 
 
 def run(args):
+    from playwright.sync_api import sync_playwright, expect
+
     host = subprocess.Popen(
         ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
          "--reviewed-runtime-browser-folder-rehearsal", str(args.runtime),
@@ -34,61 +75,47 @@ def run(args):
                 for probe in ("colditz-legacy-gl-probe.js", "colditz-audio-worklet-probe.js", "colditz-controller-probe.js"):
                     ctx.add_init_script(path=Path(__file__).with_name(probe))
                 page = ctx.new_page()
-                logs, requests, rejected, errors, failed = [], [], [], [], []
-                page.on("console", lambda event: logs.append(event.text))
-                page.on("pageerror", lambda error: errors.append(str(error)))
-                page.on("requestfailed", lambda request: failed.append(request.url))
-                def guard(route):
-                    request = route.request
-                    requests.append(request.url)
-                    if not request.url.startswith(origin + "/") or request.method != "GET" or PRIVATE_APP in urlsplit(request.url).path:
-                        rejected.append(request.url)
-                        route.abort()
-                    else:
-                        route.continue_()
-                ctx.route("**/*", guard)
+                evidence = attach_local_folder_evidence(ctx, page, origin)
                 page.goto(url, timeout=90000)
                 picker = page.locator("#ccg-local-folder")
                 status = page.locator("#ccg-local-status")
                 start = page.locator("#startbtn")
                 expect(picker).to_be_enabled(timeout=240000)
                 assert not start.is_visible() or not start.is_enabled()
+                evidence.verify_boundary(page)
                 with tempfile.TemporaryDirectory() as path:
                     Path(path, "wrong.txt").write_text("Synthetic negative fixture only")
                     picker.set_input_files(path)
                     expect(status).to_contain_text("Folder rejected", timeout=30000)
                     expect(picker).to_be_enabled()
                 assert not start.is_visible() or not start.is_enabled()
+                evidence.verify_boundary(page)
                 print("Unrelated folder rejected; Start gated.", flush=True)
                 picker.set_input_files(str(args.original))
                 expect(status).to_contain_text("Verified local files", timeout=120000)
                 expect(start).to_be_enabled(timeout=240000)
                 expect(start).to_be_visible(timeout=240000)
-                # The original application archive is never even requested.
-                assert not rejected and not errors and not failed
-                assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+                # Verify both the shared transport boundary and exact original
+                # archive in the browser virtual FS before issuing Start.
+                evidence.verify_boundary(page)
                 for marker in ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY", "networking disabled"):
-                    assert any(marker in line for line in logs), marker
-                # Read-only check of the exact in-memory archive; no saved copy,
-                # no filesystem writes and no application payload in the host.
-                import hashlib
-                payload = page.evaluate("""()=>Array.from(FS.readFile('/ccg-colditz-private.zip'))""")
-                import io, zipfile
-                with zipfile.ZipFile(io.BytesIO(bytes(payload))) as archive:
-                    assert len(archive.namelist()) == 48 and archive.testzip() is None
-                    executable = archive.read("COLDITZ_ALL_ITEMS_FIXED.EXE")
-                    assert hashlib.sha256(executable).hexdigest() == "fe072f8e2e6e2731d3ded12a0db56ead58826fe5573f9fe172d9a79ddcdaf951"
-                del payload
-                print("Actual browser-prepared 48-entry archive and exact guarded EXE verified; no application download/upload.", flush=True)
+                    if not evidence.markers[marker]:
+                        raise RuntimeError("Missing runtime marker: " + marker)
+                receipt = verify_browser_package(page)
+                evidence.verify_boundary(page)
+                print("Actual browser-prepared archive matches exact prior guarded 48-entry/CRC-verified package:",
+                      receipt, flush=True)
                 start.click()
                 for _ in range(150):
-                    if any("Showing Window" in log for log in logs) and any("Colditz Escape 1.3.144" in log for log in logs):
+                    evidence.assert_clean()
+                    if evidence.markers["Showing Window"] and evidence.markers["Colditz Escape 1.3.144"]:
                         break
                     page.wait_for_timeout(1000)
                 else:
                     raise RuntimeError("Actual guest window did not start")
                 page.locator(".emscripten_border").click()
                 page.wait_for_timeout(2000)
+                evidence.verify_boundary(page)
                 print("Actual Windows guest window started.", flush=True)
                 # Synthetic standard-mapped snapshot, actual polling timer and user
                 # gesture, actual game keyboard event delivery. Not a hardware test.
@@ -166,6 +193,7 @@ def run(args):
                 page.wait_for_timeout(500)
                 page.evaluate("()=>window.testPad=null")
                 expect(controller_status).to_have_text("Controller off")
+                evidence.verify_boundary(page)
                 print("Actual polling: held-stick arm gate, unknown/menu selection gated, keyboard takeover and explicit re-enable, F1 sync, four shoulder selections, no repeated selection, same-slot replacement stops and explicitly re-arms, disconnect stops.", flush=True)
                 page.wait_for_timeout(3000)
                 token = audio_diagnostics.start_monitor(page)
@@ -179,6 +207,7 @@ def run(args):
                         previous = snapshot
                         while time.monotonic()-started < args.audio_seconds:
                             page.wait_for_timeout(min(5000, max(1,int(1000*(args.audio_seconds-(time.monotonic()-started))))))
+                            evidence.assert_clean()
                             current = audio_diagnostics.observe(page)
                             print("Audio/scheduling observation", round(time.monotonic()-started,2),
                                   audio_diagnostics.timed_report(previous,current), flush=True)
@@ -187,10 +216,10 @@ def run(args):
                         print("Numerical output/scheduling observations, not physical audible or latency qualification.", flush=True)
                 finally:
                     audio_diagnostics.stop_monitor(page, token)
-                print("Guest starvation warnings:", sum("starving for" in line for line in logs), flush=True)
-                assert not rejected and not errors and not failed
-                assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
-                print("Safety: zero rejected/external/app-archive requests, failed requests, page exceptions, IndexedDB.", flush=True)
+                print("Guest starvation warnings:", evidence.markers["starving for"], flush=True)
+                evidence.verify_boundary(page)
+                print("Safety: no observed rejected/external/app-archive requests, transport/HTTP/JavaScript failures,"
+                      " popups, crashes, WebSocket attempts or IndexedDB.", flush=True)
             finally:
                 ctx.close()
                 browser.close()
