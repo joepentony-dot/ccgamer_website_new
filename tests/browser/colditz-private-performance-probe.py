@@ -9,7 +9,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
   const expectedFullscreen=mode===true;
   const targetMs=6000, watchdogMs=8000, maxCallbacks=4096;
   const frameTimes=[];
-  let observer, resizeObserver, backingObserver, longTaskCount=null, longestTaskMs=null;
+  let observer, resizeObserver, backingObserver, surfaceObserver, longTaskCount=null, longestTaskMs=null;
   let frameId=null, timeoutId=null, finished=false;
   const start=performance.now();
   let firstCallbackAt=null;
@@ -18,6 +18,18 @@ SAMPLE = """(mode) => new Promise(resolve => {
     return {border,canvas:border?.querySelector('canvas') ?? document.querySelector('canvas#canvas')};
   };
   const initial=findCanvas();
+  // Track the initial surface's actual ancestral path, not every mutation
+  // in the document. A removal/reparenting may be reversed within one task
+  // without changing either endpoint rectangle or delivering a resize event.
+  const surfaceNodes=new Set(), surfaceParents=new Set();
+  for(const element of [initial.canvas, initial.border]) {
+    for(let node=element;node?.parentNode;node=node.parentNode) {
+      surfaceNodes.add(node);
+      surfaceParents.add(node.parentNode);
+    }
+  }
+  const surfaceDetached=records=>records.some(record=>
+    record.type==='childList' && Array.from(record.removedNodes).some(node=>surfaceNodes.has(node)));
   const initialFullscreen=document.fullscreenElement;
   const rectFor=element=>{
     const rect=element?.getBoundingClientRect();
@@ -68,8 +80,11 @@ SAMPLE = """(mode) => new Promise(resolve => {
     // a nominally complete sample.
     if(reason==='complete' && backingObserver?.takeRecords().length)
       reason='canvas-backing-changed';
+    if(reason==='complete' && surfaceObserver && surfaceDetached(surfaceObserver.takeRecords()))
+      reason='canvas-surface-detached';
     resizeObserver?.disconnect();
     backingObserver?.disconnect();
+    surfaceObserver?.disconnect();
     if(observer) {
       try { collect(observer.takeRecords()); }
       catch { longTaskCount=null; longestTaskMs=null; }
@@ -106,6 +121,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
   // same-value assignment may reset it. Treat any width/height write as an
   // interruption, including transient changes between the endpoint reads.
   function onBacking(){finish('canvas-backing-changed')}
+  function onSurface(records){if(surfaceDetached(records))finish('canvas-surface-detached')}
   function tick(t){
     frameId=null;
     if(finished)return;
@@ -139,11 +155,13 @@ SAMPLE = """(mode) => new Promise(resolve => {
       resizeObserver.observe(initial.canvas);
       backingObserver=new MutationObserver(onBacking);
       backingObserver.observe(initial.canvas,{attributes:true,attributeFilter:['width','height']});
+      surfaceObserver=new MutationObserver(onSurface);
+      for(const parent of surfaceParents) surfaceObserver.observe(parent,{childList:true});
       geometryObserversSupported=true;
     }
   } catch {
-    resizeObserver?.disconnect(); backingObserver?.disconnect();
-    resizeObserver=backingObserver=null;
+    resizeObserver?.disconnect(); backingObserver?.disconnect(); surfaceObserver?.disconnect();
+    resizeObserver=backingObserver=surfaceObserver=null;
   }
   if(!geometryObserversSupported) return finish('geometry-observers-unavailable');
   try {

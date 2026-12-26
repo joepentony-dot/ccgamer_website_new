@@ -630,6 +630,21 @@ const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible'
     fullscreenScenarios.includes(scenario)?fullTarget:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
   querySelector:selector=>scenario==='missing'||selector==='canvas#canvas'?null:border,
   documentElement:{scrollWidth:1024,scrollHeight:768}};
+const body={parentNode:document.documentElement};
+document.documentElement.parentNode=document;
+border.parentNode=body;
+canvas.parentNode=border;
+const unrelated={parentNode:body};
+const surfaceRecords=[];
+const surfaceObservers=[];
+function recordRemoval(target, node, pending=false){
+  for(const observer of surfaceObservers){
+    if(!observer.targets.has(target))continue;
+    const record={type:'childList',removedNodes:[node],addedNodes:[]};
+    if(pending)surfaceRecords.push(record);
+    else observer.cb([record]);
+  }
+}
 Object.assign(globalThis,{document,window:events,innerWidth:1024,innerHeight:768,devicePixelRatio:1,
   performance:{now:()=>now},setTimeout:(fn,delay)=>schedule(fn,now+delay),clearTimeout:cancel,
   requestAnimationFrame:fn=>schedule(()=>fn(scenario==='bad-clock'?0:now),
@@ -642,9 +657,18 @@ if(scenario!=='no-geometry-observers'){
     disconnect(){geometryDisconnected++}
   };
   globalThis.MutationObserver=class{
-    constructor(cb){backingCallback=cb}
-    observe(target,options){assert.equal(target,canvas);assert.deepEqual(options.attributeFilter,['width','height'])}
-    takeRecords(){return scenario==='pending-backing'?[{}]:[]}
+    constructor(cb){this.cb=cb;this.targets=new Set();this.backing=false}
+    observe(target,options){
+      if(options.attributes){
+        assert.equal(target,canvas);assert.deepEqual(options.attributeFilter,['width','height']);
+        this.backing=true;backingCallback=this.cb;
+      } else {
+        assert.equal(options.childList,true);assert(!options.subtree,'only direct ancestor child lists');
+        if(!this.targets.size)surfaceObservers.push(this);
+        this.targets.add(target);
+      }
+    }
+    takeRecords(){return this.backing?(scenario==='pending-backing'?[{}]:[]):surfaceRecords.splice(0)}
     disconnect(){geometryDisconnected++}
   };
 }
@@ -664,6 +688,11 @@ if(scenario==='fullscreen')schedule(()=>{document.fullscreenElement={};listeners
 if(scenario==='focus')schedule(()=>{focused=false;listeners.get('blur')()},100);
 if(scenario==='canvas-resize')schedule(()=>{canvasWidth=100;geometryCallback()},100);
 if(scenario==='backing-mutation')schedule(()=>{backingCallback()},100);
+// The original node and geometry are restored before the observer callback.
+if(scenario==='canvas-detached')schedule(()=>recordRemoval(border,canvas),100);
+if(scenario==='ancestor-detached')schedule(()=>recordRemoval(document.documentElement,body),100);
+if(scenario==='pending-detachment')schedule(()=>recordRemoval(body,border,true),100);
+if(scenario==='unrelated-detached')schedule(()=>recordRemoval(body,unrelated),100);
 if(scenario==='canvas-replaced')schedule(()=>{canvas={...canvas}},100);
 if(scenario==='dpr-changed')schedule(()=>{devicePixelRatio=2},100);
 if(scenario==='scroll-changed')schedule(()=>{document.documentElement.scrollWidth=1280},100);
@@ -672,7 +701,7 @@ const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(tasks.length,0);
 assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario)?0:1);
-assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario)?0:2);
+assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario)?0:2+surfaceObservers.length);
 console.log(JSON.stringify(result));
 """
 
@@ -778,6 +807,18 @@ class PerformanceEvidence(unittest.TestCase):
                 sample=self.sample(scenario)
                 self.assertFalse(sample["complete"])
                 self.assertEqual(sample["reason"],reason)
+
+    def test_transient_surface_detachment_invalidates_restored_geometry(self):
+        for scenario in ("canvas-detached", "ancestor-detached", "pending-detachment"):
+            with self.subTest(scenario=scenario):
+                sample = self.sample(scenario)
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], "canvas-surface-detached")
+                self.assertEqual(sample["before"], sample["after"])
+
+    def test_unrelated_child_removal_does_not_interrupt_surface_sample(self):
+        sample = self.sample("unrelated-detached")
+        self.assertTrue(sample["complete"], sample)
 
     def test_fullscreen_stable_interval_requires_actual_canvas_target(self):
         sample = self.sample("full-stable", fullscreen=True)
@@ -926,6 +967,28 @@ class PerformanceEvidence(unittest.TestCase):
                 self.assertFalse(sample["complete"])
                 self.assertEqual(sample["reason"],"canvas-backing-changed")
                 self.assertEqual(sample["before"]["backingSize"],sample["after"]["backingSize"])
+            finally:
+                browser.close()
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_transient_surface_detachment_invalidates_sample(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width":1024,"height":768})
+                for selector in ("canvas", "#wrapper"):
+                    with self.subTest(selector=selector):
+                        page.set_content('<div id="wrapper"><div class="emscripten_border"><canvas id="canvas" width="640" height="480"></canvas></div></div>')
+                        page.evaluate("""selector => setTimeout(() => {
+                          const node=document.querySelector(selector);
+                          const parent=node.parentNode, next=node.nextSibling;
+                          node.remove(); parent.insertBefore(node,next);
+                        },250)""", selector)
+                        sample = page.evaluate(PROBE.SAMPLE)
+                        self.assertFalse(sample["complete"], sample)
+                        self.assertEqual(sample["reason"], "canvas-surface-detached")
+                        self.assertEqual(sample["before"]["canvasRect"], sample["after"]["canvasRect"])
             finally:
                 browser.close()
 
