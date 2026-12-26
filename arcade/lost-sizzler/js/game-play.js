@@ -633,6 +633,9 @@ function r492ReachableRooms(worldState){
       let connected=false;for(let y=r.y;y<=r.y+r.h&&!connected;y++)for(let x=r.x;x<=r.x+r.w;x++)if(cells.has(x+","+y)){connected=true;break}
       if(connected)reachable.add(r.id);
     }
+    // Reuse the existing single flood-fill for escort origin/destination
+    // checks rather than allocating another path search for every preview.
+    Object.defineProperty(reachable,"r492Cells",{value:cells});
     return reachable;
   }
   if(!Array.isArray(worldState?.rooms)||!Array.isArray(worldState?.graph)||!Number.isInteger(worldState.startRoomId))return null;
@@ -649,6 +652,38 @@ function r492OfferTargetReachable(row,hostState,worldState,reachable){
   // Corridor mechanisms may have no room ID. The original owner validates
   // their layout; reject an explicitly disconnected or invalid room.
   return id==null||reachable.has(id);
+}
+// Ambiguous duplicate IDs cannot be awarded or offered as distinct targets.
+function r492UniqueContractTargets(rows){
+  const counts=new Map();
+  for(const row of rows)counts.set(row.id,(counts.get(row.id)||0)+1);
+  return rows.filter(row=>counts.get(row.id)===1);
+}
+// Escort jobs need a connected destination as well as a living escort.
+// Physical cells are authoritative when present; use legacy graph metadata
+// only where map geometry is unavailable, without excluding old save ledgers.
+function r492EscortRouteAvailable(stat,hostState,worldState,reachable){
+  if(stat!=="merchantEscort"&&stat!=="rescue")return true;
+  const merchant=stat==="merchantEscort",actor=merchant?hostState.r307Merchant:hostState.rescue;
+  if(!actor)return false;
+  const rooms=worldState?.rooms||[],sanctuaries=Array.isArray(worldState?.sanctuaryRooms)?new Set(worldState.sanctuaryRooms):new Set(rooms.filter(r=>r.sanctuary).map(r=>r.id));
+  if(merchant&&!sanctuaries.has(actor.targetRoomId))return false;
+  // A known sanctuary roster or topology must contain a genuine destination;
+  // incomplete legacy/contract fixtures without either retain compatibility.
+  if(!merchant&&!reachable&&!Array.isArray(worldState?.sanctuaryRooms)&&!sanctuaries.size)return true;
+  const connected=rooms.filter(r=>sanctuaries.has(r.id)&&(!reachable||reachable.has(r.id)));
+  if(!connected.length)return false;
+  const cells=reachable?.r492Cells;
+  if(cells){
+    if(!Number.isSafeInteger(actor.x)||!Number.isSafeInteger(actor.y)||!cells.has(actor.x+","+actor.y))return false;
+    if(merchant){
+      const target=connected.find(r=>r.id===actor.targetRoomId);
+      return Boolean(target&&actor.targetX>=target.x&&actor.targetX<=target.x+target.w&&actor.targetY>=target.y&&actor.targetY<=target.y+target.h&&cells.has(actor.targetX+","+actor.targetY));
+    }
+    return true;
+  }
+  if(reachable&&actor.roomId!=null&&!reachable.has(actor.roomId))return false;
+  return !merchant||connected.some(r=>r.id===actor.targetRoomId);
 }
 function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=null,recentStats=[],reachableOverride){
   const recent=new Set(recentStats),catalogue=r382ContractCatalogue(floor).sort((a,b)=>Number(recent.has(a.stat))-Number(recent.has(b.stat)));
@@ -677,7 +712,8 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
       remaining=remaining.filter(q=>independent.has(q.id));
     }
     if(spec.stat==="boulder"&&hostState.boulderTrap?.triggered)continue;
-    if(spec.stat==="merchantEscort"&&(!worldState?.rooms?.some(r=>r.id===hostState.r307Merchant?.targetRoomId&&r.sanctuary)||hostState.r307Merchant?.phase!=="waiting"))continue;
+    if(spec.stat==="merchantEscort"&&hostState.r307Merchant?.phase!=="waiting")continue;
+    if(!r492EscortRouteAvailable(spec.stat,hostState,worldState,reachable))continue;
     if(remaining.length<spec.goal)continue;
     const selected=spec.stat==="wardens"?remaining:remaining.slice(0,spec.goal);
     return {...spec,...(spec.stat==="wardens"?{goal:selected.length}:{}),encounterTargets:selected.map(q=>q.id),targetHints:selected.map(q=>q.label).filter(Boolean)};
@@ -690,12 +726,6 @@ function r419RewardItem(quest){
   const owner=window.CCGLostSizzlerV142R80WearableEquipment;
   if(!owner?.effectValues||!["head","body","hands","feet","trinket"].includes(reward.slot))return null;
   return {kind:"wearable",slot:reward.slot,rarity:reward.rarity,name:reward.name,short:reward.name,qty:1,...owner.effectValues(reward.slot,reward.rarity),desc:"Earned for completing "+quest.title+"."};
-}
-// Ambiguous duplicate IDs cannot be awarded or offered as distinct targets.
-function r492UniqueContractTargets(rows){
-  const counts=new Map();
-  for(const row of rows)counts.set(row.id,(counts.get(row.id)||0)+1);
-  return rows.filter(row=>counts.get(row.id)===1);
 }
 function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"?host:null){
   if(quest.claimed||quest.r492Completed===true)return quest.goal;
@@ -716,7 +746,7 @@ function r492ContractUnavailable(runState,quest,hostState,worldState,reachableOv
   if(Array.isArray(quest.encounterTargets)){
     const rows=r382ContractTargets(hostState,quest.stat),current=r492UniqueContractTargets(rows),allowed=new Set(quest.encounterTargets);
     const reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
-    const possible=q=>q.done||r492OfferTargetReachable(q,hostState,worldState,reachable);
+    const possible=q=>q.done||(r492OfferTargetReachable(q,hostState,worldState,reachable)&&r492EscortRouteAvailable(quest.stat,hostState,worldState,reachable));
     if(quest.stat==="wardens")return allowed.size<quest.goal||current.length!==rows.length||[...allowed].some(id=>!current.some(q=>q.id===id&&possible(q)))||current.some(q=>!possible(q));
     return current.filter(q=>allowed.has(q.id)&&possible(q)).length<quest.goal;
   }
