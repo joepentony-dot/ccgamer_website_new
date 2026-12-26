@@ -1,5 +1,6 @@
 // Reference server coordinator. The store is injected; no database implementation,
 // public endpoint, queue, permissions or retry schedule is enabled by this module.
+import {checkPreparedTransition} from './transaction-contract.mjs';
 const fail = message => {throw new Error(message);};
 const identity = x => typeof x==='string' && x.length>0 && x.length<=200;
 const mFor=(state,id)=>state.matches.find(m=>m.id===id)||fail('Unknown match');
@@ -15,20 +16,24 @@ export function createCoordinator({store,reader}={}){
     const key=JSON.stringify([tournamentId,matchId,attempt,action]);
     if(action==='open'&&(!approved||approved.tournamentId!==tournamentId||approved.matchId!==matchId||
        approved.attempt!==attempt||!Array.isArray(approved.videoIds))) fail('Manifest mismatch');
-    const signature=JSON.stringify(action==='open'?[key,[...approved.videoIds].sort()]:[key]);
+    const manifest=action==='open'?structuredClone(approved):undefined;
+    const approvedVideoIds=manifest?[...manifest.videoIds]:undefined;
+    const signature=JSON.stringify(action==='open'?[key,[...approvedVideoIds].sort()]:[key]);
     const current=await store.read(tournamentId,key);
     if(current?.receipt){
-      if(current.receipt.signature!==signature)fail('Operation identity conflict');
+      if(current.receipt.signature!==signature||current.receipt.key!==key||current.receipt.tournamentId!==tournamentId||
+         current.receipt.matchId!==matchId||current.receipt.action!==action||current.receipt.attempt!==attempt)fail('Operation identity conflict');
       return {status:'already-committed',receipt:current.receipt};
     }
     if(!current?.state||current.state.id!==tournamentId||!Number.isSafeInteger(current.revision)||current.revision<0)
       fail('Invalid store snapshot');
     const m=mFor(current.state,matchId);
     if((action==='open'?m.attempts.length+1:m.attempts.at(-1)?.number)!==attempt)fail('Stale attempt');
-    const next=action==='open'?await reader.prepareOpening(current.state,matchId,approved):
-      (await reader.prepareSettlement(current.state,matchId)).next;
-    const after=mFor(next,matchId).attempts.at(-1);
-    if(after?.number!==attempt)fail('Prepared transition mismatch');
+    // Do not allow an injected reader to mutate the reference snapshot or
+    // approved ID list against which its output is checked.
+    const next=action==='open'?await reader.prepareOpening(structuredClone(current.state),matchId,manifest):
+      (await reader.prepareSettlement(structuredClone(current.state),matchId)).next;
+    const after=checkPreparedTransition({current:current.state,next,matchId,attempt,action,approvedVideoIds});
     const receipt={key,signature,action,attempt,matchId,tournamentId,status:after.status,
       ...(action==='settle'?{counts:after.counts}:{}),revision:current.revision+1};
     const outcome=await store.commit({tournamentId,key,expectedRevision:current.revision,next,receipt,
