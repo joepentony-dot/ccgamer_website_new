@@ -938,7 +938,7 @@
 }
 #inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>.mobile-panel-head{grid-row:1!important}
 #inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>#r492-quest-journal{grid-row:2!important;margin:0}
-#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>#inventory-mobile-notice{grid-row:3!important}
+#inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>#inventory-mobile-notice{grid-row:3!important;display:block!important}
 #inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>.r71-inventory-layout{grid-row:4!important}
 #inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="inventory"]>.inventory-footer-actions{grid-row:5!important}
 #inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"]{

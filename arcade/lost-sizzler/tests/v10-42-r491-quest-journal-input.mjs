@@ -41,6 +41,7 @@ assert.match(css,/data-r492-journal-view="inventory"\]\{\s*grid-template-rows:au
 for(const [selector,row] of [["#r492-quest-journal",2],["#inventory-mobile-notice",3],[".r71-inventory-layout",4],[".inventory-footer-actions",5]]){
   assert.ok(css.includes('data-r492-journal-view="inventory"]>'+selector+'{grid-row:'+row+'!important'),selector+" is explicitly placed");
 }
+assert.ok(css.includes('data-r492-journal-view="inventory"]>#inventory-mobile-notice{grid-row:3!important;display:block!important}'),"inventory return restores the notice even under legacy desktop display:none");
 assert.match(css,/data-r492-journal-view="journal"\]>.r71-inventory-layout\{display:none!important\}/);
 assert.match(css,/data-r492-journal-view="journal"\]\{\s*grid-template-rows:auto minmax\(0,1fr\) auto!important/);
 assert.match(core,/body\.tabIndex=0;body\.setAttribute\("role","region"\)/);

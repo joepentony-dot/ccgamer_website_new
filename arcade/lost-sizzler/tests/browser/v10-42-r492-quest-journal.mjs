@@ -313,22 +313,32 @@ try{
  // Controlled progression to a generated campaign floor. No objective,
  // reward or ledger is forged; an actual eligible offer must be accepted.
  await page.evaluate(()=>quitToMenu());
- const campaignOffer=await page.evaluate(()=>{
-   if(!beginRun({seed:"r491-orphan-journal-native"})||run.tutorialSandbox)return null;
+ // Individual practice does not complete onboarding. Explicitly model an
+ // already-onboarded campaign player, without granting course completion.
+ const campaignLaunch=await page.evaluate(()=>{
+   const api=window.CCGLostSizzlerOnboardingV120,seenBefore=api.isTutorialSeen(),completeBefore=api.isTutorialComplete();
+   localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
+   const started=beginRun({seed:"r491-orphan-journal-native"});
+   return {started,seenBefore,completeBefore,completeAfter:api.isTutorialComplete(),mode,seed:run?.seed,sandbox:Boolean(run?.tutorialSandbox)};
+ });
+ assert.deepEqual(campaignLaunch,{started:true,seenBefore:false,completeBefore:false,completeAfter:false,mode:"playing",seed:"r491-orphan-journal-native",sandbox:false},"practice must not complete onboarding; the seeded campaign must really start");
+ const campaignSearch=await page.evaluate(()=>{
+   const trace=[];
    for(let floor=2;floor<=5;floor++){
      run.floor=floor;run.modifier=PGR.chooseFloorModifier(run);
      startWorld(PGR.floorSeed(run),false,true,false);
-     const npc=host.r349Questgiver;if(!npc)continue;
+     const npc=host.r349Questgiver;if(!npc){trace.push({floor,reason:"missing giver"});continue;}
      const cell=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:npc.x+dx,y:npc.y+dy})).find(q=>W.playerWalkable(world.map,q.x,q.y,host));
-     if(!cell)continue;
+     if(!cell){trace.push({floor,reason:"no walkable approach",npc:npc.id});continue;}
      p1.x=p1.rx=cell.x;p1.y=p1.ry=cell.y;
      const plan=r418ContractPlan(p1,{npc,kind:"quest"});
-     if(plan?.action!=="accept"||!r349QuestgiverInteraction(p1))continue;
-     return {floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")};
+     if(plan?.action!=="accept"||!r349QuestgiverInteraction(p1)){trace.push({floor,reason:"no accepted offer or dialogue",action:plan?.action,npc:npc.id,mode});continue;}
+     return {offer:{floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")},trace};
    }
-   return null;
+   return {offer:null,trace};
  });
- assert.ok(campaignOffer,"generated campaign must offer an eligible actual quest");
+ const campaignOffer=campaignSearch.offer;
+ assert.ok(campaignOffer,"generated campaign must offer an eligible actual quest: "+JSON.stringify(campaignSearch.trace));
  assert.equal(campaignOffer.cue,"i","world proximity prompts conversation; the map/journal provide precise offer eligibility");
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
  j=await journal();
