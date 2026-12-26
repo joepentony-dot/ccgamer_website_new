@@ -17,6 +17,7 @@
   const keyboardHeld = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false, session = 0, surface = null;
+  let surfaceObserver = null, watchedSurfaceNodes = new Set();
   // Inventory pickup/drop and left/right selection are edge actions. Retain
   // independent per-axis chord state; 0=neutral, 1/2=one side, 3=locked until
   // both buttons are observed released. Do not infer edges between polls.
@@ -92,12 +93,36 @@
     dpadState.fill(0);
     transitionButton = null;
   }
-  function checkSurface() {
-    if (surface && findSurface() === surface) return true;
+  function removedSurface(records) {
+    return records.some(record => Array.from(record.removedNodes).some(node => watchedSurfaceNodes.has(node)));
+  }
+  function surfaceChanged() {
     stop();
-    setPrisoner(null); // A new runtime surface has no verified nation baseline.
+    setPrisoner(null); // A changed runtime surface has no verified nation baseline.
     if (status) status.textContent = 'Controller off; game surface changed — enable again';
     return false;
+  }
+  function checkSurface() {
+    // A node may have been removed and restored during one synchronous
+    // guest key listener. Drain pending removal records before dispatching
+    // any further edges, not just after the MutationObserver microtask.
+    if (surfaceObserver && removedSurface(surfaceObserver.takeRecords()))
+      return surfaceChanged();
+    return surface && findSurface() === surface ? true : surfaceChanged();
+  }
+  function watchSurface(selectedSession) {
+    if (typeof MutationObserver !== 'function') throw Error('Game surface observation unavailable');
+    const observer = new MutationObserver(records => {
+      if (selectedSession === session && observer === surfaceObserver && removedSurface(records))
+        surfaceChanged();
+    });
+    surfaceObserver = observer;
+    // Only direct child lists along this surface's ancestry. Unrelated
+    // changes elsewhere in the private runtime are not input handoffs.
+    for (let node = surface; node?.parentNode; node = node.parentNode) {
+      watchedSurfaceNodes.add(node);
+      observer.observe(node.parentNode, {childList:true});
+    }
   }
   function step(pad) {
     if (!validPad(pad) || document.hidden || !document.hasFocus()) {
@@ -188,7 +213,9 @@
   function stop() {
     if (timer !== null) clearInterval(timer);
     ++session;
-    timer = null; index = null; waitingNeutral = false; release(); surface = null;
+    timer = null; index = null; waitingNeutral = false;
+    surfaceObserver?.disconnect(); surfaceObserver = null; watchedSurfaceNodes.clear();
+    release(); surface = null;
     if (status) status.textContent = 'Controller off';
   }
   function start(selectedIndex) {
@@ -203,6 +230,8 @@
     if (!surface) throw Error('Game surface unavailable');
     index = selectedIndex; waitingNeutral = true;
     const selectedId = selected.id, selectedSession = session;
+    try { watchSurface(selectedSession); }
+    catch (error) { stop(); throw error; }
     if (status) status.textContent = 'Release controller buttons to start';
     let lastPoll = performance.now();
     timer = setInterval(() => {

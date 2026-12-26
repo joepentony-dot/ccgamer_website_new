@@ -10,7 +10,9 @@ function fixture({synced=true}={}) {
   const sync = element(), controls = element();
   const events = [], targets = [], callbacks = new Map(), documentCallbacks = new Map();
   let onEdge = () => {};
-  const surface = name => ({isConnected:true,visible:true,width:300,height:150,
+  const observers = [];
+  const wrapper = {parentNode:null};
+  const surface = name => ({parentNode:wrapper,isConnected:true,visible:true,width:300,height:150,
     checkVisibility(options){
       assert.equal(options.checkOpacity,true);
       assert.equal(options.checkVisibilityCSS,true);
@@ -35,14 +37,26 @@ function fixture({synced=true}={}) {
     window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>[currentPad]},
     addEventListener:(type,fn)=>callbacks.set(type,fn),
     KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
+    MutationObserver:class{
+      constructor(callback){this.callback=callback;this.records=[];this.parents=new Set();observers.push(this);}
+      observe(parent,options){assert.deepEqual({...options},{childList:true});this.parents.add(parent);}
+      takeRecords(){return this.records.splice(0);}
+      disconnect(){this.parents.clear();this.records=[];}
+    },
     performance:{now:()=>clock}, setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
   });
+  wrapper.parentNode=document;
   if (synced) callbacks.get("keydown")({code:"F1"});
   const pad=(x=0,y=0,pressed=[])=>({index:0,id:'synthetic standard fixture',connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   currentPad=pad();
   return {bridge:window.ccgPrivateController,sync,controls,events,targets,callbacks,documentCallbacks,pad,
-    originalSurface, surface, setSurface:s=>{currentSurface=s;}, setOnEdge:fn=>{onEdge=fn;},
+    originalSurface, wrapper, observers,
+    removeRecord:(parent,node)=>{for(const observer of observers)
+      if(observer.parents.has(parent)) observer.records.push({removedNodes:[node]});},
+    deliverRecords:()=>{for(const observer of observers)
+      if(observer.records.length) observer.callback(observer.takeRecords());},
+    surface, setSurface:s=>{currentSurface=s;}, setOnEdge:fn=>{onEdge=fn;},
     advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
@@ -570,4 +584,44 @@ test('lifecycle interruption during first movement edge cannot commit an undeliv
   f.setOnEdge(()=>{});
   f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
   assert.equal(f.events.at(-1).code,'F2');
+});
+
+test('transient canvas or ancestor detachment stops held input even when endpoint surface is identical',()=>{
+  for(const detachAncestor of [false,true]){
+    const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+    f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+    // Same canvas is already restored before the observer callback/poll.
+    const node=detachAncestor?f.wrapper:f.originalSurface;
+    f.removeRecord(node.parentNode,node);
+    f.deliverRecords();
+    assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+      ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+    assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
+    assert.match(f.controls.children.at(-1).textContent,/surface changed/);
+    f.bridge.start(0); f.poll(f.pad(0.8,0,[15])); assert.equal(f.events.length,4);
+    f.poll(f.pad()); f.poll(f.pad(0.8)); assert.equal(f.events.at(-1).code,'Numpad6');
+  }
+});
+test('pending surface removal during dispatch prevents later inventory/prisoner keydowns',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.setOnEdge(e=>{
+    if(e.type==='keydown') f.removeRecord(f.wrapper,f.originalSurface);
+  });
+  f.poll(f.pad(0.8,0,[5,15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
+});
+test('unrelated child removal and stale disconnected observer cannot disarm a new activation',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8));
+  f.removeRecord(f.wrapper,{});
+  f.deliverRecords();
+  assert.equal(f.canceled(),0); assert.equal(f.events.length,1);
+  const old=f.observers[0];
+  f.bridge.stop(); f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(-0.8));
+  assert.equal(old.parents.size,0);
+  old.callback([{removedNodes:[f.originalSurface]}]);
+  assert.equal(f.canceled(),1); assert.equal(f.events.at(-1).code,'Numpad4');
+  assert.equal(f.events.at(-1).type,'keydown');
 });

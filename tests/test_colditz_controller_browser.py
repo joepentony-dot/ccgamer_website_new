@@ -494,6 +494,65 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_transient_surface_detachment_disarms_controller_before_more_edges(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div><div id="unrelated"></div>'
+                                 '<div class="emscripten_border"><canvas id="game"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                    window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                    Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                    window.edges=[];
+                    const game=document.querySelector('#game');
+                    for(const type of ['keydown','keyup'])
+                      game.addEventListener(type,e=>edges.push([e.type,e.code]));
+                    window.detachRestore=(node)=>{const parent=node.parentNode;
+                      node.remove();parent.append(node);};
+                    ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                sync = page.get_by_label("Current prisoner (for shoulder cycling)")
+                sync.select_option("0")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                page.evaluate("testPad.axes[0]=0.8")
+                page.wait_for_function("edges.length===1")
+                page.evaluate("detachRestore(document.querySelector('#unrelated'))")
+                page.wait_for_timeout(100)
+                expect(status).to_have_text("Controller active")
+                page.evaluate("detachRestore(document.querySelector('.emscripten_border'))")
+                expect(status).to_contain_text("game surface changed")
+                expect(sync).to_have_value("")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","Numpad6"],["keyup","Numpad6"]])
+                # Reconnected surface is not an implicit reactivation.
+                enable.click()
+                expect(status).to_have_text("Release controller buttons to start")
+                page.evaluate("testPad.axes[0]=0")
+                expect(status).to_contain_text("Controller active")
+                page.evaluate("""() => {
+                  const game=document.querySelector('#game');
+                  game.addEventListener('keydown',e=>{
+                    if(e.code==='Numpad6') detachRestore(game);
+                  },{once:true});
+                  testPad.axes[0]=0.8;testPad.buttons[15].pressed=true;
+                }""")
+                expect(status).to_contain_text("game surface changed")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","Numpad6"],["keyup","Numpad6"],
+                    ["keydown","Numpad6"],["keyup","Numpad6"]])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()
