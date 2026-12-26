@@ -128,6 +128,14 @@ function syncTrainingRestartButton(){
     quit.insertAdjacentElement("beforebegin",button);
   }
   if(button){button.classList.toggle("hidden",!available);button.disabled=!available}
+  const canSkip=available&&typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun();
+  let skip=$("training-skip-btn");
+  if(!skip&&canSkip){
+    skip=document.createElement("button");skip.id="training-skip-btn";skip.type="button";skip.textContent="Skip Tutorial";
+    skip.addEventListener("click",()=>{void r491SkipCourse()});
+    quit.insertAdjacentElement("beforebegin",skip);
+  }
+  if(skip){skip.classList.toggle("hidden",!canSkip);skip.disabled=!canSkip}
 }
 let trainingRestartPending=false;
 async function restartTrainingChamber(){

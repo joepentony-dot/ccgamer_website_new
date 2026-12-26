@@ -252,9 +252,27 @@ function prepareTrainingCombat(world,host,run){
     // Use one contiguous five-tile lane. Never create an actor on blocked or hazardous terrain.
     for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
       const cells=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!cells.every(p=>safe(p.x,p.y)))continue;
-      Object.assign(scout,world.r413Training?{x:room.x+room.w-2,y:room.y+room.h-2}:cells[4],{aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
-      supplies.forEach((item,i)=>Object.assign(item,world.r413Training?{x:room.x+room.w-3+i,y:room.y+2}:cells[i+1]));
-      if(world.r413Training){const firearm={id:"training-firearm",kind:"weapon",active:true,x:room.x+room.w-4,y:room.y+2};host.items.push(firearm);supplies.push(firearm)}
+      let scoutCell=cells[4],supplyCells=cells.slice(1,4),firearmCell=null;
+      if(world.r413Training){
+        const reserved=new Set([cells[0].x+","+cells[0].y]);
+        const allocate=(preferred,actor=null)=>{
+          const candidates=[preferred],fallback=[];
+          for(let yy=room.y+1;yy<room.y+room.h;yy++)for(let xx=room.x+1;xx<room.x+room.w;xx++)fallback.push({x:xx,y:yy});
+          fallback.sort((a,b)=>Math.abs(a.x-preferred.x)+Math.abs(a.y-preferred.y)-Math.abs(b.x-preferred.x)-Math.abs(b.y-preferred.y));
+          candidates.push(...fallback);
+          const ownSafe=q=>actor&&actor.x===q.x&&actor.y===q.y&&W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&![host.enemies,host.items,host.doors,host.chests,host.generators,host.npcs,host.blockingDecor,world.decor].some(list=>(list||[]).some(o=>o&&o!==actor&&o.x===q.x&&o.y===q.y))&&!(host.hazardRooms||[]).some(h=>(h.cells||[]).some(c=>c.x===q.x&&c.y===q.y));
+          const q=candidates.find(q=>(safe(q.x,q.y)||ownSafe(q))&&!reserved.has(q.x+","+q.y));
+          if(q)reserved.add(q.x+","+q.y);
+          return q;
+        };
+        scoutCell=allocate({x:room.x+room.w-2,y:room.y+room.h-2},scout);
+        supplyCells=supplies.map((item,i)=>allocate({x:room.x+room.w-3+i,y:room.y+2}));
+        firearmCell=allocate({x:room.x+room.w-4,y:room.y+2});
+        if(!scoutCell||!firearmCell||supplyCells.some(q=>!q))continue;
+      }
+      Object.assign(scout,scoutCell,{aiState:"idle",lastSeen:null,facing:{x:-1,y:0}});
+      supplies.forEach((item,i)=>Object.assign(item,supplyCells[i]));
+      if(firearmCell){const firearm={id:"training-firearm",kind:"weapon",active:true,...firearmCell};host.items.push(firearm);supplies.push(firearm)}
       const entrance=cells[0];
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,enemyId:scout.id,itemIds:supplies.map(it=>it.id),spawn:entrance,collectedIds:[],moved:false,defeated:false,complete:false};
       host.revision=(host.revision||0)+1;
@@ -909,7 +927,13 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   SYS.r490RepairDoorwayPickups(world,host);
   }
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
-  if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn))delete host.trainingFixture;
+  if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn)){
+    // An unavailable optional briefing annex must not discard a valid lesson.
+    if(practiceSpawn&&host.trainingFixture&&W.playerWalkable(world.map,practiceSpawn.x,practiceSpawn.y,host)){
+      world.start={...practiceSpawn};world.startRoomId=W.roomAt(world,practiceSpawn.x,practiceSpawn.y);
+      host.trainingFixture.r491BriefingUnavailable=true;
+    }else delete host.trainingFixture;
+  }
   const spawn=authored?world.start:(practiceSpawn||world.start);
   if(preserve||checkpointRestore)r435RestorePendingLoot(run,host,spawn);
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
@@ -972,11 +996,34 @@ async function startTrainingChamber(chamber){
 }
 const R491_TRAINING_ORDER=Object.freeze(["combat-basics","equipment-basics","merchant-basics","trap-basics","crossbow-basics","boulder-basics","wind-basics","memory-basics","torch-basics","bridge-basics","quest-basics","secret-basics","sanctuary-basics","rescue-basics","recovery-basics","alchemy-basics","death-stalker","count-loadula","guardian-basics","exit-basics","sigil-basics"]);
 let r491Course=null;
+// Session-only retry checkpoint; never read or write the campaign save.
+let r491CourseRetryIndex=null;
 async function r491StartCourse(){
   if(mode!=="menu"||r491Course||trainingLaunchPending)return false;
-  const course={index:0};r491Course=course;
-  try{const started=await startTrainingChamber(R491_TRAINING_ORDER[0]);if(!started&&r491Course===course)r491Course=null;return started}
-  catch(error){if(r491Course===course)r491Course=null;throw error}
+  const index=Number.isInteger(r491CourseRetryIndex)&&r491CourseRetryIndex>=0&&r491CourseRetryIndex<R491_TRAINING_ORDER.length?r491CourseRetryIndex:0;
+  const course={index};r491Course=course;
+  try{
+    const started=await startTrainingChamber(R491_TRAINING_ORDER[index]);
+    if(r491Course===course){
+      if(started)r491CourseRetryIndex=null;
+      else{r491Course=null;r491CourseRetryIndex=index}
+    }
+    return started;
+  }catch(error){if(r491Course===course){r491Course=null;r491CourseRetryIndex=index}throw error}
+}
+function r491CourseOwnsRun(){
+  return Boolean(r491Course&&run?.tutorialSandbox&&R491_TRAINING_ORDER[r491Course.index]===run.trainingChamber);
+}
+// Explicitly skipping is not completing the course. Preserve an earlier
+// completion record and never mutate campaign progress or its checkpoint.
+async function r491SkipCourse(){
+  if(!r491CourseOwnsRun()||!["questdialogue","paused"].includes(mode))return false;
+  await quitToMenu();
+  if(mode!=="menu"||run||r491Course)return false;
+  r491CourseRetryIndex=null;
+  try{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true")}catch(_){}
+  if(UI.note)UI.note.textContent="Tutorial skipped. Start a game or return to training whenever you wish.";
+  return true;
 }
 function r491ScheduleTrainingCompletion(owner,fixtureHost){
   if(mode!=="playing"||owner!==run||fixtureHost!==host||!fixtureHost.trainingFixture?.complete||fixtureHost.r491CompletionPending)return;
@@ -997,14 +1044,20 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
     if(next>=0&&next<R491_TRAINING_ORDER.length){
       course.index=next;r491Course=course;
       const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
-      if(!onboarding){r491Course=null;return}
+      const failed=()=>{
+        r491Course=null;r491CourseRetryIndex=next;
+        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select the full training course again to resume here.";
+      };
+      if(!onboarding){failed();return}
       const old=onboarding.choiceAccepted;onboarding.choiceAccepted=true;
-      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))r491Course=null}
+      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))failed()}
+      catch(error){console.error("[Dungeon Carnage] training transition failed",error);failed()}
       finally{onboarding.choiceAccepted=old}
       return;
     }
     r491Course=null;
     if(next===R491_TRAINING_ORDER.length){
+      r491CourseRetryIndex=null;
       try{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")}catch(_){}
       const banner=document.createElement("div");banner.id="ccg-tutorial-complete-banner";banner.setAttribute("role","status");
       const heading=document.createElement("b");heading.textContent="TUTORIAL COMPLETE";const detail=document.createElement("span");detail.textContent="All 21 practical lessons completed. You are ready for the dungeon.";

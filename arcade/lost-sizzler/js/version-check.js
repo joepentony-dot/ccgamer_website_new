@@ -85,11 +85,43 @@
     tutorialDeepLinkState.fallback=gate;
   }
 
+  // The instructor-led course owns its own run, not the retired overlay's
+  // tutorialActive flag. Consume a successful guided launch immediately:
+  // lesson transitions briefly return to the menu, as do Skip and Quit.
+  function guidedTutorialDeepLinkActive(){
+    return document.body?.dataset?.runActive==="true"&&
+      typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun();
+  }
+
+  function stopTutorialDeepLinkMonitor(){
+    if(tutorialDeepLinkState.timer)clearInterval(tutorialDeepLinkState.timer);
+    tutorialDeepLinkState.timer=0;
+    window.removeEventListener("ccg:run-started",acceptGuidedTutorialDeepLink);
+  }
+
+  function finishTutorialDeepLink(){
+    stopTutorialDeepLinkMonitor();
+    dismissTutorialDeepLinkGate();
+    delete document.body.dataset.tutorialDeeplink;
+    removeTutorialModeFromAddress();
+  }
+
+  function acceptGuidedTutorialDeepLink(){
+    if(!tutorialDeepLinkRequested||tutorialDeepLinkState.activated||!guidedTutorialDeepLinkActive())return false;
+    tutorialDeepLinkState.activated=true;
+    finishTutorialDeepLink();
+    return true;
+  }
+
   function monitorTutorialDeepLink(){
     if(!tutorialDeepLinkRequested)return;
     ensureTutorialDeepLinkStyle();
     hideMenuForTutorialDeepLink();
+    // Observe the real beginRun event synchronously as well as polling. An
+    // immediate Skip must not race the first 80ms monitor sample.
+    window.addEventListener("ccg:run-started",acceptGuidedTutorialDeepLink);
     tutorialDeepLinkState.timer=window.setInterval(()=>{
+      if(acceptGuidedTutorialDeepLink())return;
       const active=document.body?.dataset?.tutorialActive==="true";
       if(active){
         tutorialDeepLinkState.activated=true;
@@ -98,18 +130,14 @@
         return;
       }
       if(tutorialDeepLinkState.activated){
-        clearInterval(tutorialDeepLinkState.timer);
-        tutorialDeepLinkState.timer=0;
-        dismissTutorialDeepLinkGate();
-        delete document.body.dataset.tutorialDeeplink;
-        removeTutorialModeFromAddress();
+        finishTutorialDeepLink();
         return;
       }
       hideMenuForTutorialDeepLink();
       launchTutorialDeepLink(false);
       if(Date.now()-tutorialDeepLinkState.startedAt>4500&&document.body?.dataset?.runActive!=="true")showTutorialDeepLinkGate();
     },80);
-    window.addEventListener("pagehide",()=>{if(tutorialDeepLinkState.timer)clearInterval(tutorialDeepLinkState.timer)},{once:true});
+    window.addEventListener("pagehide",stopTutorialDeepLinkMonitor,{once:true});
   }
 
   function loadV136Bootstrap(){

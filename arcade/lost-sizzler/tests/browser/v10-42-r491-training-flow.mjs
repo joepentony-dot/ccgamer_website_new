@@ -108,5 +108,35 @@ try{
    console.log("native briefing launch and safety PASS",id);
    await page.evaluate(()=>quitToMenu());
  }
+ // A real tutorial deep link must be consumed once its owned course starts.
+ // Test both exit paths using the actual UI, without enabling the legacy overlay.
+ for(const exit of ["skip","quit"]){
+   await page.goto(origin+"/arcade/lost-sizzler/?mode=tutorial&deep-link-check="+exit+"#training",{waitUntil:"domcontentloaded"});
+   await page.waitForFunction(()=>document.getElementById("r491-training-dialogue")||
+     document.getElementById("ccg-tutorial-deeplink-gate")?.isConnected,null,{timeout:90000});
+   if(await page.locator("#ccg-tutorial-deeplink-gate").isVisible())await page.locator("[data-start-tutorial]").click();
+   await page.waitForFunction(()=>mode==="questdialogue"&&r491CourseOwnsRun()&&r491Course.index===0,null,{timeout:30000});
+   assert.equal(await page.evaluate(()=>window.CCGLostSizzlerTutorialDeepLink.state.activated),true,"owned guided launch must consume deep link");
+   const url=new URL(page.url());
+   assert.equal(url.searchParams.has("mode"),false,"only tutorial launch parameter removed");
+   assert.equal(url.searchParams.get("deep-link-check"),exit);
+   assert.equal(url.hash,"#training");
+   assert.notEqual(await page.evaluate(()=>document.body.dataset.tutorialActive),"true","retired overlay stays inactive");
+   if(exit==="skip")await page.locator("#r491-course-skip").click();
+   else{
+     await page.locator("#r491-training-dialogue button").first().click();
+     await page.keyboard.press("KeyP");
+     await page.waitForFunction(()=>mode==="paused");
+     await page.locator("#pause-quit-btn").click();
+   }
+   await page.waitForFunction(()=>mode==="menu"&&!run,null,{timeout:10000});
+   await page.waitForTimeout(5500);
+   assert.equal(await page.locator("#menu").isVisible(),true,"deep link must not hide the returned menu");
+   assert.equal(await page.locator("#ccg-tutorial-deeplink-gate").count(),0,"no resurrected deep link gate");
+   assert.equal(await page.evaluate(()=>window.CCGLostSizzlerTutorialDeepLink.state.timer),0,"no stale relaunch interval");
+   await page.click("#solo-btn");
+   await page.waitForFunction(()=>mode==="playing"&&run&&!run.tutorialSandbox,null,{timeout:30000});
+   await page.evaluate(()=>quitToMenu());
+ }
  assert.deepEqual(errors,[]);
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

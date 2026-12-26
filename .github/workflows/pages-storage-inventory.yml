@@ -1,0 +1,38 @@
+name: Pages storage inventory (read only)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit-pages-storage.py'
+      - 'scripts/test-audit-pages-storage.py'
+      - 'scripts/rehearse-pages-storage.py'
+      - '.github/workflows/pages-storage-inventory.yml'
+      - '.github/workflows/deploy-github-pages-omega-stable.yml'
+      - '.github/workflows/deployment-capacity-audit.yml'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install PyYAML==6.0.2
+      - run: python scripts/test-audit-pages-storage.py
+      - run: python scripts/rehearse-pages-storage.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ccg-pages-storage-inventory
+          path: ${{ runner.temp }}/ccg-pages-storage.json
+          retention-days: 7
+          if-no-files-found: error

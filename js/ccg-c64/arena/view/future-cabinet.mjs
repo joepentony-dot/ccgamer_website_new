@@ -32,12 +32,12 @@ function loadStyle(doc){
 export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,aztecPilotEnabled=false,
   loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261221_aztec_private_pilot_v1'),
   loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_arena_membership_v1'),
-  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs')}) {
+  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261226_aztec_vermin_d6_v2')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
   const aztec=profile.key==='aztec-challenge'
-    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261221_aztec_stage7_candidate_v1')).createAztecLocalAttempt()
+    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261226_aztec_vermin_d6_v2')).createAztecLocalAttempt()
     :null;
   if(!isCurrent())return null;
   const link=await load(doc);

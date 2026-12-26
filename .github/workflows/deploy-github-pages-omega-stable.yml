@@ -55,6 +55,9 @@ jobs:
             --exclude='node_modules/' \
             --exclude='supabase/' \
             --exclude='scripts/' \
+            --exclude='/data/lemon-cache/' \
+            --exclude='/github_repo.txt' \
+            --exclude='/games/games-backup.json' \
             --exclude='tests/' \
             --exclude='docs/' \
             --exclude='package.json' \
@@ -328,6 +331,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Ensure the non-runtime inventory and catalogue backup never ship.
+          # Fail closed if any retained public file literally references them.
+          python3 scripts/audit-pages-storage.py _site --verify-development-exclusions
           site_bytes="$(du -sb _site | cut -f1)"
           site_mib="$((site_bytes / 1024 / 1024))"
           file_count="$(find _site -type f | wc -l | tr -d ' ')"

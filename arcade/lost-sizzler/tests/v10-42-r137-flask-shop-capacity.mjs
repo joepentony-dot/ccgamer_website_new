@@ -9,14 +9,17 @@ const source=fs.readFileSync(path.join(root,"v10-42-artefact-shop-stability.js")
 const start=source.indexOf("function tradeArtefactsForFlask(){");
 const end=source.indexOf("function install(){",start);
 assert.ok(start>0&&end>start,"Live Alchemist transaction source must be available");
-function scenario({items=[],essence=2,cost=2,capacity=6,forceFailure=false}={}){
+const walletStart=source.indexOf("function refreshVesselWallet(");
+const walletEnd=source.indexOf("function cleanFlaskCards(",walletStart);
+assert.ok(walletStart>0&&walletEnd>walletStart,"Authoritative wallet source must be available");
+function scenario({items=[],essence=2,cost=2,capacity=6,forceFailure=false,failBroadcast=false,failRender=false}={}){
   const player={inventory:items.map(x=>({...x})),banishmentEssence:essence};
-  const original=JSON.stringify(player),notices=[];
+  const original=JSON.stringify(player),notices=[],wallet={textContent:String(essence)},effects=[];
   const progression={
     inventoryCapacity:()=>capacity,
     inventoryCanAdd:(p,item)=>p.inventory.length<capacity,
     firstInventory:(p,kind)=>p.inventory.findIndex(x=>x.kind===kind),
-    inventoryRemove:(p,index)=>p.inventory.splice(index,1)[0],
+    inventoryRemove:(p,index,count=1)=>{const item=p.inventory[index];if(!item)return null;if((item.qty||1)>count){item.qty-=count;return {...item,qty:count}}return p.inventory.splice(index,1)[0]},
     inventoryAdd:(p,item)=>{if(forceFailure||p.inventory.length>=capacity)return false;p.inventory.push({...item});return true}
   };
   const ctx={window:{CCGLostSizzlerV142ProceduralOverhaul:{essenceCost:()=>cost},CCG_CONFIG:{stalker:{flaskArtefacts:cost}}},
@@ -25,12 +28,12 @@ function scenario({items=[],essence=2,cost=2,capacity=6,forceFailure=false}={}){
     physicalArtefactCount:p=>p.inventory.filter(x=>x.kind==="artefact").reduce((n,x)=>n+Math.max(1,x.qty||1),0),
     snapshotPaymentState:p=>({inventory:p.inventory.map(x=>({...x})),hadEssence:true,essence:p.banishmentEssence}),
     restorePaymentState:(p,v)=>{p.inventory=v.inventory.map(x=>({...x}));p.banishmentEssence=v.essence},
-    diagnostics:{trades:0,rollbacks:0,insufficient:0},showToast:(...args)=>notices.push(args),
-    S:{sfx(){}},host:{revision:0},broadcastWorld(){},renderShop(){},sync(){}};
+    diagnostics:{trades:0,rollbacks:0,insufficient:0,refreshFailures:0},showToast:(...args)=>notices.push(args),
+    UI:{shopArtefacts:wallet},S:{sfx(){}},host:{revision:0},broadcastWorld(){effects.push("broadcast");if(failBroadcast)throw Error("broadcast fixture")},renderShop(){effects.push("render");if(failRender)throw Error("render fixture")},sync(){effects.push("sync")}};
   vm.createContext(ctx);
-  vm.runInContext(source.slice(start,end)+";this.trade=tradeArtefactsForFlask;",ctx,{timeout:1200});
+  vm.runInContext(source.slice(walletStart,walletEnd)+source.slice(start,end)+";this.trade=tradeArtefactsForFlask;",ctx,{timeout:1200});
   const success=ctx.trade();
-  return {success,player,original,notices,diagnostics:ctx.diagnostics};
+  return {success,player,original,notices,diagnostics:ctx.diagnostics,wallet:wallet.textContent,effects,revision:ctx.host.revision};
 }
 const canBuy=scenario({items:[{kind:"potion"},{kind:"torch"},{kind:"teleport"},{kind:"mapReveal"}],capacity:6});
 assert.equal(canBuy.success,true,"Two unlocked free slots must permit one Flask");
@@ -59,4 +62,13 @@ const unexpected=scenario({items:[],capacity:6,forceFailure:true});
 assert.equal(unexpected.success,false);
 assert.equal(unexpected.notices.at(-1)?.[0],"FLASK TRANSFER FAILED");
 assert.equal(JSON.stringify(unexpected.player),unexpected.original,"Failed Flask insertion must be atomic");
-console.log("PASS R137 Flask purchase after 3 legacy Artefacts, mixed payments, existing-charge, locked-slot and rollback");
+const stacked=scenario({items:[{kind:"artefact",qty:4},{kind:"torch"}],essence:2,cost:3,capacity:3});
+assert.equal(stacked.success,true);assert.equal(stacked.player.inventory.find(x=>x.kind==="artefact").qty,1,"Exactly three legacy Artefacts spent, not the whole stack");assert.equal(stacked.player.banishmentEssence,2);assert.equal(stacked.wallet,"2");
+for(const opts of [{},{failBroadcast:true},{failRender:true},{failBroadcast:true,failRender:true}]){
+  const result=scenario(opts);
+  assert.equal(result.success,true);assert.equal(result.player.banishmentEssence,0);assert.equal(result.wallet,"0","Committed Essence must immediately reach the displayed wallet even when a refresh effect fails");
+  assert.equal(result.player.inventory.filter(x=>x.kind==="banishment").length,1);assert.equal(result.revision,1);assert.equal(result.effects.join(","),"broadcast,render,sync");
+  assert.equal(result.diagnostics.refreshFailures,Number(!!opts.failBroadcast)+Number(!!opts.failRender));
+}
+for(const result of [alreadyOwns,lockedSlots,unexpected]){assert.equal(result.wallet,String(JSON.parse(result.original).banishmentEssence));assert.equal(result.effects.length,0);assert.equal(result.revision,0)}
+console.log("PASS R137 Flask purchase, partial legacy stack, mixed payment, existing-charge, locked-slot, rollback and authoritative wallet refresh");

@@ -7,7 +7,15 @@ const WORKER_URL = "/emulator/c64/coi-service-worker.js";
 const WORKER_SCOPE = "/emulator/c64/";
 const RELOAD_KEY = "ccg.c64.coi.reloadCount";
 const MAX_RELOADS = 2;
-const APP_URL = "/js/ccg-c64/app.js?ccg_rev=20261220_aztec_vermin_local_rehearsal_v1";
+const APP_URL = "/js/ccg-c64/app.js?ccg_rev=20261226_aztec_vermin_d6_v2";
+
+// The owner-approved production desktop rollout opts in here, before either
+// isolated or compatibility app startup. An explicitly disabled flag stays
+// disabled. The app itself still checks the current desktop pointer/viewport,
+// verified library identity, media checksum and Arena/FaceOff exclusions.
+if (typeof window.CCG_DESKTOP_CABINETS_ENABLED === "undefined") {
+  window.CCG_DESKTOP_CABINETS_ENABLED = true;
+}
 
 const machineState = document.querySelector("[data-machine-state]");
 const stageNote = document.querySelector("[data-stage-note]");
