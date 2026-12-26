@@ -21,7 +21,8 @@ export function fixtureDeliveryManifest({project,identity,render,metadata,source
  if(!['showdown','music-challenge'].includes(project)||!Array.isArray(identity)||identity.length!==3||
     !id(identity[0])||!id(identity[1])||!int(identity[2],1,10000)||render?.fixture!==true||render.publishEnabled!==false||
     !Array.isArray(render.files)||render.files.length!==3||!Array.isArray(sourceDigests)||!sourceDigests.length||sourceDigests.length>16||
-    !validText(metadata?.title,100)||!validText(metadata.description,5000)||!validText(metadata.pinnedComment,5000)||metadata.deadline!==null)fail('Invalid fixture handoff');
+    !validText(metadata?.title,100)||!validText(metadata.description,5000)||!validText(metadata.pinnedComment,5000)||metadata.deadline!==null||
+    (project==='showdown'&&!['youtube-comments','website-member'].includes(metadata.votingSource)))fail('Invalid fixture handoff');
  const files=render.files.map(canonicalFile).sort((a,b)=>a.filename.localeCompare(b.filename,'en'));
  if(new Set(files.map(f=>f.filename)).size!==files.length||new Set(files.map(f=>f.sha256)).size!==files.length||
     files.filter(f=>f.type==='video').length!==2||files.filter(f=>f.type==='image').length!==1)fail('Ambiguous fixture outputs');
@@ -32,7 +33,7 @@ export function fixtureDeliveryManifest({project,identity,render,metadata,source
  if(new Set(sources.map(s=>s.role)).size!==sources.length)fail('Ambiguous source roles');
  const jobKey=hash(JSON.stringify([project,...identity]));
  const body={schemaVersion:1,mode:'private-fixture-delivery',project,identity:[...identity],jobKey,publishEnabled:false,
-    metadata:{title:metadata.title,description:metadata.description,pinnedComment:metadata.pinnedComment,deadline:null},sources,files};
+    metadata:{...(project==='showdown'?{votingSource:metadata.votingSource}:{}),title:metadata.title,description:metadata.description,pinnedComment:metadata.pinnedComment,deadline:null},sources,files};
  return {...body,manifestDigest:hash(JSON.stringify(body))};
 }
 async function checkedBytes(path,file){
