@@ -29,6 +29,8 @@ const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usag
 
 try{
   const context=await browser.newContext({viewport:{width:1440,height:900}});
+  // Exercise the returning-player campaign while preserving the menu/retired-mode checks.
+  await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
   await context.route("https://*.supabase.co/**",route=>route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
   const page=await context.newPage();
   page.setDefaultTimeout(60000);

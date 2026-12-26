@@ -18,7 +18,7 @@
   const currentScore=()=>{try{return Math.max(0,Math.floor(Number(score)||0))}catch(_){return 0}};
   const format=n=>Math.max(0,Math.floor(Number(n)||0)).toLocaleString();
 
-  const goldMerchant=()=>typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold()&&typeof r297NormalMerchant==="function"&&r297NormalMerchant(activeShop);
+  const goldMerchant=()=>typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold();
   const goldPrice=()=>typeof r297MerchantGoldPrice==="function"?r297MerchantGoldPrice(activeShop):2;
   function offerFor(player=currentPlayer()){
     const evolution=api(),floor=currentFloor();
