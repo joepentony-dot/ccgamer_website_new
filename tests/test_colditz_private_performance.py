@@ -930,31 +930,46 @@ const events={
   addEventListener:(name,cb)=>listeners.set(name,cb),
   removeEventListener:(name,cb)=>{if(listeners.get(name)===cb)listeners.delete(name)}
 };
-let canvasWidth=320, focused=true;
-let canvas={width:scenario==='zero-backing'?0:640,height:480,
+let canvasWidth=320, focused=true, canvasVisible=scenario!=='css-hidden';
+let canvas={nodeType:1,isConnected:true,
+  checkVisibility:scenario==='visibility-api-missing'?undefined:options=>{
+    assert.equal(options.checkOpacity,true);assert.equal(options.checkVisibilityCSS,true);
+    assert.equal(options.contentVisibilityAuto,true);
+    if(scenario==='visibility-api-error')throw Error('unavailable');
+    return canvasVisible;
+  },width:scenario==='zero-backing'?0:640,height:480,
   getBoundingClientRect:()=>({x:0,y:0,width:canvasWidth,height:240})};
-const border={getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
+const border={nodeType:1,getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
   querySelector:()=>scenario==='missing-canvas'?null:canvas};
 const fullTarget={contains:element=>element===canvas};
 const otherTarget={contains:()=>false};
-const fullscreenScenarios=['full-stable','full-exit','full-replaced','full-blurred','full-backing'];
+const fullscreenScenarios=['full-stable','full-exit','full-replaced','full-blurred','full-backing','full-css-hidden'];
+if(scenario==='full-css-hidden')canvasVisible=false;
 if(scenario==='full-blurred')focused=false;
 const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible',
   fullscreenElement:scenario==='full-unrelated'?otherTarget:
     fullscreenScenarios.includes(scenario)?fullTarget:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
   querySelector:selector=>scenario==='missing'||selector==='canvas#canvas'?null:border,
-  documentElement:{scrollWidth:1024,scrollHeight:768}};
-const body={parentNode:document.documentElement};
+  documentElement:{nodeType:1,scrollWidth:1024,scrollHeight:768}};
+const body={nodeType:1,parentNode:document.documentElement};
 document.documentElement.parentNode=document;
 border.parentNode=body;
 canvas.parentNode=border;
-const unrelated={parentNode:body};
+const unrelated={nodeType:1,parentNode:body};
 const surfaceRecords=[];
 const surfaceObservers=[];
 function recordRemoval(target, node, pending=false){
   for(const observer of surfaceObservers){
-    if(!observer.targets.has(target))continue;
+    if(!observer.targets.get(target)?.childList)continue;
     const record={type:'childList',removedNodes:[node],addedNodes:[]};
+    if(pending)surfaceRecords.push(record);
+    else observer.cb([record]);
+  }
+}
+function recordPresentation(node,pending=false){
+  for(const observer of surfaceObservers){
+    if(!observer.targets.get(node)?.attributes)continue;
+    const record={type:'attributes',target:node,attributeName:'style'};
     if(pending)surfaceRecords.push(record);
     else observer.cb([record]);
   }
@@ -971,15 +986,15 @@ if(scenario!=='no-geometry-observers'){
     disconnect(){geometryDisconnected++}
   };
   globalThis.MutationObserver=class{
-    constructor(cb){this.cb=cb;this.targets=new Set();this.backing=false}
+    constructor(cb){this.cb=cb;this.targets=new Map();this.backing=false}
     observe(target,options){
-      if(options.attributes){
+      if(options.attributes && options.attributeFilter.includes('width')){
         assert.equal(target,canvas);assert.deepEqual(options.attributeFilter,['width','height']);
         this.backing=true;backingCallback=this.cb;
       } else {
-        assert.equal(options.childList,true);assert(!options.subtree,'only direct ancestor child lists');
+        assert(options.childList || options.attributes);assert(!options.subtree,'only direct ancestor child lists/attributes');
         if(!this.targets.size)surfaceObservers.push(this);
-        this.targets.add(target);
+        this.targets.set(target,options);
       }
     }
     takeRecords(){return this.backing?(scenario==='pending-backing'?[{}]:[]):surfaceRecords.splice(0)}
@@ -1007,6 +1022,11 @@ if(scenario==='canvas-detached')schedule(()=>recordRemoval(border,canvas),100);
 if(scenario==='ancestor-detached')schedule(()=>recordRemoval(document.documentElement,body),100);
 if(scenario==='pending-detachment')schedule(()=>recordRemoval(body,border,true),100);
 if(scenario==='unrelated-detached')schedule(()=>recordRemoval(body,unrelated),100);
+if(scenario==='css-later-hidden')schedule(()=>{canvasVisible=false},100);
+if(scenario==='presentation-transient')schedule(()=>recordPresentation(canvas),100);
+if(scenario==='ancestor-presentation')schedule(()=>recordPresentation(body),100);
+if(scenario==='pending-presentation')schedule(()=>recordPresentation(border,true),100);
+if(scenario==='unrelated-presentation')schedule(()=>recordPresentation(unrelated),100);
 if(scenario==='canvas-replaced')schedule(()=>{canvas={...canvas}},100);
 if(scenario==='dpr-changed')schedule(()=>{devicePixelRatio=2},100);
 if(scenario==='scroll-changed')schedule(()=>{document.documentElement.scrollWidth=1280},100);
@@ -1014,8 +1034,9 @@ while(tasks.length){tasks.sort((a,b)=>a.at-b.at);const t=tasks.shift();now=t.at;
 const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(tasks.length,0);
-assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario)?0:1);
-assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario)?0:2+surfaceObservers.length);
+const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible'].includes(result.reason) && result.rafCallbacks===0;
+assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:1);
+assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:2+surfaceObservers.length);
 console.log(JSON.stringify(result));
 """
 
@@ -1133,6 +1154,57 @@ class PerformanceEvidence(unittest.TestCase):
     def test_unrelated_child_removal_does_not_interrupt_surface_sample(self):
         sample = self.sample("unrelated-detached")
         self.assertTrue(sample["complete"], sample)
+
+    def test_canvas_css_visibility_is_required_even_with_unchanged_rectangles(self):
+        for scenario, reason, fullscreen in (
+            ("css-hidden", "canvas-not-visible", False),
+            ("full-css-hidden", "canvas-not-visible", True),
+            ("css-later-hidden", "canvas-not-visible", False),
+            ("visibility-api-missing", "canvas-visibility-unavailable", False),
+            ("visibility-api-error", "canvas-visibility-unavailable", False),
+        ):
+            with self.subTest(scenario=scenario):
+                sample = self.sample(scenario, fullscreen=fullscreen)
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], reason)
+                self.assertEqual(sample["before"]["canvasRect"], sample["after"]["canvasRect"])
+
+    def test_surface_presentation_changes_invalidate_restored_geometry(self):
+        for scenario in ("presentation-transient", "ancestor-presentation", "pending-presentation"):
+            with self.subTest(scenario=scenario):
+                sample = self.sample(scenario)
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], "canvas-presentation-changed")
+                self.assertEqual(sample["before"], sample["after"])
+        self.assertTrue(self.sample("unrelated-presentation")["complete"])
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_canvas_css_visibility_and_transient_presentation(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width":1024,"height":768})
+                for css in ("opacity:0", "visibility:hidden"):
+                    with self.subTest(css=css):
+                        page.set_content(f'<div id="wrapper" style="{css}"><div class="emscripten_border"><canvas width="640" height="480"></canvas></div></div>')
+                        sample = page.evaluate(PROBE.SAMPLE)
+                        self.assertFalse(sample["complete"], sample)
+                        self.assertEqual(sample["reason"], "canvas-not-visible")
+                        self.assertGreater(sample["before"]["canvasRect"][2], 0)
+                page.set_content('<div id="wrapper"><div class="emscripten_border"><canvas width="640" height="480"></canvas></div><div id="unrelated"></div></div>')
+                page.evaluate("""() => setTimeout(() => {
+                    const node=document.querySelector('#wrapper');
+                    node.style.opacity='0';node.style.opacity='1';
+                },250)""")
+                sample = page.evaluate(PROBE.SAMPLE)
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], "canvas-presentation-changed")
+                self.assertEqual(sample["before"]["canvasRect"], sample["after"]["canvasRect"])
+                page.evaluate("() => setTimeout(() => document.querySelector('#unrelated').style.opacity='0',250)")
+                self.assertTrue(page.evaluate(PROBE.SAMPLE)["complete"])
+            finally:
+                browser.close()
 
     def test_fullscreen_stable_interval_requires_actual_canvas_target(self):
         sample = self.sample("full-stable", fullscreen=True)

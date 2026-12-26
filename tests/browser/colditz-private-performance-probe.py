@@ -19,8 +19,8 @@ SAMPLE = """(mode) => new Promise(resolve => {
   };
   const initial=findCanvas();
   // Track the initial surface's actual ancestral path, not every mutation
-  // in the document. A removal/reparenting may be reversed within one task
-  // without changing either endpoint rectangle or delivering a resize event.
+  // in the document. A removal/reparenting or presentation change may be
+  // reversed within one task without changing endpoint geometry.
   const surfaceNodes=new Set(), surfaceParents=new Set();
   for(const element of [initial.canvas, initial.border]) {
     for(let node=element;node?.parentNode;node=node.parentNode) {
@@ -30,11 +30,28 @@ SAMPLE = """(mode) => new Promise(resolve => {
   }
   const surfaceDetached=records=>records.some(record=>
     record.type==='childList' && Array.from(record.removedNodes).some(node=>surfaceNodes.has(node)));
+  const presentationAttributes=['class','style','hidden','id'];
+  const surfacePresentationChanged=records=>records.some(record=>
+    record.type==='attributes' && surfaceNodes.has(record.target) &&
+    presentationAttributes.includes(record.attributeName));
   const initialFullscreen=document.fullscreenElement;
   const rectFor=element=>{
     const rect=element?.getBoundingClientRect();
     return rect ? [rect.x,rect.y,rect.width,rect.height] : null;
   };
+  // A positive rectangle is not proof of a visible drawing surface: opacity,
+  // visibility and content-visibility can hide it without a resize. Use
+  // the same native capability required by the private controller bridge.
+  // Null means the observation is unavailable, not that the canvas is visible.
+  const canvasVisibility=canvas=>{
+    if(!canvas?.isConnected || typeof canvas.checkVisibility!=='function')return null;
+    try {
+      const visible=canvas.checkVisibility({checkOpacity:true,opacityProperty:true,
+        checkVisibilityCSS:true,visibilityProperty:true,contentVisibilityAuto:true});
+      return typeof visible==='boolean' ? visible : null;
+    } catch {return null;}
+  };
+  const visibilityReason=visible=>visible===false?'canvas-not-visible':'canvas-visibility-unavailable';
   const geometry=()=>{
     const {border,canvas}=findCanvas();
     return {viewport:[innerWidth,innerHeight], scrollSize:[
@@ -42,6 +59,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
       pixelRatio:devicePixelRatio,
       borderRect:rectFor(border), canvasRect:rectFor(canvas),
       backingSize:canvas ? [canvas.width,canvas.height] : null,
+      canvasVisible:canvasVisibility(canvas),
       fullscreen:!!document.fullscreenElement,
       visible:document.visibilityState==='visible', focused:document.hasFocus()};
   };
@@ -80,8 +98,11 @@ SAMPLE = """(mode) => new Promise(resolve => {
     // a nominally complete sample.
     if(reason==='complete' && backingObserver?.takeRecords().length)
       reason='canvas-backing-changed';
-    if(reason==='complete' && surfaceObserver && surfaceDetached(surfaceObserver.takeRecords()))
-      reason='canvas-surface-detached';
+    if(reason==='complete' && surfaceObserver) {
+      const records=surfaceObserver.takeRecords();
+      if(surfaceDetached(records))reason='canvas-surface-detached';
+      else if(surfacePresentationChanged(records))reason='canvas-presentation-changed';
+    }
     resizeObserver?.disconnect();
     backingObserver?.disconnect();
     surfaceObserver?.disconnect();
@@ -97,6 +118,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
     if (reason==='complete' &&
         (!after.visible || before.fullscreen!==after.fullscreen ||
          before.focused!==after.focused || changedGeometry(after))) reason='geometry-or-visibility-changed';
+    if(reason==='complete' && after.canvasVisible!==true)reason=visibilityReason(after.canvasVisible);
     if(reason==='complete' && (intervals.length<1 || span<targetMs || elapsed>watchdogMs))
       reason='insufficient-frame-coverage';
     const percentile=p=>intervals.length ? intervals[Math.ceil(intervals.length*p)-1] : null;
@@ -116,12 +138,19 @@ SAMPLE = """(mode) => new Promise(resolve => {
   function onFocus(){finish('focus-changed')}
   // Observe asynchronously, not by forcing layout in every rAF callback.
   // ResizeObserver's initial notification is normal, not an interruption.
-  function onGeometry(){if(changedGeometry(geometry()))finish('canvas-geometry-changed')}
+  function onGeometry(){
+    const current=geometry();
+    if(changedGeometry(current))finish('canvas-geometry-changed');
+    else if(current.canvasVisible!==true)finish(visibilityReason(current.canvasVisible));
+  }
   // A canvas backing-store resize clears its drawing surface; even a
   // same-value assignment may reset it. Treat any width/height write as an
   // interruption, including transient changes between the endpoint reads.
   function onBacking(){finish('canvas-backing-changed')}
-  function onSurface(records){if(surfaceDetached(records))finish('canvas-surface-detached')}
+  function onSurface(records){
+    if(surfaceDetached(records))finish('canvas-surface-detached');
+    else if(surfacePresentationChanged(records))finish('canvas-presentation-changed');
+  }
   function tick(t){
     frameId=null;
     if(finished)return;
@@ -144,6 +173,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
      !validDimensions(before.backingSize) || !validDimensions(before.borderRect,2) ||
      !Number.isFinite(before.pixelRatio) || before.pixelRatio<=0)
     return finish('canvas-unavailable');
+  if(before.canvasVisible!==true)return finish(visibilityReason(before.canvasVisible));
   if(expectedFullscreen &&
       !(initialFullscreen===initial.canvas || initialFullscreen?.contains(initial.canvas)))
     return finish('fullscreen-canvas-outside');
@@ -156,7 +186,21 @@ SAMPLE = """(mode) => new Promise(resolve => {
       backingObserver=new MutationObserver(onBacking);
       backingObserver.observe(initial.canvas,{attributes:true,attributeFilter:['width','height']});
       surfaceObserver=new MutationObserver(onSurface);
-      for(const parent of surfaceParents) surfaceObserver.observe(parent,{childList:true});
+      // A presentation attribute write on the watched ancestry invalidates
+      // this *stable* sample conservatively, even if it was harmless or
+      // restored before delivery. Unrelated DOM changes are not observed.
+      // No subtree scan or per-rAF forced style/layout. External stylesheet
+      // changes with no observed geometry/visibility difference are outside
+      // this diagnostic; this is not continuous visual/pixel evidence.
+      for(const node of new Set([...surfaceParents,...surfaceNodes])) {
+        const options={};
+        if(surfaceParents.has(node))options.childList=true;
+        if(surfaceNodes.has(node) && node.nodeType===1) {
+          options.attributes=true;
+          options.attributeFilter=presentationAttributes;
+        }
+        if(options.attributes || options.childList)surfaceObserver.observe(node,options);
+      }
       geometryObserversSupported=true;
     }
   } catch {
