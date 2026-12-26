@@ -411,136 +411,109 @@ try{
     await withTimeout(state.page.goto(canonical,{waitUntil:"domcontentloaded",timeout:15000}),STAGE_TIMEOUT_MS,"early Tutorial navigation");
     await withTimeout(state.page.locator("#tutorial-zone-btn").click({timeout:8000,noWaitAfter:true}),10000,"early Tutorial button click");
     await waitForReady(state,"early Tutorial");
-    await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true"&&window.CCGLostSizzlerOnboardingV120?.state?.active===true,null,{timeout:15000}),STAGE_TIMEOUT_MS,"Tutorial activation");
+    await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true"&&typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun()&&mode==="questdialogue"&&Boolean(document.getElementById("r491-training-dialogue")),null,{timeout:15000}),STAGE_TIMEOUT_MS,"Tutorial activation");
     await state.page.waitForTimeout(900);
-    const tutorialState=await state.page.evaluate(()=>({
-      active:Boolean(window.CCGLostSizzlerOnboardingV120?.state?.active),
-      requested:Boolean(window.CCGLostSizzlerOnboardingV120?.state?.tutorialRequested),
-      step:Number(window.CCGLostSizzlerOnboardingV120?.state?.step||0),
-      modalVisible:!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden"),
-      voiceActive:Boolean(window.CCGLostSizzlerVoice?.state?.active),
-      voiceQueued:Number(window.CCGLostSizzlerVoice?.state?.queue?.length||0)
+    // The authored guided course replaced the legacy ten-screen overlay.
+    // Exercise the same startup, reading-lock and real-input safeguards;
+    // the independent R491 full-course contract tests all 21 objectives.
+    const snapshot=()=>state.page.evaluate(()=>({
+      active:r491CourseOwnsRun(),index:r491Course?.index,chapter:run?.trainingChamber,
+      sandbox:run?.tutorialSandbox,mode,room:W.roomAt(world,p1.x,p1.y),
+      briefing:world.r491BriefingRoomId,practice:host.trainingFixture?.roomId,
+      legacyActive:Boolean(window.CCGLostSizzlerOnboardingV120?.state?.active),
+      visible:!!document.getElementById("r491-training-dialogue")?.getClientRects().length,
+      x:p1.x,y:p1.y,raw:input.has("KeyD"),broker:window.CCGDungeonControllerHost.runtime.held("KeyD")
     }));
-    assert.deepEqual(tutorialState,{active:true,requested:true,step:0,modalVisible:true,voiceActive:false,voiceQueued:0},`early Tutorial selection must activate a silent working tutorial: ${JSON.stringify(tutorialState)}`);
-    // A visible acknowledgement modal intentionally owns keyboard input.
-    // Verify the very behaviour that an ordinary Solo fixture must not hit.
-    const readingSnapshot=()=>state.page.evaluate(()=>({
-      x:p1.x,y:p1.y,step:window.CCGLostSizzlerOnboardingV120.state.step,
-      modalVisible:!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden"),
-      raw:input.has("KeyD"),broker:window.CCGDungeonControllerHost.runtime.held("KeyD")
-    }));
-    const readingBefore=await readingSnapshot();
-    assert.equal(readingBefore.modalVisible,true,"Tutorial acknowledgement must be visible before keyboard lock check");
-    assert.equal(readingBefore.raw||readingBefore.broker,false,"Tutorial must start without held movement");
+    const before=await snapshot();
+    assert.equal(before.active,true);assert.equal(before.index,0);
+    assert.equal(before.chapter,"combat-basics");assert.equal(before.sandbox,true);
+    assert.equal(before.mode,"questdialogue");assert.equal(before.room,before.briefing);
+    assert.notEqual(before.briefing,before.practice);assert.equal(before.legacyActive,false);
+    assert.equal(before.visible,true);assert.equal(before.raw||before.broker,false);
+    const briefing=state.page.locator("#r491-training-dialogue");
+    for(const word of [/Master Garrick/i,/directional controls/i,/sword/i,/firearm/i])assert.match(await briefing.innerText(),word);
+    const voice=()=>state.page.evaluate(()=>({active:Boolean(window.CCGLostSizzlerVoice?.state?.active),queued:Number(window.CCGLostSizzlerVoice?.state?.queue?.length||0)}));
+    assert.deepEqual(await voice(),{active:false,queued:0},"retired tutorial narration stays silent");
     await state.page.keyboard.down("d");
-    try{
-      await state.page.waitForTimeout(300);
-      assert.deepEqual(await readingSnapshot(),readingBefore,"reading the Tutorial must prevent movement and broker ownership");
-    }finally{await state.page.keyboard.up("d")}
-    await state.page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").evaluate(button=>button.click());
-    const tutorialMove=await state.page.evaluate(()=>{
-      const blocked=(x,y)=>(host.blockingDecor||[]).some(q=>q.x===x&&q.y===y)||(host.generators||[]).some(q=>q.alive&&q.x===x&&q.y===y)||(host.enemies||[]).some(q=>q.alive&&q.x===x&&q.y===y);
-      let safe=null;for(let y=2;y<world.map.length-2&&!safe;y++)for(let x=2;x<world.map[0].length-2&&!safe;x++)if(W.roomAt(world,x,y)===world.startRoomId&&[[0,0],[0,-1],[0,1],[-1,0],[1,0],[2,0],[3,0]].every(([dx,dy])=>W.walkable(world.map,x+dx,y+dy,host)&&!blocked(x+dx,y+dy)))safe={x,y};
-      if(safe){p1.x=p1.rx=safe.x;p1.y=p1.ry=safe.y;p1.dir={x:1,y:0};window.CCGLostSizzlerOnboardingV120.state.lastMovement.set(p1.id||p1,{...safe})}
-      return{safe,start:{x:p1.x,y:p1.y},activeTag:document.activeElement?.tagName||""};
+    try{await state.page.waitForTimeout(300);assert.deepEqual(await snapshot(),before,"reading must block movement and broker ownership")}
+    finally{await state.page.keyboard.up("d")}
+    await briefing.getByRole("button",{name:"Begin practice",exact:true}).click();
+    await state.page.waitForFunction(()=>mode==="playing"&&!document.getElementById("r491-training-dialogue"));
+    const safe=await state.page.evaluate(()=>{
+      const npc=host.r413Instructor,room=world.rooms.find(r=>r.id===world.r491BriefingRoomId);
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if([[0,0],[0,-1],[0,1],[-1,0],[1,0],[2,0]].every(([dx,dy])=>W.roomAt(world,x+dx,y+dy)===room.id&&W.playerWalkable(world.map,x+dx,y+dy,host)&&!(npc?.x===x+dx&&npc?.y===y+dy)))return{x,y};
+      }
+      return null;
     });
-    assert.ok(tutorialMove.safe,`Tutorial start area must have a four-direction keyboard training cell: ${JSON.stringify(tutorialMove)}`);
-    for(const [key,direction] of [["w","up"],["s","down"],["a","left"],["d","right"]]){
-      let registered=false,lastError=null;
-      for(let attempt=1;attempt<=2&&!registered;attempt++){
-        await state.page.evaluate(safe=>{
-          input.clear();
-          p1.x=p1.rx=safe.x;p1.y=p1.ry=safe.y;p1.dir={x:1,y:0};
-          const tutorial=window.CCGLostSizzlerOnboardingV120?.state;
-          tutorial?.lastMovement?.set?.(p1.id||p1,{...safe});
-          const active=document.activeElement;
-          if(active&&active!==document.body&&typeof active.blur==="function")active.blur();
-          if(document.body){document.body.tabIndex=-1;document.body.focus({preventScroll:true});}
-        },tutorialMove.safe);
-        await state.page.waitForTimeout(80);
-        await state.page.keyboard.down(key);
-        await state.page.waitForTimeout(180);
-        await state.page.keyboard.up(key);
-        try{
-          await withTimeout(state.page.waitForFunction(expected=>window.CCGLostSizzlerOnboardingV120?.state?.movementDirections?.has?.(expected),direction,{timeout:attempt===1?2500:6000}),attempt===1?3500:8000,`Tutorial movement ${direction} attempt ${attempt}`);
-          registered=true;
-        }catch(error){
-          lastError=error;
-          if(attempt===2)throw error;
-        }
-        if(!registered)await state.page.waitForTimeout(120);
-      }
-      assert.equal(registered,true,`Tutorial movement ${direction} must register after a genuine keyboard retry: ${lastError?.message||"no registration"}`);
-      await state.page.waitForTimeout(80);
+    assert.ok(safe,"safe four-direction movement and dash lane");
+    const reset=()=>state.page.evaluate(q=>{
+      input.clear();p1.x=p1.rx=q.x;p1.y=p1.ry=q.y;p1.dir={x:1,y:0};
+      document.activeElement?.blur?.();document.body.tabIndex=-1;document.body.focus({preventScroll:true});
+    },safe);
+    for(const [key,dx,dy] of [["w",0,-1],["s",0,1],["a",-1,0],["d",1,0]]){
+      await reset();await state.page.waitForTimeout(250);await state.page.keyboard.down(key);
+      try{await state.page.waitForFunction(({q,dx,dy})=>(p1.x-q.x)*dx+(p1.y-q.y)*dy>0&&mode==="playing",{q:safe,dx,dy},{timeout:5000})}
+      finally{await state.page.keyboard.up(key)}
+      assert.equal(await state.page.evaluate(()=>r491Course.index),0);
     }
-    await withTimeout(state.page.waitForFunction(()=>window.CCGLostSizzlerOnboardingV120?.state?.step>=1,null,{timeout:10000}),12000,"Tutorial four-direction movement step");
-    const tutorialProgress=await state.page.evaluate(()=>({step:window.CCGLostSizzlerOnboardingV120.state.step,moved:window.CCGLostSizzlerOnboardingV120.state.moved,directions:[...window.CCGLostSizzlerOnboardingV120.state.movementDirections].sort(),position:{x:p1.x,y:p1.y}}));
-    assert.equal(tutorialProgress.moved,true,`Tutorial keyboard movement must register: ${JSON.stringify(tutorialProgress)}`);
-    assert.deepEqual(tutorialProgress.directions,["down","left","right","up"],`Tutorial movement must require all four keyboard directions: ${JSON.stringify(tutorialProgress)}`);
-
-    await withTimeout(state.page.waitForFunction(()=>!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden")&&window.CCGLostSizzlerOnboardingV120.state.step===1,null,{timeout:18000}),20000,"Tutorial sword stage prompt");
-    await state.page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").evaluate(button=>button.click());
+    await reset();
+    const ammo=await state.page.evaluate(()=>p1.mana);
+    assert.equal(await state.page.evaluate(()=>Boolean(p1.firearmUnlocked)),false);
     for(let i=0;i<3;i++){
-      const target=i+1,deadline=Date.now()+5000;
-      let live=await state.page.evaluate(()=>({count:Number(window.CCGLostSizzlerOnboardingV120?.state?.swingCount||0),step:Number(window.CCGLostSizzlerOnboardingV120?.state?.step||0),text:document.getElementById("ccg-tutorial-live-progress")?.innerText||""}));
-      while(live.count<target&&Date.now()<deadline){
-        await state.page.keyboard.press("Space",{delay:45});
-        await state.page.waitForTimeout(220);
-        live=await state.page.evaluate(()=>({count:Number(window.CCGLostSizzlerOnboardingV120?.state?.swingCount||0),step:Number(window.CCGLostSizzlerOnboardingV120?.state?.step||0),text:document.getElementById("ccg-tutorial-live-progress")?.innerText||""}));
-      }
-      assert.ok(live.count>=target,`Tutorial sword count must reach at least ${target}/3 through real keyboard attacks: ${JSON.stringify(live)}`);
-      if(live.step>=2){
-        assert.equal(live.count,3,`Tutorial may advance to dash only after all three sword swings: ${JSON.stringify(live)}`);
-      }else{
-        const shown=Math.min(3,live.count);
-        assert.match(live.text,new RegExp(`${shown}\\s*\\/\\s*3`),`sword overlay must repaint to the current ${shown}/3 state: ${JSON.stringify(live)}`);
-      }
+      await state.page.waitForTimeout(700);
+      const stamp=await state.page.evaluate(()=>Number(p1._meleeSwingAt||0));
+      await state.page.keyboard.press("Space",{delay:45});
+      await state.page.waitForFunction(old=>Number(p1._meleeSwingAt||0)>old,stamp,{timeout:5000});
+      assert.equal(await state.page.evaluate(()=>p1.mana),ammo,"sword costs no ammo");
+      assert.equal(await state.page.evaluate(()=>r491Course.index),0,"empty swings do not complete combat");
     }
-    await withTimeout(state.page.waitForFunction(()=>window.CCGLostSizzlerOnboardingV120?.state?.step>=2,null,{timeout:10000}),12000,"Tutorial three-sword step");
-    const swordProgress=await state.page.evaluate(()=>({step:window.CCGLostSizzlerOnboardingV120.state.step,count:window.CCGLostSizzlerOnboardingV120.state.swingCount}));
-    assert.equal(swordProgress.count,3,`Tutorial sword training must require three successful swings: ${JSON.stringify(swordProgress)}`);
-
-    await withTimeout(state.page.waitForFunction(()=>!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden")&&window.CCGLostSizzlerOnboardingV120.state.step===2,null,{timeout:18000}),20000,"Tutorial dash stage prompt");
-    await state.page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").evaluate(button=>button.click());
     for(let i=0;i<3;i++){
-      const target=i+1,deadline=Date.now()+5000;
-      let live=await state.page.evaluate(()=>({count:Number(window.CCGLostSizzlerOnboardingV120?.state?.dashCount||0),step:Number(window.CCGLostSizzlerOnboardingV120?.state?.step||0),text:document.getElementById("ccg-tutorial-live-progress")?.innerText||""}));
-      while(live.count<target&&Date.now()<deadline){
-        await state.page.evaluate(safe=>{p1.x=p1.rx=safe.x;p1.y=p1.ry=safe.y;p1.dir={x:1,y:0};p1._v125LastDashAt=0},tutorialMove.safe);
-        await state.page.keyboard.press("ShiftLeft",{delay:45});
-        await state.page.waitForTimeout(220);
-        live=await state.page.evaluate(()=>({count:Number(window.CCGLostSizzlerOnboardingV120?.state?.dashCount||0),step:Number(window.CCGLostSizzlerOnboardingV120?.state?.step||0),text:document.getElementById("ccg-tutorial-live-progress")?.innerText||""}));
-      }
-      assert.ok(live.count>=target,`Tutorial dash count must reach at least ${target}/3 through real keyboard dashes: ${JSON.stringify(live)}`);
-      if(live.step>=3){
-        assert.equal(live.count,3,`Tutorial may advance to inventory only after all three dashes: ${JSON.stringify(live)}`);
-      }else{
-        const shown=Math.min(3,live.count);
-        assert.match(live.text,new RegExp(`${shown}\\s*\\/\\s*3`),`dash overlay must repaint to the current ${shown}/3 state: ${JSON.stringify(live)}`);
-      }
+      await reset();await state.page.waitForTimeout(700);
+      const stamp=await state.page.evaluate(()=>Number(p1._v125LastDashAt||0));
+      await state.page.keyboard.press("ShiftLeft",{delay:45});
+      await state.page.waitForFunction(({q,stamp})=>Number(p1._v125LastDashAt||0)>stamp&&p1.x>q.x,{q:safe,stamp},{timeout:5000});
+      assert.equal(await state.page.evaluate(()=>r491Course.index),0);
     }
-    await withTimeout(state.page.waitForFunction(()=>window.CCGLostSizzlerOnboardingV120?.state?.step>=3,null,{timeout:10000}),12000,"Tutorial three-dash step");
-    const dashProgress=await state.page.evaluate(()=>({step:window.CCGLostSizzlerOnboardingV120.state.step,count:window.CCGLostSizzlerOnboardingV120.state.dashCount,voiceActive:Boolean(window.CCGLostSizzlerVoice?.state?.active),voiceQueued:Number(window.CCGLostSizzlerVoice?.state?.queue?.length||0)}));
-    assert.deepEqual(dashProgress,{step:3,count:3,voiceActive:false,voiceQueued:0},`Tutorial dash training must require three successful silent dashes: ${JSON.stringify(dashProgress)}`);
-
-    await withTimeout(state.page.waitForFunction(()=>!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden")&&window.CCGLostSizzlerOnboardingV120.state.step===3,null,{timeout:18000}),20000,"Tutorial inventory stage prompt");
-    await state.page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").evaluate(button=>button.click());
     await state.page.keyboard.press("Tab");
-    await withTimeout(state.page.waitForFunction(()=>window.CCGLostSizzlerOnboardingV120?.state?.inventoryOpened===true,null,{timeout:6000}),8000,"Tutorial inventory open");
+    await state.page.waitForFunction(()=>mode==="inventory"&&!document.getElementById("inventory-panel").classList.contains("hidden"));
     await state.page.keyboard.press("Tab");
-    await withTimeout(state.page.waitForFunction(()=>window.CCGLostSizzlerOnboardingV120?.state?.inventoryClosed===true,null,{timeout:6000}),8000,"Tutorial inventory close");
-    await withTimeout(state.page.waitForFunction(()=>window.CCGLostSizzlerOnboardingV120.state.step===4&&!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden"),null,{timeout:18000}),20000,"Tutorial information stages");
-    for(let step=4;step<=8;step++){
-      await state.page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").evaluate(button=>button.click());
-      await state.page.waitForTimeout(180);
-      const tour=await state.page.evaluate(expected=>({step:window.CCGLostSizzlerOnboardingV120.state.step,tourVisible:!document.getElementById("ccg-tutorial-info-tour")?.classList.contains("hidden"),modalHidden:document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden"),cards:document.querySelectorAll("#ccg-tutorial-info-tour .tour-item").length,highlights:document.querySelectorAll(".ccg-tutorial-info-highlight,.ccg-tutorial-canvas-highlight").length}),step);
-      assert.equal(tour.step,step,`information lesson ${step+1}/10 must pause on its live tour: ${JSON.stringify(tour)}`);assert.equal(tour.tourVisible,true);assert.equal(tour.modalHidden,true);assert.ok(tour.cards>=3,`lesson ${step+1}/10 needs its complete graphical examples: ${JSON.stringify(tour)}`);assert.ok(tour.highlights>=3,`lesson ${step+1}/10 needs live interface indicators: ${JSON.stringify(tour)}`);
-      await state.page.locator("#ccg-tutorial-info-tour [data-tour-continue]").evaluate(button=>button.click());
-      await withTimeout(state.page.waitForFunction(next=>window.CCGLostSizzlerOnboardingV120.state.step===next&&!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden"),step+1,{timeout:18000}),20000,`Tutorial stage ${step+2}/10 prompt`);
-    }
-    const finalTutorial=await state.page.evaluate(()=>({copy:document.getElementById("ccg-tutorial-stage-modal")?.innerText||"",exitButtons:document.querySelectorAll("#ccg-tutorial-stage-modal [data-stage-exit]").length,completeButtons:document.querySelectorAll("#ccg-tutorial-stage-modal [data-stage-continue]").length}));
-    assert.match(finalTutorial.copy,/READY FOR THE DUNGEON/i,`final tutorial copy must expose the current completion state: ${JSON.stringify(finalTutorial)}`);assert.match(finalTutorial.copy,/full fifteen-floor campaign/i,`final tutorial copy must retain current campaign scope: ${JSON.stringify(finalTutorial)}`);assert.deepEqual({exitButtons:finalTutorial.exitButtons,completeButtons:finalTutorial.completeButtons},{exitButtons:0,completeButtons:1},`final tutorial must have one completion action: ${JSON.stringify(finalTutorial)}`);
-    await assertHealthy(state,"active silent Tutorial");
+    await state.page.waitForFunction(()=>mode==="playing"&&document.getElementById("inventory-panel").classList.contains("hidden"));
+    // Real movement, damage and pickup owners; assisted positioning and
+    // combat setup are explicit. No fixture completion or course flags set.
+    await state.page.evaluate(()=>{
+      const edge=world.edges.find(e=>e.a===world.startRoomId),y=edge.path[0].y;
+      for(let i=0;i<12&&p1.y!==y;i++)movePlayer(p1,0,Math.sign(y-p1.y));
+      for(let i=0;i<12&&p1.x<12;i++)movePlayer(p1,1,0);
+      sync();
+    });
+    assert.equal(await state.page.evaluate(()=>W.roomAt(world,p1.x,p1.y)),before.practice);
+    assert.match(await state.page.evaluate(()=>UI.mission.textContent),/Move 1\/1/i);
+    assert.equal(await state.page.evaluate(()=>host.trainingFixture.complete),false);
+    await state.page.evaluate(()=>{
+      const e=host.enemies.find(e=>e.id===host.trainingFixture.enemyId);
+      damageEnemy(e,e.hp,"physical",p1);
+      for(const item of host.items.filter(i=>host.trainingFixture.itemIds.includes(i.id))){
+        if(item.active&&applyItem(item,p1)!==false){item.active=false;noteTrainingPickup(run,host,item,p1)}
+      }
+      sync();
+    });
+    if(await state.page.evaluate(()=>mode==="levelup"))await state.page.click("#level-up-later");
+    const combat=await state.page.evaluate(()=>({defeated:host.trainingFixture.defeated,moved:host.trainingFixture.moved,collected:host.trainingFixture.collectedIds.length,total:host.trainingFixture.itemIds.length,complete:host.trainingFixture.complete,fired:Boolean(host.trainingFixture.firearmFired),gun:Boolean(p1.firearmUnlocked),ammo:p1.mana,mission:UI.mission.textContent}));
+    assert.equal(combat.defeated,true);assert.equal(combat.moved,true);assert.equal(combat.collected,combat.total);
+    assert.equal(combat.complete,false);assert.equal(combat.fired,false);assert.equal(combat.gun,true);assert.ok(combat.ammo>0);
+    assert.match(combat.mission,/Firearm 0\/1/i);
+    await state.page.waitForFunction(()=>mode==="playing"&&fire1<=0&&!(p1.hitStunMs>0));
+    await state.page.keyboard.press("Space",{delay:45});
+    await state.page.waitForSelector("#r491-training-complete",{timeout:12000});
+    assert.match(await state.page.locator("#r491-training-complete").innerText(),/Lesson complete/i);
+    assert.equal(await state.page.evaluate(()=>host.trainingFixture.firearmFired),true);
+    assert.equal(await state.page.evaluate(()=>p1.mana),combat.ammo-1);
+    await state.page.waitForFunction(()=>r491CourseOwnsRun()&&r491Course.index===1&&run.trainingChamber==="equipment-basics"&&mode==="questdialogue",null,{timeout:20000});
+    assert.match(await state.page.locator("#r491-training-dialogue").innerText(),/Open inventory/i);
+    assert.notEqual(await state.page.evaluate(()=>localStorage.getItem("ccg-lost-sizzler-tutorial-complete-v1")),"true");
+    assert.deepEqual(await voice(),{active:false,queued:0});
+    await assertHealthy(state,"active guided Tutorial");
     logStage("early Tutorial launch: complete");
   }
 
