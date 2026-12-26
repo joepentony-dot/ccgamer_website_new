@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>CCG Music Challenge — development rehearsal</title>
+<link rel="stylesheet" href="preview.css">
+<script type="module" src="preview.mjs"></script>
+</head>
+<body>
+<main>
+<header><p class="brand">CCG / MUSIC CHALLENGE</p><h1>Guess the Game</h1><p>Development rehearsal: fictional game names and original test signals, not real game soundtracks. Scores stay on this device for this session only.</p></header>
+<section aria-labelledby="practice-heading"><h2 id="practice-heading">Learn the test signals</h2><p>Listen to each signal or use its pulse count as a clue.</p><div id="samples" class="grid"></div></section>
+<section aria-labelledby="game-heading" class="game"><h2 id="game-heading">Five-round challenge</h2>
+<div class="stats"><span id="round">Round — / 5</span><span id="score">Score 0</span><span id="time">15s</span></div>
+<progress id="timer" max="15000" value="15000" aria-label="Time remaining"></progress>
+<p id="status" role="status" aria-live="polite">Ready to play.</p>
+<div class="controls"><button id="start">Start challenge</button><button id="replay" disabled>Replay signal</button><button id="hint" disabled>Show text cue</button><button id="next" disabled>Next round</button></div>
+<div id="answers" class="grid" aria-label="Answer choices"></div>
+</section>
+</main>
+</body>
+</html>
