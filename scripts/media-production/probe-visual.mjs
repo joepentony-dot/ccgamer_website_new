@@ -23,12 +23,13 @@ export async function probeVisual({path,kind,startMs,durationMs}){
  let stdout;
  try{
   ({stdout}=await run('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-f',f,...(f==='mov'?['-enable_drefs','0','-use_absolute_path','0']:[]),
-    '-show_entries','stream=index,codec_type,codec_name,width,height,duration:format=duration','-of','json',path],{timeout:15000,maxBuffer:256*1024}));
+    '-show_entries','stream=index,codec_type,codec_name,width,height,duration,sample_aspect_ratio:format=duration','-of','json',path],{timeout:15000,maxBuffer:256*1024}));
  }catch{fail('Media probe failed');}
  const p=JSON.parse(stdout),streams=p.streams??[],visuals=streams.filter(s=>s.codec_type==='video'),audio=streams.filter(s=>s.codec_type==='audio');
  if(visuals.length!==1||audio.length>1||streams.length!==visuals.length+audio.length)fail('Unsupported media stream layout');
  const v=visuals[0];
  if(!Number.isSafeInteger(v.width)||!Number.isSafeInteger(v.height)||v.width<160||v.height<120||v.width>4096||v.height>4096)fail('Unsupported visual dimensions');
+ if(v.sample_aspect_ratio&&v.sample_aspect_ratio!=='1:1'&&v.sample_aspect_ratio!=='N/A')fail('Non-square pixels require explicit display normalization');
  if(kind==='artwork'){
   if(audio.length||!['png','mjpeg','webp'].includes(v.codec_name))fail('Invalid artwork stream');
   return {kind,width:v.width,height:v.height,codec:v.codec_name};
