@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge durable practice receipts (draft #3460)
+
+- Same draft; prior head `ea128fbc9f13bbf9ae848f4ec2f8ecfe8bc10442`, main unchanged. Opt-in local fixture-only SQLite receipt storage, atomic exact idempotency/conflict and terminal acknowledgement gate; 44/44 combined Node tests including actual preview and reopen persistence. No real identities, score admission, production DB, real audio, public routes or schedule. Active sessions remain volatile; independent review, browser and exact-head CI remain outstanding. See [workstream](ai-work/music-challenge.md).
+
 ## 26 December 2026 — Music Challenge authoritative playable preview (draft #3460)
 
 - Same draft; prior head `61289aaba4d0290fbdce51b8577be8ce6305f7ee`, main unchanged. Existing fixture preview now uses local authoritative session endpoints rather than client scoring; loopback-only synthetic guest and explicit asset/command allowlists. 36/36 combined Node cases, including exact preview transport and reload/timeout coverage. Native browser executable still missing; no real accounts, audio, database, ranking, production route or schedule. See [workstream](ai-work/music-challenge.md).

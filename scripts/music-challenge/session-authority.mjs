@@ -1,4 +1,4 @@
-// Isolated, server-process-only rehearsal. No HTTP, database, production auth,
+// Isolated, server-process-only rehearsal. No HTTP, production auth,
 // leaderboard writer, or real game audio. Import only from trusted server code.
 import {randomInt, randomUUID} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
@@ -23,9 +23,11 @@ export function createSessionAuthority({
   authenticate,
   clock=()=>performance.now(),
   random=()=>randomInt(0,2**32)/2**32,
+  recordReceipt,
   maxSessions=MAX_SESSIONS
 }={}) {
   if(typeof authenticate!=='function')throw new TypeError('Trusted identity resolver required');
+  if(recordReceipt!==undefined&&typeof recordReceipt!=='function')throw new TypeError('Trusted synchronous receipt writer required');
   if(!Number.isSafeInteger(maxSessions)||maxSessions<1||maxSessions>MAX_SESSIONS)
     throw new RangeError('Invalid session capacity');
   const sessions=new Map(),requests=new Map(),active=new Map();
@@ -72,6 +74,21 @@ export function createSessionAuthority({
   }
   function current(session) {
     const state=tick(session);
+    if(state.phase==='finished'&&!session.receiptAcknowledged){
+      if(!session.receipt)deny('INCONSISTENT_SESSION');
+      // Do not acknowledge completion or free the owner's active attempt until
+      // the optional trusted durable writer has acknowledged the exact receipt.
+      try{
+        if(recordReceipt){
+          const stored=recordReceipt(session.receipt);
+          if(!stored||Object.keys(stored).length!==Object.keys(session.receipt).length||
+            !Object.keys(session.receipt).every(k=>stored[k]===session.receipt[k]))
+            throw new Error('Receipt acknowledgement mismatch');
+        }
+      }catch{deny('RECEIPT_UNAVAILABLE');}
+      session.receiptAcknowledged=true;
+      if(active.get(session.owner)===session.id)active.delete(session.owner);
+    }
     const result=state.phase==='finished'?null:state.result;
     // Only public round state. Never return the engine, principal, deck,
     // right-answer index, other sessions or internal idempotency records.
@@ -98,7 +115,7 @@ export function createSessionAuthority({
     const id=randomUUID(),engine=createFixtureChallenge({random,clock:now,rounds:5});
     engine.next();
     const session={id,owner:key,requestKey,expiresAt:at+SESSION_TTL_MS,
-      engine,roundToken:randomUUID(),settled:new Map(),receipt:null};
+      engine,roundToken:randomUUID(),settled:new Map(),receipt:null,receiptAcknowledged:false};
     sessions.set(id,session);requests.set(requestKey,id);active.set(key,id);
     return current(session);
   }
@@ -145,7 +162,6 @@ export function createSessionAuthority({
         maxScore:advanced.total*(100+Math.floor(ROUND_MS/1000)),
         classification:'fixture-practice',eligibleForSubmission:false
       });
-      active.delete(s.owner);
     }else{s.roundToken=randomUUID();}
     return current(s);
   }

@@ -12,12 +12,12 @@ const commands=new Map([['start',['requestId']],['resume',[]],['read',['sessionI
   ['cue',['sessionId','roundToken']],['answer',['sessionId','roundToken','choiceId']],['next',['sessionId','roundToken']]]);
 const COOKIE='ccg_fixture';
 const TTL=30*60*1000;
-export async function startRehearsal({port=0,clock=Date.now,authorityClock,random}={}) {
+export async function startRehearsal({port=0,clock=Date.now,authorityClock,random,receiptStore}={}) {
   const identities=new Map();
   const authority=createSessionAuthority({authenticate:token=>{
     const entry=identities.get(token);
     return entry&&entry.expires>clock()?{kind:'guest',id:token}:null;
-  },clock:authorityClock,random});
+  },clock:authorityClock,random,recordReceipt:receiptStore?.record});
   function cookie(req) {
     const entries=String(req.headers.cookie??'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+'='));
     return entries.length===1?entries[0].slice(COOKIE.length+1):'';
@@ -65,5 +65,11 @@ export async function startRehearsal({port=0,clock=Date.now,authorityClock,rando
   return Object.freeze({origin,close:()=>new Promise(resolve=>server.close(resolve))});
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  const server=await startRehearsal({port:8765});console.log('Local fixture rehearsal: '+server.origin);
+  const args=process.argv.slice(2);
+  if(args.length!==0&&(args.length!==2||args[0]!=='--receipt-db'))throw new Error('Usage: rehearsal-server.mjs [--receipt-db /absolute/local/file.sqlite]');
+  const store=args.length?(await import('./practice-receipts.mjs')).openPracticeReceiptStore(args[1]):undefined;
+  let server;
+  try{server=await startRehearsal({port:8765,receiptStore:store});}catch(error){store?.close();throw error;}
+  console.log('Local fixture rehearsal: '+server.origin+(store?' (local practice receipt storage enabled)':' (memory only)'));
+  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await server.close();store?.close();});
 }
