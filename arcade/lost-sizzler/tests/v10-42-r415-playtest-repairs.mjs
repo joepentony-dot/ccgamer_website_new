@@ -57,9 +57,12 @@ const rewardWindow={CCGLostSizzlerV142R80WearableEquipment:{effectValues}};
 const contract=new Function("PGR","window",play.slice(i,j)+
  `let run={floor:1,stats:{kills:0,chests:0,rooms:0},gold:0},mode="playing";
  const residents=[{id:"a",contractKey:"1",contractFloor:2,x:4,y:4,active:true},{id:"b",contractKey:"1:3",contractFloor:3,x:8,y:8,active:true}];
- const host={revision:1,r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),arenas:[{id:"arena",cleared:false}],memoryPuzzle:{id:"memory",solved:false},enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
+ const host={revision:1,r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),arenas:[{id:"arena",cleared:false}],memoryPuzzle:{id:"memory",solved:false},enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{};
+ let faults=new Set(),effects=[];
+ const effect=name=>{effects.push(name);if(faults.has(name))throw Error("synthetic "+name+" failure")};
+ const updateQuests=()=>effect("quests"),sync=()=>effect("sync"),S={sfx(){effect("audio")}},r492NotifyQuestComplete=()=>effect("banner");
  let target={npc:residents[0],kind:"resident"};
- return {run,p,host,select:n=>{target={npc:residents[n],kind:"resident"}},preview:()=>r418ContractPlan(p,target),commit:q=>r418CommitContract(p,target,q),rewardHint:q=>r492RewardClaimHint(p,q)};`)(P,rewardWindow);
+ return {run,p,host,select:n=>{target={npc:residents[n],kind:"resident"}},preview:()=>r418ContractPlan(p,target),commit:q=>r418CommitContract(p,target,q),rewardHint:q=>r492RewardClaimHint(p,q),faults:names=>{faults=new Set(names);effects=[]},effects:()=>effects.slice()};`)(P,rewardWindow);
 const offerA=contract.preview();
 assert.equal(offerA.action,"accept");assert.equal(contract.run.r383ResidentContracts,undefined);assert.equal(contract.run.gold,0);
 contract.p.x=8;contract.p.y=7;contract.select(1);assert.equal(contract.commit(offerA),false);
@@ -88,9 +91,22 @@ assert.equal(JSON.stringify(contract.p),fullSave,"read-only reward hint must not
 assert.equal(contract.rewardHint({gold:7}),"","gold-only quest needs no slot");
 assert.match(contract.rewardHint({...b,reward:{...b.reward,slot:"bad-slot"}}),/Reward item is temporarily unavailable/);
 contract.p.inventory=[];assert.equal(contract.rewardHint(b),"");
-assert.equal(contract.commit(claimB),true);assert.equal(contract.run.gold,b.gold);
+// Fault-inject a presentation error after actual inventory addition. The
+// accepted quest, equipment and Gold form one settlement; UI failures must
+// not allow a stale claim receipt to pay twice or prevent a successful close.
+contract.faults(["banner","audio","quests","sync"]);
+let claimedReceipt,firstError;
+try{claimedReceipt=contract.commit(claimB)}catch(error){firstError=error}
+const emitted=contract.effects();
+contract.faults([]);
+const replay=contract.commit(claimB);
+assert.equal(contract.p.inventory.length,1,"retry after presentation failure must never duplicate awarded equipment");
+assert.equal(firstError,undefined,"committed reward returns success even if all presentation effects fail");
+assert.equal(claimedReceipt,true);assert.equal(replay,false);assert.equal(contract.run.gold,b.gold);
+assert.equal(b.claimed,true);assert.equal(b.r492Completed,true);assert.equal(b.r492Progress,b.goal);
+assert.deepEqual(emitted,["banner","audio","quests","sync"],"each advisory effect still receives an attempt");
 assert.equal(contract.p.inventory[0].name,b.reward.name);
-assert.equal(contract.commit(claimB),false);assert.equal(contract.preview().action,"done");
+assert.equal(contract.preview().action,"done");
 contract.select(0);contract.p.x=4;contract.p.y=3;
 assert.equal(contract.commit(contract.preview()),true);assert.equal(contract.run.gold,a.gold+b.gold);assert.equal(contract.p.inventory.length,2);
 assert.equal(contract.commit(contract.preview()),false);

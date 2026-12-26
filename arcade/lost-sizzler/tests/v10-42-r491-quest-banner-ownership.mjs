@@ -15,18 +15,20 @@ function verify(source){
    remove(){if(this.parent)this.parent.children=this.parent.children.filter(e=>e!==this);if(ids.get(this.id)===this)ids.delete(this.id);this.parent=null}
   }
   const document={body:new El(),createElement:()=>new El(),getElementById:id=>ids.get(id)||null};
-  const api=make(document,{}, {sfx(){}},()=>{},(fn,delay)=>{if(delay!==4400)throw Error("duration changed");timers.push(fn)}, {now:()=>123});
+  const audio={sfx(){}};const api=make(document,{},audio,()=>{},(fn,delay)=>{if(delay!==4400)throw Error("duration changed");timers.push(fn)}, {now:()=>123});
   const run={floor:1};api.setRun(run);
   const notify=(title,giverAvailable=true)=>api.notify({title,name:"Rowan"},giverAvailable);
   const banner=()=>document.getElementById("r492-quest-complete");
   const lines=()=>banner()?.querySelector(".r492-quest-complete-copy").children.map(e=>e.textContent)||[];
-  return {run,api,notify,banner,lines,timers};
+  return {run,api,notify,banner,lines,timers,audio};
  }
  const tests={
   "same-clock completions retain both until latest expiry"(){let f=fixture();f.notify("First");f.notify("Second");if(f.lines().length!==2)throw Error("lost simultaneous completion");f.timers[0]();if(f.lines().length!==2)throw Error("old timer removed newest completion");f.timers[1]();if(f.banner())throw Error("latest timer did not expire")},
   "new run excludes previous text and stale timer"(){let f=fixture();f.notify("Old");f.api.setRun({floor:1});f.notify("New");if(f.lines().join("")!=="New · Return to Rowan")throw Error("old run text leaked");f.timers[0]();if(!f.banner())throw Error("old run timer removed new banner");f.timers[1]();if(f.banner())throw Error("new timer did not expire")},
   "next floor excludes previous text and timer"(){let f=fixture();f.notify("Old");f.run.floor=2;f.notify("New");if(f.lines().join("")!=="New · Return to Rowan")throw Error("old floor text leaked");f.timers[0]();if(!f.banner())throw Error("old floor timer removed new banner");f.timers[1]();if(f.banner())throw Error("new timer did not expire")},
   "missing original giver never requests a return"(){let f=fixture();f.notify("Missing",false);if(!f.lines()[0]?.includes("Questgiver unavailable")||f.lines()[0]?.includes("Return to Rowan"))throw Error("misleading missing giver completion")},
+  "already paid reward never directs player back for a second claim"(){let f=fixture();f.api.notify({title:"Paid",name:"Rowan",claimed:true});assert.equal(f.lines()[0],"Paid · Reward collected.");f.timers[0]();assert.equal(f.banner(),null)},
+  "failed audio still schedules banner expiry"(){let f=fixture();f.audio.sfx=()=>{throw Error("synthetic completion audio failure")};f.notify("Paid");assert.equal(f.timers.length,1);f.timers[0]();assert.equal(f.banner(),null)},
   "single completion expires normally"(){let f=fixture();f.notify("Only");if(f.lines().length!==1)throw Error("missing notification");f.timers[0]();if(f.banner())throw Error("did not expire")},
   "run transition without further completion expires old banner"(){let f=fixture();f.notify("Only");f.api.setRun(null);f.timers[0]();if(f.banner())throw Error("stale banner survived expiry")}
  };

@@ -896,6 +896,15 @@ function r418ContractPlan(p,target,options={}){
   }
   return {...base,name:spec.name,quest:next,progress:0,action:"accept"};
 }
+// Quest ledger and rewards are authoritative. HUD, toast and audio work
+// happen after settlement; a failed presentation must never invite a retry.
+function r492QuestAfterCommit(label,work){
+  try{work()}catch(error){console.warn("[Dungeon Carnage] Quest "+label+" failed safely",error)}
+}
+function r492RefreshCommittedQuest(){
+  r492QuestAfterCommit("objectives",()=>updateQuests());
+  r492QuestAfterCommit("HUD sync",()=>sync());
+}
 function r418CommitContract(p,target,preview){
   if(!preview||preview.runRef!==run||preview.hostRef!==host)return false;
   const fresh=r418ContractPlan(p,target);
@@ -903,7 +912,7 @@ function r418CommitContract(p,target,preview){
   if(fresh.action==="accept"){
     if(fresh.followup){const history=run.r382ContractHistory||(run.r382ContractHistory={});history[fresh.key]=[{...fresh.previous}]}
     (run[fresh.ledgerName]||(run[fresh.ledgerName]={}))[fresh.ledgerKey]=fresh.quest;
-    host.revision++;updateQuests();sync();return true;
+    host.revision++;r492RefreshCommittedQuest();return true;
   }
   if(fresh.action==="claim"){
     const q=fresh.quest;
@@ -913,9 +922,15 @@ function r418CommitContract(p,target,preview){
       const check=r492RewardClaimCheck(p,q);
       if(!check.item||check.status==="space"||!PGR.inventoryAdd(p,check.item))return false;
     }
-    if(q.r492Completed!==true){q.r492Completed=true;if(typeof r492NotifyQuestComplete==="function")r492NotifyQuestComplete(q)}
-    q.claimed=true;run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
-    host.revision++;S.sfx("pickup");updateQuests();sync();return true;
+    // Commit every part of the reward before running any code that can
+    // render, play sound, re-enter dialogue or otherwise fail after payment.
+    const notify=q.r492Completed!==true;
+    q.r492Completed=true;q.r492Progress=q.goal;q.claimed=true;
+    run.gold=Math.max(0,Math.floor(Number(run.gold)||0))+q.gold;
+    host.revision++;
+    if(notify&&typeof r492NotifyQuestComplete==="function")r492QuestAfterCommit("completion banner",()=>r492NotifyQuestComplete(q));
+    r492QuestAfterCommit("reward audio",()=>S.sfx("pickup"));
+    r492RefreshCommittedQuest();return true;
   }
   return false;
 }
@@ -946,7 +961,7 @@ function r492ArchiveContract(ledgerName,ledgerKey,q){
   if(prior.some(old=>old.title===q.title||old.stat===q.stat))return false;
   archive[key]=[...prior,{...q,r492Progress:progress,r492Withdrawn:true}];
   delete ledger[ledgerKey];
-  host.revision=(host.revision||0)+1;updateQuests();sync();return true;
+  host.revision=(host.revision||0)+1;r492RefreshCommittedQuest();return true;
 }
 // Keep departure bookkeeping separate from acceptance and reward ownership.
 function r418RecordQuestDeparture(p){
@@ -981,7 +996,7 @@ function r418CloseDialogue(){
   const d=r418Dialogue;if(!d)return false;
   r418Dialogue=null;d.panel.remove();r418DialogueReopen={npc:d.target.npc,until:performance.now()+450};
   if(mode==="questdialogue")mode="playing";
-  input.clear();focusGameplayKeyboard();sync();return true;
+  input.clear();focusGameplayKeyboard();r492QuestAfterCommit("dialogue HUD sync",()=>sync());return true;
 }
 // R459: bounded progress presentation, independent of reward commitment.
 function r459QuestDisplay(preview){

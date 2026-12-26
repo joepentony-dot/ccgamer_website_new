@@ -1270,7 +1270,7 @@ function r492CurrentContracts(runState){
 }
 function r492NotifyQuestComplete(q,giverAvailable=true){
   if(typeof document==="undefined"||!document.createElement||!run)return;
-  const detail=q.name?(giverAvailable?"Return to "+q.name+" to claim your reward.":"Questgiver unavailable. Your completed objective remains recorded."):q.detail||"Objective completed.";
+  const detail=q.claimed===true?"Reward collected.":q.name?(giverAvailable?"Return to "+q.name+" to claim your reward.":"Questgiver unavailable. Your completed objective remains recorded."):q.detail||"Objective completed.";
   showToast("QUEST COMPLETE",q.title+" — "+detail,"green",7000,{retain:true,dedupeKey:"quest-complete-"+run.floor+"-"+q.title,queueIfRetained:true});
   // A separate, non-interactive banner cannot be displaced by XP or a
   // simultaneous pickup. Keep all completion names visible if simultaneous.
@@ -1280,11 +1280,11 @@ function r492NotifyQuestComplete(q,giverAvailable=true){
   if(banner&&(banner.r492Owner!==owner||banner.r492Floor!==floor)){banner.remove();banner=null}
   if(!banner){banner=document.createElement("div");banner.id="r492-quest-complete";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");banner.className="r492-quest-complete";const title=document.createElement("strong");title.textContent="QUEST COMPLETE";const copy=document.createElement("div");copy.className="r492-quest-complete-copy";banner.append(title,copy);(UI.shop?.parentElement||document.body).append(banner)}
   banner.r492Owner=owner;banner.r492Floor=floor;
-  const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.textContent=q.title+" · "+(q.name&&giverAvailable?"Return to "+q.name:detail);copy.append(line);
-  S.sfx("win");
+  const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.textContent=q.title+" · "+(q.name&&giverAvailable&&q.claimed!==true?"Return to "+q.name:detail);copy.append(line);
   // Object identity also distinguishes simultaneous completions in the same clock tick.
   const marker={};banner.r492Marker=marker;
   setTimeout(()=>{if(banner.r492Marker===marker)banner.remove()},4400);
+  try{S.sfx("win")}catch(error){console.warn("[Dungeon Carnage] Quest completion audio failed safely",error)}
 }
 function r492TrackQuestCompletion(){
   if(!run||!host||!p1)return;
