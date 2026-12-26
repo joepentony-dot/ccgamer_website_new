@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Opt-in local read-only browser observation. No credential reading, request
 // interception, storage export, score injection or direct RPC calls.
-import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,GAMES} from './hosted-acceptance-evidence.mjs';
+import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,freshLoadUrl,GAMES} from './hosted-acceptance-evidence.mjs';
 import {writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 const [game,out]=process.argv.slice(2);
@@ -26,7 +26,9 @@ try{
    const raw=request.postData();
    if(typeof raw!=='string'||Buffer.byteLength(raw)>3072)return;
    const body=JSON.parse(raw);if(body?.p_game_key!==GAMES[game])return;
-   requests.set(request,{origin,url,method,body,requestOrder:++sequence});
+   const observed={origin,url,method,body,requestOrder:++sequence};
+   requests.set(request,observed);
+   if(body.p_request?.action==='finish')queue=queue.then(()=>evidence.noteFinishRequest(observed));
   }catch{}
  }
  function onFailed(request){
@@ -60,10 +62,11 @@ try{
   });
  }
  page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);
- console.log('Exact qualification URL: '+hostedAcceptanceUrl(game));
- console.log('Sign in normally. After sign-in, return to the exact game URL printed above. For Dropzone or Paradroid, the server must already have granted private access. The pinned original CRT is selected and autoloaded, but normal F1/FIRE is still your action. Play consecutive positive-score games on one account. Include a new personal best and a lower score. Close the emulator tab after the accepted receipts, board and personal best are visible. No account details are exported.');
+ const qualificationUrl=game==='crossfire'?hostedAcceptanceUrl(game):freshLoadUrl(game);
+ console.log('Exact qualification URL: '+qualificationUrl);
+ console.log('Sign in normally. After sign-in, return to the exact game URL printed above. For Dropzone or Paradroid, the server must already have granted private access. For Dropzone or Paradroid, check the selected CRT and press LOAD. Crossfire loads automatically. Use the normal F1/FIRE controls to start. Play consecutive positive-score games on one account. Include a new personal best and a lower score. Close the emulator tab after the accepted receipts, board and personal best are visible. No account details are exported.');
  try{
-  await page.goto(hostedAcceptanceUrl(game),{waitUntil:'domcontentloaded'});
+  await page.goto(qualificationUrl,{waitUntil:'domcontentloaded'});
   await stopped;
  }catch{finish();}finally{
   finish();clearTimeout(timer);page.off('request',onRequest);page.off('response',onResponse);page.off('requestfailed',onFailed);
@@ -75,3 +78,4 @@ try{
 }finally{await browser.close().catch(()=>{});}
 console.log(JSON.stringify(report));
 if(!report?.receiptAndRefreshConfirmed||report.consecutiveRuns<2||!report.bestReplaced||!report.lowerScoreRetained)process.exitCode=1;
+
