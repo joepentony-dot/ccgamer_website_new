@@ -5,6 +5,9 @@ from pathlib import Path
 import subprocess
 import os
 import threading
+import sys
+import tempfile
+import time
 import unittest
 
 SPEC = importlib.util.spec_from_file_location(
@@ -16,6 +19,74 @@ GAMEPLAY_SPEC = importlib.util.spec_from_file_location(
     "gameplay_probe", Path(__file__).resolve().parent / "browser/colditz-private-gameplay-probe.py")
 GAMEPLAY = importlib.util.module_from_spec(GAMEPLAY_SPEC)
 GAMEPLAY_SPEC.loader.exec_module(GAMEPLAY)
+
+
+class PrivateRuntimeHostLifecycle(unittest.TestCase):
+    # Real local child processes, but only synthetic text and no HTTP server,
+    # runtime, original game assets, or browser launch.
+    def tracked_launch(self, code, *, timeout=3, shutdown=2):
+        from unittest.mock import patch
+        real_popen = subprocess.Popen
+        children = []
+        def record(*args, **kwargs):
+            child = real_popen(*args, **kwargs)
+            children.append(child)
+            return child
+        context = GAMEPLAY.private_runtime_host(
+            [sys.executable, "-u", "-c", code],
+            startup_timeout=timeout, shutdown_timeout=shutdown)
+        return patch.object(GAMEPLAY.subprocess, "Popen", record), context, children
+
+    def assert_reaped(self, children):
+        self.assertEqual(len(children), 1)
+        self.assertIsNotNone(children[0].poll())
+        self.assertTrue(children[0].stdout.closed)
+
+    def test_no_listening_url_times_out_and_child_is_reaped(self):
+        patcher, context, children = self.tracked_launch(
+            "import time; print('starting synthetic host'); time.sleep(30)", timeout=0.25)
+        started = time.monotonic()
+        with patcher, self.assertRaisesRegex(RuntimeError, "startup timed out"):
+            with context:
+                self.fail("A stalled startup was accepted")
+        self.assertLess(time.monotonic()-started, 5)
+        self.assert_reaped(children)
+
+    def test_early_exit_has_no_usable_startup_and_is_reaped(self):
+        patcher, context, children = self.tracked_launch("print('no synthetic URL'); raise SystemExit(4)")
+        with patcher, self.assertRaisesRegex(RuntimeError, "exited before"):
+            with context:
+                self.fail("An exited startup was accepted")
+        self.assert_reaped(children)
+        self.assertEqual(children[0].returncode, 4)
+
+    def test_output_is_drained_during_session_and_exception_reaps_child(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sentinel = Path(folder, "drained")
+            code = ("import pathlib,time; print('http://127.0.0.1:9876/synthetic'); "
+                    "[print('x'*4096) for _ in range(512)]; "
+                    f"pathlib.Path({str(sentinel)!r}).touch(); time.sleep(30)")
+            patcher, context, children = self.tracked_launch(code)
+            with patcher, self.assertRaisesRegex(ValueError, "synthetic browser failure"):
+                with context as url:
+                    self.assertEqual(url, "http://127.0.0.1:9876/synthetic")
+                    until = time.monotonic()+3
+                    while not sentinel.exists() and time.monotonic()<until:
+                        time.sleep(0.01)
+                    self.assertTrue(sentinel.is_file(), "Child stalled on its stdout pipe")
+                    raise ValueError("synthetic browser failure")
+            self.assert_reaped(children)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX signal handling")
+    def test_unresponsive_shutdown_kills_only_owned_child_and_reaps(self):
+        import signal
+        code = ("import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); "
+                "print('http://127.0.0.1:9876/synthetic'); time.sleep(30)")
+        patcher, context, children = self.tracked_launch(code, shutdown=0.25)
+        with patcher, context as url:
+            self.assertTrue(url.startswith("http://127.0.0.1:"))
+        self.assert_reaped(children)
+        self.assertEqual(children[0].returncode, -signal.SIGKILL)
 
 
 class ManualOperatorWait(unittest.TestCase):

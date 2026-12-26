@@ -5,7 +5,6 @@ completion of an escape are separate manual acceptance checks.
 """
 import argparse
 import importlib.util
-import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -36,13 +35,10 @@ def attach_local_folder_evidence(ctx, page, launch_url):
 def run(args):
     from playwright.sync_api import sync_playwright, expect
 
-    host = subprocess.Popen(
-        ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
-         "--reviewed-runtime-browser-folder-rehearsal", str(args.runtime),
-         str(args.manifest)], stdout=subprocess.PIPE, text=True)
-    try:
-        url = next((line.strip() for line in host.stdout if line.startswith("http://127.0.0.1:")), None)
-        assert url, "Private host unavailable"
+    command = ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
+               "--reviewed-runtime-browser-folder-rehearsal", str(args.runtime),
+               str(args.manifest)]
+    with gameplay.private_runtime_host(command) as url:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=str(args.chromium) if args.chromium else None, headless=True)
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
@@ -192,9 +188,6 @@ def run(args):
             finally:
                 ctx.close()
                 browser.close()
-    finally:
-        host.terminate()
-        host.wait(timeout=10)
 
 
 if __name__ == "__main__":

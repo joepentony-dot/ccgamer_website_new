@@ -6,6 +6,7 @@ export is optional. The compatibility probe is deliberately diagnostic, not
 installed in the CCG page or loopback host.
 """
 import argparse
+from contextlib import contextmanager
 import io
 import hashlib
 import importlib.util
@@ -72,6 +73,58 @@ def private_host_command(args):
             ("--reviewed-runtime-drop-guard-rehearsal" if args.experimental_drop_guard else
              "--reviewed-runtime-audio-rehearsal" if args.experimental_audio else
              "--reviewed-runtime-rehearsal"), str(args.original), str(args.runtime), str(args.manifest)]
+
+
+@contextmanager
+def private_runtime_host(command, *, startup_timeout=120, shutdown_timeout=10):
+    """Bound loopback host readiness and always reap our own child process.
+
+    Only the first listening URL leaves the stdout reader; do not retain
+    subsequent host output or allow a full pipe to stall the local rehearsal.
+    The browser still checks the exact document and all isolation boundaries.
+    """
+    host = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
+    ready = queue.Queue(maxsize=1)
+
+    def drain():
+        reported = False
+        try:
+            for line in host.stdout:
+                if not reported and line.startswith("http://127.0.0.1:"):
+                    ready.put(line.strip())
+                    reported = True
+        except (OSError, UnicodeError):
+            pass
+        finally:
+            if not reported:
+                ready.put(None)
+
+    reader = threading.Thread(target=drain, daemon=True, name="colditz-local-host-output")
+    try:
+        reader.start()
+        try:
+            url = ready.get(timeout=startup_timeout)
+        except queue.Empty:
+            raise RuntimeError("Private runtime startup timed out before a listening URL") from None
+        if not url or host.poll() is not None:
+            raise RuntimeError("Private runtime exited before a usable listening URL")
+        yield url
+    finally:
+        # The host is the child we launched, not an existing user's process.
+        # Reap even if it exited early, or kill only this child if it cannot
+        # finish its normal signal handler within the shutdown budget.
+        if host.poll() is None:
+            host.terminate()
+        try:
+            host.wait(timeout=shutdown_timeout)
+        except subprocess.TimeoutExpired:
+            host.kill()
+            host.wait(timeout=shutdown_timeout)
+        if reader.ident is not None:
+            reader.join(timeout=shutdown_timeout)
+            if reader.is_alive():
+                raise RuntimeError("Private runtime output did not close after shutdown")
+        host.stdout.close()
 
 
 def request_allowed(url, method, origin, browser_local_folder):
@@ -332,11 +385,7 @@ def run(args):
                        if args.export_generated_save else None)
     save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
                   if args.preload_generated_save else None)
-    host = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
-    try:
-        url = next((line.strip() for line in host.stdout if line.startswith("http://127.0.0.1:")), None)
-        if not url:
-            raise RuntimeError("Private runtime failed to start")
+    with private_runtime_host(command) as url:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=not args.manual, executable_path=str(args.chromium))
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
@@ -506,9 +555,6 @@ def run(args):
             finally:
                 ctx.close()
                 browser.close()
-    finally:
-        host.terminate()
-        host.wait(timeout=10)
 
 
 if __name__ == "__main__":
