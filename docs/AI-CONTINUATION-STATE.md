@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge offline audio byte preflight (draft #3460)
+
+- Fresh main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Offline verification of explicitly provided local bytes, scope/time/revocation, exact digest, strict canonical PCM WAV frame duration. 77/77 local Node tests and syntax pass using synthetic silence/test samples. Existing ledger remains empty; no approved game music, playback or public release. Prior Lighthouse workflow passed, five pending; independent review, browser/OBS, actual backend coordination remain. No infrastructure/schedule or expenditure. See docs/ai-work/music-challenge.md.
+
 ## 26 December 2026 — Music Challenge local stream overlay (draft #3460)
 
 - Same feature branch; local browser-source style silent read-only overlay, five-minute host-controlled capability, no answer identifiers/cue/receipt or viewer-driven score/round changes. 71/71 local Node tests and syntax checks pass. Native browser unavailable (missing Chromium binary), actual OBS/Streamer.bot unverified, no independent release approval/CI, no real soundtrack approvals or live scoring. Main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Retain all production gates, no additional workflows/schedules/paid expenditure. See docs/ai-work/music-challenge.md.

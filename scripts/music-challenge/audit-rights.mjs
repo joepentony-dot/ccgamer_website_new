@@ -7,6 +7,6 @@ const audit=auditRights(catalogue,ledger,{scope,asOf});
 const pool=questionPool(audit);
 console.log(JSON.stringify({scope,asOf,catalogueCount:audit.catalogueCount,
   eligibleGameCount:audit.eligibleGameCount,blockedGrantCount:audit.blocked.length,
-  usableQuestionCount:pool.eligibleGames,required:pool.required,ready:pool.ready,
+  usableQuestionCount:pool.eligibleGames,required:pool.required,ready:pool.ready, readinessKind:'metadata-only', byteVerificationPerformed:false,
   publicReleaseEnabled:false},null,2));
 // This is a read-only inventory command. A blocked pool is reported, not activated.
