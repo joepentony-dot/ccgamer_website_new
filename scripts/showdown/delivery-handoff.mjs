@@ -1,10 +1,11 @@
+import {validDraftVotingMetadata} from './production-plan.mjs';
 import {stageFixtureDelivery} from '../media-production/fixture-delivery.mjs';
 // Only accepts the staged synthetic renderer result; shared handoff never
 // performs provider actions or authorises real metadata publication.
 export function prepareShowdownDelivery(root,render){
  if(render?.fixture!==true||render.publishEnabled!==false||render.stagedVisuals!==true||
     !Array.isArray(render.identity)||!Array.isArray(render.sourceDigests)||render.sourceDigests.length!==4||
-    !render.deliveryMetadata||render.deliveryMetadata.deadline!==null)throw new Error('Qualified staged fixture receipt required');
+    !validDraftVotingMetadata(render.draftVotingSource,render.deliveryMetadata))throw new Error('Qualified staged fixture receipt required');
  const roles=render.sourceDigests.map(s=>s.choice+':'+s.kind);
  if(!['A:artwork','A:footage','B:artwork','B:footage'].every(r=>roles.includes(r)))throw new Error('Incomplete staged source identity');
  const files=[...render.files].sort((a,b)=>a.filename.localeCompare(b.filename,'en'));
