@@ -349,8 +349,25 @@ window.CCGSystems=(()=>{
     for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){const q={x,y};if(world.map[y]?.[x]===0&&!used.has(cell(x,y))&&pred(q))return q}return null
   }
   function optionalEntranceSide(room,gate){if(gate.x<room.x)return"west";if(gate.x>room.x+room.w)return"east";if(gate.y<room.y)return"north";return"south"}
-  function makeWeightBridge(world,host,room,gate,used){
-    const side=optionalEntranceSide(room,gate),cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),pit=[],bridge=[];
+  function makeWeightBridge(world,host,room,gate,used,centreOnly=false){
+    const side=optionalEntranceSide(room,gate),center={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)},horizontal=side==="west"||side==="east";
+    // Keep the authored centre first. Narrow or occupied annexes may need
+    // the span moved one or more cells; test every legal interior approach
+    // before rejecting an otherwise usable generated bridge chamber.
+    const centers=[center];
+    if(!centreOnly){
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
+        if(x===center.x&&y===center.y)continue;
+        if(horizontal?(x-2<room.x||x+2>room.x+room.w):(y-2<room.y||y+2>room.y+room.h))continue;
+        centers.push({x,y});
+      }
+      centers.sort((a,b)=>md(a,center)-md(b,center));
+    }
+    for(const q of centers){const result=tryWeightBridgeLayout(world,host,room,gate,used,side,q.x,q.y);if(result)return result}
+    return null;
+  }
+  function tryWeightBridgeLayout(world,host,room,gate,used,side,cx,cy){
+    const pit=[],bridge=[];
     if(side==="west"||side==="east"){
       for(let x=cx-1;x<=cx+1;x++)for(let y=room.y;y<=room.y+room.h;y++){const q={x,y};if(y===cy)bridge.push(q);else pit.push(q)}
     }else{
@@ -366,19 +383,21 @@ window.CCGSystems=(()=>{
     const approach={x:sorted[0].x-dx,y:sorted[0].y-dy};
     const landing={x:sorted[sorted.length-1].x+dx,y:sorted[sorted.length-1].y+dy};
     const crossing=[approach,...bridge,landing];
-    if([...pit,...crossing].some(q=>world.map[q.y]?.[q.x]!==0))return null;
+    if([...pit,...crossing].some(q=>world.map[q.y]?.[q.x]!==0||q.x<room.x||q.x>room.x+room.w||q.y<room.y||q.y>room.y+room.h))return null;
     if(crossing.some(q=>used.has(cell(q.x,q.y))))return null;
+    const reserved=new Set(used);for(const q of [...pit,...crossing])reserved.add(cell(q.x,q.y));
     const far=q=>side==="west"?q.x>cx+2:side==="east"?q.x<cx-2:side==="north"?q.y>cy+2:q.y<cy-2;
-    let reward=firstFreeCell(world,room,used,far);if(!reward){reward=firstFreeCell(world,room,used,q=>side==="west"?q.x>cx:side==="east"?q.x<cx:side==="north"?q.y>cy:q.y<cy)}if(!reward)return null;
+    const reward=firstFreeCell(world,room,reserved,far);if(!reward)return null;
+    reserved.add(cell(reward.x,reward.y));
     const wallCandidate=q=>{
-      if(!far(q)||used.has(cell(q.x,q.y))||world.map[q.y]?.[q.x]!==0)return false;
+      if(!far(q)||reserved.has(cell(q.x,q.y))||world.map[q.y]?.[q.x]!==0)return false;
       return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>world.map[q.y+dy]?.[q.x+dx]!==0)
     };
     let bridgeSwitch=null;
     for(let y=room.y+1;y<room.y+room.h&&!bridgeSwitch;y++)for(let x=room.x+1;x<room.x+room.w;x++){const q={x,y};if(!wallCandidate(q)||md(q,reward)<2)continue;bridgeSwitch={x,y};break}
-    if(!bridgeSwitch)bridgeSwitch=firstFreeCell(world,room,used,q=>far(q)&&md(q,reward)>=2);
+    if(!bridgeSwitch)bridgeSwitch=firstFreeCell(world,room,reserved,q=>far(q)&&md(q,reward)>=2);
     if(!bridgeSwitch)return null;
-    for(const q of bridge)used.add(cell(q.x,q.y));used.add(cell(reward.x,reward.y));used.add(cell(bridgeSwitch.x,bridgeSwitch.y));
+    for(const q of crossing)used.add(cell(q.x,q.y));used.add(cell(reward.x,reward.y));used.add(cell(bridgeSwitch.x,bridgeSwitch.y));
     gate.type="room";gate.locked=false;gate.hidden=false;gate.weightBridgeGate=true;
     let chest=(host.chests||[]).find(c=>c.roomId===room.id);if(!chest){chest={id:"weight-bridge-chest",...reward,locked:false,active:true,depth:(room.depth||0)+15,roomId:room.id};host.chests.push(chest)}else{chest.x=reward.x;chest.y=reward.y;chest.locked=false;chest.active=true;chest.depth=(room.depth||0)+15}chest.weightBridgeReward=true;chest.r114TrickTreatReward=true;
     const switchId="weight-bridge-rebuild-switch";
@@ -532,7 +551,7 @@ window.CCGSystems=(()=>{
       const side=optionalEntranceSide(room,gate),dx=side==="west"?1:side==="east"?-1:0,dy=side==="north"?1:side==="south"?-1:0;
       const cx=Math.floor(room.x+room.w/2),cy=Math.floor(room.y+room.h/2),spawn={x:cx-2*dx,y:cy-2*dy},landing={x:cx+2*dx,y:cy+2*dy};
       if(![spawn,landing].every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y))))continue;
-      const b=makeWeightBridge(world,host,room,gate,new Set(used));if(!b)continue;
+      const b=makeWeightBridge(world,host,room,gate,new Set(used),true);if(!b)continue;
       host.weightBridge=b;
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,landing,bridgeId:b.id,itemIds:[],collectedIds:[],complete:false};
       host.revision=(host.revision||0)+1;return spawn;

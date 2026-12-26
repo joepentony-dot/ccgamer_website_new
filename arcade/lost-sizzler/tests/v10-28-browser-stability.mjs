@@ -477,7 +477,9 @@ try{
     }
     await state.page.keyboard.press("Tab");
     await state.page.waitForFunction(()=>mode==="inventory"&&!document.getElementById("inventory-panel").classList.contains("hidden"));
-    await state.page.keyboard.press("Tab");
+    // In the guided combat lesson TAB inside inventory navigates accessible
+    // controls. Escape is the actual close owner (not retired tutorial TAB).
+    await state.page.keyboard.press("Escape");
     await state.page.waitForFunction(()=>mode==="playing"&&document.getElementById("inventory-panel").classList.contains("hidden"));
     // Real movement, damage and pickup owners; assisted positioning and
     // combat setup are explicit. No fixture completion or course flags set.
