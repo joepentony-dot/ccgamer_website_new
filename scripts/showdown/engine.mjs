@@ -42,10 +42,21 @@ const last = m => m.attempts.at(-1);
 
 // trusted publication receipt only; video IDs cannot recur in this tournament.
 export function openMatch(state, id, { openedAt, videoIds }) {
+  if(state?.voteSource!==undefined)fail('YouTube opening requires YouTube tournament');
+  if(!Array.isArray(videoIds)||videoIds.length<1||videoIds.length>2||!videoIds.every(videoId)||!unique(videoIds))fail('Invalid publication receipt');
+  return openAttempt(state,id,{openedAt,videoIds});
+}
+
+// Alternative source is explicitly fixture-only and locked for the tournament.
+// It is NOT activated by the website and must never masquerade as YouTube IDs.
+export function openWebsiteFixtureMatch(state,id,{openedAt}){
+  if(state?.voteSource!=='website-fixture'||!/^fixture-[a-z0-9-]{1,80}$/.test(state.id)||!state.entrants.every(k=>/^demo:[0-9]+$/.test(k)))fail('Website fixture source only');
+  return openAttempt(state,id,{openedAt,videoIds:[]});
+}
+function openAttempt(state,id,{openedAt,videoIds}){
   const next = structuredClone(state), m = getMatch(next, id);
   if (m.result || m.slots.some(x => !x) || (last(m) && last(m).status !== 'tie')) fail('Match not ready');
-  if (!time(openedAt) || !Array.isArray(videoIds) || videoIds.length < 1 || videoIds.length > 2 ||
-      !videoIds.every(videoId) || !unique(videoIds)) fail('Invalid publication receipt');
+  if(!time(openedAt))fail('Invalid opening time');
   if (last(m) && openedAt < last(m).closedAt) fail('Rematch precedes previous settlement');
   const used = next.matches.flatMap(x => x.attempts.flatMap(a => a.videoIds));
   if (videoIds.some(x => used.includes(x))) fail('Video already assigned');
@@ -79,6 +90,7 @@ export function tally(attempt, comments) {
 }
 
 export function settleMatch(state, id, { now, comments, snapshotComplete }) {
+  if(state?.voteSource!==undefined)fail('YouTube settlement requires YouTube tournament');
   const m=getMatch(state,id),a=last(m);
   if (!a || a.status !== 'open' || m.result) fail('No open attempt');
   if (!time(now) || now < a.deadline || snapshotComplete !== true) fail('Settlement not qualified');
