@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createTournament,openMatch,settleMatch} from './engine.mjs';
+import {createTournament,openMatch,settleMatch,openWebsiteFixtureMatch,expectedPreparedSettlement} from './engine.mjs';
 import {projectFixture} from './presentation.mjs';
 import {planMatch} from './production-plan.mjs';
 const H=3600000, vid='AAAAAAAAAAA', v2='BBBBBBBBBBB';
@@ -46,4 +46,24 @@ test('unready and already-open match blocked; rematch gets 24 hours',()=>{
  const opened=openMatch(s,'R1M1',{openedAt:0,videoIds:[vid]});assert.throws(()=>plan(grants(),opened));
  const tied=settleMatch(opened,'R1M1',{now:48*H,comments:[],snapshotComplete:true});
  assert.equal(plan(grants(),tied).hours,24);assert.equal(plan(grants(),tied).identity[2],2);
+});
+
+test('private voting copy differs by explicit draft source, neither activates voting',()=>{
+ const s=state(16),input={state:s,matchId:'R1M1',catalogue:entries(16),grants:grants(),reviewAt:1,plannedThrough:100};
+ const youtube=planMatch(input),website=planMatch({...input,draftVotingSource:'website-member'});
+ assert.equal(youtube.metadata.votingSource,'youtube-comments');assert.match(youtube.metadata.description,/One valid A or B comment/);
+ assert.equal(website.metadata.votingSource,'website-member');assert.match(website.metadata.description,/YouTube comments are discussion only and do not count/);
+ assert.match(website.metadata.pinnedComment,/Verified match link required/);assert.equal(website.metadata.deadline,null);
+ assert.equal(website.publishEnabled,false);assert.deepEqual(youtube.identity,website.identity);
+ assert.throws(()=>planMatch({...input,draftVotingSource:'both'}),/mismatch/);
+ assert.throws(()=>planMatch({...input,state:{...s,voteSource:'website-member'}}),/Unknown tournament/);
+ assert.equal(s.voteSource,undefined);
+});
+test('existing website fixture state cannot request YouTube copy and rematch uses 24h website copy',()=>{
+ const catalogue=entries(16).map((e,i)=>({...e,key:'demo:'+i})),g=grants().map((x,i)=>({...x,entrantKey:'demo:'+Math.floor(i/2)}));
+ const state={...createTournament({id:'fixture-cup',genre:'arcade',entrants:catalogue.map(e=>e.key)}),voteSource:'website-fixture'};
+ const input={state,matchId:'R1M1',catalogue,grants:g,reviewAt:1,plannedThrough:100};
+ assert.equal(planMatch(input).draftVotingSource,'website-member');assert.throws(()=>planMatch({...input,draftVotingSource:'youtube-comments'}),/mismatch/);
+ const opened=openWebsiteFixtureMatch(state,'R1M1',{openedAt:0}),tied=expectedPreparedSettlement(opened,'R1M1',{now:48*H,counts:{A:0,B:0}});
+ const p=planMatch({...input,state:tied});assert.equal(p.hours,24);assert.match(p.metadata.description,/24 hours/);
 });
