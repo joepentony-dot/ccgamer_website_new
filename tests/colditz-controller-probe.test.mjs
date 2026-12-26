@@ -536,3 +536,38 @@ test('host interaction before first neutral snapshot invalidates activation with
   assert.equal(f.events.length,before);
   assert.equal(f.sync.value,'0');
 });
+
+test('host handoff during prior release cannot advance displayed prisoner without a selection keydown',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8));
+  const control={closest:()=>control};
+  f.setOnEdge(e=>{
+    if(e.type==='keyup' && e.code==='Numpad6')
+      f.callbacks.get('focusin')({isTrusted:true,target:control});
+  });
+  f.poll(f.pad(0,0,[5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.equal(f.canceled(),1);
+  assert.equal(f.sync.value,'0'); // F2 never reached the guest surface.
+  f.setOnEdge(()=>{});
+  f.bridge.start(0); f.poll(f.pad(0,0,[5])); f.poll(f.pad());
+  f.poll(f.pad(0,0,[5]));
+  assert.equal(f.events.at(-1).code,'F2'); // no skipped prisoner.
+  assert.equal(f.sync.value,'1');
+});
+
+test('lifecycle interruption during first movement edge cannot commit an undelivered shoulder selection',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.setOnEdge(e=>{
+    if(e.type==='keydown' && e.code==='Numpad6') f.callbacks.get('blur')();
+  });
+  f.poll(f.pad(0.8,0,[5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.equal(f.canceled(),1);
+  assert.equal(f.sync.value,'0');
+  f.setOnEdge(()=>{});
+  f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.events.at(-1).code,'F2');
+});

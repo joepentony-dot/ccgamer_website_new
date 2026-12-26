@@ -159,8 +159,10 @@
     // genuinely observed neutral snapshot can re-arm shoulder selection.
     if (left !== lastLeft || right !== lastRight) shoulderKey = null;
     if (prisoner !== null && !button(9) && left !== right && !lastLeft && !lastRight) {
-      setPrisoner((prisoner + (right && !lastRight ? 1 : 3)) % 4);
-      shoulderKey = 'F' + (prisoner + 1);
+      // Plan the edge without advancing the displayed prisoner. A preceding
+      // release/movement dispatch may synchronously disarm this session.
+      // Commit the translated selection only when we reach its keydown.
+      shoulderKey = 'F' + ((prisoner + (right && !lastRight ? 1 : 3)) % 4 + 1);
     }
     // A conflicting chord releases any prior selection; require both buttons
     // to return to neutral before another prisoner switch can begin.
@@ -174,6 +176,9 @@
       if (stepSession !== session || !checkSurface()) return [];
     }
     for (const code of desired) if (!active.has(code)) {
+      // This describes the selection edge sent, not guest acceptance. Do
+      // not advance the baseline for an edge skipped by earlier handoff.
+      if (/^F[1-4]$/.test(code)) setPrisoner(Number(code[1]) - 1);
       active.add(code);
       emit(code,true);
       if (stepSession !== session || !checkSurface()) return [];
