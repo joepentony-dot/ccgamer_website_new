@@ -10,7 +10,7 @@ export async function withStagedMatch({root,matchId,readCurrent,clock,through,co
   const input=await readCurrent();
   if(!revision(input?.stateRevision)||!revision(input?.rightsRevision)||!input.state)fail('Missing revision proof');
   const at=clock(),audit=auditMediaRights(input.catalogue,input.ledger,{at,through});
-  const plan=planMatch({state:input.state,matchId,catalogue:audit.eligible,grants:audit.grants,reviewAt:at,plannedThrough:through});
+  const plan=planMatch({state:input.state,matchId,catalogue:audit.eligible,grants:audit.grants,reviewAt:at,plannedThrough:through,draftVotingSource:input.draftVotingSource});
   // Bind authoritative revisions, match+asset identities and rights grants; time itself may advance.
   const {reviewAt,...stable}=plan;
   return {plan,signature:JSON.stringify([input.stateRevision,input.rightsRevision,stable,audit.grants])};
