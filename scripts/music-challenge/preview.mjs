@@ -1,10 +1,17 @@
-import {FIXTURES} from './fixture-signals.mjs';
+import {FIXTURES,FIXTURE_MODES,fixtureLabel} from './fixture-signals.mjs';
 import {createSessionClient} from './session-client.mjs';
 const byId=id=>document.getElementById(id);
 const start=byId('start'),replay=byId('replay'),hint=byId('hint'),next=byId('next');
 const status=byId('status'),answers=byId('answers'),samples=byId('samples');
 const client=createSessionClient();
-let state,context,playback=[],timer,busy=false,previousKey,requestId,closed=false,pending;
+let state,context,playback=[],timer,busy=false,previousKey,requestId,closed=false,pending,requestMode;
+const modeInputs=[...document.querySelectorAll('input[name="mode"]')];
+const selectedMode=()=>modeInputs.find(input=>input.checked)?.value??'game';
+function updateMode(mode){
+  for(const input of modeInputs)input.checked=input.value===mode;
+  byId('mode-title').textContent=FIXTURE_MODES[mode].label;
+  for(const button of samples.children){const f=FIXTURES.find(x=>x.id===button.dataset.id);button.textContent=fixtureLabel(f,mode)+' — '+f.pulses+' pulse'+(f.pulses===1?'':'s');}
+}
 function stopSound(){
   for(const node of playback){try{node.stop();}catch{}}
   playback=[];
@@ -29,6 +36,7 @@ function playSignal({pulses,frequency}){
 function controls(){
   const playing=state?.phase==='playing',revealed=state?.phase==='revealed';
   start.disabled=busy||Boolean(playing||revealed);
+  for(const input of modeInputs)input.disabled=busy||Boolean(playing||revealed)||Boolean(requestId);
   start.textContent=state?.phase==='finished'?'Play again':'Start challenge';
   next.disabled=busy||!revealed;next.textContent=state?.round===state?.total?'See result':'Next round';
   replay.disabled=hint.disabled=busy||!playing;
@@ -37,7 +45,7 @@ function controls(){
 }
 function render(value){
   if(closed)return;
-  state=value;
+  state=value;updateMode(state.mode);
   byId('round').textContent='Round '+state.round+' / '+state.total;
   byId('score').textContent='Score '+state.score;
   byId('time').textContent=Math.ceil(state.remainingMs/1000)+'s';byId('timer').value=state.remainingMs;
@@ -45,7 +53,7 @@ function render(value){
   if(key!==previousKey){
     previousKey=key;
     if(state.phase==='playing'){
-      status.textContent='Which fictional game uses this signal?';
+      status.textContent=FIXTURE_MODES[state.mode].prompt;
       const selected=state;
       answers.replaceChildren(...state.options.map(option=>{
         const button=document.createElement('button');button.textContent=option.title;button.dataset.id=option.id;
@@ -53,11 +61,11 @@ function render(value){
       }));
     }else{
       stopSound();
-      for(const b of answers.children)if(b.dataset.id===state.result?.correctId)b.dataset.correct='true';
+      for(const b of answers.children){if(b.dataset.id===state.result?.correctId)b.dataset.correct='true';if(b.dataset.id===state.result?.answer)b.dataset.chosen='true';}
       if(state.phase==='revealed')status.textContent=(state.result.answer===null?'Time up. ':state.result.correct?'Correct! ':'Not quite. ')+state.result.correctTitle+' • +'+state.result.points+' points';
       if(state.phase==='finished'){
         status.textContent='Finished! '+state.receipt.score+' practice points. No score submitted.';
-        requestId=null;answers.replaceChildren();clearInterval(timer);timer=null;
+        requestId=null;requestMode=null;answers.replaceChildren();clearInterval(timer);timer=null;
       }
     }
   }
@@ -65,7 +73,7 @@ function render(value){
   if(!timer&&state.phase!=='finished')timer=setInterval(()=>run(async()=>render(await client.read(state)),true),350);
 }
 function resetExpired(){
-  state=null;previousKey=null;requestId=null;clearInterval(timer);timer=null;stopSound();
+  state=null;previousKey=null;requestId=null;requestMode=null;clearInterval(timer);timer=null;stopSound();
   answers.replaceChildren();byId('round').textContent='Round — / 5';byId('score').textContent='Score 0';
   byId('time').textContent='15s';byId('timer').value=15000;
 }
@@ -91,12 +99,14 @@ if(location.hostname!=='127.0.0.1'){
   start.disabled=true;status.textContent='Development rehearsal is available on loopback only.';
 }else{
   for(const f of FIXTURES){
-    const button=document.createElement('button');button.textContent=f.title+' — '+f.pulses+' pulse'+(f.pulses===1?'':'s');
+    const button=document.createElement('button');button.dataset.id=f.id;
     button.onclick=()=>run(async()=>{await prepareAudio();playSignal(f);});samples.append(button);
   }
+  updateMode('game');
+  for(const input of modeInputs)input.onchange=()=>{updateMode(selectedMode());};
   start.onclick=()=>run(async()=>{
     try{await prepareAudio();}catch{} // text cue remains available without WebAudio
-    requestId??=crypto.randomUUID();render(await client.start(requestId));await playRound();
+    if(!requestId){requestId=crypto.randomUUID();requestMode=selectedMode();}render(await client.start(requestId,requestMode));await playRound();
   });
   next.onclick=()=>run(async()=>{try{await prepareAudio();}catch{}render(await client.next(state));await playRound();});
   replay.onclick=()=>run(async()=>{await prepareAudio();await playRound();});

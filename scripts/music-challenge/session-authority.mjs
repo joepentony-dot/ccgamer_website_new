@@ -3,6 +3,7 @@
 import {randomInt, randomUUID} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {createFixtureChallenge, ROUND_MS, PUBLIC_RELEASE_ENABLED} from './engine.mjs';
+import {validFixtureMode} from './fixture-signals.mjs';
 
 export const SESSION_TTL_MS = 5 * 60 * 1000;
 export const MAX_SESSIONS = 256;
@@ -94,7 +95,7 @@ export function createSessionAuthority({
     // right-answer index, other sessions or internal idempotency records.
     return Object.freeze({
       sessionId:session.id,roundToken:session.roundToken,
-      phase:state.phase,round:state.round,total:state.total,
+      mode:state.mode,phase:state.phase,round:state.round,total:state.total,
       remainingMs:state.remainingMs,score:state.score,
       options:state.phase==='playing'?state.options:Object.freeze([]),result,
       receipt:state.phase==='finished'?session.receipt:null,
@@ -104,17 +105,18 @@ export function createSessionAuthority({
   function token(session,roundToken) {
     if(!validId(roundToken)||roundToken!==session.roundToken)deny('STALE_ROUND');
   }
-  function start(context,requestId) {
+  function start(context,requestId,mode='game') {
     const {key,at}=prepare(context);
     if(!validId(requestId))deny('INVALID_REQUEST_ID');
+    if(!validFixtureMode(mode))deny('INVALID_MODE');
     const requestKey=key+':'+requestId;
     const prior=requests.get(requestKey);
-    if(prior)return current(sessions.get(prior));
+    if(prior){const session=sessions.get(prior);if(session.mode!==mode)deny('REQUEST_MODE_CONFLICT');return current(session);}
     if(active.has(key))deny('SESSION_ACTIVE');
     if(sessions.size>=maxSessions)deny('CAPACITY_REACHED');
-    const id=randomUUID(),engine=createFixtureChallenge({random,clock:now,rounds:5});
+    const id=randomUUID(),engine=createFixtureChallenge({random,clock:now,rounds:5,mode});
     engine.next();
-    const session={id,owner:key,requestKey,expiresAt:at+SESSION_TTL_MS,
+    const session={id,owner:key,requestKey,mode,expiresAt:at+SESSION_TTL_MS,
       engine,roundToken:randomUUID(),settled:new Map(),receipt:null,receiptAcknowledged:false};
     sessions.set(id,session);requests.set(requestKey,id);active.set(key,id);
     return current(session);

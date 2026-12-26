@@ -49,9 +49,10 @@ export async function startRehearsal({port=0,clock=Date.now,authorityClock,rando
       if(req.method!=='POST'||!commands.has(command))return send(404,{error:'NOT_FOUND'});
       if(req.headers.origin!==origin)return send(403,{error:'ORIGIN_REQUIRED'});
       if(req.headers['content-type']!=='application/json')return send(415,{error:'CONTENT_TYPE'});
-      const fields=commands.get(command),chunks=[];let bytes=0;
+      let fields=commands.get(command);const chunks=[];let bytes=0;
       for await(const chunk of req){bytes+=chunk.length;if(bytes>2048){send(413,{error:'TOO_LARGE'});return;}chunks.push(chunk);}
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'INVALID_JSON'});}
+      if(command==='start'&&body&&Object.hasOwn(body,'mode'))fields=['requestId','mode'];
       if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==fields.length||
         !fields.every(field=>Object.hasOwn(body,field)&&typeof body[field]==='string'))return send(400,{error:'INVALID_COMMAND'});
       send(200,authority[command](cookie(req),...fields.map(field=>body[field])));

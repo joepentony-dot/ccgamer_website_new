@@ -8,7 +8,7 @@ const server=await startRehearsal();
 let browser;
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
-  for(const width of [390,1280]){
+  for(const width of [320,390,1280]){
     const page=await browser.newPage({viewport:{width,height:850}});
     const failures=[],external=[];
     page.on('pageerror',error=>failures.push(error.message));
@@ -32,13 +32,21 @@ try{
     await page.getByRole('button',{name:'See result'}).click();
     await page.getByText(/No score submitted/).waitFor();
     assert.match(await page.locator('#status').textContent(),/No score submitted/);
+    await page.getByRole('radio',{name:'Guess the Composer'}).check();
+    await page.getByRole('heading',{name:'Guess the Composer',exact:true}).waitFor();
     await page.getByRole('button',{name:'Play again'}).click();
     await page.getByText('Score 0',{exact:true}).waitFor();
     assert.equal(await page.locator('#score').textContent(),'Score 0');
     assert.equal(await page.locator('#round').textContent(),'Round 1 / 5');
+    await page.getByRole('button',{name:'Show text cue'}).click();
+    await page.getByText(/Text cue:/).waitFor();
+    const composerPulses=Number((await page.locator('#status').textContent()).match(/(\d+) pulse/)[1]);
+    const composer=(await page.locator('#samples button').allTextContents())[composerPulses-1].split(' — ')[0];
+    await page.locator('#answers').getByRole('button',{name:composer}).click();
+    await page.getByText(/Correct!/).waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(failures,[]);assert.deepEqual(external,[]);
     await page.close();
-    console.log(width+'px: five rounds, actual WebAudio invocation, replay, answer, result, reset, no external requests/errors or horizontal overflow PASS');
+    console.log(width+'px: five rounds, actual WebAudio invocation, replay, answer, result, composer mode switch, no external requests/errors or horizontal overflow PASS');
   }
 }finally{await browser?.close();await server.close();}

@@ -11,7 +11,7 @@ export function createSessionClient({fetcher=globalThis.fetch.bind(globalThis)}=
     return data;
   }
   const pair=state=>({sessionId:state.sessionId,roundToken:state.roundToken});
-  return Object.freeze({start:requestId=>request('start',{requestId}),resume:()=>request('resume',{}),
+  return Object.freeze({start:(requestId,mode='game')=>request('start',{requestId,mode}),resume:()=>request('resume',{}),
     read:state=>request('read',{sessionId:state.sessionId}),cue:state=>request('cue',pair(state)),
     answer:(state,choiceId)=>request('answer',{...pair(state),choiceId}),next:state=>request('next',pair(state))});
 }

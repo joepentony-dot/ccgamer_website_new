@@ -1,7 +1,7 @@
 // Local fixture rehearsal only. No production audio, identity or ranking.
 export const PUBLIC_RELEASE_ENABLED = false;
 export const ROUND_MS = 15000;
-import {FIXTURES} from './fixture-signals.mjs';
+import {FIXTURES,validFixtureMode,fixtureLabel} from './fixture-signals.mjs';
 export {FIXTURES};
 
 function shuffle(items, random) {
@@ -15,7 +15,8 @@ function shuffle(items, random) {
   return result;
 }
 
-export function createFixtureChallenge({ random = Math.random, clock = () => performance.now(), rounds = 5 } = {}) {
+export function createFixtureChallenge({ random = Math.random, clock = () => performance.now(), rounds = 5, mode = 'game' } = {}) {
+  if(!validFixtureMode(mode))throw new RangeError('Invalid challenge mode');
   if (!Number.isInteger(rounds) || rounds < 1 || rounds > FIXTURES.length) throw new RangeError('Invalid round count');
   const deck = shuffle(FIXTURES, random).slice(0, rounds).map(correct => ({
     correct, options: shuffle([correct, ...shuffle(FIXTURES.filter(f => f !== correct), random).slice(0, 3)], random)
@@ -31,7 +32,7 @@ export function createFixtureChallenge({ random = Math.random, clock = () => per
     const correct = answer === deck[index].correct.id;
     const points = correct ? 100 + Math.floor(Math.max(0, ROUND_MS - elapsed) / 1000) : 0;
     score += points;
-    result = Object.freeze({ answer, correctId: deck[index].correct.id, correctTitle: deck[index].correct.title, correct, points });
+    result = Object.freeze({ answer, correctId: deck[index].correct.id, correctTitle: fixtureLabel(deck[index].correct,mode), correct, points });
     phase = 'revealed';
   }
   function tick() {
@@ -40,9 +41,9 @@ export function createFixtureChallenge({ random = Math.random, clock = () => per
   }
   function snapshot() {
     const round = deck[index];
-    return Object.freeze({ phase, round: index + 1, total: rounds, score,
+    return Object.freeze({ mode, phase, round: index + 1, total: rounds, score,
       remainingMs: phase === 'playing' ? Math.max(0, deadline - now()) : 0,
-      options: round ? Object.freeze(round.options.map(({id,title}) => Object.freeze({id,title}))) : Object.freeze([]),
+      options: round ? Object.freeze(round.options.map(f => Object.freeze({id:f.id,title:fixtureLabel(f,mode)}))) : Object.freeze([]),
       result, eligibleForSubmission: false });
   }
   function next() {

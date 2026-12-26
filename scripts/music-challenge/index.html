@@ -10,15 +10,29 @@
 </head>
 <body>
 <main>
-<header><p class="brand">CCG / MUSIC CHALLENGE</p><h1>Guess the Game</h1><p>Development rehearsal: fictional game names and original test signals, not real game soundtracks. Scores are calculated by the local rehearsal server and are never submitted to a leaderboard.</p></header>
-<section aria-labelledby="practice-heading"><h2 id="practice-heading">Learn the test signals</h2><p>Listen to each signal or use its pulse count as a clue.</p><div id="samples" class="grid"></div></section>
-<section aria-labelledby="game-heading" class="game"><h2 id="game-heading">Five-round challenge</h2>
+<header class="masthead">
+<div class="brand"><span class="spectrum" aria-hidden="true"></span> CCG / MUSIC CHALLENGE</div>
+<h1 id="mode-title">Guess the Game</h1>
+<p>Listen, identify and beat the clock.</p>
+<p class="notice">Practice rehearsal · fictional games and composers · original test signals only · no leaderboard submissions</p>
+</header>
+<div class="layout">
+<section aria-labelledby="game-heading" class="game">
+<div class="game-head"><h2 id="game-heading">Five-round challenge</h2><span class="practice-tag">Practice</span></div>
+<fieldset id="modes" class="modes">
+<legend>Challenge mode</legend>
+<label><input type="radio" name="mode" value="game" checked><span>Guess the Game</span></label>
+<label><input type="radio" name="mode" value="composer"><span>Guess the Composer</span></label>
+</fieldset>
 <div class="stats"><span id="round">Round — / 5</span><span id="score">Score 0</span><span id="time">15s</span></div>
 <progress id="timer" max="15000" value="15000" aria-label="Time remaining"></progress>
-<p id="status" role="status" aria-live="polite">Ready to play.</p>
+<div class="signal-panel"><div class="signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p id="status" role="status" aria-live="polite">Ready to play.</p></div>
 <div class="controls"><button id="start">Start challenge</button><button id="replay" disabled>Replay signal</button><button id="hint" disabled>Show text cue</button><button id="next" disabled>Next round</button></div>
 <div id="answers" class="grid" aria-label="Answer choices"></div>
 </section>
+<aside aria-labelledby="practice-heading" class="samples-panel"><h2 id="practice-heading">Signal library</h2><p>Learn the fictional names before starting. Listen or read the pulse count.</p><div id="samples" class="grid"></div></aside>
+</div>
 </main>
 </body>
 </html>

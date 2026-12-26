@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge second mode and responsive presentation (draft #3460)
+
+- Same draft, prior head `cbb235607bd9609649157b2d55469c737b3a51b5`, current main unchanged. Guess the Composer fictional fixture mode with authoritative session-bound selection, retro responsive loopback UI, mode switching and 68/68 Node tests. Native browser remains unavailable; no real audio, rank, public layout, route, database or schedule. See [workstream](ai-work/music-challenge.md).
+
 ## 26 December 2026 — Music Challenge private rank admission rehearsal (draft #3460)
 
 - Same draft, reconciled via merge parent with storage-qualified main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5`; all non-overlapping changes retained. Separate synthetic-only SQLite admission transaction, exact existing-member/qualification binding, atomic retry/evidence-replay protection and private best-score Top 10 with shared ties. 63/63 combined Node tests including independent worker race. No real rank, auth, audio, backend installation, public route or schedule. See [workstream](ai-work/music-challenge.md).
