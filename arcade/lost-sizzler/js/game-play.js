@@ -500,6 +500,7 @@ function r382ContractCatalogue(floor){
     mirrorSeals:["The Mirror Maze Seals","mirrorSeals",4,"Shoot the four numbered mirror seals in the shown order. A wrong shot resets the sequence.","The maze's arcane seals respond to a prescribed sequence. Read the order before firing; a mistake awakens a guard.",9,"head","Mirrorguard Crown"],
     merchantEscort:["Safe Passage for the Merchant","merchantEscort",1,"Find the stranded merchant and escort them into a sanctuary.","A travelling merchant is trapped beyond the safe halls. Stay close and guide them to a lit sanctuary.",6,"feet","Caravan Guard Boots"],
     prismSurvey:["The Last Lightkeepers","prismSurvey",3,"With a lit torch, step onto each paired Gloom Prism just after its charge ends.","The prisms pulse in turns. Take a lit torch and inspect all three pairs in their recovery intervals. Return with your findings.",9,"trinket","Lightkeeper Charm"],
+    twilightHunt:["The Twilight Hunters","twilightHunt",2,"Defeat the marked Frost Weaver and Lantern Revenant.","Two hunters threaten the expedition: one freezes the passages and the other steals our light. Find and defeat the two marked creatures before returning.",9,"head","Twilight Hunter Circlet"],
     rooms:["The Uncharted Halls","rooms",3,"Survey three unexplored chambers beyond the sanctuary.","Our maps have blank spaces. Visit the unexplored halls and return with knowledge of what lies beyond.",4,"feet","Cartographer Boots"]
   };
   const preferences={
@@ -516,7 +517,7 @@ function r382ContractCatalogue(floor){
   const trials=["relicSeals","cryptBraziers","forgeValves","oathbreakers","mirrorSeals"];
   const rare=["brake","sluice","stone","runes","expedition","boulder","nest","merchantEscort"];
   const preferred=preferences[base.name]||[];
-  const order=[...new Set([...trials,"prismSurvey",...preferred.filter(k=>rare.includes(k)),...rare,...preferred,...Object.keys(adventures)])];
+  const order=[...new Set([...trials,"prismSurvey","twilightHunt",...preferred.filter(k=>rare.includes(k)),...rare,...preferred,...Object.keys(adventures)])];
   return order.map(key=>{
     const [title,stat,goal,task,brief,gold,slot,rewardName]=adventures[key];
     const rarity=floor>=11?"GOLD MEDAL":floor>=6||key==="wardens"?"SIZZLER":"UNCOMMON";
@@ -565,6 +566,16 @@ function r382ContractTargets(hostState,stat){
   if(stat==="prismSurvey")return r492PrismSurveyTargets(hostState);
   if(!hostState)return [];
   const targets=(rows,done,valid=()=>true)=>(rows||[]).filter(q=>q&&q.id!=null&&valid(q)).map(q=>({id:String(q.id),done:done(q),roomId:q.roomId,...(Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)?{x:q.x,y:q.y}:{}),label:q.championName?(window.CCGDungeonEnemyIdentity?.label?.(q)||q.championName):null}));
+  if(stat==="twilightHunt"){
+    // Bind only original standard actors; mandatory, named or encounter-owned
+    // enemies must never be repurposed. Reject ambiguous IDs across the host.
+    const enemies=hostState.enemies||[],counts=new Map();
+    for(const e of enemies)if(e?.id!=null){const id=String(e.id);counts.set(id,(counts.get(id)||0)+1)}
+    return targets(enemies,e=>e.alive===false,e=>/^e\d+$/.test(String(e.id))&&counts.get(String(e.id))===1&&
+      ["frostWeaver","lanternRevenant"].includes(e.kind)&&typeof e.alive==="boolean"&&
+      !e.champion&&!e.guardian&&!e.follower&&!e.sigilDefender&&!e.exitWarden&&!e.r115TrialTarget&&!e.bridgeThief&&!e.spiderNestId&&!e.skeletonHordeId)
+      .map(row=>{const kind=enemies.find(e=>String(e.id)===row.id).kind;return {...row,kind,label:kind==="frostWeaver"?"Frost Weaver":"Lantern Revenant"}});
+  }
   if(stat==="wardens")return targets(hostState.enemies,q=>q.alive===false,q=>typeof q.alive==="boolean"&&(q.sigilDefender===true||(hostState.sigilDefenderIds||[]).includes(q.id)));
   if(stat==="arena"||stat==="timed")return targets(stat==="arena"?hostState.arenas:hostState.timedRooms,q=>q.cleared===true);
   if(stat==="champions")return targets(hostState.enemies,q=>q.alive===false,q=>typeof q.alive==="boolean"&&q.champion&&!q.deathStalker&&!q.voidStalker);
@@ -763,6 +774,14 @@ function r350ContractOffer(floor,hostState,worldState,history=[],currentRoom=nul
     if(spec.stat==="champions"){
       const independent=new Set((hostState.enemies||[]).filter(q=>q.champion&&q.alive===true&&!q.sigilDefender&&!q.exitWarden&&!q.bridgeThief&&!q.r115TrialTarget&&!q.skeletonHordeId&&!q.spiderNestId).map(q=>String(q.id)));
       remaining=remaining.filter(q=>independent.has(q.id));
+    }
+    if(spec.stat==="twilightHunt"){
+      if(floor!==12)continue;
+      // Never substitute two of the same species, an already defeated actor,
+      // or an unreachable target. Accepted IDs are then fixed by the ledger.
+      const pair=["frostWeaver","lanternRevenant"].map(kind=>remaining.find(row=>row.kind===kind));
+      if(pair.some(row=>!row))continue;
+      remaining=pair;
     }
     if(spec.stat==="boulder"&&hostState.boulderTrap?.triggered)continue;
     if(spec.stat==="merchantEscort"&&hostState.r307Merchant?.phase!=="waiting")continue;

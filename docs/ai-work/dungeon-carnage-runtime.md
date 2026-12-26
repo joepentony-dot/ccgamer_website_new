@@ -1,3 +1,7 @@
+## R492 Twilight Hunters development checkpoint — 26 December 2026
+
+Development only. Parent `2b743f2341fe55f92b391f75f89eff503e289a05`. Adds one optional Floor 12 contract for one individually marked Frost Weaver and one Lantern Revenant. It is offered only when both are alive, independently reachable, standard generated actors with unambiguous IDs; unrelated kills, mandatory actors and already defeated targets do not satisfy it. Existing journal, claim transaction, full inventory refusal and reward deduplication are reused. Reward: Twilight Hunter Circlet and 9 Gold. No new enemy or standalone encounter count. Actual-source isolated V8 execution (Node test API adapters, not native Node or Chromium): R477 482 assertions, R479 223 assertions, prism survey 377 assertions; 12/12 generated Floor 12 layouts offered the new contract naturally. All three targeted suites passed. Original source fails expanded catalogue assertion (27 != 28). Full native qualification, review and release remain pending. Preserve R491 live protected release, R492 prior additions, £0, no public unlock or competing branch.
+
 ## 26 December 2026 — R492 Frost Weaver (development only)
 
 ## R492 Lantern Revenant development checkpoint — 26 December 2026
