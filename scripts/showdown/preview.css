@@ -40,3 +40,9 @@ button#reveal{background:var(--cyan);color:#071b25;border-color:var(--cyan);font
 .hall-row strong{color:var(--amber)}.hall-row span{color:#b5c2db;font-size:.78rem}
 .seed-list{columns:3;max-height:220px;overflow:auto;color:#c5d5ee;font-size:.86rem;padding-left:26px}.seed-list li{break-inside:avoid;padding:4px}
 @media(max-width:640px){.seed-list{columns:1}}
+
+.prediction-label{display:grid;gap:5px;max-width:240px;color:#b5c2db;font-size:.85rem}
+#prediction-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:8px}
+#prediction-stats .place span{font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums}
+#predict-a:not(:disabled){border-color:var(--cyan)}#predict-b:not(:disabled){border-color:var(--amber)}
+#prediction-milestones{color:#c5d5ee;font-size:.88rem;padding-left:22px}
