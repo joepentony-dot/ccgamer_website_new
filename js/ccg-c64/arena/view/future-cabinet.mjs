@@ -1,7 +1,7 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
 import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_rate_limit_v4';
 import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261221_aztec_stage7_candidate_v1";
-import {createLocalDiskBootController,LOCAL_AZTEC_DISK_SHA256} from '../../core/media/local-disk-boot.mjs';
+import {createLocalDiskBootController,LOCAL_AZTEC_DISK_SHA256} from '../../core/media/local-disk-boot.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2';
 const localAztecDiskProfile=Object.freeze({key:'aztec-challenge',title:'Aztec Challenge',sha256:LOCAL_AZTEC_DISK_SHA256,localOnly:true});
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
@@ -34,7 +34,7 @@ function loadStyle(doc){
 export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,aztecPilotEnabled=false,
   loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261221_aztec_private_pilot_v1'),
   loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_arena_membership_v1'),
-  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261226_aztec_vermin_d6_v2')}) {
+  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   // A local upload has no catalogue/ranked identity. Re-verify the exact disk
   // even when the normal loader has already qualified its boot sequence.
@@ -43,7 +43,7 @@ export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCu
     : await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
   const aztec=profile.key==='aztec-challenge'
-    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261226_aztec_owner_d64_local_v1')).createAztecLocalAttempt(profile.localOnly?{localDiagnosticMediaSha256:profile.sha256}:undefined)
+    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2')).createAztecLocalAttempt(profile.localOnly?{localDiagnosticMediaSha256:profile.sha256}:undefined)
     :null;
   if(!isCurrent())return null;
   const link=await load(doc);

@@ -4,7 +4,7 @@ import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_c
 import { SidBrowserAudio } from "./core/sid/sid-browser-audio.js";
 import { KEY_MAP, CHAR_MAP } from "./core/cia.js";
 import { D64, d64Variant } from "./core/media/d64.js";
-import { createLocalDiskBootController, isLocalDirectoryBootCandidate } from "./core/media/local-disk-boot.mjs";
+import { createLocalDiskBootController, isLocalDirectoryBootCandidate } from "./core/media/local-disk-boot.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2";
 import { G64, isG64 } from "./core/media/g64.js";
 import { GameVault, encodeGameVaultBackup, decodeGameVaultBackup } from "./game-vault.js";
 import { mountCatalogueBrowser } from "./catalogue-browser.js?ccg_rev=20261016_publisher_year_filters_v1";
@@ -217,7 +217,7 @@ const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
 // The verified local disk uses the existing cabinet and first-final reader.
 // This path never carries a catalogue identity or ranked/pilot admission.
-async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v1")) {
+async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2")) {
   if (!screenStage || !running || !machine || mountedDisk?.kind !== "d64" ||
       mountedCartridge || mountedTape || !localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) return;
   const generation = arenaPreviewGeneration, target = machine, revision = localDiskBoot.revision;
@@ -269,7 +269,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,

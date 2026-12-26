@@ -1,4 +1,4 @@
-import {createAztecFirstGauntletBoundary} from './first-gauntlet-boundary.mjs?ccg_rev=20261226_aztec_vermin_d6_v2';
+import {createAztecFirstGauntletBoundary} from './first-gauntlet-boundary.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2';
 
 // Local display only. A continuation keeps the first five-life result.
 // Never grant a receipt or infer a fresh ranked attempt from a scorecard.

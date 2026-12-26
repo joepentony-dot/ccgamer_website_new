@@ -162,4 +162,35 @@ test('owner disk stage-progression fixtures are exact ordinary joystick events o
  assert.equal(stairs.offset,g.expected.frame-7005);assert.equal(stairs.inputs.length,58);
  valid(stairs.inputs,g.expected.frame+1,stairs.expected.endFrame,[0,1,2,4,8,16]);
  assert.deepEqual(stairs.expected,{live:5397,fifth:8401,finalFrame:8430,score:1260,level:2,stableFrames:25,endFrame:9220});
+ const cleared=read('aztec-owner-d64-stairs-clear-native-input.json','5fa94295a0ac8a6decbd4d118b46e71245ae31859def66e707c5841edd073d54');
+ assert.equal(cleared.mediaSha256,digest);assert.equal(cleared.gauntletFixtureSha256,gauntletPin);
+ assert.equal(cleared.inputs.length,154);valid(cleared.inputs,g.expected.frame+1,cleared.expected.endFrame,[0,1,2,4,8,16]);
+ assert.deepEqual(cleared.expected,{live:5397,firstCard:10899,frame:10923,level:3,phase:1,score:2300,deaths:3,stableFrames:25,endFrame:10923});
+});
+
+// Test the release URLs, including both the local and the unmodified ranked
+// call chains that share the boundary. A new SW namespace alone does not
+// guarantee that an already cached dynamic-import URL is fresh.
+test('local disk release pins the complete emulator and Aztec import chain',()=>{
+ const rev='20261226_aztec_owner_d64_local_v2';
+ const src=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const paths=[
+  ['emulator/c64/index.html','/js/ccg-c64/coi-bootstrap.js'],
+  ['js/ccg-c64/coi-bootstrap.js','/js/ccg-c64/app.js'],
+  ['js/ccg-c64/app.js','./core/media/local-disk-boot.mjs'],
+  ['js/ccg-c64/app.js','./arena/view/future-cabinet.mjs',2],
+  ['js/ccg-c64/arena/view/future-cabinet.mjs','../../core/media/local-disk-boot.mjs'],
+  ['js/ccg-c64/arena/view/future-cabinet.mjs','../games/aztec-challenge/local-attempt.mjs'],
+  ['js/ccg-c64/arena/view/future-cabinet.mjs','../games/aztec-challenge/ranked-cabinet.mjs'],
+  ['js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs','./first-gauntlet-boundary.mjs'],
+  ['js/ccg-c64/arena/games/aztec-challenge/ranked-cabinet.mjs','./native-ranked-controller.mjs'],
+  ['js/ccg-c64/arena/games/aztec-challenge/native-ranked-controller.mjs','./ranked-observer.mjs'],
+  ['js/ccg-c64/arena/games/aztec-challenge/ranked-observer.mjs','./first-gauntlet-boundary.mjs'],
+ ];
+ for(const [p,path,count=1] of paths){
+  const text=src(p);assert.equal(text.split(path+'?ccg_rev='+rev).length-1,count,p);
+  assert(!text.includes('20261226_aztec_vermin_d6_v2'),p);
+  assert(!text.includes('20261226_aztec_owner_d64_local_v1'),p);
+ }
+ assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-26-public-code-v360";/);
 });
