@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge catalogue and rights gate (draft #3460)
+
+- Same draft branch; exact prior head `20ecd9228990033101adcef90f9bf073652572ab`, main unchanged. Pinned canonical 669 games audited, zero approved soundtrack grants for website/livestream/YouTube. Offline strict rights eligibility and question-pool adapter, 20/20 local combined Node tests. No public route, audio fetch, rights assertion, ranking, deployment or schedule. Independent review and native browser qualification remain open. See [workstream](ai-work/music-challenge.md).
+
 ## 26 December 2026 — Music Challenge fixture rehearsal (draft only)
 
 - First isolated five-round Guess the Game fixture candidate based on `1dea45b702a99837c30379a5a1744283df3d1932`; see [Music Challenge workstream](ai-work/music-challenge.md). Fictional titles and original test signals only, 8/8 local Node tests; native Chromium unavailable. No public route, audio rights approval, score writes, deployment, schedule or paid expenditure. Master Control release coordination and independent exact-head qualification required.
