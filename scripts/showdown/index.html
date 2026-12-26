@@ -16,10 +16,19 @@
 </header>
 <section class="controls" aria-label="Demo controls">
   <label>Entrants <select id="size"><option value="16">16 games</option><option value="32">32 games</option><option value="64">64 games</option></select></label>
+  <label>Vote duration <select id="hours"><option value="24">24 hours</option><option value="48" selected>48 hours</option><option value="72">72 hours</option></select></label>
   <label>Round <select id="round"></select></label>
   <button id="reveal">Reveal next result</button><button id="tie">Simulate tie</button><button id="finish">Finish demo</button><button id="reset">Reset</button>
 </section>
 <p id="status" role="status" aria-live="polite">Synthetic rehearsal — no real games, votes or media.</p>
+<section class="operator" aria-label="Local tournament administration">
+<h2>Match administration</h2><p id="queue-summary" role="status"></p>
+<div class="controls"><label>Match <select id="operator-match"></select></label>
+<button id="operator-open">Open fixture vote</button><button id="operator-deadline">Advance to deadline</button>
+<button id="operator-a">Reveal A winner</button><button id="operator-b">Reveal B winner</button><button id="operator-tie">Reveal tie</button></div>
+<h3>Broadcast overlay rehearsal</h3><section id="overlay" aria-label="Broadcast overlay preview"></section>
+</section>
+<section id="history" class="operator" hidden></section>
 <section id="podium" aria-label="Final standings" hidden></section>
 <section id="bracket" aria-label="Tournament bracket" tabindex="0"></section>
 <footer>Local fixture only · no uploads, rankings, accounts or live voting.</footer>
