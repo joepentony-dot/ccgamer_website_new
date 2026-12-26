@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {webcrypto} from 'node:crypto';
+import {createContext,runInContext} from 'node:vm';
+import {createLocalDiskBootController,isLocalDirectoryBootCandidate} from '../js/ccg-c64/core/media/local-disk-boot.mjs';
+import {D64,d64Variant} from '../js/ccg-c64/core/media/d64.js';
+const digest='f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94';
+const candidate={type:'d64',name:'synthetic.d64',freshBoot:true,bytes:new Uint8Array(174848),sourceKey:null,gameKey:null};
+const ordinary='LOAD"*",8,1\r', selected='LOAD"-AZTEC CHALLENGE",8,1\r';
+// A synthetic digest response tests the boundary, never the actual disk hash.
+const matching=()=>Uint8Array.from(Buffer.from(digest,'hex')).buffer;
+test('only a fresh exact-size local D64 can be hashed, never a filename/catalogue/saved-game claim',async()=>{
+ let calls=0;const controller=createLocalDiskBootController({subtle:{async digest(alg,b){calls++;assert.equal(alg,'SHA-256');assert.equal(b,candidate.bytes);return matching();}}});
+ for(const patch of [{type:'crt'},{type:'d71'},{freshBoot:false},{freshBoot:undefined},{sourceKey:'library:aztec'},{gameKey:'library:aztec'},{bytes:new Uint8Array(174849)}]){
+  const x={...candidate,...patch};assert.equal(isLocalDirectoryBootCandidate(x),false);assert.equal(await controller.verify(x),false);
+ }
+ assert.equal(calls,0);assert.equal(await controller.verify(candidate),true);assert.equal(calls,1);
+ assert.deepEqual(controller.steps(true),[{ready:true},{type:selected},{loadDone:true},{type:'SYS4096\r'},{postRun:'disk'}]);
+ assert.deepEqual(controller.steps(),[{ready:true},{type:ordinary},{loadDone:true},{type:'RUN\r'},{postRun:'disk'}]);
+});
+test('hash mismatch, unavailable digest and provider failure retain ordinary LOAD/RUN',async()=>{
+ for(const subtle of [null,webcrypto.subtle,{async digest(){throw Error('unavailable');}}]){
+  const c=createLocalDiskBootController({subtle});assert.equal(await c.verify(candidate),false);assert.equal(c.steps()[1].type,ordinary);
+ }
+});
+test('reset recognition is transient and strictly machine, disk, session and write protection bound',()=>{
+ const c=createLocalDiskBootController(),disk={writeProtected:true,dirty:false},machine={currentD64:disk,truedriveEnabled:false};
+ assert.equal(c.canRestart(machine,'local:a'),false);c.remember(machine,disk,'local:a');assert.equal(c.canRestart(machine,'local:a'),true);
+ for(const [m,key] of [[{...machine},'local:a'],[machine,'local:b'],[null,'local:a']])assert.equal(c.canRestart(m,key),false);
+ disk.dirty=true;assert.equal(c.canRestart(machine,'local:a'),false);disk.dirty=false;disk.writeProtected=false;assert.equal(c.canRestart(machine,'local:a'),false);disk.writeProtected=true;
+ machine.truedriveEnabled=true;assert.equal(c.canRestart(machine,'local:a'),false);machine.truedriveEnabled=false;machine.currentD64={...disk};assert.equal(c.canRestart(machine,'local:a'),false);machine.currentD64=disk;
+ c.clear();assert.equal(c.canRestart(machine,'local:a'),false);
+});
+const app=readFileSync(new URL('../js/ccg-c64/app.js',import.meta.url),'utf8');
+const a=app.indexOf('async function openMediaBytes(media) {'),b=app.indexOf('async function queueMedia(media,',a);assert(a>=0&&b>a);
+function setup(subtle,{trueDrive=false}={}){
+ const localDiskBoot=createLocalDiskBootController({subtle}),steps=[],m={currentD64:null,truedriveEnabled:false,setD64(d){this.currentD64=d;},setTrueDrive(v){this.truedriveEnabled=v;}};
+ const ctx=createContext({Uint8Array,D64,d64Variant,isG64:()=>false,isLocalDirectoryBootCandidate,localDiskBoot,machine:m,running:true,arenaPreviewGeneration:0,
+  SUPPORTED_MEDIA_TYPES:new Set(['d64']),mountedDisk:null,mountedDiskKey:null,diskSideCache:new Map(),cloneMedia:v=>v,
+  driveMode:trueDrive?'true':'fast',localStorage:{setItem(){}},vault:{getBytes:()=>trueDrive,snapshot:()=>({})},
+  stageNote:{},diskSlotStatus:{},machineState:{},screen:{focus(){}},updateMediaControls(){},updateOnlineDiskUi(){},sessionForMedia:()=>({gameKey:'local:a'}),queueAutoStart(plan){steps.push(plan);}
+ });runInContext(app.slice(a,b)+'\nglobalThis.open=openMediaBytes;',ctx);return {ctx,m,steps,localDiskBoot};
+}
+test('actual emulator disk LOAD selects only the verified local fast-drive plan',async()=>{
+ for(const [subtle,patch,trueDrive,expected] of [
+  [{async digest(){return matching();}},{},false,selected],
+  [webcrypto.subtle,{},false,ordinary],
+  [{async digest(){throw Error('must not hash catalogue');}},{gameKey:'library:aztec'},false,ordinary],
+  [{async digest(){return matching();}},{},true,ordinary],
+ ]){
+  const x=setup(subtle,{trueDrive});assert.equal(await x.ctx.open({...candidate,...patch}),true);
+  assert.equal(x.steps.length,1);assert.equal(x.steps[0][1].type,expected);
+  assert.equal(x.localDiskBoot.canRestart(x.m,'local:a'),expected===selected);
+ }
+});
+test('actual emulator refuses late verification after machine replacement, reset, power-off or another media load',async()=>{
+ for(const invalidate of [ctx=>{ctx.machine={};},ctx=>{ctx.arenaPreviewGeneration++;},ctx=>{ctx.running=false;},ctx=>{ctx.localDiskBoot.clear();}]){
+  let release;const gate=new Promise(r=>release=r);const x=setup({async digest(){await gate;return matching();}});
+  const pending=x.ctx.open(candidate);invalidate(x.ctx);release();assert.equal(await pending,false);assert.equal(x.steps.length,0);assert.equal(x.m.currentD64,null);
+ }
+});
+test('default-off Arena and local-file handling remain separate',()=>{
+ assert(app.includes('freshBoot: freshBoot === true'));
+ assert(app.includes('localDiskBoot.canRestart(machine, currentSessionGame.gameKey)'));
+ assert(app.includes('isLocalDirectoryBootCandidate(media)'));
+ assert.equal((app.match(/freshArenaBoot: true/g)||[]).length,1);
+ const html=readFileSync(new URL('../emulator/c64/index.html',import.meta.url),'utf8');
+ assert.match(html,/window\.CCG_ARENA_TOP5_AZTEC_ENABLED\s*=\s*false/);
+ assert.match(html,/window\.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED\s*=\s*false/);
+});
+
+test('actual fresh-file queue preserves intent through ROM setup; stale queued media cannot take over',async()=>{
+ const from=app.indexOf('async function queueMedia(media,');
+ const to=app.indexOf('async function queueMediaFile(file,',from);assert(from>=0&&to>from);
+ const setupFrom=app.indexOf('finishSetup?.addEventListener("click", async () => {');
+ const setupTo=app.indexOf('document.querySelector("[data-emulator-back]")',setupFrom);assert(setupFrom>=0&&setupTo>setupFrom);
+ for(const running of [false,true]){
+  const calls=[];let ready=false,finish;
+  const ctx=createContext({Uint8Array,pendingMedia:null,running,machine:running?{}:null,vault:{snapshot:()=>({allRequiredReady:ready})},stageNote:{},
+   hostedFirmwareReadyPromise:null,isLocalDirectoryBootCandidate,mediaTypeFromName:()=> 'd64',activeLibraryEntryId:null,onlineLibraryEntries:[],
+   currentSessionGame:{},clearArenaPreview(){},showSetup(){calls.push('setup');},hideSetup(){},
+   clearMountedGameMedia(){calls.push('clear');},async powerOn(){calls.push('power');ctx.running=true;ctx.machine={};},
+   async prepareFreshGameSession(){calls.push('fresh');},async openMediaBytes(media){calls.push('open');assert.equal(media.freshBoot,true);assert.notEqual(media.bytes,candidate.bytes);return true;},
+   sessionForMedia:()=>({gameKey:'local:a'}),refreshVaultGameList(){},screen:{focus(){}},finishSetup:{addEventListener(type,cb){assert.equal(type,'click');finish=cb;}}
+  });runInContext(app.slice(from,to)+'\n'+app.slice(setupFrom,setupTo)+'\nglobalThis.queue=queueMedia;',ctx);
+  const {freshBoot,...file}=candidate;
+  assert.equal(await ctx.queue(file,{freshBoot:true}),false);assert.equal(ctx.pendingMedia.freshBoot,true);assert.deepEqual(calls,['setup']);
+  ready=true;await finish();assert.deepEqual(calls,running?['setup','fresh','open']:['setup','clear','power','open']);assert.equal(ctx.pendingMedia,null);
+  // A newer queue replacing the pending file during asynchronous preparation
+  // must not be cleared and must not open the now-stale disk.
+  calls.length=0;ctx.pendingMedia={...candidate};ctx.running=true;
+  const newer={...candidate,name:'newer.d64'};ctx.prepareFreshGameSession=async()=>{calls.push('fresh');ctx.pendingMedia=newer;};
+  await finish();assert.deepEqual(calls,['fresh']);assert.equal(ctx.pendingMedia,newer);
+ }
+});
