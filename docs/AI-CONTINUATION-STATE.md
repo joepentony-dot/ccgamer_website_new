@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge server-authority fixture (draft #3460)
+
+- Same draft branch; prior head `539e683609be5255a2d85a8f98d9f885d9e8a0ff`, main unchanged. Existing fixture engine wrapped in single-process authoritative session owner/clock/round-token/settlement layer. 34/34 combined Node tests including native loopback HTTP rejection of forged scores, cross-account access and duplicate settles. No real auth, durable store, audio, production ranking, route, or schedule. Independent review, native browser and exact-head CI remain open. See [workstream](ai-work/music-challenge.md).
+
 ## 26 December 2026 — Music Challenge catalogue and rights gate (draft #3460)
 
 - Same draft branch; exact prior head `20ecd9228990033101adcef90f9bf073652572ab`, main unchanged. Pinned canonical 669 games audited, zero approved soundtrack grants for website/livestream/YouTube. Offline strict rights eligibility and question-pool adapter, 20/20 local combined Node tests. No public route, audio fetch, rights assertion, ranking, deployment or schedule. Independent review and native browser qualification remain open. See [workstream](ai-work/music-challenge.md).
