@@ -791,6 +791,11 @@ function r492ContractGuidance(quest,hostState,worldState,currentRoom){
 }
 function r492ContractUnavailable(runState,quest,hostState,worldState,reachableOverride){
   if(!quest||quest.claimed||quest.r492Completed||r349ContractProgress(runState,quest,hostState)>=quest.goal)return false;
+  // Authored quest practice has one exact shrine, not a generated target list.
+  if(runState.tutorialSandbox&&runState.trainingChamber==="quest-basics"&&quest.stat==="shrines"){
+    const fixture=hostState?.trainingFixture;
+    return !(fixture?.id==="quest-basics"&&fixture.shrineId!=null&&(hostState.shrines||[]).some(s=>s?.id===fixture.shrineId&&s.active===true));
+  }
   if(Array.isArray(quest.encounterTargets)){
     const rows=r382ContractTargets(hostState,quest.stat),current=r492UniqueContractTargets(rows),allowed=new Set(quest.encounterTargets);
     const reachable=reachableOverride===undefined?r492ReachableRooms(worldState):reachableOverride;
@@ -950,7 +955,7 @@ function r418OpenDialogue(p,target){
   add("span","DUNGEON CONTRACT","shop-kicker",identity);add("h2",preview.name,"",identity).id="r418-quest-name";
   const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
   const q=preview.quest;
-  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
+  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:run.tutorialSandbox||run.tutorial?"The required practice target is unavailable. Restart this practice lesson to restore it.":"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
   const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action],"shop-note");
   if(q){
     const display=r459QuestDisplay(preview);

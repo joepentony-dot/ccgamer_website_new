@@ -27,6 +27,21 @@ const tests={
  "missing primary giver is not presented as claimable"(){const r={...run,r349Contracts:{5:q({r492Giver:{id:"different"},encounterTargets:["dead"]})}};const row={floor:5,key:"5",quest:r.r349Contracts[5],kind:"Questgiver"};const s=api.state(r,host,world,row);assert.equal(s.status,"giver-missing");assert.equal(s.progress,1);const note=api.notice(r,host,world);assert.match(note,/unavailable questgiver/);assert.doesNotMatch(note,/Stay on this floor|unclaimed rewards/)},
  "resident owner must match both ID and ledger key"(){const row={floor:5,key:"5:1",kind:"Sanctuary resident",quest:q({npcId:"r2",encounterTargets:["dead"]})};assert.equal(api.state(run,host,world,row).status,"giver-missing");row.quest.npcId="r1";assert.equal(api.state(run,host,world,row).status,"ready")},
  "training missing giver never offers withdrawal guidance"(){const r={...run,tutorialSandbox:true};const row={floor:5,key:"5",quest:q({r492Giver:{id:"different"}}),kind:"Questgiver"};const s=api.state(r,host,world,row);assert.equal(s.status,"giver-missing");assert.match(s.hint,/Restart this practice/);assert.doesNotMatch(s.hint,/withdraw/)},
+ "authored shrine recovery distinguishes missing, substituted, inactive and completed targets"(){
+   const r={...run,tutorialSandbox:true,trainingChamber:"quest-basics",stats:{shrines:0}};
+   const quest=q({stat:"shrines",baseline:0,encounterTargets:undefined});
+   const row={floor:5,key:"5",quest,kind:"Questgiver"};
+   const h={...host,trainingFixture:{id:"quest-basics",shrineId:"authored"},shrines:[{id:"authored",active:true}]};
+   assert.equal(api.state(r,h,world,row).status,"active");
+   for(const shrines of [[],[{id:"substitute",active:true}],[{id:"authored",active:false}]]){
+     h.shrines=shrines;const snapshot=JSON.stringify([r,h,quest]),s=api.state(r,h,world,row);
+     assert.equal(s.status,"unavailable");assert.equal(s.progress,0);assert.match(s.hint,/Restart this practice lesson/);assert.doesNotMatch(s.hint,/withdraw|continue the campaign/);assert.equal(JSON.stringify([r,h,quest]),snapshot);
+   }
+   h.shrines=[{id:"authored",active:true}];assert.equal(api.state(r,h,world,row).status,"active");
+   h.shrines[0].active=false;r.stats.shrines=1;assert.equal(api.state(r,h,world,row).status,"ready");
+   assert.equal(api.state(run,host,world,{floor:5,quest:q({encounterTargets:["lost"]})}).status,"unavailable");
+   assert.match(api.state(run,host,world,{floor:5,quest:q({encounterTargets:["lost"]})}).hint,/withdraw this quest/);
+ },
  "unavailable-only exit does not urge impossible task"(){const note=api.notice({...run,r349Contracts:{5:q({encounterTargets:["lost"]})}},host,world);assert.match(note,/will not block/);assert.doesNotMatch(note,/Stay on this floor/)}
 };
 for(const [name,fn] of Object.entries(tests)){try{fn()}catch(e){throw new Error(name+": "+e.message,{cause:e})}}

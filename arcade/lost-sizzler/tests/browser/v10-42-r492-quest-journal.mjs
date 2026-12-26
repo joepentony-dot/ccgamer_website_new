@@ -120,6 +120,24 @@ try{
  assert.equal(await page.evaluate(()=>run.gold),ownerBefore.gold);
  await page.evaluate(active=>{host.r349Questgiver.active=active;r492RenderQuestJournal()},ownerBefore.active);
  assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ // Simulate loss of the exact authored shrine while inventory pauses the game.
+ // Restore the original active state before ordinary lesson progression.
+ const targetSnapshot=await page.evaluate(()=>{
+   const shrine=host.shrines.find(s=>s.id===host.trainingFixture.shrineId);
+   const original=shrine.active,ledger=JSON.stringify(run.r349Contracts),gold=run.gold;
+   shrine.active=false;r492RenderQuestJournal();
+   return {original,ledger,gold,action:r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true})?.action};
+ });
+ assert.equal(targetSnapshot.action,"unavailable");
+ const unavailablePractice=j.locator('[data-quest-status="unavailable"]').filter({hasText:"Forgotten Blessings"});
+ assert.equal(await unavailablePractice.count(),1);
+ assert.match(await unavailablePractice.innerText(),/Restart this practice lesson/);
+ assert.match(await j.innerText(),/Practice target unavailable — restart this lesson/);
+ assert.doesNotMatch(await unavailablePractice.innerText(),/withdraw|continue the campaign/i);
+ assert.equal(await j.locator("[data-orphan-withdraw]").count(),0);
+ assert.deepEqual(await page.evaluate(()=>({ledger:JSON.stringify(run.r349Contracts),gold:run.gold})),{ledger:targetSnapshot.ledger,gold:targetSnapshot.gold});
+ await page.evaluate(active=>{host.shrines.find(s=>s.id===host.trainingFixture.shrineId).active=active;r492RenderQuestJournal()},targetSnapshot.original);
+ assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  await page.evaluate(()=>toggleInventory());
  // Existing map owner pauses the real training runtime and takes one
  // explored-only quest snapshot; it must clear on closing the map.

@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage authored quest target recovery (NOT live)
+
+- R491 identifies missing/substituted/inactive required practice shrine; restart guidance in journal, directory and dialogue. Actual-source isolated V8 floor-departure and withdrawal suites pass, native pending. See Dungeon runtime checkpoint. No release or spend.
+
 ## 26 December 2026 — Dungeon Carnage discovered quest directory (NOT live)
 
 - R491 aligns journal directory and reward/offer map markers with explored-tile plus entered-room discovery; accepted history and training preserved. Fourteen integrated targeted suites passed; hosted native pending. R490 2ccb415 three of thirteen fresh hosted families passed at inspection; review and production gates pending. No release or expenditure.

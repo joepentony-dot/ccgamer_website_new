@@ -86,4 +86,22 @@ assert.equal(api.orphan(orphan),false,"training objective never withdrawn");
 assert.match(core,/data-orphan-withdraw/);
 
 assert.match(play,/WITHDRAW QUEST \(NO REWARD\)/);assert.match(core,/q&&!q\.claimed&&!q\.r492Withdrawn/);
+// Exact authored practice target must remain available until the lesson is completed.
+api.reset();const trainingRun=api.run(),trainingHost=api.host();
+trainingRun.tutorialSandbox=true;trainingRun.trainingChamber="quest-basics";trainingRun.stats.shrines=0;
+trainingRun.r349Contracts[5]={title:"Forgotten Blessings",name:"SISTER ROWAN",stat:"shrines",goal:1,baseline:0,gold:3,claimed:false};
+trainingHost.trainingFixture={id:"quest-basics",npcId:"giver",shrineId:"authored"};
+trainingHost.shrines=[{id:"authored",active:true}];
+assert.equal(api.plan().action,"progress");
+for(const shrines of [[],[{id:"wrong",active:true}],[{id:"authored",active:false}]]){
+  trainingHost.shrines=shrines;
+  const before=JSON.stringify(trainingRun),preview=api.plan();
+  assert.equal(preview.action,"unavailable");
+  assert.equal(api.withdraw(preview),false);
+  assert.equal(JSON.stringify(trainingRun),before);
+}
+trainingHost.shrines=[{id:"authored",active:true}];assert.equal(api.plan().action,"progress");
+trainingHost.shrines[0].active=false;trainingRun.stats.shrines=1;
+assert.equal(api.plan().action,"claim");assert.equal(api.withdraw(api.plan()),false);
+assert.equal(trainingRun.gold,37);
 console.log("R491 explicit unavailable quest withdrawal: campaign/resident archive, no reward, replacement, reload, stale/recovered/completed/remote/training guards PASS");
