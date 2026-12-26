@@ -15,6 +15,8 @@ on:
       - "scripts/apply-phase20b-content-preferences.py"
       - "tests/reliable-content-announcements.test.mjs"
       - "tests/announcement-email-offline.test.mjs"
+      - "tests/announcement-reservation-pg17-isolated.mjs"
+      - "docs/ai-work/announcement-atomic-reservation-proposal.sql"
       - "supabase/functions/send-auth-email/index.ts"
       - ".github/workflows/reliable-content-announcements.yml"
   workflow_dispatch:
@@ -73,6 +75,13 @@ jobs:
 
       - name: Run announcement regressions
         run: node --test tests/reliable-content-announcements.test.mjs tests/announcement-email-offline.test.mjs
+
+      - name: Qualify atomic reservation in disposable PostgreSQL 17
+        timeout-minutes: 10
+        run: |
+          node --check tests/announcement-reservation-pg17-isolated.mjs
+          docker pull postgres:17
+          node tests/announcement-reservation-pg17-isolated.mjs --run-isolated
 
       - name: Check whitespace
         run: git diff --check

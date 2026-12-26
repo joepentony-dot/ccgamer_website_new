@@ -47,8 +47,8 @@ function session(app, initial, closeInput) {
   if(closeInput) child.stdin.end();
   return {child,result,finish:s=>child.stdin.end(s+'\n')};
 }
-async function until(predicate, label) {
-  const deadline=Date.now()+12000;
+async function until(predicate, label, timeoutMs=12000) {
+  const deadline=Date.now()+timeoutMs;
   while(Date.now()<deadline) {
     if(predicate()) return;
     await delay(100);
@@ -92,7 +92,7 @@ try {
     // TCP readiness excludes the entrypoint's temporary socket-only bootstrap server.
     docker(['exec',name,'pg_isready','-h','127.0.0.1','-U','postgres','-d','postgres']);
     return sql('select 1;')==='1';
-  }catch{return false;}},'PostgreSQL startup');
+  }catch{return false;}},'PostgreSQL startup',60000);
   const version=Number(sql('show server_version_num;'));
   assert.ok(version>=170000&&version<180000,'PostgreSQL 17 required');
   console.log('PostgreSQL server_version_num='+version);
@@ -116,6 +116,12 @@ try {
     else{reject(role(claim(slug)),'PCC01');assert.equal(count(slug),1);}
     pass('old '+status+' policy');
   }
+  // A send which took longer than the duplicate interval still needs a full cooldown after completion.
+  assert.match(sql(role(claim('slow-sent'))),uuid);
+  sql("update public.content_announcements set status='sent',created_at=clock_timestamp()-interval '1 hour',completed_at=clock_timestamp() where content_slug='slow-sent';");
+  reject(role(claim('slow-sent')),'PCC01');assert.equal(count('slow-sent'),1);pass('slow successful send blocked after recent completion');
+  sql("update public.content_announcements set completed_at=clock_timestamp()-interval '11 minutes' where content_slug='slow-sent';");
+  assert.match(sql(role(claim('slow-sent'))),uuid);assert.equal(count('slow-sent'),2);pass('completed success expires after cooldown');
   assert.match(sql(role(claim('fresh-sent'))),uuid);
   sql("update public.content_announcements set status='sent' where content_slug='fresh-sent';");
   reject(role(claim('fresh-sent')),'PCC01');assert.equal(count('fresh-sent'),1);pass('fresh sent blocked');

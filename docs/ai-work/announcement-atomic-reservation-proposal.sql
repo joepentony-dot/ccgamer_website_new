@@ -28,13 +28,14 @@ begin
     )
   );
   -- VOLATILE + READ COMMITTED: a separate SQL command after the lock sees the committed prior claim.
-  -- Active or uncertain sends never expire automatically. Successful sends retain the ten-minute window.
+  -- Active or uncertain sends never expire automatically. Successful sends retain ten minutes after completion.
+  -- Older successful audit rows without a completion timestamp fall back to their creation timestamp.
   if exists (
     select 1 from public.content_announcements a
     where a.recipient_scope = 'members'
       and a.content_type = new.content_type and a.content_slug = new.content_slug
       and (a.status in ('processing','failed','partial')
-           or (a.status = 'sent' and a.created_at >= pg_catalog.clock_timestamp() - interval '10 minutes'))
+           or (a.status = 'sent' and greatest(a.created_at, coalesce(a.completed_at, a.created_at)) >= pg_catalog.clock_timestamp() - interval '10 minutes'))
   ) then
     raise exception using errcode = 'PCC01', message = 'Announcement already reserved or requires reconciliation';
   end if;
