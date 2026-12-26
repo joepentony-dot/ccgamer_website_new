@@ -1,3 +1,7 @@
+## 26 December 2026 — Retro Gaming Showdown checkpoint 15 (BRANCH ONLY)
+
+- Same existing branch on main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 behind). Original YouTube-comment mode remains requested and blocked pending permission. Added explicit inactive source decision and alternative in-memory website-member ballot fixture reusing existing engine, no fake YouTube IDs; one active demo member per attempt, auth/clock recheck, duplicate/late rejection, tie/rematch and complete 16/32/64. 101/101 local tests, real pilot audit still 0/16 media eligibility. No real accounts or alternate source adoption; explicit owner decision needed if permission unavailable. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
+
 ## 26 December 2026 — Retro Gaming Showdown checkpoint 14 (BRANCH ONLY)
 
 - Same branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 behind). Existing metadata/SEO/feed owner inspected, current official API quota/scope/policy methods reviewed; no actual project permissions or pin method established. Shared synthetic read-reservation contract and existing reader/coordinator/SQLite integration: 94/94 tests, actual fixture 7 mock calls for two-video opening+settlement; replay zero extra. No live quota/transport, publisher, data or schedule. Next policy-qualified voting decision and common owner verification. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
