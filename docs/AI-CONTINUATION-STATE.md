@@ -1,3 +1,7 @@
+## 26 December 2026 — Retro Gaming Showdown checkpoint 10 (BRANCH ONLY)
+
+- Same branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 main commits behind). Actual local loopback broadcast relay with token/revision-controlled presentation-only cues, read-only snapshot and separate animated overlay. Hold hides counts and winners; explicit reveal or clear. 75/75 local tests including real HTTP guard/transaction tests; no actual OBS or Streamer.bot app integration, browser executable absent, no real API use or public deployment. Controlled 16-game pilot proposed only, not scheduled; next pilot readiness and shared infrastructure handoff. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
+
 ## 26 December 2026 — Retro Gaming Showdown checkpoint 09 (BRANCH ONLY)
 
 - Existing branch recovered on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (still 2 main commits behind; reconcile continuation/storage safeguards before release). Synthetic audience prediction picks before first vote, carry through rematches, exactly-once scoring, void on reset, per-demo-profile stats and non-awarding milestone previews integrated in existing private preview. Existing member badge RPC and shared draft #3455 inspected, unchanged; no new achievement ledger or real award. 71/71 local tests; no native browser, hosted CI, live API, storage, account, or production qualification. Next read-only broadcast handoff and controlled 16-game pilot criteria. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
