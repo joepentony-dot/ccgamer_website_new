@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createTournament,openMatch,expectedPreparedSettlement} from './engine.mjs';
+import {projectHubDraft} from './presentation.mjs';
+import {SHOWDOWN_HUB_ENABLED,validateHubSnapshot,loadHubSnapshot,renderHub} from '../../resources/js/showdown-hub.mjs';
+const H=3600000;
+const catalogue=Array.from({length:16},(_,i)=>({system:'C64',id:'g'+i,slug:'g'+i,title:'Test '+i,genres:['shooting']}));
+const event=(matchId,action,releasedAt)=>({matchId,attempt:1,action,releasedAt});
+const fixture=()=>{
+ let state=createTournament({id:'test-cup',genre:'shooting',entrants:catalogue.map(g=>'C64:'+g.id)});
+ const releases=[];let at=0,i=0;
+ for(const m of state.matches){
+  state=openMatch(state,m.id,{openedAt:at,videoIds:['V'+String(++i).padStart(10,'0')]});
+  releases.push(event(m.id,'open',at));at+=48*H;
+  state=expectedPreparedSettlement(state,m.id,{now:at,counts:{A:2,B:1}});releases.push(event(m.id,'reveal',at));
+ }
+ // Test-only adapter. No production converter or approval invented.
+ const snapshot=events=>{const draft=projectHubDraft({state,catalogue,releaseEvents:events,now:at});
+   const {mode,publishEnabled,releaseQualified,...dto}=draft;return {schemaVersion:1,status:'published',...dto};};
+ return {state,releases,at,snapshot};
+};
+const get=(d,id)=>d.groups.flatMap(g=>g.cards).find(c=>c.id===id);
+test('actual website route starts inactive without fetching, publishing or loading private fixture code',async()=>{
+ const html=await readFile(new URL('../../community/showdown/index.html',import.meta.url),'utf8');
+ const data=JSON.parse(await readFile(new URL('../../data/retro-gaming-showdown.json',import.meta.url),'utf8'));
+ assert.equal(SHOWDOWN_HUB_ENABLED,false);assert.deepEqual(validateHubSnapshot(data),{schemaVersion:1,status:'inactive'});
+ let calls=0;assert.deepEqual(await loadHubSnapshot({fetcher:async()=>{calls++;throw new Error('unexpected');}}),data);
+ assert.equal(calls,0);assert.match(html,/noindex,nofollow/);assert.match(html,/id="showdown-tournament" hidden/);assert.doesNotMatch(html,/scripts\/showdown|iframe|<video|supabase|<canvas/i);
+});
+test('strict published snapshot accepts exact shadow DTO and rejects private data or hidden progression',()=>{
+ const f=fixture(),held=f.snapshot(f.releases.slice(0,1));assert.equal(get(held,'R1M1').status,'awaiting');
+ assert.deepEqual(validateHubSnapshot(held),held);
+ const corrupt=structuredClone(held);get(corrupt,'R1M1').slots[0].votes=2;assert.throws(()=>validateHubSnapshot(corrupt));
+ const leaked=structuredClone(held);Object.assign(get(leaked,'R2M1').slots[0],{title:'Test 0',system:'C64'});assert.throws(()=>validateHubSnapshot(leaked));
+ const extra=structuredClone(held);get(extra,'R1M1').slots[0].channelId='secret';assert.throws(()=>validateHubSnapshot(extra));
+ assert.throws(()=>validateHubSnapshot(projectHubDraft({state:f.state,catalogue,releaseEvents:[],now:f.at})));
+ const complete=f.snapshot(f.releases);assert.equal(validateHubSnapshot(complete).podium.champion,'Test 0');
+ const premature=f.snapshot(f.releases.slice(0,-1));premature.podium=complete.podium;assert.throws(()=>validateHubSnapshot(premature));
+});
+test('qualified future loader single fixed-path fetch, rejects redirects/errors/oversized data',async()=>{
+ const f=fixture(),dto=f.snapshot(f.releases);let count=0;
+ const result=await loadHubSnapshot({enabled:true,fetcher:async(path,opts)=>{count++;assert.equal(path,'/data/retro-gaming-showdown.json');assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');return new Response(JSON.stringify(dto));}});
+ assert.equal(count,1);assert.deepEqual(result,dto);
+ await assert.rejects(loadHubSnapshot({enabled:true,fetcher:async()=>new Response('bad',{status:500})}));
+ await assert.rejects(loadHubSnapshot({enabled:true,fetcher:async()=>new Response(' '.repeat(128*1024+1))}));
+});
+test('audience DOM round navigation, final standings and inactive state (minimal DOM contract; not native browser)',()=>{
+ const f=fixture(),dto=f.snapshot(f.releases);
+ class Element{constructor(tag=''){this.tag=tag;this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=[...x];}}
+ const elements=new Map(['showdown-tournament','showdown-status','showdown-title','showdown-progress','showdown-round','showdown-rounds','showdown-podium'].map(id=>[id,new Element()]));
+ const doc={getElementById:id=>elements.get(id),createElement:tag=>new Element(tag)};
+ renderHub(doc,dto);assert.equal(elements.get('showdown-tournament').hidden,false);assert.equal(elements.get('showdown-progress').textContent,'16 / 16 matches completed');assert.equal(elements.get('showdown-round').children.length,5);
+ assert.equal(elements.get('showdown-podium').hidden,false);
+ const select=elements.get('showdown-round');select.value='R1';select.onchange();const grid=elements.get('showdown-rounds').children[0].children[1];assert.equal(grid.children.length,8);
+ renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(elements.get('showdown-tournament').hidden,true);assert.equal(elements.get('showdown-status').hidden,false);
+});

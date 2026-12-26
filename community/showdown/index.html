@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="CCG Retro Gaming Showdown tournament hub.">
+  <title>Retro Gaming Showdown | Cheeky Commodore Gamer</title>
+  <link rel="stylesheet" href="/resources/css/auth.css">
+  <link rel="stylesheet" href="/resources/css/showdown-hub.css">
+  <script src="/js/analytics.js" defer></script>
+  <script type="module" src="/resources/js/showdown-hub.mjs"></script>
+</head>
+<body>
+<main class="showdown-hub">
+  <nav class="showdown-nav" aria-label="Site navigation"><a href="/community/">Community Hub</a><a href="/home.html">CCG Home</a></nav>
+  <header class="showdown-hero">
+    <p>CHEEKY COMMODORE GAMER</p>
+    <h1>Retro Gaming <span>Showdown</span></h1>
+    <p>Genre-based retro gaming knockout tournaments</p>
+  </header>
+  <section class="showdown-status" aria-live="polite" id="showdown-status">
+    <h2>Not open yet</h2>
+    <p>No tournament or voting is currently active.</p>
+  </section>
+  <section id="showdown-tournament" hidden aria-label="Tournament bracket">
+    <div class="showdown-toolbar">
+      <div><h2 id="showdown-title"></h2><p id="showdown-progress"></p></div>
+      <label>Round <select id="showdown-round"></select></label>
+    </div>
+    <div id="showdown-rounds"></div>
+    <section class="showdown-podium" id="showdown-podium" hidden aria-label="Final standings"></section>
+  </section>
+  <noscript><p>JavaScript is required to display a published tournament.</p></noscript>
+</main>
+</body>
+</html>
