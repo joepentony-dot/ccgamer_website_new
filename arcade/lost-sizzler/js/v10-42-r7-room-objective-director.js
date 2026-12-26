@@ -12,21 +12,23 @@
   if(!C||!W||typeof W.createHostState!=="function")return;
 
   const CAMPAIGN_FLOORS=Array.isArray(C.proceduralDungeon?.campaignFloors)?C.proceduralDungeon.campaignFloors:[];
+  // R455: retain existing biome keys, prop IDs, seeded outcomes and save keys;
+  // retire technological descriptors in favour of plausible dungeon furnishings.
   const BREAKABLES={
     threshold:["rotted-crate","rain-barrel","fallen-statue","overgrown-pot"],
-    driveworks:["drive-rack","forge-cask","service-crate","drive-plinth"],
+    driveworks:["smith-rack","forge-cask","smith-crate","anvil-plinth"],
     iron:["armour-rack","supply-crate","forge-cask","weapon-stand"],
-    budget:["budget-crate","stock-cask","bargain-pot","clearance-stand"],
-    cartridge:["cartridge-crate","manual-box","display-stand","cartridge-plinth"],
-    tapes:["tape-crate","cassette-rack","spool-cask","storage-box"],
+    budget:["merchant-crate","stock-cask","clay-pot","market-stand"],
+    cartridge:["relic-crate","scroll-box","reliquary-stand","idol-plinth"],
+    tapes:["linen-crate","scroll-rack","rope-cask","storage-box"],
     bone:["burial-urn","bone-pile","root-casket","crypt-vase"],
-    demo:["demo-crate","magazine-rack","promo-stand","sample-cask"],
-    modem:["modem-crate","cable-rack","line-cask","terminal-stand"],
-    sid:["sid-crate","speaker-rack","coil-cask","chip-stand"],
+    demo:["scribe-crate","tome-rack","lectern-stand","ink-cask"],
+    modem:["ward-crate","chain-rack","salt-cask","rune-stand"],
+    sid:["ember-crate","bell-rack","coal-cask","relic-stand"],
     ash:["slag-pot","charred-crate","ember-brazier","ore-cask"],
     foundry:["forge-crate","tool-rack","slag-pot","ore-cask"],
-    scores:["score-crate","trophy-plinth","record-stand","medal-cask"],
-    crt:["crt-crate","tube-rack","signal-stand","cable-cask"],
+    scores:["tribute-crate","trophy-plinth","chronicle-stand","medal-cask"],
+    crt:["mirror-crate","vial-rack","oracle-stand","iron-cask"],
     citadel:["rune-urn","crystal-plinth","archive-cache","sigil-vessel"]
   };
   const REWARD_FOCUS=["equipment","artefact","dossier","supplies","coins"];
@@ -92,15 +94,15 @@
     })[type]||"CLEAR THE CHAMBER";
   }
 
-  function planBreakables(room,biome,role,key){
+  function planBreakables(room,biome,role,key,type,targetCount){
     const pool=[...(BREAKABLES[biome]||BREAKABLES.threshold)];
     if(role==="web-nest")pool.unshift("web-sac","hanging-cocoon");
     if(role==="ossuary")pool.unshift("bone-pile","burial-urn");
     const area=Math.max(1,num(room?.w,6)*num(room?.h,6));
-    const count=clamp(2+Math.floor(area/55)+(hash32(`${key}|breakables`)%2),2,5),rows=[];
+    const count=Math.max(clamp(2+Math.floor(area/55)+(hash32(`${key}|breakables`)%2),2,5),["cut-web-anchors","break-bone-totems"].includes(type)?targetCount:0),rows=[];
     const minX=num(room?.x,0)+1,maxX=num(room?.x,0)+Math.max(1,num(room?.w,6)-1),minY=num(room?.y,0)+1,maxY=num(room?.y,0)+Math.max(1,num(room?.h,6)-1);
     for(let i=0;i<count;i++){
-      const itemKey=`${key}|prop|${i}`,kind=pick(pool,`${itemKey}|kind`),durability=1+(hash32(`${itemKey}|hp`)%3);
+      const itemKey=`${key}|prop|${i}`,kind=pick(type==="break-bone-totems"&&i<targetCount?["bone-pile","burial-urn","root-casket","crypt-vase"]:pool,`${itemKey}|kind`),durability=1+(hash32(`${itemKey}|hp`)%3);
       const x=Math.floor(minX+unit(`${itemKey}|x`)*Math.max(1,maxX-minX)),y=Math.floor(minY+unit(`${itemKey}|y`)*Math.max(1,maxY-minY));
       rows.push({id:`R${room?.id??0}-P${i}`,kind,x,y,durability,lootChance:Number((.16+unit(`${itemKey}|loot`)*.30).toFixed(2)),hazardous:biome==="ash"&&kind==="ember-brazier",webbed:role==="web-nest"});
     }
@@ -114,7 +116,7 @@
     let rewardTier=1+Math.floor((risk-1)/2)+(optional?1:0)+(elite?1:0);rewardTier=clamp(rewardTier,1,4);
     const routeBonus=rare==="alternate-route"?"alternate-route-cache":rare==="shortcut-junction"?"shortcut-access":rare==="hidden-alcove"?"secret-cache":rare==="great-hall"?"elite-cache":"";
     const targetCount=["cut-web-anchors","break-bone-totems"].includes(type)?2+(hash32(`${key}|targets`)%3):["hold-ground","hold-great-hall","survive-hazard"].includes(type)?20+(hash32(`${key}|seconds`)%21):1;
-    return {version:"V10.42-r7",roomId:room?.id??0,floor,biome,role,rareRole:rare,objective:{id:`F${floor}-R${room?.id??0}-${type}`,type,title:titleFor(type),targetCount,optional,elite,risk,rewardTier,rewardFocus:pick(REWARD_FOCUS,`${key}|reward`),routeBonus},breakables:planBreakables(room,biome,role,key),seed:hash32(key),saveKey:`v142-r7:F${floor}:R${room?.id??0}:${hash32(key).toString(16)}`};
+    return {version:"V10.42-r7",roomId:room?.id??0,floor,biome,role,rareRole:rare,objective:{id:`F${floor}-R${room?.id??0}-${type}`,type,title:titleFor(type),targetCount,optional,elite,risk,rewardTier,rewardFocus:pick(REWARD_FOCUS,`${key}|reward`),routeBonus},breakables:planBreakables(room,biome,role,key,type,targetCount),seed:hash32(key),saveKey:`v142-r7:F${floor}:R${room?.id??0}:${hash32(key).toString(16)}`};
   }
 
   function applyPlans(worldState,hostState,runState=currentRun()){

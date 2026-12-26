@@ -42,6 +42,28 @@ test('not-ranked can remain outside a full top five',()=>{
  board(e,[500,450,400,350,300].map((v,i)=>row('Other '+i,v)));best(e,280);
  assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
 });
+test('Top 10 acceptance can verify an own score in tenth place, without treating five rows as a full board',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e);
+ const others=[900,850,800,750,700,650,600,550,500].map((score,i)=>row('Other '+i,score));
+ const topTen=(rows)=>call(e,'board',{p_limit:10},rows);
+ topTen(others.slice(0,5));best(e,280);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row(name,280)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
+ assert.equal(e.snapshot().confirmedRuns,1);
+});
+test('Top 10 exclusion requires the tenth score to cover the retained best',()=>{
+ const e=createHostedAcceptanceEvidence('crossfire');start(e);finish(e,'not-ranked');
+ const others=[900,850,800,750,700,650,600,550,500].map((score,i)=>row('Other '+i,score));
+ const topTen=(rows)=>call(e,'board',{p_limit:10},rows);
+ topTen(others.slice(0,5));best(e,280);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row('Other tenth',279)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,false);
+ topTen([...others,row('Other tenth',280)]);
+ assert.equal(e.snapshot().receiptAndRefreshConfirmed,true);
+});
+
 test('mismatched receipt, nonce, wrong game, wrong origin and unsuccessful response cannot qualify',()=>{
  const e=createHostedAcceptanceEvidence('crossfire');finish(e);start(e);finish(e,'recorded','wrong');finish(e,'recorded',id,'b'.repeat(64));
  board(e,[]);best(e,999);assert.equal(e.snapshot().accepted,null);
@@ -66,9 +88,16 @@ test('malformed receipts, malformed boards and inherited game keys fail closed',
  assert.throws(()=>createHostedAcceptanceEvidence('toString'));
 });
 
-test('hosted URL selects explicit pilot entry only for disabled eligible games',()=>{
- assert.equal(hostedAcceptanceUrl('crossfire'),origin+'/emulator/c64/');
- for(const game of ['dropzone','paradroid'])assert.equal(hostedAcceptanceUrl(game),origin+'/emulator/c64/?arena-pilot=1');
+test('hosted URL autoloads the exact registered CRT and only requests a pilot for disabled games',()=>{
+ for(const game of Object.keys(GAMES)){
+  const u=new URL(hostedAcceptanceUrl(game)),profile=arenaScoreProfile(GAMES[game]);
+  assert.equal(u.origin,origin);assert.equal(u.pathname,'/emulator/c64/');
+  assert.equal(u.searchParams.get('game'),profile.catalogId);
+  assert.equal(u.searchParams.get('autoplay'),'1');
+  assert.equal(u.searchParams.get('arena-pilot'),game==='crossfire'?null:'1');
+  assert.deepEqual([...u.searchParams.keys()],game==='crossfire'?['game','autoplay']:['game','autoplay','arena-pilot']);
+  assert(!u.searchParams.has('start'));assert(!u.searchParams.has('scores'));
+ }
  assert.throws(()=>hostedAcceptanceUrl('aztec'));assert.throws(()=>hostedAcceptanceUrl('constructor'));
 });
 test('lost finish reply requires matching terminal status and fresh reads',()=>{
@@ -245,4 +274,144 @@ test('a later start after recovered refresh can extend continuity without double
  start(e,{attemptId:id2});finish(e,'not-ranked',id2);board(e,[row(name,280)]);best(e,280);
  assert.equal(e.snapshot().confirmedRuns,2);
  assert.equal(e.snapshot().consecutiveRuns,2);
+});
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ for(const [rpc,p_limit] of [['board',5],['board',10],['personal_best',null]]){
+  test(key+' ignores superseded '+rpc+(p_limit||'')+' replies in both directions',()=>{
+   const e=createHostedAcceptanceEvidence(key);
+   assert.equal(sequenceRun(e,key,1,930,930).receiptAndRefreshConfirmed,true);
+   const body=rpc==='board'?{p_game_key,p_limit}:{p_game_key};
+   const good=rpc==='board'?[row(name,930)]:{score:930,achievedAt:date};
+   // Requests 9 and 10 overlap. The newer failure arrives first.
+   counters.set(e,9);
+   assert.equal(call(e,rpc,body,null,503,10).receiptAndRefreshConfirmed,false);
+   assert.equal(call(e,rpc,body,good,200,9).receiptAndRefreshConfirmed,false);
+   // Requests 14 and 15 overlap. The newer success arrives first.
+   counters.set(e,14);
+   assert.equal(call(e,rpc,body,good,200,15).receiptAndRefreshConfirmed,true);
+   const result=call(e,rpc,body,null,503,14);
+   assert.equal(result.receiptAndRefreshConfirmed,true);
+   assert.equal(result.confirmedRuns,1);
+   assert.equal(result.failures,2);
+   assert.equal(sequenceRun(e,key,2,1250,1250).bestReplaced,true);
+  });
+ }
+}
+
+for(const key of ['dropzone','paradroid']){
+ test(key+' distinguishes missing, refused and failed pilot checks without claiming a start',()=>{
+  const e=createHostedAcceptanceEvidence(key),body={p_game_key:GAMES[key]};
+  const check=(response,status=200,order)=>call(e,'pilot_admitted',body,response,status,order);
+  assert.equal(e.snapshot().pilotCheck,'unobserved');
+  assert.equal(call(e,'pilot_admitted',{},true).pilotCheck,'unobserved');
+  assert.equal(check(false).pilotCheck,'denied');
+  assert.equal(check(true,503).pilotCheck,'unavailable');
+  assert.equal(check({name}).pilotCheck,'unavailable');
+  assert.equal(check(true).pilotCheck,'admitted');
+  const result=check(false,200,8);
+  assert.equal(result.pilotCheck,'admitted');
+  assert.equal(result.attempts,0);
+  assert.equal(result.receiptAndRefreshConfirmed,false);
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE_TEST_NAME/);
+  assert.equal(check(false).pilotCheck,'denied');
+ });
+}
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ test(key+' separates an unfinished start, cancellation and lost finish reply',()=>{
+  const e=createHostedAcceptanceEvidence(key);
+  const send=(p_request,response,status)=>call(e,'attempt',{p_game_key,p_request},response,status);
+  const admit=attemptId=>send(startBody(p_game_key),{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+  assert.equal(e.snapshot().attemptOutcome,'unobserved');
+  assert.equal(send(startBody(p_game_key),null,503).attemptOutcome,'start-unconfirmed');
+  assert.equal(admit(id).attemptOutcome,'started');
+  const cancel=attemptId=>send({action:'cancel',attemptId,nonce},{status:'cancelled',publicRankingUpdated:false});
+  assert.equal(cancel(id2).attemptOutcome,'started');
+  assert.equal(cancel(id).attemptOutcome,'cancelled');
+  assert.equal(e.snapshot().accepted,null);
+  assert.equal(admit(id2).attemptOutcome,'started');
+  assert.equal(send(finishBody(p_game_key,id2,175),null,503).attemptOutcome,'finish-unconfirmed');
+  const recovered=send({action:'status',attemptId:id2,nonce},{status:'recorded',verification:trust,attemptId:id2,publicRankingUpdated:false});
+  assert.equal(recovered.attemptOutcome,'recorded');
+  assert.equal(recovered.receiptAndRefreshConfirmed,false);
+  assert.doesNotMatch(JSON.stringify(recovered),/PRIVATE_TEST_NAME|44444444|aaaaaaaa/);
+ });
+}
+
+for(const [key,p_game_key] of Object.entries(GAMES)){
+ for(const status of [200,503]){
+  test(key+' keeps the newer attempt when an older start returns '+status,()=>{
+   const e=createHostedAcceptanceEvidence(key);
+   counters.set(e,1); // First request is still in flight.
+   const body={p_game_key,p_request:startBody(p_game_key)};
+   const started=attemptId=>({status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+   call(e,'attempt',body,started(id2),200,2);
+   call(e,'attempt',body,status===200?started(id):null,status,1);
+   const receipt=attemptId=>call(e,'attempt',{p_game_key,p_request:finishBody(p_game_key,attemptId,930)},
+    {status:'recorded',verification:trust,attemptId,publicRankingUpdated:true});
+   assert.equal(receipt(id).accepted,null);
+   assert.equal(receipt(id2).accepted?.score,930);
+   call(e,'board',{p_game_key,p_limit:10},[row(name,930)]);
+   const result=call(e,'personal_best',{p_game_key},{score:930,achievedAt:date});
+   assert.equal(result.receiptAndRefreshConfirmed,true);
+   assert.equal(result.confirmedRuns,1);
+   assert.equal(result.failures,status===503?2:1); // Includes the mismatched finish.
+  });
+ }
+}
+
+
+import {freshLoadUrl} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
+for(const [key,slug] of Object.entries({aztec:'aztec-challenge',dropzone:'dropzone',paradroid:'paradroid'})){
+ test(key+' requires a manual LOAD',()=>assert.equal(freshLoadUrl(key),origin+'/emulator/c64/?game=owner-crt-more-'+slug+'&arena-pilot=1'));
+}
+test('manual links do not expand the observer or accept injected parameters',()=>{
+ for(const bad of ['constructor','crossfire','dropzone&autoplay=1',['aztec'],null])assert.throws(()=>freshLoadUrl(bad));
+ assert.throws(()=>createHostedAcceptanceEvidence('aztec'));
+});
+for(const key of ['crossfire','dropzone','paradroid'])for(const conflict of [true,false])
+test(key+' lost finish retries, conflicting scores '+conflict,()=>{
+ const e=createHostedAcceptanceEvidence(key),p_game_key=GAMES[key];
+ const send=(p_request,response,http=200)=>call(e,'attempt',{p_game_key,p_request},response,http);
+ const begin=attemptId=>send(startBody(p_game_key),{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+ begin(id);
+ for(const score of [280,conflict?290:280,280])send(finishBody(p_game_key,id,score),null,503);
+ const result=send({action:'status',attemptId:id,nonce},{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:false});
+ assert.equal(result.accepted?.score,conflict?undefined:280);
+ begin(id2);
+ assert.equal(send(finishBody(p_game_key,id2,300),{status:'recorded',verification:trust,attemptId:id2,publicRankingUpdated:true}).accepted.score,300);
+});
+for(const key of Object.keys(GAMES))for(const conflict of [true,false])
+test(key+' delayed first reply with competing finish '+conflict,()=>{
+ const e=createHostedAcceptanceEvidence(key),p_game_key=GAMES[key];
+ call(e,'attempt',{p_game_key,p_request:startBody(p_game_key)},{status:'started',verification:trust,attemptId:id,nonce,expiresAt:date,publicRankingUpdated:false});
+ const req=(score,requestOrder)=>({origin,url:root+'attempt',method:'POST',body:{p_game_key,p_request:finishBody(p_game_key,id,score)},requestOrder});
+ const slow=req(280,3),fast=req(conflict?290:280,4);
+ e.noteFinishRequest(slow);e.noteFinishRequest(fast);
+ const response={status:'recorded',attemptId:id,verification:trust,publicRankingUpdated:true};
+ e.observe({...fast,response,httpStatus:200,responseOrder:5});
+ e.observe({...slow,response:null,httpStatus:503,responseOrder:6});
+ assert.equal(e.snapshot().accepted?.score,conflict?undefined:280);
+ assert.ok(!JSON.stringify(e.snapshot()).includes(nonce));
+});
+
+// A lower or equal finish must not silently replace the established PB date.
+for(const key of Object.keys(GAMES))for(const score of [280,930])
+test(key+' rejects a rewritten retained best timestamp after score '+score,()=>{
+ const e=createHostedAcceptanceEvidence(key),p_game_key=GAMES[key];
+ sequenceRun(e,key,1,930,930);
+ const send=(rpc,body,result)=>call(e,rpc,{p_game_key,...body},result);
+ send('attempt',{p_request:startBody(p_game_key)},{status:'started',verification:trust,attemptId:id2,nonce,expiresAt:date,publicRankingUpdated:false});
+ send('attempt',{p_request:finishBody(p_game_key,id2,score)},{status:'not-ranked',verification:trust,attemptId:id2,publicRankingUpdated:false});
+ send('board',{p_limit:10},[row(name,930)]);
+ const wrong=send('personal_best',{}, {score:930,achievedAt:'2026-12-17T00:00:00Z'});
+ assert.equal(wrong.receiptAndRefreshConfirmed,false);
+ assert.equal(wrong.confirmedRuns,1);
+ assert.equal(wrong.lowerScoreRetained,false);
+ // Equivalent ISO offset represents the same UTC instant.
+ const corrected=send('personal_best',{}, {score:930,achievedAt:'2026-12-16T01:00:00+01:00'});
+ assert.equal(corrected.receiptAndRefreshConfirmed,true);
+ assert.equal(corrected.confirmedRuns,2);
+ assert.equal(corrected.lowerScoreRetained,score<930);
 });

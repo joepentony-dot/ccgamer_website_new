@@ -92,6 +92,8 @@ const context={
   clearTimeout,
   run:{floor:3},
   host:{items:[],revision:0},
+  // Placement owner is independently exercised with actual source in R438.
+  r434PlaceGuaranteedLoot(origin,player,item){context.host.items.push({...item,...origin});context.host.revision++;return true;},
   openChest(player,chest){chest.active=false;return true},
   window:{
     CCGProgression:{

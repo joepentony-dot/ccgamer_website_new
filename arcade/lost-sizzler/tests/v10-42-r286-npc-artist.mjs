@@ -36,5 +36,36 @@ fail=true;assert.equal(probe({x:4},"bex").drawn,false);fail=false;
 assert.equal(probe({x:4},"constructor").drawn,false);
 assert.ok(src.includes('drawR286NpcArtist(t,s,col,r286NpcArtistRole(t))'));
 assert.ok(src.includes('drawR286NpcArtist(r,s,P.green,"scout",Boolean(r.following))'));
-assert.ok(src.includes('label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT",s,P.green)'));
+// R416 superseded the oversized world-space labels with a proximity-only marker.
+// Exercise the actual rescue render owner, including both sprite and procedural fallbacks.
+const rescueStart=src.indexOf("function drawRescue("),rescueEnd=src.indexOf("\nfunction ",rescueStart+1);
+assert.ok(rescueStart>=0&&rescueEnd>rescueStart);
+const rescueSource=src.slice(rescueStart,rescueEnd);
+assert.doesNotMatch(rescueSource,/\blabel\s*\(|SCOUT FOLLOWING|TRAPPED SCOUT/);
+let route="primary",seen=true,marks=[],draws=[],rescueDepth=0;
+const rescueScope={
+ host:{},focus:{x:4,y:5},C:{tile:42},P:{green:"#38a878"},performance:{now:()=>1200},
+ visibleTo:()=>seen,ws:(x,y)=>({x:x*42,y:y*42}),md:(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),
+ r381DrawNpc:(r,s,col,role,following)=>{draws.push(["primary",role,following]);return route==="primary"},
+ drawR286NpcArtist:(r,s,col,role,following)=>{draws.push(["legacy",role,following]);return route==="legacy"},
+ r416NpcMarker:(s,col,glyph)=>marks.push([s.x,s.y,col,glyph]),
+ px:()=>draws.push(["procedural"]),
+ ctx:{save(){rescueDepth++},restore(){rescueDepth--},beginPath(){},ellipse(){},fill(){},fillRect(){},strokeRect(){},fillText(){}}
+};
+vm.createContext(rescueScope);vm.runInContext(rescueSource,rescueScope);
+for(route of ["primary","legacy","procedural"])for(const following of [false,true])for(const distance of [1,2,3])for(const visible of [false,true])for(const rescued of [false,true]){
+ seen=visible;marks=[];draws=[];rescueScope.host.rescue={x:4+distance,y:5,following,rescued};
+ rescueScope.drawRescue();
+ assert.equal(rescueDepth,0);
+ const active=visible&&!rescued;
+ assert.equal(draws.length>0,active);
+ assert.equal(marks.length,active&&!following&&distance<=2?1:0);
+ if(marks.length)assert.deepEqual(marks[0],[(4+distance)*42,5*42,"#38a878","!"]);
+ if(active){
+  assert.deepEqual(draws[0],["primary","scout",following]);
+  if(route!=="primary")assert.deepEqual(draws[1],["legacy","scout",following]);
+  if(route==="procedural")assert.ok(draws.some(v=>v[0]==="procedural"));
+ }
+}
+console.log("R416 rescue marker: 72 actual-source visibility, distance, state and fallback cases PASS");
 console.log("R286 artist merchant/Scout identity, source geometry, four frames, direction, reduced motion and fallback PASS");

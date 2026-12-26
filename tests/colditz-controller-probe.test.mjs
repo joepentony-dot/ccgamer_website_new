@@ -23,9 +23,9 @@ function fixture({synced=true}={}) {
     dispatchEvent:e=>{events.push(e); targets.push(name); callbacks.get(e.type)?.(e); onEdge(e)}});
   const originalSurface = surface('original');
   let currentSurface = originalSurface;
-  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0;
+  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0, fullscreen = null;
   const document = {
-    get hidden(){return !visible;}, hasFocus:()=>focused,
+    get hidden(){return !visible;}, get fullscreenElement(){return fullscreen;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
     getElementById:id=>id==='controls' ? controls : null,
     createElement:tag=>tag==='select' ? sync : element(),
@@ -60,7 +60,7 @@ function fixture({synced=true}={}) {
       if(observer.parents.has(parent)) observer.records.push({removedNodes:[node]});},
     deliverRecords:()=>{for(const observer of observers)
       if(observer.records.length) observer.callback(observer.takeRecords());},
-    surface, setSurface:s=>{currentSurface=s;}, setOnEdge:fn=>{onEdge=fn;},
+    surface, setSurface:s=>{currentSurface=s;}, setFullscreen:v=>{fullscreen=v;}, setOnEdge:fn=>{onEdge=fn;},
     advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
@@ -676,4 +676,43 @@ test('ambiguous trusted selection cannot become a new shoulder baseline',()=>{
   f.trustedKey('F3'); assert.equal(f.sync.value,'2');
   f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
   assert.equal(f.events.at(-1).code,'F4');
+});
+
+test('fullscreen transition releases held actions and waits for neutral on the same game surface',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+  f.setFullscreen(f.originalSurface);
+  f.documentCallbacks.get('fullscreenchange')?.();
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),0); // controls may be outside fullscreen; retain explicit activation
+  assert.equal(f.sync.value,'0');
+  assert.match(f.controls.children.at(-1).textContent,/Release controller/);
+  f.poll(f.pad(0.8,0,[15])); assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(-0.8));
+  assert.equal(f.events.at(-1).code,'Numpad4');
+  f.setFullscreen(null); f.poll(f.pad(-0.8)); // property changed before the event arrives
+  assert.deepEqual(f.events.slice(4).map(e=>[e.type,e.code]),[['keydown','Numpad4'],['keyup','Numpad4']]);
+  f.poll(f.pad(-0.8)); assert.equal(f.events.length,6);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[12])); assert.equal(f.events.at(-1).code,'ArrowUp');
+});
+
+test('fullscreen unrelated to the game disarms; an in-dispatch transition aborts remaining edges',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.setOnEdge(e=>{
+    if(e.type==='keydown' && e.code==='Numpad6') {
+      f.setFullscreen(f.originalSurface);
+      f.documentCallbacks.get('fullscreenchange')?.();
+    }
+  });
+  f.poll(f.pad(0.8,0,[15,5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.equal(f.sync.value,'0'); // no undelivered F2 selection
+  f.setOnEdge(()=>{}); f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
+  f.setFullscreen({contains:()=>false}); f.documentCallbacks.get('fullscreenchange')?.();
+  assert.deepEqual(f.events.slice(2).map(e=>[e.type,e.code]),[['keydown','ArrowRight'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
+  assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  f.setFullscreen(null); f.bridge.start(0); f.poll(f.pad(0,0,[15])); assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[15])); assert.equal(f.events.at(-1).type,'keydown');
 });

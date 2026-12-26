@@ -1,13 +1,13 @@
 /** Existing verified Sierra observer + community leaderboard integration.
  * Default off. No replay, new auth client, external processor or timer polling.
  */
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261217_receipt_close_v1';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261220_rate_limit_v4';
 const GAME='c64-crossfire-sierra-online';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const PROFILE=arenaScoreProfile(GAME);
 const active=new Set(['starting','booting','running']);
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261216_shared_board_v1';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_rate_limit_v4';
 export {COMMUNITY_BOARD_LABEL};
 export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurrent=()=>true,prepareStart,onAbortStart=()=>{},onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||typeof prepareStart!=='function'||!observer)return null;

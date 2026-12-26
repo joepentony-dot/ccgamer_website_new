@@ -28,7 +28,27 @@ assert.match(play,/if\(String\(z\.consoleOccupant\|\|""\)!==String\(p\.id\|\|""\
 assert.match(play,/Math\.max\(0,Number\(dt\|\|0\)\)/,"replay timing must reject invalid negative or non-numeric frame deltas");
 assert.match(play,/movementTriggers\(p,true\)/,"player movement must explicitly identify deliberate puzzle input");
 
-assert.match(render,/MEMORY CONSOLE — STEP ON TO REPLAY/);
+// R416 fantasy replay rune: check actual render behaviour instead of the retired console wording.
+const runeStart=render.indexOf("    if(mem.activator&&(W.roomAt(world,focus.x,focus.y)===mem.roomId||visibleTo(focus,mem.activator.x,mem.activator.y))){");
+const runeEnd=render.indexOf("\n    if(W.roomAt(world,focus.x,focus.y)===mem.roomId&&!mem.solved){",runeStart);
+assert.ok(runeStart>=0&&runeEnd>runeStart,"replay rune rendering block must exist");
+const drawRune=new Function("mem","W","world","focus","visibleTo","ws","performance","ctx","P","C","md","label",render.slice(runeStart,runeEnd));
+for(const phase of ["idle","input","show","solved"]){
+  for(const sameRoom of [false,true]){
+    for(const visible of [false,true]){
+      for(const distance of [1,2,3]){
+        const calls=[],glyphs=[];
+        const context=new Proxy({fillText:(glyph)=>glyphs.push(glyph)},{get:(target,key)=>target[key]??(()=>{})});
+        const colour={purple:"#8546b4",white:"#fff"};
+        drawRune({activator:{x:2,y:3},roomId:7,phase},{roomAt:()=>sameRoom?7:8},{},{x:0,y:0},()=>visible,()=>({x:10,y:10}),{now:()=>0},context,colour,{tile:40},()=>distance,(...args)=>calls.push(args));
+        const drawn=sameRoom||visible;
+        assert.deepEqual(glyphs,drawn?["↻"]:[],"visible replay rune must retain the replay glyph");
+        assert.deepEqual(calls.map(([name,,col])=>[name,col]),drawn&&distance<=2?[[phase==="show"?"REPLAY RUNE — ACTIVE":"REPLAY RUNE",colour.purple]]:[],"rune label must indicate active replay and respect proximity/visibility");
+      }
+    }
+  }
+}
+assert.doesNotMatch(render.slice(runeStart,runeEnd),/MEMORY CONSOLE|STEP ON/,"retired console wording must not return");
 assert.match(render,/MEMORY PAD/);
 assert.match(render,/mem\.sequence\?\.length\|\|5/,"memory HUD must show the actual five- or seven-pad requirement");
 assert.match(render,/tile\.label/);

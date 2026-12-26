@@ -1,4 +1,4 @@
-import {arenaIdentity,sameArenaSignIn} from './arena-supabase-transport.mjs?ccg_rev=20261216_registry_v1';
+import {arenaIdentity,sameArenaSignIn} from './arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4';
 /** Browser-local, per-account Arena participation preference. Server authorization remains authoritative. */
 export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{}}){
  let identity=null,state=Object.freeze({mode:"checking"}),generation=0,disposed=false;

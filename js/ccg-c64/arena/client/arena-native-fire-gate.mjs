@@ -1,5 +1,5 @@
 /** Shared active-low joystick FIRE admission; pulse only after admitted native start. */
-export function createArenaNativeFireGate({atBoundary,requestStart,pulseFrames=8,interceptBoundary=null}){
+export function createArenaNativeFireGate({atBoundary,requestStart,pulseFrames=8,interceptBoundary=null,queueHeldOnEntry=true}){
  if(typeof atBoundary!=="function"||typeof requestStart!=="function"||!Number.isInteger(pulseFrames)||pulseFrames<2||pulseFrames>20)throw new TypeError("Invalid native fire adapter");
  if(interceptBoundary!==null&&typeof interceptBoundary!=="function")throw new TypeError("Invalid early FIRE boundary");
  let held=false,remaining=0,disposed=false,queued=false,wasIntercepted=false;
@@ -13,7 +13,7 @@ export function createArenaNativeFireGate({atBoundary,requestStart,pulseFrames=8
    const intercept=interceptBoundary();
    if(remaining>0){queued=false;wasIntercepted=intercept;return byte&~16;}
    if(!intercept){queued=false;wasIntercepted=false;return byte;}
-   if(edge||(pressed&&!wasIntercepted))queued=true;
+   if(edge||(queueHeldOnEntry&&pressed&&!wasIntercepted))queued=true;
    wasIntercepted=true;
    if(queued&&atBoundary()){queued=false;requestStart();}
    return byte|16;

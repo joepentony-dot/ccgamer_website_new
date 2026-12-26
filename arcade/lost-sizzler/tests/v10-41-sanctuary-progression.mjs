@@ -46,7 +46,22 @@ assert.match(systems,/function|const relocateSanctuaryEnemies=/,"Sanctuary fallb
 assert.match(systems,/!sanctuaryProtectedEnemy\(enemy\)/,"Sanctuary relocation must exclude authored or special enemies");
 assert.match(mobileTrapBrowser,/W\.playerWalkable\(world\.map,x,y,host\)\|\|SYS\.inSanctuary\(world,x,y\)/,"synthetic mobile trap routes must reject Sanctuary origin cells");
 assert.match(mobileTrapBrowser,/W\.playerWalkable\(world\.map,tx,ty,host\)\|\|SYS\.inSanctuary\(world,tx,ty\)/,"synthetic mobile trap routes must reject Sanctuary target cells");
-assert.match(r60SoloIntegrity,/CCGWorld\.walkable\(world\.map,x,y,host\)&&!SYS\.inSanctuary\(world,x,y\)/,"R60 synthetic movement/trap lane must reject Sanctuary cells");
+// The R417 player-only collision owner supersedes generic W.walkable in
+// the R60 cadence fixture. Keep the Sanctuary veto and exercise the actual
+// lane predicate, including the independent collision/hazard/occupancy vetoes.
+const r60Lane=r60SoloIntegrity.match(/const open=\(x,y\)=>([^;\n]+);/);
+assert.ok(r60Lane,"R60 synthetic movement/trap lane predicate must remain present");
+assert.match(r60Lane[1],/^r417PlayerWalkable\(world\.map,x,y,host\)&&!SYS\.inSanctuary\(world,x,y\)/,"R60 synthetic movement/trap lane must reject Sanctuary cells using canonical player walkability");
+const buildR60Lane=new Function("r417PlayerWalkable","world","host","SYS","forbidden","occupied","blocked","enemies","return (x,y)=>"+r60Lane[1]);
+for(let mask=0;mask<64;mask++){
+  const world={map:[[0]]},host={},x=4,y=7,cell={x,y};
+  const lane=buildR60Lane((map,tx,ty,h)=>{
+    assert.equal(map,world.map);assert.equal(h,host);assert.equal(tx,x);assert.equal(ty,y);return !(mask&1);
+  },world,host,{inSanctuary:(w,tx,ty)=>{assert.equal(w,world);assert.equal(tx,x);assert.equal(ty,y);return Boolean(mask&2)}},
+  new Set(mask&4?["4,7"]:["3,7"]),(tx,ty)=>tx===x&&ty===y&&Boolean(mask&8),
+  mask&16?[cell]:[{x:3,y}],mask&32?[{...cell,alive:true}]:[{...cell,alive:false}]);
+  assert.equal(lane(x,y),mask===0,"R60 lane must accept only an unobstructed non-Sanctuary cell; veto mask "+mask);
+}
 
 assert.match(patch,/ADVENTURER_SCORE_REWARD=1000/,"Lost Adventurer rescue must award 1,000 score");
 assert.match(patch,/ADVENTURER_XP_REWARD=200/,"Lost Adventurer rescue must award 200 XP");

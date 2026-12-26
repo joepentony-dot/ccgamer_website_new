@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=n=>fs.readFileSync(new URL('../js/'+n,import.meta.url),'utf8');
+const g=read('game-play.js'),r=read('v10-15-rare-events.js');
+const host={items:[],chests:[],enemies:[],generators:[],revision:0},p1={x:1,y:1,health:10};
+const state={floorKey:'f1',plans:{cabinet:{active:true,x:2,y:1,kills:8,needed:8,startDamage:0,timeMs:1000},mapTarget:{active:true,x:2,y:1}}};
+const ctx=vm.createContext({host,p1,state,run:{stats:{damageTaken:0}},score:0,dist:()=>1,showToast(){},world:{map:[[1,1,1,1],[1,0,0,1],[1,1,1,1]]},W:{roomAt:()=>7},SYS:{lootForbiddenCells:()=>new Set(['2,1'])},r417PlayerWalkable:()=>true});
+const extract=name=>r.split('\n').find(l=>l.includes('function '+name+'('));
+vm.runInContext(g.slice(g.indexOf('function r422ForbiddenLootCell('),g.indexOf('function bossRewardCell('))+extract('updateCabinet')+'\n'+extract('updateTreasureMap'),ctx);
+ctx.updateCabinet(1);assert.equal(host.chests[0].x,1);assert.equal(host.chests[0].depth,15);assert.equal(ctx.score,900);ctx.updateCabinet(1);assert.equal(ctx.score,900);
+ctx.updateTreasureMap();assert.equal(ctx.score,1500);assert.equal(host.r434PendingLoot.length,1);ctx.updateTreasureMap();assert.equal(ctx.score,1500);
+host.chests[0].active=false;ctx.r434RetryGuaranteedLoot(p1);assert.equal(host.chests[1].buriedCache,true);assert.equal(host.chests[1].depth,14);assert.equal(host.r434PendingLoot.length,0);
+console.log('R441: 10 assertions passed');

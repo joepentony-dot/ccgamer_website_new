@@ -92,14 +92,27 @@ const renderInventory=gameWindow.CCGLostSizzlerV142R71EquipmentInventory.render;
 assert.equal(typeof renderInventory,"function");
 const beforeCopyInventory=JSON.stringify(gameContext.p1.inventory);
 renderInventory();
-assert.match(notice.textContent,/TAB closes inventory/,"minimal document retains keyboard guidance");
+assert.match(notice.textContent,/TAB moves focus · ESC closes inventory/,"minimal document retains keyboard guidance");
 fakeDocument.body={classList:{contains:()=>false}};
 renderInventory();
-assert.match(notice.textContent,/TAB closes inventory/,"desktop retains keyboard guidance");
+assert.match(notice.textContent,/TAB moves focus · ESC closes inventory/,"desktop retains keyboard guidance");
 fakeDocument.body={classList:{contains:name=>name==="v104-touch-device"}};
 renderInventory();
 assert.match(notice.textContent,/BACK TO GAME/,"touch inventory explains its persistent return control");
-assert.doesNotMatch(notice.textContent,/TAB closes inventory/,"touch instructions must not require a keyboard");
+assert.doesNotMatch(notice.textContent,/TAB|ESC closes/,"touch instructions must not require a keyboard");
+// Render happens before the tutorial records the inventory-open flag.
+fakeDocument.body={classList:{contains:()=>false}};
+for(const opened of [false,true]){
+  gameWindow.CCGLostSizzlerOnboardingV120={state:{active:true,step:3,inventoryOpened:opened,inventoryClosed:false}};
+  renderInventory();
+  assert.match(notice.textContent,/TAB again closes inventory/,"inventory lesson retains its actual second-Tab action");
+}
+for(const state of [{active:false,step:3},{active:true,step:4},{active:true,step:3,inventoryClosed:true}]){
+  gameWindow.CCGLostSizzlerOnboardingV120={state};
+  renderInventory();
+  assert.match(notice.textContent,/TAB moves focus · ESC closes inventory/,"other lessons and ordinary play retain modal focus guidance");
+}
+delete gameWindow.CCGLostSizzlerOnboardingV120;
 assert.equal(JSON.stringify(gameContext.p1.inventory),beforeCopyInventory,"device-specific presentation must not mutate carried items");
 delete fakeDocument.body;
 
@@ -109,10 +122,10 @@ for(const tier of [0,1,2,3]){
   renderInventory();
   assert.ok(loadout.innerHTML.includes(`data-r71-magic-sacks="${tier}"`),`tier ${tier} must render its authoritative numeric readout`);
   assert.ok(loadout.innerHTML.includes(`MAGIC SACKS ${tier}/3`),`tier ${tier} must show 0–3 owned sacks`);
-  assert.ok(loadout.innerHTML.includes(`Potions ${5+tier} per stack`),`tier ${tier} must expose the actual potion stack limit in its accessible description`);
-  assert.ok(loadout.innerHTML.includes(`Torches ${3+tier}`),`tier ${tier} must expose the actual torch stack limit in its accessible description`);
+  assert.ok(loadout.innerHTML.includes(`Potions ${10+tier} per stack`),`tier ${tier} must expose the actual potion stack limit in its accessible description`);
+  assert.ok(loadout.innerHTML.includes(`Torches ${5+tier}`),`tier ${tier} must expose the actual torch stack limit in its accessible description`);
   assert.ok(loadout.innerHTML.includes("MAP 0%"),"map exploration must remain visible in the compact one-line utility card");
-  assert.ok(loadout.innerHTML.includes(`Teleport Spells ${5+tier}`),`tier ${tier} tooltip must include teleport capacity`);
+  assert.ok(loadout.innerHTML.includes(`Teleport Spells ${10+tier}`),`tier ${tier} tooltip must include teleport capacity`);
   assert.ok(loadout.innerHTML.includes("Ward-Break Charges remain limited to one carried charge"),"sack tooltip must not falsely promise extra Ward-Break charges");
   assert.equal(JSON.stringify(gameContext.p1.inventory),beforeInventory,"rendering must not add, remove or mutate carried items");
 }

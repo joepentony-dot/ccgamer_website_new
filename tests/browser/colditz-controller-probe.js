@@ -18,6 +18,7 @@
   const keyboardHeld = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false, session = 0, surface = null;
+  let fullscreen = null, inputEpoch = 0;
   let surfaceObserver = null, watchedSurfaceNodes = new Set();
   // Inventory pickup/drop and left/right selection are edge actions. Retain
   // independent per-axis chord state; 0=neutral, 1/2=one side, 3=locked until
@@ -61,6 +62,8 @@
     // area. The pinned browser supports these visibility checks; an
     // unavailable check cannot safely establish the input target.
     try {
+      const full = document.fullscreenElement;
+      if (full && full !== canvas && !full.contains(canvas)) return null;
       if (!canvas.checkVisibility({checkOpacity:true, opacityProperty:true,
                                    checkVisibilityCSS:true, visibilityProperty:true,
                                    contentVisibilityAuto:true})) return null;
@@ -128,6 +131,29 @@
       watchedSurfaceNodes.add(node);
       observer.observe(node.parentNode, {childList:true});
     }
+  }
+  // Fullscreen can change without window blur or a host-control click. A
+  // new presentation must never inherit held movement/inventory actions.
+  // Retain the explicitly selected pad only when the same game surface is
+  // still visible: its Enable button may be outside the fullscreen element.
+  function resetForFullscreen() {
+    if (timer === null) return;
+    ++inputEpoch;
+    fullscreen = document.fullscreenElement ?? null;
+    if (!checkSurface()) return;
+    const selectedSession = session;
+    waitingNeutral = true;
+    release();
+    if (selectedSession !== session || !checkSurface()) return;
+    if (status) status.textContent = 'Release controller buttons to start';
+  }
+  function checkDispatch(stepSession, stepEpoch) {
+    if (stepSession !== session || stepEpoch !== inputEpoch || !checkSurface()) return false;
+    // A transition may update fullscreenElement before its event arrives.
+    if (timer !== null && (document.fullscreenElement ?? null) !== fullscreen) {
+      resetForFullscreen(); return false;
+    }
+    return true;
   }
   function step(pad) {
     if (!validPad(pad) || document.hidden || !document.hasFocus()) {
@@ -199,11 +225,11 @@
     if (left === right || button(9)) shoulderKey = null;
     if (shoulderKey) desired.add(shoulderKey);
     lastLeft = left; lastRight = right;
-    const stepSession = session;
+    const stepSession = session, stepEpoch = inputEpoch;
     for (const code of active) if (!desired.has(code)) {
       active.delete(code);
       emit(code,false);
-      if (stepSession !== session || !checkSurface()) return [];
+      if (!checkDispatch(stepSession, stepEpoch)) return [];
     }
     for (const code of desired) if (!active.has(code)) {
       // This describes the selection edge sent, not guest acceptance. Do
@@ -211,14 +237,14 @@
       if (/^F[1-4]$/.test(code)) setPrisoner(Number(code[1]) - 1);
       active.add(code);
       emit(code,true);
-      if (stepSession !== session || !checkSurface()) return [];
+      if (!checkDispatch(stepSession, stepEpoch)) return [];
     }
     return [...active];
   }
   function stop() {
     if (timer !== null) clearInterval(timer);
     ++session;
-    timer = null; index = null; waitingNeutral = false;
+    timer = null; index = null; waitingNeutral = false; fullscreen = null;
     surfaceObserver?.disconnect(); surfaceObserver = null; watchedSurfaceNodes.clear();
     release(); surface = null;
     if (status) status.textContent = 'Controller off';
@@ -233,7 +259,7 @@
     if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
     surface = findSurface();
     if (!surface) throw Error('Game surface unavailable');
-    index = selectedIndex; waitingNeutral = true;
+    index = selectedIndex; waitingNeutral = true; fullscreen = document.fullscreenElement ?? null;
     const selectedId = selected.id, selectedSession = session;
     try { watchSurface(selectedSession); }
     catch (error) { stop(); throw error; }
@@ -254,6 +280,9 @@
         if (!validPad(pad) || pad.index !== selectedIndex || pad.id !== selectedId ||
             document.hidden || !document.hasFocus()) { stop(); return; }
         if (!checkSurface()) return;
+        if ((document.fullscreenElement ?? null) !== fullscreen) {
+          resetForFullscreen(); return;
+        }
         if (waitingNeutral) {
           if (!neutralPad(pad)) return;
           waitingNeutral = false;
@@ -276,6 +305,7 @@
   // active guest input through a frozen document or a back/forward restore.
   addEventListener('pagehide', stopForLifecycle);
   document.addEventListener('freeze', stopForLifecycle);
+  document.addEventListener('fullscreenchange', resetForFullscreen);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopForLifecycle(); });
   // Same-document runtime controls (fullscreen, file picker, settings,
   // prisoner selector, etc.) do not necessarily blur the window. Stop

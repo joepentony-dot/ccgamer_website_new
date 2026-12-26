@@ -70,9 +70,23 @@ function fakeDocument(){
   return doc;
 }
 
+function assertEmptyCommunityTopTen(slots){
+  assert.equal(slots.children.length,10);
+  for(const [i,row] of slots.children.entries()){
+    assert.equal(row.tag,'li');
+    assert.equal(row.children[0].textContent,'#'+(i+1)+' —');
+    assert.equal(row.children[1].textContent,'—',
+      'Unverified local points must never enter any community rank');
+  }
+}
+
 test('Sierra CRT gets neon frame and empty rankings, never an invented score',async()=>{
   const doc=fakeDocument(),stage=doc.createElement('div');
-  const candidate=await mountCrossfirePreview({entry,bytes,stage,doc,subtle:fakeCrypto});
+  let boardRequests=0;
+  const candidate=await mountCrossfirePreview({
+    entry,bytes,stage,doc,subtle:fakeCrypto,
+    scoreFetchImpl:async()=>{boardRequests++;throw new Error('Closed preview must not fetch scores');}
+  });
   assert(candidate);
   const panel=stage.after;
   assert.equal(panel.attributes['data-ccg-arena-preview'],'crossfire');
@@ -82,14 +96,23 @@ test('Sierra CRT gets neon frame and empty rankings, never an invented score',as
   assert.equal(panel.find(x=>x.tag==='p'&&x.textContent==='PRESS F1 TO START')!==null,true);
   assert.equal(panel.find(x=>x.tag==='p'&&x.textContent==='CRT SCORE DETECTION NOT YET VERIFIED')!==null,true);
   const slots=panel.find(x=>x.tag==='ol');
-  assert.equal(slots.children.length,5);
+  assertEmptyCommunityTopTen(slots);
   const buttons=[];
   (function visit(n){if(n.tag==='button')buttons.push(n);for(const child of n.children)visit(child);})(panel);
-  assert.equal(buttons.length,1,'Top Five only; no unsupported challenge board');
-  assert.equal(buttons[0].textContent,'TOP 5');
+  assert.equal(buttons.length,1,'Top Ten only; no unsupported challenge board');
+  assert.equal(buttons[0].textContent,'TOP 10');
   assert.equal(buttons[0].attributes['aria-pressed'],'true');
+  const assertClosed=()=>{
+    assert(panel.find(x=>x.tag==='small'&&x.textContent==='SCORING CLOSED'),
+      'Default-off scoring is intentionally closed, not a transport outage');
+    assert.equal(panel.find(x=>x.tag==='small'&&x.textContent==='LEADERBOARD UNAVAILABLE'),null);
+    assertEmptyCommunityTopTen(panel.find(x=>x.tag==='ol'));
+  };
+  assertClosed();
   buttons[0].click();
-  assert(panel.find(x=>x.tag==='p'&&x.textContent==='LEADERBOARD NOT AVAILABLE'));
+  await Promise.resolve();
+  assertClosed();
+  assert.equal(boardRequests,0,'Clicking the closed leaderboard must not request scores');
   candidate.observe(new Uint8Array(65536));
   assert(panel.find(x=>x.tag==='p'&&x.textContent==='CRT SCORE DETECTION NOT YET VERIFIED'));
   candidate.invalidate();
@@ -189,7 +212,7 @@ test('authentic Sierra CRT score 000010 is displayed locally without inventing r
   assert.equal(value.textContent,'000010');
   assert(panel.find(x=>x.tag==='p' && x.textContent.includes('NOT VERIFIED OR SUBMITTED')));
   const slots=panel.find(x=>x.tag==='ol');
-  assert.equal(slots.children.length,5);
+  assertEmptyCommunityTopTen(slots);
   assert(slots.children.every(x=>!String(x.textContent||'').includes('000010')));
   candidate.observe(new Uint8Array(65536)); // unrelated RAM fails closed
   assert.equal(value.textContent,'000010');
@@ -246,7 +269,7 @@ test('one-click Sierra link waits for genuine GAME OVER and taps F1 once, withou
   assert(panel.find(x=>x.tag==='strong'&&x.textContent==='000010'));
   assert.deepEqual(calls,['pressF1','releaseF1']);
   const ranks=panel.find(x=>x.tag==='ol');
-  assert.equal(ranks.children.length,5);
+  assertEmptyCommunityTopTen(ranks);
   assert(ranks.children.every(x=>!String(x.textContent||'').includes('000010')));
   controller.dispose();
 });

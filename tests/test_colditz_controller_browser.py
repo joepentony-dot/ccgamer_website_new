@@ -621,5 +621,61 @@ class ControllerBrowserFixture(unittest.TestCase):
                 browser.close()
 
 
+    def test_fullscreen_presentation_handoff_with_synthetic_document_state(self):
+        # Actual DOM, browser timers and event delivery, but the fullscreen
+        # property/event and pad are test fixtures, not native fullscreen or hardware.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div><div class="emscripten_border" id="border">'
+                                 '<canvas id="game"></canvas></div><div id="unrelated"></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                    window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                    Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                    window.fixtureFullscreen=null;
+                    Object.defineProperty(document,'fullscreenElement',{get:()=>fixtureFullscreen});
+                    window.edges=[];
+                    for(const type of ['keydown','keyup']) document.addEventListener(type,e=>{
+                      if(e.code==='ArrowRight') edges.push([e.type,e.target.id]);
+                    });
+                    ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                enable.click()
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.buttons[15].pressed=true")
+                page.wait_for_function("edges.length===1")
+                page.evaluate("""() => {fixtureFullscreen=document.querySelector('#border');
+                    document.dispatchEvent(new Event('fullscreenchange'));}""")
+                expect(status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges"), [["keydown","game"],["keyup","game"]])
+                page.evaluate("() => testPad.buttons[15].pressed=false")
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.buttons[15].pressed=true")
+                page.wait_for_function("edges.length===3")
+                # The property change alone must be noticed before a delayed event.
+                page.evaluate("() => fixtureFullscreen=null")
+                expect(status).to_have_text("Release controller buttons to start")
+                self.assertEqual(page.evaluate("edges.slice(2)"), [["keydown","game"],["keyup","game"]])
+                page.evaluate("() => testPad.buttons[15].pressed=false")
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.buttons[15].pressed=true")
+                page.wait_for_function("edges.length===5")
+                page.evaluate("""() => {fixtureFullscreen=document.querySelector('#unrelated');
+                    document.dispatchEvent(new Event('fullscreenchange'));}""")
+                expect(status).to_contain_text("game surface changed")
+                self.assertEqual(page.evaluate("edges.slice(4)"), [["keydown","game"],["keyup","game"]])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
 if __name__ == "__main__":
     unittest.main()

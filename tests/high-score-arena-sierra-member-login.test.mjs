@@ -93,7 +93,16 @@ test('opt-in sign-in is isolated from existing Supabase login, admin credentials
  assert(!automaticEntry.includes('Play & Compete'));
  assert(!entry.includes('heliohost-score-login')&&!entry.includes('CCG_STAGING_MFA_KEY_HEX'));
  assert(!arena.includes('SIGN IN TO CCG')&&!drop.includes('SIGN IN TO CCG'));
- assert(style.includes('.ccg-arena-entry__primary'));
+ // The common entry controls now live in the shared stylesheet.  Check
+ // both game-specific imports and the actual primary/focus/hidden rules.
+ const futureStyle=await readFile(new URL('../resources/css/ccg-high-score-arena-future-cabinets.css',import.meta.url),'utf8');
+ const sharedStyle=await readFile(new URL('../js/ccg-c64/arena/view/arena-board.css',import.meta.url),'utf8');
+ for(const sheet of [style,futureStyle]){
+  assert.match(sheet,/^@import url\("\/js\/ccg-c64\/arena\/view\/arena-board\.css\?ccg_rev=[^"]+"\);/);
+ }
+ assert.match(sharedStyle,/\.ccg-arena-entry__primary\s*\{/);
+ assert.match(sharedStyle,/\.ccg-arena-entry\s+:is\(a,button,input\):focus-visible\s*\{/);
+ assert.match(sharedStyle,/\.ccg-arena-entry\[hidden\],\.ccg-arena-entry \[hidden\]\s*\{display:none!important\}/);
  assert(!arena.includes('CCG_STAGING_MFA_KEY_HEX'));
 });
 

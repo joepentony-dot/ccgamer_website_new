@@ -76,7 +76,34 @@ assert.doesNotMatch(source,/localStorage|sessionStorage|saveCheckpoint|loadCheck
 assert.match(core,/CCGLostSizzlerV142Stage7NpcMerchant\?\.describeShop\?\.\(activeShop\)/,"shop panel must consume Stage 7 merchant presentation");
 assert.match(core,/stage7\?\.enterShop\?\.\(shop/,"opening an existing shop must create one NPC interaction");
 assert.match(core,/CCGLostSizzlerV142Stage7NpcMerchant\?\.noteTransaction\?\.\(activeShop,id\)/,"successful existing purchases must be observed by Stage 7");
-assert.match(render,/stage7NpcName/,"world shop labels must expose bound merchant identity");
+// R416 intentionally moved merchant names into the shop modal and replaced
+// screen-obscuring overhead names with compact service markers. Verify the
+// real world marker and artist role across proximity, visibility and state.
+assert.match(core,/UI\.shopTitle\.textContent=stage7\?\.heading\|\|activeShop\.title/,"bound merchant identity must appear in the actual shop modal");
+const cut=(a,b)=>{const i=render.indexOf(a),j=render.indexOf(b,i);assert.ok(i>=0&&j>i);return render.slice(i,j)};
+const markerOwner=cut("function merchantInteractionLabel(","// R286: original");
+const roleOwner=cut("function r286NpcArtistRole(","// R295: presentation-only");
+const merchantOwner=cut("function drawMerchantNpc(","function drawSpecialObjects(");
+const shopLine=render.split("\n").find(line=>line.includes("const shops=host.shops?.length?host.shops:[host.trader]"));
+assert.ok(shopLine,"world shop rendering owner must exist");
+const worldDraw=new Function("host","focus","visibleTo","ws","P","md","ctx","C","r381DrawNpc","label",
+  markerOwner+roleOwner+merchantOwner+"\n"+shopLine);
+for(const [id,role,glyph,title,alchemist] of [
+  ["quartermaster_bex","bex","$","SUPPLY DESK",false],
+  ["collector_nix","nix","$","ARTEFACT TRADER",false],
+  ["archivist_orin","orin","$","RESEARCH MERCHANT",false],
+  ["alchemist","alchemist","A","ALCHEMIST",true]
+])for(const visible of [false,true])for(const active of [false,true])for(const distance of [1,3])for(const legacy of [false,true]){
+  const shop={id:"merchant",x:4,y:5,shopType:"entrance",stage7NpcId:id,stage7NpcName:"Bound merchant",title,v142Alchemist:alchemist,active};
+  const glyphs=[],roles=[],radii=[];let depth=0;
+  const ctx=new Proxy({save(){depth++},restore(){depth--},fillText(text){glyphs.push(text)},arc(x,y,r){radii.push(r)}},{get(t,k){return t[k]??(()=>{})}});
+  worldDraw({shops:legacy?[]:[shop],trader:shop},{},()=>visible,()=>({x:100,y:100}),{cyan:"#0ff",gold:"#fc0"},()=>distance,ctx,{tile:42},(t,s,c,r)=>{roles.push(r);return true},()=>{throw Error("oversized overhead merchant label must not return")});
+  const drawn=visible&&active,near=drawn&&distance<=2;
+  assert.deepEqual(roles,drawn?[role]:[],"world portrait uses bound merchant identity");
+  assert.deepEqual(glyphs,near?[glyph]:[],"only nearby visible merchants show compact service marker");
+  assert.equal(Boolean(shop.discovered),drawn);assert.equal(depth,0);
+  assert.ok(radii.every(r=>r>=5&&r<=8),"service marker stays compact");
+}
 
 const r15=bootstrap.indexOf('["v10-42-r15-npc-expansion.js","CCGLostSizzlerV142R15NpcExpansion"]');
 const stage7=bootstrap.indexOf('["v10-42-stage7-npc-merchant.js","CCGLostSizzlerV142Stage7NpcMerchant"]');

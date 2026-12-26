@@ -9,6 +9,8 @@ on:
       - "resources/css/ccg-ui-regression-fixes.css"
       - "resources/audio/mode/lemmings-lets-go.mp3"
       - "tests/mode-engine-runtime.test.cjs"
+      - "tests/ui-home-discovery-audit.test.cjs"
+      - "home.html"
       - "scripts/audit-ui-regression-fixes.js"
       - "zzap64/**"
       - "games/publishers/**"
@@ -39,12 +41,16 @@ jobs:
           node --check js/ccg-ui-regression-fixes.js
           node --check scripts/audit-ui-regression-fixes.js
           node --check tests/mode-engine-runtime.test.cjs
+          node --check tests/ui-home-discovery-audit.test.cjs
 
       - name: Reproduce browser-style mode audio timing
         run: node tests/mode-engine-runtime.test.cjs
 
       - name: Audit reported regressions
         run: node scripts/audit-ui-regression-fixes.js
+
+      - name: Verify homepage audit rejects missing or incorrect discovery links
+        run: node --test tests/ui-home-discovery-audit.test.cjs
 
       - name: Check whitespace
         run: git diff --check

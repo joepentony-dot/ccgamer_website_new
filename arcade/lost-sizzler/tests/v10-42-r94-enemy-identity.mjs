@@ -27,8 +27,10 @@ assert(identity.label({kind:"root",follower:{name:"AZALEA"}},{floor:13})==="AZAL
 assert(identity.label({kind:"cook",follower:{name:"CPU"}},{floor:13})==="CPU","CPU must retain the named supporter identity.");
 assert(identity.label({kind:"ghost",deathStalker:true,voidStalker:true},{floor:13})==="Death Stalker","Death Stalker naming must remain canonical.");
 assert(identity.label({kind:"guardian",exitWarden:true,championName:"Sigil Warden"},{floor:13})==="Sigil Warden","Sigil Warden naming must remain canonical.");
-assert(identity.label({kind:"hunter",championName:"Raster Baron"},{floor:13})==="Raster Baron","champion names must remain authoritative.");
+assert(identity.label({kind:"hunter",championName:"Raster Baron"},{floor:13})==="Grave Baron","legacy champion display names must migrate.");
 
+for(const [oldName,newName] of [["Tape Tyrant","Crypt Tyrant"],["Joystick Warden","Obsidian Warden"],["1541 Overlord","Iron Overlord"],["SID Butcher","Blood Butcher"]]){const enemy={kind:"hunter",championName:oldName};assert(identity.label(enemy)===newName,"legacy display mapping");assert(enemy.championName===oldName,"saved identity must remain intact");}
+assert(identity.label({championName:"Custom Champion"})==="Custom Champion","custom names preserved");
 assert(bootstrap.includes('["v10-42-r94-enemy-identity.js","CCGLostSizzlerV142R94EnemyIdentity"]'),"ordered bootstrap must load R94 enemy identity.");
 assert(renderer.includes("CCGDungeonEnemyIdentity?.label?.(e"),"renderer must use the shared R94 identity owner.");
 assert(runtime.includes("CCGDungeonEnemyIdentity?.label?.(e"),"combat/death runtime must use the shared R94 identity owner.");

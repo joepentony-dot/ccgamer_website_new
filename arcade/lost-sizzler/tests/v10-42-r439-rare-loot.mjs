@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const s=fs.readFileSync(new URL('../js/v10-15-rare-events.js',import.meta.url),'utf8');
+const part=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const player={x:1,y:1,health:10},calls=[];
+const ctx=vm.createContext({p1:player,localPlayersSafe:()=>[player],r434PlaceGuaranteedLoot:(origin,p,item)=>calls.push({origin,p,item}),SYS:{lootForbiddenCells:()=>new Set(['2,2'])},host:{},world:{map:Array.from({length:6},()=>Array(6).fill(0))},W:{walkable:()=>true},occupied:()=>false,r417NpcAt:(_,x,y)=>x===3&&y===2,hash32:()=>0});
+vm.runInContext(part('function addCredits(','function safeNearby(')+part('function freeCell(','function chooseRoom('),ctx);
+ctx.addCredits(4,4,23,'REFUND');assert.equal(calls.length,3);assert.equal(calls.reduce((n,c)=>n+c.item.scoreValue,0),23);assert.equal(calls[0].p,player);assert.equal(calls[0].origin.x,4);ctx.addCredits(4,4,0);assert.equal(calls.length,3);
+assert.equal(ctx.freeCell({x:0,y:0,w:5,h:4},'test'),null);const q=ctx.freeCell({x:0,y:0,w:5,h:5},'test');assert.equal(q.y,3);
+console.log('R439: seven rare reward assertions passed');

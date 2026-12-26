@@ -6,7 +6,16 @@ on:
     paths:
       - resources/css/game-pages.css
       - scripts/normalize-public-header-shell.js
+      - scripts/audit-game-font-rollout.mjs
+      - scripts/prefill-canonical-game-boxes.mjs
+      - scripts/stage-paired-game-font-fixtures.mjs
+      - tests/paired-font-staging.test.mjs
       - js/load-single-game.js
+      - js/ccg-engagement-engine.js
+      - scripts/verify-single-game-catalogue-network.mjs
+      - tests/single-game-catalogue-network.test.mjs
+      - scripts/verify-paired-font-catalogue-network.mjs
+      - tests/paired-font-catalogue-network.test.mjs
       - tests/single-game-dense-layout-oct2026.test.mjs
       - tests/single-game-shared-catalogue.test.mjs
       - tests/single-game-badges-shared-catalogue.test.mjs
@@ -33,6 +42,7 @@ jobs:
           set -euo pipefail
           node --check js/load-single-game.js
           node --test tests/single-game-dense-layout-oct2026.test.mjs tests/single-game-shared-catalogue.test.mjs tests/single-game-badges-shared-catalogue.test.mjs
+          node --test tests/single-game-catalogue-network.test.mjs
           test -s games/wasteland/index.html
           test -s games/20-tons/index.html
           # Regenerate canonical pages from the PR candidate before measuring.
@@ -76,6 +86,8 @@ jobs:
               node -e 'const fs=require("fs"); const a=JSON.parse(fs.readFileSync(process.argv[1])); console.log(process.argv[2], "Performance",Math.round(a.categories.performance.score*100), "SEO",Math.round(a.categories.seo.score*100),"Accessibility",Math.round(a.categories.accessibility.score*100));' "reports/${slug}-${device}.json" "${slug}-${device}"
             done
           done
+      - name: Verify cold game catalogue network contract
+        run: node scripts/verify-single-game-catalogue-network.mjs reports
       - name: Upload audit reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -105,7 +117,7 @@ jobs:
       - name: Scope to game font staging changes
         id: scope
         run: |
-          if cmp -s baseline/scripts/normalize-public-header-shell.js candidate/scripts/normalize-public-header-shell.js || ! grep -q 'function prepareGameFontPilot' candidate/scripts/normalize-public-header-shell.js; then
+          if ! grep -q 'function prepareGameFontPilot' candidate/scripts/normalize-public-header-shell.js || { cmp -s baseline/scripts/normalize-public-header-shell.js candidate/scripts/normalize-public-header-shell.js && cmp -s baseline/scripts/prefill-canonical-game-boxes.mjs candidate/scripts/prefill-canonical-game-boxes.mjs && cmp -s baseline/scripts/stage-paired-game-font-fixtures.mjs candidate/scripts/stage-paired-game-font-fixtures.mjs && cmp -s baseline/tests/paired-font-staging.test.mjs candidate/tests/paired-font-staging.test.mjs; }; then
             echo "measure=false" >> "$GITHUB_OUTPUT"
           else
             echo "measure=true" >> "$GITHUB_OUTPUT"
@@ -114,44 +126,50 @@ jobs:
         if: steps.scope.outputs.measure == 'true'
         with:
           node-version: '22'
-      - name: Stage exact selected routes and derive pilot master from source
+      - name: Inventory every canonical game font contract before broader rollout
         if: steps.scope.outputs.measure == 'true'
         run: |
+          mkdir -p font-pilot-reports
+          node candidate/scripts/audit-game-font-rollout.mjs candidate font-pilot-reports/catalogue-font-contract.json
+      - name: Select new rollout routes, otherwise retain original pilot samples
+        if: steps.scope.outputs.measure == 'true'
+        id: routes
+        run: |
           node <<'NODE'
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const os = require('node:os');
-          for (const version of ['baseline','candidate']) {
-            const root=path.resolve(version);
-            const owner=require(path.join(root,'scripts/normalize-public-header-shell.js'));
-            const stage=fs.mkdtempSync(path.join(os.tmpdir(),'ccg-font-pilot-'));
-            try {
-              for (const rel of ['resources/css/ccg-master.css','games/20-tons/index.html','games/zeewolf/index.html']) {
-                fs.mkdirSync(path.dirname(path.join(stage,rel)),{recursive:true});
-                fs.copyFileSync(path.join(root,rel),path.join(stage,rel));
-              }
-              const pilot=typeof owner.prepareGameFontPilot==='function';
-              if (pilot) {
-                if (!owner.prepareGameFontPilot(stage)) throw Error('Pilot failed to stage');
-                owner.prepareGameFontPilot(stage,true);
-                const relative=owner.GAME_FONT_PILOT_MASTER.slice(1);
-                fs.copyFileSync(path.join(stage,relative),path.join(root,relative));
-              }
-              for (const rel of ['games/20-tons/index.html','games/zeewolf/index.html']) {
-                const source=fs.readFileSync(path.join(stage,rel),'utf8');
-                const normalised=owner.normaliseHtml(source,{root,relativePath:rel});
-                if (normalised.malformed || !normalised.applicable) throw Error('Invalid canonical shell');
-                const output=pilot?owner.applyGameFontPilot(normalised.html,rel):normalised.html;
-                fs.writeFileSync(path.join(root,rel),output);
-              }
-            } finally {fs.rmSync(stage,{recursive:true,force:true});}
-          }
+          const path=require('node:path');
+          const before=require(path.resolve('baseline/scripts/normalize-public-header-shell.js')).GAME_FONT_PILOT_ROUTES||[];
+          const after=require(path.resolve('candidate/scripts/normalize-public-header-shell.js')).GAME_FONT_PILOT_ROUTES||[];
+          if(before.some(route=>!after.includes(route))) throw Error('Existing pilot route lost');
+          const added=after.filter(route=>!before.includes(route));
+          const census=JSON.parse(require('node:fs').readFileSync('font-pilot-reports/catalogue-font-contract.json','utf8'));
+          const eligible=new Set(census.eligibleRoutes.map(row=>'games/'+row.slug+'/index.html'));
+          if(after.some(route=>!eligible.has(route))) throw Error('Unqualified rollout route');
+          const preferred=['ace-of-aces','wasteland','agony','gloom'].map(slug=>'games/'+slug+'/index.html');
+          const routes=added.length>4?preferred.filter(route=>added.includes(route)):added.length?added:after.slice(0,2);
+          if(added.length>4&&routes.length!==4) throw Error('Expected four new platform/route samples');
+          if(!routes.length||routes.length>4||routes.some(route=>{const parts=route.split('/');return parts.length!==3||parts[0]!=='games'||!/^[a-z0-9-]+$/.test(parts[1])||parts[2]!=='index.html';})) throw Error('Unexpected bounded benchmark routes');
+          require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'slugs='+routes.map(route=>route.split('/')[1]).join(' ')+'\n');
           NODE
+      - name: Verify production first-paint staging contract
+        if: steps.scope.outputs.measure == 'true'
+        run: node --test candidate/tests/paired-font-staging.test.mjs
+      - name: Stage exact selected routes with production font, artwork and credits transforms
+        if: steps.scope.outputs.measure == 'true'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
+        run: |
+          node candidate/scripts/stage-paired-game-font-fixtures.mjs baseline candidate $CCG_FONT_SLUGS
+      - name: Validate paired catalogue evidence contract
+        if: steps.scope.outputs.measure == 'true'
+        run: node --test candidate/tests/paired-font-catalogue-network.test.mjs
       - name: Install existing pinned comparison Lighthouse
         if: steps.scope.outputs.measure == 'true'
         run: npm install --prefix "$RUNNER_TEMP/ccg-font-lighthouse" --no-save --no-package-lock --ignore-scripts lighthouse@12.8.2
       - name: Measure all paired cold device and route runs
+        id: paired_measurements
         if: steps.scope.outputs.measure == 'true'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
         shell: bash
         run: |
           set -euo pipefail
@@ -165,7 +183,7 @@ jobs:
             if curl -fsS -o /dev/null http://127.0.0.1:8123/games/20-tons/ && curl -fsS -o /dev/null http://127.0.0.1:8124/games/20-tons/; then break; fi
             sleep 1
           done
-          for slug in 20-tons zeewolf; do
+          for slug in $CCG_FONT_SLUGS; do
             for mode in mobile desktop; do
               for rep in 1 2 3 4; do
                 versions=(baseline candidate)
@@ -184,11 +202,13 @@ jobs:
           done
       - name: Verify the single font stylesheet and existing non-regression gates
         if: steps.scope.outputs.measure == 'true'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
         run: |
           node <<'NODE'
           const fs=require('node:fs');
           const median=xs=>{const a=[...xs].sort((a,b)=>a-b);return(a[1]+a[2])/2;};
-          const introduced=!fs.readFileSync('baseline/scripts/normalize-public-header-shell.js','utf8').includes('function prepareGameFontPilot');
+          const beforeRoutes=require(require('node:path').resolve('baseline/scripts/normalize-public-header-shell.js')).GAME_FONT_PILOT_ROUTES||[];
           const combined='family=Orbitron:wght@400;500;600;700;800;900&family=Roboto:wght@300;400;500;700&display=swap';
           const sample=(slug,mode,version,i)=>{
             const r=JSON.parse(fs.readFileSync('font-pilot-reports/'+slug+'-'+mode+'-'+version+'-'+i+'.json','utf8'));
@@ -201,7 +221,8 @@ jobs:
             return row;
           };
           const summary=[];
-          for(const slug of ['20-tons','zeewolf'])for(const mode of ['mobile','desktop']){
+          for(const slug of process.env.CCG_FONT_SLUGS.split(' '))for(const mode of ['mobile','desktop']){
+            const introduced=!beforeRoutes.includes('games/'+slug+'/index.html');
             const before=[1,2,3,4].map(i=>sample(slug,mode,'baseline',i));
             const after=[1,2,3,4].map(i=>sample(slug,mode,'candidate',i));
             const med=rows=>Object.fromEntries(['lcp','cls','tbt','performance','fontRequests','fontBytes'].map(k=>[k,median(rows.map(r=>r[k]))]));
@@ -215,6 +236,12 @@ jobs:
           console.log(JSON.stringify(summary,null,2));
           if(summary.some(row=>!row.passed))throw Error('Font request or paired LCP/CLS qualification failed');
           NODE
+      - name: Verify the shared catalogue in every paired cold report
+        if: always() && steps.scope.outputs.measure == 'true' && steps.paired_measurements.outcome == 'success'
+        env:
+          CCG_FONT_SLUGS: ${{ steps.routes.outputs.slugs }}
+        run: |
+          node candidate/scripts/verify-paired-font-catalogue-network.mjs font-pilot-reports $CCG_FONT_SLUGS > font-pilot-reports/paired-catalogue-network.json
       - name: Preserve all raw font comparison reports
         if: always() && steps.scope.outputs.measure == 'true'
         uses: actions/upload-artifact@v4

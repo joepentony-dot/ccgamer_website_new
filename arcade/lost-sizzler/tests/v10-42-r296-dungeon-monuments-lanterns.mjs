@@ -6,7 +6,9 @@ const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i)
 let checks=0;
 const ok=(v,m)=>{assert.ok(v,m);checks++};
 const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
-const generate=new Function("C","cell","md",cut(systems,"const furnitureByTheme=","  function installBoulderTrap(")+"return decorateFurniture")({dungeon:{furnitureMin:4,furnitureMax:5}},(x,y)=>x+","+y,md);
+const browser={CCG_CONFIG:{worldWidth:180,worldHeight:12}};
+new Function("window",read("world.js"))(browser);
+const generate=new Function("C","cell","md","W",cut(systems,"const furnitureByTheme=","  function installBoulderTrap(")+"return decorateFurniture")({dungeon:{furnitureMin:4,furnitureMax:5}},(x,y)=>x+","+y,md,browser.CCGWorld);
 for(const floor of [1,2,5,10,15]){
  const rooms=Array.from({length:12},(_,id)=>({id,x:id*14+1,y:1,w:10,h:8,optional:true,theme:["MOSS_CRYPT","HIGH_SCORE_CRYPT","TREASURE_VAULT"][id%3],sanctuary:id===0,dedicatedHazard:id===1,sigilRoom:id===2}));
  const map=Array.from({length:12},()=>Array(180).fill(1));

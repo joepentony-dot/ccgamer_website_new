@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "ownerVisualApproval": true,
+  "ownerApprovalDate": "2026-12-20",
+  "ownerApprovalScope": "448 emulator-matched cabinet designs for eventual desktop-only activation, subject to fresh-main alignment, independent review, successful hosted checks and zero expenditure. FaceOff! excluded.",
+  "productionApproved": false,
+  "desktopOnly": true,
+  "releaseRehearsal": {
+    "productionApproved": false,
+    "exactLookup": 448,
+    "selectedLookup": 448,
+    "blocked": [],
+    "unapprovedLookupRejected": 448,
+    "selectedUnapprovedLookupRejected": 448,
+    "reconciledTitles": [
+      "bcs-quest-for-tires",
+      "master-of-magic",
+      "wonder-boy"
+    ],
+    "faceOffExcluded": true,
+    "note": "Actual catalogue parsers and normal view selection, lookup only; not real gameplay or production activation."
+  },
+  "reviewedRenderBytes": 252512448,
+  "reviewedRenderCount": 448,
+  "pagesBudget": {
+    "estimatedStageBaseBytes": 853889024,
+    "existingDungeonCopyBytes": 106779417,
+    "estimatedStageWithOriginalsBytes": 1213180889,
+    "hardLimitBytes": 1000000000,
+    "sourceMainSHA": "92e029189299ad72faecab858d79e5ad33d8d766",
+    "note": "Source tree estimate from actual public rsync exclusions and copy; not final staged-size measurement. Original uncompressed-in-repository reviewed WebPs cannot safely be published. Optimise serving copies while preserving the approved designs, confirm black aperture, visual fidelity and full Pages size gate."
+  },
+  "faceOff": {
+    "status": "held-artwork-only",
+    "runtimeApproved": false
+  }
+}

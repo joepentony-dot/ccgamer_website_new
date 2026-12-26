@@ -28,7 +28,7 @@
     spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Dungeon Scout",
     hunter:"Dungeon Hunter",ambusher:"Shadow Ambusher",guard:"Dungeon Guard",charger:"Orc Reaver",
     ranger:"Dungeon Ranger",root:"Root Caster",cook:"Orc Scavenger",firebreather:"Firebreather",
-    ghost:"Dungeon Wraith",champion:"Citadel Champion",treasure:"Treasure Goblin"
+    ghost:"Dungeon Wraith",stoneGolem:"Stone Golem",graveMoth:"Grave Moth",caveToad:"Cave Toad",bloodLeech:"Blood Leech",sporecap:"Sporecap",cofferMimic:"Coffer Mimic",boneHound:"Bone Hound",shellbackBeetle:"Shellback Beetle",carrionRat:"Carrion Rat",stormIdol:"Storm Idol",copperScorpion:"Copper Scorpion",runeSiphon:"Rune Siphon",wardingAcolyte:"Warding Acolyte",ashSalamander:"Ash Salamander",champion:"Citadel Champion",treasure:"Treasure Goblin"
   });
 
   function floorOf(enemy,context){
@@ -43,12 +43,13 @@
     return band.labels[kind]||FALLBACK[kind]||kind.replace(/(^|[-_])\w/g,match=>match.replace(/[-_]/,"").toUpperCase());
   }
 
+  const LEGACY_CHAMPIONS=new Map([["Raster Baron","Grave Baron"],["Tape Tyrant","Crypt Tyrant"],["Joystick Warden","Obsidian Warden"],["1541 Overlord","Iron Overlord"],["SID Butcher","Blood Butcher"],["HIGH-SCORE WARDEN ALPHA","Ashen Inquisitor"],["HIGH-SCORE WARDEN BETA","Iron Oathbreaker"],["HIGH-SCORE WARDEN GAMMA","Crimson Exile"]]);
   function label(enemy,context={}){
     if(!enemy)return "Enemy";
     if(enemy.deathStalker&&enemy.voidStalker)return "Death Stalker";
     if(enemy.follower?.name)return String(enemy.follower.name);
     if(enemy.exitWarden)return String(enemy.championName||"Sigil Warden");
-    if(enemy.championName)return String(enemy.championName);
+    if(enemy.championName)return LEGACY_CHAMPIONS.get(enemy.championName)||String(enemy.championName);
     if(enemy.guardian)return String(context.guardianName||"Floor Guardian");
     if(enemy.treasureGoblin)return "Treasure Goblin";
     return ordinaryLabel(enemy,context);

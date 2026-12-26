@@ -21,7 +21,19 @@ for(const type of ["crate","pot","barrel"])for(const destroyed of [false,true])f
 }
 for(const type of ["crate","pot","barrel"]){fail=true;ops=[];assert.equal(scope.drawR286SceneryArt({type,destroyed:true,v286SceneryOnly:true},{x:0,y:0},0),true);assert.ok(ops.filter(o=>o[0]==="rect").length>=3);assert.equal(depth,0);fail=false;}
 assert.equal(scope.drawR286SceneryArt({type:"crate",destroyed:true},{x:0,y:0},0),false);
-assert.ok(source.includes("if(d.destroyed&&tileInRenderView")&&source.includes("d.v286SceneryOnly&&drawR286SceneryArt")&&source.includes("r290DrawFurnitureWreckage(d,q,h)"));
+// Native ceramic scenery now uses the same authored wreckage as adopted
+// pots; real native wood uses the existing R294 material-specific owner.
+assert.ok(source.includes("if(d.destroyed&&tileInRenderView")&&
+  source.includes('(d.v286SceneryOnly||d.type==="pot")&&drawR286SceneryArt')&&
+  source.includes("r294DrawNativeWoodWreckage(d,q,h)")&&source.includes("r290DrawFurnitureWreckage(d,q,h)"));
+for(const type of ["pot","crate","barrel"]){
+  const native={type,destroyed:true,blocking:true,structural:false},before=JSON.stringify(native);
+  ops=[];assert.equal(type==="pot"?scope.drawR286SceneryArt(native,{x:30,y:40},3):scope.r294DrawNativeWoodWreckage(native,{x:30,y:40},3),true);
+  const images=ops.filter(op=>op[0]==="image");
+  assert.equal(images.length,type==="crate"?4:1);
+  assert.ok(images.every(op=>type==="crate"?op[1]===atlas:type==="pot"?["shards-a","shards-b"].includes(op[1].id):op[1].id==="broken-barrel"));
+  assert.equal(JSON.stringify(native),before);assert.equal(depth,0);
+}
 console.log("R286 original crate art, material wreckage, non-solid fallback and Canvas restoration PASS");
 
 /* R289: validate actual scenery variants and projected shadow owner. */

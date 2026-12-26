@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const source=readFileSync(new URL("../js/v10-42-r115-floor-trials.js",import.meta.url),"utf8");
+const a=source.indexOf("  function r403InstallSalvage("),b=source.indexOf("  const baseDecorate=",a);
+assert.ok(a>=0&&b>a);
+const key=(x,y)=>x+","+y,defs={repairKit:{kind:"repairKit",name:"Repair Kit",short:"KIT"},ammoPouch:{kind:"ammoPouch",name:"Ammo Pouch",short:"AMMO"},smokeBomb:{kind:"smokeBomb",name:"Smoke Bomb",short:"SMOKE"}};
+let full=false;
+const PGR={portableSupplyPool:r=>r.daily||r.specialMode||r.tutorial?[]:Object.keys(defs),portableSupply:k=>defs[k],portableSupplyHash:s=>[...s].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0),inventoryAdd(p,row){if(full)return false;p.inventory.push(row);return true}};
+const w={rooms:[{id:1,x:0,y:0,w:6,h:6},{id:2,x:10,y:0,w:6,h:6,sanctuary:true}],map:[],start:{x:1,y:1}};
+const roomCells=(w,h,r)=>Array.from({length:16},(_,i)=>({x:r.x+1+i%4,y:r.y+1+Math.floor(i/4),roomId:r.id}));
+const reachable=new Set(w.rooms.flatMap(r=>roomCells(w,{},r)).map(q=>key(q.x,q.y)));
+const deps={PGR,W:{playerWalkable:()=>true,roomAt:(w,x)=>x<10?1:2},floorOf:r=>r.floor,r330EncounterFloor:(r,f,eligible,k,prior)=>eligible.includes(f)&&(prior==null||prior===f),busyRooms:()=>new Set(),r304ExpeditionReachable:()=>reachable,cellKey:key,roomCells};
+const api=new Function(...Object.keys(deps),source.slice(a,b)+"return {install:r403InstallSalvage,claim:r403ClaimSalvage}")(...Object.values(deps));
+const host=()=>({switches:[],chests:[],traps:[{x:1,y:1}],items:[{x:2,y:1}],revision:0});
+for(let i=0;i<20;i++){
+ const r={floor:10,seed:"seed"+i},h=host(),same=host();const v=api.install(w,h,r);
+ assert.ok(v);assert.equal(v.roomId,1);assert.equal(h.switches.length,2);assert.notEqual(v.options[0],v.options[1]);assert.equal(r.r403SalvageFloor,10);
+ api.install(w,same,{...r});assert.deepEqual(h.switches,same.switches);
+ assert.ok(h.switches.every(q=>!(q.y===1&&q.x<=2)&&reachable.has(key(q.x,q.y))));
+ assert.equal(api.install(w,h,r),null);
+ const sw=h.switches[0],p={x:sw.x,y:sw.y,health:4,inventory:[]};
+ assert.equal(api.claim(h,p,sw,true),null);full=true;assert.equal(api.claim(h,p,sw).full,true);assert.equal(v.phase,"ready");assert.ok(h.switches.every(q=>q.active));full=false;
+ assert.equal(api.claim(h,p,sw).kind,sw.r403Salvage);assert.equal(p.inventory.length,1);assert.equal(v.phase,"claimed");assert.ok(h.switches.every(q=>!q.active));assert.equal(h.revision,1);
+ assert.equal(api.claim(h,p,sw),null);assert.equal(p.inventory.length,1);
+}
+for(const flag of ["daily","tutorial","tutorialSandbox","specialMode"])assert.equal(api.install(w,host(),{floor:10,seed:"x",[flag]:true}),null);
+assert.equal(api.install(w,host(),{floor:3,seed:"x"}),null);
+assert.equal(api.install(w,host(),{floor:10,seed:"x",r403SalvageFloor:9}),null);
+assert.ok(source.includes("r403InstallSalvage(worldState,resolved,runState)"));
+assert.ok(source.includes("r403ClaimSalvage(host,player,sw,shot)"));
+console.log("R403 salvage choice, deterministic placement, inventory capacity and single claim PASS");

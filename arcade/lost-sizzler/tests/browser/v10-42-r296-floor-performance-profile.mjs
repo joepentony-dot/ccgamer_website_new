@@ -66,7 +66,10 @@ try{
        move(position);dungeonRenderPerformance.quality="rich";
        if(hazard){
         activeCell=hazard.cells.find(c=>visibleTo(p1,c.x,c.y))||null;
-        if(activeCell)for(let t=0;t<=24000;t+=50)if(SYS.hazardCellState(hazard,activeCell.x,activeCell.y,t).active){host.floorElapsed=t;break}
+        // A real directional bolt can occupy a cell for less than 50 ms.
+        // Sample the same generated cell at integer milliseconds; do not
+        // mistake a missed sampling window for an inactive mechanism.
+        if(activeCell)for(let t=0;t<=24000;t+=1)if(SYS.hazardCellState(hazard,activeCell.x,activeCell.y,t).active){host.floorElapsed=t;break}
        }
        renderView(p1,viewport);renderView(p1,viewport);
        // Timings run without instrumentation. Count draw submissions separately.

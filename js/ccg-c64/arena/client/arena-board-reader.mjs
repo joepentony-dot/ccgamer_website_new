@@ -1,4 +1,5 @@
-/** Shared public Top Five reader; per-game hosts retain their own run admission. */
+import {ARENA_BOARD_CAPACITY} from '../arena-board-capacity.mjs';
+/** Shared public Top 10 reader; per-game hosts retain their own run admission. */
 export function createArenaBoardReader({openTransport,isCurrent=()=>true,onBoard=()=>{}}={}){
  let disposed=false,revision=0,pending=null,queued=false,transport=null;
  const current=()=>!disposed&&isCurrent();
@@ -15,7 +16,7 @@ export function createArenaBoardReader({openTransport,isCurrent=()=>true,onBoard
    let t=null;
    try{
     t=openTransport();transport=t;
-    const rows=await t?.board(5);
+    const rows=await t?.board(ARENA_BOARD_CAPACITY);
     if(current()&&startedRevision===revision&&Array.isArray(rows)){
      updated=publish(rows)||updated;
     }

@@ -62,6 +62,11 @@
       if(typeof damageFlash!=="undefined"&&damageFlash>0)damageFlash=Math.max(0,damageFlash-dt/500);
     }catch(error){noteFault("frame-clock",error)}
     try{if(typeof update==="function")update(dt)}catch(error){noteFault("update",error)}
+    try{
+      const quality=window.CCGLostSizzlerV142R70RenderPerformance;
+      if(typeof mode!=="undefined"&&mode==="playing"&&!document.hidden)quality?.sampleFrame?.(t);
+      else if(quality?.state)quality.state.lastFrameAt=0;
+    }catch(error){noteFault("render-quality",error)}
     try{if(typeof render==="function")render()}catch(error){noteFault("render",error)}
     try{requestAnimationFrame(loop)}catch(error){noteFault("raf",error);setTimeout(()=>{try{requestAnimationFrame(loop)}catch(_){}},16)}
   }

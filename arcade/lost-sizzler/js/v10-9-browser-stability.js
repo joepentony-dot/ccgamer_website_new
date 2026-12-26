@@ -83,6 +83,20 @@
     value.splice(0,value.length-limit);
   }
 
+  function trimToastQueue(value,limit){
+    if(!Array.isArray(value)||value.length<=limit)return;
+    // Keep the same hard ceiling, but do not let disposable messages evict
+    // an earlier keyed action. FIFO for keyed actions, newest for other rows.
+    const required=[],retained=[],ordinary=[];
+    value.forEach((row,index)=>(row?.retain?(row.key?required:retained):ordinary).push(index));
+    const keep=required.slice(0,limit);
+    for(const rows of [retained,ordinary]){
+      const free=limit-keep.length;if(free>0)keep.push(...rows.slice(-free));
+    }
+    const allowed=new Set(keep),next=value.filter((_,index)=>allowed.has(index));
+    value.splice(0,value.length,...next);
+  }
+
   function trimRunawayRenderState(){
     /* These ceilings are far above normal play. They only engage if a bug or
      * malformed online packet starts growing a transient list without bound. */
@@ -92,7 +106,7 @@
     try{if(typeof bullets!=="undefined")trimTransientArray(bullets,900);}catch(_){}
     try{if(typeof enemyBullets!=="undefined")trimTransientArray(enemyBullets,1600);}catch(_){}
     try{if(typeof hazards!=="undefined")trimTransientArray(hazards,900);}catch(_){}
-    try{if(typeof toastQueue!=="undefined")trimTransientArray(toastQueue,4);}catch(_){}
+    try{if(typeof toastQueue!=="undefined")trimToastQueue(toastQueue,4);}catch(_){}
     try{if(typeof levelQueue!=="undefined")trimTransientArray(levelQueue,12);}catch(_){}
   }
 

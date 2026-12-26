@@ -99,19 +99,20 @@ try{
 
   await page.locator("#solo-btn").click({noWaitAfter:true});
   await page.waitForFunction(()=>document.body.dataset.runActive==="true");
-  await page.waitForFunction(()=>document.body.dataset.tutorialActive==="true");
+  await page.waitForFunction(()=>mode==="questdialogue"&&run?.tutorialSandbox===true&&run?.trainingChamber==="combat-basics"&&r491Course?.index===0&&Boolean(host?.trainingFixture));
+  await acceptMobilePlayNotice(page);
+  const briefing=page.locator("#r491-training-dialogue");
+  assert.equal(await briefing.isVisible(),true,"first-ever Solo must display the actual instructor briefing");
+  assert.match(await briefing.innerText(),/Master Garrick/i,"first lesson must identify its instructor");
+  assert.equal(await briefing.locator("#r491-course-skip").isVisible(),true,"fresh guided briefing must expose Skip Tutorial");
+  await briefing.getByRole("button",{name:"Begin practice"}).click({noWaitAfter:true});
+  await page.waitForFunction(()=>mode==="playing"&&run?.tutorialSandbox===true&&!document.getElementById("r491-training-dialogue"));
   await page.waitForFunction(()=>Number(window.__ccgDungeonCamera?.zoom)>1);
   const camera=await page.evaluate(()=>({...window.__ccgDungeonCamera}));
   assert.equal(camera.zoom,1.6,`mobile gameplay must use the focused 1.6x camera: ${JSON.stringify(camera)}`);
   assert.ok(camera.logicalWidth<camera.viewportWidth&&camera.logicalHeight<camera.viewportHeight,`mobile camera must render a smaller logical viewport into the available playfield: ${JSON.stringify(camera)}`);
   assert.ok(Math.abs(camera.viewportWidth/camera.logicalWidth-camera.zoom)<0.01,`mobile horizontal camera scale must match its declared zoom: ${JSON.stringify(camera)}`);
   assert.ok(Math.abs(camera.viewportHeight/camera.logicalHeight-camera.zoom)<0.01,`mobile vertical camera scale must match its declared zoom: ${JSON.stringify(camera)}`);
-  await acceptMobilePlayNotice(page);
-
-  await page.waitForFunction(()=>!document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden"));
-  const firstStage=await page.locator("#ccg-tutorial-stage-modal h2").textContent();
-  assert.match(String(firstStage||""),/MOVE AROUND/i,"first-ever Solo start must begin Tutorial movement training");
-
   const tutorialVisuals=await page.evaluate(()=>{
     const room=world?.rooms?.[world?.startRoomId];
     const canvas=document.getElementById("game"),ctx=canvas?.getContext?.("2d");
@@ -129,21 +130,19 @@ try{
         if(colours.size>24)break;
       }
     }
-    return{theme:String(room?.theme||""),tutorialZone:Boolean(room?.tutorialZone),colourBuckets:colours.size};
+    return{theme:String(room?.theme||""),tutorialZone:Boolean(world?.r413Training&&W.roomAt(world,p1.x,p1.y)===world.r491BriefingRoomId&&world.r491BriefingRoomId!==host.trainingFixture.roomId),colourBuckets:colours.size};
   });
   assert.equal(tutorialVisuals.tutorialZone,true,`Tutorial start room must still be the safe training zone: ${JSON.stringify(tutorialVisuals)}`);
   assert.notEqual(tutorialVisuals.theme,"TRAINING_ARCHIVE",`Tutorial must preserve the generated dungeon theme instead of the retired blue-screen theme: ${JSON.stringify(tutorialVisuals)}`);
   assert.ok(tutorialVisuals.colourBuckets>=8,`Tutorial canvas must contain real dungeon visual detail, not a flat blue field: ${JSON.stringify(tutorialVisuals)}`);
 
-  await page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").click({noWaitAfter:true});
-  await page.waitForFunction(()=>document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden")===true);
-  await page.waitForFunction(()=>Boolean(document.getElementById("ccg-tutorial-live-progress"))&&Boolean(document.querySelector("#v104-touch-controls [data-key='KeyS']")));
+  await page.waitForFunction(()=>Boolean(document.querySelector("#v104-touch-controls [data-key='KeyS']")));
   await page.waitForTimeout(220);
 
   const geometry=await page.evaluate(()=>{
     const rect=selector=>{
-      const r=document.querySelector(selector)?.getBoundingClientRect();
-      return r?{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}:null;
+      const el=document.querySelector(selector),r=el?.getBoundingClientRect();
+      return r&&r.width>0&&r.height>0&&getComputedStyle(el).visibility!=="hidden"?{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}:null;
     };
     const down=document.querySelector("#v104-touch-controls [data-key='KeyS']");
     const dr=down?.getBoundingClientRect();
@@ -152,18 +151,18 @@ try{
       overlay:rect("#ccg-tutorial-live-progress"),
       pad:rect("#v104-touch-controls .v104-touch-pad"),
       down:rect("#v104-touch-controls [data-key='KeyS']"),
-      overlayPointer:getComputedStyle(document.getElementById("ccg-tutorial-live-progress")).pointerEvents,
+      overlayPointer:document.getElementById("ccg-tutorial-live-progress")?getComputedStyle(document.getElementById("ccg-tutorial-live-progress")).pointerEvents:"none",
       downHit:Boolean(hit&&(hit===down||down?.contains(hit))),
-      skipVisible:Boolean(document.querySelector("#ccg-tutorial-live-progress [data-live-skip]"))
+      dialogueOpen:Boolean(document.getElementById("r491-training-dialogue"))
     };
   });
 
-  assert.ok(geometry.overlay&&geometry.pad&&geometry.down,`tutorial mobile geometry must exist: ${JSON.stringify(geometry)}`);
+  assert.ok(geometry.pad&&geometry.down,`tutorial mobile geometry must exist: ${JSON.stringify(geometry)}`);
   assert.equal(overlaps(geometry.overlay,geometry.pad),false,`Training Control overlay must never cover the mobile D-pad: ${JSON.stringify(geometry)}`);
   assert.equal(overlaps(geometry.overlay,geometry.down),false,`Training Control overlay must never cover DOWN: ${JSON.stringify(geometry)}`);
-  assert.equal(geometry.overlayPointer,"none","mobile Training Control container must not intercept touch input");
+  if(geometry.overlay)assert.equal(geometry.overlayPointer,"none","any visible legacy Training Control container must not intercept touch input");
   assert.equal(geometry.downHit,true,"DOWN must own hit-testing at its centre");
-  assert.equal(geometry.skipVisible,true,"interactive Tutorial must expose persistent Skip Tutorial");
+  assert.equal(geometry.dialogueOpen,false,"instructor dialogue must be closed during active mobile practice");
 
   await page.evaluate(()=>{
     const down=document.querySelector("#v104-touch-controls [data-key='KeyS']");
@@ -173,8 +172,11 @@ try{
   await touchButton(page,context,"#v104-touch-controls [data-key='KeyS']");
   assert.equal(await page.evaluate(()=>window.__ccgTutorialDownTouched===true),true,"real touch input must reach DOWN while Training Control is visible");
 
-  await page.locator("#ccg-tutorial-live-progress [data-live-skip]").click({noWaitAfter:true});
-  await page.waitForFunction(()=>document.body.dataset.tutorialActive!=="true"&&document.body.dataset.runActive!=="true");
+  await page.keyboard.press("KeyP");
+  await page.waitForFunction(()=>mode==="paused");
+  assert.equal(await page.locator("#training-skip-btn").isVisible(),true,"guided practice must expose Skip Tutorial in its pause menu");
+  await page.locator("#training-skip-btn").click({noWaitAfter:true});
+  await page.waitForFunction(()=>mode==="menu"&&!run&&document.body.dataset.runActive!=="true");
   await page.waitForFunction(()=>document.getElementById("menu")?.classList.contains("hidden")===false);
   const afterSkip=await page.evaluate(()=>({
     seen:window.CCGLostSizzlerOnboardingV120?.isTutorialSeen?.(),
@@ -187,11 +189,11 @@ try{
   await page.waitForFunction(()=>document.body.dataset.runActive==="true");
   await page.waitForTimeout(450);
   const returning=await page.evaluate(()=>({
-    tutorialActive:document.body.dataset.tutorialActive||"",
-    modalHidden:document.getElementById("ccg-tutorial-stage-modal")?.classList.contains("hidden")===true
+    tutorialActive:Boolean(run?.tutorialSandbox||r491Course),
+    modalHidden:!document.getElementById("r491-training-dialogue")&&mode==="playing"
   }));
-  assert.notEqual(returning.tutorialActive,"true","after an explicit skip, subsequent Solo starts must not force Tutorial again");
-  assert.equal(returning.modalHidden,true,"returning-player Solo must not reopen the Tutorial stage modal");
+  assert.equal(returning.tutorialActive,false,"after an explicit skip, subsequent Solo starts must not force Tutorial again");
+  assert.equal(returning.modalHidden,true,"returning-player Solo must not reopen the instructor dialogue");
 
   assert.deepEqual(errors,[],`mobile first-run Tutorial contract emitted page errors: ${errors.join("\n")}`);
   console.log("Dungeon Carnage mobile first-run Tutorial and unobstructed D-pad contract passed.");

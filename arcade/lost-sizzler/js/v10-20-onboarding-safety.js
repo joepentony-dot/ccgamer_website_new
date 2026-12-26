@@ -91,18 +91,21 @@
   }
 
   const depth=id=>Math.max(0,Number(world?.rooms?.[id]?.depth||0));
+  // Authored lessons own their complete actor/hazard roster. The old campaign
+  // cleanup (and its deferred rare-event pass) must never rewrite that roster.
+  const authoredTraining=()=>Boolean(world?.r413Training===true&&run?.tutorialSandbox&&run.trainingChamber);
   function removeEnemyIds(ids){const set=new Set(ids||[]);if(set.size)host.enemies=(host.enemies||[]).filter(e=>!set.has(e.id))}
   function clearSpiderNest(){const n=host?.spiderNest;if(!n)return;removeEnemyIds(n.enemyIds);const r=world?.rooms?.[n.roomId];if(r){r.spiderNest=false;r.verminRoom=false;r.dangerous=false;if(r.originalTheme)r.theme=r.originalTheme}host.spiderNest=null;if(world?.hauntedCorridor?.roomId===n.roomId)world.hauntedCorridor=null}
   function clearSkeletonHorde(){const h=host?.skeletonHorde;if(!h)return;removeEnemyIds(h.enemyIds);const r=world?.rooms?.[h.roomId];if(r){r.skeletonHorde=false;r.dangerous=false}host.skeletonHorde=null}
   function applyGentleOpening(){
-    if(!world||!host||!run)return;const floor=Math.max(1,Number(run.floor||1)),safeDepth=floor===1?2:1;
+    if(!world||!host||!run||authoredTraining())return;const floor=Math.max(1,Number(run.floor||1)),safeDepth=floor===1?2:1;
     if(floor===1||depth(host.spiderNest?.roomId)<=safeDepth)clearSpiderNest();if(floor===1||depth(host.skeletonHorde?.roomId)<=safeDepth)clearSkeletonHorde();
     if(Array.isArray(host.hazardRooms)){const bad=new Set(host.hazardRooms.filter(h=>depth(h.roomId)<=safeDepth&&!h.v142FinalHazardGuaranteed).map(h=>h.roomId));host.hazardRooms=host.hazardRooms.filter(h=>!bad.has(h.roomId));for(const id of bad){const r=world.rooms?.[id];if(r){r.dedicatedHazard=false;r.dangerous=false}}}
     for(const t of host.traps||[])if(depth(t.roomId)<=safeDepth&&!t.v142FinalFamilyGuaranteed)t.active=false;if(host.boulderTrap&&depth(host.boulderTrap.roomId)<=safeDepth)host.boulderTrap=null;for(const g of host.generators||[])if(depth(g.roomId)<=safeDepth)g.spawnCooldown=Math.max(Number(g.spawnCooldown||0),floor===1?18000:12000);
     const grouped=new Map();for(const e of host.enemies||[]){if(!e?.alive)continue;const rid=window.CCGWorld?.roomAt?.(world,e.x,e.y)??-1;if(rid<0||depth(rid)>safeDepth)continue;if(!grouped.has(rid))grouped.set(rid,[]);grouped.get(rid).push(e)}const remove=new Set();
     for(const [rid,enemies] of grouped){const limit=floor===1?(depth(rid)<=1?1:2):2,ordinary=[];for(const e of enemies){const nasty=Boolean(e.follower||e.spider||e.skeleton||e.knight||e.guardian||e.mimicEnemy||e.deathStalker||e.sigilPraetorian||e.sigilWarden||e.charger||e.firebreather);if(nasty)remove.add(e.id);else ordinary.push(e)}ordinary.sort((a,b)=>String(a.id).localeCompare(String(b.id)));for(const e of ordinary.slice(limit))remove.add(e.id)}if(remove.size)host.enemies=host.enemies.filter(e=>!remove.has(e.id));host.revision=(host.revision||0)+1;
   }
-  function softenRareOpening(){if(!world||!host||!run)return;const safeDepth=Number(run.floor||1)===1?2:1;for(const c of host.chests||[]){if(!c?.mimicChest)continue;const rid=Number(c.roomId??window.CCGWorld?.roomAt?.(world,c.x,c.y)??-1);if(rid>=0&&depth(rid)<=safeDepth){c.mimicChest=false;c.mimicDormant=false}}const rare=window.CCGLostSizzlerRareEvents?.state;if(rare?.golden&&depth(rare.golden.roomId)<=safeDepth){const r=world.rooms?.[rare.golden.roomId];if(r)r.goldenRoom=false;rare.golden=null}for(const key of ["bat","taxman"]){const e=rare?.plans?.[key];if(!e)continue;const rid=Number(e.roomId??window.CCGWorld?.roomAt?.(world,e.x,e.y)??-1);if(rid>=0&&depth(rid)<=safeDepth){e._rareResolved=true;e.alive=false;delete rare.plans[key]}}}
+  function softenRareOpening(){if(!world||!host||!run||authoredTraining())return;const safeDepth=Number(run.floor||1)===1?2:1;for(const c of host.chests||[]){if(!c?.mimicChest)continue;const rid=Number(c.roomId??window.CCGWorld?.roomAt?.(world,c.x,c.y)??-1);if(rid>=0&&depth(rid)<=safeDepth){c.mimicChest=false;c.mimicDormant=false}}const rare=window.CCGLostSizzlerRareEvents?.state;if(rare?.golden&&depth(rare.golden.roomId)<=safeDepth){const r=world.rooms?.[rare.golden.roomId];if(r)r.goldenRoom=false;rare.golden=null}for(const key of ["bat","taxman"]){const e=rare?.plans?.[key];if(!e)continue;const rid=Number(e.roomId??window.CCGWorld?.roomAt?.(world,e.x,e.y)??-1);if(rid>=0&&depth(rid)<=safeDepth){e._rareResolved=true;e.alive=false;delete rare.plans[key]}}}
 
   function ensureTutorialPanel(){if(state.panel?.isConnected)return state.panel;const rail=document.querySelector(".game-message-rail");if(!rail)return null;const p=document.createElement("section");p.id="ccg-tutorial-rail";p.className="ccg-tutorial-rail";rail.insertBefore(p,rail.firstChild);state.panel=p;return p}
   function stepReady(s){if(!s)return true;if(s[0]==="move")return state.movementDirections.size>=4;if(s[0]==="fire")return state.swingCount>=3;if(s[0]==="dash")return state.dashCount>=3;if(s[0]==="inventory")return state.inventoryOpened&&state.inventoryClosed;return true}
@@ -173,10 +176,10 @@
       try{S?.stopAll?.()}catch(_){}
     },120);
   }
-  function afterRunStarted(){state.welcomeForRun=false;applyGentleOpening();setTimeout(softenRareOpening,0);if(state.tutorialRequested)setTimeout(activateTutorial,80);else announceWelcome(false)}
+  function afterRunStarted(){state.welcomeForRun=false;if(authoredTraining())return;applyGentleOpening();setTimeout(softenRareOpening,0);if(state.tutorialRequested)setTimeout(activateTutorial,80);else announceWelcome(false)}
 
   function installBegin(){if(state.installed.begin||typeof beginRun!=="function")return;const original=beginRun;beginRun=function(){if(!state.choiceAccepted&&!readFlag(SEEN)){showChoice(Array.from(arguments));return false}const result=original.apply(this,arguments);afterRunStarted();return result};state.installed.begin=true}
-  function installWorld(){if(state.installed.startWorld||typeof startWorld!=="function")return;const original=startWorld;startWorld=function(){const result=original.apply(this,arguments);try{applyGentleOpening();setTimeout(softenRareOpening,0)}catch(e){console.warn("[Lost Sizzler] gentle opening pass failed",e)}return result};state.installed.startWorld=true}
+  function installWorld(){if(state.installed.startWorld||typeof startWorld!=="function")return;const original=startWorld;startWorld=function(){const result=original.apply(this,arguments);try{if(!authoredTraining()){applyGentleOpening();setTimeout(softenRareOpening,0)}}catch(e){console.warn("[Lost Sizzler] gentle opening pass failed",e)}return result};state.installed.startWorld=true}
   function actionChainHasMarker(fn,marker,limit=64){
     const seen=new Set();let current=fn,depth=0;
     while(typeof current==="function"&&!seen.has(current)&&depth++<limit){

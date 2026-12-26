@@ -15,10 +15,12 @@ function section(source,from,to){
   return source.slice(start,stop);
 }
 const batSource=[
+  section(rare,"  const localPlayersSafe=", "  const playersSafe="),
   section(rare,"  function movePassive(enemy,target,away=false){","  function occupiedExcept("),
   section(rare,"  function occupiedExcept(","  function updateAdventurer("),
   section(rare,"  function updateBat(dt){","  function updateTaxman("),
   section(rare,"  function specialDeath(enemy){","  if(typeof startWorld"),
+  section(play,"function r422ForbiddenLootCell(","function bossRewardCell("),
 ].join("\n");
 const knockSource=section(play,"function tryKnockPosition(ent,dx,dy){","function collideWithEnemy(p,e,fromX,fromY){");
 const chestSource=section(play,"function tryChest(p,x,y){","function diagonalClear(");
@@ -36,13 +38,13 @@ function testRareBat(){
   for(const [x,y] of [[5,5],[4,5],[6,5],[5,4]])map[y][x]=0;
   const context={
     state:{plans:{bat},specialDeaths:new Set()},host,world:{map},score:100,run:{floor:1},
-    playersSafe:()=>[player],dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
+    playersSafe:()=>[player],localPlayers:()=>[player],p1:player,dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
     visibleTo:(p,x,y)=>Math.hypot(p.x-x,p.y-y)<=6,
-    W:{walkable:(grid,x,y)=>grid[y]?.[x]===0},
+    W:{walkable:(grid,x,y)=>grid[y]?.[x]===0,roomAt:()=>1},
+    SYS:{lootForbiddenCells:()=>new Set(["5,4"])},r417PlayerWalkable:(_,x,y)=>map[y]?.[x]===0,
     performance:{now:()=>2300},Math,Date,
     unit:()=>0,roomAt:()=>1,C:{tile:32},P:{gold:"#fc0"},
     showToast:(title,body)=>messages.push({title,body}),
-    safeNearby:(x,y)=>host.chests.some(c=>c.active&&c.x===x&&c.y===y)?{x:x-1,y}:{x,y}
   };
   vm.createContext(context);
   vm.runInContext(batSource+";\nthis.owners={updateBat,movePassive,occupiedExcept,specialDeath};",context,{filename:"v10-15-rare-events.js"});
@@ -75,9 +77,31 @@ function testRareBat(){
   assert.equal(host.chests[1].active,true);
   assert.notDeepEqual([host.chests[1].x,host.chests[1].y],[chest.x,chest.y],
     "A Bat reward must not spawn over an existing active chest");
+  assert.notDeepEqual([host.chests[1].x,host.chests[1].y],[5,4],"Reward chest must avoid hazard footprint");
   specialDeath(slain);
   assert.equal(context.score,450,"Duplicate death notification cannot award score twice");
   assert.equal(host.chests.length,2,"Duplicate death notification cannot create more chests");
+
+  // With all safe cells occupied, reserve the reward rather than creating it
+  // on the locked chest or hazard. Retry when a legal reachable cell frees up.
+  host.items.push({x:player.x,y:player.y,active:true},{x:5,y:5,active:true});
+  const deferred={id:"treasure-bat-deferred",x:6,y:5,alive:false,treasureBat:true};
+  specialDeath(deferred);
+  assert.equal(context.score,800);
+  assert.equal(host.chests.length,2);
+  assert.equal(host.r434PendingLoot.length,1);
+  specialDeath(deferred);
+  assert.equal(context.score,800);
+  assert.equal(host.r434PendingLoot.length,1);
+  host.items[0].active=false;
+  host.chests[1].active=false;
+  context.r434RetryGuaranteedLoot(player);
+  assert.equal(host.r434PendingLoot.length,0);
+  assert.equal(host.chests.length,3);
+  assert.equal(host.chests[2].treasureBatReward,true);
+  assert.equal(host.chests[2].locked,false);
+  context.r434RetryGuaranteedLoot(player);
+  assert.equal(host.chests.length,3);
 
   updateBat(20000);
   assert.equal(bat.alive,false);

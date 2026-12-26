@@ -39,7 +39,7 @@
   }
 
   function recount(runtime,room){
-    if(!runtime||!room||!BREAKABLE_OBJECTIVES.has(runtime.type))return runtime;
+    if(!runtime||!room||runtime.unavailable||!BREAKABLE_OBJECTIVES.has(runtime.type))return runtime;
     let count=0;for(const id of runtime.eligibleIds){if(room.props.get(id)?.destroyed)count++}
     runtime.progress=Math.min(runtime.target,count);
     if(!runtime.completed&&runtime.progress>=runtime.target)complete(runtime,room);
@@ -86,6 +86,22 @@
     return hostState;
   }
 
+  // R455: planning precedes final hazard/furniture placement. After that pass
+  // only visible, physically reachable target identities may count. An
+  // unavailable objective cannot silently complete or award an empty reward.
+  function reconcilePlacement(hostState){
+    for(const room of hostState?.v142BreakableInteractions?.rooms||[]){
+      const runtime=materializeRoom(hostState,room);
+      if(!BREAKABLE_OBJECTIVES.has(runtime.type)||runtime.completed)continue;
+      const ids=[...room.props.values()].filter(p=>eligible(runtime.type,p)&&(p.destroyed||(!p.v293UnplacedWood&&hostState.v293WoodenObjectiveCells?.get(p.x+","+p.y)?.some(e=>e.prop===p)))).map(p=>String(p.id));
+      runtime.eligibleIds=ids;
+      runtime.unavailable=ids.length<runtime.target;
+      const plan=planFor(hostState,room);
+      if(plan?.objective)plan.objective.v455Unavailable=runtime.unavailable;
+      if(!runtime.unavailable)recount(runtime,room);
+    }
+  }
+
   const baseCreateHostState=W.createHostState.bind(W);
   W.createHostState=function createHostStateV142R10Objectives(worldState){const hostState=baseCreateHostState(worldState);return materializeHost(hostState)};
 
@@ -93,13 +109,13 @@
   R8.damageBreakable=function damageBreakableV142R10(){
     const keyOrRoom=arguments[0],room=resolveRoom(keyOrRoom),result=baseDamage(...arguments);
     const runtime=reconcile(room,currentHost());
-    return runtime?{...result,objective:{type:runtime.type,progress:runtime.progress,target:runtime.target,completed:runtime.completed,reward:runtime.reward},hazard:result?.destroyed?hazardFor(room,room?.props?.get?.(String(arguments[1]))):null}:result;
+    return runtime?{...result,objective:runtime.unavailable?null:{type:runtime.type,progress:runtime.progress,target:runtime.target,completed:runtime.completed,reward:runtime.reward},hazard:result?.destroyed?hazardFor(room,room?.props?.get?.(String(arguments[1]))):null}:result;
   };
 
   const baseStrike=R8.strikeAt.bind(R8);
   R8.strikeAt=function strikeAtV142R10(){
     const room=resolveRoom(arguments[0]),results=baseStrike(...arguments),runtime=reconcile(room,currentHost());
-    if(runtime)for(const row of results||[]){row.objective={type:runtime.type,progress:runtime.progress,target:runtime.target,completed:runtime.completed,reward:runtime.reward};const prop=room?.props?.get?.(String(row.id));row.hazard=hazardFor(room,prop)}
+    if(runtime)for(const row of results||[]){row.objective=runtime.unavailable?null:{type:runtime.type,progress:runtime.progress,target:runtime.target,completed:runtime.completed,reward:runtime.reward};const prop=room?.props?.get?.(String(row.id));row.hazard=hazardFor(room,prop)}
     return results;
   };
 
@@ -111,5 +127,5 @@
   }
 
   state.installed=true;
-  window.CCGLostSizzlerV142R10BreakableObjectiveRuntime={version:"V10.42-r10",state,BREAKABLE_OBJECTIVES,materializeRoom,materializeHost,reconcile,hazardFor,snapshot,restore};
+  window.CCGLostSizzlerV142R10BreakableObjectiveRuntime={version:"V10.42-r10",state,BREAKABLE_OBJECTIVES,materializeRoom,materializeHost,reconcilePlacement,reconcile,hazardFor,snapshot,restore};
 })();

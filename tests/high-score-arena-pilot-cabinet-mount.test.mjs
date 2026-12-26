@@ -29,18 +29,33 @@ test('Dropzone authorized mount clears private leaderboard, refresh and entry on
  const x=fixture(),c=await x.drop();assert(c);await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();
  assert.equal(x.stats().opens,1);assert.equal(typeof c.filterNativeFire,'function');
  assert(x.find('ccg-arena-entry'));assert.match(x.find('ccg-arena-preview').textContent,/PRIVATE QUALIFICATION/);
+ assert.equal(c.filterNativeFire(239),255,'active private admission retains title boot masking');
  x.revoke();
- assert.equal(c.filterNativeFire(239),239);assert.equal(x.find('ccg-arena-entry'),undefined);
+ for(const byte of [239,255,238,254,223,0])assert.equal(c.filterNativeFire(byte),byte,'revocation restores native input');
+assert.equal(x.find('ccg-arena-entry'),undefined);
  const section=x.find('ccg-arena-preview');assert.match(section.textContent,/QUALIFICATION ACCESS ENDED/);
- assert.doesNotMatch(section.textContent,/Private Pilot|REFRESH TOP 5/);
- assert.doesNotMatch(x.find('ccg-arena-cabinet-board').textContent,/Private Pilot/);
- c.dispose();
+ assert.doesNotMatch(section.textContent,/Private Pilot|PRIVATE TEST TOP|REFRESH TOP (5|10)/);
+ const bezel=x.find('ccg-arena-cabinet-board');
+ const lower=x.find('ccg-arena-preview__board').children[0];
+ for(const board of [bezel,lower]){
+  assert.equal(board.children[0].textContent,'COMMUNITY TOP 10');
+  assert.equal(board.children[1].children.length,10);
+  assert.equal(board.children[2].textContent,'PRIVATE ACCESS ENDED');
+  assert.doesNotMatch(board.textContent,/Private Pilot|280|PRIVATE TOP/);
+ }
+ c.dispose();assert.equal(c.filterNativeFire(239),239);
 });
 test('Paradroid authorized mount revokes both ranked display and native input interception immediately',async()=>{
  const x=fixture(),c=await x.future();assert(c);assert.equal(c.filterNativeFire(239),255);assert.equal(x.stats().rankedMounts,1);
  assert.match(x.find('ccg-future-local-board').textContent,/Private Pilot/);
  x.revoke();assert.equal(c.filterNativeFire(239),239);
- assert.equal(x.find('ccg-future-local-board').textContent,'QUALIFICATION ACCESS ENDED · LOCAL PLAY ONLY');
+ const bezel=x.find('ccg-future-local-board'),lower=x.find('ccg-future-board-below ccg-arena-board ccg-arena-board--community');
+ for(const board of [bezel,lower]){
+  assert.equal(board.children[0].textContent,'COMMUNITY TOP 10');
+  assert.equal(board.children[1].children.length,10);
+  assert.equal(board.children[2].textContent,'PRIVATE ACCESS ENDED');
+  assert.doesNotMatch(board.textContent,/Private Pilot|280|PRIVATE TOP/);
+ }
  assert.match(x.find('ccg-future-local-score').textContent,/LOCAL · NOT SUBMITTED/);
  assert.equal(x.stats().rankedDisposes,1);c.dispose();assert.equal(x.stats().rankedDisposes,1);
 });
