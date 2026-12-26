@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage remaining quest guidance (NOT live)
+
+- R490 #3439 six of thirteen hosted workflow families passed at inspection; review clean, merge held. R491 adds non-spoiling live remaining-target guidance to existing quest journal/dialogue, thirteen locally integrated suites passed. Earlier 394/396 canonical checks remain precedent only; hosted browser and release gates outstanding. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). £0.
+
 ## 26 December 2026 — Dungeon Carnage physical quest target qualification (NOT live)
 
 - R490 #3439 independently reviewed clean at 44cad1fa; hosted qualification pending. R491 previous checkpoint reached 394/396 canonical Node passes (five long retests passed including 15-floor scripted campaign); two local environment blockers remain. Physical target access now tested in twelve locally integrated suites. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). No merge/expenditure.

@@ -754,6 +754,41 @@ function r349ContractProgress(runState,quest,hostState=typeof host!=="undefined"
   }
   return Math.max(0,Math.min(quest.goal,Math.floor(Number(runState.stats?.[quest.stat])||0)-quest.baseline));
 }
+// Guide the player to remaining accepted targets without revealing the
+// coordinates or room numbers of undiscovered chambers or secret passages.
+function r492ContractGuidance(quest,hostState,worldState,currentRoom){
+  if(!quest||quest.claimed||quest.r492Completed||quest.r492Withdrawn)return [];
+  const goal=Math.max(1,Math.floor(Number(quest.goal)||1)),lines=[];
+  if(quest.stat==="rooms"&&Array.isArray(quest.roomTargets)){
+    const allowed=new Set(quest.roomTargets),visited=new Set((quest.visitedRoomTargets||[]).filter(id=>allowed.has(id))),left=Math.max(0,goal-visited.size);
+    if(left)lines.push("Explore "+left+" more previously unvisited room"+(left===1?"":"s")+".");
+    return lines;
+  }
+  if(!Array.isArray(quest.encounterTargets))return Array.isArray(quest.targetHints)&&quest.targetHints.length?["Target: "+quest.targetHints.join(", ")]:[];
+  const allowed=new Set(quest.encounterTargets),all=r382ContractTargets(hostState,quest.stat),unique=r492UniqueContractTargets(all),rows=unique.filter(row=>allowed.has(row.id)),remaining=rows.filter(row=>!row.done);
+  if(quest.stat==="wardens"&&!remaining.length&&allowed.size>=goal&&rows.length===allowed.size&&hostState?.sigilResolved!==true){
+    return [unique.length===all.length&&unique.every(row=>row.done)?"Defenders defeated — resolve the Exit Sigil to complete this quest.":"Accepted defenders defeated — finish the remaining Sigil Guard."];
+  }
+  if(!remaining.length)return lines;
+  const left=quest.stat==="wardens"?remaining.length:Math.min(remaining.length,Math.max(0,goal-rows.filter(row=>row.done).length));
+  if(!left)return lines;
+  lines.push(left+" target"+(left===1?"":"s")+" remaining.");
+  if(quest.stat==="secrets"){lines.push("Search for hidden passages; their locations remain undisclosed.");return lines}
+  const labels=[...new Set(remaining.map(row=>row.label).filter(Boolean))];
+  if(labels.length)lines.push("Target: "+labels.join(", "));
+  const rooms=worldState?.rooms||[],known=new Set(hostState?.enteredRoomIds||[]);
+  if(Number.isInteger(currentRoom)&&currentRoom>=0)known.add(currentRoom);
+  const locations=new Set();let unknown=0;
+  for(const row of remaining){
+    // Actual coordinates, where present, take precedence over a stale
+    // nominal room ID. A corridor target has no disclosed room.
+    const room=Number.isSafeInteger(row.x)&&Number.isSafeInteger(row.y)?rooms.find(r=>r&&row.x>=r.x&&row.x<=r.x+r.w&&row.y>=r.y&&row.y<=r.y+r.h):rooms.find(r=>r?.id===row.roomId);
+    if(room&&Number.isInteger(room.id)&&room.id>=0&&known.has(room.id))locations.add(room.id);else unknown++;
+  }
+  if(locations.size)lines.push("Known target location"+(locations.size===1?"":"s")+": "+[...locations].sort((a,b)=>a-b).map(id=>id===currentRoom?"This room":"Room "+(id+1)).join(", ")+".");
+  if(unknown)lines.push(unknown===1?"One target location is not yet known.":unknown+" target locations are not yet known.");
+  return lines;
+}
 function r492ContractUnavailable(runState,quest,hostState,worldState,reachableOverride){
   if(!quest||quest.claimed||quest.r492Completed||r349ContractProgress(runState,quest,hostState)>=quest.goal)return false;
   if(Array.isArray(quest.encounterTargets)){
@@ -914,7 +949,8 @@ function r418OpenDialogue(p,target){
       meter.setAttribute("aria-label","Contract progress");meter.style.cssText="display:block;width:100%;height:12px;accent-color:#d4af37;margin:6px 0";
       if(display.remaining)add("span",`${display.remaining} remaining`,"",progressBox);
     }
-    if(q.targetHints?.length)add("p","Target: "+q.targetHints.join(", "),"shop-note");
+    if(preview.action==="accept"&&q.targetHints?.length)add("p","Target: "+q.targetHints.join(", "),"shop-note");
+    if(preview.action==="progress")for(const line of r492ContractGuidance(q,host,world,W.roomAt(world,p.x,p.y)))add("p",line,"shop-note");
     if(q.roomTargets?.length)add("p","Any previously unexplored non-sanctuary chamber counts.","shop-note");
     const wallet=add("div","","shop-wallet");add("span","REWARD · "+q.gold+" Gold","",wallet);
     if(q.reward){
