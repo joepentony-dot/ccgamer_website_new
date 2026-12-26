@@ -74,7 +74,10 @@
   function enforceOneNamedPerRoom(hostState=host,worldState=world,{relocate=true}={}){
     if(!hostState?.enemies||!worldState?.rooms)return 0;
     const occupied=new Set(),duplicates=[];
-    for(const enemy of hostState.enemies){
+    // Keep the one-named-per-room cap, but never downgrade a required
+    // Oathbreaker in preference to a disposable roaming named enemy.
+    const ordered=[...hostState.enemies].sort((a,b)=>Number(Boolean(b?.r115TrialTarget))-Number(Boolean(a?.r115TrialTarget)));
+    for(const enemy of ordered){
       if(!isNamedEnemy(enemy))continue;
       const roomId=W.roomAt(worldState,enemy.x,enemy.y);
       if(roomId==null||roomId<0)continue;

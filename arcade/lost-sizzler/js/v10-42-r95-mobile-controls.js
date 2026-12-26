@@ -127,7 +127,10 @@
     event?.preventDefault?.();
     try{button?.setPointerCapture?.(event.pointerId)}catch(_){}
     const record=activePointers.get(event?.pointerId);
-    const tutorial=document.body?.dataset?.tutorialActive==="true";
+    // The guided course deliberately leaves the old onboarding overlay off.
+    // Retain its single-press touch FIRE policy through the actual run owner.
+    const tutorial=document.body?.dataset?.tutorialActive==="true"||
+      (typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun());
     if(tutorial){
       if(record?.inputPort){
         if(!window.CCGDungeonControllerHost.pulseAttack(0,record.epoch))return false;

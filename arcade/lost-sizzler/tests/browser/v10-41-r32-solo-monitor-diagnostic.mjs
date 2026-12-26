@@ -64,6 +64,8 @@ const RETIRED_SPY_SCRIPTS=[
 
 try{
   const context=await browser.newContext({viewport:{width:1600,height:900}});
+  // This contract exercises the returning player's campaign, not first-run training.
+  await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
   await context.route("https://*.supabase.co/**",route=>route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
   const page=await context.newPage();
   page.setDefaultTimeout(60000);

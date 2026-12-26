@@ -662,23 +662,25 @@ assert.ok(bridgeSupplyStart>=0&&bridgeSupplyEnd>bridgeSupplyStart&&bridgeCellsSt
   "Canonical bridge emergency and accessible recovered-item owners must exist");
 const bridgeSupplyCode=gameplaySource.slice(bridgeSupplyStart,bridgeSupplyEnd);
 const bridgeReachCode=localRuntimeSource.slice(bridgeCellsStart,bridgeCellsEnd);
-function emergencySupplyCase({blockLeft=true,blockNorth=true,blockSouth=true,withLoot=true,fill=false}={}){
+function emergencySupplyCase({blockLeft=true,blockNorth=true,blockSouth=true,withLoot=true,fill=false,oneSafe=false}={}){
   const map=Array.from({length:9},()=>Array(9).fill(1));
   for(const [x,y] of [[7,4],[6,4],[7,5],[6,5],[3,4]])map[y][x]=0;
   if(!blockLeft)map[4][5]=0;
   if(!blockNorth)map[3][4]=0;
   if(!blockSouth)map[5][4]=0;
   if(fill){map[4][6]=1;map[5][6]=1;map[5][7]=1}
+  if(oneSafe)map[5][6]=1;
+  const deliveries=[];
   const player={id:"P1",x:7,y:4,weapon:null,firearmUnlocked:false,mana:0},
     bridge={switchPos:{x:4,y:4},collapsed:true,rebuilt:false,pitTiles:[{x:5,y:4}],bridgeTiles:[{x:5,y:4}]},
     hostState={items:withLoot?[{id:"standing-loot",x:6,y:4,active:true,kind:"potion"}]:[],
       enemies:[],generators:[],chests:[],deathCaches:[],switches:[],shrines:[],shops:[],doors:[],revision:0},
     ctx=vm.createContext({host:hostState,world:{map},p1:player,Date,SYS:generatedSystems,localPlayers:()=>[player],
       W:{walkable:(m,x,y)=>m[y]?.[x]===0,playerWalkable:(m,x,y)=>m[y]?.[x]===0},
-      S:{sfx(){}},showToast(){}});
+      S:{sfx(){}},showToast(){},onCollected:entry=>deliveries.push(entry)});
   vm.runInContext(bridgeReachCode+";"+bridgeSupplyCode,ctx,{timeout:1200});
   ctx.ensureBridgeSwitchAmmo(player,bridge);
-  return{hostState,player,bridge,map,items:hostState.items.filter(i=>i.r114BridgeEmergency)};
+  return{hostState,player,bridge,map,deliveries,items:hostState.items.filter(i=>i.r114BridgeEmergency)};
 }
 const emergency=emergencySupplyCase();
 assert.equal(emergency.items.length,2,"Stranded player must receive both needed emergency supplies");
@@ -693,9 +695,15 @@ const noLootEmergency=emergencySupplyCase({withLoot:false});
 assert.deepEqual(Array.from(noLootEmergency.items,i=>[i.x,i.y]),[[6,4],[6,5]],
   "Nearest reachable spaces take priority when existing loot does not occupy them");
 const desperate=emergencySupplyCase({fill:true});
-assert.equal(desperate.items.length,2,"Do not delete emergency supplies when every neighbouring cell is blocked");
-assert.deepEqual(Array.from(desperate.items,i=>[i.x,i.y]),[[7,4],[7,4]],
-  "Legacy player-tile fallback remains available when no free reachable cell exists");
+assert.equal(desperate.items.length,0,"No overlapping or player-tile pickups when every neighbouring cell is blocked");
+assert.equal(desperate.deliveries.length,2,"Do not delete emergency supplies when every neighbouring cell is blocked");
+assert.deepEqual(Array.from(desperate.deliveries,d=>d.item.kind),["weapon","ammo"],"Both needed supplies delivered via canonical pickup owner");
+assert(desperate.deliveries.every(d=>d.collector===desperate.player.id&&d.item.r114BridgeEmergency),"Direct deliveries keep player ownership and bridge identity");
+assert.equal(emergency.deliveries.length,0,"Two available tiles do not need direct delivery");
+assert.equal(noLootEmergency.deliveries.length,0,"Free nearest tiles do not need direct delivery");
+const oneSafeEmergency=emergencySupplyCase({oneSafe:true});
+assert.deepEqual(Array.from(oneSafeEmergency.items,i=>[i.kind,i.x,i.y]),[["weapon",7,5]],"One safe location receives one supply only");
+assert.deepEqual(Array.from(oneSafeEmergency.deliveries,d=>[d.item.kind,d.collector]),[["ammo",oneSafeEmergency.player.id]],"Remaining supply is delivered exactly once");
 assert.equal(desperate.hostState.revision,1,"Emergency supply generation refreshes the world once");
 
 // P0 bridge death escape: a player who dies on the far side after the

@@ -116,6 +116,7 @@
       const recovered=PGR.recoverDeathCache(player,run,cache);
       score+=Math.max(0,Number(recovered?.score||0));
       const lost=Math.max(0,Number(recovered?.remaining||0));
+      if(typeof noteTrainingRecoveryClaim==="function")noteTrainingRecoveryClaim(run,host,player,cache,recovered);
       cache.active=false;
       cache.inventory=[];
       cache.games=[];

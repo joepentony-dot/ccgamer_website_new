@@ -22,7 +22,10 @@ const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage','--disable-background-networking','--autoplay-policy=no-user-gesture-required']});
 
 try{
-  const context=await browser.newContext({viewport:{width:1600,height:1000}}),page=await context.newPage();
+  const context=await browser.newContext({viewport:{width:1600,height:1000}});
+  // Exercise the returning-player campaign while preserving the menu/retired-mode checks.
+  await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
+  const page=await context.newPage();
   page.setDefaultTimeout(60000);
   const errors=[];
   page.on('pageerror',error=>errors.push(String(error?.stack||error)));

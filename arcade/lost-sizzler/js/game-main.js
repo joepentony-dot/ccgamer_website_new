@@ -113,6 +113,7 @@ function clearAbandonedRun(){
   const radar=$("radar-canvas"),radarContext=radar?.getContext?.("2d");radarContext?.clearRect(0,0,radar.width,radar.height);
 }
 async function quitToMenu(){
+  if(typeof r491Course!=="undefined")r491Course=null;document.getElementById("r491-training-complete")?.remove();
   hideStaticPanels();closeInventoryForMenu();UI.pause.classList.add("hidden");UI.floorComplete?.classList.add("hidden");UI.levelUp?.classList.add("hidden");UI.end.classList.add("hidden");
   mode="menu";clearAbandonedRun();setRunPresentation(false);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.startMusic();UI.menu.classList.remove("hidden");refreshCollection();syncFullscreenState()
 }
@@ -127,10 +128,18 @@ function syncTrainingRestartButton(){
     quit.insertAdjacentElement("beforebegin",button);
   }
   if(button){button.classList.toggle("hidden",!available);button.disabled=!available}
+  const canSkip=available&&typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun();
+  let skip=$("training-skip-btn");
+  if(!skip&&canSkip){
+    skip=document.createElement("button");skip.id="training-skip-btn";skip.type="button";skip.textContent="Skip Tutorial";
+    skip.addEventListener("click",()=>{void r491SkipCourse()});
+    quit.insertAdjacentElement("beforebegin",skip);
+  }
+  if(skip){skip.classList.toggle("hidden",!canSkip);skip.disabled=!canSkip}
 }
 let trainingRestartPending=false;
 async function restartTrainingChamber(){
-  const previousRun=run,chamber=run?.trainingChamber;
+  const previousRun=run,chamber=run?.trainingChamber,course=r491Course;
   if(trainingRestartPending||mode!=="paused"||!run?.tutorialSandbox||!trainingChamberPlan(chamber))return false;
   trainingRestartPending=true;
   try{
@@ -138,7 +147,14 @@ async function restartTrainingChamber(){
     if(!fullscreen||mode!=="paused"||run!==previousRun)return false;
     await quitToMenu();
     if(mode!=="menu"||run)return false;
-    const started=beginRun({trainingChamber:chamber});
+    const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
+    const accepted=onboarding?.choiceAccepted;
+    if(course&&R491_TRAINING_ORDER[course.index]===chamber)r491Course=course;
+    if(onboarding)onboarding.choiceAccepted=true;
+    let started;
+    try{started=beginRun({trainingChamber:chamber});if(started===false)r491Course=null}
+    catch(error){r491Course=null;throw error}
+    finally{if(onboarding)onboarding.choiceAccepted=accepted}
     if(started!==false){settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
     return started;
   }finally{trainingRestartPending=false}
