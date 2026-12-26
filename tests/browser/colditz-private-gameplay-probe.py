@@ -16,6 +16,30 @@ from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parents[2]
 PRIVATE_APP = "ccg-colditz-private.zip"
+# Independent exact guarded ZIP receipt (previous genuine 48-entry/CRC check
+# and exact original-folder package verification). No game bytes in this file.
+GUARDED_PACKAGE_SIZE = 1707445
+GUARDED_PACKAGE_SHA = "bd8dee937f2dab2b2280cde4d90f35d1c2fd0f95046268c9c1dfd494d5a38c0a"
+PACKAGE_READBACK_JS = """async () => {
+    const path = '/ccg-colditz-private.zip';
+    const size = 1707445;
+    const info = FS.lstat(path);
+    if (!FS.isFile(info.mode) || info.size !== size)
+      throw Error('Unexpected private package size/type');
+    // Bound the read independently of the stat. Return only a size/digest
+    // receipt across DevTools, never the original application byte array.
+    const bytes = new Uint8Array(size + 1);
+    const stream = FS.open(path, 0);
+    let count;
+    try { count = FS.read(stream, bytes, 0, bytes.length, 0); }
+    finally { FS.close(stream); }
+    if (count !== size) throw Error('Private package read length mismatch');
+    const hash = await crypto.subtle.digest('SHA-256', bytes.subarray(0, size));
+    return {size: count, sha: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('')};
+}"""
+
+START_MARKERS = ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY",
+                 "networking disabled")
 # Filename is consistent with other private Colditz probes (hyphenated).
 save_spec = importlib.util.spec_from_file_location("colditz_save_transfer", Path(__file__).with_name("colditz-private-save-transfer.py"))
 save_transfer = importlib.util.module_from_spec(save_spec)
@@ -132,6 +156,41 @@ class SessionEvidence:
 
         ctx.route("**/*", guard)
         ctx.route_web_socket("**/*", reject_socket)
+
+
+def verify_browser_package(page):
+    receipt = page.evaluate(PACKAGE_READBACK_JS)
+    if (not isinstance(receipt, dict) or type(receipt.get("size")) is not int or
+            receipt != {"size": GUARDED_PACKAGE_SIZE, "sha": GUARDED_PACKAGE_SHA}):
+        raise RuntimeError("Private browser package differs from the exact guarded receipt")
+    return receipt
+
+
+def start_verified_guest(page, start, evidence, browser_local_folder, preload=None):
+    """Check the same private package and isolation gates on both launch paths.
+
+    The verified digest identifies the in-browser ZIP, not native guest
+    execution. The older local server archive mode has separate host-side
+    package verification and must not be mistaken for the guarded variant.
+    """
+    evidence.verify_boundary(page)
+    for marker in START_MARKERS:
+        if not evidence.markers[marker]:
+            raise RuntimeError("Missing runtime marker: " + marker)
+    receipt = None
+    if browser_local_folder:
+        receipt = verify_browser_package(page)
+        evidence.verify_boundary(page)
+    if preload is not None:
+        # Never import a genuine save against an unverified browser package.
+        preload()
+        evidence.verify_boundary(page)
+        if browser_local_folder:
+            # Recheck after the asynchronous save preloader, before Start.
+            receipt = verify_browser_package(page)
+            evidence.verify_boundary(page)
+    start.click()
+    return receipt
 
 
 def wait_for_operator(page, prompt, reader=input, *, evidence=None):
@@ -257,16 +316,14 @@ def run(args):
                     expect(page.locator("#ccg-local-status")).to_contain_text("Verified local files", timeout=120000)
                 expect(start).to_be_visible(timeout=240000)
                 expect(start).to_be_enabled(timeout=240000)
-                for marker in ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY",
-                               "networking disabled"):
-                    if not evidence.markers[marker]:
-                        raise RuntimeError("Missing runtime marker: " + marker)
-                evidence.verify_boundary(page)
-                if save_bytes is not None:
+                def preload():
                     print("Private generated save preloaded:", save_transfer.preload_first_slot(page, save_bytes, args.save_sha256))
                     print("Preload only; use the original game's ordinary Load menu to resume and verify the checkpoint.")
-                evidence.verify_boundary(page)
-                start.click()
+
+                receipt = start_verified_guest(page, start, evidence, args.browser_local_folder,
+                                               preload if save_bytes is not None else None)
+                if receipt is not None:
+                    print("Exact guarded browser-local package verified before Start:", receipt)
                 # Ignore pre-game boot/loader frames. Wait for Wine to report
                 # the actual guest window before checking its pixel output.
                 for _ in range(120):

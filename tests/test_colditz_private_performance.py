@@ -290,11 +290,94 @@ class PrivateLocalFolderReadback(unittest.TestCase):
         for result in (
             {"size": valid["size"] - 1, "sha": valid["sha"]},
             {"size": valid["size"], "sha": "0" * 64},
+            {**valid, "size": float(valid["size"])},
             {**valid, "bytes": [0]},
             None, [],
         ):
             with self.subTest(result=result), self.assertRaisesRegex(RuntimeError, "package"):
                 self.probe.verify_browser_package(SimpleNamespace(evaluate=lambda _: result))
+
+    def test_shared_start_rejects_missing_markers_and_unsafe_package_before_save(self):
+        from types import SimpleNamespace
+        events = []
+        start = SimpleNamespace(click=lambda: events.append("start"))
+        evidence = GAMEPLAY.SessionEvidence()
+        valid = {"size": self.probe.GUARDED_PACKAGE_SIZE,
+                 "sha": self.probe.GUARDED_PACKAGE_SHA}
+        result = {**valid, "sha": "0" * 64}
+        page = SimpleNamespace(evaluate=lambda source: (
+            events.append("storage") or 0 if "indexedDB" in source else
+            events.append("digest") or result))
+        preload = lambda: events.append("preload")
+        with self.assertRaisesRegex(RuntimeError, "marker"):
+            GAMEPLAY.start_verified_guest(page, start, evidence, True, preload)
+        self.assertEqual(events, ["storage"])
+        for marker in GAMEPLAY.START_MARKERS:
+            evidence.markers[marker] = 1
+        events.clear()
+        with self.assertRaisesRegex(RuntimeError, "package"):
+            GAMEPLAY.start_verified_guest(page, start, evidence, True, preload)
+        self.assertEqual(events, ["storage", "digest"])
+
+    def test_shared_start_rechecks_package_and_isolation_after_preload(self):
+        from types import SimpleNamespace
+        valid = {"size": self.probe.GUARDED_PACKAGE_SIZE,
+                 "sha": self.probe.GUARDED_PACKAGE_SHA}
+        for scenario in ("valid", "package-changed", "transport-failed", "digest-transport-failed", "preload-failed"):
+            with self.subTest(scenario=scenario):
+                events = []
+                evidence = GAMEPLAY.SessionEvidence()
+                for marker in GAMEPLAY.START_MARKERS:
+                    evidence.markers[marker] = 1
+                def evaluate(source):
+                    if "indexedDB" in source:
+                        events.append("storage")
+                        return 0
+                    events.append("digest")
+                    if scenario == "digest-transport-failed":
+                        evidence.fail("request-failed")
+                    if scenario == "package-changed" and "preload" in events:
+                        return {**valid, "sha": "0" * 64}
+                    return valid
+                def preload():
+                    events.append("preload")
+                    if scenario == "transport-failed":
+                        evidence.fail("websocket")
+                    if scenario == "preload-failed":
+                        raise ValueError("private save preload failed")
+                page = SimpleNamespace(evaluate=evaluate)
+                start = SimpleNamespace(click=lambda: events.append("start"))
+                if scenario == "valid":
+                    self.assertEqual(GAMEPLAY.start_verified_guest(page, start, evidence, True, preload), valid)
+                    self.assertEqual(events, ["storage", "digest", "storage", "preload",
+                                              "storage", "digest", "storage", "start"])
+                else:
+                    with self.assertRaises((ValueError, RuntimeError)):
+                        GAMEPLAY.start_verified_guest(page, start, evidence, True, preload)
+                    self.assertNotIn("start", events)
+                    if scenario == "digest-transport-failed":
+                        self.assertNotIn("preload", events)
+
+    def test_shared_start_preserves_legacy_variant_and_no_save_path(self):
+        from types import SimpleNamespace
+        valid = {"size": self.probe.GUARDED_PACKAGE_SIZE, "sha": self.probe.GUARDED_PACKAGE_SHA}
+        for browser_local in (False, True):
+            with self.subTest(browser_local=browser_local):
+                events = []
+                evidence = GAMEPLAY.SessionEvidence()
+                for marker in GAMEPLAY.START_MARKERS:
+                    evidence.markers[marker] = 1
+                def evaluate(source):
+                    if "indexedDB" in source:
+                        events.append("storage")
+                        return 0
+                    events.append("digest")
+                    return valid
+                receipt = GAMEPLAY.start_verified_guest(SimpleNamespace(evaluate=evaluate),
+                    SimpleNamespace(click=lambda: events.append("start")), evidence, browser_local)
+                self.assertEqual(receipt, valid if browser_local else None)
+                self.assertEqual(events, ["storage", "digest", "storage", "start"]
+                                 if browser_local else ["storage", "start"])
 
     def test_readback_executes_bounded_browser_hash_and_never_returns_archive(self):
         # Execute the exact JS from the real probe in Node, with a synthetic FS.
@@ -373,6 +456,23 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                         self.assertEqual(receipt, {"size": size, "sha": sha256(bytes(size-1)+b"S").hexdigest()})
                         with self.assertRaisesRegex(RuntimeError, "package"):
                             self.probe.verify_browser_package(page)
+                        # The browser holds real synthetic bytes, not the pinned
+                        # guarded ZIP. Its digest must stop both save preload and
+                        # Start through the exact shared manual/qualification gate.
+                        page.evaluate("""() => {
+                          const button = document.createElement('button');
+                          button.id = 'synthetic-start'; button.textContent = 'Synthetic Start';
+                          window.syntheticStarts = 0;
+                          button.addEventListener('click', () => window.syntheticStarts++);
+                          document.body.append(button);
+                        }""")
+                        for marker in self.probe.gameplay.START_MARKERS:
+                            evidence.markers[marker] = 1
+                        with self.assertRaisesRegex(RuntimeError, "package"):
+                            self.probe.gameplay.start_verified_guest(page,
+                                page.locator("#synthetic-start"), evidence, True,
+                                lambda: self.fail("Wrong package reached save preload"))
+                        self.assertEqual(page.evaluate("window.syntheticStarts"), 0)
                         page.evaluate("() => fetch('/bad').then(response => response.text())")
                         with self.assertRaisesRegex(RuntimeError, "http-status"):
                             evidence.verify_boundary(page)

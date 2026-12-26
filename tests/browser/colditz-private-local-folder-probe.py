@@ -20,40 +20,18 @@ gameplay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gameplay)
 audio_diagnostics = gameplay.audio_diagnostics
 
-# Independent exact guarded ZIP receipt (previous genuine 48-entry/CRC check
-# and exact original-folder package verification). No game bytes in this file.
-GUARDED_PACKAGE_SIZE = 1707445
-GUARDED_PACKAGE_SHA = "bd8dee937f2dab2b2280cde4d90f35d1c2fd0f95046268c9c1dfd494d5a38c0a"
-PACKAGE_READBACK_JS = """async () => {
-    const path = '/ccg-colditz-private.zip';
-    const size = 1707445;
-    const info = FS.lstat(path);
-    if (!FS.isFile(info.mode) || info.size !== size)
-      throw Error('Unexpected private package size/type');
-    // Bound the read independently of the stat. Return only a size/digest
-    // receipt across DevTools, never the original application byte array.
-    const bytes = new Uint8Array(size + 1);
-    const stream = FS.open(path, 0);
-    let count;
-    try { count = FS.read(stream, bytes, 0, bytes.length, 0); }
-    finally { FS.close(stream); }
-    if (count !== size) throw Error('Private package read length mismatch');
-    const hash = await crypto.subtle.digest('SHA-256', bytes.subarray(0, size));
-    return {size: count, sha: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('')};
-}"""
+# Retain the existing local qualification API while sharing the exact
+# guarded package receipt with the manual original-save/gameplay entrypoint.
+GUARDED_PACKAGE_SIZE = gameplay.GUARDED_PACKAGE_SIZE
+GUARDED_PACKAGE_SHA = gameplay.GUARDED_PACKAGE_SHA
+PACKAGE_READBACK_JS = gameplay.PACKAGE_READBACK_JS
+verify_browser_package = gameplay.verify_browser_package
 
 
 def attach_local_folder_evidence(ctx, page, origin):
     evidence = gameplay.SessionEvidence()
     evidence.attach(ctx, page, origin, browser_local_folder=True)
     return evidence
-
-
-def verify_browser_package(page):
-    receipt = page.evaluate(PACKAGE_READBACK_JS)
-    if receipt != {"size": GUARDED_PACKAGE_SIZE, "sha": GUARDED_PACKAGE_SHA}:
-        raise RuntimeError("Private browser package differs from the exact guarded receipt")
-    return receipt
 
 
 def run(args):
@@ -95,17 +73,11 @@ def run(args):
                 expect(status).to_contain_text("Verified local files", timeout=120000)
                 expect(start).to_be_enabled(timeout=240000)
                 expect(start).to_be_visible(timeout=240000)
-                # Verify both the shared transport boundary and exact original
-                # archive in the browser virtual FS before issuing Start.
-                evidence.verify_boundary(page)
-                for marker in ("Use Storage mode: MEMORY", "Use Root FS storage mode: MEMORY", "networking disabled"):
-                    if not evidence.markers[marker]:
-                        raise RuntimeError("Missing runtime marker: " + marker)
-                receipt = verify_browser_package(page)
-                evidence.verify_boundary(page)
+                # Same package/transport gate used by manual private gameplay
+                # before any optional original-save preload or Start.
+                receipt = gameplay.start_verified_guest(page, start, evidence, True)
                 print("Actual browser-prepared archive matches exact prior guarded 48-entry/CRC-verified package:",
                       receipt, flush=True)
-                start.click()
                 for _ in range(150):
                     evidence.assert_clean()
                     if evidence.markers["Showing Window"] and evidence.markers["Colditz Escape 1.3.144"]:
