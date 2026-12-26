@@ -1315,6 +1315,31 @@ function r492RenderQuestJournal(){
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");
   body.innerHTML='<h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Questgivers on this floor</h3>'+(directory||'<p>No questgivers on this floor.</p>');
 }
+// The compact quest HUD must not depend on a replacement contract being
+// present: a withdrawn follow-up leaves the earlier collected reward intact.
+function r492ContractHudRows(runState,hostState){
+  const rows=[],floor=String(runState.floor),history=runState.r382ContractHistory?.[floor]||[];
+  for(const [index,past] of history.entries()){
+    if(past?.claimed)rows.push({id:"npc-past-"+floor+"-"+index,label:past.title+" — Reward collected",v:1,t:1});
+  }
+  const contract=runState.r349Contracts?.[floor];
+  if(contract){
+    const npc=hostState.r349Questgiver,giver=contract.r492Giver;
+    const present=Boolean(npc&&npc.active!==false&&(!giver?.id||String(npc.id)===String(giver.id)));
+    const progress=r349ContractProgress(runState,contract,hostState);
+    const status=contract.claimed?(!runState.tutorialSandbox&&present&&!history.length?"Reward collected · Return later for more work":"Reward collected"):!present?"Questgiver unavailable · See quest journal":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")";
+    rows.push({id:"npc-contract-"+floor,label:contract.title+" — "+status,v:contract.claimed?1:0,t:1});
+  }
+  const residents=hostState.r414Residents||[hostState.r383Resident].filter(Boolean);
+  for(const [key,q] of Object.entries(runState.r383ResidentContracts||{})){
+    if(!q||!(key===floor||key.startsWith(floor+":")))continue;
+    const present=residents.some(n=>n?.active&&String(n.contractKey||floor)===key&&String(n.id)===String(q.npcId));
+    const progress=r349ContractProgress(runState,q,hostState);
+    const status=q.claimed?"Reward collected":!present?"Questgiver unavailable · See quest journal":progress>=q.goal?"Return to "+q.name+" in the Sanctuary":q.task+" ("+progress+"/"+q.goal+")";
+    rows.push({id:"npc-resident-"+key,label:q.title+" — "+status,v:q.claimed?1:0,t:1});
+  }
+  return rows;
+}
 function updateQuests(){
   if(!run||!host)return;r492TrackQuestCompletion();const explore=Math.round(PGR.roomCompletion(explored.get(p1?.id)||new Set(),world)*100),objective=SYS.objectiveText(host,run,explore),spec=floorChallengeSpec(),challengeDone=floorChallengeComplete(spec,explore),q=[{id:"main",label:objective,v:host.objective?.complete?1:0,t:1}];
   if(!run.tutorialSandbox&&spec?.challenge){q.push({id:`floor-challenge-${run.floor}`,label:`FLOOR CHALLENGE — ${spec.challengeTitle}: ${spec.challengeDesc}`,v:challengeDone?1:0,t:1});if(challengeDone)floorChallengeReward(spec)}
@@ -1333,16 +1358,7 @@ function updateQuests(){
   }
   for(const x of q.slice(1))if(x.v>=x.t&&!questDone.has(x.id)){questDone.add(x.id);score+=350;r492NotifyQuestComplete({title:x.label,detail:"+350 score. Side quests do not add pickup XP."})}
   host.r492FloorObjectives=q.map(x=>({...x}));
-  const contract=run.r349Contracts?.[String(run.floor)];
-  if(contract&&host.r349Questgiver){
-    for(const past of run.r382ContractHistory?.[String(run.floor)]||[])q.push({id:"npc-past-"+run.floor,label:past.title+" — Reward collected",v:1,t:1});
-    const progress=r349ContractProgress(run,contract);
-    q.push({id:"npc-contract-"+run.floor,label:contract.title+" — "+(contract.claimed?(!run.tutorialSandbox&&!run.r382ContractHistory?.[String(run.floor)]?.length?"Reward collected · Return later for more work":"Reward collected"):progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")"),v:contract.claimed?1:0,t:1});
-  }
-  for(const resident of host.r414Residents||[host.r383Resident].filter(Boolean)){
-    const residentContract=run.r383ResidentContracts?.[resident.contractKey||String(run.floor)];
-    if(residentContract){const progress=r349ContractProgress(run,residentContract,host);q.push({id:"npc-resident-"+(resident.contractKey||run.floor),label:residentContract.title+" — "+(residentContract.claimed?"Reward collected":progress>=residentContract.goal?"Return to "+residentContract.name+" in the Sanctuary":residentContract.task+" ("+progress+"/"+residentContract.goal+")"),v:residentContract.claimed?1:0,t:1});}
-  }
+  q.push(...r492ContractHudRows(run,host));
   UI.quests.innerHTML=q.map(x=>`<div class="${x.v>=x.t?"quest-done":""}">${x.v>=x.t?"✓ ":""}${esc(x.label)} ${x.t>1?`<b>${Math.min(x.v,x.t)}/${x.t}</b>`:""}</div>`).join("");
 }
 function awardXP(p,amount,reason){if(!p||!run)return;const r=PGR.gainXP(p,run,amount,reason);if(r.debtPaid)floatText(p.x,p.y,`-${r.debtPaid} XP DEBT`,P.purple);if(r.amount)floatText(p.x,p.y,`+${r.amount} XP`,P.cyan);if(r.discarded&&p._capNoticeFloor!==run.floor){p._capNoticeFloor=run.floor;showToast(`FLOOR ${run.floor} LEVEL CAP ${r.cap}`,"Further XP on this floor is discarded. Descend to raise the cap and continue levelling.","cyan",8000)}if(r.levels.length){const pickupAt=Number(p._ccgPickupAudioAt||0),pickupAge=performance.now()-pickupAt,levelDelay=pickupAt>0&&pickupAge>=0&&pickupAge<240?Math.ceil(260-pickupAge):0;if(levelDelay>0)setTimeout(()=>S.sfx("level"),levelDelay);else S.sfx("level");try{window.dispatchEvent(new CustomEvent("ccg:level-up",{detail:{player:p,levels:[...r.levels],level:p.level,floor:run.floor,reason:String(reason||"")}}))}catch(_){}showToast(`LEVEL ${p.level}`,p.level>=r.cap?`Upgrade earned. Floor ${run.floor} is now capped at Level ${r.cap}. Descend for further progression.`:"Choose a permanent upgrade for this run.","gold",7000);queueLevelChoice(p)}sync()}
