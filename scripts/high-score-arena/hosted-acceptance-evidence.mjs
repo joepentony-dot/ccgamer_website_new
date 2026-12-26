@@ -46,7 +46,7 @@ export function createHostedAcceptanceEvidence(game){
  // Compare only adjacent, fully observed runs. A matching public name is
  // a continuity check, never proof of account ownership.
  let boardRows=null,boardLimit=null,lastBoardRequest=0,lastBestRequest=0;
- let lastStartRequest=0,confirmedAt=0,streak=0,prior=null,observedBest=null,replaced=false,retained=false;
+ let lastStartRequest=0,confirmedAt=0,streak=0,prior=null,observedBest=null,observedBestAt=null,replaced=false,retained=false;
  function breakSequence(){
   streak=0;prior=null;replaced=retained=false;
  }
@@ -92,9 +92,9 @@ export function createHostedAcceptanceEvidence(game){
    }
    lastStartRequest=requestOrder;
    if(!confirmed||requestOrder<=confirmedAt||!board||!best||accepted?.name!==body.p_request.publishName)breakSequence();
-   else prior={name:accepted.name,score:observedBest};
+   else prior={name:accepted.name,score:observedBest,achievedAt:observedBestAt};
    attemptOutcome='start-unconfirmed';
-   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=null;boardRows=null;boardLimit=null;
+   current=accepted=pendingFinish=null;confirmed=board=best=false;observedBest=observedBestAt=null;boardRows=null;boardLimit=null;
    if(!ok)breakSequence();
   }
   // A slow response must neither restore stale evidence nor invalidate a
@@ -112,7 +112,7 @@ export function createHostedAcceptanceEvidence(game){
   if(!ok){failures++;
    if(accepted&&requestOrder>accepted.after){
     if(rpc==='ccg_arena_top5_board'&&[5,10].includes(body.p_limit)){board=false;boardRows=null;boardLimit=null;}
-    if(rpc==='ccg_arena_top5_personal_best'){best=false;observedBest=null;}
+    if(rpc==='ccg_arena_top5_personal_best'){best=false;observedBest=observedBestAt=null;}
    }
    if(rpc!=='ccg_arena_top5_attempt'||body.p_request?.action!=='finish')return snapshot();}
   if(rpc==='ccg_arena_top5_attempt'){
@@ -164,8 +164,11 @@ export function createHostedAcceptanceEvidence(game){
     :listed||excluded||(!prior&&response.some(r=>r.displayName===accepted.name&&r.score>expected));
   }else if(accepted&&requestOrder>accepted.after&&rpc==='ccg_arena_top5_personal_best'){
    best=exact(response,['score','achievedAt'])&&scoreOK(response.score)&&response.score>=accepted.score&&dateOK(response.achievedAt)
-    &&(!prior||response.score===Math.max(prior.score,accepted.score));
+    &&(!prior||response.score===Math.max(prior.score,accepted.score))
+    // Equal or lower runs may not rewrite the established best's achievement time.
+    &&(!prior||accepted.score>prior.score||Date.parse(response.achievedAt)===prior.achievedAt);
    observedBest=best?response.score:null;
+   observedBestAt=best?Date.parse(response.achievedAt):null;
   }
   if(accepted&&boardRows&&best){
    const listed=boardRows.some(r=>r.displayName===accepted.name&&r.score===observedBest);

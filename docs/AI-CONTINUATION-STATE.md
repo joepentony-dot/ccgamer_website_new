@@ -1,3 +1,7 @@
+## 26 December 2026 — High Score Arena hosted acceptance resumption (branch only)
+
+- Recovered exact isolated checkpoint `0ed3217df015747781a5b14e873d02c0269386d5` atop current website main `1dea45b702a99837c30379a5a1744283df3d1932`; 73/73 baseline tests, six reproduced PB timestamp-retention failures corrected, 79/79 targeted tests now pass. No public runtime/cache, account, score, grant, backend or other workstream changes. #3440 postpush 9/9 verified; #3387 and #3443 remain stale drafts requiring ordered reconciliation, fresh exact CI/review and release coordination. Backend #51/#52 are repository-only merges; no live installation or private window. Detailed completion register: [High Score Arena](ai-work/high-score-arena-crossfire.md). £0.
+
 ## 21 December 2026 — About Me profile and gallery refresh (BRANCH ONLY)
 
 - Owner-requested dedicated About-page candidate `feature/about-profile-refresh-20261221` on main `05377a0633c8735de78bd6e41e02f4c532ac260e`; see [About profile workstream](ai-work/about-profile-20261221.md). Exact uploaded portrait; 16 archival photographs retained, per-photo presentation and AI-assisted studio restoration with original available. Native isolated Chromium at four viewport sizes and 3/3 source checks passed; no full-site/Lighthouse or production claim. Cache v352, exact-head CI/review/reconciliation and authorised guarded release pending. No other workstreams or expenditure changed.

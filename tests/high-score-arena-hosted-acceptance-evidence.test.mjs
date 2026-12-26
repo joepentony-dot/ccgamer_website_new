@@ -395,3 +395,23 @@ test(key+' delayed first reply with competing finish '+conflict,()=>{
  assert.equal(e.snapshot().accepted?.score,conflict?undefined:280);
  assert.ok(!JSON.stringify(e.snapshot()).includes(nonce));
 });
+
+// A lower or equal finish must not silently replace the established PB date.
+for(const key of Object.keys(GAMES))for(const score of [280,930])
+test(key+' rejects a rewritten retained best timestamp after score '+score,()=>{
+ const e=createHostedAcceptanceEvidence(key),p_game_key=GAMES[key];
+ sequenceRun(e,key,1,930,930);
+ const send=(rpc,body,result)=>call(e,rpc,{p_game_key,...body},result);
+ send('attempt',{p_request:startBody(p_game_key)},{status:'started',verification:trust,attemptId:id2,nonce,expiresAt:date,publicRankingUpdated:false});
+ send('attempt',{p_request:finishBody(p_game_key,id2,score)},{status:'not-ranked',verification:trust,attemptId:id2,publicRankingUpdated:false});
+ send('board',{p_limit:10},[row(name,930)]);
+ const wrong=send('personal_best',{}, {score:930,achievedAt:'2026-12-17T00:00:00Z'});
+ assert.equal(wrong.receiptAndRefreshConfirmed,false);
+ assert.equal(wrong.confirmedRuns,1);
+ assert.equal(wrong.lowerScoreRetained,false);
+ // Equivalent ISO offset represents the same UTC instant.
+ const corrected=send('personal_best',{}, {score:930,achievedAt:'2026-12-16T01:00:00+01:00'});
+ assert.equal(corrected.receiptAndRefreshConfirmed,true);
+ assert.equal(corrected.confirmedRuns,2);
+ assert.equal(corrected.lowerScoreRetained,score<930);
+});
