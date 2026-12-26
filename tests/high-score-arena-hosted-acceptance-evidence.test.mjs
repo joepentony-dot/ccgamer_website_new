@@ -360,3 +360,38 @@ for(const [key,p_game_key] of Object.entries(GAMES)){
   });
  }
 }
+
+
+import {freshLoadUrl} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
+for(const [key,slug] of Object.entries({aztec:'aztec-challenge',dropzone:'dropzone',paradroid:'paradroid'})){
+ test(key+' requires a manual LOAD',()=>assert.equal(freshLoadUrl(key),origin+'/emulator/c64/?game=owner-crt-more-'+slug+'&arena-pilot=1'));
+}
+test('manual links do not expand the observer or accept injected parameters',()=>{
+ for(const bad of ['constructor','crossfire','dropzone&autoplay=1',['aztec'],null])assert.throws(()=>freshLoadUrl(bad));
+ assert.throws(()=>createHostedAcceptanceEvidence('aztec'));
+});
+for(const key of ['crossfire','dropzone','paradroid'])for(const conflict of [true,false])
+test(key+' lost finish retries, conflicting scores '+conflict,()=>{
+ const e=createHostedAcceptanceEvidence(key),p_game_key=GAMES[key];
+ const send=(p_request,response,http=200)=>call(e,'attempt',{p_game_key,p_request},response,http);
+ const begin=attemptId=>send(startBody(p_game_key),{status:'started',verification:trust,attemptId,nonce,expiresAt:date,publicRankingUpdated:false});
+ begin(id);
+ for(const score of [280,conflict?290:280,280])send(finishBody(p_game_key,id,score),null,503);
+ const result=send({action:'status',attemptId:id,nonce},{status:'recorded',verification:trust,attemptId:id,publicRankingUpdated:false});
+ assert.equal(result.accepted?.score,conflict?undefined:280);
+ begin(id2);
+ assert.equal(send(finishBody(p_game_key,id2,300),{status:'recorded',verification:trust,attemptId:id2,publicRankingUpdated:true}).accepted.score,300);
+});
+for(const key of Object.keys(GAMES))for(const conflict of [true,false])
+test(key+' delayed first reply with competing finish '+conflict,()=>{
+ const e=createHostedAcceptanceEvidence(key),p_game_key=GAMES[key];
+ call(e,'attempt',{p_game_key,p_request:startBody(p_game_key)},{status:'started',verification:trust,attemptId:id,nonce,expiresAt:date,publicRankingUpdated:false});
+ const req=(score,requestOrder)=>({origin,url:root+'attempt',method:'POST',body:{p_game_key,p_request:finishBody(p_game_key,id,score)},requestOrder});
+ const slow=req(280,3),fast=req(conflict?290:280,4);
+ e.noteFinishRequest(slow);e.noteFinishRequest(fast);
+ const response={status:'recorded',attemptId:id,verification:trust,publicRankingUpdated:true};
+ e.observe({...fast,response,httpStatus:200,responseOrder:5});
+ e.observe({...slow,response:null,httpStatus:503,responseOrder:6});
+ assert.equal(e.snapshot().accepted?.score,conflict?undefined:280);
+ assert.ok(!JSON.stringify(e.snapshot()).includes(nonce));
+});

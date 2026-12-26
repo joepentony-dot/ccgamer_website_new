@@ -54,6 +54,17 @@ export function createHostedAcceptanceEvidence(game){
  let pilotCheck=game==='crossfire'?'not-required':'unobserved',lastPilotRequest=0;
  let attemptOutcome='unobserved';
  const snapshot=()=>({game,pilotCheck,attemptOutcome,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
+ // Record competing finish requests before either asynchronous reply can win.
+ function noteFinishRequest({origin,url,method,body,requestOrder}){
+  const p=body?.p_request;
+  if(!current||origin!==SITE||url!==SOURCE+'ccg_arena_top5_attempt'||method!=='POST'||body?.p_game_key!==gameKey||
+     !positive(requestOrder)||requestOrder<=current.after||p?.action!=='finish'||p.attemptId!==current.id||
+     p.nonce!==current.nonce||!positive(p.score)||!scoreOK(p.score)||!validFinish(p))return;
+  current.finishScore??=p.score;
+  if(current.finishScore!==p.score){
+   failures++;current=pendingFinish=null;attemptOutcome='finish-unconfirmed';breakSequence();
+  }
+ }
  function observe({origin,url,method,body,response,httpStatus,requestOrder,responseOrder}={}){
   if(origin!==SITE||method!=='POST'||typeof url!=='string'||!url.startsWith(SOURCE)||body?.p_game_key!==gameKey)return snapshot();
   const rpc=url.slice(SOURCE.length);
@@ -115,6 +126,11 @@ export function createHostedAcceptanceEvidence(game){
    }else if(p?.action==='finish'){
     const matched=current&&requestOrder>current.after&&p.attemptId===current.id&&p.nonce===current.nonce&&positive(p.score)&&scoreOK(p.score)&&validFinish(p);
     if(matched)attemptOutcome='finish-unconfirmed';
+    // Terminal status carries no score. A conflicting retry makes attribution ambiguous until the next start.
+    if(matched){
+     current.finishScore??=p.score;
+     if(current.finishScore!==p.score){failures++;current=pendingFinish=null;breakSequence();return snapshot();}
+    }
     if(matched&&ok&&exact(response,['status','attemptId','verification','publicRankingUpdated'])&&response.attemptId===current.id&&response.verification===TRUST&&['recorded','not-ranked'].includes(response.status)&&response.publicRankingUpdated===(response.status==='recorded')){
      attemptOutcome=response.status;
      accepted={score:p.score,status:response.status,updated:response.publicRankingUpdated,name:current.name,after:responseOrder};board=best=confirmed=false;current=pendingFinish=null;
@@ -168,5 +184,17 @@ export function createHostedAcceptanceEvidence(game){
   }
   return snapshot();
  }
- return Object.freeze({observe,snapshot});
+ return Object.freeze({observe,snapshot,noteFinishRequest});
+}
+
+
+// Manual selection only. No change to receipt eligibility or pilot access.
+export function freshLoadUrl(game){
+ if(typeof game!=='string'||!['dropzone','paradroid','aztec'].includes(game))throw Error('Unsupported manual selection');
+ const profile=arenaScoreProfile(game==='aztec'?'c64-aztec-challenge':GAMES[game]);
+ if(!profile?.catalogId)throw Error('Missing exact catalogue profile');
+ const url=new URL('/emulator/c64/',SITE);
+ url.searchParams.set('game',profile.catalogId);
+ url.searchParams.set('arena-pilot','1');
+ return url.href;
 }
