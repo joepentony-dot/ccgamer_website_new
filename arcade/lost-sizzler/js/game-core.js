@@ -1292,12 +1292,12 @@ function r492QuestGiverPresent(runState,hostState,row){
 // Snapshot accepted quest cues on map opening only. Marker coordinates
 // must already be explored; a visited room anchor is not an exact target.
 // Never expose secret-door positions or undiscovered survey destinations.
-function r492QuestMapMarkers(runState,hostState,worldState,exploredCells){
+function r492QuestMapMarkers(runState,hostState,worldState,exploredCells,offerPreview){
   if(!runState||!hostState||!Array.isArray(worldState?.map)||!exploredCells?.has||runState.daily||runState.specialMode||runState.tutorial&&!runState.tutorialSandbox)return [];
   const rows=r492CurrentContracts(runState),markers=new Map(),rooms=worldState.rooms||[],known=new Set(hostState.enteredRoomIds||[]);
-  if(!rows.length)return [];
+  if(!rows.length&&typeof offerPreview!=="function")return [];
   const visible=q=>q&&Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)&&worldState.map[q.y]?.[q.x]!==undefined&&exploredCells.has(q.x+","+q.y);
-  const add=(q,kind)=>{if(!visible(q))return;const key=q.x+","+q.y,previous=markers.get(key);if(!previous||kind==="reward"||kind==="target"&&previous.kind==="target-room")markers.set(key,{x:q.x,y:q.y,kind})};
+  const priority={offer:0,"target-room":1,target:2,reward:3},add=(q,kind)=>{if(!visible(q))return;const key=q.x+","+q.y,previous=markers.get(key);if(!previous||priority[kind]>priority[previous.kind])markers.set(key,{x:q.x,y:q.y,kind})};
   let reachable;
   for(const row of rows){
     const q=row.quest;if(!r492QuestGiverPresent(runState,hostState,row))continue;
@@ -1319,6 +1319,22 @@ function r492QuestMapMarkers(runState,hostState,worldState,exploredCells){
       if(!room||!known.has(room.id))continue;
       const anchor={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
       if(worldState.map[anchor.y]?.[anchor.x]===0)add(anchor,"target-room");
+    }
+  }
+  if(typeof offerPreview==="function"){
+    // Discover NPCs before computing a preview. In particular the map eye
+    // cannot reveal a questgiver in a room the player has never entered.
+    const candidates=[{npc:hostState.r349Questgiver,kind:"quest"},...(hostState.r414Residents||[hostState.r383Resident].filter(Boolean)).map(npc=>({npc,kind:"resident"}))];
+    for(const target of candidates){
+      const npc=target.npc;
+      if(!npc||npc.active===false||target.kind==="resident"&&!npc.active||!visible(npc))continue;
+      const room=rooms.find(r=>r&&npc.x>=r.x&&npc.x<=r.x+r.w&&npc.y>=r.y&&npc.y<=r.y+r.h);
+      if(!room||!known.has(room.id))continue;
+      // An existing target/reward cue at this cell wins; no extra preview needed.
+      if(markers.has(npc.x+","+npc.y))continue;
+      if(reachable===undefined)reachable=r492ReachableRooms(worldState);
+      let plan;try{plan=offerPreview(target,reachable)}catch(_){continue}
+      if(plan?.action==="accept")add(npc,"offer");
     }
   }
   return [...markers.values()];

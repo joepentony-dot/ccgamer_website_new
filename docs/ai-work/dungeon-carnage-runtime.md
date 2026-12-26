@@ -1,3 +1,8 @@
+## 26 December 2026 — R491 discovered questgiver map offers (branch only)
+
+- R490 #3439 exact 44cad1fa63fcdfe0eb3b2ff4bc549ec1d11ea947: ten of thirteen hosted workflow families passed; Full Qualification and PR Qualification running, Site Safety queued at inspection. Exact independent review previously clean; no protected merge until all gates qualify. R489 remains last verified live.
+- R491 parent 769010829f25825ae536c78ba8781a259d29d672: the existing map now shows a ? marker only for an explored, visited, active NPC whose actual read-only contract preview offers eligible work. No previews for hidden NPCs; one shared topology snapshot per map open, no periodic recomputation, failed preview isolation and reward/target priority preserved. Quest legend hides absent categories, canvas describes marker counts for accessibility; mobile legend remains compact. Fourteen targeted Node suites passed on a clean local three-way runtime integration with exact R490, including generated encounters/trial/escort tests and real legend logic. Browser assertions extended and syntax checked; native hosted browser qualification still outstanding. Previous standalone 394/396 canonical Node passes remain predecessor evidence only. £0, no merge, public unlock, new branch or manual itch build.
+
 ## 26 December 2026 — R491 explored-only full-map quest cues (branch only)
 
 - R490 #3439 exact 44cad1fa63fcdfe0eb3b2ff4bc549ec1d11ea947, independent review clean, ten of thirteen hosted workflow families passed at inspection; Full Qualification, PR Qualification and Site Safety queued. R489 remains last verified live. No release or public activation before all gates pass.

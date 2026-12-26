@@ -63,7 +63,7 @@
         <div class="ccg-r213-map-zoom-bar" hidden><button type="button" data-map-zoom="1">FIT</button><button type="button" data-map-zoom="2">ZOOM ×2</button></div><div class="ccg-full-map-stage"><canvas id="ccg-solo-full-map-canvas" width="1024" height="672" aria-label="Full explored dungeon map"></canvas></div>
         <div class="ccg-full-map-footer">
           <div>
-            <div class="ccg-full-map-legend"><span><i class="ccg-map-dot ccg-map-player"></i>YOU</span><span><i class="ccg-map-dot ccg-map-sanctuary"></i>SANCTUARY</span><span><i class="ccg-map-dot ccg-map-key"></i>KEY</span><span><i class="ccg-map-dot ccg-map-sigil"></i>SIGIL / GATE</span><span><i class="ccg-map-dot ccg-map-shop"></i>SHOP</span><span><i class="ccg-map-dot ccg-map-cache"></i>DEATH CACHE</span><span><i class="ccg-map-dot ccg-map-warden"></i>WARDEN</span><span><i class="ccg-map-dot ccg-map-refuge"></i>REFUGE</span><span><i class="ccg-map-dot ccg-map-exit"></i>EXIT</span><span><i class="ccg-map-dot ccg-map-quest-target"></i>Q QUEST TARGET / ROOM</span><span><i class="ccg-map-dot ccg-map-quest-reward"></i>! QUEST REWARD</span></div>
+            <div class="ccg-full-map-legend"><span><i class="ccg-map-dot ccg-map-player"></i>YOU</span><span><i class="ccg-map-dot ccg-map-sanctuary"></i>SANCTUARY</span><span><i class="ccg-map-dot ccg-map-key"></i>KEY</span><span><i class="ccg-map-dot ccg-map-sigil"></i>SIGIL / GATE</span><span><i class="ccg-map-dot ccg-map-shop"></i>SHOP</span><span><i class="ccg-map-dot ccg-map-cache"></i>DEATH CACHE</span><span><i class="ccg-map-dot ccg-map-warden"></i>WARDEN</span><span><i class="ccg-map-dot ccg-map-refuge"></i>REFUGE</span><span><i class="ccg-map-dot ccg-map-exit"></i>EXIT</span><span data-quest-map-kind="target" hidden><i class="ccg-map-dot ccg-map-quest-target"></i>Q QUEST TARGET / ROOM</span><span data-quest-map-kind="reward" hidden><i class="ccg-map-dot ccg-map-quest-reward"></i>! QUEST REWARD</span><span data-quest-map-kind="offer" hidden><i class="ccg-map-dot ccg-map-quest-offer"></i>? AVAILABLE QUEST</span></div>
             <div class="ccg-full-map-room-legend"><span><i class="radar-room-normal"></i>NORMAL</span><span><i class="radar-room-sanctuary"></i>SANCTUARY</span><span><i class="radar-room-shop"></i>SHOP</span><span><i class="radar-room-danger"></i>DANGER</span><span><i class="radar-room-sigil"></i>SIGIL</span><span><i class="radar-room-optional"></i>OPTIONAL</span></div>
           </div>
           <span>PRESS M OR ESC TO RETURN</span>
@@ -162,7 +162,10 @@
     }
 
     if(world.exit&&visibleKnowledge(ex,world.exit))drawMarker(context,world.exit,host?.exitOpen?"#b978ff":"#71637d","square");
-    for(const marker of state.questMarkers)if(visibleKnowledge(ex,marker))drawMarker(context,marker,marker.kind==="reward"?"#f7f1c8":"#fca5f0",marker.kind==="reward"?"circle":marker.kind==="target-room"?"square":"diamond",marker.kind==="reward"?"!":"Q");
+    for(const marker of state.questMarkers)if(visibleKnowledge(ex,marker)){
+      const reward=marker.kind==="reward",offer=marker.kind==="offer";
+      drawMarker(context,marker,reward?"#f7f1c8":offer?"#70f4b5":"#fca5f0",reward||offer?"circle":marker.kind==="target-room"?"square":"diamond",reward?"!":offer?"?":"Q");
+    }
     drawMarker(context,p1,"#6cecff","player","YOU");
 
     context.strokeStyle="rgba(108,236,255,.20)";context.lineWidth=2;context.strokeRect(1,1,width-2,height-2);
@@ -178,6 +181,16 @@
 
   function stopTimer(){if(state.timer){clearInterval(state.timer);state.timer=0}}
 
+  function updateQuestLegend(panel){
+    const counts={target:0,reward:0,offer:0};
+    for(const marker of state.questMarkers)counts[marker.kind==="target-room"?"target":marker.kind]++;
+    for(const node of panel.querySelectorAll("[data-quest-map-kind]"))node.hidden=!counts[node.dataset.questMapKind];
+    const copy=[];
+    if(counts.target)copy.push(counts.target+" known quest target or room marker"+(counts.target===1?"":"s"));
+    if(counts.reward)copy.push(counts.reward+" quest reward marker"+(counts.reward===1?"":"s"));
+    if(counts.offer)copy.push(counts.offer+" available questgiver marker"+(counts.offer===1?"":"s"));
+    panel.querySelector("canvas")?.setAttribute("aria-label","Full explored dungeon map"+(copy.length?". "+copy.join("; ")+".":""));
+  }
   function openMap(){
     if(state.open||!mapRun())return false;
     if(typeof mode==="undefined"||mode!=="playing")return false;
@@ -202,7 +215,8 @@
     try{mode=MAP_MODE}catch(_){}
     // Solo/split gameplay is paused. Resolve quest geometry once per opening,
     // not on the 120 ms canvas redraw; resume clears the snapshot.
-    try{state.questMarkers=typeof r492QuestMapMarkers==="function"?r492QuestMapMarkers(run,host,world,exploredSet()):[]}catch(_){state.questMarkers=[]}
+    try{state.questMarkers=typeof r492QuestMapMarkers==="function"?r492QuestMapMarkers(run,host,world,exploredSet(),typeof r418ContractPlan==="function"?(target,reachable)=>r418ContractPlan(p1,target,{journal:true,reachable}):null):[]}catch(_){state.questMarkers=[]}
+    updateQuestLegend(panel);
     panel.querySelector("#ccg-solo-full-map-close")?.focus?.({preventScroll:true});
     startTimer();
     return true;

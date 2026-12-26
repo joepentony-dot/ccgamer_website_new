@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage discovered quest-giver map offers (NOT live)
+
+- R490 #3439 ten of thirteen hosted families passed; two qualifying and one queued, review clean. R491 adds discovered eligible questgiver map cues and conditional accessible legend; fourteen locally integrated suites passed. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). No release or expenditure.
+
 ## 26 December 2026 — Dungeon Carnage known quest map cues (NOT live)
 
 - R490 #3439 ten of thirteen hosted workflow families passed at inspection, review clean; three gates outstanding. R491 extends existing full map with explored-only accepted target and reward markers, fourteen locally integrated suites passed. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). Hosted browser/final release gates outstanding, R489 last verified live, £0.

@@ -121,9 +121,11 @@ try{
  await page.evaluate(()=>toggleInventory());
  // Existing map owner pauses the real training runtime and takes one
  // explored-only quest snapshot; it must clear on closing the map.
- const mapOpened=await page.evaluate(()=>{const owner=window.CCGLostSizzlerSoloFullMapV141;const expected=r492QuestMapMarkers(run,host,world,explored.get(p1.id)||new Set());return {expected,opened:owner.open(),actual:owner.state.questMarkers,mode}});
+ const mapOpened=await page.evaluate(()=>{const owner=window.CCGLostSizzlerSoloFullMapV141;const expected=r492QuestMapMarkers(run,host,world,explored.get(p1.id)||new Set(),(target,reachable)=>r418ContractPlan(p1,target,{journal:true,reachable}));return {expected,opened:owner.open(),actual:owner.state.questMarkers,mode}});
  assert.equal(mapOpened.opened,true);assert.equal(mapOpened.mode,"fullmap");assert.deepEqual(mapOpened.actual,mapOpened.expected);
- await page.waitForSelector("#ccg-solo-full-map:not(.hidden)");assert.match(await page.locator(".ccg-full-map-legend").innerText(),/QUEST TARGET/);assert.match(await page.locator(".ccg-full-map-legend").innerText(),/QUEST REWARD/);
+ await page.waitForSelector("#ccg-solo-full-map:not(.hidden)");
+ for(const kind of ["target","reward","offer"]){const present=mapOpened.actual.some(m=>m.kind===kind||kind==="target"&&m.kind==="target-room");assert.equal(await page.locator('[data-quest-map-kind="'+kind+'"]').isVisible(),present,kind+" legend follows actual marker types")}
+ assert.match(await page.locator("#ccg-solo-full-map-canvas").getAttribute("aria-label"),/Full explored dungeon map/);
  await page.locator("#ccg-solo-full-map-close").click();
  assert.deepEqual(await page.evaluate(()=>({mode,markers:window.CCGLostSizzlerSoloFullMapV141.state.questMarkers})),{mode:"playing",markers:[]});
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);sync()});
