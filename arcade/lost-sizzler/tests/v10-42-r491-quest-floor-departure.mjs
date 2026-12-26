@@ -8,7 +8,7 @@ const slice=(source,a,b)=>{const start=source.indexOf("function "+a+"("),end=sou
 const context={window:{}};
 const api=vm.runInNewContext(slice(play,"r349ContractSpec","r351RecordContractRoom")+slice(core,"r492JournalContracts","r492NotifyQuestComplete")+slice(core,"r492JournalEntryState","r492RenderQuestJournal")+"\n;({state:r492JournalEntryState,notice:r492FloorDepartureNotice})",context);
 const world={rooms:[{id:0},{id:1},{id:2}],startRoomId:0,graph:[[{to:1}],[{to:0}],[]]};
-const host={generators:[{id:"live",roomId:1,alive:true},{id:"dead",roomId:2,alive:false},{id:"lost",roomId:2,alive:true}]};
+const host={r349Questgiver:{id:"giver",active:true},r414Residents:[1,2,3].map(i=>({id:"r"+i,active:true,contractKey:"5:"+i})),generators:[{id:"live",roomId:1,alive:true},{id:"dead",roomId:2,alive:false},{id:"lost",roomId:2,alive:true}]};
 const q=(extra={})=>({title:"Silence the Foundry",name:"BRAM",stat:"generators",goal:1,encounterTargets:["live"],gold:5,...extra});
 const run={floor:5,stats:{}};
 const state=(quest,floor=5)=>api.state(run,host,world,{floor,quest});
@@ -20,10 +20,12 @@ const tests={
  "completed old floor reward remains visibly unclaimed"(){const s=state(q({r492Completed:true}),4);assert.equal(s.status,"left-ready");assert.equal(s.progress,1)},
  "abandoned unfinished quest remains unfinished"(){assert.equal(state(q(),4).status,"left-incomplete")},
  "malformed old progress is bounded"(){assert.equal(state(q({r492Progress:99}),4).progress,1);assert.equal(state(q({r492Progress:-4}),4).progress,0)},
- "exit warns about ready, active and unavailable current quests"(){const r={...run,r349Contracts:{5:q({encounterTargets:["dead"]}),4:q({title:"OLD SECRET",r492Completed:true})},r383ResidentContracts:{"5:1":q({title:"ACTIVE"}),"5:2":q({title:"LOST",encounterTargets:["lost"]}),"5:3":q({title:"CLAIMED",claimed:true})}};const before=JSON.stringify(r);const note=api.notice(r,host,world);assert.match(note,/Silence the Foundry \(BRAM\)/);assert.match(note,/1 optional quest remains unfinished/);assert.match(note,/1 quest is unavailable/);assert.match(note,/Stay on this floor/);assert.doesNotMatch(note,/OLD SECRET|CLAIMED/);assert.equal(JSON.stringify(r),before)},
+ "exit warns about ready, active and unavailable current quests"(){const r={...run,r349Contracts:{5:q({encounterTargets:["dead"]}),4:q({title:"OLD SECRET",r492Completed:true})},r383ResidentContracts:{"5:1":q({title:"ACTIVE",npcId:"r1"}),"5:2":q({title:"LOST",npcId:"r2",encounterTargets:["lost"]}),"5:3":q({title:"CLAIMED",npcId:"r3",claimed:true})}};const before=JSON.stringify(r);const note=api.notice(r,host,world);assert.match(note,/Silence the Foundry \(BRAM\)/);assert.match(note,/1 optional quest remains unfinished/);assert.match(note,/1 quest is unavailable/);assert.match(note,/Stay on this floor/);assert.doesNotMatch(note,/OLD SECRET|CLAIMED/);assert.equal(JSON.stringify(r),before)},
  "claimed and previous-floor quests do not warn"(){assert.equal(api.notice({...run,r349Contracts:{5:q({claimed:true}),4:q()}},host,world),"")},
  "no active quests generates no notice"(){assert.equal(api.notice(run,host,world),"")},
  "training, special and daily runs preserve existing exit"(){for(const flag of ["tutorialSandbox","tutorial","daily","specialMode"])assert.equal(api.notice({...run,[flag]:true,r349Contracts:{5:q()}},host,world),"")},
+ "missing primary giver is not presented as claimable"(){const r={...run,r349Contracts:{5:q({r492Giver:{id:"different"},encounterTargets:["dead"]})}};const row={floor:5,key:"5",quest:r.r349Contracts[5],kind:"Questgiver"};const s=api.state(r,host,world,row);assert.equal(s.status,"giver-missing");assert.equal(s.progress,1);const note=api.notice(r,host,world);assert.match(note,/unavailable questgiver/);assert.doesNotMatch(note,/Stay on this floor|unclaimed rewards/)},
+ "resident owner must match both ID and ledger key"(){const row={floor:5,key:"5:1",kind:"Sanctuary resident",quest:q({npcId:"r2",encounterTargets:["dead"]})};assert.equal(api.state(run,host,world,row).status,"giver-missing");row.quest.npcId="r1";assert.equal(api.state(run,host,world,row).status,"ready")},
  "unavailable-only exit does not urge impossible task"(){const note=api.notice({...run,r349Contracts:{5:q({encounterTargets:["lost"]})}},host,world);assert.match(note,/will not block/);assert.doesNotMatch(note,/Stay on this floor/)}
 };
 for(const [name,fn] of Object.entries(tests)){try{fn()}catch(e){throw new Error(name+": "+e.message,{cause:e})}}

@@ -1261,20 +1261,34 @@ function r492JournalEntryState(runState,hostState,worldState,row,reachable){
   if(q.r492Withdrawn===true)return {goal,progress,status:"withdrawn",label:"QUEST WITHDRAWN — NO REWARD",hint:"Archived; speak to the questgiver for other available work."};
   if(q.claimed)return {goal,progress,status:"claimed",label:"REWARD COLLECTED",hint:""};
   if(!current)return {goal,progress,status:progress>=goal?"left-ready":"left-incomplete",label:progress>=goal?"FLOOR LEFT — REWARD UNCLAIMED":"FLOOR LEFT — QUEST UNFINISHED",hint:"This quest belongs to a previous floor."};
+  if(!r492QuestGiverPresent(runState,hostState,row))return {goal,progress,status:"giver-missing",label:progress>=goal?"QUEST COMPLETE — GIVER UNAVAILABLE":"QUESTGIVER UNAVAILABLE",hint:"The original questgiver is not available on this floor. This optional contract will not block your campaign."};
   if(progress>=goal)return {goal,progress,status:"ready",label:"QUEST COMPLETE — CLAIM REWARD",hint:"Speak to "+(q.name||"the questgiver")+" before leaving the floor."};
   if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))return {goal,progress,status:"unavailable",label:"UNAVAILABLE",hint:"Required targets are no longer available. Speak to the questgiver to withdraw this quest, or continue the campaign."};
   return {goal,progress,status:"active",label:"IN PROGRESS",hint:""};
+}
+// Resolve the original contract owner, not just any NPC occupying the same
+// sanctuary slot. Old campaign saves without a giver ID retain their floor NPC.
+function r492QuestGiverPresent(runState,hostState,row){
+  const q=row.quest,giver=q.r492Giver,floor=String(runState.floor);
+  if(row.kind==="Sanctuary resident"||q.npcId!=null){
+    const residents=hostState?.r414Residents||[hostState?.r383Resident].filter(Boolean);
+    const key=String(row.key??floor);
+    return residents.some(n=>n?.active&&String(n.contractKey||floor)===key&&q.npcId!=null&&String(n.id)===String(q.npcId)&&(!giver?.id||String(n.id)===String(giver.id)));
+  }
+  const npc=hostState?.r349Questgiver;
+  return Boolean(npc&&npc.active!==false&&(!giver?.id||String(npc.id)===String(giver.id)));
 }
 function r492FloorDepartureNotice(runState,hostState,worldState){
   if(!runState||runState.tutorialSandbox||runState.tutorial||runState.daily||runState.specialMode)return "";
   const rows=r492JournalContracts(runState).filter(row=>row.floor===runState.floor&&!row.quest.claimed&&!row.quest.r492Withdrawn);
   if(!rows.length)return "";
   const reachable=r492ReachableRooms(worldState),entries=rows.map(row=>({row,...r492JournalEntryState(runState,hostState,worldState,row,reachable)}));
-  const ready=entries.filter(e=>e.status==="ready"),active=entries.filter(e=>e.status==="active"),unavailable=entries.filter(e=>e.status==="unavailable");
+  const ready=entries.filter(e=>e.status==="ready"),active=entries.filter(e=>e.status==="active"),unavailable=entries.filter(e=>e.status==="unavailable"),missing=entries.filter(e=>e.status==="giver-missing");
   const notes=[];
   if(ready.length)notes.push(ready.length+" completed quest"+(ready.length===1?" has":"s have")+" unclaimed rewards: "+ready.map(e=>e.row.quest.title+" ("+(e.row.quest.name||"questgiver")+")").join("; ")+".");
   if(active.length)notes.push(active.length+" optional quest"+(active.length===1?" remains":"s remain")+" unfinished.");
   if(unavailable.length)notes.push(unavailable.length+" quest"+(unavailable.length===1?" is":"s are")+" unavailable and will not block your progress.");
+  if(missing.length)notes.push(missing.length+" optional quest"+(missing.length===1?" has":"s have")+" an unavailable questgiver; leaving will not block your progress.");
   if(ready.length||active.length)notes.push("Stay on this floor to collect rewards or finish optional quests; leaving the floor ends these opportunities.");
   return notes.join(" ");
 }
@@ -1300,16 +1314,16 @@ function r492RenderQuestJournal(){
   section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage";
-  const objective=rows.map(({floor,quest:q,kind})=>{
-    const current=floor===run.floor,state=r492JournalEntryState(run,host,world,{floor,quest:q},reachable);
-    const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current?" · "+roomName(giver.roomId):"";
+  const objective=rows.map(row=>{
+    const {floor,quest:q,kind}=row,current=floor===run.floor,state=r492JournalEntryState(run,host,world,row,reachable);
+    const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current&&state.status!=="giver-missing"?" · "+roomName(giver.roomId):"";
     const targets=current&&state.status==="active"&&q.targetHints?.length?"<small>Target: "+esc(q.targetHints.join(", "))+"</small>":"";
     const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
     return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>${state.status==="withdrawn"?"No reward earned":"Reward: "+Math.max(0,Number(q.gold)||0)+" Gold"+(q.reward?.name?" · "+esc(q.reward.name):"")}</small>${targets}${hint}</article>`
   }).join("");
   const directory=givers.map(g=>{
     const offer=g.preview?.action==="accept"?g.preview.quest:null;
-    const status=offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?"Contract unavailable — speak to withdraw":g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
+    const status=g.quest&&!g.preview?"Existing contract belongs to an unavailable questgiver":offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?"Contract unavailable — speak to withdraw":g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
     return `<article class="r492-quest-giver"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
   }).join("");
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");
@@ -1324,16 +1338,14 @@ function r492ContractHudRows(runState,hostState){
   }
   const contract=runState.r349Contracts?.[floor];
   if(contract){
-    const npc=hostState.r349Questgiver,giver=contract.r492Giver;
-    const present=Boolean(npc&&npc.active!==false&&(!giver?.id||String(npc.id)===String(giver.id)));
+    const present=r492QuestGiverPresent(runState,hostState,{quest:contract,key:floor,kind:"Questgiver"});
     const progress=r349ContractProgress(runState,contract,hostState);
     const status=contract.claimed?(!runState.tutorialSandbox&&present&&!history.length?"Reward collected · Return later for more work":"Reward collected"):!present?"Questgiver unavailable · See quest journal":progress>=contract.goal?"Return to "+contract.name:contract.task+" ("+progress+"/"+contract.goal+")";
     rows.push({id:"npc-contract-"+floor,label:contract.title+" — "+status,v:contract.claimed?1:0,t:1});
   }
-  const residents=hostState.r414Residents||[hostState.r383Resident].filter(Boolean);
   for(const [key,q] of Object.entries(runState.r383ResidentContracts||{})){
     if(!q||!(key===floor||key.startsWith(floor+":")))continue;
-    const present=residents.some(n=>n?.active&&String(n.contractKey||floor)===key&&String(n.id)===String(q.npcId));
+    const present=r492QuestGiverPresent(runState,hostState,{quest:q,key,kind:"Sanctuary resident"});
     const progress=r349ContractProgress(runState,q,hostState);
     const status=q.claimed?"Reward collected":!present?"Questgiver unavailable · See quest journal":progress>=q.goal?"Return to "+q.name+" in the Sanctuary":q.task+" ("+progress+"/"+q.goal+")";
     rows.push({id:"npc-resident-"+key,label:q.title+" — "+status,v:q.claimed?1:0,t:1});

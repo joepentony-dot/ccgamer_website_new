@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const source=fs.readFileSync(new URL('../js/game-core.js',import.meta.url),'utf8');
 const start=source.indexOf('function r492ContractHudRows('),end=source.indexOf('function updateQuests(){',start);
 assert.ok(start>=0&&end>start);
-const rows=new Function('r349ContractProgress',source.slice(start,end)+';return r492ContractHudRows')((run,q,host)=>q.claimed?q.goal:q.progress||0);
+const rows=new Function('r349ContractProgress',source.slice(source.indexOf('function r492QuestGiverPresent('),source.indexOf('function r492FloorDepartureNotice('))+source.slice(start,end)+';return r492ContractHudRows')((run,q,host)=>q.claimed?q.goal:q.progress||0);
 const quest=(extra={})=>({title:'Foundry',name:'Bram',task:'Break generator',goal:1,...extra});
 const giver={id:'a',active:true};
 const host={r349Questgiver:giver,r414Residents:[{id:'b',active:true,contractKey:'5:b'}]};

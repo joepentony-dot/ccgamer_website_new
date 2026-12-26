@@ -774,9 +774,9 @@ function r414FloorResidentContracts(runState){
 function r418ContractPlan(p,target,options={}){
   if(!p||!target?.npc||!run||run.daily||run.specialMode||run.tutorial||(!options.journal&&md(p,target.npc)!==1))return null;
   const npc=target.npc,resident=target.kind==="resident",practice=Boolean(!resident&&run.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host.trainingFixture?.id==="quest-basics"&&npc.id===host.trainingFixture.npcId);
-  if(resident?(run.floor<1||run.tutorialSandbox||!(host.r414Residents||[host.r383Resident]).includes(npc)||!npc.active):(npc!==host.r349Questgiver||(run.floor<2&&!practice)||(run.tutorialSandbox&&!practice)))return null;
+  if(resident?(run.floor<1||run.tutorialSandbox||!(host.r414Residents||[host.r383Resident]).includes(npc)||!npc.active):(npc!==host.r349Questgiver||npc.active===false||(run.floor<2&&!practice)||(run.tutorialSandbox&&!practice)))return null;
   const key=String(run.floor),ledgerKey=resident?(npc.contractKey||key):key,ledgerName=resident?"r383ResidentContracts":"r349Contracts",q=run[ledgerName]?.[ledgerKey],history=run.r382ContractHistory?.[key]||[],floor=resident?npc.contractFloor:practice?5:run.floor;
-  if(resident&&q&&q.npcId!==npc.id)return null;
+  if(q&&(resident&&String(q.npcId)!==String(npc.id)||q.r492Giver?.id&&String(q.r492Giver.id)!==String(npc.id)))return null;
   const followup=Boolean(!resident&&!practice&&q?.claimed&&q.r382Departed&&!history.length);
   const base={name:r349ContractSpec(floor).name,key,ledgerKey,ledgerName,npcId:npc.id,previous:q,followup,runRef:run,hostRef:host};
   if(q&&!followup){

@@ -37,6 +37,9 @@ api.reset();old=api.plan();api.host().generators[0].alive=false;assert.equal(api
 api.reset();old=api.plan();api.reload();assert.equal(api.withdraw(old),false,"stale presave preview");
 api.reset();old=api.plan();api.p().x=99;assert.equal(api.withdraw(old),false,"not adjacent");
 api.reset();old=api.plan();api.run().tutorialSandbox=true;assert.equal(api.withdraw(old),false,"training retains authored objective");
+api.reset();old=api.plan();api.run().r349Contracts[5].r492Giver={id:"other"};assert.equal(api.plan(),null);assert.equal(api.withdraw(old),false);assert.equal(api.commit(old),false);
+api.reset();api.host().generators[0].alive=false;old=api.plan();assert.equal(old.action,"claim");api.run().r349Contracts[5].r492Giver={id:"other"};assert.equal(api.commit(old),false);assert.equal(api.run().gold,37);
+api.reset();old=api.plan();api.host().r349Questgiver.active=false;assert.equal(api.plan(),null);assert.equal(api.withdraw(old),false);
 api.reset();old=api.plan();api.run().daily=true;assert.equal(api.withdraw(old),false);
 api.reset();old=api.plan();assert.equal(api.withdraw({...old,action:"claim"}),false);
 assert.match(play,/WITHDRAW QUEST \(NO REWARD\)/);assert.match(core,/q\.r492Withdrawn===true\|\|q\.r492Completed===true/);
