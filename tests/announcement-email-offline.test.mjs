@@ -108,7 +108,7 @@ const profiles=[
   {id:'orphan',notify_new_games:true,notify_newsletter:true,banned:false,unsub_token:'fixture-token-z'}
 ];
 const users=profiles.filter(p=>p.id!=='orphan').map(p=>({id:p.id,email:p.id+'@fixture.invalid',email_confirmed_at:p.id==='unconfirmed'?null:'2026-12-01T00:00:00Z'}));
-function notificationHarness({role='admin',invalidSession=false,duplicate=false,providerFailure=[],env={},recipientProfiles=profiles}={}) {
+function notificationHarness({role='admin',invalidSession=false,duplicate=false,providerFailure=[],env={},recipientProfiles=profiles,outcomeFault='',activityFault=''}={}) {
   let sends=[], queries=[], writes=[];
   const providerFailed=new Set(providerFailure);
   const service={
@@ -126,11 +126,26 @@ function notificationHarness({role='admin',invalidSession=false,duplicate=false,
       const q={
         select(){return q},eq(k,v){filters.push([k,v]);return q},gte(){return q},in(){return q},limit(){return q},
         insert(v){method='insert';row=v;return q},update(v){method='update';row=v;return q},
-        async maybeSingle(){assert.equal(table,'profiles');assert.ok(filters.some(([k,v])=>k==='id'&&v==='actor'));return {data:{role},error:null}},
+        async maybeSingle(){
+          if(table==='content_announcements'&&method==='update'){
+            assert.deepEqual(filters,[['id','00000000-0000-4000-8000-000000000001'],['status','processing']]);
+            writes.push({table,method,row});
+            if(outcomeFault==='throw')throw Error('synthetic transport failure');
+            if(outcomeFault==='error')return {data:null,error:{message:'synthetic audit failure'}};
+            if(outcomeFault==='zero')return {data:null,error:null};
+            if(outcomeFault==='wrong')return {data:{id:'wrong'},error:null};
+            return {data:{id:'00000000-0000-4000-8000-000000000001'},error:null};
+          }
+          assert.equal(table,'profiles');assert.ok(filters.some(([k,v])=>k==='id'&&v==='actor'));return {data:{role},error:null};
+        },
         async single(){assert.equal(table,'content_announcements');assert.equal(method,'insert');writes.push({table,method,row});return {data:{id:'00000000-0000-4000-8000-000000000001'},error:null}},
         then(resolve,reject){try{
           queries.push({table,method,filters});
-          if(method!=='select'){writes.push({table,method,row});return Promise.resolve({data:null,error:null}).then(resolve,reject)}
+          if(method!=='select'){
+            writes.push({table,method,row});
+            if(table==='admin_activity_log'&&activityFault==='throw')throw Error('synthetic secondary log transport failure');
+            return Promise.resolve({data:null,error:table==='admin_activity_log'&&activityFault==='error'?{message:'synthetic secondary log failure'}:null}).then(resolve,reject);
+          }
           if(table==='content_announcements')return Promise.resolve({data:duplicate?[{id:'prior'}]:[],error:null}).then(resolve,reject);
           if(table==='profiles')return Promise.resolve({data:recipientProfiles.filter(p=>filters.every(([k,v])=>p[k]===v)),error:null}).then(resolve,reject);
           throw Error('Unanticipated mock query '+table);
@@ -223,4 +238,31 @@ test('two concurrent same-key member announcements reserve one synthetic audit r
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
   assert.equal(h.writes.filter(w=>w.method==='insert'&&w.table==='content_announcements').length,1);
   assert.equal(h.sends.length,2);
+});
+
+test('uncertain primary outcome blocks success and never repeats member delivery',async()=>{
+  for(const outcomeFault of ['throw','error','zero','wrong']){
+    const h=notificationHarness({outcomeFault});
+    const r=await h.handler(req(goodPayload,goodHeaders));const body=await r.json();
+    assert.equal(r.status,503,outcomeFault);
+    assert.equal(body.delivery_reconciliation_required,true);
+    assert.equal(body.sent,2);
+    assert.equal(h.sends.length,2);
+    assert.equal(h.writes.filter(w=>w.table==='content_announcements'&&w.method==='update').length,1);
+    assert.equal(h.writes.filter(w=>w.table==='admin_activity_log').length,0);
+    const retry=await h.handler(req(goodPayload,goodHeaders));
+    assert.equal(retry.status,409);
+    assert.equal(h.sends.length,2);
+  }
+});
+test('secondary log failure never overwrites a committed primary delivery outcome',async()=>{
+  for(const activityFault of ['throw','error']){
+    const h=notificationHarness({activityFault});
+    const r=await h.handler(req(goodPayload,goodHeaders));const body=await r.json();
+    assert.equal(r.status,200,activityFault);
+    assert.equal(body.sent,2);assert.equal(body.activity_log_recorded,false);
+    const updates=h.writes.filter(w=>w.table==='content_announcements'&&w.method==='update');
+    assert.equal(updates.length,1);assert.equal(updates[0].row.status,'sent');
+    assert.equal(h.sends.length,2);
+  }
 });
