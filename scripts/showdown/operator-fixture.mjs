@@ -5,9 +5,11 @@ const H=3600000;
 const fail=message=>{throw new Error(message);};
 const adjectives=['Neon','Solar','Pixel','Cosmic','Turbo','Crystal','Meteor','Lunar'];
 const nouns=['Courier','Racers','Rangers','Voyage','Raiders','Circuit','Quest','Pilot'];
-export function createRehearsal(size,hours=48){
-  const entries=Array.from({length:size},(_,i)=>({key:'demo:'+i,title:adjectives[Math.floor(i/8)]+' '+nouns[i%8],system:'DEMO GAME'}));
-  return {state:createTournament({id:'design-rehearsal',genre:'arcade',entrants:entries.map(e=>e.key),hours}),entries,clock:0,serial:0};
+export function createRehearsal(size,hours=48,{id='design-rehearsal',genre='arcade',entrants,kind='genre'}={}){
+  if(![16,32,64].includes(size)||!['genre','championship'].includes(kind))fail('Invalid rehearsal configuration');
+  const entries=entrants?structuredClone(entrants):Array.from({length:size},(_,i)=>({key:'demo:'+i,title:adjectives[Math.floor(i/8)]+' '+nouns[i%8],system:'DEMO GAME'}));
+  if(entries.length!==size||entries.some(e=>!/^demo:[0-9]+$/.test(e.key)||typeof e.title!=='string'||!e.title.trim()||e.system!=='DEMO GAME'))fail('Synthetic entrants only');
+  return {synthetic:true,kind,state:createTournament({id,genre,entrants:entries.map(e=>e.key),hours}),entries,clock:0,serial:0};
 }
 function match(session,id){return session.state.matches.find(m=>m.id===id)||fail('Unknown fixture match');}
 export function fixtureCommand(session,{type,id,outcome}){
