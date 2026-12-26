@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm, readFile, symlink, mkdir } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { derivePinnedWorklet, workletName, workletSHA, primedWorkletSHA } from '../scripts/colditz-audio-worklet.mjs';
 import { readPinnedRuntime, launchLocalRuntime, buildLocalGamePackage, readOpenedExactBytes, readLocalRuntimeManifest } from '../scripts/colditz-runtime-host.mjs';
@@ -41,6 +42,59 @@ test('exact runtime manifest rejects tampering, unpinned and reserved files',asy
   const first=manifest.files[0];
   await writeFile(join(dir,first.path),Buffer.alloc(first.size,42));
   await assert.rejects(readPinnedRuntime(dir,manifest),/digest mismatch/);
+});
+
+test('browser-local manifest rejects a self-pinned substitute before any runtime read', async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  // The generic developer reader deliberately supports synthetic manifests;
+  // browser-local original-game rehearsal must not equate one with a
+  // previously observed complete runtime identity.
+  assert.equal((await readPinnedRuntime(dir,manifest)).files.size,4);
+  await assert.rejects(readPinnedRuntime(dir,manifest,{browserLocalFolder:true}),
+    /exact recorded browser-local runtime/);
+});
+
+test('browser-local CLI refuses substitute manifests without a listening URL', async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const path=join(dir,'manifest.json');
+  await writeFile(path,JSON.stringify(manifest));
+  const host=new URL('../scripts/colditz-runtime-host.mjs',import.meta.url);
+  const result=spawnSync(process.execPath,[fileURLToPath(host),
+    '--reviewed-runtime-browser-folder-rehearsal',dir,path],
+    {encoding:'utf8',timeout:5000});
+  assert.equal(result.error,undefined);
+  assert.equal(result.status,1);
+  assert.match(result.stderr,/exact recorded browser-local runtime/);
+  assert.doesNotMatch(result.stdout,/http:\/\/127\.0\.0\.1:/);
+});
+
+test('browser-local manifest accepts only whole recorded bundles, never mixed candidates', async t=>{
+  const {dir}=await makeFixture(t);
+  const loadCandidate = async name => JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-'+name+'-candidate.json',import.meta.url),'utf8'));
+  const prime = await loadCandidate('audio-prime');
+  const latest = await loadCandidate('audio220');
+  // The metadata-only positive control reaches the real reader (fixture
+  // bytes are intentionally not the runtime). No native launch is claimed.
+  for (const candidate of [prime,latest,{...latest,files:[...latest.files].reverse()}])
+    await assert.rejects(readPinnedRuntime(dir,candidate,{browserLocalFolder:true}),
+      /Local file size\/type mismatch|ENOENT/);
+  const replace = (candidate,name,entry)=>({...candidate,files:candidate.files.map(
+    f=>f.path===name?entry:f)});
+  const wasm = latest.files.find(f=>f.path==='boxedwine.wasm');
+  const primeWasm = prime.files.find(f=>f.path==='boxedwine.wasm');
+  const rejected=[
+    replace(latest,'boxedwine.wasm',{...wasm,sha256:'0'.repeat(64)}),
+    replace(latest,'boxedwine.wasm',primeWasm),
+    {...latest,revision:'0'.repeat(40)},
+    {...latest,root:'root.zip'},
+    {...latest,files:latest.files.filter(f=>f.path!=='fsfs.js')},
+    {...latest,files:[...latest.files,{path:'extra.js',size:8,sha256:'0'.repeat(64)}]},
+    {...latest,files:[...latest.files,latest.files[0]]}
+  ];
+  for (const candidate of rejected)
+    await assert.rejects(readPinnedRuntime(dir,candidate,{browserLocalFolder:true}),
+      /exact recorded browser-local runtime/);
 });
 
 test('symlink aliases are refused rather than serving other local files', {skip:process.platform==='win32'},async t=>{

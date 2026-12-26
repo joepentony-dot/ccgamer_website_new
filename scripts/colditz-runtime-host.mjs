@@ -7,6 +7,7 @@ import { readFile, realpath, stat, open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { deriveLocalFolderRuntime } from './colditz-local-shell.mjs';
 import { derivePinnedWorklet, workletName } from './colditz-audio-worklet.mjs';
 import { sourceFiles } from '../games/ccg-games/colditz-exploration/manifest.mjs';
@@ -112,16 +113,55 @@ export async function buildLocalGamePackage(originalFolder, { experimentalDropGu
   return Buffer.from(await createZip(entries).arrayBuffer());
 }
 
+// The original-game folder path has previously run only these two complete
+// locally compiled legacy-GL/keypad/primed-audio candidates. A caller-supplied
+// manifest alone can describe self-pinned substitute WASM, Wine or fsfs files;
+// individually pinned shell/AudioWorklet JS does not authenticate that pair.
+// Reuse the existing durable full-bundle receipts (no new runtime or binaries).
+// This identifies observed private candidates, not rights or release approval.
+const browserCandidateRecords = [
+  '../docs/ai-work/colditz-boxedwine-164-keypad-audio-prime-candidate.json',
+  '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json'
+];
+const recordedBrowserCandidates = () => Promise.all(browserCandidateRecords.map(async path =>
+  JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'))));
+const bundleError = () => Error('An exact recorded browser-local runtime bundle (primed or 220ms) is required');
+const orderedEntries = entries => [...entries].sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+
+async function assertRecordedBrowserManifest(manifest) {
+  if (!manifest.files.every(entry => entry && typeof entry.path === 'string')) throw bundleError();
+  const ordered = {...manifest, files:orderedEntries(manifest.files)};
+  const candidates = await recordedBrowserCandidates();
+  if (!candidates.some(candidate => isDeepStrictEqual(ordered,
+      {...candidate, files:orderedEntries(candidate.files)}))) throw bundleError();
+}
+
+async function assertRecordedBrowserBundle(runtime) {
+  const candidates = (await recordedBrowserCandidates()).filter(candidate =>
+    runtime.rootName === candidate.root && runtime.files instanceof Map &&
+    runtime.files.size === candidate.files.length &&
+    candidate.files.every(entry => Buffer.isBuffer(runtime.files.get(entry.path)) &&
+      runtime.files.get(entry.path).length === entry.size));
+  if (!candidates.length) throw bundleError();
+  const actual = orderedEntries([...runtime.files].map(([path,bytes]) => ({
+    path,size:bytes.length,sha256:hash(bytes)
+  })));
+  if (!candidates.some(candidate => isDeepStrictEqual(actual,orderedEntries(candidate.files))))
+    throw bundleError();
+}
+
 // The manifest is deliberately not generated from unknown downloads by this tool.
 // An independently reviewed exact upstream build must have its revision and file
 // digests pinned separately. Pinning bytes alone does not prove trust or compatibility.
-export async function readPinnedRuntime(runtimeFolder, manifest) {
+export async function readPinnedRuntime(runtimeFolder, manifest, { browserLocalFolder = false } = {}) {
   if (manifest?.schema !== 1 || manifest.mode !== 'single-threaded-non-jit' || manifest.source !== 'https://github.com/danoon2/Boxedwine' ||
       !/^[a-f0-9]{40}$/.test(manifest.revision || '') ||
       !NAME.test(manifest.root || '') || !manifest.root.endsWith('.zip') ||
       !Array.isArray(manifest.files) || !manifest.files.length || manifest.files.length > 200) {
     throw Error('An exact reviewed Boxedwine Web runtime manifest is required');
   }
+  // Reject unrecorded browser-local manifests before opening any runtime file.
+  if (browserLocalFolder) await assertRecordedBrowserManifest(manifest);
   const root = await realpath(runtimeFolder);
   const files = new Map();
   let total = 0;
@@ -175,12 +215,17 @@ function getRange(value, size) {
 export async function launchLocalRuntime(runtime, applicationZip, { experimentalAudio = false, browserLocalFolder = false } = {}) {
   // Called only with readPinnedRuntime + buildLocalGamePackage in the CLI.
   // Tests may inject tiny synthetic buffers; public code never accepts network input.
+  if (browserLocalFolder) {
+    if (applicationZip !== null || !experimentalAudio) throw Error('Private browser folder mode must not receive server game bytes');
+    // Also verify actual in-memory bytes here: exported/programmatic callers
+    // cannot skip the complete bundle identity check by bypassing the CLI.
+    await assertRecordedBrowserBundle(runtime);
+  }
   const files = browserLocalFolder ? deriveLocalFolderRuntime(runtime.files) : new Map(runtime.files);
   if (files.has(PRIVATE_APP)) throw Error('Reserved application path');
   if (files.has(workletName)) throw Error('Reserved worklet path');
   if (experimentalAudio) files.set(workletName, derivePinnedWorklet(files.get('boxedwine.js')));
   if (browserLocalFolder) {
-    if (applicationZip !== null || !experimentalAudio) throw Error('Private browser folder mode must not receive server game bytes');
     const sourceModules = {
       'ccg-local-folder.mjs': './colditz-browser-local-folder.mjs',
       'package.mjs': '../games/ccg-games/colditz-exploration/package.mjs',
@@ -254,7 +299,7 @@ async function main() {
   const args = process.argv.slice(2);
   if (args[0] === '--reviewed-runtime-browser-folder-rehearsal' && args.length === 3) {
     const [, runtimeDir, manifestPath] = args;
-    const runtime = await readPinnedRuntime(runtimeDir, await readLocalRuntimeManifest(manifestPath));
+    const runtime = await readPinnedRuntime(runtimeDir, await readLocalRuntimeManifest(manifestPath), {browserLocalFolder:true});
     const pilot = await launchLocalRuntime(runtime, null, { experimentalAudio:true, browserLocalFolder:true });
     console.log('Private browser-only local folder rehearsal. No game files on server.');
     console.log(pilot.url);

@@ -13,7 +13,17 @@ const sha = input => createHash('sha256').update(input).digest('hex');
 test('local-only mode rejects unpinned shell and never falls back to server app bytes', async () => {
   const files = new Map([['boxedwine.html',Buffer.from('synthetic html')],['boxedwine-shell.js',Buffer.from('synthetic shell')]]);
   assert.throws(()=>deriveLocalFolderRuntime(files), /exact pinned upstream/);
-  await assert.rejects(launchLocalRuntime({files,rootName:'root.zip'}, null, {browserLocalFolder:true,experimentalAudio:true}), /exact pinned upstream/);
+  await assert.rejects(launchLocalRuntime({files,rootName:'root.zip'}, null, {browserLocalFolder:true,experimentalAudio:true}), /exact recorded browser-local runtime/);
+});
+
+test('in-memory browser-local startup rejects altered complete bundle bytes before listening', async () => {
+  const manifest = JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  // Match every recorded filename and size using synthetic zero buffers.
+  // This takes the complete-bundle checksum path, not just the shape guard.
+  const files = new Map(manifest.files.map(({path,size})=>[path,Buffer.alloc(size)]));
+  await assert.rejects(launchLocalRuntime({files,rootName:manifest.root},null,
+    {browserLocalFolder:true,experimentalAudio:true}), /exact recorded browser-local runtime/);
 });
 
 test('local-only browser picker is explicit, single use, and has no network transport',async()=>{
