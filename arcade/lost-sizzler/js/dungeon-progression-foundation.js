@@ -128,7 +128,7 @@
     if(value){value.id="hud-gold";value.textContent="0"}
     stat.insertAdjacentElement("afterend",wrap);return value;
   }
-  function syncGoldHud(){const node=ensureGoldHud(),runState=currentRun();if(node)node.textContent=String(goldBalance(runState))}
+  function syncGoldHud(){const node=ensureGoldHud(),runState=currentRun(),value=String(goldBalance(runState));if(node&&node.textContent!==value)node.textContent=value}
 
   function textReplacementPairs(){return [
     [/pay 10,000 score at a shop/gi,"pay 10 Gold at a shop"],

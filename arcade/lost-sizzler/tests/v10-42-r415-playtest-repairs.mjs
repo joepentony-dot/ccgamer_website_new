@@ -57,9 +57,12 @@ const rewardWindow={CCGLostSizzlerV142R80WearableEquipment:{effectValues}};
 const contract=new Function("PGR","window",play.slice(i,j)+
  `let run={floor:1,stats:{kills:0,chests:0,rooms:0},gold:0},mode="playing";
  const residents=[{id:"a",contractKey:"1",contractFloor:2,x:4,y:4,active:true},{id:"b",contractKey:"1:3",contractFloor:3,x:8,y:8,active:true}];
- const host={revision:1,r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),arenas:[{id:"arena",cleared:false}],memoryPuzzle:{id:"memory",solved:false},enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{},updateQuests=()=>{},sync=()=>{},S={sfx(){}};
+ const host={revision:1,r414Residents:residents,enemies:Array.from({length:15},()=>({alive:true,hp:2})),chests:Array.from({length:8},()=>({active:true})),arenas:[{id:"arena",cleared:false}],memoryPuzzle:{id:"memory",solved:false},enteredRoomIds:[]},world={startRoomId:0,rooms:[]},W={roomAt:()=>1},p={x:4,y:3,inventory:[],inventorySlots:5,inventoryCapacityVersion:2},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),showToast=()=>{};
+ let faults=new Set(),effects=[];
+ const effect=name=>{effects.push(name);if(faults.has(name))throw Error("synthetic "+name+" failure")};
+ const updateQuests=()=>effect("quests"),sync=()=>effect("sync"),S={sfx(){effect("audio")}},r492NotifyQuestComplete=()=>effect("banner"),r492RefreshQuestCompletionClaim=(q,owner,floor)=>{if(owner!==run||floor!==run.floor||!q.claimed)throw Error("payment must precede refresh");effect("settled notice")};
  let target={npc:residents[0],kind:"resident"};
- return {run,p,host,select:n=>{target={npc:residents[n],kind:"resident"}},preview:()=>r418ContractPlan(p,target),commit:q=>r418CommitContract(p,target,q)};`)(P,rewardWindow);
+ return {run,p,host,select:n=>{target={npc:residents[n],kind:"resident"}},preview:()=>r418ContractPlan(p,target),commit:q=>r418CommitContract(p,target,q),rewardHint:q=>r492RewardClaimHint(p,q),faults:names=>{faults=new Set(names);effects=[]},effects:()=>effects.slice()};`)(P,rewardWindow);
 const offerA=contract.preview();
 assert.equal(offerA.action,"accept");assert.equal(contract.run.r383ResidentContracts,undefined);assert.equal(contract.run.gold,0);
 contract.p.x=8;contract.p.y=7;contract.select(1);assert.equal(contract.commit(offerA),false);
@@ -75,13 +78,41 @@ contract.host.arenas[0].cleared=true;contract.host.memoryPuzzle.solved=true;
 contract.select(1);contract.p.x=8;contract.p.y=7;
 const claimB=contract.preview();assert.equal(claimB.action,"claim");assert.equal(contract.run.gold,0);
 assert.ok(claimB.quest.reward);
-contract.p.inventory=Array.from({length:5},(_,n)=>({kind:"wearable",slot:"head",name:"Existing "+n,qty:1}));
+// A legacy full pack has eight actual carried items and pre-migration six
+// slots. A refused quest claim may not compact/migrate the real player.
+contract.p.inventorySlots=6;delete contract.p.inventoryCapacityVersion;
+contract.p.inventory=Array.from({length:8},(_,n)=>({kind:"wearable",slot:"head",name:"Existing "+n,qty:1}));
+const fullPack=contract.p.inventory,fullSave=JSON.stringify(contract.p);
 assert.equal(contract.commit(claimB),false);assert.equal(contract.run.gold,0);assert.equal(b.claimed,false);
-contract.p.inventory=[];assert.equal(contract.commit(claimB),true);assert.equal(contract.run.gold,b.gold);
+assert.equal(JSON.stringify(contract.p),fullSave,"failed full-pack claim must not mutate actual inventory or capacity version");
+assert.equal(contract.p.inventory,fullPack,"failed claim must not replace carried item identities");
+assert.match(contract.rewardHint(b),/Free one inventory slot/);
+assert.equal(JSON.stringify(contract.p),fullSave,"read-only reward hint must not migrate real player");
+assert.equal(contract.rewardHint({gold:7}),"","gold-only quest needs no slot");
+assert.match(contract.rewardHint({...b,reward:{...b.reward,slot:"bad-slot"}}),/Reward item is temporarily unavailable/);
+contract.p.inventory=[];assert.equal(contract.rewardHint(b),"");
+// Fault-inject a presentation error after actual inventory addition. The
+// accepted quest, equipment and Gold form one settlement; UI failures must
+// not allow a stale claim receipt to pay twice or prevent a successful close.
+contract.faults(["banner","audio","quests","sync"]);
+let claimedReceipt,firstError;
+try{claimedReceipt=contract.commit(claimB)}catch(error){firstError=error}
+const emitted=contract.effects();
+contract.faults([]);
+const replay=contract.commit(claimB);
+assert.equal(contract.p.inventory.length,1,"retry after presentation failure must never duplicate awarded equipment");
+assert.equal(firstError,undefined,"committed reward returns success even if all presentation effects fail");
+assert.equal(claimedReceipt,true);assert.equal(replay,false);assert.equal(contract.run.gold,b.gold);
+assert.equal(b.claimed,true);assert.equal(b.r492Completed,true);assert.equal(b.r492Progress,b.goal);
+assert.deepEqual(emitted,["banner","audio","quests","sync"],"each advisory effect still receives an attempt");
 assert.equal(contract.p.inventory[0].name,b.reward.name);
-assert.equal(contract.commit(claimB),false);assert.equal(contract.preview().action,"done");
+assert.equal(contract.preview().action,"done");
 contract.select(0);contract.p.x=4;contract.p.y=3;
+a.r492Completed=true;a.r492Progress=a.goal;
+contract.faults(["settled notice"]);
 assert.equal(contract.commit(contract.preview()),true);assert.equal(contract.run.gold,a.gold+b.gold);assert.equal(contract.p.inventory.length,2);
+assert.deepEqual(contract.effects(),["settled notice","audio","quests","sync"],"already announced reward refreshes its existing notice, not a new completion");
+contract.faults([]);
 assert.equal(contract.commit(contract.preview()),false);
 assert.equal(contract.preview().action,"done");
 contract.p.x=10;assert.equal(contract.preview(),null);
@@ -153,7 +184,17 @@ assert.equal(dialogue.focus().textContent,"DECLINE");assert.equal(dialogue.run.r
 dialogue.key("Escape");assert.equal(dialogue.mode(),"playing");assert.equal(dialogue.run.r349Contracts,undefined);
 dialogue.tick();assert.ok(dialogue.open());dialogue.key("ArrowLeft");assert.equal(dialogue.focus().textContent,"ACCEPT QUEST");
 dialogue.key("Enter");assert.ok(dialogue.run.r349Contracts["2"]&&!dialogue.run.r349Contracts["2"].claimed);
-dialogue.host.arenas[0].cleared=true;dialogue.tick();assert.ok(dialogue.open());assert.equal(dialogue.dialog().buttons[0].textContent,"CLAIM REWARD");
+dialogue.host.arenas[0].cleared=true;dialogue.tick();
+dialogue.p.inventory=Array.from({length:5},(_,n)=>({kind:"wearable",slot:"head",name:"Full "+n,qty:1}));
+const fullDialoguePack=JSON.stringify(dialogue.p);
+assert.ok(dialogue.open());assert.equal(dialogue.dialog().buttons[0].textContent,"CLAIM REWARD");
+const allCopy=node=>[node.textContent||"",...(node.children||[]).map(allCopy)].join(" ");
+assert.match(allCopy(dialogue.dialog().panel),/Free one inventory slot/,"earned reward capacity is explained before claim");
+dialogue.dialog().buttons[0].click();
+assert.equal(dialogue.mode(),"questdialogue");assert.equal(dialogue.run.gold,0);assert.equal(JSON.stringify(dialogue.p),fullDialoguePack);
+assert.match(allCopy(dialogue.dialog().panel),/Free one inventory slot/,"failed claim gives actionable recovery");
+dialogue.key("Escape");dialogue.p.inventory=[];dialogue.tick();
+assert.ok(dialogue.open());assert.doesNotMatch(allCopy(dialogue.dialog().panel),/Free one inventory slot/);
 const held={x:0,y:0,gp:{buttons:[{pressed:true}]}},neutral={x:0,y:0,gp:{buttons:[]}},left={x:-1,y:0,gp:{buttons:[]}};
 dialogue.pad(held);assert.equal(dialogue.run.gold,0);
 dialogue.pad(neutral);dialogue.pad(left);dialogue.pad(neutral);dialogue.pad(held);
