@@ -21,6 +21,29 @@ def dependency_inventory(root):
                 result[token].append(rel)
     return result
 
+# Exact top-level development artifacts only. Originals remain tracked in Git.
+DEVELOPMENT_EXCLUSIONS = ("github_repo.txt", "games/games-backup.json")
+REFERENCE_SUFFIXES = {".html", ".js", ".mjs", ".cjs", ".css", ".json", ".xml",
+                      ".webmanifest", ".svg", ".txt", ".map", ".wasm", ".data"}
+
+def verify_development_exclusions(root):
+    """Fail closed if an excluded artifact remains or a staged file references it."""
+    for rel in DEVELOPMENT_EXCLUSIONS:
+        path = root / rel
+        if path.exists() or path.is_symlink():
+            raise ValueError(f"Development artifact is still staged: {rel}")
+    tokens = tuple(Path(rel).name.lower().encode() for rel in DEVELOPMENT_EXCLUSIONS)
+    references = []
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or not path.is_file() or path.suffix.lower() not in REFERENCE_SUFFIXES:
+            continue
+        content = path.read_bytes().lower()
+        if any(token in content for token in tokens):
+            references.append(path.relative_to(root).as_posix())
+    if references:
+        raise ValueError("Retained staged files reference development artifacts: " + ", ".join(references))
+    return True
+
 def legacy_pair_inventory(root):
     legacy = root / "arcade/lost-sizzler"
     canonical = root / "arcade/c64-dungeon-carnage"
@@ -80,7 +103,15 @@ def audit(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("staged", type=Path)
+    parser.add_argument("--verify-development-exclusions", action="store_true")
     args = parser.parse_args()
     if not args.staged.is_dir() or args.staged.is_symlink():
         parser.error("Provide an existing non-symlink staging directory")
-    print(json.dumps(audit(args.staged), indent=2))
+    if args.verify_development_exclusions:
+        try:
+            verify_development_exclusions(args.staged)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print("Development-only artifact exclusion guard passed.")
+    else:
+        print(json.dumps(audit(args.staged), indent=2))
