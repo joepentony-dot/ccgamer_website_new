@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const root=new URL('./',import.meta.url);
-const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript'};
+const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','operator-fixture.mjs':'text/javascript'};
 const server=createServer(async(req,res)=>{
  const name=req.url==='/'?'index.html':req.url.slice(1);
  if(!Object.hasOwn(types,name)){res.writeHead(404).end();return;}
@@ -24,13 +24,19 @@ try{
    await page.locator('#size').selectOption(String(n));
    await page.locator('#round').selectOption('R1');
    assert.equal(await page.locator('.match').count(),n/2);
-   await page.getByRole('button',{name:'Simulate tie'}).click();
+   await page.getByRole('button',{name:'Open fixture vote'}).click();
+   assert.equal(await page.locator('#overlay').getAttribute('data-status'),'voting');
+   assert.equal(await page.locator('#operator-b').isDisabled(),true);
+   await page.getByRole('button',{name:'Advance to deadline'}).click();
+   assert.equal(await page.locator('#overlay').getAttribute('data-status'),'awaiting');
+   await page.getByRole('button',{name:'Reveal tie',exact:true}).click();
    assert.equal(await page.locator('.match[data-status=rematch]').count(),1);
    await page.getByRole('button',{name:'Reveal next result'}).click();
    assert.equal(await page.locator('.match[data-status=decided]').count(),1);
    await page.getByRole('button',{name:'Finish demo'}).click();
    assert.equal(await page.locator('#progress').textContent(),n+' / '+n);
    assert.equal(await page.locator('.place').count(),4);
+   assert.equal(await page.locator('#history').isVisible(),true);
    await page.locator('#round').selectOption('THIRD');
    assert.equal(await page.locator('.match[data-status=decided]').count(),1);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
