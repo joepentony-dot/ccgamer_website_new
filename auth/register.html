@@ -4,27 +4,131 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex,follow" />
-  <title>Registration Temporarily Unavailable | Cheeky Commodore Gamer</title>
-  <meta name="description" content="CCG account registration is temporarily unavailable while the member database and account services are being improved. Existing members can still sign in." />
+  <title>Create account | Cheeky Commodore Gamer</title>
+  <meta name="description" content="Create a free CCG account using a permanent email address and your chosen public gaming name." />
   <script src="/js/analytics.js" defer></script>
   <link rel="stylesheet" href="../resources/css/auth.css" />
 </head>
 <body>
   <main class="auth-shell">
     <section class="auth-card" aria-labelledby="registration-heading">
-      <p class="auth-maintenance-eyebrow">CHEEKY COMMODORE GAMER · ACCOUNT UPDATE</p>
-      <h1 id="registration-heading">Registration Temporarily Unavailable</h1>
-      <p class="auth-subtitle">We're upgrading the CCG database and account services.</p>
-      <div class="auth-maintenance-note" role="status">
-        <strong>New member registrations are paused for now.</strong>
-        <p>You won't need to keep retrying or entering your details. We're improving the member system before reopening registration.</p>
-        <p>Existing account holders can still sign in. Please check the Cheeky Commodore Gamer website for updates.</p>
-      </div>
-      <nav class="auth-maintenance-actions" aria-label="Account and website links">
-        <a class="auth-maintenance-primary" href="./login.html">EXISTING MEMBER SIGN IN</a>
-        <a class="auth-maintenance-secondary" href="/">RETURN TO CCG</a>
+      <h1 id="registration-heading">Create account</h1>
+      <p class="auth-subtitle">Choose your public gaming name and confirm your email to join CCG.</p>
+      <noscript><p>JavaScript is required to create an account. You can return to CCG using the link below.</p></noscript>
+      <form id="registerForm" method="post" hidden>
+        <div class="auth-field">
+          <label for="email">Email</label>
+          <input id="email" type="email" maxlength="254" autocomplete="email" required />
+          <small class="auth-field-help">Use a permanent email address. It is not your public gaming name.</small>
+        </div>
+        <div class="auth-field">
+          <label for="username">Public username</label>
+          <input id="username" type="text" minlength="2" maxlength="96" autocomplete="username" required aria-describedby="usernameHelp" />
+          <small id="usernameHelp" class="auth-field-help">2–24 characters. Choose a gaming alias, not an email address, ID or placeholder.</small>
+        </div>
+        <div class="auth-field">
+          <label for="displayName">Public display name (optional)</label>
+          <input id="displayName" type="text" minlength="2" maxlength="256" autocomplete="nickname" />
+          <small class="auth-field-help">Leave blank to use your public username.</small>
+        </div>
+        <div class="auth-field">
+          <label for="password">Password</label>
+          <input id="password" type="password" minlength="10" autocomplete="new-password" required />
+          <small class="auth-field-help">At least 10 characters, including a letter and a digit. Use a unique password.</small>
+        </div>
+        <div class="auth-field">
+          <label for="confirmPassword">Confirm password</label>
+          <input id="confirmPassword" type="password" minlength="10" autocomplete="new-password" required />
+        </div>
+        <fieldset class="auth-notifications">
+          <legend>Optional email updates</legend>
+          <label><input id="notifyNewGames" type="checkbox" /> Email me about new games and content</label>
+          <label><input id="notifyNewsletter" type="checkbox" /> Email me CCG newsletters</label>
+          <small class="auth-field-help">You can change these choices in your member settings or unsubscribe from an email. Account verification is required regardless of your choices.</small>
+        </fieldset>
+        <button type="submit" class="auth-btn" disabled>Create account</button>
+      </form>
+      <div id="formMessage" class="auth-message" role="status" aria-live="polite">Loading secure registration…</div>
+      <nav class="auth-links" aria-label="Account and website links">
+        <a href="./login.html">Existing member sign in</a>
+        <a href="/">Return to CCG</a>
       </nav>
     </section>
   </main>
+  <script src="../js/ccg-supabase-config.js" defer></script>
+  <script src="../js/ccg-supabase-client.js" defer></script>
+  <script type="module">
+    import { registerUser, validatePublicName, signupEmailIsAdmissible, getRegistrationReadiness, logoutUser } from '../js/ccg-auth-core.js';
+    import { byId, setMessage } from '../resources/js/auth/ui-helpers.js';
+
+    const form = byId('registerForm');
+    const message = byId('formMessage');
+    const submit = form.querySelector('button[type="submit"]');
+    let pending = false;
+    let complete = false;
+    let ready = false;
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!ready || pending || complete) return;
+      pending = true;
+      submit.disabled = true;
+      try {
+        const email = byId('email').value.trim();
+        const username = byId('username').value.trim();
+        const displayName = byId('displayName').value.trim();
+        const password = byId('password').value;
+        if (!signupEmailIsAdmissible(email)) return setMessage(message, 'Please use a valid, permanent email address.', 'error');
+        if (!validatePublicName(username)) return setMessage(message, 'Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
+        if (displayName && !validatePublicName(displayName, 64)) return setMessage(message, 'Choose a meaningful public display name (2–64 characters).', 'error');
+        if (password.length < 10) return setMessage(message, 'Password must be at least 10 characters.', 'error');
+        if (password !== byId('confirmPassword').value) return setMessage(message, 'Passwords do not match.', 'error');
+        setMessage(message, 'Creating account…', 'info');
+        const preferences = {
+          notifyNewGames: byId('notifyNewGames').checked === true,
+          notifyNewsletter: byId('notifyNewsletter').checked === true,
+          choiceRecorded: true
+        };
+        const result = await registerUser(email, password, preferences, username, displayName);
+        if (result?.error) return setMessage(message, result.error.message || 'Registration could not be completed. Please try again.', 'error');
+        if (!result?.data?.user) return setMessage(message, 'Registration could not be confirmed. Please try again later.', 'error');
+        complete = true;
+        form.reset();
+        form.hidden = true;
+        if (result.data.session) {
+          // Email confirmation must be configured by the provider before release.
+          // Do not redirect an unexpectedly authenticated signup into the site.
+          const logout = await logoutUser();
+          return setMessage(message, logout?.error
+            ? 'Registration requires email verification. Sign out before continuing and contact CCG support.'
+            : 'Registration requires email verification. Please contact CCG support before signing in.', 'error');
+        }
+        setMessage(message, 'Check your email for the confirmation link before signing in.', 'success');
+      } catch (_error) {
+        setMessage(message, complete ? 'Registration requires email verification. Please contact CCG support.' : 'Unable to contact the authentication service. Please try again.', 'error');
+      } finally {
+        pending = false;
+        submit.disabled = complete;
+      }
+    });
+
+    // Inputs have no name attributes, so a native fallback cannot serialize
+    // credentials. Do not reveal the form before its handler is installed.
+    try {
+      const current = await getRegistrationReadiness();
+      if (current?.error || !current?.data || (current.data.user !== null && (typeof current.data.user?.id !== 'string' || !current.data.user.id))) {
+        setMessage(message, 'Registration is currently unavailable. Please try again later.', 'error');
+      } else if (current.data.user !== null) {
+        setMessage(message, 'You are already signed in. Return to CCG to manage your account.', 'info');
+      } else {
+        ready = true;
+        form.hidden = false;
+        submit.disabled = false;
+        setMessage(message, '');
+      }
+    } catch (_error) {
+      setMessage(message, 'Registration is currently unavailable. Please try again later.', 'error');
+    }
+  </script>
 </body>
 </html>

@@ -156,9 +156,13 @@
 
 - R490 #3439 remains the guarded candidate; R491 continues on `dungeon/r491-quest-journal-eligibility` only. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md) for exact refs, 213 completed canonical Node checks and the local Chromium executable/download blocker; full qualification, independent review and protected release gates remain outstanding. R489 last verified live, no expenditure. No other workstream changed.
 
-## 26 December 2026 — Website deployment storage exclusions (BRANCH ONLY)
+## 26 December 2026 — Registration restoration and notification qualification (PR #3406, NOT LIVE)
 
-- See [capacity checkpoint](ai-work/pages-storage-capacity-20261226.md). Successor to merged read-only audits #3449/#3454 implements exact anchored exclusions for two non-runtime artifacts (~1.24 MB expected), with fail-closed staged reference/absence check and 5/5 local storage tests. No game asset removal; ~102.28 MB Dungeon duplication requires coordinated route qualification. Full staged CI/review/merge/live verification pending. £0.
+- See [membership restoration checkpoint](ai-work/member-registration-restoration-20261226.md). Confirmed public maintenance page, actual provider email/registration and password configuration, active signed Resend-backed hook; 57/57 targeted Node regressions including canonical Unicode normalization, conflict feedback, optional notification choices and fail-closed readiness. Independent security review identified canonical username uniqueness gap; coordinated separate reviewed backend PR #53, authoritative DB protection must qualify before registration merge (no live SQL applied). Dungeon safeguards unchanged. Native local browser unavailable, hosted qualification and independent security review remain required. Read-only storage audit found 102.28 MB duplicate Dungeon assets; no deletion or production claim. £0.
+
+## 26 December 2026 — Website deployment storage exclusions (MERGED; LIVE VERIFICATION PENDING)
+
+- See [capacity checkpoint](ai-work/pages-storage-capacity-20261226.md). Successor to merged read-only audits #3449/#3454 implements exact anchored exclusions for two non-runtime artifacts (~1.24 MB expected), with fail-closed staged reference/absence check and 5/5 local storage tests. No game asset removal; ~102.28 MB Dungeon duplication requires coordinated route qualification. 12/12 exact-head hosted workflows and independent review passed; PR #3461 merged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Full staged inventory 901533890 bytes, 9355 files, exclusion guard passed; production deployment verification pending. £0.
 
 ## 26 December 2026 — Arena native consecutive qualification and fresh-main reconciliation (branch only)
 

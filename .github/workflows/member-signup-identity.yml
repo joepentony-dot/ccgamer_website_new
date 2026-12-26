@@ -1,0 +1,52 @@
+name: CCG Member Signup Identity
+on:
+  pull_request:
+    paths:
+      - 'js/ccg-auth-core.js'
+      - 'js/ccg-community-auth.js'
+      - 'auth/register.html'
+      - 'auth/login.html'
+      - 'auth/reset.html'
+      - 'auth/forgot.html'
+      - 'tests/member-signup-identity.test.mjs'
+      - 'tests/member-community-audit.test.mjs'
+      - 'scripts/audit-member-community.js'
+      - 'tests/community-signup-security.test.mjs'
+      - 'tests/auth-registration-contract.test.mjs'
+      - 'tests/community-profile-identity.test.mjs'
+      - 'resources/css/ccg-community.css'
+      - 'resources/js/auth/member-community.js'
+      - 'resources/js/auth/public-member.js'
+      - 'resources/js/auth/supabase-client.js'
+      - 'tests/browser/member-public-profile-identity.py'
+      - 'tests/browser/community-signup-identity.py'
+      - '.github/workflows/member-signup-identity.yml'
+permissions:
+  contents: read
+jobs:
+  member-signup-identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check js/ccg-community-auth.js
+          node --check scripts/audit-member-community.js
+          node --test tests/member-community-audit.test.mjs tests/member-signup-identity.test.mjs tests/auth-registration-contract.test.mjs tests/community-profile-identity.test.mjs tests/community-signup-security.test.mjs
+  member-signup-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Chromium driver
+        run: python -m pip install playwright==1.55.0
+      - name: Verify rendered signup and member profile settings with all external requests blocked
+        run: |
+          python tests/browser/community-signup-identity.py
+          python tests/browser/member-public-profile-identity.py

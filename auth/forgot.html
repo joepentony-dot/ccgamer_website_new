@@ -47,24 +47,37 @@
 
     initAuthBadge();
 
+    const submitButton = form.querySelector('button[type="submit"]');
+    let submissionPending = false;
+
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      setMessage(message, 'Sending reset email...', 'info');
+      if (submissionPending) return;
+      submissionPending = true;
+      submitButton.disabled = true;
+      try {
+        setMessage(message, 'Sending reset email...', 'info');
 
-      const email = byId('email').value;
-      const redirectTo = 'https://www.cheekycommodoregamer.co.uk/auth/reset.html';
+        const email = byId('email').value;
+        const redirectTo = 'https://www.cheekycommodoregamer.co.uk/auth/reset.html';
 
-      const { error } = await sendPasswordReset(email, redirectTo);
+        const { error } = await sendPasswordReset(email, redirectTo);
 
-      if (error) {
-        setMessage(message, error.message || 'Unable to send reset email right now.', 'error');
-        if (error.detail) {
-          console.error('[CCG-AUTH] forgot-ui', { category: error.category, detail: error.detail });
+        if (error) {
+          setMessage(message, error.message || 'Unable to send reset email right now.', 'error');
+          if (error.detail) {
+            console.error('[CCG-AUTH] forgot-ui', { category: error.category, detail: error.detail });
+          }
+          return;
         }
-        return;
-      }
 
-      setMessage(message, 'Password reset email sent. Please check your inbox.', 'success');
+        setMessage(message, 'If an account exists for that email, a password reset link will be sent. Please check your inbox and spam folder.', 'success');
+      } catch (_error) {
+        setMessage(message, 'Unable to contact the authentication service. Please try again.', 'error');
+      } finally {
+        submissionPending = false;
+        submitButton.disabled = false;
+      }
     });
   </script>
 </body>

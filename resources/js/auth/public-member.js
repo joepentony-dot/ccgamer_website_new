@@ -1,4 +1,5 @@
 import { getSupabaseClient } from './supabase-client.js';
+import { validatePublicName } from '/js/ccg-auth-core.js';
 
 const PHASE9_CSS = '/resources/css/public-member-profile-phase9.css';
 const COMPLETION_CSS = '/resources/css/commodore-completionist.css';
@@ -301,7 +302,11 @@ async function init() {
   ensureStylesheet(COMPLETION_CSS);
   const params = new URLSearchParams(window.location.search);
   const previewMode = params.get('preview') === '1';
-  const username = text(params.get('u')).toLowerCase();
+  const suppliedName = text(params.get('u'));
+  // Keep Unicode and case intact; the backend owns lookup and privacy.
+  // Old ASCII public links remain readable without admitting legacy names at signup.
+  const username = validatePublicName(suppliedName)
+    || (/^[a-z0-9][a-z0-9-]{2,30}$/i.test(suppliedName) ? suppliedName : null);
 
   if (!previewMode && !username) {
     showError('No public member username was supplied.');

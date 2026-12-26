@@ -230,3 +230,9 @@ body {
   outline: 3px solid var(--auth-primary);
   outline-offset: 2px;
 }
+
+/* Optional signup preferences are independent, unchecked native controls. */
+.auth-notifications { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--auth-border); border-radius: 9px; min-width: 0; }
+.auth-notifications legend { font-weight: 600; padding: 0 4px; }
+.auth-notifications label { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; line-height: 1.4; }
+.auth-notifications input { flex: 0 0 auto; accent-color: var(--auth-primary); margin-top: 3px; }

@@ -1645,3 +1645,10 @@
     grid-row: 1 / span 2;
   }
 }
+
+/* Explicit signup email preferences; do not inherit full-width text-input rules. */
+.ccg-signup-notifications { min-width: 0; margin: 0; padding: 0.65rem; border: 1px solid rgba(106, 224, 255, 0.5); border-radius: 10px; }
+.ccg-signup-notifications legend { padding: 0 0.25rem; }
+.ccg-community-form .ccg-signup-notifications label { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0; }
+.ccg-community-form .ccg-signup-notifications input { width: auto; flex: 0 0 auto; margin-top: 0.2rem; accent-color: #7de6ff; }
+.ccg-signup-notifications p { font-size: 0.82rem; line-height: 1.35; margin: 0.5rem 0 0; }
