@@ -1,3 +1,7 @@
+## 26 December 2026 — Retro Gaming Showdown checkpoint 11 (BRANCH ONLY)
+
+- Existing branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 behind). Implemented read-only pilot readiness CLI, proposed C64 shooting field of 16 canonical catalogue games (no seed order/approval), rights and workload audit and gated private first-round manifest planning. Actual pinned catalogue 669 games, 71 C64 shooting candidates, 0/16 selected metadata-eligible, no release/schedule, 80/80 local tests. Base scenario 16 matches/32 videos/~20 days, 4-rematch planning allowance only; no API quota reservation. Next shared publisher/backend handoff and real rights/permission and native/release qualifications. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
+
 ## 26 December 2026 — Retro Gaming Showdown checkpoint 10 (BRANCH ONLY)
 
 - Same branch on inspected main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` (2 main commits behind). Actual local loopback broadcast relay with token/revision-controlled presentation-only cues, read-only snapshot and separate animated overlay. Hold hides counts and winners; explicit reveal or clear. 75/75 local tests including real HTTP guard/transaction tests; no actual OBS or Streamer.bot app integration, browser executable absent, no real API use or public deployment. Controlled 16-game pilot proposed only, not scheduled; next pilot readiness and shared infrastructure handoff. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
