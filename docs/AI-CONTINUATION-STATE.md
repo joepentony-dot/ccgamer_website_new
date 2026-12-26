@@ -1,3 +1,7 @@
+## 26 December 2026 — Retro Gaming Showdown checkpoint 07 (BRANCH ONLY)
+
+- Same branch on inspected main `1dea45b702a99837c30379a5a1744283df3d1932`. Existing local preview now has synthetic match-admin queue and explicit open/deadline/settle/rematch controls, allowlisted broadcast projection and completed podium/history snapshot. 57/57 local tests; actual Playwright attempt blocked by missing Chromium binary; no live OBS/Streamer.bot, persistence, public deployment, API/rights qualification or production approval. Next Hall of Fame/Champion of Champions and read-only broadcast handoff, preserving policy and release gates. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
+
 ## 26 December 2026 — Retro Gaming Showdown checkpoint 06 (BRANCH ONLY)
 
 - Existing sole Showdown branch recovered on inspected main `1dea45b702a99837c30379a5a1744283df3d1932`. Shared renderer now uses verified staged fictional artwork and motion footage in A/B portrait/landscape layouts; rights/revision checks and output digest handoff retained. 51/51 local tests; actual silent H.264 1080×1920 30s and 1920×1080 42s plus 1280×720 PNG qualified, sampled portrait and thumbnail inspected. Synthetic only; 0 real media-eligible entrants; no actual publication/production/browser/hosted CI qualification, no new schedule or PR. Music Challenge #3460 unchanged. Next registration-independent admin/OBS/history while rights evidence is pending. See [permanent register](ai-work/retro-gaming-showdown.md). £0.
