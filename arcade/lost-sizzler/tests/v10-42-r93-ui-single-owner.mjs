@@ -99,4 +99,42 @@ assert.throws(()=>txn.withKeyring([node,UI.keys],()=>{txn.write(node,"INTERMEDIA
 assert.equal(node.value,beforeFailure);assert.equal(UI.keys.value,beforeKeys);assert.equal(UI.keys.writes,beforeKeysWrites);assert.equal(UI.keys.r492HudStage,undefined);
 
 
+
+// Execute the actual whole base sync, with real text/attribute assignments,
+// controlled gameplay state, and counting element adapters. No mock renderer.
+const wholeSync=core.slice(core.indexOf("function sync(){"),core.indexOf("function floorChallengeSpec(){"));
+const attrs=new Map(),attrsWrites={count:0},fixedGold=tracked(),statusFields=["health","p2","mana","score","kills","time","alert","bronze","bronzeHub","quickPotion","quickLevel","quickXpText","quickXpNext","quickLevelUp","quickUtility","net","sound"];
+const statusUI=Object.fromEntries([...statusFields,"keys","room","mission","weapon","power","quickKeyring","quickSpecials","loadout","list","quickXpFill"].map(key=>[key,tracked()]));
+statusUI.net.classList={remove(){}};
+statusUI.quickLevelUp.classList={toggle(){}};
+statusUI.quickLevelUp.getAttribute=k=>attrs.get(k)??null;
+statusUI.quickLevelUp.setAttribute=(k,v)=>{attrsWrites.count++;attrs.set(k,v)};
+statusUI.quickXpFill.style={};
+const statsPlayer={id:"P1",health:8,maxHealth:10,armor:2,mana:12,maxMana:60,level:2,xp:30,totalXp:100,bronzeKeys:1,pendingLevels:1,torchMs:2000,inventory:[{kind:"potion"}]};
+const statsRun={floor:2,elapsed:10000,alert:0,gold:42,score:17,stats:{kills:3}};
+const statsHost={keysCollected:1,objective:{type:"keys"},exitSigilCollected:false};
+const preferences={sound:true},state={cap:5,score:17};
+const syncStats=new Function("UI","p1","run","host","goldNode","preferences","state",helper+wholeSync+`
+ const PGR={roomCompletion:()=>0,merchantGoldBalance:r=>r.gold,floorLevelCap:()=>state.cap,xpNeed:()=>100,inventoryKindCount:(p,kind)=>p.inventory.filter(i=>i.kind===kind).length,floorInfo:()=>({name:"TEST FLOOR"})};
+ const SYS={objectiveText:()=>"Find gate"},C={keyTarget:3},explored=new Map(),world={},baseWeapon=()=>({name:"Pulse",power:2}),pad=n=>String(n).padStart(6,"0"),formatRunTime=ms=>String(Math.floor(ms/1000)),pendingLevelCount=p=>p.pendingLevels,renderInventoryHudIfChanged=()=>{},trainingObjective=()=>null,esc=s=>s,inventoryText=()=>"",updateQuests=()=>{};
+ const $=()=>goldNode,document={documentElement:null,querySelector:()=>null},S={isEnabled:()=>preferences.sound},window={};let score=state.score;
+ return ()=>{score=state.score;sync()};
+`)(statusUI,statsPlayer,statsRun,statsHost,fixedGold,preferences,state);
+syncStats();
+assert.equal(statusUI.health.value,"8/10");assert.equal(statusUI.p2.value,"2");assert.equal(statusUI.mana.value,"12/60");
+assert.equal(statusUI.score.value,"000017");assert.equal(fixedGold.value,"42");assert.equal(statusUI.bronze.value,"BRONZE 1");
+assert.equal(statusUI.quickLevelUp.value,"LEVEL-UP AVAILABLE");assert.equal(attrs.get("aria-label"),"Choose your unused level-up");
+const statusWrites=()=>[...statusFields.map(k=>statusUI[k].writes),fixedGold.writes,attrsWrites.count];
+const beforeStatus=statusWrites();for(let i=0;i<25;i++)syncStats();
+assert.deepEqual(statusWrites(),beforeStatus,"steady base stats and live-region level-up label must not be rewritten");
+statsPlayer.health=7;statsPlayer.mana=11;statsRun.gold=44;statsRun.elapsed=11000;statsPlayer.pendingLevels=2;statsPlayer.bronzeKeys=2;statsPlayer.inventory.push({kind:"potion"});preferences.sound=false;
+syncStats();
+assert.equal(statusUI.health.value,"7/10");assert.equal(statusUI.mana.value,"11/60");assert.equal(fixedGold.value,"44");assert.equal(statusUI.score.value,"000017");assert.equal(statusUI.time.value,"11");
+assert.equal(statusUI.quickPotion.value,"2 HELD");assert.equal(statusUI.bronzeHub.value,"BRONZE ×2");assert.equal(statusUI.sound.value,"SOUND OFF");
+assert.equal(statusUI.quickLevelUp.value,"2 LEVEL-UPS AVAILABLE");assert.equal(attrs.get("aria-label"),"Choose one of 2 unused level-ups");
+const afterStatus=statusWrites();syncStats();assert.deepEqual(statusWrites(),afterStatus);
+statsPlayer.level=5;syncStats();assert.match(statusUI.quickXpText.value,/CAP REACHED/);assert.match(statusUI.quickXpNext.value,/NO XP IS BANKED/);
+statsRun.floor=3;state.cap=6;syncStats();assert.equal(statusUI.quickXpText.value,"EARNED XP 100");assert.match(statusUI.quickXpNext.value,/70 TO NEXT/);
+statusUI.health.value="stale";attrs.set("aria-label","stale");syncStats();assert.equal(statusUI.health.value,"7/10");assert.equal(attrs.get("aria-label"),"Choose one of 2 unused level-ups");
+
 console.log("Dungeon Carnage R93 UI single-owner flicker and staged keyring contract passed.");

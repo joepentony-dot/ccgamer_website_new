@@ -78,7 +78,8 @@ assert.doesNotMatch(render,/POTION\",\"E: heal \+ ammo\"/,"the rendered pickup g
 const core=read("js/game-core.js");
 const h0=core.indexOf("function r492HudText("),h1=core.indexOf("function sync(){",h0);
 const baseBody=core.slice(h1,core.indexOf("const root=document.documentElement",h1));
-const identity=baseBody.slice(baseBody.indexOf("const weaponRaw="),baseBody.indexOf("UI.score.textContent"));
+const scoreAt=baseBody.search(/(?:UI\.score\.textContent=|r492WriteHudText\(UI\.score,)/);assert.ok(scoreAt>0,"canonical score boundary follows weapon identity");
+const identity=baseBody.slice(baseBody.indexOf("const weaponRaw="),scoreAt);
 const power=baseBody.match(/if\(UI\.power\)(?:UI\.power\.textContent=|r492WriteHudText\(UI\.power,)[^;]+;/)?.[0];
 const hudOwner=combat.slice(combat.indexOf("  function installHud()"),combat.indexOf("  function installTutorial()"));
 const rules=combat.match(/const START_SWORD=\{[^\n]+/)[0]+"\n"+["hasGun","meleeFor","meleeMastery","meleeDamageFor"].map(name=>combat.match(new RegExp("const "+name+"=[^\\n]+"))[0]).join("\n");

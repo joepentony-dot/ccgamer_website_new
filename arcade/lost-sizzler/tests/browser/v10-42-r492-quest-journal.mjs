@@ -131,7 +131,7 @@ try{
  });
  assert.deepEqual(steadyKeyring,{sameNode:true,sameText:true,mutations:0,stageReleased:true});
  const stableReadouts=await page.evaluate(()=>{
-   sync();const nodes=[UI.keys,UI.room,UI.mission,UI.quickSpecials,UI.weapon,UI.power],before=nodes.map(n=>[n.firstChild,n.textContent,n.title]),observers=nodes.map(n=>{const o=new MutationObserver(()=>{});o.observe(n,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["title"]});return o});
+   sync();const nodes=[UI.keys,UI.room,UI.mission,UI.quickSpecials,UI.weapon,UI.power,UI.health,UI.p2,UI.mana,UI.score,UI.kills,UI.time,UI.alert,UI.bronze,UI.bronzeHub,UI.quickPotion,UI.quickLevel,UI.quickXpText,UI.quickXpNext,UI.quickLevelUp,UI.quickUtility,UI.net,UI.sound,document.getElementById("hud-gold")].filter(Boolean),before=nodes.map(n=>[n.firstChild,n.textContent,n.title]),observers=nodes.map(n=>{const o=new MutationObserver(()=>{});o.observe(n,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["title","aria-label"]});return o});
    try{for(let i=0;i<10;i++)sync();return {stable:nodes.every((n,i)=>n.firstChild===before[i][0]&&n.textContent===before[i][1]&&n.title===before[i][2]),mutations:observers.reduce((count,o)=>count+o.takeRecords().length,0),stagesReleased:nodes.every(n=>n.r492HudStage===undefined)}}
    finally{for(const o of observers)o.disconnect()}
  });
