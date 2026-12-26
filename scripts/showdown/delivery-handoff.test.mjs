@@ -4,6 +4,7 @@ import {mkdtemp,writeFile,rm,readdir,symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {draftVotingInstruction} from './production-plan.mjs';
 import {prepareShowdownDelivery} from './delivery-handoff.mjs';
 import {stageFixtureDelivery,fixtureDeliveryManifest} from '../media-production/fixture-delivery.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -17,7 +18,7 @@ async function setup(t){
   files.push({filename,width,height,...(durationMs?{durationMs}:{}),type:durationMs?'video':'image',bytes:data.length,sha256:hash(data),audioStreams:0});
  }
  const render={fixture:true,publishEnabled:false,stagedVisuals:true,directory:src,files,identity:['synthetic-cup','R1M1',1],
-  deliveryMetadata:{title:'Synthetic only',description:'Demo A vs B',pinnedComment:'Demo vote',deadline:null},
+  draftVotingSource:'youtube-comments',deliveryMetadata:{votingSource:'youtube-comments',title:'Synthetic only',description:draftVotingInstruction('youtube-comments'),pinnedComment:draftVotingInstruction('youtube-comments'),deadline:null},
   sourceDigests:['A','B'].flatMap(choice=>['artwork','footage'].map(kind=>({choice,kind,sha256:hash(choice+kind)})))};
  return {root,render};
 }
@@ -50,4 +51,14 @@ test('shared project namespace and per-attempt identity; no live flags or unsche
  assert.throws(()=>fixtureDeliveryManifest({...common,project:'showdown',render:{...render,publishEnabled:true}}));
  assert.throws(()=>fixtureDeliveryManifest({...common,project:'showdown',metadata:{...common.metadata,deadline:10}}));
  await assert.rejects(async()=>prepareShowdownDelivery(root,{...render,sourceDigests:render.sourceDigests.slice(1)}));
+});
+
+test('voting source is bound to one attempt and changing source cannot stage a second delivery',async t=>{
+ const {root,render}=await setup(t);
+ const website={...render,draftVotingSource:'website-member',deliveryMetadata:{...render.deliveryMetadata,votingSource:'website-member',description:draftVotingInstruction('website-member'),pinnedComment:draftVotingInstruction('website-member')}};
+ await assert.rejects(async()=>prepareShowdownDelivery(root,{...website,deliveryMetadata:render.deliveryMetadata}),/receipt/);
+ await assert.rejects(async()=>prepareShowdownDelivery(root,{...website,deliveryMetadata:{...website.deliveryMetadata,pinnedComment:draftVotingInstruction('youtube-comments')}}),/receipt/);
+ const a=await prepareShowdownDelivery(root,website);
+ assert.equal(a.manifest.metadata.votingSource,'website-member');assert.equal(a.manifest.publishEnabled,false);
+ await assert.rejects(prepareShowdownDelivery(root,render));assert.deepEqual(await readdir(root),[a.manifest.jobKey]);
 });
