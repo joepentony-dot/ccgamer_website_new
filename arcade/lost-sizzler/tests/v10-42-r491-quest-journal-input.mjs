@@ -30,3 +30,64 @@ assert.equal(owns(evt(body,"End"),null),false);
 assert.match(core,/body\.tabIndex=0;body\.setAttribute\("role","region"\)/);
 assert.match(main,/if\(mode==="inventory"&&r492QuestJournalOwnsKeyboard\(e,UI.inventory\)\)return;/);
 console.log("R491 quest journal keyboard ownership and run/floor reset PASS");
+
+// Execute the existing R49 adapter with the exact inventory/subpanel
+// control order and no gameplay simulation. A read-only region is a focus
+// stop, not an action; a stale outside focus cannot confirm any action.
+const adapter=read("v10-41-r49-gamepad-input-polish.js");
+const result=new Function("source",`
+  let mode="inventory",playMode="solo",p2=null,now=1000;
+  const clicks=[],events=[];
+  let document;
+  function node(id,{hidden=false,region=false,action}={}){
+    const n={id,hidden,scrollTop:0,clientHeight:100,scrollHeight:region?420:100,
+      classList:{contains:c=>c==="hidden"&&n.hidden},
+      getBoundingClientRect:()=>({width:n.hidden?0:60,height:n.hidden?0:40}),
+      closest:()=>n.hidden?n:null,matches:()=>false,
+      focus(){document.activeElement=n},
+      click(){clicks.push(id);action?.()}
+    };return n;
+  }
+  const background=node("background-action"),toggle=node("r492-quest-journal-toggle"),region=node("r492-quest-journal-body",{region:true}),withdraw=node("withdraw"),info=node("item-info",{action:()=>itemPanel.hidden=false}),close=node("inventory-close"),itemClose=node("item-info-close",{action:()=>itemPanel.hidden=true}),dossierClose=node("dossier-close");
+  const inventory=node("inventory-panel"),itemPanel=node("item-info-panel",{hidden:true}),dossierPanel=node("named-dossier-panel",{hidden:true});
+  inventory.querySelectorAll=selector=>[toggle,...(selector.includes("#r492-quest-journal-body")?[region]:[]),withdraw,info,close];
+  itemPanel.querySelectorAll=()=>[itemClose];dossierPanel.querySelectorAll=()=>[dossierClose];
+  const nodes=[inventory,itemPanel,dossierPanel];
+  document={activeElement:background,body:{dataset:{runActive:"true"}},getElementById:id=>nodes.find(n=>n.id===id)||null,querySelector:()=>null,querySelectorAll:()=>[background,toggle,region,withdraw,info,close,itemClose,dossierClose],addEventListener(){}};
+  const window={dispatchEvent:e=>{events.push(e.type+":"+e.code)}};
+  const navigator={getGamepads:()=>[]},performance={now:()=>now};
+  const getComputedStyle=()=>({display:"block",visibility:"visible"});
+  function KeyboardEvent(type,o){Object.assign(this,o,{type})}
+  function addEventListener(){}function requestAnimationFrame(){return 1}function cancelAnimationFrame(){}
+  eval(source);
+  const api=window.CCGLostSizzlerV141R49GamepadInput;
+  const snap=(down=[],axes=[0,0])=>({connected:true,axes,buttons:Array.from({length:17},(_,i)=>({pressed:down.includes(i),value:down.includes(i)?1:0}))});
+  const step=(down=[],axes=[0,0])=>api.processSnapshot(0,snap(down,axes),now+=240);
+  step([0]);const stale={focus:document.activeElement.id,clicks:[...clicks]};
+  step();step([0]);const confirmed=[...clicks];
+  step();step([13]);const reading=document.activeElement.id;
+  step();step([15]);const afterRight=region.scrollTop;
+  step();step([15]);const afterRepeat=region.scrollTop;
+  step();step([14]);const afterLeft=region.scrollTop;
+  step();step([0]);const regionClicks=[...clicks];
+  step();step([13]);const afterRegion=document.activeElement.id;
+  info.focus();step();step([0,1]);const opened={hidden:itemPanel.hidden,events:[...events]};
+  step([0]);step();step([0]);const subFocused=document.activeElement.id;
+  step();step([0]);const subClosed=itemPanel.hidden;
+  step();step();region.hidden=true;toggle.focus();step([13]);const collapsedFocus=document.activeElement.id;
+  dossierPanel.hidden=false;background.focus();step();step();step([0]);const dossierFocus=document.activeElement.id;
+  return {stale,confirmed,reading,afterRight,afterRepeat,afterLeft,regionClicks,afterRegion,opened,subFocused,subClosed,collapsedFocus,dossierFocus,clicks,events};
+`)(adapter);
+assert.deepEqual(result.stale,{focus:"r492-quest-journal-toggle",clicks:[]},"stale focus selects without activating");
+assert.deepEqual(result.confirmed,["r492-quest-journal-toggle"]);
+assert.equal(result.reading,"r492-quest-journal-body");
+assert.equal(result.afterRight,75);assert.equal(result.afterRepeat,150);assert.equal(result.afterLeft,75);
+assert.deepEqual(result.regionClicks,["r492-quest-journal-toggle"],"A on reader never clicks a different control");
+assert.equal(result.afterRegion,"withdraw","vertical navigation can reach explicit quest actions");
+assert.deepEqual(result.opened,{hidden:false,events:[]},"opening a subpanel consumes simultaneous escape input");
+assert.equal(result.subFocused,"item-info-close");assert.equal(result.subClosed,true);
+assert.equal(result.collapsedFocus,"withdraw","collapsed journal reader is excluded");
+assert.equal(result.dossierFocus,"dossier-close");
+assert.deepEqual(result.clicks,["r492-quest-journal-toggle","item-info","item-info-close"]);
+assert.deepEqual(result.events,[],"no synthetic movement, attack or accidental modal-exit input");
+console.log("R491 actual gamepad inventory/journal owner: safe scope, neutral subpanel handoff, selectable reader and bidirectional scrolling PASS");

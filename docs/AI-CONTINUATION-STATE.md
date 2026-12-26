@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage controller-accessible quest journal (NOT live)
+
+- R491 scopes the existing R49 menu adapter to the actual inventory/active subpanel, safely selects on stale focus, adds read-only quest journal focus with Left/Right page scroll, and preserves Up/Down navigation and existing action ownership. Ten targeted suites, 150/150 controller component tests, R49, R55, R51 and R487 contracts passed locally against the integrated candidate. Native desktop/mobile test expanded but not yet executed. R490 12/13 families, final Full Qualification two browser shards passed with four still pending at inspection. No release, public unlock or spend.
+
 ## 26 December 2026 — Dungeon Carnage fifteen-floor regression and exact integration (NOT live)
 
 - R491 reachable-guidance commit cb22cefd33cf250b53716da10672c3dfaf41171f preserved on the existing branch. Exact conflict-free R490/R491 merge-tree c509e243b7dca3f6fabac5a1df0c7f9f611a4292 matches the tested patched files; R87 fifteen-floor campaign and theme/scaling contracts both passed. This is Node regression evidence, not a native browser playthrough. R490 12/13 workflow families complete, final six Chromium shards pending. Master Control PR #3439 comment #8086912420 records reconciliation. No release, unlock or spend.

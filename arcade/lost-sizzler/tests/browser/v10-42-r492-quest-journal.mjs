@@ -99,6 +99,32 @@ try{
    await page.keyboard.press("Home");await page.waitForFunction(()=>document.getElementById("r492-quest-journal-body").scrollTop===0);
  }
  assert.deepEqual(await page.evaluate(()=>({x:p1.x,y:p1.y,mana:p1.mana,mode})),beforeInput,"journal keyboard controls do not move/fire");
+ // Real R49 menu adapter, controlled Gamepad API samples. The journal
+ // reader is focusable with vertical navigation and horizontal scrolling
+ // cannot activate a background inventory action or gameplay attack.
+ const padJournal=await page.evaluate(()=>{
+   const api=window.CCGLostSizzlerV141R49GamepadInput,section=document.getElementById("r492-quest-journal"),button=section.querySelector("button"),body=section.querySelector("#r492-quest-journal-body");
+   const pad={connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+   let t=performance.now()+250;
+   function step(indices=[]){pad.buttons.forEach((b,i)=>{b.pressed=indices.includes(i);b.value=b.pressed?1:0});api.processSnapshot(0,pad,t+=240)}
+   const outside=document.createElement("button");outside.textContent="fixture outside inventory";outside.style.cssText="position:fixed;top:0;left:0";let outsideClicks=0;outside.onclick=()=>outsideClicks++;document.body.append(outside);outside.focus();
+   try{
+     step();step();step([0]);const focusedInside=document.getElementById("inventory-panel").contains(document.activeElement),expanded=!body.hidden;
+     step();button.focus();step([13]);const focusedReader=document.activeElement===body;
+     body.scrollTop=0;const max=Math.max(0,body.scrollHeight-body.clientHeight);
+     step();step([15]);const right=body.scrollTop;
+     step();step([14]);const left=body.scrollTop;
+     const clicksBefore=api.state.menuClicks;step();step([0]);const noReaderAction=api.state.menuClicks===clicksBefore;
+     step();
+     return {outsideClicks,focusedInside,expanded,focusedReader,max,right,left,noReaderAction,mode,x:p1.x,y:p1.y,mana:p1.mana}
+   }finally{outside.remove();body.scrollTop=0;button.focus({preventScroll:true})}
+ });
+ assert.equal(padJournal.outsideClicks,0);assert.equal(padJournal.focusedInside,true);assert.equal(padJournal.expanded,true);
+ assert.equal(padJournal.focusedReader,true);assert.equal(padJournal.noReaderAction,true);
+ if(padJournal.max>0)assert.ok(padJournal.right>padJournal.left,"horizontal navigation scrolls the focused journal");
+ assert.deepEqual({x:padJournal.x,y:padJournal.y,mana:padJournal.mana,mode:padJournal.mode},beforeInput,"controller journal controls do not move/fire or close inventory");
+ console.log("native scoped controller journal navigation and read-only focus PASS");
+
  const previewCosts=await page.evaluate(()=>{const body=document.getElementById("r492-quest-journal-body"),originalPlan=r418ContractPlan,originalReachable=r492ReachableRooms,originalHistory=r492JournalContracts,wasHidden=body.hidden;let previews=0,scans=0,historyReads=0;try{r418ContractPlan=(...args)=>{previews++;return originalPlan(...args)};r492ReachableRooms=(...args)=>{scans++;return originalReachable(...args)};r492JournalContracts=(...args)=>{historyReads++;return originalHistory(...args)};body.hidden=true;r492RenderQuestJournal();const closed={previews,scans,historyReads};body.hidden=false;r492RenderQuestJournal();return {closed,opened:{previews:previews-closed.previews,scans:scans-closed.scans,historyReads:historyReads-closed.historyReads}}}finally{r418ContractPlan=originalPlan;r492ReachableRooms=originalReachable;r492JournalContracts=originalHistory;body.hidden=wasHidden;r492RenderQuestJournal()}});
  assert.deepEqual(previewCosts.closed,{previews:0,scans:0,historyReads:0},"collapsed journal never computes offers or historical journal rows");assert.equal(previewCosts.opened.historyReads,1,"expanded journal constructs historical rows once");assert.ok(previewCosts.opened.previews>0);assert.equal(previewCosts.opened.scans,1,"expanded journal shares one fresh topology scan");
  assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
