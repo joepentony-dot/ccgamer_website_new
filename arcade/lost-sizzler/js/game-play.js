@@ -524,7 +524,7 @@ function r382ContractCatalogue(floor){
 }
 function r382ContractTargets(hostState,stat){
   if(!hostState)return [];
-  const targets=(rows,done,valid=()=>true)=>(rows||[]).filter(q=>q&&q.id!=null&&valid(q)).map(q=>({id:String(q.id),done:done(q),roomId:q.roomId,label:q.championName?(window.CCGDungeonEnemyIdentity?.label?.(q)||q.championName):null}));
+  const targets=(rows,done,valid=()=>true)=>(rows||[]).filter(q=>q&&q.id!=null&&valid(q)).map(q=>({id:String(q.id),done:done(q),roomId:q.roomId,...(Number.isSafeInteger(q.x)&&Number.isSafeInteger(q.y)?{x:q.x,y:q.y}:{}),label:q.championName?(window.CCGDungeonEnemyIdentity?.label?.(q)||q.championName):null}));
   if(stat==="wardens")return targets(hostState.enemies,q=>q.alive===false,q=>typeof q.alive==="boolean"&&(q.sigilDefender===true||(hostState.sigilDefenderIds||[]).includes(q.id)));
   if(stat==="arena"||stat==="timed")return targets(stat==="arena"?hostState.arenas:hostState.timedRooms,q=>q.cleared===true);
   if(stat==="champions")return targets(hostState.enemies,q=>q.alive===false,q=>typeof q.alive==="boolean"&&q.champion&&!q.deathStalker&&!q.voidStalker);
@@ -645,12 +645,25 @@ function r492ReachableRooms(worldState){
 }
 function r492OfferTargetReachable(row,hostState,worldState,reachable){
   if(!reachable)return true;
-  let id=row.roomId;
-  if(id==null){const actor=[...(hostState.enemies||[]),...(hostState.generators||[]),...(hostState.shrines||[]),...(hostState.doors||[])].find(q=>String(q.id)===row.id);
-    if(actor&&Number.isInteger(actor.x)&&Number.isInteger(actor.y))id=(worldState.rooms||[]).find(r=>actor.x>=r.x&&actor.x<=r.x+r.w&&actor.y>=r.y&&actor.y<=r.y+r.h)?.id;
+  let id=row.roomId,x=row.x,y=row.y;
+  if(id==null||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)){
+    const actor=[...(hostState.enemies||[]),...(hostState.generators||[]),...(hostState.shrines||[]),...(hostState.doors||[]),...(hostState.switches||[])].find(q=>String(q.id)===row.id);
+    if(actor&&Number.isSafeInteger(actor.x)&&Number.isSafeInteger(actor.y)){
+      x=actor.x;y=actor.y;
+      if(id==null)id=(worldState.rooms||[]).find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)?.id;
+    }
   }
-  // Corridor mechanisms may have no room ID. The original owner validates
-  // their layout; reject an explicitly disconnected or invalid room.
+  const cells=reachable.r492Cells;
+  // A room ID can be reachable while an individual target inside that room
+  // is behind solid geometry. A real target or cardinal interaction approach
+  // must be on the connected floor. This also accepts a door or switch on a
+  // solid cell reachable from an adjacent passage, regardless of room label.
+  if(cells&&Number.isSafeInteger(x)&&Number.isSafeInteger(y)){
+    if(worldState.map?.[y]?.[x]===undefined)return false;
+    return cells.has(x+","+y)||[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>cells.has((x+dx)+","+(y+dy)));
+  }
+  // Aggregate encounters and older coordinate-free fixtures keep the
+  // original room-level contract; no speculative collision path is inferred.
   return id==null||reachable.has(id);
 }
 // Ambiguous duplicate IDs cannot be awarded or offered as distinct targets.

@@ -67,6 +67,16 @@ try{
  });
  assert.equal(eligibility.valid,"horde");assert.equal(eligibility.lateConnected,"horde");for(const key of ["physicalDisconnected","disconnected","cleared","inconsistent","missing","reserved"])assert.equal(eligibility[key],null,key);
  console.log("live catalogue rejects completed, missing, disconnected, inconsistent and reserved horde targets");
+ const targetCells=await page.evaluate(()=>{
+   const w={rooms:[{id:0,x:0,y:0,w:8,h:6}],startRoomId:0,start:{x:1,y:1},map:Array.from({length:8},()=>Array(10).fill(1))};
+   for(let x=1;x<=6;x++)w.map[1][x]=0;w.map[5][6]=0;
+   const history=r382ContractCatalogue(2).filter(q=>q.stat!=="generators");
+   const isolated={id:"isolated",x:6,y:5,roomId:0,alive:true},approach={id:"approach",x:6,y:2,roomId:0,alive:true};
+   const offer=generators=>r350ContractOffer(2,{generators},w,history,0)?.encounterTargets??null;
+   const accepted={stat:"generators",encounterTargets:["isolated"],goal:1};
+   return {isolated:offer([isolated]),approach:offer([approach]),unavailable:r492ContractUnavailable({stats:{}},accepted,{generators:[isolated]},w)};
+ });
+ assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
  async function journal(){

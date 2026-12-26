@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage physical quest target qualification (NOT live)
+
+- R490 #3439 independently reviewed clean at 44cad1fa; hosted qualification pending. R491 previous checkpoint reached 394/396 canonical Node passes (five long retests passed including 15-floor scripted campaign); two local environment blockers remain. Physical target access now tested in twelve locally integrated suites. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). No merge/expenditure.
+
 ## 26 December 2026 — Dungeon Carnage active quest performance (NOT live)
 
 - R490 candidate advanced by the existing coordinator to 44cad1fa; native Node Flask regression verified. R491 prior 389/396 canonical attempts passed, five require longer retests and two local environment blockers persist. New active quest index and missing-giver completion copy passed ten targeted suites both standalone and locally integrated. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). No release or expenditure.
