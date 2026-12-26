@@ -5594,6 +5594,28 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
         path("#dcdf9a",.035,[[.28,.71],[.35,.77],[.42,.71]]);
       }
       rect(lamp,.16,.82,.09,.05);rect(lamp,.75,.82,.09,.05);
+    }else if(hazard.type==="echoSeal"){
+      // A square brass resonance plate, with two distinct warning indicators.
+      rect("#24232a",.13,.13,.74,.74);rect("#7f6857",.17,.17,.66,.66);
+      rect("#39323d",.23,.23,.54,.54);
+      for(const [x,y] of [[.24,.24],[.70,.24],[.24,.70],[.70,.70]])rect("#b8a182",x,y,.06,.06);
+      circle("#17191f",.5,.5,.22);circle(active?"#f6a9d9":warning?"#e6bf79":"#907397",.5,.5,.18,false);
+      path(active?"#ffd0eb":"#b998c3",.045,[[.38,.5],[.5,.36],[.62,.5],[.5,.64],[.38,.5]]);
+      rect(state.pulse===0&&warning?"#ffdb80":"#4a403d",.30,.76,.13,.06);
+      rect(state.pulse===1&&(warning||active)?"#ffdb80":"#4a403d",.57,.76,.13,.06);
+      if(active){circle("#f3a0cf",.5,.5,reduced?.32:.23+.12*progress,false);circle("#fce1ed",.5,.5,.08)}
+    }else if(hazard.type==="flameJet"){
+      const horizontal=cell.r485Axis!=="v";
+      const strip=(c,x,y,w,h)=>horizontal?rect(c,x,y,w,h):rect(c,y,x,h,w);
+      strip("#302722",0,.33,1,.34);strip("#79634a",0,.36,1,.06);strip("#79634a",0,.58,1,.06);
+      strip("#1b1c1d",.07,.43,.86,.14);
+      if(cell.r485Segment===0){rect("#514339",.16,.24,.29,.52);rect("#b18c5d",.19,.28,.22,.44);rect("#1c1716",.28,.39,.19,.22)}
+      else{for(const x of [.18,.47,.76])strip("#a58b63",x,.41,.045,.18)}
+      if(active){
+        const pts=[[.02,.5],[.24,.24],[.44,.40],[.64,.22],[.98,.5],[.66,.78],[.42,.60],[.22,.76]].map(([x,y])=>horizontal?[x,y]:[y,x]);
+        path("#b94126",.05,pts,true);strip("#f69536",.06,.43,.88,.14);strip("#ffe6a1",.13,.47,.74,.06);
+      }
+      rect(lamp,.14,.78,.08,.05);rect(lamp,.78,.78,.08,.05);
     }else if(hazard.type==="arcRune"){
       const horizontal=cell.r485Axis!=="v";
       if(horizontal){rect("#332e2b",.0,.42,1,.16);rect("#846a4b",.0,.445,1,.035);rect("#b18c66",.0,.53,1,.022)}
@@ -5628,7 +5650,7 @@ function drawDedicatedHazards(){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
     if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
-    if(["crusher","gasVent","arcRune"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
+    if(["crusher","gasVent","arcRune","echoSeal","flameJet"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 
