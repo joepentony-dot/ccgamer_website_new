@@ -8,7 +8,11 @@ const player={name:"TESTER",x:9,y:9,inventory:[]};
 const run={floor:2,v142SealFragments:2,v142WardenFloors:{"2":{floor:2,available:true,resolved:false,killFragmentAwarded:false,cacheFragmentAwarded:false}},v142WardChargeRoutes:{"2":{floor:2,routeId:"capacitor-core",unlocked:false,delivered:false,pending:false}}};
 const host={exitOpen:true,v142WardenDomain:{floor:2,profileName:"IRON SURGE",active:true}};
 const world={exit:{x:9,y:9}};
-const UI={quests:{innerHTML:""},floorSummary:{innerHTML:"BASE FLOOR SUMMARY"}};
+let questHTML="",questWrites=0;
+const UI={quests:{get innerHTML(){return questHTML},set innerHTML(value){questWrites++;questHTML=String(value)}},floorSummary:{innerHTML:"BASE FLOOR SUMMARY"}};
+const core=fs.readFileSync(new URL("../js/game-core.js",import.meta.url),"utf8");
+const painterStart=core.indexOf("function r492RenderQuestHud("),painterEnd=core.indexOf("function updateQuests(){",painterStart);
+const painter=painterStart<0?(node,markup)=>{node.innerHTML=markup}:new Function(core.slice(painterStart,painterEnd)+"return r492RenderQuestHud")();
 const routeApi={routes:{
   1:{name:"ALCHEMIST ROUTE",objective:"Distil Banishment Essence at the sanctuary Alchemist."},
   2:{name:"CAPACITOR CORE",objective:"Destroy any monster generator on this depth."},
@@ -21,7 +25,7 @@ let startCalls=0,questCalls=0,floorCalls=0;
 const context={
   console,window:{},run,host,world,p1:player,p2:null,mode:"playing",UI,S:{sfx:()=>{}},
   showToast:(title,text,tone,duration)=>toasts.push({title,text,tone,duration}),
-  updateQuests:()=>{questCalls++;UI.quests.innerHTML="<div>BASE QUEST</div>"},
+  updateQuests:()=>{questCalls++;painter(UI.quests,"<div>BASE QUEST</div>")},
   startWorld:()=>{startCalls++;return true},
   floorComplete:by=>{floorCalls++;return`BASE FLOOR COMPLETE:${by}`}
 };
@@ -41,6 +45,33 @@ assert.match(UI.quests.innerHTML,/PREPARE WARD BREAK/,"A player without a charge
 assert.match(UI.quests.innerHTML,/Destroy any monster generator on this depth/,"The optional quest should expose the floor-specific field route");
 assert.match(UI.quests.innerHTML,/\+10% maximum HP and \+1 armour/,"The optional quest should state the persistent Warden Debt penalty before the player skips it");
 assert.equal(api.playerExitContact("TESTER"),true,"A named local player standing on the open floor exit should own Warden exit confirmation");
+const steadyWrites=questWrites;
+for(let i=0;i<25;i++)context.updateQuests();
+assert.equal(questWrites,steadyWrites,"unchanged base and Warden HUD must not replace DOM on every sync");
+const stableHTML=UI.quests.innerHTML;
+UI.quests.innerHTML="<div>EXTERNAL MUTATION</div>";
+context.updateQuests();
+assert.equal(UI.quests.innerHTML,stableHTML,"actual DOM change invalidates cached base and restores canonical HUD");
+const beforeBase=questWrites;
+painter(UI.quests,"<div>CHANGED BASE QUEST</div>");
+assert.equal(questWrites,beforeBase+1,"a changed base objective is rendered immediately");
+api.renderWardenQuest();
+assert.match(UI.quests.innerHTML,/CHANGED BASE QUEST/);assert.equal((UI.quests.innerHTML.match(/data-v142-warden-contract/g)||[]).length,1);
+context.updateQuests();assert.equal(UI.quests.innerHTML,stableHTML,"changed canonical base restores exact combined guidance");
+
+const beforeCharge=questWrites;player.inventory=[{kind:"banishment"}];context.updateQuests();
+assert.equal(questWrites,beforeCharge+1,"changed Warden state updates only once");
+assert.match(UI.quests.innerHTML,/WARD BREAK READY/);player.inventory=[];context.updateQuests();
+for(const flag of ["tutorialSandbox","tutorial"]){
+  run[flag]=true;const before=JSON.stringify(run),beforeToasts=toasts.length;
+  context.updateQuests();assert.doesNotMatch(UI.quests.innerHTML,/OPTIONAL WARDEN/,"tutorial must not advertise campaign Warden work");
+  assert.match(UI.quests.innerHTML,/BASE QUEST/);assert.equal(api.briefFloor(true),false);
+  assert.equal(toasts.length,beforeToasts);assert.equal(JSON.stringify(run),before,"guidance must not write unrelated tutorial ledger");
+  assert.deepEqual([...api.exitIssues()],[]);assert.equal(api.appendReservationSummary(),false);
+  const lessonWrites=questWrites;context.updateQuests();assert.equal(questWrites,lessonWrites);
+  delete run[flag];context.updateQuests();assert.match(UI.quests.innerHTML,/OPTIONAL WARDEN — IRON SURGE/,"campaign guide restored after lesson");
+}
+
 
 const unresolvedFirst=context.floorComplete("TESTER");
 assert.equal(unresolvedFirst,"BASE FLOOR COMPLETE:TESTER","Optional unresolved Warden must allow the first valid exit contact");
@@ -192,5 +223,31 @@ const lifecycleExit=context.floorComplete("R42 REGRESSION");
 assert.equal(lifecycleExit,"BASE FLOOR COMPLETE:R42 REGRESSION","Non-exit lifecycle completion must pass through the Warden confirmation wrapper");
 assert.equal(floorCalls,6,"Lifecycle passthrough should call the underlying floor completion exactly once");
 assert.equal(host.v142WardenExitConfirm,undefined,"Lifecycle passthrough must not arm Warden exit confirmation");
+
+
+ // A presentation failure after real completion must not re-enter the
+ // authoritative floor completion handler. Exercise actual exit contact
+ // and non-contact lifecycle completion while preserving its return.
+run.v142WardChargeRoutes["2"].unlocked=true;
+run.v142WardChargeRoutes["2"].pending=true;
+run.v142WardChargeRoutes["2"].delivered=false;
+const originalSummary=UI.floorSummary;
+let summaryAttempts=0;
+UI.floorSummary={get innerHTML(){summaryAttempts++;throw new Error("synthetic summary failure")}};
+for(const x of [9,8]){
+  player.x=x;const before=floorCalls;
+  assert.equal(context.floorComplete("TESTER"),"BASE FLOOR COMPLETE:TESTER");
+  assert.equal(floorCalls,before+1,"summary failure must not invoke floor completion twice");
+}
+assert.equal(summaryAttempts,2,"both completion paths attempted the summary");
+UI.floorSummary=originalSummary;
+// The base owner may fail after mutating state. Never retry it.
+let failingCalls=0;
+const failingContext={...context,window:{...context.window},updateQuests:()=>{},startWorld:()=>true,
+  floorComplete:()=>{failingCalls++;throw new Error("base completion failure")}};
+delete failingContext.window.__CCG_LOST_SIZZLER_V142_WARDEN_HUNT_GUIDANCE__;
+vm.createContext(failingContext);vm.runInContext(source,failingContext);
+assert.throws(()=>failingContext.floorComplete("TESTER"),/base completion failure/);
+assert.equal(failingCalls,1,"a thrown base completion must not be retried");
 
 console.log("PASS v10-42 Warden hunt guidance + non-blocking optional exit contract");
