@@ -1,3 +1,7 @@
+## 26 December 2026 — R491 room-survey eligibility (branch only)
+
+- Parent f1211d5466d2b968d62b345bf53e8679862cf52b. The questgiver's own chamber cannot supply a new survey objective, including a remote read-only preview or acceptance from an adjacent corridor. Shared giver-room binding, existing accepted ledgers unchanged; dialogue now explains that only selected reachable unexplored main rooms count. Regression fixture exercises insufficient targets, remote vs adjacent offers and actual acceptance. Three-way integration with exact R490 44cad1fa passed syntax and all fourteen targeted Node suites (ten R491 and four legacy contract suites). Native browser not rerun locally; hosted release qualification remains separate. At inspection R490 10/13 workflow families passed, three running; R489 remains last verified live. No unlock, distribution build or expenditure.
+
 ## 26 December 2026 — R491 discovered questgiver map offers (branch only)
 
 - R490 #3439 exact 44cad1fa63fcdfe0eb3b2ff4bc549ec1d11ea947: ten of thirteen hosted workflow families passed; Full Qualification and PR Qualification running, Site Safety queued at inspection. Exact independent review previously clean; no protected merge until all gates qualify. R489 remains last verified live.

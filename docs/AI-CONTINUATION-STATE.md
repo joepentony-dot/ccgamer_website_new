@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage room-survey eligibility (NOT live)
+
+- R491 excludes the questgiver chamber from survey offers and clarifies target-bound exploration. Fourteen integrated targeted suites passed against exact R490 head; R490 still requires remaining hosted gates and protected coordination. No live release or expenditure.
+
 ## 26 December 2026 — Dungeon Carnage discovered quest-giver map offers (NOT live)
 
 - R490 #3439 ten of thirteen hosted families passed; two qualifying and one queued, review clean. R491 adds discovered eligible questgiver map cues and conditional accessible legend; fourteen locally integrated suites passed. See [Dungeon runtime checkpoint](ai-work/dungeon-carnage-runtime.md). No release or expenditure.

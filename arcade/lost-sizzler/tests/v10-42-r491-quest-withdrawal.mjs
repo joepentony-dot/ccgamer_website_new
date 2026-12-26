@@ -16,7 +16,7 @@ function reset(resident=false){
  run={floor:5,gold:37,stats:{generators:0},...(resident?{r383ResidentContracts:{"5:giver":q({npcId:"giver"})}}:{r349Contracts:{5:q()}})};
  target={npc,kind:resident?"resident":"quest"};changes=syncs=0;
 }
-return {reset,plan:()=>r418ContractPlan(p,target),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
+return {reset,plan:(options)=>r418ContractPlan(p,target,options),catalogue:floor=>r382ContractCatalogue(floor),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
 `)({});
 const check=(resident=false)=>{
  api.reset(resident);const before=api.plan();assert.equal(before.action,"unavailable");
@@ -42,5 +42,25 @@ api.reset();api.host().generators[0].alive=false;old=api.plan();assert.equal(old
 api.reset();old=api.plan();api.host().r349Questgiver.active=false;assert.equal(api.plan(),null);assert.equal(api.withdraw(old),false);
 api.reset();old=api.plan();api.run().daily=true;assert.equal(api.withdraw(old),false);
 api.reset();old=api.plan();assert.equal(api.withdraw({...old,action:"claim"}),false);
+
+api.reset();
+const surveyWorld=api.world(),surveyHost=api.host(),surveyRun=api.run();
+surveyRun.r349Contracts={};surveyRun.r382ContractHistory={5:api.catalogue(5).filter(q=>q.stat!=="rooms")};
+const surveyGoal=api.catalogue(5).find(q=>q.stat==="rooms").goal;
+surveyHost.r349Questgiver.roomId=1;
+surveyWorld.rooms=Array.from({length:surveyGoal+1},(_,id)=>({id}));
+surveyWorld.graph=surveyWorld.rooms.map((_,id)=>surveyWorld.rooms.filter(r=>Math.abs(r.id-id)===1).map(r=>({to:r.id})));
+assert.equal(api.plan({journal:true}).action,"none","giver chamber cannot supply the last survey target in remote preview");
+assert.equal(api.plan().action,"none","giver chamber cannot supply the last survey target when accepting");
+surveyWorld.rooms.push({id:surveyGoal+1});
+surveyWorld.graph[surveyGoal].push({to:surveyGoal+1});surveyWorld.graph.push([{to:surveyGoal}]);
+const remote=api.plan({journal:true}),adjacent=api.plan();
+assert.equal(remote.action,"accept");assert.equal(adjacent.action,"accept");
+assert.deepEqual(remote.quest.roomTargets,adjacent.quest.roomTargets);
+assert.equal(adjacent.quest.roomTargets.length,surveyGoal);
+assert.ok(!adjacent.quest.roomTargets.includes(1),"questgiver room excluded");
+assert.equal(api.commit(adjacent),true);assert.equal(api.run().r349Contracts[5].visitedRoomTargets.length,0);
+assert.match(play,/Only unexplored, reachable main dungeon rooms selected when accepting this quest count/);
+
 assert.match(play,/WITHDRAW QUEST \(NO REWARD\)/);assert.match(core,/q&&!q\.claimed&&!q\.r492Withdrawn/);
 console.log("R491 explicit unavailable quest withdrawal: campaign/resident archive, no reward, replacement, reload, stale/recovered/completed/remote/training guards PASS");
