@@ -37,3 +37,10 @@ test('rights revoked or expiring block private planning regardless of caller fie
  const expired=structuredClone(grants);expired[0].expiresAt=through;
  assert.equal(run({...proposal,seedOrder:keys},expired).selectedEligible,15);
 });
+
+test('pilot never switches or combines sources from caller-supplied approval flags',()=>{
+ const r=run({...proposal,votingMode:'website-member',ownerApproved:true,releaseQualified:true});
+ assert.equal(r.voting.requested,'youtube-comments');assert.equal(r.voting.active,null);
+ assert.equal(r.voting.automaticFallback,false);assert.equal(r.voting.combineSources,false);
+ assert.equal(r.voting.modes[1].status,'alternative-fixture-only');assert.equal(r.releaseQualified,false);
+});
