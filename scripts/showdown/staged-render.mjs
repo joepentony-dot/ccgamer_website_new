@@ -34,7 +34,7 @@ export async function renderStagedRehearsal(options){
   const result=await withVisualInputs({...options,consume:async pack=>{
    const {visuals,fixture}=buildStagedFixture(pack);
    output=await renderFixturePack(fixture,{stagedVisuals:visuals});
-   return {...output,identity:pack.plan.identity,sourceDigests:visuals.map(v=>({choice:v.choice,kind:v.kind,sha256:v.sha256}))};
+   return {...output,identity:pack.plan.identity,deliveryMetadata:structuredClone(pack.plan.metadata),sourceDigests:visuals.map(v=>({choice:v.choice,kind:v.kind,sha256:v.sha256}))};
   }});
   // Return success only after scope cleanup, revision check and staged-byte recheck.
   // Also re-read the produced file bytes before handing the private result to the caller.
