@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge private operator preflight (draft #3460)
+
+- Prior head c0233a9 had six successful hosted workflows, no independent review. Reconciled main 765278d21a62f1de91d71e73fc5d40231c2cabba with merge 62b051cb662c8c3c9aaaa9008ab3584f02288ff0, preserved Arena changes and both checkpoint histories. Implemented private offline operator CLI for authorised digest-named PCM WAV files, bounded reads and fail-closed metadata, hash, duration checks. 80/80 Node tests and syntax pass, temporary synthetic data removed. Empty actual ledger, browser/OBS and backend qualification still outstanding. Keep draft; no public audio/scoring, new infrastructure, schedule or spend. See docs/ai-work/music-challenge.md.
+
 ## 26 December 2026 — Music Challenge offline audio byte preflight (draft #3460)
 
 - Fresh main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Offline verification of explicitly provided local bytes, scope/time/revocation, exact digest, strict canonical PCM WAV frame duration. 77/77 local Node tests and syntax pass using synthetic silence/test samples. Existing ledger remains empty; no approved game music, playback or public release. Prior Lighthouse workflow passed, five pending; independent review, browser/OBS, actual backend coordination remain. No infrastructure/schedule or expenditure. See docs/ai-work/music-challenge.md.

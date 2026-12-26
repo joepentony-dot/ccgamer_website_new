@@ -57,3 +57,51 @@ test('five distinct synthetic approved and verified clips qualify offline only; 
   assert.equal(r.publicReleaseEnabled,false);assert.doesNotMatch(JSON.stringify(r),/sha256|reviewRef|holderRef|synthetic-0|"data"/);
   clips.delete('synthetic-4');assert.equal(check(grants,clips).offlinePoolReady,false);
 });
+
+import {mkdtemp,writeFile,symlink,rm,realpath,mkdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {preflightLocalClips} from '../scripts/music-challenge/preflight-local-clips.mjs';
+test('operator preflight reads only audited digest-named private files, verifies exact bytes',async()=>{
+  const dir=await realpath(await mkdtemp(join(tmpdir(),'ccg-clip-')));
+  try{
+    const grants=games.map((_,i)=>grant(i)),ledger={schemaVersion:1,grants};
+    for(let i=0;i<5;i++)await writeFile(join(dir,grants[i].sha256+'.wav'),wave(i));
+    const options={scope:'website',asOf:at,directory:dir};
+    const result=await preflightLocalClips(games,ledger,options);
+    assert.equal(result.offlinePoolReady,true);assert.equal(result.publicReleaseEnabled,false);
+    assert.doesNotMatch(JSON.stringify(result),/ccg-clip-|\.wav|sha256/);
+    await writeFile(join(dir,grants[0].sha256+'.wav'),wave(1));
+    assert.equal((await preflightLocalClips(games,ledger,options)).byteBlocked[0].reason,'digest-mismatch');
+    const noScope=await preflightLocalClips(games,ledger,{...options,scope:'youtube'});
+    assert.equal(noScope.metadataEligible,0);assert.equal(noScope.byteBlocked.length,0);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('operator preflight rejects missing, symlink, directory and oversized files without ingesting',async()=>{
+  const dir=await realpath(await mkdtemp(join(tmpdir(),'ccg-clip-')));
+  try{
+    const grants=games.map((_,i)=>grant(i)),ledger={schemaVersion:1,grants};
+    await writeFile(join(dir,'target.wav'),wave(1));
+    await symlink(join(dir,'target.wav'),join(dir,grants[1].sha256+'.wav'));
+    await mkdir(join(dir,grants[2].sha256+'.wav'));
+    await writeFile(join(dir,grants[3].sha256+'.wav'),Buffer.alloc(15*48000*4+45));
+    await writeFile(join(dir,grants[4].sha256+'.wav'),wave(4));
+    const options={scope:'website',asOf:at,directory:dir},result=await preflightLocalClips(games,ledger,options);
+    assert.equal(result.byteVerified,1);assert.equal(result.offlinePoolReady,false);
+    assert.deepEqual(result.byteBlocked.map(x=>x.reason),['missing-local-file','unavailable-local-file','file-type-or-size','file-type-or-size']);
+    await assert.rejects(preflightLocalClips(games,ledger,{...options,directory:'relative'}),/Absolute/);
+    await symlink(dir,join(dir,'alias'));
+    await assert.rejects(preflightLocalClips(games,ledger,{...options,directory:join(dir,'alias')}),/Canonical/);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('actual CLI reports blocked checked-in empty ledger, no asset paths or release',async()=>{
+  const dir=await realpath(await mkdtemp(join(tmpdir(),'ccg-clip-')));
+  try{
+    const catalogue=join(dir,'catalogue.json');await writeFile(catalogue,JSON.stringify(games));
+    const result=spawnSync(process.execPath,['scripts/music-challenge/preflight-local-clips.mjs','website',at,catalogue,dir],{encoding:'utf8'});
+    assert.equal(result.status,2);const data=JSON.parse(result.stdout);
+    assert.equal(data.metadataEligible,0);assert.equal(data.offlinePoolReady,false);assert.equal(data.publicReleaseEnabled,false);
+    assert.equal(result.stderr,'');assert.doesNotMatch(result.stdout,/ccg-clip-/);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
