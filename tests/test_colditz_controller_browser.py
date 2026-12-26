@@ -128,5 +128,65 @@ class ControllerBrowserFixture(unittest.TestCase):
                 browser.close()
 
 
+
+    def test_detached_surface_disarms_and_releases_old_and_document_listeners(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas id="original"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                    window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                    Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                    window.edges=[];
+                    const record=(place,e)=>{if(e.code==='ArrowRight')
+                      edges.push([place,e.type,e.target.id||'document']);};
+                    document.querySelector('#original').addEventListener('keydown',e=>record('old',e));
+                    document.querySelector('#original').addEventListener('keyup',e=>record('old',e));
+                    document.addEventListener('keydown',e=>record('document',e));
+                    document.addEventListener('keyup',e=>record('document',e));
+                    window.replaceCanvas=()=>{
+                      const old=document.querySelector('#original'), next=document.createElement('canvas');
+                      next.id='replacement';
+                      next.addEventListener('keydown',e=>record('new',e));
+                      next.addEventListener('keyup',e=>record('new',e));
+                      old.replaceWith(next);
+                    };
+                    ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                enable.click()
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.buttons[15].pressed=true")
+                page.wait_for_function("edges.length===2")
+                page.evaluate("replaceCanvas()")
+                expect(status).to_contain_text("game surface changed")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["old","keydown","original"], ["document","keydown","original"],
+                    ["old","keyup","original"], ["document","keyup","document"]])
+                enable.click()
+                expect(status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges.length"),4)
+                page.evaluate("() => testPad.buttons[15].pressed=false")
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.buttons[15].pressed=true")
+                page.wait_for_function("edges.length===6")
+                page.evaluate("() => testPad.buttons[15].pressed=false")
+                page.wait_for_function("edges.length===8")
+                self.assertEqual(page.evaluate("edges.slice(4)"), [
+                    ["new","keydown","replacement"], ["document","keydown","replacement"],
+                    ["new","keyup","replacement"], ["document","keyup","replacement"]])
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
 if __name__ == "__main__":
     unittest.main()

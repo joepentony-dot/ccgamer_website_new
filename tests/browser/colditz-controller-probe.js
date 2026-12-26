@@ -16,7 +16,7 @@
   // must not both own a mapped key (SDL cannot tell which source released it).
   const keyboardHeld = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
-  let waitingNeutral = false, session = 0;
+  let waitingNeutral = false, session = 0, surface = null;
   const engageThreshold = 0.55, releaseThreshold = 0.35;
   // Do not continue sending a held action across a long scheduler stall.
   // A foreground 25ms poll can tolerate ordinary jitter; after 250ms
@@ -38,24 +38,47 @@
     if (sync) sync.value = prisoner === null ? "" : String(prisoner);
     if (status && timer !== null && !waitingNeutral) status.textContent = activeStatus();
   }
+  function findSurface() {
+    const canvas = document.querySelector('.emscripten_border canvas:not([style*="display: none"])');
+    return canvas?.isConnected ? canvas : null;
+  }
   function emit(code, down) {
     const [key,keyCode,location] = keys[code];
     // SDL/Emscripten consumes DOM keyCode and location, not key text alone.
-    const evt = new KeyboardEvent(down ? 'keydown' : 'keyup',
+    const event = () => new KeyboardEvent(down ? 'keydown' : 'keyup',
       {key, code, keyCode, which:keyCode, location, bubbles:true, cancelable:true, repeat:false});
-    const canvas = document.querySelector('.emscripten_border canvas:not([style*="display: none"])');
-    (canvas || document).dispatchEvent(evt);
+    // Release on the surface that owned keydown, never on a replacement.
+    // Detached targets no longer bubble to document/window; deliver keyup
+    // separately to the old target and document for those listeners.
+    const target = surface;
+    if (!target) return;
+    const detached = !target.isConnected;
+    target.dispatchEvent(event());
+    if (!down && detached) document.dispatchEvent(event());
   }
   function release() {
-    for (const code of active) emit(code, false);
-    active.clear();
+    for (const code of active) {
+      active.delete(code);
+      emit(code, false);
+    }
     lastLeft = lastRight = false;
     shoulderKey = null;
+  }
+  function checkSurface() {
+    if (surface && findSurface() === surface) return true;
+    stop();
+    setPrisoner(null); // A new runtime surface has no verified nation baseline.
+    if (status) status.textContent = 'Controller off; game surface changed — enable again';
+    return false;
   }
   function step(pad) {
     if (!validPad(pad) || document.hidden || !document.hasFocus()) {
       release(); return [];
     }
+    // Direct step is an explicit private test hook. Live polling binds the
+    // current surface once on activation instead of following replacements.
+    if (!surface && timer === null) surface = findSurface();
+    if (!checkSurface()) return [];
     const button = n => Boolean(pad.buttons?.[n]?.pressed);
     const axis = n => Number.isFinite(pad.axes?.[n]) ? pad.axes[n] : 0;
     const desired = new Set();
@@ -90,15 +113,23 @@
     if (left === right || button(9)) shoulderKey = null;
     if (shoulderKey) desired.add(shoulderKey);
     lastLeft = left; lastRight = right;
-    for (const code of active) if (!desired.has(code)) emit(code,false);
-    for (const code of desired) if (!active.has(code)) emit(code,true);
-    active.clear(); for (const code of desired) active.add(code);
+    const stepSession = session;
+    for (const code of active) if (!desired.has(code)) {
+      active.delete(code);
+      emit(code,false);
+      if (stepSession !== session || !checkSurface()) return [];
+    }
+    for (const code of desired) if (!active.has(code)) {
+      active.add(code);
+      emit(code,true);
+      if (stepSession !== session || !checkSurface()) return [];
+    }
     return [...active];
   }
   function stop() {
     if (timer !== null) clearInterval(timer);
     ++session;
-    timer = null; index = null; waitingNeutral = false; release();
+    timer = null; index = null; waitingNeutral = false; release(); surface = null;
     if (status) status.textContent = 'Controller off';
   }
   function start(selectedIndex) {
@@ -109,6 +140,8 @@
     if (keyboardHeld.size) throw Error('Release gameplay keyboard keys before enabling controller');
     const selected = navigator.getGamepads()[selectedIndex];
     if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
+    surface = findSurface();
+    if (!surface) throw Error('Game surface unavailable');
     index = selectedIndex; waitingNeutral = true;
     const selectedId = selected.id, selectedSession = session;
     if (status) status.textContent = 'Release controller buttons to start';
@@ -127,6 +160,7 @@
         const pad = navigator.getGamepads()[selectedIndex];
         if (!validPad(pad) || pad.index !== selectedIndex || pad.id !== selectedId ||
             document.hidden || !document.hasFocus()) { stop(); return; }
+        if (!checkSurface()) return;
         if (waitingNeutral) {
           if (Array.from(pad.buttons).some(b => b.pressed) ||
               Math.abs(pad.axes[0]) > releaseThreshold || Math.abs(pad.axes[1]) > releaseThreshold) return;

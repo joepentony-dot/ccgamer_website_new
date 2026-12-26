@@ -8,14 +8,19 @@ function fixture({synced=true}={}) {
     setAttribute(){}, append(...children){this.children.push(...children)},
     addEventListener(type,fn){this.listeners.set(type,fn)}, blur(){}});
   const sync = element(), controls = element();
-  const events = [], callbacks = new Map(), documentCallbacks = new Map();
+  const events = [], targets = [], callbacks = new Map(), documentCallbacks = new Map();
+  let onEdge = () => {};
+  const surface = name => ({isConnected:true,dispatchEvent:e=>{events.push(e); targets.push(name); onEdge(e)}});
+  const originalSurface = surface('original');
+  let currentSurface = originalSurface;
   let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0;
   const document = {
     get hidden(){return !visible;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
     getElementById:id=>id==='controls' ? controls : null,
     createElement:tag=>tag==='select' ? sync : element(),
-    querySelector:selector=>selector.startsWith("select") ? sync : ({dispatchEvent:e=>events.push(e)})
+    querySelector:selector=>selector.startsWith("select") ? sync : currentSurface,
+    dispatchEvent:e=>{events.push(e); targets.push('document')}
   };
   const window = {};
   vm.runInNewContext(code, {
@@ -28,7 +33,8 @@ function fixture({synced=true}={}) {
   const pad=(x=0,y=0,pressed=[])=>({index:0,id:'synthetic standard fixture',connected:true,mapping:'standard',axes:[x,y,0,0],
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   currentPad=pad();
-  return {bridge:window.ccgPrivateController,sync,controls,events,callbacks,documentCallbacks,pad,
+  return {bridge:window.ccgPrivateController,sync,controls,events,targets,callbacks,documentCallbacks,pad,
+    originalSurface, surface, setSurface:s=>{currentSurface=s;}, setOnEdge:fn=>{onEdge=fn;},
     advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
@@ -295,4 +301,44 @@ test('explicit prisoner selector change releases held controls, disarms and requ
   f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
   assert.equal(f.sync.value,'3'); assert.equal(f.events.at(-1).code,'F4');
   f.poll(f.pad()); assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('canvas replacement disarms controller and releases only its original connected surface',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+  const next=f.surface('replacement'); f.setSurface(next);
+  f.poll(f.pad(-0.8,0,[14]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.deepEqual(f.targets,['original','original','original','original']);
+  assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
+  assert.match(f.controls.children.at(-1).textContent,/surface changed/);
+  f.poll(f.pad(-0.8)); assert.equal(f.events.length,4);
+  f.bridge.start(0); f.poll(f.pad(-0.8)); assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(-0.8));
+  assert.equal(f.events.at(-1).code,'Numpad4'); assert.equal(f.targets.at(-1),'replacement');
+});
+test('disappeared detached canvas releases its own listeners and document listeners without routing to a replacement',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
+  f.originalSurface.isConnected=false; f.setSurface(null);
+  f.poll(f.pad(0,0,[15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','ArrowRight'],['keyup','ArrowRight'],['keyup','ArrowRight']]);
+  assert.deepEqual(f.targets,['original','original','document']);
+  assert.equal(f.canceled(),1);
+  assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  const count=f.events.length; f.poll(f.pad(-0.8)); assert.equal(f.events.length,count);
+});
+
+test('surface replacement during one synchronous keydown cannot deliver later keys to either surface',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.setOnEdge(e=>{
+    if(e.type==='keydown') f.setSurface(f.surface('replacement'));
+  });
+  f.poll(f.pad(0.8,0,[15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.deepEqual(f.targets,['original','original']);
+  assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
 });
