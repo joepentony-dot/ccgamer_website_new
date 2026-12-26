@@ -40,7 +40,20 @@
   }
   function findSurface() {
     const canvas = document.querySelector('.emscripten_border canvas:not([style*="display: none"])');
-    return canvas?.isConnected ? canvas : null;
+    if (!canvas?.isConnected || typeof canvas.checkVisibility !== 'function') return null;
+    // A connected element can still be hidden by CSS on itself or its
+    // ancestors (including opacity/content-visibility), or have no drawn
+    // area. The pinned browser supports these visibility checks; an
+    // unavailable check cannot safely establish the input target.
+    try {
+      if (!canvas.checkVisibility({checkOpacity:true, opacityProperty:true,
+                                   checkVisibilityCSS:true, visibilityProperty:true,
+                                   contentVisibilityAuto:true})) return null;
+      const {width,height} = canvas.getBoundingClientRect();
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+        return null;
+      return canvas;
+    } catch { return null; }
   }
   function emit(code, down) {
     const [key,keyCode,location] = keys[code];

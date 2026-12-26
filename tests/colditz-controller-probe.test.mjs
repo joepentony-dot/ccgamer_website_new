@@ -10,7 +10,15 @@ function fixture({synced=true}={}) {
   const sync = element(), controls = element();
   const events = [], targets = [], callbacks = new Map(), documentCallbacks = new Map();
   let onEdge = () => {};
-  const surface = name => ({isConnected:true,dispatchEvent:e=>{events.push(e); targets.push(name); onEdge(e)}});
+  const surface = name => ({isConnected:true,visible:true,width:300,height:150,
+    checkVisibility(options){
+      assert.equal(options.checkOpacity,true);
+      assert.equal(options.checkVisibilityCSS,true);
+      assert.equal(options.contentVisibilityAuto,true);
+      return this.visible;
+    },
+    getBoundingClientRect(){return {width:this.width,height:this.height}},
+    dispatchEvent:e=>{events.push(e); targets.push(name); onEdge(e)}});
   const originalSurface = surface('original');
   let currentSurface = originalSurface;
   let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0;
@@ -340,5 +348,42 @@ test('surface replacement during one synchronous keydown cannot deliver later ke
   assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
     ['keydown','Numpad6'],['keyup','Numpad6']]);
   assert.deepEqual(f.targets,['original','original']);
+  assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
+});
+
+test('connected but CSS-hidden game surface releases held keys; revealing does not restore activation',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0.8,0,[5]));
+  f.originalSurface.visible=false;
+  f.poll(f.pad(0.8,0,[5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','F2'],['keyup','Numpad6'],['keyup','F2']]);
+  assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
+  assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  f.originalSurface.visible=true;
+  f.poll(f.pad(0.8)); assert.equal(f.events.length,4);
+  f.bridge.start(0); f.poll(f.pad(0.8)); assert.equal(f.events.length,4);
+  f.poll(f.pad()); f.poll(f.pad(0.8));
+  assert.equal(f.events.at(-1).type,'keydown');
+  assert.equal(f.events.at(-1).code,'Numpad6');
+});
+
+test('zero-size or unverifiable canvas cannot acquire controller ownership',()=>{
+  const f=fixture(); f.userActivation(true);
+  f.originalSurface.width=0;
+  assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  f.originalSurface.width=300; f.originalSurface.height=0;
+  assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  f.originalSurface.height=150; f.originalSurface.checkVisibility=undefined;
+  assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  assert.equal(f.events.length,0);
+});
+
+test('surface hidden during a synchronous movement keydown cannot receive further inventory edges',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.setOnEdge(e=>{if(e.type==='keydown') f.originalSurface.visible=false;});
+  f.poll(f.pad(0.8,0,[15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
   assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
 });
