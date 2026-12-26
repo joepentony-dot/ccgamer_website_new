@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 const root=await mkdtemp(join(tmpdir(),'ccg-fixture-delivery-'));
 let render,success=false;
 try{
- render=await runSyntheticStagedRehearsal();
+ render=await runSyntheticStagedRehearsal({draftVotingSource:process.argv.includes('--website-draft')?'website-member':'youtube-comments'});
  const first=await prepareShowdownDelivery(root,render),retry=await prepareShowdownDelivery(root,render);
  if(first.status!=='staged'||retry.status!=='already-staged'||first.manifest.manifestDigest!==retry.manifest.manifestDigest)throw new Error('Delivery replay mismatch');
  console.log(JSON.stringify({fixture:true,publishEnabled:false,first:first.status,retry:retry.status,manifest:first.manifest,
