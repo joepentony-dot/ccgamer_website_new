@@ -824,8 +824,14 @@ function r491InstructorDialogue(npc){
   const speech=add("p",npc.copy);speech.style.cssText="font:400 clamp(16px,2.5vw,20px)/1.55 system-ui,sans-serif;letter-spacing:normal;margin:12px 0;color:#faf7ee";
   const hint=add("p","Move or attack only after closing this dialogue. Speak to me again for a reminder.");hint.style.cssText="font:400 14px/1.4 system-ui,sans-serif;color:#dfd2ba";
   const button=add("button","Begin practice");button.type="button";button.className="primary";button.style.cssText="min-height:46px;font:600 16px system-ui,sans-serif";button.onclick=r418CloseDialogue;
+  const buttons=[button];
+  if(typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun()){
+    const skip=add("button","Skip tutorial");skip.id="r491-course-skip";skip.type="button";
+    skip.style.cssText="min-height:46px;margin-inline-start:10px;font:600 16px system-ui,sans-serif";
+    skip.onclick=()=>{void r491SkipCourse()};buttons.push(skip);
+  }
   panel.append(card);(UI.shop?.parentElement||document.body).append(panel);
-  r418Dialogue={panel,buttons:[button],p:p1,target:{npc,kind:"instructor"},padArmed:false,padPrevious:{},index:0};
+  r418Dialogue={panel,buttons,p:p1,target:{npc,kind:"instructor"},padArmed:false,padPrevious:{},index:0};
   mode="questdialogue";input.clear();fireBuffer1=fireBuffer2=0;button.focus({preventScroll:true});return true;
 }
 function r418DialogueKey(e){

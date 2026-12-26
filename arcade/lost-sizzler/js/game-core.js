@@ -1006,6 +1006,20 @@ async function r491StartCourse(){
     return started;
   }catch(error){if(r491Course===course){r491Course=null;r491CourseRetryIndex=index}throw error}
 }
+function r491CourseOwnsRun(){
+  return Boolean(r491Course&&run?.tutorialSandbox&&R491_TRAINING_ORDER[r491Course.index]===run.trainingChamber);
+}
+// Explicitly skipping is not completing the course. Preserve an earlier
+// completion record and never mutate campaign progress or its checkpoint.
+async function r491SkipCourse(){
+  if(!r491CourseOwnsRun()||!["questdialogue","paused"].includes(mode))return false;
+  await quitToMenu();
+  if(mode!=="menu"||run||r491Course)return false;
+  r491CourseRetryIndex=null;
+  try{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true")}catch(_){}
+  if(UI.note)UI.note.textContent="Tutorial skipped. Start a game or return to training whenever you wish.";
+  return true;
+}
 function r491ScheduleTrainingCompletion(owner,fixtureHost){
   if(mode!=="playing"||owner!==run||fixtureHost!==host||!fixtureHost.trainingFixture?.complete||fixtureHost.r491CompletionPending)return;
   fixtureHost.r491CompletionPending=true;
