@@ -5,7 +5,7 @@ const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
 const box={window:{},Math,Date,console,performance};vm.createContext(box);
 for(const n of ["config.js","progression.js","world.js","systems.js","ai.js","v10-42-r94-enemy-identity.js"])vm.runInContext(read(n),box);
 const {CCGWorld:W,CCGAI:AI,CCG_CONFIG:C,CCGSystems:SYS,CCGProgression:PGR,CCGDungeonEnemyIdentity:I}=box.window;
-const expected={runeSiphon:[5,8,11,14,15],wardingAcolyte:[6,10,12,14,15],ashSalamander:[4,7,9,13,15]},hp={runeSiphon:4,wardingAcolyte:5,ashSalamander:6},counts={runeSiphon:0,wardingAcolyte:0,ashSalamander:0},distinct=new Set();
+const expected={runeSiphon:[5,8,11,14,15],wardingAcolyte:[6,10,12,14,15],ashSalamander:[4,7,9,13,15],frostWeaver:[12,13,15]},hp={runeSiphon:4,wardingAcolyte:5,ashSalamander:6,frostWeaver:5},counts={runeSiphon:0,wardingAcolyte:0,ashSalamander:0,frostWeaver:0},distinct=new Set();
 const old=["ambusher","berserker","bloodLeech","bombardier","caveToad","charger","cook","firebreather","ghost","graveMoth","guard","hexMage","hunter","knight","ranger","root","scout","skeleton","spider","sporecap","stoneGolem","cofferMimic","boneHound","shellbackBeetle","carrionRat","stormIdol","copperScorpion"];
 for(let floor=1;floor<=15;floor++)for(let seed=0;seed<3;seed++){
  const run=PGR.makeRun({seed:"R484-roster-"+seed,difficulty:"ARCADE"});run.floor=floor;
@@ -92,6 +92,24 @@ for(const obstacle of ["door","hazard","furniture","enemy"]){
 {
  const f=fixture("ashSalamander"),p=player(11,8);f.tick([p],1);p.y=9;f.tick([p],1450);f.h.hazardRooms=[{cells:[{x:8,y:8}]}];const q=player(8,8,"P2");f.tick([p,q],100);assert.equal(f.hits.length,0);assert(!f.e.r484TrailCells.some(q=>q.x===8&&q.y===8));f.w.sanctuaryRooms=[0];f.tick([p,q],100);assert.equal(f.e.r484TrailMs,0);
 }
+{
+ const f=fixture("frostWeaver"),p=player(11,8),q=player(11,9,"P2");
+ f.tick([p,q],1);assert.equal(f.e.r492FrostPhase,"ring");assert.equal(f.e.r484WindupMs,1500);assert.equal(f.e.r484Cells.length,4);assert(!f.e.r484Cells.some(c=>c.x===11&&c.y===8));
+ f.tick([p,q],1499);assert.equal(f.hits.length,0);f.tick([p,q],1);assert.deepEqual(f.hits,[["melee","P2",1]]);assert.equal(f.e.r492FrostPhase,"core");assert.equal(f.e.r484WindupMs,1200);assert.deepEqual(json(f.e.r484Cells),[{x:11,y:8}]);
+ p.y=9;q.y=8;f.tick([p,q],1199);assert.equal(f.hits.length,1);f.tick([p,q],1);assert.deepEqual(f.hits,[["melee","P2",1],["melee","P2",1]]);assert.equal(f.e.r492FrostPhase,null);
+}
+{
+ const f=fixture("frostWeaver"),p=player(11,8);f.tick([p],1);f.tick([p],1500);assert.equal(f.e.r492FrostPhase,"core");p.y=9;f.tick([p],1200);assert.equal(f.hits.length,0,"both warnings avoidable");
+}
+{
+ const f=fixture("frostWeaver"),p=player(11,8);f.tick([p],1);f.tick([p],1500);f.e.hitStunMs=100;f.tick([p],1200);assert.equal(f.hits.length,0);assert.equal(f.e.r492FrostPhase,null);
+}
+{
+ const f=fixture("frostWeaver"),p=player(11,8);f.tick([p],1);f.h.doors.push({x:9,y:8,locked:true,open:false});f.tick([p],1500);assert.equal(f.hits.length,0);assert.equal(f.e.r492FrostPhase,null,"closed route cancels both stages");
+}
+{
+ const f=fixture("frostWeaver"),p=player(11,8),q=player(11,9,"P2");f.tick([p,q],1);f.h.hazardRooms=[{cells:[{x:11,y:9}]}];f.tick([p,q],1500);assert.equal(f.hits.length,0,"newly unsafe spoke not struck");assert.equal(f.e.r492FrostPhase,"core");f.w.sanctuaryRooms=[0];f.tick([p,q],1200);assert.equal(f.hits.length,0);
+}
 for(const k of Object.keys(expected)){
  const f=fixture(k),p=player(9,8);f.tick([p],1);assert(f.e.r484WindupMs>0);f.e.hitStunMs=100;f.tick([p],1500);assert.equal(f.hits.length,0);assert.equal(f.e.r484WindupMs,0);
  const g=fixture(k),q=player(9,8);g.tick([q],1);g.w.sanctuaryRooms=[0];g.tick([q],1500);assert.equal(g.hits.length,0);
@@ -99,14 +117,14 @@ for(const k of Object.keys(expected)){
 }
 const render=read("game-render.js"),art=render.slice(render.indexOf("const r322EnemyPalettes="),render.indexOf("function drawPunyEnemySprite(")),sprites=new Function(art+"return {cell:r322EnemyCell,kind:r329EnemyArtKind}")();
 let frames=0;const ids=new Set();
-for(const [k,label] of [["runeSiphon","Rune Siphon"],["wardingAcolyte","Warding Acolyte"],["ashSalamander","Ash Salamander"]]){
+for(const [k,label] of [["runeSiphon","Rune Siphon"],["wardingAcolyte","Warding Acolyte"],["ashSalamander","Ash Salamander"],["frostWeaver","Frost Weaver"]]){
  assert.equal(I.label({kind:k}),label);assert.equal(sprites.kind({kind:k}),k);ids.add(String(sprites.cell(k,0,"idle",0).pixels));
  for(let row=0;row<8;row++)for(const state of ["idle","move","attack","hurt","death"])for(let f=0;f<4;f++){const c=sprites.cell(k,row,state,f);assert.equal(c.pixels.length,840);assert(c.pixels.some(n=>n>0));assert(c.pixels.every(n=>n<c.colours.length));frames++}
 }
-assert.equal(ids.size,3);assert.equal(frames,480);
+assert.equal(ids.size,4);assert.equal(frames,640);
 const warn=render.slice(render.indexOf("function r484DrawSpeciesWarnings("),render.indexOf("function r483DrawSpeciesWarnings("));
 const marks=[],ctx={save(){},restore(){},fillRect(){},strokeRect(...args){marks.push(args)},beginPath(){},moveTo(){},lineTo(){},stroke(){}};
-const actors=[{alive:true,kind:"wardingAcolyte",r484WardTargets:[{id:"e9"}],r484WindupMs:700,r484Cells:[{x:1,y:1}]},{alive:true,kind:"ashSalamander",r484TrailMs:800,r484TrailCells:[{x:2,y:1},{x:3,y:1}]},{alive:false,kind:"runeSiphon",r484WindupMs:500,r484Cells:[{x:4,y:1}]}];
+const actors=[{alive:true,kind:"wardingAcolyte",r484WardTargets:[{id:"e9"}],r484WindupMs:700,r484Cells:[{x:1,y:1}]},{alive:true,kind:"ashSalamander",r484TrailMs:800,r484TrailCells:[{x:2,y:1},{x:3,y:1}]},{alive:false,kind:"runeSiphon",r484WindupMs:500,r484Cells:[{x:4,y:1}]},{alive:true,kind:"frostWeaver",r492FrostPhase:"core",r484WindupMs:700,r484Cells:[{x:5,y:1}]}];
 new Function("C","host","ctx","focus","ws","tileInRenderView","visibleTo",warn+"return r484DrawSpeciesWarnings")({tile:42},{enemies:actors},ctx,{},(x,y)=>({x:x*42,y:y*42}),()=>true,(_,x)=>x!==2)();
-assert.deepEqual(marks.map(a=>a[0]),[45,129]);assert(render.includes("r484DrawSpeciesWarnings();r483DrawSpeciesWarnings();"));
-console.log("R484 three integrated enemies: bounded real energy drain, finite ally ward, actual dash/fire trail, original art PASS",{counts,frames,standardKinds:distinct.size});
+assert.deepEqual(marks.map(a=>a[0]),[45,129,213]);assert(render.includes("r484DrawSpeciesWarnings();r483DrawSpeciesWarnings();"));
+console.log("R484/R492 four integrated enemies: bounded energy drain, finite ally ward, actual dash/fire trail, two-stage frost cage, original art PASS",{counts,frames,standardKinds:distinct.size});

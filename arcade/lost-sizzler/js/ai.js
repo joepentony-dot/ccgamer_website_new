@@ -855,7 +855,7 @@ window.CCGAI=(()=>{
   // leaves fire only on its actually vacated cells. All damage remains in the
   // authoritative hooks; no new entities, trap budget, or reward accounting.
   function r484ClearWindup(e){
-    e.r484WindupMs=0;e.r484Origin=null;e.r484Cells=null;e.r484WardTargets=null;e.r484Dir=null;
+    e.r484WindupMs=0;e.r484Origin=null;e.r484Cells=null;e.r484WardTargets=null;e.r484Dir=null;e.r492FrostCenter=null;e.r492FrostPhase=null;
   }
   function r484ClearTrail(e){e.r484TrailMs=0;e.r484TrailCells=null;e.r484TrailRoom=null;e.r484HitIds=null}
   function r484WardEligible(e,a,room,host,map,world,forbidden){
@@ -875,17 +875,35 @@ window.CCGAI=(()=>{
       e.r484HitIds.push(id);hooks.melee?.(e,p,1);
     }
   }
+  // Fixed two-stage frost cage: spokes first, then a separately marked centre.
+  function r492FrostCells(e,center,phase,room,host,map,world,forbidden){
+    if(!center||r483Same(e,center)||man(e,center)>4||!r481SafeCell(center,room,host,map,world,forbidden)||!lineOfSight(map,e,center,4,host))return [];
+    const cells=phase==="core"?[center]:DIRS.map(([dx,dy])=>({x:center.x+dx,y:center.y+dy}));
+    return cells.filter(q=>!r483Same(e,q)&&r481SafeCell(q,room,host,map,world,forbidden)&&lineOfSight(map,e,q,5,host));
+  }
   function r484SpeciesStep(e,seen,players,dt,host,map,hooks,world){
-    const k=kind(e);if(!r299Ordinary(e)||e.r115TrialTarget||!["runeSiphon","wardingAcolyte","ashSalamander"].includes(k))return false;
+    const k=kind(e);if(!r299Ordinary(e)||e.r115TrialTarget||!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver"].includes(k))return false;
     const room=W.roomAt(world,e.x,e.y),valid=p=>p?.health>0&&room>=0&&W.roomAt(world,p.x,p.y)===room&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y);
     if(room<0||window.CCGSystems?.inSanctuary?.(world,e.x,e.y)){r484ClearWindup(e);return false}
     const forbiddenCells=()=>window.CCGSystems?.lootForbiddenCells?.(host,host?.weightBridge,true)||new Set();
     if(e.r484WindupMs>0){
       e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);if(e.r484WindupMs>0)return true;
-      const origin=e.r484Origin,marked=e.r484Cells||[],wards=e.r484WardTargets,d=e.r484Dir;r484ClearWindup(e);
-      e.attackCooldown=k==="wardingAcolyte"?2600:k==="ashSalamander"?3100:2300;e.moveCooldown=650;
+      const origin=e.r484Origin,marked=e.r484Cells||[],wards=e.r484WardTargets,d=e.r484Dir,center=e.r492FrostCenter,phase=e.r492FrostPhase;r484ClearWindup(e);
+      e.attackCooldown=k==="wardingAcolyte"?2600:k==="ashSalamander"||k==="frostWeaver"?3100:2300;e.moveCooldown=650;
       if(!r483Same(e,origin))return true;
       const forbidden=forbiddenCells();
+      if(k==="frostWeaver"){
+        if(phase!=="ring"&&phase!=="core")return true;
+        const legal=r492FrostCells(e,center,phase,room,host,map,world,forbidden),cells=legal.filter(q=>marked.some(v=>r483Same(v,q)));
+        markAttackAnimation(e,"cast",400);
+        for(const p of players||[])if(valid(p)&&cells.some(q=>r483Same(q,p)))hooks.melee?.(e,p,1);
+        if(phase==="ring"&&r299Ordinary(e)&&!e.hitStunMs&&r492FrostCells(e,center,"core",room,host,map,world,forbidden).length===1){
+          e.r484Origin={x:e.x,y:e.y};e.r484Cells=[{x:center.x,y:center.y}];e.r492FrostCenter=center;e.r492FrostPhase="core";
+          e.r484WindupDuration=1200;e.r484WindupMs=1200;e.moveCooldown=1200;markAttackAnimation(e,"cast",1200);
+          hooks.notice?.("<strong>FROST WEAVER — CENTRE FRACTURE!</strong> The outer ice has broken; leave the marked centre.","alert",e);
+        }
+        return true;
+      }
       if(k==="wardingAcolyte"&&Array.isArray(wards)){
         let n=0;
         for(const target of wards.slice(0,2)){
@@ -933,6 +951,10 @@ window.CCGAI=(()=>{
         if(man(e,seen)!==1||!r481SafeCell(seen,room,host,map,world,forbidden))return false;
         cells=[{x:seen.x,y:seen.y}];ms=1100;notice="WARDING ACOLYTE — STAFF STRIKE!";
       }
+    }else if(k==="frostWeaver"){
+      const center={x:seen.x,y:seen.y};cells=r492FrostCells(e,center,"ring",room,host,map,world,forbidden);
+      if(cells.length<2)return false;
+      e.r492FrostCenter=center;e.r492FrostPhase="ring";ms=1500;notice="FROST WEAVER — ICE CAGE!";
     }else{
       const lane=r482Lane(e,d,room,host,map,world,forbidden,3);
       if(!lane.some(q=>r483Same(q,seen)))return false;
@@ -949,7 +971,7 @@ window.CCGAI=(()=>{
     e.r484Origin={x:e.x,y:e.y};e.r484Cells=cells;e.r484WardTargets=targets;e.r484Dir=d;
     e.r484WindupDuration=ms;e.r484WindupMs=ms;e.moveCooldown=ms;e.aiState="chase";e.facing=d;e.coverTarget=null;e.flankTarget=null;
     markAttackAnimation(e,k==="ashSalamander"?"melee":"cast",ms);
-    hooks.notice?.("<strong>"+notice+"</strong> "+(targets?"Interrupt the spell before the allies are protected.":"Leave the marked tiles or interrupt the attack."),"alert",e);
+    hooks.notice?.("<strong>"+notice+"</strong> "+(targets?"Interrupt the spell before the allies are protected.":k==="frostWeaver"?"The centre is safe until the outer ice breaks. Watch for the second warning.":"Leave the marked tiles or interrupt the attack."),"alert",e);
     return true;
   }
   function stepOne(e,host,map,players,dt,hooks,world){
