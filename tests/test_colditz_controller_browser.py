@@ -308,5 +308,61 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+
+    def test_menu_transition_has_exclusive_edge_and_requires_complete_neutral(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas tabindex="0"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate('''() => {
+                  window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                  window.polls=0;
+                  Object.defineProperty(navigator,'getGamepads',{value:()=>{polls++;return [testPad]}});
+                  window.edges=[];
+                  for (const type of ['keydown','keyup'])
+                    addEventListener(type,e=>edges.push([e.type,e.code,e.isTrusted]));
+                  ccgPrivateController.mount();
+                }''')
+                page.get_by_role("button", name="Enable controller").click()
+                expect(page.get_by_role("status")).to_contain_text("Controller active")
+
+                def snapshot(buttons, x=0):
+                    before = page.evaluate('''({buttons,x}) => {
+                      testPad.buttons.forEach((button,n)=>button.pressed=buttons.includes(n));
+                      testPad.axes[0]=x;
+                      return polls;
+                    }''', {"buttons": buttons, "x": x})
+                    page.wait_for_function("before => polls > before", arg=before)
+
+                snapshot([15], 0.8)
+                snapshot([15,9,0,13], 0.8)
+                snapshot([9,0,13], -0.8)
+                snapshot([0,13], -0.8)
+                snapshot([9,13], -0.8)
+                snapshot([], 0.45)
+                snapshot([13])
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","Numpad6",False], ["keydown","ArrowRight",False],
+                    ["keyup","Numpad6",False], ["keyup","ArrowRight",False],
+                    ["keydown","Escape",False], ["keyup","Escape",False]])
+                snapshot([], 0.3)
+                snapshot([13])
+                snapshot([])
+                snapshot([9])
+                snapshot([])
+                self.assertEqual(page.evaluate("edges.slice(6)"), [
+                    ["keydown","ArrowDown",False], ["keyup","ArrowDown",False],
+                    ["keydown","Escape",False], ["keyup","Escape",False]])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
 if __name__ == "__main__":
     unittest.main()

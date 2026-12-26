@@ -427,3 +427,45 @@ test('initial opposing inventory chord and interrupted polling require release b
   f.poll(f.pad()); f.poll(f.pad(0,0,[12]));
   assert.equal(f.events.at(-1).code,'ArrowUp');
 });
+
+test('menu transition releases held gameplay inputs before Escape and suppresses simultaneous actions',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8,0,[15,5])); // movement, inventory and a prisoner selection
+  f.poll(f.pad(0.8,0,[15,5,9,0,13])); // menu plus use/drop: only menu allowed
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keydown','F2'],
+    ['keyup','Numpad6'],['keyup','ArrowRight'],['keyup','F2'],
+    ['keydown','Escape']]);
+  assert.equal(f.sync.value,'');
+  f.poll(f.pad(-0.8,0,[9,0,13]));
+  assert.equal(f.events.length,7);
+  f.poll(f.pad(-0.8,0,[0,13]));
+  assert.deepEqual(f.events.slice(7).map(e=>[e.type,e.code]),[['keyup','Escape']]);
+  f.poll(f.pad(-0.8,0,[0,13,9])); // another menu press without complete neutral
+  f.poll(f.pad(0.45,0,[])); // outside release threshold, still not neutral
+  f.poll(f.pad(0,0,[0,13]));
+  assert.equal(f.events.length,8);
+  f.poll(f.pad(0.3,0,[])); // observed neutral: normal menu navigation possible
+  f.poll(f.pad(0,0,[13]));
+  assert.deepEqual(f.events.slice(8).map(e=>[e.type,e.code]),[['keydown','ArrowDown']]);
+  f.poll(f.pad());
+  assert.equal(f.events.at(-1).type,'keyup');
+});
+
+test('fresh menu chord cannot execute a gameplay edge and disconnect requires a new neutral activation',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8,0.8,[0,1,2,3,4,8,9,12,14]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Escape']]);
+  f.poll(undefined);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Escape'],['keyup','Escape']]);
+  f.setPad(f.pad(0,0,[9,13])); f.bridge.start(0);
+  f.poll(f.pad(0,0,[9,13]));
+  f.poll(f.pad(0,0,[13]));
+  assert.equal(f.events.length,2);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[9]));
+  assert.deepEqual(f.events.slice(2).map(e=>[e.type,e.code]),[['keydown','Escape']]);
+  f.poll(f.pad());
+  f.poll(f.pad(0,0,[9]));
+  assert.deepEqual(f.events.slice(3).map(e=>[e.type,e.code]),
+    [['keyup','Escape'],['keydown','Escape']]);
+});

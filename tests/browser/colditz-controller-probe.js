@@ -21,6 +21,10 @@
   // independent per-axis chord state; 0=neutral, 1/2=one side, 3=locked until
   // both buttons are observed released. Do not infer edges between polls.
   const dpadState = [0, 0];
+  // Escape crosses the guest gameplay/menu boundary. 0=armed, 1=Escape
+  // held, 2=await complete neutral. Do not carry movement or action edges
+  // across that boundary and do not guess whether the guest menu is open.
+  let menuPhase = 0;
   const engageThreshold = 0.55, releaseThreshold = 0.35;
   // Do not continue sending a held action across a long scheduler stall.
   // A foreground 25ms poll can tolerate ordinary jitter; after 250ms
@@ -31,6 +35,10 @@
       Number.isInteger(pad.index) && pad.index >= 0 && typeof pad.id === 'string' &&
       pad.axes?.length >= 2 && [pad.axes[0],pad.axes[1]].every(a => Number.isFinite(a) && Math.abs(a) <= 1) &&
       pad.buttons?.length >= 16 && Array.from(pad.buttons).every(b => typeof b?.pressed === 'boolean');
+  }
+  function neutralPad(pad) {
+    return !Array.from(pad.buttons).some(b => b.pressed) &&
+      Math.abs(pad.axes[0]) <= releaseThreshold && Math.abs(pad.axes[1]) <= releaseThreshold;
   }
   function activeStatus() {
     return prisoner === null ? 'Controller active; select current prisoner' : 'Controller active';
@@ -81,6 +89,7 @@
     lastLeft = lastRight = false;
     shoulderKey = null;
     dpadState.fill(0);
+    menuPhase = 0;
   }
   function checkSurface() {
     if (surface && findSurface() === surface) return true;
@@ -97,8 +106,16 @@
     // current surface once on activation instead of following replacements.
     if (!surface && timer === null) surface = findSurface();
     if (!checkSurface()) return [];
-    const button = n => Boolean(pad.buttons?.[n]?.pressed);
-    const axis = n => Number.isFinite(pad.axes?.[n]) ? pad.axes[n] : 0;
+    const escapePressed = pad.buttons[9].pressed;
+    if (menuPhase === 0 && escapePressed) menuPhase = 1;
+    else if (menuPhase === 1 && !escapePressed) menuPhase = 2;
+    if (menuPhase === 2 && neutralPad(pad)) menuPhase = 0;
+    // While gated, the desired set contains at most Escape. The unchanged
+    // release-before-press dispatch clears the old gameplay keys first.
+    // Suppress every other button/stick until a fully neutral poll; after
+    // that, ordinary menu navigation and another Escape press work normally.
+    const button = n => menuPhase !== 0 ? n === 9 && menuPhase === 1 : pad.buttons[n].pressed;
+    const axis = n => menuPhase !== 0 ? 0 : pad.axes[n];
     const desired = new Set();
     // Left stick is movement; D-pad is inventory/actions; never conflate them.
     // Hysteresis prevents repeated SDL key edges when a stick jitters around
@@ -194,8 +211,7 @@
             document.hidden || !document.hasFocus()) { stop(); return; }
         if (!checkSurface()) return;
         if (waitingNeutral) {
-          if (Array.from(pad.buttons).some(b => b.pressed) ||
-              Math.abs(pad.axes[0]) > releaseThreshold || Math.abs(pad.axes[1]) > releaseThreshold) return;
+          if (!neutralPad(pad)) return;
           waitingNeutral = false;
           if (status) status.textContent = activeStatus();
         }
