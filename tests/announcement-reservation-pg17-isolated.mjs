@@ -1,0 +1,140 @@
+// Standalone qualification. Never connects to an existing or remote database.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+
+if (process.argv.length !== 3 || process.argv[2] !== '--run-isolated') {
+  throw new Error('Explicit --run-isolated required; creates a disposable local Docker PostgreSQL 17 container.');
+}
+const name = 'ccg-announcement-test-' + randomUUID();
+const actor = '00000000-0000-4000-8000-000000000001';
+const member = '00000000-0000-4000-8000-000000000002';
+const migration = readFileSync(new URL('../supabase/migrations/20260806150000_reliable_content_announcements.sql', import.meta.url), 'utf8');
+const proposal = readFileSync(new URL('../docs/ai-work/announcement-atomic-reservation-proposal.sql', import.meta.url), 'utf8');
+const docker = (args, input) => execFileSync('docker', args, {
+  input, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
+  stdio: ['pipe', 'pipe', 'pipe']
+}).trim();
+const psqlArgs = app => ['exec','-i','-e','PGAPPNAME='+app,name,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-U','postgres','-d','postgres'];
+const sql = (s, app='ccg_inspector') => docker(psqlArgs(app), s);
+const role = s => 'set role service_role;\n'+s;
+const literal = s => "'" + s.replaceAll("'", "''") + "'";
+const claim = (slug, id=actor) => 'select public.ccg_reserve_member_announcement('+literal(JSON.stringify({
+  actor_user_id:id,content_type:'game',content_category:'c64',content_slug:slug,
+  content_title:'Synthetic fixture',content_url:'https://example.invalid/fixture',
+  mode:'new_content',recipient_scope:'members',preference_column:'notify_new_games',
+  status:'processing',subject:'Synthetic fixture'
+}))+'::jsonb);';
+const legacy = (slug, scope='members') => "insert into public.content_announcements(actor_user_id,content_type,content_category,content_slug,content_title,content_url,mode,recipient_scope,preference_column,status,subject) values ("+literal(actor)+",'game','c64',"+literal(slug)+",'Synthetic fixture','https://example.invalid/fixture','new_content',"+literal(scope)+",'notify_new_games','processing','Synthetic fixture') returning id;";
+const count = slug => Number(sql("select count(*) from public.content_announcements where recipient_scope='members' and content_slug="+literal(slug)+";"));
+function reject(s, code) {
+  assert.throws(() => sql(s), e => String(e.stderr).includes(code));
+}
+function session(app, initial, closeInput) {
+  const child=spawn('docker',psqlArgs(app),{stdio:['pipe','pipe','pipe']});
+  let out='',err='';
+  child.stdout.setEncoding('utf8').on('data', x=>out+=x);
+  child.stderr.setEncoding('utf8').on('data', x=>err+=x);
+  const result=new Promise((resolve,reject)=> {
+    child.once('error',reject);
+    child.once('close',code=>resolve({code,out,err}));
+  });
+  // Avoid uncaught EPIPE if PostgreSQL rejects a session before the next command.
+  child.stdin.on('error',()=>{});
+  child.stdin.write(initial+'\n');
+  if(closeInput) child.stdin.end();
+  return {child,result,finish:s=>child.stdin.end(s+'\n')};
+}
+async function until(predicate, label) {
+  const deadline=Date.now()+12000;
+  while(Date.now()<deadline) {
+    if(predicate()) return;
+    await delay(100);
+  }
+  throw new Error('Timed out observing '+label);
+}
+const lock = (app, granted) => sql("select exists(select 1 from pg_catalog.pg_locks l join pg_catalog.pg_stat_activity a on a.pid=l.pid where a.application_name="+literal(app)+" and l.locktype='advisory' and l.granted="+(granted?'true':'false')+");")==='t';
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const processes=[];
+let owned=false;
+let passed=0;
+const pass=label=>{passed++;console.log('PASS '+label);};
+async function race(slug, first, second, rollback) {
+  const a=session('ccg_first',role('begin;\n'+first),false);processes.push(a.child);
+  await until(()=>lock('ccg_first',true),'first transaction holding advisory lock');
+  const b=session('ccg_second',role(second),true);processes.push(b.child);
+  await until(()=>lock('ccg_second',false),'second transaction blocked on advisory lock');
+  // Different key must complete while the first lock remains held.
+  assert.match(sql(role(claim(slug+'-other'))),uuid);
+  assert.equal(count(slug+'-other'),1);
+  a.finish(rollback?'rollback;':'commit;');
+  const ar=await a.result,br=await b.result;
+  assert.equal(ar.code,0,ar.err);
+  if(rollback){assert.equal(br.code,0,br.err);assert.match(br.out.trim(),uuid);}
+  else{assert.notEqual(br.code,0);assert.match(br.err,/PCC01/);}
+  assert.equal(count(slug),1);
+  pass(slug+' (observed contention, distinct key, '+(rollback?'rollback':'commit')+')');
+}
+try {
+  // Random container identity, no published ports, no host mounts, no external network,
+  // no host credentials or connection strings. Trust auth exists solely inside the disposable container.
+  docker(['run','-d','--rm','--network','none','--name',name,
+    '--label','ccg.test=announcement-reservation','-e','POSTGRES_HOST_AUTH_METHOD=trust','postgres:17']);
+  owned=true;
+  await until(()=>{try{return sql('select 1;')==='1';}catch{return false;}},'PostgreSQL startup');
+  const version=Number(sql('show server_version_num;'));
+  assert.ok(version>=170000&&version<180000,'PostgreSQL 17 required');
+  console.log('PostgreSQL server_version_num='+version);
+  sql("create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$select null::uuid$$; create table public.profiles(id uuid primary key references auth.users(id),role text); insert into auth.users values ('"+actor+"'),('"+member+"'); insert into public.profiles values ('"+actor+"','admin'),('"+member+"','member');");
+  sql(migration);
+  // Synthetic stand-in for the deployed Supabase service grants: actual production parity remains a separate gate.
+  sql('grant usage on schema public to service_role; grant select,insert,update on public.content_announcements to service_role;');
+  sql(proposal);
+  pass('actual checked-in base migration and exact proposal apply to synthetic PG17 fixture');
+  await race('rpc-rpc',claim('rpc-rpc'),claim('rpc-rpc'),false);
+  await race('legacy-rpc',legacy('legacy-rpc'),claim('legacy-rpc'),false);
+  await race('rpc-legacy',claim('rpc-legacy'),legacy('rpc-legacy'),false);
+  await race('legacy-legacy',legacy('legacy-legacy'),legacy('legacy-legacy'),false);
+  await race('rollback-rpc',claim('rollback-rpc'),claim('rollback-rpc'),true);
+  await race('rollback-legacy',legacy('rollback-legacy'),legacy('rollback-legacy'),true);
+  for(const status of ['processing','failed','partial','sent']){
+    const slug='status-'+status;
+    assert.match(sql(role(claim(slug))),uuid);
+    sql("update public.content_announcements set status="+literal(status)+",created_at=clock_timestamp()-interval '1 hour' where content_slug="+literal(slug)+";");
+    if(status==='sent'){assert.match(sql(role(claim(slug))),uuid);assert.equal(count(slug),2);}
+    else{reject(role(claim(slug)),'PCC01');assert.equal(count(slug),1);}
+    pass('old '+status+' policy');
+  }
+  assert.match(sql(role(claim('fresh-sent'))),uuid);
+  sql("update public.content_announcements set status='sent' where content_slug='fresh-sent';");
+  reject(role(claim('fresh-sent')),'PCC01');assert.equal(count('fresh-sent'),1);pass('fresh sent blocked');
+  assert.match(sql(role(legacy('test-scope','test'))),uuid);
+  assert.match(sql(role(claim('test-scope'))),uuid);
+  assert.match(sql(role(legacy('test-scope','test'))),uuid);assert.equal(count('test-scope'),1);pass('test-only isolation');
+  for(const r of ['anon','authenticated']){
+    assert.equal(sql("select has_function_privilege("+literal(r)+",'public.ccg_reserve_member_announcement(jsonb)','execute');"),'f');
+    reject('set role '+r+';\n'+claim('denied-'+r),'42501');
+    assert.equal(count('denied-'+r),0);
+  }
+  reject(role(claim('nonadmin',member)),'42501');assert.equal(count('nonadmin'),0);
+  sql("update public.profiles set role='member' where id="+literal(actor)+";");
+  reject(role(claim('demoted')),'42501');assert.equal(count('demoted'),0);
+  sql("update public.profiles set role='admin' where id="+literal(actor)+";");
+  pass('role permissions and revoked admin identity');
+  reject(role('begin isolation level repeatable read;\n'+claim('rr')),'PCC02');assert.equal(count('rr'),0);
+  reject(role('begin isolation level serializable;\n'+legacy('serial')),'PCC02');assert.equal(count('serial'),0);
+  pass('non-READ-COMMITTED fails closed');
+  const before=sql('select count(*) from public.content_announcements;');
+  sql('begin; drop function public.ccg_reserve_member_announcement(jsonb); drop trigger ccg_member_announcement_claim_guard on public.content_announcements; drop function public.ccg_guard_member_announcement_claim(); commit;');
+  assert.equal(sql('select count(*) from public.content_announcements;'),before);
+  assert.equal(sql("select to_regprocedure('public.ccg_reserve_member_announcement(jsonb)') is null;"),'t');
+  assert.equal(sql("select count(*) from pg_catalog.pg_trigger where tgname='ccg_member_announcement_claim_guard';"),'0');
+  assert.equal(sql("select to_regprocedure('public.ccg_guard_member_announcement_claim()') is null;"),'t');
+  pass('rollback preserves audit rows and removes proposal objects');
+  console.log('PASS '+passed+' qualification groups; synthetic disposable PostgreSQL only; no provider calls.');
+} finally {
+  for(const p of processes) if(p.exitCode===null) p.kill();
+  if(owned) docker(['rm','-f',name]);
+}
