@@ -136,3 +136,51 @@ test('standalone registration preserves all four explicit notification choices w
     assert.deepEqual(result.submittedPreferences,{notifyNewGames:newGames,notifyNewsletter:newsletter,choiceRecorded:true});
   }
 });
+
+const recoveryForms = [
+  { path:'auth/login.html', id:'loginForm', fields:['email','password'], action:'loginUser' },
+  { path:'auth/forgot.html', id:'forgotForm', fields:['email'], action:'sendPasswordReset' },
+  { path:'auth/reset.html', id:'resetForm', fields:['password','confirmPassword'], action:'updatePassword' }
+];
+
+test('login and recovery forms cannot serialize credentials into a native request before their JS handler loads', () => {
+  for (const {path,id,fields} of recoveryForms) {
+    const html = fs.readFileSync(path,'utf8');
+    const form = html.match(new RegExp('<form id="'+id+'"[^>]*>[\\s\\S]*?<\\/form>'))?.[0];
+    assert.ok(form,path);
+    assert.match(form, /<form\b[^>]*\bmethod="post"/,path);
+    assert.match(form, /<button\b[^>]*\btype="submit"[^>]*\bdisabled(?:\s|>)/,path);
+    assert.doesNotMatch(form,/<input\b[^>]*\bname=/,path);
+    for (const field of fields) assert.match(form,new RegExp('<input[^>]*\\bid="'+field+'"'),path);
+  }
+});
+
+test('login and recovery unlock only after the submit handler is bound, retain credential semantics and release the submission lock on rejection', async () => {
+  for (const {path,id,action} of recoveryForms) {
+    const html=fs.readFileSync(path,'utf8');
+    let handler, prevented=0, calls=[], registered=false, unlockedBeforeHandler=false;
+    const button={
+      value:true,
+      get disabled(){return this.value;},
+      set disabled(value){if(!value&&!registered) unlockedBeforeHandler=true;this.value=value;}
+    };
+    const form={querySelector:()=>button,addEventListener:(event,fn)=>{assert.equal(event,'submit');handler=fn;registered=true;}};
+    const message={text:'loading'};
+    const fields={email:{value:'test@fixture.invalid'},password:{value:path.includes('login')?'old':'fixture-password'},confirmPassword:{value:'fixture-password'}};
+    const byId=(field)=>field===id?form:field==='formMessage'?message:(fields[field]??{});
+    const reject=(...args)=>{calls.push(args);return Promise.resolve({error:{message:'fixture provider error'}});};
+    const script=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;\s*$/gm,'');
+    const execute=new Function('byId','setMessage','attachPasswordToggle','initAuthBadge','getCurrentUser','loginUser','sendPasswordReset','updatePassword','window',script);
+    execute(byId,(target,text)=>{target.text=text;},()=>{},()=>{},async()=>({data:{user:null}}),reject,reject,reject,{location:{replace:()=>{throw Error('unexpected redirect');}}});
+    assert.equal(typeof handler,'function',path);
+    assert.equal(unlockedBeforeHandler,false,path);
+    assert.equal(button.disabled,false,path);
+    await handler({preventDefault(){prevented++;}});
+    assert.equal(prevented,1,path);
+    assert.equal(calls.length,1,path);
+    const expected=action==='loginUser'?['test@fixture.invalid','old']:action==='sendPasswordReset'?['test@fixture.invalid','https://www.cheekycommodoregamer.co.uk/auth/reset.html']:['fixture-password'];
+    assert.deepEqual(calls[0],expected,path);
+    assert.equal(button.disabled,false,path);
+    assert.match(message.text,/fixture provider error/,path);
+  }
+});
